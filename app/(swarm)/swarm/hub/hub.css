@@ -369,7 +369,8 @@ html:not([data-js]) .more-btn { display: none; }
 .scr-t thead .k-netuid button { padding-left: 20px; }
 .scr-t .k-name { width: 150px; }
 .scr-t .k-priceTao, .scr-t .k-priceUsd, .scr-t .k-emissionShare { width: 88px; }
-.scr-t .k-marketCapTao, .scr-t .k-priceVsEma { width: 96px; }
+.scr-t .k-marketCapTao { width: 96px; }
+.scr-t .k-priceVsEma { width: 112px; }
 .scr-t .k-poolTao { width: 92px; }
 .scr-t .k-flags { width: 140px; white-space: normal; }
 .scr-t .k-protection { width: 154px; }

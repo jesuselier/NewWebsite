@@ -59,6 +59,9 @@ test("signed money and percentages carry an explicit sign; zero has none", () =>
   assert.equal(signedPct(-0.0261), "-2.61%");
   assert.equal(signedPct(0), "0.00%");
   assert.equal(signedPct(-0.00001), "0.00%");
+  assert.equal(signedPct(2344.4301), "+234,443%");
+  assert.equal(signedPct(-12.5), "-1,250%");
+  assert.equal(signedPct(9.99949), "+999.95%");
   assert.equal(direction(-0.0261), "down");
   assert.equal(direction(0.0214), "up");
   assert.equal(direction(0.00001), "flat");

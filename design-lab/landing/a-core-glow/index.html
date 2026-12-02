@@ -6,14 +6,16 @@
 <title>Swarm: AI Crypto Trading Community by JM Crypto</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'">
 <script>
-/* The sale clock (Whop), read once before first paint: "waitlist" before Mon Nov 23, 12:00 AM ET (past), "open" is the
+/* The sale clock (Whop), read before first paint: "waitlist" before Mon Nov 23, 12:00 AM ET (past), "open" is the
    Black Friday sale, $49.99/mo on the early bird plan until launch day (Jesus, December 2: "december 4th is launch day",
-   "Sale ends at launch"), "ended" from Thu Dec 4, 12:00 AM ET, when new members join Swarm Monthly at $99/mo. It sets
+   "Sale ends at launch"), "ended" from Fri Dec 4, 12:00 AM ET, when new members join Swarm Monthly at $99/mo. It sets
    html[data-eb]; core-glow.css shows each state's words (data-eb-show). In "ended" it also sends every link to the early
-   bird on Whop to Swarm Monthly: a tap or click on one is switched as it happens (the buttons can be tapped before the
-   page has finished loading), and every one is rewritten once the page is parsed. Without JavaScript the page reads
-   "open" and keeps the early bird link. scripts/build-swarm-site.mjs checks both instants and both links. */
-(function(){var OPEN=Date.UTC(2026,10,23,5),END=Date.UTC(2026,11,4,5),t=Date.now(),d=document,s=t<OPEN?'waitlist':t<END?'open':'ended';d.documentElement.dataset.eb=s;if(s==='ended'){var E='a[href="https://whop.com/swarmai/earlybirdvip/"]',M='https://whop.com/swarmai/swarm-monthly/';d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest(E);if(a)a.href=M;},true);d.addEventListener('DOMContentLoaded',function(){d.querySelectorAll(E).forEach(function(a){a.href=M;});});}})();
+   bird on Whop to Swarm Monthly. A tab left open flips by itself: a timer aimed at the next instant, and a re-check when
+   the page is parsed, when the tab is shown again and when it comes back from the back-forward cache (timers are paused
+   there). A tap or click on an early bird link is decided by the clock at that moment, so from 12:00 AM ET it goes to
+   Swarm Monthly even before the page is parsed or the timer has run. Without JavaScript the page reads "open" and keeps
+   the early bird link. scripts/build-swarm-site.mjs checks both instants and both links, in a fresh tab and across END. */
+(function(){var OPEN=Date.UTC(2026,10,23,5),END=Date.UTC(2026,11,4,5),d=document,h=d.documentElement,E='a[href="https://whop.com/swarmai/earlybirdvip/"]',M='https://whop.com/swarmai/swarm-monthly/',k;function f(){var t=Date.now(),n=t<OPEN?OPEN:END;h.dataset.eb=t<OPEN?'waitlist':t<END?'open':'ended';clearTimeout(k);if(t>=END)d.querySelectorAll(E).forEach(function(a){a.href=M;});else if(n-t<2147483647)k=setTimeout(f,n-t+20);}f();d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest(E);if(a&&Date.now()>=END){a.href=M;f();}},true);d.addEventListener('DOMContentLoaded',f);d.addEventListener('visibilitychange',f);addEventListener('pageshow',f);})();
 </script>
 <meta name="description" content="Swarm is an AI crypto trading community on Discord by Jesus Martinez of JM Crypto: live trade alerts, custom AI tools, his watch list, weekly live calls. Join on Whop.">
 <meta name="robots" content="max-image-preview:large">
@@ -422,7 +424,7 @@ window.SWARM={reduce:r,freeze:t,fontsReady:ready};})();
 <!-- 8. THE BLACK FRIDAY SALE (December 2, 2026): Swarm sells on Whop. Jesus asked for "the slash 99 a month to 49 a
      month": until launch day ("december 4th is launch day", "Sale ends at launch") new members join the early bird plan
      (Whop route earlybirdvip, $49.99 every 30 days, renewal price $49.99) and keep $49.99/mo as long as they stay
-     subscribed; from Thu Dec 4, 12:00 AM ET new members join Swarm Monthly (Whop route swarm-monthly, $99 every 30 days),
+     subscribed; from Fri Dec 4, 12:00 AM ET new members join Swarm Monthly (Whop route swarm-monthly, $99 every 30 days),
      "just an offer that stands AFTER the early bird deal ends" (November 21). The card follows the clock in the
      head script: OPEN (the sale) shows a muted, struck $99 before the gold $49.99, ENDED shows $99 in gold with nothing
      struck, and the head script sends the buttons to Swarm Monthly. WAITLIST (before Nov 23) is past and kept as it was.

@@ -72,3 +72,18 @@ test("the script holds one instant and nothing else that sets a time", () => {
   assert.ok(js.includes("Date.UTC(2026,11,4,5)"));
   assert.ok(!/new Date\(|Date\.parse/.test(js));
 });
+
+test("the hub and the pitch switch at the same instant and link the same Whop plans", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const build = await readFile(new URL("../scripts/build-swarm-site.mjs", import.meta.url), "utf8");
+  const pick = (re) => {
+    const m = build.match(re);
+    assert.ok(m, `not found in build-swarm-site.mjs: ${re}`);
+    return m[1];
+  };
+  assert.equal(pick(/^const EARLY_BIRD_URL = "([^"]+)";$/m), EARLY_BIRD_URL);
+  assert.equal(pick(/^const SWARM_MONTHLY_URL = "([^"]+)";$/m), MONTHLY_URL);
+  assert.equal(pick(/^const EARLY_BIRD = \{[^}]*END: "([^"]+)"/m), SALE_END_ISO);
+  const page = await readFile(new URL("../design-lab/landing/a-core-glow/index.html", import.meta.url), "utf8");
+  assert.ok(page.includes("END=Date.UTC(2026,11,4,5)"), "the pitch head script ends the sale at Date.UTC(2026,11,4,5)");
+});

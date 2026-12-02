@@ -94,7 +94,9 @@ export function coinAmount(x: number | null | undefined): string {
 /** A change, from a fraction: 0.0214 -> "+2.14%", -0.0187 -> "-1.87%", 0 -> "0.00%". */
 export function signedPct(x: number | null | undefined, decimals = 2): string {
   if (!ok(x)) return NA;
-  const body = (Math.abs(x) * 100).toFixed(decimals);
+  const pct = Math.abs(x) * 100;
+  // 1,000% and up (a new subnet far above its EMA) drops the decimals and groups thousands, so the cell keeps its width.
+  const body = pct >= 1000 ? Math.round(pct).toLocaleString("en-US") : pct.toFixed(decimals);
   if (Number(body) === 0) return `${(0).toFixed(decimals)}%`;
   return `${x < 0 ? "-" : "+"}${body}%`;
 }

@@ -1,7 +1,8 @@
 # Swarm data hub: notes
 
 The free data hub that replaces the pitch as joinswarm.ai's home page. Built Dec 2, 2026 on the `hub-dashboard`
-worktree (two builders, a three-lens review, then a fix pass). Not committed yet.
+worktree (two builders, a three-lens review, then a fix pass), committed as db9fe68 and merged with the Black Friday
+pitch update in 20e2491.
 
 ## What Jesus asked for
 
@@ -26,7 +27,7 @@ source and update time, a sale button at the bottom). Its look, words, logo and 
 | URL | What |
 |---|---|
 | joinswarm.ai/ | the hub (ISR page `/swarm/hub`, host rewrite in `next.config.ts`) |
-| joinswarm.ai/join | the pitch page, unchanged content (`public/swarm-site/index.html`; canonical and og:url now say /join) |
+| joinswarm.ai/join | the pitch page with the Black Friday copy (`public/swarm-site/index.html`; canonical and og:url say /join) |
 | joinswarm.ai/terms, /privacy, /refunds | unchanged |
 | joinswarm.ai/swarm, /swarm/hub, /index.html | 308 to / ; /swarm-site/index.html 308 to /join |
 | martinezaccess.com/swarm, /swarm/hub | 307 to joinswarm.ai (the site itself is unchanged) |
@@ -112,21 +113,22 @@ line 22 (og:url, head only), `design-lab/landing/swarm-site/structured-data.json
 `public/swarm-site/index.html` and `lib/swarm-pages.json`, `README.md`, `package.json` and `package-lock.json` (two
 exact server-only packages: `@polkadot-api/substrate-bindings@0.21.2`, `@polkadot-api/metadata-builders@0.15.2`, MIT).
 
-After merging with the pitch page's own changes, rerun `node scripts/build-swarm-site.mjs` so the two generated files
-regenerate, and `npm install` if package files conflicted.
+The merge with the pitch page's own changes (20e2491) conflicted only in the generated `lib/swarm-pages.json`; the
+generated files were rebuilt with `node scripts/build-swarm-site.mjs`.
 
 ## How to run the checks
 
 ```sh
-cd /home/user/NewWebsite-hub
 node scripts/build-swarm-site.mjs && npm run lint && npm test && npm run build
-nohup npx next start -p 3476 > next3476.log 2>&1 &     # stop: fuser 3476/tcp, then kill that PID
+nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, then kill that PID
 ```
 
 - Unit tests (`npm test`): formatters, freshness bands, sale switch and clock script, Pixel and analytics match the
   pitch, routing table, Hyperliquid and alternative.me parsers on real fixtures, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, pure modules stay pure).
 - `HUB_FAIL=pulse,whales,fng,bittensor npx next start` (ignored on Vercel) renders the Unavailable states.
+- Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
+  https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps
   www.joinswarm.ai to 127.0.0.1:3476 and blocks t.whop.tw. Never open the live joinswarm.ai or whop.com from a test.
 - Data checks: `scratchpad/hub/b1/compare.mjs` (pulse, whales, fear and greed against a direct read) and
@@ -136,11 +138,14 @@ nohup npx next start -p 3476 > next3476.log 2>&1 &     # stop: fuser 3476/tcp, t
   `s-maxage=60`; `curl -s -H "RSC: 1" https://www.joinswarm.ai/` answers `text/x-component`; the hourly leaderboard
   download (about 140 MB of memory) fits the function.
 
-## Before and at launch (Dec 4, 12:00 AM ET)
+## Before and at launch (Friday, Dec 4, 12:00 AM ET)
 
-- Make Swarm Monthly visible on Whop before 2026-12-04T05:00:00Z (the regular button links to it).
-- Close or hide the early bird plan on Whop at that instant; its link stays valid otherwise.
-- Pages rendered after the instant drop the sale row by themselves; nothing needs deploying.
+The Whop steps are in `a-core-glow/NOTES.md` ("What Jesus must do", item 2) and `LAUNCH-CHECKLIST.md` item 1: admit
+all waitlist entries and check for failed cards, make Swarm Monthly visible, archive the $49.99 plan (not hide it, and
+not edit its price), check its direct link logged out, and add Swarm Monthly to affiliates.
+
+Pages rendered after the instant drop the sale row by themselves; nothing needs deploying. At about 12:01 AM ET, load
+the hub twice a minute apart so the cached copy regenerates for readers without JavaScript.
 
 ## Phase 2 (not in v1)
 

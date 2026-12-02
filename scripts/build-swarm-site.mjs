@@ -1,5 +1,5 @@
 // Builds the static joinswarm.ai page in public/swarm-site/ from the design lab copy in
-// design-lab/landing/a-core-glow/. next.config.ts serves it at / on joinswarm.ai.
+// design-lab/landing/a-core-glow/. next.config.ts serves it at /join on joinswarm.ai (the data hub is at /).
 // Usage: node scripts/build-swarm-site.mjs [--refetch]
 // Fonts and Three.js are fetched once into public/swarm-site/{fonts,vendor} and kept between runs
 // (pass --refetch to download them again), so the page loads nothing from third parties until a
@@ -280,7 +280,7 @@ for (const entry of readdirSync(out, { recursive: true })) {
 // sale product page", one plan at $49.99 every 30 days (renewal price $49.99), open from Mon Nov 23, 12:00 AM ET. On
 // December 2 he made it a Black Friday sale, "the slash 99 a month to 49 a month": $49.99/mo until launch day ("december
 // 4th is launch day", "Sale ends at launch"), and members who join by then keep $49.99/mo as long as they stay
-// subscribed. From Thu Dec 4, 12:00 AM ET, new members join Swarm Monthly (https://whop.com/swarmai/swarm-monthly/, $99
+// subscribed. From Fri Dec 4, 12:00 AM ET, new members join Swarm Monthly (https://whop.com/swarmai/swarm-monthly/, $99
 // every 30 days or $850 every 365 days), "just an offer that stands AFTER the early bird deal ends" (November 21).
 // So $49.99, $99 and $850 are the only amounts any built page, script or stylesheet may show, each matched whole: any
 // other "$" amount fails (a near miss such as $99.99, $99.00, $99.98 (Whop's struck-through display price), $9.99, $199,
@@ -351,7 +351,7 @@ for (const name of noPriceFiles) {
   if (existsSync(`${out}img/swarm-og-black-friday-1200x630.png`)) problems.push("img/swarm-og-black-friday-1200x630.png is still published");
 }
 // The sale clock: index.html's first script sets html[data-eb] before any stylesheet, from exactly two instants, OPEN
-// (Mon Nov 23, 12:00 AM ET) and END (launch day, Thu Dec 4, 12:00 AM ET, so all of Wed Dec 3 is still the sale). A typo
+// (Mon Nov 23, 12:00 AM ET) and END (launch day, Fri Dec 4, 12:00 AM ET, so all of Thu Dec 3 is still the sale). A typo
 // in either would flip every label on the wrong day, so they are checked here as instants, not as text, and the script
 // is run on the page's own links at both edges.
 const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", END: "2026-12-04T05:00:00.000Z" };
@@ -379,9 +379,14 @@ const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", END: "2026-12-04T05:00:00
       problems.push(`index.html: the sale clock must send the ENDED links to exactly ${SWARM_MONTHLY_URL}`);
     }
     const staticHrefs = [...home.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map(([, href]) => href);
-    const runClock = (iso) => {
+    // Loads the page in node:vm with its clock at `iso`; the clock can then be moved and the page's events fired. As in
+    // the browser, the head script finds no links until the page is parsed (DOMContentLoaded).
+    const loadClock = (iso) => {
+      const c = { now: Date.parse(iso), timers: new Map(), parsed: false };
       const links = staticHrefs.map((href) => ({ href }));
-      const listeners = { DOMContentLoaded: [], click: [] };
+      const listeners = { DOMContentLoaded: [], click: [], visibilitychange: [], pageshow: [] };
+      const on = (type, fn) => Object.hasOwn(listeners, type) && listeners[type].push(fn);
+      let timerId = 0;
       // the document's querySelectorAll() and a link's closest() take only a[href="..."] selectors here
       const matches = (selector, a) => {
         const m = selector.match(/^a\[href="([^"]+)"\]$/);
@@ -390,20 +395,45 @@ const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", END: "2026-12-04T05:00:00
       };
       const document = {
         documentElement: { dataset: {} },
-        addEventListener: (type, fn) => Object.hasOwn(listeners, type) && listeners[type].push(fn),
-        querySelectorAll: (selector) => links.filter((a) => matches(selector, a)),
+        addEventListener: on,
+        querySelectorAll: (selector) => (c.parsed ? links : []).filter((a) => matches(selector, a)),
       };
-      runInNewContext(first[1], { document, Date: { UTC: Date.UTC, now: () => Date.parse(iso) } });
-      // a tap on each link while the page is still loading, then the parsed page
-      const tapped = staticHrefs.map((href) => {
+      runInNewContext(first[1], {
+        document,
+        window: { addEventListener: on },
+        addEventListener: on,
+        setTimeout: (fn, ms) => (c.timers.set(++timerId, { fn, at: c.now + Math.max(0, Number(ms) || 0) }), timerId),
+        clearTimeout: (id) => c.timers.delete(id),
+        Date: { UTC: Date.UTC, now: () => c.now },
+      });
+      c.state = () => document.documentElement.dataset.eb;
+      c.hrefs = () => links.map((a) => a.href);
+      // a tap on each link, each on a fresh copy of the static link (as when the page is still loading)
+      c.tap = () => staticHrefs.map((href) => {
         const a = { href, closest: (selector) => (matches(selector, a) ? a : null) };
         listeners.click.forEach((fn) => fn({ target: a }));
         return a.href;
       });
-      listeners.DOMContentLoaded.forEach((fn) => fn());
-      return { state: document.documentElement.dataset.eb, hrefs: links.map((a) => a.href), tapped };
+      c.fire = (type) => {
+        if (type === "DOMContentLoaded") c.parsed = true;
+        listeners[type].forEach((fn) => fn({ type, persisted: type === "pageshow" }));
+      };
+      // runs the timers due up to `until`, each at its own time, then leaves the clock at `until`
+      c.wait = (until) => {
+        for (let i = 0; ; i++) {
+          if (i > 100) throw new Error("its timers keep rescheduling themselves");
+          const [id, due] = [...c.timers].filter(([, x]) => x.at <= until).sort((x, y) => x[1].at - y[1].at)[0] || [];
+          if (!due) break;
+          c.timers.delete(id);
+          c.now = due.at;
+          due.fn();
+        }
+        c.now = until;
+      };
+      return c;
     };
     const endedHrefs = staticHrefs.map((href) => (href === EARLY_BIRD_URL ? SWARM_MONTHLY_URL : href));
+    const wrongLinks = (list, hrefs) => [...new Set(list.map((href, i) => href !== hrefs[i] && `a link to ${staticHrefs[i]} reads ${href}, expected ${hrefs[i]}`).filter(Boolean))].join("; ");
     const end = Date.parse(EARLY_BIRD.END);
     for (const [ms, state, hrefs] of [
       [Date.parse(EARLY_BIRD.OPEN), "open", staticHrefs],
@@ -413,15 +443,57 @@ const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", END: "2026-12-04T05:00:00
     ]) {
       const iso = new Date(ms).toISOString();
       try {
-        const got = runClock(iso);
-        if (got.state !== state) problems.push(`index.html: at ${iso} the sale clock says "${got.state}", expected "${state}"`);
-        for (const [when, list] of [["once the page is parsed", got.hrefs], ["when tapped while the page loads", got.tapped]]) {
-          const wrong = list.map((href, i) => href !== hrefs[i] && `a link to ${staticHrefs[i]} reads ${href}, expected ${hrefs[i]}`).filter(Boolean);
-          if (wrong.length) problems.push(`index.html: at ${iso} the sale clock's links are wrong ${when}: ${[...new Set(wrong)].join("; ")}`);
+        const c = loadClock(iso);
+        // a tap on each link while the page is still loading, then the parsed page
+        const tapped = c.tap();
+        c.fire("DOMContentLoaded");
+        if (c.state() !== state) problems.push(`index.html: at ${iso} the sale clock says "${c.state()}", expected "${state}"`);
+        for (const [when, list] of [["once the page is parsed", c.hrefs()], ["when tapped while the page loads", tapped]]) {
+          const wrong = wrongLinks(list, hrefs);
+          if (wrong) problems.push(`index.html: at ${iso} the sale clock's links are wrong ${when}: ${wrong}`);
         }
       } catch (error) {
         problems.push(`index.html: the sale clock fails at ${iso} (${error.message})`);
       }
+    }
+    // A tab opened in the sale and still open at END (review, December 2: an open tab kept the sale and sent its buttons
+    // to the early bird, which Jesus archives at that minute, until it was reloaded). Loaded at END minus 10 seconds and
+    // parsed, it must stay "open" with its links as they are until END, then turn "ended" with every early bird link on
+    // Swarm Monthly: by its own timer; when the tab is shown again or restored from the back-forward cache (where timers
+    // are paused, so none runs); and a link tapped at END goes to Swarm Monthly before any of those has run.
+    const before = new Date(end - 10000).toISOString();
+    const opened = () => {
+      const c = loadClock(before);
+      c.fire("DOMContentLoaded");
+      return c;
+    };
+    const flipped = (c, how) => {
+      if (c.state() !== "ended") problems.push(`index.html: a tab opened at ${before} still says "${c.state()}" after END ${how}, expected "ended"`);
+      const wrong = wrongLinks(c.hrefs(), endedHrefs);
+      if (wrong) problems.push(`index.html: a tab opened at ${before} keeps the wrong links after END ${how}: ${wrong}`);
+    };
+    try {
+      let c = opened();
+      c.wait(end - 1);
+      if (c.state() !== "open" || wrongLinks(c.hrefs(), staticHrefs)) {
+        problems.push(`index.html: a tab opened at ${before} changes before END (at ${new Date(end - 1).toISOString()} it says "${c.state()}": ${wrongLinks(c.hrefs(), staticHrefs) || "links as they are"})`);
+      }
+      c.wait(end + 60000);
+      flipped(c, "by its timer");
+      for (const [how, type] of [["when the tab is shown again", "visibilitychange"], ["when it is restored from the back-forward cache", "pageshow"]]) {
+        c = opened();
+        c.timers.clear();
+        c.now = end + 60000;
+        c.fire(type);
+        flipped(c, how);
+      }
+      c = opened();
+      c.timers.clear();
+      c.now = end;
+      const wrong = wrongLinks(c.tap(), endedHrefs);
+      if (wrong) problems.push(`index.html: in a tab opened at ${before}, a link tapped at END goes to the wrong place: ${wrong}`);
+    } catch (error) {
+      problems.push(`index.html: the sale clock fails in a tab opened at ${before} and still open at END (${error.message})`);
     }
   }
   for (const [, v] of home.matchAll(/\bdata-eb-show="([^"]*)"/g)) {
@@ -487,7 +559,7 @@ console.log(`Built ${out}`);
 if (blockers.length) {
   console.log(`\nOpen items, hidden on the live site until resolved (${blockers.length}):\n  ${blockers.join("\n  ")}`);
 }
-// Launch day (Thu Dec 4, 12:00 AM ET): the page reads ENDED by itself ($99/mo, "Join Swarm") and its head script sends
+// Launch day (Fri Dec 4, 12:00 AM ET): the page reads ENDED by itself ($99/mo, "Join Swarm") and its head script sends
 // every button to Swarm Monthly, so nothing has to ship that day. The warning is a reminder for the next edit: readers
 // without JavaScript still get the sale and the early bird link, and Whop must sell Swarm Monthly and no longer the $49.99
 // plan. Loud, never a failure: a fix must still ship.
