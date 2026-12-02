@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// joinswarm.ai (with or without www) serves the static Swarm page in public/swarm-site
-// (built by scripts/build-swarm-site.mjs). martinezaccess.com keeps every existing route.
+// joinswarm.ai (with or without www) serves the Swarm data hub at / (app/(swarm)/swarm/hub) and the static Swarm pitch
+// page in public/swarm-site (built by scripts/build-swarm-site.mjs) at /join. martinezaccess.com keeps every existing route.
 const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" }];
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
@@ -18,10 +18,13 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       { source: "/swarm-site/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
-      // On joinswarm.ai the page lives at / and the legal pages at /terms, /privacy and /refunds.
+      // The hub's internal path never renders on martinezaccess.com either.
+      { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // On joinswarm.ai the hub lives at /, the pitch at /join and the legal pages at /terms, /privacy and /refunds.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/index.html", has: SWARM_HOST, destination: "/", permanent: true },
-      { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/", permanent: true },
+      { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/join", permanent: true },
+      { source: "/swarm/hub", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/swarm-site/:page(terms|privacy|refunds).html", has: SWARM_HOST, destination: "/:page", permanent: true },
     ];
   },
@@ -29,7 +32,8 @@ const nextConfig: NextConfig = {
     return {
       // beforeFiles so these override the martinezaccess.com files at the same paths.
       beforeFiles: [
-        { source: "/", has: SWARM_HOST, destination: "/swarm-site/index.html" },
+        { source: "/", has: SWARM_HOST, destination: "/swarm/hub" },
+        { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
         { source: "/sitemap.xml", has: SWARM_HOST, destination: "/swarm/sitemap.xml" },
@@ -41,14 +45,14 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|terms$|privacy$|refunds$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|terms$|privacy$|refunds$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },
       ],
       afterFiles: [
         { source: "/tier-list", destination: "/tier-list-assets/index.html" },
-        // Preview deployments show the Swarm page at /swarm (the two production hosts redirect it).
+        // Preview deployments show the Swarm pitch at /swarm and the hub at /swarm/hub (the two production hosts redirect both).
         { source: "/swarm", destination: "/swarm-site/index.html" },
       ],
       fallback: [],

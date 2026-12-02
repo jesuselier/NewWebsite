@@ -20,7 +20,7 @@ const FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap";
 // Google serves woff2 only to browsers it recognises.
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
-const PAGES = { "index.html": "/", "terms.html": "/terms", "privacy.html": "/privacy", "refunds.html": "/refunds" };
+const PAGES = { "index.html": "/join", "terms.html": "/terms", "privacy.html": "/privacy", "refunds.html": "/refunds" };
 // Served with a 404 status by app/(swarm)/swarm/page-not-found/route.ts for unknown joinswarm.ai paths:
 // built like the legal pages, but with no canonical and never in the sitemap.
 const NOT_FOUND = "404.html";

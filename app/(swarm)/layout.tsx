@@ -1,0 +1,51 @@
+import type { Metadata, Viewport } from "next";
+import { preload } from "react-dom";
+import { SWARM_ORIGIN } from "@/lib/swarm";
+import { ANALYTICS_QUEUE_JS, ANALYTICS_SRC, WHOP_PIXEL_JS } from "@/lib/hub/pixel";
+import { clockScript, saleState } from "@/lib/hub/sale";
+import "../../public/brand/swarm/swarm-tokens.css";
+import "./swarm.css";
+
+// Root layout for Swarm's Next.js pages (today the data hub, served at joinswarm.ai/). The pitch, legal and 404 pages
+// stay static files in public/swarm-site and never use this layout; the main site keeps app/(site)/layout.tsx.
+// Separate root layouts share no CSS, scripts or metadata, so nothing here reaches the main site or back.
+
+export const viewport: Viewport = { themeColor: "#0B0B0D", colorScheme: "dark", viewportFit: "cover" };
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SWARM_ORIGIN),
+  icons: {
+    icon: [{ url: "/brand/swarm/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    apple: [{ url: "/brand/swarm/icons/apple-touch-icon-180.png", sizes: "180x180" }],
+  },
+  openGraph: { siteName: "Swarm", locale: "en_US", type: "website" },
+  twitter: { card: "summary_large_image", creator: "@JesusMartinez" },
+};
+
+// Fonts the first view waits for, preloaded like the pitch page (same self-hosted files, same browser cache).
+const FONTS = ["unbounded-latin.woff2", "hanken-grotesk-latin.woff2", "jetbrains-mono-latin.woff2"];
+
+/** The sale state when this HTML was rendered, for readers without JavaScript (the head script corrects everyone else). */
+function renderedSaleState() {
+  return saleState(Date.now());
+}
+
+export default function SwarmLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  for (const name of FONTS) preload(`/swarm-site/fonts/${name}`, { as: "font", type: "font/woff2", crossOrigin: "" });
+  return (
+    // The head script adds data-bf and data-js to <html> before React hydrates; React never renders them.
+    <html lang="en" data-bf-ssr={renderedSaleState()} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: clockScript() }} />
+        {/* The Whop Pixel, exactly as on the pitch page, once, inside <head> (tests/hub-pixel.test.mjs). */}
+        <script dangerouslySetInnerHTML={{ __html: WHOP_PIXEL_JS }} />
+      </head>
+      <body className="swarm">
+        {children}
+        {/* Vercel Analytics the way the pitch page loads it: the queue (no hash or query in page views), then the loader. */}
+        <script dangerouslySetInnerHTML={{ __html: ANALYTICS_QUEUE_JS }} />
+        <script defer src={ANALYTICS_SRC} />
+      </body>
+    </html>
+  );
+}

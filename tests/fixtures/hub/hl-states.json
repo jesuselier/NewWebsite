@@ -1,0 +1,148 @@
+[
+ {
+  "address": "0x77375a8c9d13bf79afb2a87f1b0ac1dfd5f5bf66",
+  "state": {
+   "marginSummary": {
+    "accountValue": "996572.818962",
+    "totalNtlPos": "11052082.5287100002",
+    "totalRawUsd": "-3509211.7214680002",
+    "totalMarginUsed": "1105208.252871"
+   },
+   "assetPositions": [
+    {
+     "type": "oneWay",
+     "position": {
+      "coin": "AAVE",
+      "szi": "-33434.62",
+      "leverage": {
+       "type": "cross",
+       "value": 10
+      },
+      "entryPx": "97.9189",
+      "positionValue": "3273148.9941400001",
+      "unrealizedPnl": "732.4529",
+      "returnOnEquity": "0.0022372615",
+      "liquidationPx": "765.1721220516",
+      "marginUsed": "327314.899414",
+      "maxLeverage": 10
+     }
+    },
+    {
+     "type": "oneWay",
+     "position": {
+      "coin": "HYPE",
+      "szi": "115211.03",
+      "leverage": {
+       "type": "cross",
+       "value": 10
+      },
+      "entryPx": "65.8437",
+      "positionValue": "7778933.5345700001",
+      "unrealizedPnl": "193008.03175",
+      "returnOnEquity": "0.2544291157",
+      "liquidationPx": null,
+      "marginUsed": "777893.353457",
+      "maxLeverage": 10
+     }
+    }
+   ],
+   "time": 1796223178109
+  }
+ },
+ {
+  "address": "0xebe126adabe1a8f08d3ce53b45e7cc994ca14070",
+  "state": {
+   "marginSummary": {
+    "accountValue": "7244285.240119",
+    "totalNtlPos": "8259639.0360000003",
+    "totalRawUsd": "15503924.2761189993",
+    "totalMarginUsed": "7244285.240119"
+   },
+   "assetPositions": [
+    {
+     "type": "oneWay",
+     "position": {
+      "coin": "BTC",
+      "szi": "-137.978",
+      "leverage": {
+       "type": "isolated",
+       "value": 20,
+       "rawUsd": "15503924.2761189993"
+      },
+      "entryPx": "85057.0",
+      "positionValue": "8259639.0360000003",
+      "unrealizedPnl": "3476363.91316",
+      "returnOnEquity": "5.9242723919",
+      "liquidationPx": "110977.9660784641",
+      "marginUsed": "7244285.240119",
+      "maxLeverage": 40
+     }
+    }
+   ],
+   "time": 1796223178854
+  }
+ },
+ {
+  "address": "0x484bc1608211d0604bf70bae72792a56884562f8",
+  "state": {
+   "marginSummary": {
+    "accountValue": "193556.495639",
+    "totalNtlPos": "857933.1819",
+    "totalRawUsd": "1048879.739939",
+    "totalMarginUsed": "171586.63638"
+   },
+   "assetPositions": [
+    {
+     "type": "oneWay",
+     "position": {
+      "coin": "BTC",
+      "szi": "-14.31005",
+      "leverage": {
+       "type": "cross",
+       "value": 5
+      },
+      "entryPx": "76875.0",
+      "positionValue": "856628.2131000001",
+      "unrealizedPnl": "243456.949689",
+      "returnOnEquity": "1.1065368297",
+      "liquidationPx": "113980.5595782399",
+      "marginUsed": "171325.64262",
+      "maxLeverage": 40
+     }
+    },
+    {
+     "type": "oneWay",
+     "position": {
+      "coin": "FET",
+      "szi": "10558.0",
+      "leverage": {
+       "type": "cross",
+       "value": 5
+      },
+      "entryPx": "0.188442",
+      "positionValue": "1304.9688",
+      "unrealizedPnl": "-684.61232",
+      "returnOnEquity": "-1.7204936082",
+      "liquidationPx": null,
+      "marginUsed": "260.99376",
+      "maxLeverage": 5
+     }
+    }
+   ],
+   "time": 1796223178109
+  }
+ },
+ {
+  "address": "0x03b9a189e2480d1e4c3007080b29f362282130fa",
+  "state": {
+   "marginSummary": {
+    "accountValue": "272512.003769",
+    "totalNtlPos": "0.0",
+    "totalRawUsd": "272512.003769",
+    "totalMarginUsed": "0.0"
+   },
+   "assetPositions": [],
+   "time": 1796223177903
+  }
+ }
+]

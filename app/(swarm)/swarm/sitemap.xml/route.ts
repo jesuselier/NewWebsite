@@ -1,13 +1,17 @@
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import pages from "@/lib/swarm-pages.json";
 
-// Served as joinswarm.ai/sitemap.xml through a host rewrite in next.config.ts. The dates come from
-// lib/swarm-pages.json, which scripts/build-swarm-site.mjs updates only when a page really changes.
+// Served as joinswarm.ai/sitemap.xml through a host rewrite in next.config.ts. The home page is the data hub, which is
+// live data, so it has no honest lastmod and gets none. The static pages (the pitch at /join and the legal pages) and
+// their dates come from lib/swarm-pages.json, which scripts/build-swarm-site.mjs updates only when a page really changes.
 export const dynamic = "force-static";
 
+type Entry = { path: string; lastmod?: string };
+
 export function GET() {
-  const urls = pages
-    .map((p) => `<url>\n<loc>${SWARM_ORIGIN}${p.path}</loc>\n<lastmod>${p.lastmod}</lastmod>\n</url>`)
+  const entries: Entry[] = [{ path: "/" }, ...pages.filter((p) => p.path !== "/")];
+  const urls = entries
+    .map((p) => `<url>\n<loc>${SWARM_ORIGIN}${p.path}</loc>\n${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>\n` : ""}</url>`)
     .join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
