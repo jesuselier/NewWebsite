@@ -1,8 +1,11 @@
 /* The Swarm data hub. Inside the Swarm kit only (docs/swarm-brand.md): ink ground, 1px #232328 rules, radius 28 panels,
    18 buttons, 10 chips, no shadows, no gradients. Gold only on the logo's core cell, ONE gold button per view (the
-   sidebar or top-bar Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number (the sale
-   price). No green or red: direction is a sign and a drawn triangle, long and short are words. Breakpoints: 1280, 1024,
-   640. Every number is JetBrains Mono with tabular figures. */
+   sidebar or top-bar Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number per view (the
+   TAO price "Now" in the Bittensor view, the sale price in the CTA's); gold is never a chart mark, fill, line or key.
+   Chart marks use the validated teal / brick coral pair for long / short and up / down (viz-tokens.css, PALETTE.md);
+   text never wears a data colour: direction in text is a sign and a drawn triangle, long and short are words.
+   Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
+   Every number is JetBrains Mono with tabular figures. */
 
 .hub { --pad: 56px; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
 @media (min-width: 1024px) { .hub { grid-template-columns: 216px minmax(0, 1fr); } }
@@ -10,7 +13,7 @@
 @media (max-width: 1023px) { .hub { --pad: 32px; } }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
-.num, .lab, .tk-list, .t-val, .t-stats dd, .wp td, .ls-labs, .fg-hist dd, .meter-ticks, .cta-price, .p-meta, .chip {
+.num, .lab, .wp td, .cta-price, .p-meta, .chip, .legend, .tv table, .stat .v {
   font-family: var(--swarm-font-mono); font-variant-numeric: tabular-nums;
 }
 .num.na, .na { color: var(--swarm-text-muted); }
@@ -88,28 +91,6 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .main { min-width: 0; max-width: calc(1560px + 2 * var(--pad)); padding: 0 var(--pad) 48px; }
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
 
-/* the price strip: never moves by itself; scrolls sideways by touch on narrow screens */
-.ticker { display: flex; align-items: center; gap: 16px; height: 44px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); border-bottom: 1px solid var(--swarm-line); }
-.tk-scroll { flex: 1; min-width: 0; height: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-.tk-scroll::-webkit-scrollbar { display: none; }
-.tk-list { display: flex; align-items: center; height: 100%; white-space: nowrap; }
-.tk-it { display: flex; align-items: baseline; gap: 7px; padding: 0 12px; scroll-snap-align: start; }
-.tk-it:first-child { padding-left: 0; }
-.tk-it + .tk-it { border-left: 1px solid var(--swarm-line); }
-.tk-sym { font: 500 12px/1 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
-.tk-px { font-size: 14px; color: var(--swarm-text); }
-.tk-chg { font-size: 13px; }
-.tk-meta { flex: none; display: flex; gap: 12px; font-size: 12px; color: var(--swarm-text-muted); white-space: nowrap; }
-.tk-msg { color: var(--swarm-text); }
-.ticker[data-state="stale"] .tk-px, .ticker[data-state="stale"] .tk-chg { color: var(--swarm-text-muted); }
-.ticker[data-state="expired"] .tk-scroll, .ticker[data-state="unavailable"] .tk-scroll { visibility: hidden; }
-/* the strip fits on one line from 1024px: the source and age (also on the perps panel just below) show from 1440px,
-   the 24h change (also on each coin's tile) from 1280px; below 1024px the strip scrolls sideways */
-@media (max-width: 1439px) { .tk-age { display: none; } }
-@media (min-width: 1024px) and (max-width: 1279px) { .tk-it .tk-chg { display: none; } }
-.ticker { position: relative; }
-.ticker[data-state="expired"] .tk-meta, .ticker[data-state="unavailable"] .tk-meta { position: absolute; left: var(--pad); }
-
 .intro { margin-top: 28px; }
 .intro h1 { font: 600 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; }
 .intro p { max-width: 62ch; margin-top: 10px; font: 400 16px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
@@ -121,7 +102,10 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .sec-line { grid-column: 2; margin-top: 6px; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .grid > * { grid-column: span 12; }
-@media (min-width: 1280px) { .grid > .c-perps { grid-column: span 9; } .grid > .c-fng { grid-column: span 3; } }
+/* Pairs go half width by the CONTENT column's width, not the viewport's (1,080 px at a 1440 viewport, 920 at 1280, so
+   pairs stack below about 1,350 px). */
+.main { container: hubmain / inline-size; }
+@container hubmain (min-width: 1000px) { .grid > .half { grid-column: span 6; } }
 
 /* "How these numbers are measured": works on touch, without JavaScript and for screen readers */
 .defs { margin-top: 12px; }
@@ -141,7 +125,9 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .p-title { font: 500 12px/1.3 var(--swarm-font-mono); letter-spacing: .32em; text-transform: uppercase; color: var(--swarm-text); }
 .p-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px; font-size: 12px; line-height: 1.3; color: var(--swarm-text-muted); }
 .p-meta > span { white-space: pre; }
-@media (min-width: 1280px) { .c-fng .p-meta { font-size: 11px; } }
+/* On phones the meta line wraps by its parts. The age is "22:52 UTC" in the server HTML and "2 min ago" after
+   hydration: reserving the longest relative wording ("under 1 min ago") keeps the line count, so nothing shifts. */
+@container hubmain (max-width: 599px) { .p-meta > .p-age { display: inline-block; min-width: 15ch; } }
 /* 30px tall so a panel's header keeps its height when the button appears; the hit area is 44px (::after) */
 .refresh {
   position: relative; height: 30px; margin-left: 12px; padding: 0 12px; border: 1px solid var(--swarm-line); border-radius: 18px; background: var(--swarm-ground);
@@ -156,76 +142,169 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .panel[data-state="expired"] .p-body, .panel[data-state="unavailable"] .p-body { visibility: hidden; }
 @media (max-width: 1023px) { .p-head { padding: 8px 16px 8px 20px; } }
 
+/* ---------- charts (BUILD-SPEC section 5): one class vocabulary for every chart panel ----------
+   Panel: PanelShell .panel.c-chart.full|.half > .p-body (a container) > .c-body: .c-q question, .c-a answer, .c-bar
+   (legend + .ctrls), .c-plot (the figure: .c-svg, .tip, an aria-live line), details.tv (table view), .c-foot.
+   SVG vocabulary (lib/hub/viz/model.ts SvgNode `c`): chrome .viz-grid .viz-axis .viz-ref .viz-cross .viz-price
+   .viz-line + .s-*, text .t-tick .t-lab .t-cap .t-coin .t-name .t-empty (+ .halo), marks .m-* (fills), .w-* (10%
+   washes), .tag (axis tag). Data marks carry .m (from `k`): hover dims the rest to --viz-dim, stale dims all to
+   --viz-stale. Colours only through the --viz-* tokens (viz-tokens.css); gold is never a chart colour. */
+.p-body { container-type: inline-size; }
+.c-body { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 20px 20px 18px; }
+.c-q { font: 600 17px/1.35 var(--swarm-font-body); color: var(--swarm-text); text-wrap: balance; }
+.c-a { margin-top: 4px; font: 400 14px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.c-a .num, .c-a b { color: var(--swarm-text); font-size: 13px; font-weight: 500; }
+.c-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; }
+.ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.c-foot { margin-top: 14px; font: 400 12px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.c-foot .num { font-size: 12px; }
+.c-slot { margin-top: 14px; }
+@media (max-width: 640px) { .c-body { padding: 16px 16px 14px; } .c-q { font-size: 16px; } }
+
+/* stat row above a chart (TAO price): the ONE gold number of the Bittensor view is .stat .v.big.gold, text outside the
+   plot, mono 500 by the brand; a stale panel's gold number turns muted (a stale number is never the highlighted one) */
+.stats { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; margin-top: 16px; }
+.stat .k { display: block; font: 500 11px/1.2 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--swarm-text-muted); }
+.stat .v { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.2; color: var(--swarm-text); }
+.stat .v.big { font-size: 36px; letter-spacing: -.01em; }
+.stat .v.gold { color: var(--swarm-gold); }
+.stat .d { display: block; margin-top: 6px; font: 500 13px/1.2 var(--swarm-font-mono); color: var(--swarm-text); }
+.panel[data-state="stale"] .stat .v.gold { color: var(--swarm-text-muted); }
+@media (max-width: 640px) { .stat .v.big { font-size: 30px; } .stats { gap: 10px 20px; } }
+
+/* segmented control (coin switch, TAO range): a radiogroup of buttons; the selected one is the cream chip */
+.seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-ground); }
+.seg button { position: relative; min-width: 48px; height: 30px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--swarm-text-muted); font: 500 12px/1 var(--swarm-font-mono); letter-spacing: .08em; cursor: pointer; }
+.seg button::after { content: ""; position: absolute; inset: -7px -2px; }
+.seg button:hover { color: var(--swarm-text); }
+.seg button[aria-checked="true"] { background: var(--swarm-text); color: var(--swarm-ground); }
+.seg button:disabled { color: var(--swarm-text-muted); opacity: .5; cursor: not-allowed; }
+.seg button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+
+/* legend: keys mirror the marks (rect for bars, line for lines, dot or ring for dots), text in tick colour */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--viz-tick); }
+/* an item moves to a new line first; only an item wider than the whole line wraps its own words (phones) */
+.legend li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.legend b { font-weight: 500; color: var(--viz-label); }
+.lk { flex: none; display: inline-block; }
+.lk-rect { width: 10px; height: 10px; border-radius: 2px; background: var(--k); }
+.lk-line { width: 16px; height: 0; border-top: 2px solid var(--k); }
+.lk-line.k-price { border-top-width: 1.5px; }
+/* reference lines (the mark, the halving, next out) are 1px, so their key is thinner than the price line's */
+.lk-line.k-ref { border-top-width: 1px; }
+.lk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
+.lk-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--k); }
+.k-long { --k: var(--viz-long); } .k-short { --k: var(--viz-short); } .k-up { --k: var(--viz-up); } .k-down { --k: var(--viz-down); }
+.k-price { --k: var(--viz-price); } .k-ref { --k: var(--viz-ref); } .k-cat1 { --k: var(--viz-cat-1); } .k-other { --k: var(--viz-other); }
+.k-tick { --k: var(--viz-tick); } .k-label { --k: var(--viz-label); }
+/* the legend is the identity channel, so it mirrors the marks: where short and down marks are hatched (forced colours,
+   "more contrast"), their keys are hatched too */
+@media (prefers-contrast: more) {
+  .lk-rect.k-short, .lk-rect.k-down { background: repeating-linear-gradient(45deg, var(--k) 0 2px, var(--viz-surface) 2px 4px); }
+}
+@media (forced-colors: active) {
+  /* the same colours as the page's hatch pattern (page.tsx HatchDefs), which the forced palette leaves as drawn */
+  .lk-rect.k-short, .lk-rect.k-down { forced-color-adjust: none; background: repeating-linear-gradient(45deg, #111114 0 2px, #C25E53 2px 6px); }
+  .lk-rect.k-long, .lk-rect.k-up { forced-color-adjust: none; background: CanvasText; }
+}
+
+/* the figure: three server variants, one shown by the panel body's width (ChartFigure DESIGN), until the exact-width
+   render after mount */
+.c-plot { position: relative; margin-top: 14px; min-width: 0; border-radius: 6px; touch-action: pan-y; }
+.c-plot:focus { outline: none; }
+.c-plot:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
+.c-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cv-2, .cv-3 { display: none; }
+@container (max-width: 879px) { .full .cv-1 { display: none; } .full .cv-2 { display: block; } }
+@container (max-width: 599px) { .full .cv-2 { display: none; } .full .cv-3 { display: block; } .half .cv-1 { display: none; } .half .cv-2 { display: block; } }
+@container (max-width: 439px) { .half .cv-2 { display: none; } .half .cv-3 { display: block; } }
+.c-svg text { font-family: var(--swarm-font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.c-svg .t-tick { font-size: 11px; fill: var(--viz-tick); }
+.c-svg .t-lab { font-size: 12px; fill: var(--viz-label); }
+.c-svg .t-cap { font-size: 11px; fill: var(--viz-tick); letter-spacing: .06em; }
+.c-svg .t-coin { font-size: 12px; fill: var(--viz-label); letter-spacing: .12em; }
+.c-svg .t-name { font-family: var(--swarm-font-body); font-weight: 400; font-size: 13px; fill: var(--viz-label); }
+.c-svg .t-empty { font-family: var(--swarm-font-body); font-weight: 400; font-size: 13px; fill: var(--viz-tick); }
+/* an 8px surface halo behind a label that sits on lines (paint-order stroke), so a line never runs through text */
+.c-svg .halo { paint-order: stroke; stroke: var(--viz-surface); stroke-width: 8px; stroke-linejoin: round; }
+.viz-grid, .viz-axis, .viz-ref, .viz-cross { stroke-width: 1; shape-rendering: crispEdges; fill: none; }
+.viz-grid { stroke: var(--viz-grid); }
+.viz-axis { stroke: var(--viz-axis); }
+.viz-ref { stroke: var(--viz-ref); }
+.viz-cross { stroke: var(--viz-crosshair); pointer-events: none; }
+.viz-price { fill: none; stroke: var(--viz-price); stroke-width: var(--viz-price-line); stroke-linejoin: round; stroke-linecap: round; }
+.viz-line { fill: none; stroke-width: var(--viz-line); stroke-linejoin: round; stroke-linecap: round; }
+.s-up { stroke: var(--viz-up); } .s-down { stroke: var(--viz-down); } .s-cat1 { stroke: var(--viz-cat-1); } .s-price { stroke: var(--viz-price); }
+.viz-stem { stroke: var(--viz-axis); stroke-width: 2; fill: none; }
+.m-long { fill: var(--viz-long); }
+.m-short { fill: var(--viz-short-fill, var(--viz-short)); }
+.m-up { fill: var(--viz-up); }
+.m-down { fill: var(--viz-short-fill, var(--viz-down)); }
+.m-hollow-up { fill: var(--viz-surface); stroke: var(--viz-up); stroke-width: 1; }
+.m-wick-up { stroke: var(--viz-up); stroke-width: 1; fill: none; }
+.m-wick-down { stroke: var(--viz-down); stroke-width: 1; fill: none; }
+.m-cat1 { fill: var(--viz-cat-1); }
+.m-ring-cat1 { fill: var(--viz-surface); stroke: var(--viz-cat-1); stroke-width: 1.5; }
+.m-other { fill: var(--viz-other); }
+.m-tick { fill: var(--viz-tick); }
+.m-price { fill: var(--viz-price); }
+.w-long { fill: var(--viz-long-wash); } .w-short { fill: var(--viz-short-wash); }
+/* an end dot: r4 with a 2px surface ring */
+.ring2 { stroke: var(--viz-surface); stroke-width: 2; }
+.tag rect { fill: var(--viz-surface); stroke: var(--viz-grid); stroke-width: 1; }
+.tag text { font-size: 11px; fill: var(--viz-label); }
+/* hover and focus: the active mark at full opacity, the rest dimmed; a hover dot; the keyboard focus box */
+.c-svg .m { transition: opacity .12s ease; }
+.c-plot.is-hover .m:not(.on) { opacity: var(--viz-dim); }
+.c-over .viz-dot { fill: var(--viz-label); stroke: var(--viz-surface); stroke-width: 2; }
+.c-over .viz-focus { fill: none; stroke: var(--swarm-text); stroke-width: 1.5; }
+/* stale: every mark to .45, the frame stays */
+.panel[data-state="stale"] .c-svg .m { opacity: var(--viz-stale); }
+@media (prefers-reduced-motion: reduce) { .c-svg .m, .tip { transition: none; } }
+
+/* tooltip: #16161A, 1px #232328, radius 10, no shadow; values first, names second, line keys */
+.tip { position: absolute; z-index: 5; top: 0; left: 0; min-width: 168px; max-width: 280px; padding: 10px 12px; background: var(--viz-tooltip-bg); border: 1px solid var(--viz-tooltip-border); border-radius: 10px; pointer-events: none; opacity: 0; transition: opacity .08s ease; }
+.tip.show { opacity: 1; }
+.tip-v { font: 500 15px/1.3 var(--swarm-font-mono); font-variant-numeric: tabular-nums; color: var(--viz-label); }
+.tip-n { margin-top: 2px; font: 400 13px/1.4 var(--swarm-font-body); color: var(--viz-tick); }
+.tip-rows { margin-top: 8px; display: grid; gap: 4px; }
+.tip-r { display: grid; grid-template-columns: 12px auto 1fr; align-items: center; column-gap: 8px; font: 500 12px/1.35 var(--swarm-font-mono); font-variant-numeric: tabular-nums; color: var(--viz-label); }
+.tip-r.nokey { grid-template-columns: auto 1fr; }
+.tip-r i { display: block; width: 12px; height: 0; border-top: 2px solid var(--k); }
+.tip-r b { font-weight: 500; }
+.tip-r span { font: 400 12px/1.35 var(--swarm-font-body); color: var(--viz-tick); text-align: right; }
+
+/* the table view: the full equivalent of every chart, works without JavaScript */
+details.tv { margin-top: 12px; }
+details.tv summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); border-radius: 10px; }
+details.tv summary::-webkit-details-marker { display: none; }
+details.tv summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+details.tv[open] summary::before { transform: rotate(45deg); }
+details.tv summary:hover { color: var(--swarm-text); }
+.tv-wrap { max-height: 420px; overflow: auto; margin-top: 4px; border: 1px solid var(--swarm-line); border-radius: 12px; }
+.tv-wrap:focus-visible { outline-offset: -2px; }
+.tv table { width: 100%; border-collapse: collapse; font-size: 12px; font-weight: 500; line-height: 1.3; }
+.tv th, .tv td { padding: 7px 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; white-space: nowrap; color: var(--swarm-text); }
+.tv thead th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: var(--swarm-surface-raised); font: 500 11px/1.25 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); }
+.tv tbody th { font-weight: 500; }
+.tv .n { text-align: right; }
+.tv tbody tr:last-child > * { border-bottom: 0; }
+.tv a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
+
+/* the ledger under a chart: what the plot leaves out, stated (cells of dt + dd) */
+.ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 16px; background: var(--swarm-line); border: 1px solid var(--swarm-line); border-radius: 18px; overflow: hidden; }
+.ledger > div { padding: 12px 14px; background: var(--swarm-surface); }
+.ledger dt { font: 500 11px/1.3 var(--swarm-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--swarm-text-muted); }
+.ledger dd { margin: 6px 0 0; font: 400 13px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ledger dd .num { color: var(--swarm-text); font-size: 13px; }
+@container (max-width: 720px) { .ledger { grid-template-columns: 1fr; } }
+
 /* triangles: drawn, in text colour, beside a signed number */
 .chg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .chg.flat { color: var(--swarm-text-muted); }
 .tri { width: 7px; height: 6px; flex: none; background: currentColor; }
 .up .tri { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .down .tri { clip-path: polygon(0 0, 100% 0, 50% 100%); }
-
-/* Panel A tiles: internal 1px rules, no gaps (the pitch's hero rail) */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--swarm-line); height: 100%; }
-.tile { min-width: 0; min-height: 212px; padding: 18px 20px 20px; background: var(--swarm-surface); }
-.t-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.t-name { font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.t-val { margin-top: 12px; font-size: 26px; font-weight: 500; line-height: 1.1; color: var(--swarm-text); }
-.t-chg { margin-top: 6px; font: 500 13px/1.3 var(--swarm-font-mono); }
-.t-unit { color: var(--swarm-text-muted); }
-.t-stats { margin-top: 14px; display: grid; gap: 10px; }
-.t-stats dt { font: 500 11px/1.2 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
-.t-stats dd { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; font-weight: 500; line-height: 1.3; }
-.t-totals { margin-top: 16px; gap: 12px; }
-.t-totals .big { font-size: 22px; line-height: 1.15; }
-.t-na { margin-top: 12px; font: 400 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-@media (max-width: 1023px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) {
-  .tile { min-height: 218px; padding: 14px 14px 16px; }
-  .t-val { font-size: 22px; }
-  .t-totals .big { font-size: 19px; }
-  .t-stats dd { flex-direction: column; }
-  .t-head .lab { letter-spacing: .2em; }
-}
-
-/* Panel B: fear and greed, a meter (no gauge, no colour scale) */
-.fg { padding: 18px 20px 20px; }
-.fg-top { display: flex; align-items: center; gap: 16px; }
-.fg-val { min-width: 2ch; font: 500 40px/1 var(--swarm-font-mono); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
-.fg-word { font: 600 16px/1.25 var(--swarm-font-body); color: var(--swarm-text); min-height: 20px; }
-.fg-src { margin-top: 2px; font: 400 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.fg-src a { text-underline-offset: 3px; }
-.fg-src a:hover { color: var(--swarm-text); }
-.fg-meter { margin-top: 18px; }
-.meter { position: relative; height: 8px; border: 1px solid var(--swarm-line); border-radius: 9999px; background: var(--swarm-surface-raised); overflow: hidden; }
-.meter-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--swarm-text); border-radius: 9999px; }
-.meter-ticks { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--swarm-text-muted); }
-.fg-hist { margin-top: 16px; display: grid; gap: 2px; }
-.fg-hist div { display: flex; justify-content: space-between; align-items: baseline; min-height: 26px; border-top: 1px solid var(--swarm-line); padding-top: 4px; }
-.fg-hist dt { font: 400 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.fg-hist dd { margin: 0; font-size: 14px; font-weight: 500; }
-.panel[data-state="stale"] .meter-fill { background: var(--swarm-text-muted); }
-@media (min-width: 641px) and (max-width: 1279px) {
-  .fg { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(200px, 260px); gap: 32px; align-items: center; }
-  .fg-meter { margin-top: 0; }
-  .fg-hist { margin-top: 0; }
-}
-@media (max-width: 640px) { .fg-val { font-size: 32px; } }
-
-/* Panel C: long vs short, two-tone neutral split bars with direct labels */
-.ls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--swarm-line); }
-.ls-it { min-width: 0; min-height: 96px; padding: 16px 20px; background: var(--swarm-surface); }
-.ls-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.ls-n { font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
-.ls-n .num { font-size: 12px; }
-.split { display: flex; gap: 2px; height: 8px; margin: 12px 0 8px; }
-.split span { min-width: 3px; border-radius: 9999px; }
-.s-long { background: var(--swarm-text); }
-.s-short { background: var(--swarm-text-muted); }
-.ls-labs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 12px; font-weight: 500; line-height: 1.35; }
-.ls-labs span:first-child { color: var(--swarm-text); }
-.ls-labs span:last-child { color: var(--swarm-text-muted); }
-.panel[data-state="stale"] .s-long { background: var(--swarm-text-muted); }
-@media (max-width: 1279px) { .ls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .ls { grid-template-columns: 1fr; } .ls-it { min-height: 92px; } }
 
 /* Panel D: largest open positions, a table from 1280px, cards below (same table, explicit ARIA roles) */
 .wp { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-weight: 500; line-height: 1.3; }
@@ -243,6 +322,10 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .side-short { color: var(--swarm-text-muted); }
 .wp-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; padding: 24px; color: var(--swarm-text-muted); font: 400 15px/1.5 var(--swarm-font-body); text-align: center; }
 .more-btn { margin: 16px 20px 20px; }
+/* Largest open positions: an answer line above the table and the abbreviations explained under it */
+.pos-a { margin: 0; padding: 16px 20px 14px; }
+.pos-foot { margin: 0; padding: 0 20px 18px; }
+@media (max-width: 640px) { .pos-a { padding: 14px 16px 12px; } .pos-foot { padding: 0 16px 16px; } }
 html[data-js] .more:not(.open) .r-more { display: none; }
 html:not([data-js]) .more-btn { display: none; }
 @media (max-width: 1279px) {
@@ -274,64 +357,13 @@ html:not([data-js]) .more-btn { display: none; }
   .wp td.c8, .wp td.c6, .wp td.c9 { text-align: right; }
 }
 
-/* ---------- 03 Bittensor hub ---------- */
+/* ---------- 02 Bittensor hub ---------- */
 /* chips: the pitch's .mchip look, compact for tables (flags in text colour, Protected and Projection muted) */
 .chip {
   display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid var(--swarm-line); border-radius: 10px;
   font: 500 11px/1 var(--swarm-font-mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: var(--swarm-text);
 }
-.chip-m, .t-sub .chip { color: var(--swarm-text-muted); }
-.t-sub .chip { height: 20px; margin-right: 4px; vertical-align: 1px; font-size: 10px; }
-
-/* Panel F: network tiles, four across from 1280px, two below; the last two span two */
-.bt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); height: auto; }
-.bt-tiles .tile { min-height: 156px; }
-.bt-tiles .t-wide { grid-column: span 2; min-height: 132px; }
-.t-sub { margin-top: 6px; font: 400 13px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.t-sub .num { font-size: 12px; }
-.t-of { font: 400 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.t-mid { display: block; margin: 4px 0 2px; font-size: 20px; line-height: 1.15; color: var(--swarm-text); }
-.bt-pair { display: flex; justify-content: space-between; gap: 16px; margin-top: 10px; }
-.bt-pair p { display: flex; flex-direction: column; min-width: 0; }
-.bt-pair .t-sub { margin-top: 0; }
-.bt-pair-r { text-align: right; align-items: flex-end; }
-.bt-tiles .split { margin: 12px 0 0; }
-.bt-meter { margin: 12px 0 0; }
-.panel[data-state="stale"] .bt-tiles .s-long, .panel[data-state="stale"] .bt-meter .meter-fill { background: var(--swarm-text-muted); }
-@media (max-width: 1279px) { .bt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) {
-  .bt-tiles .tile { min-height: 150px; }
-  .bt-tiles .t-wide { min-height: 124px; }
-  .t-mid { font-size: 17px; }
-}
-
-/* Panel G: deregistration watch, five cells in a row from 1024px, a list below */
-.dw { padding: 18px 20px 20px; }
-.dw-note { max-width: 96ch; font: 400 14px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; min-height: 44px; }
-.dw-none { margin-top: 12px; font: 400 14px/1.5 var(--swarm-font-body); color: var(--swarm-text); }
-.dw-list { margin-top: 16px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--swarm-line); border: 1px solid var(--swarm-line); border-radius: 18px; overflow: hidden; }
-.dw-it { min-width: 0; min-height: 136px; padding: 14px 16px 16px; background: var(--swarm-surface); }
-.dw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.dw-rank { font-size: 20px; line-height: 1; color: var(--swarm-text); }
-.dw-name { flex-basis: 100%; font: 600 14px/1.35 var(--swarm-font-body); color: var(--swarm-text); overflow-wrap: anywhere; }
-.dw-stats { margin-top: 10px; display: grid; gap: 6px; }
-.dw-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.dw-stats dt { font: 500 11px/1.2 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); white-space: nowrap; }
-.dw-stats dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; font: 500 13px/1.3 var(--swarm-font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--swarm-text); }
-.dw-check { margin-top: 12px; font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-@media (min-width: 1024px) and (max-width: 1279px) { .dw-stats div { flex-direction: column; align-items: flex-start; gap: 2px; } .dw-stats dd { justify-content: flex-start; text-align: left; } }
-@media (max-width: 1023px) {
-  .dw-list { grid-template-columns: 1fr; }
-  .dw-it { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); column-gap: 20px; align-items: start; }
-  .dw-stats { margin-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dw-stats div { flex-direction: column; align-items: flex-end; gap: 4px; }
-}
-@media (max-width: 640px) {
-  .dw { padding: 16px; }
-  .dw-it { display: block; padding: 12px 14px; }
-  .dw-stats { margin-top: 8px; grid-template-columns: 1fr; gap: 4px; }
-  .dw-stats div { flex-direction: row; align-items: baseline; }
-}
+.chip-m { color: var(--swarm-text-muted); }
 
 /* Panel H: the screener. One real table that scrolls sideways inside its panel below about 1100px, with the SN and
    name columns pinned; header cells are sort buttons (aria-sort on the th); phones also get a Sort by select. */
@@ -494,6 +526,4 @@ html:not([data-js]) .more-btn { display: none; }
   .sec-t { font-size: 18px; }
   .sec-line { font-size: 14px; }
   .p-head { padding: 8px 12px 8px 16px; }
-  .fg { padding: 16px; }
-  .ls-it { padding: 14px 16px; }
 }

@@ -1,0 +1,113 @@
+/* 02 Bittensor hub section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
+   Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
+   Every class here starts with bt-, tao-, sm- or scr- (the screener's new columns), so the whale section's file can
+   never clash with it. */
+
+/* the jargon line under an answer: what a word on the chart means, in one plain line */
+.bt-x { display: block; margin-top: 4px; font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.c-a .bt-x b { color: var(--swarm-text); font-weight: 600; font-size: 13px; }
+
+/* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks;
+   a stale panel still dims every mark to --viz-stale (hub.css) */
+.panel:not([data-state="stale"]) .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
+
+/* ---------- TAO price (BUILD-SPEC 7.5) ---------- */
+.tao-bar { align-items: flex-end; }
+.tao-bar .stats { margin-top: 0; }
+.stat .v.tao-na { color: var(--swarm-text-muted); }
+.stat .d .mut { font-family: var(--swarm-font-body); font-weight: 400; }
+.stat .v .chg, .stat .d .chg { gap: 6px; }
+.tao-legend { margin-top: 14px; }
+/* phones: Now on its own row, then change, highest and lowest trade in one row of three (values aligned at the foot) */
+@container (max-width: 599px) {
+  .tao-bar .stats { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; }
+  .tao-bar .stat:first-child { grid-column: 1 / -1; }
+  .tao-bar .stat .k { letter-spacing: .12em; }
+}
+.lk-rect.bt-hollow { background: transparent; border: 1px solid var(--k); }
+/* the hovered day's volume bar lights up in tick colour */
+.c-svg .tao-vol.on { fill: var(--viz-tick); }
+@container (max-width: 599px) { .tao-bar .ctrls { margin-left: 0; } }
+
+/* ---------- Largest subnets, 30 days: ten small multiples (BUILD-SPEC 7.6) ----------
+   5 x 2 when the panel body is 880 px or wider (the server's widest variant), 2 x 5 below: ten panels never leave an
+   orphan in a last row. The grid's frame is drawn by ::after and each cell draws its right and bottom rules, so nothing
+   clips the hover card (no overflow: hidden). Cells are not containers: the variant rules in hub.css query .p-body. */
+.sm { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; }
+.sm::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--swarm-line); border-radius: 16px; pointer-events: none; }
+.sm-cell { min-width: 0; padding: 12px 12px 8px; border-right: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
+.sm-cell:nth-child(5n) { border-right: 0; }
+.sm-cell:nth-last-child(-n + 5):nth-child(5n + 1), .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1) ~ .sm-cell { border-bottom: 0; }
+@container (max-width: 879px) {
+  .sm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sm-cell:nth-child(5n) { border-right: 1px solid var(--swarm-line); }
+  .sm-cell:nth-child(2n) { border-right: 0; }
+  .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1), .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1) ~ .sm-cell { border-bottom: 1px solid var(--swarm-line); }
+  .sm-cell:nth-last-child(-n + 2):nth-child(2n + 1), .sm-cell:nth-last-child(-n + 2):nth-child(2n + 1) ~ .sm-cell { border-bottom: 0; }
+}
+.sm-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.sm-sn { margin-right: 6px; font: 500 11px/1.3 var(--swarm-font-mono); color: var(--swarm-text-muted); }
+.sm-v, .sm-7 { flex: none; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; font: 500 13px/1.3 var(--swarm-font-mono); color: var(--swarm-text); }
+.sm-7 { font-size: 11px; }
+.sm-k { font: 500 11px/1.3 var(--swarm-font-mono); color: var(--swarm-text-muted); }
+.sm-s { display: flex; justify-content: space-between; gap: 8px; min-height: 15px; margin-top: 2px; font: 500 11px/1.3 var(--swarm-font-mono); color: var(--swarm-text-muted); white-space: nowrap; }
+.sm-cell .c-plot { margin-top: 6px; }
+/* the hover card keeps its own width beside a narrow panel instead of wrapping to the panel's */
+.sm-cell .tip { width: max-content; }
+.c-svg .sm-t { font-size: 11px; }
+.c-over .viz-dot.dot-up { fill: var(--viz-up); }
+.c-over .viz-dot.dot-down { fill: var(--viz-down); }
+.sm-new { color: var(--swarm-text-muted); }
+/* narrow panels (5 columns from an 880 to 1,039 px body, 2 columns on phones): name / 30D / 7D on three lines; while
+   a day is hovered the third line is that day's price */
+@container (min-width: 880px) and (max-width: 1039px) {
+  .sm-cell { padding: 10px 10px 6px; }
+  .sm-h, .sm-s { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .sm-v { font-size: 12px; }
+  .sm-s { margin-top: 1px; }
+  .sm-p { display: none; }
+  .sm-cell.is-on .sm-p { display: block; }
+  .sm-cell.is-on .sm-7 { display: none; }
+}
+@container (max-width: 599px) {
+  .sm-cell { padding: 10px 10px 6px; }
+  .sm-h, .sm-s { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .sm-v { font-size: 12px; }
+  .sm-s { margin-top: 1px; }
+  .sm-p { display: none; }
+  .sm-cell.is-on .sm-p { display: block; }
+  .sm-cell.is-on .sm-7 { display: none; }
+}
+
+
+/* ---------- Subnet screener: 30D, 7D and the 30-day line (BUILD-SPEC 7.9) ---------- */
+.scr-t.has-hist { min-width: 1352px; }
+.scr-t .k-ch30, .scr-t .k-ch7 { width: 84px; }
+.scr-t .k-spark { width: 120px; padding-top: 4px; padding-bottom: 4px; }
+.scr-t td.k-spark { text-align: right; }
+.scr-spark { display: block; width: 96px; height: 26px; margin-left: auto; overflow: visible; }
+.scr-spark .z { stroke: var(--viz-axis); stroke-width: 1; shape-rendering: crispEdges; }
+.scr-spark .u, .scr-spark .d { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.scr-spark .u { stroke: var(--viz-up); }
+.scr-spark .d { stroke: var(--viz-down); }
+.panel[data-state="stale"] .scr-spark { opacity: var(--viz-stale); }
+.scr-new { color: var(--swarm-text-muted); }
+@media (max-width: 640px) {
+  .scr-t .k-spark { display: none; }
+  .scr-t.has-hist { min-width: 1204px; }
+}
+
+/* the TAO legend and jargon line before the width is measured (server, no JavaScript): candle words where the server's
+   widest variant draws candles (a body of 880 px and up), the line's words below it */
+.tao-css .tao-lg-c, .tao-css .tao-x-c { display: none; }
+@container (min-width: 880px) {
+  .tao-css .tao-lg-c { display: inline-flex; }
+  .tao-css .tao-x-c { display: inline; }
+  .tao-css .tao-lg-l, .tao-css .tao-x-l { display: none; }
+}
+
+/* the screener's unsortable "30 days" header, and the sideways-scroll hint for the wider table */
+.scr-t thead th.k-spark { padding: 4px 10px; text-align: right; }
+.scr-th { display: block; }
+@container scr (max-width: 1351px) { .scr.scr-h .scr-hint { display: block; } }

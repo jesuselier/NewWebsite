@@ -1,0 +1,54 @@
+/* 01 Whale tracker section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the whales section builder (stage 2).
+   Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css. */
+
+/* ---------- Liquidation levels: two figures on one price axis (lib/hub/charts/liqLevels.ts) ----------
+   The price figure holds the y axis, the 4h path and a gap; the ladder takes the rest. The split (liqSplit) is 58.9% of
+   the row on desktop (55% of the plot space for the path), 50% on phones (panel body under 600 px, the same container
+   query that picks the phone variant of every chart). A plain share, so the server variants of the two figures scale
+   alike. Both figures share one height and price scale: the gridlines and the mark line run on across the pair. */
+.liq-row { display: flex; align-items: flex-start; margin-top: 14px; }
+.liq-row > .c-plot { margin-top: 0; min-width: 0; }
+.liq-row > .liq-pf { flex: 0 0 58.9%; }
+.liq-row > .liq-lf { flex: 1 1 0; }
+/* after mount each figure is laid out at its own (whole px) width; a subpixel flex width would scale one of them by a
+   hair, so their heights are pinned to the layout's: 420, 380 on phones (the same 600 px query as the layout's) */
+.liq-row .c-svg:not(.cv-1, .cv-2, .cv-3) { height: 420px; }
+@container (max-width: 599px) {
+  .liq-row > .liq-pf { flex-basis: 50%; }
+  .liq-row .c-svg:not(.cv-1, .cv-2, .cv-3) { height: 380px; }
+  /* the ladder figure is narrow on phones: its tooltip wraps inside it rather than running past the panel's edge */
+  .liq-lf .tip { min-width: 0; max-width: 100%; }
+}
+/* hovering a band dims the price path, as hovering any mark dims the rest */
+.liq-row.bar-on .liq-pf .viz-price, .liq-row.bar-on .liq-pf .m-price { opacity: var(--viz-dim); transition: opacity .12s ease; }
+
+/* the two side summaries: above the plot on desktop, after it on phones (CSS order, so the coin switch stays directly
+   above the chart) */
+.liq-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-top: 14px; }
+.liq-side { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
+.liq-side .lk { transform: translateY(1px); }
+.liq-side p { font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.liq-side p b { font-weight: 600; color: var(--swarm-text); }
+.liq-side p .num { font-family: var(--swarm-font-mono); font-size: 13px; font-weight: 500; color: var(--swarm-text); }
+@container (max-width: 759px) {
+  .liq-sides { grid-template-columns: minmax(0, 1fr); order: 1; margin-top: 16px; }
+  #liq .liq-ledger { order: 2; }
+  #liq details.tv { order: 3; }
+  #liq .liq-foot { order: 4; }
+}
+
+/* ---------- Top traders: the address links over the figure (lib/hub/charts/topTraders.ts topTraderLinkBoxes) ---------- */
+.tt-fig { position: relative; margin-top: 14px; }
+.tt-fig > .c-plot { margin-top: 0; }
+.tt-links { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.tt-links li { position: absolute; display: flex; align-items: center; }
+.tt-a {
+  position: relative; pointer-events: auto; border-radius: 4px;
+  font: 500 12px/16px var(--swarm-font-mono); font-variant-numeric: tabular-nums; color: var(--viz-label); white-space: nowrap;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive);
+}
+.tt-a:hover { text-decoration-color: currentColor; }
+/* a 28 px tall tap target around the 16 px line, clear of the bar row below it (which starts 8 px under the link) */
+a.tt-a::after { content: ""; position: absolute; inset: -6px -4px; }
+.tt-a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+span.tt-a { text-decoration: none; }

@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
-  BT_RPC, BT_RPC_FALLBACK, ChainError, ChainUnreachable, TOTAL_ISSUANCE_KEY, builderFromMetadata, createRpc, metadataBytes,
-  readNetIssuance, readSnapshot, resetBuilders,
+  BT_RPC, BT_RPC_FALLBACK, ChainError, ChainUnreachable, createRpc, metadataBytes, readSnapshot,
+  resetBuilders,
 } from "../lib/hub/chain.ts";
 import {
-  BLOCK_SECONDS, NAME_MAX, ORACLE_MAX_AGE_BLOCKS, RAO, THIN_POOL_TAO, buildBittensor, buildNetIssuance, chainText, cleanName,
-  deregOrder, fromFixed, fromRao, halvingProjection, nextHalving, protectionDaysLeft, taoUsdFor, toBig, u64le,
+  BLOCK_SECONDS, DEREG_WATCH, FIRST_HALVING, NAME_MAX, ORACLE_MAX_AGE_BLOCKS, RAO, THIN_POOL_TAO, buildBittensor, chainText,
+  cleanName, deregOrder, fromFixed, fromRao, protectionDaysLeft, taoUsdFor, toBig,
 } from "../lib/hub/bittensor.ts";
+import * as bittensorModule from "../lib/hub/bittensor.ts";
 
 // A real read of the chain (Dec 2, 2026, block 9,635,278, runtime spec 497): every JSON-RPC call the reader made and
 // the node's answer, metadata included. Replayed below, so decoding is tested against the chain's own bytes.
@@ -48,7 +49,7 @@ test("decode: one snapshot is 4 POSTs on a cold start (head, metadata, batch, pe
   assert.equal(log.length, 4);
   assert.deepEqual(log[0].methods, ["chain_getFinalizedHead", "state_getRuntimeVersion"]);
   assert.deepEqual(log[1].methods, ["state_call"]);
-  assert.equal(log[2].methods.length, 13);
+  assert.equal(log[2].methods.length, 12, "no registration queue read since the network panel went");
   assert.deepEqual(log[3].methods, ["state_queryStorageAt"]);
   assert.equal(raw.block, 9_635_278);
   assert.equal(raw.specVersion, 497);
@@ -79,11 +80,6 @@ test("decode: chain types come out as the layout we expect (spec 497)", async ()
   assert.equal(raw.perSubnet.get(51).excessTao, 56_681_196n);
 });
 
-test("decode: the TotalIssuance key used on the archive node is the metadata's own", () => {
-  const b = builderFromMetadata(META_HEX);
-  assert.equal(b.buildStorage("SubtensorModule", "TotalIssuance").keys.enc(), TOTAL_ISSUANCE_KEY);
-});
-
 test("decode: the metadata envelope is checked, never guessed", () => {
   assert.equal(metadataBytes(META_HEX).length, (META_HEX.length - 2) / 2 - 5);
   assert.throws(() => metadataBytes("0x00"), ChainError, "None");
@@ -102,13 +98,9 @@ test("snapshot: network stats in TAO", async () => {
   const n = data.network;
   assert.equal(asOf, 1_796_227_404_000, "the block's own timestamp");
   assert.equal(n.block, 9_635_278);
-  close(n.taoIssued, 11_786_860.785286965);
   assert.equal(n.blockEmissionTao, 0.5);
-  assert.equal(n.emissionPerDayTao, 3600);
-  assert.equal(n.nextHalvingAt, 15_750_000);
-  close(n.taoToNextHalving, 15_750_000 - 11_786_860.785286965);
-  close(n.rootStakeTao, 5_601_839.320456887);
-  close(n.subnetPoolsTao, data.subnets.reduce((s, r) => s + r.poolTao, 0));
+  assert.ok(!("nextHalvingAt" in n) && !("taoToNextHalving" in n), "no halving projection in v2");
+  for (const gone of ["taoIssued", "emissionPerDayTao", "rootStakeTao", "subnetPoolsTao", "registrationQueue"]) assert.ok(!(gone in n), `${gone} is not cached (nothing shows it)`);
   assert.equal(n.subnetsUsed, 132);
   assert.equal(n.subnetLimit, 160);
   assert.equal(n.pruneRequiredNow, false);
@@ -242,28 +234,6 @@ test("rpc: a runtime upgrade between the two reads fails this refresh instead of
   await assert.rejects(readSnapshot(createRpc({ urls: [BT_RPC], post, gapMs: 0, deadline: Date.now() + 60_000 })), /runtime changed/);
 });
 
-test("net issuance: two TotalIssuance reads 7,200 blocks apart (archive node)", async () => {
-  const head = "0x" + "ab".repeat(32);
-  const earlier = "0x" + "cd".repeat(32);
-  const le = (n) => "0x" + Buffer.from(BigInt.asUintN(64, n).toString(16).padStart(16, "0"), "hex").reverse().toString("hex");
-  const table = {
-    [`chain_getFinalizedHead []`]: head,
-    [`chain_getHeader ["${head}"]`]: { number: "0x" + (9_635_278).toString(16) },
-    [`state_getStorage ["${TOTAL_ISSUANCE_KEY}","${head}"]`]: le(11_786_860_785_286_965n),
-    [`chain_getBlockHash [${9_635_278 - 7200}]`]: earlier,
-    [`state_getStorage ["${TOTAL_ISSUANCE_KEY}","${earlier}"]`]: le(11_783_280_385_286_965n),
-  };
-  const post = async (url, body) => ({
-    status: 200,
-    text: JSON.stringify(JSON.parse(body).map((c) => ({ id: c.id, result: table[`${c.method} ${JSON.stringify(c.params)}`] ?? null }))),
-  });
-  const raw = await readNetIssuance(createRpc({ urls: ["https://archive.example"], post, gapMs: 0, deadline: Date.now() + 60_000 }));
-  assert.equal(raw.earlierBlock, 9_635_278 - 7200);
-  const net = buildNetIssuance(raw);
-  close(net.netPerDayTao, 3580.4);
-  assert.throws(() => buildNetIssuance({ ...raw, earlierIssuedRao: raw.issuedRao }), /out of range/);
-});
-
 // ---------- pure transforms on small hand-made snapshots
 
 const T = (tao) => BigInt(Math.round(tao * RAO));
@@ -307,8 +277,6 @@ test("units: rao, alpha prices and I96F32 moving prices", () => {
   assert.equal(toBig(7, "x"), 7n);
   assert.throws(() => toBig("7", "x"), { name: "BadData" });
   assert.throws(() => toBig(1.5, "x"), { name: "BadData" });
-  assert.equal(u64le("0x00e1f50500000000", "x"), 100_000_000n);
-  assert.throws(() => u64le("0x00", "x"), { name: "BadData" });
   const { data } = buildBittensor(snap([dyn(1, { ema: 0.002, alphaIn: 1000, alphaOut: 3000 })], { prices: { 1: 2_500_000n } }));
   const r = data.subnets[0];
   assert.equal(r.priceTao, 0.0025);
@@ -413,15 +381,14 @@ test("TAO/USD: Hyperliquid's mark first, the chain's oracle only when recent and
   assert.equal(taoUsdFor(null, null), null);
 });
 
-test("halving: thresholds at 10.5M, 15.75M, 18.375M; the date is a projection at a daily rate", () => {
-  assert.deepEqual(nextHalving(9_000_000), { threshold: 10_500_000, toGo: 1_500_000 });
-  assert.equal(nextHalving(11_786_860).threshold, 15_750_000);
-  assert.equal(nextHalving(15_750_000).threshold, 18_375_000);
-  const from = Date.UTC(2026, 11, 2, 16, 3, 24);
-  const at = halvingProjection(3_963_139, 3600, from);
-  assert.equal(new Date(at).toISOString().slice(0, 7), "2029-12");
-  assert.equal(halvingProjection(1, 0, from), null);
-  assert.equal(halvingProjection(1, null, from), null);
+test("v2: the deregistration watch lists ten; the first halving is a fixed fact; no net issuance or projection", () => {
+  assert.equal(DEREG_WATCH, 10);
+  assert.deepEqual(FIRST_HALVING, { block: 7_103_975, ts: 1765805484000 });
+  assert.equal(new Date(FIRST_HALVING.ts).toISOString(), "2025-12-15T13:31:24.000Z");
+  const anchors = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-anchors-2026-12-02.json", import.meta.url), "utf8"));
+  assert.equal(anchors.halving.block, FIRST_HALVING.block, "the archive search the constant came from");
+  assert.equal(anchors.halving.ts, FIRST_HALVING.ts);
+  for (const gone of ["buildNetIssuance", "halvingProjection", "nextHalving", "u64le"]) assert.ok(!(gone in bittensorModule), gone);
 });
 
 test("bad data: anything outside the known layout fails the panel instead of showing a guess", () => {

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { OLD_COPY_MS, RETRY_AT_MS, UPDATING_FOR_MS } from "@/lib/hub/freshness";
 import { tickNow } from "./clock";
 
-const SPY = ["pulse", "whales", "bittensor"];
+const SPY = ["whales", "bittensor"];
 
 /**
  * The page's small behaviours, in one effect set; it renders nothing.

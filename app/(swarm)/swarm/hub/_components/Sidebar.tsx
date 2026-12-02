@@ -2,9 +2,8 @@ import { SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { DISCLAIMER } from "./Footer";
 
 export const SECTIONS = [
-  { id: "pulse", n: "01", label: "Market pulse" },
-  { id: "whales", n: "02", label: "Whale tracker" },
-  { id: "bittensor", n: "03", label: "Bittensor hub" },
+  { id: "whales", n: "01", label: "Whale tracker" },
+  { id: "bittensor", n: "02", label: "Bittensor hub" },
 ] as const;
 
 function SectionLinks() {

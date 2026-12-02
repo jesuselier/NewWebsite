@@ -85,12 +85,6 @@ export function signedCompactUsd(x: number | null | undefined): string {
   return `${x < 0 ? "-" : "+"}$${c}`;
 }
 
-/** A coin amount: whole numbers with separators under a million (35,819), compact above (18.96M becomes "19.0M"). */
-export function coinAmount(x: number | null | undefined): string {
-  if (!ok(x)) return NA;
-  return Math.abs(x) >= 1e6 ? compact(x) : num(x, Math.abs(x) >= 100 ? 0 : 2);
-}
-
 /** A change, from a fraction: 0.0214 -> "+2.14%", -0.0187 -> "-1.87%", 0 -> "0.00%". */
 export function signedPct(x: number | null | undefined, decimals = 2): string {
   if (!ok(x)) return NA;
@@ -111,27 +105,6 @@ export function share(x: number | null | undefined, decimals = 0): string {
 export function direction(x: number | null | undefined, decimals = 2): "up" | "down" | "flat" {
   if (!ok(x) || Number((Math.abs(x) * 100).toFixed(decimals)) === 0) return "flat";
   return x > 0 ? "up" : "down";
-}
-
-/**
- * Hourly funding, from a fraction, to three significant digits (at least four decimals, at most six), so the yearly
- * figure beside it (hourly x 24 x 365) can be checked from it: 0.0000125 -> "0.00125%/h", 0.000125 -> "0.0125%/h",
- * 0.00125 -> "0.1250%/h". Negative keeps its minus.
- */
-export function fundingHourly(x: number | null | undefined): string {
-  if (!ok(x)) return NA;
-  const pct = Math.abs(x) * 100;
-  const decimals = pct > 0 ? Math.min(6, Math.max(4, 2 - Math.floor(Math.log10(pct)))) : 4;
-  const body = pct.toFixed(decimals);
-  return `${x < 0 && Number(body) !== 0 ? "-" : ""}${body}%/h`;
-}
-
-/** Annualized funding (simple), from the hourly fraction: 0.0000125 -> "11.0%/yr". */
-export function fundingYearly(x: number | null | undefined): string {
-  if (!ok(x)) return NA;
-  const y = x * 24 * 365 * 100;
-  const body = Math.abs(y).toFixed(1);
-  return `${y < 0 && Number(body) !== 0 ? "-" : ""}${body}%/yr`;
 }
 
 /** "25x cross", "8x isolated". */
@@ -181,16 +154,18 @@ export function sharePct(x: number | null | undefined): string {
   return `${(x * 100).toFixed(2)}%`;
 }
 
-/** "Dec 2029" (UTC month). */
-export function utcMonthYear(ms: number | null | undefined): string {
-  if (!ok(ms)) return NA;
-  const d = new Date(ms);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+/**
+ * Days of protection left, one decimal, the same on every view of a subnet (the deregistration chart, its table and
+ * the screener): 26.07 -> "26.1", 0.04 -> "0.1" (a protected subnet never reads 0).
+ */
+export function protectionDays(x: number | null | undefined): string {
+  if (!ok(x)) return NA;
+  return num(Math.max(0.1, x), 1);
 }
 
-/** Whole days, rounded up, for protection left: 48.2 -> "49 days", 0.3 -> "1 day". */
-export function daysLeft(x: number | null | undefined): string {
-  if (!ok(x)) return NA;
-  const d = Math.max(1, Math.ceil(x));
-  return `${d} ${d === 1 ? "day" : "days"}`;
+/** "14:32 UTC" (the time of day only, UTC). */
+export function utcClock(ms: number): string {
+  if (!ok(ms)) return NA;
+  const d = new Date(ms);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
 }

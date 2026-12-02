@@ -7,15 +7,17 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 
 /**
- * Age bands per source, from the data spec (DATA.md section 1): fresh under `stale`, stale from `stale` up to and
- * including `expired`, Unavailable after. The fear and greed index is a daily number, so its age is counted from the
- * day the index is for (00:00 UTC), not from when we read it.
+ * Age bands per source (BUILD-SPEC section 6): fresh under `stale`, stale from `stale` up to and including
+ * `expired`, Unavailable after. Each band follows its cache window: a source read every minute goes stale after 3
+ * minutes; the daily TAO candles and the hourly archive history allow longer.
  */
 export const BANDS: Record<SourceId, { stale: number; expired: number }> = {
-  pulse: { stale: 3 * MIN, expired: 15 * MIN },
+  marks: { stale: 3 * MIN, expired: 15 * MIN },
   whales: { stale: 3 * MIN, expired: 15 * MIN },
+  paths: { stale: 15 * MIN, expired: 60 * MIN },
+  tao: { stale: 15 * MIN, expired: 6 * HOUR },
   bittensor: { stale: 15 * MIN, expired: 60 * MIN },
-  fng: { stale: 36 * HOUR, expired: 72 * HOUR },
+  bthist: { stale: 3 * HOUR, expired: 30 * HOUR },
 };
 
 export type Freshness = "fresh" | "stale" | "expired";

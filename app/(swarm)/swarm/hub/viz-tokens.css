@@ -1,0 +1,128 @@
+/* Swarm hub chart palette. Dark only (the Swarm brand is ink-first; the hub has no light theme).
+   Scope: the same .swarm wrapper that /brand/swarm/swarm-tokens.css uses. Load this file after the brand tokens.
+   Every value below was checked with the dataviz skill's validate_palette.js in --mode dark against the chart
+   surface #111114 (the hub panel, --swarm-surface, which sits on the page ground #0B0B0D). The runs are in
+   validator-output.txt next to PALETTE.md; the rules for using each token are in PALETTE.md.
+
+   Gold #F5C542 (--swarm-gold) is NOT a chart colour. It never fills or strokes a mark. The view's one gold number,
+   if a chart panel carries it, is text outside the plot. */
+
+.swarm {
+  color-scheme: dark;
+
+  /* ---------- surfaces (aliases of the brand tokens, so charts can be read on their own) ---------- */
+  --viz-ground: #0B0B0D;           /* page; charts never sit on it directly */
+  --viz-surface: #111114;          /* chart panel = --swarm-surface. Every contrast figure is against this */
+  --viz-surface-raised: #16161A;   /* tooltip card = --swarm-surface-raised */
+
+  /* ---------- 6. chrome and ink ---------- */
+  --viz-grid: #232328;             /* gridlines: 1px solid hairline, horizontal only (1.21:1, recessive). = --swarm-line */
+  --viz-axis: #3F3F46;             /* the zero line / baseline a bar grows from (1.80:1). Never #55555B (hex outlines only) */
+  --viz-tick: #8E8A80;             /* tick labels, axis titles, legend text, units, source line (5.47:1). = --swarm-text-muted */
+  --viz-label: #EEEBE4;            /* direct labels, end labels, tooltip values (15.83:1). = --swarm-text */
+  --viz-crosshair: #8E8A80;        /* the 1px vertical hover line that snaps to the nearest X */
+  --viz-tooltip-bg: #16161A;       /* tooltip card */
+  --viz-tooltip-border: #232328;   /* its 1px border; radius 10px (chip radius); no shadow */
+
+  /* ---------- 3. categorical identity: fixed order, assigned in sequence, never cycled ----------
+     Colour follows the entity, not its rank. Adjacent pairs pass every gate; ANY two of slots 1 to 5 pass too
+     (worst all-pairs CVD dE 10.9, normal 18.4), so scatter, crossing lines and small multiples may use five.
+     Slot 6 is for adjacent-only forms (bars, stacks) or a sixth line WITH direct end labels. */
+  --viz-cat-1: #5FA2EA;            /* blue    L0.70 C0.127 h252  7.04:1 */
+  --viz-cat-2: #815AAB;            /* violet  L0.54 C0.128 h305  3.58:1 */
+  --viz-cat-3: #DA7AA2;            /* rose    L0.70 C0.127 h354  6.54:1 */
+  --viz-cat-4: #769B43;            /* moss    L0.64 C0.124 h128  5.87:1 */
+  --viz-cat-5: #91561C;            /* umber   L0.51 C0.105 h60   3.19:1 */
+  --viz-cat-6: #2283A7;            /* petrol  L0.57 C0.101 h228  4.37:1 */
+
+  /* ---------- 1. long vs short (polarity) ----------
+     Teal reads as the long side and brick coral as the short side (the crypto green/red convention, pulled
+     toward hues that survive colour blindness: deutan dE 12.3, normal 25.5). Long is also lighter (L0.70 vs
+     L0.60), so the pair still separates in greyscale. Never colour alone: the words Long and Short are always
+     printed, long sits right of / above the zero line and short left of / below it, long is always listed first. */
+  --viz-long: #35B4A7;             /* teal        L0.70 C0.110 h185  7.39:1 */
+  --viz-short: #C25E53;            /* brick coral L0.60 C0.130 h28   4.51:1 */
+  --viz-long-wash: rgb(53 180 167 / 0.10);   /* area under a long series, 10% wash, never a solid block */
+  --viz-short-wash: rgb(194 94 83 / 0.10);
+
+  /* ---------- 2. up / down change ----------
+     Single marks (a daily-change bar, a candle, a delta tick) use the polarity pair: up is the long side, down is
+     the short side. Secondary encoding: position against the zero line, the signed number with the drawn triangle
+     (in text colour, never in data colour), and for candles up = hollow body, down = filled body. */
+  --viz-up: var(--viz-long);
+  --viz-down: var(--viz-short);
+  /* Many cells at once (a heat grid of % change, funding by coin and hour): the diverging ramp. The two arms are
+     matched in lightness step for step so neither side looks heavier, and the near-zero steps fade toward a
+     neutral midpoint. Steps 1 sit in the CVD warn band (6.6), so every diverging cell also carries its signed
+     value (printed in the cell, or in the tooltip plus the table view). */
+  --viz-div-neg-3: #CF6B5B;        /* strong down  L0.64  5.30:1 */
+  --viz-div-neg-2: #9C5247;        /*              L0.525 3.33:1 */
+  --viz-div-neg-1: #6B3B33;        /* slight down  L0.41  2.06:1 */
+  --viz-div-mid:   #2A2A2F;        /* about zero: reads as nothing (1.32:1) */
+  --viz-div-pos-1: #185457;        /* slight up    L0.41  2.19:1 */
+  --viz-div-pos-2: #13797E;        /*              L0.526 3.65:1 */
+  --viz-div-pos-3: #069FA6;        /* strong up    L0.64  5.85:1 */
+
+  /* ---------- 4. sequential magnitude: one hue (blue), dark = little, light = a lot ----------
+     For heat (liquidation notional by price bucket, emission by subnet and day, volume by day). Always shown
+     with a scale legend. Every step clears 2:1 on the surface; an empty bucket draws nothing. */
+  --viz-seq-1: #2D4A6A;            /* L0.40  2.06:1 */
+  --viz-seq-2: #345D89;            /* L0.47  2.76:1 */
+  --viz-seq-3: #3C72A9;            /* L0.54  3.74:1 */
+  --viz-seq-4: #4687C8;            /* L0.61  4.99:1 */
+  --viz-seq-5: #579DE2;            /* L0.68  6.58:1 */
+  --viz-seq-6: #79B3EE;            /* L0.75  8.52:1 */
+  --viz-seq-7: #9CC9F6;            /* L0.82 10.86:1 */
+
+  /* ---------- 5. neutrals: other, context, the price / mark line ---------- */
+  --viz-other: #47474B;            /* "Other" bucket, context series, de-emphasised marks (2.04:1, below 3:1 on
+                                      purpose so it recedes; relief: it always carries the word Other or a direct
+                                      label, plus the table view). >= 15.6 dE from every series colour */
+  --viz-price: #EEEBE4;            /* price, mark or index line: 1.5px, the line every other mark is read against */
+  --viz-highlight: #EEEBE4;        /* emphasis form: the ONE subject series in cream, the rest in --viz-other.
+                                      Cream, not a hue, so emphasis never reuses an entity's identity colour */
+  --viz-ref: #8E8A80;              /* reference lines (entry price, a threshold): 1px solid, always labelled */
+
+  /* ---------- text set inside a fill (tall segmented bar, heat cells only) ----------
+     Chosen per fill by APCA (the stronger of cream and ink). Ink on: cat-1, cat-3, long, seq-5 to seq-7.
+     Cream on every other fill. */
+  --viz-on-fill-light: #0B0B0D;
+  --viz-on-fill-dark: #EEEBE4;
+
+  /* ---------- mark specs (dataviz skill, marks-and-anatomy) ---------- */
+  --viz-line: 2px;                 /* series lines, round join and cap */
+  --viz-price-line: 1.5px;
+  --viz-hairline: 1px;             /* grid, axis, crosshair, reference */
+  --viz-bar-max: 24px;             /* bar thickness cap */
+  --viz-bar-radius: 4px;           /* rounded data end, square at the baseline */
+  --viz-gap: 2px;                  /* surface-coloured gap between touching marks and stack segments */
+  --viz-dot-r: 4px;                /* end dots, with a 2px --viz-surface ring */
+  --viz-wash: 0.10;                /* area fill opacity */
+  --viz-dim: 0.35;                 /* opacity of the other marks while one is hovered or focused */
+  --viz-stale: 0.45;               /* opacity of every mark while the panel's data is stale */
+}
+
+/* Fixed entity order for the hub's coin charts (colour follows the coin, never its rank). Override per chart only
+   by adding a new entity at the next free slot, never by reshuffling. */
+.swarm [data-coin="BTC"]  { --viz-series: var(--viz-cat-1); }
+.swarm [data-coin="ETH"]  { --viz-series: var(--viz-cat-2); }
+.swarm [data-coin="SOL"]  { --viz-series: var(--viz-cat-3); }
+.swarm [data-coin="HYPE"] { --viz-series: var(--viz-cat-4); }
+.swarm [data-coin="TAO"]  { --viz-series: var(--viz-cat-5); }
+
+/* Texture, the backup channel (opt-in only: forced colours or a "more contrast" preference). Short marks and the
+   negative diverging arm take 45 degree lines; long and positive stay solid, so the side survives without hue.
+   The pattern is an SVG <pattern id="viz-hatch-short"> drawn once per page (see PALETTE.md). */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .swarm { --viz-short-fill: url(#viz-hatch-short); --viz-div-neg-fill: url(#viz-hatch-short); }
+}
+@media (forced-colors: active) {
+  .swarm {
+    --viz-long: CanvasText; --viz-short: CanvasText; --viz-price: Highlight; --viz-other: GrayText;
+    --viz-grid: GrayText; --viz-axis: CanvasText; --viz-tick: CanvasText; --viz-label: CanvasText;
+    /* every other colour the charts use, so nothing keeps a dark-theme hex in a light high-contrast theme */
+    --viz-cat-1: CanvasText; --viz-ref: GrayText; --viz-crosshair: CanvasText;
+    --viz-surface: Canvas; --viz-surface-raised: Canvas; --viz-tooltip-bg: Canvas; --viz-tooltip-border: CanvasText;
+    --viz-long-wash: transparent; --viz-short-wash: transparent;
+  }
+}

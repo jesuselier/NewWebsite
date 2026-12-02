@@ -1,4 +1,3 @@
-import { FNG_PAGE } from "@/lib/hub/fng";
 import { CONTACT_EMAIL, SOCIAL, type HubLinks } from "@/lib/hub/links";
 
 export const DISCLAIMER = "Swarm is education and research, not financial advice.";
@@ -8,11 +7,7 @@ export default function Footer({ links }: { links: HubLinks }) {
     <footer className="foot">
       <p className="foot-dis">{DISCLAIMER}</p>
       <p className="foot-src">
-        Sources: Hyperliquid public API. The Bittensor chain, read through a public node. Fear and Greed Index: data from{" "}
-        <a href={FNG_PAGE} target="_blank" rel="noopener">
-          alternative.me<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-        .
+        Sources: Hyperliquid public API. The Bittensor chain, read through Opentensor&apos;s public nodes.
       </p>
       <ul className="foot-links">
         <li>

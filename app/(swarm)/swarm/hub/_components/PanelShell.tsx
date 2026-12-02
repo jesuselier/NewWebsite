@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { awaitingNewCopy, expiredMessage, freshnessState, updatingMessage } from "@/lib/hub/freshness";
-import { ageText, utcTime } from "@/lib/hub/format";
+import { ageText, utcClock, utcTime } from "@/lib/hub/format";
 import type { SourceId } from "@/lib/hub/types";
 import { pageLoadedAt, useNow } from "./clock";
 import RefreshButton from "./RefreshButton";
@@ -14,10 +14,15 @@ export function panelState(source: SourceId, asOf: number | null, now: number): 
   return asOf === null ? "unavailable" : freshnessState(source, asOf, now);
 }
 
-/** The words after the source name: absolute on the server and at hydration, relative afterwards. */
+/**
+ * The words after the source name: absolute on the server and at hydration ("22:52 UTC", no longer than the relative
+ * words that replace it, so the header keeps its line count and nothing below it moves), relative afterwards ("2 min
+ * ago"). A panel marked `absolute` keeps "updated Dec 2, 22:52 UTC".
+ */
 export function ageLabel(state: PanelState, asOf: number | null, now: number | null, absolute = false): string {
   if (asOf === null) return "unavailable";
-  if (now === null || absolute) return `${state === "stale" && now !== null ? "stale, " : ""}updated ${utcTime(asOf)}`;
+  if (absolute) return `${state === "stale" && now !== null ? "stale, " : ""}updated ${utcTime(asOf)}`;
+  if (now === null) return `${state === "stale" ? "stale, updated " : ""}${utcClock(asOf)}`;
   const age = ageText(asOf, now);
   return state === "fresh" ? age : `${state === "stale" ? "stale, " : ""}updated ${age}`;
 }
@@ -71,8 +76,9 @@ export default function PanelShell(props: Props) {
         </h3>
         <p className="p-meta">
           {props.sourceLabel ? <span>{props.sourceLabel} · </span> : null}
-          {props.detail ? <span>{props.detail} · </span> : null}
-          <span>{ageLabel(state, props.asOf, now, props.absolute)}</span>
+          {/* the detail is a number from the data: not printed while the data is hidden as too old or missing */}
+          {props.detail && !message ? <span>{props.detail} · </span> : null}
+          <span className="p-age">{ageLabel(state, props.asOf, now, props.absolute)}</span>
           {state !== "fresh" && props.refreshable !== false ? <RefreshButton /> : null}
         </p>
       </div>

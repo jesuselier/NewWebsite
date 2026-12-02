@@ -1,31 +1,32 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { PULSE_DEFINITIONS, WHALE_DEFINITIONS } from "@/lib/hub/definitions";
 import { freshnessState } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
-import { getBittensor, getBittensorNet, getFearGreed, getPulse, getWhales } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory, getMarks, getPaths, getTaoCandles, getWhales } from "@/lib/hub/sources";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import BittensorSection from "./_components/BittensorSection";
 import Footer, { DISCLAIMER } from "./_components/Footer";
 import HubClient from "./_components/HubClient";
-import { FearGreed, PerpsPanel, Ticker } from "./_components/Pulse";
 import SaleCta from "./_components/SaleCta";
-import Section from "./_components/Section";
 import Sidebar from "./_components/Sidebar";
-import { LongShort, WhalePositions } from "./_components/Whales";
+import { WhaleSection } from "./_components/Whales";
 import "./hub.css";
+import "./viz-tokens.css";
+import "./charts-whales.css";
+import "./charts-bittensor.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
 // ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
-// in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid, alternative.me or the Bittensor node themselves.
+// in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 export const revalidate = 60;
-// Seconds; a regeneration that also refreshes the hourly whale list and 150 accounts, or reads the Bittensor chain
-// (35 s budget at most, about 4 s normally), stays well inside it.
+// Seconds; a regeneration that also refreshes the hourly whale list and up to 165 accounts, reads the Bittensor chain
+// (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at most, about 12 s normally),
+// stays inside it: the sources load in parallel.
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: Market Pulse, Hyperliquid Whales and Bittensor Subnets";
+const TITLE = "Swarm Data Hub: Hyperliquid Whales and Bittensor Charts";
 const DESCRIPTION =
-  "Free crypto data from Swarm: BTC, ETH, SOL, TAO and HYPE perp prices, funding and open interest, the largest Hyperliquid whale positions, and a Bittensor subnet screener.";
+  "Free crypto charts from Swarm: where the largest Hyperliquid accounts would be liquidated, whale long vs short and top traders, the TAO price, and Bittensor subnet history, emissions and deregistration.";
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-og-1200x630.png",
   width: 1200,
@@ -63,58 +64,57 @@ function now() {
   return Date.now();
 }
 
+/**
+ * The short-side hatch for forced colours and "more contrast" (viz-tokens.css: --viz-short-fill: url(#viz-hatch-short)),
+ * drawn once per page. Never shown otherwise.
+ */
+function HatchDefs() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="viz-hatch-short" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#C25E53" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#111114" strokeWidth="2" />
+        </pattern>
+      </defs>
+    </svg>
+  );
+}
+
 export default async function HubPage() {
   const renderedAt = now();
   const links = hubLinks(process.env.VERCEL_ENV);
-  const [pulse, whales, fng, bittensor, bittensorNet] = await Promise.all([
-    getPulse(),
+  const [marks, whales, paths, tao, bittensor, bthist] = await Promise.all([
+    getMarks(),
     getWhales(),
-    getFearGreed(),
+    getPaths(),
+    getTaoCandles(),
     getBittensor(),
-    getBittensorNet(),
+    getBtHistory(),
   ]);
-  // One TAO price for the whole page: the Market pulse's Hyperliquid mark, also used for the Bittensor USD figures, but
-  // only while the pulse is fresh (under 3 minutes old) at render. When Hyperliquid has not answered for longer, the
-  // cached pulse is still served (stale, then Unavailable) and the Bittensor section falls back to the chain's own
-  // oracle (labelled) or n/a, so an old Hyperliquid price never sits inside a fresh Bittensor panel.
-  const taoCoin =
-    pulse.ok && freshnessState("pulse", pulse.asOf, renderedAt) === "fresh" ? pulse.data.coins.find((c) => c.coin === "TAO") : undefined;
-  const taoMark = taoCoin && taoCoin.available ? taoCoin.markPx : null;
+  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v1), the TAO chart's "Now" and every USD
+  // figure in the Bittensor section, but only while it is fresh (under 3 minutes old) at render. When Hyperliquid has
+  // not answered for longer, the cached mark is still served to the TAO chart (stale, then n/a) and the Bittensor USD
+  // figures fall back to the chain's own oracle (labelled) or n/a, so an old Hyperliquid price never sits inside a
+  // fresh Bittensor panel.
+  const taoCoin = marks.ok && freshnessState("marks", marks.asOf, renderedAt) === "fresh" ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
+  const taoMark = taoCoin ? taoCoin.markPx : null;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
       <a className="skip" href="#main">
         Skip to content
       </a>
+      <HatchDefs />
       <div className="hub" id="top">
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
-          <Ticker pulse={pulse} renderedAt={renderedAt} />
           <div className="intro">
             <h1>Swarm data hub</h1>
-            <p>Crypto market data from public sources, free to use. {DISCLAIMER}</p>
+            <p>Free charts from public data on Hyperliquid&apos;s biggest accounts and Bittensor&apos;s subnets. {DISCLAIMER}</p>
           </div>
-          <Section
-            id="pulse"
-            index="01"
-            title="Market pulse"
-            line="Perpetual futures on Hyperliquid for five coins, and the crypto fear and greed index."
-            definitions={PULSE_DEFINITIONS}
-          >
-            <PerpsPanel pulse={pulse} renderedAt={renderedAt} />
-            <FearGreed fng={fng} renderedAt={renderedAt} />
-          </Section>
-          <Section
-            id="whales"
-            index="02"
-            title="Whale tracker"
-            line="The largest open positions among the 150 largest active accounts on Hyperliquid's public leaderboard."
-            definitions={WHALE_DEFINITIONS}
-          >
-            <LongShort whales={whales} renderedAt={renderedAt} />
-            <WhalePositions whales={whales} renderedAt={renderedAt} />
-          </Section>
-          <BittensorSection bittensor={bittensor} net={bittensorNet} taoMark={taoMark} renderedAt={renderedAt} />
+          <WhaleSection whales={whales} paths={paths} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
           <SaleCta renderedAt={renderedAt} />
           <Footer links={links} />
         </main>

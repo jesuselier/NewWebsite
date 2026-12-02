@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  NA, ageText, coinAmount, compact, compactUsd, direction, fundingHourly, fundingYearly, leverage, num, price, share,
-  shortAddress, sig, signedCompactUsd, signedPct, usdPrice, utcDay, utcTime,
+  NA, ageText, compact, compactUsd, direction, leverage, num, price, protectionDays, share,
+  shortAddress, sig, signedCompactUsd, signedPct, usdPrice, utcClock, utcDay, utcTime,
 } from "../lib/hub/format.ts";
 
 const DASHES = /[–—]/;
@@ -69,25 +69,20 @@ test("signed money and percentages carry an explicit sign; zero has none", () =>
   assert.equal(share(0.58), "58%");
 });
 
-test("funding: hourly to three significant digits (4 to 6 decimals), yearly simple to one decimal", () => {
-  assert.equal(fundingHourly(0.0000125), "0.00125%/h");
-  assert.equal(fundingYearly(0.0000125), "11.0%/yr");
-  // the shown hourly figure reproduces the shown yearly one (hourly x 24 x 365)
-  assert.ok(Math.abs(0.00125 * 24 * 365 - 11.0) <= 0.05 + 1e-9);
-  assert.equal(fundingHourly(0.000125), "0.0125%/h");
-  assert.equal(fundingHourly(0.00125), "0.1250%/h");
-  assert.equal(fundingHourly(0.0000045), "0.000450%/h");
-  assert.equal(fundingHourly(-0.000001), "-0.000100%/h");
-  assert.equal(fundingYearly(-0.000001), "-0.9%/yr");
-  assert.equal(fundingHourly(1e-9), "0.000000%/h");
-  assert.equal(fundingHourly(-1e-9), "0.000000%/h");
-  assert.equal(fundingHourly(0), "0.0000%/h");
+test("a change is rounded once, where it is printed (the review's SN3 case: -22.2477% reads -22.2%)", () => {
+  assert.equal(signedPct(-0.222477, 1), "-22.2%");
+  assert.equal(signedPct(-0.295545, 1), "-29.6%");
+  assert.equal(signedPct(0.109509, 1), "+11.0%");
 });
 
-test("coin amounts, leverage and addresses", () => {
-  assert.equal(coinAmount(35819.4), "35,819");
-  assert.equal(coinAmount(18964152), "19.0M");
-  assert.equal(coinAmount(12.5), "12.50");
+test("protection days: one decimal on every view, never 0", () => {
+  assert.equal(protectionDays(26.07), "26.1");
+  assert.equal(protectionDays(11.749), "11.7");
+  assert.equal(protectionDays(0.04), "0.1");
+  assert.equal(protectionDays(null), NA);
+});
+
+test("leverage and addresses", () => {
   assert.equal(leverage(25, "cross"), "25x cross");
   assert.equal(leverage(8, "isolated"), "8x isolated");
   assert.equal(shortAddress("0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d"), "0xfc27…9d9d");
@@ -95,7 +90,7 @@ test("coin amounts, leverage and addresses", () => {
 });
 
 test("missing values read n/a everywhere", () => {
-  for (const f of [num, sig, usdPrice, price, compact, compactUsd, signedCompactUsd, coinAmount, signedPct, share, fundingHourly, fundingYearly]) {
+  for (const f of [num, sig, usdPrice, price, compact, compactUsd, signedCompactUsd, signedPct, share, protectionDays]) {
     for (const bad of [null, undefined, NaN, Infinity]) assert.equal(f(bad), NA, `${f.name}(${bad})`);
   }
   assert.equal(leverage(NaN, "cross"), NA);
@@ -106,6 +101,7 @@ test("times are UTC with a fixed format, ages are relative", () => {
   assert.equal(utcTime(t), "Dec 2, 15:02 UTC");
   assert.equal(utcTime(Date.UTC(2026, 0, 9, 4, 7)), "Jan 9, 04:07 UTC");
   assert.equal(utcDay(t), "Dec 2");
+  assert.equal(utcClock(t), "15:02 UTC");
   assert.equal(ageText(t, t + 59_999), "under 1 min ago");
   assert.equal(ageText(t, t + 60_000), "1 min ago");
   assert.equal(ageText(t, t + 59 * 60_000), "59 min ago");
@@ -115,6 +111,6 @@ test("times are UTC with a fixed format, ages are relative", () => {
 });
 
 test("no formatter output contains an en or em dash", () => {
-  const outs = [num(-5), usdPrice(-3), compactUsd(-5e6), signedCompactUsd(-5e6), signedPct(-0.1), fundingHourly(-1e-5), fundingYearly(-1e-5), utcTime(0), ageText(0, 1e9)];
+  const outs = [num(-5), usdPrice(-3), compactUsd(-5e6), signedCompactUsd(-5e6), signedPct(-0.1), utcTime(0), utcClock(0), ageText(0, 1e9)];
   for (const o of outs) assert.ok(!DASHES.test(o), o);
 });

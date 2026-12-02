@@ -1,49 +1,41 @@
 // Shared types for the Swarm data hub (joinswarm.ai/). Type-only: importing this module adds nothing at run time.
 
-/** Which freshness bands a panel uses (lib/hub/freshness.ts). */
-export type SourceId = "pulse" | "whales" | "fng" | "bittensor";
+/**
+ * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
+ * marks (Hyperliquid TAO mark), whales (whale positions, ladders, top-trader holdings), paths (BTC/ETH/SOL/HYPE 4h
+ * closes), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices from the
+ * archive node).
+ */
+export type SourceId = "marks" | "whales" | "paths" | "tao" | "bittensor" | "bthist";
 
 /**
- * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (or, for the fear
- * and greed index, the day the index is for), in ms since the epoch, never the time the page was rendered.
+ * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the
+ * oldest account answer; for the chain, the block's timestamp), in ms since the epoch, never the render time.
+ * Loaders never throw: a source with no good entry at all comes back as SourceFail.
  */
 export type SourceOk<T> = { ok: true; data: T; asOf: number; source: string };
 export type SourceFail = { ok: false; source: string; reason: "unreachable" | "bad-data" | "not-built" };
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
-export type CoinPulse = {
+// ---------------------------------------------------------------------------------------------------------------
+// Hyperliquid: marks (hub-marks-v1)
+
+/** One perpetual's mark, looked up by name (never by index). */
+export type CoinMark = {
   coin: string;
-  name: string;
-  available: true;
   /** Hyperliquid perpetual mark price, USD (oracle price when the mark is missing). */
   markPx: number;
-  /** markPx / prevDayPx - 1, or null when Hyperliquid gives no price 24 hours ago. */
+  /** Mark 24 hours ago, or null when Hyperliquid gives none. */
+  prevDayPx: number | null;
+  /** markPx / prevDayPx - 1, or null. */
   change24h: number | null;
-  /** Hourly funding rate as a fraction (0.0000125 = 0.00125% an hour). Positive: longs pay shorts. */
-  fundingHourly: number;
-  /** fundingHourly x 24 x 365, simple, not compounded. */
-  fundingAnnualized: number;
-  /** Open interest in coins. */
-  openInterestCoins: number;
-  /** Open interest in USD at the mark price. */
-  openInterestUsd: number;
-  /** USD notional traded in the last 24 hours. */
-  volume24hUsd: number;
 };
 
-export type CoinMissing = { coin: string; name: string; available: false };
+/** Only the coins asked for that are listed and usable; a delisted or missing coin is simply absent. */
+export type MarksData = { coins: CoinMark[] };
 
-export type PulseData = {
-  coins: (CoinPulse | CoinMissing)[];
-  totals: {
-    /** Sum of openInterest x mark over listed core perpetual markets, USD. */
-    openInterestUsd: number;
-    /** Sum of dayNtlVlm over listed core perpetual markets, USD. */
-    volume24hUsd: number;
-    /** Listed (not delisted) core perpetual markets. */
-    listedMarkets: number;
-  };
-};
+// ---------------------------------------------------------------------------------------------------------------
+// Hyperliquid: whales (hub-whale-candidates-v2, hub-whales-v2)
 
 export type WhalePosition = {
   address: string;
@@ -64,30 +56,120 @@ export type WhalePosition = {
   liquidationPx: number | null;
 };
 
-export type CoinSplit = { coin: string; longUsd: number; shortUsd: number; accounts: number };
+/** Long and short notional per coin over the 150 whale accounts (position counts for the tooltip). */
+export type CoinSplit = { coin: string; longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: number };
+
+/** The coins the liquidation chart can switch between, in switch order. */
+export type LiqCoin = "BTC" | "ETH" | "SOL" | "HYPE";
+
+/** One price band of a liquidation ladder: positions whose liquidation price is in [lo, lo + step). */
+export type LadderBand = {
+  lo: number;
+  longUsd: number;
+  longN: number;
+  shortUsd: number;
+  shortN: number;
+  /** The largest single position in the band and its side. */
+  largestUsd: number;
+  largestSide: "long" | "short";
+};
+
+/** Positions folded together (outside the 0.3 to 1.7 x mark span, or with no liquidation price). */
+export type LadderFold = { n: number; usd: number; longN: number; longUsd: number; shortN: number; shortUsd: number };
+
+export type LadderSide = {
+  usd: number;
+  n: number;
+  /** Size-weighted average entry price, null with no positions. */
+  avgEntry: number | null;
+  /** Summed unrealized PnL, USD. */
+  upnl: number;
+};
+
+/**
+ * Whale liquidation prices for one coin, computed inside the cached whale read from ALL of the 150 accounts' positions
+ * (lib/hub/liquidation.ts ladderFor, BUILD-SPEC 7.1). Bands are only the non-empty ones, low to high.
+ */
+export type Ladder = {
+  coin: LiqCoin;
+  /** sum(positionValue) / sum(|szi|): the price Hyperliquid used at the read, consistent with the liquidation prices. */
+  mark: number;
+  /** Band width in USD: bandStep(mark). */
+  step: number;
+  positions: number;
+  accounts: number;
+  long: LadderSide;
+  short: LadderSide;
+  bands: LadderBand[];
+  /** Liquidation price above 1.7 x mark. */
+  farAbove: LadderFold;
+  /** Liquidation price below 0.3 x mark. */
+  farBelow: LadderFold;
+  /** liquidationPx null. */
+  none: LadderFold;
+};
+
+/** What a top trader holds now (read in the same minute as the whale positions). */
+export type Holding = {
+  longUsd: number;
+  shortUsd: number;
+  /** Open positions. */
+  n: number;
+  /** The largest position, or null with none. */
+  largest: { coin: string; side: "long" | "short"; notionalUsd: number } | null;
+};
+
+/** A leaderboard row ranked by 30-day PnL (HLP family removed, month volume at least $1M). No display names. */
+export type TopTrader = {
+  address: string;
+  /** Leaderboard month PnL: change in account value net of deposits and withdrawals, USD. */
+  pnl: number;
+  roi: number;
+  /** Month volume, USD. */
+  vlm: number;
+  accountValue: number;
+};
+
+export type WhaleCandidate = { address: string; accountValue: number };
 
 export type WhalesData = {
-  /** The largest open positions by notional, largest first. */
+  /** The largest open positions by notional, largest first (150 whale accounts). */
   positions: WhalePosition[];
-  /** Long and short notional per coin over every tracked account, largest total first. */
+  /** Long and short notional per coin over every tracked account, largest total first (all coins). */
   byCoin: CoinSplit[];
-  /** Accounts asked, accounts that answered, accounts holding at least one position. */
+  /** One ladder per liquidation coin; null when no whale holds that coin. */
+  ladders: Record<LiqCoin, Ladder | null>;
+  /** Holdings of the top traders, by lowercase address; an address whose account did not answer is absent. */
+  holdings: Record<string, Holding>;
+  /** Accounts asked, accounts that answered, accounts holding at least one position (150 whale accounts only). */
   accountsQueried: number;
   accountsAnswered: number;
   accountsWithPositions: number;
   positionsTotal: number;
+  /**
+   * Top 15 by 30-day PnL, from the hourly leaderboard read (not part of the minute cache entry; getWhales joins it).
+   * `asOf` is the leaderboard file's own time (its Last-Modified header, or when we read it).
+   */
+  topTraders: { asOf: number; rows: TopTrader[] };
 };
 
-export type FearGreedData = {
-  value: number;
-  /** The source's own word for the value, e.g. "Extreme Fear". */
-  label: string;
-  yesterday: number | null;
-  weekAgo: number | null;
-  monthAgo: number | null;
-};
+// ---------------------------------------------------------------------------------------------------------------
+// Hyperliquid: candles (hub-hl-paths-v1, hub-hl-tao-1d-v1)
 
-export type WhaleCandidate = { address: string; accountValue: number };
+/** A candle as numbers: [open time ms, open, high, low, close, volume in coins]. */
+export type Candle = [t: number, o: number, h: number, l: number, c: number, v: number];
+
+/** A 4h close: [open time ms, close]. The last one is the candle still open at the read. */
+export type PathPoint = [t: number, close: number];
+
+/** 30 days of 4h closes for the liquidation chart's left panel. A coin whose read failed fails the whole entry. */
+export type PricePaths = { coins: Record<LiqCoin, PathPoint[]>; from: number; to: number };
+
+/** TAO perpetual daily candles since listing (Feb 19, 2024), oldest first; the last one is today, in progress. */
+export type TaoCandles = { candles: Candle[] };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bittensor: snapshot (hub-bittensor-v2) and history (hub-bt-history-v1)
 
 /** One subnet in the screener (root, netuid 0, is not a subnet here). Amounts in TAO; alpha prices in TAO per alpha. */
 export type SubnetRow = {
@@ -122,22 +204,12 @@ export type SubnetRow = {
 export type BittensorNetwork = {
   block: number;
   specVersion: number;
-  taoIssued: number;
   blockEmissionTao: number;
-  /** blockEmissionTao x 7,200 blocks: gross, before recycling. */
-  emissionPerDayTao: number;
-  nextHalvingAt: number;
-  taoToNextHalving: number;
-  /** TAO staked on root (netuid 0). */
-  rootStakeTao: number;
-  /** TAO in all subnet pools. */
-  subnetPoolsTao: number;
   /** Sum the shares are taken over: TAO paid to all subnets in the latest block. */
   paidToSubnetsPerBlockTao: number;
   subnetsUsed: number;
   subnetLimit: number;
   cleanupQueue: number;
-  registrationQueue: number;
   /** All slots taken: the next subnet to register removes the first one in line. */
   pruneRequiredNow: boolean;
   immunityBlocks: number;
@@ -151,5 +223,24 @@ export type BittensorNetwork = {
 
 export type BittensorData = { network: BittensorNetwork; subnets: SubnetRow[] };
 
-/** TAO issued over the last 7,200 blocks, net of recycling (archive node, hourly). */
-export type BittensorNetIssuance = { netPerDayTao: number; block: number };
+/** One archive sample: alpha prices of every subnet at one block. */
+export type AlphaSample = {
+  block: number;
+  /** Timestamp.Now at the block, ms. */
+  ts: number;
+  /** [netuid, TAO per alpha], netuid ascending, root (0) left out. */
+  prices: [netuid: number, price: number][];
+};
+
+/**
+ * 30 days of alpha prices (BUILD-SPEC 7.6): samples at head - 216,000, every multiple of 7,200 after it, head - 50,400
+ * and the head, oldest first. A sample the archive could not answer or we could not decode is missing (a gap, never
+ * interpolated).
+ */
+export type BtHistory = {
+  /** The archive's finalized head when read. */
+  head: number;
+  headTs: number;
+  specVersion: number;
+  samples: AlphaSample[];
+};

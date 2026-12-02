@@ -1,9 +1,8 @@
 // Bittensor hub transforms: from the chain's decoded values (lib/hub/chain.ts) to the small, JSON-safe numbers the hub
-// shows. Units, prices, emission shares, protection, the deregistration line and the halving projection are all defined
-// here, once, after DATA.md section 5 (read on chain, spec 497, Dec 2, 2026). Anything that does not look like the
+// shows. Units, prices, emission shares, protection and the deregistration line are all defined here, once, after DATA.md section 5 (read on chain, spec 497, Dec 2, 2026). Anything that does not look like the
 // layout we know throws BadData, so the panel says "Unavailable" instead of showing a guess.
 // Pure: type-only imports (the tests load it with Node's type stripping).
-import type { BittensorData, BittensorNetIssuance, BittensorNetwork, SubnetRow } from "./types";
+import type { BittensorData, BittensorNetwork, SubnetRow } from "./types";
 
 /** 1 TAO = 1e9 rao; alpha amounts use the same 1e9 base unit. */
 export const RAO = 1e9;
@@ -13,7 +12,14 @@ export const BLOCKS_PER_DAY = 7200;
 export const THIN_POOL_TAO = 1000;
 export const SUPPLY_CAP = 21_000_000;
 /** How many subnets the deregistration watch lists, and how many carry the "Dereg line" flag. */
-export const DEREG_WATCH = 5;
+export const DEREG_WATCH = 10;
+/**
+ * The first halving (TAO issued crossed 10,500,000), found once by binary search on SubtensorModule.TotalIssuance on the
+ * archive node: 10,499,999.69 TAO at block 7,103,974 and 10,500,000.69 at 7,103,975, whose Timestamp.Now is
+ * 1765805484000 (Dec 15, 2025, 13:31 UTC). A fact of the past, never refetched; the TAO price chart draws it at 1Y
+ * and ALL.
+ */
+export const FIRST_HALVING = { block: 7_103_975, ts: 1765805484000 } as const;
 export const NAME_MAX = 40;
 /** The chain's TAO/USD oracle is only used (as a fallback) when it was fed within the last hour. */
 export const ORACLE_MAX_AGE_BLOCKS = 300;
@@ -39,7 +45,6 @@ export type RawChainSnapshot = {
   immunityPeriod: unknown;
   subnetLimit: unknown;
   cleanupQueue: unknown;
-  registrationQueue: unknown;
   taoUsd: unknown;
   perSubnet: RawSubnetMaps;
 };
@@ -66,14 +71,6 @@ export function fromRao(x: unknown, what: string): number {
 /** A fixed-point number's raw bits to a number: I96F32 (moving_price) has 32 fraction bits, U64F64 has 64. */
 export function fromFixed(bits: unknown, fractionBits: number, what: string): number {
   return Number(toBig(bits, what)) / 2 ** fractionBits;
-}
-
-/** u64 storage value (little endian hex) to a bigint: "0x00e1f50500000000" -> 100000000. */
-export function u64le(hex: unknown, what: string): bigint {
-  if (typeof hex !== "string" || !/^0x[0-9a-f]{16}$/i.test(hex)) throw new BadData(`${what} is not a u64`);
-  let be = "";
-  for (let i = 16; i > 0; i -= 2) be += hex.slice(i, i + 2);
-  return BigInt(`0x${be}`);
 }
 
 /**
@@ -103,23 +100,6 @@ export function cleanName(s: string): string {
     .trim();
   const chars = Array.from(out);
   return chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX - 1).join("").trimEnd()}…` : out;
-}
-
-/**
- * The next halving: emission halves each time TAO issued crosses 21M x (1 - 2^-(k+1)): 10.5M (passed Dec 2025), then
- * 15.75M, 18.375M and so on.
- */
-export function nextHalving(issued: number): { threshold: number; toGo: number } {
-  let k = 0;
-  while (k < 64 && SUPPLY_CAP * (1 - 2 ** -(k + 1)) <= issued) k++;
-  const threshold = SUPPLY_CAP * (1 - 2 ** -(k + 1));
-  return { threshold, toGo: threshold - issued };
-}
-
-/** When TAO issued would reach the threshold at a steady daily rate: a projection, not a date set by the chain. */
-export function halvingProjection(toGo: number, perDay: number | null | undefined, fromMs: number): number | null {
-  if (!(typeof perDay === "number" && perDay > 0) || !(toGo >= 0) || !Number.isFinite(fromMs)) return null;
-  return fromMs + (toGo / perDay) * 86_400_000;
 }
 
 /** Days of protection left for a subnet registered at registeredAt, or null when it is no longer protected. */
@@ -170,6 +150,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
 
   const immunityBlocks = Number(toBig(raw.immunityPeriod, "NetworkImmunityPeriod"));
   const subnetLimit = Number(toBig(raw.subnetLimit, "SubnetLimit"));
+  // TAO issued is not shown since the network panel went (v2); it stays a check that the snapshot decoded sensibly
   const taoIssued = fromRao(raw.totalIssuance, "TotalIssuance");
   const blockEmissionTao = fromRao(raw.blockEmission, "get_block_emission");
   if (!(immunityBlocks > 0) || !(subnetLimit > 0)) throw new BadData("immunity period or subnet limit is zero");
@@ -248,8 +229,6 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
   }
 
   const cleanupQueue = listLength(raw.cleanupQueue);
-  const registrationQueue = listLength(raw.registrationQueue);
-  const { threshold, toGo } = nextHalving(taoIssued);
 
   let oracle: BittensorNetwork["oracleTaoUsd"] = null;
   const o = raw.taoUsd as { feed?: unknown; fed_at?: unknown } | undefined | null;
@@ -270,18 +249,11 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
   const network: BittensorNetwork = {
     block,
     specVersion: raw.specVersion,
-    taoIssued,
     blockEmissionTao,
-    emissionPerDayTao: blockEmissionTao * BLOCKS_PER_DAY,
-    nextHalvingAt: threshold,
-    taoToNextHalving: toGo,
-    rootStakeTao: fromRao(root.tao_in, "root tao_in"),
-    subnetPoolsTao: rows.reduce((s, r) => s + r.poolTao, 0),
     paidToSubnetsPerBlockTao: paid,
     subnetsUsed: rows.length,
     subnetLimit,
     cleanupQueue,
-    registrationQueue,
     pruneRequiredNow: rows.length + cleanupQueue >= subnetLimit,
     immunityBlocks,
     chainToPrune,
@@ -297,20 +269,8 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
   return { data: { network, subnets }, asOf };
 }
 
-/** Net issuance over 7,200 blocks from two TotalIssuance reads (archive node): TAO a day after recycling. */
-export function buildNetIssuance(raw: { block: number; issuedRao: unknown; earlierBlock: number; earlierIssuedRao: unknown }): BittensorNetIssuance {
-  const now = u64le(raw.issuedRao, "TotalIssuance now");
-  const then = u64le(raw.earlierIssuedRao, "TotalIssuance a day ago");
-  const blocks = raw.block - raw.earlierBlock;
-  if (!(blocks > 0)) throw new BadData("bad block window");
-  const perDay = (Number(now - then) / RAO) * (BLOCKS_PER_DAY / blocks);
-  // At most 1 TAO a block can ever be issued, so more than 7,200 a day (or a negative day) is not a real reading.
-  if (!(perDay > 0 && perDay <= BLOCKS_PER_DAY)) throw new BadData("net issuance is out of range");
-  return { netPerDayTao: perDay, block: raw.block };
-}
-
-/** The TAO/USD price for every USD figure in the section: Hyperliquid's TAO mark (the same price the Market pulse
- * shows; page.tsx passes it only while the pulse is fresh), or otherwise the chain's own oracle, labelled as such. */
+/** The TAO/USD price for every USD figure in the section: Hyperliquid's TAO mark (hub-marks-v1, the TAO price chart's
+ * "Now"; page.tsx passes it only while the marks are fresh), or otherwise the chain's own oracle, labelled as such. */
 export function taoUsdFor(hlTaoMark: number | null, oracle: BittensorNetwork["oracleTaoUsd"]): { usd: number; source: "hyperliquid" | "oracle" } | null {
   if (typeof hlTaoMark === "number" && hlTaoMark > 0) return { usd: hlTaoMark, source: "hyperliquid" };
   if (oracle && oracle.usd > 0) return { usd: oracle.usd, source: "oracle" };

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = new URL("../", import.meta.url);
@@ -28,7 +28,10 @@ test("no en or em dash and no mention of the main site in any Swarm page source"
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
   for (const f of files) {
     const text = read(f);
-    assert.ok(!/taostats|coingecko|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text), `${f} names an excluded source`);
+    assert.ok(
+      !/taostats|coingecko|defillama|coinglass|binance|bybit|tao\.app|taomarketcap|alternative\.me|alternative-me|fear.?and.?greed/i.test(text),
+      `${f} names an excluded source`,
+    );
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     if (/swarm\/hub|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
@@ -47,7 +50,7 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
     const css = read(f);
     for (const [, url] of css.matchAll(/url\(([^)]+)\)/g)) {
       const u = url.replace(/^["']|["']$/g, "");
-      if (u.startsWith("data:")) continue;
+      if (u.startsWith("data:") || u.startsWith("#")) continue; // data URIs, and SVG paint servers on the page (#viz-hatch-short)
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
@@ -64,11 +67,63 @@ test("the fetching module is server-only and is never imported by a client compo
   }
 });
 
-test("pure hub modules import nothing at run time (the tests load them with type stripping)", () => {
-  for (const f of ["format", "freshness", "hyperliquid", "fng", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener"]) {
+// Pure modules: loaded by the tests with Node's type stripping, and safe in the client bundle. They may import other
+// pure modules at run time, by a relative .ts path only (tsconfig allowImportingTsExtensions); anything else is a
+// type-only import.
+const PURE = [
+  "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
+  "liquidation", "topTraders", "candles", "btHistory", "viz/scale", "viz/marks", "viz/model",
+  ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
+];
+
+test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
+  assert.ok(PURE.includes("charts/liqLevels") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  for (const f of PURE) {
     const text = read(`lib/hub/${f}.ts`);
-    for (const [line] of text.matchAll(/^import\b.*$/gm)) assert.ok(/^import type\b/.test(line), `lib/hub/${f}.ts: ${line}`);
+    for (const [line] of text.matchAll(/^import\b.*$/gm)) {
+      if (/^import type\b/.test(line)) continue;
+      const spec = /from "(\.{1,2}\/[^"]+)\.ts";$/.exec(line);
+      assert.ok(spec, `lib/hub/${f}.ts: ${line}`);
+      const target = join(dirname(f), spec[1]).replace(/\\/g, "/");
+      assert.ok(PURE.includes(target), `lib/hub/${f}.ts imports ${target}, which is not a pure hub module`);
+    }
   }
+  assert.ok(!existsSync(new URL("lib/hub/fng.ts", root)), "the fear and greed module is gone");
+});
+
+const CHART_FILES = files.filter((f) => /lib\/hub\/(charts|viz)\/|swarm\/hub\/_components\/charts\/|swarm\/hub\/(viz-tokens|charts-[a-z]+)\.css$/.test(f));
+
+test("charts: no dashed lines, no #55555B, no gold, no HTML injection", () => {
+  assert.ok(CHART_FILES.length >= 10, "chart files are scanned");
+  for (const f of files) {
+    const text = read(f);
+    // The CTA's revolving ring (hub.css .ring / .r-*) is the only dash pattern on the page, and it is not a chart.
+    const lines = text.split("\n").filter((l) => /stroke-dasharray|strokeDasharray/.test(l));
+    for (const l of lines) assert.ok(f.endsWith("swarm/hub/hub.css") && /^\.(r-|ring)/.test(l.trim()), `${f}: ${l.trim().slice(0, 80)}`);
+    if (!f.endsWith("swarm/hub/viz-tokens.css")) assert.ok(!/#55555B/i.test(text), `${f} uses #55555B outside the token file`);
+  }
+  for (const f of CHART_FILES) {
+    const text = read(f);
+    // Comments may say that gold is not a chart colour (viz-tokens.css does); code may not use it.
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    assert.ok(!/--swarm-gold|#F5C542|#D99A1E/i.test(code), `${f}: gold is never a chart colour`);
+    if (/\.tsx$/.test(f)) assert.ok(!/dangerouslySetInnerHTML/.test(text), `${f} sets HTML`);
+  }
+  // The one gold stat class: the TAO price "Now" (hub.css .stat .v.gold), muted while stale.
+  const hub = read("app/(swarm)/swarm/hub/hub.css");
+  const gold = hub.split("\n").filter((l) => /--swarm-gold\b/.test(l) && !l.trim().startsWith("/*"));
+  assert.ok(gold.some((l) => l.startsWith(".stat .v.gold")), "the TAO price's gold class");
+  assert.ok(/\.panel\[data-state="stale"\] \.stat \.v\.gold \{ color: var\(--swarm-text-muted\)/.test(hub), "a stale gold number turns muted");
+});
+
+test("the chart tokens are the validated palette, verbatim, and load after the hub's styles", () => {
+  const tokens = read("app/(swarm)/swarm/hub/viz-tokens.css");
+  for (const pair of ["--viz-long: #35B4A7", "--viz-short: #C25E53", "--viz-surface: #111114", "--viz-cat-1: #5FA2EA", "--viz-other: #47474B", "--viz-ref: #8E8A80"]) {
+    assert.ok(tokens.includes(pair), pair);
+  }
+  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  assert.ok(page.indexOf('import "./hub.css"') < page.indexOf('import "./viz-tokens.css"'));
+  assert.ok(/id="viz-hatch-short"/.test(page), "the short-side hatch is drawn once");
 });
 
 test("the chain reader is reached only through the server-only sources module, and no client code imports it", () => {
@@ -77,10 +132,10 @@ test("the chain reader is reached only through the server-only sources module, a
     assert.ok(/^import type\b/.test(line) || /from "@polkadot-api\/(substrate-bindings|metadata-builders)"/.test(line), `lib/hub/chain.ts: ${line}`);
   }
   for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x) && !x.endsWith("lib/hub/sources.ts") && !x.endsWith("lib/hub/chain.ts"))) {
-    assert.ok(!/from ["'](?:@\/lib\/hub|\.)\/chain["']/.test(read(f)), `${f} imports the chain reader`);
+    assert.ok(!/from ["'](?:@\/lib\/hub|\.)\/chain(?:\.ts)?["']/.test(read(f)), `${f} imports the chain reader`);
   }
   for (const f of files.filter((x) => x.endsWith(".tsx"))) {
     const text = read(f);
-    if (/^["']use client["']/.test(text)) assert.ok(!/lib\/hub\/(bittensor|chain|hyperliquid)["']/.test(text), `${f}: a client component imports a data module`);
+    if (/^["']use client["']/.test(text)) assert.ok(!/lib\/hub\/(bittensor|chain|hyperliquid)(?:\.ts)?["']/.test(text), `${f}: a client component imports a data module`);
   }
 });

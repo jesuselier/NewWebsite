@@ -4,6 +4,15 @@ The free data hub that replaces the pitch as joinswarm.ai's home page. Built Dec
 worktree (two builders, a three-lens review, then a fix pass), committed as db9fe68 and merged with the Black Friday
 pitch update in 20e2491.
 
+**v2, the chart-led page (Dec 2, 2026).** Jesus on v1: "market pulse is really messy and unnecessary" / "we need more
+graphics, charts" / "real ones" / "make sure it has clarity work". v2 drops the price strip, Market pulse and the fear
+and greed card (alternative.me leaves the page and the code) and the Bittensor network panel, and becomes two
+chart-led sections: 7 hand-built SVG charts (no chart library) and 2 tables, every chart answering one plain question
+with a one-line answer computed from the data, hover, keyboard focus and a table view. The build spec is
+`scratchpad/hub2/BUILD-SPEC.md`; the chart palette is `app/(swarm)/swarm/hub/viz-tokens.css` (validated, rules in
+`scratchpad/hub2/palette/PALETTE.md`). Built in three stages: a shared foundation (loaders, chart layer, page skeleton),
+then the whale and Bittensor sections in parallel.
+
 ## What Jesus asked for
 
 > "I was thinking of converting the main page into an analytics dashboard of things I'm ionterested in, like
@@ -34,20 +43,17 @@ source and update time, a sale button at the bottom). Its look, words, logo and 
 | Vercel preview URL /swarm/hub | the hub (previews have no Swarm host); /swarm shows the pitch |
 
 The page:
-- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the three sections, **Join Swarm** to /join
+- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the two sections, **Join Swarm** to /join
   (same tab), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
   advice."
-- **Price strip and 01 Market pulse**: BTC, ETH, SOL, TAO and HYPE on Hyperliquid (mark price, 24h change, funding per
-  hour and per year, open interest in USD and coins), totals for all listed core Hyperliquid perps (open interest, 24h
-  volume, market count), and the Crypto Fear and Greed Index with "Data from alternative.me" right beside the number.
-- **02 Whale tracker**: long vs short notional per coin and the 25 largest open positions (10 shown, "Show all 25")
-  among the 150 largest active accounts on Hyperliquid's public leaderboard (the HLP vaults excluded): coin, side,
-  notional, entry, mark, unrealized PnL, leverage, liquidation price, short address linking to Hyperliquid's explorer.
-- **03 Bittensor hub**, read from the chain itself: network tiles (TAO price, TAO issued, emission a day and net of
-  recycling, next halving as a labelled projection, root vs subnet pools, subnet slots), a deregistration watch (the
-  five unprotected subnets with the lowest EMA price, checked against the chain's own `get_subnet_to_prune`), and a
-  sortable screener of every subnet (market cap, price in TAO and USD, pool, emission share, price vs EMA, flags,
-  protection).
+- **01 Whale tracker** (the 150 largest active accounts on Hyperliquid's public leaderboard, HLP excluded):
+  Liquidation levels (whale notional per band of liquidation price, BTC / ETH / SOL / HYPE, with the 30-day price path
+  on the same price axis), Long vs short by coin (diverging bars), Top traders over 30 days (ranked PnL bars and what
+  each holds now), and the 25 largest open positions (v1 table).
+- **02 Bittensor hub**: TAO price (Hyperliquid daily candles and volume, 30D / 90D / 1Y / ALL, the first halving
+  marked), Largest subnets over 30 days (ten small multiples on one % scale, from the archive node), Emission share (top
+  15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
+  `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line).
 - **Black Friday CTA** at the bottom. Until 2026-12-04T05:00:00Z: "Black Friday", struck "$99/mo", gold "$49.99/mo",
   "until launch day, Dec 4", Join Swarm to the early bird. From that instant: "$99/mo", Join Swarm to Swarm Monthly.
   The visitor's clock flips it exactly (a head script, also in an open tab); readers without JavaScript see the
@@ -58,39 +64,69 @@ The page:
 
 Brand rules (docs/swarm-brand.md): gold only on the logo's core cell, one gold button and one gold number per view. The
 sidebar or top-bar Join Swarm is gold while the bottom CTA is off screen and turns to the outline style while the CTA's
-gold button is on screen (without JavaScript only the CTA button is gold). The only gold number is $49.99/mo. No green
-or red; changes carry a sign and a drawn triangle. No em or en dashes in visible copy. The Whop Pixel (once, in head)
+gold button is on screen (without JavaScript only the CTA button is gold). One gold number per view: the TAO price "Now"
+in the Bittensor view (muted while stale), $49.99/mo in the CTA's; gold is never a chart mark, fill, line or key.
+Chart marks use the validated teal / brick coral pair for long / short and up / down (v1 said "no green or red"; v2
+allows the pair for marks only); text never wears a data colour, and changes in text carry a sign and a drawn
+triangle. Top traders' PnL bars are blue (--viz-cat-1, the page's single-series colour), not teal: in the review a
+first-time reader took teal bars beside the long vs short chart to mean "top traders are long" when they were all
+short (the spec had accepted teal as a deviation; flagged here for Jesus). No dashed lines. No em or en dashes in visible copy. The Whop Pixel (once, in head)
 and Vercel Analytics load exactly as on the pitch page.
+
+Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowing:
+- Every chart's answer names what is drawn: the TAO tiles and answer say "highest / lowest trade" (wicks), and the
+  chart labels both at every width (on the close line, a dot at the wick joined to that day's close); the jargon line
+  and footnote follow candles or line and the range (the halving sentence only at 1Y and ALL).
+- Liquidation answer: nearest band on each side with its size, plus the biggest band on each side; the ladder labels
+  those first (on phones too), then the rest by size.
+- Scope said wherever whale totals appear: crypto perps on Hyperliquid's main market only. The same 150 accounts hold
+  about $1.2B more on builder-deployed (HIP-3) markets such as xyz:SP500, which are not read. Reading the xyz dex too
+  would cost about 150 more `clearinghouseState` calls a minute (about 56% of the 1,200 weight limit, over the 50%
+  rule in section 7 of DATA.md): Jesus's call.
+- Touch: nothing is selected while a finger is down; a tap shows the tooltip, a sideways drag scrubs, a scroll that
+  starts on a chart changes nothing. On touch and narrow plots the card sits above or below the tapped row.
+- Server variants: three design widths (full 1,000 / 760 / 324, half 700 / 520 / 324; the spec named two). Panel
+  widths fall in three groups (side by side at 1,440, stacked on tablets and 1,024 to 1,366 px laptops, phones); with
+  two, a chart drawn far from its width scales its text and height until hydration. 324 is the plot on a 390 phone,
+  700 keeps the half-panel middle variant stacked like the hydrated chart on tablets.
+- One rounding per number: screener and multiples props carry the chain's values exactly (rounding to 4 significant
+  digits first made about 1 in 20 changes read 0.1 point off). Protection days read with one decimal everywhere.
+- Each panel header's age is "22:52 UTC" in the server HTML (no longer than the relative "under 1 min ago" that
+  replaces it), with that width reserved on phones, so hydration no longer shifts the first panel.
 
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21 and Dec 2, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Market pulse, whale tracker, the page's TAO/USD price | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, archive for net issuance) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
-| alternative.me Crypto Fear and Greed Index (`api.alternative.me/fng/`) | Fear and greed panel | Allowed: "Commercial use is allowed as long as the attribution is given right next to the display of the data." The attribution sits next to the number. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
 
 Not used, on purpose: Taostats (written consent needed to show its API data), CoinGecko free tier (no commercial use),
 DefiLlama (personal, non-commercial), CoinGlass (commercial from $379/mo and written consent), Binance (Vision datasets
-ban paid newsletters; the API blocks US servers). `tests/hub-guards.test.mjs` fails if any of them is named in the
-hub's code. No API keys are needed.
+ban paid newsletters; the API blocks US servers), and since v2 alternative.me (the fear and greed card was cut).
+`tests/hub-guards.test.mjs` fails if any of them is named in the hub's code. No API keys are needed.
 
 ## Refresh cadence
 
 All reads happen on the server (`lib/hub/sources.ts`), each in one `unstable_cache` entry shared by every visitor; the
 page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a source.
 
-| Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
-|---|---|---|---|
-| Market pulse (one `metaAndAssetCtxs`) | 60 s | 3 min / 15 min | weight 20 |
-| Whale positions (150 `clearinghouseState`, 6 at a time, 20 s budget per refresh) | 60 s | 3 min / 15 min | weight 300 (Hyperliquid allows 1,200 a minute per IP) |
-| Whale list (leaderboard file with ETag, HLP vault list) | 1 h | list may lag at most 24 h | one 39 MB download a cold hour |
-| Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
-| Bittensor net issuance (archive node) | 1 h | hidden when older than 6 h | 4 small POSTs |
-| Fear and greed | 1 h | 36 h / 72 h (the index is daily) | 1 GET |
+| Cache key | Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
+|---|---|---|---|---|
+| `hub-marks-v1` | TAO mark and 24h change (one `metaAndAssetCtxs`, by name) | 60 s | 3 min / 15 min | weight 20 |
+| `hub-whale-candidates-v2` | whale list and top 15 traders by 30-day PnL (leaderboard file with ETag, HLP vault list) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
+| `hub-whales-v2` | positions, long vs short, four liquidation ladders, top traders' holdings (`clearinghouseState` for the 150 plus up to 15 traders, 6 at a time, 20 s budget) | 60 s | 3 min / 15 min | weight up to 330 |
+| `hub-hl-paths-v1` | 30 days of 4h closes, BTC ETH SOL HYPE (4 `candleSnapshot`) | 5 min | 15 min / 60 min | weight about 92 |
+| `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 15 min / 6 h | weight about 37 |
+| `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
+| `hub-bt-history-v1` | 30 days of alpha prices (archive node, 33 blocks, about 10 POSTs; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 5 to 25 s (about 40 s on a cold node), 45 s budget; a server instance remembers the day blocks it decoded, so a retry or the next hour reads only the head, the two anchors and what is missing; a read with the head, both anchors and 16 samples is kept (missing days are gaps) |
+
+Hyperliquid in steady state: about 376 weight a minute per IP, 31% of the 1,200 limit (kept under 50% because Vercel
+egress IPs are shared). Every entry is checked against 1.8 MB before it is cached (Next refuses Data Cache items over
+2 MB); the largest is the archive history at about 75 KB.
 
 Failure handling: a failed refresh keeps the last good entry with its original time, so the panel reads stale and then
-"Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the pulse is
+"Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the marks are
 fresh; otherwise the chain's own TAO/USD oracle (labelled), otherwise n/a. When the CDN hands a visitor an old copy of
 the page (after a quiet spell), the browser asks for a newer one at 4, 10, 20, 35 and 60 s and too-old panels read
 "Updating" meanwhile, then "Unavailable" if nothing newer came.
@@ -106,6 +142,15 @@ New:
   `freshness.ts`, `definitions.ts`, `types.ts`.
 - `tests/hub-*.test.mjs` and `tests/fixtures/hub/` (trimmed real answers; `bt-rpc.json.gz` is a recorded chain read).
 - This file.
+
+v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
+layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
+`ChartSvg`, `ChartTip`, `Legend`, `Seg`, `TableView`, `ChartSlot`, `useChartWidth`, `useSourceState`, and one component
+per chart), one pure layout per chart in `lib/hub/charts/`, the loaders' transforms `lib/hub/liquidation.ts`,
+`topTraders.ts`, `candles.ts`, `btHistory.ts`, `readAlphaHistory` in `chain.ts`, `viz-tokens.css` (the palette, verbatim)
+and per-section chart styles `charts-whales.css`, `charts-bittensor.css`; the Dec 2 fixtures in `tests/fixtures/hub/`
+(`*-2026-12-02.*`, `bt-alpha-prices-9636512.hex`). `tsconfig.json` allows `.ts` import paths so pure modules can import
+each other and still load in the Node tests.
 
 Changed: `next.config.ts` (host rewrites and redirects for / and /join, catch-all exclusion), `app/(swarm)/swarm/sitemap.xml/route.ts`,
 `scripts/build-swarm-site.mjs` line 22 (index.html now maps to /join), `design-lab/landing/a-core-glow/index.html`
@@ -124,14 +169,16 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
 ```
 
 - Unit tests (`npm test`): formatters, freshness bands, sale switch and clock script, Pixel and analytics match the
-  pitch, routing table, Hyperliquid and alternative.me parsers on real fixtures, the Bittensor decoder on a recorded
-  chain read, screener sorting, and guards (no banned sources, no dashes, pure modules stay pure).
-- `HUB_FAIL=pulse,whales,fng,bittensor npx next start` (ignored on Vercel) renders the Unavailable states.
+  pitch, routing table, Hyperliquid parsers on real fixtures, the loaders' transforms on the Dec 2 reads
+  (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
+  chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
+  modules stay pure).
+- `HUB_FAIL=marks,whales,paths,tao,bittensor,bthist npx next start` (ignored on Vercel) renders the Unavailable states.
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
   https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps
   www.joinswarm.ai to 127.0.0.1:3476 and blocks t.whop.tw. Never open the live joinswarm.ai or whop.com from a test.
-- Data checks: `scratchpad/hub/b1/compare.mjs` (pulse, whales, fear and greed against a direct read) and
+- Data checks (v1; v2 extends them per BUILD-SPEC section 10): `scratchpad/hub/b1/compare.mjs` (whales against a direct read) and
   `scratchpad/hub/fixer/compare-bt.mjs` (every Bittensor number against an independent chain read pinned to the page's
   block).
 - On production after deploy: `curl -sI https://www.joinswarm.ai/` shows `x-vercel-cache` / `x-nextjs-cache` and
@@ -158,7 +205,11 @@ Needs storage (a Vercel cron writing each 5-minute Bittensor snapshot, about 25 
 Needs a WebSocket worker plus a store: largest recent whale fills; a registration and deregistration alert feed.
 
 No storage needed: slippage quotes per subnet (`sim_swap`, a v1.5 candidate); emission gate distance; HIP-3 builder
-market totals; funding history charts.
+market totals.
+
+The 500-account liquidation map (BUILD-SPEC 6.1, Open question 1, not built): ranks 151 to 500 read in five slices of
+70, one a minute, each under its own rolling cache key, which needs a peek-capable store (an AsyncLocalStorage flag or
+Vercel KV / Blob) so that reading the other slices never refetches. v2 ships the 150-account map.
 
 Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment and heatmaps.
 
