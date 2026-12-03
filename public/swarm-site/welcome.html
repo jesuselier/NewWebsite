@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swarm: Welcome</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B0B0D">
+<link rel="icon" type="image/png" sizes="32x32" href="/brand/swarm/icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/brand/swarm/icons/apple-touch-icon-180.png">
+<link rel="stylesheet" href="/swarm-site/fonts.css">
+<link rel="stylesheet" href="/swarm-site/swarm-tokens.css">
+<link rel="stylesheet" href="/swarm-site/legal.css">
+<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x==="string"});a.q.push([+new Date,"setScope"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+"/s.js";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,"script","https://t.whop.tw","whop");whop.setScope("biz_qENtbnvHPGkjkS");whop.track("page");</script>
+</head>
+<body class="swarm">
+<!-- Where Whop's embedded checkout on /join sends the buyer when it finishes (its returnUrl, December 3, 2026): after a
+     payment, after joining the waitlist, and after an off-site step such as 3-D Secure, whatever its outcome. Whop adds
+     ?payment=pay_...&status=succeeded|failed|canceled. Built like the 404 page (noindex, no canonical, not in the
+     sitemap) and served at /welcome on joinswarm.ai. The page shows a display, not proof of payment: Whop grants access.
+     The script below follows Whop's "Embed checkout" guide: failed or canceled gets "the buyer wasn't charged and a link
+     back to the checkout"; any other status, such as processing, means the charge is still pending, so the buyer hears
+     that Whop emails them once it goes through. No status, succeeded, and readers without JavaScript get the thanks.
+     The email lines are to be checked with real purchases (NOTES.md, "For Jesus"). -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="lg-bar">
+  <div class="lg-bar-in">
+    <a class="lg-logo" href="/"><img src="/brand/swarm/logo/swarm-wordmark-for-dark-bg.svg" alt="Swarm home" width="136" height="37"></a>
+    <a class="lg-back" href="/">Back to Swarm</a>
+  </div>
+</header>
+
+<main id="main" class="lg-main">
+  <div class="lg-col">
+    <header class="lg-head" id="wl-joined">
+      <p class="lg-eyebrow">Welcome</p>
+      <h1>Thanks for joining Swarm.</h1>
+      <p class="lg-intro">Whop emailed you the details, including how to get into the Swarm Discord.</p>
+    </header>
+    <header class="lg-head" id="wl-unpaid" hidden>
+      <p class="lg-eyebrow">Checkout</p>
+      <h1>Your payment didn't go through.</h1>
+      <p class="lg-intro">Whop didn't charge you. You can try again in <a href="/join#checkout">the checkout</a>.</p>
+    </header>
+    <header class="lg-head" id="wl-pending" hidden>
+      <p class="lg-eyebrow">Welcome</p>
+      <h1>Your payment is still processing.</h1>
+      <p class="lg-intro">Whop emails you once it goes through.</p>
+    </header>
+    <script>
+    (function(){var s=new URLSearchParams(location.search).get('status'),d=document,b=s==='failed'||s==='canceled'?'wl-unpaid':s&&s!=='succeeded'?'wl-pending':'';if(!b)return;d.getElementById('wl-joined').hidden=true;d.getElementById(b).hidden=false;d.title=b==='wl-unpaid'?'Swarm: Payment not completed':'Swarm: Payment processing';})();
+    </script>
+
+    <aside class="lg-contact" aria-label="Questions">
+      <p>Questions? <a class="lg-mail" href="mailto:JMCrypto@wealthgardenent.com">JMCrypto@wealthgardenent.com</a></p>
+      <p><a href="/">Go to the Swarm data hub</a></p>
+    </aside>
+  </div>
+</main>
+
+<footer class="lg-foot">
+  <div class="lg-col">
+    <ul class="lg-foot-links">
+      <li><a href="/terms">Terms</a></li>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/refunds">Refund policy</a></li>
+      <li><a href="/">Back to Swarm</a></li>
+    </ul>
+    <p>Swarm is an educational community. Nothing in Swarm is financial, investment, tax or legal advice.</p>
+  </div>
+</footer>
+<!-- This standalone page bypasses the Next.js layout and needs its own tracker. -->
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  window.va("beforeSend", function (event) {
+    const url = new URL(event.url);
+    url.hash = "";
+    url.search = "";
+    return { ...event, url: url.href };
+  });
+</script>
+<script defer src="/swarm-analytics.js"></script>
+<script defer src="/swarm-site/swarm-site.js"></script>
+</body>
+</html>

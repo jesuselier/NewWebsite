@@ -46,8 +46,8 @@ source and update time, a sale button at the bottom). Its look, words, logo and 
 | Vercel preview URL /swarm/hub | the hub (previews have no Swarm host); /swarm shows the pitch |
 
 The page:
-- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the two sections, **Join Swarm** to /join
-  (same tab), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
+- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the two sections, **Join Swarm** to the pitch at the
+  top, /join (same tab; Jesus, December 3, 2026: readers see what Swarm is first, then the pitch's buttons lead to its checkout), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
   advice."
 - **01 Whale tracker** (the 150 largest active accounts on Hyperliquid's public leaderboard, HLP excluded):
   Liquidation levels (whale notional per band of liquidation price, BTC / ETH / SOL / HYPE, with the 30-day price path
@@ -58,8 +58,11 @@ The page:
   15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
   `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line).
 - **Year End Sale CTA** at the bottom (Black Friday until Dec 3). Until 2027-01-01T05:00:00Z: "Year End Sale", struck
-  "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to the early bird. From that instant (the same one as the
-  pitch page's ENDED state): "$99/mo", Join Swarm to Swarm Monthly.
+  "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to /join. From that instant (the same one as the
+  pitch page's ENDED state, when the checkout there moves to Swarm Monthly): "$99/mo", the same link.
+  The hub's Join Swarm links carry the hub URL's own `utm_*` and `?a=` parameters (`withCampaign` in
+  `lib/hub/links.ts`, applied by HubClient after load), so a campaign or affiliate link to joinswarm.ai/ still reaches
+  the checkout's attribution and affiliate code: /?a=partner1 makes the buttons /join?a=partner1.
   The visitor's clock flips it exactly (a head script, also in an open tab); readers without JavaScript see the
   server's state; a page rendered after the instant carries only the regular offer. No countdown.
 - Every panel names its source and says how old its data is; stale data turns muted with a Refresh button; data past

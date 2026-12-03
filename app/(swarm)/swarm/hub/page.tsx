@@ -122,7 +122,7 @@ export default async function HubPage() {
           </div>
           <WhaleSection whales={whales} paths={paths} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
-          <SaleCta renderedAt={renderedAt} />
+          <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>
       </div>

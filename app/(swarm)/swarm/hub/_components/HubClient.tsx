@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { OLD_COPY_MS, RETRY_AT_MS, UPDATING_FOR_MS } from "@/lib/hub/freshness";
+import { withCampaign } from "@/lib/hub/links";
 import { tickNow } from "./clock";
 
 const SPY = ["whales", "bittensor"];
@@ -18,6 +19,8 @@ const SPY = ["whales", "bittensor"];
  *   (rendered more than 2 minutes ago), at 4, 10, 20, 35 and 60 s while the CDN regenerates it; meanwhile too-old panels
  *   read "Updating", and after 70 s (one clock tick) the usual "Unavailable" if no newer copy came.
  * - Tapping a section link in the phone menu closes the menu.
+ * - Campaign and affiliate links: the Join Swarm links to the pitch (/join, a[data-join]) carry the page's own utm_*
+ *   and ?a= parameters (withCampaign), which the pitch's checkout passes to Whop as attribution and affiliate code.
  */
 export default function HubClient({ renderedAt }: { renderedAt: number }) {
   const router = useRouter();
@@ -92,6 +95,14 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     spy();
     addEventListener("scroll", onScroll, { passive: true });
     cleanups.push(() => removeEventListener("scroll", onScroll));
+
+    // Campaign and affiliate parameters on the way to the pitch and its checkout.
+    if (location.search) {
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-join]")) {
+        const href = a.getAttribute("href") || "";
+        if (href.startsWith("/")) a.setAttribute("href", withCampaign(href, location.search));
+      }
+    }
 
     // Phone menu: a section link closes it.
     const menu = document.getElementById("hub-menu");

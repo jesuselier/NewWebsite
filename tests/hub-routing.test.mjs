@@ -9,12 +9,12 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the hub, /join the pitch, the legal pages unchanged", () => {
+test("joinswarm.ai: / is the hub, /join the pitch, the legal pages and /welcome from their files", () => {
   const before = rewrites.beforeFiles;
   assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/hub" });
   assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
-  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds)"), {
-    source: "/:page(terms|privacy|refunds)", has: SWARM, destination: "/swarm-site/:page.html",
+  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds|welcome)"), {
+    source: "/:page(terms|privacy|refunds|welcome)", has: SWARM, destination: "/swarm-site/:page.html",
   });
   // every beforeFiles rule is for the Swarm host only, so none can touch the main site
   for (const r of before) assert.ok(isSwarm(r), r.source);
@@ -27,6 +27,9 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   assert.deepEqual(find("/swarm-site/index.html"), { source: "/swarm-site/index.html", has: SWARM, destination: "/join", permanent: true });
   assert.deepEqual(find("/swarm"), { source: "/swarm", has: SWARM, destination: "/", permanent: true });
   assert.deepEqual(find("/index.html"), { source: "/index.html", has: SWARM, destination: "/", permanent: true });
+  assert.deepEqual(find("/swarm-site/:page(terms|privacy|refunds|welcome).html"), {
+    source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM, destination: "/:page", permanent: true,
+  });
 });
 
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
@@ -34,10 +37,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "favicon.ico", "sitemap.xml"]) {
+  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub", "join/x", "joinx", "dashboard", "latest", "about", "index.html.bak"]) {
+  for (const bad of ["hub", "join/x", "joinx", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });

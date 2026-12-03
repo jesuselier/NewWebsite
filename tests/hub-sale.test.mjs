@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import {
-  EARLY_BIRD_URL, MONTHLY_URL, REGULAR_COPY, SALE_COPY, SALE_END_ISO, SALE_END_MS, clockScript, saleState,
-} from "../lib/hub/sale.ts";
+import { readFileSync } from "node:fs";
+import { REGULAR_COPY, SALE_COPY, SALE_END_ISO, SALE_END_MS, clockScript, saleState } from "../lib/hub/sale.ts";
+import { hubLinks } from "../lib/hub/links.ts";
+import { checkoutSandbox, headClock } from "../scripts/swarm-checkout-sandbox.mjs";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+// The pitch page's Whop links (the checkout's "Pay on Whop" fallback) and the plans its embedded checkout sells.
+const EARLY_BIRD_URL = "https://whop.com/swarmai/earlybirdvip/";
+const MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
+const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
 
 // The Year End Sale's edges in Eastern Time (EST, UTC-5 all December): launch day starts Fri Dec 4, 12:00 AM ET, and the
 // sale ends at the end of Thu Dec 31, so Fri Jan 1, 2027, 12:00 AM ET is the first moment of the regular price.
@@ -26,9 +33,7 @@ test("the switch is Fri Jan 1, 2027, 12:00 AM Eastern (05:00 UTC); launch day ch
   assert.equal(saleState(Date.parse("2027-01-02T17:00:00Z")), "regular");
 });
 
-test("Whop links and copy are exact", () => {
-  assert.equal(EARLY_BIRD_URL, "https://whop.com/swarmai/earlybirdvip/");
-  assert.equal(MONTHLY_URL, "https://whop.com/swarmai/swarm-monthly/");
+test("copy is exact", () => {
   assert.deepEqual({ ...SALE_COPY }, { pill: "Year End Sale", was: "$99/mo", now: "$49.99/mo", note: "through Dec 31", button: "Join Swarm" });
   assert.deepEqual({ ...REGULAR_COPY }, { price: "$99/mo", button: "Join Swarm" });
   for (const s of [...Object.values(SALE_COPY), ...Object.values(REGULAR_COPY)]) assert.ok(!/[–—]/.test(s));
@@ -108,7 +113,32 @@ test("the script holds one instant and nothing else that sets a time", () => {
   assert.ok(!/new Date\(|Date\.parse/.test(js));
 });
 
-test("the hub and the pitch switch at the same instant and link the same Whop plans", async () => {
+test("every Join Swarm button on the hub opens the pitch at the top, /join (not its checkout), and the hub names no Whop link", () => {
+  // Jesus, December 3, 2026: hub buttons open the landing page, where Swarm is explained; its own buttons lead to the checkout.
+  assert.equal(hubLinks("production").join, "/join");
+  assert.equal(hubLinks(undefined).join, "/join");
+  assert.equal(hubLinks("preview").join, "/swarm");
+  assert.ok(!("checkout" in hubLinks("production")), "the hub has no link straight to the checkout");
+  const cta = read("app/(swarm)/swarm/hub/_components/SaleCta.tsx");
+  const ctaLinks = [...cta.matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(ctaLinks.length, 2, "the sale CTA has its sale and its regular button");
+  for (const tag of ctaLinks) assert.ok(/\bhref=\{join\} data-join=""/.test(tag), tag);
+  const side = read("app/(swarm)/swarm/hub/_components/Sidebar.tsx");
+  assert.match(side, /<a className="join-side" href=\{links\.join\} data-join="">\s*Join Swarm\s*<\/a>/);
+  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  assert.match(page, /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} \/>/);
+  for (const f of ["lib/hub/sale.ts", "lib/hub/links.ts", "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/hub/_components/Sidebar.tsx", "app/(swarm)/swarm/hub/page.tsx", "app/(swarm)/swarm/hub/_components/HubClient.tsx"]) {
+    const src = read(f);
+    assert.ok(!/whop\.com|plan_[A-Za-z0-9]/.test(src), `${f} names a Whop link or plan`);
+    assert.ok(!src.includes("#checkout\"") && !src.includes("CHECKOUT_HASH"), `${f} links the checkout directly`);
+  }
+  // the pitch's own Join Swarm buttons lead down to its checkout
+  const pitch = read("design-lab/landing/a-core-glow/index.html");
+  assert.ok(/<section class="checkout" id="checkout"/.test(pitch));
+  assert.ok((pitch.match(/href="#checkout"/g) || []).length >= 5);
+});
+
+test("the hub and the pitch switch at the same instant, with the same Whop plans", async () => {
   const { readFile } = await import("node:fs/promises");
   const build = await readFile(new URL("../scripts/build-swarm-site.mjs", import.meta.url), "utf8");
   const pick = (re) => {
@@ -120,6 +150,8 @@ test("the hub and the pitch switch at the same instant and link the same Whop pl
   assert.equal(pick(/^const SWARM_MONTHLY_URL = "([^"]+)";$/m), MONTHLY_URL);
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bEND: "([^"]+)"/m), SALE_END_ISO);
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bLAUNCH: "([^"]+)"/m), ET.dec4);
+  assert.equal(pick(/^const CHECKOUT_PLANS = \{ sale: "([^"]+)"/m), PLAN.earlyBird);
+  assert.equal(pick(/^const CHECKOUT_PLANS = \{[^}]*\bended: "([^"]+)"/m), PLAN.monthly);
   const page = await readFile(new URL("../design-lab/landing/a-core-glow/index.html", import.meta.url), "utf8");
   assert.ok(page.includes("END=Date.UTC(2027,0,1,5)"), "the pitch head script ends the sale at Date.UTC(2027,0,1,5)");
   // Both clocks, run side by side: the hub turns "regular" exactly when the pitch turns "ended", and at no other edge.
@@ -189,11 +221,57 @@ test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu 
   a.timers.at(-1).fn();
   assert.equal(a.state, "sale");
   assert.deepEqual(a.links(), [EARLY_BIRD_URL, "#join"]);
-  // a tab opened on launch day is 28 days from the end: no timer, then "ended" with Swarm Monthly on return to the tab
+  // a tab opened on launch day is 28 days from the end, past setTimeout's cap: it re-checks at the cap (still "sale"),
+  // then aims at the end; it also turns "ended" with Swarm Monthly on return to the tab
   const b = pitch(ET.dec4);
-  assert.equal(b.timers.length, 0);
+  assert.ok(b.timers.length >= 1);
+  for (const t of b.timers) assert.equal(t.ms, 2147483647);
+  const capped = pitch(ET.dec4);
+  capped.set(new Date(Date.parse(ET.dec4) + 2147483647).toISOString());
+  capped.timers.at(-1).fn();
+  assert.equal(capped.state, "sale");
+  assert.equal(capped.timers.at(-1).ms, SALE_END_MS - (Date.parse(ET.dec4) + 2147483647) + 20);
   b.set("2027-01-01T05:00:01Z");
   b.listeners.visibilitychange[0]();
   assert.equal(b.state, "ended");
   assert.deepEqual(b.links(), [MONTHLY_URL, "#join"]);
+});
+
+const pitchPage = () => read("design-lab/landing/a-core-glow/index.html");
+const checkoutJs = () => read("design-lab/landing/a-core-glow/checkout.js");
+
+/** A /join tab at `iso` whose checkout has loaded (the fake Whop script in scripts/swarm-checkout-sandbox.mjs). */
+function joinTab(iso) {
+  const c = checkoutSandbox({ head: headClock(pitchPage()), checkout: checkoutJs(), iso });
+  c.boot();
+  c.fire("DOMContentLoaded");
+  c.near();
+  c.load();
+  return c;
+}
+
+test("the pitch's checkout moves to Swarm Monthly at the instant the hub's price flips, and at no other edge", () => {
+  for (const iso of ["2026-11-23T05:00:00.000Z", ET.dec3Last, ET.dec4, "2026-12-10T17:00:00Z", ET.dec31Last, ET.jan1, "2027-01-02T17:00:00Z"]) {
+    const hub = run(iso).d.bf;
+    assert.deepEqual(joinTab(iso).plans(), [hub === "regular" ? PLAN.monthly : PLAN.earlyBird], `at ${iso} the hub says ${hub}`);
+  }
+  // a hub tab and a /join tab, both left open from 10 s before the end: each flips by its own timer, 20 ms after it
+  const at = new Date(SALE_END_MS - 10000).toISOString();
+  const hub = run(at);
+  const join = joinTab(at);
+  assert.equal(hub.d.bf, "sale");
+  assert.deepEqual(join.plans(), [PLAN.earlyBird]);
+  const hubDue = Date.parse(at) + hub.timers[0].ms;
+  const joinDue = Math.min(...[...join.timers.values()].map((t) => t.at));
+  assert.equal(hubDue, SALE_END_MS + 20);
+  assert.equal(joinDue, hubDue, "the pitch's clock re-checks when the hub's does");
+  join.wait(joinDue - 1);
+  assert.deepEqual(join.plans(), [PLAN.earlyBird], "the checkout keeps the early bird until the end");
+  join.wait(joinDue);
+  hub.set(new Date(hubDue).toISOString());
+  hub.timers[0].fn();
+  assert.equal(hub.d.bf, "regular");
+  assert.deepEqual(join.plans(), [PLAN.monthly]);
+  assert.equal(join.handles.length, 2);
+  assert.ok(join.handles[0].destroyed, "the early bird checkout is destroyed");
 });

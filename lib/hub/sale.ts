@@ -2,8 +2,10 @@
 // a month to 49 a month"; December 3: "were gonna extend the black friday sale as more of a year end sale so december
 // 31st itll end". $99/mo struck, $49.99/mo on Whop's early bird plan "through Dec 31"; from Fri Jan 1, 2027, 12:00 AM ET
 // (2027-01-01T05:00:00Z) Swarm Monthly at $99/mo. Launch day (Dec 4) changes nothing here: the hub's words never mention
-// the waitlist, and the link is the same plan before and after it. It flips at the same instant as the pitch page's
-// ENDED state (tests/hub-sale.test.mjs checks both).
+// the waitlist. Its Join Swarm buttons (this CTA and the sidebar's) link the checkout embedded in the pitch page,
+// /join, whose checkout (lib/hub/links.ts; December 3, "yes do the checkout on the site"), which moves from the early bird plan
+// to Swarm Monthly at the pitch page's ENDED state, the same instant this CTA's price flips (tests/hub-sale.test.mjs
+// checks both). The hub itself names no Whop link or plan.
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it
 // at the instant in an open tab. CSS shows one state and hides the other (app/(swarm)/swarm.css). No countdown.
@@ -13,11 +15,6 @@
 export const SALE_END_UTC = [2027, 0, 1, 5] as const;
 export const SALE_END_MS = Date.UTC(...SALE_END_UTC);
 export const SALE_END_ISO = new Date(SALE_END_MS).toISOString();
-
-/** Whop's early bird plan (plan_s0q2KX44Mir3X, $49.99 every 30 days). Members who join at $49.99 keep it while subscribed. */
-export const EARLY_BIRD_URL = "https://whop.com/swarmai/earlybirdvip/";
-/** "Swarm Monthly", $99 every 30 days. Hidden on Whop until Jesus makes it visible on Jan 1, 2027, 12:00 AM ET. */
-export const MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
 
 export const SALE_COPY = {
   pill: "Year End Sale",

@@ -1,5 +1,6 @@
 // Builds the static joinswarm.ai page in public/swarm-site/ from the design lab copy in
-// design-lab/landing/a-core-glow/. next.config.ts serves it at /join on joinswarm.ai (the data hub is at /).
+// design-lab/landing/a-core-glow/. next.config.ts serves it at /join on joinswarm.ai (the data hub is at /), with the
+// legal pages, and /welcome, where the page's embedded Whop checkout (checkout.js) sends buyers when they finish.
 // Usage: node scripts/build-swarm-site.mjs [--refetch]
 // Fonts and Three.js are fetched once into public/swarm-site/{fonts,vendor} and kept between runs
 // (pass --refetch to download them again), so the page loads nothing from third parties until a
@@ -8,6 +9,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { WHOP_ELEMENTS_URL, checkoutSandbox } from "./swarm-checkout-sandbox.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const src = `${root}design-lab/landing/a-core-glow/`;
@@ -24,6 +26,10 @@ const PAGES = { "index.html": "/join", "terms.html": "/terms", "privacy.html": "
 // Served with a 404 status by app/(swarm)/swarm/page-not-found/route.ts for unknown joinswarm.ai paths:
 // built like the legal pages, but with no canonical and never in the sitemap.
 const NOT_FOUND = "404.html";
+// Where the embedded checkout sends the buyer when it finishes (its returnUrl), served at /welcome on joinswarm.ai.
+// Built like the 404 page: noindex, no canonical, never in the sitemap.
+const WELCOME = "welcome.html";
+const UNLISTED = [NOT_FOUND, WELCOME];
 // Sitemap dates for app/(swarm)/swarm/sitemap.xml/route.ts, kept true by this script (see writeSitemapDates).
 const SITEMAP_DATES = `${root}lib/swarm-pages.json`;
 const refetch = process.argv.includes("--refetch");
@@ -123,7 +129,7 @@ function transformPage(name, html) {
     `href="${page === "index" ? "/" : `/${page}`}${hash}"`,
   );
   html = html.replaceAll(THREE_URL, `${BASE}/vendor/three.module.min.js`);
-  if (name !== NOT_FOUND && !html.includes('rel="canonical"')) {
+  if (!UNLISTED.includes(name) && !html.includes('rel="canonical"')) {
     html = replaceOnce(html, "</title>\n", `</title>\n<link rel="canonical" href="${ORIGIN}${path}">\n`, `${name} title`);
   }
   if (name === "index.html") {
@@ -254,7 +260,7 @@ for (const entry of readdirSync(out)) {
 await fetchFonts();
 await fetchThree();
 
-for (const name of [...Object.keys(PAGES), NOT_FOUND]) {
+for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
   writeFileSync(`${out}${name}`, transformPage(name, readFileSync(`${src}${name}`, "utf8")));
 }
 for (const entry of readdirSync(src)) {
@@ -327,7 +333,7 @@ const NO_PRICE = [
 // The scripts and styles count too, since page.js once wrote the prices into the card. Their comments may still
 // mention the dropped sale, so they are stripped first.
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const noPriceFiles = [...Object.keys(PAGES), NOT_FOUND, ...readdirSync(out).filter((f) => /\.(js|css)$/.test(f))];
+const noPriceFiles = [...Object.keys(PAGES), ...UNLISTED, ...readdirSync(out).filter((f) => /\.(js|css)$/.test(f))];
 const near = (text, index) => text.slice(Math.max(0, index - 40), index + 40).replace(/\s+/g, " ");
 for (const name of noPriceFiles) {
   const raw = readFileSync(`${out}${name}`, "utf8");
@@ -343,34 +349,88 @@ for (const name of noPriceFiles) {
     if (hit) problems.push(`${name}: shows ${label} ("${near(text, hit.index)}")`);
   }
 }
-// Every gold button and the nav button go to Whop in the same tab: it is the checkout, and the Whop Pixel tags whop.com
-// links on click to credit the sale. The static HTML (what readers without JavaScript and crawlers get, the sale) links
-// only the early bird; from Jan 1, 2027 (END) the head script sends every one of those links to Swarm Monthly (checked
-// with the clock below). No other Whop product or checkout URL may appear anywhere, and no other page may link Whop at all: it has
-// no clock to switch it. The Keychain updates sign-up the buttons replaced is gone from the page.
+// The checkout (December 3, 2026; Jesus: "yes do the checkout on the site"). index.html embeds Whop's checkout
+// (checkout.js) in #checkout, beside the price card, and every gold button and the nav button link there (#checkout,
+// the same page, no new tab), with their labels. The page's one link to whop.com is the checkout's fallback, the gold
+// "Pay on Whop" in #checkout's .co-fallback (shown without JavaScript and whenever no checkout is mounted), to the early
+// bird in the static HTML (what readers without JavaScript and crawlers get, the sale); from Jan 1, 2027 (END) the head
+// script sends it to Swarm Monthly (checked with the clock below). Besides it, whop.com appears only in the clock script
+// (Swarm Monthly), as Whop's Elements script in checkout.js, and on the legal pages, which may link Whop's own pages but
+// never a Swarm plan (they have no clock to switch it). Whop's script is never in the HTML: checkout.js loads it when the
+// checkout comes near. Plan ids: exactly the early bird and Swarm Monthly, in checkout.js only; the $850 yearly plan is
+// not sold on the site. No page sets a Content Security Policy (Whop's frames, script and API would need one written for
+// them). The Keychain updates sign-up the buttons replaced is gone from the page.
+const CHECKOUT_PLANS = { sale: "plan_s0q2KX44Mir3X", ended: "plan_BYjKfLju3VFs1" };
+const WELCOME_URL = `${ORIGIN}/welcome`;
+const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
 {
   const home = readFileSync(`${out}index.html`, "utf8");
-  if (!home.includes(`href="${EARLY_BIRD_URL}"`)) problems.push(`index.html: no link to the early bird on Whop ${EARLY_BIRD_URL}`);
-  const buttons = [...home.matchAll(/<a\b[^>]*\bclass="[^"]*\bbtn-(?:gold|line)\b[^"]*"[^>]*>/g)].map((m) => m[0]);
-  if (!buttons.length) problems.push("index.html: no gold or nav button found");
-  for (const tag of buttons) {
-    if (!tag.includes(` href="${EARLY_BIRD_URL}"`) || /\btarget=/.test(tag)) {
-      problems.push(`index.html: a gold or nav button does not open ${EARLY_BIRD_URL} in the same tab: ${tag.slice(0, 120)}`);
+  const at = home.indexOf('<section class="checkout" id="checkout"');
+  const block = at === -1 ? "" : home.slice(at, home.indexOf("</section>", at) + "</section>".length);
+  if (!block) problems.push('index.html: no checkout (<section class="checkout" id="checkout">)');
+  else {
+    if (!/<h3 class="co-h" id="checkout-h" tabindex="-1">[^<]+<\/h3>/.test(block)) problems.push("index.html: the checkout needs its heading, h3#checkout-h with tabindex=-1 (Join Swarm focuses it)");
+    if (!block.includes('<div class="co-mount" id="checkout-mount"></div>')) problems.push("index.html: the checkout needs an empty #checkout-mount for Whop's frame");
+    if (!/<p class="co-wait">Loading secure checkout…<\/p>\s*<div class="co-mount"/.test(block)) problems.push('index.html: the checkout needs "Loading secure checkout…" (.co-wait) right before #checkout-mount');
+    if (!new RegExp(`<p class="co-fallback"><a class="btn-gold" href="${EARLY_BIRD_URL}">(?:(?!</a>)[\\s\\S])*>Pay on Whop</span></a></p>`).test(block)) {
+      problems.push(`index.html: the checkout's fallback must be a gold "Pay on Whop" link to ${EARLY_BIRD_URL}, in .co-fallback`);
+    }
+    if (!block.includes('<p class="co-note">Secure checkout by Whop.</p>')) problems.push('index.html: the checkout needs "Secure checkout by Whop." under it');
+    if (home.indexOf('<div class="ucard" id="join">') === -1 || home.indexOf('<div class="ucard" id="join">') > at) problems.push("index.html: the price card (#join) must come before the checkout");
+  }
+  if (/Opens whop\.com/i.test(home)) problems.push('index.html: still says "Opens whop.com."');
+  const buttons = [...home.matchAll(/<a\b[^>]*\bclass="[^"]*\bbtn-(?:gold|line)\b[^"]*"[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>/g)].map((m) => [m[0], m.index]);
+  if (buttons.length < 6) problems.push(`index.html: expected the nav button and five gold buttons, found ${buttons.length}`);
+  for (const [tag, index] of buttons) {
+    const open = tag.slice(0, tag.indexOf(">") + 1);
+    const inFallback = block && index > at && index < at + block.length;
+    if (/\btarget=/.test(open)) problems.push(`index.html: a gold or nav button opens a new tab: ${open.slice(0, 120)}`);
+    if (inFallback) continue;
+    if (!open.includes(' href="#checkout"')) problems.push(`index.html: a gold or nav button does not link #checkout: ${open.slice(0, 120)}`);
+    if (!tag.includes(">Join Swarm</span>")) problems.push(`index.html: a Join Swarm button lost its label: ${open.slice(0, 120)}`);
+  }
+  const whopLinks = [...home.matchAll(/<a\b[^>]*\bhref="([^"]*whop\.com[^"]*)"[^>]*>/gi)];
+  if (whopLinks.length !== 1) problems.push(`index.html: ${whopLinks.length} links to whop.com; the only one is the checkout's "Pay on Whop" fallback`);
+  for (const m of whopLinks) {
+    const inFallback = block && m.index > at && m.index < at + block.length;
+    if (m[1] !== EARLY_BIRD_URL || /\btarget=/.test(m[0]) || !inFallback) {
+      problems.push(`index.html: a Whop link in the static HTML must be the checkout's fallback, ${EARLY_BIRD_URL} in the same tab: ${m[0].slice(0, 120)}`);
     }
   }
-  for (const [tag, href] of home.matchAll(/<a\b[^>]*\bhref="([^"]*whop\.com[^"]*)"[^>]*>/gi)) {
-    if (href !== EARLY_BIRD_URL || /\btarget=/.test(tag)) {
-      problems.push(`index.html: a Whop link in the static HTML must be ${EARLY_BIRD_URL} in the same tab: ${tag.slice(0, 120)}`);
-    }
-  }
+  if (!/<script src="\/swarm-site\/checkout\.js"><\/script>/.test(home)) problems.push("index.html: does not load checkout.js");
+  if (/<script\b[^>]*\bsrc="[^"]*whop\.com/i.test(home)) problems.push("index.html: loads Whop's script in the HTML; checkout.js loads it when the checkout comes near");
   for (const name of noPriceFiles) {
-    for (const [url] of readFileSync(`${out}${name}`, "utf8").matchAll(/(?:https?:)?(?:\/\/)?(?:[\w-]+\.)*whop\.com\/[^\s"'<>)\]\\]*/gi)) {
-      if (![EARLY_BIRD_URL, SWARM_MONTHLY_URL].includes(url)) {
-        problems.push(`${name}: links or names the Whop URL ${url}; the only ones are ${EARLY_BIRD_URL} and ${SWARM_MONTHLY_URL}`);
-      } else if (name !== "index.html") {
-        problems.push(`${name}: links ${url}, but only index.html switches its Whop links when the sale ends`);
-      }
+    const text = readFileSync(`${out}${name}`, "utf8");
+    if (name.endsWith(".html") && /http-equiv="Content-Security-Policy"/i.test(text)) problems.push(`${name}: sets a Content Security Policy`);
+    for (const [url] of text.matchAll(/(?:https?:)?(?:\/\/)?(?:[\w-]+\.)*whop\.com\/[^\s"'<>)\]\\]*/gi)) {
+      const ok =
+        name === "index.html" ? [EARLY_BIRD_URL, SWARM_MONTHLY_URL].includes(url)
+        : name === "checkout.js" ? url === WHOP_ELEMENTS_URL
+        : LEGAL.includes(name) ? /^https:\/\/(?:www\.)?whop\.com\//.test(url) && !/\/swarmai\b/i.test(url)
+        : false;
+      if (!ok) problems.push(`${name}: links or names the Whop URL ${url}, which only ${name === "index.html" ? "the fallback and the clock may" : "index.html may"}`);
     }
+    for (const [id] of text.matchAll(/\bplan_[A-Za-z0-9]+/g)) {
+      if (name !== "checkout.js") problems.push(`${name}: names the Whop plan ${id}; only checkout.js may`);
+      else if (!Object.values(CHECKOUT_PLANS).includes(id)) problems.push(`checkout.js: names the Whop plan ${id}; the only ones are ${Object.values(CHECKOUT_PLANS).join(" and ")}`);
+    }
+  }
+  {
+    const code = stripComments(readFileSync(`${out}checkout.js`, "utf8"));
+    for (const id of Object.values(CHECKOUT_PLANS)) if (!code.includes(`'${id}'`)) problems.push(`checkout.js: does not name the plan ${id}`);
+    for (const want of [`'${WHOP_ELEMENTS_URL}'`, `'${WELCOME_URL}'`]) if (!code.includes(want)) problems.push(`checkout.js: does not name ${want}`);
+    // The Whop Pixel counts a Whop sale itself; the page must never report one too (it would count twice).
+    if (/\bwhop\s*\.\s*track\b|window\.whop\b|onComplete/.test(code)) problems.push("checkout.js: reports the sale (Whop Pixel or onComplete); Whop already records it");
+  }
+  // The same rule for every built page and script: the only Whop Pixel event is the page view in the Pixel's own
+  // snippet (WHOP_PIXEL), and nothing passes Whop's checkout an onComplete.
+  for (const name of noPriceFiles.filter((f) => /\.(html|js)$/.test(f))) {
+    const text = readFileSync(`${out}${name}`, "utf8").split(WHOP_PIXEL).join("").replace(/<!--[\s\S]*?-->/g, "");
+    const code = stripComments(text);
+    for (const m of code.matchAll(/\bwhop\s*(?:\.\s*track|\[\s*["'`]track["'`]\s*\])\s*\(/g)) {
+      problems.push(`${name}: fires a Whop Pixel event ("${near(code, m.index)}"); only the Pixel's own page view may, and a Whop sale must not be counted twice`);
+    }
+    if (/\bonComplete\b/.test(code)) problems.push(`${name}: sets onComplete on Whop's checkout; Whop records the sale itself`);
   }
   if (home.split(SWARM_MONTHLY_URL).length !== 2) {
     problems.push(`index.html: ${SWARM_MONTHLY_URL} must appear exactly once, in the clock script (the ENDED link)`);
@@ -393,7 +453,9 @@ const SALE_STATES = ["waitlist", "open", "sale", "ended"];
 // waitlist for four weeks.
 const NO_JS_STATE = "open";
 // Browsers keep a setTimeout delay as a 32-bit signed integer: anything longer than 2147483647 ms (about 24.8 days)
-// wraps and runs at once. LAUNCH to END (28 days) is longer, so a tab opened in the sale may not aim a timer at END.
+// wraps and runs at once. LAUNCH to END (28 days) is longer, so a tab opened in the sale may not aim a timer at END: it
+// waits the cap, re-checks and then aims at END (since December 3, so that a tab left open and on screen also replaces
+// its embedded checkout at END; before, it flipped only when shown again, restored or tapped).
 const TIMER_CAP = 2147483647;
 {
   const home = readFileSync(`${out}index.html`, "utf8");
@@ -566,9 +628,10 @@ const TIMER_CAP = 2147483647;
       }
     }
     // A tab opened on launch day and left open to END is more than the timer cap away from END: it must not ask for a
-    // longer delay (it would wrap, run at once and loop), must not change before END, and at END must still send a
-    // tapped link to Swarm Monthly and turn "ended" when the tab is shown again or restored. A tab opened within the cap
-    // of END (Dec 8 onwards) flips by its own timer, which the "by its timer" check above covers.
+    // longer delay (it would wrap, run at once and loop), must not change before END, at END must turn "ended" with
+    // Swarm Monthly links by its own timers alone (one at the cap, then one aimed at END), must still send a tapped link
+    // to Swarm Monthly, and must turn "ended" when the tab is shown again or restored. A tab opened within the cap of END
+    // (Dec 8 onwards) flips by its own timer, which the "by its timer" check above covers.
     const early = at(launch + 60000);
     try {
       let c = loadClock(early);
@@ -579,6 +642,9 @@ const TIMER_CAP = 2147483647;
         problems.push(`index.html: a tab opened at ${early} changes before END (at ${at(end - 1)} it says "${c.state()}": ${wrongLinks(c.hrefs(), staticHrefs) || "links as they are"})`);
       }
       c.wait(end + 60000);
+      if (c.state() !== "ended" || wrongLinks(c.hrefs(), endedHrefs)) {
+        problems.push(`index.html: a tab opened at ${early} and left on screen does not turn "ended" by its own timers at END (it says "${c.state()}": ${wrongLinks(c.hrefs(), endedHrefs) || "links right"})`);
+      }
       const wrongTap = wrongLinks(c.tap(), endedHrefs);
       if (wrongTap) problems.push(`index.html: in a tab opened at ${early}, a link tapped after END goes to the wrong place: ${wrongTap}`);
       for (const type of ["visibilitychange", "pageshow"]) {
@@ -592,6 +658,96 @@ const TIMER_CAP = 2147483647;
       }
     } catch (error) {
       problems.push(`index.html: the sale clock fails in a tab opened at ${early} and still open at END (${error.message})`);
+    }
+    // The embedded checkout (checkout.js), run with this clock in node:vm (scripts/swarm-checkout-sandbox.mjs). Its plan
+    // follows html[data-eb]: the early bird (CHECKOUT_PLANS.sale) before END, Swarm Monthly from END, to the millisecond
+    // of the clock's own flip. Whop's script is not requested until the checkout comes near the viewport; once loaded,
+    // exactly one checkout is mounted, with the welcome page as its returnUrl, the page as its metadata source, the dark
+    // amber appearance and no onComplete. A tab left open across END (by its timer, when shown again, when restored from
+    // the back-forward cache, and a tab opened on launch day left on screen) destroys the early bird checkout and mounts
+    // one on Swarm Monthly, and never has two; a tab whose script arrives after END mounts Swarm Monthly. LAUNCH changes
+    // nothing here.
+    const checkoutJs = readFileSync(`${out}checkout.js`, "utf8");
+    const page = (iso) => {
+      const c = checkoutSandbox({ head: first[1], checkout: checkoutJs, iso });
+      c.boot();
+      c.fire("DOMContentLoaded");
+      return c;
+    };
+    const planAt = (ms) => (ms < end ? CHECKOUT_PLANS.sale : CHECKOUT_PLANS.ended);
+    const describe = (c) => `${c.live().length} live (${c.plans().join(", ") || "none"}), ${c.handles.length} created, box "${c.box.dataset.co}"`;
+    const mountedOn = (c, want) => c.live().length === 1 && c.plans()[0] === want && c.box.dataset.co === "mounted";
+    for (const ms of [open, launch - 1, launch, launch + DAY, end - TIMER_CAP + 20, end - 1, end, end + DAY]) {
+      const iso = at(ms);
+      try {
+        const c = page(iso);
+        c.wait(ms);
+        if (c.scripts.length) problems.push(`checkout.js: at ${iso} requests Whop's script before the checkout comes near`);
+        c.near();
+        const s = c.scripts[0];
+        if (c.scripts.length !== 1 || s.src !== WHOP_ELEMENTS_URL || !("data-whop-elements" in s.attrs)) {
+          problems.push(`checkout.js: at ${iso} the checkout's approach should request ${WHOP_ELEMENTS_URL} once (with data-whop-elements), not ${c.scripts.map((x) => x.src).join(", ") || "nothing"}`);
+          continue;
+        }
+        c.load();
+        if (!mountedOn(c, planAt(ms))) problems.push(`checkout.js: at ${iso} mounts ${describe(c)}, expected one checkout on ${planAt(ms)}`);
+        const h = c.live()[0];
+        if (h) {
+          const o = h.options;
+          const theme = o.appearance && o.appearance.theme;
+          if (o.returnUrl !== WELCOME_URL) problems.push(`checkout.js: returnUrl is ${o.returnUrl}, expected ${WELCOME_URL}`);
+          if (!o.metadata || o.metadata.source !== "joinswarm.ai/join") problems.push("checkout.js: metadata.source must be joinswarm.ai/join");
+          if (!theme || theme.appearance !== "dark" || theme.accentColor !== "amber") problems.push("checkout.js: appearance must be dark with Whop's amber accent");
+          if ("onComplete" in o) problems.push("checkout.js: sets onComplete");
+          if (h.element !== "checkout" || h.target !== c.slot) problems.push("checkout.js: must mount Whop's checkout element in #checkout-mount");
+        }
+      } catch (error) {
+        problems.push(`checkout.js: fails at ${iso} (${error.message})`);
+      }
+    }
+    for (const [how, type] of [["by its timer", null], ["when the tab is shown again", "visibilitychange"], ["when it is restored from the back-forward cache", "pageshow"]]) {
+      const before = at(end - 10000);
+      try {
+        const c = page(before);
+        c.near();
+        c.load();
+        c.wait(end - 1);
+        if (!mountedOn(c, CHECKOUT_PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${before} changes its checkout before END (${describe(c)})`);
+        if (type) {
+          c.timers.clear();
+          c.now = end + 60000;
+          c.fire(type);
+        } else c.wait(end + 60000);
+        if (!mountedOn(c, CHECKOUT_PLANS.ended) || c.handles.length !== 2 || !c.handles[0].destroyed) {
+          problems.push(`checkout.js: a tab opened at ${before} does not replace its checkout with Swarm Monthly at END ${how} (${describe(c)})`);
+        }
+      } catch (error) {
+        problems.push(`checkout.js: fails in a tab opened at ${before} and still open at END ${how} (${error.message})`);
+      }
+    }
+    try {
+      const c = page(early);
+      c.near();
+      c.load();
+      c.wait(end - 1);
+      if (!mountedOn(c, CHECKOUT_PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${early} changes its checkout before END (${describe(c)})`);
+      c.wait(end + 60000);
+      if (!mountedOn(c, CHECKOUT_PLANS.ended) || c.handles.length !== 2) problems.push(`checkout.js: a tab opened at ${early} and left on screen does not move its checkout to Swarm Monthly at END (${describe(c)})`);
+      // requested 3 s before END, arriving 5 s after it (inside the 10 s wait)
+      const late = page(at(end - 3000));
+      late.near();
+      late.wait(end + 5000);
+      late.load();
+      if (!mountedOn(late, CHECKOUT_PLANS.ended) || late.handles.length !== 1) problems.push(`checkout.js: a tab whose Whop script arrives after END mounts ${describe(late)}, expected Swarm Monthly`);
+      const launchTab = page(at(launch - 10000));
+      launchTab.near();
+      launchTab.load();
+      launchTab.wait(launch + 60000);
+      if (launchTab.state() !== "sale" || !mountedOn(launchTab, CHECKOUT_PLANS.sale) || launchTab.handles.length !== 1) {
+        problems.push(`checkout.js: a tab open across LAUNCH changes its checkout (${describe(launchTab)}); LAUNCH changes only the words`);
+      }
+    } catch (error) {
+      problems.push(`checkout.js: fails in a tab left open to END (${error.message})`);
     }
   }
   // Every state's words: each data-eb-show names only known states, and in every group of sibling variants (a slot:
@@ -646,8 +802,8 @@ for (const [, cls] of prodSelectors.matchAll(/\.([a-z][\w-]*)/gi)) {
   if (new RegExp(`(class="[^"]*\\b|['"\\s.])${cls}(\\b|['"\\s])`).test(labText)) problems.push(`swarm-site.css: class .${cls} is also used by the lab page`);
 }
 // Structured data: only the home page carries it, the built block still parses, it has no rating, review or product
-// type at any depth, and every image it names on this site exists. The 404 page stays out of the index.
-for (const name of [...Object.keys(PAGES), NOT_FOUND]) {
+// type at any depth, and every image it names on this site exists. The 404 and welcome pages stay out of the index.
+for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
   const blocks = [...readFileSync(`${out}${name}`, "utf8").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   if (blocks.length !== (name === "index.html" ? 1 : 0)) problems.push(`${name}: ${blocks.length} JSON-LD blocks`);
   for (const [, json] of blocks) {
@@ -673,14 +829,33 @@ for (const name of [...Object.keys(PAGES), NOT_FOUND]) {
     }
   }
 }
+for (const name of UNLISTED) {
+  const page = readFileSync(`${out}${name}`, "utf8");
+  if (!page.includes('<meta name="robots" content="noindex">') || page.includes('rel="canonical"')) {
+    problems.push(`${name}: must be noindex with no canonical`);
+  }
+}
+// The welcome page (the checkout's returnUrl): Jesus's words for a paid join and a waitlist join alike, the contact
+// address and a link to the hub; as Whop's guide says, a failed or canceled off-site payment step (?status=failed or
+// canceled) swaps in the block that links back to the checkout, and any other status but succeeded (processing) the
+// block that says the payment is still processing. No status and succeeded keep the thanks.
 {
-  const notFound = readFileSync(`${out}${NOT_FOUND}`, "utf8");
-  if (!notFound.includes('<meta name="robots" content="noindex">') || notFound.includes('rel="canonical"')) {
-    problems.push(`${NOT_FOUND}: must be noindex with no canonical`);
+  const page = readFileSync(`${out}${WELCOME}`, "utf8");
+  for (const want of [
+    "<h1>Thanks for joining Swarm.</h1>",
+    "Whop emailed you the details, including how to get into the Swarm Discord.",
+    'href="mailto:JMCrypto@wealthgardenent.com"',
+    'href="/join#checkout"',
+  ]) {
+    if (!page.includes(want)) problems.push(`${WELCOME}: missing ${want}`);
+  }
+  if (!/<a [^>]*href="\/"[^>]*>Go to the Swarm data hub<\/a>/.test(page)) problems.push(`${WELCOME}: no link to the hub`);
+  if (!/id="wl-unpaid" hidden>/.test(page) || !/id="wl-pending" hidden>/.test(page) || !page.includes("b=s==='failed'||s==='canceled'?'wl-unpaid':s&&s!=='succeeded'?'wl-pending':''")) {
+    problems.push(`${WELCOME}: the failed or canceled block and the processing block must be hidden by default and picked from ?status= as Whop's guide says`);
   }
 }
 // Every built page carries the Whop Pixel exactly once, unaltered, inside its <head>.
-for (const name of [...Object.keys(PAGES), NOT_FOUND]) {
+for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
   const html = readFileSync(`${out}${name}`, "utf8");
   const count = html.split(WHOP_PIXEL).length - 1;
   if (count !== 1) problems.push(`${name}: has the Whop Pixel ${count} times; it needs it exactly once`);
@@ -701,12 +876,14 @@ if (blockers.length) {
 const bar = "!".repeat(96);
 if (Date.now() >= Date.parse(EARLY_BIRD.END)) {
   console.warn(
-    `\n${bar}\n  THE YEAR END SALE HAS ENDED (${EARLY_BIRD.END}). The page shows $99/mo and its script sends every button to\n` +
-      `  ${SWARM_MONTHLY_URL}. But readers without JavaScript still see the pre-launch sale words\n` +
-      `  and ${EARLY_BIRD_URL}. So at the next edit, hardcode ${SWARM_MONTHLY_URL}\n` +
-      `  in the static HTML (and in this script's link guard) and retire the WAITLIST, OPEN and SALE spans (keep the ENDED\n` +
-      `  FAQ line and the Terms: members who joined by Dec 31 keep $49.99/mo). Check on Whop that Swarm Monthly is\n` +
-      `  visible and sells, and that the $49.99 plan no longer sells, by its direct link too: a hidden Whop plan still sells\n` +
+    `\n${bar}\n  THE YEAR END SALE HAS ENDED (${EARLY_BIRD.END}). The page shows $99/mo and its script sends the Whop links to\n` +
+      `  ${SWARM_MONTHLY_URL} and its embedded checkout to Swarm Monthly (${CHECKOUT_PLANS.ended}). But readers without\n` +
+      `  JavaScript still see the sale words and the checkout's fallback to ${EARLY_BIRD_URL}. So at the next edit,\n` +
+      `  hardcode ${SWARM_MONTHLY_URL} in the static HTML (and in this script's link guard) and retire the\n` +
+      `  WAITLIST, OPEN and SALE spans (keep the ENDED FAQ line and the Terms: members who joined by Dec 31 keep\n` +
+      `  $49.99/mo). Check on Whop that Swarm Monthly is visible and sells (the checkout's fallback link needs it; don't\n` +
+      `  rely on the embed showing a hidden plan),\n` +
+      `  and that the $49.99 plan no longer sells, by its direct link too: a hidden Whop plan still sells\n` +
       `  by its direct link (see a-core-glow/NOTES.md, "What Jesus must do").\n${bar}\n`,
   );
 } else if (Date.now() >= Date.parse(EARLY_BIRD.LAUNCH) && NO_JS_STATE !== "sale") {
