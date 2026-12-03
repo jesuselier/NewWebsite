@@ -266,8 +266,10 @@ const bittensorCached = unstable_cache(
 // price calls take 5 to 23 s on an hourly refresh and up to about 36 s on a cold node, so they go 6 to a POST and a
 // block that runs out of time is a gap; fewer than 20 samples is not trusted, 16 when the head and both anchors are
 // there: the last good entry stays, and a first read that fails is retried at the next regeneration, on a node the
-// failed read has warmed, reading only the day blocks this server instance has not decoded yet; about 75 KB stored). Older than about 257 days the price API does not
-// exist; do not extend past 180 days without re-measuring.
+// failed read has warmed, reading only the day blocks this server instance has not decoded yet; about 75 KB stored).
+// Measured Dec 3, 2026 from fresh processes: 45.0 s (30 of 33 samples, kept), 13.5 s and 13.3 s (33 of 33); the next
+// read on the same instance 5 to 7 s in 5 POSTs. Older than about 257 days the price API does not exist; do not
+// extend past 180 days without re-measuring.
 const btHistoryCached = unstable_cache(
   async (): Promise<{ data: BtHistory; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_ARCHIVE], deadline: Date.now() + 45_000, callTimeoutMs: 20_000 });

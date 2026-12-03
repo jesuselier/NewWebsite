@@ -119,23 +119,25 @@ const capW = (s: string) => Math.ceil(Array.from(s).length * 11 * 0.66);
 /**
  * x = EMA price in TAO; a 1px reference line at the first in line's EMA ("Next out if a slot is needed"); a 2px stem
  * from that line to each dot; filled dots for subnets in line, hollow rings for protected ones. Right of the plot,
- * under column headers: EMA against the first in line ("VS SN40": "+4.5%", "next", "-46.0%"), and on wide plots the
- * days of protection left ("PROTECTED": "11.7 days"). Ticks no closer than 84 px. Narrow plots put each label on its
- * own row above its dots ("protected 11.7 days" at its right end), with an 8 px surface halo so the reference line
- * never runs through text.
+ * under column headers: EMA against the first in line ("EMA VS SN40": "+4.5%", "next", "-46.0%"), and on wide plots
+ * the days of protection left ("PROTECTION LEFT": "11.7 days"); on wide plots each header takes two lines so the
+ * columns stay narrow. Ticks no closer than 84 px. Narrow plots put each label on its own row above its dots
+ * ("protected 11.7 days" at its right end), with an 8 px surface halo so the reference line never runs through text.
  */
 export function layoutDereg(input: { rows: DeregRow[]; next: DeregRow }, width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
   const { rows, next } = input;
   const wide = W >= DEREG_INLINE_W;
-  const vsHead = `VS SN${next.netuid}`;
-  const pctW = Math.max(capW(vsHead), 50);
-  const daysHead = "PROTECTED";
-  const daysW = wide && rows.some((r) => r.protectedDaysLeft !== null) ? Math.max(capW(daysHead), textWidth("26.1 days", 11)) : 0;
+  // column headers: two lines on wide plots ("EMA VS" / "SN40", "PROTECTION" / "LEFT"), one line on narrow ones,
+  // where only the % column has a header and nothing else shares its row
+  const vsHead = wide ? ["EMA VS", `SN${next.netuid}`] : [`EMA VS SN${next.netuid}`];
+  const daysHead = ["PROTECTION", "LEFT"];
+  const pctW = Math.max(wide ? Math.max(...vsHead.map(capW)) : 0, 50);
+  const daysW = wide && rows.some((r) => r.protectedDaysLeft !== null) ? Math.max(...daysHead.map(capW), textWidth("26.1 days", 11)) : 0;
   const LW = wide ? Math.min(196, Math.round(W * 0.36)) : 0;
   const RW = pctW + (daysW ? daysW + 12 : 0) + 10;
   const rowH = wide ? 30 : 44;
-  const m = { t: 42, b: 46 };
+  const m = { t: wide ? 56 : 42, b: 46 };
   const H = m.t + rows.length * rowH + m.b;
   const x0 = LW + 8;
   const x1 = W - RW;
@@ -147,8 +149,8 @@ export function layoutDereg(input: { rows: DeregRow[]; next: DeregRow }, width: 
   const nodes: SvgNode[] = [];
   const hits: Hit[] = [];
   // column headers over the right side
-  nodes.push({ t: "text", x: W, y: 12, s: vsHead, c: "t-cap", a: "end" });
-  if (daysW) nodes.push({ t: "text", x: daysX, y: 12, s: daysHead, c: "t-cap", a: "end" });
+  vsHead.forEach((s, i) => nodes.push({ t: "text", x: W, y: 12 + i * 14, s, c: "t-cap", a: "end" }));
+  if (daysW) daysHead.forEach((s, i) => nodes.push({ t: "text", x: daysX, y: 12 + i * 14, s, c: "t-cap", a: "end" }));
   // as many round ticks as keep 84 px apart (one on a very narrow plot)
   let xt = deregTicks(a, b, 1);
   for (let c = Math.min(6, Math.floor((x1 - x0) / 84) + 1); c >= 2; c--) {

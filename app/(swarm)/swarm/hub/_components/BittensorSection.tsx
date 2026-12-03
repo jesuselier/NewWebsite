@@ -327,7 +327,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
         dr ? (
           <TableView
             caption="The protected subnets the chart shows, then every unprotected subnet in the order it would be removed"
-            summary="Show as table (every unprotected subnet)"
+            summary="Show as table (the whole line)"
             columns={[{ label: "Place" }, { label: "Subnet" }, { label: "EMA TAO", numeric: true }, { label: "Price TAO", numeric: true }, { label: "vs next out", numeric: true }, { label: "Pool TAO", numeric: true }]}
             rows={deregTable(dr.line, dr.next, dr.rows)}
           />
@@ -336,8 +336,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
       foot={
         dr ? (
           <>
-            The chain itself also names SN{dr.next.netuid} as next out, the same as this ranking. VS SN{dr.next.netuid} is each subnet&apos;s EMA against
-            SN{dr.next.netuid}&apos;s: below 0 it is lower, so it would go first once its protection ends.
+            {`The chain itself also names SN${dr.next.netuid} as next out, the same as this ranking. EMA vs SN${dr.next.netuid} is each subnet's EMA against SN${dr.next.netuid}'s: below 0 it is lower, so it would go first once its protection ends.`}
           </>
         ) : undefined
       }

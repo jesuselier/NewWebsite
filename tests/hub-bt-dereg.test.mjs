@@ -78,7 +78,14 @@ test("dereg layout: inline labels from 480 px, label rows with a halo below it, 
     assert.ok(ref.x >= 0 && ref.x + textWidth(ref.s, 12) <= w);
     // the right side has column headers: EMA against the first in line, and (wide plots) days of protection
     const caps = m.nodes.filter((n) => n.t === "text" && n.c === "t-cap").map((n) => n.s);
-    assert.deepEqual(caps, inline ? ["VS SN40", "PROTECTED"] : ["VS SN40"]);
+    assert.deepEqual(caps, inline ? ["EMA VS", "SN40", "PROTECTION", "LEFT"] : ["EMA VS SN40"]);
+    // the headers never overlap each other or the line's label below them
+    const heads = m.nodes.filter((n) => n.t === "text" && (n.c === "t-cap" || /^Next out/.test(n.s)));
+    const hb = heads.map((n) => {
+      const tw = n.c === "t-cap" ? Math.ceil(Array.from(n.s).length * 11 * 0.66) : textWidth(n.s, 12);
+      return { x: n.a === "end" ? n.x - tw : n.x, y: n.y - 10, w: tw, h: 11, priority: 0, s: n.s };
+    });
+    for (let a = 0; a < hb.length; a++) for (let b = a + 1; b < hb.length; b++) assert.ok(!overlaps(hb[a], hb[b]), `${w}: ${hb[a].s} / ${hb[b].s}`);
     // every row's track ends before the right-hand columns (no day label on a line)
     const grid = m.nodes.filter((n) => n.t === "line" && n.c === "viz-grid");
     const right = m.nodes.filter((n) => n.t === "text" && (/^\d+\.\d days$/.test(n.s) || /^[+-]\d|^next$/.test(n.s)));

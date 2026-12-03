@@ -88,11 +88,19 @@ Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowi
 - Server variants: three design widths (full 1,000 / 760 / 324, half 700 / 520 / 324; the spec named two). Panel
   widths fall in three groups (side by side at 1,440, stacked on tablets and 1,024 to 1,366 px laptops, phones); with
   two, a chart drawn far from its width scales its text and height until hydration. 324 is the plot on a 390 phone,
-  700 keeps the half-panel middle variant stacked like the hydrated chart on tablets.
+  700 keeps the half-panel middle variant stacked like the hydrated chart on tablets. Cost measured Dec 3: the middle
+  variants are 62 KB of the 948 KB page HTML (7 KB of 146 KB gzipped); without them the liquidation chart at a 1,024
+  px laptop would first paint 275 px tall against 420 px once laid out (361 px with them). The page HTML is still over
+  the spec's 400 KB line: 397 KB of it is the inline RSC payload and about 200 KB the screener's 132 server rendered
+  rows; that is the open page weight item, not the variants.
 - One rounding per number: screener and multiples props carry the chain's values exactly (rounding to 4 significant
   digits first made about 1 in 20 changes read 0.1 point off). Protection days read with one decimal everywhere.
 - Each panel header's age is "22:52 UTC" in the server HTML (no longer than the relative "under 1 min ago" that
   replaces it), with that width reserved on phones, so hydration no longer shifts the first panel.
+- Deregistration watch: the right-hand columns carry headers in the chart ("EMA VS SN40", and on wide plots
+  "PROTECTION LEFT"); the table view lists the protected subnets the chart draws before the line itself.
+- The TAO chart's highest and lowest trade labels and the volume caption sit on a surface plate, so a gridline or
+  the halving line never shows between their words.
 
 ## Sources and licences
 

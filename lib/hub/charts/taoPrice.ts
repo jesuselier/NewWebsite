@@ -188,8 +188,11 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     const lx = hx + 6 + tw <= W ? hx + 6 : hx - 6 - tw >= 0 ? hx - 6 - tw : Math.max(0, W - tw);
     nodes.push({ t: "text", x: r1(lx), y: m.t - 12, s: label, c: "t-lab" });
   }
-  // the volume pane's caption, after the halving line so its halo keeps the line out of the words
-  nodes.push({ t: "text", x: m.l, y: r1(vb - VH - 4), s: volumeCaption(bin), c: "t-tick halo" });
+  // the volume pane's caption on a surface plate, after the halving line so the line never shows between its words
+  const vcap = volumeCaption(bin);
+  const vcy = r1(vb - VH - 4);
+  nodes.push({ t: "rect", x: r1(m.l - 3), y: r1(vcy - 11), w: r1(textWidth(vcap, 11) + 6), h: 15, rx: 3, c: "lab-bg" });
+  nodes.push({ t: "text", x: m.l, y: vcy, s: vcap, c: "t-tick" });
   // price marks
   if (candles) {
     S.forEach((k, i) => {
@@ -224,7 +227,10 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     }
     const tw = textWidth(e.s, 12);
     const lx = Math.max(m.l, Math.min(W - m.r - tw, ex - tw / 2));
-    nodes.push({ t: "text", x: r1(lx), y: r1(e.up ? ey - 9 : ey + 17), s: e.s, c: "t-lab halo" });
+    const ly = e.up ? ey - 9 : ey + 17;
+    // a surface plate under the words, so a gridline or the halving line never shows between them
+    nodes.push({ t: "rect", x: r1(lx - 4), y: r1(ly - 12), w: r1(tw + 8), h: 16, rx: 3, c: "lab-bg" });
+    nodes.push({ t: "text", x: r1(lx), y: r1(ly), s: e.s, c: "t-lab" });
   }
   // x ticks: days, months or years, each at the first candle on or after it, kept inside the plot
   const tt = timeTicks(S[0][0], S[n - 1][0], phone ? 3 : 7);
