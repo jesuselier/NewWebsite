@@ -1,0 +1,66 @@
+import type { ReactNode } from "react";
+import type { SourceId } from "@/lib/hub/types";
+import PanelShell from "../PanelShell";
+import { ChartMore } from "./HowTo";
+
+export type ChartPanelProps = {
+  /** The panel's id (anchor, and the prefix of its title's id: `${id}-t`, which labels the panel and the figure). */
+  id: string;
+  /** The header title, sentence case, e.g. "Liquidation levels". */
+  title: string;
+  /** The PRIMARY source: the panel's freshness state, stale dimming and Unavailable cover follow it. */
+  source: SourceId;
+  asOf: number | null;
+  renderedAt: number;
+  unavailableText: string;
+  /** Full width, or half (two side by side when the content column is 1,000 px or wider). */
+  width: "full" | "half";
+  className?: string;
+  /** The stat tiles (<StatTiles items={...} />), right under the header: 2 or 3 key numbers computed from the data. */
+  tiles?: ReactNode;
+  /** Only the unit or key the chart truly needs, 1 to 3 words ("Price in TAO"), right over the plot. */
+  legend?: ReactNode;
+  /** The coin switch or the range toggle (standard UI, never gold), on the tiles' row. */
+  controls?: ReactNode;
+  /** The figure: a client chart component, or a ChartSlot while the chart is not built. */
+  children?: ReactNode;
+  /** "How to read this" (HowTo): its info icon sits in the header, its list opens under the plot. */
+  how?: ReactNode;
+  /** The table view (TableView): its table icon sits in the header, the table opens under the plot. */
+  table?: ReactNode;
+};
+
+/**
+ * A chart panel (BUILD-SPEC section 5): PanelShell (header, freshness state, Unavailable cover) around a <figure>
+ * labelled by the panel's title. Top to bottom: the header (title, the info and table icons), the stat tiles with the
+ * controls on their row (.c-top), the unit or key the chart needs (.c-bar), the chart. Nothing under the chart but its
+ * own axis labels; the info or table disclosure opens there when its icon is pressed (the table takes the chart's
+ * place while open). No sentences. A server component; a chart whose tiles or notes depend on its own controls (the
+ * coin switch, the TAO range) leaves those props empty and renders them inside its client component, in the same
+ * order and with the same classes (.c-top, StatTiles, .ctrls, ChartMore).
+ */
+export default function ChartPanel(props: ChartPanelProps) {
+  return (
+    <PanelShell
+      id={props.id}
+      title={props.title}
+      source={props.source}
+      asOf={props.asOf}
+      renderedAt={props.renderedAt}
+      unavailableText={props.unavailableText}
+      className={`c-chart ${props.width}${props.className ? ` ${props.className}` : ""}`}
+    >
+      <figure className="c-body" aria-labelledby={`${props.id}-t`}>
+        {props.tiles || props.controls ? (
+          <div className="c-top">
+            {props.tiles}
+            {props.controls ? <div className="ctrls">{props.controls}</div> : null}
+          </div>
+        ) : null}
+        {props.legend ? <div className="c-bar">{props.legend}</div> : null}
+        {props.children}
+        <ChartMore how={props.how} table={props.table} />
+      </figure>
+    </PanelShell>
+  );
+}

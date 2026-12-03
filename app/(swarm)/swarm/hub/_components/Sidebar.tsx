@@ -1,0 +1,75 @@
+import { SOCIAL, type HubLinks } from "@/lib/hub/links";
+import { XIcon, YouTubeIcon } from "./charts/Icons";
+import { DISCLAIMER } from "./Footer";
+
+export const SECTIONS = [
+  { id: "whales", label: "Whale tracker" },
+  { id: "bittensor", label: "Bittensor" },
+] as const;
+
+function SectionLinks() {
+  return (
+    <ul className="nav-list">
+      {SECTIONS.map((s) => (
+        <li key={s.id}>
+          <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
+            <span className="nav-t">{s.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The social links as icons (each link carries its name for screen readers and as a tooltip). */
+function Socials() {
+  return (
+    <ul className="soc">
+      {[
+        { ...SOCIAL.youtube, icon: <YouTubeIcon /> },
+        { ...SOCIAL.x, icon: <XIcon /> },
+      ].map((s) => (
+        <li key={s.href}>
+          <a className="soc-a" href={s.href} target="_blank" rel="noopener" aria-label={`${s.label} (opens in a new tab)`} title={s.label}>
+            {s.icon}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). Join Swarm goes
+ * to the pitch (/join, or /swarm on previews) in the same tab: a plain link, since the pitch is a static page. It is
+ * gold while the bottom CTA's gold button is off screen and turns to the outline style when that one shows
+ * (HubClient sets html[data-cta]), so a view never has two gold buttons; without JavaScript it stays outline.
+ */
+export default function Sidebar({ links }: { links: HubLinks }) {
+  return (
+    <header className="side">
+      <a className="side-logo" href="#top">
+        {/* A small vector file with its size set: next/image would add nothing but a loader. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
+      </a>
+      <nav className="side-nav" aria-label="Hub sections">
+        <SectionLinks />
+      </nav>
+      <a className="join-side" href={links.join}>
+        Join Swarm
+      </a>
+      <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">
+        Menu
+      </button>
+      <div className="side-soc">
+        <Socials />
+      </div>
+      <p className="side-note">{DISCLAIMER}</p>
+      <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
+        <SectionLinks />
+        <Socials />
+      </nav>
+    </header>
+  );
+}

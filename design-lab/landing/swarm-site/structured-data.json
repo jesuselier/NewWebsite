@@ -34,8 +34,8 @@
     },
     {
       "@type": "WebPage",
-      "@id": "https://www.joinswarm.ai/#webpage",
-      "url": "https://www.joinswarm.ai/",
+      "@id": "https://www.joinswarm.ai/join#webpage",
+      "url": "https://www.joinswarm.ai/join",
       "name": "Swarm: AI Crypto Trading Community by JM Crypto",
       "description": "Swarm is an AI crypto trading community on Discord by Jesus Martinez of JM Crypto: live trade alerts, custom AI tools, his watch list, weekly live calls. Join on Whop.",
       "inLanguage": "en",

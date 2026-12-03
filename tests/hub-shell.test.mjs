@@ -1,0 +1,325 @@
+// The hub's shell after the "no sentences" round ("all of this extra text isn't useful at all"): the page title only,
+// section heads that are a title and an updated time, and panels that are a header (title, meta, an info icon and a
+// table icon), stat tiles, the controls and their keys, then the chart, with nothing under it. Every definition is in the
+// footer's "Sources and method". Like the hub's other guards these read the sources; the TSX is parsed with the
+// TypeScript compiler, so text is found by what it is (a JSX text node, a string rendered as a child), not by line.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { basename, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const walk = (dir) =>
+  readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(fileURLToPath(root), join(e.parentPath, e.name)).replace(/\\/g, "/"));
+
+const HUB = "app/(swarm)/swarm/hub/";
+const COMPONENTS = walk(`${HUB}_components/`).filter((f) => f.endsWith(".tsx"));
+/** Where sentences may stay: the sale CTA, the sidebar and the footer. */
+const PROSE_OK = new Set(["SaleCta.tsx", "Sidebar.tsx", "Footer.tsx"]);
+const PANEL_FILES = [`${HUB}page.tsx`, ...COMPONENTS.filter((f) => !PROSE_OK.has(basename(f)))];
+const LIB = walk("lib/hub/").filter((f) => f.endsWith(".ts"));
+
+const words = (s) => s.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length;
+const parse = (f) => ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+
+/** A string or template literal's text, each `${...}` as one word ("X"); null for anything else. */
+function literal(node) {
+  if (!node) return null;
+  if (ts.isParenthesizedExpression(node)) return literal(node.expression);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isTemplateExpression(node)) return node.head.text + node.templateSpans.map((s) => ` X ${s.literal.text}`).join("");
+  return null;
+}
+
+function className(open, sf) {
+  const a = open.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText(sf) === "className");
+  if (!a || !a.initializer) return "";
+  if (ts.isStringLiteral(a.initializer)) return a.initializer.text;
+  return a.initializer.getText(sf);
+}
+
+// Text the reader does not see by default, or may see: inside the info and table disclosures (HowTo, TableView, any
+// details), visually hidden (sr-only), the Unavailable cover (p-msg), an empty-data state (*-empty), a How item's text.
+const HIDDEN_TAGS = new Set(["details", "HowTo", "TableView", "title", "desc"]);
+const HIDDEN_CLASS = /(?:^|[\s"'`])(?:sr-only|p-msg|how)(?:$|[\s"'`])|-empty\b/;
+const HIDDEN_PROPS = new Set(["text", "dd", "unavailableText", "caption", "summary"]);
+
+/** Inline formatting that continues its parent's sentence ("Of the <b>10</b> largest positions"). */
+const INLINE = new Set(["b", "strong", "em", "i", "span", "a", "data", "Fragment"]);
+const hasJsx = (n) => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n) || (ts.forEachChild(n, hasJsx) ?? false);
+
+/**
+ * Every text a TSX file renders as a JSX child (text nodes, and string or template literals in a child expression),
+ * with whether it sits in a hidden context and the classes of the elements around it; plus, per element, its whole
+ * line as the reader sees it (its text, inline children and literals joined, any other expression as one word), so a
+ * sentence split by {expressions} is still one sentence. Attribute values are not rendered text, but JSX passed in an
+ * attribute (tiles={<StatTiles />}, legend={<Legend />}) is.
+ */
+function jsxTexts(f) {
+  const sf = parse(f);
+  const out = [];
+  const own = (children) =>
+    children
+      .map((ch) => {
+        if (ts.isJsxText(ch)) return ch.text;
+        if (ts.isJsxExpression(ch)) {
+          if (!ch.expression) return "";
+          const t = literal(ch.expression);
+          return t !== null ? t : hasJsx(ch.expression) ? " " : " X ";
+        }
+        if (ts.isJsxElement(ch) && INLINE.has(ch.openingElement.tagName.getText(sf)) && !HIDDEN_CLASS.test(className(ch.openingElement, sf))) return own(ch.children);
+        return " ";
+      })
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+  const visit = (node, c) => {
+    if (ts.isJsxFragment(node)) {
+      const t = own(node.children);
+      if (t) out.push({ text: t, hidden: c.hidden, classes: c.classes, tags: c.tags, at: `${f}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}` });
+    }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const open = ts.isJsxElement(node) ? node.openingElement : node;
+      const tag = open.tagName.getText(sf);
+      const cls = className(open, sf);
+      c = { ...c, attr: false, child: false, tags: [...c.tags, tag], classes: [...c.classes, cls], hidden: c.hidden || HIDDEN_TAGS.has(tag) || HIDDEN_CLASS.test(cls) };
+      const t = ts.isJsxElement(node) ? own(node.children) : "";
+      if (t) out.push({ text: t, hidden: c.hidden, classes: c.classes, tags: c.tags, at: `${f}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}` });
+    } else if (ts.isJsxAttribute(node)) {
+      c = { ...c, attr: true, hidden: c.hidden || HIDDEN_PROPS.has(node.name.getText(sf)) };
+    } else if (ts.isPropertyAssignment(node)) {
+      c = { ...c, hidden: c.hidden || HIDDEN_PROPS.has(node.name.getText(sf)) };
+    } else if (ts.isJsxExpression(node) && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+      c = { ...c, attr: false, child: true };
+    }
+    const line = () => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+    if (ts.isJsxText(node)) {
+      const t = node.text.replace(/\s+/g, " ").trim();
+      if (t) out.push({ text: t, hidden: c.hidden, classes: c.classes, tags: c.tags, at: `${f}:${line()}` });
+      return;
+    }
+    if (c.child && !c.attr) {
+      const t = literal(node);
+      if (t !== null) {
+        if (t.trim()) out.push({ text: t.trim(), hidden: c.hidden, classes: c.classes, tags: c.tags, at: `${f}:${line()}` });
+        return;
+      }
+    }
+    ts.forEachChild(node, (ch) => visit(ch, c));
+  };
+  visit(sf, { attr: false, child: false, hidden: false, tags: [], classes: [] });
+  return out;
+}
+
+/** Every object literal in a file with these properties, as { props: name -> initializer node, at }. */
+function objects(f, need) {
+  const sf = parse(f);
+  const out = [];
+  const visit = (node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const props = new Map();
+      for (const p of node.properties) if (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) props.set(p.name.getText(sf), p.initializer ?? p.name);
+      if (need.every((k) => props.has(k))) out.push({ props, at: `${f}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}` });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+test("shell guard parses the hub's components", () => {
+  assert.ok(PANEL_FILES.some((f) => f.endsWith("charts/ChartPanel.tsx")) && PANEL_FILES.some((f) => f.endsWith("Whales.tsx")));
+  assert.ok(!PANEL_FILES.some((f) => f.endsWith("SaleCta.tsx")));
+  // the parser sees what it should: the footer's summary and links, a hidden How item, a visible tile label
+  const foot = jsxTexts(`${HUB}_components/Footer.tsx`);
+  assert.ok(foot.some((t) => t.text === "Sources and method" && t.hidden), "a details' text counts as hidden");
+  assert.ok(foot.some((t) => t.text === "Refund policy" && !t.hidden));
+  const bt = jsxTexts(`${HUB}_components/BittensorSection.tsx`);
+  assert.ok(bt.some((t) => !t.hidden && t.classes.includes("c-unit")), "the unit over the subnets grid is visible");
+});
+
+test("no question or answer lines: no .c-q, .c-a or .c-foot anywhere in the hub", () => {
+  const left = [];
+  for (const f of walk(HUB).filter((x) => /\.(tsx|css)$/.test(x))) {
+    read(f)
+      .split("\n")
+      .forEach((l, i) => {
+        if (/(?:className=\{?[`"'][^`"']*|\.)\bc-(?:q|a|foot)\b(?![-\w])/.test(l)) left.push(`${f}:${i + 1}: ${l.trim().slice(0, 60)}`);
+      });
+  }
+  assert.deepEqual(left, [], "question, answer or footnote lines left");
+});
+
+test("no sentence above or below a plot: nothing over 6 words renders outside the info and table disclosures", () => {
+  const long = new Set();
+  for (const f of PANEL_FILES) for (const t of jsxTexts(f)) if (!t.hidden && words(t.text) > 6) long.add(`${t.at}: "${t.text.slice(0, 70)}"`);
+  assert.deepEqual([...long], [], "visible text over 6 words");
+});
+
+test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit or a section's time", () => {
+  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit"]);
+  const bad = [];
+  for (const f of PANEL_FILES) {
+    const sf = parse(f);
+    const visit = (node, hidden) => {
+      if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const open = ts.isJsxElement(node) ? node.openingElement : node;
+        const tag = open.tagName.getText(sf);
+        const cls = className(open, sf);
+        hidden = hidden || HIDDEN_TAGS.has(tag) || HIDDEN_CLASS.test(cls);
+        if (tag === "p" && !hidden && !cls.split(/\s+/).some((c) => ok.has(c))) {
+          bad.push(`${f}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} <p className="${cls}">`);
+        }
+      }
+      ts.forEachChild(node, (ch) => visit(ch, hidden));
+    };
+    visit(sf, false);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("stat tiles: every label is at most 4 words, no trailing colon", () => {
+  const found = [];
+  for (const f of [...COMPONENTS, ...LIB]) {
+    for (const o of objects(f, ["label", "value"])) {
+      const label = literal(o.props.get("label"));
+      if (label === null) continue;
+      found.push(label);
+      assert.ok(words(label) <= 4, `${o.at}: tile label "${label}" is over 4 words`);
+      assert.ok(!/:\s*$/.test(label), `${o.at}: tile label "${label}" ends with a colon`);
+    }
+  }
+  assert.ok(found.length >= 15, `${found.length} tile labels found`);
+  // StatTiles' own contract says so too
+  assert.match(read(`${HUB}_components/charts/StatTiles.tsx`), /at most 4 words, no colon/);
+});
+
+test("units over a chart: one to three words, never a sentence (.c-unit, the screener's spark header)", () => {
+  const units = [];
+  for (const f of COMPONENTS) for (const t of jsxTexts(f)) if (!t.hidden && t.classes.some((c) => /\bc-unit\b/.test(c))) units.push(t.text);
+  for (const f of LIB) for (const [, u] of read(f).matchAll(/export const (?:MULTIPLES_UNIT|EMISSION_UNIT|SPARK_LABEL|HALVING_LABEL) = "([^"]*)"/g)) units.push(u);
+  assert.ok(units.length >= 4, `${units.length} units`);
+  for (const u of units) assert.ok(words(u) >= 1 && words(u) <= 3 && !/[.!?]$/.test(u), `"${u}"`);
+});
+
+test("no triangles: changes are sign and colour only, in the sources and the CSS", () => {
+  const left = [];
+  for (const f of [...walk(HUB).filter((x) => /\.(tsx|css)$/.test(x)), ...LIB]) {
+    read(f)
+      .split("\n")
+      .forEach((l, i) => {
+        if (/[\u25B2\u25BC\u25B4\u25BE]|\.tri\b|className="tri"/.test(l)) left.push(`${f}:${i + 1}`);
+      });
+  }
+  assert.deepEqual(left, []);
+});
+
+test("legend keys: one or two words each", () => {
+  const bad = new Set();
+  for (const f of COMPONENTS) {
+    for (const o of objects(f, ["label", "shape"])) {
+      const label = literal(o.props.get("label"));
+      if (label !== null && words(label) > 2) bad.add(`${o.at}: "${label}"`);
+    }
+    for (const t of jsxTexts(f)) if (t.classes.some((c) => /\blegend\b/.test(c)) && words(t.text) > 2) bad.add(`"${t.text}" (${t.at.replace(/:\d+$/, "")})`);
+  }
+  assert.deepEqual([...bad], []);
+});
+
+test("stat tiles: never gold, real text, the delta chips in the long and short tokens", () => {
+  const css = read(`${HUB}stat-tiles.css`);
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/gold|#F5C542|#D99A1E/i.test(code), "no gold in the tile CSS");
+  const tsx = read(`${HUB}_components/charts/StatTiles.tsx`).replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/gold|#F5C542|#D99A1E|<img|dangerouslySetInnerHTML/i.test(tsx), "tiles are text, never gold");
+  // the chip: teal (#35B4A7, --viz-long) or coral text on its side's tint, by direction or by side
+  assert.match(code, /\.tile-d\.up, \.tile-d\.long \{ color: var\(--viz-long\); background: var\(--viz-long-wash\); \}/);
+  assert.match(code, /\.tile-d\.down, \.tile-d\.short \{ color: var\(--viz-div-neg-3\); background: var\(--viz-short-wash\); \}/);
+  // a value may take its side's or direction's colour
+  assert.match(code, /\.tone-long \.tile-n, \.tone-up \.tile-n \{ color: var\(--viz-long\); \}/);
+  assert.match(code, /\.tone-short \.tile-n, \.tone-down \.tile-n \{ color: var\(--viz-div-neg-3\); \}/);
+  // the palette: teal is the brand's #35B4A7, the coral the short red family (#C25E53 its mark colour)
+  const tokens = read(`${HUB}viz-tokens.css`);
+  assert.match(tokens, /--viz-long: #35B4A7;/i);
+  assert.match(tokens, /--viz-short: #C25E53;/i);
+  // the value: bold, tabular, text colour, 26 px on a full desktop panel, 24 on a half panel, 20 on phones
+  assert.match(code, /\.tile-v \{[^}]*font: 700 26px[^}]*tabular-nums[^}]*color: var\(--swarm-text\)/);
+  assert.match(code, /@container \(max-width: 879px\) \{ \.tile-v \{ font-size: 24px; \} \}/);
+  assert.match(code, /@container \(max-width: 439px\) \{[\s\S]*?\.tile-v \{ font-size: 20px/);
+  assert.ok(!/@container \(max-width: (?:4[4-9]\d|[5-9]\d\d)px\) \{[^@]*\.tile-v \{ font-size: (?:1\d|2[0-3])px/.test(code), "no desktop-width panel gets a phone-size value");
+  // missing data is the hub's muted n/a, never a dash
+  assert.match(tsx, /<span className="tile-na">n\/a<\/span>/);
+  assert.ok(read(`${HUB}page.tsx`).includes('import "./stat-tiles.css"'), "page.tsx loads the tile CSS");
+});
+
+test("chart panel: tiles after the header, no question / answer / footnote, the figure labelled by the panel title", () => {
+  const src = read(`${HUB}_components/charts/ChartPanel.tsx`);
+  const type = /export type ChartPanelProps = \{([\s\S]*?)\n\};/.exec(src)[1];
+  assert.match(type, /\btiles\?: ReactNode;/);
+  for (const gone of ["question", "answer", "foot"]) assert.ok(!new RegExp(`\\b${gone}\\??:`).test(type), `ChartPanel still takes ${gone}`);
+  // the figure: the tiles' row (tiles, then the controls) first, then the unit, the chart, the closed disclosures
+  assert.match(src, /<figure className="c-body" aria-labelledby=\{`\$\{props\.id\}-t`\}>\s*\{props\.tiles \|\| props\.controls \? \(\s*<div className="c-top">\s*\{props\.tiles\}\s*\{props\.controls \? <div className="ctrls">/);
+  const order = ['className="c-top"', 'className="c-bar"', "{props.children}", "<ChartMore"].map((x) => src.indexOf(x));
+  assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), `order ${order}`);
+  const shell = read(`${HUB}_components/PanelShell.tsx`);
+  assert.match(shell, /const titleId = `\$\{props\.id\}-t`;/);
+  assert.match(shell, /<h3 className="p-title" id=\{titleId\}>/);
+  // no panel passes the old props
+  for (const f of COMPONENTS) {
+    for (const [tag] of read(f).matchAll(/<ChartPanel\b[\s\S]*?>/g)) assert.ok(!/\b(?:question|answer|foot)=/.test(tag), `${f}: ChartPanel ${tag.slice(0, 60)}`);
+  }
+});
+
+test("info and table: native details whose summaries are labelled icon buttons in the header", () => {
+  const how = read(`${HUB}_components/charts/HowTo.tsx`);
+  const tv = read(`${HUB}_components/charts/TableView.tsx`);
+  assert.match(how, /<details className="how">\s*<summary className="p-tool" aria-label="How to read this"[^>]*>\s*<InfoIcon \/>/);
+  assert.match(tv, /<details className="tv">\s*<summary className="p-tool" aria-label=\{summary\}[^>]*>\s*<TableIcon \/>/);
+  assert.match(tv, /summary = "Show as table"/);
+  // the summaries hold no visible words (an icon only)
+  for (const f of ["HowTo.tsx", "TableView.tsx"]) {
+    const texts = jsxTexts(`${HUB}_components/charts/${f}`).filter((t) => t.tags.includes("summary"));
+    assert.deepEqual(texts, [], `${f}: words in the summary`);
+  }
+  const icons = read(`${HUB}_components/charts/Icons.tsx`);
+  assert.ok((icons.match(/aria-hidden="true"/g) || []).length >= 2 && /currentColor/.test(icons), "decorative inline SVG in currentColor");
+  // placed against the panel, 32 px or more, a visible focus ring, the header's room kept free
+  const css = read(`${HUB}hub.css`);
+  assert.match(css, /\.panel \{ position: relative;/);
+  assert.match(css, /\.p-tool \{\s*position: absolute;[^}]*width: 32px; height: 32px;/);
+  assert.match(css, /\.p-tool:focus-visible \{ outline: 2px solid var\(--swarm-text\)/);
+  assert.match(css, /\.panel:has\(\.p-body \.p-tool\) > \.p-head \{ padding-right: \d+px; \}/);
+  // nothing under the plot while closed
+  assert.match(css, /\.c-more \{ display: flex; flex-direction: column; \}/);
+  assert.ok(!/details\.(?:tv|how) summary::before/.test(css), "no text-link chevrons left");
+});
+
+test("page and sections: the h1 only, index and title only, every definition in the footer's Sources and method", () => {
+  const page = read(`${HUB}page.tsx`);
+  assert.match(page, /<div className="intro">\s*<h1>Swarm data hub<\/h1>\s*<\/div>/);
+  assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
+  const section = read(`${HUB}_components/Section.tsx`);
+  assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
+  assert.match(section, /<h2 className="sec-t" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
+  assert.match(section, /<p className="sec-upd">Updated \{utcClock\(props\.updated\)\}<\/p>/);
+  assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
+  for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
+  // the definitions moved, whole: both sections' lists, grouped under the section names, in one closed details
+  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: WHALE_DEFINITIONS \}/);
+  assert.match(page, /title: SECTIONS\[1\]\.label,\s*items: bittensorDefinitions\(/);
+  assert.match(page, /<Footer links=\{links\} method=\{method\} \/>/);
+  const foot = read(`${HUB}_components/Footer.tsx`);
+  assert.match(foot, /<details className="defs meth" id="method">\s*<summary>Sources and method<\/summary>/);
+  assert.match(foot, /<dt>\{d\.term\}<\/dt>\s*<dd>\{d\.text\}<\/dd>/);
+  // the disclaimer: the footer and the sidebar, nowhere else
+  for (const f of [`${HUB}page.tsx`, ...COMPONENTS]) {
+    const text = read(f);
+    const uses = /\bDISCLAIMER\b/.test(text) || /not financial advice/i.test(text);
+    if (uses) assert.ok(/(?:Footer|Sidebar)\.tsx$/.test(f), `${f} shows the disclaimer`);
+  }
+});
