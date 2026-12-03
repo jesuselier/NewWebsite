@@ -27,7 +27,7 @@
 
 ## The embedded checkout (December 3, 2026)
 
-- Register www.joinswarm.ai for Apple Pay with Whop (Dashboard > Websites, or Whop's Domains API) so the wallet buttons show in the checkout; Whop provides any verification file.
+- Apple Pay for the checkout's wallet buttons: the site serves Whop's file at https://www.joinswarm.ai/.well-known/apple-developer-merchantid-domain-association (since the checkout went live). Then, on Whop: Websites, select www.joinswarm.ai, Fix Apple Pay, follow the steps, Check now. The "Pixel connected" listing alone does not turn Apple Pay on. See `a-core-glow/NOTES.md`, For Jesus 1.
 - Test one real purchase on https://www.joinswarm.ai/join (then refund it): $49.99/mo, the tab lands on /welcome, Whop's email arrives.
 - Confirm the welcome page's line "Whop emailed you the details, including how to get into the Swarm Discord." matches both of Whop's emails: the waitlist confirmation (until launch) and the paid receipt (from launch); and that Whop emails a buyer whose payment is still processing.
 - Rename the $49.99 plan's product on Whop: the embedded checkout titles it "Subscribe to Early Bird Special" beside the page's "Year End Sale".

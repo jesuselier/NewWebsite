@@ -18,6 +18,9 @@ const out = `${root}public/swarm-site/`;
 const BASE = "/swarm-site";
 const ORIGIN = "https://www.joinswarm.ai";
 const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
+// Whop's Apple Pay domain association file (see the copy step below).
+const APPLE_PAY_FILE = "apple-developer-merchantid-domain-association";
+const APPLE_PAY_SHA256 = "5d3b5ecee0a3778d40f056bf81bb80dbd36f47e83435a5b41b963f5d414def4c";
 const FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap";
 // Google serves woff2 only to browsers it recognises.
@@ -267,6 +270,18 @@ for (const entry of readdirSync(src)) {
   if (/\.(css|js)$/.test(entry)) cpSync(`${src}${entry}`, `${out}${entry}`);
 }
 for (const entry of ["swarm-site.js", "swarm-site.css"]) cpSync(`${root}design-lab/landing/swarm-site/${entry}`, `${out}${entry}`);
+// Apple Pay in Whop's embedded checkout (December 3, 2026). Whop shows Apple Pay, Google Pay and PayPal express on a
+// site only once Apple Pay is ready on the page's domain, and Apple checks this file at
+// https://www.joinswarm.ai/.well-known/apple-developer-merchantid-domain-association (a rewrite in next.config.ts to the
+// copy here). It is Whop's file, byte for byte, from
+// https://whop.com/.well-known/apple-platform-integrator/apple-developer-merchantid-domain-association. If Whop changes
+// it, download it again into design-lab/landing/swarm-site/ and update the hash below.
+{
+  const bytes = readFileSync(`${root}design-lab/landing/swarm-site/${APPLE_PAY_FILE}`);
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  if (sha !== APPLE_PAY_SHA256) fail(`${APPLE_PAY_FILE}: not Whop's Apple Pay file (sha256 ${sha}); download it again from Whop`);
+  writeFileSync(`${out}${APPLE_PAY_FILE}`, bytes);
+}
 writeFileSync(
   `${out}swarm-tokens.css`,
   stripCssComments(readFileSync(`${root}public/brand/swarm/swarm-tokens.css`, "utf8")),

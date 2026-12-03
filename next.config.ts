@@ -40,6 +40,13 @@ const nextConfig: NextConfig = {
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
         { source: "/sitemap.xml", has: SWARM_HOST, destination: "/swarm/sitemap.xml" },
         { source: "/favicon.ico", has: SWARM_HOST, destination: "/brand/swarm/icons/favicon.ico" },
+        // Apple Pay for Whop's embedded checkout: Whop's domain association file (scripts/build-swarm-site.mjs), served
+        // only on joinswarm.ai, with a 200 and no redirect, as Apple requires.
+        {
+          source: "/.well-known/apple-developer-merchantid-domain-association",
+          has: SWARM_HOST,
+          destination: "/swarm-site/apple-developer-merchantid-domain-association",
+        },
         // The built 404 page is a public file too: answer its own URL with a real 404, not a 200 copy of the page.
         { source: "/swarm-site/404.html", has: SWARM_HOST, destination: "/swarm/page-not-found" },
         // Keep last. Every other joinswarm.ai path gets the Swarm 404 page with a real 404 status (not a redirect
@@ -47,7 +54,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },
