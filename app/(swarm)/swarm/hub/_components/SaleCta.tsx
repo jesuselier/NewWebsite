@@ -20,10 +20,10 @@ function Ring() {
 /**
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
- * Sale, before 2026-12-04T05:00:00Z: Black Friday, $99/mo struck, gold $49.99/mo, "until launch day, Dec 4", the early
- * bird on Whop. Regular, from that instant: $99/mo and Swarm Monthly on Whop. Same tab: Whop is the checkout.
+ * Sale, before 2027-01-01T05:00:00Z: Year End Sale, $99/mo struck, gold $49.99/mo, "through Dec 31", the early bird on
+ * Whop. Regular, from that instant: $99/mo and Swarm Monthly on Whop. Same tab: Whop is the checkout.
  * A page rendered after the instant carries the regular state only (no early bird link left in its HTML), shown
- * whatever the visitor's clock says. Screen readers hear "Price from Dec 4: $99/mo, now $49.99/mo": Swarm has never
+ * whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
  * been sold at $99/mo, so the struck price is not announced as a former ("was") price.
  */
 export default function SaleCta({ renderedAt }: { renderedAt: number }) {
@@ -37,13 +37,13 @@ export default function SaleCta({ renderedAt }: { renderedAt: number }) {
         <div className="cta-row" data-bf-show="sale">
           <p className="pill">{SALE_COPY.pill}</p>
           <p className="cta-price">
-            <span className="sr-only">Price from Dec 4: </span>
+            <span className="sr-only">Price from Jan 1: </span>
             <s className="was">{SALE_COPY.was}</s>
             <span className="sr-only">, now </span>
             <span className="now gold">{SALE_COPY.now}</span>
           </p>
-          {/* "Dec 4" never breaks across lines */}
-          <p className="cta-note">{SALE_COPY.note.replace("Dec 4", "Dec 4")}</p>
+          {/* "Dec 31" never breaks across lines */}
+          <p className="cta-note">{SALE_COPY.note.replace("Dec 31", "Dec 31")}</p>
           <a className="btn-gold cta-btn" href={EARLY_BIRD_URL}>
             <Ring />
             <span className="bl">{SALE_COPY.button}</span>
