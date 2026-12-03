@@ -65,14 +65,35 @@ export function compactEmission(input: EmissionInput): EmissionInput {
   };
 }
 
-/** "SN51 lium.io earns the most: 14.24% of all subnet emission, 512.5 TAO a day. The top 15 take 65.15%; 28 of 132 subnets earn nothing." */
+/** One sentence: "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%." */
 export function emissionAnswer(input: EmissionInput): string {
   const first = input.rows[0];
   if (!first) return "No subnet earned emission in the latest block.";
   const topShare = input.rows.reduce((s, r) => s + r.share, 0);
+  return `SN${first.netuid} ${first.name} earns the most, ${sharePct(first.share)} of all subnet emission; the top ${input.rows.length} take ${sharePct(topShare)}.`;
+}
+
+/**
+ * "How to read this", under the plot: what emission is (per block and per day), the leader's TAO a day, what a share
+ * counts, how many subnets earn nothing, and the table's Pool TAO.
+ */
+export function emissionHow(input: EmissionInput, perBlockTao: number): { dt: string; dd: string }[] {
+  const first = input.rows[0];
   const total = input.earning + input.zero;
-  const tail = input.zero ? `; ${input.zero} of ${total} subnets earn nothing` : "";
-  return `SN${first.netuid} ${first.name} earns the most: ${sharePct(first.share)} of all subnet emission, ${num(first.taoPerDay, 1)} TAO a day. The top ${input.rows.length} take ${sharePct(topShare)}${tail}.`;
+  return [
+    {
+      dt: "Emission",
+      dd:
+        `The new TAO the chain pays to subnets: ${num(perBlockTao, 2)} TAO a block, about ${num(input.perDayTao)} TAO a day.` +
+        (first ? ` SN${first.netuid} ${first.name}'s share is ${num(first.taoPerDay, 1)} TAO a day.` : ""),
+    },
+    {
+      dt: "Share",
+      dd: "TAO added to a subnet's pool plus TAO spent on chain buybacks for it, in the latest block the chain finalized. TAO a day is that share at the block's rate.",
+    },
+    { dt: "Earning", dd: `${num(input.earning)} of ${num(total)} subnets earned in that block; ${num(input.zero)} earned nothing.` },
+    { dt: "Pool TAO", dd: "The TAO held in a subnet's pool (in the table)." },
+  ];
 }
 
 /** The table view: every subnet by share (SN, name, share, TAO a day, pool TAO). */

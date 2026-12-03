@@ -113,7 +113,7 @@ export function layoutMultiple(input: MultipleInput, width: number): ChartModel 
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: gy, y2: gy, c: "viz-grid" });
     if (first) nodes.push({ t: "text", x: m.l - 5, y: r1(gy + 4), s: pctTick(g), c: "t-tick sm-t", a: "end" });
   }
-  if (first) nodes.push({ t: "text", x: m.l - 5, y: r1(z + 4), s: "0", c: "t-tick sm-t", a: "end" });
+  if (first) nodes.push({ t: "text", x: m.l - 5, y: r1(z + 4), s: "0%", c: "t-tick sm-t", a: "end" });
   const pts: ([number, number] | null)[] = pc.map((v, i) => (v === null ? null : [X(t[i]), Y(v)]));
   const area = areaPath(pts, z);
   const line = linePath(pts);
@@ -182,8 +182,8 @@ export function layoutMultiple(input: MultipleInput, width: number): ChartModel 
 }
 
 /**
- * The answer line: how many of the ten rose against TAO over 30 days, the best and the worst. "2 of the 10 largest
- * subnets rose against TAO over 30 days. Best: SN8 Vanta, +17.8%. Worst: SN3 Teutonic, -22.4%."
+ * The answer line, one sentence: how many of the ten rose against TAO over 30 days, the best and the worst. "2 of the
+ * 10 largest subnets rose against TAO over 30 days; best SN8 Vanta +17.8%, worst SN3 Teutonic -22.4%."
  */
 export function multiplesAnswer(series: MultipleSeries[]): string {
   const known = series.filter((s): s is MultipleSeries & { ch30: number } => typeof s.ch30 === "number");
@@ -192,7 +192,7 @@ export function multiplesAnswer(series: MultipleSeries[]): string {
   const best = known.reduce((a, b) => (b.ch30 > a.ch30 ? b : a));
   const worst = known.reduce((a, b) => (b.ch30 < a.ch30 ? b : a));
   const of = known.length === series.length ? `${series.length} largest subnets` : `${known.length} largest subnets with a 30-day reading`;
-  return `${up} of the ${of} rose against TAO over 30 days. Best: SN${best.netuid} ${best.name}, ${signedPct(best.ch30, 1)}. Worst: SN${worst.netuid} ${worst.name}, ${signedPct(worst.ch30, 1)}.`;
+  return `${up} of the ${of} rose against TAO over 30 days; best SN${best.netuid} ${best.name} ${signedPct(best.ch30, 1)}, worst SN${worst.netuid} ${worst.name} ${signedPct(worst.ch30, 1)}.`;
 }
 
 /** The table view: one row per reading (time, block), one column per subnet (alpha price in TAO). */

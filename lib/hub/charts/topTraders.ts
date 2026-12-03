@@ -102,16 +102,27 @@ export function layoutTopTraders(rows: TopTraderRow[], width: number): ChartMode
   return { w: W, h: H, nodes, hits, hitMode: "y" };
 }
 
-/** The footnote: what leaderboard PnL is, the $1M volume rule, the read times, addresses only. */
-export function topTradersFoot(leaderboardAt: string, positionsAt: string): string {
-  return (
-    `Ranked by Hyperliquid's leaderboard PnL over the last 30 days: the change in account value, net of deposits and ` +
-    `withdrawals. Only accounts that traded at least $1M in the window are ranked, so accounts that did not trade ` +
-    `(mostly spot holders) drop out, and the protocol vault HLP is left out. Holds now is long minus short notional ` +
-    `across the account's open crypto perp positions on Hyperliquid's main market (under $100K reads No positions); ` +
-    `stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read. Leaderboard file of ${leaderboardAt}; ` +
-    `positions read ${positionsAt}. Addresses only, never display names.`
-  );
+/** "How to read this", under the plot: what leaderboard PnL is, who is ranked, what Holds now counts, the read times. */
+export function topTradersHow(leaderboardAt: string, positionsAt: string): { dt: string; dd: string }[] {
+  return [
+    {
+      dt: "PnL",
+      dd: "Hyperliquid's leaderboard PnL over the last 30 days: the change in account value, net of deposits and withdrawals.",
+    },
+    {
+      dt: "Ranked",
+      dd:
+        "Only accounts that traded at least $1M in the window, so accounts that did not trade (mostly spot holders) drop out; " +
+        "the protocol vault HLP is left out. Addresses only, never display names.",
+    },
+    {
+      dt: "Holds now",
+      dd:
+        "Long minus short notional across the account's open crypto perp positions on Hyperliquid's main market (under " +
+        "$100K reads No positions); stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read.",
+    },
+    { dt: "Read", dd: `Leaderboard file of ${leaderboardAt}; positions read ${positionsAt}.` },
+  ];
 }
 
 export const TOP_TRADERS_TABLE_COLUMNS = [

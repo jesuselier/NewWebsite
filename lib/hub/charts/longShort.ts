@@ -118,7 +118,7 @@ export function layoutLongShort(input: LongShortInput, width: number): ChartMode
   return { w: W, h: H, nodes, hits, hitMode: "y" };
 }
 
-/** "Net short in all 10 of their largest coins. Biggest gap: BTC, $91.6M long vs $336M short." */
+/** One sentence: "Net short in all 10 of their largest coins; the biggest gap is BTC, $91.6M long vs $336M short." */
 export function longShortAnswerWords(input: LongShortInput): Words {
   const rows = input.rows;
   if (!rows.length) return [{ t: "None of the tracked accounts holds a position right now." }];
@@ -127,20 +127,21 @@ export function longShortAnswerWords(input: LongShortInput): Words {
   const longN = rows.filter((r) => r.longUsd > r.shortUsd).length;
   const lead =
     shortN === n
-      ? `Net short in all ${n} of their largest coins. `
+      ? `Net short in all ${n} of their largest coins`
       : longN === n
-        ? `Net long in all ${n} of their largest coins. `
+        ? `Net long in all ${n} of their largest coins`
         : shortN > longN
-          ? `Net short in ${shortN} of their ${n} largest coins. `
+          ? `Net short in ${shortN} of their ${n} largest coins`
           : longN > shortN
-            ? `Net long in ${longN} of their ${n} largest coins. `
-            : `Net long in ${longN} and net short in ${shortN} of their ${n} largest coins. `;
+            ? `Net long in ${longN} of their ${n} largest coins`
+            : `Net long in ${longN} and net short in ${shortN} of their ${n} largest coins`;
   const gap = rows.reduce((best, r) => (Math.abs(r.longUsd - r.shortUsd) > Math.abs(best.longUsd - best.shortUsd) ? r : best), rows[0]);
+  // one figure emphasised: the bigger side of the biggest gap
   return [
-    { t: `${lead}Biggest gap: ${gap.coin}, ` },
-    { t: usd(gap.longUsd), b: true },
+    { t: `${lead}; the biggest gap is ${gap.coin}, ` },
+    { t: usd(gap.longUsd), b: gap.longUsd > gap.shortUsd },
     { t: " long vs " },
-    { t: usd(gap.shortUsd), b: true },
+    { t: usd(gap.shortUsd), b: gap.shortUsd >= gap.longUsd },
     { t: " short." },
   ];
 }
@@ -151,18 +152,27 @@ export function longShortAnswer(input: LongShortInput): string {
     .join("");
 }
 
-/** The footnote: every coin's totals, what notional means, how many accounts hold positions, the hedge caveat. */
-export function longShortFoot(input: LongShortInput, t: LongShortTotals): Words {
+/**
+ * "How to read this", under the plot: every coin's totals, which coins are drawn and what notional means, how many
+ * accounts hold positions, the hedge caveat and the scope.
+ */
+export function longShortHow(input: LongShortInput, t: LongShortTotals): { dt: string; dd: Words }[] {
   return [
-    { t: `All ${num(t.coins)} coins with whale positions: long ` },
-    { t: usd(t.allLong), b: true },
-    { t: ", short " },
-    { t: usd(t.allShort), b: true },
     {
-      t:
-        `. The ${input.rows.length} coins with the most whale notional (position size times price). ` +
-        `${num(t.accountsWithPositions)} of the ${num(t.accounts)} accounts hold positions (${num(t.positions)} in all). ` +
-        `Large accounts include market makers, so some positions are hedges. Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read.`,
+      dt: "All coins",
+      dd: [
+        { t: `All ${num(t.coins)} coins with whale positions: long ` },
+        { t: usd(t.allLong), b: true },
+        { t: ", short " },
+        { t: usd(t.allShort), b: true },
+        { t: `. ${num(t.accountsWithPositions)} of the ${num(t.accounts)} accounts hold positions (${num(t.positions)} in all).` },
+      ],
+    },
+    { dt: "Drawn", dd: [{ t: `The ${input.rows.length} coins with the most whale notional (position size times price), short to the left, long to the right.` }] },
+    { dt: "Hedges", dd: [{ t: "Large accounts include market makers, so some positions are hedges." }] },
+    {
+      dt: "Scope",
+      dd: [{ t: "Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read." }],
     },
   ];
 }

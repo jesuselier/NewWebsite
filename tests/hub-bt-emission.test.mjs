@@ -1,7 +1,7 @@
 // Emission share (BUILD-SPEC 7.7): lib/hub/charts/emission.ts on the chain snapshot of Dec 2, 2026 (block 9,636,512).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMISSION_TOP, compactEmission, emissionAnswer, emissionInput, emissionTable, layoutEmission } from "../lib/hub/charts/emission.ts";
+import { EMISSION_TOP, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, layoutEmission } from "../lib/hub/charts/emission.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -33,10 +33,12 @@ test("emission: the Dec 2 values (SN51 lium.io 14.24%, 512.5 TAO a day; SN3 last
   assert.equal(input.rows.at(-1).netuid, 3);
   assert.equal((input.rows.at(-1).share * 100).toFixed(2), "2.17");
   assert.equal(input.perDayTao.toFixed(0), "3600");
-  assert.equal(
-    emissionAnswer(input),
-    "SN51 lium.io earns the most: 14.24% of all subnet emission, 512.5 TAO a day. The top 15 take 65.15%; 28 of 132 subnets earn nothing.",
-  );
+  // one sentence above the plot; TAO a day and the subnets that earn nothing are in "How to read this"
+  assert.equal(emissionAnswer(input), "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%.");
+  const how = Object.fromEntries(emissionHow(input, data.network.paidToSubnetsPerBlockTao).map((h) => [h.dt, h.dd]));
+  assert.deepEqual(Object.keys(how), ["Emission", "Share", "Earning", "Pool TAO"]);
+  assert.match(how.Emission, /TAO a block, about 3,600 TAO a day\. SN51 lium\.io's share is 512\.5 TAO a day\.$/);
+  assert.equal(how.Earning, "104 of 132 subnets earned in that block; 28 earned nothing.");
   const slim = compactEmission(input);
   assert.equal(slim.rows[0].taoPerDay, 512.5);
   assert.ok(JSON.stringify(slim).length < 3000);

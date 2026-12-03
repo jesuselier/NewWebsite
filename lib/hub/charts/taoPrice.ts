@@ -54,6 +54,20 @@ export function ticksInside(a: number, b: number, count: number): { step: number
   return { step: b - a, ticks: [a, b] };
 }
 
+/**
+ * The price axis: the round ticks of ticksInside (at most `count`), or a finer round step (up to `count` + 3 ticks)
+ * while fewer than 3 of them would carry a label (`labelled`: inside the pane, clear of its bottom edge).
+ */
+export function priceTicks(a: number, b: number, count: number, labelled: (v: number) => boolean): { step: number; ticks: number[] } {
+  const first = ticksInside(a, b, count);
+  if (first.ticks.filter(labelled).length >= 3) return first;
+  for (let c = count + 1; c <= count + 3; c++) {
+    const t = ticksInside(a, b, c);
+    if (t.ticks.filter(labelled).length >= 3) return t;
+  }
+  return first;
+}
+
 /** The range's candles and their stats (the stat row and the answer). */
 export function taoRange(candles: Candle[], range: TaoRange): { slice: Candle[]; stats: RangeStats } | null {
   const slice = sliceRange(candles, range);
@@ -61,7 +75,7 @@ export function taoRange(candles: Candle[], range: TaoRange): { slice: Candle[];
 }
 
 /**
- * The answer line: "Down 18.3% over 90 days. Highest trade $341.48 on Sep 14, lowest $165.47 on Nov 21." High and low
+ * The answer line, one sentence: "Down 18.3% over 90 days; highest trade $341.48 on Sep 14, lowest $165.47 on Nov 21." High and low
  * are the range's wicks (single trades inside a day), which the chart marks and labels at every width, so a reader
  * who looks for them on a close line finds them. Dates carry the year on the 1Y and ALL ranges.
  */
@@ -74,7 +88,7 @@ export function taoAnswer(candles: Candle[], range: TaoRange): string {
   const pct = signedPct(Math.abs(stats.change), 1).replace(/^\+/, "");
   const dir = stats.change >= 0 ? "Up" : "Down";
   const span = range === "ALL" ? `since it listed on Hyperliquid on ${utcDate(slice[0][0])}` : RANGE_WORDS[range].span;
-  return `${dir} ${pct} ${span}. Highest trade ${usdPrice(stats.high)} on ${day(stats.highT)}, lowest ${usdPrice(stats.low)} on ${day(stats.lowT)}.`;
+  return `${dir} ${pct} ${span}; highest trade ${usdPrice(stats.high)} on ${day(stats.highT)}, lowest ${usdPrice(stats.low)} on ${day(stats.lowT)}.`;
 }
 
 /** The table view: one row a day, newest first (day, open, high, low, close, volume in TAO). */
@@ -97,20 +111,29 @@ export function volumeCaption(binDays: number): string {
   return `Volume, TAO a day, ${binDays === 7 ? "weekly" : `${binDays}-day`} average`;
 }
 
-/** The labels on the range's highest and lowest trade: "Highest trade $341.48, Sep 14" ("High ..." on phones). */
+/**
+ * The labels on the range's highest and lowest trade, at every width: "Highest trade $341.48, Sep 14" (the word
+ * "trade" says why the dot sits off the close line). On 1Y and ALL the date carries its year; a phone gives the month
+ * and year ("Apr 2025"), so the longer label still fits a 360 px screen.
+ */
 export function extremeLabels(stats: RangeStats, range: TaoRange, phone: boolean): { high: string; low: string } {
   const long = range === "1Y" || range === "ALL";
-  const day = (t: number) => (long ? utcDate(t) : utcDay(t));
+  const day = (t: number) => (!long ? utcDay(t) : phone ? `${utcDay(t).split(" ")[0]} ${new Date(t).getUTCFullYear()}` : utcDate(t));
   return {
-    high: `${phone ? "High" : "Highest trade"} ${usdPrice(stats.high)}, ${day(stats.highT)}`,
-    low: `${phone ? "Low" : "Lowest trade"} ${usdPrice(stats.low)}, ${day(stats.lowT)}`,
+    high: `Highest trade ${usdPrice(stats.high)}, ${day(stats.highT)}`,
+    low: `Lowest trade ${usdPrice(stats.low)}, ${day(stats.lowT)}`,
   };
+}
+
+/** The price pane's caption, naming what is drawn: "DAILY CLOSE, USD" (the line) or "DAILY CANDLES, USD". */
+export function priceCaption(candles: boolean): string {
+  return candles ? "DAILY CANDLES, USD" : "DAILY CLOSE, USD";
 }
 
 /**
  * The chart at a width: a price pane (right axis, horizontal grid) over a separate volume pane (its own scale, one
  * tick, "300K TAO"). Candles while a body is at least 7 px wide (up hollow, down filled), else the close as a 1.5 px
- * line with an end dot; phones always draw the line. The range's highest and lowest trade are labelled at every
+ * line with an end dot; phones always draw the line. The pane's caption names which ("DAILY CLOSE, USD"). The range's highest and lowest trade are labelled at every
  * width: on the line, a dot at the wick's price joined to that day's close by a 1px stem (the line is closes, the
  * high and low are single trades inside a day). Volume bars are binned (weekly and up) where a day would be under
  * 2.5 px. The first halving is a labelled 1px reference line when in range. One hit per day ("x" mode: the crosshair
@@ -121,7 +144,8 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   const phone = W < TAO_PHONE_W;
   const all = input.candles;
   const S = sliceRange(all, input.range);
-  const m = { l: 4, r: phone ? 58 : 64, t: 28, b: 26 };
+  // the top margin holds the price caption (line 1) and the halving label (line 2)
+  const m = { l: 4, r: phone ? 58 : 64, t: 42, b: 26 };
   const PH = phone ? 210 : 330;
   const VH = phone ? 36 : 60;
   const GAP = 14;
@@ -147,14 +171,16 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   const vb = m.t + PH + GAP + VH;
 
   const nodes: SvgNode[] = [];
-  // price grid and right axis: as many round prices as fit inside the pane (at most 6, 4 on phones)
-  const yt = ticksInside(y0, y1, phone ? 4 : 6);
+  // price grid and right axis: as many round prices as fit inside the pane (at most 6, 4 on phones), and never fewer
+  // than 3 labelled ones (a label at the pane's very bottom would sit on the volume pane's tick: the gridline alone
+  // says it), so a phone's 210 px pane still reads as a scale
+  const labelled = (v: number) => y(v) >= m.t - 1 && y(v) <= m.t + PH - 10;
+  const yt = priceTicks(y0, y1, phone ? 4 : 6, labelled);
   for (const v of yt.ticks) {
     const py = y(v);
     if (py < m.t - 1 || py > m.t + PH + 1) continue;
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: r1(py), y2: r1(py), c: "viz-grid" });
-    // a label at the pane's very bottom would sit on the volume pane's tick: the gridline alone says it
-    if (py <= m.t + PH - 10) nodes.push({ t: "text", x: W - m.r + 10, y: r1(py + 4), s: `$${axisNum(v, yt.step)}`, c: "t-tick" });
+    if (labelled(v)) nodes.push({ t: "text", x: W - m.r + 10, y: r1(py + 4), s: `$${axisNum(v, yt.step)}`, c: "t-tick" });
   }
   // volume pane: baseline, bars (a day each, or binned), one tick at the tallest bar, in TAO
   const bin = volumeBinDays(slot);
@@ -188,6 +214,8 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     const lx = hx + 6 + tw <= W ? hx + 6 : hx - 6 - tw >= 0 ? hx - 6 - tw : Math.max(0, W - tw);
     nodes.push({ t: "text", x: r1(lx), y: m.t - 12, s: label, c: "t-lab" });
   }
+  // the price pane's caption names what is drawn (the close line, or candles), above the halving's row
+  nodes.push({ t: "text", x: m.l, y: 12, s: priceCaption(candles), c: "t-cap" });
   // the volume pane's caption on a surface plate, after the halving line so the line never shows between its words
   const vcap = volumeCaption(bin);
   const vcy = r1(vb - VH - 4);

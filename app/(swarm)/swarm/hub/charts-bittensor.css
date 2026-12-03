@@ -3,26 +3,25 @@
    Every class here starts with bt-, tao-, sm- or scr- (the screener's new columns), so the whale section's file can
    never clash with it. */
 
-/* the jargon line under an answer: what a word on the chart means, in one plain line */
-.bt-x { display: block; margin-top: 4px; font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
-.c-a .bt-x b { color: var(--swarm-text); font-weight: 600; font-size: 13px; }
-
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks;
    a stale panel still dims every mark to --viz-stale (hub.css) */
 .panel:not([data-state="stale"]) .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
 
-/* ---------- TAO price (BUILD-SPEC 7.5) ---------- */
+/* ---------- TAO price (BUILD-SPEC 7.5) ----------
+   One row above the plot: Now (the gold number) with its 24h change, and the range toggle; the range's change, high and
+   low are in the answer and on the chart's own labels */
 .tao-bar { align-items: flex-end; }
-.tao-bar .stats { margin-top: 0; }
 .stat .v.tao-na { color: var(--swarm-text-muted); }
 .stat .d .mut { font-family: var(--swarm-font-body); font-weight: 400; }
 .stat .v .chg, .stat .d .chg { gap: 6px; }
-.tao-legend { margin-top: 14px; }
-/* phones: Now on its own row, then change, highest and lowest trade in one row of three (values aligned at the foot) */
+/* the candle keys sit in the row, after Now, aligned with its 24h line */
+.tao-bar .tao-legend { margin: 0 0 2px 12px; }
+/* phones: Now and the toggle stay on one row; the toggle's buttons narrow to fit beside it */
 @container (max-width: 599px) {
-  .tao-bar .stats { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; }
-  .tao-bar .stat:first-child { grid-column: 1 / -1; }
-  .tao-bar .stat .k { letter-spacing: .12em; }
+  .tao-bar { flex-wrap: nowrap; gap: 12px; }
+  .tao-bar .stat .v.big { font-size: 26px; margin-top: 4px; }
+  .tao-bar .stat .d { margin-top: 4px; }
+  .tao-bar .seg button { min-width: 0; padding: 0 7px; }
 }
 .lk-rect.bt-hollow { background: transparent; border: 1px solid var(--k); }
 /* the hovered day's volume bar lights up in tick colour */
@@ -34,6 +33,7 @@
    orphan in a last row. The grid's frame is drawn by ::after and each cell draws its right and bottom rules, so nothing
    clips the hover card (no overflow: hidden). Cells are not containers: the variant rules in hub.css query .p-body. */
 .sm { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; }
+@container (max-width: 599px) { .sm { margin-top: 12px; } }
 .sm::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--swarm-line); border-radius: 16px; pointer-events: none; }
 .sm-cell { min-width: 0; padding: 12px 12px 8px; border-right: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
 .sm-cell:nth-child(5n) { border-right: 0; }
@@ -82,7 +82,7 @@
 
 
 /* ---------- Subnet screener: 30D, 7D and the 30-day line (BUILD-SPEC 7.9) ---------- */
-.scr-t.has-hist { min-width: 1352px; }
+.scr-t.has-hist { min-width: 1314px; }
 .scr-t .k-ch30, .scr-t .k-ch7 { width: 84px; }
 .scr-t .k-spark { width: 120px; padding-top: 4px; padding-bottom: 4px; }
 .scr-t td.k-spark { text-align: right; }
@@ -95,19 +95,36 @@
 .scr-new { color: var(--swarm-text-muted); }
 @media (max-width: 640px) {
   .scr-t .k-spark { display: none; }
-  .scr-t.has-hist { min-width: 1204px; }
+  .scr-t.has-hist { min-width: 1166px; }
 }
 
-/* the TAO legend and jargon line before the width is measured (server, no JavaScript): candle words where the server's
-   widest variant draws candles (a body of 880 px and up), the line's words below it */
-.tao-css .tao-lg-c, .tao-css .tao-x-c { display: none; }
+/* the TAO candle keys and "Drawn" note before the width is measured (server, no JavaScript): the candle keys and words
+   where the server's widest variant draws candles (a body of 880 px and up), no keys and the line's words below it */
+.tao-css .tao-x-c, .tao-legend.tao-css { display: none; }
 @container (min-width: 880px) {
-  .tao-css .tao-lg-c { display: inline-flex; }
+  .tao-legend.tao-css { display: flex; }
   .tao-css .tao-x-c { display: inline; }
-  .tao-css .tao-lg-l, .tao-css .tao-x-l { display: none; }
+  .tao-css .tao-x-l { display: none; }
 }
 
 /* the screener's unsortable "30 days" header, and the sideways-scroll hint for the wider table */
 .scr-t thead th.k-spark { padding: 4px 10px; text-align: right; }
 .scr-th { display: block; }
-@container scr (max-width: 1351px) { .scr.scr-h .scr-hint { display: block; } }
+@container scr (max-width: 1313px) { .scr.scr-h .scr-hint { display: block; } }
+/* a wide panel (1,074 px and up, a 1440 px screen) shows the table whole, no sideways scroll: Price USD (Price TAO times
+   TAO's price) and vs EMA are left out, the narrower columns tighten; both stay in the narrower, scrolling table */
+@container scr (min-width: 1074px) {
+  .scr .scr-hint, .scr.scr-h .scr-hint { display: none; }
+  .scr-t, .scr-t.has-hist { min-width: 0; }
+  .scr-t .k-priceUsd, .scr-t .k-priceVsEma { display: none; }
+  .scr-t .k-marketCapTao { width: 84px; }
+  .scr-t .k-ch30 { width: 80px; }
+  .scr-t .k-ch7 { width: 88px; }
+  .scr-t .k-name { width: 146px; }
+  .scr-t .k-spark { width: 112px; padding-left: 8px; padding-right: 8px; }
+  .scr-t thead th.k-spark { padding-left: 8px; padding-right: 8px; }
+  .scr-t .k-priceTao { width: 90px; }
+  .scr-t .k-poolTao { width: 80px; }
+  .scr-t .k-emissionShare { width: 92px; }
+  .scr-t .k-protection { width: 110px; }
+}

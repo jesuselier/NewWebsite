@@ -1,5 +1,5 @@
-import { LONG_SHORT_TABLE_COLUMNS, longShortAnswer, longShortAnswerWords, longShortFoot, longShortTable, topCoins } from "@/lib/hub/charts/longShort";
-import { TOP_TRADERS_TABLE_COLUMNS, chartRows, topTradersFoot, topTradersTable, type TopTraderRow } from "@/lib/hub/charts/topTraders";
+import { LONG_SHORT_TABLE_COLUMNS, longShortAnswer, longShortAnswerWords, longShortHow, longShortTable, topCoins } from "@/lib/hub/charts/longShort";
+import { TOP_TRADERS_TABLE_COLUMNS, chartRows, topTradersHow, topTradersTable, type TopTraderRow } from "@/lib/hub/charts/topTraders";
 import { WHALE_DEFINITIONS } from "@/lib/hub/definitions";
 import { compactUsd, leverage, num, price, shortAddress, signedCompactUsd, utcTime } from "@/lib/hub/format";
 import { explorerUrl } from "@/lib/hub/hyperliquid";
@@ -9,6 +9,7 @@ import type { CoinSplit, Holding, PricePaths, SourceResult, WhalePosition, Whale
 import type { Words } from "@/lib/hub/charts/liqLevels";
 import ChartPanel from "./charts/ChartPanel";
 import ChartSlot from "./charts/ChartSlot";
+import HowTo from "./charts/HowTo";
 import LiqLevels, { type LiqCoinData } from "./charts/LiqLevels";
 import LongShortChart from "./charts/LongShortChart";
 import TableView from "./charts/TableView";
@@ -20,9 +21,10 @@ import Section from "./Section";
 import ShowMore from "./ShowMore";
 
 const HL_DOWN = "Unavailable. Hyperliquid did not answer, so no positions are shown.";
-/** Positions in the table (10 shown first). */
+/** Positions in the table (10 shown first, 5 on phones, where each is a card). */
 const ROWS = 25;
 const ROWS_FIRST = 10;
+const ROWS_FIRST_PHONE = 5;
 
 const Q_LIQ = "Where would the biggest accounts get liquidated?";
 const Q_LS = "Are the biggest accounts long or short?";
@@ -72,7 +74,9 @@ function traderRows(d: WhalesData): TopTraderRow[] {
 /**
  * 01 Whale tracker (BUILD-SPEC section 4): Liquidation levels (full), Long vs short and Top traders (half and half),
  * Largest open positions (full), then the definitions. Every panel reads hub-whales-v2; the liquidation chart also
- * reads the price paths (hub-hl-paths-v1) and degrades in place without them.
+ * reads the price paths (hub-hl-paths-v1) and degrades in place without them. Each panel leads with its chart: above
+ * the plot only the question and a one-sentence answer; side totals, definitions and scope notes are in its "How to
+ * read this" under the plot.
  */
 export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResult<WhalesData>; paths: SourceResult<PricePaths>; renderedAt: number }) {
   const d = whales.ok ? whales.data : null;
@@ -97,7 +101,8 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
       id="whales"
       index="01"
       title="Whale tracker"
-      line="Where the 150 largest active accounts on Hyperliquid would be liquidated, which side they are on, and who made the most this month. Crypto perps on Hyperliquid's main market only."
+      line="Where Hyperliquid's 150 largest active accounts get liquidated, and which side they are on."
+      lineOnPhones={false}
       definitions={WHALE_DEFINITIONS}
     >
       <ChartPanel
@@ -135,7 +140,7 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
             <TableView caption="Long and short notional of the tracked accounts, 10 largest coins" columns={LONG_SHORT_TABLE_COLUMNS} rows={longShortTable(ls)} />
           ) : undefined
         }
-        foot={ls && lsTotals ? <WhaleWords words={longShortFoot(ls, lsTotals)} /> : undefined}
+        how={ls && lsTotals ? <HowTo items={longShortHow(ls, lsTotals).map((h) => ({ term: h.dt, text: <WhaleWords words={h.dd} /> }))} /> : undefined}
       >
         {ls && ls.rows.length ? <LongShortChart rows={ls.rows} question={Q_LS} answer={longShortAnswer(ls)} /> : <ChartSlot name="longshort" height={480} />}
       </ChartPanel>
@@ -162,7 +167,7 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
             />
           ) : undefined
         }
-        foot={d && asOf !== null ? topTradersFoot(utcTime(d.topTraders.asOf), utcTime(asOf)) : undefined}
+        how={d && asOf !== null ? <HowTo items={topTradersHow(utcTime(d.topTraders.asOf), utcTime(asOf)).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
       >
         {shown.length ? (
           <TopTraders rows={shown} links={shown.map((t) => explorerUrl(t.address))} question={Q_TT} answer={ttAnswer} />
@@ -179,6 +184,18 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
 
 const COLS = ["#", "Account", "Coin", "Side", "Notional", "Entry", "Mark", "Unrealized PnL", "Leverage", "Liq. price"];
 
+/** "How to read this" under the positions table: the abbreviations and the scope. */
+const POSITIONS_HOW = [
+  { term: "uPnL", text: "Unrealized profit or loss: what the position would make or lose if it closed at the mark now." },
+  { term: "Liq", text: "The price where Hyperliquid force-closes the position; None means the account's margin covers it." },
+  { term: "Leverage", text: "25x is leverage: cross margin backs the position with the whole account, isolated with only its own margin." },
+  { term: "Mark", text: "The price Hyperliquid values the coin's positions at." },
+  {
+    term: "Scope",
+    text: "Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read.",
+  },
+];
+
 /** "Of the 10 largest positions, 7 are shorts and 3 are longs. The biggest: a $52.2M BTC short." */
 export function positionsAnswerWords(rows: WhalePosition[]): Words {
   const top = rows.slice(0, ROWS_FIRST);
@@ -187,20 +204,20 @@ export function positionsAnswerWords(rows: WhalePosition[]): Words {
   const longs = top.length - shorts;
   const word = (n: number, one: string) => `${num(n)} ${n === 1 ? one : `${one}s`}`;
   const big = top[0];
+  // one figure emphasised: the larger side's count
   return [
     { t: `Of the ${top.length} largest positions, ` },
-    { t: word(shorts, "short"), b: true },
+    { t: word(shorts, "short"), b: shorts >= longs },
     { t: " and " },
-    { t: word(longs, "long"), b: true },
-    { t: `. The biggest: a ` },
-    { t: compactUsd(big.notionalUsd), b: true },
-    { t: ` ${big.coin} ${big.side}.` },
+    { t: word(longs, "long"), b: longs > shorts },
+    { t: `. The biggest: a ${compactUsd(big.notionalUsd)} ${big.coin} ${big.side}.` },
   ];
 }
 
 /**
  * Panel D: the largest open positions by notional. A real table (explicit ARIA roles, so the card layout on narrower
- * screens keeps its table semantics); 10 rows first, all 25 with the button (all 25 without JavaScript).
+ * screens keeps its table semantics); 10 rows first (5 cards on phones), all 25 with the button (all 25 without
+ * JavaScript).
  */
 export function WhalePositions({ whales, renderedAt }: { whales: SourceResult<WhalesData>; renderedAt: number }) {
   const d = whales.ok ? whales.data : null;
@@ -220,7 +237,7 @@ export function WhalePositions({ whales, renderedAt }: { whales: SourceResult<Wh
         {rows.map((p, i) => {
           const url = explorerUrl(p.address);
           return (
-            <tr role="row" key={`${p.address}-${p.coin}`} className={i >= ROWS_FIRST ? "r-more" : undefined}>
+            <tr role="row" key={`${p.address}-${p.coin}`} className={i >= ROWS_FIRST ? "r-more" : i >= ROWS_FIRST_PHONE ? "r-ph" : undefined}>
               <td role="cell" className="c0">
                 <span className="k">#</span>
                 {i + 1}
@@ -287,7 +304,7 @@ export function WhalePositions({ whales, renderedAt }: { whales: SourceResult<Wh
         </p>
       ) : null}
       {d && rows.length > ROWS_FIRST ? (
-        <ShowMore more={`Show all ${rows.length}`} less={`Show top ${ROWS_FIRST}`}>
+        <ShowMore more={`Show all ${rows.length}`} less="Show fewer">
           {table}
         </ShowMore>
       ) : d && rows.length ? (
@@ -296,11 +313,9 @@ export function WhalePositions({ whales, renderedAt }: { whales: SourceResult<Wh
         <div className="wp-empty">{d ? <p>None of the tracked accounts holds an open position right now.</p> : null}</div>
       )}
       {d && rows.length ? (
-        <p className="c-foot pos-foot">
-          uPnL is unrealized profit or loss. Liq is the price where Hyperliquid force-closes the position; None means the account&apos;s margin
-          covers it. 25x is leverage: cross margin backs the position with the whole account, isolated with only its own margin. Mark is the
-          price Hyperliquid values the coin&apos;s positions at. Crypto perps on Hyperliquid&apos;s main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read.
-        </p>
+        <div className="pos-more">
+          <HowTo items={POSITIONS_HOW} />
+        </div>
       ) : null}
     </PanelShell>
   );

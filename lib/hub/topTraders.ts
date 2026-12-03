@@ -81,11 +81,13 @@ export function topTradersCounts(rows: TopTrader[], holdings: Record<string, Hol
 /** The answer line in parts: the counts are the numbers (set in text colour, mono). */
 export function topTradersAnswerParts(rows: TopTrader[], holdings: Record<string, Holding>): { t: string; b?: boolean }[] {
   const c = topTradersCounts(rows, holdings);
+  // one figure emphasised (the larger side; short on a tie), and each count kept on one line with its words
+  // (no-break spaces: "0 net long" never splits)
   const parts: { t: string; b?: boolean }[] = [
     { t: `Of the top ${c.top} by 30-day PnL, ${c.holding} ${c.holding === 1 ? "holds" : "hold"} positions now: ` },
-    { t: `${c.short} net short`, b: true },
+    { t: `${c.short} net short`, b: c.short >= c.long },
     { t: ", " },
-    { t: `${c.long} net long`, b: true },
+    { t: `${c.long} net long`, b: c.long > c.short },
     { t: "." },
   ];
   if (c.unread) parts.push({ t: ` ${c.unread} of them could not be read just now.` });

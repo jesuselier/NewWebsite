@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { layoutTopTraders, topTraderLinkBoxes, topTradersFoot, topTradersHeight, topTradersTable, ttModelWidth } from "../lib/hub/charts/topTraders.ts";
+import { layoutTopTraders, topTraderLinkBoxes, topTradersHeight, topTradersHow, topTradersTable, ttModelWidth } from "../lib/hub/charts/topTraders.ts";
 import { shortAddress } from "../lib/hub/format.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
 import { HOLDS_MIN_USD, MIN_MONTH_VOLUME, TOP_TRADERS_SHOWN, holdsNowWords, topTradersAnswer } from "../lib/hub/topTraders.ts";
@@ -57,7 +57,11 @@ test("expected rows (BUILD-SPEC 7.3): #1 0x5b5d…c060 +$101M, #2 +$84.0M, #3 +$
   assert.equal(table[9][2], "+$19.2M");
   const h3 = ROWS[2].holding;
   assert.deepEqual([h3.largest.coin, h3.largest.side, (h3.largest.notionalUsd / 1e6).toFixed(1)], ["HYPE", "short", "29.1"]);
-  assert.match(topTradersFoot("Dec 2, 19:14 UTC", "Dec 2, 20:08 UTC"), /at least \$1M .* Leaderboard file of Dec 2, 19:14 UTC; positions read Dec 2, 20:08 UTC\. Addresses only, never display names\.$/);
+  // "How to read this" under the plot: what PnL is, who is ranked, what Holds now counts, when each file was read
+  const how = Object.fromEntries(topTradersHow("Dec 2, 19:14 UTC", "Dec 2, 20:08 UTC").map((h) => [h.dt, h.dd]));
+  assert.deepEqual(Object.keys(how), ["PnL", "Ranked", "Holds now", "Read"]);
+  assert.match(how.Ranked, /at least \$1M .* Addresses only, never display names\.$/);
+  assert.equal(how.Read, "Leaderboard file of Dec 2, 19:14 UTC; positions read Dec 2, 20:08 UTC.");
 });
 
 test("holds now: net long or short in text, No positions under $100K, n/a when the account did not answer", () => {
@@ -72,15 +76,15 @@ test("holds now: net long or short in text, No positions under $100K, n/a when t
 });
 
 test("answer line: of the top 10, how many hold positions now and which way", () => {
-  assert.equal(topTradersAnswer(TOP, DATA.holdings), "Of the top 10 by 30-day PnL, 7 hold positions now: 7 net short, 0 net long.");
+  assert.equal(topTradersAnswer(TOP, DATA.holdings), "Of the top 10 by 30-day PnL, 7 hold positions now: 7\u00a0net\u00a0short, 0\u00a0net\u00a0long.");
   const holdings = { ...DATA.holdings };
   delete holdings[TOP[4].address];
   holdings[TOP[0].address] = { longUsd: 2e6, shortUsd: 0, n: 1, largest: null };
   assert.equal(
     topTradersAnswer(TOP, holdings),
-    "Of the top 10 by 30-day PnL, 7 hold positions now: 6 net short, 1 net long. 1 of them could not be read just now.",
+    "Of the top 10 by 30-day PnL, 7 hold positions now: 6\u00a0net\u00a0short, 1\u00a0net\u00a0long. 1 of them could not be read just now.",
   );
-  assert.equal(topTradersAnswer(TOP.slice(0, 1), { [TOP[0].address]: { longUsd: 0, shortUsd: 2e6, n: 1, largest: null } }), "Of the top 1 by 30-day PnL, 1 holds positions now: 1 net short, 0 net long.");
+  assert.equal(topTradersAnswer(TOP.slice(0, 1), { [TOP[0].address]: { longUsd: 0, shortUsd: 2e6, n: 1, largest: null } }), "Of the top 1 by 30-day PnL, 1 holds positions now: 1\u00a0net\u00a0short, 0\u00a0net\u00a0long.");
 });
 
 test("layout: 10 rows at every width, PnL bars in proportion, every row a 24 px+ hit, nothing collides", () => {

@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 import type { Definition } from "@/lib/hub/definitions";
 
-/** A hub section: mono index, h2, one line, its panels, and the definitions of every metric in it. */
+/**
+ * A hub section: mono index, h2, one line, its panels, and the definitions of every metric in it. `lineOnPhones={false}`
+ * leaves the line out on phones where the first panel's meta and question already say it (the first chart then starts
+ * on the first screen).
+ */
 export default function Section(props: {
   id: string;
   index: string;
   title: string;
   line: string;
+  lineOnPhones?: boolean;
   definitions: Definition[];
   children: ReactNode;
 }) {
@@ -20,7 +25,7 @@ export default function Section(props: {
         <h2 className="sec-t" id={h}>
           {props.title}
         </h2>
-        <p className="sec-line">{props.line}</p>
+        <p className={`sec-line${props.lineOnPhones === false ? " sec-line-wide" : ""}`}>{props.line}</p>
       </div>
       <div className="grid">{props.children}</div>
       {props.definitions.length ? (

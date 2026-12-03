@@ -10,7 +10,7 @@
 // come from one CSS split (charts-whales.css, liqSplit below), and both use the same height and y scale, so the grid,
 // the mark line and the bands line up across the pair.
 import { PATH_STEP, type LadderWindow } from "../liquidation.ts";
-import { compactUsd, num, price, signedCompactUsd, signedPct, usdPrice, utcDay, utcTime } from "../format.ts";
+import { compactUsd, num, price, signedCompactUsd, signedPct, utcDay, utcTime } from "../format.ts";
 import type { Ladder, LadderBand, LadderFold, LiqCoin, PathPoint } from "../types";
 import type { ChartModel, Hit, SvgNode, Tip } from "../viz/model";
 import { barPath, linePath, placeLabels, r1, textWidth } from "../viz/marks.ts";
@@ -41,13 +41,13 @@ export type LiqCoinInput = {
 /** The panel body width under which the chart takes its phone layout (the CSS container query uses the same 600). */
 export const LIQ_PHONE_BODY = 600;
 
-type Geo = { H: number; yAx: number; gap: number; val: number; labels: number; split: number };
-// H: figure height. yAx: the y axis column. gap: air between the price path and the ladder (part of the price figure).
-// val: room right of the longest bar for its value. labels: value labels at most. split: the price figure's share of
-// the row (58.9% leaves 55% of the plot space to the price path at a 1,000 px row; half the row on a phone).
-const DESK: Geo = { H: 420, yAx: 62, gap: 24, val: 58, labels: 8, split: 0.589 };
-const PHONE: Geo = { H: 380, yAx: 50, gap: 12, val: 50, labels: 4, split: 0.5 };
-const T = 26;
+type Geo = { H: number; T: number; yAx: number; gap: number; val: number; labels: number; split: number };
+// H: figure height. T: room above the plot for the axis captions (two lines on phones). yAx: the y axis column. gap:
+// air between the price path and the ladder (part of the price figure). val: room right of the longest bar for its
+// value. labels: value labels at most. split: the price figure's share of the row (58.9% leaves 55% of the plot space
+// to the price path at a 1,000 px row; half the row on a phone).
+const DESK: Geo = { H: 420, T: 26, yAx: 62, gap: 24, val: 58, labels: 8, split: 0.589 };
+const PHONE: Geo = { H: 380, T: 40, yAx: 50, gap: 12, val: 50, labels: 6, split: 0.5 };
 const B = 26;
 const geo = (phone: boolean): Geo => (phone ? PHONE : DESK);
 
@@ -75,7 +75,7 @@ export function bandText(lo: number, step: number): string {
 /** The shared price scale: window to [T, H - B], 7 gridlines of a round step, and the mark's y. */
 function frame(input: LiqCoinInput, g: Geo) {
   const { lo, hi } = input.window;
-  const y0 = T;
+  const y0 = g.T;
   const y1 = g.H - B;
   const span = hi - lo || 1;
   const y = (v: number) => y0 + ((hi - v) / span) * (y1 - y0);
@@ -117,6 +117,7 @@ export function layoutLiqPrice(input: LiqCoinInput, width: number, phone: boolea
   const g = geo(phone);
   const W = Math.max(Math.round(width), g.yAx + g.gap + 40);
   const H = g.H;
+  const T = g.T;
   const f = frame(input, g);
   const { mark } = input.ladder;
   const px0 = g.yAx;
@@ -128,7 +129,11 @@ export function layoutLiqPrice(input: LiqCoinInput, width: number, phone: boolea
     // a label that would touch the mark's axis tag gives way to it
     if (Math.abs(yy - f.markY) > 16) nodes.push({ t: "text", x: g.yAx - 10, y: yy + 4, s: axisNum(v, f.tickStep), c: "t-tick", a: "end" });
   }
-  nodes.push({ t: "text", x: px0, y: 12, s: pickFit(["PRICE IN USD, 30 DAYS, 4H CLOSES", "PRICE IN USD, 30 DAYS", "USD, 30 DAYS", "USD, 30D"], px1 - px0 + g.gap), c: "t-cap" });
+  // the caption: one line on desktop; two on phones, level with the ladder's two
+  const priceCap = phone
+    ? ["PRICE, USD", pickFit(["LAST 30 DAYS", "30 DAYS"], px1 - px0 + g.gap)]
+    : [pickFit(["PRICE IN USD, 30 DAYS, 4H CLOSES", "PRICE IN USD, 30 DAYS", "USD, 30 DAYS", "USD, 30D"], px1 - px0 + g.gap)];
+  priceCap.forEach((s, i) => nodes.push({ t: "text", x: px0, y: 12 + i * 14, s, c: "t-cap" }));
   nodes.push({ t: "line", x1: px0, y1: f.markY, x2: W, y2: f.markY, c: "viz-ref" });
 
   const points = input.closes ?? [];
@@ -210,18 +215,23 @@ export function liqPriceAnswer(input: LiqCoinInput): string {
 // ------------------------------------------------------------------------------------------------------------------
 // The ladder figure (right): whale notional per price band on the shared price scale.
 
-type BandItem = { b: LadderBand; key: string; yc: number; band: number; end: number };
+type BandItem = { b: LadderBand; key: string; yc: number; band: number; thick: number; end: number };
+type Box = { x: number; y: number; w: number; h: number };
+/** Two boxes come within `gap` px of each other. */
+const boxesMeet = (a: Box, b: Box, gap: number) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
 /**
  * The right figure at `width`: horizontal bars from a 1px baseline, one per band in the window (long teal, short
  * coral, a mixed band long first then a 2px gap), band height = one step of price minus a 2px gap, at most 24 px;
  * the mark line; a notional axis at the bottom ($0 to a round top; only the ends on phones); value labels on up to 8
- * bars (4 on phones), largest first, never colliding. Hits: one per band, top to bottom ("y" mode, reach 12 px).
+ * bars (6 on phones), the named bands first, never colliding with each other or a neighbouring bar; the "Shorts" and
+ * "Longs" keys beside the mark line (the chart's legend). Hits: one per band, top to bottom ("y" mode, reach 12 px).
  */
 export function layoutLiqLadder(input: LiqCoinInput, width: number, phone: boolean): ChartModel {
   const g = geo(phone);
   const W = Math.max(Math.round(width), g.val + 60);
   const H = g.H;
+  const T = g.T;
   const f = frame(input, g);
   const { ladder, window: win } = input;
   const { mark, step } = ladder;
@@ -235,15 +245,13 @@ export function layoutLiqLadder(input: LiqCoinInput, width: number, phone: boole
     const yy = Math.round(f.y(v)) + 0.5;
     nodes.push({ t: "line", x1: 0, y1: yy, x2: bx1, y2: yy, c: "viz-grid" });
   }
+  // the caption says what a bar is in plain words; it may run into the panel's padding on the right (12 px). Phones
+  // take two short lines (their plot starts lower to make room).
   const s = `$${axisNum(step, step)}`;
-  // the caption may run into the panel's padding on the right (12 px)
-  nodes.push({
-    t: "text",
-    x: base,
-    y: 12,
-    s: pickFit([`WHALE NOTIONAL LIQUIDATED PER ${s} OF PRICE`, `$ LIQUIDATED PER ${s} OF PRICE`, `$ LIQUIDATED PER ${s} BAND`, `$ LIQUIDATED PER ${s}`, `LIQUIDATED PER ${s}`, "$ LIQUIDATED"], W - base + 12),
-    c: "t-cap",
-  });
+  const ladderCap = phone
+    ? ["$ LIQUIDATED IF", "PRICE GETS HERE"]
+    : [pickFit([`WHALE POSITIONS LIQUIDATED AT EACH PRICE (${s} BANDS)`, `$ LIQUIDATED AT EACH PRICE (${s} BANDS)`, "$ LIQUIDATED IF PRICE GETS HERE", "$ LIQUIDATED HERE"], W - base + 12)];
+  ladderCap.forEach((c, i) => nodes.push({ t: "text", x: base, y: 12 + i * 14, s: c, c: "t-cap" }));
   const tickVals = phone ? [xt.ticks[0], xt.ticks[xt.ticks.length - 1]] : xt.ticks;
   tickVals.forEach((v, i) => {
     const x = bx(v);
@@ -270,20 +278,54 @@ export function layoutLiqLadder(input: LiqCoinInput, width: number, phone: boole
       nodes.push({ t: "path", d: barPath(base + lenL + 2, yc, lenS, thick, 1), c: "m-short", k: key });
     } else if (lenL) nodes.push({ t: "path", d: barPath(base, yc, lenL, thick, 1), c: "m-long", k: key });
     else nodes.push({ t: "path", d: barPath(base, yc, lenS, thick, 1), c: "m-short", k: key });
-    return { b, key, yc, band, end: base + lenL + (lenL && lenS ? 2 : 0) + lenS };
+    return { b, key, yc, band, thick, end: base + lenL + (lenL && lenS ? 2 : 0) + lenS };
   });
-  // the bands the answer line names (nearest and biggest on each side) are labelled first, then the rest by size
+  const bars: Box[] = items.map((it) => ({ x: base, y: it.yc - it.thick / 2, w: it.end - base, h: it.thick }));
+  // the bands the answer line names (nearest and biggest on each side) are labelled first, then the rest by size. On
+  // phones, where a band is about 10 px tall, a label whose digits would sit within 2.5 px of a neighbouring bar is
+  // left out (its value is in the tooltip and the table).
   const named = new Set(namedBands(input).map((b) => b.lo));
   const labels = placeLabels(
-    items.map((it) => {
-      const s = usd(it.b.longUsd + it.b.shortUsd);
-      const size = it.b.longUsd + it.b.shortUsd;
-      return { x: it.end + 6, y: it.yc - 7, w: textWidth(s, 12), h: 14, priority: (named.has(it.b.lo) ? 1e15 : 0) + size, it, s };
-    }),
+    items
+      .map((it) => {
+        const s = usd(it.b.longUsd + it.b.shortUsd);
+        const size = it.b.longUsd + it.b.shortUsd;
+        return { x: it.end + 6, y: it.yc - 7, w: textWidth(s, 12), h: 14, priority: (named.has(it.b.lo) ? 1e15 : 0) + size, it, s };
+      })
+      .filter((l) => !phone || named.has(l.it.b.lo) || !bars.some((bar, j) => items[j] !== l.it && boxesMeet({ x: l.x, y: l.it.yc - 5, w: l.w, h: 9 }, bar, 2.5))),
     g.labels,
     1,
   );
   for (const l of labels) nodes.push({ t: "text", x: r1(l.x), y: r1(l.it.yc + 4), s: l.s, c: "t-lab", k: l.it.key });
+  // the side keys: "Shorts" above the mark line and "Longs" under it, each with a swatch that mirrors its bars, in the
+  // first free spot nearest the line (clear of every bar and value label), so the chart names its own two colours
+  const taken: Box[] = [...bars, ...labels.map((l) => ({ x: l.x, y: l.it.yc - 7, w: l.w, h: 14 }))];
+  const keyX0 = base + 6;
+  for (const side of ["short", "long"] as const) {
+    if (!items.some((it) => (side === "short" ? it.b.shortN : it.b.longN) > 0)) continue;
+    const word = side === "short" ? "Shorts" : "Longs";
+    const kw = 13 + textWidth(word, 12);
+    const xs = [keyX0, bx1 - kw];
+    const up = side === "short";
+    // box tops from the mark outward: above the line for shorts, under it for longs, inside the plot
+    const start = up ? f.markY - 6 - 14 : f.markY + 6;
+    const stop = up ? T : H - B - 14;
+    let spot: Box | null = null;
+    for (let y = start; up ? y >= stop : y <= stop; y += up ? -2 : 2) {
+      for (const x of xs) {
+        const box = { x, y, w: kw, h: 14 };
+        if (!taken.some((t) => boxesMeet(box, t, 5))) {
+          spot = box;
+          break;
+        }
+      }
+      if (spot) break;
+    }
+    if (!spot) continue;
+    taken.push(spot);
+    nodes.push({ t: "rect", x: r1(spot.x), y: r1(spot.y + 3), w: 8, h: 8, rx: 1.5, c: side === "short" ? "m-short" : "m-long" });
+    nodes.push({ t: "text", x: r1(spot.x + 13), y: r1(spot.y + 11), s: word, c: "t-key halo" });
+  }
   if (!items.length) {
     const msg = W - base >= 300 ? "No whale liquidation levels in this range" : "None in this range";
     nodes.push({ t: "text", x: r1((base + bx1) / 2), y: clearOfMark((T + H - B) / 2, f.markY), s: msg, c: "t-empty halo", a: "middle" });
@@ -350,50 +392,46 @@ function namedBands(input: LiqCoinInput): LadderBand[] {
   return [n.nearShort, n.nearLong, n.bigShort, n.bigLong].filter((b): b is LadderBand => b !== undefined);
 }
 
+/** A price in the answer line: "$70K" from 10,000 up (short enough to keep a range on one line), else "$2,050". */
+function answerPrice(v: number, step: number): string {
+  return v >= 10_000 ? axisUsd(v) : `$${axisNum(v, step)}`;
+}
+
+/** "$70K to $72K" for the band [lo, lo + step), with no-break spaces: a range never wraps across lines. */
+function answerRange(lo: number, step: number): string {
+  return `${answerPrice(lo, step)} to ${answerPrice(lo + step, step)}`;
+}
+
 /**
- * The answer line: the mark, the nearest band on each side with its size, and the biggest band on each side, so a
- * small band that happens to sit close is never read as the main pile.
- * "BTC mark $59,709. Nearest whale liquidations: shorts at $70,000 to $72,000 (+17% to +21%, $51.9M in 1 position),
- * longs at $42,000 to $44,000 (-26% to -30%, $14.2M in 1 position). Biggest: shorts at $92,000 to $94,000 ($23.8M),
- * longs at $38,000 to $40,000 ($19.7M)."
+ * The answer line, one sentence (the chart leads, the words are few): the nearest band on each side and how far its
+ * near edge is from the mark. "Nearest BTC liquidations: shorts at $70K to $72K (+17%), longs at $42K to $44K
+ * (-26%)." Only the nearer of the two ranges is emphasised (one highlighted figure). The mark is on the axis tag; each
+ * side's totals and its biggest band (so a small band that happens to sit close is never read as the main pile) are in
+ * "How to read this" (liqHow), under the plot.
  */
 export function liqAnswerWords(input: LiqCoinInput): Words {
   const { ladder: L, window: win, coin } = input;
   const { mark, step } = L;
-  const { nearShort, nearLong, bigShort, bigLong } = liqNamedBands(input);
+  const { nearShort, nearLong } = liqNamedBands(input);
   const anyShort = L.bands.some((b) => b.shortN > 0 && b.lo + step > mark) || L.farAbove.shortN > 0;
   const anyLong = L.bands.some((b) => b.longN > 0 && b.lo < mark) || L.farBelow.longN > 0;
-  const out: Words = [{ t: `${coin} mark ` }, { t: usdPrice(mark), b: true }, { t: ". Nearest whale liquidations: " }];
+  const dShort = nearShort ? Math.max(0, nearShort.lo / mark - 1) : Infinity;
+  const dLong = nearLong ? Math.max(0, 1 - (nearLong.lo + step) / mark) : Infinity;
+  const out: Words = [{ t: `Nearest ${coin} liquidations: ` }];
   if (nearShort) {
-    out.push({ t: "shorts at " }, { t: bandUsd(nearShort.lo, step), b: true });
-    out.push({ t: ` (${signedPct(Math.max(0, nearShort.lo / mark - 1), 0)} to ${pctFrom(nearShort.lo + step, mark)}, ` });
-    out.push({ t: usd(nearShort.shortUsd), b: true }, { t: ` in ${positions(nearShort.shortN)})` });
+    out.push({ t: "shorts at " }, { t: answerRange(nearShort.lo, step), b: dShort <= dLong });
+    out.push({ t: ` (${signedPct(dShort, 0)})` });
   } else if (anyShort) {
-    out.push({ t: "no shorts until above " }, { t: `$${axisNum(win.aboveFrom, step)}`, b: true });
+    out.push({ t: `no shorts until above ${answerPrice(win.aboveFrom, step)}` });
   } else out.push({ t: "no short has a liquidation price" });
   out.push({ t: ", " });
   if (nearLong) {
-    out.push({ t: "longs at " }, { t: bandUsd(nearLong.lo, step), b: true });
-    out.push({ t: ` (${signedPct(Math.min(0, (nearLong.lo + step) / mark - 1), 0)} to ${pctFrom(nearLong.lo, mark)}, ` });
-    out.push({ t: usd(nearLong.longUsd), b: true }, { t: ` in ${positions(nearLong.longN)})` });
+    out.push({ t: "longs at " }, { t: answerRange(nearLong.lo, step), b: dLong < dShort });
+    out.push({ t: ` (${signedPct(dLong ? -dLong : 0, 0)})` });
   } else if (anyLong) {
-    out.push({ t: "no longs until below " }, { t: `$${axisNum(win.belowTo, step)}`, b: true });
+    out.push({ t: `no longs until below ${answerPrice(win.belowTo, step)}` });
   } else out.push({ t: "no long has a liquidation price" });
   out.push({ t: "." });
-  // the biggest band on each side, when it is not the nearest one
-  const big: Words[] = [];
-  if (bigShort && bigShort !== nearShort) big.push([{ t: "shorts at " }, { t: bandUsd(bigShort.lo, step), b: true }, { t: " (" }, { t: usd(bigShort.shortUsd), b: true }, { t: ")" }]);
-  if (bigLong && bigLong !== nearLong) big.push([{ t: "longs at " }, { t: bandUsd(bigLong.lo, step), b: true }, { t: " (" }, { t: usd(bigLong.longUsd), b: true }, { t: ")" }]);
-  if (big.length) {
-    out.push({ t: " Biggest: " });
-    big.forEach((w, i) => {
-      if (i) out.push({ t: ", " });
-      out.push(...w);
-    });
-    const same = [nearShort && nearShort === bigShort ? "short" : null, nearLong && nearLong === bigLong ? "long" : null].filter(Boolean);
-    out.push({ t: same.length ? `; the nearest ${same[0]} band is also the biggest.` : "." });
-  } else if (nearShort && nearLong) out.push({ t: " The nearest bands are also the biggest." });
-  else if (nearShort || nearLong) out.push({ t: ` The nearest ${nearShort ? "short" : "long"} band is also the biggest.` });
   return out;
 }
 
@@ -414,54 +452,81 @@ export function liqSideWords(l: Ladder, side: "long" | "short"): Words {
   ];
 }
 
-function foldWords(f: LadderFold, tail: string): Words {
-  return [{ t: positions(f.n), b: true }, { t: " worth " }, { t: usd(f.usd), b: true }, { t: tail }];
-}
+/** "shorts", "longs" or "positions" (both sides) for what a fold holds. */
+const foldWho = (f: LadderFold) => (f.longN && f.shortN ? "positions" : f.shortN ? "shorts" : "longs");
 
-/** The ledger under the plot: what the window leaves out, stated. Three cells: above, below, no liquidation price. */
-export function liqLedger(input: LiqCoinInput): { dt: string; dd: Words }[] {
+/**
+ * What the window leaves out, in one line under the plot (no emphasis: the answer above holds the view's one figure).
+ * "Off the chart: $153M of shorts above 90,000 and $45.0M of longs below 28,000; 6 positions ($12.5M) have no
+ * liquidation price." Each fold's count, sides and distance from the mark are in the table view.
+ */
+export function liqOffChart(input: LiqCoinInput): string {
   const { ladder: L, window: w } = input;
-  const { mark, step } = L;
-  const aboveWhere = w.aboveFrom === w.hi ? "above the chart" : `above ${axisNum(w.aboveFrom, step)}`;
-  const belowWhere = w.belowTo === w.lo ? "below the chart" : `below ${axisNum(w.belowTo, step)}`;
-  return [
-    {
-      dt: `Above ${axisNum(w.aboveFrom, step)}`,
-      dd: w.above.n ? foldWords(w.above, ` liquidate ${aboveWhere} (${pctFrom(w.aboveFrom, mark)} or more).`) : [{ t: `No whale position liquidates ${aboveWhere}.` }],
-    },
-    {
-      dt: `Below ${axisNum(w.belowTo, step)}`,
-      dd: w.below.n ? foldWords(w.below, ` liquidate ${belowWhere} (${pctFrom(w.belowTo, mark)} or more).`) : [{ t: `No whale position liquidates ${belowWhere}.` }],
-    },
-    {
-      dt: "No liquidation price",
-      dd: w.none.n
-        ? foldWords(w.none, ` (${num(w.none.longN)} long, ${num(w.none.shortN)} short): the account's margin covers them, so Hyperliquid reports none.`)
-        : [{ t: "Every position has a liquidation price." }],
-    },
-  ];
+  const { step } = L;
+  const out: string[] = [];
+  if (w.above.n) out.push(`${usd(w.above.usd)} of ${foldWho(w.above)} above ${axisNum(w.aboveFrom, step)}`);
+  if (w.below.n) out.push(`${usd(w.below.usd)} of ${foldWho(w.below)} below ${axisNum(w.belowTo, step)}`);
+  const none = w.none.n ? `${positions(w.none.n)} (${usd(w.none.usd)}) ${w.none.n === 1 ? "has" : "have"} no liquidation price` : "";
+  if (!out.length) return none ? `Every position with a liquidation price is on the chart; ${none}.` : "Every position is on the chart.";
+  return `Off the chart: ${out.join(" and ")}${none ? `; ${none}` : ""}.`;
 }
 
 const heldBy = (a: LiqCoinInput["accounts"]) => (a.answered < a.queried ? `${num(a.answered)} of the ${num(a.queried)}` : `the ${num(a.queried)}`);
 
-/** The footnote: the jargon in a line, what is counted, the band width, the cross margin caveat, the price source. */
-export function liqFoot(input: LiqCoinInput): string {
+/**
+ * "How to read this", the disclosure under the plot: each side's totals with its biggest band on the chart, what a
+ * liquidation and a bar are (with the band width), and what is counted with the price source. Everything that used to
+ * sit above the chart, relocated.
+ */
+export function liqHow(input: LiqCoinInput): { dt: string; dd: Words }[] {
   const { ladder: L, coin } = input;
+  const { bigShort, bigLong } = liqNamedBands(input);
   const real = (input.closes ?? []).filter((p): p is PathPoint => p !== null);
   const share = Math.round((L.step / L.mark) * 1000) / 10;
-  const priceLine = real.length >= 2 ? `Price: Hyperliquid 4h candles, ${utcDay(real[0][0])} to ${utcDay(real[real.length - 1][0])}.` : "The price path is unavailable right now.";
-  return (
-    `${plural(L.positions, `${coin} position`, `${coin} positions`)} held by ` +
-    `${heldBy(input.accounts)} largest Hyperliquid accounts that traded in the last 30 days (HLP excluded). One band is ` +
-    `$${axisNum(L.step, L.step)} of price, about ${share}% of the mark. A cross margin position's liquidation price ` +
-    `assumes the account's other positions stay where they are. Crypto perps on Hyperliquid's main market only. ${priceLine}`
-  );
+  const side = (s: "long" | "short", big: LadderBand | undefined): Words => {
+    if (!L[s].n) return [{ t: "No positions." }];
+    const out: Words = [...liqSideWords(L, s), { t: "." }];
+    if (big) out.push({ t: " Biggest band on the chart: " }, { t: bandUsd(big.lo, L.step), b: true }, { t: " (" }, { t: usd(s === "long" ? big.longUsd : big.shortUsd), b: true }, { t: ")." });
+    return out;
+  };
+  const priceLine =
+    real.length >= 2 ? `Price: Hyperliquid 4h candles, ${utcDay(real[0][0])} to ${utcDay(real[real.length - 1][0])}.` : "The price path is unavailable right now.";
+  return [
+    { dt: "Longs", dd: side("long", bigLong) },
+    { dt: "Shorts", dd: side("short", bigShort) },
+    {
+      dt: "Liquidation",
+      dd: [
+        {
+          t:
+            "Hyperliquid force-closing a position when the account's margin can no longer cover its loss. A cross margin " +
+            "position's liquidation price assumes the account's other positions stay where they are.",
+        },
+      ],
+    },
+    {
+      dt: "Each bar",
+      dd: [
+        { t: `The notional (position size times price) that would be force-closed in one band of $${axisNum(L.step, L.step)} of price, about ${share}% ` },
+        { t: "of the mark. The mark, the line across the chart with its price on the axis, is the price Hyperliquid values positions at now." },
+      ],
+    },
+    {
+      dt: "Counted",
+      dd: [
+        {
+          t:
+            `${plural(L.positions, `${coin} position`, `${coin} positions`)} held by ${heldBy(input.accounts)} largest Hyperliquid accounts ` +
+            `that traded in the last 30 days (HLP excluded). ${priceLine}`,
+        },
+      ],
+    },
+    { dt: "Scope", dd: [{ t: LIQ_SCOPE }] },
+  ];
 }
 
-/** The jargon line under the answer: liquidation, notional and the mark in one plain line. */
-export const LIQ_EXPLAIN =
-  "A liquidation is Hyperliquid force-closing a position when the account's margin can no longer cover its loss. " +
-  "Each bar is the notional (position size times price) that would be force-closed in that band of price; the mark is the price Hyperliquid values positions at now.";
+/** What the whale section reads at all ("How to read this", Scope; the other whale panels say the same). */
+export const LIQ_SCOPE = "Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets are not read.";
 
 export const LIQ_TABLE_COLUMNS = [
   { label: "Liquidation price" },

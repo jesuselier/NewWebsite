@@ -94,7 +94,13 @@ test("layout: no NaN, one hit a day snapping in x, today's candle in progress, l
       const boxes = texts.map((n) => ({ x: n.x - n.s.length * 3.3, y: n.y - 11, w: n.s.length * 6.6, h: 12, priority: 0 }));
       for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) assert.ok(!overlaps(boxes[a], boxes[b]), `${w} ${range}: x ticks collide`);
       for (const b of boxes) assert.ok(b.x >= 0 && b.x + b.w <= m.w + 1, `${w} ${range}: an x tick leaves the plot`);
-      assert.ok(m.h === (w < 600 ? 314 : 458));
+      assert.ok(m.h === (w < 600 ? 328 : 472));
+      // the price pane names what it draws (the line is each day's close), above the halving's row
+      const line = m.nodes.some((n) => n.t === "path" && n.c === "viz-price");
+      const cap = m.nodes.find((n) => n.t === "text" && n.c === "t-cap");
+      assert.equal(cap && cap.s, line ? "DAILY CLOSE, USD" : "DAILY CANDLES, USD", `${w} ${range}: the price caption`);
+      const halving = m.nodes.find((n) => n.t === "text" && /^First halving/.test(n.s));
+      if (halving) assert.ok(halving.y - 11 > cap.y + 2, `${w} ${range}: the halving label sits under the caption`);
     }
   }
   const m = layoutTaoPrice({ candles, range: "90D", halving: FIRST_HALVING, partial: true }, 1000);
@@ -119,8 +125,9 @@ test("the range's highest and lowest trade are labelled at every width; on the c
     for (const range of TAO_RANGES) {
       const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
       const r = taoRange(candles, range);
-      const hi = m.nodes.find((n) => n.t === "text" && /^(Highest trade|High) \$/.test(n.s));
-      const lo = m.nodes.find((n) => n.t === "text" && /^(Lowest trade|Low) \$/.test(n.s));
+      // "trade" at every width, phones too: it says why the dot sits off the close line
+      const hi = m.nodes.find((n) => n.t === "text" && /^Highest trade \$/.test(n.s));
+      const lo = m.nodes.find((n) => n.t === "text" && /^Lowest trade \$/.test(n.s));
       assert.ok(hi && lo, `${w} ${range}: both labelled`);
       assert.ok(hi.s.includes(usdPrice(r.stats.high)) && lo.s.includes(usdPrice(r.stats.low)), `${w} ${range}: the numbers of the stat row`);
       for (const t of [hi, lo]) assert.ok(t.x >= 0 && t.x + textWidth(t.s, 12) <= m.w, `${w} ${range}: ${t.s} stays inside`);
@@ -132,7 +139,20 @@ test("the range's highest and lowest trade are labelled at every width; on the c
   }
   const phone = layoutTaoPrice({ candles, range: "ALL", halving: FIRST_HALVING, partial: true }, 324);
   assert.ok(phone.nodes.some((n) => n.t === "text" && n.s === "First halving, Dec 15, 2025"), "the halving label keeps its year on phones");
-  assert.ok(phone.nodes.some((n) => n.t === "text" && /^Low \$120\.35, Oct 10, 2025$/.test(n.s)));
+  assert.ok(phone.nodes.some((n) => n.t === "text" && /^Lowest trade \$120\.35, Oct 2025$/.test(n.s)), "a phone's long-range label gives the month and year");
+  assert.ok(layoutTaoPrice({ candles, range: "ALL", halving: FIRST_HALVING, partial: true }, 1000).nodes.some((n) => n.t === "text" && n.s === "Lowest trade $120.35, Oct 10, 2025"));
+});
+
+test("the price axis carries at least 3 labelled prices at every range and width, phones included", () => {
+  for (const w of [1000, 760, 520, 358, 324, 300]) {
+    for (const range of TAO_RANGES) {
+      const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
+      const labels = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick" && /^\$\d/.test(n.s));
+      assert.ok(labels.length >= 3, `${w} ${range}: ${labels.length} price labels`);
+      const ys = labels.map((n) => n.y).sort((a, b) => a - b);
+      for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 14, `${w} ${range}: price labels clear of each other`);
+    }
+  }
 });
 
 test("volume: one bar a day while a day is 2.5 px or wider, else weekly or wider bins (far fewer marks on phones)", () => {
@@ -150,9 +170,11 @@ test("volume: one bar a day while a day is 2.5 px or wider, else weekly or wider
 });
 
 test("answer and table: plain words from the range's own numbers", () => {
-  assert.equal(taoAnswer(candles, "90D"), "Down 18.3% over 90 days. Highest trade $341.48 on Sep 26, lowest $165.47 on Nov 21.");
-  assert.equal(taoAnswer(candles, "30D"), "Down 17.5% over 30 days. Highest trade $239.98 on Nov 4, lowest $165.47 on Nov 21.");
-  assert.match(taoAnswer(candles, "ALL"), /^Down 71\.5% since it listed on Hyperliquid on Feb 19, 2024\. Highest trade \$786\.61 on .+, lowest \$120\.35 on .+\.$/);
+  // one sentence above the plot
+  assert.equal(taoAnswer(candles, "90D"), "Down 18.3% over 90 days; highest trade $341.48 on Sep 26, lowest $165.47 on Nov 21.");
+  assert.equal(taoAnswer(candles, "30D"), "Down 17.5% over 30 days; highest trade $239.98 on Nov 4, lowest $165.47 on Nov 21.");
+  assert.match(taoAnswer(candles, "ALL"), /^Down 71\.5% since it listed on Hyperliquid on Feb 19, 2024; highest trade \$786\.61 on .+, lowest \$120\.35 on .+\.$/);
+  for (const r of TAO_RANGES) assert.equal(taoAnswer(candles, r).split(". ").length, 1, `${r}: one sentence`);
   assert.deepEqual(TAO_RANGES.map((r) => RANGE_WORDS[r].table), ["the last 30 days", "the last 90 days", "the past year", "since listing"]);
   const rows = taoTableRows(candles, "90D", true);
   assert.equal(rows.length, 90);

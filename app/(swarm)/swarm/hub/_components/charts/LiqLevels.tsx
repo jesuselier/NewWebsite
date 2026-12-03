@@ -2,27 +2,24 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
-  LIQ_EXPLAIN,
   LIQ_PHONE_BODY,
   LIQ_TABLE_COLUMNS,
   layoutLiqLadder,
   layoutLiqPrice,
   liqAnswer,
   liqAnswerWords,
-  liqFoot,
-  liqLedger,
+  liqHow,
+  liqOffChart,
   liqPriceAnswer,
-  liqSideWords,
   liqSplit,
   liqTable,
   type LiqCoinInput,
 } from "@/lib/hub/charts/liqLevels";
-import { usdPrice } from "@/lib/hub/format";
 import { ladderWindow, unpackPath, type LiqPath } from "@/lib/hub/liquidation";
 import type { Ladder, LiqCoin } from "@/lib/hub/types";
 import { emptyModel } from "@/lib/hub/viz/model";
 import ChartFigure, { DESIGN } from "./ChartFigure";
-import Legend from "./Legend";
+import HowTo, { ChartMore } from "./HowTo";
 import Seg from "./Seg";
 import TableView from "./TableView";
 import { isGone, useSourceState } from "./useSourceState";
@@ -61,11 +58,13 @@ function useBodyPhone(ref: RefObject<HTMLElement | null>): boolean | null {
 const COINS_LINE = "BTC, ETH, SOL or HYPE";
 
 /**
- * Liquidation levels (BUILD-SPEC 7.1): the answer line, the two side summaries, the legend and coin switch, the two
- * figures on one price axis (price path left, ladder right), the ledger of what the window leaves out, the table view
- * and the footnote. Everything follows the coin switch, so this component renders all of it (ChartPanel gives the
- * frame and the question). The price paths are a secondary source: when they are too old or missing, the left figure
- * says so and the ladder still draws.
+ * Liquidation levels (BUILD-SPEC 7.1): the one-sentence answer and the coin switch, then the two figures on one price
+ * axis (price path left, ladder right). No legend row: the ladder labels its own "Shorts" and "Longs" beside the mark
+ * line, and the mark's price is its axis tag. Under them: "How to read this" (each side's totals and biggest band, the
+ * definitions, what is counted, the scope) beside the table view, then one line on what the window leaves out.
+ * Everything follows the coin switch, so this component renders all of it (ChartPanel gives the frame and the
+ * question). The price paths are a secondary source: when they are too old or missing, the left figure says so and the
+ * ladder still draws.
  */
 export default function LiqLevels({
   coins,
@@ -102,27 +101,8 @@ export default function LiqLevels({
     <>
       <p className="c-a">
         <WhaleWords words={liqAnswerWords(input)} />
-        <span className="bt-x">{LIQ_EXPLAIN}</span>
       </p>
-      <div className="liq-sides">
-        {(["long", "short"] as const).map((side) => (
-          <div className="liq-side" key={side}>
-            <span className={`lk lk-rect k-${side}`} aria-hidden="true" />
-            <p>
-              <b>{side === "long" ? "Long" : "Short"}</b> <WhaleWords words={liqSideWords(input.ladder, side)} />
-            </p>
-          </div>
-        ))}
-      </div>
-      <div className="c-bar">
-        <Legend
-          items={[
-            { label: "Price", key: "price", shape: "line" },
-            { label: "Mark", key: "ref", shape: "line", value: usdPrice(input.ladder.mark) },
-            { label: "Long liquidations", key: "long" },
-            { label: "Short liquidations", key: "short" },
-          ]}
-        />
+      <div className="c-bar liq-bar">
         <div className="ctrls">
           <Seg label="Coin" options={coins.map((c) => ({ value: c.coin, label: c.coin, disabled: !c.ladder }))} value={coin} onChange={setCoin} />
         </div>
@@ -149,18 +129,11 @@ export default function LiqLevels({
           onActive={(i) => setBarOn(i !== null)}
         />
       </div>
-      <dl className="ledger liq-ledger">
-        {liqLedger(input).map((c) => (
-          <div key={c.dt}>
-            <dt>{c.dt}</dt>
-            <dd>
-              <WhaleWords words={c.dd} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <TableView caption={`${input.coin} whale liquidations by price band`} columns={LIQ_TABLE_COLUMNS} rows={liqTable(input)} />
-      <p className="c-foot liq-foot">{liqFoot(input)}</p>
+      <p className="c-foot liq-off">{liqOffChart(input)}</p>
+      <ChartMore
+        how={<HowTo items={liqHow(input).map((h) => ({ term: h.dt, text: <WhaleWords words={h.dd} /> }))} />}
+        table={<TableView caption={`${input.coin} whale liquidations by price band`} columns={LIQ_TABLE_COLUMNS} rows={liqTable(input)} />}
+      />
     </>
   );
 }

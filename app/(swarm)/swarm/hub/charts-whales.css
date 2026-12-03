@@ -7,6 +7,7 @@
    query that picks the phone variant of every chart). A plain share, so the server variants of the two figures scale
    alike. Both figures share one height and price scale: the gridlines and the mark line run on across the pair. */
 .liq-row { display: flex; align-items: flex-start; margin-top: 14px; }
+@container (max-width: 599px) { .liq-row { margin-top: 12px; } }
 .liq-row > .c-plot { margin-top: 0; min-width: 0; }
 .liq-row > .liq-pf { flex: 0 0 58.9%; }
 .liq-row > .liq-lf { flex: 1 1 0; }
@@ -19,26 +20,20 @@
   /* the ladder figure is narrow on phones: its tooltip wraps inside it rather than running past the panel's edge */
   .liq-lf .tip { min-width: 0; max-width: 100%; }
 }
+/* with JavaScript (html[data-js], set before the first paint) the server variants shown until the exact-width render
+   take that render's height too, fitted inside it: the row never changes height at hydration, so the line under the
+   chart, which sits in the first screen, never moves (CLS). Without JavaScript they keep their natural scaled height. */
+html[data-js] .liq-row .c-svg { height: 420px; }
+@container (max-width: 599px) { html[data-js] .liq-row .c-svg { height: 380px; } }
+/* the one line under the plot on what the window leaves out */
+.liq-off { margin-top: 10px; }
 /* hovering a band dims the price path, as hovering any mark dims the rest */
 .liq-row.bar-on .liq-pf .viz-price, .liq-row.bar-on .liq-pf .m-price { opacity: var(--viz-dim); transition: opacity .12s ease; }
 
-/* the two side summaries: above the plot on desktop, after it on phones (CSS order, so the coin switch stays directly
-   above the chart) */
-.liq-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-top: 14px; }
-.liq-side { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 10px; align-items: baseline; }
-.liq-side .lk { transform: translateY(1px); }
-.liq-side p { font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
-.liq-side p b { font-weight: 600; color: var(--swarm-text); }
-.liq-side p .num { font-family: var(--swarm-font-mono); font-size: 13px; font-weight: 500; color: var(--swarm-text); }
-@container (max-width: 759px) {
-  .liq-sides { grid-template-columns: minmax(0, 1fr); order: 1; margin-top: 16px; }
-  #liq .liq-ledger { order: 2; }
-  #liq details.tv { order: 3; }
-  #liq .liq-foot { order: 4; }
-}
 
 /* ---------- Top traders: the address links over the figure (lib/hub/charts/topTraders.ts topTraderLinkBoxes) ---------- */
 .tt-fig { position: relative; margin-top: 14px; }
+@container (max-width: 599px) { .tt-fig { margin-top: 12px; } }
 .tt-fig > .c-plot { margin-top: 0; }
 .tt-links { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .tt-links li { position: absolute; display: flex; align-items: center; }

@@ -109,11 +109,13 @@ test("charts: no dashed lines, no #55555B, no gold, no HTML injection", () => {
     assert.ok(!/--swarm-gold|#F5C542|#D99A1E/i.test(code), `${f}: gold is never a chart colour`);
     if (/\.tsx$/.test(f)) assert.ok(!/dangerouslySetInnerHTML/.test(text), `${f} sets HTML`);
   }
-  // The one gold stat class: the TAO price "Now" (hub.css .stat .v.gold), muted while stale.
+  // No gold stat: the TAO price "Now" is the panel's highlighted number in text colour (gold is the logo's, the sale
+  // price's and the gold button's only), muted while stale.
   const hub = read("app/(swarm)/swarm/hub/hub.css");
   const gold = hub.split("\n").filter((l) => /--swarm-gold\b/.test(l) && !l.trim().startsWith("/*"));
-  assert.ok(gold.some((l) => l.startsWith(".stat .v.gold")), "the TAO price's gold class");
-  assert.ok(/\.panel\[data-state="stale"\] \.stat \.v\.gold \{ color: var\(--swarm-text-muted\)/.test(hub), "a stale gold number turns muted");
+  assert.ok(!gold.some((l) => l.startsWith(".stat")), "no gold stat class");
+  assert.ok(!/className=\{?[`"][^`"]*\bgold\b/.test(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx")), "the TAO Now is never gold");
+  assert.ok(/\.panel\[data-state="stale"\] \.stat \.v\.big \{ color: var\(--swarm-text-muted\)/.test(hub), "a stale highlighted number turns muted");
 });
 
 test("the chart tokens are the validated palette, verbatim, and load after the hub's styles", () => {

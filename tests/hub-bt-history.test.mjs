@@ -121,7 +121,7 @@ test("one panel: shared days as hits (synced crosshair), clipped up and down lin
       assert.equal(m.h, w < 170 ? 78 : 96);
       assert.deepEqual(m.clips.map((c) => c.id), ["up", "dn"]);
       const labels = m.nodes.filter((n) => n.t === "text" && /%$|^0$/.test(n.s)).map((n) => n.s);
-      assert.deepEqual(labels, first ? ["-20%", "+20%", "0"] : []);
+      assert.deepEqual(labels, first ? ["-20%", "+20%", "0%"] : []);
       for (const h of m.hits) assert.ok(h.h >= 24);
     }
   }
@@ -142,7 +142,7 @@ test("one panel: shared days as hits (synced crosshair), clipped up and down lin
 
 test("answer and table", () => {
   const { frame, series } = topSeries(hist, snap);
-  assert.equal(multiplesAnswer(series), "2 of the 10 largest subnets rose against TAO over 30 days. Best: SN8 Vanta, +17.8%. Worst: SN3 Teutonic, -22.4%.");
+  assert.equal(multiplesAnswer(series), "2 of the 10 largest subnets rose against TAO over 30 days; best SN8 Vanta +17.8%, worst SN3 Teutonic -22.4%.");
   const rows = multiplesTable(series, frame.t, frame.blocks, frame.live);
   assert.equal(rows.length, 33);
   assert.equal(rows[0].length, 12);
@@ -189,5 +189,5 @@ test("small multiples: the dates only on the bottom row (not ten times), ticks i
   assert.equal(dates(top), 0);
   assert.equal(dates(bottom), 2);
   assert.ok(top.h < bottom.h, "a panel without dates is shorter");
-  assert.ok(top.nodes.some((n) => n.t === "text" && n.s === "0"), "the first column keeps its % ticks");
+  assert.ok(top.nodes.some((n) => n.t === "text" && n.s === "0%"), "the first column keeps its % ticks, the zero tick names the unit");
 });

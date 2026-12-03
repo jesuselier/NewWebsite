@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { signedPct } from "@/lib/hub/format";
 
@@ -9,13 +8,18 @@ import { signedPct } from "@/lib/hub/format";
 /** Money, percents and TAO amounts inside an answer sentence: the parts printed in text colour (`.c-a .num`). */
 const NUMBER = /([+-]?\$[\d,]+(?:\.\d+)?|[+-]?\d[\d,]*(?:\.\d+)?%|\d[\d,]*(?:\.\d+)? TAO)/g;
 
-/** An answer sentence with its numbers emphasised, plus an optional jargon line under it. */
-export function AnswerText({ text, explain }: { text: string; explain?: ReactNode }) {
+/**
+ * An answer sentence with its key figure emphasised: the first money, percent or TAO amount in it (each answer leads
+ * with its key figure), so a view never has more than one highlighted number; none where the panel's highlighted
+ * number sits beside the answer (`emphasis={false}`: the TAO price's Now). The jargon is in "How to read this", under
+ * the chart.
+ */
+export function AnswerText({ text, emphasis = true }: { text: string; emphasis?: boolean }) {
   const parts = text.split(NUMBER);
   return (
     <>
       {parts.map((p, i) =>
-        i % 2 === 1 ? (
+        emphasis && i === 1 ? (
           <b key={i} className="num">
             {p}
           </b>
@@ -23,7 +27,6 @@ export function AnswerText({ text, explain }: { text: string; explain?: ReactNod
           p
         ),
       )}
-      {explain ? <span className="bt-x">{explain}</span> : null}
     </>
   );
 }

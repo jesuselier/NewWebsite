@@ -3,7 +3,7 @@
 // strings, the answer sentence, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
 import { num, protectionDays, sig, signedPct } from "../format.ts";
-import { axisNum, linear, niceStep } from "../viz/scale.ts";
+import { axisNum, axisPct, linear, niceStep } from "../viz/scale.ts";
 import { fitText, r1, textWidth } from "../viz/marks.ts";
 import type { BittensorData, BittensorNetwork } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
@@ -71,20 +71,28 @@ export function freeSlots(n: BittensorNetwork): number {
 }
 
 /**
- * The answer line: slots used of the limit, how many must register before anyone goes, who is next, and the
- * protected subnets already below the line. "132 of 160 slots are used, so none can go until 28 more register. Next
- * out: SN40 Ralph. SN86 OnSale and SN16 bitads are still protected but already below it."
+ * The answer line, one sentence: who is next, how many must register before anyone goes, and the protected subnets
+ * already below the line. "Next out: SN40 Ralph, but not until 28 more subnets register; SN86 and SN16 sit
+ * lower but are still protected." The slots used are in the panel's header and in "How to read this" (deregSlots).
  */
 export function deregAnswer(n: BittensorNetwork, rows: DeregRow[], next: DeregRow): string {
   const free = freeSlots(n);
   const who = `SN${next.netuid} ${next.name}`;
   const head =
     n.pruneRequiredNow || free === 0
-      ? `All ${n.subnetLimit} slots are used: the next subnet to register removes ${who}.`
-      : `${n.subnetsUsed} of ${n.subnetLimit} slots are used, so none can go until ${free} more register. Next out: ${who}.`;
-  const below = rows.filter((r) => r.protectedDaysLeft !== null && r.emaTao < next.emaTao).map((r) => `SN${r.netuid} ${r.name}`);
-  if (!below.length) return head;
-  return `${head} ${listWords(below)} ${below.length > 1 ? "are" : "is"} still protected but already below it.`;
+      ? `Next out: ${who}, removed when the next subnet registers`
+      : `Next out: ${who}, but not until ${free} more ${free === 1 ? "subnet registers" : "subnets register"}`;
+  const below = rows.filter((r) => r.protectedDaysLeft !== null && r.emaTao < next.emaTao).map((r) => `SN${r.netuid}`);
+  if (!below.length) return `${head}.`;
+  return `${head}; ${listWords(below)} ${below.length > 1 ? "sit lower but are" : "sits lower but is"} still protected.`;
+}
+
+/** The slots in words: "132 of 160 slots are used, so none can go until 28 more register." */
+export function deregSlots(n: BittensorNetwork): string {
+  const free = freeSlots(n);
+  return n.pruneRequiredNow || free === 0
+    ? `All ${n.subnetLimit} slots are used: the next subnet to register removes the first in line.`
+    : `${n.subnetsUsed} of ${n.subnetLimit} slots are used, so none can go until ${free} more register.`;
 }
 
 /**
@@ -99,8 +107,13 @@ export function deregTable(line: DeregRow[], next: DeregRow, rows: DeregRow[] = 
 
 /** Below this plot width each label sits on its own row above its dots (with a surface halo). */
 export const DEREG_INLINE_W = 480;
+/**
+ * The label column's widest share of a wide plot: it takes what the longest name (or "protected N days" line) needs,
+ * up to 42%, so the names never truncate at the 1,440 px half panel and the strip keeps the rest.
+ */
+export const DEREG_LABEL_SHARE = 0.42;
 
-/** Round ticks inside [a, b], at most `count`, as many as fit: the domain itself stays tight (a dot plot needs no 0). */
+/** Round ticks inside [a, b], at most `count`, as many as fit (kept for callers that need a tight domain). */
 export function deregTicks(a: number, b: number, count: number): { step: number; ticks: number[] } {
   const span = b - a;
   let step = niceStep(span / 12);
@@ -113,87 +126,119 @@ export function deregTicks(a: number, b: number, count: number): { step: number;
   return { step: span, ticks: [a, b] };
 }
 
+
+/**
+ * The x axis: a round step and the domain [a, b] widened out to whole steps, so a half-width plot still gets at least 3
+ * ticks (a dot plot needs no 0). The smallest step whose labels (`label`, the EMA's distance from the next out's in %
+ * by default on the chart) keep their own width plus 14 px apart, at most 6 ticks; fewer than 3 only when the plot
+ * has no room for 3.
+ */
+export function deregAxis(
+  a: number,
+  b: number,
+  plotW: number,
+  label: (v: number, step: number) => string = axisNum,
+): { lo: number; hi: number; step: number; ticks: number[] } {
+  let step = niceStep((b - a) / 12);
+  for (let k = 0; k < 40; k++) {
+    const i0 = Math.floor(a / step + 1e-9);
+    const i1 = Math.max(i0 + 1, Math.ceil(b / step - 1e-9));
+    const ticks: number[] = [];
+    for (let i = i0; i <= i1; i++) ticks.push(Number((i * step).toPrecision(12)));
+    const labelW = Math.max(...ticks.map((t) => textWidth(label(t, step), 11)));
+    if (ticks.length <= 6 && plotW / (ticks.length - 1) >= labelW + 14) return { lo: ticks[0], hi: ticks[ticks.length - 1], step, ticks };
+    step = niceStep(step * 1.0001);
+  }
+  return { lo: a, hi: b, step: b - a || 1, ticks: [a, b] };
+}
+
 /** Caption text in t-cap: 11px mono with .06em letter spacing. */
 const capW = (s: string) => Math.ceil(Array.from(s).length * 11 * 0.66);
 
 /**
- * x = EMA price in TAO; a 1px reference line at the first in line's EMA ("Next out if a slot is needed"); a 2px stem
- * from that line to each dot; filled dots for subnets in line, hollow rings for protected ones. Right of the plot,
- * under column headers: EMA against the first in line ("EMA VS SN40": "+4.5%", "next", "-46.0%"), and on wide plots
- * the days of protection left ("PROTECTION LEFT": "11.7 days"); on wide plots each header takes two lines so the
- * columns stay narrow. Ticks no closer than 84 px. Narrow plots put each label on its own row above its dots
- * ("protected 11.7 days" at its right end), with an 8 px surface halo so the reference line never runs through text.
+ * x = each subnet's EMA against the first in line's, in % (the same units as the right-hand column, so the axis reads
+ * without knowing what an EMA is: "-50%", "0%", "+25%"; dot positions are a linear rescale of the EMA itself); a 1px
+ * reference line at 0, the first in line ("Next out if a slot is needed"); a 2px stem from that line to each dot;
+ * filled dots for subnets in line, hollow rings for protected ones. Right of the plot, under one header ("VS SN40"):
+ * the same % per row ("+4.5%", "next", "-46.0%"). Wide plots keep each label in a column left of its dots, the column
+ * as wide as the longest name needs (up to 42%), with "protected 11.7 days" on a second line under a protected
+ * subnet's name; narrow plots put each label on its own row above its dots ("protected 11.7 days" at its right end),
+ * with an 8 px surface halo so the reference line never runs through text. At least 3 round ticks where they fit
+ * (deregAxis).
  */
 export function layoutDereg(input: { rows: DeregRow[]; next: DeregRow }, width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
   const { rows, next } = input;
   const wide = W >= DEREG_INLINE_W;
-  // column headers: two lines on wide plots ("EMA VS" / "SN40", "PROTECTION" / "LEFT"), one line on narrow ones,
-  // where only the % column has a header and nothing else shares its row
-  const vsHead = wide ? ["EMA VS", `SN${next.netuid}`] : [`EMA VS SN${next.netuid}`];
-  const daysHead = ["PROTECTION", "LEFT"];
-  const pctW = Math.max(wide ? Math.max(...vsHead.map(capW)) : 0, 50);
-  const daysW = wide && rows.some((r) => r.protectedDaysLeft !== null) ? Math.max(...daysHead.map(capW), textWidth("26.1 days", 11)) : 0;
-  const LW = wide ? Math.min(196, Math.round(W * 0.36)) : 0;
-  const RW = pctW + (daysW ? daysW + 12 : 0) + 10;
-  const rowH = wide ? 30 : 44;
-  const m = { t: wide ? 56 : 42, b: 46 };
+  // the axis in % of the next out's EMA (EMA itself only if that EMA were 0, which the chain never reports)
+  const pct = next.emaTao > 0;
+  const val = (r: DeregRow) => (pct ? r.emaTao / next.emaTao - 1 : r.emaTao);
+  const tickLabel = pct ? axisPct : axisNum;
+  const vsHead = `VS SN${next.netuid}`;
+  const pctW = Math.max(capW(vsHead), 50);
+  const anyProtected = rows.some((r) => r.protectedDaysLeft !== null);
+  const pre = (r: DeregRow) => `${r.rank !== null ? `#${r.rank} ` : ""}SN${r.netuid}`;
+  const preW = Math.max(...rows.map((r) => textWidth(pre(r), 11)));
+  const nameX = preW + 6;
+  const protWords = (r: DeregRow) => `protected ${protectionDays(r.protectedDaysLeft)} days`;
+  const need = Math.max(...rows.map((r) => nameX + Math.max(textWidth(r.name, 13, "body"), r.protectedDaysLeft !== null ? textWidth(protWords(r), 11) : 0))) + 10;
+  const LW = wide ? Math.min(Math.round(W * DEREG_LABEL_SHARE), Math.max(120, need)) : 0;
+  const RW = pctW + 10;
+  // a wide row holds a second line ("protected 11.7 days") under a protected subnet's name
+  const rowH = wide ? (anyProtected ? 34 : 30) : 44;
+  const m = { t: 42, b: 46 };
   const H = m.t + rows.length * rowH + m.b;
-  const x0 = LW + 8;
+  // a phone's plot starts 16 px in, so the first % tick label (about 26 px wide) is centred on its tick, not nudged
+  const x0 = wide ? LW + 8 : 16;
   const x1 = W - RW;
-  const daysX = W - pctW - 12;
-  const emas = rows.map((r) => r.emaTao);
-  const a = Math.min(...emas) * 0.92;
-  const b = Math.max(...emas) * 1.03;
-  const X = linear(a, b, x0, x1);
+  const vals = rows.map((r) => r.emaTao);
+  const lo = Math.min(...vals) * 0.92;
+  const hi = Math.max(...vals) * 1.03;
+  const xt = deregAxis(pct ? lo / next.emaTao - 1 : lo, pct ? hi / next.emaTao - 1 : hi, x1 - x0, tickLabel);
+  const X = linear(xt.lo, xt.hi, x0, x1);
   const nodes: SvgNode[] = [];
   const hits: Hit[] = [];
-  // column headers over the right side
-  vsHead.forEach((s, i) => nodes.push({ t: "text", x: W, y: 12 + i * 14, s, c: "t-cap", a: "end" }));
-  if (daysW) daysHead.forEach((s, i) => nodes.push({ t: "text", x: daysX, y: 12 + i * 14, s, c: "t-cap", a: "end" }));
-  // as many round ticks as keep 84 px apart (one on a very narrow plot)
-  let xt = deregTicks(a, b, 1);
-  for (let c = Math.min(6, Math.floor((x1 - x0) / 84) + 1); c >= 2; c--) {
-    const t = deregTicks(a, b, c);
-    if (t.ticks.length >= 2 && X(t.ticks[1]) - X(t.ticks[0]) >= 84) {
-      xt = t;
-      break;
-    }
-  }
+  // the column header over the right side
+  nodes.push({ t: "text", x: W, y: 12, s: vsHead, c: "t-cap", a: "end" });
   const axisY = H - m.b + 4;
   nodes.push({ t: "line", x1: x0, x2: x1, y1: axisY, y2: axisY, c: "viz-axis" });
-  for (const v of xt.ticks) nodes.push({ t: "text", x: r1(X(v)), y: axisY + 15, s: axisNum(v, xt.step), c: "t-tick", a: "middle" });
-  nodes.push({ t: "text", x: x1, y: H - 4, s: "EMA price, TAO", c: "t-lab", a: "end" });
-  const rx = r1(X(next.emaTao));
+  // centred under their value, nudged in at the figure's edges (the domain ends on a tick)
+  for (const v of xt.ticks) {
+    const s = tickLabel(v, xt.step);
+    const half = textWidth(s, 11) / 2;
+    nodes.push({ t: "text", x: r1(Math.max(half, Math.min(W - half, X(v)))), y: axisY + 15, s, c: "t-tick", a: "middle" });
+  }
+  nodes.push({ t: "text", x: x1, y: H - 4, s: pct ? `% above or below SN${next.netuid}` : "EMA price, TAO", c: "t-lab", a: "end" });
+  const rx = r1(X(val(next)));
   nodes.push({ t: "line", x1: rx, x2: rx, y1: m.t - 6, y2: H - m.b, c: "viz-ref" });
   // the line's label sits above where the line starts: beside it when it fits, else centred over it
   const refLabel = "Next out if a slot is needed";
   const rw = textWidth(refLabel, 12);
   const refX = rx + 6 + rw <= W ? rx + 6 : rx - 6 - rw >= 0 ? rx - 6 - rw : Math.max(0, Math.min(W - rw, rx - rw / 2));
   nodes.push({ t: "text", x: r1(refX), y: m.t - 10, s: refLabel, c: "t-lab" });
-  const pre = (r: DeregRow) => `${r.rank !== null ? `#${r.rank} ` : ""}SN${r.netuid}`;
-  const preW = Math.max(...rows.map((r) => textWidth(pre(r), 11)));
   rows.forEach((r, i) => {
     const top = m.t + i * rowH;
     const yc = wide ? top + rowH / 2 : top + 31;
-    const ly = wide ? yc + 4 : top + 14;
     const key = `sn${r.netuid}`;
     const protectedRow = r.protectedDaysLeft !== null;
+    // wide: the name sits a little high when the "protected" line goes under it; narrow: the label row's baseline
+    const ly = wide ? (protectedRow ? yc - 1 : yc + 4) : top + 14;
     nodes.push({ t: "line", x1: x0, x2: x1, y1: yc, y2: yc, c: "viz-grid" });
-    const days = protectedRow ? `${protectionDays(r.protectedDaysLeft)} days` : "";
     const lab = wide ? "" : " halo";
     nodes.push({ t: "text", x: 0, y: ly, s: pre(r), c: `t-tick${lab}`, k: key });
-    const nameX = preW + 6;
-    const protW = !wide && protectedRow ? textWidth(`protected ${days}`, 11) + 12 : 0;
+    const protW = !wide && protectedRow ? textWidth(protWords(r), 11) + 12 : 0;
     const room = wide ? LW - 10 - nameX : W - nameX - protW;
     nodes.push({ t: "text", x: nameX, y: ly, s: fitText(r.name, room, 13, "body"), c: `t-name${lab}`, k: key });
-    if (!wide && protectedRow) nodes.push({ t: "text", x: W, y: ly, s: `protected ${days}`, c: "t-tick halo", a: "end", k: key });
-    const dx = r1(X(r.emaTao));
+    if (protectedRow) {
+      if (wide) nodes.push({ t: "text", x: nameX, y: yc + 12, s: protWords(r), c: "t-tick", k: key });
+      else nodes.push({ t: "text", x: W, y: ly, s: protWords(r), c: "t-tick halo", a: "end", k: key });
+    }
+    const dx = r1(X(val(r)));
     if (Math.abs(dx - rx) > 0.5) nodes.push({ t: "line", x1: rx, x2: dx, y1: yc, y2: yc, c: "viz-stem", k: key });
     nodes.push({ t: "circle", cx: dx, cy: yc, r: 4.5, c: protectedRow ? "m-ring-cat1" : "m-cat1 ring2", k: key });
     nodes.push({ t: "text", x: W, y: yc + 4, s: vsNext(r, next), c: "t-lab", a: "end", k: key });
-    if (daysW && protectedRow) nodes.push({ t: "text", x: daysX, y: yc + 4, s: days, c: "t-tick", a: "end", k: key });
     const first = r.netuid === next.netuid;
+    const days = protectedRow ? `${protectionDays(r.protectedDaysLeft)} days` : "";
     hits.push({
       key,
       x: 0,

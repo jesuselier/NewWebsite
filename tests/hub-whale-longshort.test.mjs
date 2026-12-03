@@ -8,7 +8,7 @@ import {
   LONG_SHORT_STACK,
   layoutLongShort,
   longShortAnswer,
-  longShortFoot,
+  longShortHow,
   longShortTable,
   netWords,
   symmetricMax,
@@ -77,8 +77,9 @@ test("net words: the side with more notional and the gap, in text; never a colou
   );
 });
 
-test("answer line and footnote (BUILD-SPEC 7.2 expected values)", () => {
-  assert.equal(longShortAnswer(INPUT), "Net short in all 10 of their largest coins. Biggest gap: BTC, $91.6M long vs $336M short.");
+test("answer line and How to read this (BUILD-SPEC 7.2 expected values)", () => {
+  // one sentence above the plot
+  assert.equal(longShortAnswer(INPUT), "Net short in all 10 of their largest coins; the biggest gap is BTC, $91.6M long vs $336M short.");
   const totals = {
     coins: DATA.byCoin.length,
     allLong: DATA.byCoin.reduce((s, c) => s + c.longUsd, 0),
@@ -87,13 +88,19 @@ test("answer line and footnote (BUILD-SPEC 7.2 expected values)", () => {
     accounts: DATA.accountsQueried,
     positions: DATA.positionsTotal,
   };
-  assert.equal(
-    wordsText(longShortFoot(INPUT, totals)),
-    "All 175 coins with whale positions: long $451M, short $968M. The 10 coins with the most whale notional (position size times price). 72 of the 150 accounts hold positions (947 in all). Large accounts include market makers, so some positions are hedges. Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read.",
+  // under the plot: the totals over every coin, what is drawn, the hedge caveat and the scope
+  assert.deepEqual(
+    longShortHow(INPUT, totals).map((h) => [h.dt, wordsText(h.dd)]),
+    [
+      ["All coins", "All 175 coins with whale positions: long $451M, short $968M. 72 of the 150 accounts hold positions (947 in all)."],
+      ["Drawn", "The 10 coins with the most whale notional (position size times price), short to the left, long to the right."],
+      ["Hedges", "Large accounts include market makers, so some positions are hedges."],
+      ["Scope", "Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read."],
+    ],
   );
   const M = 1e6;
-  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 5 * M), split("C", 3 * M, M)] }), "Net long in 2 of their 3 largest coins. Biggest gap: A, $5.00M long vs $1.00M short.");
-  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 6 * M)] }), "Net long in 1 and net short in 1 of their 2 largest coins. Biggest gap: B, $1.00M long vs $6.00M short.");
+  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 5 * M), split("C", 3 * M, M)] }), "Net long in 2 of their 3 largest coins; the biggest gap is A, $5.00M long vs $1.00M short.");
+  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 6 * M)] }), "Net long in 1 and net short in 1 of their 2 largest coins; the biggest gap is B, $1.00M long vs $6.00M short.");
   assert.equal(longShortAnswer({ rows: [] }), "None of the tracked accounts holds a position right now.");
 });
 

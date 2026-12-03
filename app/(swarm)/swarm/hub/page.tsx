@@ -111,7 +111,11 @@ export default async function HubPage() {
         <main className="main" id="main" data-rendered-at={renderedAt}>
           <div className="intro">
             <h1>Swarm data hub</h1>
-            <p>Free charts from public data on Hyperliquid&apos;s biggest accounts and Bittensor&apos;s subnets. {DISCLAIMER}</p>
+            {/* one line on phones, so the first chart starts on the first screen; the full disclaimer is in the footer */}
+            <p>
+              <span className="intro-wide">Free charts from public data on Hyperliquid and Bittensor. {DISCLAIMER}</span>
+              <span className="intro-phone">Free public charts. Not financial advice.</span>
+            </p>
           </div>
           <WhaleSection whales={whales} paths={paths} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />

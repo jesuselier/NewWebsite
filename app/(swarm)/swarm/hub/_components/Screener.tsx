@@ -210,9 +210,9 @@ function Row({
     protection: (
       <td className="k-protection">
         {r.protectedDaysLeft !== null ? (
-          <span className="chip chip-m">
-            <span aria-hidden="true">{`Protected · ${protectionDays(r.protectedDaysLeft)} d`}</span>
-            <span className="sr-only">{`Protected, ${protectionDays(r.protectedDaysLeft)} days left`}</span>
+          <span className="scr-prot">
+            {`${protectionDays(r.protectedDaysLeft)} days`}
+            <span className="sr-only"> of protection left</span>
           </span>
         ) : (
           <span className="sr-only">Not protected</span>

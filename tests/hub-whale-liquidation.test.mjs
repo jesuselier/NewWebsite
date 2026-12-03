@@ -7,13 +7,14 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { closesOf, parseCandles } from "../lib/hub/candles.ts";
 import {
-  LIQ_EXPLAIN,
+  LIQ_SCOPE,
   layoutLiqLadder,
   liqNamedBands,
   layoutLiqPrice,
   liqAnswer,
-  liqFoot,
-  liqLedger,
+  liqAnswerWords,
+  liqHow,
+  liqOffChart,
   liqPriceAnswer,
   liqSideWords,
   liqSplit,
@@ -126,58 +127,60 @@ test("ledger totals + plotted bands = all positions of the coin, for every coin"
   }
 });
 
-test("answer line, side summaries, ledger and footnote for BTC (BUILD-SPEC 7.1 expected values)", () => {
+/** "How to read this" under the chart, as { term: text }. */
+const howOf = (input) => Object.fromEntries(liqHow(input).map((h) => [h.dt, wordsText(h.dd)]));
+
+test("answer line, side summaries, off-chart line and How to read this for BTC (BUILD-SPEC 7.1 expected values)", () => {
   const input = inputFor("BTC");
-  assert.equal(
-    liqAnswer(input),
-    "BTC mark $59,709. Nearest whale liquidations: shorts at $70,000 to $72,000 (+17% to +21%, $51.9M in 1 position), longs at $42,000 to $44,000 (-26% to -30%, $14.2M in 1 position). Biggest: shorts at $74,000 to $76,000 ($53.5M), longs at $36,000 to $38,000 ($19.8M).",
-  );
+  // above the plot: one sentence, the two nearest bands (short prices, each range on one line: no-break spaces) and
+  // their distance from the mark; one emphasised figure, the nearer range
+  assert.equal(liqAnswer(input), "Nearest BTC liquidations: shorts at $70K\u00a0to\u00a0$72K (+17%), longs at $42K\u00a0to\u00a0$44K (-26%).");
+  assert.deepEqual(liqAnswerWords(input).filter((w) => w.b).map((w) => w.t), ["$70K\u00a0to\u00a0$72K"]);
+  assert.ok(liqAnswer(input).split(/\s/).length <= 20);
   assert.equal(wordsText(liqSideWords(input.ladder, "long")), "$91.6M in 11 positions, average entry 64,680, unrealized PnL -$7.63M");
   assert.equal(wordsText(liqSideWords(input.ladder, "short")), "$336M in 27 positions, average entry 68,827, unrealized PnL +$51.3M");
-  assert.deepEqual(
-    liqLedger(input).map((c) => [c.dt, wordsText(c.dd)]),
-    [
-      ["Above 90,000", "21 positions worth $153M liquidate above the chart (+51% or more)."],
-      ["Below 28,000", "3 positions worth $45.0M liquidate below the chart (-53% or more)."],
-      ["No liquidation price", "6 positions worth $12.5M (6 long, 0 short): the account's margin covers them, so Hyperliquid reports none."],
-    ],
-  );
-  const foot = liqFoot(input);
-  assert.match(foot, /^38 BTC positions/, "the jargon moved up under the answer (LIQ_EXPLAIN)");
-  assert.match(LIQ_EXPLAIN, /^A liquidation is Hyperliquid force-closing a position/);
-  assert.match(LIQ_EXPLAIN, /notional \(position size times price\)/);
-  assert.match(foot, /Crypto perps on Hyperliquid's main market only\./);
-  assert.match(foot, /38 BTC positions held by the 150 largest Hyperliquid accounts that traded in the last 30 days \(HLP excluded\)\./);
-  assert.match(foot, /One band is \$2,000 of price, about 3\.3% of the mark\./);
-  assert.match(foot, /Price: Hyperliquid 4h candles, Nov 2 to Dec 2\.$/);
-  assert.ok(!/[–—]/.test(foot + liqAnswer(input)), "no dashes in copy");
+  // under the plot: what the window leaves out, one line (the three-cell ledger it replaces), no emphasis
+  assert.equal(liqOffChart(input), "Off the chart: $153M of shorts above 90,000 and $45.0M of longs below 28,000; 6 positions ($12.5M) have no liquidation price.");
+  // then the side totals with their biggest band, the definitions, what is counted, the source and the scope
+  const how = howOf(input);
+  assert.deepEqual(Object.keys(how), ["Longs", "Shorts", "Liquidation", "Each bar", "Counted", "Scope"]);
+  assert.equal(how.Longs, "$91.6M in 11 positions, average entry 64,680, unrealized PnL -$7.63M. Biggest band on the chart: $36,000 to $38,000 ($19.8M).");
+  assert.equal(how.Shorts, "$336M in 27 positions, average entry 68,827, unrealized PnL +$51.3M. Biggest band on the chart: $74,000 to $76,000 ($53.5M).");
+  assert.match(how.Liquidation, /^Hyperliquid force-closing a position/);
+  assert.match(how["Each bar"], /notional \(position size times price\)/);
+  assert.match(how["Each bar"], /one band of \$2,000 of price, about 3\.3% of the mark\./);
+  assert.match(how.Counted, /^38 BTC positions held by the 150 largest Hyperliquid accounts that traded in the last 30 days \(HLP excluded\)\./);
+  assert.match(how.Counted, /Price: Hyperliquid 4h candles, Nov 2 to Dec 2\.$/);
+  // the scope note is in How to read this (the other whale panels carry it there too)
+  assert.match(LIQ_SCOPE, /^Crypto perps on Hyperliquid's main market only:/);
+  assert.equal(how.Scope, LIQ_SCOPE);
+  assert.ok(!/[–—]/.test(Object.values(how).join(" ") + LIQ_SCOPE + liqAnswer(input) + liqOffChart(input)), "no dashes in copy");
   assert.equal(liqPriceAnswer(input), "BTC 4h closes from Nov 2 to Dec 2: low 56,707, high 80,510, latest 59,708.");
 });
 
 test("answer line when a side has nothing on the chart, and the other coins", () => {
-  assert.equal(
-    liqAnswer(inputFor("SOL")),
-    "SOL mark $72.60. Nearest whale liquidations: no shorts until above $110, longs at $36 to $38 (-48% to -50%, $27.8M in 1 position). The nearest long band is also the biggest.",
-  );
-  assert.equal(
-    liqAnswer(inputFor("ETH")),
-    "ETH mark $1,676. Nearest whale liquidations: shorts at $2,050 to $2,100 (+22% to +25%, $18.9M in 2 positions), longs at $1,000 to $1,050 (-37% to -40%, $16.8M in 1 position). Biggest: shorts at $2,400 to $2,450 ($50.3M), longs at $850 to $900 ($23.5M).",
-  );
-  // HYPE: a small band sits close (62 to 64), the big piles are far: the answer says both, with sizes
-  assert.equal(
-    liqAnswer(inputFor("HYPE")),
-    "HYPE mark $67.28. Nearest whale liquidations: shorts at $82 to $84 (+22% to +25%, $1.90M in 1 position), longs at $62 to $64 (-5% to -8%, $2.77M in 1 position). Biggest: shorts at $94 to $96 ($24.3M), longs at $40 to $42 ($51.6M).",
-  );
+  assert.equal(liqAnswer(inputFor("SOL")), "Nearest SOL liquidations: no shorts until above $110, longs at $36\u00a0to\u00a0$38 (-48%).");
+  assert.deepEqual(liqAnswerWords(inputFor("SOL")).filter((w) => w.b).map((w) => w.t), ["$36\u00a0to\u00a0$38"]);
+  assert.equal(liqAnswer(inputFor("ETH")), "Nearest ETH liquidations: shorts at $2,050\u00a0to\u00a0$2,100 (+22%), longs at $1,000\u00a0to\u00a0$1,050 (-37%).");
+  // HYPE: a small band sits close (62 to 64), the big piles are far: the answer names the near ones, How to read this
+  // the biggest, with sizes
+  assert.equal(liqAnswer(inputFor("HYPE")), "Nearest HYPE liquidations: shorts at $82\u00a0to\u00a0$84 (+22%), longs at $62\u00a0to\u00a0$64 (-5%).");
+  // the nearer side is the one emphasised: here the longs, 5% away
+  assert.deepEqual(liqAnswerWords(inputFor("HYPE")).filter((w) => w.b).map((w) => w.t), ["$62\u00a0to\u00a0$64"]);
+  for (const coin of LIQ_COINS) assert.ok(liqAnswerWords(inputFor(coin)).filter((w) => w.b).length <= 1, `${coin}: one emphasised figure at most`);
+  const hype = howOf(inputFor("HYPE"));
+  assert.match(hype.Shorts, /Biggest band on the chart: \$94 to \$96 \(\$24\.3M\)\.$/);
+  assert.match(hype.Longs, /Biggest band on the chart: \$40 to \$42 \(\$51\.6M\)\.$/);
 });
 
-test("ladder figure: bars per band on the shared scale, at most 8 value labels (4 on phones), never colliding", () => {
+test("ladder figure: bars per band on the shared scale, at most 8 value labels (6 on phones), never colliding", () => {
   for (const coin of LIQ_COINS) {
     const input = inputFor(coin);
     for (const p of PAIRS) {
       const m = layoutLiqLadder(input, p.ladder, p.phone);
       assert.ok(!/NaN|Infinity|null/.test(JSON.stringify(m.nodes)), `${coin} ${p.total}: finite geometry`);
       const labels = texts(m, "t-lab");
-      assert.ok(labels.length <= (p.phone ? 4 : 8), `${coin} ${p.total}: ${labels.length} labels`);
+      assert.ok(labels.length <= (p.phone ? 6 : 8), `${coin} ${p.total}: ${labels.length} labels`);
       const boxes = labels.map((t) => ({ x: t.x, y: t.y - 11, w: t.s.length * 7.2, h: 14 }));
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) assert.ok(!overlaps(boxes[i], boxes[j]), `${coin} ${p.total}: labels ${labels[i].s} and ${labels[j].s}`);
       for (const b of boxes) assert.ok(b.x + b.w <= m.w + 2, `${coin} ${p.total}: label inside the figure`);
@@ -193,7 +196,10 @@ test("ladder figure: bars per band on the shared scale, at most 8 value labels (
   assert.deepEqual(texts(m, "t-lab").map((t) => t.s).sort(), ["$14.2M", "$15.7M", "$19.8M", "$25.6M", "$36.4M", "$51.9M", "$53.5M"].sort());
   assert.deepEqual(texts(m, "t-tick").map((t) => t.s), ["$0", "$20M", "$40M", "$60M"]);
   assert.deepEqual(texts(layoutLiqLadder(inputFor("BTC"), 157, true), "t-tick").map((t) => t.s), ["$0", "$60M"], "phones: the axis ends only");
-  assert.equal(texts(m, "t-cap")[0].s, "WHALE NOTIONAL LIQUIDATED PER $2,000 OF PRICE");
+  // the caption says what a bar is in plain words; phones take two short lines
+  assert.equal(texts(m, "t-cap")[0].s, "WHALE POSITIONS LIQUIDATED AT EACH PRICE ($2,000 BANDS)");
+  assert.deepEqual(texts(layoutLiqLadder(inputFor("BTC"), 162, true), "t-cap").map((t) => t.s), ["$ LIQUIDATED IF", "PRICE GETS HERE"]);
+  assert.deepEqual(texts(layoutLiqPrice(inputFor("BTC"), 162, true), "t-cap").map((t) => t.s), ["PRICE, USD", "LAST 30 DAYS"]);
 });
 
 test("ladder hover: nearest band within 12 px; the tooltip gives notional, range, side counts and the total from the mark", () => {
@@ -245,7 +251,7 @@ test("a mixed band (a long liquidating above the mark) is drawn on its true side
     { key: "short", a: "$300", b: "Short, 1 position" },
     { a: "$300", b: "Largest position" },
   ]);
-  assert.match(liqAnswer(input), /shorts at \$120\.0 to \$122\.5/);
+  assert.match(liqAnswer(input), /shorts at \$120\.0\u00a0to\u00a0\$122\.5/);
 });
 
 test("price figure: 181 closes on the shared price scale, a crosshair hit per close, date ticks that never collide", () => {
@@ -294,18 +300,18 @@ test("price paths unavailable: the left figure says so and keeps the axis; the l
   assert.ok(texts(m, "t-tick").some((t) => t.s === "90,000"), "the price axis stays for the ladder");
   assert.deepEqual(texts(layoutLiqPrice(input, 167, true), "t-empty").map((t) => t.s), ["Price path", "unavailable"]);
   assert.equal(layoutLiqLadder(input, 411, false).hits.length, 7);
-  assert.match(liqFoot(input), /The price path is unavailable right now\.$/);
+  assert.match(howOf(input).Counted, /The price path is unavailable right now\.$/);
   assert.equal(liqPriceAnswer(input), "BTC price path unavailable right now.");
 });
 
-test("the bands the answer names are always labelled, on phones too (4 labels), then the rest by size", () => {
+test("the bands the answer names are always labelled, on phones too (6 labels), then the rest by size", () => {
   for (const coin of LIQ_COINS) {
     const input = inputFor(coin);
     const named = Object.values(liqNamedBands(input)).filter(Boolean).map((b) => `b${b.lo}`);
     for (const [w, phone] of [[147, true], [180, true], [411, false]]) {
       const labelled = layoutLiqLadder(input, w, phone).nodes.filter((n) => n.t === "text" && n.c === "t-lab").map((n) => n.k);
       for (const k of named) assert.ok(labelled.includes(k), `${coin} at ${w}: band ${k} named in the answer is labelled`);
-      assert.ok(labelled.length <= (phone ? 4 : 8));
+      assert.ok(labelled.length <= (phone ? 6 : 8));
     }
   }
   // the Dec 2 HYPE case from the review: the near 62 to 64 long band is labelled on a phone
@@ -320,8 +326,9 @@ test("liquidation prices that cannot be placed: 0 or not a number throws, null g
   const l = ladderFor([p({ liquidationPx: null })], "ETH");
   assert.deepEqual([l.none.n, l.bands.length], [1, 0]);
   const input = { coin: "ETH", ladder: l, window: ladderWindow(l, null), closes: null, closesAsOf: null, accounts: { queried: 150, answered: 148 } };
-  assert.equal(liqAnswer(input), "ETH mark $1,000. Nearest whale liquidations: no short has a liquidation price, no long has a liquidation price.");
-  assert.match(liqFoot(input), /1 ETH position held by 148 of the 150 largest/);
+  assert.equal(liqAnswer(input), "Nearest ETH liquidations: no short has a liquidation price, no long has a liquidation price.");
+  assert.match(howOf(input).Counted, /^1 ETH position held by 148 of the 150 largest/);
+  assert.equal(howOf(input).Longs, "No positions.");
   assert.ok(texts(layoutLiqLadder(input, 400, false), "t-empty").some((t) => t.s === "No whale liquidation levels in this range"));
 });
 
@@ -344,4 +351,46 @@ test("props: the 30-day path packs to one rounded close per 4h slot (gaps stay g
   assert.ok(r.bands.every((b) => Number.isInteger(b.longUsd) && Number.isInteger(b.shortUsd)));
   assert.equal(r.mark, DATA.ladders.BTC.mark);
   assert.ok(JSON.stringify(r).length < 2000);
+});
+
+test("the ladder names its own colours: Shorts above the mark line, Longs under it, clear of every bar and label", () => {
+  for (const coin of LIQ_COINS) {
+    const input = inputFor(coin);
+    for (const p of PAIRS) {
+      const m = layoutLiqLadder(input, p.ladder, p.phone);
+      const markY = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref").y1;
+      const keys = texts(m, "t-key");
+      const sides = { Shorts: input.window.bands.some((b) => b.shortN > 0), Longs: input.window.bands.some((b) => b.longN > 0) };
+      assert.deepEqual(keys.map((k) => k.s).sort(), Object.keys(sides).filter((k) => sides[k]).sort(), `${coin} ${p.total}: a key per side drawn`);
+      const bars = m.nodes.filter((n) => (n.t === "rect" || n.t === "path") && n.k);
+      const labels = texts(m, "t-lab");
+      for (const k of keys) {
+        assert.ok(k.s === "Shorts" ? k.y < markY - 4 : k.y - 12 > markY + 4, `${coin} ${p.total}: ${k.s} on its side of the mark`);
+        const box = { x: k.x - 13, y: k.y - 11, w: 13 + k.s.length * 7.2, h: 14 };
+        assert.ok(box.x >= 0 && box.x + box.w <= m.w, `${coin} ${p.total}: ${k.s} inside the figure`);
+        for (const l of labels) assert.ok(!overlaps(box, { x: l.x, y: l.y - 11, w: l.s.length * 7.2, h: 14 }), `${coin} ${p.total}: ${k.s} / ${l.s}`);
+        for (const b of bars) {
+          const hit = m.hits.find((h) => h.key === b.k);
+          // a bar's box: from the baseline to its end, one band tall at most around its centre
+          const bb = { x: 1, y: hit.cy - 6, w: hit.cx, h: 12 };
+          assert.ok(!overlaps(box, bb), `${coin} ${p.total}: ${k.s} on the ${b.k} bar`);
+        }
+      }
+    }
+  }
+});
+
+test("on phones a value label never sits on a neighbouring bar (only the named bands are always labelled)", () => {
+  for (const coin of LIQ_COINS) {
+    const input = inputFor(coin);
+    const named = new Set(Object.values(liqNamedBands(input)).filter(Boolean).map((b) => `b${b.lo}`));
+    const m = layoutLiqLadder(input, 162, true);
+    for (const l of m.nodes.filter((n) => n.t === "text" && n.c === "t-lab" && !named.has(n.k))) {
+      for (const h of m.hits.filter((x) => x.key !== l.k)) {
+        const thick = Math.min(24, Math.max(2, h.h - 2));
+        const bar = { x: 1, y: h.cy - thick / 2, w: h.cx - 1, h: thick };
+        assert.ok(!overlaps({ x: l.x, y: l.y - 9, w: l.s.length * 7.2, h: 9 }, bar, 2.5), `${coin}: ${l.s} on ${h.key}`);
+      }
+    }
+  }
 });

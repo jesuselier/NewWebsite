@@ -1,7 +1,8 @@
 /* The Swarm data hub. Inside the Swarm kit only (docs/swarm-brand.md): ink ground, 1px #232328 rules, radius 28 panels,
    18 buttons, 10 chips, no shadows, no gradients. Gold only on the logo's core cell, ONE gold button per view (the
    sidebar or top-bar Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number per view (the
-   TAO price "Now" in the Bittensor view, the sale price in the CTA's); gold is never a chart mark, fill, line or key.
+   sale price in the CTA's; the TAO price "Now" is the Bittensor view's highlighted number in text colour, never gold);
+   gold is never a chart mark, fill, line or key.
    Chart marks use the validated teal / brick coral pair for long / short and up / down (viz-tokens.css, PALETTE.md);
    text never wears a data colour: direction in text is a sign and a drawn triangle, long and short are words.
    Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
@@ -93,7 +94,8 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 
 .intro { margin-top: 28px; }
 .intro h1 { font: 600 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; }
-.intro p { max-width: 62ch; margin-top: 10px; font: 400 16px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.intro p { max-width: 120ch; margin-top: 10px; font: 400 16px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.intro-phone { display: none; }
 
 .sec { margin-top: 56px; scroll-margin-top: 16px; }
 .sec-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; margin-bottom: 24px; }
@@ -143,8 +145,11 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 @media (max-width: 1023px) { .p-head { padding: 8px 16px 8px 20px; } }
 
 /* ---------- charts (BUILD-SPEC section 5): one class vocabulary for every chart panel ----------
-   Panel: PanelShell .panel.c-chart.full|.half > .p-body (a container) > .c-body: .c-q question, .c-a answer, .c-bar
-   (legend + .ctrls), .c-plot (the figure: .c-svg, .tip, an aria-live line), details.tv (table view), .c-foot.
+   Panel: PanelShell .panel.c-chart.full|.half > .p-body (a container) > .c-body: .c-q question, .c-a answer (one
+   sentence), .c-bar (legend + .ctrls), .c-plot (the figure: .c-svg, .tip, an aria-live line), then .c-more under the
+   plot (details.how "How to read this" beside details.tv, the table view), .c-foot. Clarity rule: above the plot only
+   the question, the answer and the legend items the chart's own labels do not cover; every definition, method, side
+   summary, scope and source note is in details.how.
    SVG vocabulary (lib/hub/viz/model.ts SvgNode `c`): chrome .viz-grid .viz-axis .viz-ref .viz-cross .viz-price
    .viz-line + .s-*, text .t-tick .t-lab .t-cap .t-coin .t-name .t-empty (+ .halo), marks .m-* (fills), .w-* (10%
    washes), .tag (axis tag). Data marks carry .m (from `k`): hover dims the rest to --viz-dim, stale dims all to
@@ -161,15 +166,15 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .c-slot { margin-top: 14px; }
 @media (max-width: 640px) { .c-body { padding: 16px 16px 14px; } .c-q { font-size: 16px; } }
 
-/* stat row above a chart (TAO price): the ONE gold number of the Bittensor view is .stat .v.big.gold, text outside the
-   plot, mono 500 by the brand; a stale panel's gold number turns muted (a stale number is never the highlighted one) */
+/* stat row above a chart (TAO price): the panel's ONE highlighted number is .stat .v.big, text outside the plot, mono
+   500 by the brand, in text colour (gold is the logo's, never a number's here); a stale panel's number turns muted (a
+   stale number is never the highlighted one) */
 .stats { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; margin-top: 16px; }
 .stat .k { display: block; font: 500 11px/1.2 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--swarm-text-muted); }
 .stat .v { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.2; color: var(--swarm-text); }
 .stat .v.big { font-size: 36px; letter-spacing: -.01em; }
-.stat .v.gold { color: var(--swarm-gold); }
 .stat .d { display: block; margin-top: 6px; font: 500 13px/1.2 var(--swarm-font-mono); color: var(--swarm-text); }
-.panel[data-state="stale"] .stat .v.gold { color: var(--swarm-text-muted); }
+.panel[data-state="stale"] .stat .v.big { color: var(--swarm-text-muted); }
 @media (max-width: 640px) { .stat .v.big { font-size: 30px; } .stats { gap: 10px 20px; } }
 
 /* segmented control (coin switch, TAO range): a radiogroup of buttons; the selected one is the cream chip */
@@ -212,6 +217,11 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
    render after mount */
 .c-plot { position: relative; margin-top: 14px; min-width: 0; border-radius: 6px; touch-action: pan-y; }
 .c-plot:focus { outline: none; }
+/* phones: the plot starts sooner (the answer, keys and controls sit a little closer together) */
+@container (max-width: 599px) {
+  .c-bar { margin-top: 12px; row-gap: 8px; }
+  .c-plot { margin-top: 12px; }
+}
 .c-plot:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
 .c-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .cv-2, .cv-3 { display: none; }
@@ -222,6 +232,9 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .c-svg .t-tick { font-size: 11px; fill: var(--viz-tick); }
 .c-svg .t-lab { font-size: 12px; fill: var(--viz-label); }
 .c-svg .t-cap { font-size: 11px; fill: var(--viz-tick); letter-spacing: .06em; }
+/* a key drawn inside the plot (a swatch and its word, e.g. the liquidation ladder's "Shorts" and "Longs"): the legend's
+   size and colour */
+.c-svg .t-key { font-size: 12px; fill: var(--viz-tick); }
 .c-svg .t-coin { font-size: 12px; fill: var(--viz-label); letter-spacing: .12em; }
 .c-svg .t-name { font-family: var(--swarm-font-body); font-weight: 400; font-size: 13px; fill: var(--viz-label); }
 .c-svg .t-empty { font-family: var(--swarm-font-body); font-weight: 400; font-size: 13px; fill: var(--viz-tick); }
@@ -278,11 +291,21 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 
 /* the table view: the full equivalent of every chart, works without JavaScript */
 details.tv { margin-top: 12px; }
-details.tv summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); border-radius: 10px; }
-details.tv summary::-webkit-details-marker { display: none; }
-details.tv summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
-details.tv[open] summary::before { transform: rotate(45deg); }
-details.tv summary:hover { color: var(--swarm-text); }
+details.tv summary, details.how summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); border-radius: 10px; }
+details.tv summary::-webkit-details-marker, details.how summary::-webkit-details-marker { display: none; }
+details.tv summary::before, details.how summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+details.tv[open] summary::before, details.how[open] summary::before { transform: rotate(45deg); }
+details.tv summary:hover, details.how summary:hover { color: var(--swarm-text); }
+/* the row under a plot: "How to read this" and "Show as table" side by side; the one opened takes the full width */
+.c-more { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 24px; margin-top: 12px; }
+.c-more > details { min-width: 0; max-width: 100%; margin-top: 0; }
+.c-more > details[open] { flex: 1 1 100%; }
+/* "How to read this": definitions, method and scope as a short two-column list (one column in narrow panels) */
+.how dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 28px; margin: 4px 0 8px; }
+.how dt { font: 600 13px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
+.how dd { margin: 2px 0 0; font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-wrap: pretty; }
+.how dd .num, .how dd b { font-size: 12px; font-weight: 500; color: var(--swarm-text); }
+@container (max-width: 599px) { .how dl { grid-template-columns: minmax(0, 1fr); } }
 .tv-wrap { max-height: 420px; overflow: auto; margin-top: 4px; border: 1px solid var(--swarm-line); border-radius: 12px; }
 .tv-wrap:focus-visible { outline-offset: -2px; }
 .tv table { width: 100%; border-collapse: collapse; font-size: 12px; font-weight: 500; line-height: 1.3; }
@@ -324,11 +347,13 @@ details.tv summary:hover { color: var(--swarm-text); }
 .side-short { color: var(--swarm-text-muted); }
 .wp-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; padding: 24px; color: var(--swarm-text-muted); font: 400 15px/1.5 var(--swarm-font-body); text-align: center; }
 .more-btn { margin: 16px 20px 20px; }
-/* Largest open positions: an answer line above the table and the abbreviations explained under it */
+/* Largest open positions: an answer line above the table and "How to read this" (the abbreviations, the scope) under it */
 .pos-a { margin: 0; padding: 16px 20px 14px; }
-.pos-foot { margin: 0; padding: 0 20px 18px; }
-@media (max-width: 640px) { .pos-a { padding: 14px 16px 12px; } .pos-foot { padding: 0 16px 16px; } }
+.pos-more { padding: 0 20px 14px; }
+@media (max-width: 640px) { .pos-a { padding: 14px 16px 12px; } .pos-more { padding: 0 16px 12px; } }
 html[data-js] .more:not(.open) .r-more { display: none; }
+/* phones: the positions are cards, so five show before "Show all" */
+@media (max-width: 640px) { html[data-js] .more:not(.open) .r-ph { display: none; } }
 html:not([data-js]) .more-btn { display: none; }
 @media (max-width: 1279px) {
   .wp, .wp tbody, .wp td { display: block; }
@@ -382,12 +407,12 @@ html:not([data-js]) .more-btn { display: none; }
    exact at every width: phones, tablets and 1024 to about 1400px laptops) */
 .scr { container: scr / inline-size; }
 .scr-hint { display: none; padding: 10px 20px; font: 400 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-@container scr (max-width: 1047px) { .scr-hint { display: block; } }
+@container scr (max-width: 1009px) { .scr-hint { display: block; } }
 .scr-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
-/* the column footnote sits in the panel body, outside the scrolling table, with the panel's inset */
-.scr-foot { margin: 0; padding: 14px 20px 20px; }
+/* "How to read this" sits in the panel body, outside the scrolling table, with the panel's inset */
+.scr-more { padding: 6px 20px 14px; }
 .scr-wrap:focus-visible { outline-offset: -2px; }
-.scr-t { width: 100%; min-width: 1048px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 13px/1.3 var(--swarm-font-mono); font-variant-numeric: tabular-nums; }
+.scr-t { width: 100%; min-width: 1010px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 13px/1.3 var(--swarm-font-mono); font-variant-numeric: tabular-nums; }
 .scr-t th, .scr-t td { height: 44px; padding: 6px 10px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
 .scr-t thead th { height: 48px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 500 11px/1.25 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); white-space: normal; }
 .scr-t thead th button {
@@ -402,19 +427,22 @@ html:not([data-js]) .more-btn { display: none; }
 .scr-t .k-netuid, .scr-t .k-name, .scr-t .k-protection, .scr-t .k-flags { text-align: left; }
 .scr-t thead .k-netuid button, .scr-t thead .k-name button, .scr-t thead .k-protection button, .scr-t thead .k-flags button { justify-content: flex-start; text-align: left; }
 .scr-t .k-netuid { width: 56px; padding-left: 20px; }
-.scr-t thead .k-netuid button { padding-left: 20px; }
+/* the header's inset is its button's (the cell itself has none), so SN lines up with the numbers under it */
+.scr-t thead th.k-netuid { padding-left: 0; }
+.scr-t thead .k-netuid button { padding-left: 20px; padding-right: 4px; }
 .scr-t .k-name { width: 150px; }
 .scr-t .k-priceTao, .scr-t .k-priceUsd, .scr-t .k-emissionShare { width: 88px; }
 .scr-t .k-marketCapTao { width: 96px; }
 .scr-t .k-priceVsEma { width: 112px; }
 .scr-t .k-poolTao { width: 92px; }
 .scr-t .k-flags { width: 140px; white-space: normal; }
-.scr-t .k-protection { width: 154px; }
+.scr-t .k-protection { width: 116px; }
+.scr-prot { color: var(--swarm-text-muted); }
 /* Protection is the last column: the table's 20px right inset */
 .scr-t td.k-protection { padding-right: 20px; }
 .scr-t thead .k-protection button { padding-right: 20px; }
 /* a chip may run a few pixels into the cell's padding: no ellipsis after it */
-.scr-t td.k-flags, .scr-t td.k-protection { text-overflow: clip; }
+.scr-t td.k-flags { text-overflow: clip; }
 .scr-t td.k-flags { line-height: 1; }
 .scr-t td.k-flags .chip { margin: 2px 4px 2px 0; }
 .scr-t tbody th.k-name { font: 600 14px/1.3 var(--swarm-font-body); }
@@ -432,8 +460,8 @@ html:not([data-js]) .more-btn { display: none; }
   html[data-js] .scr-tools { padding: 12px 16px; }
   .scr-sort select { max-width: 170px; }
   .scr-hint { padding: 10px 16px; }
-  .scr-foot { padding: 12px 16px 16px; }
-  .scr-t { min-width: 1020px; }
+  .scr-more { padding: 4px 16px 12px; }
+  .scr-t { min-width: 982px; }
   .scr-t .k-netuid { width: 46px; padding-left: 12px; }
   .scr-t thead .k-netuid button { padding-left: 12px; }
   .scr-t .k-name { left: 46px; width: 132px; }
@@ -527,6 +555,9 @@ html:not([data-js]) .more-btn { display: none; }
   .intro { margin-top: 22px; }
   .intro h1 { font-size: 22px; }
   .intro p { font-size: 15px; }
+  /* phones: the intro is one line and the whale section's line is left out, so the first chart is on the first screen */
+  .intro-wide, .sec-line-wide { display: none; }
+  .intro-phone { display: inline; }
   .sec { margin-top: 48px; }
   .sec-t { font-size: 18px; }
   .sec-line { font-size: 14px; }
