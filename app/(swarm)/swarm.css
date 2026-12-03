@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
 .skip:focus { top: 12px; }
 .swarm [hidden] { display: none !important; }
 
-/* The Black Friday switch (lib/hub/sale.ts). html[data-bf] comes from the visitor's clock (the head script); without
+/* The Year End Sale switch (lib/hub/sale.ts; Black Friday until December 3, 2026). html[data-bf] comes from the visitor's clock (the head script); without
    JavaScript html[data-bf-ssr], the server's state when the page was rendered, decides. The other state is display:none,
    so it is out of the tab order and the accessibility tree. */
 html[data-bf="sale"] [data-bf-show="regular"],

@@ -27,6 +27,9 @@ His answers to the follow-up questions:
   https://whop.com/swarmai/earlybirdvip/) "until launch day, Dec 4". From Dec 4, 12:00 AM ET
   (2026-12-04T05:00:00Z): $99/mo, https://whop.com/swarmai/swarm-monthly/ ("Swarm Monthly", $99 every 30 days, hidden
   on Whop until he makes it visible). Members who join at $49.99 keep it while subscribed.
+- **Dec 3, 2026: extended.** "were gonna extend the black friday sale as more of a year end sale so december 31st itll
+  end": the Year End Sale, $49.99/mo "through Dec 31" on the same early bird link; $99/mo on Swarm Monthly from Fri
+  Jan 1, 2027, 12:00 AM ET (2027-01-01T05:00:00Z). Launch day stays Dec 4 but changes nothing on the hub.
 
 whaletrades.io gave the structure and density only (sidebar, price strip, a grid of panels that each name their
 source and update time, a sale button at the bottom). Its look, words, logo and code were not used.
@@ -36,7 +39,7 @@ source and update time, a sale button at the bottom). Its look, words, logo and 
 | URL | What |
 |---|---|
 | joinswarm.ai/ | the hub (ISR page `/swarm/hub`, host rewrite in `next.config.ts`) |
-| joinswarm.ai/join | the pitch page with the Black Friday copy (`public/swarm-site/index.html`; canonical and og:url say /join) |
+| joinswarm.ai/join | the pitch page with the Year End Sale copy (`public/swarm-site/index.html`; canonical and og:url say /join) |
 | joinswarm.ai/terms, /privacy, /refunds | unchanged |
 | joinswarm.ai/swarm, /swarm/hub, /index.html | 308 to / ; /swarm-site/index.html 308 to /join |
 | martinezaccess.com/swarm, /swarm/hub | 307 to joinswarm.ai (the site itself is unchanged) |
@@ -54,8 +57,9 @@ The page:
   marked), Largest subnets over 30 days (ten small multiples on one % scale, from the archive node), Emission share (top
   15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
   `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line).
-- **Black Friday CTA** at the bottom. Until 2026-12-04T05:00:00Z: "Black Friday", struck "$99/mo", gold "$49.99/mo",
-  "until launch day, Dec 4", Join Swarm to the early bird. From that instant: "$99/mo", Join Swarm to Swarm Monthly.
+- **Year End Sale CTA** at the bottom (Black Friday until Dec 3). Until 2027-01-01T05:00:00Z: "Year End Sale", struck
+  "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to the early bird. From that instant (the same one as the
+  pitch page's ENDED state): "$99/mo", Join Swarm to Swarm Monthly.
   The visitor's clock flips it exactly (a head script, also in an open tab); readers without JavaScript see the
   server's state; a page rendered after the instant carries only the regular offer. No countdown.
 - Every panel names its source and says how old its data is; stale data turns muted with a Refresh button; data past
@@ -193,14 +197,16 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   `s-maxage=60`; `curl -s -H "RSC: 1" https://www.joinswarm.ai/` answers `text/x-component`; the hourly leaderboard
   download (about 140 MB of memory) fits the function.
 
-## Before and at launch (Friday, Dec 4, 12:00 AM ET)
+## At launch (Fri Dec 4) and at the end of the Year End Sale (Fri Jan 1, 2027, 12:00 AM ET)
 
-The Whop steps are in `a-core-glow/NOTES.md` ("What Jesus must do", item 2) and `LAUNCH-CHECKLIST.md` item 1: admit
-all waitlist entries and check for failed cards, make Swarm Monthly visible, archive the $49.99 plan (not hide it, and
-not edit its price), check its direct link logged out, and add Swarm Monthly to affiliates.
+The Whop steps are in `a-core-glow/NOTES.md` ("What Jesus must do") and `LAUNCH-CHECKLIST.md` item 1. Dec 4: admit
+all waitlist entries and check for failed cards, turn the waitlist off on the $49.99 plan, check its link logged out;
+don't archive it, keep Swarm Monthly hidden. Jan 1: make Swarm Monthly visible, archive the $49.99 plan (not hide it,
+and never edit its price), check both links logged out, and add Swarm Monthly to affiliates.
 
-Pages rendered after the instant drop the sale row by themselves; nothing needs deploying. At about 12:01 AM ET, load
-the hub twice a minute apart so the cached copy regenerates for readers without JavaScript.
+The hub changes only on Jan 1. Pages rendered after that instant drop the sale row by themselves; nothing needs
+deploying. At about 12:01 AM ET on Jan 1, load the hub twice a minute apart so the cached copy regenerates for readers
+without JavaScript.
 
 ## Phase 2 (not in v1)
 
