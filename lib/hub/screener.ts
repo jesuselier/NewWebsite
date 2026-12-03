@@ -1,5 +1,6 @@
 // The subnet screener's columns and sort order. Used by the server (first render) and the browser (sorting), so both
-// order rows the same way; no locale-dependent comparisons. Pure: type-only imports, safe in the client bundle.
+// order rows the same way; no locale-dependent comparisons. Pure: safe in the client bundle.
+import { sharePct } from "./format.ts";
 import type { HistoryChange, Spark } from "./btHistory";
 import type { SubnetRow } from "./types";
 
@@ -10,38 +11,26 @@ import type { SubnetRow } from "./types";
  */
 export type ScreenerRow = Omit<SubnetRow, "emaTao" | "registeredAt"> & { ch7?: HistoryChange; ch30?: HistoryChange; spark?: Spark | null };
 
-export type SortKey =
-  | "netuid"
-  | "name"
-  | "priceTao"
-  | "priceUsd"
-  | "marketCapTao"
-  | "poolTao"
-  | "emissionShare"
-  | "priceVsEma"
-  | "protection"
-  | "flags"
-  | "ch7"
-  | "ch30";
+export type SortKey = "netuid" | "name" | "priceTao" | "marketCapTao" | "poolTao" | "emissionShare" | "ch7" | "ch30";
 export type SortDir = "asc" | "desc";
 export type Sort = { key: SortKey; dir: SortDir };
 
 /** Column order: market cap (the default sort) right after the name and 30D after it, so both are on screen on phones
- * without scrolling; 7D and the 30-day line (SPARK_AFTER) next to 30D; Flags before Protection. */
+ * without scrolling; 7D and the 30-day line (SPARK_AFTER, "Trend") next to 30D. One-line headers, τ for TAO. The flags
+ * (deregistration line, thin pool, protection) are chips after the name. */
 export const COLUMNS: { key: SortKey; label: string; first: SortDir; numeric: boolean }[] = [
   { key: "netuid", label: "SN", first: "asc", numeric: true },
   { key: "name", label: "Name", first: "asc", numeric: false },
-  { key: "marketCapTao", label: "Market cap TAO", first: "desc", numeric: true },
+  { key: "marketCapTao", label: "Mcap τ", first: "desc", numeric: true },
   { key: "ch30", label: "30D", first: "desc", numeric: true },
   { key: "ch7", label: "7D", first: "desc", numeric: true },
-  { key: "priceTao", label: "Price TAO", first: "desc", numeric: true },
-  { key: "priceUsd", label: "Price USD", first: "desc", numeric: true },
-  { key: "poolTao", label: "Pool TAO", first: "desc", numeric: true },
+  { key: "priceTao", label: "Price τ", first: "desc", numeric: true },
+  { key: "poolTao", label: "Pool τ", first: "desc", numeric: true },
   { key: "emissionShare", label: "Emission", first: "desc", numeric: true },
-  { key: "priceVsEma", label: "vs EMA", first: "desc", numeric: true },
-  { key: "flags", label: "Flags", first: "desc", numeric: false },
-  { key: "protection", label: "Protection", first: "desc", numeric: false },
 ];
+
+/** The 30-day line's header (not sortable). */
+export const SPARK_LABEL = "Trend";
 
 /** The history's columns: hidden together when the archive history is unavailable or too old (BUILD-SPEC 7.9). */
 export const HISTORY_KEYS: SortKey[] = ["ch30", "ch7"];
@@ -55,31 +44,10 @@ export const DEREG_LINE = 10;
 /** Rows shown before "Show all". */
 export const SCREENER_FIRST = 30;
 
-/**
- * Risk flags as one number, so "Flags" sorts the riskiest first: on the deregistration line (number 1 highest), then a
- * thin pool, emission switched off, not started.
- */
-export function riskScore(r: ScreenerRow): number {
-  let s = 0;
-  if (r.deregRank !== null && r.deregRank <= DEREG_LINE) s += 100 - r.deregRank;
-  if (r.thinPool) s += 10;
-  if (!r.emissionOn) s += 5;
-  if (!r.started) s += 1;
-  return s;
-}
-
-function value(r: ScreenerRow, key: SortKey, taoUsd: number | null): number | string | null {
+function value(r: ScreenerRow, key: SortKey): number | string | null {
   switch (key) {
-    case "netuid":
-      return r.netuid;
     case "name":
       return r.name.toLowerCase();
-    case "priceUsd":
-      return taoUsd && r.priceTao !== null ? r.priceTao * taoUsd : null;
-    case "protection":
-      return r.protectedDaysLeft ?? -1;
-    case "flags":
-      return riskScore(r);
     case "ch7":
     case "ch30":
       // "new" and n/a sort last, like every missing value
@@ -89,14 +57,29 @@ function value(r: ScreenerRow, key: SortKey, taoUsd: number | null): number | st
   }
 }
 
+/** A price in TAO at one precision down the column: 4 decimals from 0.001 up, else 2 significant figures. */
+export function priceTau(x: number | null | undefined): string {
+  if (x === null || x === undefined || !Number.isFinite(x)) return "n/a";
+  if (x >= 0.001 || x === 0) return x.toFixed(4);
+  return Number(x.toPrecision(2)).toString();
+}
+
+/** The emission cell: "off" (switched off), "not started", "0%" (exactly none), else the share ("<0.01%" when tiny). */
+export function emissionCell(r: Pick<ScreenerRow, "emissionOn" | "started" | "emissionShare">): string {
+  if (!r.emissionOn) return "off";
+  if (!r.started) return "not started";
+  if (r.emissionShare === 0) return "0%";
+  return sharePct(r.emissionShare);
+}
+
 /**
  * Sorted copy: missing values (n/a) always last, ties by netuid (low first), so the order is the same on the server and
  * in every browser.
  */
-export function sortRows<T extends ScreenerRow>(rows: T[], key: SortKey, dir: SortDir, taoUsd: number | null): T[] {
+export function sortRows<T extends ScreenerRow>(rows: T[], key: SortKey, dir: SortDir): T[] {
   const sign = dir === "asc" ? 1 : -1;
   return rows
-    .map((r) => ({ r, v: value(r, key, taoUsd) }))
+    .map((r) => ({ r, v: value(r, key) }))
     .sort((a, b) => {
       const an = a.v === null || (typeof a.v === "number" && !Number.isFinite(a.v));
       const bn = b.v === null || (typeof b.v === "number" && !Number.isFinite(b.v));

@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEREG_WATCH } from "../lib/hub/bittensor.ts";
-import { DEREG_LABEL_SHARE, deregAnswer, deregAxis, deregRows, deregSlots, deregTable, deregTicks, freeSlots, layoutDereg, vsNext } from "../lib/hub/charts/dereg.ts";
+import { DEREG_LABEL_SHARE, deregAnswer, deregAxis, deregCaption, deregRows, deregTable, deregTicks, deregTiles, freeSlots, layoutDereg, vsNext } from "../lib/hub/charts/dereg.ts";
+import { num, signedPct } from "../lib/hub/format.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -46,16 +47,33 @@ test("dereg: EMA vs the next out (the Dec 2 values)", () => {
   assert.equal(vsNext(by(45), dr.next), "+22.4%");
 });
 
-test("dereg answer: one sentence, who is next, how many must register first, who is protected but below; the slots under the plot", () => {
+test("dereg tiles: Open slots 28, Next out SN40, #2 margin +4.5%; 132 of 160 used, SN86 and SN16 protected below (info)", () => {
   assert.equal(freeSlots(data.network), 28);
+  const t = deregTiles(data.network, dr.rows, dr.next);
+  assert.equal(`${num(t.used)} of ${num(t.limit)}`, "132 of 160");
+  assert.deepEqual(t.next, { netuid: 40, name: "Ralph" });
+  assert.equal(num(t.free), "28");
+  assert.equal(t.full, false);
+  assert.deepEqual(t.below, [86, 16]);
+  // the #2 (SN98) sits 4.5% above the next out: its EMA over SN40's, less 1, the same number as its row's right column
+  const second = dr.rows.find((r) => r.rank === 2);
+  assert.equal(second.netuid, 98);
+  assert.equal(signedPct(t.margin, 1), "+4.5%");
+  assert.equal(signedPct(t.margin, 1), vsNext(second, dr.next));
+  // every slot taken: none open, the next registration removes SN40
+  const full = deregTiles({ ...data.network, subnetsUsed: 160, pruneRequiredNow: true }, dr.rows.filter((r) => r.rank !== null), dr.next);
+  assert.deepEqual([full.used, full.free, full.full, full.below], [160, 0, true, []]);
+  // nobody second: the margin is n/a (null), never a dash
+  assert.equal(deregTiles(data.network, [dr.next], dr.next).margin, null);
+});
+
+test("dereg svg summary: one sentence, who is next, how many must register first, who is protected but below", () => {
   assert.equal(
     deregAnswer(data.network, dr.rows, dr.next),
     "Next out: SN40 Ralph, but not until 28 more subnets register; SN86 and SN16 sit lower but are still protected.",
   );
-  assert.equal(deregSlots(data.network), "132 of 160 slots are used, so none can go until 28 more register.");
   const full = { ...data.network, subnetsUsed: 160, pruneRequiredNow: true };
   assert.equal(deregAnswer(full, dr.rows.filter((r) => r.rank !== null), dr.next), "Next out: SN40 Ralph, removed when the next subnet registers.");
-  assert.equal(deregSlots(full), "All 160 slots are used: the next subnet to register removes the first in line.");
 });
 
 test("dereg: when our line does not match the chain's answer, no rows and no ranks", () => {
@@ -72,11 +90,10 @@ test("dereg layout: inline labels from 480 px, label rows with a halo below it, 
     assert.equal(m.hits.length, dr.rows.length);
     for (const h of m.hits) assert.ok(h.h >= 24);
     const inline = w >= 480;
-    // the axis is in the same unit as the right-hand column: % above or below the first in line, titled in words
+    // the axis is in the same unit as the right-hand column: % above or below the first in line, titled in 3 words
     const ticks = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick" && n.a === "middle");
     for (const t of ticks) assert.match(t.s, /^([+-]\d+|0)%$/, `${w}: tick ${t.s}`);
     assert.ok(ticks.some((t) => t.s === "0%"), `${w}: the first in line's own value is a tick`);
-    assert.ok(m.nodes.some((n) => n.t === "text" && n.c === "t-lab" && n.s === "% above or below SN40"), `${w}: the axis title`);
     // a half-width panel (520 px) and every phone still read as a scale: 3 ticks or more, labels 14 px apart or more
     assert.ok(ticks.length >= 3, `${w}: ${ticks.length} ticks`);
     for (let i = 1; i < ticks.length; i++) {
@@ -84,28 +101,30 @@ test("dereg layout: inline labels from 480 px, label rows with a halo below it, 
       assert.ok(gap >= 14 - 1e-9, `${w}: ticks ${ticks[i - 1].s} ${ticks[i].s} ${gap.toFixed(1)} px apart`);
     }
     for (const t of ticks) assert.ok(t.x - textWidth(t.s, 11) / 2 >= -1e-9 && t.x + textWidth(t.s, 11) / 2 <= w + 1e-9, `${w}: ${t.s} inside`);
-    const ref = m.nodes.find((n) => n.t === "text" && /^Next out/.test(n.s));
-    assert.equal(ref.s, "Next out if a slot is needed", "the same words on phones and desktops");
-    assert.ok(ref.x >= 0 && ref.x + textWidth(ref.s, 12) <= w);
-    // one plain header over the right-hand column, the same at every width; the days of protection sit with the name
-    const caps = m.nodes.filter((n) => n.t === "text" && n.c === "t-cap").map((n) => n.s);
-    assert.deepEqual(caps, ["VS SN40"]);
-    // the headers never overlap each other or the line's label below them
-    const heads = m.nodes.filter((n) => n.t === "text" && (n.c === "t-cap" || /^Next out/.test(n.s)));
-    const hb = heads.map((n) => {
-      const tw = n.c === "t-cap" ? Math.ceil(Array.from(n.s).length * 11 * 0.66) : textWidth(n.s, 12);
-      return { x: n.a === "end" ? n.x - tw : n.x, y: n.y - 10, w: tw, h: 11, priority: 0, s: n.s };
-    });
-    for (let a = 0; a < hb.length; a++) for (let b = a + 1; b < hb.length; b++) assert.ok(!overlaps(hb[a], hb[b]), `${w}: ${hb[a].s} / ${hb[b].s}`);
+    // the reference line is the first in line's own value (0%): no label on it, no header over the right column; one
+    // axis caption under the plot, the same at every width
+    const zero = ticks.find((t) => t.s === "0%");
+    const ref = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref");
+    assert.ok(Math.abs(ref.x1 - zero.x) < 0.6, `${w}: the line at the 0% tick`);
+    assert.ok(!m.nodes.some((n) => n.t === "text" && /^Next out|^VS /i.test(n.s)), `${w}: no line label, no column header`);
+    const caps = m.nodes.filter((n) => n.t === "text" && n.c === "t-cap");
+    assert.deepEqual(caps.map((n) => n.s), [deregCaption(dr.next)]);
+    assert.equal(deregCaption(dr.next), "EMA vs SN40");
+    assert.ok(caps[0].y > Math.max(...ticks.map((t) => t.y)), `${w}: the caption under the tick labels`);
     // every row's track ends before the right-hand columns (no day label on a line)
     const grid = m.nodes.filter((n) => n.t === "line" && n.c === "viz-grid");
     const right = m.nodes.filter((n) => n.t === "text" && n.c === "t-lab" && n.a === "end" && /^[+-]\d|^next$/.test(n.s));
     assert.equal(right.length, dr.rows.length, `${w}: one value per row in the right-hand column`);
     assert.ok(!m.nodes.some((n) => n.t === "text" && /^\d+\.\d days$/.test(n.s)), `${w}: no separate days column`);
     for (const g of grid) for (const t of right) assert.ok(g.x2 < t.x - textWidth(t.s, 12), `${w}: ${t.s} sits on a row's line`);
-    const prot = m.nodes.filter((n) => n.t === "text" && /^protected \d+\.\d days$/.test(n.s));
+    // every protected subnet says how long, after a small ring (the protected dots are rings)
+    const prot = m.nodes.filter((n) => n.t === "text" && /^\d+\.\dd$/.test(n.s));
     assert.equal(prot.length, 3, `${w}: every protected subnet says how long`);
-    assert.ok(prot.some((n) => n.s === "protected 11.8 days"));
+    assert.ok(prot.some((n) => n.s === "11.8d"));
+    for (const p of prot) assert.ok(m.nodes.some((n) => n.t === "circle" && n.r === 3 && n.k === p.k && n.cx < p.x), `${w}: ${p.s} after its ring`);
+    // no sentences in the svg: every text is at most 3 words (names, numbers and dates aside)
+    const words = (s) => s.split(/[\s,]+/).filter((x) => /[A-Za-z]/.test(x) && !/^[$+-]?[\d.,]+[KMBd%]?$/.test(x)).length;
+    for (const n of m.nodes.filter((x) => x.t === "text" && !/t-name/.test(x.c))) assert.ok(words(n.s) <= 3, `${w}: "${n.s}"`);
     const names = m.nodes.filter((n) => n.t === "text" && /t-name/.test(n.c));
     assert.equal(names.length, dr.rows.length);
     // the label strip ends 18 px before the plot starts
@@ -118,10 +137,10 @@ test("dereg layout: inline labels from 480 px, label rows with a halo below it, 
     if (inline) {
       // the fixture's names all fit in full from 480 px, now the days moved under the name
       assert.ok(!names.some((n) => /…$/.test(n.s)), `${w}: no name is cut`);
-      // a protected row's days line sits under its own name, left-aligned with it, clear of the row below
+      // a protected row's days line sits under its own name (after its ring, 12 px in), clear of the row below
       for (const p of prot) {
         const name = names.find((n) => n.k === p.k);
-        assert.equal(p.x, name.x, `${w}: ${p.s} under its name`);
+        assert.equal(p.x, name.x + 12, `${w}: ${p.s} under its name`);
         assert.ok(p.y - 9 >= name.y + 2, `${w}: ${p.s} below its name`);
         assert.ok(p.x + textWidth(p.s, 11) <= x0 - 18 + 1e-9, `${w}: ${p.s} inside the strip`);
         const below = names.find((n) => n.y > name.y);
@@ -139,8 +158,10 @@ test("dereg layout: inline labels from 480 px, label rows with a halo below it, 
   assert.deepEqual(ralph.tip.rows.slice(1).map((r) => r.a), ["#1", "1,089 TAO", "#1"]);
   const onSale = m.hits.find((h) => h.key === "sn86");
   assert.equal(onSale.tip.rows[3].a, "11.8 days");
-  // protected subnets are hollow rings, the rest filled dots
-  assert.equal(m.nodes.filter((n) => n.t === "circle" && n.c === "m-ring-cat1").length, 3);
+  // protected subnets are hollow rings, the rest filled dots (and a small ring before each one's days)
+  assert.equal(m.nodes.filter((n) => n.t === "circle" && n.c === "m-ring-cat1" && n.r === 4.5).length, 3);
+  assert.equal(m.nodes.filter((n) => n.t === "circle" && n.c === "m-ring-cat1" && n.r === 3).length, 3);
+  assert.equal(m.nodes.filter((n) => n.t === "circle" && n.c === "m-cat1 ring2").length, 10);
   assert.deepEqual(deregTicks(0.000694, 0.001757, 2).ticks, [0.001, 0.0015]);
   // the axis widens to whole steps, so its ends are ticks too
   const ax = deregAxis(0.000694 * 0.92, 0.001757 * 1.03, 300);
@@ -162,7 +183,8 @@ test("dereg table: the protected subnets the chart draws come first, so the tabl
   assert.equal(watched.length, 3);
   assert.equal(rows.length, dr.line.length + 3);
   assert.deepEqual(rows.slice(0, 3).map((r) => r[1]), watched.map((r) => `SN${r.netuid} ${r.name}`));
-  assert.ok(rows.slice(0, 3).every((r) => /^Protected, \d+\.\d days left$/.test(r[0])));
-  assert.ok(rows.some((r) => r[1] === "SN86 OnSale" && r[0] === "Protected, 11.8 days left"));
+  // their place is the days of protection left
+  assert.ok(rows.slice(0, 3).every((r) => /^\d+\.\dd$/.test(r[0])));
+  assert.ok(rows.some((r) => r[1] === "SN86 OnSale" && r[0] === "11.8d"));
   assert.deepEqual(rows[3].slice(0, 2), ["#1", "SN40 Ralph"]);
 });

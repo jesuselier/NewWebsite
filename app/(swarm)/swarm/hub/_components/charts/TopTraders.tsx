@@ -12,7 +12,8 @@ import { useChartWidth } from "./useChartWidth";
  * links share the figure's hover for a mouse and for keyboard focus only: pointing at or tabbing to an address shows
  * that row's tooltip (the figure is controlled through `active`). A tap on a link just opens the explorer, so it never
  * leaves a tooltip behind for the next tap on the chart. Before the first measure there is one link layer per server variant (the same
- * container queries show one), afterwards one at the exact width. The answer, table and footnote come from the server.
+ * container queries show one), afterwards one at the exact width. The tiles, How to read this and the table come from
+ * the server (ChartPanel).
  */
 export default function TopTraders({ rows, links, question, answer }: { rows: TopTraderRow[]; links: (string | null)[]; question: string; answer: string }) {
   const [active, setActive] = useState<number | null>(null);

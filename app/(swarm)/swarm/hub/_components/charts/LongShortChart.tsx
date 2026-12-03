@@ -6,8 +6,9 @@ import type { CoinSplit } from "@/lib/hub/types";
 import ChartFigure from "./ChartFigure";
 
 /**
- * Long vs short by coin (BUILD-SPEC 7.2): the figure only. The answer, legend, table view and footnote do not change
- * in the browser, so the server renders them through ChartPanel.
+ * Long vs short by coin (BUILD-SPEC 7.2): the figure only (its svg title is the panel title, its desc the summary).
+ * The tiles, How to read this and the table view do not change in the browser, so the server renders them through
+ * ChartPanel. No legend row: the plot's own SHORT and LONG captions name the two sides.
  */
 export default function LongShortChart({ rows, question, answer }: { rows: CoinSplit[]; question: string; answer: string }) {
   const layout = useCallback((w: number) => layoutLongShort({ rows }, w), [rows]);

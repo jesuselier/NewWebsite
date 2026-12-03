@@ -1,9 +1,10 @@
 import { Fragment } from "react";
-import type { Words } from "@/lib/hub/charts/liqLevels";
+import type { Tile, Words } from "@/lib/hub/charts/liqLevels";
+import StatTiles, { TileUnit } from "./StatTiles";
 
 /**
- * A sentence from a whale chart's pure layout (lib/hub/charts/*.ts `Words`): plain parts as text, number parts as
- * <b class="num"> (tabular mono, text colour, never a data colour). Text nodes only.
+ * A line from a whale chart's pure layout (lib/hub/charts/*.ts `Words`), for How to read this: plain parts as text,
+ * number parts as <b class="num"> (tabular mono, text colour, never a data colour). Text nodes only.
  */
 export default function WhaleWords({ words }: { words: Words }) {
   return (
@@ -18,5 +19,31 @@ export default function WhaleWords({ words }: { words: Words }) {
         ),
       )}
     </>
+  );
+}
+
+/**
+ * A whale panel's stat tiles from its pure builder (liqTiles, longShortTiles, topTradersTiles, positionsTiles): plain
+ * values through the shared StatTiles, a qualifier as TileUnit, a side's dot (`key`) and a value colour (`tone`). No
+ * hooks: usable from the server section and from the client liquidation chart. Text nodes only.
+ */
+export function WhaleTiles({ tiles }: { tiles: Tile[] }) {
+  return (
+    <StatTiles
+      items={tiles.map((t) => ({
+        label: t.label,
+        value:
+          t.value === null ? null : t.unit ? (
+            <>
+              {t.value} <TileUnit>{t.unit}</TileUnit>
+            </>
+          ) : (
+            t.value
+          ),
+        delta: t.delta,
+        dot: t.key,
+        tone: t.tone,
+      }))}
+    />
   );
 }

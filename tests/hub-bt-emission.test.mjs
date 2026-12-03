@@ -1,7 +1,8 @@
 // Emission share (BUILD-SPEC 7.7): lib/hub/charts/emission.ts on the chain snapshot of Dec 2, 2026 (block 9,636,512).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMISSION_TOP, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, layoutEmission } from "../lib/hub/charts/emission.ts";
+import { EMISSION_TOP, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles, layoutEmission } from "../lib/hub/charts/emission.ts";
+import { num, sharePct } from "../lib/hub/format.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -33,12 +34,28 @@ test("emission: the Dec 2 values (SN51 lium.io 14.24%, 512.5 TAO a day; SN3 last
   assert.equal(input.rows.at(-1).netuid, 3);
   assert.equal((input.rows.at(-1).share * 100).toFixed(2), "2.17");
   assert.equal(input.perDayTao.toFixed(0), "3600");
-  // one sentence above the plot; TAO a day and the subnets that earn nothing are in "How to read this"
+  // the stat tiles: Top 15 share 65.15%, Top 15 daily 2,345 TAO, Earning zero 28 of 132; the top earner (SN51 14.24%)
+  // is the first bar
+  const t = emissionTiles(input);
+  assert.deepEqual([`SN${t.top.netuid}`, t.top.name, sharePct(t.top.share)], ["SN51", "lium.io", "14.24%"]);
+  assert.deepEqual([`Top ${t.count}`, sharePct(t.topShare)], ["Top 15", "65.15%"]);
+  assert.equal(num(Math.round(t.topTao)), "2,345");
+  assert.ok(Math.abs(t.topTao - input.rows.reduce((s, r) => s + r.taoPerDay, 0)) < 1e-6, "the 15 bars' own TAO a day");
+  assert.equal(`${num(t.zero)} of ${num(t.total)}`, "28 of 132");
+  // the page sends the compacted input: the same tiles
+  const tc = emissionTiles(compactEmission(input));
+  assert.deepEqual([sharePct(tc.top.share), sharePct(tc.topShare), tc.zero, tc.total], ["14.24%", "65.15%", 28, 132]);
+  // no earner at all: n/a on the first two tiles
+  const none = emissionTiles(emissionInput({ ...data, subnets: data.subnets.map((r) => ({ ...r, emissionShare: 0 })) }, null));
+  assert.deepEqual([none.top, none.count, none.zero, none.total], [null, 0, 132, 132]);
+  // the svg's <desc> (never shown) from the same numbers; the chain's totals are in "How to read this", as data lines
   assert.equal(emissionAnswer(input), "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%.");
   const how = Object.fromEntries(emissionHow(input, data.network.paidToSubnetsPerBlockTao).map((h) => [h.dt, h.dd]));
-  assert.deepEqual(Object.keys(how), ["Emission", "Share", "Earning", "Pool TAO"]);
-  assert.match(how.Emission, /TAO a block, about 3,600 TAO a day\. SN51 lium\.io's share is 512\.5 TAO a day\.$/);
-  assert.equal(how.Earning, "104 of 132 subnets earned in that block; 28 earned nothing.");
+  assert.deepEqual(how, { "Per block": "0.50 TAO", "Per day": "3,600 TAO", Earning: "104 of 132 subnets" });
+  for (const dd of Object.values(how)) {
+    assert.ok(dd.split(/\s+/).length <= 6 && !/[.!?]$/.test(dd), dd);
+    assert.ok(!/[–—]/.test(dd));
+  }
   const slim = compactEmission(input);
   assert.equal(slim.rows[0].taoPerDay, 512.5);
   assert.ok(JSON.stringify(slim).length < 3000);
@@ -89,9 +106,23 @@ test("emission layout: inline labels from 440 px, own line below it; bars, tips 
   assert.equal(layoutEmission(emissionInput(data, null), 520).hits[0].tip.rows.length, 3, "no TAO price: no USD row");
 });
 
+test("emission svg: labels are subnet numbers, names and shares (no captions, no sentences)", () => {
+  for (const w of [760, 520, 324]) {
+    const m = layoutEmission(input, w);
+    for (const n of m.nodes.filter((x) => x.t === "text")) {
+      if (n.c === "t-tick") assert.match(n.s, /^SN\d+$/);
+      else if (n.c === "t-lab") assert.match(n.s, /^(?:<?\d+\.\d+%)$/);
+      else assert.equal(n.c, "t-name", n.s);
+    }
+    // the only non-name words: "Other, 117 subnets"
+    assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Other, 117 subnets"));
+  }
+});
+
 test("emission table: all 132 subnets by share", () => {
   const rows = emissionTable(data);
   assert.equal(rows.length, 132);
-  assert.deepEqual(rows[0].slice(0, 4), ["SN51", "lium.io", "14.24%", "512.48"]);
+  // SN, name, share, TAO a day (one decimal)
+  assert.deepEqual(rows[0], ["SN51", "lium.io", "14.24%", "512.5"]);
   assert.equal(rows.filter((r) => r[2] === "0.00%").length, 28);
 });

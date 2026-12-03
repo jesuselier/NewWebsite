@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
+import { WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { freshnessState } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
 import { getBittensor, getBtHistory, getMarks, getPaths, getTaoCandles, getWhales } from "@/lib/hub/sources";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import BittensorSection from "./_components/BittensorSection";
-import Footer, { DISCLAIMER } from "./_components/Footer";
+import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
-import Sidebar from "./_components/Sidebar";
+import Sidebar, { SECTIONS } from "./_components/Sidebar";
 import { WhaleSection } from "./_components/Whales";
 import "./hub.css";
 import "./viz-tokens.css";
 import "./charts-whales.css";
 import "./charts-bittensor.css";
+import "./stat-tiles.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
 // ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
@@ -99,6 +101,11 @@ export default async function HubPage() {
   // fresh Bittensor panel.
   const taoCoin = marks.ok && freshnessState("marks", marks.asOf, renderedAt) === "fresh" ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const taoMark = taoCoin ? taoCoin.markPx : null;
+  // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
+  const method = [
+    { title: SECTIONS[0].label, items: WHALE_DEFINITIONS },
+    { title: SECTIONS[1].label, items: bittensorDefinitions() },
+  ];
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
@@ -109,18 +116,14 @@ export default async function HubPage() {
       <div className="hub" id="top">
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
+          {/* the title only: the disclaimer is in the footer and the sidebar */}
           <div className="intro">
             <h1>Swarm data hub</h1>
-            {/* one line on phones, so the first chart starts on the first screen; the full disclaimer is in the footer */}
-            <p>
-              <span className="intro-wide">Free charts from public data on Hyperliquid and Bittensor. {DISCLAIMER}</span>
-              <span className="intro-phone">Free public charts. Not financial advice.</span>
-            </p>
           </div>
           <WhaleSection whales={whales} paths={paths} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
           <SaleCta renderedAt={renderedAt} />
-          <Footer links={links} />
+          <Footer links={links} method={method} />
         </main>
       </div>
       <HubClient renderedAt={renderedAt} />

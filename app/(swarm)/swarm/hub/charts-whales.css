@@ -1,4 +1,4 @@
-/* 01 Whale tracker section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the whales section builder (stage 2).
+/* Whale tracker section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the whales section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css. */
 
 /* ---------- Liquidation levels: two figures on one price axis (lib/hub/charts/liqLevels.ts) ----------
@@ -22,11 +22,9 @@
 }
 /* with JavaScript (html[data-js], set before the first paint) the server variants shown until the exact-width render
    take that render's height too, fitted inside it: the row never changes height at hydration, so the line under the
-   chart, which sits in the first screen, never moves (CLS). Without JavaScript they keep their natural scaled height. */
+   chart never moves (CLS). Without JavaScript they keep their natural scaled height. */
 html[data-js] .liq-row .c-svg { height: 420px; }
 @container (max-width: 599px) { html[data-js] .liq-row .c-svg { height: 380px; } }
-/* the one line under the plot on what the window leaves out */
-.liq-off { margin-top: 10px; }
 /* hovering a band dims the price path, as hovering any mark dims the rest */
 .liq-row.bar-on .liq-pf .viz-price, .liq-row.bar-on .liq-pf .m-price { opacity: var(--viz-dim); transition: opacity .12s ease; }
 
@@ -43,7 +41,18 @@ html[data-js] .liq-row .c-svg { height: 420px; }
   text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive);
 }
 .tt-a:hover { text-decoration-color: currentColor; }
-/* a 28 px tall tap target around the 16 px line, clear of the bar row below it (which starts 8 px under the link) */
-a.tt-a::after { content: ""; position: absolute; inset: -6px -4px; }
+/* a 32 px tall tap target around the 16 px line (each row is 32 px) */
+a.tt-a::after { content: ""; position: absolute; inset: -8px -4px; }
 .tt-a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 span.tt-a { text-decoration: none; }
+
+
+/* ---------- empty states: no tracked account holds the coins (or none is ranked); a few muted words at the chart's
+   height, in place of the figure (the tiles, which need the data, are not drawn) ---------- */
+.liq-empty, .ls-empty, .tt-empty {
+  display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center;
+  font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
+}
+.liq-empty { min-height: 420px; }
+.ls-empty, .tt-empty { min-height: 360px; }
+.liq-empty p, .ls-empty p, .tt-empty p { margin: 0; }

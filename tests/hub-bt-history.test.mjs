@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { BLOCKS_30D, BLOCKS_7D, buildHistory, changesByNetuid, historyBlocks, historyFrame, sparkPaths, screenerRow, topSeries } from "../lib/hub/btHistory.ts";
 import { builderFromMetadata, hexToBytes } from "../lib/hub/chain.ts";
-import { changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
+import { changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, multiplesTiles, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 import { signedPct } from "../lib/hub/format.ts";
 
@@ -126,7 +126,7 @@ test("one panel: shared days as hits (synced crosshair), clipped up and down lin
     }
   }
   const m = layoutMultiple({ series: series[3], t: frame.t, scale: sc, first: true }, 182);
-  assert.equal(m.hits.at(-1).tip.value, "▲ +17.8% vs Nov 2");
+  assert.equal(m.hits.at(-1).tip.value, "+17.8% vs Nov 2");
   assert.equal(m.hits.at(-1).tip.name, "Dec 2, 20:10 UTC");
   assert.equal(m.hits.at(-1).tip.rows[0].a, "0.03787 TAO");
   assert.equal(m.hits.at(-1).dots[0].c, "dot-up");
@@ -137,11 +137,45 @@ test("one panel: shared days as hits (synced crosshair), clipped up and down lin
   assert.equal(g.hits[5].tip.value, "No reading");
   assert.equal(changeText("new"), "new");
   assert.equal(changeText(null), "n/a");
-  assert.equal(changeText(-0.0059), "▼ -0.6%");
+  // sign and colour only, no triangle
+  assert.equal(changeText(-0.0059), "-0.6%");
+  assert.equal(changeText(0.178), "+17.8%");
 });
 
-test("answer and table", () => {
+test("stat tiles: Beat TAO 2 of 10, Average 30D -7.1%, Best SN8 +17.8%; Worst SN3 -22.4% in the table", () => {
+  const { series } = topSeries(hist, snap);
+  const t = multiplesTiles(series);
+  assert.equal(`${t.up} of ${t.known}`, "2 of 10");
+  assert.equal(t.total, 10);
+  // the average of the 10 30-day changes, computed here from the series
+  assert.equal(signedPct(t.avg, 1), "-7.1%");
+  assert.ok(Math.abs(t.avg - series.reduce((s, x) => s + x.ch30, 0) / series.length) < 1e-12);
+  assert.deepEqual([t.best.netuid, t.best.name, signedPct(t.best.ch30, 1)], [8, "Vanta", "+17.8%"]);
+  assert.deepEqual([t.worst.netuid, t.worst.name, signedPct(t.worst.ch30, 1)], [3, "Teutonic", "-22.4%"]);
+  // a subnet without a 30-day reading counts in neither side: "1 of 9"
+  const partial = series.map((s) => (s.netuid === 8 ? { ...s, ch30: "new" } : s));
+  const p = multiplesTiles(partial);
+  assert.equal(`${p.up} of ${p.known}`, "1 of 9");
+  assert.equal(p.best.netuid, 9);
+  // none with a reading: n/a on the tiles
+  const none = multiplesTiles(series.map((s) => ({ ...s, ch30: null })));
+  assert.deepEqual([none.known, none.avg, none.best, none.worst], [0, null, null, null]);
+});
+
+test("small multiples: every svg text is a tick or a date (no captions, no sentences)", () => {
   const { frame, series } = topSeries(hist, snap);
+  const scale = sharedScale(series, frame.t);
+  for (const w of [182, 334, 140]) {
+    for (const first of [true, false]) {
+      const m = layoutMultiple({ series: series[0], t: frame.t, scale, first, bottom: true }, w);
+      for (const n of m.nodes.filter((x) => x.t === "text")) assert.match(n.s, /^(?:[+-]?\d+%|[A-Z][a-z]{2} \d+)$/, `${w}: "${n.s}"`);
+    }
+  }
+});
+
+test("svg summary and table", () => {
+  const { frame, series } = topSeries(hist, snap);
+  // the grid's accessible name (never shown): one sentence from the tiles' numbers
   assert.equal(multiplesAnswer(series), "2 of the 10 largest subnets rose against TAO over 30 days; best SN8 Vanta +17.8%, worst SN3 Teutonic -22.4%.");
   const rows = multiplesTable(series, frame.t, frame.blocks, frame.live);
   assert.equal(rows.length, 33);

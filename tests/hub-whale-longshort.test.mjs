@@ -1,5 +1,5 @@
-// Long vs short by coin (BUILD-SPEC 7.2) on the real Dec 2, 2026 reads: the top 10, one symmetric scale, the net
-// words, the answer line, the footnote and the table; the layout at every width the page renders.
+// Long vs short by coin (BUILD-SPEC 7.2) on the real Dec 2, 2026 reads: the top 10, one symmetric scale, the signed
+// net, the stat tiles, How to read this and the table; the layout at every width the page renders.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,6 +10,8 @@ import {
   longShortAnswer,
   longShortHow,
   longShortTable,
+  longShortTiles,
+  netSigned,
   netWords,
   symmetricMax,
   topCoins,
@@ -59,14 +61,18 @@ test("one symmetric scale: the largest long or short sets a round top for both s
     const [short, long] = [btc.find((n) => n.c === "m-short"), btc.find((n) => n.c === "m-long")];
     const ratio = barLen(short.d) / barLen(long.d);
     assert.ok(Math.abs(ratio - 335.637882 / 91.599234) < 0.03, `${w}: short/long bar ratio ${ratio}`);
-    // the same scale on every row: PUMP's short is in proportion to BTC's
+    // the same scale on every row: PUMP's short is in proportion to BTC's (a bar is never under 2 px)
     const pump = m.nodes.find((n) => n.k === "c9" && n.c === "m-short");
-    assert.ok(Math.abs(barLen(pump.d) / barLen(short.d) - 8.03 / 335.64) < 0.01);
+    const want = Math.max(2, (8.03 / 335.64) * barLen(short.d));
+    assert.ok(Math.abs(barLen(pump.d) - want) < 1.2, `${w}: PUMP ${barLen(pump.d)} vs ${want}`);
   }
 });
 
-test("net words: the side with more notional and the gap, in text; never a colour", () => {
+test("net: signed in the figure and the table (coloured by sign, the sign says it without colour), in words in the tooltip", () => {
   const btc = INPUT.rows[0];
+  assert.deepEqual(netSigned(btc), { s: "-$244M", c: "t-neg" });
+  assert.deepEqual(netSigned(split("X", 2e6, 5e5)), { s: "+$1.50M", c: "t-pos" });
+  assert.deepEqual(netSigned(split("X", 7, 7)), { s: "$0", c: "t-tick" });
   assert.equal(netWords(btc), "Net short $244M");
   assert.equal(netWords(INPUT.rows.find((r) => r.coin === "NEAR")), "Net short $558K");
   assert.equal(netWords(split("X", 2e6, 5e5)), "Net long $1.50M");
@@ -77,8 +83,27 @@ test("net words: the side with more notional and the gap, in text; never a colou
   );
 });
 
-test("answer line and How to read this (BUILD-SPEC 7.2 expected values)", () => {
-  // one sentence above the plot
+test("stat tiles, svg summary and How to read this (BUILD-SPEC 7.2 expected values)", () => {
+  // over the plot: the long and short shares of the 10 coins' notional (two decimals adding up to 100), each with its
+  // side's dot, then the 10 coins' total notional with the skew (long share minus short share) as a chip
+  const tiles = longShortTiles(INPUT);
+  assert.deepEqual(tiles, [
+    { label: "Longs", key: "long", value: "31.64%" },
+    { label: "Shorts", key: "short", value: "68.36%" },
+    { label: "Total notional", value: "$1.30B", delta: { text: "-36.72% skew", dir: "short" } },
+  ]);
+  // the shares and the total are the 10 rows' own sums, computed here independently
+  const L = INPUT.rows.reduce((s, r) => s + r.longUsd, 0);
+  const S = INPUT.rows.reduce((s, r) => s + r.shortUsd, 0);
+  assert.equal(tiles[0].value, `${((L / (L + S)) * 100).toFixed(2)}%`);
+  assert.equal(Number(tiles[0].value.slice(0, -1)) + Number(tiles[1].value.slice(0, -1)), 100);
+  assert.equal(((L + S) / 1e9).toFixed(2), "1.30");
+  assert.equal(`${(((L - S) / (L + S)) * 100).toFixed(2)}% skew`, tiles[2].delta.text);
+  // 10 of the 10 coins are net short; the biggest gap is BTC's (How to read this and the summary)
+  assert.equal(INPUT.rows.filter((r) => r.shortUsd > r.longUsd).length, 10);
+  const btc = INPUT.rows[0];
+  assert.deepEqual([(btc.longUsd / 1e6).toFixed(1), (btc.shortUsd / 1e6).toFixed(1), ((btc.longUsd - btc.shortUsd) / 1e6).toFixed(0)], ["91.6", "335.6", "-244"]);
+  // the svg summary (desc, never shown): the same numbers in a sentence
   assert.equal(longShortAnswer(INPUT), "Net short in all 10 of their largest coins; the biggest gap is BTC, $91.6M long vs $336M short.");
   const totals = {
     coins: DATA.byCoin.length,
@@ -88,37 +113,54 @@ test("answer line and How to read this (BUILD-SPEC 7.2 expected values)", () => 
     accounts: DATA.accountsQueried,
     positions: DATA.positionsTotal,
   };
-  // under the plot: the totals over every coin, what is drawn, the hedge caveat and the scope
+  // How to read this (the info icon): data lines, the totals over every coin, the accounts, the biggest gap
   assert.deepEqual(
     longShortHow(INPUT, totals).map((h) => [h.dt, wordsText(h.dd)]),
     [
-      ["All coins", "All 175 coins with whale positions: long $451M, short $968M. 72 of the 150 accounts hold positions (947 in all)."],
-      ["Drawn", "The 10 coins with the most whale notional (position size times price), short to the left, long to the right."],
-      ["Hedges", "Large accounts include market makers, so some positions are hedges."],
-      ["Scope", "Crypto perps on Hyperliquid's main market only: stock, index and commodity perps on builder-deployed markets (such as xyz:SP500) are not read."],
+      ["All coins", "175 · long $451M · short $968M"],
+      ["Accounts", "72 of 150 · 947 positions"],
+      ["Biggest gap", "BTC · -$244M"],
     ],
   );
+  for (const h of longShortHow(INPUT, totals)) assert.ok(wordsText(h.dd).split(/\s+/).length <= 7 && !/[.!?]$/.test(wordsText(h.dd)), `${h.dt}: a data line`);
   const M = 1e6;
-  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 5 * M), split("C", 3 * M, M)] }), "Net long in 2 of their 3 largest coins; the biggest gap is A, $5.00M long vs $1.00M short.");
-  assert.equal(longShortAnswer({ rows: [split("A", 5 * M, M), split("B", M, 6 * M)] }), "Net long in 1 and net short in 1 of their 2 largest coins; the biggest gap is B, $1.00M long vs $6.00M short.");
+  const mixed = { rows: [split("A", 5 * M, M), split("B", M, 5 * M), split("C", 3 * M, M)] };
+  assert.deepEqual(longShortTiles(mixed), [
+    // $9M long of $16M
+    { label: "Longs", key: "long", value: "56.25%" },
+    { label: "Shorts", key: "short", value: "43.75%" },
+    { label: "Total notional", value: "$16.0M", delta: { text: "+12.50% skew", dir: "long" } },
+  ]);
+  assert.equal(longShortAnswer(mixed), "Net long in 2 of their 3 largest coins; the biggest gap is A, $5.00M long vs $1.00M short.");
+  const tie = { rows: [split("A", 5 * M, M), split("B", M, 6 * M)] };
+  assert.deepEqual(longShortTiles(tie).map((t) => t.value), ["46.15%", "53.85%", "$13.0M"]);
+  assert.equal(longShortAnswer(tie), "Net long in 1 and net short in 1 of their 2 largest coins; the biggest gap is B, $1.00M long vs $6.00M short.");
+  // even: 50.00 | 50.00 and a flat (muted) skew chip; no rows: no tiles (the panel's empty state)
+  assert.deepEqual(longShortTiles({ rows: [split("E", 2 * M, 2 * M)] }).map((t) => [t.value, t.delta?.dir]), [["50.00%", undefined], ["50.00%", undefined], ["$4.00M", "flat"]]);
+  assert.deepEqual(longShortTiles({ rows: [] }), []);
   assert.equal(longShortAnswer({ rows: [] }), "None of the tracked accounts holds a position right now.");
+  for (const t of [...tiles, ...longShortTiles(mixed)]) assert.ok(t.label.split(" ").length <= 4 && !/:/.test(t.label), t.label);
 });
 
-test("table: coin, long, short, net, long share, accounts", () => {
+test("table: coin, long, short, signed net, long share, accounts", () => {
   const rows = longShortTable(INPUT);
   assert.equal(rows.length, 10);
-  assert.deepEqual(rows[0], ["BTC", "$91.6M", "$336M", "Net short $244M", "21%", "38"]);
-  assert.deepEqual(longShortTable({ rows: [split("Z", 0, 3e6)] })[0].slice(1, 5), ["$0", "$3.00M", "Net short $3.00M", "0%"]);
+  assert.deepEqual(rows[0], ["BTC", "$91.6M", "$336M", "-$244M", "21%", "38"]);
+  assert.deepEqual(longShortTable({ rows: [split("Z", 0, 3e6)] })[0].slice(1, 5), ["$0", "$3.00M", "-$3.00M", "0%"]);
 });
 
-test("layout: rows stack under 720 px and sit on one line from 720; every row is a 24 px+ hit; labels never collide", () => {
+test("layout: one line per row at every width (compact under 600 px); every row is a 24 px+ hit; labels never collide", () => {
+  assert.equal(LONG_SHORT_STACK, 600);
   for (const w of [1038, 760, 520, 490, 358, 324]) {
     const m = layoutLongShort(INPUT, w);
     assert.ok(!/NaN|Infinity|null/.test(JSON.stringify(m.nodes)), `${w}: finite`);
     assert.equal(m.hits.length, 10);
     for (const h of m.hits) assert.ok(h.h >= 24 && h.w === m.w);
-    const stacked = w < LONG_SHORT_STACK;
-    assert.equal(texts(m, "t-cap").some((t) => t.s === "NET"), !stacked, `${w}: the NET caption only on one line`);
+    assert.equal(m.h, w < LONG_SHORT_STACK ? 328 : 348, `${w}: 30 px rows compact, 32 px from 600`);
+    // three one-word column heads, the same at every width
+    assert.deepEqual(texts(m, "t-cap").map((t) => t.s), ["Short", "Long", "Net"]);
+    // each row's net, signed and coloured by its sign
+    assert.deepEqual(m.nodes.filter((n) => n.t === "text" && (n.c === "t-neg" || n.c === "t-pos")).map((n) => n.s), INPUT.rows.map((r) => netSigned(r).s));
     const all = texts(m).filter((t) => t.c !== "t-cap");
     const box = (t) => {
       const per = t.c === "t-tick" ? 6.6 : t.c === "t-coin" ? 8.6 : 7.2;
@@ -130,6 +172,8 @@ test("layout: rows stack under 720 px and sit on one line from 720; every row is
       assert.ok(b.x >= -1 && b.x + b.w <= m.w + 1, `${w}: ${all[i].s} inside the figure`);
       for (let j = i + 1; j < all.length; j++) assert.ok(!overlaps(b, box(all[j])), `${w}: ${all[i].s} / ${all[j].s}`);
     }
+    // no sentences in the figure: every text 1 to 3 words (heads Short, Long, Net; coins; values; signed nets)
+    for (const t of texts(m)) assert.ok(t.s.trim().split(/\s+/).length <= 3, `${w}: "${t.s}"`);
     // hover by row: a pointer anywhere in BTC's row picks BTC
     assert.equal(pickHit(m, 3, m.hits[0].y + 2), 0);
     assert.equal(pickHit(m, m.w - 3, m.hits[9].y + m.hits[9].h - 2), 9);

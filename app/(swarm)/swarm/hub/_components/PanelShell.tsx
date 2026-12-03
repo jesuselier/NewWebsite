@@ -31,10 +31,6 @@ type Props = {
   id: string;
   title: string;
   source: SourceId;
-  /** Shown in the header: "Hyperliquid", "Bittensor chain". Empty when the body names the source itself. */
-  sourceLabel: string;
-  /** Optional middle part of the header line, e.g. "150 accounts". */
-  detail?: string;
   /** When the data was read (ms), or null when the server had none. */
   asOf: number | null;
   /** The page's render time (ms): the "now" for the server HTML and hydration. */
@@ -50,9 +46,15 @@ type Props = {
 };
 
 /**
- * A panel frame: title, source and age in the header bar, the server-rendered body, and its freshness state
- * (data-state), which the browser recomputes every 30 s. Stale data turns muted with a Refresh button; data past its
- * band, or none at all, is hidden at full height (no layout shift) behind an "Unavailable" line.
+ * A panel frame: the header bar (the title as a bold sentence-case h3, id `${id}-t`, which labels the panel and its
+ * figure; a small meta line only when the data is not fresh: its age and a Refresh button; the section carries the
+ * one "Updated" stamp and the footer the sources), the server-rendered body, and its freshness state (data-state),
+ * which the browser recomputes every 30 s. The right end of the header is the tools slot: the body's
+ * "How to read this" and "Show as table" disclosures (HowTo, TableView) put their icon summaries there by CSS
+ * (hub.css "panel tools", positioned against this section), while their content opens in the body under the chart;
+ * the header keeps that room free only when the body has them. Stale data turns muted with a Refresh button; data
+ * past its band, or none at all, is hidden at full height (no layout shift, the icons too) behind an "Unavailable"
+ * line.
  */
 export default function PanelShell(props: Props) {
   const now = useNow();
@@ -74,13 +76,13 @@ export default function PanelShell(props: Props) {
         <h3 className="p-title" id={titleId}>
           {props.title}
         </h3>
-        <p className="p-meta">
-          {props.sourceLabel ? <span>{props.sourceLabel} · </span> : null}
-          {/* the detail is a number from the data: not printed while the data is hidden as too old or missing */}
-          {props.detail && !message ? <span>{props.detail} · </span> : null}
-          <span className="p-age">{ageLabel(state, props.asOf, now, props.absolute)}</span>
-          {state !== "fresh" && props.refreshable !== false ? <RefreshButton /> : null}
-        </p>
+        {state !== "fresh" ? (
+          <p className="p-meta">
+            {/* unavailable: the body says so; the header keeps only the Refresh button */}
+            {state !== "unavailable" ? <span className="p-age">{ageLabel(state, props.asOf, now, props.absolute)}</span> : null}
+            {props.refreshable !== false ? <RefreshButton /> : null}
+          </p>
+        ) : null}
       </div>
       <div className="p-body" aria-hidden={message ? true : undefined}>
         {props.children}

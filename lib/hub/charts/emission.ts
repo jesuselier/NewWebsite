@@ -1,6 +1,6 @@
 // Emission share: top 15 subnets plus Other, ranked bars (BUILD-SPEC 7.7).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
-// strings, the answer sentence, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
+// strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
 import { compact, compactUsd, num, sharePct } from "../format.ts";
 import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
@@ -65,43 +65,56 @@ export function compactEmission(input: EmissionInput): EmissionInput {
   };
 }
 
-/** One sentence: "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%." */
-export function emissionAnswer(input: EmissionInput): string {
+/**
+ * The panel's stat tiles, plain values: the top earner (null when no subnet earned in the block; the svg summary names
+ * it), how many bars there are (`count`, 15), their combined share and TAO a day, and how many subnets earned nothing,
+ * of all. Dec 2: the top 15 65.15%, 28 of 132 earning nothing.
+ */
+export function emissionTiles(input: EmissionInput): {
+  top: { netuid: number; name: string; share: number } | null;
+  count: number;
+  topShare: number;
+  topTao: number;
+  zero: number;
+  total: number;
+} {
   const first = input.rows[0];
-  if (!first) return "No subnet earned emission in the latest block.";
-  const topShare = input.rows.reduce((s, r) => s + r.share, 0);
-  return `SN${first.netuid} ${first.name} earns the most, ${sharePct(first.share)} of all subnet emission; the top ${input.rows.length} take ${sharePct(topShare)}.`;
+  return {
+    top: first ? { netuid: first.netuid, name: first.name, share: first.share } : null,
+    count: input.rows.length,
+    topShare: input.rows.reduce((s, r) => s + r.share, 0),
+    topTao: input.rows.reduce((s, r) => s + r.taoPerDay, 0),
+    zero: input.zero,
+    total: input.earning + input.zero,
+  };
 }
 
-/**
- * "How to read this", under the plot: what emission is (per block and per day), the leader's TAO a day, what a share
- * counts, how many subnets earn nothing, and the table's Pool TAO.
- */
+/** The bars' unit, one caption over the plot (3 words). */
+export const EMISSION_UNIT = "Daily TAO share";
+
+/** The svg's hidden summary (its <desc>): "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%." */
+export function emissionAnswer(input: EmissionInput): string {
+  const { top, count, topShare } = emissionTiles(input);
+  if (!top) return "No subnet earned emission in the latest block.";
+  return `SN${top.netuid} ${top.name} earns the most, ${sharePct(top.share)} of all subnet emission; the top ${count} take ${sharePct(topShare)}.`;
+}
+
+/** "How to read this" (the info icon): data lines only. TAO paid to subnets a block and a day, and who earns. */
 export function emissionHow(input: EmissionInput, perBlockTao: number): { dt: string; dd: string }[] {
-  const first = input.rows[0];
   const total = input.earning + input.zero;
   return [
-    {
-      dt: "Emission",
-      dd:
-        `The new TAO the chain pays to subnets: ${num(perBlockTao, 2)} TAO a block, about ${num(input.perDayTao)} TAO a day.` +
-        (first ? ` SN${first.netuid} ${first.name}'s share is ${num(first.taoPerDay, 1)} TAO a day.` : ""),
-    },
-    {
-      dt: "Share",
-      dd: "TAO added to a subnet's pool plus TAO spent on chain buybacks for it, in the latest block the chain finalized. TAO a day is that share at the block's rate.",
-    },
-    { dt: "Earning", dd: `${num(input.earning)} of ${num(total)} subnets earned in that block; ${num(input.zero)} earned nothing.` },
-    { dt: "Pool TAO", dd: "The TAO held in a subnet's pool (in the table)." },
+    { dt: "Per block", dd: `${num(perBlockTao, 2)} TAO` },
+    { dt: "Per day", dd: `${num(input.perDayTao)} TAO` },
+    { dt: "Earning", dd: `${num(input.earning)} of ${num(total)} subnets` },
   ];
 }
 
-/** The table view: every subnet by share (SN, name, share, TAO a day, pool TAO). */
+/** The table view: every subnet by share (SN, name, share, TAO a day). */
 export function emissionTable(data: BittensorData): string[][] {
   const perDay = data.network.paidToSubnetsPerBlockTao * BLOCKS_PER_DAY;
   return [...data.subnets]
     .sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid)
-    .map((r) => [`SN${r.netuid}`, r.name, sharePct(shareOf(r.emissionShare)), num(shareOf(r.emissionShare) * perDay, 2), num(r.poolTao)]);
+    .map((r) => [`SN${r.netuid}`, r.name, sharePct(shareOf(r.emissionShare)), num(shareOf(r.emissionShare) * perDay, 1)]);
 }
 
 /** Below this plot width each label sits on its own line above its bar (indented 10 px, clear of the baseline). */

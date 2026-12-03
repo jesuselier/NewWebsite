@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { SubnetSeries } from "@/lib/hub/btHistory";
 import { layoutMultiple, relative, sharedScale, type MultiplesScale } from "@/lib/hub/charts/multiples";
-import { sig, utcDay } from "@/lib/hub/format";
+import { utcDay } from "@/lib/hub/format";
 import ChartFigure from "./ChartFigure";
 import { SubnetChange } from "./SubnetText";
 import { useChartWidth } from "./useChartWidth";
@@ -13,8 +13,9 @@ export type SubnetMultiplesProps = {
   t: number[];
   /** The ten largest subnets by market cap, prices on the frame (null: no reading). */
   series: SubnetSeries[];
-  question: string;
-  answer: string;
+  /** The panel's title and a one-sentence summary: the grid's accessible name (never shown). */
+  title: string;
+  summary: string;
 };
 
 /**
@@ -30,7 +31,7 @@ const CELL_COLS = [5, 2, 2] as const;
  * or stepping through one panel moves every panel to that reading, and every header shows that day's change and
  * price), gridline labels in the first column only. Each panel is its own tab stop (arrows step the days).
  */
-export default function SubnetMultiples({ t, series, question, answer }: SubnetMultiplesProps) {
+export default function SubnetMultiples({ t, series, title, summary }: SubnetMultiplesProps) {
   const scale = useMemo(() => sharedScale(series, t), [series, t]);
   const [grid, gridW] = useChartWidth<HTMLDivElement>();
   const [cols, setCols] = useState<number | null>(null);
@@ -45,7 +46,7 @@ export default function SubnetMultiples({ t, series, question, answer }: SubnetM
   // the tooltip card only where there is room for it beside the plot; phones read the headers
   const tips = gridW === null || gridW >= 560;
   return (
-    <div ref={grid} className="sm" role="group" aria-label={`${question} ${answer}`}>
+    <div ref={grid} className="sm" role="group" aria-label={`${title}. ${summary}`}>
       {series.map((s, k) => (
         <SubnetCell
           key={s.netuid}
@@ -100,22 +101,13 @@ function SubnetCell(props: {
           {s.name}
         </span>
         <span className="sm-v">
-          <span className="sm-k">{on ? utcDay(t[active]) : "30D"}</span>
+          {on ? <span className="sm-k">{utcDay(t[active])}</span> : null}
           <SubnetChange value={on ? pc[active] : s.ch30} />
         </span>
       </div>
-      <div className="sm-s">
-        <span className="sm-p">{on ? (s.prices[active] === null ? "no reading" : `${sig(s.prices[active], 4)} TAO`) : `${sig(s.priceTao, 4)} TAO`}</span>
-        {on ? null : (
-          <span className="sm-7">
-            <span className="sm-k">7D</span>
-            <SubnetChange value={s.ch7} />
-          </span>
-        )}
-      </div>
       <ChartFigure
         id={`sm-${s.netuid}`}
-        question={`${name}: alpha price change over 30 days`}
+        question={`${name}, 30 days`}
         answer={`30 days ${typeof s.ch30 === "number" ? `${(s.ch30 * 100).toFixed(1)}%` : s.ch30 === "new" ? "new" : "n/a"}, 7 days ${typeof s.ch7 === "number" ? `${(s.ch7 * 100).toFixed(1)}%` : s.ch7 === "new" ? "new" : "n/a"}`}
         label={`${name}, alpha price change over 30 days.`}
         layout={layout}

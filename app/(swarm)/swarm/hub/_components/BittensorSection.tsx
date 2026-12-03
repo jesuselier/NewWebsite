@@ -1,20 +1,18 @@
 import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
 import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
 import { DAY_MS } from "@/lib/hub/candles";
-import { DEREG_SOON_DAYS, deregAnswer, deregRows, deregSlots, deregTable } from "@/lib/hub/charts/dereg";
-import { compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable } from "@/lib/hub/charts/emission";
-import { multiplesAnswer, multiplesTable } from "@/lib/hub/charts/multiples";
-import { bittensorDefinitions } from "@/lib/hub/definitions";
-import { num, utcDay, utcTime } from "@/lib/hub/format";
+import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
+import { EMISSION_TOP, EMISSION_UNIT, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles } from "@/lib/hub/charts/emission";
+import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
+import { direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { freshnessState } from "@/lib/hub/freshness";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
 import EmissionShare from "./charts/EmissionShare";
 import HowTo from "./charts/HowTo";
-import Legend from "./charts/Legend";
+import StatTiles, { TileUnit, type StatDelta } from "./charts/StatTiles";
 import SubnetMultiples from "./charts/SubnetMultiples";
-import { AnswerText } from "./charts/SubnetText";
 import TableView from "./charts/TableView";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
@@ -24,11 +22,18 @@ import Section from "./Section";
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 const HL_DOWN = "Unavailable. Hyperliquid did not answer, so no TAO price is shown.";
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
+const NO_SUBNET_LIST = "Unavailable. The Bittensor chain did not answer, so the ten largest subnets cannot be picked.";
 
-const Q_TAO = "Where is TAO now and how did it get here?";
-const Q_SUBNETS = "How did the ten largest subnets move this month?";
-const Q_EMISSION = "Which subnets earn the most TAO right now?";
-const Q_DEREG = "Who is next in line to be removed?";
+/** A change chip for a tile: the signed percent at one decimal, teal up, coral down (as signedPct rounds it). */
+function chip(x: number): StatDelta {
+  return { text: signedPct(x, 1), dir: direction(x, 1) };
+}
+
+/** A tile value's colour for a signed change (none when it rounds to 0). */
+function tone(x: number, decimals = 1): "up" | "down" | undefined {
+  const d = direction(x, decimals);
+  return d === "flat" ? undefined : d;
+}
 
 /** An empty frame at a chart's height: the body behind an Unavailable cover (no layout shift, no words). */
 function Empty({ height }: { height: number }) {
@@ -36,12 +41,14 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * 02 Bittensor hub (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), Largest subnets, 30 days (full), Emission
- * share and Deregistration watch (half and half), the Subnet screener (full), then the definitions. Each panel leads
- * with its chart: above the plot only the question, a one-sentence answer and the legend items the chart's labels do
- * not cover; definitions, method and source notes are in its "How to read this" under the plot. USD figures use the
- * page's one TAO price: Hyperliquid's TAO mark while it is fresh, otherwise the chain's own oracle (labelled), otherwise
- * n/a. Each chart takes its panel state from its PRIMARY source and degrades a secondary one in place (section 5).
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), Largest subnets, 30 days (full), Emission share
+ * and Deregistration watch (half and half), the Subnet screener (full). Dashboard style, no sentences: each panel is
+ * its header (title, the info and table icons), 3 stat tiles computed from the same data as the chart
+ * (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
+ * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
+ * method". USD figures use the page's one TAO price: Hyperliquid's TAO mark while it is
+ * fresh, otherwise the chain's own oracle, otherwise n/a. Each chart takes its panel state from its PRIMARY source and
+ * degrades a secondary one in place (section 5).
  */
 export default function BittensorSection(props: {
   bittensor: SourceResult<BittensorData>;
@@ -58,20 +65,13 @@ export default function BittensorSection(props: {
   const tao = d ? taoUsdFor(props.taoMark, d.network.oracleTaoUsd) : null;
   const n = d ? d.network : null;
   const mismatch = n ? n.deregCheck === "mismatch" : false;
-  const live = n ? { subnetLimit: n.subnetLimit, immunityBlocks: n.immunityBlocks, blockEmissionTao: n.blockEmissionTao } : null;
   const snapshot: SnapshotRef | null = bittensor.ok ? { data: bittensor.data, ts: bittensor.asOf } : null;
   // the archive history, unless it is already past its band at render (then its panel is covered and the screener
   // leaves its three columns out, so nothing is computed or sent for it)
   const hist = props.bthist.ok && freshnessState("bthist", props.bthist.asOf, renderedAt) !== "expired" ? props.bthist.data : null;
   const byNetuid = hist && snapshot ? changesByNetuid(hist, snapshot) : null;
   return (
-    <Section
-      id="bittensor"
-      index="02"
-      title="Bittensor hub"
-      line="TAO's price, and Bittensor's AI projects (subnets), each with its own token priced in TAO, read straight from the chain."
-      definitions={bittensorDefinitions(live)}
-    >
+    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       <EmissionPanel d={d} asOf={asOf} taoUsd={tao ? tao.usd : null} renderedAt={renderedAt} />
@@ -80,8 +80,6 @@ export default function BittensorSection(props: {
         id="screener"
         title="Subnet screener"
         source="bittensor"
-        sourceLabel="Bittensor chain"
-        detail={d ? `${d.subnets.length} subnets` : undefined}
         asOf={asOf}
         renderedAt={renderedAt}
         unavailableText={BT_DOWN}
@@ -91,11 +89,10 @@ export default function BittensorSection(props: {
           <>
             <Screener
               rows={d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined))}
-              taoUsd={tao ? tao.usd : null}
               hist={{ asOf: byNetuid && props.bthist.ok ? props.bthist.asOf : null, renderedAt }}
             />
             <div className="scr-more">
-              <HowTo items={SCREENER_HOW} />
+              <HowTo items={screenerHow(d.subnets.length, byNetuid && props.bthist.ok ? props.bthist.asOf : null)} />
             </div>
           </>
         ) : (
@@ -112,19 +109,16 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const mark = coin && marks.ok ? { px: coin.markPx, change24h: coin.change24h, asOf: marks.asOf } : null;
-  // the footnote follows the range (the halving sentence only where its line is drawn): TaoPrice renders it
+  // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice renders them
   return (
     <ChartPanel
       id="tao"
       title="TAO price"
       source="tao"
-      sourceLabel="Hyperliquid"
-      detail="daily"
       asOf={tao.ok ? tao.asOf : null}
       renderedAt={renderedAt}
       unavailableText={HL_DOWN}
       width="full"
-      question={Q_TAO}
     >
       {candles && last ? (
         <TaoPrice
@@ -134,7 +128,7 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
           halving={{ ts: FIRST_HALVING.ts, block: FIRST_HALVING.block }}
           mark={mark}
           renderedAt={renderedAt}
-          question={Q_TAO}
+          title="TAO price"
         />
       ) : (
         <Empty height={560} />
@@ -143,18 +137,19 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
   );
 }
 
-/** "How to read this" under the screener: what its columns mean (every term is also in the section's definitions). */
-const SCREENER_HOW = [
-  { term: "Market cap", text: "The alpha price times its supply, in TAO." },
-  { term: "30D and 7D", text: "The alpha price change against TAO; the 30-day line is teal above its starting price, coral below." },
-  { term: "Pool TAO", text: "The TAO held in the subnet's pool. Thin pool: under 1,000 TAO, so it moves a lot on small trades." },
-  { term: "vs EMA", text: "The price now against the chain's slow moving average of it (the EMA that decides who is removed). On wide screens it is left out with Price USD; both are in the narrower, scrolling table." },
-  { term: "Protection", text: "Days left before a new subnet can be removed." },
-];
+/** "How to read this" for the screener (the info icon): data lines only. */
+function screenerHow(subnets: number, histAsOf: number | null) {
+  return [
+    { term: "Subnets", text: num(subnets) },
+    { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
+    { term: "Thin pool", text: "under 1,000 TAO" },
+    { term: "Dereg", text: "the 10 next in line" },
+  ];
+}
 
-/** "Nov 2, 10:43 UTC", or "n/a (the chain's archive did not answer for that day)". */
+/** "Nov 2, 10:43 UTC", or "n/a" when the chain's archive did not answer for that day. */
 function anchorWords(a: HistoryAnchor | null): string {
-  return a ? utcTime(a.ts) : "n/a (the chain's archive did not answer for that day)";
+  return a ? utcTime(a.ts) : "n/a";
 }
 
 /** 7.6: Largest subnets, 30 days, primary `bthist` (archive history), secondary `bittensor` (who is largest, the live price). */
@@ -174,59 +169,45 @@ function SubnetsPanel({
   const series = top ? top.series : [];
   const t = top ? top.frame.t : [];
   const answer = top ? multiplesAnswer(series) : "";
+  const tiles = top ? multiplesTiles(series) : null;
   const since = t.length ? utcDay(t[0]) : "";
   const how = top ? (
     <HowTo
       items={[
-        { term: "Subnet", text: "One of Bittensor's AI projects. Each has its own token, alpha, priced in TAO; the ten largest are by market cap now." },
-        {
-          term: "Each panel",
-          text: `Starts at 0% on ${since}, and all ten share one scale, so they compare. Above 0 it gained; below 0 it lost. Every change is against TAO, not dollars.`,
-        },
-        {
-          term: "30D and 7D",
-          text: `The price now against ${anchorWords(top.frame.anchor30)} and ${anchorWords(top.frame.anchor7)}; new means the subnet registered after that day.`,
-        },
-        {
-          term: "Readings",
-          text: "Read straight from the Bittensor chain once a day, plus the live price from the 5-minute chain read. A day the archive could not answer is a gap, never filled in. The table lists the exact block of every reading.",
-        },
+        { term: "Since", text: since },
+        { term: "30D vs", text: anchorWords(top.frame.anchor30) },
+        { term: "7D vs", text: anchorWords(top.frame.anchor7) },
+        { term: "Readings", text: `${num(t.length)}, one a day plus live` },
       ]}
     />
   ) : undefined;
+  // the archive answered but the chain's subnet list did not: nothing to pick the ten from, so the Unavailable cover
+  const noList = Boolean(hist) && !top;
   return (
     <ChartPanel
       id="subnets30d"
       title="Largest subnets, 30 days"
       source="bthist"
-      sourceLabel="Bittensor archive"
-      detail="daily"
-      asOf={bthist.ok ? bthist.asOf : null}
+      asOf={bthist.ok && !noList ? bthist.asOf : null}
       renderedAt={renderedAt}
-      unavailableText={ARCHIVE_DOWN}
+      unavailableText={noList ? NO_SUBNET_LIST : ARCHIVE_DOWN}
       width="full"
-      question={Q_SUBNETS}
-      answer={
-        top ? (
-          <AnswerText text={answer} />
-        ) : hist ? (
-          "The subnet list from the chain is unavailable right now, so the ten largest cannot be picked."
-        ) : undefined
-      }
-      legend={
-        top ? (
-          <Legend
+      tiles={
+        tiles ? (
+          <StatTiles
             items={[
-              { label: `Above its ${since} price in TAO`, key: "up", shape: "line" },
-              { label: "Below it", key: "down", shape: "line" },
+              { label: "Beat TAO", value: tiles.known ? `${tiles.up} of ${tiles.known}` : null },
+              { label: "Average 30D", value: tiles.avg === null ? null : signedPct(tiles.avg, 1), tone: tiles.avg === null ? undefined : tone(tiles.avg) },
+              { label: "Best", value: tiles.best ? `SN${tiles.best.netuid}` : null, delta: tiles.best ? chip(tiles.best.ch30) : undefined },
             ]}
           />
         ) : undefined
       }
+      legend={top ? <p className="c-unit">{MULTIPLES_UNIT}</p> : undefined}
       table={
         top ? (
           <TableView
-            caption={`Alpha price in TAO of the ten largest subnets, one reading a day since ${since}, with the chain block of each reading. Each panel plots the change from its first price in this table.`}
+            caption={`Alpha price in TAO of the ten largest subnets, daily since ${since}`}
             columns={[{ label: "Time (UTC)" }, { label: "Block", numeric: true }, ...series.map((s) => ({ label: `SN${s.netuid}`, numeric: true }))]}
             rows={multiplesTable(series, t, top.frame.blocks, top.frame.live)}
           />
@@ -234,7 +215,7 @@ function SubnetsPanel({
       }
       how={how}
     >
-      {top ? <SubnetMultiples t={t} series={series} question={Q_SUBNETS} answer={answer} /> : <Empty height={hist ? 120 : 420} />}
+      {top ? <SubnetMultiples t={t} series={series} title="Largest subnets, 30 days" summary={answer} /> : <Empty height={420} />}
     </ChartPanel>
   );
 }
@@ -243,33 +224,57 @@ function SubnetsPanel({
 function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | null; asOf: number | null; taoUsd: number | null; renderedAt: number }) {
   const input = d ? compactEmission(emissionInput(d, taoUsd)) : null;
   const answer = input ? emissionAnswer(input) : "";
+  const tiles = input ? emissionTiles(input) : null;
   const n = d ? d.network : null;
   return (
     <ChartPanel
       id="emission"
       title="Emission share"
       source="bittensor"
-      sourceLabel=""
-      detail={n ? `${num(d!.subnets.length)} subnets` : undefined}
       asOf={asOf}
       renderedAt={renderedAt}
       unavailableText={BT_DOWN}
       width="half"
-      question={Q_EMISSION}
-      answer={input && n ? <AnswerText text={answer} /> : undefined}
+      tiles={
+        tiles ? (
+          <StatTiles
+            items={[
+              { label: `Top ${tiles.count || EMISSION_TOP} share`, value: tiles.count ? sharePct(tiles.topShare) : null },
+              {
+                label: `Top ${tiles.count || EMISSION_TOP} daily`,
+                value: tiles.count ? (
+                  <>
+                    {num(tiles.topTao)} <TileUnit>TAO</TileUnit>
+                  </>
+                ) : null,
+              },
+              {
+                label: "Earning zero",
+                // "of 132" as a unit, so the value keeps to one line in a phone tile
+                value: (
+                  <>
+                    {num(tiles.zero)} <TileUnit>of {num(tiles.total)}</TileUnit>
+                  </>
+                ),
+              },
+            ]}
+          />
+        ) : undefined
+      }
+      legend={input ? <p className="c-unit">{EMISSION_UNIT}</p> : undefined}
       table={
         d ? (
           <TableView
-            caption={`Emission share of every subnet in the latest block (${n ? num(n.block) : "n/a"}), largest first`}
+            caption={`Emission share of every subnet in block ${n ? num(n.block) : "n/a"}, largest first`}
             summary="Show as table (all subnets)"
-            columns={[{ label: "SN" }, { label: "Name" }, { label: "Emission share", numeric: true }, { label: "TAO a day", numeric: true }, { label: "Pool TAO", numeric: true }]}
+            columns={[{ label: "SN" }, { label: "Name" }, { label: "Share", numeric: true }, { label: "TAO a day", numeric: true }]}
             rows={emissionTable(d)}
           />
         ) : undefined
       }
       how={input && n ? <HowTo items={emissionHow(input, n.paidToSubnetsPerBlockTao).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
     >
-      {input ? <EmissionShare input={input} question={Q_EMISSION} answer={answer} /> : <Empty height={480} />}
+      {input ? <EmissionShare input={input} title="Emission share" summary={answer} /> : <Empty height={480} />}
     </ChartPanel>
   );
 }
@@ -279,14 +284,13 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
   const n = d ? d.network : null;
   const dr = d && !mismatch ? deregRows(d, DEREG_WATCH) : null;
   const answer = dr && n ? deregAnswer(n, dr.rows, dr.next) : "";
+  const tiles = dr && n ? deregTiles(n, dr.rows, dr.next) : null;
   const days = n ? Math.round((n.immunityBlocks * 12) / 86_400) : 0;
   return (
     <ChartPanel
       id="dereg"
       title="Deregistration watch"
       source="bittensor"
-      sourceLabel=""
-      detail={n ? `${n.subnetsUsed}/${n.subnetLimit} slots` : undefined}
       asOf={dr ? asOf : null}
       renderedAt={renderedAt}
       unavailableText={
@@ -297,41 +301,40 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
             : BT_DOWN
       }
       width="half"
-      question={Q_DEREG}
-      answer={dr ? <AnswerText text={answer} /> : undefined}
+      tiles={
+        tiles ? (
+          <StatTiles
+            items={[
+              { label: "Open slots", value: num(tiles.free) },
+              { label: tiles.full ? "Next out" : "Next out if full", value: `SN${tiles.next.netuid}` },
+              { label: "#2 margin", value: tiles.margin === null ? null : signedPct(tiles.margin, 1) },
+            ]}
+          />
+        ) : undefined
+      }
       table={
         dr ? (
           <TableView
-            caption="The protected subnets the chart shows, then every unprotected subnet in the order it would be removed"
+            caption="Protected subnets shown, then the whole line in removal order"
             summary="Show as table (the whole line)"
-            columns={[{ label: "Place" }, { label: "Subnet" }, { label: "EMA TAO", numeric: true }, { label: "Price TAO", numeric: true }, { label: "vs next out", numeric: true }, { label: "Pool TAO", numeric: true }]}
+            columns={[{ label: "Place" }, { label: "Subnet" }, { label: "EMA τ", numeric: true }, { label: "Price τ", numeric: true }, { label: `vs SN${dr.next.netuid}`, numeric: true }, { label: "Pool τ", numeric: true }]}
             rows={deregTable(dr.line, dr.next, dr.rows)}
           />
         ) : undefined
       }
       how={
-        dr && n ? (
+        dr && n && tiles ? (
           <HowTo
             items={[
-              {
-                term: "EMA",
-                text: "The chain's slow moving average of a subnet's price. When a slot is needed, the unprotected subnet with the lowest EMA is removed and its pool is paid out to its holders.",
-              },
-              {
-                term: "Dots",
-                text: `Filled: in line, no longer protected (#1 goes first). Hollow: still protected (the days left are under its name), as every new subnet is for about ${days} days; shown when that ends within ${DEREG_SOON_DAYS} days and it already sits low.`,
-              },
-              { term: "Slots", text: deregSlots(n) },
-              {
-                term: `vs SN${dr.next.netuid}`,
-                text: `The axis and the right-hand column: each subnet's EMA against SN${dr.next.netuid}'s, in %. Below 0% it is lower, so it would go first once its protection ends. The chain itself also names SN${dr.next.netuid} as next out, the same as this ranking.`,
-              },
+              { term: "Slots", text: `${num(tiles.used)} of ${num(tiles.limit)}` },
+              { term: "Protection", text: `${days} days` },
+              ...(tiles.below.length ? [{ term: "Protected below", text: tiles.below.map((id) => `SN${id}`).join(", ") }] : []),
             ]}
           />
         ) : undefined
       }
     >
-      {dr ? <DeregChart rows={dr.rows} next={dr.next} question={Q_DEREG} answer={answer} /> : <Empty height={480} />}
+      {dr ? <DeregChart rows={dr.rows} next={dr.next} title="Deregistration watch" summary={answer} /> : <Empty height={480} />}
     </ChartPanel>
   );
 }

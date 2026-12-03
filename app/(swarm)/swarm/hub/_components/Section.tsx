@@ -1,46 +1,22 @@
 import type { ReactNode } from "react";
-import type { Definition } from "@/lib/hub/definitions";
+import { utcClock } from "@/lib/hub/format";
 
 /**
- * A hub section: mono index, h2, one line, its panels, and the definitions of every metric in it. `lineOnPhones={false}`
- * leaves the line out on phones where the first panel's meta and question already say it (the first chart then starts
- * on the first screen).
+ * A hub section: the h2 and one "Updated 22:52 UTC" stamp (when the section's data was read; absolute, so the server
+ * HTML and hydration agree), then its panels. Each panel flags itself only when its own data is stale. Every source
+ * and definition is in the footer's "Sources and method" (Footer.tsx).
  */
-export default function Section(props: {
-  id: string;
-  index: string;
-  title: string;
-  line: string;
-  lineOnPhones?: boolean;
-  definitions: Definition[];
-  children: ReactNode;
-}) {
+export default function Section(props: { id: string; title: string; updated: number | null; children: ReactNode }) {
   const h = `${props.id}-h`;
   return (
     <section className="sec" id={props.id} aria-labelledby={h}>
       <div className="sec-head">
-        <p className="sec-n" aria-hidden="true">
-          {props.index}
-        </p>
         <h2 className="sec-t" id={h}>
           {props.title}
         </h2>
-        <p className={`sec-line${props.lineOnPhones === false ? " sec-line-wide" : ""}`}>{props.line}</p>
+        {props.updated !== null ? <p className="sec-upd">Updated {utcClock(props.updated)}</p> : null}
       </div>
       <div className="grid">{props.children}</div>
-      {props.definitions.length ? (
-        <details className="defs">
-          <summary>How these numbers are measured</summary>
-          <dl>
-            {props.definitions.map((d) => (
-              <div key={d.term}>
-                <dt>{d.term}</dt>
-                <dd>{d.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      ) : null}
     </section>
   );
 }

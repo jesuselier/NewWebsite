@@ -1,11 +1,26 @@
 "use client";
 
 import { Fragment, useMemo, useState, type FocusEvent, type ReactNode } from "react";
-import { compact, num, protectionDays, sharePct, sig, usdPrice } from "@/lib/hub/format";
-import { COLUMNS, DEFAULT_SORT, DEREG_LINE, HISTORY_KEYS, SCREENER_FIRST, SPARK_AFTER, dirLabel, sortRows, type ScreenerRow, type Sort, type SortKey } from "@/lib/hub/screener";
+import { compact, num, protectionDays } from "@/lib/hub/format";
+import {
+  COLUMNS,
+  DEFAULT_SORT,
+  DEREG_LINE,
+  HISTORY_KEYS,
+  SCREENER_FIRST,
+  SPARK_AFTER,
+  SPARK_LABEL,
+  dirLabel,
+  emissionCell,
+  priceTau,
+  sortRows,
+  type ScreenerRow,
+  type Sort,
+  type SortKey,
+} from "@/lib/hub/screener";
 import { SubnetChange } from "./charts/SubnetText";
 import { isGone, useSourceState } from "./charts/useSourceState";
-import { Change, Val } from "./Num";
+import { Val } from "./Num";
 
 function firstDir(key: SortKey) {
   return COLUMNS.find((c) => c.key === key)!.first;
@@ -13,7 +28,8 @@ function firstDir(key: SortKey) {
 
 /**
  * Panel H body: every subnet in one table, sortable by any column (header buttons with aria-sort; a "Sort by" select
- * and a direction button on narrower screens, where header buttons are small targets). The SN and name columns stay
+ * on narrower screens, where header buttons are small targets, with a direction button from tablet width up). The
+ * flags are chips after the name ("Dereg #3", "Thin", "12.3d" protected); changes are coloured by sign. The SN and name columns stay
  * put while the numbers scroll sideways inside the panel. 30 rows first, all with the button; without JavaScript every
  * row shows, in the default order (market cap, high to low), and the sort controls are hidden.
  * The archive history adds 30D, 7D and a 30-day line (BUILD-SPEC 7.9); the three columns are left out while that
@@ -21,11 +37,9 @@ function firstDir(key: SortKey) {
  */
 export default function Screener({
   rows,
-  taoUsd,
   hist,
 }: {
   rows: ScreenerRow[];
-  taoUsd: number | null;
   /** When the archive history was read (null: none), and the page's render time, for its freshness. */
   hist: { asOf: number | null; renderedAt: number };
 }) {
@@ -36,7 +50,7 @@ export default function Screener({
   // a sort on a history column falls back to the default once those columns are gone
   const sort = columns.some((c) => c.key === picked.key) ? picked : DEFAULT_SORT;
   const [open, setOpen] = useState(false);
-  const sorted = useMemo(() => sortRows(rows, sort.key, sort.dir, taoUsd), [rows, sort, taoUsd]);
+  const sorted = useMemo(() => sortRows(rows, sort.key, sort.dir), [rows, sort]);
   const active = columns.find((c) => c.key === sort.key)!;
   const pick = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: firstDir(key) }));
@@ -68,7 +82,6 @@ export default function Screener({
           {dirLabel(sort.key, sort.dir)}
         </button>
       </div>
-      <p className="scr-hint">Scroll sideways for more columns</p>
       <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
         <table className={`scr-t${withHist ? " has-hist" : ""}`}>
           <caption className="sr-only">
@@ -90,7 +103,7 @@ export default function Screener({
                   </th>
                   {withHist && c.key === SPARK_AFTER ? (
                     <th scope="col" className="k-spark">
-                      <span className="scr-th">30 days</span>
+                      <span className="scr-th">{SPARK_LABEL}</span>
                     </th>
                   ) : null}
                 </Fragment>
@@ -99,7 +112,7 @@ export default function Screener({
           </thead>
           <tbody>
             {sorted.map((r, i) => (
-              <Row key={r.netuid} r={r} taoUsd={taoUsd} more={i >= SCREENER_FIRST} columns={columns} withHist={withHist} />
+              <Row key={r.netuid} r={r} more={i >= SCREENER_FIRST} columns={columns} withHist={withHist} />
             ))}
           </tbody>
         </table>
@@ -131,20 +144,7 @@ function keepHeaderInView(e: FocusEvent<HTMLDivElement>) {
   else if (wrap.scrollLeft < max) wrap.scrollLeft = max;
 }
 
-function Row({
-  r,
-  taoUsd,
-  more,
-  columns,
-  withHist,
-}: {
-  r: ScreenerRow;
-  taoUsd: number | null;
-  more: boolean;
-  columns: typeof COLUMNS;
-  withHist: boolean;
-}) {
-  const usd = taoUsd && r.priceTao !== null ? Number((r.priceTao * taoUsd).toPrecision(6)) : null;
+function Row({ r, more, columns, withHist }: { r: ScreenerRow; more: boolean; columns: typeof COLUMNS; withHist: boolean }) {
   const dereg = r.deregRank !== null && r.deregRank <= DEREG_LINE;
   // One cell per column, emitted in COLUMNS order, so the cells always sit under their headers.
   const cells: Record<SortKey, ReactNode> = {
@@ -155,7 +155,17 @@ function Row({
     ),
     name: (
       <th scope="row" className="k-name" title={r.name}>
-        {r.name}
+        <span className="scr-nm">
+          <span className="scr-n">{r.name}</span>
+          {dereg ? <span className="chip chip-dn">{`Dereg #${r.deregRank}`}</span> : null}
+          {r.thinPool ? <span className="chip">Thin</span> : null}
+          {r.protectedDaysLeft !== null ? (
+            <span className="chip chip-m">
+              {`${protectionDays(r.protectedDaysLeft)}d`}
+              <span className="sr-only"> of protection left</span>
+            </span>
+          ) : null}
+        </span>
       </th>
     ),
     marketCapTao: (
@@ -165,12 +175,7 @@ function Row({
     ),
     priceTao: (
       <td className="k-priceTao">
-        <Val value={r.priceTao}>{sig(r.priceTao)}</Val>
-      </td>
-    ),
-    priceUsd: (
-      <td className="k-priceUsd">
-        <Val value={usd}>{usdPrice(usd)}</Val>
+        <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>
       </td>
     ),
     poolTao: (
@@ -180,21 +185,7 @@ function Row({
     ),
     emissionShare: (
       <td className="k-emissionShare">
-        <Val value={r.emissionShare}>{sharePct(r.emissionShare)}</Val>
-      </td>
-    ),
-    priceVsEma: (
-      <td className="k-priceVsEma">
-        <Change value={r.priceVsEma} />
-      </td>
-    ),
-    flags: (
-      <td className="k-flags">
-        {dereg ? <span className="chip">{`Dereg line #${r.deregRank}`}</span> : null}
-        {r.thinPool ? <span className="chip">Thin pool</span> : null}
-        {!r.emissionOn ? <span className="chip">Emission off</span> : null}
-        {!r.started ? <span className="chip chip-m">Not started</span> : null}
-        {!dereg && !r.thinPool && r.emissionOn && r.started ? <span className="sr-only">None</span> : null}
+        {r.emissionOn && r.started ? <Val value={r.emissionShare}>{emissionCell(r)}</Val> : <span className="scr-off">{emissionCell(r)}</span>}
       </td>
     ),
     ch30: (
@@ -205,18 +196,6 @@ function Row({
     ch7: (
       <td className="k-ch7">
         <SubnetChange value={r.ch7} />
-      </td>
-    ),
-    protection: (
-      <td className="k-protection">
-        {r.protectedDaysLeft !== null ? (
-          <span className="scr-prot">
-            {`${protectionDays(r.protectedDaysLeft)} days`}
-            <span className="sr-only"> of protection left</span>
-          </span>
-        ) : (
-          <span className="sr-only">Not protected</span>
-        )}
       </td>
     ),
   };

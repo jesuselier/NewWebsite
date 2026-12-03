@@ -1,9 +1,10 @@
 import { SOCIAL, type HubLinks } from "@/lib/hub/links";
+import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 
 export const SECTIONS = [
-  { id: "whales", n: "01", label: "Whale tracker" },
-  { id: "bittensor", n: "02", label: "Bittensor hub" },
+  { id: "whales", label: "Whale tracker" },
+  { id: "bittensor", label: "Bittensor" },
 ] as const;
 
 function SectionLinks() {
@@ -12,9 +13,6 @@ function SectionLinks() {
       {SECTIONS.map((s) => (
         <li key={s.id}>
           <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
-            <span className="nav-n" aria-hidden="true">
-              {s.n}
-            </span>
             <span className="nav-t">{s.label}</span>
           </a>
         </li>
@@ -23,14 +21,17 @@ function SectionLinks() {
   );
 }
 
+/** The social links as icons (each link carries its name for screen readers and as a tooltip). */
 function Socials() {
   return (
     <ul className="soc">
-      {[SOCIAL.youtube, SOCIAL.x].map((s) => (
+      {[
+        { ...SOCIAL.youtube, icon: <YouTubeIcon /> },
+        { ...SOCIAL.x, icon: <XIcon /> },
+      ].map((s) => (
         <li key={s.href}>
-          <a href={s.href} target="_blank" rel="noopener">
-            {s.label}
-            <span className="sr-only"> (opens in a new tab)</span>
+          <a className="soc-a" href={s.href} target="_blank" rel="noopener" aria-label={`${s.label} (opens in a new tab)`} title={s.label}>
+            {s.icon}
           </a>
         </li>
       ))}
@@ -68,7 +69,6 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
         <SectionLinks />
         <Socials />
-        <p className="menu-note">{DISCLAIMER}</p>
       </nav>
     </header>
   );
