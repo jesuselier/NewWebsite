@@ -1,8 +1,10 @@
 // Long vs short by coin (BUILD-SPEC 7.2) on the real Dec 2, 2026 reads: the top 10, one symmetric scale, the signed
-// net, the stat tiles, How to read this and the table; the layout at every width the page renders.
+// net, the stat tiles, How to read this and the table; the layout at every width the page renders; plus the whale
+// section's dashboard shape, read from the sources: tiles from the pure builder, no market number written into a
+// component, the figure titled by its panel.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
   LONG_SHORT_STACK,
@@ -23,6 +25,9 @@ import { pickHit } from "../lib/hub/viz/model.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"));
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const C = "app/(swarm)/swarm/hub/_components/";
 
 function dec2() {
   const exclude = new Set([HLP_VAULT, ...JSON.parse(readFileSync(fx("hl-hlp-exclusions-2026-12-02.json"), "utf8"))]);
@@ -189,4 +194,30 @@ test("layout: one line per row at every width (compact under 600 px); every row 
       { a: "21%", b: "Long share" },
     ],
   });
+});
+
+test("the whale panel is dashboard style: tiles from the pure builder, nothing under the chart, the figure titled by its panel", () => {
+  const whales = read(`${C}Whales.tsx`);
+  // the tiles come from the builder, through WhaleTiles (StatTiles)
+  assert.match(whales, /tiles=\{ls && ls\.rows\.length \? <WhaleTiles tiles=\{longShortTiles\(ls\)\} \/> : undefined\}/);
+  // the liquidation levels panel is gone (hub v3: the sentiment section replaced it)
+  assert.ok(!/LiqLevels|liqCoins|title="Liquidation levels"/.test(whales), "no liquidation levels panel");
+  assert.ok(!existsSync(new URL(`../${C}charts/LiqLevels.tsx`, import.meta.url)), "the liquidation chart is gone");
+  // the figure's svg title is its panel's title
+  assert.match(whales, /<LongShortChart rows=\{ls\.rows\} question="Long vs short"/);
+  // empty states are a few words (no sentences)
+  const empties = [...whales.matchAll(/-empty">\s*(?:\{d \? )?<p>([^<]*)<\/p>/g)].map((m) => m[1]);
+  assert.ok(empties.includes("No open whale positions"), "the long vs short empty state");
+  for (const t of empties) assert.ok(t.split(" ").length <= 4, t);
+});
+
+test("no market number is written into a whale component: every figure on the panel comes from the data", () => {
+  const files = ["Whales.tsx", "charts/LongShortChart.tsx", "charts/WhaleWords.tsx"];
+  for (const f of files) {
+    const src = read(`${C}${f}`)
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    const bad = src.match(/["'`>][^"'`<]*?(?:\$\d|\d+(?:\.\d+)?%|\b\d+(?:\.\d+)?[KMB]\b)[^"'`<]*/g) ?? [];
+    assert.deepEqual(bad, [], `${f}: a number written in`);
+  }
 });

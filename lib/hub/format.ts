@@ -107,17 +107,6 @@ export function direction(x: number | null | undefined, decimals = 2): "up" | "d
   return x > 0 ? "up" : "down";
 }
 
-/** "25x cross", "8x isolated". */
-export function leverage(value: number | null | undefined, type: string): string {
-  if (!ok(value)) return NA;
-  return `${num(value, 0)}x ${type}`;
-}
-
-/** 0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d -> "0xfc27…9d9d". */
-export function shortAddress(address: string): string {
-  return /^0x[0-9a-fA-F]{40}$/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : NA;
-}
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Dec 2, 14:32 UTC" (always UTC, so the server's HTML and the browser agree). */

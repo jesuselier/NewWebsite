@@ -41,9 +41,6 @@
 .panel[data-state="stale"] .tile-v, .panel[data-state="stale"] .tile-v .tile-n { color: var(--swarm-text-muted); }
 .panel[data-state="stale"] .tile-d { opacity: var(--viz-stale); }
 
-/* tiles straight in a panel body (a panel without a chart body, e.g. Largest open positions) take the panel's inset */
-.p-body > .tiles { padding: 4px 20px 16px; }
-
 /* the tiles' row: the tiles, and the panel's control (coin switch, range) at its right end when it fits */
 .c-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .c-top > .tiles { flex: 1 1 480px; max-width: 840px; }
@@ -75,7 +72,6 @@
   .tile-v { font-size: 18px; }
   .tile-d { height: auto; min-height: 20px; padding: 2px 4px; white-space: normal; line-height: 1.15; }
 }
-@media (max-width: 640px) { .p-body > .tiles { padding: 4px 16px 14px; } }
 @media (forced-colors: active) {
   .tile { border: 1px solid CanvasText; }
   .tile-d { border: 1px solid CanvasText; }

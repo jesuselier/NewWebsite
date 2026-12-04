@@ -2,21 +2,15 @@
 // lib/hub/sources.ts) and no run-time imports, so the tests load it with Node's type stripping. Every function throws
 // on data it cannot trust; the loader then keeps the last good value or shows "Unavailable", never a guess.
 // Field meanings are from the data spec (DATA.md sections 2 and 4) and Hyperliquid's API docs.
-// Run-time imports: only the hub's other pure modules, by .ts path (holdings are computed inside the cached whale
-// read, so the cache stores small summaries, never raw positions).
-import { MIN_MONTH_VOLUME, TOP_TRADERS_KEPT, holdingsFor } from "./topTraders.ts";
-import type { CoinMark, CoinSplit, MarksData, TopTrader, WhaleCandidate, WhalePosition, WhalesData } from "./types";
+import type { CoinMark, CoinSplit, MarksData, WhaleCandidate, WhalesData } from "./types";
 
 export const INFO_URL = "https://api.hyperliquid.xyz/info";
 export const LEADERBOARD_URL = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
 /** Hyperliquidity Provider, the protocol vault. Its child vaults come from vaultDetails. */
 export const HLP_VAULT = "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303";
-export const EXPLORER_URL = "https://app.hyperliquid.xyz/explorer/address/";
 
 /** How many accounts the whale tracker reads each minute (weight 2 each; DATA.md section 4.5). */
 export const WHALE_ACCOUNTS = 150;
-/** How many positions the cache keeps (the page shows 25). */
-export const WHALE_POSITIONS_KEPT = 50;
 
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 
@@ -29,11 +23,6 @@ class BadData extends Error {
 
 const n = (v: unknown): number => (typeof v === "string" || typeof v === "number" ? Number(v) : NaN);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** Hyperliquid's address for the explorer link, or null when it is not a plain 0x address. */
-export function explorerUrl(address: string): string | null {
-  return ADDRESS.test(address) ? `${EXPLORER_URL}${address}` : null;
-}
 
 /** A perp name the hub shows as it is: letters and digits, at least one capital or digit ("BTC", "kPEPE", "0G"). */
 const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
@@ -86,29 +75,23 @@ export function hlpExclusions(raw: unknown): Set<string> {
   return out;
 }
 
-/** Month numbers from a leaderboard row's windowPerformances, or null when the row has none. */
-function monthOf(row: Record<string, unknown>): { pnl: number; roi: number; vlm: number } | null {
+/** A leaderboard row's month volume (USD, from windowPerformances), or null when the row has no month. */
+function monthVolume(row: Record<string, unknown>): number | null {
   const perf = Array.isArray(row.windowPerformances) ? row.windowPerformances : [];
   const month = perf.find((w: unknown) => Array.isArray(w) && w[0] === "month");
   if (!Array.isArray(month) || !isObj(month[1])) return null;
-  return { pnl: n(month[1].pnl), roi: n(month[1].roi), vlm: n(month[1].vlm) };
+  return n(month[1].vlm);
 }
 
 /**
- * The leaderboard file -> two lists, both without HLP and its children:
- * - whales: accounts that traded in the last 30 days (month volume > 0), largest account value first, top `limit`;
- * - topTraders: accounts with month volume of at least $1M, ranked by month PnL, top 15 (BUILD-SPEC 7.3).
- * Only addresses and numbers are kept: no nicknames (they are user-chosen) and never the 39 MB file itself.
+ * The leaderboard file -> the whale list, without HLP and its children: accounts that traded in the last 30 days
+ * (month volume > 0), largest account value first, top `limit`. Only addresses and account values are kept: no
+ * nicknames (they are user-chosen) and never the 39 MB file itself.
  */
-export function pickWhaleCandidates(
-  raw: unknown,
-  exclude: Set<string>,
-  limit = WHALE_ACCOUNTS,
-): { whales: WhaleCandidate[]; topTraders: TopTrader[] } {
+export function pickWhaleCandidates(raw: unknown, exclude: Set<string>, limit = WHALE_ACCOUNTS): { whales: WhaleCandidate[] } {
   const rows = isObj(raw) && Array.isArray(raw.leaderboardRows) ? raw.leaderboardRows : null;
   if (!rows) throw new BadData("leaderboard has no leaderboardRows");
   const whales: WhaleCandidate[] = [];
-  const traders: TopTrader[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     if (!isObj(row) || typeof row.ethAddress !== "string") continue;
@@ -116,115 +99,60 @@ export function pickWhaleCandidates(
     if (!ADDRESS.test(address) || exclude.has(address) || seen.has(address)) continue;
     seen.add(address);
     const accountValue = n(row.accountValue);
-    const month = monthOf(row);
-    if (!month) continue;
-    if (Number.isFinite(accountValue) && accountValue > 0 && month.vlm > 0) whales.push({ address, accountValue });
-    if (month.vlm >= MIN_MONTH_VOLUME && Number.isFinite(month.pnl) && Number.isFinite(month.roi) && Number.isFinite(accountValue)) {
-      traders.push({ address, pnl: month.pnl, roi: month.roi, vlm: month.vlm, accountValue });
-    }
+    const vlm = monthVolume(row);
+    if (vlm !== null && vlm > 0 && Number.isFinite(accountValue) && accountValue > 0) whales.push({ address, accountValue });
   }
   whales.sort((a, b) => b.accountValue - a.accountValue);
-  traders.sort((a, b) => b.pnl - a.pnl);
   if (!whales.length) throw new BadData("no active accounts on the leaderboard");
-  return { whales: whales.slice(0, limit), topTraders: traders.slice(0, TOP_TRADERS_KEPT) };
+  return { whales: whales.slice(0, limit) };
 }
 
 /**
- * `clearinghouseState` answers -> what the whale section shows. `whales` is the whale universe (the 150 accounts):
- * the positions table and long vs short use only them. `traders` are the top-trader addresses (some outside the 150):
- * their holdings are summed for the "Holds now" column. Side comes from the sign of szi; the mark is one per coin: the
- * coin's whale notional divided by its whale size, so every row of a coin shows the same price (each position's own
- * positionValue / size differs in the last digits between accounts read moments apart). A malformed position is
- * skipped; a liquidation price of 0, below 0 or not a number throws BadData (the positions table's Liq. price column:
- * the last good entry is served, a position is never dropped from the totals unseen); no answer at all from the whales
- * throws.
+ * `clearinghouseState` answers -> Long vs short: long and short notional per coin, and the counts its "How to read
+ * this" gives. `whales` is the whale universe (the 150 accounts): an answer from any other address never enters the
+ * sums. Side comes from the sign of szi, notional from positionValue (size times the mark when Hyperliquid answered);
+ * those, and the coin's name, are all a position needs: one without them is skipped. No answer at all from the whales
+ * throws. Only the sums and counts are returned (and cached), never a position.
  */
-export function parseWhales(
-  answers: { address: string; state: unknown }[],
-  opts: { queried: number; whales?: string[]; traders?: string[]; keep?: number },
-): Omit<WhalesData, "topTraders"> {
-  const keep = opts.keep ?? WHALE_POSITIONS_KEPT;
+export function parseWhales(answers: { address: string; state: unknown }[], opts: { queried: number; whales?: string[] }): WhalesData {
   const whaleSet = opts.whales ? new Set(opts.whales) : null;
-  const isWhale = (a: string) => (whaleSet ? whaleSet.has(a) : true);
-  const all: WhalePosition[] = [];
-  const answeredAll = new Set<string>();
+  const sums = new Map<string, { longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: Set<string> }>();
+  const holders = new Set<string>();
   let answered = 0;
+  let positionsTotal = 0;
   for (const { address, state } of answers) {
-    if (!ADDRESS.test(address) || !isObj(state) || !Array.isArray(state.assetPositions)) continue;
-    answeredAll.add(address);
-    if (isWhale(address)) answered++;
+    if (!ADDRESS.test(address) || (whaleSet && !whaleSet.has(address)) || !isObj(state) || !Array.isArray(state.assetPositions)) continue;
+    answered++;
     for (const item of state.assetPositions) {
       const p = isObj(item) && isObj(item.position) ? item.position : null;
       if (!p || typeof p.coin !== "string" || !/^[A-Za-z0-9:]{1,20}$/.test(p.coin)) continue;
       const szi = n(p.szi);
       const notionalUsd = n(p.positionValue);
-      const entryPx = n(p.entryPx);
-      const unrealizedPnlUsd = n(p.unrealizedPnl);
-      const lev = isObj(p.leverage) ? p.leverage : null;
-      const levValue = lev ? n(lev.value) : NaN;
-      const levType = lev && (lev.type === "cross" || lev.type === "isolated") ? lev.type : null;
-      const liq = p.liquidationPx == null ? null : n(p.liquidationPx);
-      if (!szi || ![szi, notionalUsd, entryPx, unrealizedPnlUsd, levValue].every(Number.isFinite) || !levType) continue;
-      if (notionalUsd <= 0) continue;
-      // A liquidation price of 0, below 0 or not a number cannot be shown, and dropping the position would change
-      // every total without a sign: the read is refused instead.
-      if (liq !== null && !(Number.isFinite(liq) && liq > 0)) throw new BadData(`${p.coin} position of ${address} has liquidation price ${String(p.liquidationPx)}`);
-      const size = Math.abs(szi);
-      all.push({
-        address,
-        coin: p.coin,
-        side: szi > 0 ? "long" : "short",
-        size,
-        notionalUsd,
-        entryPx,
-        markPx: Number((notionalUsd / size).toPrecision(10)), // drop float noise (59524.99999999999)
-        unrealizedPnlUsd,
-        leverage: levValue,
-        leverageType: levType,
-        liquidationPx: liq,
-      });
+      if (!szi || !Number.isFinite(szi) || !Number.isFinite(notionalUsd) || notionalUsd <= 0) continue;
+      let s = sums.get(p.coin);
+      if (!s) sums.set(p.coin, (s = { longUsd: 0, shortUsd: 0, longN: 0, shortN: 0, accounts: new Set() }));
+      if (szi > 0) {
+        s.longUsd += notionalUsd;
+        s.longN++;
+      } else {
+        s.shortUsd += notionalUsd;
+        s.shortN++;
+      }
+      s.accounts.add(address);
+      holders.add(address);
+      positionsTotal++;
     }
   }
   if (answered === 0) throw new BadData("no clearinghouseState answers");
-  const positions = all.filter((p) => isWhale(p.address));
-  // one mark per coin (sum of notional / sum of size over the whales' positions)
-  const coinMark = new Map<string, { usd: number; size: number }>();
-  for (const p of positions) {
-    const m = coinMark.get(p.coin) ?? { usd: 0, size: 0 };
-    m.usd += p.notionalUsd;
-    m.size += p.size;
-    coinMark.set(p.coin, m);
-  }
-  for (const p of positions) {
-    const m = coinMark.get(p.coin)!;
-    p.markPx = Number((m.usd / m.size).toPrecision(10));
-  }
-  const holders = new Set(positions.map((p) => p.address));
-  positions.sort((a, b) => b.notionalUsd - a.notionalUsd);
-  const sums = new Map<string, { longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: Set<string> }>();
-  for (const p of positions) {
-    let s = sums.get(p.coin);
-    if (!s) sums.set(p.coin, (s = { longUsd: 0, shortUsd: 0, longN: 0, shortN: 0, accounts: new Set() }));
-    if (p.side === "long") {
-      s.longUsd += p.notionalUsd;
-      s.longN++;
-    } else {
-      s.shortUsd += p.notionalUsd;
-      s.shortN++;
-    }
-    s.accounts.add(p.address);
-  }
   const byCoin: CoinSplit[] = [...sums]
     .map(([coin, s]) => ({ coin, longUsd: s.longUsd, shortUsd: s.shortUsd, longN: s.longN, shortN: s.shortN, accounts: s.accounts.size }))
     .sort((a, b) => b.longUsd + b.shortUsd - (a.longUsd + a.shortUsd) || (a.coin < b.coin ? -1 : 1));
   return {
-    positions: positions.slice(0, keep),
     byCoin,
-    holdings: holdingsFor(all, opts.traders ?? [], answeredAll),
     accountsQueried: opts.queried,
     accountsAnswered: answered,
     accountsWithPositions: holders.size,
-    positionsTotal: positions.length,
+    positionsTotal,
   };
 }
 
