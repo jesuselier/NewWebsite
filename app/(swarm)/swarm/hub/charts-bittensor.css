@@ -179,3 +179,13 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
    Four tiles (Now, 1D change, 30D change, Subnets): one row on a wide panel, two by two below a 600 px body. */
 .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Emission share (em- classes, BUILD-SPEC 7.7) ----------
+   The Top 5 daily tile's USD sits beside its TAO while the tile has room (as at the bars' tips), under it on phones.
+   The table: an SN cell stays on one line (hub.css lets table cells break anywhere), and on phones the number columns'
+   headers take two lines ("TAO" over "a day", the label keeps "a day" together), so all five columns fit the box from
+   a 320 px phone, no sideways scroll. */
+.em-p .tile-v { align-items: baseline; }
+.em-p .tile-s { flex-basis: auto; }
+.em-p .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+@container (max-width: 439px) { .em-p .tv thead th.n { white-space: normal; } }

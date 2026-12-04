@@ -1,13 +1,17 @@
 // Emission share (BUILD-SPEC 7.7): lib/hub/charts/emission.ts on the chain snapshot of Dec 2, 2026 (block 9,636,512).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { EMISSION_TOP, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles, layoutEmission, taoInUsd } from "../lib/hub/charts/emission.ts";
+import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { compactUsd, num, sharePct } from "../lib/hub/format.ts";
+import { BANDS } from "../lib/hub/freshness.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
 const { data } = snapshotDec2();
 const input = emissionInput(data, 184.31);
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("emission: top 5 by share plus Other, which together are every subnet's share (100%)", () => {
   assert.equal(EMISSION_TOP, 5);
@@ -84,6 +88,11 @@ test("emission USD: the Top 5 daily tile, and every TAO amount at the one TAO pr
   assert.equal(taoInUsd(512.5, null), null);
   assert.equal(taoInUsd(512.5, -1), null);
   assert.equal(taoInUsd(Number.NaN, 184.31), null);
+  assert.equal(taoInUsd(0, 184.31), null, "no TAO: no USD, never $0.00");
+  // the footer's Bittensor source names the oracle fallback the How line labels, at the marks' 3 minute fresh band
+  const src = bittensorDefinitions().find((d) => d.term === "Source").text;
+  assert.equal(BANDS.marks.stale, 3 * 60_000);
+  assert.match(src, /TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old\.$/);
 });
 
 test("emission: a chain with fewer earners than 5 keeps only the earners as bars", () => {
@@ -93,6 +102,13 @@ test("emission: a chain with fewer earners than 5 keeps only the earners as bars
   assert.equal(x.other.count, 129);
   assert.equal(x.other.share, 0);
   assert.equal(x.zero, 129);
+  // with a TAO price: the 3 bars carry their USD a day; Other (0.00%, 0 TAO) has no USD at its tip or in its card
+  const m = layoutEmission(compactEmission(emissionInput(few, 184.31)), 520);
+  const tips = m.nodes.filter((n) => n.t === "text" && (n.c === "t-lab" || /^\$/.test(n.s))).map((n) => n.s);
+  assert.deepEqual(tips, ["33.33%", "$221K", "33.33%", "$221K", "33.33%", "$221K", "0.00%"]);
+  assert.deepEqual(m.hits.at(-1).tip.rows.map((r) => r.b), ["a day, together", "of them earn nothing now"]);
+  assert.deepEqual(m.hits[0].tip.rows.slice(0, 2).map((r) => r.b), ["a day", "a day in USD"]);
+  assert.ok(!JSON.stringify(m).includes("$0.00"));
 });
 
 test("emission layout: inline labels from 440 px, own line below it; bars, tips and hits per row", () => {
@@ -201,4 +217,19 @@ test("emission table: all 132 subnets by share", () => {
   const bare = emissionTable(data, null);
   assert.deepEqual(bare[0], ["SN51", "lium.io", "14.24%", "512.5"]);
   assert.ok(bare.every((r) => r.length === 4));
+});
+
+test("emission table on phones: SN ids never split, the number headers wrap as \"TAO\" over \"a day\"", () => {
+  const tsx = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  const panel = tsx.slice(tsx.indexOf("function EmissionPanel"));
+  assert.match(panel, /className="em-p"/);
+  assert.match(panel, /label: "TAO a\\u00a0day"/);
+  assert.match(panel, /label: "USD a\\u00a0day"/);
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  // hub.css lets table cells break anywhere: "SN120" would split over three lines in a narrow column
+  assert.match(css, /\.em-p \.tv tbody th \{ white-space: nowrap; overflow-wrap: normal; \}/);
+  assert.match(css, /@container \(max-width: 439px\) \{ \.em-p \.tv thead th\.n \{ white-space: normal; \} \}/);
+  // the Top 5 daily tile: its USD beside the TAO where the tile has room, on the same baseline
+  assert.match(css, /\.em-p \.tile-v \{ align-items: baseline; \}/);
+  assert.match(css, /\.em-p \.tile-s \{ flex-basis: auto; \}/);
 });

@@ -350,6 +350,7 @@ function EmissionPanel({
       renderedAt={renderedAt}
       unavailableText={BT_DOWN}
       width="full"
+      className="em-p"
       tiles={
         tiles ? (
           <StatTiles
@@ -387,8 +388,9 @@ function EmissionPanel({
               { label: "SN" },
               { label: "Name" },
               { label: "Share", numeric: true },
-              { label: "TAO a day", numeric: true },
-              ...(taoUsd !== null ? [{ label: "USD a day", numeric: true }] : []),
+              // "a day" kept together: on phones these headers take two lines (charts-bittensor.css, em-)
+              { label: "TAO a\u00a0day", numeric: true },
+              ...(taoUsd !== null ? [{ label: "USD a\u00a0day", numeric: true }] : []),
             ]}
             rows={emissionTable(d, taoUsd)}
           />

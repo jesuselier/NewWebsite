@@ -28,9 +28,10 @@ export type EmissionInput = {
 /** Where the section's TAO price came from (lib/hub/bittensor.ts taoUsdFor), for its line in "How to read this". */
 export type TaoPriceSource = "hyperliquid" | "oracle";
 
-/** A TAO amount in USD at the panel's TAO price, 3 significant digits ("$94.5K", "$92.2"); null without a price. */
+/** A TAO amount in USD at the panel's TAO price, 3 significant digits ("$94.5K", "$92.2"); null without a price, and
+ * for no TAO (Other when fewer than 5 subnets earn: its 0.00% stands alone, never "$0.00"). */
 export function taoInUsd(tao: number, taoUsd: number | null): string | null {
-  return taoUsd !== null && taoUsd > 0 && Number.isFinite(tao) ? compactUsd(tao * taoUsd) : null;
+  return taoUsd !== null && taoUsd > 0 && Number.isFinite(tao) && tao > 0 ? compactUsd(tao * taoUsd) : null;
 }
 
 const shareOf = (x: number | null) => (x !== null && Number.isFinite(x) && x > 0 ? x : 0);
