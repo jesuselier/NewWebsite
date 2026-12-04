@@ -388,10 +388,9 @@ for (const name of noPriceFiles) {
 const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", LAUNCH: "2026-12-04T05:00:00.000Z", END: "2027-01-01T05:00:00.000Z" };
 const SALE_STATES = ["waitlist", "open", "sale", "ended"];
 // The state readers without JavaScript (and link previews) see: core-glow.css's first hide rule shows it when there is
-// no data-eb. "open" until launch day. On Fri Dec 4, after 12:00 AM ET (not before), set this to "sale" together with
-// that rule (LAUNCH-CHECKLIST.md, "At and after launch"), or the static page keeps saying "Swarm opens Dec 4" and the
-// waitlist for four weeks.
-const NO_JS_STATE = "open";
+// no data-eb. It read "open" until launch day and turned "sale" with that rule on Fri Dec 4, after 12:00 AM ET
+// (LAUNCH-CHECKLIST.md, "At and after launch"), so the static page no longer says "Swarm opens Dec 4" or the waitlist.
+const NO_JS_STATE = "sale";
 // Browsers keep a setTimeout delay as a 32-bit signed integer: anything longer than 2147483647 ms (about 24.8 days)
 // wraps and runs at once. LAUNCH to END (28 days) is longer, so a tab opened in the sale may not aim a timer at END.
 const TIMER_CAP = 2147483647;
