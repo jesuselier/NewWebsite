@@ -1,9 +1,11 @@
 // Archive and chain reads for the subnet screener (lib/hub/sources-subnets.ts is the only caller): the short-range
-// anchors (1H, 4H, 1D), one fixed block's prices for the subnet chart, and the subnets' on-chain identities (logo and
-// links). The RPC client and the metadata codecs are handed in (lib/hub/sources.ts re-exports the chain reader's), so
-// this module has no run-time imports and the tests can drive it with recorded answers.
+// anchors (1H, 4H, 1D) with the 24h volume and root proportion (lib/hub/subnetFlows.ts), one fixed block's prices for
+// the subnet chart, and the subnets' on-chain identities (logo and links). The RPC client and the metadata codecs are
+// handed in (lib/hub/sources.ts re-exports the chain reader's), so this module imports only pure modules and the tests
+// can drive it with recorded answers.
 import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
 import { RECENT_SPANS, anchorGuess, anchorRefine, closestAnchor, type RawRecent, type RecentKey } from "./bittensorRecent.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_HEAD_ITEMS, type RawFlows, type RawMaps } from "./subnetFlows.ts";
 
 type Builder = ReturnType<typeof getDynamicBuilder>;
 type Settled = { ok: true; result: unknown } | { ok: false; error: string };
@@ -94,17 +96,94 @@ export async function pricesAtHash(rpc: ReaderRpc, b: Builder, hash: string): Pr
   }
 }
 
+/** Runs a read once more when it fails (the archive's address spreads POSTs over nodes; one may not know the block yet). */
+async function twice<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch {
+    return read();
+  }
+}
+
+/** The netuids of every registered subnet at `hash`, root included: the keys of SubtensorModule.NetworksAdded. One POST. */
+export async function subnetNetuids(rpc: ReaderRpc, b: Builder, hash: string): Promise<number[]> {
+  const s = b.buildStorage("SubtensorModule", "NetworksAdded");
+  const [keys] = (await rpc.batch([["state_getKeysPaged", [s.keys.enc(), 1000, null, hash]]])) as [unknown];
+  if (!Array.isArray(keys) || keys.some((k) => typeof k !== "string")) throw new ReadError("NetworksAdded: state_getKeysPaged did not answer a list");
+  const out = (keys as string[]).map((k) => (s.keys.dec(k) as unknown[])[0]);
+  if (!out.length || out.some((n) => typeof n !== "number" || !Number.isInteger(n))) throw new ReadError("NetworksAdded: a key is not a netuid");
+  return (out as number[]).sort((a, c) => a - c);
+}
+
+/**
+ * SubtensorModule per-subnet maps at one hash, one state_queryStorageAt POST: each item's decoded value per netuid. A
+ * key the node answers with no value holds the item's default (as the runtime reads it); a key it leaves out of its
+ * answer is left out here too (never filled in, so a missing reading cannot pass for a zero).
+ */
+export async function readSubnetMaps(rpc: ReaderRpc, b: Builder, hash: string, items: readonly string[], netuids: number[]): Promise<RawMaps> {
+  const codecs = items.map((item) => b.buildStorage("SubtensorModule", item));
+  const keys: string[] = [];
+  const keyTo = new Map<string, [number, number]>();
+  codecs.forEach((c, i) =>
+    netuids.forEach((n) => {
+      const k = c.keys.enc(n);
+      keys.push(k);
+      keyTo.set(k.toLowerCase(), [i, n]);
+    }),
+  );
+  const [sets] = (await rpc.batch([["state_queryStorageAt", [keys, hash]]])) as [{ changes?: [string, string | null][] }[]];
+  const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
+  if (!changes) throw new ReadError("state_queryStorageAt gave no changes");
+  const out: RawMaps = {};
+  for (const item of items) out[item] = [];
+  for (const [k, raw] of changes) {
+    const hit = keyTo.get(String(k).toLowerCase());
+    if (!hit) continue;
+    const [i, n] = hit;
+    let value: unknown;
+    try {
+      value = raw == null ? codecs[i].fallback : codecs[i].value.dec(raw);
+    } catch {
+      throw new ReadError(`cannot decode ${items[i]}[${n}]`);
+    }
+    out[items[i]].push([n, value]);
+  }
+  return out;
+}
+
+/** How long the flows (lib/hub/subnetFlows.ts) may still run once the prices are in; later, they are left out (n/a). */
+export const FLOWS_GRACE_MS = 4_000;
+
+/**
+ * The flows' storage: the netuid list (already asked for), then the head's maps and the 1D anchor's SubnetVolume, two
+ * POSTs at once, each tried twice. Never throws: a part that does not load is null.
+ */
+async function readFlows(rpc: ReaderRpc, b: Builder, headHash: string, anchorHash: string | null, netuidsP: Promise<number[] | null>): Promise<RawFlows> {
+  const netuids = await netuidsP;
+  if (!netuids) return { netuids: null, head: null, anchor: null };
+  const [head, anchor] = await Promise.all([
+    twice(() => readSubnetMaps(rpc, b, headHash, FLOW_HEAD_ITEMS, netuids)).catch(() => null),
+    anchorHash ? twice(() => readSubnetMaps(rpc, b, anchorHash, FLOW_ANCHOR_ITEMS, netuids)).catch(() => null) : Promise.resolve(null),
+  ]);
+  return { netuids, head, anchor };
+}
+
 /**
  * The head (RECENT_MARGIN blocks behind the finalized tip) and the three anchors: guesses at 12 s a block, their
  * times, one correction by the measured block time, then the closest of the two in time. Then the prices at the head
  * and the anchors, all at once (`parallel` runs the four price calls concurrently). POSTs: head and version, header,
  * the hashes and times of the guesses (2), of the corrections (2), and four price calls. A failed anchor is a null.
+ *
+ * The flows (24h volume, root proportion) add three POSTs and no round trip: the netuid list goes alongside the
+ * guesses' times, the head's maps and the 1D anchor's SubnetVolume alongside the price calls. They may finish at most
+ * `graceMs` after the prices; a part that is late or fails is null (those columns read n/a), never a failed read.
  */
 export async function readRecentRaw(
   rpc: ReaderRpc,
   builderFor: (specVersion: number, hash: string) => Promise<Builder>,
   parallel: <T>(jobs: (() => Promise<T>)[]) => Promise<T[]>,
   margin: number,
+  graceMs: number = FLOWS_GRACE_MS,
 ): Promise<RawRecent> {
   const tip = await readHead(rpc);
   const b = await builderFor(tip.specVersion, tip.hash);
@@ -118,7 +197,9 @@ export async function readRecentRaw(
   }
   const guesses = RECENT_SPANS.map((s) => anchorGuess(head, s.ms));
   const h1 = await blockHashes(rpc, [head, ...guesses]);
-  if (!h1[0]) throw new ReadError(`no hash for block ${head}`);
+  const headHash = h1[0];
+  if (!headHash) throw new ReadError(`no hash for block ${head}`);
+  const netuidsP = twice(() => subnetNetuids(rpc, b, headHash)).catch(() => null);
   const t1 = await blockTimes(rpc, b, h1);
   const headTs = t1[0];
   if (headTs === null) throw new ReadError(`no time for block ${head}`);
@@ -140,14 +221,23 @@ export async function readRecentRaw(
     const hit = best ? cands.find((c) => c.block === best.block)! : null;
     return { key: s.key as RecentKey, block: hit ? hit.block : guesses[i], ts: hit ? hit.ts : null, hash: hit ? hit.hash : null };
   });
-  const hashes = [h1[0], ...picks.map((p) => p.hash)];
+  const hashes = [headHash, ...picks.map((p) => p.hash)];
+  const d1 = picks.find((p) => p.key === "d1");
+  const flowsP = readFlows(rpc, b, headHash, d1 ? d1.hash : null, netuidsP);
   const prices = await parallel(hashes.map((h) => () => (h ? pricesAtHash(rpc, b, h) : Promise.resolve(null))));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), graceMs);
+  });
+  const flows = await Promise.race([flowsP, late]);
+  clearTimeout(timer);
   return {
     head,
     specVersion: tip.specVersion,
     headTs,
     headPrices: prices[0],
     anchors: picks.map((p, i) => ({ key: p.key, block: p.block, ts: p.ts, prices: prices[i + 1] })),
+    flows,
   };
 }
 
