@@ -1,0 +1,89 @@
+/* The Attention Cycle (_components/AttentionSection.tsx), prefix ac-. Four static panels in the hub's panel classes:
+   the cycle (an inline SVG loop of five steps, three server variants, one shown by the panel body's width), the Law
+   (the one quoted line), the pandemic gaming boom (stat tiles, then Newzoo's forecast revisions as a ChartFigure) and
+   the 2021 proof (stat tiles in two captioned groups, then one log scale bar chart as a ChartFigure; both charts draw
+   with the hub's chart vocabulary in hub.css).
+   Colours only through the chart tokens (viz-tokens.css): the levered buy on the cycle in the up teal; the forecast
+   cut in the down coral and the raise in the up teal; the proof's stocks in categorical blue and its tokens in
+   categorical violet; everything else ink, tick grey or the reference grey. The aperture mark beside the section title
+   is an image in its own colours, unchanged (never recoloured, rotated or given a glow); no chart colour here is gold. */
+
+/* ---------- the section label: the mark (28 px, its clear space one fifth of that on every side), the title ---------- */
+.ac-h { display: flex; align-items: center; gap: 12px; }
+.ac-mark { flex: none; display: block; width: 28px; height: 28px; margin: 6px 0; }
+
+/* ---------- the cycle ---------- */
+.ac-fig { margin-top: 6px; }
+.ac-svg { display: block; max-width: 100%; height: auto; margin: 0 auto; overflow: visible; }
+.ac-svg.acv-m, .ac-svg.acv-n { display: none; }
+@container (max-width: 899px) { .ac-cyc .ac-svg.acv-w { display: none; } .ac-cyc .ac-svg.acv-m { display: block; } }
+@container (max-width: 639px) {
+  .ac-cyc .ac-svg.acv-m { display: none; }
+  .ac-cyc .ac-svg.acv-n { display: block; width: 100%; max-width: 340px; }
+}
+.ac-svg text { font-family: var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.ac-svg .ac-tl { font-weight: 600; fill: var(--viz-label); }
+.ac-svg .ac-tn { font-weight: 700; fill: var(--viz-label); }
+.ac-svg .ac-te { font-weight: 400; fill: var(--viz-tick); }
+.ac-arc { fill: none; stroke: var(--viz-ref); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ac-arc.next { stroke: var(--viz-label); stroke-width: 2; }
+.ac-head { fill: var(--viz-ref); }
+.ac-head.next { fill: var(--viz-label); }
+.ac-node circle { fill: var(--viz-surface-raised); stroke: var(--viz-ref); stroke-width: 1.5; }
+.ac-node text { font-size: 13px; font-weight: 700; fill: var(--viz-label); }
+.ac-node.up circle { fill: var(--viz-up); stroke: var(--viz-up); }
+.ac-node.up text { fill: var(--viz-on-fill-light); }
+/* the list view takes the diagram's place while open, as a table does under a chart: the five steps numbered, then
+   the hand-off back to step 1 on its own line under a rule (never a sixth step) */
+.ac-cyc .c-body:has(details.tv[open]) .ac-fig { display: none; }
+.ac-lv {
+  padding: 14px 18px; border: 1px solid var(--swarm-line); border-radius: 12px;
+  font: 400 14px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted);
+}
+.ac-ol { margin: 0; padding: 0 0 0 22px; list-style: decimal; }
+.ac-ol li { display: list-item; }
+.ac-ol li + li { margin-top: 8px; }
+.ac-ol li::marker { font-weight: 600; color: var(--swarm-text); }
+.ac-lv b { font-weight: 600; color: var(--swarm-text); }
+.ac-next { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--swarm-line); }
+
+/* ---------- the Law: one quoted line, centred in its half panel (the boom panel beside it sets the height) ---------- */
+.ac-lawp .p-body { display: flex; }
+.ac-lawp .c-body { flex: 1; justify-content: center; }
+.ac-q { margin: 0; padding: 2px 0 2px 18px; border-left: 3px solid var(--viz-ref); }
+.ac-law { margin: 0; font: 600 22px/1.4 var(--swarm-font-body); letter-spacing: -.01em; color: var(--swarm-text); text-wrap: pretty; }
+.ac-by { margin-top: 14px; font: 500 13px/1.35 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ac-by cite { font-style: normal; }
+@container (max-width: 439px) { .ac-law { font-size: 18px; } .ac-q { padding-left: 14px; } }
+
+/* ---------- the pandemic gaming boom: the forecast chart's hollow start dot ---------- */
+.c-svg .ac-from { fill: var(--viz-surface); stroke-width: 1.5; }
+
+/* ---------- the 2021 proof: the tiles in two captioned groups (stocks, tokens), side by side on a wide panel ---------- */
+/* (two classes: stat-tiles.css, loaded after this file, makes .c-top a flex row) */
+.c-top.ac-groups { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.ac-grp { display: grid; gap: 8px; align-content: start; min-width: 0; }
+/* the caption: its key square mirrors the chart's bars (the group's colour), the words carry the group */
+.ac-gh { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+@container (min-width: 880px) { .c-top.ac-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; } }
+/* the table's names, prices and dates stay whole (cells wrap at their spaces only, the multiple's ", computed" under
+   its number): the whole table fits from a 390 px phone; on a 320 px one it scrolls inside its own box (.tv-wrap),
+   never the page */
+.ac-proof .tv tbody th, .ac-proof .tv td { overflow-wrap: normal; }
+.ac-proof .tv td.n { white-space: normal; }
+
+/* forced colours: the diagram in system ink */
+@media (forced-colors: active) {
+  .ac-node circle, .ac-node.up circle { fill: Canvas; stroke: CanvasText; }
+  .ac-node.up circle { stroke-width: 3; }
+  .ac-node text, .ac-node.up text, .ac-svg .ac-tl, .ac-svg .ac-tn { fill: CanvasText; }
+  .ac-svg .ac-te { fill: GrayText; }
+  .ac-arc, .ac-arc.next { stroke: CanvasText; }
+  .ac-head, .ac-head.next { fill: CanvasText; }
+  .ac-q { border-left-color: CanvasText; }
+  .c-svg .ac-from { fill: Canvas; }
+  /* the proof's two groups stay apart without hue: stocks in system ink, tokens in grey, bars and key squares alike */
+  .ac-proof { --viz-cat-2: GrayText; }
+  .ac-proof .lk-rect.k-cat1 { forced-color-adjust: none; background: CanvasText; }
+  .ac-proof .lk-rect.k-cat2 { forced-color-adjust: none; background: GrayText; }
+}

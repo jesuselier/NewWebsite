@@ -16,14 +16,6 @@ export function niceStep(raw: number): number {
   return Number(step.toPrecision(12));
 }
 
-/**
- * The liquidation ladder's band width for a mark (BUILD-SPEC 7.1): 2.5% of the mark rounded UP to 1, 2, 2.5 or 5 x
- * 10^k. BTC 59,709 -> 2,000; ETH 1,676 -> 50; SOL 72.6 -> 2; HYPE 67.3 -> 2.
- */
-export function bandStep(mark: number): number {
-  return niceStep(mark * 0.025);
-}
-
 /** A linear map from [d0, d1] to [r0, r1] (a flat domain maps to the middle of the range). */
 export function linear(d0: number, d1: number, r0: number, r1: number): (v: number) => number {
   const span = d1 - d0;

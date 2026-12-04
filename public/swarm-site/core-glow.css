@@ -695,34 +695,77 @@ html.js:not(.fonts-ok) .hero h1 { opacity: 0; }
 .honest-2 blockquote p { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.45; color: var(--swarm-text); }
 
 /* ---------- 8. the Year End Sale (December 3, 2026; the Black Friday sale of December 2 and the early bird card of
-   November 20) ----------
-   One short card for Swarm on Whop. The section is still #pricing and the card #join, so old links land on the card
-   (scroll-padding 76px plus the card's scroll margin). The card sits on the quiet honeycomb (.field-bg, static): the
-   price, the line, the gold button and "Opens whop.com." on the left; what's inside on the right from 1024px, under a
-   rule on phones. The current state's price is the view's one gold number (JetBrains Mono, the kit's face for prices)
-   and the button its one gold button: in OPEN and SALE (through Dec 31) a struck, muted $99 (.uc-was, the price from
-   Jan 1, never gold) sits before the gold $49.99 on the same baseline; in ENDED $99 is the gold number and nothing
-   is struck. The right column hugs its five short items and the card is 760px, so the card's right inset matches its
-   left. */
+   November 20) and the checkout (December 3, 2026) ----------
+   One short card for Swarm on Whop and Whop's embedded checkout (checkout.js). The section is still #pricing and the
+   card #join, so old links land on the card (scroll-padding 76px plus the card's scroll margin); every Join Swarm
+   button links #checkout. The card sits on the quiet honeycomb (.field-bg, static): the price and the line, then
+   what's inside under a rule. The current state's price is the view's one gold number (JetBrains Mono, the kit's face
+   for prices): in OPEN and SALE (through Dec 31) a struck, muted $99 (.uc-was, the price from Jan 1, never gold) sits
+   before the gold $49.99 on the same baseline; in ENDED $99 is the gold number and nothing is struck. The card has no
+   button: Whop's pay button in the checkout is the view's one primary button (the page asks Whop for its "amber"
+   accent, but on December 3 Whop drew the button near white, #EEEEEE with #111111 text, so the price stays the view's
+   only gold). "Pay on Whop" is a small link under "Loading secure checkout" while Whop's script loads, and the gold
+   button only without JavaScript or when the checkout failed. Phones: the card, then the checkout. From 1024px the two
+   sit side by side, the card on the left, and the card stays in view (sticky) while the checkout scrolls past. */
 .pricing { padding-top: 40px; }
-.ucard { position: relative; max-width: 480px; margin: 56px auto 0; padding: 26px 22px 22px; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; text-align: left; scroll-margin-top: 16px; }
+.buy { display: grid; gap: 16px; max-width: 480px; margin: 56px auto 0; }
+.ucard { position: relative; padding: 26px 22px 22px; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; text-align: left; scroll-margin-top: 16px; }
 .uc-a { display: flex; flex-direction: column; min-width: 0; }
 .uc-price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
 .uc-amt { font: 500 56px/1 var(--swarm-font-mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--swarm-gold); }
 .uc-unit { font: 500 18px/1 var(--swarm-font-mono); color: var(--swarm-text-muted); }
 .uc-was { margin-right: 4px; font: 500 26px/1 var(--swarm-font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); text-decoration: line-through 2px; }
 .uc-lede { font-size: 18px; line-height: 1.55; color: var(--swarm-text); text-wrap: pretty; }
-.ucard .btn-gold { width: 100%; min-width: 0; margin-top: 24px; }
-.ucard .cancel { margin-top: 12px; text-align: center; }
 .uc-b { min-width: 0; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--swarm-line); }
-.uc-label { font: 500 12px/1.3 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
+.uc-label, .co-h { font: 500 12px/1.3 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
 .checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 16px; }
 .checks li { display: flex; align-items: flex-start; gap: 10px; font-size: 15.5px; line-height: 1.4; }
+/* the checkout. Without JavaScript, and when checkout.js gave up (data-co="failed"): the heading, the gold "Pay on
+   Whop" with the ring, the note. With checkout.js running (data-co idle, loading or mounted) the box is a grid that
+   keeps the height of Whop's frame from the start (--co-frame, measured December 3: 970px from 1024px, 986px on a 390px
+   phone), through an empty ::before spanning the frame's row and the row under it, so the frame mounting at 0px and
+   then sizing itself (or briefly shrinking, as it did on phones) moves nothing below the box. Until the frame has a
+   height (data-co-sized) "Loading secure checkout" shows in the frame's row, and while the script loads "Pay on Whop" is
+   a small muted link under it. The heading, that line and the link start at the edge of Whop's content (its frame pads
+   itself 20px). */
+.checkout { --co-frame: 970px; --co-in: 20px; position: relative; min-width: 0; padding: 22px 22px 20px; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; text-align: left; scroll-margin-top: 16px; }
+.co-h { width: fit-content; border-radius: 4px; }
+.co-h:focus { outline: none; }
+.co-h:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
+.co-h[data-quiet]:focus-visible { outline: none; } /* focused on arrival at /join#checkout, before any key was pressed */
+.co-wait { display: none; margin-top: 14px; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.co-mount { min-width: 0; margin-top: 14px; }
+.co-mount:empty { display: none; }
+.co-fallback { margin-top: 20px; }
+.co-fallback .btn-gold { width: 100%; min-width: 0; }
+.checkout[data-co="mounted"] .co-fallback { display: none; }
+.co-note { margin-top: 14px; font: 400 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"])::before { content: ""; grid-area: 2 / 1 / 4 / 2; min-height: var(--co-frame); margin-top: 14px; pointer-events: none; }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]) .co-h { grid-area: 1 / 1; margin-left: var(--co-in); }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]) .co-wait { grid-area: 2 / 1; align-self: start; padding-left: var(--co-in); }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]:not([data-co-sized])) .co-wait { display: block; }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]) .co-mount { grid-area: 2 / 1; align-self: start; }
+.checkout:is([data-co="idle"], [data-co="loading"]) .co-fallback { grid-area: 3 / 1; align-self: start; margin-top: 6px; padding-left: var(--co-in); }
+.checkout:is([data-co="idle"], [data-co="loading"]) .co-fallback .btn-gold { display: inline; width: auto; height: auto; min-width: 0; padding: 4px 0; border-radius: 2px; background: none; color: var(--swarm-text-muted); font: 400 14px/1.4 var(--swarm-font-body); text-decoration: underline; text-underline-offset: 3px; }
+.checkout:is([data-co="idle"], [data-co="loading"]) .co-fallback .btn-gold:hover { color: var(--swarm-text); }
+.checkout:is([data-co="idle"], [data-co="loading"]) .co-fallback .btn-gold:focus-visible { outline-offset: 3px; }
+.checkout:is([data-co="idle"], [data-co="loading"]) .co-fallback .ring { display: none; }
+.checkout:is([data-co="idle"], [data-co="loading"], [data-co="mounted"]) .co-note { grid-area: 4 / 1; }
 .risk { max-width: 640px; margin: 28px auto 0; font: 400 13.5px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; text-wrap: pretty; }
+@media (max-width: 1023px) {
+  /* stacked: a Join Swarm tap lands with the card's bottom edge just under the 68px nav, not peeking out below it */
+  .checkout { scroll-margin-top: 8px; }
+}
 @media (min-width: 1024px) {
-  .ucard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 44px; max-width: 760px; padding: 36px 40px; }
-  .uc-b { margin-top: 0; padding: 6px 0 6px 44px; border-top: 0; border-left: 1px solid var(--swarm-line); }
+  .buy { grid-template-columns: minmax(0, 400px) minmax(0, 560px); justify-content: center; align-items: start; gap: 24px; max-width: none; }
+  .ucard { padding: 32px 32px 30px; }
   .checks { grid-template-columns: 1fr; gap: 12px; }
+  .checkout { padding: 26px 26px 22px; }
+}
+/* the price stays beside the form down to the pay button (the checkout is about twice the card's height) */
+@media (min-width: 1024px) and (min-height: 640px) {
+  .ucard { position: sticky; top: 92px; }
 }
 
 /* ---------- 9. FAQ ---------- */
@@ -933,12 +976,16 @@ html.reduce #final-mark, html.frozen #final-mark { opacity: 1; }
 
   .honest { padding-top: 8px; }
   .pricing { padding-top: 24px; }
-  .ucard { margin-top: 40px; padding: 22px 18px 18px; scroll-margin-top: 8px; }
+  .buy { margin-top: 40px; }
+  .ucard { padding: 22px 18px 18px; scroll-margin-top: 8px; }
+  /* a Join Swarm tap lands with the card's bottom edge just under the 60px nav */
+  .checkout { --co-frame: 986px; --co-in: 6px; padding: 20px 14px 16px; border-radius: 22px; scroll-margin-top: 0; }
+  /* Whop's checkout pads itself: on phones its frame runs to the card's edges (356px wide at 390, not 328) */
+  .co-mount { margin-left: -14px; margin-right: -14px; }
   .uc-lede { font-size: 16.5px; }
   .uc-amt { font-size: 48px; }
   .uc-unit { font-size: 16px; }
   .uc-was { font-size: 22px; }
-  .ucard .btn-gold { margin-top: 20px; }
   .checks { gap: 7px 12px; }
   .checks li { font-size: 14.5px; gap: 8px; }
 

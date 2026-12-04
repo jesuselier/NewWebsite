@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import type { Tile, Words } from "@/lib/hub/charts/liqLevels";
+import type { Tile, Words } from "@/lib/hub/charts/tiles";
 import StatTiles, { TileUnit } from "./StatTiles";
 
 /**
@@ -23,9 +23,9 @@ export default function WhaleWords({ words }: { words: Words }) {
 }
 
 /**
- * A whale panel's stat tiles from its pure builder (liqTiles, longShortTiles, topTradersTiles, positionsTiles): plain
+ * A whale panel's stat tiles from its pure builder (longShortTiles, topTradersTiles, positionsTiles): plain
  * values through the shared StatTiles, a qualifier as TileUnit, a side's dot (`key`) and a value colour (`tone`). No
- * hooks: usable from the server section and from the client liquidation chart. Text nodes only.
+ * hooks: usable from server and client components. Text nodes only.
  */
 export function WhaleTiles({ tiles }: { tiles: Tile[] }) {
   return (

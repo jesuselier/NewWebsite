@@ -1,0 +1,465 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { monogram, monogramSlot, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import {
+  MARKET_SIZES,
+  MARKET_STEPS,
+  OTHER_KEY,
+  SUBNET_DEFAULT_WINDOW,
+  SUBNET_STEPS,
+  SUBNET_WINDOWS,
+  layoutHeatmap,
+  marketAnswer,
+  marketOtherWords,
+  marketStats,
+  marketTable,
+  marketTiles,
+  stepLabel,
+  stepValues,
+  TOP_MOVER_MIN_TAO,
+  weightedLabel,
+  subnetAnswer,
+  subnetOtherWords,
+  subnetStats,
+  subnetTable,
+  subnetTiles,
+  type HeatModel,
+  type MarketSize,
+  type SubnetWindow,
+} from "@/lib/hub/charts/heatmap";
+import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
+import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
+import { pickHit } from "@/lib/hub/viz/model";
+import SubnetDetail from "../SubnetDetail";
+import ChartFigure, { DESIGN } from "./ChartFigure";
+import HowTo, { ChartMore, type HowItem } from "./HowTo";
+import Seg from "./Seg";
+import StatTiles, { TileUnit } from "./StatTiles";
+import TableView from "./TableView";
+import { useChartWidth } from "./useChartWidth";
+import { isGone, useSourceState } from "./useSourceState";
+
+/** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
+type Mark = { src: string | null; letter: string; slot: number };
+
+/** Plots under 600 px are phones: the tiles too small to see merge into one "Other N" tile. */
+const PHONE_W = 600;
+
+const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
+
+/**
+ * A tile's logo: our own route's 64 px WebP on a light backing, which fades in once loaded. Nothing shows while it
+ * loads (no placeholder letter that a logo then replaces); a tile whose logo is missing (no image, the route's 1 px "no
+ * logo" answer, or an error) shows its monogram disc instead. Loaded at once, not lazily: the tiles are the panel.
+ * Decorative: the tile's tooltip and the table name it.
+ */
+function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: CSSProperties; on: boolean }) {
+  const [state, setState] = useState<"wait" | "on" | "none">(mark.src ? "wait" : "none");
+  const ref = useRef<HTMLImageElement>(null);
+  // an image that loaded or failed before hydration fired its event before React listened
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.currentSrc) setState(img.naturalWidth > 1 ? "on" : "none");
+  }, []);
+  return (
+    <span className={`hm-lg${on ? " on" : ""}`} style={style}>
+      {state === "none" ? (
+        <span className="hm-mono" data-s={mark.slot} style={{ fontSize: `${Math.max(8, Math.round(size * 0.48))}px` }}>
+          {mark.letter}
+        </span>
+      ) : null}
+      {mark.src && state !== "none" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a small icon from our own cached route; next/image adds nothing here
+        <img
+          ref={ref}
+          className={`hm-img${state === "on" ? " on" : ""}`}
+          src={mark.src}
+          decoding="async"
+          width={64}
+          height={64}
+          alt=""
+          onError={() => setState("none")}
+          onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+/** The logos over one model's svg, placed in percent of the figure (so they scale with a server variant). */
+function LogoLayer({ model, marks, active, className }: { model: HeatModel; marks: Map<string, Mark>; active: string | null; className: string }) {
+  return (
+    <div className={`hm-logos${active ? " is-hover" : ""}${className}`} aria-hidden="true">
+      {model.logos.map((l) => {
+        const mark = marks.get(l.key);
+        if (!mark) return null;
+        return (
+          <HeatLogo
+            key={l.key}
+            mark={mark}
+            size={l.s}
+            on={l.key === active}
+            style={{ left: pct(l.x / model.w), top: pct(l.y / model.h), width: pct(l.s / model.w) }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The heatmap's figure: ChartFigure (the svg, hover, the arrow keys in rank order, the tooltip) with the logos (the
+ * subnet heatmap's; the crypto heatmap passes none) drawn over it as HTML, and activation: a click, a tap or Enter on a
+ * tile calls `onActivate` with its key ("other" for the phones' merged tile). Laid out again at the plot's exact width
+ * after mount and on every resize; before that, the server's three design widths (ChartFigure DESIGN.full), the logos
+ * with them.
+ */
+function HeatFigure({
+  id,
+  title,
+  answer,
+  label,
+  layout,
+  marks,
+  onActivate,
+}: {
+  id: string;
+  title: string;
+  answer: string;
+  label: string;
+  layout: (width: number) => HeatModel;
+  marks?: Map<string, Mark>;
+  onActivate?: (key: string) => void;
+}) {
+  const [ref, width] = useChartWidth<HTMLDivElement>();
+  const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const index = model && activeKey !== null ? model.keys.indexOf(activeKey) : -1;
+  const active = index >= 0 ? index : null;
+  const activate = (i: number | null) => {
+    if (i === null || !model || !onActivate) return;
+    const key = model.keys[i];
+    if (key !== undefined) onActivate(key);
+  };
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!model || !onActivate) return;
+    const svg = e.currentTarget.querySelector<SVGSVGElement>(".c-plot > svg");
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    activate(pickHit(model, ((e.clientX - r.left) * model.w) / r.width, ((e.clientY - r.top) * model.h) / r.height));
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.key !== "Enter" && e.key !== " ") || !onActivate || active === null) return;
+    if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("c-plot")) return;
+    e.preventDefault();
+    activate(active);
+  };
+  const layers = !marks ? [] : model ? [{ m: model, cls: "" }] : DESIGN.full.map((w, i) => ({ m: layout(w), cls: ` cv-${i + 1}` }));
+  return (
+    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
+    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
+      <ChartFigure
+        id={id}
+        question={title}
+        answer={answer}
+        label={label}
+        layout={layout}
+        design="full"
+        className="hm-plot"
+        active={active}
+        onActive={(i) => setActiveKey(i === null || !model ? null : (model.keys[i] ?? null))}
+      />
+      {marks
+        ? layers.map((l) => <LogoLayer key={l.cls || "x"} model={l.m} marks={marks} active={l.cls ? null : activeKey} className={l.cls} />)
+        : null}
+    </div>
+  );
+}
+
+/** Opens the panel's table view (the phones' "Other N" tile) and moves focus into it. */
+function openTable(from: HTMLElement | null) {
+  const body = from ? from.closest(".c-body") : null;
+  const details = body ? body.querySelector<HTMLDetailsElement>("details.tv") : null;
+  if (!details) return;
+  details.open = true;
+  const wrap = details.querySelector<HTMLElement>(".tv-wrap");
+  if (wrap) wrap.focus();
+  if (typeof details.scrollIntoView === "function") details.scrollIntoView({ block: "nearest" });
+}
+
+function chipOf(x: number) {
+  const d = direction(x, 1);
+  return { text: signedPct(x, 1), dir: d };
+}
+
+// ---------- the crypto heatmap (Market sentiment)
+
+export type MarketHeatmapProps = {
+  /** The perps in the heatmap (lib/hub/market.ts marketCoins), largest volume first. */
+  coins: MarketCoin[];
+  /** How many perps the marks read listed, delisted ones left out (the heatmap shows those with a mark and 24H volume). */
+  listed: number;
+  /** When the marks were read (ms). */
+  asOf: number;
+  title: string;
+};
+
+/**
+ * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
+ * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
+ * size, the largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to
+ * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest;
+ * colour: the 24h change of the mark on the 7-step scale.
+ */
+export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapProps) {
+  const [by, setBy] = useState<MarketSize>("vol");
+  const wrap = useRef<HTMLDivElement>(null);
+  const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
+  const layout = useCallback(
+    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by) }),
+    [tiles, by],
+  );
+  const stats = useMemo(() => marketStats(coins, by), [coins, by]);
+  const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
+  const onActivate = useCallback((key: string) => {
+    if (key === OTHER_KEY) openTable(wrap.current);
+  }, []);
+  const steps = stepValues(MARKET_STEPS).map(stepLabel).join(", ");
+  const clamp = stepLabel(MARKET_STEPS[2]).slice(1);
+  const thousands = thousandPerps(coins);
+  const how: HowItem[] = [
+    { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
+    { term: "Colour", text: `24H change of the mark as the tile shows it, nearest of ${steps}, halfway the larger; beyond ±${clamp} the end colour` },
+    { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
+    { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
+    { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
+    { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
+    {
+      term: "Names",
+      text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
+    },
+    { term: "Source", text: `Hyperliquid's public API, read every minute, updated ${utcTime(asOf)}` },
+    { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
+  ];
+  return (
+    <div className="hm-body" ref={wrap}>
+      <div className="c-top">
+        <StatTiles
+          items={[
+            {
+              label: "Up 24H",
+              value: (
+                <>
+                  {num(stats.up)} <TileUnit>of {num(stats.known)}</TileUnit>
+                </>
+              ),
+            },
+            {
+              label: weightedLabel(by),
+              value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
+              tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
+            },
+            { label: "Top mover", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+          ]}
+        />
+        <div className="ctrls">
+          <Seg label="Tile size" options={MARKET_SIZES} value={by} onChange={setBy} />
+        </div>
+      </div>
+      <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
+      <ChartMore
+        how={<HowTo items={how} />}
+        table={
+          <TableView
+            caption={`The ${num(coins.length)} Hyperliquid perps in the heatmap, largest 24H volume first, amounts and prices in US dollars`}
+            columns={[{ label: "Coin" }, { label: "24H", numeric: true }, { label: "Vol 24H $", numeric: true }, { label: "OI $", numeric: true }, { label: "Price $", numeric: true }]}
+            rows={marketTable(coins)}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+// ---------- the subnet heatmap (Bittensor)
+
+export type SubnetHeatmapProps = {
+  /** The screener's rows (the same numbers as the screener). */
+  items: ScreenerItem[];
+  /** The 30-day frame's times for the detail's 1M chart (null: no history). */
+  monthT: number[] | null;
+  /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
+  recentAsOf: number | null;
+  histAsOf: number | null;
+  renderedAt: number;
+  title: string;
+};
+
+/**
+ * The subnet heatmap (Bittensor): every subnet, area its market cap in TAO, colour its change over 1H, 1D or 1W (the
+ * window toggle; each window has its own clamp). A click, a tap or Enter on a tile opens that subnet's detail (the
+ * screener's SubnetDetail) under the heatmap, one at a time; its Close button or Escape closes it and focus returns to
+ * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
+ * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
+ */
+export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, renderedAt, title }: SubnetHeatmapProps) {
+  const recentGone = isGone(useSourceState("bittensor", recentAsOf, renderedAt));
+  const monthGone = isGone(useSourceState("bthist", histAsOf, renderedAt));
+  const gone = useMemo<SubnetWindow[]>(() => [...(recentGone ? (["1h", "1d"] as const) : []), ...(monthGone ? (["1w"] as const) : [])], [recentGone, monthGone]);
+  const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
+  // a window whose source is gone falls back to one that is not (its button is disabled)
+  const shown: SubnetWindow = gone.includes(picked) ? (SUBNET_WINDOWS.find((w) => !gone.includes(w.value))?.value ?? picked) : picked;
+  const win = SUBNET_WINDOWS.find((w) => w.value === shown)!;
+  const [open, setOpen] = useState<number | null>(null);
+  const [live, setLive] = useState("");
+  const wrap = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
+  const tiles = useMemo(() => subnetTiles(items, shown, gone), [items, shown, gone]);
+  const layout = useCallback(
+    (w: number) =>
+      layoutHeatmap(tiles, w, {
+        steps: SUBNET_STEPS[shown],
+        caption: `${win.label} change`,
+        merge: w < PHONE_W,
+        selected: openItem ? `sn${openItem.netuid}` : null,
+        otherWords: subnetOtherWords(shown),
+      }),
+    [tiles, shown, win.label, openItem],
+  );
+  const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
+  const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
+  const marks = useMemo(
+    () =>
+      new Map<string, Mark>(
+        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? `/swarm/api/hub/logo/${it.netuid}` : null, letter: monogram(it.name), slot: monogramSlot(it.netuid) }]),
+      ),
+    [items],
+  );
+  const focusPlot = () => {
+    const plot = wrap.current ? wrap.current.querySelector<HTMLElement>(".hm-fig .c-plot") : null;
+    if (plot) plot.focus();
+  };
+  const close = () => {
+    setOpen(null);
+    setLive("");
+    focusPlot();
+  };
+  const onActivate = useCallback(
+    (key: string) => {
+      if (key === OTHER_KEY) {
+        openTable(wrap.current);
+        return;
+      }
+      const netuid = Number(key.slice(2));
+      const it = items.find((x) => x.netuid === netuid);
+      if (!it) return;
+      setOpen(netuid);
+      setLive(`SN${netuid} ${it.name} detail open below the heatmap`);
+    },
+    [items],
+  );
+  // a detail that opens below the plot is brought into view (only as far as needed)
+  useEffect(() => {
+    const el = detail.current;
+    if (open !== null && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [open]);
+  const steps = (w: SubnetWindow) => stepValues(SUBNET_STEPS[w]).map(stepLabel).join(", ");
+  const how: HowItem[] = [
+    { term: "Size", text: "Market cap in TAO, the screener's" },
+    { term: "Colour", text: `${win.label} change as the tile shows it, nearest of ${steps(shown)}, halfway the larger` },
+    {
+      term: "Clamps",
+      text: `${SUBNET_WINDOWS.map((w) => `${w.label} ±${stepLabel(SUBNET_STEPS[w.value][2]).slice(1)}`).join(", ")}: set from the largest few percent of moves on Dec 4, 2026; beyond, the end colour`,
+    },
+    { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
+    { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
+    { term: "Subnets", text: num(items.length) },
+    { term: "1H 1D", text: "archive blocks, read every 5 min" },
+    { term: "1W", text: "the daily archive history" },
+    { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
+    { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
+  ];
+  return (
+    // Escape (when the plot's tooltip is already closed) closes the detail and returns focus to the plot
+    <div
+      className="hm-body"
+      ref={wrap}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open !== null && !e.defaultPrevented) {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
+      <div className="c-top">
+        <StatTiles
+          items={[
+            {
+              label: `Up ${win.label}`,
+              value: stats.known ? (
+                <>
+                  {num(stats.up)} <TileUnit>of {num(stats.known)}</TileUnit>
+                </>
+              ) : null,
+            },
+            {
+              label: "Cap weighted",
+              value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
+              tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
+            },
+            { label: "Top mover", value: stats.top ? stats.top.label : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+          ]}
+        />
+        <div className="ctrls">
+          <Seg
+            label="Change window"
+            options={SUBNET_WINDOWS.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
+            value={shown}
+            onChange={setPicked}
+          />
+        </div>
+      </div>
+      <div className="c-bar">
+        <p className="c-unit">Area: market cap</p>
+      </div>
+      <HeatFigure
+        id="hm-sn-f"
+        title={title}
+        answer={answer}
+        label={`${title}, ${num(items.length)} subnets. Enter opens a subnet.`}
+        layout={layout}
+        marks={marks}
+        onActivate={onActivate}
+      />
+      <p className="sr-only" aria-live="polite">
+        {live}
+      </p>
+      {openItem ? (
+        <div className="hm-d" ref={detail}>
+          <div className="hm-dh">
+            <h4 className="hm-dt">
+              {`SN${openItem.netuid}`} <span>{openItem.name}</span>
+            </h4>
+            <button type="button" className="btn-out hm-x" onClick={close} aria-label={`Close SN${openItem.netuid} detail`}>
+              Close
+            </button>
+          </div>
+          <SubnetDetail key={openItem.netuid} item={openItem} monthT={monthT} recentGone={recentGone} monthGone={monthGone} initial={shown === "1w" ? "1w" : "1d"} />
+        </div>
+      ) : null}
+      <ChartMore
+        how={<HowTo items={how} />}
+        table={
+          <TableView
+            caption={`Every subnet's market cap in TAO and ${win.label} change, largest first`}
+            columns={[{ label: "SN" }, { label: "Name" }, { label: "Market cap τ", numeric: true }, { label: win.label, numeric: true }]}
+            rows={subnetTable(items, shown, gone)}
+          />
+        }
+      />
+    </div>
+  );
+}

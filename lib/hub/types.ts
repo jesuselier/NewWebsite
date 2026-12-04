@@ -2,11 +2,12 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid TAO mark), whales (whale positions, ladders, top-trader holdings), paths (BTC/ETH/SOL/HYPE 4h
- * closes), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices from the
- * archive node).
+ * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap),
+ * whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
+ * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
+ * lib/hub/sources-sentiment.ts).
  */
-export type SourceId = "marks" | "whales" | "paths" | "tao" | "bittensor" | "bthist";
+export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment";
 
 /**
  * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the
@@ -18,21 +19,30 @@ export type SourceFail = { ok: false; source: string; reason: "unreachable" | "b
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: marks (hub-marks-v1)
+// Hyperliquid: marks (hub-marks-v3)
 
-/** One perpetual's mark, looked up by name (never by index). */
+/**
+ * One listed perpetual on Hyperliquid's main dex, by its own name (never by index). Prices are per unit of the perp:
+ * a "k" perp (kPEPE, kBONK, ...) trades 1,000 of the token, so its prices are per 1,000.
+ */
 export type CoinMark = {
+  /** Hyperliquid's name, as it is ("BTC", "kPEPE"). */
   coin: string;
-  /** Hyperliquid perpetual mark price, USD (oracle price when the mark is missing). */
+  /** Mark price, USD, finite and positive. */
   markPx: number;
-  /** Mark 24 hours ago, or null when Hyperliquid gives none. */
-  prevDayPx: number | null;
-  /** markPx / prevDayPx - 1, or null. */
-  change24h: number | null;
+  /** Mark price 24 hours ago, USD, finite and positive: the 24H change is markPx / prevDayPx - 1. */
+  prevDayPx: number;
+  /** 24 hour notional volume, USD (dayNtlVlm), or null when the answer's value cannot be read. */
+  dayNtlVlm: number | null;
+  /** Open interest in units of the perp (openInterest), or null when it cannot be read; times markPx it is USD. */
+  openInterest: number | null;
 };
 
-/** Only the coins asked for that are listed and usable; a delisted or missing coin is simply absent. */
-export type MarksData = { coins: CoinMark[] };
+/**
+ * Every listed perp with a usable mark (delisted ones and rows without a mark are absent), in Hyperliquid's order, and
+ * how many perps the answer listed (`listed`: not delisted, whether or not their row could be read).
+ */
+export type MarksData = { coins: CoinMark[]; listed: number };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hyperliquid: whales (hub-whale-candidates-v2, hub-whales-v2)
@@ -59,56 +69,6 @@ export type WhalePosition = {
 /** Long and short notional per coin over the 150 whale accounts (position counts for the tooltip). */
 export type CoinSplit = { coin: string; longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: number };
 
-/** The coins the liquidation chart can switch between, in switch order. */
-export type LiqCoin = "BTC" | "ETH" | "SOL" | "HYPE";
-
-/** One price band of a liquidation ladder: positions whose liquidation price is in [lo, lo + step). */
-export type LadderBand = {
-  lo: number;
-  longUsd: number;
-  longN: number;
-  shortUsd: number;
-  shortN: number;
-  /** The largest single position in the band and its side. */
-  largestUsd: number;
-  largestSide: "long" | "short";
-};
-
-/** Positions folded together (outside the 0.3 to 1.7 x mark span, or with no liquidation price). */
-export type LadderFold = { n: number; usd: number; longN: number; longUsd: number; shortN: number; shortUsd: number };
-
-export type LadderSide = {
-  usd: number;
-  n: number;
-  /** Size-weighted average entry price, null with no positions. */
-  avgEntry: number | null;
-  /** Summed unrealized PnL, USD. */
-  upnl: number;
-};
-
-/**
- * Whale liquidation prices for one coin, computed inside the cached whale read from ALL of the 150 accounts' positions
- * (lib/hub/liquidation.ts ladderFor, BUILD-SPEC 7.1). Bands are only the non-empty ones, low to high.
- */
-export type Ladder = {
-  coin: LiqCoin;
-  /** sum(positionValue) / sum(|szi|): the price Hyperliquid used at the read, consistent with the liquidation prices. */
-  mark: number;
-  /** Band width in USD: bandStep(mark). */
-  step: number;
-  positions: number;
-  accounts: number;
-  long: LadderSide;
-  short: LadderSide;
-  bands: LadderBand[];
-  /** Liquidation price above 1.7 x mark. */
-  farAbove: LadderFold;
-  /** Liquidation price below 0.3 x mark. */
-  farBelow: LadderFold;
-  /** liquidationPx null. */
-  none: LadderFold;
-};
-
 /** What a top trader holds now (read in the same minute as the whale positions). */
 export type Holding = {
   longUsd: number;
@@ -117,6 +77,12 @@ export type Holding = {
   n: number;
   /** The largest position, or null with none. */
   largest: { coin: string; side: "long" | "short"; notionalUsd: number } | null;
+  /**
+   * With at least one position (absent in an entry cached before they were kept): the 5 largest positions and the 5
+   * with the largest unrealized PnL (at most 10, largest notional first), and the unrealized PnL of all of them by side.
+   */
+  top?: { coin: string; side: "long" | "short"; notionalUsd: number; entryPx: number; unrealizedPnlUsd: number; leverage: number }[];
+  upnl?: { long: number; short: number };
 };
 
 /** A leaderboard row ranked by 30-day PnL (HLP family removed, month volume at least $1M). No display names. */
@@ -137,8 +103,6 @@ export type WhalesData = {
   positions: WhalePosition[];
   /** Long and short notional per coin over every tracked account, largest total first (all coins). */
   byCoin: CoinSplit[];
-  /** One ladder per liquidation coin; null when no whale holds that coin. */
-  ladders: Record<LiqCoin, Ladder | null>;
   /** Holdings of the top traders, by lowercase address; an address whose account did not answer is absent. */
   holdings: Record<string, Holding>;
   /** Accounts asked, accounts that answered, accounts holding at least one position (150 whale accounts only). */
@@ -154,16 +118,10 @@ export type WhalesData = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: candles (hub-hl-paths-v1, hub-hl-tao-1d-v1)
+// Hyperliquid: candles (hub-hl-tao-1d-v1, hub-hl-btc-1d-v2)
 
 /** A candle as numbers: [open time ms, open, high, low, close, volume in coins]. */
 export type Candle = [t: number, o: number, h: number, l: number, c: number, v: number];
-
-/** A 4h close: [open time ms, close]. The last one is the candle still open at the read. */
-export type PathPoint = [t: number, close: number];
-
-/** 30 days of 4h closes for the liquidation chart's left panel. A coin whose read failed fails the whole entry. */
-export type PricePaths = { coins: Record<LiqCoin, PathPoint[]>; from: number; to: number };
 
 /** TAO perpetual daily candles since listing (Feb 19, 2024), oldest first; the last one is today, in progress. */
 export type TaoCandles = { candles: Candle[] };

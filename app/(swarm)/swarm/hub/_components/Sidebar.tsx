@@ -2,9 +2,12 @@ import { SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 
+/** The sections in page order (the nav, the scrollspy through data-spy, the footer's Sources and method groups). */
 export const SECTIONS = [
+  { id: "sentiment", label: "Market sentiment" },
   { id: "whales", label: "Whale tracker" },
   { id: "bittensor", label: "Bittensor" },
+  { id: "attention", label: "The Attention Cycle" },
 ] as const;
 
 function SectionLinks() {
@@ -40,8 +43,9 @@ function Socials() {
 }
 
 /**
- * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). Join Swarm goes
- * to the pitch (/join, or /swarm on previews) in the same tab: a plain link, since the pitch is a static page. It is
+ * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). Join Swarm opens
+ * the pitch at the top (/join, or /swarm on previews) in the same tab, so the reader sees what Swarm is before the
+ * checkout further down that page (Jesus, December 3, 2026): a plain link, since the pitch is a static page. It is
  * gold while the bottom CTA's gold button is off screen and turns to the outline style when that one shows
  * (HubClient sets html[data-cta]), so a view never has two gold buttons; without JavaScript it stays outline.
  */
@@ -56,7 +60,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks />
       </nav>
-      <a className="join-side" href={links.join}>
+      <a className="join-side" href={links.join} data-join="">
         Join Swarm
       </a>
       <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">

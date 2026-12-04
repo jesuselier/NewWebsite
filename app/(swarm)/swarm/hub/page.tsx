@@ -1,20 +1,28 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { freshnessState } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
-import { getBittensor, getBtHistory, getMarks, getPaths, getTaoCandles, getWhales } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory, getMarks, getTaoCandles, getWhales } from "@/lib/hub/sources";
+import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
+import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
+import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
+import SentimentSection from "./_components/SentimentSection";
 import Sidebar, { SECTIONS } from "./_components/Sidebar";
 import { WhaleSection } from "./_components/Whales";
 import "./hub.css";
 import "./viz-tokens.css";
 import "./charts-whales.css";
 import "./charts-bittensor.css";
+import "./charts-sentiment.css";
+import "./charts-heatmap.css";
+import "./charts-attention.css";
 import "./stat-tiles.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
@@ -26,9 +34,9 @@ export const revalidate = 60;
 // stays inside it: the sources load in parallel.
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: Hyperliquid Whales and Bittensor Charts";
+const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: where the largest Hyperliquid accounts would be liquidated, whale long vs short and top traders, the TAO price, and Bittensor subnet history, emissions and deregistration.";
+  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whales and top traders, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-og-1200x630.png",
   width: 1200,
@@ -86,15 +94,18 @@ function HatchDefs() {
 export default async function HubPage() {
   const renderedAt = now();
   const links = hubLinks(process.env.VERCEL_ENV);
-  const [marks, whales, paths, tao, bittensor, bthist] = await Promise.all([
+  // the screener's 1H to 1D and logos start now; Screener.tsx awaits them (at most 8 s more) once the page's sources are in
+  preloadScreener();
+  const [marks, whales, tao, bittensor, bthist, fng, btc] = await Promise.all([
     getMarks(),
     getWhales(),
-    getPaths(),
     getTaoCandles(),
     getBittensor(),
     getBtHistory(),
+    getFearGreed(),
+    getBtcDaily(),
   ]);
-  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v1), the TAO chart's "Now" and every USD
+  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v3), the TAO chart's "Now" and every USD
   // figure in the Bittensor section, but only while it is fresh (under 3 minutes old) at render. When Hyperliquid has
   // not answered for longer, the cached mark is still served to the TAO chart (stale, then n/a) and the Bittensor USD
   // figures fall back to the chain's own oracle (labelled) or n/a, so an old Hyperliquid price never sits inside a
@@ -103,8 +114,10 @@ export default async function HubPage() {
   const taoMark = taoCoin ? taoCoin.markPx : null;
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
-    { title: SECTIONS[0].label, items: WHALE_DEFINITIONS },
-    { title: SECTIONS[1].label, items: bittensorDefinitions() },
+    { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...MARKET_DEFINITIONS] },
+    { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
+    { title: SECTIONS[2].label, items: bittensorDefinitions() },
+    { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },
   ];
   return (
     <>
@@ -120,9 +133,11 @@ export default async function HubPage() {
           <div className="intro">
             <h1>Swarm data hub</h1>
           </div>
-          <WhaleSection whales={whales} paths={paths} renderedAt={renderedAt} />
+          <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
+          <WhaleSection whales={whales} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
-          <SaleCta renderedAt={renderedAt} />
+          <AttentionSection />
+          <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>
       </div>

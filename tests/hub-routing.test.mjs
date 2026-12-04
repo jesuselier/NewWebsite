@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import config from "../next.config.ts";
 
 const SWARM = [{ type: "host", value: "(?:www\\.)?joinswarm\\.ai" }];
@@ -9,12 +11,12 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the hub, /join the pitch, the legal pages unchanged", () => {
+test("joinswarm.ai: / is the hub, /join the pitch, the legal pages and /welcome from their files", () => {
   const before = rewrites.beforeFiles;
   assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/hub" });
   assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
-  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds)"), {
-    source: "/:page(terms|privacy|refunds)", has: SWARM, destination: "/swarm-site/:page.html",
+  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds|welcome)"), {
+    source: "/:page(terms|privacy|refunds|welcome)", has: SWARM, destination: "/swarm-site/:page.html",
   });
   // every beforeFiles rule is for the Swarm host only, so none can touch the main site
   for (const r of before) assert.ok(isSwarm(r), r.source);
@@ -27,6 +29,9 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   assert.deepEqual(find("/swarm-site/index.html"), { source: "/swarm-site/index.html", has: SWARM, destination: "/join", permanent: true });
   assert.deepEqual(find("/swarm"), { source: "/swarm", has: SWARM, destination: "/", permanent: true });
   assert.deepEqual(find("/index.html"), { source: "/index.html", has: SWARM, destination: "/", permanent: true });
+  assert.deepEqual(find("/swarm-site/:page(terms|privacy|refunds|welcome).html"), {
+    source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM, destination: "/:page", permanent: true,
+  });
 });
 
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
@@ -34,12 +39,31 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "favicon.ico", "sitemap.xml"]) {
+  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub", "join/x", "joinx", "dashboard", "latest", "about", "index.html.bak"]) {
+  for (const bad of ["hub", "join/x", "joinx", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
+});
+
+test("joinswarm.ai serves Whop's Apple Pay domain file at Apple's path, and only there", () => {
+  const FILE = "apple-developer-merchantid-domain-association";
+  const SHA = "5d3b5ecee0a3778d40f056bf81bb80dbd36f47e83435a5b41b963f5d414def4c";
+  const rules = [...rewrites.beforeFiles, ...rewrites.afterFiles, ...rewrites.fallback].filter((r) => r.source.startsWith("/.well-known") || r.destination.includes(FILE));
+  assert.deepEqual(rules, [{ source: `/.well-known/${FILE}`, has: SWARM, destination: `/swarm-site/${FILE}` }]);
+  // before the 404 catch-all, which must stay last
+  const i = rewrites.beforeFiles.indexOf(rules[0]);
+  assert.ok(i > -1 && i < rewrites.beforeFiles.length - 1);
+  // no redirect may touch it (Apple: "Domains can't be behind a proxy or redirect")
+  assert.deepEqual(redirects.filter((r) => r.source.includes("well-known")), []);
+  // the source and the built copy are Whop's file, byte for byte
+  for (const f of [`design-lab/landing/swarm-site/${FILE}`, `public/swarm-site/${FILE}`]) {
+    const bytes = readFileSync(new URL(`../${f}`, import.meta.url));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), SHA, f);
+  }
+  const build = readFileSync(new URL("../scripts/build-swarm-site.mjs", import.meta.url), "utf8");
+  assert.ok(build.includes(`const APPLE_PAY_SHA256 = "${SHA}";`));
 });
 
 test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm/hub)", () => {
@@ -50,11 +74,12 @@ test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm
   assert.deepEqual(rewrites.fallback, []);
 });
 
-test("martinezaccess.com: every rule is today's, plus only the /swarm/hub redirect", () => {
+test("martinezaccess.com: every rule is today's, plus only the /swarm/hub and /swarm/api redirects", () => {
   assert.deepEqual(redirects.filter(isSite), [
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm/hub", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
   ]);
   // no redirect or rewrite without a host condition other than the two afterFiles rules above
   assert.deepEqual(redirects.filter((r) => !r.has), []);

@@ -14,48 +14,69 @@ const LEADERBOARD = fixture("hl-leaderboard.json");
 const VAULT = fixture("hl-vault-details.json");
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 
-test("marks: TAO by name with its 24 hour change; the Market pulse parser is gone", () => {
-  const { coins } = parseMarks(META);
-  assert.equal(coins.length, 1);
-  const [tao] = coins;
+test("marks: every listed perp by name with its mark, prior mark, volume and OI; the Market pulse parser is gone", () => {
+  const { coins, listed } = parseMarks(META);
   const [meta, ctxs] = META;
+  // the small fixture lists 7 perps, MATIC delisted
+  assert.deepEqual(coins.map((c) => c.coin), ["BTC", "ETH", "SOL", "AVAX", "TAO", "HYPE"]);
+  assert.equal(listed, 6, "listed counts the perps that are not delisted");
+  const tao = coins.find((c) => c.coin === "TAO");
   const ctx = ctxs[meta.universe.findIndex((u) => u.name === "TAO")];
-  assert.equal(tao.coin, "TAO");
-  assert.equal(tao.markPx, Number(ctx.markPx));
-  assert.equal(tao.prevDayPx, Number(ctx.prevDayPx));
-  close(tao.change24h, Number(ctx.markPx) / Number(ctx.prevDayPx) - 1);
-  assert.deepEqual(parseMarks(META, ["BTC", "TAO"]).coins.map((c) => c.coin), ["BTC", "TAO"], "in the order asked");
+  assert.deepEqual(tao, {
+    coin: "TAO",
+    markPx: Number(ctx.markPx),
+    prevDayPx: Number(ctx.prevDayPx),
+    dayNtlVlm: Number(ctx.dayNtlVlm),
+    openInterest: Number(ctx.openInterest),
+  });
+  close(tao.markPx / tao.prevDayPx - 1, Number(ctx.markPx) / Number(ctx.prevDayPx) - 1);
   for (const gone of ["parsePulse", "PULSE_COINS"]) assert.ok(!(gone in hyperliquidModule), gone);
 });
 
-test("marks: looked up by name, never by index (a reordered universe gives the same answer)", () => {
+test("marks: each context is paired with its own name, so a reordered universe gives the same perps", () => {
   const [meta, ctxs] = structuredClone(META);
   const order = meta.universe.map((_, i) => i).reverse();
   const shuffled = [{ ...meta, universe: order.map((i) => meta.universe[i]) }, order.map((i) => ctxs[i])];
-  assert.deepEqual(parseMarks(shuffled), parseMarks(META));
+  const byName = (d) => [...d.coins].sort((a, b) => (a.coin < b.coin ? -1 : 1));
+  assert.deepEqual(byName(parseMarks(shuffled)), byName(parseMarks(META)));
 });
 
-test("marks: a delisted or missing coin is left out; none usable throws; a missing mark falls back to the oracle", () => {
+test("marks: a delisted perp, or one without a finite positive mark and prior mark, is skipped (no oracle stands in)", () => {
   const [meta, ctxs] = structuredClone(META);
-  const i = meta.universe.findIndex((u) => u.name === "TAO");
-  meta.universe[i].isDelisted = true;
-  assert.throws(() => parseMarks([meta, ctxs]), /TAO/);
-  assert.deepEqual(parseMarks([meta, ctxs], ["TAO", "BTC"]).coins.map((c) => c.coin), ["BTC"]);
+  const at = (name) => meta.universe.findIndex((u) => u.name === name);
+  meta.universe[at("TAO")].isDelisted = true;
+  ctxs[at("AVAX")].markPx = null;
+  ctxs[at("ETH")].openInterest = "x";
+  const first = parseMarks([meta, ctxs]);
+  assert.deepEqual(first.coins.map((c) => c.coin), ["BTC", "ETH", "SOL", "HYPE"]);
+  // AVAX is listed but has no mark: it counts as listed, so the heatmap can say it shows 4 of 5
+  assert.equal(first.listed, 5);
+  // an unreadable open interest or volume keeps the perp's mark (the TAO "Now" needs only the mark); only that field
+  // is null, and the heatmap leaves the perp out
+  const eth = first.coins.find((c) => c.coin === "ETH");
+  assert.equal(eth.openInterest, null);
+  assert.equal(eth.markPx, Number(ctxs[at("ETH")].markPx));
+  ctxs[at("BTC")].dayNtlVlm = "-1";
+  assert.equal(parseMarks([meta, ctxs]).coins.find((c) => c.coin === "BTC").dayNtlVlm, null);
+  ctxs[at("SOL")].prevDayPx = "0";
+  ctxs[at("ETH")].openInterest = "0";
+  assert.deepEqual(parseMarks([meta, ctxs]).coins.map((c) => c.coin), ["BTC", "ETH", "HYPE"]);
+  assert.equal(parseMarks([meta, ctxs]).coins.find((c) => c.coin === "ETH").openInterest, 0);
+  // a name the hub would not show as it is (not letters and digits, or no capital or digit) is skipped
   const [m2, c2] = structuredClone(META);
-  const j = m2.universe.findIndex((u) => u.name === "TAO");
-  c2[j].markPx = null;
-  c2[j].prevDayPx = null;
-  const tao = parseMarks([m2, c2]).coins[0];
-  assert.equal(tao.markPx, Number(c2[j].oraclePx));
-  assert.equal(tao.prevDayPx, null);
-  assert.equal(tao.change24h, null);
+  m2.universe[0].name = "BTC/USD";
+  m2.universe[1].name = "other";
+  assert.deepEqual(parseMarks([m2, c2]).coins.map((c) => c.coin), ["SOL", "AVAX", "TAO", "HYPE"]);
 });
 
-test("marks: answers it cannot trust throw", () => {
-  assert.throws(() => parseMarks(null));
-  assert.throws(() => parseMarks([{ universe: [] }]));
-  assert.throws(() => parseMarks([{ universe: [{ name: "TAO" }] }, []]));
-  assert.throws(() => parseMarks([{ universe: [{ name: "TAO" }] }, [{ markPx: "0", oraclePx: "x" }]]));
+test("marks: answers it cannot trust throw, and so does one where under half the listed perps can be read", () => {
+  assert.throws(() => parseMarks(null), { name: "BadData" });
+  assert.throws(() => parseMarks([{ universe: [] }]), { name: "BadData" });
+  assert.throws(() => parseMarks([{ universe: [{ name: "TAO" }] }, []]), { name: "BadData" });
+  assert.throws(() => parseMarks([{ universe: [{ name: "TAO" }] }, [{ markPx: "0", oraclePx: "184" }]]), { name: "BadData" });
+  const [meta, ctxs] = structuredClone(META);
+  for (const c of ctxs.slice(0, 5)) delete c.prevDayPx;
+  assert.throws(() => parseMarks([meta, ctxs]), /only 2 of 6 listed perps/);
 });
 
 test("whale list: no HLP family, active in the last 30 days, largest account value first, no nicknames", () => {
@@ -117,7 +138,7 @@ test("long vs short: sums per coin, account counts, shares add to 100%", () => {
   }
 });
 
-test("positions: one mark per coin (the coin's notional over its size, the ladder's mark), the same in every row", () => {
+test("positions: one mark per coin (the coin's notional over its size), the same in every row", () => {
   const w = parseWhales(STATES, { queried: 4, keep: 1000 });
   const byCoin = new Map();
   for (const p of w.positions) {
@@ -126,7 +147,6 @@ test("positions: one mark per coin (the coin's notional over its size, the ladde
     const same = w.positions.filter((q) => q.coin === p.coin);
     close(p.markPx, same.reduce((s, q) => s + q.notionalUsd, 0) / same.reduce((s, q) => s + q.size, 0), 1e-9);
   }
-  for (const coin of ["BTC", "ETH", "SOL", "HYPE"]) if (w.ladders[coin] && byCoin.has(coin)) assert.equal(byCoin.get(coin), w.ladders[coin].mark);
 });
 
 test("positions: keeps only the largest, ignores malformed entries, throws on no answers", () => {

@@ -46,8 +46,8 @@ source and update time, a sale button at the bottom). Its look, words, logo and 
 | Vercel preview URL /swarm/hub | the hub (previews have no Swarm host); /swarm shows the pitch |
 
 The page:
-- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the two sections, **Join Swarm** to /join
-  (same tab), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
+- **Sidebar** (phones: a top bar with a Menu): the Swarm mark, links to the two sections, **Join Swarm** to the pitch at the
+  top, /join (same tab; Jesus, December 3, 2026: readers see what Swarm is first, then the pitch's buttons lead to its checkout), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
   advice."
 - **01 Whale tracker** (the 150 largest active accounts on Hyperliquid's public leaderboard, HLP excluded):
   Liquidation levels (whale notional per band of liquidation price, BTC / ETH / SOL / HYPE, with the 30-day price path
@@ -58,8 +58,11 @@ The page:
   15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
   `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line).
 - **Year End Sale CTA** at the bottom (Black Friday until Dec 3). Until 2027-01-01T05:00:00Z: "Year End Sale", struck
-  "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to the early bird. From that instant (the same one as the
-  pitch page's ENDED state): "$99/mo", Join Swarm to Swarm Monthly.
+  "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to /join. From that instant (the same one as the
+  pitch page's ENDED state, when the checkout there moves to Swarm Monthly): "$99/mo", the same link.
+  The hub's Join Swarm links carry the hub URL's own `utm_*` and `?a=` parameters (`withCampaign` in
+  `lib/hub/links.ts`, applied by HubClient after load), so a campaign or affiliate link to joinswarm.ai/ still reaches
+  the checkout's attribution and affiliate code: /?a=partner1 makes the buttons /join?a=partner1.
   The visitor's clock flips it exactly (a head script, also in an open tab); readers without JavaScript see the
   server's state; a page rendered after the instant carries only the regular offer. No countdown.
 - Every panel names its source and says how old its data is; stale data turns muted with a Refresh button; data past
@@ -96,9 +99,13 @@ Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowi
   variants are 62 KB of the 948 KB page HTML (7 KB of 146 KB gzipped); without them the liquidation chart at a 1,024
   px laptop would first paint 275 px tall against 420 px once laid out (361 px with them). The page HTML is still over
   the spec's 400 KB line: 397 KB of it is the inline RSC payload and about 200 KB the screener's 132 server rendered
-  rows; that is the open page weight item, not the variants.
+  rows; that is the open page weight item, not the variants. Dec 4 (v4, after the two heatmaps and The Attention Cycle):
+  the page HTML is 1.29 MB (227 KB gzipped) and the RSC payload 460 KB; the crypto heatmap is 76 KB of the HTML (three
+  server variants of up to 179 tiles and its 179-row table), its props (about 17 KB) travel once. Dec 4, after The
+  Attention Cycle's multiples-only rework (local build, live heatmap data): 1.31 MB (230 KB gzipped).
 - One rounding per number: screener and multiples props carry the chain's values exactly (rounding to 4 significant
-  digits first made about 1 in 20 changes read 0.1 point off). Protection days read with one decimal everywhere.
+  digits first made about 1 in 20 changes read 0.1 point off). The crypto heatmap's props carry the 24H change as
+  computed too (6 digits made KAS -2.62499% read -2.63%). Protection days read with one decimal everywhere.
 - Each panel header's age is "22:52 UTC" in the server HTML (no longer than the relative "under 1 min ago" that
   replaces it), with that width reserved on phones, so hydration no longer shifts the first panel.
 - Deregistration watch: the right-hand columns carry headers in the chart ("EMA VS SN40", and on wide plots
@@ -106,17 +113,88 @@ Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowi
 - The TAO chart's highest and lowest trade labels and the volume caption sit on a surface plate, so a gridline or
   the halving line never shows between their words.
 
+## The Attention Cycle: multiples only (Jesus, Dec 4, 2026)
+
+Jesus's instruction, verbatim (Fri Dec 4, 2026):
+
+> Don't include the round trip in the attention cycle thesis
+> Also explain how activision and gaming stocks had a big boom from the pandemic attention
+> U can just explain the multiples
+
+This overrides the canon's "both halves" rule (attention-cycle-canon: never state the upside without the round trip)
+for this section only. Nothing in it shows what came after a peak.
+
+Removed: the cycle's step 6 "The round trip" and its coral node (the cycle is five steps, arrows 1 to 5 and back to
+1, step 4 still teal, "Where it goes next" in the middle); the proof's round trip chips, the round trip bars and their
+axis, the live AXS and GALA round trips (`liveRuns`, the Hyperliquid marks, the read time and the panel's freshness and
+"Unavailable" state), Microsoft's $95.00 cash price and its SEC 8-K source. `page.tsx` no longer passes the marks read
+to the section (`<AttentionSection />`), so **the Attention section no longer reads Hyperliquid** or anything else at
+run time; the Hyperliquid row and the `hub-marks-v3` cache row above say so. The other sections still read the marks.
+
+The section now (four panels, every figure a PERMANENT vault fact, cited on the page to the thesis):
+- **The cycle** (full): five steps, labels unchanged. Its list view numbers only the five steps; "Where it goes next"
+  sits after the list on its own line, so nothing reads as a sixth step.
+- **The Law** (half): unchanged.
+- **The pandemic gaming boom** (half, new, beside the Law; header source "Thesis, Newzoo"): steps 1 to 3 in numbers.
+  Tiles: "Activision, Feb 2019" about $42 (roughly 800 laid off, record profits); "Games market, 2020" +$18.5B
+  (Newzoo's forecast raised in 5 months); "Activision, Feb 2021" 2.46x (peak close $103.81; the day, Feb 12 2021, is
+  in the info and table), so the boom leads with its multiple. A small chart under the unit "Games market forecast": Newzoo's 2019 forecast cut mid-year ($152.1B to
+  $148.8B, coral) against its 2020 forecast raised in five months ($159.3B to $177.8B, teal). The info and table add
+  the 52-week low ($39.85), Take-Two's two-year low ($84.41, Feb 2019), League of Legends Worlds 2020 (set a record on
+  Riot's own average minute audience metric, 23.0M, record at the time), Unity's peak (4.04x its IPO price, computed)
+  and Roblox's listing ($45 reference, Mar 10 2021) and peak ($141.60, Nov 22 2021), with no multiple. Placed before
+  the proof because it is the thesis's order (steps 1 to 3, then the money's choice in step 4), and as a half beside
+  the Law so the Law no longer stands alone in its row.
+- **The 2021 proof** (full; header source "Thesis"): multiples only. Tiles in two captioned groups, "Stocks, the safe
+  expression" (Activision 2.46x, Unity 4.04x) and "Tokens, the levered expression" (SAND 290x, AXS 1,333x, GALA
+  6,123x), each with its start and peak as the second line; one log scale bar chart of all five (1x to 10,000x),
+  stocks in categorical blue and tokens in violet, the groups also named in words. Four multiples are the vault's own
+  (Activision's 2.46x is within the range "about $42" allows). Unity's 4.04x (210.00 / 52) is computed from the
+  vault's prices and is marked so in its tooltip ("computed multiple"), the table ("4.04x, computed") and the info.
+
+**For Jesus: a provenance choice (final pass, Dec 4, 2026).** The vault states no multiple for Roblox or Unity. A
+multiple is shown only where the start is a price buyers paid: Unity's $52 IPO price qualifies (computed, marked).
+Roblox's $45 was its direct listing's reference price, set before trading opened and not a price public buyers paid
+on the exchange, so 141.60 / 45 = 3.15x would overstate what a buyer made. Roblox has no multiple anywhere (its
+listing and peak are in the boom panel's info and table). To bring it back, add it to `RUNS` in
+`lib/hub/attention.ts` and say so here.
+
+Sources on the page: the info disclosures say every number is the thesis's verified data (Aug 7, 2026), the forecasts
+are Newzoo's as reported there, and each start and peak is as the thesis states it: Activision's Feb 2019 price and
+peak close, Unity's IPO price and peak, the tokens' 2020 lows and 2021 highs.
+
+[DATA NEEDED] Take-Two's and EA's 2021 peaks are not in the vault, so they have no multiple (Take-Two shows only its
+2019 low; EA's 2018 figure is a decline and is left out).
+
+Files: `lib/hub/attention.ts` (rewritten), `lib/hub/charts/runUp.ts` and `forecast.ts` (new pure layouts),
+`_components/AttentionSection.tsx` (rewritten), `_components/charts/AttentionRunUp.tsx` and `AttentionForecast.tsx`
+(new), `StatTiles.tsx` and `stat-tiles.css` (an optional second line on a tile), `hub.css` and `lib/hub/viz/model.ts`
+(the `cat2` key), `charts-attention.css`, `page.tsx`, `lib/hub/definitions.ts`, comments in `sources.ts`,
+`hyperliquid.ts`, `types.ts`, `tests/hub-heatmap-market.test.mjs` and `tests/hub-hyperliquid.test.mjs`, and
+`tests/hub-attention.test.mjs` (new guards: no round trip text or drawdown figure in any wording, "dropped",
+"declined", "percent" and the like included; every number token anything displays is on an allowlist of the vault's
+figures, its dates' days and years and the axis ticks; every string literal, template text and JSX text in the
+section, its two clients and its two layouts meets the same checks; five steps; no marks dependency; both layouts
+from 240 to 1,000 px). Final pass: the proof's table keeps its prices and dates whole (it fits from 390 px and scrolls
+inside its own box at 320 px); in forced colours the proof's tokens and their key squares are GrayText, the stocks CanvasText.
+
 ## Sources and licences
 
-| Source | Used for | Licence position (checked Nov 21 and Dec 2, 2026) |
+| Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
+| alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
+| Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 
 Not used, on purpose: Taostats (written consent needed to show its API data), CoinGecko free tier (no commercial use),
-DefiLlama (personal, non-commercial), CoinGlass (commercial from $379/mo and written consent), Binance (Vision datasets
-ban paid newsletters; the API blocks US servers), and since v2 alternative.me (the fear and greed card was cut).
-`tests/hub-guards.test.mjs` fails if any of them is named in the hub's code. No API keys are needed.
+CoinPaprika (the free plan is for personal use only; showing its data to customers needs its Enterprise plan; removed on
+Dec 4, 2026, the heatmap moved to Hyperliquid), DefiLlama (personal, non-commercial), CoinGlass
+(commercial from $379/mo and written consent) and Binance (Vision datasets ban paid newsletters; the API blocks US
+servers). `tests/hub-guards.test.mjs` fails if any of them is named in the hub's code (`app/(swarm)/`, `lib/hub/`), and
+only allows the data hosts above. No API keys are needed. One CoinGecko read of Dec 4, 2026
+(`tests/fixtures/hub/ac-coingecko-2026-12-04.json`) is a test-only cross-check of the thesis's AXS and GALA lows and
+peaks (`tests/hub-attention.test.mjs`): it is never shown, and the page's figures are the thesis's own.
 
 ## Refresh cadence
 
@@ -125,17 +203,23 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 | Cache key | Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v1` | TAO mark and 24h change (one `metaAndAssetCtxs`, by name) | 60 s | 3 min / 15 min | weight 20 |
+| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap (The Attention Cycle reads nothing) | 60 s | 3 min / 15 min | weight 20 |
 | `hub-whale-candidates-v2` | whale list and top 15 traders by 30-day PnL (leaderboard file with ETag, HLP vault list) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
 | `hub-whales-v2` | positions, long vs short, four liquidation ladders, top traders' holdings (`clearinghouseState` for the 150 plus up to 15 traders, 6 at a time, 20 s budget) | 60 s | 3 min / 15 min | weight up to 330 |
-| `hub-hl-paths-v1` | 30 days of 4h closes, BTC ETH SOL HYPE (4 `candleSnapshot`) | 5 min | 15 min / 60 min | weight about 92 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 15 min / 6 h | weight about 37 |
 | `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
-| `hub-bt-history-v1` | 30 days of alpha prices (archive node, 33 blocks, about 10 POSTs; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 5 to 25 s (about 40 s on a cold node), 45 s budget; a server instance remembers the day blocks it decoded, so a retry or the next hour reads only the head, the two anchors and what is missing; a read with the head, both anchors and 16 samples is kept (missing days are gaps) |
+| `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 30 s budget |
+| `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
 
-Hyperliquid in steady state: about 376 weight a minute per IP, 31% of the 1,200 limit (kept under 50% because Vercel
-egress IPs are shared). Every entry is checked against 1.8 MB before it is cached (Next refuses Data Cache items over
-2 MB); the largest is the archive history at about 75 KB.
+The sentiment, subnet screener and top trader entries are listed in the headers of `lib/hub/sources-sentiment.ts`,
+`sources-subnets.ts` and `sources-traders.ts`.
+
+Hyperliquid in steady state: about 358 weight a minute per IP from this table (20 + 330 + 7.4 + 0.3), 30% of the 1,200
+limit (kept under 50% because Vercel egress IPs are shared); the BTC daily candles add about 1 a minute, and the top
+traders' reads at most 400 a minute per server instance (`sources-traders.ts`). Every entry is checked against 1.8 MB
+before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local Data Cache on Dec 4, 2026:
+a top trader's funding part (`hub-trader-fund-v1`, up to about 190 KB), then the TAO daily candles (about 54 KB), the
+chain snapshot (about 43 KB) and the whale positions (about 40 KB); the marks entry is about 19 KB.
 
 Failure handling: a failed refresh keeps the last good entry with its original time, so the panel reads stale and then
 "Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the marks are
@@ -185,7 +269,7 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
   modules stay pure).
-- `HUB_FAIL=marks,whales,paths,tao,bittensor,bthist npx next start` (ignored on Vercel) renders the Unavailable states.
+- `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states.
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
   https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps
@@ -225,7 +309,8 @@ The 500-account liquidation map (BUILD-SPEC 6.1, Open question 1, not built): ra
 70, one a minute, each under its own rolling cache key, which needs a peek-capable store (an AsyncLocalStorage flag or
 Vercel KV / Blob) so that reading the other slices never refetches. v2 ships the 150-account map.
 
-Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment and heatmaps.
+Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment, and a spot market heatmap
+or coin logos (the Crypto heatmap shows Hyperliquid perps by name only).
 
 Other: one page per subnet; calculators; a members area behind Whop sign-in (`research/gating.md`); a "Free data hub"
 link from the pitch page back to the hub.

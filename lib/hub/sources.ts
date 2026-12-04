@@ -1,18 +1,20 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cached } from "./cached";
 import { buildBittensor } from "./bittensor";
-import { buildHistory, historyBlocks } from "./btHistory";
-import { closesOf, parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, createRpc, readAlphaHistory, readSnapshot } from "./chain";
+import { after } from "next/server";
+import { cache } from "react";
+import { assembleHistory, historyPlan, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
+import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
+import { parseCandles } from "./candles";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, latestBuilder, limitedPost, readSnapshot } from "./chain";
+// The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
+export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import { LIQ_COINS } from "./liquidation";
 import type {
+  AlphaSample,
   BittensorData,
   BtHistory,
-  LiqCoin,
   MarksData,
-  PathPoint,
-  PricePaths,
   SourceId,
   SourceResult,
   TaoCandles,
@@ -27,16 +29,18 @@ import type {
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v1                metaAndAssetCtxs: the TAO mark                  60 s     20
+//   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
 //   hub-whale-candidates-v2     HLP vaultDetails + leaderboard file (ETag)      1 h      20
 //   hub-whales-v2               clearinghouseState x (150 + top traders <=15)   60 s     <= 330
-//   hub-hl-paths-v1             candleSnapshot 4h, 30 days, BTC ETH SOL HYPE    5 min    about 92
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
 //   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
-//   hub-bt-history-v1           30 days of alpha prices (archive node)          1 h      0
+//   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
+//   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
 //
-// Hyperliquid per IP, steady state: 20 + 330 + 18.4 + 7.4 + 0.3 = about 376 weight a minute, 31% of the 1,200 limit
-// (kept under 50% because Vercel egress IPs are shared). A 429 is never retried inside a refresh.
+// Hyperliquid per IP, steady state: 20 + 330 + 7.4 + 0.3 = about 358 weight a minute, 30% of the 1,200 limit (kept
+// under 50% because Vercel egress IPs are shared). The other modules add: the BTC daily candles (sources-sentiment.ts,
+// hourly, about 1 a minute) and the top traders' fills (sources-traders.ts, about 1,400 an hour, never more than 400
+// in any minute per server instance). A 429 is never retried inside a refresh.
 // A fetch inside unstable_cache is never cached on its own and never turns the page dynamic; only these small
 // normalised results are stored (the 39 MB leaderboard file never is: the Data Cache refuses items over 2 MB, and
 // every entry here is checked against 1.8 MB before it is returned).
@@ -51,7 +55,7 @@ const DAY = 24 * HOUR;
 /** Below Next's 2 MB Data Cache item limit, with room for the cache's own wrapping. */
 const MAX_ENTRY_BYTES = 1_800_000;
 
-class RateLimited extends Error {
+export class RateLimited extends Error {
   constructor(what: string) {
     super(`${what}: rate limited (429)`);
     this.name = "RateLimited";
@@ -59,14 +63,14 @@ class RateLimited extends Error {
 }
 
 /** Refuses to cache an entry the Data Cache would drop (it would then refetch on every regeneration). */
-function sized<T>(what: string, entry: T): T {
+export function sized<T>(what: string, entry: T): T {
   const bytes = JSON.stringify(entry).length;
   if (bytes > MAX_ENTRY_BYTES) throw new Error(`${what}: ${bytes} bytes is too large to cache`);
   return entry;
 }
 
 /** One Hyperliquid info call: 10 s at most, and never past `budget` when the caller has an overall time limit. */
-async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal, timeoutMs = 10_000): Promise<unknown> {
+export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal, timeoutMs = 10_000): Promise<unknown> {
   const timeout = AbortSignal.timeout(timeoutMs);
   const res = await fetch(INFO_URL, {
     method: "POST",
@@ -79,13 +83,18 @@ async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal, timeo
   return res.json();
 }
 
-// ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute. Only TAO is kept (< 1 KB).
-const marksCached = unstable_cache(
+// ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
+// name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps, 19,315 bytes on Dec 4, 2026; the answer
+// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap
+// (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
+// asOf is the time the request was sent (the marks are at least that new).
+const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {
+    const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
-    return sized("marks", { data: parseMarks(raw, ["TAO"]), asOf: Date.now() });
+    return sized("marks", { data: parseMarks(raw), asOf });
   },
-  ["hub-marks-v1"],
+  ["hub-marks-v3"],
   { revalidate: 60, tags: ["hub-marks"] },
 );
 
@@ -94,7 +103,7 @@ const marksCached = unstable_cache(
 type Candidates = { whales: WhaleCandidate[]; topTraders: TopTrader[]; leaderboardAt: number; asOf: number };
 let leaderboardMemo: { etag: string; exclude: string; picked: Omit<Candidates, "asOf"> } | null = null;
 
-const candidatesCached = unstable_cache(
+const candidatesCached = cached(
   async (): Promise<Candidates> => {
     const exclude = hlpExclusions(await hlInfo({ type: "vaultDetails", vaultAddress: HLP_VAULT }));
     const excludeKey = [...exclude].sort().join(",");
@@ -121,10 +130,10 @@ const candidatesCached = unstable_cache(
 // the top traders that are not among them (at most 15), so at most 330 weight a minute. One refresh has 20 s in all (a
 // normal one takes 4 to 7 s) and stops as soon as it is bound to fail (a 429, or more than 20% of accounts failed or
 // unread), so a slow or hanging Hyperliquid never holds the page's regeneration past maxDuration: the last good entry is
-// served instead (stale, then Unavailable) and the other panels keep updating. Ladders and holdings are computed here,
-// from every position, and only they are stored (about 40 KB in all).
+// served instead (stale, then Unavailable) and the other panels keep updating. Holdings are computed here, from every
+// position, and only they and the largest positions are stored (about 40 KB in all).
 const WHALE_BUDGET_MS = 20_000;
-const whalesCached = unstable_cache(
+const whalesCached = cached(
   async (whales: string[], traders: string[]): Promise<{ data: Omit<WhalesData, "topTraders">; asOf: number }> => {
     const whaleSet = new Set(whales);
     const addresses = [...whales, ...traders.filter((a) => !whaleSet.has(a))];
@@ -160,28 +169,9 @@ const whalesCached = unstable_cache(
   { revalidate: 60, tags: ["hub-whales"] },
 );
 
-// ---------- Price paths: 30 days of 4h candles for the four liquidation coins (4 POSTs, weight about 23 each), every
-// 5 minutes. Only [time, close] is stored (about 15 KB). One coin failing fails the entry (the last good one stays).
-const pathsCached = unstable_cache(
-  async (): Promise<{ data: PricePaths; asOf: number }> => {
-    const now = Date.now();
-    const from = now - 30 * DAY;
-    const coins = {} as Record<LiqCoin, PathPoint[]>;
-    await Promise.all(
-      LIQ_COINS.map(async (coin) => {
-        const raw = await hlInfo({ type: "candleSnapshot", req: { coin, interval: "4h", startTime: from, endTime: now } });
-        coins[coin] = closesOf(parseCandles(raw));
-      }),
-    );
-    return sized("paths", { data: { coins, from, to: now }, asOf: now });
-  },
-  ["hub-hl-paths-v1"],
-  { revalidate: 300, tags: ["hub-paths"] },
-);
-
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
 // 5,000), every 5 minutes, about 50 KB.
-const taoCached = unstable_cache(
+const taoCached = cached(
   async (): Promise<{ data: TaoCandles; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);
@@ -192,7 +182,7 @@ const taoCached = unstable_cache(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,paths,tao,bittensor,bthist makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -200,7 +190,7 @@ function forcedFailure(id: SourceId): boolean {
   return (process.env.HUB_FAIL || "").split(",").map((s) => s.trim()).includes(id);
 }
 
-async function settle<T>(id: SourceId, source: string, load: () => Promise<{ data: T; asOf: number }>): Promise<SourceResult<T>> {
+export async function settle<T>(id: SourceId, source: string, load: () => Promise<{ data: T; asOf: number }>): Promise<SourceResult<T>> {
   if (forcedFailure(id)) return { ok: false, source, reason: "unreachable" };
   try {
     const { data, asOf } = await load();
@@ -212,12 +202,10 @@ async function settle<T>(id: SourceId, source: string, load: () => Promise<{ dat
   }
 }
 
-/** Hyperliquid's TAO mark and its 24 hour change. */
-export function getMarks(): Promise<SourceResult<MarksData>> {
-  return settle("marks", "Hyperliquid", () => marksCached());
-}
+/** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached()));
 
-/** Whale positions, long vs short, liquidation ladders, and the top traders with what they hold now. */
+/** Whale positions, long vs short, and the top traders with what they hold now. */
 export function getWhales(): Promise<SourceResult<WhalesData>> {
   return settle("whales", "Hyperliquid", async () => {
     const c = await candidatesCached();
@@ -231,11 +219,6 @@ export function getWhales(): Promise<SourceResult<WhalesData>> {
   });
 }
 
-/** 30 days of 4h closes for BTC, ETH, SOL and HYPE (the liquidation chart's left panel). */
-export function getPaths(): Promise<SourceResult<PricePaths>> {
-  return settle("paths", "Hyperliquid", () => pathsCached());
-}
-
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached());
@@ -245,7 +228,7 @@ export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
 // the lite node; after that the last good snapshot stays (stale, then Unavailable), and a layout we cannot decode is
 // never guessed.
-const bittensorCached = unstable_cache(
+const bittensorCached = cached(
   async (): Promise<{ data: BittensorData; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 35_000 });
     const out = buildBittensor(await readSnapshot(rpc));
@@ -262,29 +245,129 @@ const bittensorCached = unstable_cache(
   { revalidate: 300, tags: ["hub-bittensor"] },
 );
 
-// ---------- Alpha price history: 33 blocks over 30 days from the archive node, once an hour (10 POSTs 1 s apart; the
-// price calls take 5 to 23 s on an hourly refresh and up to about 36 s on a cold node, so they go 6 to a POST and a
-// block that runs out of time is a gap; fewer than 20 samples is not trusted, 16 when the head and both anchors are
-// there: the last good entry stays, and a first read that fails is retried at the next regeneration, on a node the
-// failed read has warmed, reading only the day blocks this server instance has not decoded yet; about 75 KB stored).
-// Measured Dec 3, 2026 from fresh processes: 45.0 s (30 of 33 samples, kept), 13.5 s and 13.3 s (33 of 33); the next
-// read on the same instance 5 to 7 s in 5 POSTs. Older than about 257 days the price API does not exist; do not
-// extend past 180 days without re-measuring.
-const btHistoryCached = unstable_cache(
-  async (): Promise<{ data: BtHistory; asOf: number }> => {
-    const rpc = createRpc({ urls: [BT_ARCHIVE], deadline: Date.now() + 45_000, callTimeoutMs: 20_000 });
-    return sized("bthist", buildHistory(await readAlphaHistory(rpc, historyBlocks)));
+// ---------- Alpha price history, 30 days (BUILD-SPEC 7.6), from the archive node, in two kinds of entries:
+//   hub-bt-history-v2  hourly: the archive head (20 blocks behind its finalized tip) and the blocks that move with it,
+//                      the 30D, 7D and 1D anchors (lib/hub/btHistory.ts readHistoryHead); about 7 POSTs, 12 KB
+//   hub-bt-day-v1      one per day block (a multiple of 7,200), read once and kept for good: a finalized block never
+//                      changes; 2 POSTs when cold, about 3 KB each, 30 in use, one new a day
+// getBtHistory joins them at render time (assembleHistory). The day entries are looked up here, outside the hourly
+// entry, because unstable_cache skips the Data Cache for a cached function called inside another one (Next's
+// unstable-cache.js: "when we are nested inside of other unstable_cache's we should bypass cache"): there every day
+// would be read from the archive again every hour, which is what lost the oldest days before (btHistory.ts header).
+// Every price call is its own POST, at most HIST_PARALLEL at once: the archive answers POSTs in parallel but works
+// through a batch one call at a time, and a block a month old takes 2 to 11 s cold (measured one by one, Dec 4, 2026).
+// A day that cannot be read (a timeout, a node that does not know the block, an answer that does not decode) is never
+// cached: it is a gap for this render, the read keeps going after it (after()), and a later render asks again (not
+// before DAY_RETRY_MS on this server instance). A render waits DAY_WAIT_MS at most for missing days, the hourly head
+// read is given HEAD_BUDGET_MS: within the page's 60 s maxDuration. Older than about 257 days the price API does not
+// exist; do not extend past 180 days without re-measuring.
+const HIST_PARALLEL = 6;
+const HIST_GAP_MS = 150;
+const HEAD_BUDGET_MS = 30_000;
+const DAY_BUDGET_MS = 25_000;
+const DAY_WAIT_MS = 15_000;
+const DAY_RETRY_MS = 5 * MIN;
+
+// one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart
+const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS);
+
+function histRpc(budgetMs: number): ReturnType<typeof createRpc> {
+  return createRpc({ urls: [BT_ARCHIVE], post: histPost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: 20_000 });
+}
+
+const HEAD_READER = { readHead, blockHashes, blockTimes, pricesAtHash };
+
+const btHeadCached = cached(
+  async (): Promise<HistoryHead> => {
+    const rpc = histRpc(HEAD_BUDGET_MS);
+    return sized("bthead", await readHistoryHead(rpc, HEAD_READER, (spec, hash) => builderFor(rpc, spec, hash), HEAD_MARGIN));
   },
-  ["hub-bt-history-v1"],
-  // its own tag: refreshing the 5-minute chain snapshot never forces a 45 s archive read
+  ["hub-bt-history-v2"],
+  // its own tag: refreshing the 5-minute chain snapshot never forces an archive read
   { revalidate: 3600, tags: ["hub-bt-history"] },
 );
+
+const btDayCached = cached(
+  async (block: number): Promise<AlphaSample> => {
+    const rpc = histRpc(DAY_BUDGET_MS);
+    const known = latestBuilder();
+    const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
+    // readBlockRaw throws when the hash, the time or the prices are missing, so nothing partial is ever cached
+    const raw = await readBlockRaw(rpc, b, block);
+    const s = toSample({ block, ts: raw.ts, prices: raw.prices });
+    if (!s) throw Object.assign(new Error(`bt history: day block ${block} did not give a usable price list`), { name: "BadData" });
+    return sized("btday", s);
+  },
+  ["hub-bt-day-v1"],
+  { revalidate: false, tags: ["hub-bt-day"] },
+);
+
+// Day reads in flight on this instance (a second render waits for the same read), and when a day's read last failed.
+const dayReads = new Map<number, Promise<AlphaSample | null>>();
+const dayFailedAt = new Map<number, number>();
+
+/** The day samples that are cached or can be read within `waitMs`; the rest are gaps for this render. */
+async function loadDays(blocks: number[], waitMs: number): Promise<AlphaSample[]> {
+  const now = Date.now();
+  for (const [b, at] of dayFailedAt) if (now - at >= DAY_RETRY_MS) dayFailedAt.delete(b);
+  // newest first: when a cold fill runs out of time, the gaps are the oldest days
+  const jobs = [...blocks].sort((a, b) => b - a).map((block): Promise<AlphaSample | null> => {
+    const pending = dayReads.get(block);
+    if (pending) return pending;
+    if (dayFailedAt.has(block)) return Promise.resolve(null);
+    const p = btDayCached(block)
+      .then(
+        (s) => s,
+        (error) => {
+          dayFailedAt.set(block, Date.now());
+          console.warn(`[hub] bthist: day block ${block} not read: ${(error as Error)?.message}`);
+          return null;
+        },
+      )
+      .finally(() => dayReads.delete(block));
+    dayReads.set(block, p);
+    return p;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((r) => {
+    timer = setTimeout(() => r("late"), waitMs);
+  });
+  const got = await Promise.all(jobs.map((j) => Promise.race([j, late])));
+  clearTimeout(timer);
+  if (got.includes("late")) {
+    try {
+      after(() => Promise.allSettled(jobs));
+    } catch {
+      // outside a request (a script): the reads finish on their own
+    }
+  }
+  return got.filter((g): g is AlphaSample => g !== null && g !== "late");
+}
 
 export function getBittensor(): Promise<SourceResult<BittensorData>> {
   return settle("bittensor", "Bittensor chain", () => bittensorCached());
 }
 
-/** 30 days of subnet alpha prices (the small multiples and the screener's 7D, 30D and sparkline). */
-export function getBtHistory(): Promise<SourceResult<BtHistory>> {
-  return settle("bthist", "Bittensor archive node", () => btHistoryCached());
-}
+/** The last history this instance assembled (getBtHistory's fallback while a cold fill is still running). */
+let lastHistory: ReturnType<typeof assembleHistory> | null = null;
+
+/**
+ * 30 days of subnet alpha prices (the small multiples, the screener's 1W, 1M and its 30-day chart, the sum of subnet
+ * prices), with the sample at H - 7,200 beside them (lib/hub/btHistory.ts day1Of). One read per page render.
+ */
+export const getBtHistory = cache(
+  (): Promise<SourceResult<BtHistory>> =>
+    settle("bthist", "Bittensor archive node", async () => {
+      const top = await btHeadCached();
+      const days = await loadDays(historyPlan(top.head).days, DAY_WAIT_MS);
+      try {
+        lastHistory = assembleHistory(top, days);
+      } catch (error) {
+        // too few days so far (a cold fill still running): the last good history of this instance, if any (stale by its
+        // own time, as a cached entry would be)
+        if (!lastHistory || lastHistory.asOf > top.headTs) throw error;
+        console.warn(`[hub] bthist: ${(error as Error)?.message}; serving the history of ${new Date(lastHistory.asOf).toISOString()}`);
+      }
+      return lastHistory;
+    }),
+);

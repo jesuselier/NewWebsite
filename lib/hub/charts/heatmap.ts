@@ -1,0 +1,639 @@
+// The hub's two heatmaps (the crypto heatmap in Market sentiment, the subnet heatmap in Bittensor): a squarified
+// treemap (lib/hub/viz/treemap.ts) whose tile areas are a size (24h volume or open interest, market cap) and whose
+// fill is a change on a 7-step diverging scale, with the scale's legend under the tiles. Pure layout (BUILD-SPEC
+// section 5): tiles and a width in, a ChartModel out (lib/hub/viz/model.ts) plus where the subnet logos go (the figure
+// draws them as HTML over the svg: the model has no images; the crypto heatmap has none, only Hyperliquid's names).
+// No React, no DOM; run-time imports only from the hub's pure modules by .ts path.
+//
+// The scale: seven steps from the screener's coral (down) and teal (up) families with a grey middle,
+// as CSS classes hm-s0 (largest fall) to hm-s6 (largest rise), hm-s3 the middle (charts-heatmap.css holds the hexes and
+// the validator's numbers). A change, at the one decimal its tile shows, takes the step whose value is nearest (the
+// legend's labels; exactly halfway, the larger), and a change beyond the largest step takes the end colour (the clamp).
+import { changeCell, type ScreenerItem } from "../bittensorScreener.ts";
+import { compact, compactUsd, direction, num, price, signedPct, usdPrice } from "../format.ts";
+import { priceTau } from "../screener.ts";
+import { squarify, type Box } from "../viz/treemap.ts";
+import { perThousand, type MarketCoin } from "../market.ts";
+import type { ChartModel, ClipDef, Hit, SvgNode, Tip } from "../viz/model";
+
+/** One tile as the layout gets it, in the order keyboard focus visits the tiles (rank order). */
+export type HeatTile = {
+  /** Unique and stable ("BTC", "sn51"): the hit's key, the logo's key. */
+  key: string;
+  /** The tile's first line: a perp's name, "SN51". */
+  label: string;
+  /** A second, smaller line on big tiles (a subnet's name), optional. */
+  name?: string;
+  /** The tile's area value (USD volume or open interest, market cap); a tile without a positive size is not drawn. */
+  size: number;
+  /** The change the fill shows, a fraction (0.0123 = +1.23%), or null (n/a: the neutral "no reading" fill). */
+  change: number | null;
+  /** The change line's text when it is not the change itself ("new": a subnet registered after the anchor). */
+  text?: string;
+  /**
+   * Big tiles show a logo: true when there may be an image to show (else the monogram is drawn at once). Read only
+   * with HeatOptions.logos on (the subnet heatmap).
+   */
+  logo: boolean;
+  tip: Tip;
+};
+
+/** The scale's three step values each side of zero, small to large (fractions); the largest is the clamp. */
+export type HeatSteps = readonly [small: number, mid: number, clamp: number];
+
+/** The crypto heatmap's 24h change: -13, -8, -3, 0, +3, +8, +13 % (clamped at 13%). */
+export const MARKET_STEPS: HeatSteps = [0.03, 0.08, 0.13];
+
+/**
+ * The subnet heatmap's steps per window, picked from the Dec 4, 2026 read (block 9,645,845, 132 subnets) so each step
+ * holds a real share of the subnets: absolute change at the 75th, 90th and 95th percentile was 0.06%, 0.63% and 1.18%
+ * over 1H, 3.0%, 7.1% and 14.0% over 1D, 11.9%, 22.8% and 50.8% over 1W. Clamps: 2%, 15% and 40%.
+ */
+export const SUBNET_STEPS = {
+  "1h": [0.004, 0.01, 0.02],
+  "1d": [0.03, 0.08, 0.15],
+  "1w": [0.08, 0.2, 0.4],
+} as const satisfies Record<string, HeatSteps>;
+export type SubnetWindow = keyof typeof SUBNET_STEPS;
+
+/** The 7 step values, largest fall to largest rise. */
+export function stepValues(steps: HeatSteps): number[] {
+  const [s, m, c] = steps;
+  return [-c, -m, -s, 0, s, m, c];
+}
+
+/**
+ * Which of the 7 steps a change takes (0 largest fall, 3 middle, 6 largest rise): the step whose value is nearest, so
+ * the boundaries sit halfway between steps (MARKET_STEPS: 1.5%, 5.5% and 10.5% each side); a change exactly halfway
+ * takes the larger step (the 1e-12 absorbs float error: (0.08 + 0.13) / 2 is 0.10500000000000001); beyond the clamp,
+ * the end step. null for a missing change.
+ */
+export function heatStep(x: number | null | undefined, steps: HeatSteps): number | null {
+  if (typeof x !== "number" || !Number.isFinite(x)) return null;
+  const [s, m, c] = steps;
+  const a = Math.abs(x);
+  const half = (p: number, q: number) => (p + q) / 2 - 1e-12;
+  const k = a < half(0, s) ? 0 : a < half(s, m) ? 1 : a < half(m, c) ? 2 : 3;
+  return x < 0 ? 3 - k : 3 + k;
+}
+
+/**
+ * A change as a tile's label shows it (one decimal of a percent, signedPct(x, 1)), so a tile's fill is the step of the
+ * number on it: HYPE's +1.455% reads "+1.5%" and takes the +3% step, never the 0% grey. null for a missing change.
+ */
+export function shownChange(x: number | null | undefined): number | null {
+  if (typeof x !== "number" || !Number.isFinite(x)) return null;
+  const v = Number((Math.abs(x) * 100).toFixed(1)) / 100;
+  return x < 0 ? -v : v;
+}
+
+/** A step's legend label: "-13%", "0%", "+0.4%" (at most one decimal, no trailing zero). */
+export function stepLabel(x: number): string {
+  if (x === 0) return "0%";
+  const v = Math.round(Math.abs(x) * 1000) / 10;
+  return `${x < 0 ? "-" : "+"}${Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)}%`;
+}
+
+/** The tiles' height (CSS px) at a plot width: about 420 px in all on a desktop and 520 px on a phone (under 600). */
+export function heatHeights(width: number): { tiles: number; legend: number } {
+  return width < 600 ? { tiles: 472, legend: 48 } : { tiles: 384, legend: 36 };
+}
+
+/**
+ * Phones (plots under 600 px): a tile keeps its own place while its short side is at least PHONE_SIDE px (a coloured
+ * tile that can be seen and touched; the tooltip names what a touch landed on, and the table view holds every tile);
+ * the ones smaller than that merge into one "Other N" tile, laid out last (the bottom right corner) and at least
+ * OTHER_SIDE px on each side, so it can be tapped to open the table.
+ */
+export const PHONE_SIDE = 12;
+export const OTHER_SIDE = 32;
+
+export type HeatOptions = {
+  steps: HeatSteps;
+  /** The legend's caption, 1 or 2 words ("24H change"). */
+  caption: string;
+  /** Merge the tiles too small to see into one "Other N" tile (phones; the figure passes width < 600). */
+  merge?: boolean;
+  /** The tile whose detail is open (an outline). */
+  selected?: string | null;
+  /**
+   * false: no tile has a logo slot, so text takes the room (the crypto heatmap: Hyperliquid's names only, no coin
+   * logos). Default true (the subnet heatmap's chain logos).
+   */
+  logos?: boolean;
+  /**
+   * The Other tile's tooltip: what its tiles are called ("coins", "subnets"), their summed size as text, and the label
+   * of their size weighted change ("24H, vol weighted").
+   */
+  otherWords?: { many: string; size: (sum: number) => string; sizeLabel: string; changeLabel: string };
+};
+
+/** A logo's place in model units: its tile's key, top-left corner and side. */
+export type HeatLogo = { key: string; x: number; y: number; s: number };
+
+export type HeatModel = ChartModel & {
+  /** Logos to draw over the svg (the tiles with room for one; none without HeatOptions.logos). */
+  logos: HeatLogo[];
+  /** The hit key of each hit, in hits order (rank order, then Other). */
+  keys: string[];
+  /** The merged tile ("Other N", phones only): its hit index, how many tiles it holds, their size weighted change. */
+  other: { index: number; count: number; change: number | null } | null;
+};
+
+export const OTHER_KEY = "other";
+
+const FONTS = [28, 22, 18, 15, 13, 11, 10] as const;
+/** The change line's size under a first line of each size. */
+const SMALL: Record<number, number> = { 28: 15, 22: 15, 18: 13, 15: 13, 13: 11, 11: 11, 10: 10 };
+/** A logo's side over a first line of each size: big tiles (15 px text and up), then the small logo of a mid tile. */
+const LOGO: Record<number, number> = { 28: 34, 22: 28, 18: 24, 15: 20 };
+const SMALL_LOGO: Record<number, number> = { 13: 18, 11: 16, 10: 14 };
+/** A tile with room for nothing else shows its logo alone, at most this big. */
+const LOGO_ALONE = 24;
+const GAP = 3;
+
+/** A tile's inner padding: 6 px on a big tile, down to 2 px on a small one. */
+function padOf(w: number, h: number): number {
+  return Math.max(2, Math.min(6, Math.floor(Math.min(w, h) / 8)));
+}
+
+/**
+ * Estimated advance of a label in px (Hanken Grotesk, semibold and bold): wide glyphs (CJK, emoji) 1 em, M, W and %
+ * 0.86 em, other capitals 0.68 em, digits (tabular), $ and + 0.6 em, a minus 0.45 em, a dot, comma or space 0.3 em,
+ * anything else 0.56 em. Rounded up; on the generous side, so a label that fits here fits on screen (labels are also
+ * clipped to their tile).
+ */
+export function labelWidth(s: string, size: number): number {
+  let em = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) as number;
+    if (cp >= 0x1100 && (cp <= 0x115f || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60) || cp >= 0x1f300)) em += 1;
+    else if (/[A-Z%]/.test(ch)) em += ch === "M" || ch === "W" || ch === "%" ? 0.86 : 0.68;
+    else if (/[0-9$+]/.test(ch)) em += 0.6;
+    else if (/[.,: '|]/.test(ch)) em += 0.3;
+    else if (ch === "-") em += 0.45;
+    else em += 0.56;
+  }
+  return Math.ceil(em * size);
+}
+
+/** Shortens a label to fit `max` px at `size`, with an ellipsis; "" when not even one character fits. */
+function fitLabel(s: string, max: number, size: number): string {
+  if (labelWidth(s, size) <= max) return s;
+  const chars = Array.from(s);
+  while (chars.length > 1 && labelWidth(`${chars.join("").trimEnd()}…`, size) > max) chars.pop();
+  const out = `${chars.join("").trimEnd()}…`;
+  return labelWidth(out, size) <= max ? out : "";
+}
+
+/** The change as a tile shows it: one decimal ("-11.9%"), "n/a" when missing. */
+export function tileChange(x: number | null): string {
+  return x === null || !Number.isFinite(x) ? "n/a" : signedPct(x, 1);
+}
+
+/**
+ * What a tile shows: `label` the first line as drawn ("" is none: a logo alone); `change` "" is no change line; `logo`
+ * 0 is no logo; `pad` its inner padding. Sizes in px.
+ */
+export type Lines = { f: number; fc: number; fn: number; logo: number; name: string; label: string; change: string; pad: number };
+
+/**
+ * What a tile of w by h px shows, the first that fits. With logos (the subnet heatmap): (1) a big tile its logo (or
+ * monogram), first line, name (when it has one and it fits) and change; (2) a small logo over a 13 or 11 px first line
+ * and its change; (3) the first line and change, down to 10 px (the change at no decimals when one decimal does not
+ * fit); (4) a small logo and the first line; (5) the first line alone; (6) the logo alone (12 to 24 px); else nothing
+ * (null). Without logos (the crypto heatmap): (3), then (5) with the padding down to 3 px, then the first line
+ * shortened with an ellipsis at 11 or 10 px, at least two characters kept (a long name, "FARTCOIN", in a small tile;
+ * the tooltip and the table give it whole), so every tile of 32 px or more on its short side shows at least its name;
+ * else nothing. Each text size is capped by the tile's size, so a long thin tile does not get a giant label; the same
+ * rule in every window and at every width.
+ */
+export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true): Lines | null {
+  const pad = padOf(w, h);
+  const iw = w - 2 * pad;
+  const ih = h - 2 * pad;
+  if (iw < 10 || ih < 10) return null;
+  const changes = t.text ? [t.text] : t.change === null || !Number.isFinite(t.change) ? ["n/a"] : [signedPct(t.change, 1), signedPct(t.change, 0)];
+  const cap = Math.min(h / 2.4, Math.sqrt(w * h) / 4.2);
+  const fits = (s: string, f: number) => labelWidth(s, f) <= iw;
+  const changeAt = (fc: number) => changes.find((c) => fits(c, fc));
+  const small = (f: number) => f <= cap || f <= 11;
+  const line = (f: number, fc: number, label: string, change: string, logo = 0, name = ""): Lines => ({ f, fc, fn: fc, logo, name, label, change, pad });
+  // (1) big: logo, first line, name, change
+  for (const f of logos ? FONTS : []) {
+    const logo = LOGO[f];
+    if (!logo || f > cap) continue;
+    const fc = SMALL[f];
+    const change = changeAt(fc);
+    const base = logo + GAP + f + GAP + fc;
+    if (!fits(t.label, f) || !change || base > ih || logo > iw) continue;
+    let name = "";
+    if (t.name && base + GAP + fc <= ih) {
+      const fitted = fitLabel(t.name, iw, fc);
+      if (fitted && Array.from(fitted).length >= Math.min(4, Array.from(t.name).length)) name = fitted;
+    }
+    return line(f, fc, t.label, change, logo, name);
+  }
+  // (2) a small logo, first line, change
+  for (const f of logos ? ([13, 11] as const) : []) {
+    const logo = SMALL_LOGO[f];
+    const fc = SMALL[f];
+    const change = changeAt(fc);
+    if (small(f) && change && fits(t.label, f) && logo + GAP + f + GAP + fc <= ih && logo <= iw) return line(f, fc, t.label, change, logo);
+  }
+  // (3) first line and change
+  for (const f of FONTS) {
+    if (!small(f)) continue;
+    const fc = SMALL[f];
+    const change = changeAt(fc);
+    if (change && fits(t.label, f) && f + GAP + fc <= ih) return line(f, fc, t.label, change);
+  }
+  // (4) a small logo and the first line
+  for (const f of logos ? ([13, 11, 10] as const) : []) {
+    const logo = SMALL_LOGO[f];
+    if (small(f) && fits(t.label, f) && logo + GAP + f <= ih && logo <= iw) return line(f, 0, t.label, "", logo);
+  }
+  // (5) the first line alone; without logos a small tile's padding goes down to 3 px for it (the tile's own 1 px inset
+  // and the generous width estimate keep it off the edge)
+  const pl = logos ? pad : Math.min(pad, 3);
+  const alone = (s: string, f: number) => labelWidth(s, f) <= w - 2 * pl && f <= h - 2 * pl;
+  for (const f of [15, 13, 11, 10] as const) {
+    if (small(f) && alone(t.label, f)) return { ...line(f, 0, t.label, ""), pad: pl };
+  }
+  if (!logos) {
+    // (5b) the first line shortened, keeping at least two characters ("ST…"; one letter and an ellipsis names nothing)
+    for (const f of [11, 10] as const) {
+      const short = fitLabel(t.label, w - 2 * pl, f);
+      if (short && Array.from(short).length >= 3 && alone(short, f)) return { ...line(f, 0, short, ""), pad: pl };
+    }
+    return null;
+  }
+  // (6) the logo alone
+  const s = Math.floor(Math.min(iw, ih, LOGO_ALONE));
+  return s >= 12 ? { f: 0, fc: 0, fn: 0, logo: s, name: "", label: "", change: "", pad } : null;
+}
+
+const fitsPhone = (r: Box) => r.w >= PHONE_SIDE && r.h >= PHONE_SIDE;
+const fitsOther = (r: Box) => r.w >= OTHER_SIDE && r.h >= OTHER_SIDE;
+
+/** The phone layout of the largest `k` sizes (sorted, largest first) and the rest merged into a tile laid out last. */
+function phoneRects(sorted: number[], k: number, box: Box) {
+  const rest = sorted.slice(k).reduce((s, v) => s + v, 0);
+  const vals = rest > 0 ? [...sorted.slice(0, k), rest] : sorted.slice(0, k);
+  return squarify(vals, box, rest > 0 ? k : undefined);
+}
+
+/**
+ * Phones: how many of the tiles (largest first) keep a tile of their own so that every kept tile is at least
+ * PHONE_SIDE px on its short side and the merged tile, laid out last, at least OTHER_SIDE. All of them when they
+ * already are; at least 1.
+ */
+export function keepCount(sizes: number[], box: Box): number {
+  const sorted = sizes.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => b - a);
+  for (let k = sorted.length; k >= 1; k--) {
+    const rects = phoneRects(sorted, k, box);
+    if (rects.every((r) => (r.i === k ? fitsOther(r) : fitsPhone(r)))) return k;
+  }
+  return 1;
+}
+
+/** The size weighted change of some tiles (null without a reading). */
+function weightedChange(tiles: Pick<HeatTile, "size" | "change">[]): number | null {
+  let w = 0;
+  let sum = 0;
+  for (const t of tiles) {
+    if (typeof t.change !== "number" || !Number.isFinite(t.change) || !(t.size > 0)) continue;
+    w += t.size;
+    sum += t.size * t.change;
+  }
+  return w > 0 ? sum / w : null;
+}
+
+/**
+ * The heatmap at a width: tiles (fill by step, the label lines that fit, clipped to the tile), the selected tile's
+ * outline, the legend strip under the tiles, one hit per drawn tile in the input order (rank order; then Other), and
+ * the logos' places. With `merge`, the tiles too small to see become one "Other N" tile in the bottom right corner,
+ * filled by their size weighted change and given a thin inner edge (never mistaken for a flat tile).
+ */
+export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOptions): HeatModel {
+  const w = Math.max(240, Math.round(width));
+  const { tiles: th, legend: lh } = heatHeights(w);
+  const box: Box = { x: 0, y: 0, w, h: th };
+  const drawn = tiles.filter((t) => Number.isFinite(t.size) && t.size > 0);
+  // the tiles that keep their own place: all of them, or on phones the largest that can be seen
+  let own = drawn;
+  let merged: HeatTile[] = [];
+  if (opts.merge && drawn.length > 1) {
+    const k = keepCount(
+      drawn.map((t) => t.size),
+      box,
+    );
+    if (k < drawn.length) {
+      const order = new Map(drawn.map((t, i) => [t.key, i]));
+      const bySize = [...drawn].sort((a, b) => b.size - a.size || (order.get(a.key) as number) - (order.get(b.key) as number));
+      const keep = new Set(bySize.slice(0, k).map((t) => t.key));
+      own = drawn.filter((t) => keep.has(t.key));
+      merged = drawn.filter((t) => !keep.has(t.key));
+    }
+  }
+  const otherSize = merged.reduce((s, t) => s + t.size, 0);
+  const values = [...own.map((t) => t.size), ...(merged.length ? [otherSize] : [])];
+  const rects = new Map<number, Box>();
+  for (const r of squarify(values, box, merged.length ? own.length : undefined)) rects.set(r.i, r);
+
+  const nodes: SvgNode[] = [];
+  const clips: ClipDef[] = [];
+  const logos: HeatLogo[] = [];
+  const hits: Hit[] = [];
+  const keys: string[] = [];
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+
+  const tileNode = (key: string, r: Box, fill: string, kids: SvgNode[], clip: boolean, extra: SvgNode[] = []): SvgNode => {
+    // a 2 px surface gap between tiles (1 px inset each side), less on slivers so they never vanish
+    const inset = Math.min(1, r.w / 4, r.h / 4);
+    const rect: SvgNode = { t: "rect", x: r1(r.x + inset), y: r1(r.y + inset), w: r1(Math.max(0.5, r.w - 2 * inset)), h: r1(Math.max(0.5, r.h - 2 * inset)), rx: r.w > 12 && r.h > 12 ? 3 : 0, c: `hm-t ${fill}` };
+    if (!kids.length) return { t: "g", k: key, kids: [rect, ...extra] };
+    const id = `c${clips.length}`;
+    if (clip) clips.push({ id, x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h) });
+    return { t: "g", k: key, clip: clip ? id : undefined, kids: [rect, ...extra, ...kids] };
+  };
+
+  const withLogos = opts.logos !== false;
+  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos)): SvgNode[] => {
+    if (!lines) return [];
+    const { f, fc, fn, logo, name, label, change } = lines;
+    const stack = (logo ? logo + (label ? GAP : 0) : 0) + (label ? f : 0) + (name ? GAP + fn : 0) + (change ? GAP + fc : 0);
+    const cx = r.x + r.w / 2;
+    let y = r.y + (r.h - stack) / 2;
+    const out: SvgNode[] = [];
+    if (logo) {
+      logos.push({ key: t.key, x: r1(cx - logo / 2), y: r1(y), s: logo });
+      y += logo + (label ? GAP : 0);
+    }
+    if (label) {
+      out.push({ t: "text", x: r1(cx), y: r1(y + f * 0.8), s: label, c: `hm-l hm-f${f}`, a: "middle" });
+      y += f;
+    }
+    if (name) {
+      out.push({ t: "text", x: r1(cx), y: r1(y + GAP + fn * 0.8), s: name, c: `hm-n hm-f${fn}`, a: "middle" });
+      y += GAP + fn;
+    }
+    if (change) out.push({ t: "text", x: r1(cx), y: r1(y + GAP + fc * 0.8), s: change, c: `hm-c hm-f${fc}`, a: "middle" });
+    return out;
+  };
+
+  // tiles in the input order (rank), so the hits (keyboard order) follow it
+  const anyNa = drawn.some((t) => heatStep(t.change, opts.steps) === null);
+  own.forEach((t, i) => {
+    const r = rects.get(i);
+    if (!r) return;
+    const step = heatStep(shownChange(t.change), opts.steps);
+    const kids = labels(t, r);
+    nodes.push(tileNode(t.key, r, step === null ? "hm-na" : `hm-s${step}`, kids, kids.length > 0));
+    hits.push({ key: t.key, x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h), cx: r1(r.x + r.w / 2), cy: r1(r.y + r.h / 2), tip: t.tip });
+    keys.push(t.key);
+  });
+  let other: HeatModel["other"] = null;
+  if (merged.length) {
+    const r = rects.get(own.length);
+    if (r) {
+      const label = `Other ${merged.length}`;
+      const words = opts.otherWords;
+      const change = weightedChange(merged);
+      const step = heatStep(shownChange(change), opts.steps);
+      // the logo-less label lines: "Other N" and its change, else "Other" alone (never a logo: it is many tiles), never
+      // shortened ("Oth…" would name nothing)
+      const base = { key: OTHER_KEY, name: undefined, change, text: undefined };
+      const lineOf = (s: string) => {
+        const l = tileLines({ ...base, label: s }, r.w, r.h, false);
+        return l && l.label === s ? l : null;
+      };
+      const full = lineOf(label);
+      const lines = full ?? lineOf("Other");
+      const kids = lines ? labels({ ...base, label: full ? label : "Other" }, r, lines) : [];
+      const edge: SvgNode = { t: "rect", x: r1(r.x + 2.5), y: r1(r.y + 2.5), w: r1(Math.max(0.5, r.w - 5)), h: r1(Math.max(0.5, r.h - 5)), rx: 2, c: "hm-ob" };
+      nodes.push(tileNode(OTHER_KEY, r, `${step === null ? "hm-na" : `hm-s${step}`} hm-o`, kids, kids.length > 0, [edge]));
+      const tip: Tip = {
+        value: label,
+        name: words ? `The smallest ${words.many}, in the table` : "In the table",
+        rows: words ? [{ a: words.sizeLabel, b: words.size(otherSize) }, { a: words.changeLabel, b: change === null ? "n/a" : signedPct(change, 2) }] : [],
+      };
+      other = { index: hits.length, count: merged.length, change };
+      hits.push({ key: OTHER_KEY, x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h), cx: r1(r.x + r.w / 2), cy: r1(r.y + r.h / 2), tip });
+      keys.push(OTHER_KEY);
+    }
+  }
+  if (opts.selected) {
+    const at = hits.find((h) => h.key === opts.selected);
+    if (at) nodes.push({ t: "rect", x: r1(at.x + 1), y: r1(at.y + 1), w: r1(Math.max(0.5, at.w - 2)), h: r1(Math.max(0.5, at.h - 2)), rx: 3, c: "hm-sel" });
+  }
+
+  // the legend: the caption, then the 7 steps (and "n/a" when a tile has no reading), each a swatch over its value
+  const ly = th + (lh === 48 ? 22 : 10);
+  const items = [...stepValues(opts.steps).map((v, i) => ({ c: `hm-s${i}`, s: stepLabel(v) })), ...(anyNa ? [{ c: "hm-na", s: "n/a" }] : [])];
+  let x0 = 0;
+  if (lh === 48) {
+    nodes.push({ t: "text", x: 0, y: th + 15, s: opts.caption, c: "t-cap" });
+  } else {
+    nodes.push({ t: "text", x: 0, y: ly + 9, s: opts.caption, c: "t-cap" });
+    x0 = Math.ceil(labelWidth(opts.caption, 12)) + 16;
+  }
+  const sw = Math.max(30, Math.min(56, Math.floor((w - x0) / items.length)));
+  items.forEach((it, i) => {
+    const x = x0 + i * sw;
+    nodes.push({ t: "rect", x, y: ly, w: sw - 2, h: 10, rx: 2, c: `hm-k ${it.c}` });
+    nodes.push({ t: "text", x: r1(x + (sw - 2) / 2), y: ly + 24, s: it.s, c: "t-tick", a: "middle" });
+  });
+
+  return { w, h: th + lh, nodes, clips, hits, hitMode: "box", reach: 2, logos, keys, other };
+}
+
+/**
+ * How many rose of how many with a reading, the share of the size that rose, the size weighted change, and the largest
+ * move among the tiles at least `minSize` big (so the top mover is never a tile too small to trade). A tile "rose" when
+ * its change shows as up at the table's 2 decimals (a +0.004% hour reads 0.00% there, so it is not counted as up).
+ */
+export function heatSummary(tiles: Pick<HeatTile, "key" | "size" | "change">[], minSize = 0): {
+  up: number;
+  known: number;
+  upSizeShare: number | null;
+  weighted: number | null;
+  top: { key: string; change: number } | null;
+} {
+  let up = 0;
+  let known = 0;
+  let sizeKnown = 0;
+  let sizeUp = 0;
+  let wsum = 0;
+  let top: { key: string; change: number } | null = null;
+  for (const t of tiles) {
+    if (typeof t.change !== "number" || !Number.isFinite(t.change)) continue;
+    known++;
+    const s = Number.isFinite(t.size) && t.size > 0 ? t.size : 0;
+    sizeKnown += s;
+    wsum += s * t.change;
+    if (direction(t.change, 2) === "up") {
+      up++;
+      sizeUp += s;
+    }
+    if (s >= minSize && (!top || Math.abs(t.change) > Math.abs(top.change))) top = { key: t.key, change: t.change };
+  }
+  return { up, known, upSizeShare: sizeKnown > 0 ? sizeUp / sizeKnown : null, weighted: sizeKnown > 0 ? wsum / sizeKnown : null, top };
+}
+
+// ---------- the crypto heatmap (Market sentiment): Hyperliquid's perps (lib/hub/market.ts marketCoins)
+
+export type MarketSize = "vol" | "oi";
+export const MARKET_SIZES: { value: MarketSize; label: string }[] = [
+  { value: "vol", label: "Volume" },
+  { value: "oi", label: "Open interest" },
+];
+
+const sizeOf = (c: MarketCoin, by: MarketSize) => (by === "vol" ? c.vol : c.oi);
+
+/**
+ * The perps as tiles, largest volume first (the hits' and the table's order in both sizes): area the 24h volume or the
+ * open interest in USD, fill the 24h change. Names only: no logos. A k perp's tooltip says its price is per 1,000 of
+ * the token ("Per 1,000 PEPE").
+ */
+export function marketTiles(coins: MarketCoin[], by: MarketSize): HeatTile[] {
+  return coins.map((c) => ({
+    key: c.coin,
+    label: c.coin,
+    size: sizeOf(c, by),
+    change: c.ch24h,
+    logo: false,
+    tip: {
+      value: `${c.coin} ${usdPrice(c.price)}`,
+      ...(perThousand(c.coin) ? { name: `Per 1,000 ${perThousand(c.coin)}` } : {}),
+      rows: [
+        { a: "24H", b: signedPct(c.ch24h, 2) },
+        { a: "Volume 24H", b: compactUsd(c.vol) },
+        { a: "Open interest", b: compactUsd(c.oi) },
+      ],
+    },
+  }));
+}
+
+/** The weighted tile's label for a size: "Vol weighted", "OI weighted". */
+export function weightedLabel(by: MarketSize): string {
+  return by === "vol" ? "Vol weighted" : "OI weighted";
+}
+
+/** The Other tile's tooltip (phones) for the market: the merged perps' summed size and their weighted 24h change. */
+export function marketOtherWords(by: MarketSize): NonNullable<HeatOptions["otherWords"]> {
+  return { many: "perps", sizeLabel: by === "vol" ? "Volume 24H" : "Open interest", size: compactUsd, changeLabel: `24H, ${weightedLabel(by).replace("Vol", "vol")}` };
+}
+
+/** The table view, largest volume first (the heatmap's order): the perp, its 24h change, 24h volume, open interest and price (USD). */
+export function marketTable(coins: MarketCoin[]): [string, string, string, string, string][] {
+  return coins.map((c) => [c.coin, signedPct(c.ch24h, 2), compact(c.vol), compact(c.oi), price(c.price)]);
+}
+
+/** The stat tiles: perps up in 24h of all shown, the 24h change weighted by the tiles' size (volume or OI), the largest move. */
+export function marketStats(coins: MarketCoin[], by: MarketSize = "vol") {
+  const s = heatSummary(coins.map((c) => ({ key: c.coin, size: sizeOf(c, by), change: c.ch24h })));
+  return { up: s.up, known: s.known, weighted: s.weighted, top: s.top ? { coin: s.top.key, change: s.top.change } : null };
+}
+
+/** The svg's summary sentence (its <desc>, never shown). */
+export function marketAnswer(coins: MarketCoin[], by: MarketSize): string {
+  const st = marketStats(coins, by);
+  const size = by === "vol" ? "24 hour volume" : "open interest";
+  return `${coins.length} Hyperliquid perps with 24 hour volume, sized by ${size} and coloured by 24 hour change: ${st.up} of ${st.known} rose${
+    st.weighted === null ? "" : `, ${size} weighted change ${signedPct(st.weighted, 2)}`
+  }${st.top ? `, largest move ${st.top.coin} ${signedPct(st.top.change, 2)}` : ""}.`;
+}
+
+// ---------- the subnet heatmap (Bittensor): the screener's rows
+
+export const SUBNET_WINDOWS: { value: SubnetWindow; label: string; key: "h1" | "d1" | "w1" }[] = [
+  { value: "1h", label: "1H", key: "h1" },
+  { value: "1d", label: "1D", key: "d1" },
+  { value: "1w", label: "1W", key: "w1" },
+];
+export const SUBNET_DEFAULT_WINDOW: SubnetWindow = "1d";
+
+/** What the subnet heatmap needs of a screener row. */
+export type SubnetHeatItem = Pick<ScreenerItem, "netuid" | "name" | "rank" | "priceTao" | "marketCapTao" | "h1" | "d1" | "w1" | "logo">;
+
+const windowKey = (win: SubnetWindow) => SUBNET_WINDOWS.find((w) => w.value === win)!.key;
+const numOrNull = (x: ScreenerItem["d1"]) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+
+/** Subnets by market cap (largest first, ties by netuid), the order of the tiles' hits and of the table. */
+export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTao">>(items: T[]): T[] {
+  const cap = (x: T) => (typeof x.marketCapTao === "number" && Number.isFinite(x.marketCapTao) ? x.marketCapTao : -1);
+  return [...items].sort((a, b) => cap(b) - cap(a) || a.netuid - b.netuid);
+}
+
+/**
+ * The subnets as tiles, largest market cap first: area the market cap in TAO, fill the window's change. `gone` lists
+ * the windows whose source is missing or too old (their changes read n/a).
+ */
+export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): HeatTile[] {
+  const off = (w: SubnetWindow) => gone.includes(w);
+  const cell = (it: SubnetHeatItem, w: SubnetWindow) => changeCell(off(w) ? null : it[windowKey(w)]);
+  return bySubnetCap(items).map((it) => {
+    const raw = off(win) ? null : it[windowKey(win)];
+    const c = cell(it, win);
+    return {
+      key: `sn${it.netuid}`,
+      label: `SN${it.netuid}`,
+      name: it.name,
+      size: typeof it.marketCapTao === "number" && Number.isFinite(it.marketCapTao) ? it.marketCapTao : 0,
+      change: numOrNull(raw),
+      text: c.dir === "new" ? "new" : undefined,
+      logo: it.logo,
+      tip: {
+        value: `SN${it.netuid}`,
+        name: it.name,
+        rows: [
+          ...SUBNET_WINDOWS.map((w) => ({ a: w.label, b: cell(it, w.value).text })),
+          { a: "Market cap", b: it.marketCapTao === null ? "n/a" : `${compact(it.marketCapTao)} τ` },
+          { a: "Price", b: it.priceTao === null ? "n/a" : `${priceTau(it.priceTao)} τ` },
+        ],
+      },
+    };
+  });
+}
+
+export function subnetOtherWords(win: SubnetWindow): NonNullable<HeatOptions["otherWords"]> {
+  const label = SUBNET_WINDOWS.find((w) => w.value === win)!.label;
+  return { many: "subnets", sizeLabel: "Market cap", size: (x) => `${compact(x)} τ`, changeLabel: `${label}, cap weighted` };
+}
+
+/** The table view: SN, name, market cap in TAO, the window's change; largest market cap first. */
+export function subnetTable(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): string[][] {
+  return bySubnetCap(items).map((it) => [
+    `SN${it.netuid}`,
+    it.name,
+    it.marketCapTao === null ? "n/a" : num(it.marketCapTao, 0),
+    changeCell(gone.includes(win) ? null : it[windowKey(win)]).text,
+  ]);
+}
+
+/**
+ * The subnet heatmap's top mover is the largest move among subnets with at least this market cap in TAO: on Dec 4, 2026
+ * that left 88 of 132 (the smallest had 320 τ, a size nobody can trade, and moved 116% in a day).
+ */
+export const TOP_MOVER_MIN_TAO = 10_000;
+
+/**
+ * The stat tiles: subnets up over the window, the window's change weighted by market cap (the crypto heatmap's
+ * weighted change, by cap), the largest move among subnets of TOP_MOVER_MIN_TAO or more.
+ */
+export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []) {
+  const s = heatSummary(
+    items.map((it) => ({ key: `SN${it.netuid}`, size: it.marketCapTao ?? 0, change: gone.includes(win) ? null : numOrNull(it[windowKey(win)]) })),
+    TOP_MOVER_MIN_TAO,
+  );
+  return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, change: s.top.change } : null };
+}
+
+export function subnetAnswer(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): string {
+  const st = subnetStats(items, win, gone);
+  const label = SUBNET_WINDOWS.find((w) => w.value === win)!.label;
+  return `${items.length} subnets sized by market cap in TAO and coloured by their ${label} change: ${st.up} of ${st.known} rose${
+    st.weighted === null ? "" : `, market cap weighted change ${signedPct(st.weighted, 2)}`
+  }${st.top ? `, largest move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} TAO or more ${st.top.label} ${signedPct(st.top.change, 2)}` : ""}.`;
+}

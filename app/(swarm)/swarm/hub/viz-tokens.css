@@ -64,7 +64,7 @@
   --viz-div-pos-3: #069FA6;        /* strong up    L0.64  5.85:1 */
 
   /* ---------- 4. sequential magnitude: one hue (blue), dark = little, light = a lot ----------
-     For heat (liquidation notional by price bucket, emission by subnet and day, volume by day). Always shown
+     For heat (emission by subnet and day, volume by day). Always shown
      with a scale legend. Every step clears 2:1 on the surface; an empty bucket draws nothing. */
   --viz-seq-1: #2D4A6A;            /* L0.40  2.06:1 */
   --viz-seq-2: #345D89;            /* L0.47  2.76:1 */

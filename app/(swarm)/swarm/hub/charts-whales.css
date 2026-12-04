@@ -1,58 +1,136 @@
 /* Whale tracker section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the whales section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css. */
 
-/* ---------- Liquidation levels: two figures on one price axis (lib/hub/charts/liqLevels.ts) ----------
-   The price figure holds the y axis, the 4h path and a gap; the ladder takes the rest. The split (liqSplit) is 58.9% of
-   the row on desktop (55% of the plot space for the path), 50% on phones (panel body under 600 px, the same container
-   query that picks the phone variant of every chart). A plain share, so the server variants of the two figures scale
-   alike. Both figures share one height and price scale: the gridlines and the mark line run on across the pair. */
-.liq-row { display: flex; align-items: flex-start; margin-top: 14px; }
-@container (max-width: 599px) { .liq-row { margin-top: 12px; } }
-.liq-row > .c-plot { margin-top: 0; min-width: 0; }
-.liq-row > .liq-pf { flex: 0 0 58.9%; }
-.liq-row > .liq-lf { flex: 1 1 0; }
-/* after mount each figure is laid out at its own (whole px) width; a subpixel flex width would scale one of them by a
-   hair, so their heights are pinned to the layout's: 420, 380 on phones (the same 600 px query as the layout's) */
-.liq-row .c-svg:not(.cv-1, .cv-2, .cv-3) { height: 420px; }
-@container (max-width: 599px) {
-  .liq-row > .liq-pf { flex-basis: 50%; }
-  .liq-row .c-svg:not(.cv-1, .cv-2, .cv-3) { height: 380px; }
-  /* the ladder figure is narrow on phones: its tooltip wraps inside it rather than running past the panel's edge */
-  .liq-lf .tip { min-width: 0; max-width: 100%; }
-}
-/* with JavaScript (html[data-js], set before the first paint) the server variants shown until the exact-width render
-   take that render's height too, fitted inside it: the row never changes height at hydration, so the line under the
-   chart never moves (CLS). Without JavaScript they keep their natural scaled height. */
-html[data-js] .liq-row .c-svg { height: 420px; }
-@container (max-width: 599px) { html[data-js] .liq-row .c-svg { height: 380px; } }
-/* hovering a band dims the price path, as hovering any mark dims the rest */
-.liq-row.bar-on .liq-pf .viz-price, .liq-row.bar-on .liq-pf .m-price { opacity: var(--viz-dim); transition: opacity .12s ease; }
-
-
-/* ---------- Top traders: the address links over the figure (lib/hub/charts/topTraders.ts topTraderLinkBoxes) ---------- */
-.tt-fig { position: relative; margin-top: 14px; }
+/* ---------- Top traders: the ranked list (TopTraders.tsx) and an account's detail (TraderDetail.tsx) ----------
+   Each row is one button, 44 px tall at least. Panels 780 px and wider: one line per account under a header row.
+   Narrower: line 1 the account and its PnL, line 2 the rest with their own small labels (wrapping on a phone), the
+   style first. Wallet addresses are the one mono text; numbers are tabular. Side colours: long teal, short the strong
+   coral (--viz-div-neg-3) as text; the style's dot takes a categorical colour (never teal, coral or gold), and its
+   word is always printed. */
+.tt-fig { margin-top: 14px; min-width: 0; }
 @container (max-width: 599px) { .tt-fig { margin-top: 12px; } }
-.tt-fig > .c-plot { margin-top: 0; }
-.tt-links { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
-.tt-links li { position: absolute; display: flex; align-items: center; }
-.tt-a {
-  position: relative; pointer-events: auto; border-radius: 4px;
-  font: 500 12px/16px var(--swarm-font-mono); font-variant-numeric: tabular-nums; color: var(--viz-label); white-space: nowrap;
+.tt-head { display: none; }
+.tt-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--swarm-line); }
+.tt-row { border-bottom: 1px solid var(--swarm-line); }
+.tt-btn {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) 12px; column-gap: 10px; row-gap: 6px; align-items: center;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 6px; border: 0; border-radius: 6px; background: none;
+  font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: inherit;
+  text-align: left; cursor: pointer;
+}
+.tt-btn:hover { background: var(--swarm-surface-raised); }
+.tt-btn:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
+.tt-rank { grid-column: 1; grid-row: 1; color: var(--swarm-text-muted); }
+.tt-l1 { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.tt-l2 { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
+.tt-chev { grid-column: 3; grid-row: 1 / 3; }
+.tt-addr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/1.35 var(--swarm-font-mono); color: inherit; }
+.tt-pnl { white-space: nowrap; font-size: 14px; font-weight: 700; }
+.tt-pnl.pos { color: var(--viz-long); }
+.tt-pnl.neg { color: var(--viz-div-neg-3); }
+.tt-l2 > * { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.tt-k { font-size: 11px; color: var(--swarm-text-muted); }
+.tt-cv { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+.tt-split { gap: 6px; }
+.tt-split svg { flex: none; display: block; border-radius: 1px; }
+.tt-sv.l { color: var(--viz-long); }
+.tt-sv.s { color: var(--viz-div-neg-3); }
+.tt-na { color: var(--swarm-text-muted); }
+.tt-style { order: -1; --k: var(--viz-tick); }
+.tt-style i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+.tt-style[data-style="Directional"] { --k: var(--viz-cat-1); }
+.tt-style[data-style="Market maker"] { --k: var(--viz-cat-2); }
+.tt-style[data-style="High frequency"] { --k: var(--viz-cat-4); }
+.tt-style[data-style="Sub-accounts"] { --k: var(--viz-tick); }
+.tt-style[data-style="none"] { color: var(--swarm-text-muted); }
+.tt-style[data-style="none"] i { display: none; }
+.tt-chev { width: 12px; height: 12px; fill: none; stroke: var(--swarm-text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+.tt-btn[aria-expanded="true"] .tt-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .tt-chev { transition: none; } }
+@media (forced-colors: active) {
+  .tt-style i { forced-color-adjust: none; background: CanvasText; }
+  .tt-chev { stroke: CanvasText; }
+}
+/* phones: the meta lines take the row's full width, the style and top coin on the first, the rest on the second */
+@container (max-width: 439px) {
+  .tt-chev { grid-row: 1; }
+  .tt-l2 { grid-column: 1 / -1; row-gap: 2px; column-gap: 12px; }
+  .tt-l2::after { content: ""; order: 1; flex-basis: 100%; }
+  .tt-split, .tt-win, .tt-trades { order: 2; }
+  .tt-split svg { width: 40px; }
+}
+/* one line per account: the header's columns (#, account, PnL, made most on, split, win, trades, style, chevron) */
+@container (min-width: 780px) {
+  .tt-head, .tt-btn { grid-template-columns: 24px 100px 80px 112px 132px 56px 64px minmax(120px, 1fr) 12px; column-gap: 12px; }
+  .tt-head {
+    display: grid; align-items: end; padding: 0 8px 8px;
+    font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap;
+  }
+  .tt-head .r, .tt-pnl, .tt-win, .tt-trades { justify-content: flex-end; text-align: right; }
+  .tt-btn { padding: 10px 8px; }
+  .tt-l1, .tt-l2 { display: contents; }
+  .tt-rank, .tt-chev { grid-row: auto; grid-column: auto; }
+  .tt-k { display: none; }
+  .tt-style { order: 0; }
+}
+
+/* the detail under an open row: facts, then the PnL line and the positions held (full width, one time axis), the
+   biggest trades and the positions now (two columns in wide panels), then the explorer link */
+.tt-detail { padding: 6px 6px 20px; }
+.td { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+@container (min-width: 780px) {
+  .tt-detail { padding: 6px 8px 22px; }
+  .td { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .td-facts, .td-link, .td-wide { grid-column: 1 / -1; }
+}
+/* the lanes' marks: the muted price line, a run's open ring (where it opened) */
+.td .s-other { stroke: var(--viz-tick); stroke-width: 1.25px; }
+.td .m-ring-long { fill: var(--viz-surface); stroke: var(--viz-long); stroke-width: 1.5; }
+.td .m-ring-short { fill: var(--viz-surface); stroke: var(--viz-short); stroke-width: 1.5; }
+.td-facts {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px 16px; margin: 0;
+  padding: 12px 14px; background: var(--swarm-surface-raised); border-radius: 12px;
+}
+.td-facts > div { min-width: 0; }
+.td-facts dt { font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.td-facts dd { margin: 2px 0 0; font: 700 14px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: inherit; white-space: nowrap; }
+.td-facts .tone-long, .td-facts .tone-up { color: var(--viz-long); }
+.td-facts .tone-short, .td-facts .tone-down { color: var(--viz-div-neg-3); }
+.td-sec { min-width: 0; }
+.td-hrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.td-h { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: inherit; }
+.td-m { font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.td-sec .c-plot { margin-top: 8px; }
+.td-na { display: block; margin: 8px 0 0; font: 500 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* the small tables scroll inside their own box on a phone, never the page */
+.td-tw { margin-top: 8px; max-width: 100%; overflow-x: auto; border: 1px solid var(--swarm-line); border-radius: 10px; }
+.td-tw:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
+.td-t { width: 100%; border-collapse: collapse; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.td-t th, .td-t td { padding: 7px 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; white-space: nowrap; color: inherit; }
+.td-t thead th { background: var(--swarm-surface-raised); font-weight: 600; color: var(--swarm-text-muted); }
+.td-t tbody tr:last-child > * { border-bottom: 0; }
+.td-t tbody th { font-weight: 600; }
+.td-t .n { text-align: right; }
+.td-t .sl, .td-t .pos { color: var(--viz-long); }
+.td-t .ss, .td-t .neg { color: var(--viz-div-neg-3); }
+@container (max-width: 439px) { .td-t th, .td-t td { padding: 7px 6px; } }
+.td-link {
+  justify-self: start; display: inline-flex; align-items: center; min-height: 44px; border-radius: 4px;
+  font: 600 13px/1.3 var(--swarm-font-body); color: inherit;
   text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive);
 }
-.tt-a:hover { text-decoration-color: currentColor; }
-/* a 32 px tall tap target around the 16 px line (each row is 32 px) */
-a.tt-a::after { content: ""; position: absolute; inset: -8px -4px; }
-.tt-a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-span.tt-a { text-decoration: none; }
+.td-link:hover { text-decoration-color: currentColor; }
+.td-link:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+/* stale: the coloured numbers turn muted and the bars dim, as the marks and tiles do */
+.panel[data-state="stale"] :is(.tt-pnl, .tt-sv, .td-facts dd, .td-t td) { color: var(--swarm-text-muted); }
+.panel[data-state="stale"] :is(.tt-split svg, .tt-style i) { opacity: var(--viz-stale); }
 
 
 /* ---------- empty states: no tracked account holds the coins (or none is ranked); a few muted words at the chart's
    height, in place of the figure (the tiles, which need the data, are not drawn) ---------- */
-.liq-empty, .ls-empty, .tt-empty {
+.ls-empty, .tt-empty {
   display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center;
   font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
 }
-.liq-empty { min-height: 420px; }
 .ls-empty, .tt-empty { min-height: 360px; }
-.liq-empty p, .ls-empty p, .tt-empty p { margin: 0; }
+.ls-empty p, .tt-empty p { margin: 0; }

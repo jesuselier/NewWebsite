@@ -12,5 +12,5 @@ import ChartFigure from "./ChartFigure";
  */
 export default function LongShortChart({ rows, question, answer }: { rows: CoinSplit[]; question: string; answer: string }) {
   const layout = useCallback((w: number) => layoutLongShort({ rows }, w), [rows]);
-  return <ChartFigure id="longshort-fig" question={question} answer={answer} label="Long and short notional by coin." layout={layout} design="half" />;
+  return <ChartFigure id="longshort-fig" question={question} answer={answer} label="Long and short notional by coin." layout={layout} design="full" />;
 }

@@ -1,15 +1,14 @@
 import { LONG_SHORT_TABLE_COLUMNS, longShortAnswer, longShortHow, longShortTable, longShortTiles, topCoins } from "@/lib/hub/charts/longShort";
 import { POSITIONS_FIRST, POSITIONS_ROWS, positionsHow, positionsTiles } from "@/lib/hub/charts/positions";
-import { TOP_TRADERS_TABLE_COLUMNS, chartRows, topTradersHow, topTradersTable, type TopTraderRow } from "@/lib/hub/charts/topTraders";
-import { compactUsd, leverage, price, shortAddress, signedCompactUsd, utcTime } from "@/lib/hub/format";
+import { TOP_TRADERS_TABLE_COLUMNS, topTradersHow, topTradersTable, traderRow } from "@/lib/hub/charts/topTraders";
+import { compactUsd, leverage, num, price, shortAddress, signedCompactUsd, utcTime } from "@/lib/hub/format";
 import { explorerUrl } from "@/lib/hub/hyperliquid";
-import { LIQ_COINS, packPath, roundLadder } from "@/lib/hub/liquidation";
-import { topTradersAnswer, topTradersCounts, topTradersTiles } from "@/lib/hub/topTraders";
-import type { CoinSplit, Holding, PricePaths, SourceResult, WhalesData } from "@/lib/hub/types";
+import { getTraders } from "@/lib/hub/sources-traders";
+import { TOP_TRADERS_SHOWN, topTradersAnswer, topTradersTiles, traderViews } from "@/lib/hub/topTraders";
+import type { CoinSplit, SourceResult, WhalesData } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import ChartSlot from "./charts/ChartSlot";
 import HowTo from "./charts/HowTo";
-import LiqLevels, { type LiqCoinData } from "./charts/LiqLevels";
 import LongShortChart from "./charts/LongShortChart";
 import TableView from "./charts/TableView";
 import TopTraders from "./charts/TopTraders";
@@ -21,52 +20,24 @@ import ShowMore from "./ShowMore";
 
 const HL_DOWN = "Unavailable. Hyperliquid did not answer, so no positions are shown.";
 
+/** Whose positions a panel shows: the source and how many accounts it reads (the largest by account value). */
+function WhoLine({ accounts }: { accounts: number }) {
+  return <p className="c-src">{`Hyperliquid · ${num(accounts)} largest accounts`}</p>;
+}
+
 // ---------- the small props each chart gets (the props travel twice, in the HTML and in the RSC payload)
 
-/** Six decimals: a fraction printed to 0.1% (ROI) keeps its last digit (rounding to 4 would round twice). */
-const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
 const roundSplit = (c: CoinSplit): CoinSplit => ({ ...c, longUsd: Math.round(c.longUsd), shortUsd: Math.round(c.shortUsd) });
-const roundHolding = (h: Holding | undefined): Holding | undefined =>
-  h && {
-    longUsd: Math.round(h.longUsd),
-    shortUsd: Math.round(h.shortUsd),
-    n: h.n,
-    largest: h.largest && { ...h.largest, notionalUsd: Math.round(h.largest.notionalUsd) },
-  };
-
-/** Every liquidation coin: its ladder (rounded) and its 30-day path, packed; the paths' state is checked in the browser. */
-function liqCoins(d: WhalesData, paths: SourceResult<PricePaths>): LiqCoinData[] {
-  return LIQ_COINS.map((coin) => {
-    const ladder = d.ladders[coin];
-    return { coin, ladder: ladder ? roundLadder(ladder) : null, path: paths.ok ? packPath(paths.data.coins[coin]) : null };
-  });
-}
-
-/** The top 15 traders with their holdings (holding absent: the account did not answer). */
-function traderRows(d: WhalesData): TopTraderRow[] {
-  return d.topTraders.rows.map((t, i) => ({
-    address: t.address,
-    pnl: Math.round(t.pnl),
-    roi: round6(t.roi),
-    vlm: Math.round(t.vlm),
-    accountValue: Math.round(t.accountValue),
-    rank: i + 1,
-    holding: roundHolding(d.holdings[t.address]),
-  }));
-}
 
 /**
- * Whale tracker (BUILD-SPEC section 4): Liquidation levels (full), Long vs short and Top traders (half and half),
- * Largest open positions (full). Every panel reads hub-whales-v2; the liquidation chart also reads the price paths
- * (hub-hl-paths-v1) and degrades in place without them. Each panel is dashboard style, with no sentences: the header,
- * 3 stat tiles computed from the data with the controls on their row, the chart, nothing under it; data lines are in
- * its "How to read this" (the header's info icon), the full data in its table view, sources and definitions in the
- * footer.
+ * Whale tracker (BUILD-SPEC section 4): Long vs short, Top traders and Largest open positions, each full width.
+ * Every panel reads hub-whales-v2. Each panel is dashboard style, with no sentences: the header, 3 stat tiles computed
+ * from the data with the controls on their row, the chart, nothing under it; data lines are in its "How to read this"
+ * (the header's info icon), the full data in its table view, sources and definitions in the footer.
  */
-export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResult<WhalesData>; paths: SourceResult<PricePaths>; renderedAt: number }) {
+export function WhaleSection({ whales, renderedAt }: { whales: SourceResult<WhalesData>; renderedAt: number }) {
   const d = whales.ok ? whales.data : null;
   const asOf = whales.ok ? whales.asOf : null;
-  const coins = d ? liqCoins(d, paths) : [];
   const ls = d ? { rows: topCoins(d.byCoin).map(roundSplit) } : null;
   const lsTotals = d
     ? {
@@ -78,27 +49,8 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
         positions: d.positionsTotal,
       }
     : null;
-  const traders = d ? traderRows(d) : [];
-  const shown = chartRows(traders);
-  const ttAnswer = d && traders.length ? topTradersAnswer(d.topTraders.rows, d.holdings) : "";
-  const ttUnread = d ? topTradersCounts(d.topTraders.rows, d.holdings).unread : 0;
   return (
     <Section id="whales" title="Whale tracker" updated={asOf}>
-      <ChartPanel
-        id="liq"
-        title="Liquidation levels"
-        source="whales"
-        asOf={asOf}
-        renderedAt={renderedAt}
-        unavailableText={HL_DOWN}
-        width="full"
-      >
-        {d ? (
-          <LiqLevels coins={coins} pathsAsOf={paths.ok ? paths.asOf : null} renderedAt={renderedAt} accounts={{ queried: d.accountsQueried, answered: d.accountsAnswered }} />
-        ) : (
-          <ChartSlot name="liq" height={620} />
-        )}
-      </ChartPanel>
       <ChartPanel
         id="longshort"
         title="Long vs short"
@@ -106,8 +58,9 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
         asOf={asOf}
         renderedAt={renderedAt}
         unavailableText={HL_DOWN}
-        width="half"
+        width="full"
         tiles={ls && ls.rows.length ? <WhaleTiles tiles={longShortTiles(ls)} /> : undefined}
+        legend={d && ls && ls.rows.length ? <WhoLine accounts={d.accountsQueried} /> : undefined}
         table={
           ls && ls.rows.length ? (
             <TableView caption="Long and short notional of the tracked accounts, 10 largest coins" columns={LONG_SHORT_TABLE_COLUMNS} rows={longShortTable(ls)} />
@@ -125,46 +78,72 @@ export function WhaleSection({ whales, paths, renderedAt }: { whales: SourceResu
           <ChartSlot name="longshort" height={480} />
         )}
       </ChartPanel>
-      <ChartPanel
-        id="toptraders"
-        title="Top traders"
-        source="whales"
-        asOf={asOf}
-        renderedAt={renderedAt}
-        unavailableText={HL_DOWN}
-        width="half"
-        tiles={d && traders.length ? <WhaleTiles tiles={topTradersTiles(d.topTraders.rows, d.holdings)} /> : undefined}
-        table={
-          traders.length ? (
-            <TableView
-              caption="Top 15 accounts by 30-day PnL and what they hold now"
-              columns={TOP_TRADERS_TABLE_COLUMNS}
-              rows={topTradersTable(traders).map((r, i) => {
-                const href = explorerUrl(traders[i].address);
-                return r.map((c, j) => (j === 1 && href ? { text: c, href } : c));
-              })}
-            />
-          ) : undefined
-        }
-        how={d && asOf !== null ? <HowTo items={topTradersHow(utcTime(d.topTraders.asOf), utcTime(asOf), ttUnread).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
-      >
-        {shown.length ? (
-          <TopTraders rows={shown} links={shown.map((t) => explorerUrl(t.address))} question="Top traders" answer={ttAnswer} />
-        ) : d ? (
-          <div className="tt-empty">
-            <p>No ranked accounts</p>
-          </div>
-        ) : (
-          <ChartSlot name="toptraders" height={480} />
-        )}
-      </ChartPanel>
+      <TopTradersPanel whales={whales} renderedAt={renderedAt} />
       <WhalePositions whales={whales} renderedAt={renderedAt} />
     </Section>
   );
 }
 
+/**
+ * Top traders (BUILD-SPEC 7.3): the top 10 by 30-day PnL (the hourly leaderboard) and how they made it: the tiles over
+ * the group, then the ranked list (TopTraders: one button per account opening its detail). Reads the whale entry (the
+ * ranking, positions now) and, for the 10, their hourly reads (getTraders: fills, portfolio); when those are missing
+ * the list keeps its ranking and its cells read n/a. Async: the reads need the ranking, so they start once the whale
+ * entry is in.
+ */
+async function TopTradersPanel({ whales, renderedAt }: { whales: SourceResult<WhalesData>; renderedAt: number }) {
+  const d = whales.ok ? whales.data : null;
+  const asOf = whales.ok ? whales.asOf : null;
+  const ranked = d ? d.topTraders.rows.slice(0, TOP_TRADERS_SHOWN) : [];
+  const reads = ranked.length ? await getTraders(ranked) : null;
+  const views = d ? traderViews(ranked, reads && reads.ok ? reads.data.hows : {}, d.holdings, renderedAt, reads && reads.ok ? reads.data.positions : {}) : [];
+  const rows = views.map((v) => traderRow(v, explorerUrl(v.row.address)));
+  const heldAt = views.reduce<number | null>((t, v) => (v.posAt !== undefined && (t === null || v.posAt < t) ? v.posAt : t), null);
+  return (
+    <ChartPanel
+      id="toptraders"
+      title="Top traders"
+      source="whales"
+      asOf={asOf}
+      renderedAt={renderedAt}
+      unavailableText={HL_DOWN}
+      width="full"
+      tiles={rows.length ? <WhaleTiles tiles={topTradersTiles(views)} /> : undefined}
+      table={
+        rows.length ? (
+          <TableView
+            caption="Top 10 accounts by 30-day PnL and how they made it"
+            columns={TOP_TRADERS_TABLE_COLUMNS}
+            rows={topTradersTable(views, rows).map((r, i) => r.map((c, j) => (j === 1 && rows[i].href ? { text: c, href: rows[i].href as string } : c)))}
+          />
+        ) : undefined
+      }
+      how={
+        d && asOf !== null && rows.length ? (
+          <HowTo
+            items={topTradersHow({ leaderboardAt: utcTime(d.topTraders.asOf), positionsAt: utcTime(asOf), heldAt: heldAt === null ? null : utcTime(heldAt), views }).map((h) => ({
+              term: h.dt,
+              text: h.dd,
+            }))}
+          />
+        ) : undefined
+      }
+    >
+      {rows.length ? (
+        <TopTraders rows={rows} answer={topTradersAnswer(views)} />
+      ) : d ? (
+        <div className="tt-empty">
+          <p>No ranked accounts</p>
+        </div>
+      ) : (
+        <ChartSlot name="toptraders" height={480} />
+      )}
+    </ChartPanel>
+  );
+}
+
 /** The positions table's columns (c0 to c8); a phone keeps #, Coin, Side, Notional, uPnL and Liq. */
-const COLS = ["#", "Account", "Coin", "Side", "Notional", "Entry", "uPnL", "Leverage", "Liq. price"];
+const COLS = ["#", "Account", "Coin", "Side", "Notional", "Entry $", "uPnL", "Leverage", "Liq. price $"];
 
 /**
  * Panel D: the largest open positions by notional. The stat tiles (how many of the 10 largest are shorts, their summed
@@ -243,6 +222,11 @@ export function WhalePositions({ whales, renderedAt }: { whales: SourceResult<Wh
       className="c-pos"
     >
       {d && rows.length ? <WhaleTiles tiles={positionsTiles(rows)} /> : null}
+      {d && rows.length ? (
+        <div className="pos-src">
+          <WhoLine accounts={d.accountsQueried} />
+        </div>
+      ) : null}
       {d && rows.length > POSITIONS_FIRST ? (
         <ShowMore more={`Show all ${rows.length}`} less="Show fewer">
           {table}

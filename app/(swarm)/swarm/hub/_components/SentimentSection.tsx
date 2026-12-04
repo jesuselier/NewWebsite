@@ -1,0 +1,62 @@
+import { DAY_MS } from "@/lib/hub/candles";
+import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib/hub/fng";
+import type { MarksData, SourceResult } from "@/lib/hub/types";
+import ChartPanel from "./charts/ChartPanel";
+import SentimentChart from "./charts/SentimentChart";
+import MarketHeatmap from "./MarketHeatmap";
+import Section from "./Section";
+
+const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are shown.";
+
+/**
+ * Market sentiment, the hub's first section: two full-width panels, Fear & Greed (the Bitcoin sentiment tracker), then
+ * the Crypto heatmap (MarketHeatmap.tsx, Hyperliquid's marks, its own state). Fear & Greed's primary source: alternative.me's
+ * Fear & Greed readings (the tiles, the panel's state); the BTC daily closes are its plot. The panel's time is the
+ * older of the two reads, so either one going stale marks the panel stale. Without the closes the tiles still show
+ * and the plot is an empty frame. The source names sit in the header (alternative.me's terms ask for attribution next
+ * to the data); every definition is in the info disclosure and the footer's Sources and method.
+ */
+export default function SentimentSection({
+  fng,
+  btc,
+  marks,
+  renderedAt,
+}: {
+  fng: SourceResult<FngData>;
+  btc: SourceResult<BtcDaily>;
+  marks: SourceResult<MarksData>;
+  renderedAt: number;
+}) {
+  const f = fng.ok ? fng.data : null;
+  const b = btc.ok ? btc.data : null;
+  const asOf = fng.ok ? (btc.ok ? Math.min(fng.asOf, btc.asOf) : fng.asOf) : null;
+  const tiles = f ? fngTiles(f.days) : null;
+  const joined = f && b ? joinDays(f.days, b.days) : [];
+  const lastBtc = b && b.days.length ? b.days[b.days.length - 1] : null;
+  // the last close is today's while its UTC day had not ended when Hyperliquid was read
+  const partial = lastBtc !== null && btc.ok && (lastBtc[0] + 1) * DAY_MS > btc.asOf;
+  return (
+    <Section id="sentiment" title="Market sentiment" updated={asOf}>
+      <ChartPanel
+        id="sentiment-btc"
+        title="Fear & Greed"
+        source="sentiment"
+        asOf={asOf}
+        renderedAt={renderedAt}
+        unavailableText={FNG_DOWN}
+        width="full"
+        className="snt"
+      >
+        {f && tiles ? (
+          <>
+            <p className="p-meta snt-src">{b ? "alternative.me · BTC price Hyperliquid" : "alternative.me"}</p>
+            <SentimentChart pack={packDays(joined)} partial={partial} btc={joined.length > 0} tiles={tiles} title="Fear & Greed and the BTC price" />
+          </>
+        ) : (
+          <div className="snt-empty" aria-hidden="true" />
+        )}
+      </ChartPanel>
+      <MarketHeatmap marks={marks} renderedAt={renderedAt} />
+    </Section>
+  );
+}

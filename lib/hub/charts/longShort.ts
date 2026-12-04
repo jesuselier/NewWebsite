@@ -2,12 +2,12 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles, the svg summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports
 // only from the hub's pure modules by .ts path.
-import { num, share, signedCompactUsd, signedPct } from "../format.ts";
+import { num, share, signedCompactUsd } from "../format.ts";
 import type { CoinSplit } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 import { barPath, r1 } from "../viz/marks.ts";
 import { linTicks } from "../viz/scale.ts";
-import { usd, type Tile, type Words } from "./liqLevels.ts";
+import { usd, type Tile, type Words } from "./tiles.ts";
 
 /** Coins in the chart. */
 export const LONG_SHORT_ROWS = 10;
@@ -140,16 +140,20 @@ export function longShortTiles(input: LongShortInput): Tile[] {
   if (!rows.length) return [];
   const long = rows.reduce((s, r) => s + r.longUsd, 0);
   const total = long + rows.reduce((s, r) => s + r.shortUsd, 0);
-  const longPct = total > 0 ? Math.round((long / total) * 10_000) / 100 : null;
-  const shortPct = longPct === null ? null : Math.round((100 - longPct) * 100) / 100;
-  const skew = longPct === null || shortPct === null ? null : (longPct - shortPct) / 100;
+  // whole percents that add up to 100; the chip is their difference, so the three numbers agree at a glance
+  const longPct = total > 0 ? Math.round((long / total) * 100) : null;
+  const shortPct = longPct === null ? null : 100 - longPct;
+  const skew = longPct === null || shortPct === null ? null : longPct - shortPct;
   return [
-    { label: "Longs", key: "long", value: longPct === null ? null : `${longPct.toFixed(2)}%` },
-    { label: "Shorts", key: "short", value: shortPct === null ? null : `${shortPct.toFixed(2)}%` },
+    { label: "Longs", key: "long", value: longPct === null ? null : `${longPct}%` },
+    { label: "Shorts", key: "short", value: shortPct === null ? null : `${shortPct}%` },
     {
       label: "Total notional",
       value: usd(total),
-      delta: skew === null ? undefined : { text: `${signedPct(skew, 2)} skew`, dir: skew > 0 ? "long" : skew < 0 ? "short" : "flat" },
+      delta:
+        skew === null
+          ? undefined
+          : { text: skew > 0 ? `Net long ${skew}%` : skew < 0 ? `Net short ${-skew}%` : "Even", dir: skew > 0 ? "long" : skew < 0 ? "short" : "flat" },
     },
   ];
 }

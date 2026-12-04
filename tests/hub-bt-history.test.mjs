@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { BLOCKS_30D, BLOCKS_7D, buildHistory, changesByNetuid, historyBlocks, historyFrame, sparkPaths, screenerRow, topSeries } from "../lib/hub/btHistory.ts";
+import { BLOCKS_30D, BLOCKS_7D, buildHistory, changesByNetuid, historyBlocks, historyFrame, screenerRow, topSeries } from "../lib/hub/btHistory.ts";
 import { builderFromMetadata, hexToBytes } from "../lib/hub/chain.ts";
 import { changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, multiplesTiles, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
@@ -185,22 +185,6 @@ test("svg summary and table", () => {
   assert.ok(!/[–—]/.test(JSON.stringify(rows)));
 });
 
-test("screener sparkline: two integer paths split at the first reading, about 200 bytes a row", () => {
-  const all = changesByNetuid(hist, snap);
-  const sp = sparkPaths(all.get(8).prices);
-  assert.ok(sp.u.length > 0);
-  for (const d of [sp.u, sp.d]) assert.match(d, /^(M-?\d+,-?\d+(l-?\d+,-?\d+)*)*$/);
-  assert.equal(sp.z, 24, "SN8 only rose: its first reading is the bottom of its own scale");
-  let total = 0;
-  for (const s of all.values()) total += JSON.stringify(sparkPaths(s.prices)).length;
-  assert.ok(total < 30_000, `${total} bytes`);
-  assert.equal(sparkPaths([null, 0.5]), null, "one reading is no line");
-  assert.equal(sparkPaths([]), null);
-  const down = sparkPaths([1, 0.9, 0.8]);
-  assert.equal(down.u, "");
-  assert.ok(down.d.length > 0);
-});
-
 test("screener rows and series reach the browser exactly as read, so each change is rounded once (SN3: -22.2477% reads -22.2%)", () => {
   const r = snap.data.subnets.find((s) => s.netuid === 3);
   const h = { netuid: 3, name: r.name, prices: [0.02, null, 0.0156], ch7: -0.0130, ch30: -0.222477, priceTao: 0.0156 };
@@ -210,7 +194,7 @@ test("screener rows and series reach the browser exactly as read, so each change
   assert.equal(row.priceVsEma, r.priceVsEma);
   assert.equal(row.marketCapTao, r.marketCapTao);
   assert.equal(row.protectedDaysLeft, r.protectedDaysLeft);
-  assert.ok(row.spark && typeof row.spark.d === "string");
+  assert.ok(!("spark" in row), "no sparkline: the screener's 1M is a chart in the row's detail");
   assert.equal(screenerRow(r, undefined).ch30, undefined, "no history, no columns");
 });
 

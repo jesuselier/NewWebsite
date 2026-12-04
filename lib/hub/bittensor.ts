@@ -269,7 +269,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
   return { data: { network, subnets }, asOf };
 }
 
-/** The TAO/USD price for every USD figure in the section: Hyperliquid's TAO mark (hub-marks-v1, the TAO price chart's
+/** The TAO/USD price for every USD figure in the section: Hyperliquid's TAO mark (hub-marks-v3, the TAO price chart's
  * "Now"; page.tsx passes it only while the marks are fresh), or otherwise the chain's own oracle, labelled as such. */
 export function taoUsdFor(hlTaoMark: number | null, oracle: BittensorNetwork["oracleTaoUsd"]): { usd: number; source: "hyperliquid" | "oracle" } | null {
   if (typeof hlTaoMark === "number" && hlTaoMark > 0) return { usd: hlTaoMark, source: "hyperliquid" };

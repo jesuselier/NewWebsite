@@ -1,0 +1,212 @@
+// Archive and chain reads for the subnet screener (lib/hub/sources-subnets.ts is the only caller): the short-range
+// anchors (1H, 4H, 1D), one fixed block's prices for the subnet chart, and the subnets' on-chain identities (logo and
+// links). The RPC client and the metadata codecs are handed in (lib/hub/sources.ts re-exports the chain reader's), so
+// this module has no run-time imports and the tests can drive it with recorded answers.
+import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
+import { RECENT_SPANS, anchorGuess, anchorRefine, closestAnchor, type RawRecent, type RecentKey } from "./bittensorRecent.ts";
+
+type Builder = ReturnType<typeof getDynamicBuilder>;
+type Settled = { ok: true; result: unknown } | { ok: false; error: string };
+/** The parts of lib/hub/chain.ts's Rpc used here. */
+export type ReaderRpc = {
+  batch: (calls: [string, unknown[]][]) => Promise<unknown[]>;
+  batchSettled: (calls: [string, unknown[]][]) => Promise<Settled[]>;
+};
+
+class ReadError extends Error {
+  constructor(message: string) {
+    super(`bittensor reader: ${message}`);
+    this.name = "ChainError";
+  }
+}
+
+const HASH = /^0x[0-9a-f]{64}$/i;
+
+export function bytesToHex(u8: Uint8Array): string {
+  let s = "0x";
+  for (const b of u8) s += b.toString(16).padStart(2, "0");
+  return s;
+}
+
+/** The finalized head's hash, number and runtime spec version. */
+export async function readHead(rpc: ReaderRpc): Promise<{ hash: string; number: number; specVersion: number }> {
+  const [hash, version] = (await rpc.batch([
+    ["chain_getFinalizedHead", []],
+    ["state_getRuntimeVersion", []],
+  ])) as [unknown, { specVersion?: unknown } | null];
+  if (typeof hash !== "string" || !HASH.test(hash)) throw new ReadError("bad finalized head");
+  const specVersion = Number(version?.specVersion);
+  if (!Number.isInteger(specVersion)) throw new ReadError("no runtime spec version");
+  const [header] = (await rpc.batch([["chain_getHeader", [hash]]])) as [{ number?: unknown } | null];
+  const number = typeof header?.number === "string" ? parseInt(header.number, 16) : NaN;
+  if (!Number.isInteger(number) || number <= 0) throw new ReadError("bad header");
+  return { hash, number, specVersion };
+}
+
+/** Block hashes for a list of block numbers (one call); a block the node does not know is null. */
+export async function blockHashes(rpc: ReaderRpc, blocks: number[]): Promise<(string | null)[]> {
+  if (!blocks.length) return [];
+  const [hashes] = (await rpc.batch([["chain_getBlockHash", [blocks]]])) as [unknown];
+  if (!Array.isArray(hashes) || hashes.length !== blocks.length) throw new ReadError("chain_getBlockHash did not answer the list");
+  return hashes.map((h) => (typeof h === "string" && HASH.test(h) ? h : null));
+}
+
+/** Timestamp.Now at each hash (one batch; a failed or missing one is null). */
+export async function blockTimes(rpc: ReaderRpc, b: Builder, hashes: (string | null)[]): Promise<(number | null)[]> {
+  const now = b.buildStorage("Timestamp", "Now");
+  const idx = hashes.map((h, i) => (h ? i : -1)).filter((i) => i >= 0);
+  const out: (number | null)[] = hashes.map(() => null);
+  if (!idx.length) return out;
+  const got = await rpc.batchSettled(idx.map((i) => ["state_getStorage", [now.keys.enc(), hashes[i]]]));
+  idx.forEach((i, k) => {
+    const g = got[k];
+    if (!g.ok || typeof g.result !== "string") return;
+    try {
+      const v = now.value.dec(g.result);
+      const n = typeof v === "bigint" ? Number(v) : typeof v === "number" ? v : NaN;
+      out[i] = Number.isFinite(n) ? n : null;
+    } catch {
+      out[i] = null;
+    }
+  });
+  return out;
+}
+
+/**
+ * SwapRuntimeApi.current_alpha_price_all at one hash, decoded with the current runtime's codecs (as the 30-day history
+ * does); null when the call fails or does not decode. One block per POST: the archive answers concurrent POSTs in
+ * parallel but works through a batch one call at a time (Dec 3, 2026: five cold blocks took 47 s in one batch and
+ * 11 s as five POSTs), so the caller runs several of these at once.
+ */
+export async function pricesAtHash(rpc: ReaderRpc, b: Builder, hash: string): Promise<unknown> {
+  const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");
+  let answer: Settled | undefined;
+  try {
+    [answer] = await rpc.batchSettled([["state_call", ["SwapRuntimeApi_current_alpha_price_all", bytesToHex(call.args.enc([])), hash]]]);
+  } catch {
+    return null; // a timeout or a busy node: this block is a gap (the head's gap fails the read in buildRecent)
+  }
+  if (!answer || !answer.ok || typeof answer.result !== "string") return null;
+  try {
+    return call.value.dec(answer.result);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The head (RECENT_MARGIN blocks behind the finalized tip) and the three anchors: guesses at 12 s a block, their
+ * times, one correction by the measured block time, then the closest of the two in time. Then the prices at the head
+ * and the anchors, all at once (`parallel` runs the four price calls concurrently). POSTs: head and version, header,
+ * the hashes and times of the guesses (2), of the corrections (2), and four price calls. A failed anchor is a null.
+ */
+export async function readRecentRaw(
+  rpc: ReaderRpc,
+  builderFor: (specVersion: number, hash: string) => Promise<Builder>,
+  parallel: <T>(jobs: (() => Promise<T>)[]) => Promise<T[]>,
+  margin: number,
+): Promise<RawRecent> {
+  const tip = await readHead(rpc);
+  const b = await builderFor(tip.specVersion, tip.hash);
+  // The node that answers the next POST can be further behind than `margin` (seen Dec 3, 2026): step back further.
+  let head = tip.number - margin;
+  for (const extra of [0, 1, 3, 7]) {
+    head = tip.number - margin * (1 + extra);
+    const [h] = await blockHashes(rpc, [head]);
+    if (h) break;
+    if (extra === 7) throw new ReadError(`no hash for block ${head}`);
+  }
+  const guesses = RECENT_SPANS.map((s) => anchorGuess(head, s.ms));
+  const h1 = await blockHashes(rpc, [head, ...guesses]);
+  if (!h1[0]) throw new ReadError(`no hash for block ${head}`);
+  const t1 = await blockTimes(rpc, b, h1);
+  const headTs = t1[0];
+  if (headTs === null) throw new ReadError(`no time for block ${head}`);
+  const refined = RECENT_SPANS.map((s, i) => {
+    const gt = t1[i + 1];
+    return gt === null ? guesses[i] : anchorRefine(head, headTs, guesses[i], gt, s.ms);
+  });
+  const again = refined.filter((r, i) => r !== guesses[i]);
+  const h2 = await blockHashes(rpc, again);
+  const t2 = await blockTimes(rpc, b, h2);
+  const known = new Map<number, { hash: string | null; ts: number | null }>();
+  [head, ...guesses].forEach((n, i) => known.set(n, { hash: h1[i], ts: t1[i] }));
+  again.forEach((n, i) => known.set(n, { hash: h2[i], ts: t2[i] }));
+  const picks = RECENT_SPANS.map((s, i) => {
+    const cands = [guesses[i], refined[i]]
+      .map((n) => ({ block: n, ts: known.get(n)?.ts ?? NaN, hash: known.get(n)?.hash ?? null }))
+      .filter((c) => c.hash !== null);
+    const best = closestAnchor(cands, headTs - s.ms);
+    const hit = best ? cands.find((c) => c.block === best.block)! : null;
+    return { key: s.key as RecentKey, block: hit ? hit.block : guesses[i], ts: hit ? hit.ts : null, hash: hit ? hit.hash : null };
+  });
+  const hashes = [h1[0], ...picks.map((p) => p.hash)];
+  const prices = await parallel(hashes.map((h) => () => (h ? pricesAtHash(rpc, b, h) : Promise.resolve(null))));
+  return {
+    head,
+    specVersion: tip.specVersion,
+    headTs,
+    headPrices: prices[0],
+    anchors: picks.map((p, i) => ({ key: p.key, block: p.block, ts: p.ts, prices: prices[i + 1] })),
+  };
+}
+
+/**
+ * One fixed block: its hash (one POST), then its time and prices (one POST: the time is a fast storage read, the
+ * price call the slow part). Throws when any part is missing, so nothing partial is cached.
+ */
+export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number): Promise<{ ts: unknown; prices: unknown }> {
+  const [hash] = await blockHashes(rpc, [block]);
+  if (!hash) throw new ReadError(`no hash for block ${block}`);
+  const now = b.buildStorage("Timestamp", "Now");
+  const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");
+  const [t, p] = await rpc.batchSettled([
+    ["state_getStorage", [now.keys.enc(), hash]],
+    ["state_call", ["SwapRuntimeApi_current_alpha_price_all", bytesToHex(call.args.enc([])), hash]],
+  ]);
+  if (!t || !t.ok || typeof t.result !== "string" || !p || !p.ok || typeof p.result !== "string") throw new ReadError(`block ${block} did not answer`);
+  try {
+    return { ts: now.value.dec(t.result), prices: call.value.dec(p.result) };
+  } catch {
+    throw new ReadError(`block ${block} did not decode`);
+  }
+}
+
+/** A subnet's identity as the chain holds it (SubtensorModule.SubnetIdentitiesV3): byte fields, decoded later. */
+export type RawIdentity = { netuid: number; fields: Record<string, unknown> };
+
+/**
+ * Every SubnetIdentitiesV3 entry at the finalized head: the map's keys (state_getKeysPaged on the map's prefix, one page
+ * of up to 1,000) and their values (state_queryStorageAt), decoded with the head's codecs. Two POSTs.
+ */
+export async function readIdentitiesRaw(
+  rpc: ReaderRpc,
+  builderFor: (specVersion: number, hash: string) => Promise<Builder>,
+): Promise<RawIdentity[]> {
+  const tip = await readHead(rpc);
+  const b = await builderFor(tip.specVersion, tip.hash);
+  const s = b.buildStorage("SubtensorModule", "SubnetIdentitiesV3");
+  const prefix = s.keys.enc();
+  const [keys] = (await rpc.batch([["state_getKeysPaged", [prefix, 1000, null, tip.hash]]])) as [unknown];
+  if (!Array.isArray(keys) || keys.some((k) => typeof k !== "string")) throw new ReadError("state_getKeysPaged did not answer a list");
+  if (!keys.length) return [];
+  const [sets] = (await rpc.batch([["state_queryStorageAt", [keys, tip.hash]]])) as [{ changes?: [string, string | null][] }[]];
+  const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
+  if (!changes) throw new ReadError("state_queryStorageAt gave no changes");
+  const out: RawIdentity[] = [];
+  for (const [k, raw] of changes) {
+    if (raw == null) continue;
+    let netuid: unknown;
+    let fields: unknown;
+    try {
+      netuid = (s.keys.dec(k) as unknown[])[0];
+      fields = s.value.dec(raw);
+    } catch {
+      continue; // one entry we cannot decode is left out (that subnet gets the monogram and no links)
+    }
+    if (typeof netuid === "number" && Number.isInteger(netuid) && fields && typeof fields === "object") {
+      out.push({ netuid, fields: fields as Record<string, unknown> });
+    }
+  }
+  return out.sort((a, c) => a.netuid - c.netuid);
+}

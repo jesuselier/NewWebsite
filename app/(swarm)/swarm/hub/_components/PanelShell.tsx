@@ -41,6 +41,8 @@ type Props = {
   absolute?: boolean;
   /** false: no Refresh button (a slot with nothing to fetch yet). */
   refreshable?: boolean;
+  /** A short source label shown in the header in every state ("Thesis, SEC, Hyperliquid"), at most 5 words. */
+  src?: string;
   className?: string;
   children: ReactNode;
 };
@@ -76,6 +78,7 @@ export default function PanelShell(props: Props) {
         <h3 className="p-title" id={titleId}>
           {props.title}
         </h3>
+        {props.src ? <p className="p-meta p-src">{props.src}</p> : null}
         {state !== "fresh" ? (
           <p className="p-meta">
             {/* unavailable: the body says so; the header keeps only the Refresh button */}

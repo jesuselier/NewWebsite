@@ -6,7 +6,7 @@
  * A key for a tooltip row or a legend item: which token its short line (or square, in a legend) is drawn in.
  * Maps 1:1 to the CSS classes `.k-<name>` in hub.css (never a raw colour in a model).
  */
-export type KeyName = "long" | "short" | "up" | "down" | "price" | "ref" | "cat1" | "other" | "tick" | "label";
+export type KeyName = "long" | "short" | "up" | "down" | "price" | "ref" | "cat1" | "cat2" | "other" | "tick" | "label";
 
 /** A tooltip: the value first (strong, --viz-label), the name second (--viz-tick), then rows with line keys. */
 export type Tip = {
