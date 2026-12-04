@@ -6,7 +6,7 @@ import { cache } from "react";
 import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
 import { parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, latestBuilder, limitedPost, readSnapshot } from "./chain";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
@@ -262,11 +262,14 @@ const bittensorCached = cached(
 // before DAY_RETRY_MS on this server instance). A render waits DAY_WAIT_MS at most for missing days, the hourly head
 // read is given HEAD_BUDGET_MS: within the page's 60 s maxDuration. Older than about 257 days the price API does not
 // exist; do not extend past 180 days without re-measuring.
-// Any call of a history read may take the read's whole budget: a cold 30 day old block took 6 to 23 s on its own (Dec 4,
-// 2026), so the old 20 s cap lost the 30D anchor every hour (btHistory.ts header). An anchor the hourly read still
-// missed (btHistory.ts missingAnchors) is read with the days, as its own entry (hub-bt-anchor-v1, by block), within the
-// same DAY_WAIT_MS and DAY_BUDGET_MS (asked again after ANCHOR_RETRY_MS when that fails too): the archive finishes a
-// call the client gave up on, so the second ask is quick (0.4 to 0.7 s measured, Dec 4).
+// Any call of a history read may take what is left of the read's budget: a cold 30 day old block took 6 to 23 s on its
+// own (Dec 4, 2026), so under the old 20 s cap the hourly read lost the 30D anchor in some hours (btHistory.ts header).
+// A POST's wait for a free slot counts against that time too (limitedPost countWait), so no read runs past its budget.
+// An anchor the hourly read still missed (btHistory.ts missingAnchors) is read with the days, as its own entry
+// (hub-bt-anchor-v1, by block), within the same DAY_WAIT_MS and DAY_BUDGET_MS (asked again after ANCHOR_RETRY_MS when
+// that fails too): the archive finishes a call the client gave up on, so the second ask is quick (0.4 to 0.7 s
+// measured, Dec 4). A regeneration spends HEAD_BUDGET_MS at most on the hourly read, then waits DAY_WAIT_MS at most;
+// the block reads it leaves running end DAY_BUDGET_MS after they start: 30 + 25 = 55 s at most, under maxDuration.
 //   hub-bt-anchor-v1   one anchor block's alpha prices, only when the hourly read missed it; a finalized block never
 //                      changes, but a head's anchors are wanted for about an hour, so the entry is kept 2 days
 const HIST_PARALLEL = 6;
@@ -278,11 +281,13 @@ const DAY_RETRY_MS = 5 * MIN;
 /** A missed anchor is asked again sooner: it moves every hour, and the archive has usually finished the first ask. */
 const ANCHOR_RETRY_MS = MIN;
 
-// one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart
-const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS);
+// one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart,
+// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds
+const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
 
 function histRpc(budgetMs: number): ReturnType<typeof createRpc> {
-  // a call may take what is left of the read's budget (a cold month-old price call can take over 20 s)
+  // a call may take what is left of the read's budget (a cold month-old price call can take over 20 s), its wait for a
+  // slot included
   return createRpc({ urls: [BT_ARCHIVE], post: histPost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: budgetMs });
 }
 
@@ -300,6 +305,7 @@ const btHeadCached = cached(
 
 /** One block's sample from the archive (a day block, or an anchor the hourly read missed); throws rather than return a part. */
 async function readOneBlock(block: number, what: string): Promise<AlphaSample> {
+  const started = Date.now();
   const rpc = histRpc(DAY_BUDGET_MS);
   const known = latestBuilder();
   const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
@@ -307,6 +313,9 @@ async function readOneBlock(block: number, what: string): Promise<AlphaSample> {
   const raw = await readBlockRaw(rpc, b, block);
   const s = toSample({ block, ts: raw.ts, prices: raw.prices });
   if (!s) throw Object.assign(new Error(`bt history: ${what} block ${block} did not give a usable price list`), { name: "BadData" });
+  // runs only on a cache miss: one line per anchor the hourly read missed and this read recovered (a failure is warned
+  // in loadDays)
+  if (what === "anchor") console.warn(`[hub] bthist: anchor block ${block}, missed by the hourly read, read again in ${Date.now() - started} ms`);
   return sized(`bt${what}`, s);
 }
 

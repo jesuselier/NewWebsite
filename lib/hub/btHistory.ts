@@ -15,13 +15,16 @@
 // Dec 3. Now every price call is its own POST (several at once), and a day that was read once is never read again.
 //
 // Why the anchors the hourly read missed are read again (Dec 4, 2026): 1M (the 30D change) was n/a on every screener
-// row, in the small multiples and in the sum's 30D all day, while 1W had values. H - 216,000 is a whole number of
-// days behind H, so it is a day block only when H is one: almost always it is a fresh block, read by the hourly read and
-// never kept. Its price call is a 30 day old block on an older runtime (spec 486 against 498 at the tip), and cold it
-// took 6 to 23 s on its own (measured one at a time, Dec 4) and over 20 s next to the other three, past the 20 s call
-// timeout: a gap, cached for the hour, and the next hour asked a new cold block. The archive finishes a call the
-// client gave up on, and asking again then took 0.4 to 0.7 s. So the read's calls get the read's whole budget, and an
-// anchor the hourly read missed (missingAnchors) is read again at render time as a block of its own, like a day.
+// row, in the small multiples and in the sum's 30D for whole hours at a time, while 1W had values (the page of 14:37 UTC
+// had it on all 133 rows; the pages of 16:18 and 16:52 UTC, with no deploy between, had 1M on every row). H - 216,000
+// is a whole number of days behind H, so it is a day block only when H is one: almost always it is a fresh block, read
+// by the hourly read and never kept. Its price call is a 30 day old block on an older runtime (spec 486 against 498 at
+// the tip), and cold it took 2.4 to 23 s on its own (measured one at a time, Dec 4). In the hours it ran past the 20 s
+// call timeout next to the other three calls, it was a gap, cached for the hour; the next hour asked a new cold block,
+// which might answer in time or not. The archive finishes a call the client gave up on, and asking again then took 0.4
+// to 0.7 s. So the read's calls get what is left of the read's budget, and an anchor the hourly read missed
+// (missingAnchors) is read again at render time as a block of its own, like a day, and asked again a minute after a
+// failure: n/a for a render or two in such an hour, not for the hour.
 import type { ScreenerRow } from "./screener";
 import type { AlphaSample, BittensorData, BtHistory, SubnetRow } from "./types";
 

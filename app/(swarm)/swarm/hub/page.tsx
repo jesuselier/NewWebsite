@@ -30,8 +30,9 @@ import "./stat-tiles.css";
 // in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 export const revalidate = 60;
 // Seconds; a regeneration that also refreshes the hourly whale list and up to 165 accounts, reads the Bittensor chain
-// (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at most, about 12 s normally),
-// stays inside it: the sources load in parallel.
+// (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at most before the render, the
+// hourly read 12 to 25 s normally; block reads left running after it end by 55 s), stays inside it: the sources load
+// in parallel.
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";

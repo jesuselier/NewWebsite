@@ -1,7 +1,8 @@
 // 1M on every screener row (and the 30D of the small multiples and the sum): the 30D anchor H - 216,000, a 30 day old
-// block, was read only by the hourly head read, under a 20 s call cap. Cold its price call took 6 to 23 s on its own
-// (measured on the archive node, Dec 4, 2026) and over 20 s next to the other three, so the hourly read kept a gap there
-// every hour and 1M was n/a on all 133 rows. lib/hub/btHistory.ts header and lib/hub/sources.ts (the history section).
+// block, was read only by the hourly head read, under a 20 s call cap. Cold its price call took 2.4 to 23 s on its own
+// (measured on the archive node, Dec 4, 2026); in the hours it ran past 20 s next to the other three, the hourly read
+// kept a gap there for the hour and 1M was n/a on all 133 rows (14:37 UTC), in others it answered in time (16:18 UTC).
+// lib/hub/btHistory.ts header and lib/hub/sources.ts (the history section).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,7 +24,7 @@ import {
   toSample,
   topSeries,
 } from "../lib/hub/btHistory.ts";
-import { HEAD_MARGIN, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
+import { HEAD_MARGIN, builderFromMetadata, createRpc, limitedPost } from "../lib/hub/chain.ts";
 import { sumSeries } from "../lib/hub/charts/sumPrices.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -129,7 +130,7 @@ test("reproduced: under the 20 s call cap the cold 30D anchor times out, the hou
   const top = await hourly(a, 20_000);
   assert.ok(!top.fresh.some((s) => s.block === H - BLOCKS_30D), "no sample at H - 216,000");
   assert.ok(top.fresh.some((s) => s.block === H - BLOCKS_7D), "the 7D anchor answered in time: 1W has values");
-  // what production served all of Dec 4: the history without the 30D anchor (enough samples to pass its checks)
+  // what production served in such an hour: the history without the 30D anchor (enough samples to pass its checks)
   const { data } = assembleHistory(top, await days(a, top));
   const snap = snapshotDec2();
   assert.equal(historyFrame(data, snap).anchor30, null);
@@ -227,9 +228,66 @@ test("Dec 4 real data: with the missed anchors read again, 1M, the 30D tiles and
   assert.ok(changes.get(51).prices[0] !== null);
 });
 
-test("lib/hub/sources.ts: history calls get the read's whole budget, and getBtHistory reads the missed anchors with the days", () => {
+// Real timers, small numbers: a node that takes `need` ms and gives up at the POST's timeout, one slot.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function slotNode(sent) {
+  return async (url, body, timeoutMs) => {
+    sent.push({ url, timeoutMs });
+    const need = url.endsWith("/hold") ? 150 : 400;
+    if (need > timeoutMs) {
+      await sleep(timeoutMs);
+      throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+    }
+    await sleep(need);
+    return { status: 200, text: "[]" };
+  };
+}
+/** A read with a 300 ms budget (its calls may take all of it, as histRpc's do) asked while the only slot is held 150 ms. */
+async function readBehindHold(post) {
+  const hold = post("https://archive.example/hold", "[]", 1_000);
+  const t0 = Date.now();
+  const rpc = createRpc({ urls: ["https://archive.example/read"], post, gapMs: 0, deadline: t0 + 300, callTimeoutMs: 300 });
+  const read = await rpc.batch([["chain_getHeader", []]]).then(
+    () => "answered",
+    (e) => e.name,
+  );
+  await hold;
+  return { read, ms: Date.now() - t0 };
+}
+
+test("reproduced: a history POST that waited for a slot still got its whole timeout, so its read ran past its deadline", async () => {
+  const sent = [];
+  const { read, ms } = await readBehindHold(limitedPost(1, 0, slotNode(sent)));
+  assert.equal(read, "ChainUnreachable");
+  assert.equal(sent.find((s) => s.url.endsWith("/read")).timeoutMs, 300, "the timeout was worked out before the wait");
+  assert.ok(ms >= 420, `the read ended ${ms} ms after it started, past its 300 ms budget`);
+});
+
+test("fixed: with countWait a POST's wait for a slot counts against its timeout, so the read ends by its deadline", async () => {
+  const sent = [];
+  const { read, ms } = await readBehindHold(limitedPost(1, 0, slotNode(sent), { countWait: true }));
+  assert.equal(read, "ChainUnreachable");
+  const t = sent.find((s) => s.url.endsWith("/read")).timeoutMs;
+  assert.ok(t > 0 && t <= 160, `the POST was sent with what was left, ${t} ms`);
+  assert.ok(ms < 360, `the read ended ${ms} ms after it started (budget 300 ms)`);
+  // a POST whose whole time went in the queue is not sent, fails as a timeout, and frees its slot
+  const sent2 = [];
+  const post = limitedPost(1, 0, slotNode(sent2), { countWait: true });
+  const [, late, next] = await Promise.allSettled([
+    post("https://archive.example/hold", "[]", 1_000),
+    post("https://archive.example/late", "[]", 50),
+    post("https://archive.example/hold", "[]", 1_000),
+  ]);
+  assert.equal(late.status, "rejected");
+  assert.equal(late.reason.name, "TimeoutError");
+  assert.ok(!sent2.some((s) => s.url.endsWith("/late")), "never sent");
+  assert.equal(next.status, "fulfilled");
+});
+
+test("lib/hub/sources.ts: history calls get what is left of the read's budget, and getBtHistory reads the missed anchors with the days", () => {
   const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
   assert.match(src, /function histRpc\(budgetMs: number\)[\s\S]{0,400}callTimeoutMs: budgetMs \}/);
+  assert.match(src, /const histPost = limitedPost\(HIST_PARALLEL, HIST_GAP_MS, fetchPost, \{ countWait: true \}\);/);
   assert.match(src, /loadDays\(historyPlan\(top\.head\)\.days, missingAnchors\(top\), DAY_WAIT_MS\)/);
   assert.match(src, /\["hub-bt-anchor-v1"\]/);
   // the budgets the page's 60 s maxDuration is planned around are unchanged
