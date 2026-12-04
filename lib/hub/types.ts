@@ -2,11 +2,12 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid TAO mark), whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the
- * 5-minute chain snapshot), bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings
- * and BTC daily closes, lib/hub/sources-sentiment.ts), market (CoinPaprika's coin tickers, lib/hub/sources-market.ts).
+ * marks (Hyperliquid's perp marks: the TAO "Now", the crypto heatmap, The Attention Cycle's AXS and GALA round trips),
+ * whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
+ * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
+ * lib/hub/sources-sentiment.ts).
  */
-export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment" | "market";
+export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment";
 
 /**
  * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the
@@ -18,21 +19,30 @@ export type SourceFail = { ok: false; source: string; reason: "unreachable" | "b
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: marks (hub-marks-v1)
+// Hyperliquid: marks (hub-marks-v3)
 
-/** One perpetual's mark, looked up by name (never by index). */
+/**
+ * One listed perpetual on Hyperliquid's main dex, by its own name (never by index). Prices are per unit of the perp:
+ * a "k" perp (kPEPE, kBONK, ...) trades 1,000 of the token, so its prices are per 1,000.
+ */
 export type CoinMark = {
+  /** Hyperliquid's name, as it is ("BTC", "kPEPE"). */
   coin: string;
-  /** Hyperliquid perpetual mark price, USD (oracle price when the mark is missing). */
+  /** Mark price, USD, finite and positive. */
   markPx: number;
-  /** Mark 24 hours ago, or null when Hyperliquid gives none. */
-  prevDayPx: number | null;
-  /** markPx / prevDayPx - 1, or null. */
-  change24h: number | null;
+  /** Mark price 24 hours ago, USD, finite and positive: the 24H change is markPx / prevDayPx - 1. */
+  prevDayPx: number;
+  /** 24 hour notional volume, USD (dayNtlVlm), or null when the answer's value cannot be read. */
+  dayNtlVlm: number | null;
+  /** Open interest in units of the perp (openInterest), or null when it cannot be read; times markPx it is USD. */
+  openInterest: number | null;
 };
 
-/** Only the coins asked for that are listed and usable; a delisted or missing coin is simply absent. */
-export type MarksData = { coins: CoinMark[] };
+/**
+ * Every listed perp with a usable mark (delisted ones and rows without a mark are absent), in Hyperliquid's order, and
+ * how many perps the answer listed (`listed`: not delisted, whether or not their row could be read).
+ */
+export type MarksData = { coins: CoinMark[]; listed: number };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hyperliquid: whales (hub-whale-candidates-v2, hub-whales-v2)

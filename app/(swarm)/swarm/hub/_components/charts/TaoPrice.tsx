@@ -24,7 +24,7 @@ export type TaoPriceProps = {
   partial: boolean;
   /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn at 1Y and ALL. */
   halving: { ts: number; block: number };
-  /** Hyperliquid's TAO mark (hub-marks-v1): "Now" and its 24h change, or null when the server had none. */
+  /** Hyperliquid's TAO mark (hub-marks-v3): "Now" and its 24h change, or null when the server had none. */
   mark: { px: number; change24h: number | null; asOf: number } | null;
   renderedAt: number;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */

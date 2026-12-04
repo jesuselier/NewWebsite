@@ -35,35 +35,46 @@ export function explorerUrl(address: string): string | null {
   return ADDRESS.test(address) ? `${EXPLORER_URL}${address}` : null;
 }
 
+/** A perp name the hub shows as it is: letters and digits, at least one capital or digit ("BTC", "kPEPE", "0G"). */
+const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
+
 /**
- * `POST /info {type:"metaAndAssetCtxs"}` -> the marks of the coins asked for (the hub uses TAO: the price chart's "Now"
- * and every USD figure in the Bittensor section). Coins are looked up by name, never by index; a coin that is missing,
- * delisted or has no usable mark is left out. Throws when none of the coins asked for is usable.
+ * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark, 24 hour volume and open interest:
+ * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap, and The Attention Cycle's AXS and GALA
+ * round trips all read this one answer (hub-marks-v3). Paired by position in the answer, then used by name, never by
+ * index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
+ * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
+ * null (only the heatmap needs them, so one bad field never takes away a perp's mark). `listed` counts every listed
+ * perp, so the heatmap can say how many of them it shows. Throws BadData when the answer is not [meta, contexts] of
+ * equal length, or when fewer than half of the listed perps can be read (a changed format fails the read, so the last
+ * good entry is served, instead of shrinking the hub).
  */
-export function parseMarks(raw: unknown, coins: string[] = ["TAO"]): MarksData {
+export function parseMarks(raw: unknown): MarksData {
   if (!Array.isArray(raw) || raw.length !== 2) throw new BadData("metaAndAssetCtxs is not [meta, ctxs]");
   const [meta, ctxs] = raw;
   if (!isObj(meta) || !Array.isArray(meta.universe) || !Array.isArray(ctxs) || meta.universe.length !== ctxs.length) {
     throw new BadData("metaAndAssetCtxs universe and contexts do not line up");
   }
-  const byName = new Map<string, Record<string, unknown>>();
-  meta.universe.forEach((u: unknown, i: number) => {
-    const ctx = ctxs[i];
-    if (!isObj(u) || typeof u.name !== "string" || !isObj(ctx) || u.isDelisted === true) return;
-    byName.set(u.name, ctx);
-  });
   const out: CoinMark[] = [];
-  for (const coin of coins) {
-    const c = byName.get(coin);
-    if (!c) continue;
-    const markPx = Number.isFinite(n(c.markPx)) && n(c.markPx) > 0 ? n(c.markPx) : n(c.oraclePx);
-    if (!Number.isFinite(markPx) || markPx <= 0) continue;
-    const prev = n(c.prevDayPx);
-    const prevDayPx = Number.isFinite(prev) && prev > 0 ? prev : null;
-    out.push({ coin, markPx, prevDayPx, change24h: prevDayPx === null ? null : markPx / prevDayPx - 1 });
-  }
-  if (!out.length) throw new BadData(`none of ${coins.join(", ")} has a usable mark in metaAndAssetCtxs`);
-  return { coins: out };
+  const seen = new Set<string>();
+  let listed = 0;
+  meta.universe.forEach((u: unknown, i: number) => {
+    const c = ctxs[i];
+    if (!isObj(u) || u.isDelisted === true) return;
+    listed++;
+    if (typeof u.name !== "string" || !PERP_NAME.test(u.name) || seen.has(u.name) || !isObj(c)) return;
+    const markPx = n(c.markPx);
+    const prevDayPx = n(c.prevDayPx);
+    if (!(Number.isFinite(markPx) && markPx > 0 && Number.isFinite(prevDayPx) && prevDayPx > 0)) return;
+    const amount = (v: unknown) => {
+      const x = n(v);
+      return Number.isFinite(x) && x >= 0 ? x : null;
+    };
+    seen.add(u.name);
+    out.push({ coin: u.name, markPx, prevDayPx, dayNtlVlm: amount(c.dayNtlVlm), openInterest: amount(c.openInterest) });
+  });
+  if (!out.length || out.length < listed / 2) throw new BadData(`only ${out.length} of ${listed} listed perps have a usable mark`);
+  return { coins: out, listed };
 }
 
 /** `vaultDetails` of HLP -> the addresses to leave out of the whale list (HLP and its child vaults), lowercase. */

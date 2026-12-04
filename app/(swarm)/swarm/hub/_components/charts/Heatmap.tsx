@@ -18,7 +18,6 @@ import {
   stepLabel,
   stepValues,
   TOP_MOVER_MIN_TAO,
-  uniqueSymbols,
   weightedLabel,
   subnetAnswer,
   subnetOtherWords,
@@ -30,7 +29,7 @@ import {
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
 import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
-import { LISTED_OUT, type MarketCoin } from "@/lib/hub/market";
+import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import SubnetDetail from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
@@ -41,7 +40,7 @@ import TableView from "./TableView";
 import { useChartWidth } from "./useChartWidth";
 import { isGone, useSourceState } from "./useSourceState";
 
-/** What a big tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
+/** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
 type Mark = { src: string | null; letter: string; slot: number };
 
 /** Plots under 600 px are phones: the tiles too small to see merge into one "Other N" tile. */
@@ -110,10 +109,11 @@ function LogoLayer({ model, marks, active, className }: { model: HeatModel; mark
 }
 
 /**
- * The heatmap's figure: ChartFigure (the svg, hover, the arrow keys in rank order, the tooltip) with the logos drawn
- * over it as HTML, and activation: a click, a tap or Enter on a tile calls `onActivate` with its key ("other" for the
- * phones' merged tile). Laid out again at the plot's exact width after mount and on every resize; before that, the
- * server's three design widths (ChartFigure DESIGN.full), the logos with them.
+ * The heatmap's figure: ChartFigure (the svg, hover, the arrow keys in rank order, the tooltip) with the logos (the
+ * subnet heatmap's; the crypto heatmap passes none) drawn over it as HTML, and activation: a click, a tap or Enter on a
+ * tile calls `onActivate` with its key ("other" for the phones' merged tile). Laid out again at the plot's exact width
+ * after mount and on every resize; before that, the server's three design widths (ChartFigure DESIGN.full), the logos
+ * with them.
  */
 function HeatFigure({
   id,
@@ -129,7 +129,7 @@ function HeatFigure({
   answer: string;
   label: string;
   layout: (width: number) => HeatModel;
-  marks: Map<string, Mark>;
+  marks?: Map<string, Mark>;
   onActivate?: (key: string) => void;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>();
@@ -156,9 +156,7 @@ function HeatFigure({
     e.preventDefault();
     activate(active);
   };
-  const layers = model
-    ? [{ m: model, cls: "" }]
-    : DESIGN.full.map((w, i) => ({ m: layout(w), cls: ` cv-${i + 1}` }));
+  const layers = !marks ? [] : model ? [{ m: model, cls: "" }] : DESIGN.full.map((w, i) => ({ m: layout(w), cls: ` cv-${i + 1}` }));
   return (
     // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
     <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
@@ -173,9 +171,9 @@ function HeatFigure({
         active={active}
         onActive={(i) => setActiveKey(i === null || !model ? null : (model.keys[i] ?? null))}
       />
-      {layers.map((l) => (
-        <LogoLayer key={l.cls || "x"} model={l.m} marks={marks} active={l.cls ? null : activeKey} className={l.cls} />
-      ))}
+      {marks
+        ? layers.map((l) => <LogoLayer key={l.cls || "x"} model={l.m} marks={marks} active={l.cls ? null : activeKey} className={l.cls} />)
+        : null}
     </div>
   );
 }
@@ -191,13 +189,6 @@ function openTable(from: HTMLElement | null) {
   if (typeof details.scrollIntoView === "function") details.scrollIntoView({ block: "nearest" });
 }
 
-/** A coin's monogram disc colour, the same every render: one of the six categorical slots by its id. */
-function coinSlot(id: string): number {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + (ch.codePointAt(0) as number)) % 997;
-  return (h % 6) + 1;
-}
-
 function chipOf(x: number) {
   const d = direction(x, 1);
   return { text: signedPct(x, 1), dir: d };
@@ -206,53 +197,50 @@ function chipOf(x: number) {
 // ---------- the crypto heatmap (Market sentiment)
 
 export type MarketHeatmapProps = {
+  /** The perps in the heatmap (lib/hub/market.ts marketCoins), largest volume first. */
   coins: MarketCoin[];
-  /** The coins left out above the last one kept, by reason (symbols, rank order). */
-  left: { stable: string[]; copy: string[] };
-  /** CoinPaprika's newest update among the coins (ms). */
+  /** How many perps the marks read listed, delisted ones left out (the heatmap shows those with a mark and 24H volume). */
+  listed: number;
+  /** When the marks were read (ms). */
   asOf: number;
   title: string;
 };
 
 /**
- * The crypto heatmap (Market sentiment): CoinPaprika's 100 largest coins by market cap, stablecoins and wrapped,
- * staked and bridged copies left out. Three tiles (coins up in 24h, the 24h change weighted by the tiles' size, the
- * largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to read this
- * and the table under it, from the icons in the header. Tile area: 24h volume by default, or market cap; colour: the
- * 24h change on the 7-step scale.
+ * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
+ * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
+ * size, the largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to
+ * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest;
+ * colour: the 24h change of the mark on the 7-step scale.
  */
-export function MarketHeatmapBody({ coins, left, asOf, title }: MarketHeatmapProps) {
+export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapProps) {
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
   const layout = useCallback(
-    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, otherWords: marketOtherWords(by) }),
+    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by) }),
     [tiles, by],
   );
   const stats = useMemo(() => marketStats(coins, by), [coins, by]);
   const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
-  const marks = useMemo(
-    () => new Map<string, Mark>(coins.map((c) => [c.id, { src: `/swarm/api/hub/coin-logo/${c.id}`, letter: (Array.from(c.sym)[0] || "?").toUpperCase(), slot: coinSlot(c.id) }])),
-    [coins],
-  );
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
   const steps = stepValues(MARKET_STEPS).map(stepLabel).join(", ");
   const clamp = stepLabel(MARKET_STEPS[2]).slice(1);
+  const thousands = thousandPerps(coins);
   const how: HowItem[] = [
-    { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Market cap, USD" },
-    { term: "Colour", text: `24H change, nearest of ${steps}; beyond ±${clamp} the end colour` },
-    { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "market cap"}, the tiles' size` },
-    { term: "Coins", text: `the ${num(coins.length)} largest by market cap, rank order` },
+    { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
+    { term: "Colour", text: `24H change of the mark as the tile shows it, nearest of ${steps}, halfway the larger; beyond ±${clamp} the end colour` },
+    { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
+    { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
+    { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
+    { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
     {
-      term: "Left out",
-      text: `${num(left.stable.length)} stablecoins and ${num(left.copy.length)} wrapped, staked or bridged copies: they track a currency or another coin, so they would repeat it`,
+      term: "Names",
+      text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Found by", text: `CoinPaprika's tags, a price that moves in step with a larger coin's, and ${num(Object.keys(LISTED_OUT).length)} by hand` },
-    { term: "Stablecoins", text: uniqueSymbols(left.stable).join(", ") || "none" },
-    { term: "Copies", text: uniqueSymbols(left.copy).join(", ") || "none" },
-    { term: "Source", text: `CoinPaprika, read every 5 minutes, updated ${utcTime(asOf)}` },
+    { term: "Source", text: `Hyperliquid's public API, read every minute, updated ${utcTime(asOf)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
   return (
@@ -273,20 +261,20 @@ export function MarketHeatmapBody({ coins, left, asOf, title }: MarketHeatmapPro
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.sym : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            { label: "Top mover", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
           ]}
         />
         <div className="ctrls">
           <Seg label="Tile size" options={MARKET_SIZES} value={by} onChange={setBy} />
         </div>
       </div>
-      <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} coins.`} layout={layout} marks={marks} onActivate={onActivate} />
+      <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
       <ChartMore
         how={<HowTo items={how} />}
         table={
           <TableView
-            caption={`The ${num(coins.length)} coins in the heatmap in market cap order, amounts and prices in US dollars`}
-            columns={[{ label: "Coin" }, { label: "24H", numeric: true }, { label: "Vol 24H $", numeric: true }, { label: "Cap $", numeric: true }, { label: "Price $", numeric: true }]}
+            caption={`The ${num(coins.length)} Hyperliquid perps in the heatmap, largest 24H volume first, amounts and prices in US dollars`}
+            columns={[{ label: "Coin" }, { label: "24H", numeric: true }, { label: "Vol 24H $", numeric: true }, { label: "OI $", numeric: true }, { label: "Price $", numeric: true }]}
             rows={marketTable(coins)}
           />
         }
@@ -381,7 +369,7 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, rendere
   const steps = (w: SubnetWindow) => stepValues(SUBNET_STEPS[w]).map(stepLabel).join(", ");
   const how: HowItem[] = [
     { term: "Size", text: "Market cap in TAO, the screener's" },
-    { term: "Colour", text: `${win.label} change, nearest of ${steps(shown)}` },
+    { term: "Colour", text: `${win.label} change as the tile shows it, nearest of ${steps(shown)}, halfway the larger` },
     {
       term: "Clamps",
       text: `${SUBNET_WINDOWS.map((w) => `${w.label} ±${stepLabel(SUBNET_STEPS[w.value][2]).slice(1)}`).join(", ")}: set from the largest few percent of moves on Dec 4, 2026; beyond, the end colour`,

@@ -29,7 +29,7 @@ import type {
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v1                metaAndAssetCtxs: the TAO mark                  60 s     20
+//   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
 //   hub-whale-candidates-v2     HLP vaultDetails + leaderboard file (ETag)      1 h      20
 //   hub-whales-v2               clearinghouseState x (150 + top traders <=15)   60 s     <= 330
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
@@ -83,13 +83,18 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
   return res.json();
 }
 
-// ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute. Only TAO is kept (< 1 KB).
+// ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
+// name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps, 19,315 bytes on Dec 4, 2026; the answer
+// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
+// and The Attention Cycle's AXS and GALA round trips (AttentionSection.tsx) all read this one entry, at no extra weight.
+// asOf is the time the request was sent (the marks are at least that new).
 const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {
+    const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
-    return sized("marks", { data: parseMarks(raw, ["TAO"]), asOf: Date.now() });
+    return sized("marks", { data: parseMarks(raw), asOf });
   },
-  ["hub-marks-v1"],
+  ["hub-marks-v3"],
   { revalidate: 60, tags: ["hub-marks"] },
 );
 
@@ -197,10 +202,8 @@ export async function settle<T>(id: SourceId, source: string, load: () => Promis
   }
 }
 
-/** Hyperliquid's TAO mark and its 24 hour change. */
-export function getMarks(): Promise<SourceResult<MarksData>> {
-  return settle("marks", "Hyperliquid", () => marksCached());
-}
+/** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached()));
 
 /** Whale positions, long vs short, and the top traders with what they hold now. */
 export function getWhales(): Promise<SourceResult<WhalesData>> {

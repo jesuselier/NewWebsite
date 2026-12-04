@@ -99,9 +99,12 @@ Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowi
   variants are 62 KB of the 948 KB page HTML (7 KB of 146 KB gzipped); without them the liquidation chart at a 1,024
   px laptop would first paint 275 px tall against 420 px once laid out (361 px with them). The page HTML is still over
   the spec's 400 KB line: 397 KB of it is the inline RSC payload and about 200 KB the screener's 132 server rendered
-  rows; that is the open page weight item, not the variants.
+  rows; that is the open page weight item, not the variants. Dec 4 (v4, after the two heatmaps and The Attention Cycle):
+  the page HTML is 1.29 MB (227 KB gzipped) and the RSC payload 460 KB; the crypto heatmap is 76 KB of the HTML (three
+  server variants of up to 179 tiles and its 179-row table), its props (about 17 KB) travel once.
 - One rounding per number: screener and multiples props carry the chain's values exactly (rounding to 4 significant
-  digits first made about 1 in 20 changes read 0.1 point off). Protection days read with one decimal everywhere.
+  digits first made about 1 in 20 changes read 0.1 point off). The crypto heatmap's props carry the 24H change as
+  computed too (6 digits made KAS -2.62499% read -2.63%). Protection days read with one decimal everywhere.
 - Each panel header's age is "22:52 UTC" in the server HTML (no longer than the relative "under 1 min ago" that
   replaces it), with that width reserved on phones, so hydration no longer shifts the first panel.
 - Deregistration watch: the right-hand columns carry headers in the chart ("EMA VS SN40", and on wide plots
@@ -111,15 +114,20 @@ Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowi
 
 ## Sources and licences
 
-| Source | Used for | Licence position (checked Nov 21 and Dec 2, 2026) |
+| Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units) and The Attention Cycle's AXS and GALA round trips (the same read's AXS and GALA marks, timed to it) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
+| alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 
 Not used, on purpose: Taostats (written consent needed to show its API data), CoinGecko free tier (no commercial use),
-DefiLlama (personal, non-commercial), CoinGlass (commercial from $379/mo and written consent), Binance (Vision datasets
-ban paid newsletters; the API blocks US servers), and since v2 alternative.me (the fear and greed card was cut).
-`tests/hub-guards.test.mjs` fails if any of them is named in the hub's code. No API keys are needed.
+CoinPaprika (the free plan is for personal use only; showing its data to customers needs its Enterprise plan; removed on
+Dec 4, 2026, the heatmap and the round trips moved to Hyperliquid), DefiLlama (personal, non-commercial), CoinGlass
+(commercial from $379/mo and written consent) and Binance (Vision datasets ban paid newsletters; the API blocks US
+servers). `tests/hub-guards.test.mjs` fails if any of them is named in the hub's code (`app/(swarm)/`, `lib/hub/`), and
+only allows the data hosts above. No API keys are needed. One CoinGecko read of Dec 4, 2026
+(`tests/fixtures/hub/ac-coingecko-2026-12-04.json`) is a test-only cross-check of the thesis's AXS and GALA lows and
+peaks (`tests/hub-attention.test.mjs`): it is never shown, and the page's figures are the thesis's own.
 
 ## Refresh cadence
 
@@ -128,17 +136,23 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 | Cache key | Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v1` | TAO mark and 24h change (one `metaAndAssetCtxs`, by name) | 60 s | 3 min / 15 min | weight 20 |
+| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now", the Crypto heatmap and The Attention Cycle's AXS and GALA round trips | 60 s | 3 min / 15 min | weight 20 |
 | `hub-whale-candidates-v2` | whale list and top 15 traders by 30-day PnL (leaderboard file with ETag, HLP vault list) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
 | `hub-whales-v2` | positions, long vs short, four liquidation ladders, top traders' holdings (`clearinghouseState` for the 150 plus up to 15 traders, 6 at a time, 20 s budget) | 60 s | 3 min / 15 min | weight up to 330 |
-| `hub-hl-paths-v1` | 30 days of 4h closes, BTC ETH SOL HYPE (4 `candleSnapshot`) | 5 min | 15 min / 60 min | weight about 92 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 15 min / 6 h | weight about 37 |
 | `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
-| `hub-bt-history-v1` | 30 days of alpha prices (archive node, 33 blocks, about 10 POSTs; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 5 to 25 s (about 40 s on a cold node), 45 s budget; a server instance remembers the day blocks it decoded, so a retry or the next hour reads only the head, the two anchors and what is missing; a read with the head, both anchors and 16 samples is kept (missing days are gaps) |
+| `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 30 s budget |
+| `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
 
-Hyperliquid in steady state: about 376 weight a minute per IP, 31% of the 1,200 limit (kept under 50% because Vercel
-egress IPs are shared). Every entry is checked against 1.8 MB before it is cached (Next refuses Data Cache items over
-2 MB); the largest is the archive history at about 75 KB.
+The sentiment, subnet screener and top trader entries are listed in the headers of `lib/hub/sources-sentiment.ts`,
+`sources-subnets.ts` and `sources-traders.ts`.
+
+Hyperliquid in steady state: about 358 weight a minute per IP from this table (20 + 330 + 7.4 + 0.3), 30% of the 1,200
+limit (kept under 50% because Vercel egress IPs are shared); the BTC daily candles add about 1 a minute, and the top
+traders' reads at most 400 a minute per server instance (`sources-traders.ts`). Every entry is checked against 1.8 MB
+before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local Data Cache on Dec 4, 2026:
+a top trader's funding part (`hub-trader-fund-v1`, up to about 190 KB), then the TAO daily candles (about 54 KB), the
+chain snapshot (about 43 KB) and the whale positions (about 40 KB); the marks entry is about 19 KB.
 
 Failure handling: a failed refresh keeps the last good entry with its original time, so the panel reads stale and then
 "Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the marks are
@@ -188,7 +202,7 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
   modules stay pure).
-- `HUB_FAIL=marks,whales,paths,tao,bittensor,bthist npx next start` (ignored on Vercel) renders the Unavailable states.
+- `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states.
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
   https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps
@@ -228,7 +242,8 @@ The 500-account liquidation map (BUILD-SPEC 6.1, Open question 1, not built): ra
 70, one a minute, each under its own rolling cache key, which needs a peek-capable store (an AsyncLocalStorage flag or
 Vercel KV / Blob) so that reading the other slices never refetches. v2 ships the 150-account map.
 
-Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment and heatmaps.
+Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment, and a spot market heatmap
+or coin logos (the Crypto heatmap shows Hyperliquid perps by name only).
 
 Other: one page per subnet; calculators; a members area behind Whop sign-in (`research/gating.md`); a "Free data hub"
 link from the pitch page back to the hub.

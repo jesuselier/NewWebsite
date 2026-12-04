@@ -1,19 +1,21 @@
 // The squarified treemap (lib/hub/viz/treemap.ts) under both heatmaps: every value's rectangle has its share of the
 // box (within 1%), no two overlap, all stay inside the box, and the same input always gives the same layout. Checked on
-// the real sizes the heatmaps draw (CoinPaprika's 24h volumes and market caps of Dec 4, 2026, and the 132 subnets'
-// market caps of block 9,645,845) and on edge cases.
+// the real sizes the heatmaps draw (the 179 Hyperliquid perps' 24h volumes and open interest of Dec 4, 2026, 05:28 UTC,
+// and the 132 subnets' market caps of block 9,645,845) and on edge cases.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { parseMarks } from "../lib/hub/hyperliquid.ts";
+import { marketCoins } from "../lib/hub/market.ts";
 import { squarify } from "../lib/hub/viz/treemap.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
-const TICKERS = JSON.parse(gunzipSync(readFileSync(fx("market-tickers-2026-12-04.json.gz"))).toString("utf8"));
+const COINS = marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx("hl-meta-ctxs-2026-12-04.json.gz"))).toString("utf8"))).coins);
 const SUBNETS = JSON.parse(readFileSync(fx("bt-heatmap-items-2026-12-04.json"), "utf8")).items;
 
-const VOLUMES = TICKERS.slice(0, 100).map((t) => t.quotes.USD.volume_24h);
-const CAPS = TICKERS.slice(0, 100).map((t) => t.quotes.USD.market_cap);
+const VOLUMES = COINS.map((c) => c.vol);
+const OIS = COINS.map((c) => c.oi);
 const SUBNET_CAPS = SUBNETS.map((s) => s.marketCapTao ?? 0);
 const BOXES = [
   { x: 0, y: 0, w: 1000, h: 384 },
@@ -50,7 +52,7 @@ function check(values, box, what, last) {
 test("real sizes: areas within 1%, no overlaps, inside the box, the box filled", () => {
   for (const box of BOXES) {
     check(VOLUMES, box, `volume ${box.w}x${box.h}`);
-    check(CAPS, box, `market cap ${box.w}x${box.h}`);
+    check(OIS, box, `open interest ${box.w}x${box.h}`);
     check(SUBNET_CAPS, box, `subnets ${box.w}x${box.h}`);
   }
 });

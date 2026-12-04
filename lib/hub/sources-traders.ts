@@ -36,12 +36,12 @@ import type { SourceResult, TopTrader } from "./types";
 //   subAccounts          20                             only when its own volume is under half the leaderboard's
 //
 // About 140 weight for a busy account, up to 400 for a quiet one that needs 3 pages; about 1,300 for the 10 measured on
-// Dec 3, 2026. That is more than the page's other sources use in a minute (about 376 of the 1,200 limit), so the
+// Dec 3, 2026. That is more than the page's other sources use in a minute (about 358 of the 1,200 limit), so the
 // reads are spread: this server instance spends at most TRADER_WEIGHT_PER_MIN (400) a minute on them. An account
 // starts only with 160 of it free (its portfolio, its first page, a sub-account list), a further page only with 120
 // free (else its read stops there, capped); an account that cannot start keeps its last good entry (stale) and is
 // read at a later regeneration. A cold cache fills in about 5 minutes; after that the entries expire a few minutes
-// apart, so the hourly reads stay spread. Peak: about 376 + 400 = 776 a minute, 65% of the limit.
+// apart, so the hourly reads stay spread. Peak: about 358 + 400 = 758 a minute, 63% of the limit.
 //
 // Each entry stores aggregates only (about 2 KB: sums by coin and side, 3 trades, the PnL line), checked against the
 // Data Cache's size limit by sized(). An entry that is stale when the ISR page regenerates is read again before the

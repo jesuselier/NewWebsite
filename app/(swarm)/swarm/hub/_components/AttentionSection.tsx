@@ -7,21 +7,28 @@ import {
   LAW_BY,
   LAW_HOW,
   ROUND_TRIP_TICKS,
+  RUNS,
   RUN_UP_TICKS,
   SRC_LABEL,
   THE_LAW,
   cycleList,
+  liveRuns,
   proofHow,
   proofRows,
   proofTable,
   proofTiles,
   wrap,
 } from "@/lib/hub/attention";
+import type { MarksData, SourceResult } from "@/lib/hub/types";
 import HowTo, { ChartMore } from "./charts/HowTo";
 import { TableIcon } from "./charts/Icons";
 import StatTiles from "./charts/StatTiles";
 import TableView from "./charts/TableView";
+import PanelShell from "./PanelShell";
 import Section from "./Section";
+
+// also what a read that no longer lists either perp shows (Hyperliquid delists perps): "no current mark", not "not read"
+const PROOF_DOWN = "Unavailable. Hyperliquid has no current AXS or GALA mark, so no round trips are shown.";
 
 /**
  * The Attention Cycle, the hub's last section: Jesus Martinez's thesis (his pinned X Article of Aug 7 2026) explained
@@ -30,13 +37,23 @@ import Section from "./Section";
  * verbatim, the only full sentence outside the disclosures. The 2021 proof (half): Activision against AXS and GALA,
  * every multiple with its round trip on the same tile (the canon's both-halves rule), then two small bar charts with
  * their own axes, the run up on a log scale and the round trip, which picture the tiles without repeating numbers.
- * Static facts (lib/hub/attention.ts), each with its source and date in the info disclosure: no data call, no
- * freshness state, so the panels are plain frames in the hub's panel classes rather than PanelShell, and the section
- * shows no "Updated" stamp. The section title carries the aperture mark, unchanged, at 28 px (charts-attention.css).
- * Server component; nothing focusable but the disclosure buttons.
+ * The cycle and the Law are fixed facts (lib/hub/attention.ts): plain frames in the hub's panel classes, no freshness
+ * state. The proof's AXS and GALA round trips run to their live Hyperliquid marks (the page's marks read, hub-marks-v3,
+ * measured to its time, which the chips, the table and the info line show), so that panel is a PanelShell on the
+ * marks' bands: muted with its age and Refresh when stale, Unavailable when too old or when neither mark could be read
+ * (never a guessed price). The section shows no "Updated" stamp. The section title carries the aperture mark,
+ * unchanged, at 28 px (charts-attention.css). Server component; nothing focusable but the disclosure buttons (and the
+ * proof's Refresh button while its marks are not fresh).
  */
-export default function AttentionSection() {
-  const rows = proofRows();
+export default function AttentionSection({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
+  const read = marks.ok ? marks : null;
+  // a run's perp missing from a good read (delisted, or its row unreadable) drops that run until it is back: logged
+  for (const run of read ? RUNS : []) {
+    if (run.perp && read && !read.data.coins.some((c) => c.coin === run.perp)) console.warn(`[hub] attention: the marks read has no ${run.perp} mark`);
+  }
+  const rows = proofRows(liveRuns(read ? read.data.coins : null, read ? read.asOf : null));
+  // the panel's time is the marks read's, while at least one live round trip came from it
+  const proofAsOf = read && rows.some((r) => r.run.after.at !== undefined) ? read.asOf : null;
   return (
     <Section
       id="attention"
@@ -87,7 +104,16 @@ export default function AttentionSection() {
           <ChartMore how={<HowTo items={LAW_HOW} />} />
         </div>
       </Panel>
-      <Panel id="ac-proof" title="The 2021 proof" src={SRC_LABEL.proof} width="half" className="ac-proof">
+      <PanelShell
+        id="ac-proof"
+        title="The 2021 proof"
+        src={SRC_LABEL.proof}
+        source="marks"
+        asOf={proofAsOf}
+        renderedAt={renderedAt}
+        unavailableText={PROOF_DOWN}
+        className="c-chart half ac-proof"
+      >
         <figure className="c-body" aria-labelledby="ac-proof-t">
           <div className="c-top">
             <StatTiles items={proofTiles(rows)} />
@@ -104,7 +130,7 @@ export default function AttentionSection() {
             }
           />
         </figure>
-      </Panel>
+      </PanelShell>
     </Section>
   );
 }

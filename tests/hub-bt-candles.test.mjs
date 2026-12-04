@@ -48,7 +48,7 @@ test("stats: range change (last close / first open - 1), high and low wicks with
   assert.equal(all.high, 786.61);
   assert.equal(all.low, 120.35);
   assert.throws(() => rangeStats([]));
-  // Now and the 24h change come from the marks (hub-marks-v1), not from the candles
+  // Now and the 24h change come from the marks (hub-marks-v3), not from the candles
   assert.equal(markPx, 184.31);
   // a signed change, sign and colour only (no triangle)
   assert.equal(triPct(markPx / prevDayPx - 1, 2), "-0.64%");
@@ -183,7 +183,7 @@ test("stat tiles: the range's change and highest trade, the same numbers the old
     ["Since listing", "High since listing"],
   ]);
   for (const r of TAO_RANGES) for (const l of [RANGE_WORDS[r].change, RANGE_WORDS[r].high]) assert.ok(l.split(" ").length <= 4 && !/:$/.test(l), l);
-  // Now and its 24h chip are the marks' (hub-marks-v1): Dec 2, $184.31, -0.64%
+  // Now and its 24h chip are the marks' (hub-marks-v3): Dec 2, $184.31, -0.64%
   assert.equal(usdPrice(markPx), "$184.31");
   assert.equal(signedPct(markPx / prevDayPx - 1, 2), "-0.64%");
 });

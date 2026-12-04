@@ -4,7 +4,7 @@
 // that would is refused before a connection.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   buildIdentities,
   githubUrl,
@@ -131,9 +131,10 @@ test("logo image: a 64 x 64 WebP from a PNG; an SVG that refers outside itself i
 });
 
 test("logo route: our own path, only this netuid's on-chain URL, the agreed headers, a 1 px image when the logo fails", () => {
-  // the answers are shared with the coin logo route (logo-response.ts), which both routes import
+  // the answers live in logo-response.ts; the crypto heatmap's coin logo route is gone (Hyperliquid names, no logos)
   const shared = read("app/(swarm)/swarm/api/hub/logo-response.ts");
-  for (const r of ["logo/[netuid]", "coin-logo/[id]"]) {
+  assert.ok(!existsSync(new URL("../app/(swarm)/swarm/api/hub/coin-logo", import.meta.url)), "no coin logo route");
+  for (const r of ["logo/[netuid]"]) {
     const route = read(`app/(swarm)/swarm/api/hub/${r}/route.ts`);
     assert.match(route, /from "\.\.\/\.\.\/logo-response";/, r);
     for (const m of route.matchAll(/catch \(error\) \{[\s\S]*?return (\w+)\(\);/g)) assert.equal(m[1], "noLogo", r);

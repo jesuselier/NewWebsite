@@ -1,6 +1,6 @@
 import { DAY_MS } from "@/lib/hub/candles";
 import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib/hub/fng";
-import type { SourceResult } from "@/lib/hub/types";
+import type { MarksData, SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import SentimentChart from "./charts/SentimentChart";
 import MarketHeatmap from "./MarketHeatmap";
@@ -10,13 +10,23 @@ const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are
 
 /**
  * Market sentiment, the hub's first section: two full-width panels, Fear & Greed (the Bitcoin sentiment tracker), then
- * the Crypto heatmap (MarketHeatmap.tsx, its own source and state). Fear & Greed's primary source: alternative.me's
+ * the Crypto heatmap (MarketHeatmap.tsx, Hyperliquid's marks, its own state). Fear & Greed's primary source: alternative.me's
  * Fear & Greed readings (the tiles, the panel's state); the BTC daily closes are its plot. The panel's time is the
  * older of the two reads, so either one going stale marks the panel stale. Without the closes the tiles still show
  * and the plot is an empty frame. The source names sit in the header (alternative.me's terms ask for attribution next
  * to the data); every definition is in the info disclosure and the footer's Sources and method.
  */
-export default function SentimentSection({ fng, btc, renderedAt }: { fng: SourceResult<FngData>; btc: SourceResult<BtcDaily>; renderedAt: number }) {
+export default function SentimentSection({
+  fng,
+  btc,
+  marks,
+  renderedAt,
+}: {
+  fng: SourceResult<FngData>;
+  btc: SourceResult<BtcDaily>;
+  marks: SourceResult<MarksData>;
+  renderedAt: number;
+}) {
   const f = fng.ok ? fng.data : null;
   const b = btc.ok ? btc.data : null;
   const asOf = fng.ok ? (btc.ok ? Math.min(fng.asOf, btc.asOf) : fng.asOf) : null;
@@ -46,7 +56,7 @@ export default function SentimentSection({ fng, btc, renderedAt }: { fng: Source
           <div className="snt-empty" aria-hidden="true" />
         )}
       </ChartPanel>
-      <MarketHeatmap renderedAt={renderedAt} />
+      <MarketHeatmap marks={marks} renderedAt={renderedAt} />
     </Section>
   );
 }

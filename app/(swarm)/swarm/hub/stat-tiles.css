@@ -52,14 +52,15 @@
 /* half panels and tablets: a little smaller */
 @container (max-width: 879px) { .tile-v { font-size: 24px; } }
 /* phones (a panel body under 440 px): still three in one row, compact; a label may take two lines (the values stay
-   level), a value too wide for its tile wraps at a space and the chip goes under it */
+   level), a value too wide for its tile wraps at a space and the chip goes under it; a chip too long for its tile
+   ("-99.6% to 05:47 UTC" on a 390 px phone) wraps inside its tint instead of running into the next tile */
 @container (max-width: 439px) {
   .tile { row-gap: 4px; padding: 9px 10px 10px; border-radius: 10px; }
   .tile-k { align-items: flex-start; font-size: 11px; line-height: 1.25; white-space: normal; }
   .tile-dot { margin-top: 3px; }
   .tile-v { font-size: 20px; gap: 3px 6px; }
   .tile-n { white-space: normal; }
-  .tile-d { height: 20px; padding: 0 5px; font-size: 11px; }
+  .tile-d { height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
   .c-top > .tiles { flex-basis: 100%; }
   .c-top > .ctrls { margin-left: 0; }
 }

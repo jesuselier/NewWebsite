@@ -139,6 +139,8 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 /* only a panel whose data is not fresh has a meta line: its age and Refresh */
 .p-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--swarm-text-muted); }
 .p-meta > span { white-space: pre; }
+/* a header source label (PanelShell src): kept at the right with the age and Refresh, which follow it when not fresh */
+.p-head > .p-src { margin-left: auto; }
 /* On phones the meta line wraps by its parts. The age is "22:52 UTC" in the server HTML and "2 min ago" after
    hydration: reserving the longest relative wording ("under 1 min ago") keeps the line count, so nothing shifts. */
 @container hubmain (max-width: 599px) { .p-meta > .p-age { display: inline-block; min-width: 15ch; } }
@@ -376,11 +378,6 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 @container (max-width: 439px) { .tv th, .tv td { padding: 7px 6px; } .tv th:first-child, .tv td:first-child { padding-left: 8px; } }
 .tv tbody th { font-weight: 500; }
 .tv .n { text-align: right; }
-/* a cell's second part (a coin's name after its symbol): muted where the table has room, read aloud only on a phone */
-.tv .tv-x { font-weight: 400; color: var(--swarm-text-muted); }
-@container (max-width: 599px) {
-  .tv .tv-x { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 .tv tbody tr:last-child > * { border-bottom: 0; }
 .tv a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
 /* phones and touch screens: a link in a table view or a "how" line stays where it is drawn, with a 44 px hit area */
@@ -548,7 +545,8 @@ html:not([data-js]) .more-btn { display: none; }
 .foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--swarm-text); text-decoration: none; }
 .foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
 
-@media (max-width: 1023px) { .sec { scroll-margin-top: 72px; } #join { scroll-margin-top: 72px; } }
+/* the phones' top bar is sticky: a section, the sale and a table opened from a heatmap's Other tile stop under it */
+@media (max-width: 1023px) { .sec { scroll-margin-top: 72px; } #join { scroll-margin-top: 72px; } details.tv { scroll-margin-top: 72px; } }
 @media (max-width: 640px) {
   .intro { margin-top: 22px; }
   .intro h1 { font-size: 26px; }

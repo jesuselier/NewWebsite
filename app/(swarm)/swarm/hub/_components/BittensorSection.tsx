@@ -114,7 +114,7 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
   const candles: Candle[] | null = tao.ok ? tao.data.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
-  const mark = coin && marks.ok ? { px: coin.markPx, change24h: coin.change24h, asOf: marks.asOf } : null;
+  const mark = coin && marks.ok ? { px: coin.markPx, change24h: coin.markPx / coin.prevDayPx - 1, asOf: marks.asOf } : null;
   // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice renders them
   return (
     <ChartPanel

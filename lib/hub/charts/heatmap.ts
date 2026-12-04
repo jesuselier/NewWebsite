@@ -1,35 +1,39 @@
 // The hub's two heatmaps (the crypto heatmap in Market sentiment, the subnet heatmap in Bittensor): a squarified
-// treemap (lib/hub/viz/treemap.ts) whose tile areas are a size (24h volume or market cap) and whose fill is a change on
-// a 7-step diverging scale, with the scale's legend under the tiles. Pure layout (BUILD-SPEC section 5): tiles and a
-// width in, a ChartModel out (lib/hub/viz/model.ts) plus where the logos go (the figure draws them as HTML over the
-// svg: the model has no images). No React, no DOM; run-time imports only from the hub's pure modules by .ts path.
+// treemap (lib/hub/viz/treemap.ts) whose tile areas are a size (24h volume or open interest, market cap) and whose
+// fill is a change on a 7-step diverging scale, with the scale's legend under the tiles. Pure layout (BUILD-SPEC
+// section 5): tiles and a width in, a ChartModel out (lib/hub/viz/model.ts) plus where the subnet logos go (the figure
+// draws them as HTML over the svg: the model has no images; the crypto heatmap has none, only Hyperliquid's names).
+// No React, no DOM; run-time imports only from the hub's pure modules by .ts path.
 //
-// The scale: seven steps from CoinPaprika's and the screener's coral (down) and teal (up) families with a grey middle,
+// The scale: seven steps from the screener's coral (down) and teal (up) families with a grey middle,
 // as CSS classes hm-s0 (largest fall) to hm-s6 (largest rise), hm-s3 the middle (charts-heatmap.css holds the hexes and
-// the validator's numbers). A change takes the step whose value is nearest (the legend's labels), and a change beyond
-// the largest step takes the end colour (the clamp).
+// the validator's numbers). A change, at the one decimal its tile shows, takes the step whose value is nearest (the
+// legend's labels; exactly halfway, the larger), and a change beyond the largest step takes the end colour (the clamp).
 import { changeCell, type ScreenerItem } from "../bittensorScreener.ts";
 import { compact, compactUsd, direction, num, price, signedPct, usdPrice } from "../format.ts";
 import { priceTau } from "../screener.ts";
 import { squarify, type Box } from "../viz/treemap.ts";
-import type { MarketCoin } from "../market";
+import { perThousand, type MarketCoin } from "../market.ts";
 import type { ChartModel, ClipDef, Hit, SvgNode, Tip } from "../viz/model";
 
 /** One tile as the layout gets it, in the order keyboard focus visits the tiles (rank order). */
 export type HeatTile = {
-  /** Unique and stable ("btc-bitcoin", "sn51"): the hit's key, the logo's key. */
+  /** Unique and stable ("BTC", "sn51"): the hit's key, the logo's key. */
   key: string;
-  /** The tile's first line: a coin's symbol, "SN51". */
+  /** The tile's first line: a perp's name, "SN51". */
   label: string;
   /** A second, smaller line on big tiles (a subnet's name), optional. */
   name?: string;
-  /** The tile's area value (USD volume, market cap); a tile without a positive size is not drawn. */
+  /** The tile's area value (USD volume or open interest, market cap); a tile without a positive size is not drawn. */
   size: number;
   /** The change the fill shows, a fraction (0.0123 = +1.23%), or null (n/a: the neutral "no reading" fill). */
   change: number | null;
   /** The change line's text when it is not the change itself ("new": a subnet registered after the anchor). */
   text?: string;
-  /** Big tiles show a logo: true when there may be an image to show (else the monogram is drawn at once). */
+  /**
+   * Big tiles show a logo: true when there may be an image to show (else the monogram is drawn at once). Read only
+   * with HeatOptions.logos on (the subnet heatmap).
+   */
   logo: boolean;
   tip: Tip;
 };
@@ -60,15 +64,27 @@ export function stepValues(steps: HeatSteps): number[] {
 
 /**
  * Which of the 7 steps a change takes (0 largest fall, 3 middle, 6 largest rise): the step whose value is nearest, so
- * the boundaries sit halfway between steps (MARKET_STEPS: 1.5%, 5.5% and 10.5% each side); beyond the clamp, the end
- * step. null for a missing change.
+ * the boundaries sit halfway between steps (MARKET_STEPS: 1.5%, 5.5% and 10.5% each side); a change exactly halfway
+ * takes the larger step (the 1e-12 absorbs float error: (0.08 + 0.13) / 2 is 0.10500000000000001); beyond the clamp,
+ * the end step. null for a missing change.
  */
 export function heatStep(x: number | null | undefined, steps: HeatSteps): number | null {
   if (typeof x !== "number" || !Number.isFinite(x)) return null;
   const [s, m, c] = steps;
   const a = Math.abs(x);
-  const k = a < s / 2 ? 0 : a < (s + m) / 2 ? 1 : a < (m + c) / 2 ? 2 : 3;
+  const half = (p: number, q: number) => (p + q) / 2 - 1e-12;
+  const k = a < half(0, s) ? 0 : a < half(s, m) ? 1 : a < half(m, c) ? 2 : 3;
   return x < 0 ? 3 - k : 3 + k;
+}
+
+/**
+ * A change as a tile's label shows it (one decimal of a percent, signedPct(x, 1)), so a tile's fill is the step of the
+ * number on it: HYPE's +1.455% reads "+1.5%" and takes the +3% step, never the 0% grey. null for a missing change.
+ */
+export function shownChange(x: number | null | undefined): number | null {
+  if (typeof x !== "number" || !Number.isFinite(x)) return null;
+  const v = Number((Math.abs(x) * 100).toFixed(1)) / 100;
+  return x < 0 ? -v : v;
 }
 
 /** A step's legend label: "-13%", "0%", "+0.4%" (at most one decimal, no trailing zero). */
@@ -101,6 +117,11 @@ export type HeatOptions = {
   /** The tile whose detail is open (an outline). */
   selected?: string | null;
   /**
+   * false: no tile has a logo slot, so text takes the room (the crypto heatmap: Hyperliquid's names only, no coin
+   * logos). Default true (the subnet heatmap's chain logos).
+   */
+  logos?: boolean;
+  /**
    * The Other tile's tooltip: what its tiles are called ("coins", "subnets"), their summed size as text, and the label
    * of their size weighted change ("24H, vol weighted").
    */
@@ -111,7 +132,7 @@ export type HeatOptions = {
 export type HeatLogo = { key: string; x: number; y: number; s: number };
 
 export type HeatModel = ChartModel & {
-  /** Logos to draw over the svg (the tiles with room for one). */
+  /** Logos to draw over the svg (the tiles with room for one; none without HeatOptions.logos). */
   logos: HeatLogo[];
   /** The hit key of each hit, in hits order (rank order, then Other). */
   keys: string[];
@@ -171,19 +192,23 @@ export function tileChange(x: number | null): string {
 }
 
 /**
- * What a tile shows: `label` false is a logo alone; `change` "" is no change line; `logo` 0 is no logo; `pad` its
- * inner padding. Sizes in px.
+ * What a tile shows: `label` the first line as drawn ("" is none: a logo alone); `change` "" is no change line; `logo`
+ * 0 is no logo; `pad` its inner padding. Sizes in px.
  */
-export type Lines = { f: number; fc: number; fn: number; logo: number; name: string; label: boolean; change: string; pad: number };
+export type Lines = { f: number; fc: number; fn: number; logo: number; name: string; label: string; change: string; pad: number };
 
 /**
- * What a tile of w by h px shows, the first that fits: (1) a big tile its logo (or monogram), first line, name (when it
- * has one and it fits) and change; (2) a small logo over a 13 or 11 px first line and its change; (3) the first line
- * and change, down to 10 px (the change at no decimals when one decimal does not fit); (4) a small logo and the first
- * line; (5) the first line alone; (6) the logo alone (12 to 24 px); else nothing (null). Each text size is capped by
- * the tile's size, so a long thin tile does not get a giant label; the same rule in every window and at every width.
+ * What a tile of w by h px shows, the first that fits. With logos (the subnet heatmap): (1) a big tile its logo (or
+ * monogram), first line, name (when it has one and it fits) and change; (2) a small logo over a 13 or 11 px first line
+ * and its change; (3) the first line and change, down to 10 px (the change at no decimals when one decimal does not
+ * fit); (4) a small logo and the first line; (5) the first line alone; (6) the logo alone (12 to 24 px); else nothing
+ * (null). Without logos (the crypto heatmap): (3), then (5) with the padding down to 3 px, then the first line
+ * shortened with an ellipsis at 11 or 10 px, at least two characters kept (a long name, "FARTCOIN", in a small tile;
+ * the tooltip and the table give it whole), so every tile of 32 px or more on its short side shows at least its name;
+ * else nothing. Each text size is capped by the tile's size, so a long thin tile does not get a giant label; the same
+ * rule in every window and at every width.
  */
-export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number): Lines | null {
+export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true): Lines | null {
   const pad = padOf(w, h);
   const iw = w - 2 * pad;
   const ih = h - 2 * pad;
@@ -192,8 +217,10 @@ export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text"
   const cap = Math.min(h / 2.4, Math.sqrt(w * h) / 4.2);
   const fits = (s: string, f: number) => labelWidth(s, f) <= iw;
   const changeAt = (fc: number) => changes.find((c) => fits(c, fc));
+  const small = (f: number) => f <= cap || f <= 11;
+  const line = (f: number, fc: number, label: string, change: string, logo = 0, name = ""): Lines => ({ f, fc, fn: fc, logo, name, label, change, pad });
   // (1) big: logo, first line, name, change
-  for (const f of FONTS) {
+  for (const f of logos ? FONTS : []) {
     const logo = LOGO[f];
     if (!logo || f > cap) continue;
     const fc = SMALL[f];
@@ -205,35 +232,45 @@ export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text"
       const fitted = fitLabel(t.name, iw, fc);
       if (fitted && Array.from(fitted).length >= Math.min(4, Array.from(t.name).length)) name = fitted;
     }
-    return { f, fc, fn: fc, logo, name, label: true, change, pad };
+    return line(f, fc, t.label, change, logo, name);
   }
-  const small = (f: number) => f <= cap || f <= 11;
   // (2) a small logo, first line, change
-  for (const f of [13, 11] as const) {
+  for (const f of logos ? ([13, 11] as const) : []) {
     const logo = SMALL_LOGO[f];
     const fc = SMALL[f];
     const change = changeAt(fc);
-    if (small(f) && change && fits(t.label, f) && logo + GAP + f + GAP + fc <= ih && logo <= iw) return { f, fc, fn: fc, logo, name: "", label: true, change, pad };
+    if (small(f) && change && fits(t.label, f) && logo + GAP + f + GAP + fc <= ih && logo <= iw) return line(f, fc, t.label, change, logo);
   }
   // (3) first line and change
   for (const f of FONTS) {
     if (!small(f)) continue;
     const fc = SMALL[f];
     const change = changeAt(fc);
-    if (change && fits(t.label, f) && f + GAP + fc <= ih) return { f, fc, fn: fc, logo: 0, name: "", label: true, change, pad };
+    if (change && fits(t.label, f) && f + GAP + fc <= ih) return line(f, fc, t.label, change);
   }
   // (4) a small logo and the first line
-  for (const f of [13, 11, 10] as const) {
+  for (const f of logos ? ([13, 11, 10] as const) : []) {
     const logo = SMALL_LOGO[f];
-    if (small(f) && fits(t.label, f) && logo + GAP + f <= ih && logo <= iw) return { f, fc: 0, fn: 0, logo, name: "", label: true, change: "", pad };
+    if (small(f) && fits(t.label, f) && logo + GAP + f <= ih && logo <= iw) return line(f, 0, t.label, "", logo);
   }
-  // (5) the first line alone
+  // (5) the first line alone; without logos a small tile's padding goes down to 3 px for it (the tile's own 1 px inset
+  // and the generous width estimate keep it off the edge)
+  const pl = logos ? pad : Math.min(pad, 3);
+  const alone = (s: string, f: number) => labelWidth(s, f) <= w - 2 * pl && f <= h - 2 * pl;
   for (const f of [15, 13, 11, 10] as const) {
-    if (small(f) && fits(t.label, f) && f <= ih) return { f, fc: 0, fn: 0, logo: 0, name: "", label: true, change: "", pad };
+    if (small(f) && alone(t.label, f)) return { ...line(f, 0, t.label, ""), pad: pl };
+  }
+  if (!logos) {
+    // (5b) the first line shortened, keeping at least two characters ("ST…"; one letter and an ellipsis names nothing)
+    for (const f of [11, 10] as const) {
+      const short = fitLabel(t.label, w - 2 * pl, f);
+      if (short && Array.from(short).length >= 3 && alone(short, f)) return { ...line(f, 0, short, ""), pad: pl };
+    }
+    return null;
   }
   // (6) the logo alone
   const s = Math.floor(Math.min(iw, ih, LOGO_ALONE));
-  return s >= 12 ? { f: 0, fc: 0, fn: 0, logo: s, name: "", label: false, change: "", pad } : null;
+  return s >= 12 ? { f: 0, fc: 0, fn: 0, logo: s, name: "", label: "", change: "", pad } : null;
 }
 
 const fitsPhone = (r: Box) => r.w >= PHONE_SIDE && r.h >= PHONE_SIDE;
@@ -321,7 +358,8 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
     return { t: "g", k: key, clip: clip ? id : undefined, kids: [rect, ...extra, ...kids] };
   };
 
-  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h)): SvgNode[] => {
+  const withLogos = opts.logos !== false;
+  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos)): SvgNode[] => {
     if (!lines) return [];
     const { f, fc, fn, logo, name, label, change } = lines;
     const stack = (logo ? logo + (label ? GAP : 0) : 0) + (label ? f : 0) + (name ? GAP + fn : 0) + (change ? GAP + fc : 0);
@@ -333,7 +371,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
       y += logo + (label ? GAP : 0);
     }
     if (label) {
-      out.push({ t: "text", x: r1(cx), y: r1(y + f * 0.8), s: t.label, c: `hm-l hm-f${f}`, a: "middle" });
+      out.push({ t: "text", x: r1(cx), y: r1(y + f * 0.8), s: label, c: `hm-l hm-f${f}`, a: "middle" });
       y += f;
     }
     if (name) {
@@ -349,7 +387,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
   own.forEach((t, i) => {
     const r = rects.get(i);
     if (!r) return;
-    const step = heatStep(t.change, opts.steps);
+    const step = heatStep(shownChange(t.change), opts.steps);
     const kids = labels(t, r);
     nodes.push(tileNode(t.key, r, step === null ? "hm-na" : `hm-s${step}`, kids, kids.length > 0));
     hits.push({ key: t.key, x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h), cx: r1(r.x + r.w / 2), cy: r1(r.y + r.h / 2), tip: t.tip });
@@ -362,12 +400,13 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
       const label = `Other ${merged.length}`;
       const words = opts.otherWords;
       const change = weightedChange(merged);
-      const step = heatStep(change, opts.steps);
-      // the logo-less label lines: "Other N" and its change, else "Other" alone (never a logo: it is many tiles)
+      const step = heatStep(shownChange(change), opts.steps);
+      // the logo-less label lines: "Other N" and its change, else "Other" alone (never a logo: it is many tiles), never
+      // shortened ("Oth…" would name nothing)
       const base = { key: OTHER_KEY, name: undefined, change, text: undefined };
       const lineOf = (s: string) => {
-        const l = tileLines({ ...base, label: s }, r.w, r.h);
-        return l && l.label ? { ...l, logo: 0 } : null;
+        const l = tileLines({ ...base, label: s }, r.w, r.h, false);
+        return l && l.label === s ? l : null;
       };
       const full = lineOf(label);
       const lines = full ?? lineOf("Other");
@@ -442,80 +481,68 @@ export function heatSummary(tiles: Pick<HeatTile, "key" | "size" | "change">[], 
   return { up, known, upSizeShare: sizeKnown > 0 ? sizeUp / sizeKnown : null, weighted: sizeKnown > 0 ? wsum / sizeKnown : null, top };
 }
 
-// ---------- the crypto heatmap (Market sentiment): CoinPaprika's top 100 coins
+// ---------- the crypto heatmap (Market sentiment): Hyperliquid's perps (lib/hub/market.ts marketCoins)
 
-export type MarketSize = "vol" | "cap";
+export type MarketSize = "vol" | "oi";
 export const MARKET_SIZES: { value: MarketSize; label: string }[] = [
   { value: "vol", label: "Volume" },
-  { value: "cap", label: "Market cap" },
+  { value: "oi", label: "Open interest" },
 ];
 
-const pctOrNa = (x: number | null) => (x === null ? "n/a" : signedPct(x, 2));
+const sizeOf = (c: MarketCoin, by: MarketSize) => (by === "vol" ? c.vol : c.oi);
 
-/** The coins as tiles, rank order: area the 24h volume or the market cap, fill the 24h change. */
+/**
+ * The perps as tiles, largest volume first (the hits' and the table's order in both sizes): area the 24h volume or the
+ * open interest in USD, fill the 24h change. Names only: no logos. A k perp's tooltip says its price is per 1,000 of
+ * the token ("Per 1,000 PEPE").
+ */
 export function marketTiles(coins: MarketCoin[], by: MarketSize): HeatTile[] {
   return coins.map((c) => ({
-    key: c.id,
-    label: c.sym,
-    size: by === "vol" ? c.vol : c.cap,
+    key: c.coin,
+    label: c.coin,
+    size: sizeOf(c, by),
     change: c.ch24h,
-    logo: true,
+    logo: false,
     tip: {
-      value: `${c.sym} ${usdPrice(c.price)}`,
-      name: c.name,
+      value: `${c.coin} ${usdPrice(c.price)}`,
+      ...(perThousand(c.coin) ? { name: `Per 1,000 ${perThousand(c.coin)}` } : {}),
       rows: [
-        { a: "24H", b: pctOrNa(c.ch24h) },
-        { a: "1H", b: pctOrNa(c.ch1h) },
-        { a: "7D", b: pctOrNa(c.ch7d) },
+        { a: "24H", b: signedPct(c.ch24h, 2) },
         { a: "Volume 24H", b: compactUsd(c.vol) },
-        { a: "Market cap", b: compactUsd(c.cap) },
+        { a: "Open interest", b: compactUsd(c.oi) },
       ],
     },
   }));
 }
 
-/** The weighted tile's label for a size: "Vol weighted", "Cap weighted". */
+/** The weighted tile's label for a size: "Vol weighted", "OI weighted". */
 export function weightedLabel(by: MarketSize): string {
-  return by === "vol" ? "Vol weighted" : "Cap weighted";
+  return by === "vol" ? "Vol weighted" : "OI weighted";
 }
 
-/** The Other tile's tooltip (phones) for the market: the merged coins' summed size and their weighted 24h change. */
+/** The Other tile's tooltip (phones) for the market: the merged perps' summed size and their weighted 24h change. */
 export function marketOtherWords(by: MarketSize): NonNullable<HeatOptions["otherWords"]> {
-  return { many: "coins", sizeLabel: by === "vol" ? "Volume 24H" : "Market cap", size: compactUsd, changeLabel: `24H, ${weightedLabel(by).toLowerCase()}` };
+  return { many: "perps", sizeLabel: by === "vol" ? "Volume 24H" : "Open interest", size: compactUsd, changeLabel: `24H, ${weightedLabel(by).replace("Vol", "vol")}` };
 }
 
-/** Symbols that more than one coin uses get the count: ["WETH", "WETH", "STETH"] -> ["WETH (2)", "STETH"]. */
-export function uniqueSymbols(syms: string[]): string[] {
-  const count = new Map<string, number>();
-  for (const s of syms) count.set(s, (count.get(s) ?? 0) + 1);
-  return [...count].map(([s, n]) => (n > 1 ? `${s} (${n})` : s));
+/** The table view, largest volume first (the heatmap's order): the perp, its 24h change, 24h volume, open interest and price (USD). */
+export function marketTable(coins: MarketCoin[]): [string, string, string, string, string][] {
+  return coins.map((c) => [c.coin, signedPct(c.ch24h, 2), compact(c.vol), compact(c.oi), price(c.price)]);
 }
 
-/** A coin's table cell: its symbol, with its name after it (shown where the table has room, always read aloud). */
-export type CoinCell = { text: string; extra: string };
-
-/**
- * The table view, rank order (the heatmap's): the coin (symbol, then name), its 24h change, 24h volume, market cap and
- * price (USD).
- */
-export function marketTable(coins: MarketCoin[]): [CoinCell, string, string, string, string][] {
-  return coins.map((c) => [{ text: c.sym, extra: c.name }, pctOrNa(c.ch24h), compact(c.vol), compact(c.cap), price(c.price)]);
-}
-
-/** The stat tiles: coins up in 24h, the 24h change weighted by the tiles' size (volume or market cap), the largest move. */
+/** The stat tiles: perps up in 24h of all shown, the 24h change weighted by the tiles' size (volume or OI), the largest move. */
 export function marketStats(coins: MarketCoin[], by: MarketSize = "vol") {
-  const s = heatSummary(coins.map((c) => ({ key: c.id, size: by === "vol" ? c.vol : c.cap, change: c.ch24h })));
-  const top = s.top ? coins.find((c) => c.id === s.top!.key) : undefined;
-  return { up: s.up, known: s.known, weighted: s.weighted, top: top && s.top ? { sym: top.sym, change: s.top.change } : null };
+  const s = heatSummary(coins.map((c) => ({ key: c.coin, size: sizeOf(c, by), change: c.ch24h })));
+  return { up: s.up, known: s.known, weighted: s.weighted, top: s.top ? { coin: s.top.key, change: s.top.change } : null };
 }
 
 /** The svg's summary sentence (its <desc>, never shown). */
 export function marketAnswer(coins: MarketCoin[], by: MarketSize): string {
   const st = marketStats(coins, by);
-  const size = by === "vol" ? "24 hour volume" : "market cap";
-  return `${coins.length} largest coins by market cap, sized by ${size} and coloured by 24 hour change: ${st.up} of ${st.known} rose${
-    st.weighted === null ? "" : `, ${by === "vol" ? "volume" : "market cap"} weighted change ${signedPct(st.weighted, 2)}`
-  }${st.top ? `, largest move ${st.top.sym} ${signedPct(st.top.change, 2)}` : ""}.`;
+  const size = by === "vol" ? "24 hour volume" : "open interest";
+  return `${coins.length} Hyperliquid perps with 24 hour volume, sized by ${size} and coloured by 24 hour change: ${st.up} of ${st.known} rose${
+    st.weighted === null ? "" : `, ${size} weighted change ${signedPct(st.weighted, 2)}`
+  }${st.top ? `, largest move ${st.top.coin} ${signedPct(st.top.change, 2)}` : ""}.`;
 }
 
 // ---------- the subnet heatmap (Bittensor): the screener's rows

@@ -29,7 +29,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
   for (const f of files) {
     const text = read(f);
     assert.ok(
-      !/taostats|coingecko|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text),
+      !/taostats|coingecko|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text),
       `${f} names an excluded source`,
     );
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
@@ -48,7 +48,6 @@ const DATA_HOSTS = new Set([
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
   "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
-  "api.coinpaprika.com", "static.coinpaprika.com", // coin tickers and logos (lib/hub/market.ts)
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces

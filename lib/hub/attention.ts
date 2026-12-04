@@ -1,19 +1,21 @@
 // The Attention Cycle section (Jesus Martinez's thesis, "THE ATTENTION CYCLE", his pinned X Article of Aug 7 2026):
 // the Law quoted verbatim, the cycle's six moves as short labels, the 2021 proof with both halves, the invalidation
-// condition. Every figure carries a public source a visitor can check, and its date. The figures come from the canon's
-// data vault (attention-cycle-canon, PERMANENT section, stamped VAULT_VERIFIED), an internal file the page never names:
-// the page cites the 2019 to 2021 lows and peaks to the thesis itself, the public article. On REVERIFIED_ON the AXS and
-// GALA lows and highs were cross-checked against an independent all-time low and high read (a test-only fixture, see
-// tests/hub-attention.test.mjs; that site is not a hub source) and the round trips read from CoinPaprika. Nothing
-// here is fetched at run time and nothing is estimated: the page shows these
-// facts as they are, and a figure that could not be verified is left out. Plain words, no dashes.
+// condition. Every figure carries a public source a visitor can check, and its date. The fixed figures come from the
+// canon's data vault (attention-cycle-canon, PERMANENT section, stamped VAULT_VERIFIED), an internal file the page
+// never names: the page cites the 2019 to 2021 lows and peaks to the thesis itself, the public article, and Microsoft's
+// cash price to the SEC filing. On CROSS_CHECKED_ON the AXS and GALA lows and highs were cross-checked against an
+// independent all-time low and high read (a test-only fixture, see tests/hub-attention.test.mjs; that site is not a hub
+// source). The AXS and GALA round trips run to now: each one's live Hyperliquid perp mark from the page's marks read
+// (hub-marks-v3, read every minute; liveRuns), measured at that read's time, which the tiles, the table and the info
+// line show. A mark that is missing leaves its run out (never a guessed price), and the panel follows the marks'
+// freshness (stale, then Unavailable). Nothing is estimated. Plain words, no dashes.
 // Pure: run-time imports from other pure hub modules only (the tests load it with Node's type stripping).
-import { num, sig, signedPct } from "./format.ts";
+import { num, sig, signedPct, utcClock } from "./format.ts";
 
 /** The canon data vault's one stamp: every vault figure was verified on this day. */
 export const VAULT_VERIFIED = "2026-08-07";
-/** The day the figures outside the vault's PERMANENT section were re-verified for this page. */
-export const REVERIFIED_ON = "2026-12-04";
+/** The day the AXS and GALA lows and highs were cross-checked against an independent all-time low and high read. */
+export const CROSS_CHECKED_ON = "2026-12-04";
 
 /** Canon, quoted verbatim (attention-cycle-canon, "The Law"). Never paraphrased. */
 export const THE_LAW =
@@ -38,8 +40,10 @@ export type Source = { name: string; date: string };
 export const SOURCES = {
   article: { name: "Jesus Martinez, THE ATTENTION CYCLE, pinned X Article", date: "2026-08-07" },
   sec: { name: "Activision Blizzard 8-K, exhibit 99.1, SEC EDGAR", date: "2022-01-18" },
-  paprika: { name: "CoinPaprika ticker", date: REVERIFIED_ON },
 } as const satisfies Record<string, Source>;
+
+/** The live second halves' source (its date is the read's own day): Hyperliquid's perp mark, main market. */
+export const LIVE_SOURCE = "Hyperliquid perp mark";
 
 // ---------- the cycle (the thesis spine's moves, as labels of at most 6 words) ----------
 
@@ -86,9 +90,11 @@ export type PricePoint = {
   date: string;
   /** The source rounds the price ("about $42"): the true value is within usd plus or minus approx. */
   approx?: number;
-  /** A closed historical fact (the vault's PERMANENT section, a filing). false: re-verified on source.date. */
+  /** A closed historical fact (the vault's PERMANENT section, a filing). false: a live price, read at `at`. */
   permanent: boolean;
   source: Source;
+  /** A live price's read time (ms since the epoch): what the round trip is measured to. */
+  at?: number;
 };
 
 export type Run = {
@@ -101,8 +107,13 @@ export type Run = {
   peak: PricePoint;
   /** The thesis's stated multiple, low to peak (2.46x, 1,333x, 6,123x; the vault's PERMANENT section). */
   multiple: number;
-  /** The second half: what the peak became. A run without it is never shown (the both-halves rule). */
+  /**
+   * The second half: what the peak became. Fixed (Activision), or filled from the live marks by liveRuns (`perp`). A
+   * run without it is never shown (the both-halves rule).
+   */
   after?: PricePoint & { what: string };
+  /** The Hyperliquid perp whose live mark is the second half (AXS, GALA: both listed on the main market). */
+  perp?: string;
 };
 
 export const RUNS: Run[] = [
@@ -126,8 +137,8 @@ export const RUNS: Run[] = [
     low: { usd: 0.1237, date: "2020-11-06", permanent: true, source: SOURCES.article },
     peak: { usd: 164.9, date: "2021-11-06", permanent: true, source: SOURCES.article },
     multiple: 1333,
-    // CoinPaprika axs-axie-infinity, read 2026-12-04 03:40:06 UTC (tests/fixtures/hub/ac-paprika-tickers-2026-12-04.json)
-    after: { usd: 0.5889, date: "2026-12-04", permanent: false, source: SOURCES.paprika, what: "on CoinPaprika" },
+    // the round trip runs to the AXS perp's live mark (liveRuns)
+    perp: "AXS",
   },
   {
     id: "gala",
@@ -138,10 +149,35 @@ export const RUNS: Run[] = [
     low: { usd: 0.0001347, date: "2020-12-28", permanent: true, source: SOURCES.article },
     peak: { usd: 0.8248, date: "2021-11-25", permanent: true, source: SOURCES.article },
     multiple: 6123,
-    // CoinPaprika gala-gala, read 2026-12-04 03:42:05 UTC (same fixture)
-    after: { usd: 0.001324, date: "2026-12-04", permanent: false, source: SOURCES.paprika, what: "on CoinPaprika" },
+    // the round trip runs to the GALA perp's live mark (liveRuns)
+    perp: "GALA",
   },
 ];
+
+/** "2026-12-04" for a time in ms (UTC). */
+function isoDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * The runs with their live second halves: a run with a `perp` takes that perp's mark from the marks read (`asOf`, ms)
+ * as its `after`, dated and timed to the read; a perp the read does not have (or no read at all: null) leaves the run
+ * without a second half, so proofRows leaves it out. Fixed runs (Activision) are kept as they are.
+ */
+export function liveRuns(marks: { coin: string; markPx: number }[] | null, asOf: number | null, runs: Run[] = RUNS): Run[] {
+  return runs.map((run) => {
+    if (!run.perp) return run;
+    const m = marks && asOf !== null && Number.isFinite(asOf) ? marks.find((c) => c.coin === run.perp) : undefined;
+    if (!m || !(Number.isFinite(m.markPx) && m.markPx > 0) || asOf === null) return { ...run, after: undefined };
+    const date = isoDay(asOf);
+    return { ...run, after: { usd: m.markPx, date, at: asOf, permanent: false, source: { name: LIVE_SOURCE, date }, what: "on Hyperliquid" } };
+  });
+}
+
+/** When a price was: "Jan 18 2022", or for a live one its read, "Dec 4 2026, 05:28 UTC". */
+export function whenText(p: Pick<PricePoint, "date" | "at">): string {
+  return p.at === undefined ? dateText(p.date) : `${dateText(p.date)}, ${utcClock(p.at)}`;
+}
 
 /** The run up bars' log scale: 1x to 10,000x, a gridline at every power of ten, a tick at every other one. */
 export const RUN_UP_MAX = 10_000;
@@ -190,7 +226,8 @@ export type ProofRow = {
 
 /**
  * The proof's one view model: a row carries the multiple AND its round trip, or it does not exist. A run without a
- * second half (or with a broken one) is left out, never shown as a bare multiple.
+ * second half (or with a broken one: a live AXS or GALA mark that is missing) is left out, never shown as a bare
+ * multiple. Pass liveRuns(...) for the live round trips; RUNS alone has only Activision's.
  */
 export function proofRows(runs: Run[] = RUNS): ProofRow[] {
   const out: ProofRow[] = [];
@@ -214,12 +251,18 @@ export function proofRows(runs: Run[] = RUNS): ProofRow[] {
   return out;
 }
 
-/** The proof's stat tiles: the multiple with its round trip as the chip, one tile per row (both halves, one tile). */
+/**
+ * The proof's stat tiles: the multiple with its round trip as the chip, one tile per row (both halves, one tile); a
+ * live round trip's chip says what it is measured to ("-99.6% to 05:28 UTC", the marks read).
+ */
 export function proofTiles(rows: ProofRow[]): { label: string; value: string; delta: { text: string; dir: "up" | "down" | "flat" } }[] {
   return rows.map((r) => ({
     label: `${r.name}, ${r.kind}`,
     value: r.multipleText,
-    delta: { text: r.roundTripText, dir: r.roundTrip < 0 ? "down" : r.roundTrip > 0 ? "up" : "flat" },
+    delta: {
+      text: r.run.after.at === undefined ? r.roundTripText : `${r.roundTripText} to ${utcClock(r.run.after.at)}`,
+      dir: r.roundTrip < 0 ? "down" : r.roundTrip > 0 ? "up" : "flat",
+    },
   }));
 }
 
@@ -229,13 +272,13 @@ export function proofTable(rows: ProofRow[]): string[][] {
   return rows.map((r) => [
     r.run.name,
     `${r.multipleText}, from ${at(r.run.low)} to ${at(r.run.peak)}`,
-    `${r.roundTripText}, to ${usdText(r.run.after)} ${r.run.after.what} (${dateText(r.run.after.date)})`,
+    `${r.roundTripText}, to ${usdText(r.run.after)} ${r.run.after.what} (${whenText(r.run.after)})`,
   ]);
 }
 
-/** The proof's info lines: what each half measures, the sources by name and date, the as-of dates. */
+/** The proof's info lines: what each half measures, the sources by name and date, the as-of time of the live marks. */
 export function proofHow(rows: ProofRow[]): { term: string; text: string }[] {
-  const re = rows.filter((r) => !r.run.after.permanent);
+  const live = rows.filter((r) => r.run.after.at !== undefined);
   const safe = rows.find((r) => r.kind === "safe");
   return [
     {
@@ -246,12 +289,17 @@ export function proofHow(rows: ProofRow[]): { term: string; text: string }[] {
       term: "Round trip",
       text: [
         safe ? `${safe.name}: the ${dateText(safe.run.peak.date)} peak close to ${usdText(safe.run.after)} a share, Microsoft's all cash price (${SOURCES.sec.name}, ${dateText(safe.run.after.date)}).` : "",
-        re.length ? `${re.map((r) => r.name).join(" and ")}: the 2021 peak to the CoinPaprika price on ${dateText(re[0].run.after.date)} (${re.map((r) => usdText(r.run.after)).join(" and ")}).` : "",
+        live.length
+          ? `${live.map((r) => r.name).join(" and ")}: the 2021 peak to the ${LIVE_SOURCE} at ${whenText(live[0].run.after)} (${live.map((r) => usdText(r.run.after)).join(" and ")}).`
+          : "",
       ]
         .filter(Boolean)
         .join(" "),
     },
-    { term: "As of", text: `Round trips re-verified ${dateText(REVERIFIED_ON)}. Never a multiple without its round trip.` },
+    {
+      term: "As of",
+      text: `${live.length ? `${live.map((r) => r.name).join(" and ")} marks read every minute, last at ${whenText(live[0].run.after)}. ` : ""}Never a multiple without its round trip.`,
+    },
     { term: "Scale", text: "Run up bars on a log scale, 1x to 10,000x, a gridline at each power of ten; round trip bars from 0 to -100%." },
   ];
 }
@@ -276,7 +324,7 @@ export const LAW_HOW: { term: string; text: string }[] = [
 /** The panels' source labels in the header (at most 5 words). */
 export const SRC_LABEL = {
   cycle: `${LAW_BY.name}, ${LAW_BY.date}`,
-  proof: "Thesis, SEC, CoinPaprika",
+  proof: "Thesis, SEC, Hyperliquid",
 } as const;
 
 /**

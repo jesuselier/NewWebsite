@@ -1,12 +1,14 @@
-// The heatmaps' layout (lib/hub/charts/heatmap.ts) on real data: CoinPaprika's top 100 coins of Dec 4, 2026 (the
-// market fixture through pickMarket) and the 132 subnets of block 9,645,845 (the screener's rows). The scale's steps,
-// the tiles, their labels and logos, the legend, the hits in rank order, the phones' "Other N" tile (laid out last,
-// in the bottom right corner, filled by its tiles' weighted change), the stat tiles and the table rows.
+// The heatmaps' layout (lib/hub/charts/heatmap.ts) on real data: Hyperliquid's 179 listed perps of Dec 4, 2026, 05:28
+// UTC (the metaAndAssetCtxs fixture through parseMarks and marketCoins) and the 132 subnets of block 9,645,845 (the
+// screener's rows). The scale's steps, the tiles, their labels (and the subnets' logos), the legend, the hits in rank
+// order, the phones' "Other N" tile (laid out last, in the bottom right corner, filled by its tiles' weighted change),
+// the stat tiles and the table rows.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { EXCLUDED_TAGS, parseTagCoins, parseTickers, pickMarket } from "../lib/hub/market.ts";
+import { parseMarks } from "../lib/hub/hyperliquid.ts";
+import { marketCoins } from "../lib/hub/market.ts";
 import {
   MARKET_STEPS,
   OTHER_KEY,
@@ -17,6 +19,7 @@ import {
   heatHeights,
   heatStep,
   heatSummary,
+  shownChange,
   keepCount,
   labelWidth,
   layoutHeatmap,
@@ -33,17 +36,14 @@ import {
   subnetTable,
   subnetTiles,
   tileLines,
-  uniqueSymbols,
   weightedLabel,
 } from "../lib/hub/charts/heatmap.ts";
 import { signedPct } from "../lib/hub/format.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
-const RAW_TAGS = JSON.parse(readFileSync(fx("market-tags-2026-12-04.json"), "utf8"));
-const TAGS = Object.fromEntries(Object.keys(EXCLUDED_TAGS).map((t) => [t, parseTagCoins(RAW_TAGS[t])]));
-const COINS = pickMarket(parseTickers(JSON.parse(gunzipSync(readFileSync(fx("market-tickers-2026-12-04.json.gz"))).toString("utf8"))), TAGS).coins;
+const COINS = marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx("hl-meta-ctxs-2026-12-04.json.gz"))).toString("utf8"))).coins);
 const SUBNETS = JSON.parse(readFileSync(fx("bt-heatmap-items-2026-12-04.json"), "utf8")).items.map((s) => ({ ...s, priceTao: null }));
-const OPTS = { steps: MARKET_STEPS, caption: "24H change" };
+const OPTS = { steps: MARKET_STEPS, caption: "24H change", logos: false };
 
 /** Every node, groups opened. */
 const flat = (nodes) => nodes.flatMap((n) => (n.t === "g" ? [n, ...flat(n.kids)] : [n]));
@@ -69,103 +69,158 @@ test("the scale: 7 steps, the nearest one wins, clamped at the ends, n/a for no 
     [-0.055, 1],
     [-0.1051, 0],
     [-0.99, 0],
+    // exactly halfway takes the larger step, whatever the float error in the halfway point ((0.08 + 0.13) / 2 is
+    // 0.10500000000000001, (0.08 + 0.15) / 2 is 0.11499999999999999)
+    [0.105, 6],
+    [-0.105, 0],
+    [0.055, 5],
   ];
   for (const [x, step] of cases) assert.equal(heatStep(x, MARKET_STEPS), step, String(x));
+  assert.equal(heatStep(0.115, SUBNET_STEPS["1d"]), 6);
+  assert.equal(heatStep(0.3, SUBNET_STEPS["1w"]), 6);
+  assert.equal(heatStep(0.007, SUBNET_STEPS["1h"]), 5);
+  // a tile's fill is the step of the change its label shows (one decimal): HYPE's +1.455% reads "+1.5%" and is teal
+  assert.deepEqual([shownChange(0.0145512), shownChange(-0.0145512), shownChange(null)], [0.015, -0.015, null]);
+  assert.ok(Math.abs(shownChange(0.10449) - 0.104) < 1e-15);
+  const hypeAt = layoutHeatmap(marketTiles(COINS, "vol"), 1000, OPTS).nodes.find((n) => n.t === "g" && n.k === "HYPE");
+  assert.deepEqual(hypeAt.kids.slice(1).map((t) => t.s), ["HYPE", "+1.5%"]);
+  assert.equal(hypeAt.kids[0].c, "hm-t hm-s4");
+  for (const by of ["vol", "oi"]) {
+    for (const g of layoutHeatmap(marketTiles(COINS, by), 1000, OPTS).nodes.filter((n) => n.t === "g" && n.kids.length > 2)) {
+      const step = Number(/hm-s(\d)/.exec(g.kids[0].c)[1]);
+      const label = g.kids.at(-1).s;
+      const shown = Number(label.replace("%", "")) / 100;
+      if (/\.\d%$/.test(label)) assert.equal(heatStep(shown, MARKET_STEPS), step, `${g.k} ${label}`);
+    }
+  }
   for (const x of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(heatStep(x, MARKET_STEPS), null);
-  // BTC's -11.89% on Dec 4 takes the largest fall's colour, ETH's -4.12% the -3% step
-  assert.equal(heatStep(COINS[0].ch24h, MARKET_STEPS), 0);
-  assert.equal(heatStep(COINS[1].ch24h, MARKET_STEPS), 2);
+  // BTC's -10.12% on Dec 4 takes the -8% step, ETH's -2.53% the -3% step, ZEC's +20.70% the largest rise's colour
+  assert.deepEqual(COINS.slice(0, 3).map((c) => [c.coin, signedPct(c.ch24h, 2), heatStep(c.ch24h, MARKET_STEPS)]), [
+    ["BTC", "-10.12%", 1],
+    ["ETH", "-2.53%", 2],
+    ["ZEC", "+20.70%", 6],
+  ]);
 });
 
-test("label tiers: big tiles a logo, line and change; then a small logo; then the line; then the logo alone; else nothing", () => {
+test("label tiers with logos (subnets): a logo, line and change; then a small logo; then the line; then the logo alone", () => {
   const t = { label: "BTC", change: -0.1189 };
-  assert.deepEqual(tileLines(t, 568, 384), { f: 28, fc: 15, fn: 15, logo: 34, name: "", label: true, change: "-11.9%", pad: 6 });
+  assert.deepEqual(tileLines(t, 568, 384), { f: 28, fc: 15, fn: 15, logo: 34, name: "", label: "BTC", change: "-11.9%", pad: 6 });
   const sn = tileLines({ label: "SN51", name: "lium.io", change: 0.012 }, 240, 160);
   assert.ok(sn.logo > 0 && sn.name === "lium.io" && sn.change === "+1.2%", JSON.stringify(sn));
   // a mid tile: a small logo over its line and change
-  assert.deepEqual(tileLines(t, 56, 60), { f: 13, fc: 11, fn: 11, logo: 18, name: "", label: true, change: "-11.9%", pad: 6 });
+  assert.deepEqual(tileLines(t, 56, 60), { f: 13, fc: 11, fn: 11, logo: 18, name: "", label: "BTC", change: "-11.9%", pad: 6 });
   // a smaller tile: the line and the change at no decimals when one decimal does not fit
-  assert.deepEqual(tileLines(t, 40, 40), { f: 11, fc: 11, fn: 11, logo: 0, name: "", label: true, change: "-12%", pad: 5 });
+  assert.deepEqual(tileLines(t, 40, 40), { f: 11, fc: 11, fn: 11, logo: 0, name: "", label: "BTC", change: "-12%", pad: 5 });
   // a thin or small tile: the line alone
-  assert.deepEqual(tileLines(t, 300, 24), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: true, change: "", pad: 3 });
-  assert.deepEqual(tileLines(t, 30, 30), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: true, change: "", pad: 3 });
+  assert.deepEqual(tileLines(t, 300, 24), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
+  assert.deepEqual(tileLines(t, 30, 30), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
   // no room for the line: the logo alone (12 to 24 px); a tile too small even for that shows nothing
-  assert.deepEqual(tileLines(t, 20, 20), { f: 0, fc: 0, fn: 0, logo: 16, name: "", label: false, change: "", pad: 2 });
+  assert.deepEqual(tileLines(t, 20, 20), { f: 0, fc: 0, fn: 0, logo: 16, name: "", label: "", change: "", pad: 2 });
   assert.equal(tileLines(t, 14, 14), null);
-  // a long symbol never overflows: the tile gets a smaller size, its logo alone, or nothing
+  // a long label never overflows: the tile gets a smaller size, its logo alone, or nothing
   const long = tileLines({ label: "PIEVERSE", change: -0.05 }, 60, 50);
   assert.ok(!long || !long.label || labelWidth("PIEVERSE", long.f) <= 60 - 2 * long.pad, JSON.stringify(long));
-  // CJK symbols count as wide glyphs
+  // CJK labels count as wide glyphs
   assert.equal(labelWidth("币安人生", 10), 40);
   assert.equal(labelWidth("BTC", 10), 21);
   assert.equal(labelWidth("-11.9%", 10), 35);
 });
 
-test("crypto heatmap, desktop: 100 tiles by 24h volume, hits in rank order, every tile and label inside, the legend under them", () => {
-  for (const width of [1000, 760]) {
-    const m = layoutHeatmap(marketTiles(COINS, "vol"), width, { ...OPTS, merge: false, otherWords: marketOtherWords("vol") });
-    assert.equal(m.w, width);
-    assert.equal(m.h, 420);
-    assert.deepEqual(heatHeights(width), { tiles: 384, legend: 36 });
-    assert.equal(m.hitMode, "box");
-    assert.equal(m.hits.length, 100);
-    assert.equal(m.other, null);
-    assert.deepEqual(m.keys, COINS.map((c) => c.id), "keyboard order is rank order");
-    assert.deepEqual(m.hits.map((h) => h.key), m.keys);
-    // the hits tile the plot exactly
-    const area = m.hits.reduce((s, h) => s + h.w * h.h, 0);
-    assert.ok(Math.abs(area - width * 384) < width * 384 * 0.002, String(area));
-    for (const h of m.hits) assert.ok(h.x >= -0.05 && h.y >= -0.05 && h.x + h.w <= width + 0.05 && h.y + h.h <= 384.05, JSON.stringify(h));
-    // every tile is one group keyed by its coin; fills are classes only
-    const groups = m.nodes.filter((n) => n.t === "g");
-    assert.equal(groups.length, 100);
-    for (const g of groups) assert.match(g.kids[0].c, /^hm-t hm-(s[0-6]|na)$/);
-    // labels sit inside their tile's padding (by the generous width estimate) and are clipped to it; logos inside too
-    const byKey = new Map(marketTiles(COINS, "vol").map((t) => [t.key, t]));
-    for (const g of groups.filter((x) => x.kids.length > 1)) {
-      const hit = m.hits.find((h) => h.key === g.k);
-      const { pad } = tileLines(byKey.get(g.k), hit.w, hit.h);
-      assert.ok(g.clip && m.clips.some((c) => c.id === g.clip));
-      for (const t of g.kids.slice(1)) {
-        const size = Number(/hm-f(\d+)/.exec(t.c)[1]);
-        assert.ok(labelWidth(t.s, size) <= hit.w - 2 * pad + 0.5, `${t.s} in ${hit.w}`);
-        assert.ok(t.y > hit.y && t.y < hit.y + hit.h, `${t.s} y`);
-      }
+test("label tiers without logos (perps): line and change, then the line alone, then the line shortened; 32 px is never blank", () => {
+  const t = { label: "BTC", change: -0.1012 };
+  // no logo slot anywhere: the text takes the room
+  assert.deepEqual(tileLines(t, 568, 384, false), { f: 28, fc: 15, fn: 15, logo: 0, name: "", label: "BTC", change: "-10.1%", pad: 6 });
+  assert.deepEqual(tileLines(t, 56, 60, false), { f: 13, fc: 11, fn: 11, logo: 0, name: "", label: "BTC", change: "-10.1%", pad: 6 });
+  assert.deepEqual(tileLines(t, 40, 33, false), { f: 11, fc: 11, fn: 11, logo: 0, name: "", label: "BTC", change: "-10%", pad: 4 });
+  // the name alone at small sizes (3 px padding), never a logo
+  assert.deepEqual(tileLines(t, 32, 32, false), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
+  assert.deepEqual(tileLines({ label: "STRK", change: 0.3 }, 35.9, 46.8, false), { f: 10, fc: 0, fn: 0, logo: 0, name: "", label: "STRK", change: "", pad: 3 });
+  // a long name in a small tile: shortened, at least two characters kept, the tooltip and table give it whole
+  assert.deepEqual(tileLines({ label: "FARTCOIN", change: -0.05 }, 32, 32, false), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "FA…", change: "", pad: 3 });
+  assert.equal(tileLines({ label: "FARTCOIN", change: -0.05 }, 60, 50, false).label, "FARTCO…");
+  // every tile 32 px or more on its short side shows its name, whatever the name's widest glyphs
+  for (const label of ["W", "WW", "MMMM", "WWWWWWWWWWWW", "kPEPE", "FARTCOIN", "0G"]) {
+    for (const [w, h] of [[32, 32], [32, 300], [300, 32], [33, 40]]) {
+      const l = tileLines({ label, change: 0.01 }, w, h, false);
+      assert.ok(l && l.label && l.label.replace("…", "").length >= Math.min(2, label.length), `${label} ${w}x${h}: ${JSON.stringify(l)}`);
+      assert.ok(labelWidth(l.label, l.f) <= w - 2 * l.pad && l.f <= h - 2 * l.pad, `${label} ${w}x${h} inside`);
     }
-    for (const l of m.logos) {
-      const hit = m.hits.find((h) => h.key === l.key);
-      assert.ok(l.x >= hit.x && l.y >= hit.y && l.x + l.s <= hit.x + hit.w + 0.1 && l.y + l.s <= hit.y + hit.h + 0.1, l.key);
-    }
-    // BTC is the largest tile: logo, symbol, change
-    const btc = groups.find((g) => g.k === "btc-bitcoin");
-    assert.deepEqual(btc.kids.slice(1).map((t) => t.s), ["BTC", "-11.9%"]);
-    assert.ok(m.logos.some((l) => l.key === "btc-bitcoin" && l.s === 34));
-    // the legend: caption and 7 swatches over their values, under the tiles
-    const legend = m.nodes.filter((n) => n.t === "rect" && /^hm-k /.test(n.c));
-    assert.equal(legend.length, 7);
-    for (const r of legend) assert.ok(r.y >= 384 && r.y + r.h <= m.h);
-    assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-13%", "-8%", "-3%", "0%", "+3%", "+8%", "+13%"]);
-    assert.ok(m.nodes.some((n) => n.t === "text" && n.c === "t-cap" && n.s === "24H change"));
   }
-  // what the desktop shows on Dec 4: 19 tiles labelled by volume, 25 with a logo (with the line, or alone)
+  // below that a tile may stay empty; one letter and an ellipsis is never drawn
+  assert.equal(tileLines({ label: "TRUMP", change: 0.06 }, 20.4, 27.3, false), null);
+});
+
+test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, every tile and label inside, no logos, the legend under them", () => {
+  for (const by of ["vol", "oi"]) {
+    for (const width of [1000, 760]) {
+      const m = layoutHeatmap(marketTiles(COINS, by), width, { ...OPTS, merge: false, otherWords: marketOtherWords(by) });
+      assert.equal(m.w, width);
+      assert.equal(m.h, 420);
+      assert.deepEqual(heatHeights(width), { tiles: 384, legend: 36 });
+      assert.equal(m.hitMode, "box");
+      assert.equal(m.hits.length, 179);
+      assert.equal(m.other, null);
+      assert.deepEqual(m.keys, COINS.map((c) => c.coin), "keyboard order is rank order");
+      assert.deepEqual(m.hits.map((h) => h.key), m.keys);
+      // the hits tile the plot exactly
+      const area = m.hits.reduce((s, h) => s + h.w * h.h, 0);
+      assert.ok(Math.abs(area - width * 384) < width * 384 * 0.002, String(area));
+      for (const h of m.hits) assert.ok(h.x >= -0.05 && h.y >= -0.05 && h.x + h.w <= width + 0.05 && h.y + h.h <= 384.05, JSON.stringify(h));
+      // every tile is one group keyed by its perp; fills are classes only; no logo anywhere (names only)
+      const groups = m.nodes.filter((n) => n.t === "g");
+      assert.equal(groups.length, 179);
+      for (const g of groups) assert.match(g.kids[0].c, /^hm-t hm-(s[0-6]|na)$/);
+      assert.equal(m.logos.length, 0);
+      // labels sit inside their tile's padding (by the generous width estimate) and are clipped to it
+      const byKey = new Map(marketTiles(COINS, by).map((t) => [t.key, t]));
+      for (const g of groups.filter((x) => x.kids.length > 1)) {
+        const hit = m.hits.find((h) => h.key === g.k);
+        const { pad } = tileLines(byKey.get(g.k), hit.w, hit.h, false);
+        assert.ok(g.clip && m.clips.some((c) => c.id === g.clip));
+        for (const t of g.kids.slice(1)) {
+          const size = Number(/hm-f(\d+)/.exec(t.c)[1]);
+          assert.ok(labelWidth(t.s, size) <= hit.w - 2 * pad + 0.5, `${t.s} in ${hit.w}`);
+          assert.ok(t.y > hit.y && t.y < hit.y + hit.h, `${t.s} y`);
+        }
+      }
+      // no tile 32 px or more on its short side is blank
+      for (const h of m.hits.filter((x) => Math.min(x.w, x.h) >= 32)) {
+        const g = groups.find((x) => x.k === h.key);
+        assert.ok(g.kids.length > 1 && g.kids[1].s.replace("…", "").length >= 2, `${by} ${width}: ${h.key} ${h.w}x${h.h} is blank`);
+      }
+      // BTC is the largest tile: its name and change
+      const btc = groups.find((g) => g.k === "BTC");
+      assert.deepEqual(btc.kids.slice(1).map((t) => [t.s, t.c]), [
+        ["BTC", "hm-l hm-f28"],
+        ["-10.1%", "hm-c hm-f15"],
+      ]);
+      // the legend: caption and 7 swatches over their values, under the tiles
+      const legend = m.nodes.filter((n) => n.t === "rect" && /^hm-k /.test(n.c));
+      assert.equal(legend.length, 7);
+      for (const r of legend) assert.ok(r.y >= 384 && r.y + r.h <= m.h);
+      assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-13%", "-8%", "-3%", "0%", "+3%", "+8%", "+13%"]);
+      assert.ok(m.nodes.some((n) => n.t === "text" && n.c === "t-cap" && n.s === "24H change"));
+    }
+  }
+  // what the desktop shows on Dec 4: 10 tiles labelled by volume (BTC alone is 69% of it), 31 by open interest
   const m = layoutHeatmap(marketTiles(COINS, "vol"), 1000, OPTS);
-  assert.equal(texts(m).filter((t) => /hm-l/.test(t.c)).length, 19);
-  assert.equal(m.logos.length, 25);
-  // the same tiles by market cap: rank order still, different areas
-  const cap = layoutHeatmap(marketTiles(COINS, "cap"), 1000, OPTS);
-  assert.deepEqual(cap.keys, m.keys);
-  assert.notDeepEqual(cap.hits[1], m.hits[1]);
+  assert.equal(texts(m).filter((t) => /hm-l/.test(t.c)).length, 10);
+  const oi = layoutHeatmap(marketTiles(COINS, "oi"), 1000, OPTS);
+  assert.equal(texts(oi).filter((t) => /hm-l/.test(t.c)).length, 31);
+  // the same tiles by open interest: rank order still, different areas
+  assert.deepEqual(oi.keys, m.keys);
+  assert.notDeepEqual(oi.hits[1], m.hits[1]);
 });
 
 test("phones: tiles too small to see merge into Other N, laid out last in the bottom right, filled by their weighted change", () => {
   for (const width of [288, 324, 358]) {
-    for (const by of ["vol", "cap"]) {
+    for (const by of ["vol", "oi"]) {
       const tiles = marketTiles(COINS, by);
       const m = layoutHeatmap(tiles, width, { ...OPTS, merge: true, otherWords: marketOtherWords(by) });
       assert.equal(m.h, 520);
       const th = heatHeights(width).tiles;
       assert.ok(m.other && m.other.count > 0);
-      assert.equal(m.hits.length + m.other.count - 1, 100);
+      assert.equal(m.hits.length + m.other.count - 1, 179);
       assert.equal(m.other.index, m.hits.length - 1);
       assert.equal(m.keys.at(-1), OTHER_KEY, "last in keyboard order");
       // every kept tile at least PHONE_SIDE on its short side, Other at least OTHER_SIDE, in the bottom right corner
@@ -175,27 +230,45 @@ test("phones: tiles too small to see merge into Other N, laid out last in the bo
       assert.ok(Math.abs(o.x + o.w - width) < 0.11 && Math.abs(o.y + o.h - th) < 0.11, `${width} ${by}: ${JSON.stringify(o)}`);
       // the kept tiles are the largest, in rank order
       const kept = m.keys.slice(0, -1);
-      const size = (c) => (by === "vol" ? c.vol : c.cap);
-      const largest = [...COINS].sort((a, b) => size(b) - size(a)).slice(0, kept.length).map((c) => c.id);
+      const size = (c) => (by === "vol" ? c.vol : c.oi);
+      const largest = [...COINS].sort((a, b) => size(b) - size(a)).slice(0, kept.length).map((c) => c.coin);
       assert.deepEqual([...kept].sort(), [...largest].sort());
-      assert.deepEqual(kept, COINS.filter((c) => kept.includes(c.id)).map((c) => c.id));
-      // Other: the merged coins' size weighted change, as its fill and in its tooltip, inside a thin inner edge
-      const merged = COINS.filter((c) => !kept.includes(c.id));
+      assert.deepEqual(kept, COINS.filter((c) => kept.includes(c.coin)).map((c) => c.coin));
+      // Other: the merged perps' size weighted change, as its fill and in its tooltip, inside a thin inner edge
+      const merged = COINS.filter((c) => !kept.includes(c.coin));
       const weighted = merged.reduce((s, c) => s + size(c) * c.ch24h, 0) / merged.reduce((s, c) => s + size(c), 0);
       assert.ok(Math.abs(m.other.change - weighted) < 1e-12);
       const g = m.nodes.find((n) => n.t === "g" && n.k === OTHER_KEY);
-      assert.equal(g.kids[0].c, `hm-t hm-s${heatStep(weighted, MARKET_STEPS)} hm-o`);
+      assert.equal(g.kids[0].c, `hm-t hm-s${heatStep(shownChange(weighted), MARKET_STEPS)} hm-o`);
       assert.equal(g.kids[1].c, "hm-ob");
       assert.ok(g.kids.slice(2).some((t) => /^Other/.test(t.s)), "labelled Other");
       assert.deepEqual(o.tip.value, `Other ${m.other.count}`);
-      assert.deepEqual(o.tip.rows[1], { a: `24H, ${weightedLabel(by).toLowerCase()}`, b: signedPct(weighted, 2) });
-      assert.ok(!m.logos.some((l) => l.key === OTHER_KEY), "never a logo on Other");
+      assert.deepEqual(o.tip.rows[1], { a: `24H, ${weightedLabel(by).replace("Vol", "vol")}`, b: signedPct(weighted, 2) });
+      assert.equal(m.logos.length, 0, "no logos on the perps' map");
+      // no kept tile 32 px or more on its short side is blank on a phone either
+      for (const h of m.hits.filter((x) => Math.min(x.w, x.h) >= 32)) {
+        const t = m.nodes.find((n) => n.t === "g" && n.k === h.key);
+        assert.ok(t.kids.length > 1, `${width} ${by}: ${h.key} blank`);
+      }
     }
   }
-  // Dec 4 at 324 px by volume: 30 coins of their own and Other 70 at -5.57%
+  // Dec 4 at 324 px: by volume 12 perps of their own and Other 167 at -2.54%; by open interest 40 and Other 139
   const m = layoutHeatmap(marketTiles(COINS, "vol"), 324, { ...OPTS, merge: true, otherWords: marketOtherWords("vol") });
-  assert.deepEqual([m.hits.length - 1, m.other.count, signedPct(m.other.change, 2)], [30, 70, "-5.57%"]);
-  assert.deepEqual(m.hits.at(-1).tip.rows[0], { a: "Volume 24H", b: "$2.44B" });
+  assert.deepEqual([m.hits.length - 1, m.other.count, signedPct(m.other.change, 2)], [12, 167, "-2.54%"]);
+  assert.deepEqual(m.hits.at(-1).tip, {
+    value: "Other 167",
+    name: "The smallest perps, in the table",
+    rows: [
+      { a: "Volume 24H", b: "$479M" },
+      { a: "24H, vol weighted", b: "-2.54%" },
+    ],
+  });
+  const oi = layoutHeatmap(marketTiles(COINS, "oi"), 324, { ...OPTS, merge: true, otherWords: marketOtherWords("oi") });
+  assert.deepEqual([oi.hits.length - 1, oi.other.count, signedPct(oi.other.change, 2)], [40, 139, "-2.70%"]);
+  assert.deepEqual(oi.hits.at(-1).tip.rows, [
+    { a: "Open interest", b: "$188M" },
+    { a: "24H, OI weighted", b: "-2.70%" },
+  ]);
   // subnets at 324 px: 103 of their own and Other 29
   const sn = layoutHeatmap(subnetTiles(SUBNETS, "1d"), 324, { steps: SUBNET_STEPS["1d"], caption: "1D change", merge: true, otherWords: subnetOtherWords("1d") });
   assert.deepEqual([sn.hits.length - 1, sn.other.count], [103, 29]);
@@ -205,8 +278,8 @@ test("phones: tiles too small to see merge into Other N, laid out last in the bo
     { a: "Market cap", b: "59.3K τ" },
     { a: "1D, cap weighted", b: "-2.17%" },
   ]);
-  // without merge (a phone that asks for every tile) all 100 are drawn
-  assert.equal(layoutHeatmap(marketTiles(COINS, "vol"), 324, OPTS).hits.length, 100);
+  // without merge (a phone that asks for every tile) all 179 are drawn
+  assert.equal(layoutHeatmap(marketTiles(COINS, "vol"), 324, OPTS).hits.length, 179);
   // keepCount: all tiles when they can all be seen; the merged tile needs room of its own
   assert.equal(keepCount([1, 1, 1, 1], { x: 0, y: 0, w: 200, h: 200 }), 4);
   assert.equal(keepCount([1000, 1, 1, 1], { x: 0, y: 0, w: 200, h: 200 }), 1);
@@ -214,40 +287,59 @@ test("phones: tiles too small to see merge into Other N, laid out last in the bo
 
 test("crypto heatmap: tooltips, table rows and tiles from the same numbers", () => {
   const tiles = marketTiles(COINS, "vol");
-  assert.deepEqual(tiles[0].tip, {
-    value: "BTC $52,262",
-    name: "Bitcoin",
+  // Hyperliquid's own name, the mark, then 24H, volume and open interest (USD); no logo
+  assert.deepEqual(tiles[0], {
+    key: "BTC",
+    label: "BTC",
+    size: 17263466830.33125,
+    change: 51667 / 57482 - 1,
+    logo: false,
+    tip: {
+      value: "BTC $51,667",
+      rows: [
+        { a: "24H", b: "-10.12%" },
+        { a: "Volume 24H", b: "$17.3B" },
+        { a: "Open interest", b: "$2.26B" },
+      ],
+    },
+  });
+  assert.equal(marketTiles(COINS, "oi")[0].size, 43651.50752 * 51667);
+  // a k perp: its price per 1,000 of the token, and the tooltip says so; no other perp has that line
+  assert.deepEqual(tiles.find((t) => t.key === "kPEPE").tip, {
+    value: "kPEPE $0.003264",
+    name: "Per 1,000 PEPE",
     rows: [
-      { a: "24H", b: "-11.89%" },
-      { a: "1H", b: "+0.09%" },
-      { a: "7D", b: "-14.79%" },
-      { a: "Volume 24H", b: "$66.4B" },
-      { a: "Market cap", b: "$1.05T" },
+      { a: "24H", b: "-1.27%" },
+      { a: "Volume 24H", b: "$23.6M" },
+      { a: "Open interest", b: "$12.9M" },
     ],
   });
-  // the table: the coin (symbol, its name read aloud and shown where there is room), 24H, volume, cap, price
+  assert.deepEqual(tiles.filter((t) => t.tip.name).map((t) => t.tip.name).sort(), ["Per 1,000 BONK", "Per 1,000 FLOKI", "Per 1,000 LUNC", "Per 1,000 NEIRO", "Per 1,000 PEPE", "Per 1,000 SHIB"]);
+  // the table: perp, 24H, volume, open interest, price
   const rows = marketTable(COINS);
-  assert.equal(rows.length, 100);
-  assert.deepEqual(rows[0], [{ text: "BTC", extra: "Bitcoin" }, "-11.89%", "66.4B", "1.05T", "52,262"]);
-  assert.deepEqual(rows[1], [{ text: "ETH", extra: "Ethereum" }, "-4.12%", "23.5B", "195B", "1,594"]);
-  // the stat tiles: weighted by the size the map shows
+  assert.equal(rows.length, 179);
+  assert.deepEqual(rows.slice(0, 3), [
+    ["BTC", "-10.12%", "17.3B", "2.26B", "51,667"],
+    ["ETH", "-2.53%", "2.96B", "1.19B", "1,574"],
+    ["ZEC", "+20.70%", "1.42B", "318M", "899.03"],
+  ]);
+  assert.deepEqual(rows.find((r) => r[0] === "kPEPE"), ["kPEPE", "-1.27%", "23.6M", "12.9M", "0.003264"]);
+  // the stat tiles: up of all shown, weighted by the size the map shows, the largest move
   const st = marketStats(COINS);
-  assert.equal(st.up, 12);
-  assert.equal(st.known, 100);
-  assert.ok(Math.abs(st.weighted - -0.0792561) < 1e-6);
-  assert.deepEqual(st.top, { sym: "STRK", change: 0.330099983215332 });
-  assert.ok(Math.abs(marketStats(COINS, "cap").weighted - -0.0936832) < 1e-6);
-  assert.deepEqual([weightedLabel("vol"), weightedLabel("cap")], ["Vol weighted", "Cap weighted"]);
+  assert.equal(st.up, 31);
+  assert.equal(st.known, 179);
+  assert.ok(Math.abs(st.weighted - -0.0607547) < 1e-6);
+  assert.deepEqual(st.top, { coin: "STABLE", change: 0.33240749036824657 });
+  assert.ok(Math.abs(marketStats(COINS, "oi").weighted - -0.0333413) < 1e-6);
+  assert.deepEqual([weightedLabel("vol"), weightedLabel("oi")], ["Vol weighted", "OI weighted"]);
   assert.equal(
     marketAnswer(COINS, "vol"),
-    "100 largest coins by market cap, sized by 24 hour volume and coloured by 24 hour change: 12 of 100 rose, volume weighted change -7.93%, largest move STRK +33.01%.",
+    "179 Hyperliquid perps with 24 hour volume, sized by 24 hour volume and coloured by 24 hour change: 31 of 179 rose, 24 hour volume weighted change -6.08%, largest move STABLE +33.24%.",
   );
   assert.equal(
-    marketAnswer(COINS, "cap"),
-    "100 largest coins by market cap, sized by market cap and coloured by 24 hour change: 12 of 100 rose, market cap weighted change -9.37%, largest move STRK +33.01%.",
+    marketAnswer(COINS, "oi"),
+    "179 Hyperliquid perps with 24 hour volume, sized by open interest and coloured by 24 hour change: 31 of 179 rose, open interest weighted change -3.33%, largest move STABLE +33.24%.",
   );
-  // the How lists: a symbol several coins share is named once, with its count
-  assert.deepEqual(uniqueSymbols(["WETH", "STETH", "WETH"]), ["WETH (2)", "STETH"]);
 });
 
 test("subnet heatmap: 132 tiles by market cap, each window's own clamp, names on big tiles, the selected tile outlined", () => {

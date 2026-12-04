@@ -105,7 +105,7 @@ export default async function HubPage() {
     getFearGreed(),
     getBtcDaily(),
   ]);
-  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v1), the TAO chart's "Now" and every USD
+  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v3), the TAO chart's "Now" and every USD
   // figure in the Bittensor section, but only while it is fresh (under 3 minutes old) at render. When Hyperliquid has
   // not answered for longer, the cached mark is still served to the TAO chart (stale, then n/a) and the Bittensor USD
   // figures fall back to the chain's own oracle (labelled) or n/a, so an old Hyperliquid price never sits inside a
@@ -133,10 +133,10 @@ export default async function HubPage() {
           <div className="intro">
             <h1>Swarm data hub</h1>
           </div>
-          <SentimentSection fng={fng} btc={btc} renderedAt={renderedAt} />
+          <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <WhaleSection whales={whales} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
-          <AttentionSection />
+          <AttentionSection marks={marks} renderedAt={renderedAt} />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>

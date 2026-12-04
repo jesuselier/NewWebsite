@@ -13,9 +13,9 @@ export const WHALE_DEFINITIONS: Definition[] = [
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
 export const MARKET_DEFINITIONS: Definition[] = [
-  { term: "Heatmap source", text: "CoinPaprika's public API every 5 minutes; coin logos from CoinPaprika, served by our own server." },
-  { term: "Coins", text: "The 100 largest by market cap, stablecoins and wrapped, staked or bridged copies left out." },
-  { term: "Heatmap tile", text: "Area: 24h trading volume in USD, or market cap. Colour: the 24h change, from -13% to +13%." },
+  { term: "Heatmap source", text: "Hyperliquid public API every minute: perps on the main market, by Hyperliquid's own names." },
+  { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
+  { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the mark, from -13% to +13%." },
 ];
 
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, emission share and EMA. */
@@ -34,7 +34,7 @@ export function bittensorDefinitions(): Definition[] {
 /** The Attention Cycle section's lines: the thesis's source, the proof's sources, the two halves. */
 export const ATTENTION_DEFINITIONS: Definition[] = [
   { term: "Source", text: "Jesus Martinez, THE ATTENTION CYCLE, his pinned X Article of Aug 7 2026: the Law quoted verbatim, the cycle drawn from its argument." },
-  { term: "2021 proof", text: "The lows, peaks and multiples as the thesis states them; Microsoft's cash price per share from Activision Blizzard's 8-K, Jan 18 2022; AXS and GALA prices now from CoinPaprika, Dec 4 2026." },
+  { term: "2021 proof", text: "The lows, peaks and multiples as the thesis states them; Microsoft's cash price per share from Activision Blizzard's 8-K, Jan 18 2022; AXS and GALA now from Hyperliquid's perp marks, read every minute." },
   { term: "Run up", text: "Low to peak, as a multiple of the low." },
   { term: "Round trip", text: "Peak to the later price shown, in percent. A multiple is never shown without it." },
 ];
