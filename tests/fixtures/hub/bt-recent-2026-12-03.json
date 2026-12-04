@@ -1,0 +1,236 @@
+{
+ "_note": "Bittensor archive read for the subnet screener, Dec 3, 2026 (lib/hub/sources-subnets.ts hub-bt-recent-v1 as decoded by buildRecent), cut to 7 subnets. verified: the same blocks read with plain JSON-RPC (SwapRuntimeApi_current_alpha_price per subnet, Timestamp.Now), no app codecs.",
+ "recent": {
+  "head": 9644316,
+  "headTs": 1796335968000,
+  "specVersion": 498,
+  "prices": [
+   [
+    4,
+    0.051544454
+   ],
+   [
+    8,
+    0.037657493
+   ],
+   [
+    51,
+    0.109357284
+   ],
+   [
+    53,
+    0.028040533
+   ],
+   [
+    64,
+    0.058389341
+   ],
+   [
+    120,
+    0.038766554
+   ],
+   [
+    132,
+    0.011642509
+   ]
+  ],
+  "anchors": [
+   {
+    "key": "h1",
+    "block": 9644016,
+    "ts": 1796332368000,
+    "prices": [
+     [
+      4,
+      0.05152567
+     ],
+     [
+      8,
+      0.037673471
+     ],
+     [
+      51,
+      0.109361578
+     ],
+     [
+      53,
+      0.027976605
+     ],
+     [
+      64,
+      0.058403744
+     ],
+     [
+      120,
+      0.038767977
+     ],
+     [
+      132,
+      0.010052507
+     ]
+    ]
+   },
+   {
+    "key": "h4",
+    "block": 9643116,
+    "ts": 1796321568000,
+    "prices": [
+     [
+      4,
+      0.050946689
+     ],
+     [
+      8,
+      0.03794129
+     ],
+     [
+      51,
+      0.109138742
+     ],
+     [
+      53,
+      0.028016601
+     ],
+     [
+      64,
+      0.058391739
+     ],
+     [
+      120,
+      0.038705712
+     ],
+     [
+      132,
+      0.010063634
+     ]
+    ]
+   },
+   {
+    "key": "d1",
+    "block": 9637125,
+    "ts": 1796249568000,
+    "prices": [
+     [
+      4,
+      0.050923146
+     ],
+     [
+      8,
+      0.037875884
+     ],
+     [
+      51,
+      0.111145227
+     ],
+     [
+      53,
+      0.030583615
+     ],
+     [
+      64,
+      0.059092332
+     ],
+     [
+      120,
+      0.038880556
+     ],
+     [
+      132,
+      0.010708487
+     ]
+    ]
+   }
+  ]
+ },
+ "snapshot": {
+  "block": 9644456,
+  "ts": 1796337648000,
+  "subnets": [
+   {
+    "netuid": 4,
+    "name": "Targon",
+    "registeredAt": 1411451,
+    "priceTao": 0.051546609,
+    "marketCapTao": 353713.58223195793,
+    "emissionShare": 0.0650003693600532
+   },
+   {
+    "netuid": 8,
+    "name": "Vanta",
+    "registeredAt": 1477264,
+    "priceTao": 0.037657454,
+    "marketCapTao": 252001.4274110938,
+    "emissionShare": 0.04822112294384172
+   },
+   {
+    "netuid": 51,
+    "name": "lium.io",
+    "registeredAt": 3966206,
+    "priceTao": 0.109367616,
+    "marketCapTao": 715799.8742884719,
+    "emissionShare": 0.14027959820026217
+   },
+   {
+    "netuid": 53,
+    "name": "engy",
+    "registeredAt": 4203869,
+    "priceTao": 0.027840232,
+    "marketCapTao": 184745.54178552053,
+    "emissionShare": 0.036227675216785236
+   },
+   {
+    "netuid": 64,
+    "name": "Chutes",
+    "registeredAt": 4531295,
+    "priceTao": 0.058023261,
+    "marketCapTao": 397209.7067696302,
+    "emissionShare": 0.07445929472213846
+   },
+   {
+    "netuid": 120,
+    "name": "Affine",
+    "registeredAt": 5749344,
+    "priceTao": 0.038773558,
+    "marketCapTao": 188593.55205558077,
+    "emissionShare": 0.049355875107246025
+   },
+   {
+    "netuid": 132,
+    "name": "kitani",
+    "registeredAt": 9633939,
+    "priceTao": 0.011652768,
+    "marketCapTao": 453.4071135831529,
+    "emissionShare": 0.000002088000300672044
+   }
+  ]
+ },
+ "verified": {
+  "head": {
+   "block": 9644316,
+   "ts": 1796335968000,
+   "prices": {
+    "51": 0.109357284,
+    "53": 0.028040533,
+    "64": 0.058389341
+   }
+  },
+  "h1": {
+   "block": 9644016,
+   "ts": 1796332368000,
+   "prices": {
+    "51": 0.109361578,
+    "53": 0.027976605,
+    "64": 0.058403744
+   }
+  },
+  "d1": {
+   "block": 9637125,
+   "ts": 1796249568000,
+   "prices": {
+    "51": 0.111145227,
+    "53": 0.030583615,
+    "64": 0.059092332
+   }
+  }
+ }
+}

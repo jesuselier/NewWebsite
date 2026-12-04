@@ -3,7 +3,7 @@
 // hub's pure modules by .ts path.
 import { compactUsd, num, signedCompactUsd } from "../format.ts";
 import type { WhalePosition } from "../types";
-import type { Tile } from "./liqLevels.ts";
+import type { Tile } from "./tiles.ts";
 
 /** Positions in the table, and how many show first at every width (the tiles count these). */
 export const POSITIONS_ROWS = 25;

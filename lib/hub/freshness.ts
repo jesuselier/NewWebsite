@@ -14,10 +14,10 @@ const HOUR = 60 * MIN;
 export const BANDS: Record<SourceId, { stale: number; expired: number }> = {
   marks: { stale: 3 * MIN, expired: 15 * MIN },
   whales: { stale: 3 * MIN, expired: 15 * MIN },
-  paths: { stale: 15 * MIN, expired: 60 * MIN },
   tao: { stale: 15 * MIN, expired: 6 * HOUR },
   bittensor: { stale: 15 * MIN, expired: 60 * MIN },
   bthist: { stale: 3 * HOUR, expired: 30 * HOUR },
+  sentiment: { stale: 3 * HOUR, expired: 30 * HOUR },
 };
 
 export type Freshness = "fresh" | "stale" | "expired";

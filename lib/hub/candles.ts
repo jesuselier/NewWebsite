@@ -1,9 +1,10 @@
-// Hyperliquid candles (BUILD-SPEC 7.1 price paths and 7.5 TAO price). Pure: type-only imports.
+// Hyperliquid candles (BUILD-SPEC 7.5 TAO price, and the BTC daily closes of the sentiment chart). Pure: type-only
+// imports.
 //
-// - parseCandles / closesOf: run INSIDE the cached reads (hub-hl-paths-v1, hub-hl-tao-1d-v1). Built by the foundation
-//   stage; their output shapes (Candle, PathPoint in lib/hub/types.ts) are what the cache holds.
+// - parseCandles: runs INSIDE the cached reads (hub-hl-tao-1d-v1, hub-hl-btc-1d-v2). Built by the foundation stage;
+//   its output shape (Candle in lib/hub/types.ts) is what the cache holds.
 // - Ranges, stats, the candle-or-line rule and the halving lookup: render time, owned by the Bittensor section.
-import type { Candle, PathPoint } from "./types";
+import type { Candle } from "./types";
 
 class BadData extends Error {
   constructor(message: string) {
@@ -40,11 +41,6 @@ export function parseCandles(raw: unknown): Candle[] {
     out.push([t, o, h, l, c, v]);
   }
   return out;
-}
-
-/** [t, close] pairs for a price path. */
-export function closesOf(candles: Candle[]): PathPoint[] {
-  return candles.map((k) => [k[0], k[4]]);
 }
 
 // ------------------------------------------------------------------------------------------------------------------

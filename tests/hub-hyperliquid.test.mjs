@@ -117,7 +117,7 @@ test("long vs short: sums per coin, account counts, shares add to 100%", () => {
   }
 });
 
-test("positions: one mark per coin (the coin's notional over its size, the ladder's mark), the same in every row", () => {
+test("positions: one mark per coin (the coin's notional over its size), the same in every row", () => {
   const w = parseWhales(STATES, { queried: 4, keep: 1000 });
   const byCoin = new Map();
   for (const p of w.positions) {
@@ -126,7 +126,6 @@ test("positions: one mark per coin (the coin's notional over its size, the ladde
     const same = w.positions.filter((q) => q.coin === p.coin);
     close(p.markPx, same.reduce((s, q) => s + q.notionalUsd, 0) / same.reduce((s, q) => s + q.size, 0), 1e-9);
   }
-  for (const coin of ["BTC", "ETH", "SOL", "HYPE"]) if (w.ladders[coin] && byCoin.has(coin)) assert.equal(byCoin.get(coin), w.ladders[coin].mark);
 });
 
 test("positions: keeps only the largest, ignores malformed entries, throws on no answers", () => {

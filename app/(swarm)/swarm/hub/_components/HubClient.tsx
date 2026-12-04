@@ -5,8 +5,6 @@ import { useEffect, useRef } from "react";
 import { OLD_COPY_MS, RETRY_AT_MS, UPDATING_FOR_MS } from "@/lib/hub/freshness";
 import { tickNow } from "./clock";
 
-const SPY = ["whales", "bittensor"];
-
 /**
  * The page's small behaviours, in one effect set; it renders nothing.
  * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the sidebar or top-bar Join
@@ -72,12 +70,13 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     }
     cleanups.push(() => io.disconnect());
 
-    // Scrollspy.
+    // Scrollspy: the sections the nav links to (Sidebar's SECTIONS, read from the links' data-spy), in page order.
+    const spyIds = [...new Set([...document.querySelectorAll<HTMLElement>("[data-spy]")].map((a) => a.dataset.spy || ""))].filter(Boolean);
     let raf = 0;
     const spy = () => {
       raf = 0;
       let current = "";
-      for (const id of SPY) {
+      for (const id of spyIds) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= 140) current = id;
       }

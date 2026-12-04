@@ -161,8 +161,8 @@ test("no sentence above or below a plot: nothing over 6 words renders outside th
   assert.deepEqual([...long], [], "visible text over 6 words");
 });
 
-test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit or a section's time", () => {
-  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit"]);
+test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line or a section's time", () => {
+  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src"]);
   const bad = [];
   for (const f of PANEL_FILES) {
     const sf = parse(f);
@@ -181,6 +181,16 @@ test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, h
     visit(sf, false);
   }
   assert.deepEqual(bad, []);
+});
+
+test("source lines (.c-src): a name and a count, at most 5 words, never a sentence", () => {
+  const lines = [];
+  for (const f of COMPONENTS) for (const [, t] of read(f).matchAll(/<p className="c-src">\{?[`"]([^`"]*)[`"]\}?<\/p>/g)) lines.push(t);
+  assert.ok(lines.length >= 1, `${lines.length} source lines`);
+  for (const t of lines) {
+    const w = t.replace(/\$\{[^}]*\}/g, "N");
+    assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);
+  }
 });
 
 test("stat tiles: every label is at most 4 words, no trailing colon", () => {
@@ -309,9 +319,12 @@ test("page and sections: the h1 only, index and title only, every definition in 
   assert.match(section, /<p className="sec-upd">Updated \{utcClock\(props\.updated\)\}<\/p>/);
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
-  // the definitions moved, whole: both sections' lists, grouped under the section names, in one closed details
-  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: WHALE_DEFINITIONS \}/);
-  assert.match(page, /title: SECTIONS\[1\]\.label,\s*items: bittensorDefinitions\(/);
+  // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
+  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: SENTIMENT_DEFINITIONS \}/);
+  assert.match(page, /\{ title: SECTIONS\[1\]\.label, items: WHALE_DEFINITIONS \}/);
+  assert.match(page, /title: SECTIONS\[2\]\.label,\s*items: bittensorDefinitions\(/);
+  const sidebar = read(`${HUB}_components/Sidebar.tsx`);
+  assert.match(sidebar, /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "whales", label: "Whale tracker" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
   assert.match(page, /<Footer links=\{links\} method=\{method\} \/>/);
   const foot = read(`${HUB}_components/Footer.tsx`);
   assert.match(foot, /<details className="defs meth" id="method">\s*<summary>Sources and method<\/summary>/);

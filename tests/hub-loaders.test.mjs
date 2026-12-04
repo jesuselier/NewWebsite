@@ -6,9 +6,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { ARCHIVE_BATCH_MAX, HEAD_MARGIN, PRICE_CHUNK, builderFromMetadata, clearDaySamples, createRpc, readAlphaHistory, resetBuilders } from "../lib/hub/chain.ts";
 import { BLOCKS_30D, BLOCKS_7D, MIN_SAMPLES_ANCHORED, buildHistory, historyBlocks } from "../lib/hub/btHistory.ts";
-import { closesOf, parseCandles } from "../lib/hub/candles.ts";
+import { parseCandles } from "../lib/hub/candles.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
-import { LIQ_COINS, ladderFor } from "../lib/hub/liquidation.ts";
 import { MIN_MONTH_VOLUME, holdingsFor } from "../lib/hub/topTraders.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
@@ -79,57 +78,18 @@ test("holdings: the top traders' long and short notional, count and largest posi
   assert.deepEqual(h, { "0xa": { longUsd: 0, shortUsd: 0, n: 0, largest: null } });
 });
 
-test("ladders: BTC from every position of the 150 (BUILD-SPEC 7.1 expected values)", () => {
-  const { data } = dec2();
-  assert.deepEqual(Object.keys(data.ladders), LIQ_COINS);
-  const L = data.ladders.BTC;
-  assert.equal(Math.round(L.mark), 59_709);
-  assert.equal(L.step, 2000);
-  assert.equal(L.positions, 38);
-  assert.deepEqual([L.long.n, (L.long.usd / M).toFixed(1), Math.round(L.long.avgEntry), (L.long.upnl / M).toFixed(2)], [11, "91.6", 64_680, "-7.63"]);
-  assert.deepEqual([L.short.n, (L.short.usd / M).toFixed(0), (L.short.upnl / M).toFixed(1)], [27, "336", "51.3"]);
-  assert.deepEqual([L.none.n, L.none.longN, L.none.shortN, (L.none.usd / M).toFixed(1)], [6, 6, 0, "12.5"]);
-  const nearestShort = L.bands.filter((b) => b.shortN && b.lo >= L.mark)[0];
-  assert.deepEqual([nearestShort.lo, nearestShort.shortN, (nearestShort.shortUsd / M).toFixed(1)], [70_000, 1, "51.9"]);
-  const nearestLong = L.bands.filter((b) => b.longN && b.lo + L.step <= L.mark).at(-1);
-  assert.deepEqual([nearestLong.lo, (nearestLong.longUsd / M).toFixed(1)], [42_000, "14.2"]);
-  // the chart's window (28,000 to 90,000) leaves 21 positions above and 3 below (render time folds them)
-  const above = L.bands.filter((b) => b.lo >= 90_000);
-  const below = L.bands.filter((b) => b.lo < 28_000);
-  assert.equal(above.reduce((s, b) => s + b.longN + b.shortN, 0) + L.farAbove.n, 21);
-  assert.equal(((above.reduce((s, b) => s + b.longUsd + b.shortUsd, 0) + L.farAbove.usd) / M).toFixed(0), "153");
-  assert.equal(below.reduce((s, b) => s + b.longN + b.shortN, 0) + L.farBelow.n, 3);
-  assert.equal(((below.reduce((s, b) => s + b.longUsd + b.shortUsd, 0) + L.farBelow.usd) / M).toFixed(1), "45.0");
-  // every position is somewhere: bands + far + none
-  for (const coin of LIQ_COINS) {
-    const l = data.ladders[coin];
-    const inBands = l.bands.reduce((s, b) => s + b.longN + b.shortN, 0);
-    assert.equal(inBands + l.farAbove.n + l.farBelow.n + l.none.n, l.positions, coin);
-    for (let i = 1; i < l.bands.length; i++) assert.ok(l.bands[i - 1].lo < l.bands[i].lo);
-  }
-  assert.deepEqual(LIQ_COINS.map((c) => data.ladders[c].step), [2000, 50, 2, 2]);
-});
-
-test("ladders: no position, no ladder; a liquidation price of 0 or not a number is refused, null goes to none", () => {
-  const p = (o) => ({ address: "0x" + "1".repeat(40), coin: "SOL", side: "long", size: 1, notionalUsd: 100, entryPx: 100, markPx: 100, unrealizedPnlUsd: 0, leverage: 1, leverageType: "cross", liquidationPx: 50, ...o });
-  assert.equal(ladderFor([p()], "BTC"), null);
-  assert.throws(() => ladderFor([p({ liquidationPx: 0 })], "SOL"), { name: "BadData" });
-  assert.throws(() => ladderFor([p({ liquidationPx: NaN })], "SOL"), { name: "BadData" });
-  assert.equal(ladderFor([p({ liquidationPx: null })], "SOL").none.n, 1);
-  // a long liquidating above the mark stays a long, in its true band
-  const mixed = ladderFor([p({ liquidationPx: 120 }), p({ side: "short", liquidationPx: 121 })], "SOL");
-  assert.equal(mixed.step, 2.5);
-  assert.deepEqual(mixed.bands, [{ lo: 120, longUsd: 100, longN: 1, shortUsd: 100, shortN: 1, largestUsd: 100, largestSide: "long" }]);
-  // parseWhales refuses a read with a liquidation price of "0", below 0 or not a number (BUILD-SPEC 7.1: BadData, the
-  // last good entry is served; the position is never dropped from the totals unseen); null is counted under "none"
+test("positions: a liquidation price of 0, below 0 or not a number refuses the read; null is kept as no price", () => {
+  // parseWhales refuses a read with a liquidation price of "0", below 0 or not a number (BadData, the last good entry
+  // is served; the position is never dropped from the totals unseen); null is a position with no liquidation price
   const pos = (liquidationPx) => ({ assetPositions: [{ position: { coin: "SOL", szi: "1", positionValue: "100", entryPx: "100", unrealizedPnl: "0", leverage: { type: "cross", value: 1 }, liquidationPx } }] });
   for (const bad of ["0", "-5", "abc"]) assert.throws(() => parseWhales([{ address: "0x" + "1".repeat(40), state: pos(bad) }], { queried: 1 }), { name: "BadData" }, bad);
   const ok = parseWhales([{ address: "0x" + "1".repeat(40), state: pos(null) }], { queried: 1 });
   assert.equal(ok.positionsTotal, 1);
-  assert.equal(ok.ladders.SOL.none.n, 1);
+  assert.equal(ok.positions[0].liquidationPx, null);
+  assert.ok(!("ladders" in ok), "no liquidation ladders are computed or cached");
 });
 
-// ---------- hub-hl-paths-v1 and hub-hl-tao-1d-v1
+// ---------- hub-hl-tao-1d-v1
 
 test("candles: Hyperliquid's answers as numbers, oldest first; the TAO series since listing", () => {
   const raw = gz("hl-tao-1d-2026-12-02.json.gz").candles;
@@ -138,10 +98,6 @@ test("candles: Hyperliquid's answers as numbers, oldest first; the TAO series si
   assert.equal(new Date(c[0][0]).toISOString().slice(0, 10), "2024-02-19");
   assert.deepEqual(c.at(-1), [1796169600000, 181.81, 185.15, 179.89, 184.25, 17289.646]);
   assert.ok(JSON.stringify({ candles: c }).length < 60_000);
-  const four = gz("hl-candles-4h-2026-12-02.json.gz").candles.BTC.map(([t, o, h, l, cl, v]) => ({ t, o, h, l, c: cl, v }));
-  const closes = closesOf(parseCandles(four));
-  assert.equal(closes.length, 181);
-  assert.deepEqual(closes.at(-1), [1796241600000, 59708]);
 });
 
 test("candles: anything that is not a real candle throws", () => {

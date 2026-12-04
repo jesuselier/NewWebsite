@@ -1,224 +1,67 @@
-"use client";
-
-import { Fragment, useMemo, useState, type FocusEvent, type ReactNode } from "react";
-import { compact, num, protectionDays } from "@/lib/hub/format";
-import {
-  COLUMNS,
-  DEFAULT_SORT,
-  DEREG_LINE,
-  HISTORY_KEYS,
-  SCREENER_FIRST,
-  SPARK_AFTER,
-  SPARK_LABEL,
-  dirLabel,
-  emissionCell,
-  priceTau,
-  sortRows,
-  type ScreenerRow,
-  type Sort,
-  type SortKey,
-} from "@/lib/hub/screener";
-import { SubnetChange } from "./charts/SubnetText";
-import { isGone, useSourceState } from "./charts/useSourceState";
-import { Val } from "./Num";
-
-function firstDir(key: SortKey) {
-  return COLUMNS.find((c) => c.key === key)!.first;
-}
+import { after } from "next/server";
+import { RECENT_SPANS } from "@/lib/hub/bittensorRecent";
+import { screenerItems } from "@/lib/hub/bittensorScreener";
+import { changesByNetuid, historyFrame, type SnapshotRef } from "@/lib/hub/btHistory";
+import type { ScreenerRow } from "@/lib/hub/screener";
+import { getBittensor, getBtHistory } from "@/lib/hub/sources";
+import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
+import ScreenerTable, { type RecentInfo } from "./ScreenerTable";
 
 /**
- * Panel H body: every subnet in one table, sortable by any column (header buttons with aria-sort; a "Sort by" select
- * on narrower screens, where header buttons are small targets, with a direction button from tablet width up). The
- * flags are chips after the name ("Dereg #3", "Thin", "12.3d" protected); changes are coloured by sign. The SN and name columns stay
- * put while the numbers scroll sideways inside the panel. 30 rows first, all with the button; without JavaScript every
- * row shows, in the default order (market cap, high to low), and the sort controls are hidden.
- * The archive history adds 30D, 7D and a 30-day line (BUILD-SPEC 7.9); the three columns are left out while that
- * history is unavailable or too old (its own freshness band, `bthist`), never shown with old numbers.
+ * Panel H body (server): every subnet in one table, price and change columns (BUILD-SPEC 7.9, hub v3). It takes the
+ * page's rows (the 5-minute snapshot with the history's 7D and 30D) and adds, from the server-side cached loaders,
+ * the 1H, 4H and 1D changes (lib/hub/sources-subnets.ts, every 5 minutes from the archive node), each subnet's logo and
+ * links (its on-chain identity, hourly) and the 30-day daily prices for the row's chart. Visitors never call a node.
+ *
+ * The page awaits its own sources first, so these loaders get at most WAIT_MS here: on a warm cache they answer at
+ * once (a stale entry is served while it refreshes). A cold read that runs longer leaves its columns at n/a for this
+ * render and keeps going after it (after()), so the next regeneration finds it cached.
  */
-export default function Screener({
+const WAIT_MS = 8_000;
+
+async function capped<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  const out = await Promise.race([work, late]);
+  clearTimeout(timer);
+  if (out === null) after(() => work.then(() => undefined));
+  return out;
+}
+
+export default async function Screener({
   rows,
   hist,
 }: {
   rows: ScreenerRow[];
-  /** When the archive history was read (null: none), and the page's render time, for its freshness. */
+  /** When the archive history was read (null: none, or too old at render), and the page's render time. */
   hist: { asOf: number | null; renderedAt: number };
 }) {
-  const histState = useSourceState("bthist", hist.asOf, hist.renderedAt);
-  const withHist = !isGone(histState);
-  const columns = useMemo(() => (withHist ? COLUMNS : COLUMNS.filter((c) => !HISTORY_KEYS.includes(c.key))), [withHist]);
-  const [picked, setSort] = useState<Sort>(DEFAULT_SORT);
-  // a sort on a history column falls back to the default once those columns are gone
-  const sort = columns.some((c) => c.key === picked.key) ? picked : DEFAULT_SORT;
-  const [open, setOpen] = useState(false);
-  const sorted = useMemo(() => sortRows(rows, sort.key, sort.dir), [rows, sort]);
-  const active = columns.find((c) => c.key === sort.key)!;
-  const pick = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: firstDir(key) }));
-  return (
-    <div className={`scr more${open ? " open" : ""}${withHist ? " scr-h" : ""}`}>
-      <div className="scr-tools">
-        <label className="scr-sort">
-          <span>Sort by</span>
-          <select
-            value={sort.key}
-            onChange={(e) => {
-              const key = e.target.value as SortKey;
-              setSort({ key, dir: firstDir(key) });
-            }}
-          >
-            {columns.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="btn-out scr-dir"
-          onClick={() => setSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }))}
-        >
-          <span className="sr-only">Sort direction: </span>
-          {dirLabel(sort.key, sort.dir)}
-        </button>
-      </div>
-      <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
-        <table className={`scr-t${withHist ? " has-hist" : ""}`}>
-          <caption className="sr-only">
-            Bittensor subnets, sorted by {active.label}, {dirLabel(sort.key, sort.dir).toLowerCase()}
-          </caption>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <Fragment key={c.key}>
-                  <th
-                    scope="col"
-                    className={`k-${c.key}`}
-                    aria-sort={sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-                  >
-                    <button type="button" onClick={() => pick(c.key)}>
-                      <span>{c.label}</span>
-                      <span className={`caret${sort.key === c.key ? ` on ${sort.dir}` : ""}`} aria-hidden="true" />
-                    </button>
-                  </th>
-                  {withHist && c.key === SPARK_AFTER ? (
-                    <th scope="col" className="k-spark">
-                      <span className="scr-th">{SPARK_LABEL}</span>
-                    </th>
-                  ) : null}
-                </Fragment>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r, i) => (
-              <Row key={r.netuid} r={r} more={i >= SCREENER_FIRST} columns={columns} withHist={withHist} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.length > SCREENER_FIRST ? (
-        <button type="button" className="btn-out more-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? `Show top ${SCREENER_FIRST}` : `Show all ${rows.length} subnets`}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * A sort button that gets keyboard focus is scrolled clear of the pinned SN and Name columns and of the region's right
- * edge (WCAG 2.4.11, focus not obscured). The pinned edge is measured on screen: offsetLeft of a sticky cell follows
- * the scroll.
- */
-function keepHeaderInView(e: FocusEvent<HTMLDivElement>) {
-  const th = (e.target as HTMLElement).closest("th");
-  if (!th || !th.closest("thead") || th.matches(".k-netuid, .k-name")) return;
-  const wrap = e.currentTarget;
-  const pinned = wrap.querySelector("thead .k-name");
-  if (!pinned) return;
-  const left = pinned.getBoundingClientRect().right - wrap.getBoundingClientRect().left;
-  const min = th.offsetLeft - left;
-  const max = th.offsetLeft + th.offsetWidth - wrap.clientWidth;
-  if (wrap.scrollLeft > min) wrap.scrollLeft = min;
-  else if (wrap.scrollLeft < max) wrap.scrollLeft = max;
-}
-
-function Row({ r, more, columns, withHist }: { r: ScreenerRow; more: boolean; columns: typeof COLUMNS; withHist: boolean }) {
-  const dereg = r.deregRank !== null && r.deregRank <= DEREG_LINE;
-  // One cell per column, emitted in COLUMNS order, so the cells always sit under their headers.
-  const cells: Record<SortKey, ReactNode> = {
-    netuid: (
-      <td className="k-netuid">
-        <Val value={r.netuid}>{String(r.netuid)}</Val>
-      </td>
-    ),
-    name: (
-      <th scope="row" className="k-name" title={r.name}>
-        <span className="scr-nm">
-          <span className="scr-n">{r.name}</span>
-          {dereg ? <span className="chip chip-dn">{`Dereg #${r.deregRank}`}</span> : null}
-          {r.thinPool ? <span className="chip">Thin</span> : null}
-          {r.protectedDaysLeft !== null ? (
-            <span className="chip chip-m">
-              {`${protectionDays(r.protectedDaysLeft)}d`}
-              <span className="sr-only"> of protection left</span>
-            </span>
-          ) : null}
-        </span>
-      </th>
-    ),
-    marketCapTao: (
-      <td className="k-marketCapTao">
-        <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>
-      </td>
-    ),
-    priceTao: (
-      <td className="k-priceTao">
-        <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>
-      </td>
-    ),
-    poolTao: (
-      <td className="k-poolTao">
-        <Val value={r.poolTao}>{num(r.poolTao)}</Val>
-      </td>
-    ),
-    emissionShare: (
-      <td className="k-emissionShare">
-        {r.emissionOn && r.started ? <Val value={r.emissionShare}>{emissionCell(r)}</Val> : <span className="scr-off">{emissionCell(r)}</span>}
-      </td>
-    ),
-    ch30: (
-      <td className="k-ch30">
-        <SubnetChange value={r.ch30} />
-      </td>
-    ),
-    ch7: (
-      <td className="k-ch7">
-        <SubnetChange value={r.ch7} />
-      </td>
-    ),
-  };
-  return (
-    <tr className={more ? "r-more" : undefined}>
-      {columns.map((c) => (
-        <Fragment key={c.key}>
-          {cells[c.key]}
-          {withHist && c.key === SPARK_AFTER ? (
-            <td className="k-spark">
-              {r.spark ? (
-                <svg className="scr-spark" viewBox="0 0 96 26" aria-hidden="true" focusable="false">
-                  <line className="z" x1="0" x2="96" y1={r.spark.z + 0.5} y2={r.spark.z + 0.5} />
-                  {r.spark.d ? <path className="d" d={r.spark.d} /> : null}
-                  {r.spark.u ? <path className="u" d={r.spark.u} /> : null}
-                </svg>
-              ) : (
-                <span className="scr-new">{r.ch30 === "new" ? "new" : "n/a"}</span>
-              )}
-            </td>
-          ) : null}
-        </Fragment>
-      ))}
-    </tr>
-  );
+  const [snap, history, recent, ids] = await Promise.all([
+    getBittensor(),
+    hist.asOf !== null ? getBtHistory() : Promise.resolve(null),
+    capped(getSubnetRecent(), WAIT_MS),
+    capped(getSubnetIdentities(), WAIT_MS),
+  ]);
+  const snapshot: SnapshotRef | null = snap.ok ? { data: snap.data, ts: snap.asOf } : null;
+  const registeredAt = snapshot ? new Map(snapshot.data.subnets.map((r) => [r.netuid, r.registeredAt])) : null;
+  // the 30-day daily prices on one shared frame (the row chart's 1M), only alongside the page's own 7D and 30D
+  const monthData = history && history.ok && snapshot ? history.data : null;
+  const month = monthData && snapshot ? new Map([...changesByNetuid(monthData, snapshot)].map(([n, s]) => [n, s.prices])) : null;
+  const monthT = monthData && snapshot ? historyFrame(monthData, snapshot).t : null;
+  const r = recent && recent.ok ? recent.data : null;
+  const items = screenerItems({ rows, registeredAt, recent: r, ids: ids && ids.ok ? ids.data : null, month });
+  const recentInfo: RecentInfo | null =
+    r && recent && recent.ok
+      ? {
+          asOf: recent.asOf,
+          head: r.head,
+          anchors: RECENT_SPANS.map((s) => {
+            const a = r.anchors.find((x) => x.key === s.key);
+            return { key: s.key, block: a && a.prices ? a.block : null, ts: a && a.prices ? a.ts : null };
+          }),
+        }
+      : null;
+  return <ScreenerTable items={items} monthT={monthT} recent={recentInfo} histAsOf={month ? hist.asOf : null} renderedAt={hist.renderedAt} />;
 }

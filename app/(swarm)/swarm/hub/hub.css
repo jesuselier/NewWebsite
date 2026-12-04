@@ -15,11 +15,11 @@
 @media (max-width: 1023px) { .hub { --pad: 32px; } }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
-.num, .lab, .wp td, .cta-price, .p-meta, .chip, .legend, .tv table {
+.num, .lab, .wp td, .cta-price, .p-meta, .legend, .tv table {
   font-family: var(--swarm-font-body); font-variant-numeric: tabular-nums;
 }
 /* wallet addresses: the one mono text */
-.wp .c1, .tv td a, .tt-a { font-family: var(--swarm-font-mono); }
+.wp .c1, .tv td a { font-family: var(--swarm-font-mono); }
 .num.na, .na { color: var(--swarm-text-muted); }
 .lab { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--swarm-text); }
 .mut { color: var(--swarm-text-muted); }
@@ -188,6 +188,21 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
   .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 76px; }
 }
 @media (forced-colors: active) { details[open] > .p-tool { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; } }
+/* phones and touch screens: the info and table icons are 44 px targets */
+@media (max-width: 640px), (pointer: coarse) {
+  .p-tool { top: 8px; width: 44px; height: 44px; border-radius: 12px; }
+  .p-tool::after { inset: 0; }
+  .panel:has(.p-body details.tv) details.how > .p-tool { right: 60px; }
+  .p-title { min-height: 44px; }
+  .panel:has(.p-body .p-tool) .p-title { margin-right: 52px; }
+  .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 102px; }
+}
+@media (min-width: 641px) and (pointer: coarse) {
+  .p-tool { right: 14px; }
+  .panel:has(.p-body details.tv) details.how > .p-tool { right: 64px; }
+  .panel:has(.p-body .p-tool) > .p-head { padding-right: 66px; }
+  .panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 116px; }
+}
 
 /* ---------- charts (BUILD-SPEC section 5): one class vocabulary for every chart panel ----------
    Panel: PanelShell .panel.c-chart.full|.half > .p-body (a container) > .c-body (the figure, labelled by the panel's
@@ -204,6 +219,10 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 /* the one unit or key a chart needs, right over the plot */
 .c-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; }
 .c-unit { font: 500 12px/1.3 var(--swarm-font-body); color: var(--viz-tick); }
+/* whose data a whale panel shows (source and accounts), in the unit's place */
+.c-src { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.pos-src { padding: 0 20px 12px; }
+@media (max-width: 640px) { .pos-src { padding: 0 16px 10px; } }
 .ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .c-slot { margin-top: 14px; }
 /* the first thing in the body (the tiles, else the controls or the plot) starts at the body's inset */
@@ -218,6 +237,12 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .seg button[aria-checked="true"] { background: var(--swarm-text); color: var(--swarm-ground); }
 .seg button:disabled { color: var(--swarm-text-muted); opacity: .5; cursor: not-allowed; }
 .seg button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+/* phones and touch screens: the range buttons are 44 px targets as drawn, not only by their hit area */
+@media (max-width: 640px), (pointer: coarse) {
+  .seg { border-radius: 15px; }
+  .seg button { height: 44px; min-width: 52px; border-radius: 12px; font-size: 14px; }
+  .seg button::after { inset: 0; }
+}
 
 /* legend: keys mirror the marks (rect for bars, line for lines, dot or ring for dots), text in tick colour */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--viz-tick); }
@@ -298,6 +323,8 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .m-tick { fill: var(--viz-tick); }
 .m-price { fill: var(--viz-price); }
 .w-long { fill: var(--viz-long-wash); } .w-short { fill: var(--viz-short-wash); }
+/* a stretch with no reading (the subnet price chart): a muted band, its "No data" label in tick text */
+.viz-gap { fill: var(--swarm-surface-raised); }
 /* an end dot: r4 with a 2px surface ring */
 .ring2 { stroke: var(--viz-surface); stroke-width: 2; }
 .tag rect { fill: var(--viz-surface); stroke: var(--viz-grid); stroke-width: 1; }
@@ -329,7 +356,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-more > details { min-width: 0; max-width: 100%; }
 .c-more > details[open] { margin-top: 16px; }
 /* the table view takes the chart's place while open (the unit over the plot goes with it) */
-.c-body:has(details.tv[open]) :is(.liq-row, .sm, .tt-fig, .tao-wrap, .c-bar),
+.c-body:has(details.tv[open]) :is(.sm, .tt-fig, .tao-wrap, .c-bar),
 .c-body:has(details.tv[open]) > .c-plot { display: none; }
 .c-body:has(details.tv[open]) .tv-wrap { max-height: 560px; }
 /* "How to read this": one line per definition, method or scope note, two columns (one in narrow panels) */
@@ -351,6 +378,12 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .tv .n { text-align: right; }
 .tv tbody tr:last-child > * { border-bottom: 0; }
 .tv a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
+/* phones and touch screens: a link in a table view or a "how" line stays where it is drawn, with a 44 px hit area */
+@media (max-width: 640px), (pointer: coarse) {
+  .tv td a, .how dd a { position: relative; }
+  .tv td a::after { content: ""; position: absolute; inset: -7px -4px; }
+  .how dd a::after { content: ""; position: absolute; inset: -13px -4px; }
+}
 
 /* a signed change: sign and colour (teal up, coral down), no triangle */
 .chg { display: inline-flex; align-items: center; white-space: nowrap; }
@@ -397,16 +430,8 @@ html:not([data-js]) .more-btn { display: none; }
 }
 
 /* ---------- 02 Bittensor hub ---------- */
-/* chips: compact flags after a subnet's name (text colour; the deregistration line coral, protection muted) */
-.chip {
-  display: inline-flex; flex: none; align-items: center; height: 20px; padding: 0 6px; border-radius: 8px; background: var(--swarm-ground);
-  font: 600 11px/1 var(--swarm-font-body); white-space: nowrap; color: var(--swarm-text);
-}
-.chip-m { color: var(--swarm-text-muted); }
-.chip-dn { color: var(--viz-div-neg-3); background: var(--viz-short-wash); }
-
-/* Panel H: the screener. One real table that scrolls sideways inside its panel below about 1100px, with the SN and
-   name columns pinned; header cells are sort buttons (aria-sort on the th); phones also get a Sort by select. */
+/* Panel H: the screener (its table: charts-bittensor.css). Sort controls above the table below 1,024 px; the table
+   scrolls sideways inside its panel when it does not fit. */
 .scr-empty { min-height: 640px; }
 .scr-tools { display: none; }
 .scr-sort { display: flex; align-items: center; gap: 10px; font: 400 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
@@ -423,43 +448,10 @@ html:not([data-js]) .more-btn { display: none; }
 .scr-more { padding: 0 20px; }
 .scr-more > details[open] { padding: 14px 0; }
 .scr-wrap:focus-visible { outline-offset: -2px; }
-.scr-t { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
-.scr-t th, .scr-t td { height: 44px; padding: 6px 10px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
-.scr-t thead th { height: 44px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
-.scr-t thead th button {
-  display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; min-height: 44px; padding: 4px 10px;
-  border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: right; color: inherit; cursor: pointer;
-}
-.scr-t thead th button:hover, .scr-t thead th[aria-sort] button { color: var(--swarm-text); }
-.scr-t thead th button:focus-visible { outline-offset: -3px; }
 .caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .caret.on { opacity: 1; }
 .caret.asc { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.scr-t .k-netuid, .scr-t .k-name { text-align: left; }
-.scr-t thead .k-netuid button, .scr-t thead .k-name button { justify-content: flex-start; text-align: left; }
-.scr-t .k-netuid { width: 56px; padding-left: 20px; }
-/* the header's inset is its button's (the cell itself has none), so SN lines up with the numbers under it */
-.scr-t thead th.k-netuid { padding-left: 0; }
-.scr-t thead .k-netuid button { padding-left: 20px; padding-right: 4px; }
-.scr-t .k-name { width: 236px; }
-.scr-t .k-priceTao, .scr-t .k-emissionShare { width: 92px; }
-.scr-t .k-marketCapTao { width: 92px; }
-.scr-t .k-poolTao { width: 92px; }
-/* Emission is the last column: the table's 20px right inset */
-.scr-t td.k-emissionShare { padding-right: 20px; }
-.scr-t thead .k-emissionShare button { padding-right: 20px; }
 .scr-off { color: var(--swarm-text-muted); }
-/* the name, then its flags as chips (the name gives way first) */
-.scr-t tbody th.k-name { font: 600 14px/1.3 var(--swarm-font-body); text-overflow: clip; }
-.scr-nm { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.scr-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* the SN and name columns stay put while the rest scrolls */
-.scr-t .k-netuid, .scr-t .k-name { position: sticky; z-index: 1; background: var(--swarm-surface); }
-.scr-t .k-netuid { left: 0; }
-.scr-t .k-name { left: 56px; border-right: 1px solid var(--swarm-line); }
-.scr-t thead .k-netuid, .scr-t thead .k-name { z-index: 2; background: var(--swarm-surface-raised); }
-.scr-t td.k-netuid { color: var(--swarm-text-muted); }
-.scr-t .chg { justify-content: flex-end; }
 @media (max-width: 1023px) {
   html[data-js] .scr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 20px 16px; border-bottom: 1px solid var(--swarm-line); }
 }
@@ -469,11 +461,6 @@ html:not([data-js]) .more-btn { display: none; }
   .scr-dir { display: none; }
   .scr-sort select { max-width: 170px; }
   .scr-more { padding: 0 16px; }
-  .scr-t { min-width: 720px; }
-  .scr-t .k-netuid { width: 46px; padding-left: 12px; }
-  .scr-t thead .k-netuid button { padding-left: 12px; }
-  .scr-t .k-name { left: 46px; width: 170px; }
-  .scr-t tbody th.k-name { font-size: 13px; }
 }
 
 /* ---------- the bottom CTA ---------- */

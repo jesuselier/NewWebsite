@@ -2,11 +2,10 @@
 // lib/hub/sources.ts) and no run-time imports, so the tests load it with Node's type stripping. Every function throws
 // on data it cannot trust; the loader then keeps the last good value or shows "Unavailable", never a guess.
 // Field meanings are from the data spec (DATA.md sections 2 and 4) and Hyperliquid's API docs.
-// Run-time imports: only the hub's other pure modules, by .ts path (ladders and holdings are computed inside the
-// cached whale read, so the cache stores small summaries, never raw positions).
-import { LIQ_COINS, ladderFor } from "./liquidation.ts";
+// Run-time imports: only the hub's other pure modules, by .ts path (holdings are computed inside the cached whale
+// read, so the cache stores small summaries, never raw positions).
 import { MIN_MONTH_VOLUME, TOP_TRADERS_KEPT, holdingsFor } from "./topTraders.ts";
-import type { CoinMark, CoinSplit, Ladder, LiqCoin, MarksData, TopTrader, WhaleCandidate, WhalePosition, WhalesData } from "./types";
+import type { CoinMark, CoinSplit, MarksData, TopTrader, WhaleCandidate, WhalePosition, WhalesData } from "./types";
 
 export const INFO_URL = "https://api.hyperliquid.xyz/info";
 export const LEADERBOARD_URL = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
@@ -122,13 +121,13 @@ export function pickWhaleCandidates(
 
 /**
  * `clearinghouseState` answers -> what the whale section shows. `whales` is the whale universe (the 150 accounts):
- * the positions table, long vs short and the liquidation ladders use only them. `traders` are the top-trader
- * addresses (some outside the 150): their holdings are summed for the "Holds now" column. Side comes from the sign of
- * szi; the mark is one per coin: the coin's whale notional divided by its whale size (the liquidation ladder's mark,
- * BUILD-SPEC 7.1), so every row of a coin and the chart show the same price (each position's own positionValue / size
- * differs in the last digits between accounts read moments apart). A malformed position is skipped; a liquidation
- * price of 0, below 0 or not a number throws BadData (BUILD-SPEC 7.1: the last good entry is served, a position is
- * never dropped from the totals unseen); no answer at all from the whales throws.
+ * the positions table and long vs short use only them. `traders` are the top-trader addresses (some outside the 150):
+ * their holdings are summed for the "Holds now" column. Side comes from the sign of szi; the mark is one per coin: the
+ * coin's whale notional divided by its whale size, so every row of a coin shows the same price (each position's own
+ * positionValue / size differs in the last digits between accounts read moments apart). A malformed position is
+ * skipped; a liquidation price of 0, below 0 or not a number throws BadData (the positions table's Liq. price column:
+ * the last good entry is served, a position is never dropped from the totals unseen); no answer at all from the whales
+ * throws.
  */
 export function parseWhales(
   answers: { address: string; state: unknown }[],
@@ -157,8 +156,8 @@ export function parseWhales(
       const liq = p.liquidationPx == null ? null : n(p.liquidationPx);
       if (!szi || ![szi, notionalUsd, entryPx, unrealizedPnlUsd, levValue].every(Number.isFinite) || !levType) continue;
       if (notionalUsd <= 0) continue;
-      // A liquidation price of 0, below 0 or not a number cannot be placed on the ladder, and dropping the position
-      // would change every total without a sign: the read is refused instead.
+      // A liquidation price of 0, below 0 or not a number cannot be shown, and dropping the position would change
+      // every total without a sign: the read is refused instead.
       if (liq !== null && !(Number.isFinite(liq) && liq > 0)) throw new BadData(`${p.coin} position of ${address} has liquidation price ${String(p.liquidationPx)}`);
       const size = Math.abs(szi);
       all.push({
@@ -178,7 +177,7 @@ export function parseWhales(
   }
   if (answered === 0) throw new BadData("no clearinghouseState answers");
   const positions = all.filter((p) => isWhale(p.address));
-  // one mark per coin (sum of notional / sum of size over the whales' positions), as the ladders compute it
+  // one mark per coin (sum of notional / sum of size over the whales' positions)
   const coinMark = new Map<string, { usd: number; size: number }>();
   for (const p of positions) {
     const m = coinMark.get(p.coin) ?? { usd: 0, size: 0 };
@@ -208,12 +207,9 @@ export function parseWhales(
   const byCoin: CoinSplit[] = [...sums]
     .map(([coin, s]) => ({ coin, longUsd: s.longUsd, shortUsd: s.shortUsd, longN: s.longN, shortN: s.shortN, accounts: s.accounts.size }))
     .sort((a, b) => b.longUsd + b.shortUsd - (a.longUsd + a.shortUsd) || (a.coin < b.coin ? -1 : 1));
-  const ladders = {} as Record<LiqCoin, Ladder | null>;
-  for (const coin of LIQ_COINS) ladders[coin] = ladderFor(positions, coin);
   return {
     positions: positions.slice(0, keep),
     byCoin,
-    ladders,
     holdings: holdingsFor(all, opts.traders ?? [], answeredAll),
     accountsQueried: opts.queried,
     accountsAnswered: answered,

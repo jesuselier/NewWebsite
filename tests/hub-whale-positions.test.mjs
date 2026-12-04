@@ -3,7 +3,7 @@
 // every panel, no market number written into a component, each figure titled by its panel.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { POSITIONS_FIRST, POSITIONS_ROWS, positionsHow, positionsTiles } from "../lib/hub/charts/positions.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
@@ -67,31 +67,29 @@ test("How to read this: data lines, how many positions are tracked and shown, wh
 
 test("whale panels are dashboard style: tiles from the pure builders, nothing under the chart, figures titled by their panel", () => {
   const whales = read(`${C}Whales.tsx`);
-  const liq = read(`${C}charts/LiqLevels.tsx`);
   // every panel's tiles come from its builder, through WhaleTiles (StatTiles)
   assert.match(whales, /tiles=\{ls && ls\.rows\.length \? <WhaleTiles tiles=\{longShortTiles\(ls\)\} \/> : undefined\}/);
-  assert.match(whales, /tiles=\{d && traders\.length \? <WhaleTiles tiles=\{topTradersTiles\(d\.topTraders\.rows, d\.holdings\)\} \/> : undefined\}/);
+  assert.match(whales, /tiles=\{rows\.length \? <WhaleTiles tiles=\{topTradersTiles\(views\)\} \/> : undefined\}/);
   assert.match(whales, /<WhaleTiles tiles=\{positionsTiles\(rows\)\} \/>/);
-  // the liquidation chart (its tiles follow the coin switch): the tiles' row with the switch at its end, then the
-  // figures, then the closed disclosures, in that order; no paragraph but the empty state
-  const order = ['className="c-top"', "<WhaleTiles tiles={liqTiles(input)} />", 'className="ctrls"', "liq-row", "<ChartMore"].map((s) => liq.indexOf(s));
-  assert.ok(order.every((i) => i > 0) && order.every((i, k) => k === 0 || i > order[k - 1]), `order ${order}`);
-  assert.deepEqual([...liq.matchAll(/<p\b[^>]*>([^<]*)/g)].map((m) => m[1]), ["No open whale positions"]);
-  assert.ok(!/liqOffChart|liq-off/.test(liq + read("app/(swarm)/swarm/hub/charts-whales.css")), "the off-chart line lives in How to read this");
-  // each figure's svg title is its panel's title (the price figure names its coin)
-  assert.match(liq, /question="Liquidation levels"/);
+  // the liquidation levels panel is gone (hub v3: the sentiment section replaced it)
+  assert.ok(!/LiqLevels|liqCoins|title="Liquidation levels"/.test(whales), "no liquidation levels panel");
+  assert.ok(!existsSync(new URL(`../${C}charts/LiqLevels.tsx`, import.meta.url)), "the liquidation chart is gone");
+  // each figure's svg title is its panel's title; the top traders list is a list of buttons, its detail charts are
+  // titled by the account (TraderDetail.tsx)
   assert.match(whales, /<LongShortChart rows=\{ls\.rows\} question="Long vs short"/);
-  assert.match(whales, /<TopTraders rows=\{shown\} links=\{[^}]*\} question="Top traders"/);
+  assert.match(whales, /<TopTraders rows=\{rows\} answer=\{topTradersAnswer\(views\)\} \/>/);
   // the positions table: real headers, no per-cell labels (a phone hides columns instead), its info as data lines
-  assert.match(whales, /const COLS = \["#", "Account", "Coin", "Side", "Notional", "Entry", "uPnL", "Leverage", "Liq\. price"\];/);
+  assert.match(whales, /const COLS = \["#", "Account", "Coin", "Side", "Notional", "Entry \$", "uPnL", "Leverage", "Liq\. price \$"\];/);
   assert.match(whales, /<HowTo items=\{positionsHow\(d\.positionsTotal, rows\.length\)\} \/>/);
   assert.ok(!/className="k"|className=\{?"r-ph/.test(whales), "no card labels in the cells");
   // empty states are a few words (no sentences)
-  for (const [, t] of [...(whales + liq).matchAll(/-empty">\s*(?:\{d \? )?<p>([^<]*)<\/p>/g)]) assert.ok(t.split(" ").length <= 4, t);
+  const empties = [...whales.matchAll(/-empty">\s*(?:\{d \? )?<p>([^<]*)<\/p>/g)].map((m) => m[1]);
+  assert.ok(empties.includes("No open whale positions"), "the long vs short empty state");
+  for (const t of empties) assert.ok(t.split(" ").length <= 4, t);
 });
 
 test("no market number is written into a whale component: every figure on the panels comes from the data", () => {
-  const files = ["Whales.tsx", "charts/LiqLevels.tsx", "charts/LongShortChart.tsx", "charts/TopTraders.tsx", "charts/WhaleWords.tsx"];
+  const files = ["Whales.tsx", "charts/LongShortChart.tsx", "charts/TopTraders.tsx", "charts/TraderDetail.tsx", "charts/WhaleWords.tsx"];
   for (const f of files) {
     const src = read(`${C}${f}`)
       .replace(/\/\*[\s\S]*?\*\//g, "")

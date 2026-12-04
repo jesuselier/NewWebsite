@@ -16,7 +16,7 @@ import {
   symmetricMax,
   topCoins,
 } from "../lib/hub/charts/longShort.ts";
-import { wordsText } from "../lib/hub/charts/liqLevels.ts";
+import { wordsText } from "../lib/hub/charts/tiles.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
 import { overlaps } from "../lib/hub/viz/marks.ts";
 import { pickHit } from "../lib/hub/viz/model.ts";
@@ -84,21 +84,22 @@ test("net: signed in the figure and the table (coloured by sign, the sign says i
 });
 
 test("stat tiles, svg summary and How to read this (BUILD-SPEC 7.2 expected values)", () => {
-  // over the plot: the long and short shares of the 10 coins' notional (two decimals adding up to 100), each with its
-  // side's dot, then the 10 coins' total notional with the skew (long share minus short share) as a chip
+  // over the plot: the long and short shares of the 10 coins' notional (whole percents adding up to 100), each with
+  // its side's dot, then the 10 coins' total notional with the net side (long share minus short share) as a chip
   const tiles = longShortTiles(INPUT);
   assert.deepEqual(tiles, [
-    { label: "Longs", key: "long", value: "31.64%" },
-    { label: "Shorts", key: "short", value: "68.36%" },
-    { label: "Total notional", value: "$1.30B", delta: { text: "-36.72% skew", dir: "short" } },
+    { label: "Longs", key: "long", value: "32%" },
+    { label: "Shorts", key: "short", value: "68%" },
+    { label: "Total notional", value: "$1.30B", delta: { text: "Net short 36%", dir: "short" } },
   ]);
   // the shares and the total are the 10 rows' own sums, computed here independently
   const L = INPUT.rows.reduce((s, r) => s + r.longUsd, 0);
   const S = INPUT.rows.reduce((s, r) => s + r.shortUsd, 0);
-  assert.equal(tiles[0].value, `${((L / (L + S)) * 100).toFixed(2)}%`);
+  assert.equal(tiles[0].value, `${Math.round((L / (L + S)) * 100)}%`);
+  assert.equal(((L / (L + S)) * 100).toFixed(2), "31.64");
   assert.equal(Number(tiles[0].value.slice(0, -1)) + Number(tiles[1].value.slice(0, -1)), 100);
   assert.equal(((L + S) / 1e9).toFixed(2), "1.30");
-  assert.equal(`${(((L - S) / (L + S)) * 100).toFixed(2)}% skew`, tiles[2].delta.text);
+  assert.equal(`Net short ${Number(tiles[1].value.slice(0, -1)) - Number(tiles[0].value.slice(0, -1))}%`, tiles[2].delta.text);
   // 10 of the 10 coins are net short; the biggest gap is BTC's (How to read this and the summary)
   assert.equal(INPUT.rows.filter((r) => r.shortUsd > r.longUsd).length, 10);
   const btc = INPUT.rows[0];
@@ -127,16 +128,16 @@ test("stat tiles, svg summary and How to read this (BUILD-SPEC 7.2 expected valu
   const mixed = { rows: [split("A", 5 * M, M), split("B", M, 5 * M), split("C", 3 * M, M)] };
   assert.deepEqual(longShortTiles(mixed), [
     // $9M long of $16M
-    { label: "Longs", key: "long", value: "56.25%" },
-    { label: "Shorts", key: "short", value: "43.75%" },
-    { label: "Total notional", value: "$16.0M", delta: { text: "+12.50% skew", dir: "long" } },
+    { label: "Longs", key: "long", value: "56%" },
+    { label: "Shorts", key: "short", value: "44%" },
+    { label: "Total notional", value: "$16.0M", delta: { text: "Net long 12%", dir: "long" } },
   ]);
   assert.equal(longShortAnswer(mixed), "Net long in 2 of their 3 largest coins; the biggest gap is A, $5.00M long vs $1.00M short.");
   const tie = { rows: [split("A", 5 * M, M), split("B", M, 6 * M)] };
-  assert.deepEqual(longShortTiles(tie).map((t) => t.value), ["46.15%", "53.85%", "$13.0M"]);
+  assert.deepEqual(longShortTiles(tie).map((t) => t.value), ["46%", "54%", "$13.0M"]);
   assert.equal(longShortAnswer(tie), "Net long in 1 and net short in 1 of their 2 largest coins; the biggest gap is B, $1.00M long vs $6.00M short.");
-  // even: 50.00 | 50.00 and a flat (muted) skew chip; no rows: no tiles (the panel's empty state)
-  assert.deepEqual(longShortTiles({ rows: [split("E", 2 * M, 2 * M)] }).map((t) => [t.value, t.delta?.dir]), [["50.00%", undefined], ["50.00%", undefined], ["$4.00M", "flat"]]);
+  // even: 50 | 50 and a flat (muted) "Even" chip; no rows: no tiles (the panel's empty state)
+  assert.deepEqual(longShortTiles({ rows: [split("E", 2 * M, 2 * M)] }).map((t) => [t.value, t.delta?.text]), [["50%", undefined], ["50%", undefined], ["$4.00M", "Even"]]);
   assert.deepEqual(longShortTiles({ rows: [] }), []);
   assert.equal(longShortAnswer({ rows: [] }), "None of the tracked accounts holds a position right now.");
   for (const t of [...tiles, ...longShortTiles(mixed)]) assert.ok(t.label.split(" ").length <= 4 && !/:/.test(t.label), t.label);

@@ -29,13 +29,47 @@ test("no data source the hub may not show, no public env vars, no request-time A
   for (const f of files) {
     const text = read(f);
     assert.ok(
-      !/taostats|coingecko|defillama|coinglass|binance|bybit|tao\.app|taomarketcap|alternative\.me|alternative-me|fear.?and.?greed/i.test(text),
+      !/taostats|coingecko|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text),
       `${f} names an excluded source`,
     );
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     if (/swarm\/hub|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
+  }
+});
+
+// The hosts a hub source may name. Data hosts: what the server reads (lib/hub only, never a page or a client file).
+// Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
+const DATA_HOSTS = new Set([
+  "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
+  "stats-data.hyperliquid.xyz", // the leaderboard
+  "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
+  "lite.chain.opentensor.ai",
+  "archive.chain.opentensor.ai",
+  "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
+]);
+const LINK_HOSTS = new Set([
+  "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
+  "app.hyperliquid.xyz", "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
+  "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
+]);
+
+test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
+  const seen = new Set();
+  for (const f of files) {
+    for (const [, host] of read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
+      const h = host.toLowerCase();
+      seen.add(h);
+      assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
+      if (DATA_HOSTS.has(h)) assert.ok(/^lib\/hub\/[^/]+\.ts$/.test(f.replace(/\\/g, "/")), `${f} names the data host ${h} outside lib/hub`);
+    }
+  }
+  for (const h of DATA_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer read: drop it from DATA_HOSTS`);
+  // alternative.me's readings come only through the server-only sentiment loader
+  assert.ok(read("lib/hub/sources-sentiment.ts").startsWith('import "server-only";'));
+  for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x))) {
+    if (/api\.alternative\.me/.test(read(f))) assert.equal(f.replace(/\\/g, "/"), "lib/hub/fng.ts", `${f} names the alternative.me API`);
   }
 });
 
@@ -72,12 +106,14 @@ test("the fetching module is server-only and is never imported by a client compo
 // type-only import.
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
-  "liquidation", "topTraders", "candles", "btHistory", "viz/scale", "viz/marks", "viz/model",
+  "topTraders", "positions", "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
+  "bittensorReader", "viz/scale", "viz/marks", "viz/model",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
 test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
-  assert.ok(PURE.includes("charts/liqLevels") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  assert.ok(PURE.includes("charts/sentiment") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  assert.ok(!existsSync(new URL("lib/hub/liquidation.ts", root)) && !PURE.includes("charts/liqLevels"), "the liquidation ladders are gone");
   for (const f of PURE) {
     const text = read(`lib/hub/${f}.ts`);
     for (const [line] of text.matchAll(/^import\b.*$/gm)) {
@@ -88,7 +124,6 @@ test("pure hub modules import nothing at run time but other pure hub modules, by
       assert.ok(PURE.includes(target), `lib/hub/${f}.ts imports ${target}, which is not a pure hub module`);
     }
   }
-  assert.ok(!existsSync(new URL("lib/hub/fng.ts", root)), "the fear and greed module is gone");
 });
 
 const CHART_FILES = files.filter((f) => /lib\/hub\/(charts|viz)\/|swarm\/hub\/_components\/charts\/|swarm\/hub\/(viz-tokens|charts-[a-z]+)\.css$/.test(f));

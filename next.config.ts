@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
       { source: "/swarm-site/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // The hub's internal path never renders on martinezaccess.com either.
       { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
+      { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the hub lives at /, the pitch at /join and the legal pages at /terms, /privacy and /refunds.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/index.html", has: SWARM_HOST, destination: "/", permanent: true },

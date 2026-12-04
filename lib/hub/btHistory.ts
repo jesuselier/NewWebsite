@@ -82,8 +82,8 @@ export function buildHistory(raw: RawAlphaHistory): { data: BtHistory; asOf: num
 }
 
 // ------------------------------------------------------------------------------------------------------------------
-// Render time (Bittensor section): the shared time frame, the registration filter, the top 10, 7D / 30D and the
-// screener's sparklines. Pure, no DOM; runs on the server (BittensorSection), its output goes to the client as props.
+// Render time (Bittensor section): the shared time frame, the registration filter, the top 10, and 7D / 30D (the
+// screener's 1W and 1M). Pure, no DOM; runs on the server (BittensorSection), its output goes to the client as props.
 
 /**
  * A change against an anchor: a fraction, "new" when the subnet registered after the anchor block (the netuid then
@@ -107,7 +107,7 @@ export type HistoryFrame = {
   anchor7: HistoryAnchor | null;
 };
 
-/** One subnet's 30-day series for the small multiples and the screener's sparkline. */
+/** One subnet's 30-day series for the small multiples and the screener's 1M chart. */
 export type SubnetSeries = {
   netuid: number;
   name: string;
@@ -207,78 +207,10 @@ export function changesByNetuid(history: BtHistory, snapshot: SnapshotRef): Map<
   return new Map(snapshot.data.subnets.map((r) => [r.netuid, seriesOf(history, snapshot, frame.live, r)]));
 }
 
-/** A sparkline as two integer path strings: the parts above its first point (up) and below it (down); z is the
- * first point's level (the baseline drawn under it). */
-export type Spark = { u: string; d: string; z: number };
-export const SPARK_W = 96;
-export const SPARK_H = 26;
-
-/**
- * The screener's 30-day line (BUILD-SPEC 7.9): 96 x 26 px, its own y scale holding 0 (the first reading), split at the
- * first reading's level into an up path and a down path (no clip paths, no ids), integer coordinates, so a row costs
- * about 200 bytes of props. null with fewer than two readings ("new" in the cells instead).
- */
-export function sparkPaths(prices: (number | null)[], w = SPARK_W, h = SPARK_H): Spark | null {
-  const n = prices.length;
-  const firstIdx = prices.findIndex((p) => p !== null && p > 0);
-  const readings = prices.filter((p) => p !== null && p > 0).length;
-  if (firstIdx < 0 || readings < 2 || n < 2) return null;
-  const base = prices[firstIdx] as number;
-  const v = prices.map((p) => (p !== null && p > 0 ? p / base - 1 : null));
-  const vals = v.filter((x): x is number => x !== null);
-  const lo = Math.min(0, ...vals);
-  const hi = Math.max(0, ...vals);
-  const span = hi - lo || 1;
-  const X = (i: number) => 1 + (i / (n - 1)) * (w - 6);
-  const Y = (x: number) => 2 + (1 - (x - lo) / span) * (h - 4);
-  const z = Y(0);
-  const pts: ([number, number] | null)[] = v.map((x, i) => (x === null ? null : [X(i), Y(x)]));
-  const out = { u: [] as [number, number][][], d: [] as [number, number][][] };
-  const add = (side: "u" | "d", a: [number, number], b: [number, number]) => {
-    const runs = out[side];
-    const last = runs.length ? runs[runs.length - 1] : null;
-    const tail = last ? last[last.length - 1] : null;
-    if (last && tail && tail[0] === a[0] && tail[1] === a[1]) last.push(b);
-    else runs.push([a, b]);
-  };
-  const sideOf = (y: number): "u" | "d" | null => (y < z - 1e-9 ? "u" : y > z + 1e-9 ? "d" : null);
-  for (let i = 0; i < n - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (!a || !b) continue;
-    const sa = sideOf(a[1]);
-    const sb = sideOf(b[1]);
-    if (sa && sb && sa !== sb) {
-      const k = (z - a[1]) / (b[1] - a[1]);
-      const c: [number, number] = [a[0] + k * (b[0] - a[0]), z];
-      add(sa, a, c);
-      add(sb, c, b);
-    } else add(sa ?? sb ?? "u", a, b);
-  }
-  const path = (runs: [number, number][][]) =>
-    runs
-      .map((run) => {
-        let d = "";
-        let px = 0;
-        let py = 0;
-        run.forEach(([x, y], j) => {
-          const ix = Math.round(x);
-          const iy = Math.round(y);
-          if (j === 0) d += `M${ix},${iy}`;
-          else if (ix !== px || iy !== py) d += `l${ix - px},${iy - py}`;
-          px = ix;
-          py = iy;
-        });
-        return d;
-      })
-      .join("");
-  return { u: path(out.u), d: path(out.d), z: Math.round(z) };
-}
-
 /**
  * A screener row as the browser gets it: the chain's values exactly as read (every number is rounded once, where it is
- * printed: rounding here first made about 1 in 20 changes read 0.1 point off), plus 30D, 7D and the sparkline when the
- * archive history has the subnet.
+ * printed: rounding here first made about 1 in 20 changes read 0.1 point off), plus 30D and 7D when the archive
+ * history has the subnet.
  */
 export function screenerRow(r: SubnetRow, h: SubnetSeries | undefined): ScreenerRow {
   return {
@@ -294,6 +226,6 @@ export function screenerRow(r: SubnetRow, h: SubnetSeries | undefined): Screener
     emissionOn: r.emissionOn,
     deregRank: r.deregRank,
     thinPool: r.thinPool,
-    ...(h ? { ch7: h.ch7, ch30: h.ch30, spark: sparkPaths(h.prices) } : {}),
+    ...(h ? { ch7: h.ch7, ch30: h.ch30 } : {}),
   };
 }

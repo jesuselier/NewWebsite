@@ -2,7 +2,7 @@
 // hit picking. Pure: no DOM.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DAY, axisNum, axisPct, axisUsd, bandStep, linTicks, linear, niceStep, stepDecimals, tickCountFor, timeTicks } from "../lib/hub/viz/scale.ts";
+import { DAY, axisNum, axisPct, axisUsd, linTicks, linear, niceStep, stepDecimals, tickCountFor, timeTicks } from "../lib/hub/viz/scale.ts";
 import { areaPath, barPath, colPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
 import { emptyModel, pickHit, stepHit, tipText } from "../lib/hub/viz/model.ts";
 
@@ -15,13 +15,6 @@ test("niceStep rounds up to 1, 2, 2.5, 5 or 10 x 10^k", () => {
   assert.equal(niceStep(6), 10);
   assert.equal(niceStep(0.00013), 0.0002);
   assert.equal(niceStep(0), 1);
-});
-
-test("bandStep: 2.5% of the mark rounded up (BTC 2,000, ETH 50, SOL 2, HYPE 2)", () => {
-  assert.equal(bandStep(59_708.92), 2000);
-  assert.equal(bandStep(1675.97), 50);
-  assert.equal(bandStep(72.6), 2);
-  assert.equal(bandStep(67.28), 2);
 });
 
 test("linTicks: a round domain that holds the data, at most maxCount ticks, symmetric steps", () => {

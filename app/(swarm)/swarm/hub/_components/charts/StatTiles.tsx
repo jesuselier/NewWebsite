@@ -10,7 +10,7 @@ export type StatDelta = { text: string; dir: "up" | "down" | "flat" | "long" | "
 export type StatTone = "long" | "short" | "up" | "down";
 
 export type StatTile = {
-  /** A small muted label, at most 4 words, no colon: "BTC price", "Nearest shorts", "Top 15 share". */
+  /** A small muted label, at most 4 words, no colon: "BTC price", "Nearest shorts", "Top 5 share". */
   label: string;
   /**
    * The one big value, real text computed from the panel's data (never hardcoded). null or undefined: the hub's

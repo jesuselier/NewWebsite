@@ -8,6 +8,9 @@ import { areaPath, linePath, r1 } from "../viz/marks.ts";
 import type { HistoryChange, SubnetSeries } from "../btHistory";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 
+/** Two frame points further apart than this (1.6 days) are a gap in a line. */
+const GAP_MS = 1.6 * 86_400_000;
+
 /** One panel's data: alpha prices in TAO on the shared frame (null: no reading), its label, 7D and 30D. */
 export type MultipleSeries = SubnetSeries;
 
@@ -113,7 +116,13 @@ export function layoutMultiple(input: MultipleInput, width: number): ChartModel 
     if (first) nodes.push({ t: "text", x: m.l - 5, y: r1(gy + 4), s: pctTick(g), c: "t-tick sm-t", a: "end" });
   }
   if (first) nodes.push({ t: "text", x: m.l - 5, y: r1(z + 4), s: "0%", c: "t-tick sm-t", a: "end" });
-  const pts: ([number, number] | null)[] = pc.map((v, i) => (v === null ? null : [X(t[i]), Y(v)]));
+  // a day the archive read could not answer is missing from the frame: two points more than 1.6 days apart are a gap
+  // in the line (never bridged)
+  const pts: ([number, number] | null)[] = [];
+  pc.forEach((v, i) => {
+    if (i > 0 && t[i] - t[i - 1] > GAP_MS) pts.push(null);
+    pts.push(v === null ? null : [X(t[i]), Y(v)]);
+  });
   const area = areaPath(pts, z);
   const line = linePath(pts);
   if (area) {

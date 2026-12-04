@@ -1,4 +1,4 @@
-// Emission share: top 15 subnets plus Other, ranked bars (BUILD-SPEC 7.7).
+// Emission share: top 5 subnets plus Other, ranked bars (BUILD-SPEC 7.7).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
@@ -7,12 +7,12 @@ import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
 import type { BittensorData } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 
-export const EMISSION_TOP = 15;
+export const EMISSION_TOP = 5;
 /** Blocks a day (12 s blocks). */
 const BLOCKS_PER_DAY = 7200;
 
 export type EmissionRow = { netuid: number; name: string; share: number; taoPerDay: number; poolTao: number; marketCapTao: number | null };
-/** The top 15 by share and one "Other, N subnets" bar (props of EmissionShare.tsx). */
+/** The top 5 by share and one "Other, N subnets" bar (props of EmissionShare.tsx). */
 export type EmissionInput = {
   rows: EmissionRow[];
   other: { count: number; share: number; taoPerDay: number; zero: number };
@@ -27,7 +27,7 @@ export type EmissionInput = {
 
 const shareOf = (x: number | null) => (x !== null && Number.isFinite(x) && x > 0 ? x : 0);
 
-/** Ranked by share (ties by netuid): the top 15, and everything else folded into Other (kept last). */
+/** Ranked by share (ties by netuid): the top 5, and everything else folded into Other (kept last). */
 export function emissionInput(data: BittensorData, taoUsd: number | null): EmissionInput {
   const perDayTao = data.network.paidToSubnetsPerBlockTao * BLOCKS_PER_DAY;
   const ranked = [...data.subnets].sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid);
@@ -67,8 +67,8 @@ export function compactEmission(input: EmissionInput): EmissionInput {
 
 /**
  * The panel's stat tiles, plain values: the top earner (null when no subnet earned in the block; the svg summary names
- * it), how many bars there are (`count`, 15), their combined share and TAO a day, and how many subnets earned nothing,
- * of all. Dec 2: the top 15 65.15%, 28 of 132 earning nothing.
+ * it), how many bars there are (`count`, 5), their combined share and TAO a day, and how many subnets earned nothing,
+ * of all. Dec 2: the top 5 38.05%, 28 of 132 earning nothing.
  */
 export function emissionTiles(input: EmissionInput): {
   top: { netuid: number; name: string; share: number } | null;
@@ -92,7 +92,7 @@ export function emissionTiles(input: EmissionInput): {
 /** The bars' unit, one caption over the plot (3 words). */
 export const EMISSION_UNIT = "Daily TAO share";
 
-/** The svg's hidden summary (its <desc>): "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 15 take 65.15%." */
+/** The svg's hidden summary (its <desc>): "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 5 take 38.05%." */
 export function emissionAnswer(input: EmissionInput): string {
   const { top, count, topShare } = emissionTiles(input);
   if (!top) return "No subnet earned emission in the latest block.";

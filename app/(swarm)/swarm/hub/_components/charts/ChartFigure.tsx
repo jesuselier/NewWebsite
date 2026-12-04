@@ -24,7 +24,7 @@ export const DESIGN = {
 } as const;
 
 export type ChartFigureProps = {
-  /** Unique on the page, e.g. "liq" or "sm-51": prefixes the svg's title, desc and clip ids. */
+  /** Unique on the page, e.g. "snt-f" or "sm-51": prefixes the svg's title, desc and clip ids. */
   id: string;
   /** The chart's question (svg <title>) and answer sentence (svg <desc>). */
   question: string;

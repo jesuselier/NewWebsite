@@ -41,8 +41,8 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), Largest subnets, 30 days (full), Emission share
- * and Deregistration watch (half and half), the Subnet screener (full). Dashboard style, no sentences: each panel is
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), the Subnet screener (full), Emission share (full,
+ * top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style, no sentences: each panel is
  * its header (title, the info and table icons), 3 stat tiles computed from the same data as the chart
  * (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
@@ -73,9 +73,6 @@ export default function BittensorSection(props: {
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
-      <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
-      <EmissionPanel d={d} asOf={asOf} taoUsd={tao ? tao.usd : null} renderedAt={renderedAt} />
-      <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
       <PanelShell
         id="screener"
         title="Subnet screener"
@@ -99,6 +96,9 @@ export default function BittensorSection(props: {
           <div className="scr-empty" />
         )}
       </PanelShell>
+      <EmissionPanel d={d} asOf={asOf} taoUsd={tao ? tao.usd : null} renderedAt={renderedAt} />
+      <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
+      <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
     </Section>
   );
 }
@@ -142,8 +142,10 @@ function screenerHow(subnets: number, histAsOf: number | null) {
   return [
     { term: "Subnets", text: num(subnets) },
     { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
-    { term: "Thin pool", text: "under 1,000 TAO" },
-    { term: "Dereg", text: "the 10 next in line" },
+    { term: "1H 4H 1D", text: "archive blocks, read every 5 min" },
+    { term: "1W 1M", text: "the daily archive history" },
+    { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },
+    { term: "Logo", text: "the subnet's on-chain identity" },
   ];
 }
 
@@ -234,7 +236,7 @@ function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | nul
       asOf={asOf}
       renderedAt={renderedAt}
       unavailableText={BT_DOWN}
-      width="half"
+      width="full"
       tiles={
         tiles ? (
           <StatTiles
@@ -274,7 +276,7 @@ function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | nul
       }
       how={input && n ? <HowTo items={emissionHow(input, n.paidToSubnetsPerBlockTao).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
     >
-      {input ? <EmissionShare input={input} title="Emission share" summary={answer} /> : <Empty height={480} />}
+      {input ? <EmissionShare input={input} title="Emission share" summary={answer} /> : <Empty height={200} />}
     </ChartPanel>
   );
 }
@@ -300,7 +302,21 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
             ? "No subnet is in line right now: every subnet is still protected."
             : BT_DOWN
       }
-      width="half"
+      width="full"
+      legend={
+        dr && dr.rows.some((r) => r.protectedDaysLeft !== null) ? (
+          <ul className="legend" aria-label="Key">
+            <li>
+              <span className="lk lk-dot k-cat1" aria-hidden="true" />
+              In line
+            </li>
+            <li>
+              <span className="lk lk-ring k-cat1" aria-hidden="true" />
+              Immune
+            </li>
+          </ul>
+        ) : undefined
+      }
       tiles={
         tiles ? (
           <StatTiles

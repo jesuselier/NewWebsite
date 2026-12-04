@@ -2,17 +2,15 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { buildBittensor } from "./bittensor";
 import { buildHistory, historyBlocks } from "./btHistory";
-import { closesOf, parseCandles } from "./candles";
+import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, createRpc, readAlphaHistory, readSnapshot } from "./chain";
+// The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
+export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFromMetadata, createRpc, fetchPost, type Post } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import { LIQ_COINS } from "./liquidation";
 import type {
   BittensorData,
   BtHistory,
-  LiqCoin,
   MarksData,
-  PathPoint,
-  PricePaths,
   SourceId,
   SourceResult,
   TaoCandles,
@@ -30,13 +28,14 @@ import type {
 //   hub-marks-v1                metaAndAssetCtxs: the TAO mark                  60 s     20
 //   hub-whale-candidates-v2     HLP vaultDetails + leaderboard file (ETag)      1 h      20
 //   hub-whales-v2               clearinghouseState x (150 + top traders <=15)   60 s     <= 330
-//   hub-hl-paths-v1             candleSnapshot 4h, 30 days, BTC ETH SOL HYPE    5 min    about 92
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
 //   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
 //   hub-bt-history-v1           30 days of alpha prices (archive node)          1 h      0
 //
-// Hyperliquid per IP, steady state: 20 + 330 + 18.4 + 7.4 + 0.3 = about 376 weight a minute, 31% of the 1,200 limit
-// (kept under 50% because Vercel egress IPs are shared). A 429 is never retried inside a refresh.
+// Hyperliquid per IP, steady state: 20 + 330 + 7.4 + 0.3 = about 358 weight a minute, 30% of the 1,200 limit (kept
+// under 50% because Vercel egress IPs are shared). The other modules add: the BTC daily candles (sources-sentiment.ts,
+// hourly, about 1 a minute) and the top traders' fills (sources-traders.ts, about 1,400 an hour, never more than 400
+// in any minute per server instance). A 429 is never retried inside a refresh.
 // A fetch inside unstable_cache is never cached on its own and never turns the page dynamic; only these small
 // normalised results are stored (the 39 MB leaderboard file never is: the Data Cache refuses items over 2 MB, and
 // every entry here is checked against 1.8 MB before it is returned).
@@ -51,7 +50,7 @@ const DAY = 24 * HOUR;
 /** Below Next's 2 MB Data Cache item limit, with room for the cache's own wrapping. */
 const MAX_ENTRY_BYTES = 1_800_000;
 
-class RateLimited extends Error {
+export class RateLimited extends Error {
   constructor(what: string) {
     super(`${what}: rate limited (429)`);
     this.name = "RateLimited";
@@ -59,14 +58,14 @@ class RateLimited extends Error {
 }
 
 /** Refuses to cache an entry the Data Cache would drop (it would then refetch on every regeneration). */
-function sized<T>(what: string, entry: T): T {
+export function sized<T>(what: string, entry: T): T {
   const bytes = JSON.stringify(entry).length;
   if (bytes > MAX_ENTRY_BYTES) throw new Error(`${what}: ${bytes} bytes is too large to cache`);
   return entry;
 }
 
 /** One Hyperliquid info call: 10 s at most, and never past `budget` when the caller has an overall time limit. */
-async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal, timeoutMs = 10_000): Promise<unknown> {
+export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal, timeoutMs = 10_000): Promise<unknown> {
   const timeout = AbortSignal.timeout(timeoutMs);
   const res = await fetch(INFO_URL, {
     method: "POST",
@@ -121,8 +120,8 @@ const candidatesCached = unstable_cache(
 // the top traders that are not among them (at most 15), so at most 330 weight a minute. One refresh has 20 s in all (a
 // normal one takes 4 to 7 s) and stops as soon as it is bound to fail (a 429, or more than 20% of accounts failed or
 // unread), so a slow or hanging Hyperliquid never holds the page's regeneration past maxDuration: the last good entry is
-// served instead (stale, then Unavailable) and the other panels keep updating. Ladders and holdings are computed here,
-// from every position, and only they are stored (about 40 KB in all).
+// served instead (stale, then Unavailable) and the other panels keep updating. Holdings are computed here, from every
+// position, and only they and the largest positions are stored (about 40 KB in all).
 const WHALE_BUDGET_MS = 20_000;
 const whalesCached = unstable_cache(
   async (whales: string[], traders: string[]): Promise<{ data: Omit<WhalesData, "topTraders">; asOf: number }> => {
@@ -160,25 +159,6 @@ const whalesCached = unstable_cache(
   { revalidate: 60, tags: ["hub-whales"] },
 );
 
-// ---------- Price paths: 30 days of 4h candles for the four liquidation coins (4 POSTs, weight about 23 each), every
-// 5 minutes. Only [time, close] is stored (about 15 KB). One coin failing fails the entry (the last good one stays).
-const pathsCached = unstable_cache(
-  async (): Promise<{ data: PricePaths; asOf: number }> => {
-    const now = Date.now();
-    const from = now - 30 * DAY;
-    const coins = {} as Record<LiqCoin, PathPoint[]>;
-    await Promise.all(
-      LIQ_COINS.map(async (coin) => {
-        const raw = await hlInfo({ type: "candleSnapshot", req: { coin, interval: "4h", startTime: from, endTime: now } });
-        coins[coin] = closesOf(parseCandles(raw));
-      }),
-    );
-    return sized("paths", { data: { coins, from, to: now }, asOf: now });
-  },
-  ["hub-hl-paths-v1"],
-  { revalidate: 300, tags: ["hub-paths"] },
-);
-
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
 // 5,000), every 5 minutes, about 50 KB.
 const taoCached = unstable_cache(
@@ -192,7 +172,7 @@ const taoCached = unstable_cache(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,paths,tao,bittensor,bthist makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -200,7 +180,7 @@ function forcedFailure(id: SourceId): boolean {
   return (process.env.HUB_FAIL || "").split(",").map((s) => s.trim()).includes(id);
 }
 
-async function settle<T>(id: SourceId, source: string, load: () => Promise<{ data: T; asOf: number }>): Promise<SourceResult<T>> {
+export async function settle<T>(id: SourceId, source: string, load: () => Promise<{ data: T; asOf: number }>): Promise<SourceResult<T>> {
   if (forcedFailure(id)) return { ok: false, source, reason: "unreachable" };
   try {
     const { data, asOf } = await load();
@@ -217,7 +197,7 @@ export function getMarks(): Promise<SourceResult<MarksData>> {
   return settle("marks", "Hyperliquid", () => marksCached());
 }
 
-/** Whale positions, long vs short, liquidation ladders, and the top traders with what they hold now. */
+/** Whale positions, long vs short, and the top traders with what they hold now. */
 export function getWhales(): Promise<SourceResult<WhalesData>> {
   return settle("whales", "Hyperliquid", async () => {
     const c = await candidatesCached();
@@ -229,11 +209,6 @@ export function getWhales(): Promise<SourceResult<WhalesData>> {
     );
     return { data: { ...w.data, topTraders: { asOf: c.leaderboardAt, rows: c.topTraders } }, asOf: w.asOf };
   });
-}
-
-/** 30 days of 4h closes for BTC, ETH, SOL and HYPE (the liquidation chart's left panel). */
-export function getPaths(): Promise<SourceResult<PricePaths>> {
-  return settle("paths", "Hyperliquid", () => pathsCached());
 }
 
 /** TAO perpetual daily candles since listing. */

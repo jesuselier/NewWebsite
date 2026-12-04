@@ -1,0 +1,50 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { parseCandles } from "./candles";
+import { FNG_URL, btcDays, parseFng, type BtcDaily, type FngData } from "./fng";
+import { hlInfo, settle, sized } from "./sources";
+import type { SourceResult } from "./types";
+
+// The sentiment section's two sources, read on the server and cached like every other hub source (lib/hub/sources.ts:
+// one unstable_cache entry each, shared by every visitor and every regeneration; visitors never call alternative.me or
+// Hyperliquid themselves):
+//
+//   key                  what                                                every    size
+//   hub-fng-v1           alternative.me Fear & Greed, every reading (limit=0)  1 h      about 45 KB ([day, value, class])
+//   hub-hl-btc-1d-v2     candleSnapshot BTC 1d, traded days (1 POST)           1 h      about 21 KB ([day, close])
+//
+// The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
+// 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
+// 2020, but the candles before Feb 26, 2023 have no volume (filled in, source unnamed), so btcDays keeps traded days
+// only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf, so the panel reads stale, then
+// Unavailable), and with no entry at all the loader answers { ok: false }.
+
+const fngCached = unstable_cache(
+  async (): Promise<{ data: FngData; asOf: number }> => {
+    const res = await fetch(FNG_URL, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`alternative.me fng: HTTP ${res.status}`);
+    return sized("fng", { data: parseFng(await res.json()), asOf: Date.now() });
+  },
+  ["hub-fng-v1"],
+  { revalidate: 3600, tags: ["hub-sentiment"] },
+);
+
+const btcCached = unstable_cache(
+  async (): Promise<{ data: BtcDaily; asOf: number }> => {
+    const now = Date.now();
+    const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "BTC", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);
+    return sized("btc-1d", { data: { days: btcDays(parseCandles(raw)) }, asOf: now });
+  },
+  ["hub-hl-btc-1d-v2"],
+  { revalidate: 3600, tags: ["hub-sentiment"] },
+);
+
+/** Every Fear & Greed reading alternative.me has, one per UTC day. */
+export function getFearGreed(): Promise<SourceResult<FngData>> {
+  return settle("sentiment", "alternative.me", () => fngCached());
+}
+
+/** Hyperliquid's BTC perpetual daily closes, as far back as it has them. */
+export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
+  return settle("sentiment", "Hyperliquid", () => btcCached());
+}
