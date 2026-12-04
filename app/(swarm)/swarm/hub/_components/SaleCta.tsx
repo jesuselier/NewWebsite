@@ -1,4 +1,4 @@
-import { EARLY_BIRD_URL, MONTHLY_URL, REGULAR_COPY, SALE_COPY, saleState } from "@/lib/hub/sale";
+import { REGULAR_COPY, SALE_COPY, saleState } from "@/lib/hub/sale";
 
 /** The pitch page's revolving ring around a gold button (core-glow.css, ported in hub.css). */
 function Ring() {
@@ -20,13 +20,13 @@ function Ring() {
 /**
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
- * Sale, before 2027-01-01T05:00:00Z: Year End Sale, $99/mo struck, gold $49.99/mo, "through Dec 31", the early bird on
- * Whop. Regular, from that instant: $99/mo and Swarm Monthly on Whop. Same tab: Whop is the checkout.
- * A page rendered after the instant carries the regular state only (no early bird link left in its HTML), shown
- * whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
+ * Sale, before 2027-01-01T05:00:00Z: Year End Sale, $99/mo struck, gold $49.99/mo, "through Dec 31". Regular, from that
+ * instant: $99/mo. Both buttons open the pitch page at the top (`join`: /join, same tab, December 3, 2026), whose
+ * embedded checkout picks the Whop plan by the same instant, so the link itself never changes.
+ * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
  * been sold at $99/mo, so the struck price is not announced as a former ("was") price.
  */
-export default function SaleCta({ renderedAt }: { renderedAt: number }) {
+export default function SaleCta({ renderedAt, join }: { renderedAt: number; join: string }) {
   const ended = saleState(renderedAt) === "regular";
   return (
     <section className="cta-panel" id="join" aria-labelledby="join-h">
@@ -44,7 +44,7 @@ export default function SaleCta({ renderedAt }: { renderedAt: number }) {
           </p>
           {/* "Dec 31" never breaks across lines */}
           <p className="cta-note">{SALE_COPY.note.replace("Dec 31", "Dec 31")}</p>
-          <a className="btn-gold cta-btn" href={EARLY_BIRD_URL}>
+          <a className="btn-gold cta-btn" href={join} data-join="">
             <Ring />
             <span className="bl">{SALE_COPY.button}</span>
           </a>
@@ -54,7 +54,7 @@ export default function SaleCta({ renderedAt }: { renderedAt: number }) {
         <p className="cta-price">
           <span className="now">{REGULAR_COPY.price}</span>
         </p>
-        <a className="btn-gold cta-btn" href={MONTHLY_URL}>
+        <a className="btn-gold cta-btn" href={join} data-join="">
           <Ring />
           <span className="bl">{REGULAR_COPY.button}</span>
         </a>

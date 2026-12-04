@@ -1,14 +1,18 @@
 /* Production-only behaviour for the static Swarm page. scripts/build-swarm-site.mjs copies this file
    into public/swarm-site/ and loads it on every Swarm page; the design lab copy never loads it. */
 (() => {
-  // Off joinswarm.ai (Vercel previews, localhost) the clean /terms, /privacy and /refunds URLs and the
-  // Swarm home at / do not exist, so point those links at the files and at /swarm instead.
+  // Off joinswarm.ai (Vercel previews, localhost) the clean /terms, /privacy and /refunds URLs, the
+  // Swarm home at / and the pitch at /join do not exist, so point those links at the files and at /swarm instead
+  // (the welcome page's "the checkout" links /join#checkout).
   if (!/(^|\.)joinswarm\.ai$/.test(location.hostname)) {
     for (const a of document.querySelectorAll('a[href="/terms"], a[href="/privacy"], a[href="/refunds"]')) {
       a.href = `/swarm-site${a.getAttribute("href")}.html`;
     }
     for (const a of document.querySelectorAll('a[href="/"], a[href^="/#"]')) {
       a.href = `/swarm${a.getAttribute("href").slice(1)}`;
+    }
+    for (const a of document.querySelectorAll('a[href="/join"], a[href^="/join#"]')) {
+      a.href = `/swarm${a.getAttribute("href").slice(5)}`;
     }
   }
 
