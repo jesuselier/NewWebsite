@@ -2,7 +2,18 @@ import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
 import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
 import { DAY_MS } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
-import { EMISSION_TOP, EMISSION_UNIT, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles } from "@/lib/hub/charts/emission";
+import {
+  EMISSION_TOP,
+  EMISSION_UNIT,
+  compactEmission,
+  emissionAnswer,
+  emissionHow,
+  emissionInput,
+  emissionTable,
+  emissionTiles,
+  subnetsPerDayTao,
+  type EmissionInput,
+} from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { SUM_UNIT, sumAnswer, sumSeries, sumTable, sumText } from "@/lib/hub/charts/sumPrices";
 import { compactUsd, direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
@@ -18,8 +29,9 @@ import SumPrices from "./charts/SumPrices";
 import TableView from "./charts/TableView";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
-import Screener from "./Screener";
+import Screener, { ScreenerHow } from "./Screener";
 import Section from "./Section";
+import type { Daily } from "./SubnetDetail";
 import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
@@ -76,12 +88,16 @@ export default function BittensorSection(props: {
   // one array for the screener and the heatmap, so their shared data (screenerData.ts) is computed once per render
   const rows = d ? d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined)) : null;
   const histAsOf = byNetuid && props.bthist.ok ? props.bthist.asOf : null;
+  // the Emission share panel's input, and from it a subnet detail's TAO a day (its share of what the chain pays all
+  // subnets a day, the panel's table number) with its USD at that panel's one TAO price (rounded as the panel has it)
+  const emission = d ? compactEmission(emissionInput(d, tao ? tao.usd : null)) : null;
+  const daily: Daily | null = d && emission ? { tao: subnetsPerDayTao(d), usd: emission.taoUsd } : null;
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
-      <SubnetHeatmap rows={rows} asOf={asOf} histAsOf={histAsOf} renderedAt={renderedAt} />
+      <SubnetHeatmap rows={rows} asOf={asOf} histAsOf={histAsOf} daily={daily} renderedAt={renderedAt} />
       <PanelShell
         id="screener"
         title="Subnet screener"
@@ -93,16 +109,16 @@ export default function BittensorSection(props: {
       >
         {d && rows ? (
           <>
-            <Screener rows={rows} hist={{ asOf: histAsOf, renderedAt }} />
+            <Screener rows={rows} hist={{ asOf: histAsOf, renderedAt }} daily={daily} />
             <div className="scr-more">
-              <HowTo items={screenerHow(d.subnets.length, histAsOf)} />
+              <ScreenerHow rows={rows} histAsOf={histAsOf} />
             </div>
           </>
         ) : (
           <div className="scr-empty" />
         )}
       </PanelShell>
-      <EmissionPanel d={d} asOf={asOf} tao={tao} renderedAt={renderedAt} />
+      <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} renderedAt={renderedAt} />
       <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
     </Section>
@@ -237,19 +253,6 @@ function SumPanel({
   );
 }
 
-/** "How to read this" for the screener (the info icon): data lines only. */
-function screenerHow(subnets: number, histAsOf: number | null) {
-  return [
-    { term: "Subnets", text: num(subnets) },
-    { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
-    { term: "1H 4H 1D", text: "archive blocks, read every 5 min" },
-    { term: "1W 1M", text: "the daily archive history" },
-    { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },
-    { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },
-    { term: "Logo", text: "the subnet's on-chain identity" },
-  ];
-}
-
 /** "Nov 2, 10:43 UTC", or "n/a" when the chain's archive did not answer for that day. */
 function anchorWords(a: HistoryAnchor | null): string {
   return a ? utcTime(a.ts) : "n/a";
@@ -327,16 +330,18 @@ function SubnetsPanel({
  * (`tao`; none, and the How line reads n/a, without one). */
 function EmissionPanel({
   d,
+  input,
   asOf,
   tao,
   renderedAt,
 }: {
   d: BittensorData | null;
+  /** compactEmission(emissionInput(d, the section's TAO price)), null without the chain's snapshot. */
+  input: EmissionInput | null;
   asOf: number | null;
   tao: ReturnType<typeof taoUsdFor>;
   renderedAt: number;
 }) {
-  const input = d ? compactEmission(emissionInput(d, tao ? tao.usd : null)) : null;
   // the rounded price the chart uses, so the table and the bars multiply by the same number
   const taoUsd = input ? input.taoUsd : null;
   const answer = input ? emissionAnswer(input) : "";

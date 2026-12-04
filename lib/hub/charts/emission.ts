@@ -36,9 +36,14 @@ export function taoInUsd(tao: number, taoUsd: number | null): string | null {
 
 const shareOf = (x: number | null) => (x !== null && Number.isFinite(x) && x > 0 ? x : 0);
 
+/** TAO paid to all subnets a day at the latest block's rate; a subnet's TAO a day is its share of this. */
+export function subnetsPerDayTao(data: Pick<BittensorData, "network">): number {
+  return data.network.paidToSubnetsPerBlockTao * BLOCKS_PER_DAY;
+}
+
 /** Ranked by share (ties by netuid): the top 5, and everything else folded into Other (kept last). */
 export function emissionInput(data: BittensorData, taoUsd: number | null): EmissionInput {
-  const perDayTao = data.network.paidToSubnetsPerBlockTao * BLOCKS_PER_DAY;
+  const perDayTao = subnetsPerDayTao(data);
   const ranked = [...data.subnets].sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid);
   const top = ranked.slice(0, EMISSION_TOP).filter((r) => shareOf(r.emissionShare) > 0);
   const rest = ranked.slice(top.length);
@@ -133,7 +138,7 @@ export function emissionHow(input: EmissionInput, perBlockTao: number, source: T
 
 /** The table view: every subnet by share (SN, name, share, TAO a day, and USD a day in whole dollars with a TAO price). */
 export function emissionTable(data: BittensorData, taoUsd: number | null): string[][] {
-  const perDay = data.network.paidToSubnetsPerBlockTao * BLOCKS_PER_DAY;
+  const perDay = subnetsPerDayTao(data);
   const price = taoUsd !== null && taoUsd > 0 ? taoUsd : null;
   return [...data.subnets]
     .sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid)

@@ -30,7 +30,7 @@ import {
 import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
-import SubnetDetail from "../SubnetDetail";
+import SubnetDetail, { type Daily } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
@@ -290,6 +290,8 @@ export type SubnetHeatmapProps = {
   /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
   recentAsOf: number | null;
   histAsOf: number | null;
+  /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
+  daily: Daily | null;
   renderedAt: number;
   title: string;
 };
@@ -301,7 +303,7 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, renderedAt, title }: SubnetHeatmapProps) {
+export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, renderedAt, title }: SubnetHeatmapProps) {
   const recentGone = isGone(useSourceState("bittensor", recentAsOf, renderedAt));
   const monthGone = isGone(useSourceState("bthist", histAsOf, renderedAt));
   const gone = useMemo<SubnetWindow[]>(() => [...(recentGone ? (["1h", "1d"] as const) : []), ...(monthGone ? (["1w"] as const) : [])], [recentGone, monthGone]);
@@ -444,7 +446,15 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, rendere
               Close
             </button>
           </div>
-          <SubnetDetail key={openItem.netuid} item={openItem} monthT={monthT} recentGone={recentGone} monthGone={monthGone} initial={shown === "1w" ? "1w" : "1d"} />
+          <SubnetDetail
+            key={openItem.netuid}
+            item={openItem}
+            monthT={monthT}
+            recentGone={recentGone}
+            monthGone={monthGone}
+            initial={shown === "1w" ? "1w" : "1d"}
+            daily={daily}
+          />
         </div>
       ) : null}
       <ChartMore

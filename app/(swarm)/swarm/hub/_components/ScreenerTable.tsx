@@ -22,35 +22,42 @@ import {
   type ScreenerSort,
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
-import { compact, num, utcTime } from "@/lib/hub/format";
+import { compact, num, sharePct, utcTime } from "@/lib/hub/format";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { isGone, useSourceState } from "./charts/useSourceState";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
-import SubnetDetail from "./SubnetDetail";
+import SubnetDetail, { type Daily } from "./SubnetDetail";
 
 /** The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time. */
 export type RecentInfo = { asOf: number; head: number; anchors: { key: RecentKey; block: number | null; ts: number | null }[] };
+
+/** The 30-day history's comparison blocks behind 1W and 1M (null: the archive could not answer for that block). */
+export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { block: number; ts: number } | null };
 
 /**
  * Panel H body (browser): every subnet in one compact table at the density of Jesus's reference screener (32 px rows
  * on a desktop, small mono figures). Each numeric header is a sort button (aria-sort on its th; market cap, high to
  * low, first); below 1,024 px a "Sort by" select and a direction button sit above the table, where header buttons are
  * small targets. The Subnet cell is a button that opens the row's detail under it (one at a time, aria-expanded). Last
- * 7 days is a small line of the history's prices in the 1W cell's colour (weekSpark), not a sort column. The table fits a 1,280 px window
- * whole; narrower, it scrolls sideways inside its panel with the Subnet column pinned. Below a 600 px panel (phones) it
- * shows Cap #, Subnet, Price
- * and one more column (data-phone: the sorted one when it is a change, emission share or liquidity, else 1D), so a
- * change (the sorted one, or 1D) is always on screen. 30 rows first, the rest with "Show all"; without JavaScript every
- * row shows in the default order. 1H, 4H and 1D read n/a once their archive read is missing or more than an hour old,
- * 1W, 1M and Last 7 days once the 30-day history is (the same bands as the panels').
+ * 7 days is a small line of the history's prices in the 1W cell's colour (weekSpark), not a sort column. The table fits a
+ * window of about 1,420 px and up whole (1,440 does); narrower, it scrolls sideways inside its panel with the Subnet
+ * column pinned.
+ * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
+ * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
+ * always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in the default order.
+ * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a once their archive read is missing or more than an hour old, 1W,
+ * 1M and Last 7 days once the 30-day history is (the same bands as the panels'). The change headers' hover titles name
+ * their comparison block and its time.
  */
 export default function ScreenerTable({
   items,
   monthT,
   weekFrom,
   recent,
+  monthAnchors,
   histAsOf,
+  daily,
   renderedAt,
 }: {
   items: ScreenerItem[];
@@ -58,7 +65,11 @@ export default function ScreenerTable({
   /** The 1W anchor block's index on monthT, where Last 7 days starts (null: that block has no sample). */
   weekFrom: number | null;
   recent: RecentInfo | null;
+  /** The 1W and 1M comparison blocks (null: no history). */
+  monthAnchors: MonthAnchors | null;
   histAsOf: number | null;
+  /** The detail's TAO a day (null: the chain's snapshot is missing). */
+  daily: Daily | null;
   renderedAt: number;
 }) {
   const recentGone = isGone(useSourceState("bittensor", recent ? recent.asOf : null, renderedAt));
@@ -85,7 +96,14 @@ export default function ScreenerTable({
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {
-    const a = recent && !recentGone ? recent.anchors.find((x) => x.key === key) : undefined;
+    const a =
+      key === "w1" || key === "m1"
+        ? monthAnchors && !monthGone
+          ? monthAnchors[key]
+          : null
+        : recent && !recentGone
+          ? recent.anchors.find((x) => x.key === key)
+          : undefined;
     return a && a.block !== null && a.ts !== null ? `vs block ${num(a.block)}, ${utcTime(a.ts)}` : undefined;
   };
   return (
@@ -168,7 +186,7 @@ export default function ScreenerTable({
                   {open ? (
                     <tr className={`scr-dr${more ? ` ${more}` : ""}`}>
                       <td colSpan={span}>
-                        <SubnetDetail item={r} monthT={monthT} recentGone={recentGone} monthGone={monthGone} />
+                        <SubnetDetail item={r} monthT={monthT} recentGone={recentGone} monthGone={monthGone} daily={daily} />
                       </td>
                     </tr>
                   ) : null}
@@ -198,6 +216,11 @@ function Cell({ r, k, gone }: { r: ScreenerItem; k: ColKey; gone: ColKey[] }) {
       return <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>;
     case "marketCapTao":
       return <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>;
+    case "vol24h":
+      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r.vol24h}>{compact(r.vol24h)}</Val>;
+    case "volCap":
+    case "rootProp":
+      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r[k]}>{sharePct(r[k])}</Val>;
     case "poolTao":
       return <Val value={r.poolTao}>{compact(r.poolTao)}</Val>;
     case "h1":

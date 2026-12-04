@@ -10,6 +10,8 @@ import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
 import { FLOW_HEAD_ITEMS, buildFlows, emitsTo, flowCells, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { RECENT_COLS, SCR_COLUMNS, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
+import { compact, sharePct } from "../lib/hub/format.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const FX = gz("bt-flows-2026-12-04.json.gz");
@@ -253,4 +255,51 @@ test("flows: the netuid list is NetworksAdded's keys at the head, sorted", async
   const rpc = createRpc({ urls: ["https://archive.example"], post: node.post, gapMs: 0, deadline: Date.now() + 60_000 });
   const list = await subnetNetuids(rpc, B, N.blockHashes[HEAD]);
   assert.deepEqual(list, [0, 3, 4, 8, 9, 28, 44, 51, 53, 64, 109, 120, 133]);
+});
+
+test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells, sort with n/a last and go with 1H to 1D", async () => {
+  const { built } = await readRecorded();
+  const f = built.data.flows;
+  const rows = FX.snapshot.subnets.map((s) => ({ ...s, priceTao: 0.1, poolTao: 1000, emissionShare: 0.01, emissionOn: true, started: true }));
+  const registeredAt = new Map(FX.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
+  const items = screenerItems({ rows, registeredAt, recent: built.data, ids: null, month: null });
+  const by = new Map(items.map((r) => [r.netuid, r]));
+  for (const s of FX.snapshot.subnets) {
+    const c = flowCells(f, s.netuid, s.marketCapTao, s.registeredAt);
+    const r = by.get(s.netuid);
+    assert.deepEqual([r.vol24h, r.volCap, r.rootProp], [c.vol24hTao, c.volCap, c.rootProp], `SN${s.netuid}`);
+  }
+  // the cells as printed: Vol 24h compact TAO (the market cap's convention), Vol/Cap and Root Prop as shares
+  assert.equal(compact(by.get(51).vol24h), "5.43K");
+  assert.equal(sharePct(by.get(51).volCap), "0.75%");
+  assert.equal(sharePct(by.get(51).rootProp), "13.33%");
+  assert.equal(compact(by.get(28).vol24h), "8.27K");
+  assert.equal(sharePct(by.get(28).volCap), "5.65%");
+  // SN109 (not emitted to): no Root Prop; SN133 (registered after the 1D block): no volume, a Root Prop
+  assert.equal(by.get(109).rootProp, null);
+  assert.deepEqual([by.get(133).vol24h, by.get(133).volCap], [null, null]);
+  assert.equal(sharePct(by.get(133).rootProp), "96.86%");
+  // the columns sit between market cap and Last 7 days in the reference's order
+  const keys = SCR_COLUMNS.map((c) => c.key);
+  assert.deepEqual(keys.slice(keys.indexOf("m1")), ["m1", "marketCapTao", "vol24h", "volCap", "poolTao", "rootProp"]);
+  // numeric sort both ways, n/a last both ways
+  for (const key of ["vol24h", "volCap", "rootProp"]) {
+    for (const dir of ["asc", "desc"]) {
+      const out = sortItems(items, key, dir);
+      const vals = out.map((r) => r[key]);
+      const firstNull = vals.indexOf(null);
+      const known = firstNull === -1 ? vals : vals.slice(0, firstNull);
+      assert.ok(firstNull === -1 || vals.slice(firstNull).every((v) => v === null), `${key} ${dir}: n/a last`);
+      assert.deepEqual(known, [...known].sort((a, b) => (dir === "asc" ? a - b : b - a)), `${key} ${dir}`);
+    }
+  }
+  assert.equal(sortItems(items, "vol24h", "desc")[0].netuid, 28, "SN28 swapped the most TAO in this read");
+  assert.equal(sortItems(items, "rootProp", "desc").at(-1).netuid, 109);
+  // they come with the 1H to 1D archive read: n/a together when it is gone, and without its flows (an old v1 entry)
+  for (const k of ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"]) assert.ok(RECENT_COLS.includes(k), k);
+  assert.deepEqual(sortItems(items, "vol24h", "desc", RECENT_COLS).map((r) => r.netuid), [...items.map((r) => r.netuid)].sort((a, b) => a - b));
+  const old = screenerItems({ rows, registeredAt, recent: { ...built.data, flows: undefined }, ids: null, month: null });
+  assert.ok(old.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null));
+  const none = screenerItems({ rows, registeredAt, recent: null, ids: null, month: null });
+  assert.ok(none.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null));
 });

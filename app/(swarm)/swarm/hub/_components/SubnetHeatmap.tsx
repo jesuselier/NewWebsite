@@ -2,6 +2,7 @@ import type { ScreenerRow } from "@/lib/hub/screener";
 import ChartPanel from "./charts/ChartPanel";
 import { SubnetHeatmapBody } from "./charts/Heatmap";
 import { screenerData } from "./screenerData";
+import type { Daily } from "./SubnetDetail";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 
@@ -16,6 +17,7 @@ export default async function SubnetHeatmap({
   rows,
   asOf,
   histAsOf,
+  daily,
   renderedAt,
 }: {
   /** The screener's rows, the same array the screener gets (null: the chain did not answer). */
@@ -24,6 +26,8 @@ export default async function SubnetHeatmap({
   asOf: number | null;
   /** When the archive history was read (null: none, or too old at render). */
   histAsOf: number | null;
+  /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
+  daily: Daily | null;
   renderedAt: number;
 }) {
   const data = rows ? await screenerData(rows, histAsOf) : null;
@@ -44,6 +48,7 @@ export default async function SubnetHeatmap({
           monthT={data.monthT}
           recentAsOf={data.recent ? data.recent.asOf : null}
           histAsOf={data.histAsOf}
+          daily={daily}
           renderedAt={renderedAt}
           title="Subnet heatmap"
         />

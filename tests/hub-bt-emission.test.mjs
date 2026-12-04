@@ -2,7 +2,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { EMISSION_TOP, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles, layoutEmission, taoInUsd } from "../lib/hub/charts/emission.ts";
+import {
+  EMISSION_TOP,
+  compactEmission,
+  emissionAnswer,
+  emissionHow,
+  emissionInput,
+  emissionTable,
+  emissionTiles,
+  layoutEmission,
+  subnetsPerDayTao,
+  taoInUsd,
+} from "../lib/hub/charts/emission.ts";
 import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { compactUsd, num, sharePct } from "../lib/hub/format.ts";
 import { BANDS } from "../lib/hub/freshness.ts";
@@ -232,4 +243,20 @@ test("emission table on phones: SN ids never split, the number headers wrap as \
   // the Top 5 daily tile: its USD beside the TAO where the tile has room, on the same baseline
   assert.match(css, /\.em-p \.tile-v \{ align-items: baseline; \}/);
   assert.match(css, /\.em-p \.tile-s \{ flex-basis: auto; \}/);
+});
+
+test("emission: a subnet detail's TAO a day (share x subnetsPerDayTao) is the table's number; USD at the panel's price", () => {
+  const perDay = subnetsPerDayTao(data);
+  assert.equal(perDay, data.network.paidToSubnetsPerBlockTao * 7200);
+  assert.equal(perDay.toFixed(1), input.perDayTao.toFixed(1));
+  const table = new Map(emissionTable(data, 184.31).map((r) => [r[0], r]));
+  for (const r of data.subnets) {
+    const share = r.emissionShare !== null && r.emissionShare > 0 ? r.emissionShare : 0;
+    assert.equal(num(share * perDay, 1), table.get(`SN${r.netuid}`)[3], `SN${r.netuid}`);
+  }
+  // SN51 on Dec 2: 512.5 TAO a day, $94.5K at the panel's rounded price
+  const sn51 = data.subnets.find((r) => r.netuid === 51);
+  const price = compactEmission(input).taoUsd;
+  assert.equal(num(sn51.emissionShare * perDay, 1), "512.5");
+  assert.equal(compactUsd(sn51.emissionShare * perDay * price), "$94.5K");
 });

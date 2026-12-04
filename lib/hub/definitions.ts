@@ -16,13 +16,23 @@ export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the mark as the tile shows it, grey at 0.0%, coral down, teal up." },
 ];
 
-/** The Bittensor section's lines: the chain and archive sources, then alpha price, emission share and EMA. */
+/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume
+ * and root proportion, emission share and EMA. */
 export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
+    {
+      term: "Vol 24h",
+      text: "TAO swapped through a subnet's pool in the 24 hours to the archive block: buys and sells, the chain's own buybacks and other protocol swaps included. From SubtensorModule.SubnetVolume.",
+    },
+    { term: "Vol/Cap", text: "Vol 24h over market cap." },
+    {
+      term: "Root Prop",
+      text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. n/a for a subnet the chain does not emit to.",
+    },
     { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
     { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
