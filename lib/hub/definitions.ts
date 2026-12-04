@@ -19,7 +19,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, emission share and EMA. */
 export function bittensorDefinitions(): Definition[] {
   return [
-    { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid." },
+    { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
