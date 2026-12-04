@@ -37,7 +37,7 @@ export type RecentInfo = { asOf: number; head: number; anchors: { key: RecentKey
  * on a desktop, small mono figures). Each numeric header is a sort button (aria-sort on its th; market cap, high to
  * low, first); below 1,024 px a "Sort by" select and a direction button sit above the table, where header buttons are
  * small targets. The Subnet cell is a button that opens the row's detail under it (one at a time, aria-expanded). Last
- * 7 days is a small line of the history's prices (weekSpark), not a sort column. The table fits a 1,280 px window
+ * 7 days is a small line of the history's prices in the 1W cell's colour (weekSpark), not a sort column. The table fits a 1,280 px window
  * whole; narrower, it scrolls sideways inside its panel with the Subnet column pinned. Below a 600 px panel (phones) it
  * shows Cap #, Subnet, Price
  * and one more column (data-phone: the sorted one when it is a change, emission share or liquidity, else 1D), so a
@@ -82,7 +82,7 @@ export default function ScreenerTable({
     return () => ro.disconnect();
   }, [openId, sort]);
   const sorted = useMemo(() => sortItems(items, sort.key, sort.dir, gone), [items, sort, gone]);
-  const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom)])), [items, monthT, weekFrom]);
+  const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {
     const a = recent && !recentGone ? recent.anchors.find((x) => x.key === key) : undefined;
@@ -211,8 +211,10 @@ function Cell({ r, k, gone }: { r: ScreenerItem; k: ColKey; gone: ColKey[] }) {
   }
 }
 
-/** The Last 7 days line (decorative beside 1W, which carries the number; its direction is its name), or n/a. */
+/** The Last 7 days line (decorative beside 1W, which carries the number; its direction, the 1W cell's, is its name),
+ * or the 1W cell's "new" or n/a. */
 function Spark({ s }: { s: ReturnType<typeof weekSpark> }) {
+  if (s === "new") return <span className="scr-new">new</span>;
   if (!s) return <span className="num na">n/a</span>;
   return (
     <svg className={`scr-spk ${s.dir}`} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" role="img" aria-label={SPARK_WORDS[s.dir]}>

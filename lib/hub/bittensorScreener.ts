@@ -173,18 +173,24 @@ const WEEK_MS = 7 * 86_400_000;
 const SPARK_INSET = 1.5;
 
 /**
- * A row's "Last 7 days" line: its 30-day prices (the item's `m`, rao per alpha) on the frame `t` (the screener's
- * monthT), from `from` to the frame's last point (now). `from` is the frame index of the 1W anchor block (the history's
- * head minus 50,400), so the line runs between the same two readings as the 1W change and takes the same colour; when
+ * A row's "Last 7 days" cell: its 30-day prices (the item's `m`, rao per alpha) on the frame `t` (the screener's
+ * monthT), from `from` to the frame's last point (now), beside the row's 1W change `w1`. `from` is the frame index of
+ * the 1W anchor block (the history's head minus 50,400), so the line runs between the 1W change's two readings; when
  * that block has no sample (null), the point closest in time to 7 days before the last. x by time, y from the lowest
  * to the highest price in the window; a reading missing in the window breaks the line (never interpolated). `dir` is
- * the window's change at the 1W cell's precision (0.00% is flat). Null when the window has fewer than two readings.
+ * the 1W cell's own direction (changeCell), so the line and the 1W cell always agree. Only beside a 1W number: "new"
+ * when 1W is "new" (the subnet registered inside the week: the 1W cell's word), null (n/a) when 1W is n/a or the
+ * window has fewer than two readings.
  */
 export function weekSpark(
   m: (number | null)[] | undefined,
   t: number[] | null,
   from: number | null,
-): { d: string; dir: "up" | "down" | "flat" } | null {
+  w1: HistoryChange | undefined,
+): { d: string; dir: "up" | "down" | "flat" } | "new" | null {
+  if (w1 === "new") return "new";
+  const c = changeCell(w1);
+  if (c.dir === "na" || c.dir === "new") return null;
   if (!m || !t || t.length < 2 || m.length !== t.length) return null;
   const last = t.length - 1;
   const start = from !== null && Number.isInteger(from) && from >= 0 && from < last ? from : closestIndex(t, t[last] - WEEK_MS);
@@ -212,8 +218,7 @@ export function weekSpark(
     d += `${pen ? "L" : "M"}${r1(x(i))} ${r1(y(v))}`;
     pen = true;
   }
-  const first = vals[0];
-  return { d, dir: first > 0 ? direction(vals[vals.length - 1] / first - 1, 2) : "flat" };
+  return { d, dir: c.dir };
 }
 
 function closestIndex(t: number[], target: number): number {

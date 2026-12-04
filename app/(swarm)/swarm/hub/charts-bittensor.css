@@ -60,11 +60,13 @@
 
 /* ---------- Subnet screener (BUILD-SPEC 7.9, hub v3: ScreenerTable.tsx, SubnetDetail.tsx) ----------
    One real table (.scr-x) at the density of Jesus's reference screener: 32 px rows under a 30 px header on a desktop,
-   11 px headers, figures in JetBrains Mono 12 px (as in the reference; the kit's mono, tabular by design), plain
-   coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the left, then
-   Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Liquidity τ and the Last 7 days line. It fits whole from a 916 px
-   table (a 1,280 px window and up; from a 1,040 px panel body the line widens); narrower it scrolls sideways inside
-   .scr-wrap with the Subnet column pinned. Phones and touch screens keep 44 px rows and header buttons. The Subnet
+   11 px headers, figures in JetBrains Mono 12 px (as in the reference; the kit's mono, tabular by design, which
+   docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Hanken
+   Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
+   left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Liquidity τ and the Last 7 days line. It fits whole from a
+   916 px table (a 1,280 px window and up; from a 1,040 px panel body the line widens, from 1,100 px every column
+   shares the extra width instead of Subnet alone); narrower it scrolls sideways inside .scr-wrap with the Subnet
+   column pinned. Phones and touch screens keep 44 px rows and header buttons. The Subnet
    cell is a button (logo or monogram, name, SN, a chevron) that opens the row's detail in a row under it. Changes are
    sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text step (--viz-div-neg-3, as every down
    number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the line is --viz-up or
@@ -163,6 +165,12 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 @container scr (min-width: 1040px) {
   .scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 66px; }
   .scr-x .scr-spark { width: 166px; }
+}
+/* wider still (a window of about 1,460 px and up, to the 1,558 px table of a 1,920 px one): Subnet gets a width too
+   (the columns add up to 1,030 px), so the table shares the extra width out over every column by its width, as the
+   reference spreads its columns, instead of leaving it all to Subnet (728 px at 1,920 without this, 302 with it) */
+@container scr (min-width: 1100px) {
+  .scr-x .scr-netuid { width: 200px; }
 }
 /* touch screens: 44 px rows and header buttons (the rows stay dense with a mouse) */
 @media (pointer: coarse) {

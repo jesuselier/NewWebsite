@@ -244,7 +244,7 @@ function screenerHow(subnets: number, histAsOf: number | null) {
     { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
     { term: "1H 4H 1D", text: "archive blocks, read every 5 min" },
     { term: "1W 1M", text: "the daily archive history" },
-    { term: "Last 7 days", text: "daily archive prices from the 1W block to now" },
+    { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },
     { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },
     { term: "Logo", text: "the subnet's on-chain identity" },
   ];

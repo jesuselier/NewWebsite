@@ -265,13 +265,13 @@ test("monogram: first letter or digit of the name, upper case, one of six colour
   assert.ok([...Array(200).keys()].every((n) => monogramSlot(n) >= 1 && monogramSlot(n) <= 6));
 });
 
-test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, coloured by the window's change", () => {
+test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, in the 1W cell's colour", () => {
   const DAY = 86_400_000;
   // a frame like the history's: daily samples, the 1W block (index 3, between two daily samples), the head, the live point
   const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
   const up = [5, 5, 5, 100, 110, 90, 120, 130];
-  const s = weekSpark(up, t, 3);
-  assert.equal(s.dir, "up", "130 vs 100 at the 1W block");
+  const s = weekSpark(up, t, 3, 0.3);
+  assert.equal(s.dir, "up", "130 vs 100 at the 1W block: 1W +30.00%");
   const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
   assert.equal(pts.length, 5, "the 1W block, two daily samples, the head and now: nothing before the window");
   assert.equal(pts[0][0], 0);
@@ -283,34 +283,50 @@ test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, colo
   assert.equal(Math.max(...pts.map((p) => p[1])), SPARK_H - 1.5);
   assert.equal(pts.at(-1)[1], 1.5, "now is the highest");
   assert.equal(pts[2][1], SPARK_H - 1.5, "90 is the lowest");
-  // the same colour as the 1W cell at its precision: down, and flat under 0.005%
-  assert.equal(weekSpark([1, 1, 1, 100, 1, 1, 1, 99], t, 3).dir, "down");
-  assert.equal(weekSpark([1, 1, 1, 100000, 1, 1, 1, 100004], t, 3).dir, "flat");
-  // a missing reading breaks the line (never interpolated); a subnet registered inside the window starts where it does
-  assert.equal((weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3).d.match(/M/g) || []).length, 2);
-  const late = weekSpark([null, null, null, null, null, 90, 120, 130], t, 3);
-  assert.ok(late.d.startsWith(`M${Math.round(((6.5 * DAY) / (7 * DAY + 300_000)) * SPARK_W * 10) / 10} `));
-  assert.equal(late.dir, "up");
+  // the 1W cell's direction at its precision: down, and flat under 0.005%
+  assert.equal(weekSpark([1, 1, 1, 100, 1, 1, 1, 99], t, 3, -0.01).dir, "down");
+  assert.equal(weekSpark([1, 1, 1, 100000, 1, 1, 1, 100004], t, 3, 0.00004).dir, "flat");
+  // a missing reading breaks the line (never interpolated)
+  assert.equal((weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3, 0.3).d.match(/M/g) || []).length, 2);
   // one equal price all week: a level line through the middle, muted
-  const level = weekSpark([1, 1, 1, 7, 7, 7, 7, 7], t, 3);
+  const level = weekSpark([1, 1, 1, 7, 7, 7, 7, 7], t, 3, 0);
   assert.equal(level.dir, "flat");
   assert.ok(level.d.split(/[ML]/).filter(Boolean).every((p) => Number(p.split(" ")[1]) === SPARK_H / 2));
   // no 1W block on the frame: the point closest to 7 days before now (index 3 here)
-  assert.equal(weekSpark(up, t, null).d, s.d);
+  assert.equal(weekSpark(up, t, null, 0.3).d, s.d);
   // nothing to draw: fewer than two readings in the window, no history, a frame that does not match
-  assert.equal(weekSpark([5, 5, 5, null, null, null, null, 130], t, 3), null);
-  assert.equal(weekSpark(undefined, t, 3), null);
-  assert.equal(weekSpark(up, null, 3), null);
-  assert.equal(weekSpark(up.slice(1), t, 3), null);
+  assert.equal(weekSpark([5, 5, 5, null, null, null, null, 130], t, 3, 0.3), null);
+  assert.equal(weekSpark(undefined, t, 3, 0.3), null);
+  assert.equal(weekSpark(up, null, 3, 0.3), null);
+  assert.equal(weekSpark(up.slice(1), t, 3, 0.3), null);
 });
 
-test("Last 7 days: the line's colour is the 1W cell's direction (changeCell) for the same two readings", () => {
+test("Last 7 days: only beside a 1W number; the 1W cell's \"new\" or n/a otherwise, never a line of other readings", () => {
+  const DAY = 86_400_000;
+  const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
+  // registered inside the week (1W "new"): the cell says "new" like 1W, even with readings to draw (a subnet registered
+  // hours ago has two readings 48 minutes apart: a sliver at the cell's right edge)
+  assert.equal(weekSpark([null, null, null, null, null, 90, 120, 130], t, 3, "new"), "new");
+  assert.equal(weekSpark([null, null, null, null, null, null, 120, 130], t, 3, "new"), "new");
+  assert.equal(weekSpark(undefined, t, 3, "new"), "new");
+  // 1W n/a (no reading at the 1W block, no snapshot price, no 1W block): n/a, though later readings could make a line
+  assert.equal(weekSpark([5, 5, 5, null, 110, 90, 120, 130], t, 3, null), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, null, null), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, undefined), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, Number.NaN), null);
+});
+
+test("Last 7 days: the line's colour is the 1W cell's direction (changeCell), and its ends are the 1W readings", () => {
   const t = [0, 1, 2, 3, 4].map((d) => d * 1.75 * 86_400_000);
   // SN51's price on Dec 3 (0.109367616 TAO, in rao) against made-up 1W readings around it
   for (const then of [109_000_000, 109_367_616, 109_367_000, 109_400_000, 120_000_000]) {
     const m = [110_000_000, then, 108_500_000, 109_100_000, 109_367_616];
-    const s = weekSpark(m, t, 1);
-    assert.equal(s.dir, changeCell(109_367_616 / then - 1).dir, `1W reading ${then}`);
+    const w1 = 109_367_616 / then - 1;
+    const s = weekSpark(m, t, 1, w1);
+    assert.equal(s.dir, changeCell(w1).dir, `1W reading ${then}`);
+    const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+    assert.equal(pts[0][0], 0, "starts at the 1W block");
+    assert.equal(pts.at(-1)[0], SPARK_W, "ends now");
     assert.ok(s.d.length < 120, "a short path: it is in the HTML once per row");
   }
 });
