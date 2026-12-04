@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cached } from "./cached";
 import { DAY_MS, parseCandles } from "./candles";
 import {
   FUNDING_PAGE,
@@ -24,7 +24,7 @@ import {
   type PositionsView,
 } from "./positions";
 import { RateLimited, hlInfo, sized } from "./sources";
-import { TOP_TRADERS_SHOWN, fillsWeight, nameSpot, parseSpotNames, readTraderHow, type InfoCall, type TraderHow } from "./topTraders";
+import { HOW_MAX_AGE_MS, TOP_TRADERS_SHOWN, fillsWeight, nameSpot, parseSpotNames, readTraderHow, type InfoCall, type TraderHow } from "./topTraders";
 import type { SourceResult, TopTrader } from "./types";
 
 // How the top 10 made their 30-day PnL (BUILD-SPEC 7.3): read on the server, never by visitors' browsers, one
@@ -102,7 +102,7 @@ const call: InfoCall = async (body, maxWeight) => {
   }
 };
 
-const traderCached = unstable_cache(
+const traderCached = cached(
   async (address: string): Promise<TraderHow> => {
     const now = Date.now();
     if (deadline?.aborted) throw new BudgetSpent(`trader ${address} (time budget)`);
@@ -116,7 +116,7 @@ const traderCached = unstable_cache(
 
 // Spot pair names ("@142" is UBTC/USDC): spotMeta (weight 20) once a day, about 6 KB kept. Without it a spot coin keeps
 // its id.
-const spotNamesCached = unstable_cache(
+const spotNamesCached = cached(
   async (): Promise<Record<string, string>> => {
     if (free(Date.now()) < 20) throw new BudgetSpent("spot names");
     return sized("spot names", parseSpotNames(await call({ type: "spotMeta" }, 20)));
@@ -137,7 +137,8 @@ const spotNamesCached = unstable_cache(
 // Next's unstable_cache never reads an entry from inside another unstable_cache (a nested call always runs its
 // function), so these are all called at the top level of the regeneration, and what is built from them stays in this
 // instance's memory: the 30 days before today trimmed to the 12 coins held most (a day), and the PositionsView (an
-// hour; a failed rebuild serves the last good one).
+// hour; a failed rebuild serves the last good one). The PositionsView is also stored by itself (hub-trader-view-v1,
+// by the hour, read and written at the top level too), so a new instance starts from the last good views.
 //
 // A past part never changes, so a busy account's history is read once (about 3 pages a day for the busiest of the top
 // 10 on Dec 3, 2026: 203 coins) and only its current quarter is read again each hour. Each page asks for 45 of the
@@ -147,7 +148,7 @@ const spotNamesCached = unstable_cache(
 const FUND_PAGE_WEIGHT = fundingWeight(FUNDING_PAGE);
 const canFundPage = () => free(Date.now()) >= FUND_PAGE_WEIGHT && !deadline?.aborted;
 
-const fundPartCached = unstable_cache(
+const fundPartCached = cached(
   async (address: string, start: number, end: number, bookFrom: number, h: number, stamp: string) => {
     void stamp; // in the key only: "final", or the hour a current part was read in
     if (deadline?.aborted) throw new BudgetSpent(`funding ${address} (time budget)`);
@@ -180,7 +181,7 @@ const DAYS = POS_WINDOW_MS / DAY_MS;
 
 // One page of the 30 days before `day`: a quiet account's whole history (its Book), or null for a busy one (read in
 // day parts). Kept apart so a busy history that takes several regenerations asks for it once.
-const probeCached = unstable_cache(
+const probeCached = cached(
   async (address: string, day: number): Promise<{ quiet: Book | null }> => {
     const from = day - POS_WINDOW_MS;
     if (deadline?.aborted) throw new BudgetSpent(`probe ${address} (time budget)`);
@@ -221,7 +222,7 @@ async function todayBook(address: string, day: number, now: number): Promise<Boo
   return mergeBooks(books, day, 24);
 }
 
-const hourCandlesCached = unstable_cache(
+const hourCandlesCached = cached(
   async (coin: string, hour: number): Promise<HourCloses> => {
     void hour; // in the key only: the hour the view is built in, so its last hour is priced too
     const now = Date.now();
@@ -241,22 +242,81 @@ export type TraderPositions = { readAt: number; view: PositionsView };
 /** The last view built, by account (this instance): reused within its hour, served when a later build fails. */
 const positionsKept = new Map<string, TraderPositions>();
 
+// ---------- Built views, kept in the Data Cache too (hub-trader-view-v1 + the address + the hour it was built in), so
+// a new server instance (a cold Vercel function, or a deploy) and the first regeneration of each hour serve the last
+// good view instead of n/a while the hour's parts are read. A read never stores anything: the function stores only the
+// view handed to it by storeView (viewsToStore) and throws otherwise, and unstable_cache keeps no entry when it throws.
+class ViewMiss extends Error {
+  constructor() {
+    super("no stored view");
+    this.name = "ViewMiss";
+  }
+}
+const viewsToStore = new Map<string, TraderPositions>();
+const viewCached = cached(
+  async (address: string, hour: number): Promise<TraderPositions> => {
+    const v = viewsToStore.get(`${address}:${hour}`);
+    if (!v) throw new ViewMiss();
+    return sized("trader view", v);
+  },
+  ["hub-trader-view-v1"],
+  { revalidate: 86_400, tags: ["hub-traders"] },
+);
+/** The views of the hours a stored view is looked for in, newest first (HOW_MAX_AGE_MS: older reads are not shown). */
+const VIEW_HOURS_BACK = Math.floor(HOW_MAX_AGE_MS / HOUR_MS);
+
+async function storedView(address: string, hour: number): Promise<TraderPositions | null> {
+  try {
+    return await viewCached(address, hour);
+  } catch {
+    return null; // not stored (or the Data Cache did not answer)
+  }
+}
+
+async function storeView(address: string, hour: number, v: TraderPositions): Promise<void> {
+  const key = `${address}:${hour}`;
+  viewsToStore.set(key, v);
+  try {
+    await viewCached(address, hour);
+  } catch {
+    // too big or the Data Cache did not answer: this instance's copy still serves
+  } finally {
+    viewsToStore.delete(key);
+  }
+}
+
 async function positionsOf(address: string): Promise<TraderPositions> {
   const now = Date.now();
-  const kept = positionsKept.get(address);
-  if (kept && Math.floor(kept.readAt / HOUR_MS) === Math.floor(now / HOUR_MS)) return kept;
+  const hour = Math.floor(now / HOUR_MS);
+  let kept = positionsKept.get(address);
+  if (kept && Math.floor(kept.readAt / HOUR_MS) === hour) return kept;
+  // built this hour by another instance
+  const stored = await storedView(address, hour);
+  if (stored) {
+    positionsKept.set(address, stored);
+    return stored;
+  }
   try {
     const day = dayStartOf(now);
     const hist = await history(address, day);
     const today = await todayBook(address, day, now);
     const book = mergeBooks([hist, today], day - POS_WINDOW_MS, (DAYS + 1) * 24);
     const prices: Record<string, HourCloses> = {};
-    for (const coin of coinsToPrice(book)) prices[coin] = await hourCandlesCached(coin, Math.floor(now / HOUR_MS));
+    for (const coin of coinsToPrice(book)) prices[coin] = await hourCandlesCached(coin, hour);
     const built = { readAt: now, view: positionsView(book, prices, now) };
     positionsKept.set(address, built);
+    await storeView(address, hour, built);
     return built;
   } catch (error) {
-    if (kept) return kept; // stale: its readAt dates the panel
+    // stale: its readAt dates the panel; this instance's last view, else the newest stored one of the hours before
+    for (let h = hour - 1; !kept && h >= hour - VIEW_HOURS_BACK; h--) {
+      const older = await storedView(address, h);
+      if (older) {
+        kept = older;
+        positionsKept.set(address, older);
+      }
+    }
+    if (kept) return kept;
     throw error;
   }
 }

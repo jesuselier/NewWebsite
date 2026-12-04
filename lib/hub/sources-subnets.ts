@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cached } from "./cached";
 import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
 import { readBlockRaw, readHead, readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
@@ -99,7 +99,7 @@ async function currentBuilder(rpc: Rpc): Promise<Builder> {
 const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.map((j) => j()));
 
 // ---------- 1H, 4H and 1D: every 5 minutes, about 10 POSTs (2 to 11 s cold, the four price calls at once).
-const recentCached = unstable_cache(
+const recentCached = cached(
   async (): Promise<{ data: SubnetRecent; asOf: number }> => {
     const rpc = archiveRpc(25_000);
     const raw = await readRecentRaw(rpc, (spec, hash) => builderFor(rpc, spec, hash), all, RECENT_MARGIN);
@@ -110,7 +110,7 @@ const recentCached = unstable_cache(
 );
 
 // ---------- Identities: once an hour from the public node (lite fallback), 3 to 4 POSTs, 1 s apart.
-const identityCached = unstable_cache(
+const identityCached = cached(
   async (): Promise<{ data: Identities; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 20_000 });
     const raw = await readIdentitiesRaw(rpc, (spec, hash) => builderFor(rpc, spec, hash));
@@ -121,7 +121,7 @@ const identityCached = unstable_cache(
 );
 
 // ---------- One fixed block's prices, kept for good (a finalized block never changes). Two POSTs when cold.
-const blockCached = unstable_cache(
+const blockCached = cached(
   async (block: number): Promise<BlockPrices> => {
     const rpc = archiveRpc(30_000);
     const b = await currentBuilder(rpc);

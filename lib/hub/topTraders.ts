@@ -470,7 +470,19 @@ export type TraderView = {
 /** One account's positions read (lib/hub/sources-traders.ts). */
 export type PositionsRead = { readAt: number; view: PositionsView };
 
-/** The top 10 joined with their reads (a read older than HOW_MAX_AGE_MS is left out). */
+/**
+ * Whether the account trades through sub-accounts (its own month volume under STYLE.ownShare of the leaderboard's):
+ * its own positions and PnL line cannot explain its leaderboard PnL, so they are not shown as its "how".
+ */
+export function viaSubAccounts(row: TopTrader, how: TraderHow | undefined): boolean {
+  return !!how && traderStyle(row, how) === "Sub-accounts";
+}
+
+/**
+ * The top 10 joined with their reads (a read older than HOW_MAX_AGE_MS is left out). An account that trades through
+ * sub-accounts keeps no positions here, so its row, the tiles and the table never present its own small account as
+ * the explanation for its PnL.
+ */
 export function traderViews(
   rows: TopTrader[],
   hows: Record<string, TraderHow>,
@@ -480,8 +492,9 @@ export function traderViews(
 ): TraderView[] {
   return rows.slice(0, TOP_TRADERS_SHOWN).map((row, i) => {
     const p = positions[row.address];
-    const fresh = p && now - p.readAt <= HOW_MAX_AGE_MS ? p : undefined;
-    return { rank: i + 1, row, how: usableHow(hows[row.address], now), holding: holdings[row.address], pos: fresh?.view, posAt: fresh?.readAt };
+    const how = usableHow(hows[row.address], now);
+    const fresh = p && now - p.readAt <= HOW_MAX_AGE_MS && !viaSubAccounts(row, how) ? p : undefined;
+    return { rank: i + 1, row, how, holding: holdings[row.address], pos: fresh?.view, posAt: fresh?.readAt };
   });
 }
 

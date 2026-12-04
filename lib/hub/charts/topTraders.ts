@@ -4,7 +4,7 @@
 // lib/hub/viz/model.ts). No React, no DOM; run-time imports only from the hub's pure modules by .ts path.
 import { compactUsd, num, share, shortAddress, signedCompactUsd, signedPct, utcDay, utcTime } from "../format.ts";
 import { HOUR_MS, LANE_STEP_H, type CoinLane, type Run } from "../positions.ts";
-import { HOLDS_MIN_USD, MIN_MONTH_VOLUME, STYLE, coinName, edgeOf, explainedOf, holdsSigned, madeMostOn, peakLeverage, sideSplit, traderStyle, winOf, type PnlPoint, type TraderStyle, type TraderView } from "../topTraders.ts";
+import { HOLDS_MIN_USD, MIN_MONTH_VOLUME, STYLE, coinName, edgeOf, explainedOf, holdsSigned, madeMostOn, peakLeverage, sideSplit, traderStyle, viaSubAccounts, winOf, type PnlPoint, type TraderStyle, type TraderView } from "../topTraders.ts";
 import type { Holding } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 import { areaPath, fitText, linePath, r1 } from "../viz/marks.ts";
@@ -37,6 +37,8 @@ export type TraderDetailProps = {
   /** How many positions are open (the list keeps at most 10). */
   positionsOpen: number | null;
   facts: Fact[];
+  /** The sub-account count when it trades through them (viaSubAccounts): the detail then shows no charts or tables. */
+  via: number | null;
 };
 
 /** One ranked row (props of TopTraders.tsx). */
@@ -85,6 +87,14 @@ const lev = (x: number | null) => (x === null ? "n/a" : `${x.toFixed(1)}x`);
  */
 export function traderFacts(v: TraderView): Fact[] {
   const out: Fact[] = [];
+  if (viaSubAccounts(v.row, v.how)) {
+    // its own account does not explain its PnL: only what covers the sub-accounts too
+    const edge = edgeOf(v.row);
+    if (v.how && v.how.subAccounts !== null) out.push({ label: "Sub-accounts", value: num(v.how.subAccounts) });
+    out.push({ label: "Volume 30D", value: compactUsd(v.row.vlm) });
+    out.push({ label: "PnL / volume", value: edge === null ? "n/a" : signedPct(edge, 1) });
+    return out;
+  }
   const ex = explainedOf(v);
   out.push({ label: "Explained", value: ex === null ? "n/a" : share(ex) });
   out.push({ label: "Peak size", value: v.pos && v.pos.peak !== null ? compactUsd(v.pos.peak) : "n/a" });
@@ -112,7 +122,8 @@ export function traderRow(v: TraderView, href: string | null): TraderRowProps {
   const pos = v.pos;
   const split = pos ? sideSplit(pos) : null;
   const top = madeMostOn(pos);
-  const line = v.how && v.how.pnl.length > 1 ? v.how.pnl : null;
+  const via = viaSubAccounts(v.row, v.how);
+  const line = !via && v.how && v.how.pnl.length > 1 ? v.how.pnl : null;
   const lanes = pos ? { from: pos.from, to: pos.to, lanes: pos.lanes } : null;
   return {
     rank: v.rank,
@@ -130,9 +141,10 @@ export function traderRow(v: TraderView, href: string | null): TraderRowProps {
       span: spanOf(line, lanes),
       lanes,
       best: pos ? pos.best : null,
-      positions: heldRows(v.holding),
-      positionsOpen: v.holding ? v.holding.n : null,
+      positions: via ? null : heldRows(v.holding),
+      positionsOpen: via || !v.holding ? null : v.holding.n,
       facts: traderFacts(v),
+      via: via ? (v.how?.subAccounts ?? 0) : null,
     },
   };
 }

@@ -177,3 +177,18 @@ test("the chain reader is reached only through the server-only sources module, a
     if (/^["']use client["']/.test(text)) assert.ok(!/lib\/hub\/(bittensor|chain|hyperliquid)(?:\.ts)?["']/.test(text), `${f}: a client component imports a data module`);
   }
 });
+
+test("every Data Cache entry goes through cached() (lib/hub/cached.ts), so its key survives deploys", () => {
+  const helper = read("lib/hub/cached.ts");
+  assert.ok(helper.startsWith('import "server-only";'));
+  // the function's text is pinned to its key parts before unstable_cache reads it
+  assert.match(helper, /Object\.defineProperty\(cb, "toString", \{ value: \(\) => `hub-cache:\$\{keyParts\.join\(","\)\}`/);
+  const users = files.filter((f) => f !== "lib/hub/cached.ts" && /\bunstable_cache\s*\(/.test(read(f).replace(/\/\/.*$/gm, "")));
+  assert.deepEqual(users, []);
+  const callers = files.filter((f) => /= cached\(/.test(read(f)));
+  assert.ok(callers.length >= 5, callers.join(", "));
+  for (const f of callers) {
+    // each entry names its versioned key ("hub-...-v1")
+    for (const m of read(f).matchAll(/= cached\([\s\S]*?\n  \[("[^"]+")/g)) assert.match(m[1], /^"hub-[a-z0-9-]+-v\d+"$/, `${f}: ${m[1]}`);
+  }
+});

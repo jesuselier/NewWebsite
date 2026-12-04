@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cached } from "./cached";
 import { parseCandles } from "./candles";
 import { FNG_URL, btcDays, parseFng, type BtcDaily, type FngData } from "./fng";
 import { hlInfo, settle, sized } from "./sources";
@@ -19,7 +19,7 @@ import type { SourceResult } from "./types";
 // only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf, so the panel reads stale, then
 // Unavailable), and with no entry at all the loader answers { ok: false }.
 
-const fngCached = unstable_cache(
+const fngCached = cached(
   async (): Promise<{ data: FngData; asOf: number }> => {
     const res = await fetch(FNG_URL, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`alternative.me fng: HTTP ${res.status}`);
@@ -29,7 +29,7 @@ const fngCached = unstable_cache(
   { revalidate: 3600, tags: ["hub-sentiment"] },
 );
 
-const btcCached = unstable_cache(
+const btcCached = cached(
   async (): Promise<{ data: BtcDaily; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "BTC", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);

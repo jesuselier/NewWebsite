@@ -72,16 +72,36 @@ export default function TraderDetail({ row }: { row: TraderRowProps }) {
   const span = d.span;
   const pnlLayout = useCallback((w: number) => layoutTraderPnl(line ?? [], w, span), [line, span]);
   const laneLayout = useCallback((w: number) => (lanes ? layoutTraderLanes(lanes, w, span) : layoutTraderLanes({ from: 0, to: 1, lanes: [] }, w)), [lanes, span]);
+  const facts = (
+    <dl className="td-facts">
+      {d.facts.map((f) => (
+        <div key={f.label}>
+          <dt>{f.label}</dt>
+          <dd className={f.tone ? `tone-${f.tone}` : undefined}>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const link = row.href ? (
+    <a className="td-link" href={row.href} target="_blank" rel="noopener">
+      View on Hyperliquid
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : null;
+  // trades through sub-accounts: its own account's line, positions and trades would not explain its PnL
+  if (d.via !== null)
+    return (
+      <div className="td">
+        {facts}
+        <section className="td-sec td-wide" aria-label={`How, ${who}`}>
+          <span className="td-na">Traded through {d.via ? `${num(d.via)} sub-accounts` : "sub-accounts"}</span>
+        </section>
+        {link}
+      </div>
+    );
   return (
     <div className="td">
-      <dl className="td-facts">
-        {d.facts.map((f) => (
-          <div key={f.label}>
-            <dt>{f.label}</dt>
-            <dd className={f.tone ? `tone-${f.tone}` : undefined}>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {facts}
       <section className="td-sec td-wide" aria-label={`30-day PnL, ${who}`}>
         <h4 className="td-h">30D PnL</h4>
         {line ? (
@@ -176,12 +196,7 @@ export default function TraderDetail({ row }: { row: TraderRowProps }) {
           <span className="td-na">{d.positions ? "None" : "n/a"}</span>
         )}
       </section>
-      {row.href ? (
-        <a className="td-link" href={row.href} target="_blank" rel="noopener">
-          View on Hyperliquid
-          <span className="sr-only"> (opens in a new tab)</span>
-        </a>
-      ) : null}
+      {link}
     </div>
   );
 }

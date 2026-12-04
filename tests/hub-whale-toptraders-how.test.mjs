@@ -314,17 +314,23 @@ test("rows on the real 10 with the fills read and no positions read: the style a
       [10, "Directional", null, null, null, null, false],
     ],
   );
-  // the PnL line is the portfolio's month line, as read; the lanes and the biggest trades wait for the positions
+  // the PnL line is the portfolio's month line, as read; the lanes and the biggest trades wait for the positions.
+  // #4 trades through 80 sub-accounts: its own line and positions are not its "how", so its detail has none
   for (const [i, v] of views.entries()) {
-    assert.deepEqual(rows[i].detail.line, v.how.pnl.length > 1 ? v.how.pnl : null);
+    const via = rows[i].style === "Sub-accounts";
+    assert.deepEqual(rows[i].detail.line, !via && v.how.pnl.length > 1 ? v.how.pnl : null);
     assert.deepEqual([rows[i].detail.lanes, rows[i].detail.best], [null, null]);
+    assert.equal(rows[i].detail.via, via ? 80 : null);
     if (rows[i].detail.line) assert.deepEqual(rows[i].detail.span, [v.how.pnl[0][0], v.how.pnl.at(-1)[0]]);
   }
+  assert.deepEqual([rows[3].detail.positions, rows[3].detail.positionsOpen], [null, null]);
   assert.equal(rowLabel(rows[2]), "Rank 3, 0x45d2…4029, 30-day PnL +$40.2M, made most on n/a, long and short n/a, win n/a, trades n/a, style Directional");
   assert.equal(rows[9].href, `https://app.hyperliquid.xyz/explorer/address/${A21}`);
   // the facts: the leaderboard's two, the sub-accounts read for #4; the positions' facts n/a
   const facts = Object.fromEntries(rows[9].detail.facts.map((f) => [f.label, f.value]));
   assert.deepEqual(facts, { Explained: "n/a", "Peak size": "n/a", Leverage: "n/a", "Median hold": "n/a", Funding: "n/a", "PnL / volume": "+244.8%", "Volume 30D": "$9.70M" });
+  // #4's facts are only the ones that cover its sub-accounts too
+  assert.deepEqual(rows[3].detail.facts.map((f) => f.label), ["Sub-accounts", "Volume 30D", "PnL / volume"]);
   assert.equal(Object.fromEntries(rows[3].detail.facts.map((f) => [f.label, f.value]))["Sub-accounts"], "80");
   assert.equal(F.hows[A87].subAccounts, 80);
   // positions now (the minute read), largest first, as the table prints them

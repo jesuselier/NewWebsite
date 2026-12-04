@@ -1,5 +1,5 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
+import { cached } from "./cached";
 import { buildBittensor } from "./bittensor";
 import { buildHistory, historyBlocks } from "./btHistory";
 import { parseCandles } from "./candles";
@@ -79,7 +79,7 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 }
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute. Only TAO is kept (< 1 KB).
-const marksCached = unstable_cache(
+const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
     return sized("marks", { data: parseMarks(raw, ["TAO"]), asOf: Date.now() });
@@ -93,7 +93,7 @@ const marksCached = unstable_cache(
 type Candidates = { whales: WhaleCandidate[]; topTraders: TopTrader[]; leaderboardAt: number; asOf: number };
 let leaderboardMemo: { etag: string; exclude: string; picked: Omit<Candidates, "asOf"> } | null = null;
 
-const candidatesCached = unstable_cache(
+const candidatesCached = cached(
   async (): Promise<Candidates> => {
     const exclude = hlpExclusions(await hlInfo({ type: "vaultDetails", vaultAddress: HLP_VAULT }));
     const excludeKey = [...exclude].sort().join(",");
@@ -123,7 +123,7 @@ const candidatesCached = unstable_cache(
 // served instead (stale, then Unavailable) and the other panels keep updating. Holdings are computed here, from every
 // position, and only they and the largest positions are stored (about 40 KB in all).
 const WHALE_BUDGET_MS = 20_000;
-const whalesCached = unstable_cache(
+const whalesCached = cached(
   async (whales: string[], traders: string[]): Promise<{ data: Omit<WhalesData, "topTraders">; asOf: number }> => {
     const whaleSet = new Set(whales);
     const addresses = [...whales, ...traders.filter((a) => !whaleSet.has(a))];
@@ -161,7 +161,7 @@ const whalesCached = unstable_cache(
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
 // 5,000), every 5 minutes, about 50 KB.
-const taoCached = unstable_cache(
+const taoCached = cached(
   async (): Promise<{ data: TaoCandles; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);
@@ -220,7 +220,7 @@ export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
 // the lite node; after that the last good snapshot stays (stale, then Unavailable), and a layout we cannot decode is
 // never guessed.
-const bittensorCached = unstable_cache(
+const bittensorCached = cached(
   async (): Promise<{ data: BittensorData; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 35_000 });
     const out = buildBittensor(await readSnapshot(rpc));
@@ -245,7 +245,7 @@ const bittensorCached = unstable_cache(
 // Measured Dec 3, 2026 from fresh processes: 45.0 s (30 of 33 samples, kept), 13.5 s and 13.3 s (33 of 33); the next
 // read on the same instance 5 to 7 s in 5 POSTs. Older than about 257 days the price API does not exist; do not
 // extend past 180 days without re-measuring.
-const btHistoryCached = unstable_cache(
+const btHistoryCached = cached(
   async (): Promise<{ data: BtHistory; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_ARCHIVE], deadline: Date.now() + 45_000, callTimeoutMs: 20_000 });
     return sized("bthist", buildHistory(await readAlphaHistory(rpc, historyBlocks)));

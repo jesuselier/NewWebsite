@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { cached } from "@/lib/hub/cached";
 import { fetchLogo, logoImage } from "@/lib/hub/bittensorLogo";
 import { getSubnetIdentities } from "@/lib/hub/sources-subnets";
 
@@ -23,7 +23,7 @@ const NO_LOGO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 const FAILED_FOR_MS = 600_000;
 const failed = new Map<string, number>();
 
-const logoCached = unstable_cache(
+const logoCached = cached(
   async (netuid: number, url: string): Promise<{ type: string; b64: string }> => {
     void netuid; // part of the cache key
     const { bytes, type } = await fetchLogo(url);
