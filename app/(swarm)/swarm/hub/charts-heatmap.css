@@ -4,19 +4,22 @@
    clashing with any other section's file.
 
    The diverging scale: three steps of the down family (coral, --viz-short #C25E53 at h28) and three of the up family
-   (teal, --viz-long #35B4A7, at h188), darker for a small move and lighter for a large one, and a neutral grey middle.
+   (teal, --viz-long #35B4A7, at h188), darker for a small move and lighter for a large one, and a neutral grey middle
+   that means flat: only a change that reads 0.0% on its tile (lib/hub/charts/heatmap.ts heatStep, direction first), so
+   the darkest coral and teal (s2, s4) are the most common fills.
    Validated with the dataviz skill's validate_palette.js --ordinal --mode dark --surface #111114, each arm on its own:
    monotone lightness (OKLab L .42, .50, .56 coral, .40, .47, .55 teal, the middle .31), adjacent steps at least .06
-   apart, one hue per arm, every step at least 2:1 against the surface (2.1 to 4.0 to 1), and a 2 px surface gap
-   between tiles. Tile text is white (--hm-ink): 4.7 to 1 on the lightest step (s6) and 4.9 on s0, 6.3 to 13.4 on the
-   others, so every label size passes WCAG 1.4.3's 4.5 to 1 (cream text reached only 3.4 and 3.8 on the end steps).
-   Every tile big enough carries its signed change as text, and the tooltip and table give it, so no step is told
-   apart by colour alone. Gold is never one of them. */
+   apart, one hue per arm, every coloured step at least 2:1 against the surface (2.1 to 4.0 to 1; the grey 1.4), and a
+   2 px surface gap between tiles. Tile text is white (--hm-ink): 4.7 to 1 on the lightest step (s6) and 4.9 on s0, 6.3
+   to 13.4 on the others (8.9 on s2, 9.1 on s4), so every label size passes WCAG 1.4.3's 4.5 to 1 (cream text reached
+   only 3.4 and 3.8 on the end steps). s2 and s4 share a lightness (L .42, .40): normal vision tells them apart (OKLab
+   ΔE 16.6), protanopia barely (5.8), so every tile big enough carries its signed change as text, and the tooltip and
+   table give it: no step is told apart by colour alone. Gold is never one of them. */
 .hm {
   --hm-s0: #B25549; /* fall, largest step */
   --hm-s1: #9A463D;
   --hm-s2: #7A342D; /* fall, smallest step */
-  --hm-s3: #2F2F2F; /* about no change */
+  --hm-s3: #2F2F2F; /* flat: reads 0.0% */
   --hm-s4: #03524D; /* rise, smallest step */
   --hm-s5: #006A63;
   --hm-s6: #07827A; /* rise, largest step */
@@ -26,9 +29,9 @@
 .hm .hm-s0 { fill: var(--hm-s0); } .hm .hm-s1 { fill: var(--hm-s1); } .hm .hm-s2 { fill: var(--hm-s2); }
 .hm .hm-s3 { fill: var(--hm-s3); }
 .hm .hm-s4 { fill: var(--hm-s4); } .hm .hm-s5 { fill: var(--hm-s5); } .hm .hm-s6 { fill: var(--hm-s6); }
-/* no reading: an empty tile (surface, a grey edge); the phones' merged tile ("Other N"): its tiles' weighted change as
-   its fill like any tile, inside a thin white inner edge (solid: the hub draws no dashed lines), so it never reads
-   as one flat tile */
+/* no reading: an empty tile (surface, a grey edge), never the flat grey's fill; the phones' merged tile ("Other N"):
+   its tiles' weighted change as its fill like any tile, inside a thin white inner edge (solid: the hub draws no dashed
+   lines), so it never reads as one flat tile */
 .hm .hm-na { fill: var(--viz-surface); stroke: var(--viz-other); stroke-width: 1; }
 .hm .c-svg .hm-ob { fill: none; stroke: var(--hm-ink); stroke-width: 1.5; opacity: .7; pointer-events: none; }
 

@@ -22,6 +22,8 @@ import {
 } from "../lib/hub/bittensorRecent.ts";
 import {
   SCR_COLUMNS,
+  SPARK_H,
+  SPARK_W,
   phoneColumn,
   SCR_DEFAULT_SORT,
   changeCell,
@@ -33,6 +35,7 @@ import {
   ranks,
   screenerItems,
   sortItems,
+  weekSpark,
 } from "../lib/hub/bittensorScreener.ts";
 
 const fx = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-recent-2026-12-03.json", import.meta.url), "utf8"));
@@ -185,6 +188,11 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.equal(by.get(4).gh, undefined);
   assert.equal(by.get(132).m1, "new");
   assert.equal(by.get(8).m, undefined);
+  // Liquidity: the pool's TAO exactly as read (the chain's tao_in; SN51's on Dec 3), null when it is not a number
+  const pool = (poolTao) => screenerItems({ rows: [{ ...rows[0], poolTao }], registeredAt: null, recent: null, ids: null, month: null })[0].poolTao;
+  assert.equal(pool(185_211.100209164), 185_211.100209164);
+  assert.equal(pool(Number.NaN), null);
+  assert.equal(pool(undefined), null);
   // every source missing: changes n/a, no logo, no links, the snapshot's own values stay
   const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, month: null });
   for (const r of bare) {
@@ -225,11 +233,32 @@ test("screener controls: a header press flips its own column, another column sta
   assert.deepEqual(nextSort(SCR_DEFAULT_SORT, "rank"), { key: "rank", dir: "asc" });
   assert.deepEqual(firstSort("rank"), { key: "rank", dir: "asc" });
   assert.deepEqual(firstSort("emissionShare"), { key: "emissionShare", dir: "desc" });
-  // one-line headers, tau for TAO; the ten columns in order
-  assert.deepEqual(SCR_COLUMNS.map((c) => c.label), ["Cap #", "Subnet", "Price τ", "Market cap τ", "1H", "4H", "1D", "1W", "1M", "Emission share"]);
-  // a phone shows one number column after Price: the sorted one when it is a change or emission, else 1D (so the
-  // default market cap view shows a gain column, not market cap)
-  assert.deepEqual(["rank", "netuid", "priceTao", "marketCapTao", "h1", "m1", "emissionShare"].map(phoneColumn), ["d1", "d1", "d1", "d1", "h1", "m1", "emissionShare"]);
+  // short one-line headers, tau for TAO; the fourteen sort columns in the reference screener's order (Last 7 days
+  // follows, unsorted): ... 1M, market cap, Vol (24h), Vol/Cap, Liquidity, Root Prop
+  assert.deepEqual(SCR_COLUMNS.map((c) => c.label), [
+    "Cap #",
+    "Subnet",
+    "Emission",
+    "Price τ",
+    "1H",
+    "4H",
+    "1D",
+    "1W",
+    "1M",
+    "MCap τ",
+    "Vol 24h τ",
+    "Vol/Cap",
+    "Liquidity τ",
+    "Root Prop",
+  ]);
+  assert.deepEqual(firstSort("poolTao"), { key: "poolTao", dir: "desc" });
+  for (const k of ["vol24h", "volCap", "rootProp"]) assert.deepEqual(firstSort(k), { key: k, dir: "desc" });
+  // a phone shows one number column after Price: the sorted one when it is a change, emission, volume, Vol/Cap,
+  // liquidity or Root Prop, else 1D (so the default market cap view shows a gain column, not market cap)
+  assert.deepEqual(
+    ["rank", "netuid", "priceTao", "marketCapTao", "h1", "m1", "emissionShare", "poolTao", "vol24h", "volCap", "rootProp"].map(phoneColumn),
+    ["d1", "d1", "d1", "d1", "h1", "m1", "emissionShare", "poolTao", "vol24h", "volCap", "rootProp"],
+  );
   assert.equal(phoneColumn(SCR_DEFAULT_SORT.key), "d1");
 });
 
@@ -251,4 +280,70 @@ test("monogram: first letter or digit of the name, upper case, one of six colour
   assert.equal(monogram(""), "S");
   assert.deepEqual([1, 6, 7, 12, 132].map(monogramSlot), [2, 1, 2, 1, 1]);
   assert.ok([...Array(200).keys()].every((n) => monogramSlot(n) >= 1 && monogramSlot(n) <= 6));
+});
+
+test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, in the 1W cell's colour", () => {
+  const DAY = 86_400_000;
+  // a frame like the history's: daily samples, the 1W block (index 3, between two daily samples), the head, the live point
+  const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
+  const up = [5, 5, 5, 100, 110, 90, 120, 130];
+  const s = weekSpark(up, t, 3, 0.3);
+  assert.equal(s.dir, "up", "130 vs 100 at the 1W block: 1W +30.00%");
+  const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+  assert.equal(pts.length, 5, "the 1W block, two daily samples, the head and now: nothing before the window");
+  assert.equal(pts[0][0], 0);
+  assert.equal(pts.at(-1)[0], SPARK_W);
+  // x by time: the 3 DAY sample sits 0.5 / 7.0 of the way across (not 1 / 4 by index)
+  assert.equal(pts[1][0], Math.round(((0.5 * DAY) / (7 * DAY + 300_000)) * SPARK_W * 10) / 10);
+  // y: the highest price at the top, the lowest at the bottom, 1.5 px clear of the edges
+  assert.equal(Math.min(...pts.map((p) => p[1])), 1.5);
+  assert.equal(Math.max(...pts.map((p) => p[1])), SPARK_H - 1.5);
+  assert.equal(pts.at(-1)[1], 1.5, "now is the highest");
+  assert.equal(pts[2][1], SPARK_H - 1.5, "90 is the lowest");
+  // the 1W cell's direction at its precision: down, and flat under 0.005%
+  assert.equal(weekSpark([1, 1, 1, 100, 1, 1, 1, 99], t, 3, -0.01).dir, "down");
+  assert.equal(weekSpark([1, 1, 1, 100000, 1, 1, 1, 100004], t, 3, 0.00004).dir, "flat");
+  // a missing reading breaks the line (never interpolated)
+  assert.equal((weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3, 0.3).d.match(/M/g) || []).length, 2);
+  // one equal price all week: a level line through the middle, muted
+  const level = weekSpark([1, 1, 1, 7, 7, 7, 7, 7], t, 3, 0);
+  assert.equal(level.dir, "flat");
+  assert.ok(level.d.split(/[ML]/).filter(Boolean).every((p) => Number(p.split(" ")[1]) === SPARK_H / 2));
+  // no 1W block on the frame: the point closest to 7 days before now (index 3 here)
+  assert.equal(weekSpark(up, t, null, 0.3).d, s.d);
+  // nothing to draw: fewer than two readings in the window, no history, a frame that does not match
+  assert.equal(weekSpark([5, 5, 5, null, null, null, null, 130], t, 3, 0.3), null);
+  assert.equal(weekSpark(undefined, t, 3, 0.3), null);
+  assert.equal(weekSpark(up, null, 3, 0.3), null);
+  assert.equal(weekSpark(up.slice(1), t, 3, 0.3), null);
+});
+
+test("Last 7 days: only beside a 1W number; the 1W cell's \"new\" or n/a otherwise, never a line of other readings", () => {
+  const DAY = 86_400_000;
+  const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
+  // registered inside the week (1W "new"): the cell says "new" like 1W, even with readings to draw (a subnet registered
+  // hours ago has two readings 48 minutes apart: a sliver at the cell's right edge)
+  assert.equal(weekSpark([null, null, null, null, null, 90, 120, 130], t, 3, "new"), "new");
+  assert.equal(weekSpark([null, null, null, null, null, null, 120, 130], t, 3, "new"), "new");
+  assert.equal(weekSpark(undefined, t, 3, "new"), "new");
+  // 1W n/a (no reading at the 1W block, no snapshot price, no 1W block): n/a, though later readings could make a line
+  assert.equal(weekSpark([5, 5, 5, null, 110, 90, 120, 130], t, 3, null), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, null, null), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, undefined), null);
+  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, Number.NaN), null);
+});
+
+test("Last 7 days: the line's colour is the 1W cell's direction (changeCell), and its ends are the 1W readings", () => {
+  const t = [0, 1, 2, 3, 4].map((d) => d * 1.75 * 86_400_000);
+  // SN51's price on Dec 3 (0.109367616 TAO, in rao) against made-up 1W readings around it
+  for (const then of [109_000_000, 109_367_616, 109_367_000, 109_400_000, 120_000_000]) {
+    const m = [110_000_000, then, 108_500_000, 109_100_000, 109_367_616];
+    const w1 = 109_367_616 / then - 1;
+    const s = weekSpark(m, t, 1, w1);
+    assert.equal(s.dir, changeCell(w1).dir, `1W reading ${then}`);
+    const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+    assert.equal(pts[0][0], 0, "starts at the 1W block");
+    assert.equal(pts.at(-1)[0], SPARK_W, "ends now");
+    assert.ok(s.d.length < 120, "a short path: it is in the HTML once per row");
+  }
 });

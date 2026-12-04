@@ -3,7 +3,7 @@
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
  * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap),
- * whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
+ * whales (the whale accounts' long and short notional), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
  * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
  * lib/hub/sources-sentiment.ts).
  */
@@ -45,76 +45,23 @@ export type CoinMark = {
 export type MarksData = { coins: CoinMark[]; listed: number };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: whales (hub-whale-candidates-v2, hub-whales-v2)
-
-export type WhalePosition = {
-  address: string;
-  coin: string;
-  side: "long" | "short";
-  /** abs(szi), in coins. */
-  size: number;
-  /** positionValue: size x mark at the time Hyperliquid answered, USD. */
-  notionalUsd: number;
-  entryPx: number;
-  /** positionValue / size: the mark Hyperliquid used for this position's notional and PnL. */
-  markPx: number;
-  unrealizedPnlUsd: number;
-  /** The account's leverage setting for the coin. */
-  leverage: number;
-  leverageType: "cross" | "isolated";
-  /** null: Hyperliquid reports no liquidation price at the account's current equity. */
-  liquidationPx: number | null;
-};
+// Hyperliquid: whales (hub-whale-candidates-v3, hub-whales-v3)
 
 /** Long and short notional per coin over the 150 whale accounts (position counts for the tooltip). */
 export type CoinSplit = { coin: string; longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: number };
 
-/** What a top trader holds now (read in the same minute as the whale positions). */
-export type Holding = {
-  longUsd: number;
-  shortUsd: number;
-  /** Open positions. */
-  n: number;
-  /** The largest position, or null with none. */
-  largest: { coin: string; side: "long" | "short"; notionalUsd: number } | null;
-  /**
-   * With at least one position (absent in an entry cached before they were kept): the 5 largest positions and the 5
-   * with the largest unrealized PnL (at most 10, largest notional first), and the unrealized PnL of all of them by side.
-   */
-  top?: { coin: string; side: "long" | "short"; notionalUsd: number; entryPx: number; unrealizedPnlUsd: number; leverage: number }[];
-  upnl?: { long: number; short: number };
-};
-
-/** A leaderboard row ranked by 30-day PnL (HLP family removed, month volume at least $1M). No display names. */
-export type TopTrader = {
-  address: string;
-  /** Leaderboard month PnL: change in account value net of deposits and withdrawals, USD. */
-  pnl: number;
-  roi: number;
-  /** Month volume, USD. */
-  vlm: number;
-  accountValue: number;
-};
-
+/** A whale account from the leaderboard file: the 150 with the largest account value that traded in 30 days. */
 export type WhaleCandidate = { address: string; accountValue: number };
 
+/** What Long vs short shows: sums and counts only (never a position), about 16 KB (Dec 2, 2026: 175 coins). */
 export type WhalesData = {
-  /** The largest open positions by notional, largest first (150 whale accounts). */
-  positions: WhalePosition[];
   /** Long and short notional per coin over every tracked account, largest total first (all coins). */
   byCoin: CoinSplit[];
-  /** Holdings of the top traders, by lowercase address; an address whose account did not answer is absent. */
-  holdings: Record<string, Holding>;
-  /** Accounts asked, accounts that answered, accounts holding at least one position (150 whale accounts only). */
+  /** Accounts asked, accounts that answered, accounts holding at least one position, open positions (150 whale accounts). */
   accountsQueried: number;
   accountsAnswered: number;
   accountsWithPositions: number;
   positionsTotal: number;
-  /**
-   * Top 15 by 30-day PnL, from the hourly leaderboard read (not part of the minute cache entry; getWhales joins it).
-   * `asOf` is the leaderboard file's own time (its Last-Modified header, or when we read it).
-   */
-  topTraders: { asOf: number; rows: TopTrader[] };
 };
 
 // ---------------------------------------------------------------------------------------------------------------

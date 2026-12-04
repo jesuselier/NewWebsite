@@ -51,7 +51,7 @@ const DATA_HOSTS = new Set([
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
-  "app.hyperliquid.xyz", "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
+  "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
   "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
 ]);
 
@@ -106,14 +106,17 @@ test("the fetching module is server-only and is never imported by a client compo
 // type-only import.
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
-  "topTraders", "positions", "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market",
+  "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
+  "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
 test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
   assert.ok(PURE.includes("charts/sentiment") && PURE.includes("charts/dereg"), "every chart layout is listed");
   assert.ok(!existsSync(new URL("lib/hub/liquidation.ts", root)) && !PURE.includes("charts/liqLevels"), "the liquidation ladders are gone");
+  for (const gone of ["lib/hub/topTraders.ts", "lib/hub/positions.ts", "lib/hub/sources-traders.ts", "lib/hub/charts/topTraders.ts", "lib/hub/charts/positions.ts"]) {
+    assert.ok(!existsSync(new URL(gone, root)), `${gone}: Top traders and Largest open positions are gone`);
+  }
   for (const f of PURE) {
     const text = read(`lib/hub/${f}.ts`);
     for (const [line] of text.matchAll(/^import\b.*$/gm)) {
@@ -186,7 +189,7 @@ test("every Data Cache entry goes through cached() (lib/hub/cached.ts), so its k
   const users = files.filter((f) => f !== "lib/hub/cached.ts" && /\bunstable_cache\s*\(/.test(read(f).replace(/\/\/.*$/gm, "")));
   assert.deepEqual(users, []);
   const callers = files.filter((f) => /= cached\(/.test(read(f)));
-  assert.ok(callers.length >= 5, callers.join(", "));
+  assert.ok(callers.length >= 4, callers.join(", "));
   for (const f of callers) {
     // each entry names its versioned key ("hub-...-v1")
     for (const m of read(f).matchAll(/= cached\([\s\S]*?\n  \[("[^"]+")/g)) assert.match(m[1], /^"hub-[a-z0-9-]+-v\d+"$/, `${f}: ${m[1]}`);

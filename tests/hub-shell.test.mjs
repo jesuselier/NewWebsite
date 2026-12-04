@@ -49,7 +49,7 @@ const HIDDEN_TAGS = new Set(["details", "HowTo", "TableView", "title", "desc"]);
 const HIDDEN_CLASS = /(?:^|[\s"'`])(?:sr-only|p-msg|how)(?:$|[\s"'`])|-empty\b/;
 const HIDDEN_PROPS = new Set(["text", "dd", "unavailableText", "caption", "summary"]);
 
-/** Inline formatting that continues its parent's sentence ("Of the <b>10</b> largest positions"). */
+/** Inline formatting that continues its parent's sentence ("<b>72</b> of 150 accounts"). */
 const INLINE = new Set(["b", "strong", "em", "i", "span", "a", "data", "Fragment"]);
 const hasJsx = (n) => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n) || (ts.forEachChild(n, hasJsx) ?? false);
 

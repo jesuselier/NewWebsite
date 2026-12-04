@@ -3,12 +3,18 @@
 // (sorting, ScreenerTable.tsx), so both order rows the same way; no locale-dependent comparisons. Pure: run-time
 // imports only from the hub's pure modules, by .ts path.
 //
-// Columns: Cap # (rank by market cap), Subnet (logo, SN, name), Price τ, Market cap τ, then the alpha price's change in
-// TAO over 1H, 4H and 1D (the archive head against the block closest in time to 1 hour, 4 hours and 1 day before it,
-// lib/hub/bittensorRecent.ts), 1W and 1M (the 30-day history's 7D and 30D: the 5-minute snapshot against the blocks
-// exactly 50,400 and 216,000 before the history's head, lib/hub/btHistory.ts), and Emission share.
+// Columns, in the order of Jesus's reference screener: Cap # (rank by market cap), Subnet (logo, name, SN), Emission
+// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the archive head against the block closest
+// in time to 1 hour, 4 hours and 1 day before it, lib/hub/bittensorRecent.ts), 1W and 1M (the 30-day history's 7D and
+// 30D: the 5-minute snapshot against the blocks exactly 50,400 and 216,000 before the history's head,
+// lib/hub/btHistory.ts), MCap τ (market cap), Vol 24h τ and Vol/Cap (the TAO swapped through the subnet's pool in the
+// 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
+// tao_in), Root Prop (the chain's root proportion; Vol 24h, Vol/Cap and Root Prop come with the 1H to 1D read,
+// lib/hub/subnetFlows.ts flowCells), and Last 7 days (a line of the 30-day history's prices from the 1W block to now,
+// weekSpark; not a sort column).
 import { recentChanges, type SubnetRecent } from "./bittensorRecent.ts";
 import { direction, signedPct } from "./format.ts";
+import { flowCells } from "./subnetFlows.ts";
 import type { HistoryChange } from "./btHistory";
 import type { Identities } from "./bittensorIdentity";
 import type { SubnetRow } from "./types";
@@ -22,6 +28,8 @@ export type ScreenerItem = {
   rank: number | null;
   priceTao: number | null;
   marketCapTao: number | null;
+  /** TAO in the subnet's pool (the chain's tao_in), exactly as read; null when it is not a finite number. */
+  poolTao: number | null;
   emissionShare: number | null;
   emissionOn: boolean;
   started: boolean;
@@ -30,6 +38,11 @@ export type ScreenerItem = {
   d1: HistoryChange;
   w1: HistoryChange;
   m1: HistoryChange;
+  /** TAO swapped through the subnet's pool in the 24 hours to the archive head (SubtensorModule.SubnetVolume), that
+   * over the market cap (a fraction), and the chain's RootProp (a fraction); null for n/a (lib/hub/subnetFlows.ts). */
+  vol24h: number | null;
+  volCap: number | null;
+  rootProp: number | null;
   /** The chain names a logo that passed the checks (the logo route then serves it; else the monogram). */
   logo: boolean;
   /** Website and GitHub from the subnet's on-chain identity, https only (checked in lib/hub/bittensorIdentity.ts). */
@@ -41,35 +54,55 @@ export type ScreenerItem = {
   m?: (number | null)[];
 };
 
-export type ColKey = "rank" | "netuid" | "priceTao" | "marketCapTao" | "h1" | "h4" | "d1" | "w1" | "m1" | "emissionShare";
+export type ColKey =
+  | "rank"
+  | "netuid"
+  | "emissionShare"
+  | "priceTao"
+  | "h1"
+  | "h4"
+  | "d1"
+  | "w1"
+  | "m1"
+  | "marketCapTao"
+  | "vol24h"
+  | "volCap"
+  | "poolTao"
+  | "rootProp";
 export type SortDir = "asc" | "desc";
 export type ScreenerSort = { key: ColKey; dir: SortDir };
-/** The changes from the 5-minute archive read (n/a together when it is missing or too old). */
-export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1"];
+/** The columns from the 5-minute archive read: the changes, the 24h volume and the root proportion (n/a together when
+ * it is missing or too old). */
+export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"];
 /** The changes from the 30-day history (n/a together when it is missing or too old). */
 export const MONTH_COLS: ColKey[] = ["w1", "m1"];
 
-/** Column order and one-line headers (τ for TAO); `option` is the phone sort select's wording; `first` the direction
- * a header sorts in on its first press. */
+/** The sort columns in order (the reference screener's) and their short one-line headers (τ for TAO); `option` is the
+ * sort select's wording; `first` the direction a header sorts in on its first press. Last 7 days follows, unsorted. */
 export const SCR_COLUMNS: { key: ColKey; label: string; option: string; first: SortDir }[] = [
   { key: "rank", label: "Cap #", option: "Market cap rank", first: "asc" },
   { key: "netuid", label: "Subnet", option: "Subnet number", first: "asc" },
+  { key: "emissionShare", label: "Emission", option: "Emission share", first: "desc" },
   { key: "priceTao", label: "Price τ", option: "Price", first: "desc" },
-  { key: "marketCapTao", label: "Market cap τ", option: "Market cap", first: "desc" },
   { key: "h1", label: "1H", option: "1H change", first: "desc" },
   { key: "h4", label: "4H", option: "4H change", first: "desc" },
   { key: "d1", label: "1D", option: "1D change", first: "desc" },
   { key: "w1", label: "1W", option: "1W change", first: "desc" },
   { key: "m1", label: "1M", option: "1M change", first: "desc" },
-  { key: "emissionShare", label: "Emission share", option: "Emission share", first: "desc" },
+  { key: "marketCapTao", label: "MCap τ", option: "Market cap", first: "desc" },
+  { key: "vol24h", label: "Vol 24h τ", option: "Volume 24h", first: "desc" },
+  { key: "volCap", label: "Vol/Cap", option: "Volume over market cap", first: "desc" },
+  { key: "poolTao", label: "Liquidity τ", option: "Liquidity", first: "desc" },
+  { key: "rootProp", label: "Root Prop", option: "Root proportion", first: "desc" },
 ];
 
 export const SCR_DEFAULT_SORT: ScreenerSort = { key: "marketCapTao", dir: "desc" };
 
 /**
  * The one number column a phone shows next to Subnet and Price (the table is too wide for all of them): the sorted
- * column when it is a change or emission share, else 1D. The default market cap order is already the row order, so a
- * phone's first view shows the 1D change instead of market cap; sorting by any change brings that one into view.
+ * column when it is a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D. The default market cap order is already the row
+ * order, so a phone's first view shows the 1D change instead of market cap; sorting by any change brings that one into
+ * view.
  */
 export function phoneColumn(key: ColKey): ColKey {
   return key === "rank" || key === "netuid" || key === "priceTao" || key === "marketCapTao" ? "d1" : key;
@@ -80,7 +113,7 @@ export const SCR_FIRST = 30;
 /** What the rows are built from (all on the server): the page's snapshot rows with their 7D and 30D, each subnet's
  * registration block, the 5-minute archive read, the identities and the 30-day prices (null: that source is missing). */
 export type ScreenerInput = {
-  rows: (Pick<SubnetRow, "netuid" | "name" | "priceTao" | "marketCapTao" | "emissionShare" | "emissionOn" | "started"> & {
+  rows: (Pick<SubnetRow, "netuid" | "name" | "priceTao" | "marketCapTao" | "poolTao" | "emissionShare" | "emissionOn" | "started"> & {
     ch7?: HistoryChange;
     ch30?: HistoryChange;
   })[];
@@ -101,7 +134,9 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 }
 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
- * when the subnet's registration block is unknown (it decides "new"). */
+ * when the subnet's registration block is unknown (it decides "new"). Vol 24h, Vol/Cap and Root Prop come from the
+ * archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after the 1D
+ * block), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);
   return input.rows.map((r) => {
@@ -109,12 +144,14 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     const short = input.recent && reg !== undefined ? recentChanges(input.recent, r.netuid, reg) : { h1: null, h4: null, d1: null };
     const id = input.ids && Object.hasOwn(input.ids, String(r.netuid)) ? input.ids[String(r.netuid)] : undefined;
     const m = input.month ? input.month.get(r.netuid) : undefined;
+    const fl = flowCells(input.recent ? input.recent.flows : null, r.netuid, r.marketCapTao, reg ?? null);
     const item: ScreenerItem = {
       netuid: r.netuid,
       name: r.name,
       rank: rank.get(r.netuid) ?? null,
       priceTao: r.priceTao,
       marketCapTao: r.marketCapTao,
+      poolTao: Number.isFinite(r.poolTao) ? r.poolTao : null,
       emissionShare: r.emissionShare,
       emissionOn: r.emissionOn,
       started: r.started,
@@ -123,6 +160,9 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       d1: short.d1,
       w1: r.ch7 === undefined ? null : r.ch7,
       m1: r.ch30 === undefined ? null : r.ch30,
+      vol24h: sig6(fl.vol24hTao),
+      volCap: sig6(fl.volCap),
+      rootProp: sig6(fl.rootProp),
       logo: !!(id && id.logo),
     };
     if (id && id.web) item.web = id.web;
@@ -130,6 +170,12 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     if (m) item.m = m.map((p) => (p === null || !Number.isFinite(p) ? null : Math.round(p * 1e9)));
     return item;
   });
+}
+
+/** Six significant digits: more than any cell or tile shows (at most 6, "2225.24%"), and the client props stay small
+ * (8619.428093679 -> 8619.43, 0.13326461403630674 -> 0.133265). */
+function sig6(x: number | null): number | null {
+  return x === null || !Number.isFinite(x) ? null : Number(x.toPrecision(6));
 }
 
 function value(r: ScreenerItem, key: ColKey): number | null {
@@ -156,6 +202,73 @@ export function sortItems(rows: ScreenerItem[], key: ColKey, dir: SortDir, gone:
 /** A row's 30-day prices back in TAO per alpha (exactly the chain's value: a rao count over 1e9). */
 export function monthPrices(m: (number | null)[]): (number | null)[] {
   return m.map((v) => (v === null ? null : v / 1e9));
+}
+
+/** The "Last 7 days" line's drawing box (its viewBox); CSS stretches it across its cell, the stroke kept at 1.5 px. */
+export const SPARK_W = 96;
+export const SPARK_H = 22;
+const WEEK_MS = 7 * 86_400_000;
+/** Kept clear at the top and bottom, so the 1.5 px line with round caps is never cut. */
+const SPARK_INSET = 1.5;
+
+/**
+ * A row's "Last 7 days" cell: its 30-day prices (the item's `m`, rao per alpha) on the frame `t` (the screener's
+ * monthT), from `from` to the frame's last point (now), beside the row's 1W change `w1`. `from` is the frame index of
+ * the 1W anchor block (the history's head minus 50,400), so the line runs between the 1W change's two readings; when
+ * that block has no sample (null), the point closest in time to 7 days before the last. x by time, y from the lowest
+ * to the highest price in the window; a reading missing in the window breaks the line (never interpolated). `dir` is
+ * the 1W cell's own direction (changeCell), so the line and the 1W cell always agree. Only beside a 1W number: "new"
+ * when 1W is "new" (the subnet registered inside the week: the 1W cell's word), null (n/a) when 1W is n/a or the
+ * window has fewer than two readings.
+ */
+export function weekSpark(
+  m: (number | null)[] | undefined,
+  t: number[] | null,
+  from: number | null,
+  w1: HistoryChange | undefined,
+): { d: string; dir: "up" | "down" | "flat" } | "new" | null {
+  if (w1 === "new") return "new";
+  const c = changeCell(w1);
+  if (c.dir === "na" || c.dir === "new") return null;
+  if (!m || !t || t.length < 2 || m.length !== t.length) return null;
+  const last = t.length - 1;
+  const start = from !== null && Number.isInteger(from) && from >= 0 && from < last ? from : closestIndex(t, t[last] - WEEK_MS);
+  const at = (i: number) => (typeof m[i] === "number" && Number.isFinite(m[i]) ? (m[i] as number) : null);
+  const vals: number[] = [];
+  for (let i = start; i <= last; i++) {
+    const v = at(i);
+    if (v !== null) vals.push(v);
+  }
+  const t0 = t[start];
+  const span = t[last] - t0;
+  if (vals.length < 2 || !(span > 0)) return null;
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const x = (i: number) => ((t[i] - t0) / span) * SPARK_W;
+  const y = (v: number) => (hi === lo ? SPARK_H / 2 : SPARK_INSET + ((hi - v) / (hi - lo)) * (SPARK_H - 2 * SPARK_INSET));
+  let d = "";
+  let pen = false;
+  for (let i = start; i <= last; i++) {
+    const v = at(i);
+    if (v === null) {
+      pen = false;
+      continue;
+    }
+    d += `${pen ? "L" : "M"}${r1(x(i))} ${r1(y(v))}`;
+    pen = true;
+  }
+  return { d, dir: c.dir };
+}
+
+function closestIndex(t: number[], target: number): number {
+  let best = 0;
+  for (let i = 1; i < t.length; i++) if (Math.abs(t[i] - target) < Math.abs(t[best] - target)) best = i;
+  return best;
+}
+
+/** One decimal, no trailing ".0" (path data stays short: it is in the HTML once per row). */
+function r1(v: number): string {
+  return String(Math.round(v * 10) / 10);
 }
 
 /** A column's sort in its own first direction (the phone select's choice). */

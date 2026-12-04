@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PRICE_RANGES, PRICE_UNIT, layoutSubnetPrice, parseRangeAnswer, priceAnswer, priceRows, type PriceInput, type PriceRange } from "@/lib/hub/bittensorChart";
 import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorScreener";
-import { compact } from "@/lib/hub/format";
+import { compact, compactAmount, compactUsd, num, sharePct } from "@/lib/hub/format";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { emptyModel } from "@/lib/hub/viz/model";
 import ChartFigure from "./charts/ChartFigure";
@@ -13,15 +13,19 @@ import StatTiles, { TileUnit } from "./charts/StatTiles";
 type Fetched = "1d" | "1w";
 type Got = { status: "loading" } | { status: "failed" } | { status: "ok"; t: number[]; p: number[]; complete: boolean };
 
+/** What a subnet earns a day at the Emission share panel's rate: TAO paid to all subnets a day, and that panel's TAO
+ * price (null: no USD). */
+export type Daily = { tao: number; usd: number | null };
+
 /** A partial or not-yet-read range is asked for again after these delays (the route keeps reading after it answers;
  * its partial answers are cached 10 s at the CDN). */
 const RETRY_MS = [12_000, 30_000];
 
 /**
- * A screener row's detail (opened by the Subnet button): four tiles (price, market cap, the shown range's change,
- * emission share), the
- * alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity. 1M is the
- * page's own 30-day history (no request); 1D and 1W come from our cached history route
+ * A screener row's detail (opened by the Subnet button): eight tiles (price, market cap, the shown range's change,
+ * emission share with the subnet's TAO a day and its USD; Vol 24h, Vol/Cap, liquidity and Root Prop, the row's own
+ * numbers), the alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity.
+ * 1M is the page's own 30-day history (no request); 1D and 1W come from our cached history route
  * (/swarm/api/hub/subnet/{netuid}/history), asked for once when the row opens. A range the route cannot give reads
  * n/a: its button is disabled (muted) and the chart stays on 1M. The chart's text equivalent is a visually hidden
  * table of the shown range.
@@ -32,8 +36,12 @@ export default function SubnetDetail({
   recentGone,
   monthGone,
   initial,
+  daily,
 }: {
   item: ScreenerItem;
+  /** TAO paid to all subnets a day and the Emission share panel's TAO price, for this subnet's TAO a day (null or
+   * absent: no daily line). */
+  daily?: Daily | null;
   /** The range to open on (the subnet heatmap's window); 1M, or 1D without a month, when not given. */
   initial?: PriceRange;
   /** The 30-day frame's times (null: no history). */
@@ -101,6 +109,10 @@ export default function SubnetDetail({
   // table's own numbers, so the tile and the row always agree)
   const ch = changeCell(shown === "1d" ? (recentGone ? null : item.d1) : monthGone ? null : shown === "1w" ? item.w1 : item.m1);
   const on = item.emissionOn && item.started;
+  // the subnet's TAO a day at the block's rate (the Emission share table's number) and its USD at that panel's price
+  const taoDay = on && daily && item.emissionShare !== null && item.emissionShare > 0 ? item.emissionShare * daily.tao : null;
+  const usdDay = taoDay !== null && daily && daily.usd !== null && daily.usd > 0 ? compactUsd(taoDay * daily.usd) : null;
+  const flow = (x: number | null) => (recentGone ? null : x);
 
   return (
     <div className="scr-d" id={`scr-d-${netuid}`} role="region" aria-label={`SN${netuid} ${name}`}>
@@ -130,7 +142,31 @@ export default function SubnetDetail({
               value: ch.dir === "na" ? null : ch.text,
               tone: ch.dir === "up" || ch.dir === "down" ? ch.dir : undefined,
             },
-            { label: "Emission share", value: on && item.emissionShare === null ? null : emissionCell(item) },
+            {
+              label: "Emission share",
+              value: on && item.emissionShare === null ? null : emissionCell(item),
+              sub: taoDay !== null ? `${num(taoDay, 1)} TAO a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
+            },
+            {
+              label: "Vol 24h",
+              value:
+                flow(item.vol24h) === null ? null : (
+                  <>
+                    {compactAmount(item.vol24h)} <TileUnit>τ</TileUnit>
+                  </>
+                ),
+            },
+            { label: "Vol/Cap", value: flow(item.volCap) === null ? null : sharePct(item.volCap) },
+            {
+              label: "Liquidity",
+              value:
+                item.poolTao === null ? null : (
+                  <>
+                    {compact(item.poolTao)} <TileUnit>τ</TileUnit>
+                  </>
+                ),
+            },
+            { label: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
           ]}
         />
         <div className="ctrls">

@@ -70,6 +70,13 @@ export function compact(x: number | null | undefined): string {
   return `${sign}${num(a, a >= 100 ? 0 : a >= 10 ? 1 : 2)}`;
 }
 
+/** A TAO amount that never reads 0 when it is not: compact, but a positive amount under 0.005 reads "<0.01", not
+ * "0.00" (the screener's Vol 24h: 0.0037 -> "<0.01", 8619.4 -> "8.62K", 0 -> "0.00"). */
+export function compactAmount(x: number | null | undefined): string {
+  if (ok(x) && x > 0 && x < 0.005) return "<0.01";
+  return compact(x);
+}
+
 /** "$2.13B", "-$184K". */
 export function compactUsd(x: number | null | undefined): string {
   if (!ok(x)) return NA;
@@ -105,17 +112,6 @@ export function share(x: number | null | undefined, decimals = 0): string {
 export function direction(x: number | null | undefined, decimals = 2): "up" | "down" | "flat" {
   if (!ok(x) || Number((Math.abs(x) * 100).toFixed(decimals)) === 0) return "flat";
   return x > 0 ? "up" : "down";
-}
-
-/** "25x cross", "8x isolated". */
-export function leverage(value: number | null | undefined, type: string): string {
-  if (!ok(value)) return NA;
-  return `${num(value, 0)}x ${type}`;
-}
-
-/** 0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d -> "0xfc27…9d9d". */
-export function shortAddress(address: string): string {
-  return /^0x[0-9a-fA-F]{40}$/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : NA;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -23,7 +23,7 @@ export default function WhaleWords({ words }: { words: Words }) {
 }
 
 /**
- * A whale panel's stat tiles from its pure builder (longShortTiles, topTradersTiles, positionsTiles): plain
+ * A whale panel's stat tiles from its pure builder (longShortTiles): plain
  * values through the shared StatTiles, a qualifier as TileUnit, a side's dot (`key`) and a value colour (`tone`). No
  * hooks: usable from server and client components. Text nodes only.
  */

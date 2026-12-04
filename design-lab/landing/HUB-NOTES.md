@@ -50,13 +50,14 @@ The page:
   top, /join (same tab; Jesus, December 3, 2026: readers see what Swarm is first, then the pitch's buttons lead to its checkout), JM Crypto on YouTube, @JesusMartinez on X, and the line "Swarm is education and research, not financial
   advice."
 - **01 Whale tracker** (the 150 largest active accounts on Hyperliquid's public leaderboard, HLP excluded):
-  Liquidation levels (whale notional per band of liquidation price, BTC / ETH / SOL / HYPE, with the 30-day price path
-  on the same price axis), Long vs short by coin (diverging bars), Top traders over 30 days (ranked PnL bars and what
-  each holds now), and the 25 largest open positions (v1 table).
+  Long vs short by coin (diverging bars), one panel. v2 also had Liquidation levels (whale notional per band of
+  liquidation price; Market sentiment replaced it in v3) and v3 had Top traders and the largest open positions
+  (removed Dec 4, 2026, see "Dec 4, 2026" below).
 - **02 Bittensor hub**: TAO price (Hyperliquid daily candles and volume, 30D / 90D / 1Y / ALL, the first halving
   marked), Largest subnets over 30 days (ten small multiples on one % scale, from the archive node), Emission share (top
   15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
-  `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line).
+  `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line; compact, with Vol 24h, Vol/Cap,
+  Liquidity and Root Prop, since Dec 4, 2026).
 - **Year End Sale CTA** at the bottom (Black Friday until Dec 3). Until 2027-01-01T05:00:00Z: "Year End Sale", struck
   "$99/mo", gold "$49.99/mo", "through Dec 31", Join Swarm to /join. From that instant (the same one as the
   pitch page's ENDED state, when the checkout there moves to Swarm Monthly): "$99/mo", the same link.
@@ -75,9 +76,7 @@ gold button is on screen (without JavaScript only the CTA button is gold). One g
 in the Bittensor view (muted while stale), $49.99/mo in the CTA's; gold is never a chart mark, fill, line or key.
 Chart marks use the validated teal / brick coral pair for long / short and up / down (v1 said "no green or red"; v2
 allows the pair for marks only); text never wears a data colour, and changes in text carry a sign and a drawn
-triangle. Top traders' PnL bars are blue (--viz-cat-1, the page's single-series colour), not teal: in the review a
-first-time reader took teal bars beside the long vs short chart to mean "top traders are long" when they were all
-short (the spec had accepted teal as a deviation; flagged here for Jesus). No dashed lines. No em or en dashes in visible copy. The Whop Pixel (once, in head)
+triangle. No dashed lines. No em or en dashes in visible copy. The Whop Pixel (once, in head)
 and Vercel Analytics load exactly as on the pitch page.
 
 Review fixes after the five-lens review (Dec 2, 2026), the decisions worth knowing:
@@ -178,6 +177,100 @@ section, its two clients and its two layouts meets the same checks; five steps; 
 from 240 to 1,000 px). Final pass: the proof's table keeps its prices and dates whole (it fits from 390 px and scrolls
 inside its own box at 320 px); in forced colours the proof's tokens and their key squares are GrayText, the stocks CanvasText.
 
+## Dec 4, 2026: whales, heatmap colours, 1M, emission USD, compact screener
+
+Six fixes merged on `hub-v5`, then the screener's new columns. Jesus's asks: remove Top traders and Largest open
+positions; many subnet heatmap tiles were grey; 1M read n/a on every screener row; a USD amount next to the emission
+TAO figures; "the subnet tracker needs to be more compact like this one is"; "also add vol 24h and root prop if you
+can".
+
+**Whale tracker.** Top traders and Largest open positions are removed; the section is Long vs short only (per-coin
+long and short notional of the 150 largest accounts by account value, the HLP vault family excluded).
+- `hub-whale-candidates-v3` (1 h): the leaderboard file (ETag memo) plus `vaultDetails` for the HLP exclusions; only
+  the 150 addresses and account values, about 13 KB.
+- `hub-whales-v3` (60 s): `clearinghouseState` for those 150 (weight 300). A position counts with a coin, a non-zero
+  signed size and a positive notional; answers from accounts outside the list are ignored. Stored as `{ byCoin,
+  accountsQueried, accountsAnswered, accountsWithPositions, positionsTotal }`, about 16 KB (v2 was 40,928 bytes).
+- The whole hub is about 328 weight a minute (27% of 1,200). Worst case for the whale path in one regeneration:
+  `vaultDetails` 10 s, the leaderboard 30 s (only when the hourly list is due), the accounts 20 s.
+- Deleted: `sources-traders.ts`, `topTraders.ts`, `positions.ts`, their chart modules, ShowMore and TraderDetail.
+  There is no `traders` fail switch; old v2 and trader cache entries are never read and expire.
+- Guards (`hub-whale-longshort`, `hub-guards`): no market number written into the whale components, tiles from
+  `longShortTiles`, the figure titled "Long vs short", the empty state "No open whale positions", no liquidation
+  panel, and the five removed lib files stay gone.
+
+**Heatmap colours.** `heatStep` gave each change the nearest of 7 step values, so every move under half the smallest
+step was grey: 82 of 133 subnet tiles on 1D in production (15:26 UTC).
+- Now direction first, at the one decimal the tile shows: grey only at 0.0%, otherwise the side's darkest shade (coral
+  down, teal up), lighter from the first edge, lightest from the second. Edges: crypto 3% and 8%; subnets 1H 0.4% and
+  1%, 1D 3% and 8%, 1W 8% and 20%. The clamp is gone.
+- Subnet 1D tiles per class, same data: before 1/4/18/82/16/6/5/1, after 3/6/58/9/39/7/10/1 (s0 to s6, n/a).
+- Legend labels sit under the joins between swatches; n/a is a smaller outlined swatch. A narrow tile shows a whole
+  number only when it takes the same shade as the fill (no more "0%" on coloured tiles).
+- How to read this: "Shades" replaces "Clamps"; the subnet panel says what Up counts ("+0.01% or more"). The crypto
+  "Heatmap tile" footer line no longer names the clamp.
+- 1H stays mostly grey (91 of 133 read 0.0%). Two decimals on 1H would cut that to about 52: Jesus's call.
+
+**1M n/a on every row.** For whole hours production showed 1M n/a on all 133 rows (also the small multiples' 30D and
+the Sum of subnet prices' 30D and 1D), then fine an hour later. The 30D block (head minus 216,000) is not a kept day
+block, so the hourly read asked the archive for it each hour with a 20 s limit; cold calls took 2.4 to 23 s, and a
+timed-out block was cached as a gap for the hour.
+- A history call may now use what is left of its read's budget (30 s hourly, 25 s per block); the wait for a
+  connection slot counts against it (`limitedPost` countWait in `chain.ts`).
+- `getBtHistory` reads a missed 30D, 7D or 1D block again at render time (`missingAnchors` in `btHistory.ts`) into
+  `hub-bt-anchor-v1` (by block, 2 days), inside the existing 15 s wait, retried after 1 minute. At most 55 s, under
+  the page's 60 s.
+- After deploy: grep the logs for "missed by the hourly read" (fix at work) and "anchor block ... not read".
+
+**Emission share in USD.** Every TAO amount in the panel has its USD at the section's one TAO price (Hyperliquid's
+mark while under 3 minutes old, else the chain oracle, else none; `taoUsdFor`): the Top 5 tile, each bar's tip
+("13.85% $81.6K", in tick colour), the tooltips and a "USD a day" table column. How to read this gives per block, per
+day and the TAO price with its source. With no price there is no USD anywhere. The table fits its box from 320 px.
+
+**Compact screener.** Rows 32 px at 1,440 (49 before), header 30 px (44), 11 px headers, figures in JetBrains Mono
+12 px (`hub.css` line 10 now says so), 16 px logos with the name over a muted SN, 6 px cell padding.
+- Columns: Cap #, Subnet, Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Vol/Cap, Liquidity τ, Root Prop,
+  Last 7 days. Shorter headers; the Sort by select keeps the full words.
+- Last 7 days: an inline line from the daily archive prices, 1W block to now, coloured as 1W (`weekSpark`); a gap
+  breaks the line. Hidden on phones, not a sort column.
+- Liquidity τ: the pool's TAO (`poolTao`).
+- 1W and 1M headers have a hover title with their comparison block and time ("vs block 9,599,690, Nov 27, 17:25
+  UTC"), as 1H, 4H and 1D do.
+- Phones keep Subnet, Price τ and 1D with 45 px rows and 44 px touch targets; sorting by another column shows it
+  (data-phone). The open detail row spans only the columns on screen.
+- Fit: the table needs a 1,060 px panel body (a window of about 1,420 px). At 1,440 the 1,078 px table fits with
+  Subnet 146 px (long names end in an ellipsis, the full name is the title); at 1,920 Subnet is 275 px. At 1,366,
+  1,280 and 768 the 1,140 px table scrolls inside its box with Subnet pinned, and the box's right 28 px fade out
+  (`mask-image`) as the cue that more columns follow, since a Mac hides the scrollbar. Where the browser ties an
+  animation to the scroll (`animation-timeline`, Chrome and Safari) the fade goes once the end is reached; elsewhere it
+  stays over the Last 7 days padding. No sideways page scroll at any width.
+- Every sortable header shows a faint caret (40%) pointing the way its first press sorts; the sorted one is full
+  strength. Labels and carets end in line with the figures under them. Without JavaScript only the default order's
+  caret shows.
+- A figure wider than its cell ("2225.24%", "0.00075", "+156.86%") spills into the cell's left padding, so right edges
+  stay in line (each figure is a flex box set to the end).
+- A nonzero Vol 24h under 0.005 τ reads "<0.01" (`compactAmount`), as Vol/Cap reads "<0.01%"; SN109 on Dec 4 had
+  0.0037 τ. The three values go to the page at six significant digits (about 7.9 KB of the hub HTML instead of 11.8).
+- "Show top 30" at the foot of all 133 rows brings itself back into view after the rows fold away.
+
+**Vol 24h, Vol/Cap, Root Prop.** Read with the screener's 5-minute archive read, now `hub-bt-recent-v2` (about
+14.5 KB; `lib/hub/subnetFlows.ts`, `bittensorReader.ts`, `bittensorRecent.ts`).
+- Vol 24h τ: the chain's cumulative `SubtensorModule.SubnetVolume` at the archive head minus the same at the 1D block.
+  It counts every swap through the pool: user buys and sells, the per-block buyback (about 1 to 15% of 24h volume,
+  sampled), registration burns, basket and gamma swaps, and the full TAO offered by a partly filled limit buy.
+- Vol/Cap: Vol 24h over market cap (price times alpha in plus alpha out; `BalancerAlphaReservoir` left out).
+- Root Prop: the chain's `RootProp` at the head; n/a for a subnet the chain does not emit to.
+- n/a when the read failed or is older than its limit (all three, with 1H, 4H and 1D). Vol 24h and Vol/Cap are also
+  n/a when the subnet registered after the 1D block; its Root Prop stays. Sorting puts n/a last. On Dec 4 (block
+  9,650,090): 132 values and 1 n/a in each column (SN133 signet has no volume yet; SN109 has no Root Prop).
+- The window ends 4 to 32 minutes before the snapshot (the archive head lags), and the 1D block may be 0.5 to 1.5
+  days back (in practice the block nearest 24 h); How to read this names the two blocks.
+- How to read this: "Vol 24h: archive blocks A to B", "Root Prop: archive block B". Footer: Vol 24h, Vol/Cap and Root
+  Prop definitions.
+- The detail under a row (and in the subnet heatmap) has eight tiles: Price, Market cap, the range's change, Emission
+  share with the subnet's TAO a day and its USD (TAO only with no price), Vol 24h, Vol/Cap, Liquidity and Root Prop.
+  SN51 on Dec 4: 498.7 TAO a day, $81.4K, as in the Emission table.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -204,22 +297,23 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | Cache key | Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
 |---|---|---|---|---|
 | `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap (The Attention Cycle reads nothing) | 60 s | 3 min / 15 min | weight 20 |
-| `hub-whale-candidates-v2` | whale list and top 15 traders by 30-day PnL (leaderboard file with ETag, HLP vault list) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
-| `hub-whales-v2` | positions, long vs short, four liquidation ladders, top traders' holdings (`clearinghouseState` for the 150 plus up to 15 traders, 6 at a time, 20 s budget) | 60 s | 3 min / 15 min | weight up to 330 |
+| `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
+| `hub-whales-v3` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; about 16 KB, v2 was 40,928 bytes) | 60 s | 3 min / 15 min | weight 300 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 15 min / 6 h | weight about 37 |
 | `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
 
-The sentiment, subnet screener and top trader entries are listed in the headers of `lib/hub/sources-sentiment.ts`,
-`sources-subnets.ts` and `sources-traders.ts`.
+The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` and
+`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v2` since Dec 4, 2026, about 14.5 KB with
+the 24h volume and root proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
+(by block, 2 days, about 3 KB each).
 
-Hyperliquid in steady state: about 358 weight a minute per IP from this table (20 + 330 + 7.4 + 0.3), 30% of the 1,200
-limit (kept under 50% because Vercel egress IPs are shared); the BTC daily candles add about 1 a minute, and the top
-traders' reads at most 400 a minute per server instance (`sources-traders.ts`). Every entry is checked against 1.8 MB
-before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local Data Cache on Dec 4, 2026:
-a top trader's funding part (`hub-trader-fund-v1`, up to about 190 KB), then the TAO daily candles (about 54 KB), the
-chain snapshot (about 43 KB) and the whale positions (about 40 KB); the marks entry is about 19 KB.
+Hyperliquid in steady state: about 328 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3), 27% of the 1,200
+limit (kept under 50% because Vercel egress IPs are shared); the BTC daily candles add about 1 a minute. Every entry is
+checked against 1.8 MB before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local
+Data Cache on Dec 4, 2026: the TAO daily candles (about 54 KB), the chain snapshot (about 43 KB), the marks entry
+(about 19 KB) and the whale positions (about 16 KB since v3).
 
 Failure handling: a failed refresh keeps the last good entry with its original time, so the panel reads stale and then
 "Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the marks are
@@ -232,7 +326,8 @@ the page (after a quiet spell), the browser asks for a newer one at 4, 10, 20, 3
 New:
 - `app/(swarm)/layout.tsx`, `app/(swarm)/swarm.css`: the Swarm root layout (clock script, Whop Pixel, analytics, fonts).
 - `app/(swarm)/swarm/hub/page.tsx`, `hub.css`, `_components/` (Sidebar, Pulse, Whales, BittensorSection, Screener,
-  SaleCta, Footer, Section, Num, PanelShell, FreshStrip, RefreshButton, ShowMore, HubClient, clock).
+  SaleCta, Footer, Section, Num, PanelShell, FreshStrip, RefreshButton, ShowMore (deleted Dec 4, 2026), HubClient,
+  clock).
 - `lib/hub/`: `sources.ts` (server only: every fetch and cache), `chain.ts` (Bittensor JSON-RPC reader), and pure
   modules `hyperliquid.ts`, `bittensor.ts`, `screener.ts`, `fng.ts`, `sale.ts`, `pixel.ts`, `links.ts`, `format.ts`,
   `freshness.ts`, `definitions.ts`, `types.ts`.
@@ -242,8 +337,8 @@ New:
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
 `ChartSvg`, `ChartTip`, `Legend`, `Seg`, `TableView`, `ChartSlot`, `useChartWidth`, `useSourceState`, and one component
-per chart), one pure layout per chart in `lib/hub/charts/`, the loaders' transforms `lib/hub/liquidation.ts`,
-`topTraders.ts`, `candles.ts`, `btHistory.ts`, `readAlphaHistory` in `chain.ts`, `viz-tokens.css` (the palette, verbatim)
+per chart), one pure layout per chart in `lib/hub/charts/`, the loaders' transforms `lib/hub/liquidation.ts` (deleted in v3),
+`topTraders.ts` (deleted Dec 4, 2026, with `positions.ts`, `sources-traders.ts` and their chart modules), `candles.ts`, `btHistory.ts`, `readAlphaHistory` in `chain.ts`, `viz-tokens.css` (the palette, verbatim)
 and per-section chart styles `charts-whales.css`, `charts-bittensor.css`; the Dec 2 fixtures in `tests/fixtures/hub/`
 (`*-2026-12-02.*`, `bt-alpha-prices-9636512.hex`). `tsconfig.json` allows `.ts` import paths so pure modules can import
 each other and still load in the Node tests.
@@ -295,8 +390,9 @@ without JavaScript.
 ## Phase 2 (not in v1)
 
 Needs storage (a Vercel cron writing each 5-minute Bittensor snapshot, about 25 KB, to KV, Blob or Postgres):
-- 24 h and 7 d alpha price change and sparklines; 24 h subnet volume (from the lifetime counter); net TAO flows per
-  subnet and emission share trends;
+- net TAO flows per subnet and emission share trends. (Built since without storage, from the archive node: the
+  screener's 1D and 1W changes and its Last 7 days line, and on Dec 4, 2026 its Vol 24h from the chain's cumulative
+  SubnetVolume counter read at two blocks.)
 - time on the deregistration line, speed of the gap closing, slot fill rate and a projected pruning start; new-subnet
   and deregistration events; a history of the halving projection; chain oracle vs Hyperliquid TAO basis.
 
@@ -307,7 +403,8 @@ market totals.
 
 The 500-account liquidation map (BUILD-SPEC 6.1, Open question 1, not built): ranks 151 to 500 read in five slices of
 70, one a minute, each under its own rolling cache key, which needs a peek-capable store (an AsyncLocalStorage flag or
-Vercel KV / Blob) so that reading the other slices never refetches. v2 ships the 150-account map.
+Vercel KV / Blob) so that reading the other slices never refetches. v2 shipped the 150-account map; v3 replaced it
+with Market sentiment.
 
 Needs a licensed source: liquidations, ETF flows, cross-exchange open interest, coin sentiment, and a spot market heatmap
 or coin logos (the Crypto heatmap shows Hyperliquid perps by name only).

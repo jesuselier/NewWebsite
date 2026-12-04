@@ -7,7 +7,8 @@
    a signed number or a side may wear its colour too (teal --viz-long, coral --viz-div-neg-3 for text), always with its
    sign or word: sign and colour, never a triangle.
    Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
-   One sans (Hanken Grotesk) with tabular figures for every number; mono only for wallet addresses. */
+   One sans (Hanken Grotesk) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
+   screener's figures, as docs/swarm-brand.md line 35 allows for prices and percentages (charts-bittensor.css). */
 
 .hub { --pad: 56px; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
 @media (min-width: 1024px) { .hub { grid-template-columns: 216px minmax(0, 1fr); } }
@@ -15,11 +16,9 @@
 @media (max-width: 1023px) { .hub { --pad: 32px; } }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
-.num, .lab, .wp td, .cta-price, .p-meta, .legend, .tv table {
+.num, .lab, .cta-price, .p-meta, .legend, .tv table {
   font-family: var(--swarm-font-body); font-variant-numeric: tabular-nums;
 }
-/* wallet addresses: the one mono text */
-.wp .c1, .tv td a { font-family: var(--swarm-font-mono); }
 .num.na, .na { color: var(--swarm-text-muted); }
 .lab { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--swarm-text); }
 .mut { color: var(--swarm-text-muted); }
@@ -223,8 +222,6 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-unit { font: 500 12px/1.3 var(--swarm-font-body); color: var(--viz-tick); }
 /* whose data a whale panel shows (source and accounts), in the unit's place */
 .c-src { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.pos-src { padding: 0 20px 12px; }
-@media (max-width: 640px) { .pos-src { padding: 0 16px 10px; } }
 .ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .c-slot { margin-top: 14px; }
 /* the first thing in the body (the tiles, else the controls or the plot) starts at the body's inset */
@@ -359,7 +356,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-more > details { min-width: 0; max-width: 100%; }
 .c-more > details[open] { margin-top: 16px; }
 /* the table view takes the chart's place while open (the unit over the plot goes with it) */
-.c-body:has(details.tv[open]) :is(.sm, .tt-fig, .tao-wrap, .c-bar),
+.c-body:has(details.tv[open]) :is(.sm, .tao-wrap, .c-bar),
 .c-body:has(details.tv[open]) > .c-plot { display: none; }
 .c-body:has(details.tv[open]) .tv-wrap { max-height: 560px; }
 /* "How to read this": one line per definition, method or scope note, two columns (one in narrow panels) */
@@ -394,43 +391,9 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .chg.down { color: var(--viz-div-neg-3); }
 .chg.flat { color: var(--swarm-text-muted); }
 
-/* Panel D: largest open positions, one compact table at every width (explicit ARIA roles). Tablets leave out Entry and
-   Leverage, phones the account too: #, Coin, Side, Notional, uPnL and Liq. price fit 320 px. Side and uPnL in colour. */
-.wp { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-weight: 500; line-height: 1.3; }
-.wp th { height: 38px; padding: 4px 10px; background: var(--swarm-surface-raised); text-align: left; vertical-align: middle; font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.wp th.c1 { font-family: var(--swarm-font-body); }
-.wp td { height: 42px; padding: 0 10px; border-top: 1px solid var(--swarm-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
-.wp th:first-child, .wp td:first-child { padding-left: 20px; }
-.wp th:last-child, .wp td:last-child { padding-right: 20px; }
-.wp .c0, .wp .c4, .wp .c5, .wp .c6, .wp .c7, .wp .c8 { text-align: right; }
-.wp .c0 { width: 6%; } .wp .c1 { width: 15%; } .wp .c2 { width: 9%; } .wp .c3 { width: 8%; } .wp .c4 { width: 12%; }
-.wp .c5 { width: 12%; } .wp .c6 { width: 12%; } .wp .c7 { width: 12%; } .wp .c8 { width: 14%; }
-.wp td.c0 { color: var(--swarm-text-muted); }
-.wp td.c1 { overflow: visible; }
-.wp a { text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
-.wp a:hover { text-decoration-color: currentColor; }
-.wp .side-long, .wp .pos { color: var(--viz-long); }
-.wp .side-short, .wp .neg { color: var(--viz-div-neg-3); }
-.wp-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; padding: 24px; color: var(--swarm-text-muted); font: 400 15px/1.5 var(--swarm-font-body); text-align: center; }
 .more-btn { margin: 16px 20px 20px; }
-/* Largest open positions: "How to read this" opens under the table, its icon in the header */
-.pos-more { padding: 0 20px; }
-.pos-more > details[open] { padding: 14px 0; }
-@media (max-width: 640px) { .pos-more { padding: 0 16px; } }
 html[data-js] .more:not(.open) .r-more { display: none; }
 html:not([data-js]) .more-btn { display: none; }
-@container hubmain (max-width: 899px) {
-  .wp .c5, .wp .c7 { display: none; }
-  .wp .c0 { width: 7%; } .wp .c1 { width: 20%; } .wp .c2 { width: 12%; } .wp .c3 { width: 11%; } .wp .c4 { width: 15%; } .wp .c6 { width: 15%; } .wp .c8 { width: 20%; }
-}
-@container hubmain (max-width: 599px) {
-  .wp .c1 { display: none; }
-  .wp { font-size: 12px; }
-  .wp th, .wp td { padding: 0 5px; }
-  .wp th:first-child, .wp td:first-child { padding-left: 12px; }
-  .wp th:last-child, .wp td:last-child { padding-right: 12px; }
-  .wp .c0 { width: 11%; } .wp .c2 { width: 15%; } .wp .c3 { width: 15%; } .wp .c4 { width: 19%; } .wp .c6 { width: 19%; } .wp .c8 { width: 21%; }
-}
 
 /* ---------- 02 Bittensor hub ---------- */
 /* Panel H: the screener (its table: charts-bittensor.css). Sort controls above the table below 1,024 px; the table
@@ -451,8 +414,11 @@ html:not([data-js]) .more-btn { display: none; }
 .scr-more { padding: 0 20px; }
 .scr-more > details[open] { padding: 14px 0; }
 .scr-wrap:focus-visible { outline-offset: -2px; }
-.caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* a faint caret marks every sortable header (pointing the way its first press sorts), so labels end over their figures;
+   the sorted one is full strength. Without JavaScript nothing re-sorts: only the default order's caret shows. */
+.caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: .4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .caret.on { opacity: 1; }
+html:not([data-js]) .caret:not(.on) { opacity: 0; }
 .caret.asc { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .scr-off { color: var(--swarm-text-muted); }
 @media (max-width: 1023px) {

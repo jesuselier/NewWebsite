@@ -10,8 +10,10 @@ import { WAIT_MS, capped } from "./capped";
  * The screener's items from the page's rows (the 5-minute snapshot with the history's 7D and 30D) plus, from the
  * server-side cached loaders, the 1H, 4H and 1D changes (every 5 minutes from the archive node), each subnet's logo and
  * links (its on-chain identity, hourly) and the 30-day daily prices on one shared frame (the row chart's 1M, the
- * heatmap's 1W). Once per render for the same rows (React cache): the Subnet screener and the Subnet heatmap show the
- * same numbers from one computation. `histAsOf`: when the archive history was read (null: none, or too old at render).
+ * heatmap's 1W, the screener's Last 7 days from `weekFrom`, the 1W block's index on the frame; `monthAnchors`, the 1W and
+ * 1M comparison blocks for the headers' hover titles). Once per render for the
+ * same rows (React cache): the Subnet screener and the Subnet heatmap show the same numbers from one computation.
+ * `histAsOf`: when the archive history was read (null: none, or too old at render).
  */
 export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number | null) => {
   const [snap, history, recent, ids] = await Promise.all([
@@ -25,8 +27,13 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   // the 30-day daily prices on one shared frame, only alongside the page's own 7D and 30D
   const monthData = history && history.ok && snapshot ? history.data : null;
   const month = monthData && snapshot ? new Map([...changesByNetuid(monthData, snapshot)].map(([n, s]) => [n, s.prices])) : null;
-  const monthT = monthData && snapshot ? historyFrame(monthData, snapshot).t : null;
+  const frame = monthData && snapshot ? historyFrame(monthData, snapshot) : null;
+  const monthT = frame ? frame.t : null;
+  // where the screener's "Last 7 days" line starts: the 1W anchor block's place on the frame (null: no such sample)
+  const at7 = frame && frame.anchor7 ? frame.blocks.indexOf(frame.anchor7.block) : -1;
+  const weekFrom = at7 >= 0 ? at7 : null;
+  const monthAnchors = frame ? { w1: frame.anchor7, m1: frame.anchor30 } : null;
   const ok = recent && recent.ok ? recent : null;
   const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month });
-  return { items, monthT, recent: ok, histAsOf: month ? histAsOf : null };
+  return { items, monthT, weekFrom, monthAnchors, recent: ok, histAsOf: month ? histAsOf : null };
 });

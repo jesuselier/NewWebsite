@@ -243,13 +243,17 @@ export function resetBuilders(seed?: { specVersion: number; builder: Builder }) 
  * A Post that waits its turn: at most `parallel` requests in flight, starts at least `gapMs` apart, across every read
  * that uses the returned function (the archive answers POSTs in parallel but works through a batch one call at a time,
  * so its price calls go one block per POST through one of these).
+ * With `countWait`, timeoutMs counts from the ask, the wait for a slot included: createRpc works a POST's timeout out
+ * from its deadline before the POST queues, so without it a POST that waited for a slot could run past that deadline
+ * by as long as it waited. A POST whose time ran out in the queue is not sent; it fails as a timeout.
  */
-export function limitedPost(parallel: number, gapMs: number, post: Post = fetchPost): Post {
+export function limitedPost(parallel: number, gapMs: number, post: Post = fetchPost, opts: { countWait?: boolean } = {}): Post {
   let active = 0;
   let lastStart = 0;
   let queue: Promise<void> = Promise.resolve();
   const waiting: (() => void)[] = [];
   return async (url, body, timeoutMs) => {
+    const asked = Date.now();
     const turn = queue.then(async () => {
       while (active >= parallel) await new Promise<void>((r) => waiting.push(r));
       const wait = lastStart + gapMs - Date.now();
@@ -260,7 +264,9 @@ export function limitedPost(parallel: number, gapMs: number, post: Post = fetchP
     queue = turn.catch(() => undefined);
     await turn;
     try {
-      return await post(url, body, timeoutMs);
+      const left = opts.countWait ? timeoutMs - (Date.now() - asked) : timeoutMs;
+      if (left <= 0) throw Object.assign(new Error(`waited ${Date.now() - asked} ms for a slot, past the call's timeout`), { name: "TimeoutError" });
+      return await post(url, body, left);
     } finally {
       active--;
       waiting.shift()?.();
