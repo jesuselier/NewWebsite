@@ -370,6 +370,7 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, rendere
       term: "Shades",
       text: `${SUBNET_WINDOWS.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
     },
+    { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },

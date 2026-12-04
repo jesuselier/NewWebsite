@@ -224,13 +224,17 @@ export function tileChange(x: number | null): string {
 }
 
 /**
- * A tile's change line, at one decimal and then, for a tile too narrow for that, at none; never "0%" for a change that
- * reads +0.3% at one decimal (the fill is its side's colour: heatStep), so such a tile shows its first line alone.
+ * A tile's change line, at one decimal and then, for a tile too narrow for that, at none, but only when the whole
+ * number names the shade the fill shows (heatStep at one decimal): never "0%" on a teal +0.3%, never "+3%" on a +2.6%
+ * in the shade under 3% (the legend puts +3% where the next shade starts), so such a tile shows its first line alone.
+ * Without the edges (`steps`), only the side is checked.
  */
-function changeTexts(x: number): string[] {
+function changeTexts(x: number, steps?: HeatSteps): string[] {
   const one = signedPct(x, 1);
   const none = signedPct(x, 0);
-  return none === "0%" && one !== "0.0%" ? [one] : [one, none];
+  const whole = Number(none.replace(/[%,]/g, "")) / 100;
+  const same = steps ? heatStep(whole, steps) === heatStep(x, steps) : Math.sign(whole) === Math.sign(shownChange(x) as number);
+  return same ? [one, none] : [one];
 }
 
 /**
@@ -248,14 +252,15 @@ export type Lines = { f: number; fc: number; fn: number; logo: number; name: str
  * shortened with an ellipsis at 11 or 10 px, at least two characters kept (a long name, "FARTCOIN", in a small tile;
  * the tooltip and the table give it whole), so every tile of 32 px or more on its short side shows at least its name;
  * else nothing. Each text size is capped by the tile's size, so a long thin tile does not get a giant label; the same
- * rule in every window and at every width.
+ * rule in every window and at every width. `steps`: the scale's edges, so a whole number change line never names
+ * another shade than the fill's (changeTexts).
  */
-export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true): Lines | null {
+export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true, steps?: HeatSteps): Lines | null {
   const pad = padOf(w, h);
   const iw = w - 2 * pad;
   const ih = h - 2 * pad;
   if (iw < 10 || ih < 10) return null;
-  const changes = t.text ? [t.text] : t.change === null || !Number.isFinite(t.change) ? ["n/a"] : changeTexts(t.change);
+  const changes = t.text ? [t.text] : t.change === null || !Number.isFinite(t.change) ? ["n/a"] : changeTexts(t.change, steps);
   const cap = Math.min(h / 2.4, Math.sqrt(w * h) / 4.2);
   const fits = (s: string, f: number) => labelWidth(s, f) <= iw;
   const changeAt = (fc: number) => changes.find((c) => fits(c, fc));
@@ -401,7 +406,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
   };
 
   const withLogos = opts.logos !== false;
-  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos)): SvgNode[] => {
+  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos, opts.steps)): SvgNode[] => {
     if (!lines) return [];
     const { f, fc, fn, logo, name, label, change } = lines;
     const stack = (logo ? logo + (label ? GAP : 0) : 0) + (label ? f : 0) + (name ? GAP + fn : 0) + (change ? GAP + fc : 0);
@@ -447,7 +452,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
       // shortened ("Oth…" would name nothing)
       const base = { key: OTHER_KEY, name: undefined, change, text: undefined };
       const lineOf = (s: string) => {
-        const l = tileLines({ ...base, label: s }, r.w, r.h, false);
+        const l = tileLines({ ...base, label: s }, r.w, r.h, false, opts.steps);
         return l && l.label === s ? l : null;
       };
       const full = lineOf(label);

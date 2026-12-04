@@ -39,6 +39,7 @@ import {
   weightedLabel,
 } from "../lib/hub/charts/heatmap.ts";
 import { signedPct } from "../lib/hub/format.ts";
+import { MARKET_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const COINS = marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx("hl-meta-ctxs-2026-12-04.json.gz"))).toString("utf8"))).coins);
@@ -172,6 +173,19 @@ test("label tiers with logos (subnets): a logo, line and change; then a small lo
   assert.deepEqual(tileLines({ label: "BTC", change: 0.003 }, 32, 40), { f: 11, fc: 0, fn: 0, logo: 16, name: "", label: "BTC", change: "", pad: 4 });
   assert.equal(tileLines({ label: "BTC", change: 0.0003 }, 32, 40).change, "0%");
   assert.equal(tileLines({ label: "BTC", change: -0.006 }, 32, 40).change, "-1%");
+  // with the scale's edges, the whole number never names another shade than the fill's: +2.6% is the shade under 3%,
+  // so not "+3%" (the legend puts +3% where the next shade starts); TAO's -7.73% of Dec 4 not "-8%"; -8.4% keeps "-8%"
+  // and +2.96% (reads +3.0%, the next shade) keeps "+3%". Without the edges only the side is checked.
+  assert.equal(tileLines({ label: "BTC", change: 0.026 }, 40, 40).change, "+3%");
+  // (the one decimal at 10 px where it fits, else the line alone)
+  assert.deepEqual(tileLines({ label: "BTC", change: 0.026 }, 40, 40, true, MARKET_STEPS), { f: 10, fc: 10, fn: 10, logo: 0, name: "", label: "BTC", change: "+2.6%", pad: 5 });
+  assert.equal(tileLines({ label: "TAO", change: -0.0773 }, 36, 33, false, MARKET_STEPS).change, "");
+  assert.equal(tileLines({ label: "TAO", change: -0.084 }, 36, 33, false, MARKET_STEPS).change, "-8%");
+  assert.equal(tileLines({ label: "BTC", change: 0.0296 }, 36, 33, false, MARKET_STEPS).change, "+3%");
+  // production's 1H SN50 (+0.69%, the shade under 1%) and 1W SN41 (-19.9%, the shade under 20%)
+  assert.deepEqual([tileLines({ label: "SN50", change: 0.0069 }, 34, 33, false).change, tileLines({ label: "SN50", change: 0.0069 }, 34, 33, false, SUBNET_STEPS["1h"]).change], ["+1%", ""]);
+  assert.deepEqual([tileLines({ label: "SN41", change: -0.199 }, 34, 33, false).change, tileLines({ label: "SN41", change: -0.199 }, 34, 33, false, SUBNET_STEPS["1w"]).change], ["-20%", ""]);
+  assert.equal(tileLines({ label: "BTC", change: 0.0003 }, 32, 40, true, MARKET_STEPS).change, "0%");
   // a thin or small tile: the line alone
   assert.deepEqual(tileLines(t, 300, 24), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
   assert.deepEqual(tileLines(t, 30, 30), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
@@ -209,6 +223,39 @@ test("label tiers without logos (perps): line and change, then the line alone, t
   }
   // below that a tile may stay empty; one letter and an ellipsis is never drawn
   assert.equal(tileLines({ label: "TRUMP", change: 0.06 }, 20.4, 27.3, false), null);
+});
+
+test("every change a tile shows names the shade it is filled with, at one decimal or none, in every window and at every width", () => {
+  const sets = [
+    ...["1h", "1d", "1w"].map((win) => [win, subnetTiles(SUBNETS, win), SUBNET_STEPS[win], subnetOtherWords(win), true]),
+    ["vol", marketTiles(COINS, "vol"), MARKET_STEPS, marketOtherWords("vol"), false],
+    ["oi", marketTiles(COINS, "oi"), MARKET_STEPS, marketOtherWords("oi"), false],
+  ];
+  let whole = 0;
+  for (const width of [240, 254, 288, 324, 358, 599, 600, 700, 760, 1000, 1038]) {
+    for (const [name, tiles, steps, otherWords, logos] of sets) {
+      const m = layoutHeatmap(tiles, width, { steps, caption: "x", merge: width < 600, otherWords, logos });
+      for (const g of m.nodes.filter((n) => n.t === "g")) {
+        const step = /hm-s(\d)/.exec(g.kids[0].c);
+        const label = g.kids.find((k) => k.t === "text" && /^[+-]?[\d,.]+%$/.test(k.s))?.s;
+        if (!step || !label) continue;
+        if (!/\.\d%$/.test(label)) whole++;
+        assert.equal(heatStep(Number(label.replace(/[%,]/g, "")) / 100, steps), Number(step[1]), `${width} ${name} ${g.k} ${label} on hm-s${step[1]}`);
+      }
+    }
+  }
+  assert.ok(whole > 50, `whole number labels are checked too (${whole})`);
+});
+
+test("the footer's heatmap definitions name no edge the scales do not have", () => {
+  // the crypto heatmap's line once said "from -13% to +13%", a clamp the scale no longer has
+  const pcts = (s) => (s.match(/[+-]?\d+(?:\.\d+)?%/g) ?? []).map((p) => p.replace(/^[+-]/, ""));
+  const labels = (sets) => sets.flatMap((s) => heatLegend(s).map((l) => l.s.replace(/^[+-]/, "")));
+  const tile = MARKET_DEFINITIONS.find((d) => d.term === "Heatmap tile").text;
+  assert.match(tile, /grey at 0\.0%, coral down, teal up/);
+  for (const p of pcts(tile)) assert.ok(labels([MARKET_STEPS]).includes(p), `Heatmap tile: ${p}`);
+  const sub = bittensorDefinitions().find((d) => d.term === "Subnet heatmap").text;
+  for (const p of pcts(sub)) assert.ok(labels(Object.values(SUBNET_STEPS)).includes(p), `Subnet heatmap: ${p}`);
 });
 
 test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, every tile and label inside, no logos, the legend under them", () => {

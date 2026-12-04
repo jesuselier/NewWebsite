@@ -15,7 +15,7 @@ export const WHALE_DEFINITIONS: Definition[] = [
 export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap source", text: "Hyperliquid public API every minute: perps on the main market, by Hyperliquid's own names." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
-  { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the mark, from -13% to +13%." },
+  { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the mark as the tile shows it, grey at 0.0%, coral down, teal up." },
 ];
 
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, emission share and EMA. */
