@@ -140,7 +140,7 @@ export type HistoryHead = { head: number; headTs: number; specVersion: number; f
 /**
  * The anchors the hourly read has no sample for (H - 216,000, H - 50,400 and H - 7,200 when they are fresh blocks, not
  * day blocks), oldest first. getBtHistory reads each again as a block of its own (one entry per block, the way a day
- * is read), so a slow anchor is a gap for one render at most, never for the hour (the module header).
+ * is read), so a slow anchor is a gap for a render or two (the next asks after a minute), not for the hour.
  */
 export function missingAnchors(top: HistoryHead): number[] {
   const have = new Set(top.fresh.map((s) => s.block));
