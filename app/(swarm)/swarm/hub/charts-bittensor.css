@@ -59,67 +59,88 @@
 
 
 /* ---------- Subnet screener (BUILD-SPEC 7.9, hub v3: ScreenerTable.tsx, SubnetDetail.tsx) ----------
-   One real table (.scr-x): # and Subnet on the left, then Price τ, Market cap τ, 1H, 4H, 1D, 1W, 1M and Emission. It
-   fits whole from a 900 px panel body (a 1,280 px window and up); narrower it scrolls sideways inside .scr-wrap with
-   the Subnet column pinned. The Subnet cell is a button (logo or monogram, SN, name, a chevron) that opens the row's
-   detail in a row under it. Changes are sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text
-   step (--viz-div-neg-3, as every down number on the hub: #C25E53 is under 4.5:1 for 13 px text on the panel), 0.00%
-   muted. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg,
-   .scr-off, .more) are in hub.css. */
-.scr-x { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
-.scr-x th, .scr-x td { height: 48px; padding: 2px 10px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
-.scr-x thead th { height: 44px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
+   One real table (.scr-x) at the density of Jesus's reference screener: 32 px rows under a 30 px header on a desktop,
+   11 px headers, figures in JetBrains Mono 12 px (as in the reference; the kit's mono, tabular by design, which
+   docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Hanken
+   Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
+   left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Liquidity τ and the Last 7 days line. It fits whole from a
+   916 px table (a 1,280 px window and up; from a 1,040 px panel body the line widens, from 1,100 px every column
+   shares the extra width instead of Subnet alone); narrower it scrolls sideways inside .scr-wrap with the Subnet
+   column pinned. Phones and touch screens keep 44 px rows and header buttons. The Subnet
+   cell is a button (logo or monogram, name, SN, a chevron) that opens the row's detail in a row under it. Changes are
+   sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text step (--viz-div-neg-3, as every down
+   number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the line is --viz-up or
+   --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg, .scr-off, .more) are
+   in hub.css. */
+.scr-x { width: 100%; min-width: 916px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.scr-x th, .scr-x td { height: 32px; padding: 0 6px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
+/* a figure is never cut: one wider than its cell runs into the padding beside it */
+.scr-x td:not(.scr-spark) { overflow: visible; text-overflow: clip; }
+.scr-x td .num { font: 500 12px/1.2 var(--swarm-font-mono); letter-spacing: -.02em; }
+.scr-x thead th { height: 30px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .scr-x thead th button {
-  display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; min-height: 44px; padding: 4px 10px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; min-height: 30px; padding: 0 6px;
   border: 0; background: none; font: inherit; text-align: right; color: inherit; cursor: pointer;
 }
 .scr-x thead th button:hover, .scr-x thead th[aria-sort] button { color: var(--swarm-text); }
 .scr-x thead th button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -3px; }
+.scr-x .caret { width: 6px; height: 5px; }
 .scr-x .scr-rank, .scr-x .scr-netuid { text-align: left; }
 .scr-x thead .scr-rank button, .scr-x thead .scr-netuid button { justify-content: flex-start; text-align: left; }
-/* column widths: Subnet takes what is left (at least 154 px at the table's 900 px) */
-.scr-x .scr-rank { width: 66px; padding-left: 20px; }
+/* column widths: Subnet takes what is left (at least 158 px at the table's 916 px); a change column holds an 8
+   character change ("+138.27%") */
+.scr-x .scr-rank { width: 58px; padding-left: 16px; }
 .scr-x thead th.scr-rank { padding-left: 0; }
-.scr-x thead .scr-rank button { padding-left: 20px; padding-right: 4px; }
-.scr-x .scr-priceTao { width: 92px; }
-.scr-x .scr-marketCapTao { width: 116px; }
-.scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 78px; }
-.scr-x .scr-emissionShare { width: 96px; }
-.scr-x thead th.scr-emissionShare { white-space: normal; }
-.scr-x thead .scr-emissionShare button { line-height: 1.15; }
-.scr-x td.scr-emissionShare { padding-right: 20px; }
-.scr-x thead .scr-emissionShare button { padding-right: 20px; }
+.scr-x thead .scr-rank button { padding-left: 16px; padding-right: 0; }
+.scr-x .scr-emissionShare { width: 68px; }
+.scr-x .scr-priceTao { width: 66px; }
+.scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 64px; }
+.scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1) { padding-left: 2px; }
+.scr-x .scr-marketCapTao { width: 62px; }
+.scr-x .scr-poolTao { width: 80px; }
+.scr-x .scr-spark { width: 104px; padding-right: 20px; }
+.scr-x thead th.scr-spark { padding: 0 20px 0 6px; }
 .scr-x td.scr-rank { color: var(--swarm-text-muted); }
+.scr-x td.scr-rank .num { color: inherit; }
 .scr-x .chg { justify-content: flex-end; }
-.scr-new { color: var(--swarm-text-muted); }
+.scr-new, .scr-x .scr-off { font-size: 11px; color: var(--swarm-text-muted); }
+/* Last 7 days: the line fills its cell (stretched across, the stroke kept at 1.5 px) */
+.scr-spk { display: block; width: 100%; height: 22px; overflow: visible; }
+.scr-spk path { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.scr-spk.up { color: var(--viz-up); }
+.scr-spk.down { color: var(--viz-down); }
+.scr-spk.flat { color: var(--viz-tick); }
+.panel[data-state="stale"] .scr-spk { opacity: var(--viz-stale); }
 
-/* the Subnet cell: one button, 44 px tall; pinned while the numbers scroll */
-.scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 2px 6px 2px 10px; background: var(--swarm-surface); }
+/* the Subnet cell: one button, the row's height; pinned while the numbers scroll */
+.scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 4px 0 8px; background: var(--swarm-surface); }
 .scr-x thead .scr-netuid { z-index: 2; padding: 0; background: var(--swarm-surface-raised); }
 .scr-sub {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px;
-  background: none; font: 600 14px/1.3 var(--swarm-font-body); text-align: left; color: var(--swarm-text); cursor: pointer;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 2px; border: 0; border-radius: 6px;
+  background: none; font: 600 12px/1.2 var(--swarm-font-body); text-align: left; color: var(--swarm-text); cursor: pointer;
 }
 .scr-sub:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
-.scr-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 3px; }
-.scr-sn { flex: none; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
-.scr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 2px; }
+/* the name on one line, its SN small and muted under it */
+.scr-nm { display: flex; flex-direction: column; min-width: 0; }
+.scr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scr-sn { font: 500 10px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 /* a chevron (not a change marker): down when closed, up when open */
 .scr-sub::after {
-  content: ""; flex: none; width: 7px; height: 7px; margin: -3px 4px 0 2px; border-right: 1.5px solid var(--swarm-text-muted);
+  content: ""; flex: none; width: 5px; height: 5px; margin: -3px 4px 0 0; border-right: 1.5px solid var(--swarm-text-muted);
   border-bottom: 1.5px solid var(--swarm-text-muted); transform: rotate(45deg);
 }
-.scr-sub[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(225deg); }
-.scr-logo, .scr-mono { flex: none; width: 20px; height: 20px; border-radius: 50%; }
+.scr-sub[aria-expanded="true"]::after { margin-top: 2px; transform: rotate(225deg); }
+.scr-logo, .scr-mono { flex: none; width: 16px; height: 16px; border-radius: 50%; }
 /* a logo sits on its monogram (shown until the image has loaded, then the image fades in over it) on a light backing
    with a 1 px light ring, so a dark logo never disappears into the row */
-.scr-lw { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; }
+.scr-lw { position: relative; flex: none; width: 16px; height: 16px; border-radius: 50%; }
 .scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); }
 .scr-lw .scr-logo.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .scr-lw .scr-logo { transition: none; } }
 html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 /* the monogram disc: categorical colours by netuid, its letter in ink or cream by contrast (viz-tokens.css) */
-.scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 11px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }
+.scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 9px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }
 .scr-mono[data-s="1"] { background: var(--viz-cat-1); color: var(--viz-on-fill-light); }
 .scr-mono[data-s="2"] { background: var(--viz-cat-2); }
 .scr-mono[data-s="3"] { background: var(--viz-cat-3); color: var(--viz-on-fill-light); }
@@ -140,32 +161,54 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .scr-link { text-decoration: none; }
 
-/* below a 900 px panel body the table scrolls anyway, so it widens to give names room (Subnet 214 px), and a rule marks
+/* a wide panel body (a 1,440 px window): a longer Last 7 days line and roomier change columns */
+@container scr (min-width: 1040px) {
+  .scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 66px; }
+  .scr-x .scr-spark { width: 166px; }
+}
+/* wider still (a window of about 1,460 px and up, to the 1,558 px table of a 1,920 px one): Subnet gets a width too
+   (the columns add up to 1,030 px), so the table shares the extra width out over every column by its width, as the
+   reference spreads its columns, instead of leaving it all to Subnet (728 px at 1,920 without this, 302 with it) */
+@container scr (min-width: 1100px) {
+  .scr-x .scr-netuid { width: 200px; }
+}
+/* touch screens: 44 px rows and header buttons (the rows stay dense with a mouse) */
+@media (pointer: coarse) {
+  .scr-x td, .scr-x tbody th { height: 44px; }
+  .scr-x thead th { height: 44px; }
+  .scr-x thead th button, .scr-sub { min-height: 44px; }
+}
+/* below a 900 px panel body the table scrolls anyway, so it widens to give names room (Subnet 206 px), and a rule marks
    the pinned column's edge */
 @container scr (max-width: 899px) {
   .scr-x { min-width: 960px; }
   .scr-x .scr-netuid { border-right: 1px solid var(--swarm-line); }
 }
-/* phones: Cap #, Subnet, Price and one more number (the sorted change or emission share; else 1D, which covers the
-   default market cap order), so the table fits without a sideways scroll and a gain column is always on screen */
+/* phones: Cap #, Subnet, Price and one more number (the sorted change, emission share or liquidity; else 1D, which
+   covers the default market cap order), so the table fits without a sideways scroll and a gain column is always on
+   screen; Last 7 days does not fit. 44 px rows: each Subnet button is a full size tap target. */
 @container scr (max-width: 599px) {
-  .scr-x { min-width: 0; font-size: 12px; }
-  .scr-x :is(.scr-marketCapTao, .scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare) { display: none; }
+  .scr-x { min-width: 0; }
+  .scr-x :is(.scr-emissionShare, .scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-marketCapTao, .scr-poolTao, .scr-spark) { display: none; }
   .scr[data-phone="h1"] .scr-x .scr-h1, .scr[data-phone="h4"] .scr-x .scr-h4,
   .scr[data-phone="d1"] .scr-x .scr-d1, .scr[data-phone="w1"] .scr-x .scr-w1, .scr[data-phone="m1"] .scr-x .scr-m1,
-  .scr[data-phone="emissionShare"] .scr-x .scr-emissionShare { display: table-cell; }
+  .scr[data-phone="emissionShare"] .scr-x .scr-emissionShare, .scr[data-phone="poolTao"] .scr-x .scr-poolTao { display: table-cell; }
+  .scr-x td, .scr-x tbody th { height: 44px; }
+  .scr-x thead th { height: 44px; }
+  .scr-x thead th button, .scr-sub { min-height: 44px; }
   .scr-x .scr-netuid { border-right: 0; }
-  .scr-x .scr-rank { width: 56px; }
-  .scr-x .scr-emissionShare { width: 84px; }
-  .scr-x th, .scr-x td { padding: 2px 6px; }
+  .scr-x .scr-rank { width: 48px; }
+  .scr-x th, .scr-x td { padding: 0 6px; }
   .scr-x .scr-rank { padding-left: 12px; }
   .scr-x thead .scr-rank button { padding-left: 12px; }
-  .scr-x thead th button { padding: 4px 6px; }
-  .scr-x .scr-priceTao { width: 76px; }
-  .scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 70px; }
-  .scr-x td.scr-emissionShare, .scr-x thead .scr-emissionShare button { padding-right: 12px; }
-  .scr-x .scr-netuid { padding: 2px 4px 2px 6px; }
-  .scr-sub { gap: 6px; font-size: 13px; }
+  .scr-x thead th button { padding: 0 6px; }
+  .scr-x .scr-priceTao { width: 72px; }
+  .scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1, .scr-x .scr-emissionShare, .scr-x .scr-poolTao { width: 76px; }
+  .scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-poolTao),
+  .scr-x thead th:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-poolTao) button { padding-right: 12px; }
+  .scr-x .scr-netuid { padding: 0 4px 0 6px; }
+  .scr-sub { gap: 8px; font-size: 13px; }
+  .scr-sn { font-size: 11px; }
   .scr-d { padding: 12px 16px 16px; }
   .scr-d .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scr-d .tile-v { font-size: 18px; }

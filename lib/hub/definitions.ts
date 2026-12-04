@@ -22,6 +22,7 @@ export function bittensorDefinitions(): Definition[] {
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
+    { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
     { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
     { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
