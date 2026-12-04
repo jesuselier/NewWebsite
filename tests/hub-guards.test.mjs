@@ -48,6 +48,7 @@ const DATA_HOSTS = new Set([
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
   "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
+  "api.coinpaprika.com", "static.coinpaprika.com", // coin tickers and logos (lib/hub/market.ts)
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -107,7 +108,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "topTraders", "positions", "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "viz/scale", "viz/marks", "viz/model",
+  "bittensorReader", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

@@ -376,6 +376,11 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 @container (max-width: 439px) { .tv th, .tv td { padding: 7px 6px; } .tv th:first-child, .tv td:first-child { padding-left: 8px; } }
 .tv tbody th { font-weight: 500; }
 .tv .n { text-align: right; }
+/* a cell's second part (a coin's name after its symbol): muted where the table has room, read aloud only on a phone */
+.tv .tv-x { font-weight: 400; color: var(--swarm-text-muted); }
+@container (max-width: 599px) {
+  .tv .tv-x { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .tv tbody tr:last-child > * { border-bottom: 0; }
 .tv a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
 /* phones and touch screens: a link in a table view or a "how" line stays where it is drawn, with a 44 px hit area */

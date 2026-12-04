@@ -4,9 +4,9 @@
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
  * marks (Hyperliquid TAO mark), whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the
  * 5-minute chain snapshot), bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings
- * and BTC daily closes, lib/hub/sources-sentiment.ts).
+ * and BTC daily closes, lib/hub/sources-sentiment.ts), market (CoinPaprika's coin tickers, lib/hub/sources-market.ts).
  */
-export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment";
+export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment" | "market";
 
 /**
  * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the

@@ -31,8 +31,11 @@ export default function SubnetDetail({
   monthT,
   recentGone,
   monthGone,
+  initial,
 }: {
   item: ScreenerItem;
+  /** The range to open on (the subnet heatmap's window); 1M, or 1D without a month, when not given. */
+  initial?: PriceRange;
   /** The 30-day frame's times (null: no history). */
   monthT: number[] | null;
   /** 1H, 4H and 1D are missing or too old (their cells read n/a). */
@@ -43,7 +46,7 @@ export default function SubnetDetail({
   const { netuid, name } = item;
   const hasMonth = !monthGone && !!monthT && !!item.m && item.m.some((p) => p !== null);
   const [got, setGot] = useState<Record<Fetched, Got>>({ "1d": { status: "loading" }, "1w": { status: "loading" } });
-  const [picked, setPicked] = useState<PriceRange>(hasMonth ? "1m" : "1d");
+  const [picked, setPicked] = useState<PriceRange>(initial ?? (hasMonth ? "1m" : "1d"));
 
   useEffect(() => {
     const ctl = new AbortController();

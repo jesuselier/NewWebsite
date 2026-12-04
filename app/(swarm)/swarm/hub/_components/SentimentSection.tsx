@@ -3,12 +3,14 @@ import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib
 import type { SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import SentimentChart from "./charts/SentimentChart";
+import MarketHeatmap from "./MarketHeatmap";
 import Section from "./Section";
 
 const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are shown.";
 
 /**
- * Market sentiment, the hub's first section: one full-width panel, Fear & Greed (the Bitcoin sentiment tracker). Primary source: alternative.me's
+ * Market sentiment, the hub's first section: two full-width panels, Fear & Greed (the Bitcoin sentiment tracker), then
+ * the Crypto heatmap (MarketHeatmap.tsx, its own source and state). Fear & Greed's primary source: alternative.me's
  * Fear & Greed readings (the tiles, the panel's state); the BTC daily closes are its plot. The panel's time is the
  * older of the two reads, so either one going stale marks the panel stale. Without the closes the tiles still show
  * and the plot is an empty frame. The source names sit in the header (alternative.me's terms ask for attribution next
@@ -44,6 +46,7 @@ export default function SentimentSection({ fng, btc, renderedAt }: { fng: Source
           <div className="snt-empty" aria-hidden="true" />
         )}
       </ChartPanel>
+      <MarketHeatmap renderedAt={renderedAt} />
     </Section>
   );
 }

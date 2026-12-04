@@ -320,7 +320,7 @@ test("page and sections: the h1 only, index and title only, every definition in 
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
-  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: SENTIMENT_DEFINITIONS \}/);
+  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.SENTIMENT_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
   assert.match(page, /\{ title: SECTIONS\[1\]\.label, items: WHALE_DEFINITIONS \}/);
   assert.match(page, /title: SECTIONS\[2\]\.label,\s*items: bittensorDefinitions\(/);
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);

@@ -1,6 +1,10 @@
 import { TableIcon } from "./Icons";
 
-export type TableCell = string | { text: string; href?: string };
+/**
+ * A cell: text, or text with a link (href), or text with a second part (extra: a coin's name after its symbol), which
+ * the table shows where it has room (hub.css .tv-x) and screen readers always read.
+ */
+export type TableCell = string | { text: string; href?: string; extra?: string };
 
 /**
  * The table view under a chart (BUILD-SPEC section 5, "Accessibility"): a <details> with a captioned table, scope on
@@ -30,6 +34,11 @@ export default function TableView({
         {c.text}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
+    ) : c.extra ? (
+      <>
+        {c.text}
+        <span className="tv-x"> {c.extra}</span>
+      </>
     ) : (
       c.text
     );

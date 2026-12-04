@@ -11,13 +11,30 @@ export const WHALE_DEFINITIONS: Definition[] = [
   { term: "Top traders PnL", text: "Hyperliquid's 30-day leaderboard PnL, net of deposits and withdrawals; accounts with $1M or more traded." },
 ];
 
+/** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
+export const MARKET_DEFINITIONS: Definition[] = [
+  { term: "Heatmap source", text: "CoinPaprika's public API every 5 minutes; coin logos from CoinPaprika, served by our own server." },
+  { term: "Coins", text: "The 100 largest by market cap, stablecoins and wrapped, staked or bridged copies left out." },
+  { term: "Heatmap tile", text: "Area: 24h trading volume in USD, or market cap. Colour: the 24h change, from -13% to +13%." },
+];
+
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, emission share and EMA. */
 export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid." },
-    { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 7 and 30 days back." },
+    { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
+    { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
+    { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
   ];
 }
+
+/** The Attention Cycle section's lines: the thesis's source, the proof's sources, the two halves. */
+export const ATTENTION_DEFINITIONS: Definition[] = [
+  { term: "Source", text: "Jesus Martinez, THE ATTENTION CYCLE, his pinned X Article of Aug 7 2026: the Law quoted verbatim, the cycle drawn from its argument." },
+  { term: "2021 proof", text: "The lows, peaks and multiples as the thesis states them; Microsoft's cash price per share from Activision Blizzard's 8-K, Jan 18 2022; AXS and GALA prices now from CoinPaprika, Dec 4 2026." },
+  { term: "Run up", text: "Low to peak, as a multiple of the low." },
+  { term: "Round trip", text: "Peak to the later price shown, in percent. A multiple is never shown without it." },
+];

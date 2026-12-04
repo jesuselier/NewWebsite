@@ -91,7 +91,7 @@ export default function TaoPrice(props: TaoPriceProps) {
               label: "Now",
               value: live ? <span className={stale ? "tao-stale" : undefined}>{usdPrice(live.px)}</span> : null,
               // the 24h chip is muted (no direction colour) while the mark is stale, as the value is
-              delta: ch24 !== null ? { text: `${signedPct(ch24, 2)} 24h`, dir: stale ? "flat" : direction(ch24, 2) } : undefined,
+              delta: ch24 !== null ? { text: `${signedPct(ch24, 2)} 24H`, dir: stale ? "flat" : direction(ch24, 2) } : undefined,
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, value: tiles ? usdPrice(tiles.high) : null },

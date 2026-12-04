@@ -1,0 +1,40 @@
+[
+ {
+  "id": "axie-infinity",
+  "symbol": "axs",
+  "last_updated": "2026-12-04T04:49:59.000Z",
+  "market_data": {
+   "ath": {
+    "usd": 164.9
+   },
+   "ath_date": {
+    "usd": "2021-11-06T11:29:29.000Z"
+   },
+   "atl": {
+    "usd": 0.123718
+   },
+   "atl_date": {
+    "usd": "2020-11-06T00:05:43.000Z"
+   }
+  }
+ },
+ {
+  "id": "gala",
+  "symbol": "gala",
+  "last_updated": "2026-12-04T04:49:59.000Z",
+  "market_data": {
+   "ath": {
+    "usd": 0.824837
+   },
+   "ath_date": {
+    "usd": "2021-11-25T17:03:48.000Z"
+   },
+   "atl": {
+    "usd": 0.00013475
+   },
+   "atl_date": {
+    "usd": "2020-12-28T00:46:48.000Z"
+   }
+  }
+ }
+]

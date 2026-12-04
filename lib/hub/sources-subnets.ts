@@ -4,7 +4,7 @@ import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
 import { readBlockRaw, readHead, readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
 import { RECENT_MARGIN, buildBlockPrices, buildRecent, rangeBlocks, type BlockPrices, type ChartRange, type SubnetRecent } from "./bittensorRecent";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFromMetadata, createRpc, fetchPost, settle, sized, type Post } from "./sources";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, latestBuilder, limitedPost, settle, sized, type Builder } from "./sources";
 import type { SourceResult } from "./types";
 
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
@@ -22,76 +22,24 @@ import type { SourceResult } from "./types";
 // by this module on this server instance). Failure is as in lib/hub/sources.ts: a throw keeps the last good entry
 // (stale, then n/a), settle() turns no entry into { ok: false }, and nothing here throws into the page.
 
-type Builder = ReturnType<typeof builderFromMetadata>;
 type Rpc = ReturnType<typeof createRpc>;
 
 const ARCHIVE_PARALLEL = 8;
 const ARCHIVE_GAP_MS = 250;
-
-let active = 0;
-let lastStart = 0;
-const waiting: (() => void)[] = [];
-let queue: Promise<void> = Promise.resolve();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Waits for a free slot (at most ARCHIVE_PARALLEL POSTs in flight, starts ARCHIVE_GAP_MS apart). */
-function acquire(): Promise<void> {
-  const turn = queue.then(async () => {
-    while (active >= ARCHIVE_PARALLEL) await new Promise<void>((r) => waiting.push(r));
-    const wait = lastStart + ARCHIVE_GAP_MS - Date.now();
-    if (wait > 0) await sleep(wait);
-    active++;
-    lastStart = Date.now();
-  });
-  queue = turn.catch(() => undefined);
-  return turn;
-}
-
-function release(): void {
-  active--;
-  const next = waiting.shift();
-  if (next) next();
-}
-
-const archivePost: Post = async (url, body, timeoutMs) => {
-  await acquire();
-  try {
-    return await fetchPost(url, body, timeoutMs);
-  } finally {
-    release();
-  }
-};
+/** One limiter for every archive POST made by this module on this server instance. */
+const archivePost = limitedPost(ARCHIVE_PARALLEL, ARCHIVE_GAP_MS);
 
 /** An archive client whose POSTs go through the shared limiter (no spacing of its own). */
 function archiveRpc(budgetMs: number): Rpc {
   return createRpc({ urls: [BT_ARCHIVE], post: archivePost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: 20_000 });
 }
 
-// One builder per runtime spec version for this module's reads (the metadata is about 454 KB; lib/hub/chain.ts keeps
-// its own for the snapshot and the 30-day history). Concurrent first reads share one metadata request.
-const builders = new Map<number, Builder>();
-const building = new Map<number, Promise<Builder>>();
-
-function builderFor(rpc: Rpc, specVersion: number, hash: string): Promise<Builder> {
-  const hit = builders.get(specVersion);
-  if (hit) return Promise.resolve(hit);
-  const pending = building.get(specVersion);
-  if (pending) return pending;
-  const p = (async () => {
-    const [hex] = await rpc.batch([["state_call", ["Metadata_metadata_at_version", "0x0f000000", hash]]]);
-    const b = builderFromMetadata(hex as string);
-    builders.clear();
-    builders.set(specVersion, b);
-    return b;
-  })().finally(() => building.delete(specVersion));
-  building.set(specVersion, p);
-  return p;
-}
-
-/** The newest builder this instance has, or one for the archive's current head. */
+/** The newest builder this instance has (lib/hub/chain.ts keeps one per spec for every chain read), or one for the archive's current head. */
 async function currentBuilder(rpc: Rpc): Promise<Builder> {
-  const known = [...builders.values()];
-  if (known.length) return known[known.length - 1];
+  const known = latestBuilder();
+  if (known) return known;
   const head = await readHead(rpc);
   return builderFor(rpc, head.specVersion, head.hash);
 }

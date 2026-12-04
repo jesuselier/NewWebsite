@@ -4,6 +4,7 @@ import { DAY_MS } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { EMISSION_TOP, EMISSION_UNIT, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
+import { SUM_UNIT, sumAnswer, sumSeries, sumTable, sumText } from "@/lib/hub/charts/sumPrices";
 import { direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { freshnessState } from "@/lib/hub/freshness";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
@@ -13,11 +14,13 @@ import EmissionShare from "./charts/EmissionShare";
 import HowTo from "./charts/HowTo";
 import StatTiles, { TileUnit, type StatDelta } from "./charts/StatTiles";
 import SubnetMultiples from "./charts/SubnetMultiples";
+import SumPrices from "./charts/SumPrices";
 import TableView from "./charts/TableView";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener from "./Screener";
 import Section from "./Section";
+import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 const HL_DOWN = "Unavailable. Hyperliquid did not answer, so no TAO price is shown.";
@@ -41,10 +44,10 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), the Subnet screener (full), Emission share (full,
- * top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style, no sentences: each panel is
- * its header (title, the info and table icons), 3 stat tiles computed from the same data as the chart
- * (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), Sum of subnet prices (full), the Subnet heatmap
+ * (full), the Subnet screener (full), Emission share (full, top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style,
+ * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
+ * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
  * method". USD figures use the page's one TAO price: Hyperliquid's TAO mark while it is
  * fresh, otherwise the chain's own oracle, otherwise n/a. Each chart takes its panel state from its PRIMARY source and
@@ -70,9 +73,15 @@ export default function BittensorSection(props: {
   // leaves its three columns out, so nothing is computed or sent for it)
   const hist = props.bthist.ok && freshnessState("bthist", props.bthist.asOf, renderedAt) !== "expired" ? props.bthist.data : null;
   const byNetuid = hist && snapshot ? changesByNetuid(hist, snapshot) : null;
+  // one array for the screener and the heatmap, so their shared data (screenerData.ts) is computed once per render
+  const rows = d ? d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined)) : null;
+  const histAsOf = byNetuid && props.bthist.ok ? props.bthist.asOf : null;
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
+      {/* the overview before the detail: the heatmap, then the screener's rows */}
+      <SubnetHeatmap rows={rows} asOf={asOf} histAsOf={histAsOf} renderedAt={renderedAt} />
       <PanelShell
         id="screener"
         title="Subnet screener"
@@ -82,14 +91,11 @@ export default function BittensorSection(props: {
         unavailableText={BT_DOWN}
         className="c-scr"
       >
-        {d ? (
+        {d && rows ? (
           <>
-            <Screener
-              rows={d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined))}
-              hist={{ asOf: byNetuid && props.bthist.ok ? props.bthist.asOf : null, renderedAt }}
-            />
+            <Screener rows={rows} hist={{ asOf: histAsOf, renderedAt }} />
             <div className="scr-more">
-              <HowTo items={screenerHow(d.subnets.length, byNetuid && props.bthist.ok ? props.bthist.asOf : null)} />
+              <HowTo items={screenerHow(d.subnets.length, histAsOf)} />
             </div>
           </>
         ) : (
@@ -133,6 +139,100 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       ) : (
         <Empty height={560} />
       )}
+    </ChartPanel>
+  );
+}
+
+/**
+ * Sum of subnet prices, primary `bthist` (the archive's daily price lists), secondary `bittensor` (today's live point,
+ * when it is newer than the archive head). lib/hub/charts/sumPrices.ts: every subnet's alpha price in TAO added up,
+ * root left out; a day the archive did not answer has no sum (a gap, never filled in).
+ */
+function SumPanel({
+  bthist,
+  hist,
+  snapshot,
+  renderedAt,
+}: {
+  bthist: SourceResult<BtHistory>;
+  hist: BtHistory | null;
+  snapshot: SnapshotRef | null;
+  renderedAt: number;
+}) {
+  const s = hist ? sumSeries(hist, snapshot) : null;
+  const now = s && s.now.sum !== null ? s.now : null;
+  const readings = s ? s.points.length - s.missing : 0;
+  const since = s ? utcDay(s.points[0].t) : "";
+  const from = (p: { t: number } | null) => (p ? utcTime(p.t) : "n/a");
+  return (
+    <ChartPanel
+      id="sumprices"
+      title="Sum of subnet prices"
+      source="bthist"
+      asOf={bthist.ok ? bthist.asOf : null}
+      renderedAt={renderedAt}
+      unavailableText={ARCHIVE_DOWN}
+      width="full"
+      className="sum-p"
+      tiles={
+        s && now ? (
+          <StatTiles
+            items={[
+              {
+                label: "Now",
+                value: (
+                  <>
+                    {sumText(now.sum as number)} <TileUnit>τ</TileUnit>
+                  </>
+                ),
+              },
+              { label: "1D change", value: s.ch1 === null ? null : signedPct(s.ch1, 2), tone: s.ch1 === null ? undefined : tone(s.ch1, 2) },
+              { label: "30D change", value: s.ch30 === null ? null : signedPct(s.ch30, 2), tone: s.ch30 === null ? undefined : tone(s.ch30, 2) },
+            ]}
+          />
+        ) : undefined
+      }
+      legend={
+        s && now ? (
+          <>
+            <p className="c-unit">{SUM_UNIT}</p>
+            <p className="c-src">Bittensor chain</p>
+          </>
+        ) : undefined
+      }
+      table={
+        s && now ? (
+          <TableView
+            caption={`Sum of every subnet's alpha price in TAO since ${since}, newest first; "No reading" marks a day the archive did not answer`}
+            columns={[{ label: "Day (UTC)" }, { label: "Sum τ", numeric: true }, { label: "Subnets", numeric: true }]}
+            rows={sumTable(s.points)}
+          />
+        ) : undefined
+      }
+      how={
+        s && now ? (
+          <HowTo
+            items={[
+              { term: "Sum", text: "every subnet's alpha price in TAO, root left out" },
+              { term: "Source", text: "Bittensor chain, Opentensor's archive node; live point from its public node" },
+              { term: "Readings", text: num(readings) },
+              { term: "Missing days", text: s.missing ? `${num(s.missing)}, no archive answer: no sum, the line breaks` : "none" },
+              {
+                term: "Now",
+                text: (
+                  <>
+                    block <span className="num">{num(now.block)}</span>, {utcTime(now.t)}, {num(now.n)} subnets
+                  </>
+                ),
+              },
+              { term: "1D vs", text: from(s.from1) },
+              { term: "30D vs", text: from(s.from30) },
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {s && now ? <SumPrices points={s.points} title="Sum of subnet prices" summary={sumAnswer(s)} /> : <Empty height={280} />}
     </ChartPanel>
   );
 }

@@ -1,6 +1,6 @@
 /* 02 Bittensor section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
-   Every class here starts with bt-, tao-, sm- or scr- (the screener's new columns), so the whale section's file can
+   Every class here starts with bt-, tao-, sm-, sum- or scr- (the screener's new columns), so the whale section's file can
    never clash with it. */
 
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks;
@@ -11,8 +11,8 @@
    The stat tiles (Now with its 24h chip, the range's change, the range's high: stat-tiles.css) with the range toggle
    on their row. Now is text colour, never gold; a stale mark mutes it (its chip goes flat). */
 .tile-v .tao-stale { color: var(--swarm-text-muted); }
-/* phones: the toggle's buttons narrow to fit */
-@container (max-width: 439px) { .c-top .seg button { min-width: 0; padding: 0 9px; } }
+/* phones: the toggle's buttons narrow to fit, never below a 44 px target */
+@container (max-width: 439px) { .c-top .seg button { min-width: 44px; padding: 0 9px; } }
 /* the hovered day's volume bar lights up in tick colour */
 .c-svg .tao-vol.on { fill: var(--viz-tick); }
 
@@ -174,3 +174,8 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 @container scr (max-width: 439px) {
   .scr-x .scr-rank { display: none; }
 }
+
+/* ---------- Sum of subnet prices (sum- classes) ----------
+   Four tiles (Now, 1D change, 30D change, Subnets): one row on a wide panel, two by two below a 600 px body. */
+.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

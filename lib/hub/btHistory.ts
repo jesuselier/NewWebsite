@@ -1,9 +1,18 @@
 // Subnet alpha price history from the archive node (BUILD-SPEC 7.6). Pure: type-only imports.
 //
-// - historyBlocks / buildHistory: used INSIDE the cached archive read (lib/hub/sources.ts hub-bt-history-v1, through
-//   readAlphaHistory in lib/hub/chain.ts). Built by the foundation stage; BtHistory (lib/hub/types.ts) is what the cache
-//   holds.
+// - historyPlan / readHistoryHead / assembleHistory: the read behind getBtHistory (lib/hub/sources.ts). The hourly entry
+//   (hub-bt-history-v2) holds the archive head and the blocks that move with it (the 30D, 7D and 1D anchors); each day
+//   block (a multiple of 7,200) is its own entry (hub-bt-day-v1), read once and kept for good, because a finalized
+//   block never changes. assembleHistory joins them into BtHistory (lib/hub/types.ts) at render time.
+// - historyBlocks / buildHistory: the blocks and the checks (buildHistory: the samples as one read decoded them).
 // - Top 10, the registration filter, 7D / 30D and the shared scale: render time, owned by the Bittensor section.
+//
+// Why the day blocks are kept apart (Dec 4, 2026): the old read asked for all 33 blocks every hour, six price calls per
+// POST. The archive works through a batch one call at a time and a block a month old takes 2 to 11 s cold, so the
+// POSTs for the oldest days ran past their 20 s timeout or the 45 s budget, those days came back as gaps, and a read
+// with 16 to 24 of 33 samples passed the check and was cached for the hour. The next hour started from scratch on a
+// new server instance and lost the same days again: Nov 4 to Nov 12 or Nov 4 to Nov 18 were missing for most of
+// Dec 3. Now every price call is its own POST (several at once), and a day that was read once is never read again.
 import type { ScreenerRow } from "./screener";
 import type { AlphaSample, BittensorData, BtHistory, SubnetRow } from "./types";
 
@@ -11,6 +20,8 @@ export const BLOCKS_PER_DAY = 7200;
 /** 30 days and 7 days of blocks at 12 s. */
 export const BLOCKS_30D = 216_000;
 export const BLOCKS_7D = 50_400;
+/** One day of blocks: the 1D anchor (the sum of subnet prices' 1D change) is this far behind the head. */
+export const BLOCKS_1D = BLOCKS_PER_DAY;
 /** Fewer usable samples than this and the read is not trusted (the last good entry is served instead)... */
 export const MIN_SAMPLES = 20;
 /** ...unless the head and both anchors (7D and 30D) are among them: then this many is enough, the missing days are gaps. */
@@ -47,38 +58,146 @@ function toNumber(x: unknown): number {
 }
 
 /**
- * Checks the decoded archive samples and keeps the usable ones: a sample whose prices did not decode, or whose time is
- * out of order or out of range, is dropped (a gap, never interpolated). Prices become TAO per alpha (rao / 1e9), root
- * left out, netuid ascending. Throws BadData without the head sample, or with fewer than 20 samples (16 when the head
- * and both anchors are among them: the 7D and 30D numbers are exact and a missing day is a gap in the lines).
+ * One decoded sample, checked and converted, or null when it is not usable (a gap, never interpolated): a time out of
+ * range, prices that did not decode, any entry without a whole netuid or with a price that is not a number at or
+ * above 0 (the whole sample goes, so a sum over it never silently drops a subnet), or no subnet at all. Prices become
+ * TAO per alpha (rao / 1e9), root left out, netuid ascending.
  */
-export function buildHistory(raw: RawAlphaHistory): { data: BtHistory; asOf: number } {
+export function toSample(s: RawAlphaSample): AlphaSample | null {
+  const ts = toNumber(s.ts);
+  if (!Number.isInteger(s.block) || !(ts > 1.6e12 && ts < 4.1e12) || !Array.isArray(s.prices)) return null;
+  const prices: [number, number][] = [];
+  for (const p of s.prices as { netuid?: unknown; price?: unknown }[]) {
+    const netuid = p && typeof p.netuid === "number" ? p.netuid : NaN;
+    const price = p ? toNumber(p.price) / 1e9 : NaN;
+    if (!Number.isInteger(netuid) || netuid < 0 || !Number.isFinite(price) || price < 0) return null;
+    if (netuid !== 0) prices.push([netuid, price]);
+  }
+  if (!prices.length) return null;
+  prices.sort((a, b) => a[0] - b[0]);
+  return { block: s.block, ts, prices };
+}
+
+/**
+ * The usable samples in block order, each later in time than the one before (one out of order is dropped). Throws
+ * BadData without the head sample, or with fewer than 20 samples (16 when the head and both anchors are among them:
+ * the 7D and 30D numbers are exact and a missing day is a gap in the lines).
+ */
+function assemble(headBlock: number, specVersion: number, usable: AlphaSample[]): { data: BtHistory; asOf: number } {
   const samples: AlphaSample[] = [];
   let lastTs = -Infinity;
-  for (const s of [...raw.samples].sort((a, b) => a.block - b.block)) {
-    const ts = toNumber(s.ts);
-    if (!(ts > 1.6e12 && ts < 4.1e12) || !(ts > lastTs) || !Array.isArray(s.prices)) continue;
-    const prices: [number, number][] = [];
-    let ok = true;
-    for (const p of s.prices as { netuid?: unknown; price?: unknown }[]) {
-      const netuid = p && typeof p.netuid === "number" ? p.netuid : NaN;
-      const price = p ? toNumber(p.price) / 1e9 : NaN;
-      if (!Number.isInteger(netuid) || netuid < 0 || !Number.isFinite(price) || price < 0) {
-        ok = false;
-        break;
-      }
-      if (netuid !== 0) prices.push([netuid, price]);
-    }
-    if (!ok || !prices.length) continue;
-    prices.sort((a, b) => a[0] - b[0]);
-    samples.push({ block: s.block, ts, prices });
-    lastTs = ts;
+  for (const s of [...usable].sort((a, b) => a.block - b.block)) {
+    if (!(s.ts > lastTs) || (samples.length && samples[samples.length - 1].block === s.block)) continue;
+    samples.push(s);
+    lastTs = s.ts;
   }
   const head = samples.length ? samples[samples.length - 1] : null;
-  if (!head || head.block !== raw.head) throw new BadData("the head sample is missing");
-  const anchored = samples.some((s) => s.block === raw.head - BLOCKS_30D) && samples.some((s) => s.block === raw.head - BLOCKS_7D);
+  if (!head || head.block !== headBlock) throw new BadData("the head sample is missing");
+  const anchored = samples.some((s) => s.block === headBlock - BLOCKS_30D) && samples.some((s) => s.block === headBlock - BLOCKS_7D);
   if (samples.length < (anchored ? MIN_SAMPLES_ANCHORED : MIN_SAMPLES)) throw new BadData(`only ${samples.length} usable samples`);
-  return { data: { head: raw.head, headTs: head.ts, specVersion: raw.specVersion, samples }, asOf: head.ts };
+  return { data: { head: headBlock, headTs: head.ts, specVersion, samples }, asOf: head.ts };
+}
+
+/**
+ * Checks the decoded archive samples of one read and keeps the usable ones (toSample, then assemble's order and
+ * count checks). Prices become TAO per alpha (rao / 1e9), root left out, netuid ascending.
+ */
+export function buildHistory(raw: RawAlphaHistory): { data: BtHistory; asOf: number } {
+  const usable: AlphaSample[] = [];
+  for (const s of raw.samples) {
+    const x = toSample(s);
+    if (x) usable.push(x);
+  }
+  return assemble(raw.head, raw.specVersion, usable);
+}
+
+/**
+ * The blocks of one history read for a head H: `blocks` (historyBlocks: what the history holds), `day1` (H - 7,200, the
+ * 1D anchor, kept beside the samples), `days` (the multiples of 7,200 among them, H itself aside: each read once and
+ * kept for good) and `fresh` (the rest: H and the anchors that are not on a day boundary, read every hour).
+ */
+export function historyPlan(head: number): { blocks: number[]; day1: number; days: number[]; fresh: number[] } {
+  const blocks = historyBlocks(head);
+  const day1 = head - BLOCKS_1D;
+  const all = [...new Set([...blocks, day1])].sort((a, b) => a - b);
+  const days = all.filter((b) => b % BLOCKS_PER_DAY === 0 && b !== head);
+  const fresh = all.filter((b) => !(b % BLOCKS_PER_DAY === 0 && b !== head));
+  return { blocks, day1, days, fresh };
+}
+
+/** What the hourly entry holds (hub-bt-history-v2): the head, its time and runtime, and the usable fresh samples. */
+export type HistoryHead = { head: number; headTs: number; specVersion: number; fresh: AlphaSample[] };
+
+/** BtHistory as getBtHistory serves it: with the sample at H - 7,200 (null when the archive did not answer for it). */
+export type BtHistory1D = BtHistory & { day1: AlphaSample | null };
+
+/** The 1D anchor's sample of a history from getBtHistory, or null (none read, or an older shape). */
+export function day1Of(history: BtHistory): AlphaSample | null {
+  const d = (history as Partial<BtHistory1D>).day1;
+  return d && typeof d === "object" && Array.isArray(d.prices) ? d : null;
+}
+
+/** The parts of lib/hub/bittensorReader.ts the head read uses (handed in: this module keeps type-only imports). */
+export type HeadReader<R, B> = {
+  readHead: (rpc: R) => Promise<{ hash: string; number: number; specVersion: number }>;
+  blockHashes: (rpc: R, blocks: number[]) => Promise<(string | null)[]>;
+  blockTimes: (rpc: R, b: B, hashes: (string | null)[]) => Promise<(number | null)[]>;
+  pricesAtHash: (rpc: R, b: B, hash: string) => Promise<unknown>;
+};
+
+/**
+ * The hourly part of the read: the archive's finalized tip, the head `margin` blocks behind it (further back, up to 8
+ * times the margin, when the node that answers does not know that block yet: the nodes behind the archive's address
+ * are not all at the same height), then the fresh blocks of historyPlan: their hashes (one POST), times (one POST) and
+ * prices, one block per POST, all at once (the archive answers POSTs in parallel but works through a batch one call
+ * at a time). A fresh block that fails is a gap; without the head's sample the read throws (the last good entry stays).
+ */
+export async function readHistoryHead<R, B>(
+  rpc: R,
+  reader: HeadReader<R, B>,
+  builderFor: (specVersion: number, hash: string) => Promise<B>,
+  margin: number,
+): Promise<HistoryHead> {
+  const tip = await reader.readHead(rpc);
+  const b = await builderFor(tip.specVersion, tip.hash);
+  let head = NaN;
+  for (const k of [1, 2, 4, 8]) {
+    const n = tip.number - margin * k;
+    const [hash] = await reader.blockHashes(rpc, [n]);
+    if (hash) {
+      head = n;
+      break;
+    }
+  }
+  if (!Number.isInteger(head)) throw new BadData(`no hash for the blocks ${margin} to ${margin * 8} behind ${tip.number}`);
+  const plan = historyPlan(head);
+  const hashes = await reader.blockHashes(rpc, plan.fresh);
+  const times = await reader.blockTimes(rpc, b, hashes);
+  const prices = await Promise.all(hashes.map((h) => (h ? reader.pricesAtHash(rpc, b, h) : Promise.resolve(null))));
+  const fresh: AlphaSample[] = [];
+  plan.fresh.forEach((block, i) => {
+    const s = toSample({ block, ts: times[i], prices: prices[i] });
+    if (s) fresh.push(s);
+  });
+  const top = fresh.find((s) => s.block === head);
+  if (!top) throw new BadData(`the head sample (block ${head}) is missing`);
+  return { head, headTs: top.ts, specVersion: tip.specVersion, fresh };
+}
+
+/**
+ * The history from the hourly entry and the day samples that could be read (a day that is missing is a gap, never
+ * interpolated), with the same checks as buildHistory, and the 1D anchor's sample beside it.
+ */
+export function assembleHistory(top: HistoryHead, days: AlphaSample[]): { data: BtHistory1D; asOf: number } {
+  const plan = historyPlan(top.head);
+  const want = new Set(plan.blocks);
+  const byBlock = new Map<number, AlphaSample>();
+  for (const s of [...days, ...top.fresh]) byBlock.set(s.block, s);
+  const { data, asOf } = assemble(top.head, top.specVersion, [...byBlock.values()].filter((s) => want.has(s.block)));
+  const d1 = byBlock.get(plan.day1);
+  // the 1D anchor counts only when it is in time order with the head (as every sample of the history is)
+  const day1 = d1 && d1.ts < data.headTs ? d1 : null;
+  return { data: { ...data, day1 }, asOf };
 }
 
 // ------------------------------------------------------------------------------------------------------------------

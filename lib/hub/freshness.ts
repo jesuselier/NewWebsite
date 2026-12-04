@@ -18,6 +18,7 @@ export const BANDS: Record<SourceId, { stale: number; expired: number }> = {
   bittensor: { stale: 15 * MIN, expired: 60 * MIN },
   bthist: { stale: 3 * HOUR, expired: 30 * HOUR },
   sentiment: { stale: 3 * HOUR, expired: 30 * HOUR },
+  market: { stale: 15 * MIN, expired: 60 * MIN },
 };
 
 export type Freshness = "fresh" | "stale" | "expired";

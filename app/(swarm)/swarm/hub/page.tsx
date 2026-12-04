@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { freshnessState } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
@@ -8,6 +8,7 @@ import { getBittensor, getBtHistory, getMarks, getTaoCandles, getWhales } from "
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
+import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
@@ -20,6 +21,8 @@ import "./viz-tokens.css";
 import "./charts-whales.css";
 import "./charts-bittensor.css";
 import "./charts-sentiment.css";
+import "./charts-heatmap.css";
+import "./charts-attention.css";
 import "./stat-tiles.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
@@ -33,7 +36,7 @@ export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed by day, Hyperliquid whales and how the top traders made their 30-day PnL, the TAO price, and a Bittensor subnet screener.";
+  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whales and top traders, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-og-1200x630.png",
   width: 1200,
@@ -111,9 +114,10 @@ export default async function HubPage() {
   const taoMark = taoCoin ? taoCoin.markPx : null;
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
-    { title: SECTIONS[0].label, items: SENTIMENT_DEFINITIONS },
+    { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...MARKET_DEFINITIONS] },
     { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
     { title: SECTIONS[2].label, items: bittensorDefinitions() },
+    { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },
   ];
   return (
     <>
@@ -132,6 +136,7 @@ export default async function HubPage() {
           <SentimentSection fng={fng} btc={btc} renderedAt={renderedAt} />
           <WhaleSection whales={whales} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
+          <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>

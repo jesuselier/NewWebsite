@@ -1,0 +1,109 @@
+/* The heatmaps: the crypto heatmap (Market sentiment, MarketHeatmap.tsx) and the subnet heatmap (Bittensor,
+   SubnetHeatmap.tsx), one figure (charts/Heatmap.tsx), one layout (lib/hub/charts/heatmap.ts). Imported by those two
+   components, so it may load before hub.css: every rule here is scoped under .hm (the panel), which also keeps it from
+   clashing with any other section's file.
+
+   The diverging scale: three steps of the down family (coral, --viz-short #C25E53 at h28) and three of the up family
+   (teal, --viz-long #35B4A7, at h188), darker for a small move and lighter for a large one, and a neutral grey middle.
+   Validated with the dataviz skill's validate_palette.js --ordinal --mode dark --surface #111114, each arm on its own:
+   monotone lightness (OKLab L .42, .50, .56 coral, .40, .47, .55 teal, the middle .31), adjacent steps at least .06
+   apart, one hue per arm, every step at least 2:1 against the surface (2.1 to 4.0 to 1), and a 2 px surface gap
+   between tiles. Tile text is white (--hm-ink): 4.7 to 1 on the lightest step (s6) and 4.9 on s0, 6.3 to 13.4 on the
+   others, so every label size passes WCAG 1.4.3's 4.5 to 1 (cream text reached only 3.4 and 3.8 on the end steps).
+   Every tile big enough carries its signed change as text, and the tooltip and table give it, so no step is told
+   apart by colour alone. Gold is never one of them. */
+.hm {
+  --hm-s0: #B25549; /* fall, largest step */
+  --hm-s1: #9A463D;
+  --hm-s2: #7A342D; /* fall, smallest step */
+  --hm-s3: #2F2F2F; /* about no change */
+  --hm-s4: #03524D; /* rise, smallest step */
+  --hm-s5: #006A63;
+  --hm-s6: #07827A; /* rise, largest step */
+  --hm-ink: #FFFFFF; /* tile text */
+  --hm-dim: .55;    /* the other tiles while one is hovered or focused (milder than --viz-dim: the colours are the data) */
+}
+.hm .hm-s0 { fill: var(--hm-s0); } .hm .hm-s1 { fill: var(--hm-s1); } .hm .hm-s2 { fill: var(--hm-s2); }
+.hm .hm-s3 { fill: var(--hm-s3); }
+.hm .hm-s4 { fill: var(--hm-s4); } .hm .hm-s5 { fill: var(--hm-s5); } .hm .hm-s6 { fill: var(--hm-s6); }
+/* no reading: an empty tile (surface, a grey edge); the phones' merged tile ("Other N"): its tiles' weighted change as
+   its fill like any tile, inside a thin white inner edge (solid: the hub draws no dashed lines), so it never reads
+   as one flat tile */
+.hm .hm-na { fill: var(--viz-surface); stroke: var(--viz-other); stroke-width: 1; }
+.hm .c-svg .hm-ob { fill: none; stroke: var(--hm-ink); stroke-width: 1.5; opacity: .7; pointer-events: none; }
+
+/* tile labels: white on every step, a size class each (the layout picks the size that fits) */
+.hm .c-svg .hm-l { font-weight: 700; fill: var(--hm-ink); }
+.hm .c-svg .hm-c { font-weight: 600; fill: var(--hm-ink); }
+.hm .c-svg .hm-n { font-weight: 500; fill: var(--hm-ink); }
+.hm .c-svg .hm-f28 { font-size: 28px; } .hm .c-svg .hm-f22 { font-size: 22px; } .hm .c-svg .hm-f18 { font-size: 18px; }
+.hm .c-svg .hm-f15 { font-size: 15px; } .hm .c-svg .hm-f13 { font-size: 13px; } .hm .c-svg .hm-f11 { font-size: 11px; }
+.hm .c-svg .hm-f10 { font-size: 10px; }
+
+/* hover and focus: the other tiles dim a little, the active one gets a cream edge; the open subnet keeps one */
+.hm .c-plot.is-hover .m:not(.on) { opacity: var(--hm-dim); }
+.hm .c-svg .m.on > .hm-t { stroke: var(--viz-label); stroke-width: 2; }
+.hm .c-svg .hm-sel { fill: none; stroke: var(--viz-label); stroke-width: 2; pointer-events: none; }
+
+/* the figure: the plot, with the logos over it as HTML (in percent of the plot, so they follow a server variant) */
+.hm .hm-fig { position: relative; margin-top: 14px; }
+.hm .hm-fig > .c-plot { margin-top: 0; }
+@container (max-width: 599px) { .hm .hm-fig { margin-top: 12px; } }
+.hm .hm-logos { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.hm .hm-lg { position: absolute; display: block; aspect-ratio: 1; border-radius: 50%; transition: opacity .12s ease; }
+.hm .hm-mono {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: rgba(11, 11, 13, .38); color: var(--hm-ink); font-family: var(--swarm-font-body); font-weight: 700; line-height: 1;
+}
+.hm .hm-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: contain; opacity: 0;
+  background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); transition: opacity .2s ease;
+}
+.hm .hm-img.on { opacity: 1; }
+html:not([data-js]) .hm .hm-img { opacity: 1; }
+.hm .hm-logos.is-hover .hm-lg:not(.on) { opacity: var(--hm-dim); }
+.panel.hm[data-state="stale"] .hm-lg { opacity: var(--viz-stale); }
+@media (prefers-reduced-motion: reduce) { .hm .hm-lg, .hm .hm-img { transition: none; } }
+
+/* the table view takes the figure's place while open (as hub.css does for .c-plot), the open subnet's detail too */
+.hm .c-body:has(details.tv[open]) :is(.hm-fig, .hm-d) { display: none; }
+/* a row's name (SN120, BTC) stays on one line: hub.css lets table cells break anywhere */
+.hm .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+
+/* the source, next to the data: in the header left of the info and table icons while the panel body is 600 px or
+   wider and the panel is fresh; otherwise the body's first line (as the Fear & Greed panel does) */
+.hm .hm-src { margin: 0 0 10px; }
+@container (min-width: 600px) {
+  .panel.hm:not([data-state="stale"]) .hm-src { position: absolute; z-index: 1; top: 20px; right: 108px; margin: 0; }
+}
+@media (pointer: coarse) {
+  .panel.hm .hm-src { right: 128px; }
+}
+
+/* an open subnet: under the heatmap, its name and Close on one line, then the screener's own detail */
+.hm .hm-d { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
+.hm .hm-dh { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.hm .hm-dt { min-width: 0; margin: 0; font: 700 16px/1.3 var(--swarm-font-body); color: var(--swarm-text); overflow-wrap: anywhere; }
+.hm .hm-dt span { font-weight: 500; color: var(--swarm-text-muted); }
+.hm .hm-x { flex: none; height: 36px; }
+.hm .hm-x:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+@media (max-width: 640px), (pointer: coarse) { .hm .hm-x { height: 44px; } }
+.hm .hm-d .scr-d { position: static; width: auto; padding: 10px 0 0; }
+@container (max-width: 599px) {
+  .hm .hm-d .scr-d .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm .hm-d .scr-d .tile-v { font-size: 18px; }
+}
+
+/* an empty frame at the panel's height behind the Unavailable cover (no layout shift, no words) */
+.hm .hm-empty { min-height: 600px; }
+@container (max-width: 599px) { .hm .hm-empty { min-height: 700px; } }
+
+/* forced colours: the fills give way to the system's; every tile keeps an edge, and its signed change as text (the
+   tooltip and the table hold every value) */
+@media (forced-colors: active) {
+  .hm .c-svg .hm-t, .hm .c-svg .hm-k { fill: Canvas; stroke: CanvasText; stroke-width: 1; }
+  .hm .c-svg :is(.hm-l, .hm-c, .hm-n) { fill: CanvasText; }
+  .hm .c-svg .hm-ob { stroke: CanvasText; }
+  .hm .c-svg .m.on > .hm-t, .hm .c-svg .hm-sel { stroke: Highlight; stroke-width: 2; }
+  .hm .hm-mono { forced-color-adjust: none; background: Canvas; color: CanvasText; }
+}

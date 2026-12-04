@@ -6,13 +6,14 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 
 test("bands follow the build spec (section 6), one per cached source", () => {
-  assert.deepEqual(Object.keys(BANDS).sort(), ["bittensor", "bthist", "marks", "sentiment", "tao", "whales"]);
+  assert.deepEqual(Object.keys(BANDS).sort(), ["bittensor", "bthist", "market", "marks", "sentiment", "tao", "whales"]);
   assert.deepEqual(BANDS.marks, { stale: 3 * MIN, expired: 15 * MIN });
   assert.deepEqual(BANDS.whales, { stale: 3 * MIN, expired: 15 * MIN });
   assert.deepEqual(BANDS.tao, { stale: 15 * MIN, expired: 6 * HOUR });
   assert.deepEqual(BANDS.bittensor, { stale: 15 * MIN, expired: 60 * MIN });
   assert.deepEqual(BANDS.bthist, { stale: 3 * HOUR, expired: 30 * HOUR });
   assert.deepEqual(BANDS.sentiment, { stale: 3 * HOUR, expired: 30 * HOUR });
+  assert.deepEqual(BANDS.market, { stale: 15 * MIN, expired: 60 * MIN });
 });
 
 test("fresh under the stale age, stale through the expired age, expired after", () => {

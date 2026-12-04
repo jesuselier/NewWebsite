@@ -7,6 +7,7 @@ export const SECTIONS = [
   { id: "sentiment", label: "Market sentiment" },
   { id: "whales", label: "Whale tracker" },
   { id: "bittensor", label: "Bittensor" },
+  { id: "attention", label: "The Attention Cycle" },
 ] as const;
 
 function SectionLinks() {

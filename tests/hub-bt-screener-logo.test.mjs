@@ -131,7 +131,15 @@ test("logo image: a 64 x 64 WebP from a PNG; an SVG that refers outside itself i
 });
 
 test("logo route: our own path, only this netuid's on-chain URL, the agreed headers, a 1 px image when the logo fails", () => {
-  const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
+  // the answers are shared with the coin logo route (logo-response.ts), which both routes import
+  const shared = read("app/(swarm)/swarm/api/hub/logo-response.ts");
+  for (const r of ["logo/[netuid]", "coin-logo/[id]"]) {
+    const route = read(`app/(swarm)/swarm/api/hub/${r}/route.ts`);
+    assert.match(route, /from "\.\.\/\.\.\/logo-response";/, r);
+    for (const m of route.matchAll(/catch \(error\) \{[\s\S]*?return (\w+)\(\);/g)) assert.equal(m[1], "noLogo", r);
+    assert.ok(!/request\.url|searchParams/.test(route), `${r}: no URL is taken from the request`);
+  }
+  const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts") + shared;
   assert.match(src, /"Cache-Control": FOUND/);
   assert.match(src, /const FOUND = "public, s-maxage=86400, stale-while-revalidate=604800";/);
   assert.match(src, /"X-Content-Type-Options": "nosniff"/);
