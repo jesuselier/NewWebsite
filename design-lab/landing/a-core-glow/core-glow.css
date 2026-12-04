@@ -36,11 +36,11 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
    direct) until Fri Jan 1, 2027, 12:00 AM ET, "ended" ($99/mo) after. Every line that changes is a set of sibling spans,
    each marked with the states it belongs to (data-eb-show="waitlist", "open sale", "sale ended"...), and only the
    current state's span is displayed, so screen readers, hero.js's glyph boxes and the ring read the visible words only.
-   With no data-eb (no JavaScript) the page reads "open" (NO_JS_STATE in scripts/build-swarm-site.mjs). On Fri Dec 4,
-   after 12:00 AM ET, the first two rules swap "open" and "sale" and NO_JS_STATE turns "sale" (LAUNCH-CHECKLIST.md). */
-html:not([data-eb="waitlist"]):not([data-eb="sale"]):not([data-eb="ended"]) [data-eb-show]:not([data-eb-show~="open"]),
+   With no data-eb (no JavaScript) the page reads "sale" (NO_JS_STATE in scripts/build-swarm-site.mjs), since the
+   launch-day deploy on Fri Dec 4 swapped the "open" and "sale" rules (LAUNCH-CHECKLIST.md). */
+html:not([data-eb="waitlist"]):not([data-eb="open"]):not([data-eb="ended"]) [data-eb-show]:not([data-eb-show~="sale"]),
 html[data-eb="waitlist"] [data-eb-show]:not([data-eb-show~="waitlist"]),
-html[data-eb="sale"] [data-eb-show]:not([data-eb-show~="sale"]),
+html[data-eb="open"] [data-eb-show]:not([data-eb-show~="open"]),
 html[data-eb="ended"] [data-eb-show]:not([data-eb-show~="ended"]) { display: none !important; }
 
 html.reduce *, html.reduce *::before, html.reduce *::after { animation: none !important; transition: none !important; }
