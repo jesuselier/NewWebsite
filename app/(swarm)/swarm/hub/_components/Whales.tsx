@@ -24,7 +24,7 @@ const roundSplit = (c: CoinSplit): CoinSplit => ({ ...c, longUsd: Math.round(c.l
  * Whale tracker (BUILD-SPEC section 4): one full-width panel, Long vs short, from hub-whales-v3. Dashboard style, with
  * no sentences: the header, 3 stat tiles computed from the data, the chart, nothing under it; data lines are in its
  * "How to read this" (the header's info icon), the full data in its table view, sources and definitions in the footer.
- * (Top traders and Largest open positions were taken out on Dec 4, 2026: "kinda useless", Jesus.)
+ * (The Top traders and Largest open positions panels were removed on Dec 4, 2026.)
  */
 export function WhaleSection({ whales, renderedAt }: { whales: SourceResult<WhalesData>; renderedAt: number }) {
   const d = whales.ok ? whales.data : null;

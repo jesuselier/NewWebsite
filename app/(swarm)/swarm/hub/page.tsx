@@ -29,9 +29,10 @@ import "./stat-tiles.css";
 // ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
 // in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 export const revalidate = 60;
-// Seconds; a regeneration that also refreshes the hourly whale list and the 150 whale accounts (20 s budget at most),
-// reads the Bittensor chain (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at
-// most, about 12 s normally), stays inside it: the sources load in parallel.
+// Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The whale path refreshes
+// the hourly whale list when it is due (vaultDetails 10 s and then the leaderboard file 30 s at most) and then reads the
+// 150 whale accounts (20 s at most): 60 s only if all three time out. The Bittensor chain read has a 35 s budget (about
+// 4 s normally), the archive node's 30-day history 45 s (about 12 s normally).
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
