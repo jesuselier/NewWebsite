@@ -1,6 +1,6 @@
 // The subnet screener's short-range price changes (1H, 4H, 1D) and the subnet chart's 1D and 1W series, from the
-// archive node. Pure: type-only imports, so the tests load it with Node's type stripping and the browser bundle may use
-// the render-time helpers.
+// archive node. Pure: no I/O, and its one run-time import (subnetFlows.ts) is pure too, so the tests load it with
+// Node's type stripping and the browser bundle may use the render-time helpers.
 //
 // Blocks are nominally 12 s apart, but not exactly: on Dec 3, 2026 the last 300 blocks took 64.6 minutes (12.92 s a
 // block) and the last 7,200 took 24.1 hours (12.05 s). So 1H, 4H and 1D are not "300, 1,200 and 7,200 blocks back":
@@ -8,7 +8,11 @@
 // a 12 s guess and one correction by the rate measured between the head and the guess (anchorGuess, anchorRefine,
 // closestAnchor). The chart's series use fixed block numbers instead (multiples of 300 or 1,800), which never change,
 // so each one is read from the archive once and cached for good (rangeBlocks).
+//
+// The same read carries the screener's Vol (24h), Vol/Cap and Root Prop (lib/hub/subnetFlows.ts): the TAO swapped
+// between the 1D anchor and the head, and the root proportion at the head.
 import type { HistoryChange } from "./btHistory";
+import { buildFlows, type RawFlows, type SubnetFlows } from "./subnetFlows.ts";
 
 export const BLOCK_MS = 12_000;
 /** The archive head sits this many blocks behind the finalized tip (the nodes behind the archive's address differ). */
@@ -29,10 +33,11 @@ export type PriceList = [netuid: number, price: number][];
 export type RecentAnchor = { key: RecentKey; block: number; ts: number; prices: PriceList | null };
 
 /**
- * What the 5-minute cache entry holds (hub-bt-recent-v1, lib/hub/sources-subnets.ts): the prices at the archive head
- * and at the three anchors. About 10 KB.
+ * What the 5-minute cache entry holds (hub-bt-recent-v2, lib/hub/sources-subnets.ts): the prices at the archive head
+ * and at the three anchors, and the flows (24h volume and root proportion per subnet; null when they did not load,
+ * absent in an entry made before them). About 15 KB.
  */
-export type SubnetRecent = { head: number; headTs: number; specVersion: number; prices: PriceList; anchors: RecentAnchor[] };
+export type SubnetRecent = { head: number; headTs: number; specVersion: number; prices: PriceList; anchors: RecentAnchor[]; flows?: SubnetFlows | null };
 
 class BadData extends Error {
   constructor(message: string) {
@@ -121,26 +126,37 @@ export type RawRecent = {
   headTs: unknown;
   headPrices: unknown;
   anchors: { key: RecentKey; block: number; ts: unknown; prices: unknown }[];
+  /** The flows' storage at the head and the 1D anchor (null or absent: not read, or too late). */
+  flows?: RawFlows | null;
 };
 
 /**
  * Checks the reader's answer: the head must have a time and prices (else BadData: the last good entry stays); an
  * anchor whose prices did not decode, or whose time is not between 0.5 and 1.5 spans before the head, keeps null
- * prices (that column reads n/a).
+ * prices (that column reads n/a). The flows' 24-hour window starts at the 1D anchor only when its time passed the same
+ * check; flows that do not look right are left out (null: those columns read n/a), never a failed read.
  */
 export function buildRecent(raw: RawRecent): { data: SubnetRecent; asOf: number } {
   const headTs = toNumber(raw.headTs);
   if (!Number.isInteger(raw.head) || raw.head <= 0 || !okTs(headTs)) throw new BadData("no head block or time");
   const prices = decodePrices(raw.headPrices);
   if (!prices) throw new BadData("the head's prices did not decode");
+  let from: { block: number; ts: number } | null = null;
   const anchors: RecentAnchor[] = RECENT_SPANS.map((span) => {
     const a = raw.anchors.find((x) => x.key === span.key);
     const ts = a ? toNumber(a.ts) : NaN;
     const age = headTs - ts;
     const ok = !!a && okTs(ts) && a.block < raw.head && age > span.ms * 0.5 && age < span.ms * 1.5;
+    if (ok && span.key === "d1") from = { block: a!.block, ts };
     return { key: span.key, block: a ? a.block : 0, ts: okTs(ts) ? ts : 0, prices: ok ? decodePrices(a!.prices) : null };
   });
-  return { data: { head: raw.head, headTs, specVersion: raw.specVersion, prices, anchors }, asOf: headTs };
+  let flows: SubnetFlows | null = null;
+  try {
+    flows = buildFlows(raw.flows, raw.head, from);
+  } catch (error) {
+    console.warn(`[hub] ${(error as Error)?.message}`);
+  }
+  return { data: { head: raw.head, headTs, specVersion: raw.specVersion, prices, anchors, flows }, asOf: headTs };
 }
 
 /** 1H, 4H and 1D of one subnet: a fraction, "new" (registered after the anchor block), or null (n/a). */

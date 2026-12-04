@@ -107,7 +107,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "topTraders", "positions", "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market",
+  "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
