@@ -7,8 +7,9 @@
 //
 // The scale: seven steps from the screener's coral (down) and teal (up) families with a grey middle,
 // as CSS classes hm-s0 (largest fall) to hm-s6 (largest rise), hm-s3 the middle (charts-heatmap.css holds the hexes and
-// the validator's numbers). A change, at the one decimal its tile shows, takes the step whose value is nearest (the
-// legend's labels; exactly halfway, the larger), and a change beyond the largest step takes the end colour (the clamp).
+// the validator's numbers). Direction first: a change, at the one decimal its tile shows, is grey only when it reads
+// 0.0%; any other change takes its own side's colour, the smallest shade under the first edge, the next from it, the
+// largest from the second edge (HeatSteps). The legend under the tiles puts the edges at the joins of the swatches.
 import { changeCell, type ScreenerItem } from "../bittensorScreener.ts";
 import { compact, compactUsd, direction, num, price, signedPct, usdPrice } from "../format.ts";
 import { priceTau } from "../screener.ts";
@@ -38,48 +39,38 @@ export type HeatTile = {
   tip: Tip;
 };
 
-/** The scale's three step values each side of zero, small to large (fractions); the largest is the clamp. */
-export type HeatSteps = readonly [small: number, mid: number, clamp: number];
-
-/** The crypto heatmap's 24h change: -13, -8, -3, 0, +3, +8, +13 % (clamped at 13%). */
-export const MARKET_STEPS: HeatSteps = [0.03, 0.08, 0.13];
+/**
+ * The scale's two edges each side of zero (fractions, small to large): a change that does not read 0.0% takes the
+ * smallest shade of its side under `mid`, the middle shade from `mid`, the largest shade from `large` (no upper end).
+ */
+export type HeatSteps = readonly [mid: number, large: number];
 
 /**
- * The subnet heatmap's steps per window, picked from the Dec 4, 2026 read (block 9,645,845, 132 subnets) so each step
- * holds a real share of the subnets: absolute change at the 75th, 90th and 95th percentile was 0.06%, 0.63% and 1.18%
- * over 1H, 3.0%, 7.1% and 14.0% over 1D, 11.9%, 22.8% and 50.8% over 1W. Clamps: 2%, 15% and 40%.
+ * The crypto heatmap's 24h change: the middle shades from 3%, the largest from 8%. On the read of Dec 4, 2026, 15:25
+ * UTC (179 perps, 169 down) that put 23, 102 and 54 perps in the smallest, middle and largest shades, none grey and
+ * no swatch empty (the halfway points of the old nearest-step scale, 5.5% and 10.5%, left the middle teal empty).
+ */
+export const MARKET_STEPS: HeatSteps = [0.03, 0.08];
+
+/**
+ * The subnet heatmap's edges per window, the step values picked from the Dec 4, 2026 read (block 9,645,845, 132
+ * subnets), where absolute change at the 75th and 90th percentile was 0.06% and 0.63% over 1H, 3.0% and 7.1% over 1D,
+ * 11.9% and 22.8% over 1W. On the page of Dec 4, 2026, 15:26 UTC (133 subnets) the smallest, middle and largest
+ * shades held 17, 13 and 12 of the 42 coloured subnets over 1H (91 read 0.0%), 97, 13 and 13 of 123 over 1D, 75, 36
+ * and 17 of 128 over 1W; the halfway points of the old nearest-step scale (5.5% and 11.5% over 1D, 14% and 30% over
+ * 1W) would have put 107 of 123 and 102 of 128 in the smallest shade.
  */
 export const SUBNET_STEPS = {
-  "1h": [0.004, 0.01, 0.02],
-  "1d": [0.03, 0.08, 0.15],
-  "1w": [0.08, 0.2, 0.4],
+  "1h": [0.004, 0.01],
+  "1d": [0.03, 0.08],
+  "1w": [0.08, 0.2],
 } as const satisfies Record<string, HeatSteps>;
 export type SubnetWindow = keyof typeof SUBNET_STEPS;
 
-/** The 7 step values, largest fall to largest rise. */
-export function stepValues(steps: HeatSteps): number[] {
-  const [s, m, c] = steps;
-  return [-c, -m, -s, 0, s, m, c];
-}
-
-/**
- * Which of the 7 steps a change takes (0 largest fall, 3 middle, 6 largest rise): the step whose value is nearest, so
- * the boundaries sit halfway between steps (MARKET_STEPS: 1.5%, 5.5% and 10.5% each side); a change exactly halfway
- * takes the larger step (the 1e-12 absorbs float error: (0.08 + 0.13) / 2 is 0.10500000000000001); beyond the clamp,
- * the end step. null for a missing change.
- */
-export function heatStep(x: number | null | undefined, steps: HeatSteps): number | null {
-  if (typeof x !== "number" || !Number.isFinite(x)) return null;
-  const [s, m, c] = steps;
-  const a = Math.abs(x);
-  const half = (p: number, q: number) => (p + q) / 2 - 1e-12;
-  const k = a < half(0, s) ? 0 : a < half(s, m) ? 1 : a < half(m, c) ? 2 : 3;
-  return x < 0 ? 3 - k : 3 + k;
-}
-
 /**
  * A change as a tile's label shows it (one decimal of a percent, signedPct(x, 1)), so a tile's fill is the step of the
- * number on it: HYPE's +1.455% reads "+1.5%" and takes the +3% step, never the 0% grey. null for a missing change.
+ * number on it: HYPE's +1.455% reads "+1.5%" and is teal; a +0.04% hour reads "0.0%" and is grey. null for a missing
+ * change.
  */
 export function shownChange(x: number | null | undefined): number | null {
   if (typeof x !== "number" || !Number.isFinite(x)) return null;
@@ -87,11 +78,49 @@ export function shownChange(x: number | null | undefined): number | null {
   return x < 0 ? -v : v;
 }
 
-/** A step's legend label: "-13%", "0%", "+0.4%" (at most one decimal, no trailing zero). */
+/**
+ * Which of the 7 steps a change takes (0 largest fall, 3 grey, 6 largest rise), at the one decimal its tile shows
+ * (shownChange): direction first, so the grey middle is only a change that reads 0.0%; any other change takes its own
+ * side's smallest shade under `mid` (a +0.1% is teal), the middle shade from `mid`, the largest from `large` (a change
+ * that reads exactly an edge takes the shade that starts there; the 1e-12 absorbs float error). null for a missing
+ * change.
+ */
+export function heatStep(x: number | null | undefined, steps: HeatSteps): number | null {
+  const v = shownChange(x);
+  if (v === null) return null;
+  if (v === 0) return 3;
+  const [mid, large] = steps;
+  const a = Math.abs(v);
+  const k = a < mid - 1e-12 ? 1 : a < large - 1e-12 ? 2 : 3;
+  return v < 0 ? 3 - k : 3 + k;
+}
+
+/** An edge's legend label: "-8%", "+3%", "+0.4%" (at most one decimal, no trailing zero); "0%" for zero. */
 export function stepLabel(x: number): string {
   if (x === 0) return "0%";
   const v = Math.round(Math.abs(x) * 1000) / 10;
   return `${x < 0 ? "-" : "+"}${Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)}%`;
+}
+
+/** The edges in words, for How to read this: "3% and 8%", "0.4% and 1%". */
+export function edgeWords(steps: HeatSteps): string {
+  return `${stepLabel(steps[0]).slice(1)} and ${stepLabel(steps[1]).slice(1)}`;
+}
+
+/**
+ * The legend's labels, each at a place counted in swatch widths from the first swatch's left edge (swatch i spans i to
+ * i + 1): an edge at the join of the two shades it separates (-8% between hm-s0 and hm-s1), and "0.0%" under the grey
+ * swatch's middle (grey is a reading, not a band). Largest fall to largest rise.
+ */
+export function heatLegend(steps: HeatSteps): { s: string; at: number }[] {
+  const [mid, large] = steps;
+  return [
+    { s: stepLabel(-large), at: 1 },
+    { s: stepLabel(-mid), at: 2 },
+    { s: tileChange(0), at: 3.5 },
+    { s: stepLabel(mid), at: 5 },
+    { s: stepLabel(large), at: 6 },
+  ];
 }
 
 /** The tiles' height (CSS px) at a plot width: about 420 px in all on a desktop and 520 px on a phone (under 600). */
@@ -151,6 +180,9 @@ const SMALL_LOGO: Record<number, number> = { 13: 18, 11: 16, 10: 14 };
 /** A tile with room for nothing else shows its logo alone, at most this big. */
 const LOGO_ALONE = 24;
 const GAP = 3;
+/** The legend's "n/a" swatch: NA_GAP further from the scale (no reading is not a step), NA_W wide with its 2 px gap. */
+const NA_GAP = 6;
+const NA_W = 24;
 
 /** A tile's inner padding: 6 px on a big tile, down to 2 px on a small one. */
 function padOf(w: number, h: number): number {
@@ -192,6 +224,20 @@ export function tileChange(x: number | null): string {
 }
 
 /**
+ * A tile's change line, at one decimal and then, for a tile too narrow for that, at none, but only when the whole
+ * number names the shade the fill shows (heatStep at one decimal): never "0%" on a teal +0.3%, never "+3%" on a +2.6%
+ * in the shade under 3% (the legend puts +3% where the next shade starts), so such a tile shows its first line alone.
+ * Without the edges (`steps`), only the side is checked.
+ */
+function changeTexts(x: number, steps?: HeatSteps): string[] {
+  const one = signedPct(x, 1);
+  const none = signedPct(x, 0);
+  const whole = Number(none.replace(/[%,]/g, "")) / 100;
+  const same = steps ? heatStep(whole, steps) === heatStep(x, steps) : Math.sign(whole) === Math.sign(shownChange(x) as number);
+  return same ? [one, none] : [one];
+}
+
+/**
  * What a tile shows: `label` the first line as drawn ("" is none: a logo alone); `change` "" is no change line; `logo`
  * 0 is no logo; `pad` its inner padding. Sizes in px.
  */
@@ -206,14 +252,15 @@ export type Lines = { f: number; fc: number; fn: number; logo: number; name: str
  * shortened with an ellipsis at 11 or 10 px, at least two characters kept (a long name, "FARTCOIN", in a small tile;
  * the tooltip and the table give it whole), so every tile of 32 px or more on its short side shows at least its name;
  * else nothing. Each text size is capped by the tile's size, so a long thin tile does not get a giant label; the same
- * rule in every window and at every width.
+ * rule in every window and at every width. `steps`: the scale's edges, so a whole number change line never names
+ * another shade than the fill's (changeTexts).
  */
-export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true): Lines | null {
+export function tileLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, w: number, h: number, logos = true, steps?: HeatSteps): Lines | null {
   const pad = padOf(w, h);
   const iw = w - 2 * pad;
   const ih = h - 2 * pad;
   if (iw < 10 || ih < 10) return null;
-  const changes = t.text ? [t.text] : t.change === null || !Number.isFinite(t.change) ? ["n/a"] : [signedPct(t.change, 1), signedPct(t.change, 0)];
+  const changes = t.text ? [t.text] : t.change === null || !Number.isFinite(t.change) ? ["n/a"] : changeTexts(t.change, steps);
   const cap = Math.min(h / 2.4, Math.sqrt(w * h) / 4.2);
   const fits = (s: string, f: number) => labelWidth(s, f) <= iw;
   const changeAt = (fc: number) => changes.find((c) => fits(c, fc));
@@ -359,7 +406,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
   };
 
   const withLogos = opts.logos !== false;
-  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos)): SvgNode[] => {
+  const labels = (t: Pick<HeatTile, "key" | "label" | "name" | "change" | "text">, r: Box, lines: Lines | null = tileLines(t, r.w, r.h, withLogos, opts.steps)): SvgNode[] => {
     if (!lines) return [];
     const { f, fc, fn, logo, name, label, change } = lines;
     const stack = (logo ? logo + (label ? GAP : 0) : 0) + (label ? f : 0) + (name ? GAP + fn : 0) + (change ? GAP + fc : 0);
@@ -387,7 +434,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
   own.forEach((t, i) => {
     const r = rects.get(i);
     if (!r) return;
-    const step = heatStep(shownChange(t.change), opts.steps);
+    const step = heatStep(t.change, opts.steps);
     const kids = labels(t, r);
     nodes.push(tileNode(t.key, r, step === null ? "hm-na" : `hm-s${step}`, kids, kids.length > 0));
     hits.push({ key: t.key, x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h), cx: r1(r.x + r.w / 2), cy: r1(r.y + r.h / 2), tip: t.tip });
@@ -400,12 +447,12 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
       const label = `Other ${merged.length}`;
       const words = opts.otherWords;
       const change = weightedChange(merged);
-      const step = heatStep(shownChange(change), opts.steps);
+      const step = heatStep(change, opts.steps);
       // the logo-less label lines: "Other N" and its change, else "Other" alone (never a logo: it is many tiles), never
       // shortened ("Oth…" would name nothing)
       const base = { key: OTHER_KEY, name: undefined, change, text: undefined };
       const lineOf = (s: string) => {
-        const l = tileLines({ ...base, label: s }, r.w, r.h, false);
+        const l = tileLines({ ...base, label: s }, r.w, r.h, false, opts.steps);
         return l && l.label === s ? l : null;
       };
       const full = lineOf(label);
@@ -428,9 +475,9 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
     if (at) nodes.push({ t: "rect", x: r1(at.x + 1), y: r1(at.y + 1), w: r1(Math.max(0.5, at.w - 2)), h: r1(Math.max(0.5, at.h - 2)), rx: 3, c: "hm-sel" });
   }
 
-  // the legend: the caption, then the 7 steps (and "n/a" when a tile has no reading), each a swatch over its value
+  // the legend: the caption, then the 7 swatches with the edges under their joins and "0.0%" under the grey (heatLegend),
+  // and, set apart, a small "n/a" swatch when a tile has no reading (so the scale keeps 30 px swatches at 240 px)
   const ly = th + (lh === 48 ? 22 : 10);
-  const items = [...stepValues(opts.steps).map((v, i) => ({ c: `hm-s${i}`, s: stepLabel(v) })), ...(anyNa ? [{ c: "hm-na", s: "n/a" }] : [])];
   let x0 = 0;
   if (lh === 48) {
     nodes.push({ t: "text", x: 0, y: th + 15, s: opts.caption, c: "t-cap" });
@@ -438,12 +485,15 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
     nodes.push({ t: "text", x: 0, y: ly + 9, s: opts.caption, c: "t-cap" });
     x0 = Math.ceil(labelWidth(opts.caption, 12)) + 16;
   }
-  const sw = Math.max(30, Math.min(56, Math.floor((w - x0) / items.length)));
-  items.forEach((it, i) => {
-    const x = x0 + i * sw;
-    nodes.push({ t: "rect", x, y: ly, w: sw - 2, h: 10, rx: 2, c: `hm-k ${it.c}` });
-    nodes.push({ t: "text", x: r1(x + (sw - 2) / 2), y: ly + 24, s: it.s, c: "t-tick", a: "middle" });
-  });
+  const sw = Math.max(30, Math.min(56, Math.floor((w - x0 - (anyNa ? NA_GAP + NA_W : 0)) / 7)));
+  for (let i = 0; i < 7; i++) nodes.push({ t: "rect", x: x0 + i * sw, y: ly, w: sw - 2, h: 10, rx: 2, c: `hm-k hm-s${i}` });
+  // a place `at` swatch widths in: a join falls in the middle of the 2 px gap, a swatch's middle in the middle of its rect
+  for (const l of heatLegend(opts.steps)) nodes.push({ t: "text", x: r1(x0 + l.at * sw - 1), y: ly + 24, s: l.s, c: "t-tick", a: "middle" });
+  if (anyNa) {
+    const x = x0 + 7 * sw + NA_GAP;
+    nodes.push({ t: "rect", x, y: ly, w: NA_W - 2, h: 10, rx: 2, c: "hm-k hm-na" });
+    nodes.push({ t: "text", x: r1(x + (NA_W - 2) / 2), y: ly + 24, s: "n/a", c: "t-tick", a: "middle" });
+  }
 
   return { w, h: th + lh, nodes, clips, hits, hitMode: "box", reach: 2, logos, keys, other };
 }
