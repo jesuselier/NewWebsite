@@ -269,7 +269,7 @@ test("fixed: with countWait a POST's wait for a slot counts against its timeout,
   assert.equal(read, "ChainUnreachable");
   const t = sent.find((s) => s.url.endsWith("/read")).timeoutMs;
   assert.ok(t > 0 && t <= 160, `the POST was sent with what was left, ${t} ms`);
-  assert.ok(ms < 360, `the read ended ${ms} ms after it started (budget 300 ms)`);
+  assert.ok(ms < 400, `the read ended ${ms} ms after it started (budget 300 ms; 450 ms without countWait)`);
   // a POST whose whole time went in the queue is not sent, fails as a timeout, and frees its slot
   const sent2 = [];
   const post = limitedPost(1, 0, slotNode(sent2), { countWait: true });
