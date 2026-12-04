@@ -11,7 +11,7 @@ import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
 import { FLOW_HEAD_ITEMS, buildFlows, emitsTo, flowCells, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
-import { compact, sharePct } from "../lib/hub/format.ts";
+import { compact, compactAmount, sharePct } from "../lib/hub/format.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const FX = gz("bt-flows-2026-12-04.json.gz");
@@ -267,8 +267,18 @@ test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells,
   for (const s of FX.snapshot.subnets) {
     const c = flowCells(f, s.netuid, s.marketCapTao, s.registeredAt);
     const r = by.get(s.netuid);
-    assert.deepEqual([r.vol24h, r.volCap, r.rootProp], [c.vol24hTao, c.volCap, c.rootProp], `SN${s.netuid}`);
+    // to six significant digits (smaller client props), and every cell prints the same as from the full value
+    const s6 = (x) => (x === null ? null : Number(x.toPrecision(6)));
+    assert.deepEqual([r.vol24h, r.volCap, r.rootProp], [s6(c.vol24hTao), s6(c.volCap), s6(c.rootProp)], `SN${s.netuid}`);
+    assert.deepEqual(
+      [compactAmount(r.vol24h), sharePct(r.volCap), sharePct(r.rootProp)],
+      [compactAmount(c.vol24hTao), sharePct(c.volCap), sharePct(c.rootProp)],
+      `SN${s.netuid} printed`,
+    );
   }
+  // SN109's few thousandths of a TAO read "<0.01", not "0.00" (Vol/Cap beside it reads "<0.01%")
+  assert.ok(by.get(109).vol24h > 0 && by.get(109).vol24h < 0.005);
+  assert.equal(compactAmount(by.get(109).vol24h), "<0.01");
   // the cells as printed: Vol 24h compact TAO (the market cap's convention), Vol/Cap and Root Prop as shares
   assert.equal(compact(by.get(51).vol24h), "5.43K");
   assert.equal(sharePct(by.get(51).volCap), "0.75%");

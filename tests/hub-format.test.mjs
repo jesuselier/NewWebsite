@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  NA, ageText, compact, compactUsd, direction, num, price, protectionDays, share,
+  NA, ageText, compact, compactAmount, compactUsd, direction, num, price, protectionDays, share,
   sig, signedCompactUsd, signedPct, usdPrice, utcClock, utcDay, utcTime,
 } from "../lib/hub/format.ts";
 
@@ -49,6 +49,15 @@ test("compact: three significant digits with a unit, rolling over to the next un
   assert.equal(compact(0), "0.00");
   assert.equal(compactUsd(2130465586), "$2.13B");
   assert.equal(compactUsd(-184281), "-$184K");
+});
+
+test("compactAmount: a positive amount that would round to 0.00 reads <0.01; zero, n/a and the rest as compact", () => {
+  assert.equal(compactAmount(0.003749127), "<0.01");
+  assert.equal(compactAmount(0.005), "0.01");
+  assert.equal(compactAmount(0), "0.00");
+  assert.equal(compactAmount(8619.428093679), "8.62K");
+  assert.equal(compactAmount(551.2), "551");
+  assert.equal(compactAmount(null), NA);
 });
 
 test("signed money and percentages carry an explicit sign; zero has none", () => {

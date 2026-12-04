@@ -70,6 +70,13 @@ export function compact(x: number | null | undefined): string {
   return `${sign}${num(a, a >= 100 ? 0 : a >= 10 ? 1 : 2)}`;
 }
 
+/** A TAO amount that never reads 0 when it is not: compact, but a positive amount under 0.005 reads "<0.01", not
+ * "0.00" (the screener's Vol 24h: 0.0037 -> "<0.01", 8619.4 -> "8.62K", 0 -> "0.00"). */
+export function compactAmount(x: number | null | undefined): string {
+  if (ok(x) && x > 0 && x < 0.005) return "<0.01";
+  return compact(x);
+}
+
 /** "$2.13B", "-$184K". */
 export function compactUsd(x: number | null | undefined): string {
   if (!ok(x)) return NA;

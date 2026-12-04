@@ -75,8 +75,10 @@
    in hub.css. */
 .scr-x { width: 100%; min-width: 1060px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .scr-x th, .scr-x td { height: 32px; padding: 0 6px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
-/* a figure is never cut: one wider than its cell runs into the padding beside it */
+/* a figure is never cut: one wider than its cell runs into the padding on its left, so its right edge stays in line
+   with the figures above and below it (a flex box overflows at its start; plain right-aligned text would spill right) */
 .scr-x td:not(.scr-spark) { overflow: visible; text-overflow: clip; }
+.scr-x td:not(.scr-spark, .scr-rank) > :is(.num, .chg, .scr-off, .scr-new) { display: flex; justify-content: flex-end; }
 .scr-x td .num { font: 500 12px/1.2 var(--swarm-font-mono); letter-spacing: -.02em; }
 .scr-x thead th { height: 30px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .scr-x thead th button {
@@ -183,6 +185,16 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 @container scr (max-width: 1059px) {
   .scr-x { min-width: 1140px; }
   .scr-x .scr-netuid { border-right: 1px solid var(--swarm-line); }
+}
+/* while it scrolls (a 600 to 1,059 px panel body), the box's right edge fades out over 28 px so the cut columns read as
+   more to the right (a Mac hides the scrollbar); where an animation can follow the scroll, the fade goes at the end */
+@property --scr-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes scr-fade { 0%, 90% { --scr-fade: 28px; } 100% { --scr-fade: 0px; } }
+@container scr (min-width: 600px) and (max-width: 1059px) {
+  .scr-wrap { --scr-fade: 28px; mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }
+  @supports (animation-timeline: scroll()) {
+    .scr-wrap { animation: scr-fade linear both; animation-timeline: scroll(self inline); }
+  }
 }
 /* phones: Cap #, Subnet, Price and one more number (the sorted change, emission share, Vol 24h, Vol/Cap, liquidity or
    Root Prop; else 1D, which covers the default market cap order), so the table fits without a sideways scroll and a gain column is always on

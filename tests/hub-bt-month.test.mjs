@@ -259,7 +259,9 @@ test("reproduced: a history POST that waited for a slot still got its whole time
   const sent = [];
   const { read, ms } = await readBehindHold(limitedPost(1, 0, slotNode(sent)));
   assert.equal(read, "ChainUnreachable");
-  assert.equal(sent.find((s) => s.url.endsWith("/read")).timeoutMs, 300, "the timeout was worked out before the wait");
+  // deadline - now() at the call: 300 ms, or a few less if the clock ticked before the POST; the 150 ms wait is not taken off
+  const t = sent.find((s) => s.url.endsWith("/read")).timeoutMs;
+  assert.ok(t > 200 && t <= 300, `the timeout was worked out before the wait, ${t} ms`);
   assert.ok(ms >= 420, `the read ended ${ms} ms after it started, past its 300 ms budget`);
 });
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PRICE_RANGES, PRICE_UNIT, layoutSubnetPrice, parseRangeAnswer, priceAnswer, priceRows, type PriceInput, type PriceRange } from "@/lib/hub/bittensorChart";
 import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorScreener";
-import { compact, compactUsd, num, sharePct } from "@/lib/hub/format";
+import { compact, compactAmount, compactUsd, num, sharePct } from "@/lib/hub/format";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { emptyModel } from "@/lib/hub/viz/model";
 import ChartFigure from "./charts/ChartFigure";
@@ -152,7 +152,7 @@ export default function SubnetDetail({
               value:
                 flow(item.vol24h) === null ? null : (
                   <>
-                    {compact(item.vol24h)} <TileUnit>τ</TileUnit>
+                    {compactAmount(item.vol24h)} <TileUnit>τ</TileUnit>
                   </>
                 ),
             },

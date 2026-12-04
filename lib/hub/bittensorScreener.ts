@@ -136,7 +136,7 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
  * when the subnet's registration block is unknown (it decides "new"). Vol 24h, Vol/Cap and Root Prop come from the
  * archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after the 1D
- * block). */
+ * block), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);
   return input.rows.map((r) => {
@@ -160,9 +160,9 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       d1: short.d1,
       w1: r.ch7 === undefined ? null : r.ch7,
       m1: r.ch30 === undefined ? null : r.ch30,
-      vol24h: fl.vol24hTao,
-      volCap: fl.volCap,
-      rootProp: fl.rootProp,
+      vol24h: sig6(fl.vol24hTao),
+      volCap: sig6(fl.volCap),
+      rootProp: sig6(fl.rootProp),
       logo: !!(id && id.logo),
     };
     if (id && id.web) item.web = id.web;
@@ -170,6 +170,12 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     if (m) item.m = m.map((p) => (p === null || !Number.isFinite(p) ? null : Math.round(p * 1e9)));
     return item;
   });
+}
+
+/** Six significant digits: more than any cell or tile shows (at most 6, "2225.24%"), and the client props stay small
+ * (8619.428093679 -> 8619.43, 0.13326461403630674 -> 0.133265). */
+function sig6(x: number | null): number | null {
+  return x === null || !Number.isFinite(x) ? null : Number(x.toPrecision(6));
 }
 
 function value(r: ScreenerItem, key: ColKey): number | null {

@@ -22,7 +22,7 @@ import {
   type ScreenerSort,
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
-import { compact, num, sharePct, utcTime } from "@/lib/hub/format";
+import { compact, compactAmount, num, sharePct, utcTime } from "@/lib/hub/format";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { isGone, useSourceState } from "./charts/useSourceState";
 import { Val } from "./Num";
@@ -42,7 +42,7 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * small targets. The Subnet cell is a button that opens the row's detail under it (one at a time, aria-expanded). Last
  * 7 days is a small line of the history's prices in the 1W cell's colour (weekSpark), not a sort column. The table fits a
  * window of about 1,420 px and up whole (1,440 does); narrower, it scrolls sideways inside its panel with the Subnet
- * column pinned.
+ * column pinned and the box's right edge faded until the end is reached.
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
  * always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in the default order.
@@ -77,6 +77,16 @@ export default function ScreenerTable({
   const gone = useMemo<ColKey[]>(() => [...(recentGone ? RECENT_COLS : []), ...(monthGone ? MONTH_COLS : [])], [recentGone, monthGone]);
   const [sort, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
   const [all, setAll] = useState(false);
+  // "Show top 30" at the foot of all the rows: once they fold away the button would sit far above the window (in the
+  // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
+  const toggleAll = (btn: HTMLButtonElement) => {
+    setAll(!all);
+    if (!all) return;
+    requestAnimationFrame(() => {
+      const r = btn.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) btn.scrollIntoView({ block: "end" });
+    });
+  };
   const [openId, setOpenId] = useState<number | null>(null);
   // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
   // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
@@ -138,7 +148,7 @@ export default function ScreenerTable({
                 >
                   <button type="button" onClick={() => setSort((s) => nextSort(s, c.key))} title={anchorTitle(c.key)}>
                     <span>{c.label}</span>
-                    <span className={`caret${sort.key === c.key ? ` on ${sort.dir}` : ""}`} aria-hidden="true" />
+                    <span className={`caret ${sort.key === c.key ? `on ${sort.dir}` : c.first}`} aria-hidden="true" />
                   </button>
                 </th>
               ))}
@@ -197,7 +207,7 @@ export default function ScreenerTable({
         </table>
       </div>
       {items.length > SCR_FIRST ? (
-        <button type="button" className="btn-out more-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+        <button type="button" className="btn-out more-btn" aria-expanded={all} onClick={(e) => toggleAll(e.currentTarget)}>
           {all ? `Show top ${SCR_FIRST}` : `Show all ${items.length} subnets`}
         </button>
       ) : null}
@@ -217,7 +227,7 @@ function Cell({ r, k, gone }: { r: ScreenerItem; k: ColKey; gone: ColKey[] }) {
     case "marketCapTao":
       return <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>;
     case "vol24h":
-      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r.vol24h}>{compact(r.vol24h)}</Val>;
+      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r.vol24h}>{compactAmount(r.vol24h)}</Val>;
     case "volCap":
     case "rootProp":
       return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r[k]}>{sharePct(r[k])}</Val>;

@@ -414,8 +414,11 @@ html:not([data-js]) .more-btn { display: none; }
 .scr-more { padding: 0 20px; }
 .scr-more > details[open] { padding: 14px 0; }
 .scr-wrap:focus-visible { outline-offset: -2px; }
-.caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* a faint caret marks every sortable header (pointing the way its first press sorts), so labels end over their figures;
+   the sorted one is full strength. Without JavaScript nothing re-sorts: only the default order's caret shows. */
+.caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: .4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .caret.on { opacity: 1; }
+html:not([data-js]) .caret:not(.on) { opacity: 0; }
 .caret.asc { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .scr-off { color: var(--swarm-text-muted); }
 @media (max-width: 1023px) {

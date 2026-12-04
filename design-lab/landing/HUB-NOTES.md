@@ -229,7 +229,7 @@ day and the TAO price with its source. With no price there is no USD anywhere. T
 
 **Compact screener.** Rows 32 px at 1,440 (49 before), header 30 px (44), 11 px headers, figures in JetBrains Mono
 12 px (`hub.css` line 10 now says so), 16 px logos with the name over a muted SN, 6 px cell padding.
-- Columns: #, Subnet, Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Vol/Cap, Liquidity τ, Root Prop,
+- Columns: Cap #, Subnet, Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Vol/Cap, Liquidity τ, Root Prop,
   Last 7 days. Shorter headers; the Sort by select keeps the full words.
 - Last 7 days: an inline line from the daily archive prices, 1W block to now, coloured as 1W (`weekSpark`); a gap
   breaks the line. Hidden on phones, not a sort column.
@@ -239,8 +239,19 @@ day and the TAO price with its source. With no price there is no USD anywhere. T
 - Phones keep Subnet, Price τ and 1D with 45 px rows and 44 px touch targets; sorting by another column shows it
   (data-phone). The open detail row spans only the columns on screen.
 - Fit: the table needs a 1,060 px panel body (a window of about 1,420 px). At 1,440 the 1,078 px table fits with
-  Subnet 146 px; at 1,920 Subnet is 275 px. At 1,280 and 768 the table scrolls inside its box with Subnet pinned.
-  No sideways page scroll at any width.
+  Subnet 146 px (long names end in an ellipsis, the full name is the title); at 1,920 Subnet is 275 px. At 1,366,
+  1,280 and 768 the 1,140 px table scrolls inside its box with Subnet pinned, and the box's right 28 px fade out
+  (`mask-image`) as the cue that more columns follow, since a Mac hides the scrollbar. Where the browser ties an
+  animation to the scroll (`animation-timeline`, Chrome and Safari) the fade goes once the end is reached; elsewhere it
+  stays over the Last 7 days padding. No sideways page scroll at any width.
+- Every sortable header shows a faint caret (40%) pointing the way its first press sorts; the sorted one is full
+  strength. Labels and carets end in line with the figures under them. Without JavaScript only the default order's
+  caret shows.
+- A figure wider than its cell ("2225.24%", "0.00075", "+156.86%") spills into the cell's left padding, so right edges
+  stay in line (each figure is a flex box set to the end).
+- A nonzero Vol 24h under 0.005 τ reads "<0.01" (`compactAmount`), as Vol/Cap reads "<0.01%"; SN109 on Dec 4 had
+  0.0037 τ. The three values go to the page at six significant digits (about 7.9 KB of the hub HTML instead of 11.8).
+- "Show top 30" at the foot of all 133 rows brings itself back into view after the rows fold away.
 
 **Vol 24h, Vol/Cap, Root Prop.** Read with the screener's 5-minute archive read, now `hub-bt-recent-v2` (about
 14.5 KB; `lib/hub/subnetFlows.ts`, `bittensorReader.ts`, `bittensorRecent.ts`).
@@ -249,9 +260,9 @@ day and the TAO price with its source. With no price there is no USD anywhere. T
   sampled), registration burns, basket and gamma swaps, and the full TAO offered by a partly filled limit buy.
 - Vol/Cap: Vol 24h over market cap (price times alpha in plus alpha out; `BalancerAlphaReservoir` left out).
 - Root Prop: the chain's `RootProp` at the head; n/a for a subnet the chain does not emit to.
-- n/a when the subnet registered after the 1D block, when the read failed or is older than its limit (with 1H, 4H and
-  1D). Sorting puts n/a last. On Dec 4 (block 9,650,090): 132 values and 1 n/a in each column (SN133 signet has no
-  volume yet; SN109 has no Root Prop).
+- n/a when the read failed or is older than its limit (all three, with 1H, 4H and 1D). Vol 24h and Vol/Cap are also
+  n/a when the subnet registered after the 1D block; its Root Prop stays. Sorting puts n/a last. On Dec 4 (block
+  9,650,090): 132 values and 1 n/a in each column (SN133 signet has no volume yet; SN109 has no Root Prop).
 - The window ends 4 to 32 minutes before the snapshot (the archive head lags), and the 1D block may be 0.5 to 1.5
   days back (in practice the block nearest 24 h); How to read this names the two blocks.
 - How to read this: "Vol 24h: archive blocks A to B", "Root Prop: archive block B". Footer: Vol 24h, Vol/Cap and Root
