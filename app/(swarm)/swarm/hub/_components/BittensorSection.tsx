@@ -5,7 +5,7 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { EMISSION_TOP, EMISSION_UNIT, compactEmission, emissionAnswer, emissionHow, emissionInput, emissionTable, emissionTiles } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { SUM_UNIT, sumAnswer, sumSeries, sumTable, sumText } from "@/lib/hub/charts/sumPrices";
-import { direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
+import { compactUsd, direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { freshnessState } from "@/lib/hub/freshness";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
@@ -102,7 +102,7 @@ export default function BittensorSection(props: {
           <div className="scr-empty" />
         )}
       </PanelShell>
-      <EmissionPanel d={d} asOf={asOf} taoUsd={tao ? tao.usd : null} renderedAt={renderedAt} />
+      <EmissionPanel d={d} asOf={asOf} tao={tao} renderedAt={renderedAt} />
       <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
     </Section>
@@ -322,9 +322,22 @@ function SubnetsPanel({
   );
 }
 
-/** 7.7: Emission share, primary `bittensor`. */
-function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | null; asOf: number | null; taoUsd: number | null; renderedAt: number }) {
-  const input = d ? compactEmission(emissionInput(d, taoUsd)) : null;
+/** 7.7: Emission share, primary `bittensor`. Every TAO amount has its USD beside it at the section's one TAO price
+ * (`tao`; none, and the How line reads n/a, without one). */
+function EmissionPanel({
+  d,
+  asOf,
+  tao,
+  renderedAt,
+}: {
+  d: BittensorData | null;
+  asOf: number | null;
+  tao: ReturnType<typeof taoUsdFor>;
+  renderedAt: number;
+}) {
+  const input = d ? compactEmission(emissionInput(d, tao ? tao.usd : null)) : null;
+  // the rounded price the chart uses, so the table and the bars multiply by the same number
+  const taoUsd = input ? input.taoUsd : null;
   const answer = input ? emissionAnswer(input) : "";
   const tiles = input ? emissionTiles(input) : null;
   const n = d ? d.network : null;
@@ -349,6 +362,7 @@ function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | nul
                     {num(tiles.topTao)} <TileUnit>TAO</TileUnit>
                   </>
                 ) : null,
+                sub: tiles.count && tiles.topUsd !== null ? compactUsd(tiles.topUsd) : undefined,
               },
               {
                 label: "Earning zero",
@@ -369,12 +383,18 @@ function EmissionPanel({ d, asOf, taoUsd, renderedAt }: { d: BittensorData | nul
           <TableView
             caption={`Emission share of every subnet in block ${n ? num(n.block) : "n/a"}, largest first`}
             summary="Show as table (all subnets)"
-            columns={[{ label: "SN" }, { label: "Name" }, { label: "Share", numeric: true }, { label: "TAO a day", numeric: true }]}
-            rows={emissionTable(d)}
+            columns={[
+              { label: "SN" },
+              { label: "Name" },
+              { label: "Share", numeric: true },
+              { label: "TAO a day", numeric: true },
+              ...(taoUsd !== null ? [{ label: "USD a day", numeric: true }] : []),
+            ]}
+            rows={emissionTable(d, taoUsd)}
           />
         ) : undefined
       }
-      how={input && n ? <HowTo items={emissionHow(input, n.paidToSubnetsPerBlockTao).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
+      how={input && n ? <HowTo items={emissionHow(input, n.paidToSubnetsPerBlockTao, tao ? tao.source : null).map((h) => ({ term: h.dt, text: h.dd }))} /> : undefined}
     >
       {input ? <EmissionShare input={input} title="Emission share" summary={answer} /> : <Empty height={200} />}
     </ChartPanel>
