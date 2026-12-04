@@ -7,7 +7,8 @@
    a signed number or a side may wear its colour too (teal --viz-long, coral --viz-div-neg-3 for text), always with its
    sign or word: sign and colour, never a triangle.
    Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
-   One sans (Hanken Grotesk) with tabular figures for every number. */
+   One sans (Hanken Grotesk) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
+   screener's figures, as docs/swarm-brand.md line 35 allows for prices and percentages (charts-bittensor.css). */
 
 .hub { --pad: 56px; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
 @media (min-width: 1024px) { .hub { grid-template-columns: 216px minmax(0, 1fr); } }
