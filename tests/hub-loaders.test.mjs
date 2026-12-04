@@ -8,11 +8,9 @@ import { ARCHIVE_BATCH_MAX, builderFor, createRpc, latestBuilder, limitedPost, r
 import { BLOCKS_30D, BLOCKS_7D, MIN_SAMPLES_ANCHORED, buildHistory, historyBlocks } from "../lib/hub/btHistory.ts";
 import { parseCandles } from "../lib/hub/candles.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
-import { MIN_MONTH_VOLUME, holdingsFor } from "../lib/hub/topTraders.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"));
-const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 const M = 1e6;
 
 const LEADERBOARD = gz("hl-leaderboard-2026-12-02.json.gz");
@@ -20,73 +18,62 @@ const STATES = gz("hl-states-2026-12-02.json.gz");
 const EXCLUDE = new Set([HLP_VAULT, ...JSON.parse(readFileSync(fx("hl-hlp-exclusions-2026-12-02.json"), "utf8"))]);
 
 function dec2() {
-  const { whales, topTraders } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
+  const { whales } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
   const wa = whales.map((w) => w.address);
-  const traders = topTraders.map((t) => t.address);
-  const addresses = [...wa, ...traders.filter((a) => !wa.includes(a))];
-  const answers = addresses.filter((a) => STATES[a]).map((a) => ({ address: a, state: STATES[a] }));
-  return { whales, topTraders, data: parseWhales(answers, { queried: wa.length, whales: wa, traders }) };
+  const answers = wa.filter((a) => STATES[a]).map((a) => ({ address: a, state: STATES[a] }));
+  return { whales, wa, answers, data: parseWhales(answers, { queried: wa.length, whales: wa }) };
 }
 
-// ---------- hub-whale-candidates-v2 and hub-whales-v2
+// ---------- hub-whale-candidates-v3 and hub-whales-v3
 
-test("candidates: 150 whales by account value and the top 15 traders by 30-day PnL, no HLP family, $1M volume rule", () => {
-  const { whales, topTraders } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
+test("candidates: the 150 whales by account value, no HLP family, addresses and account values only", () => {
+  const { whales } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
   assert.equal(whales.length, 150);
-  assert.equal(topTraders.length, 15);
-  for (const t of topTraders) {
-    assert.ok(!EXCLUDE.has(t.address));
-    assert.ok(t.vlm >= MIN_MONTH_VOLUME);
-    assert.deepEqual(Object.keys(t).sort(), ["accountValue", "address", "pnl", "roi", "vlm"], "no display names");
+  for (const w of whales) {
+    assert.ok(!EXCLUDE.has(w.address));
+    assert.deepEqual(Object.keys(w).sort(), ["accountValue", "address"], "no display names, no ranking");
   }
-  for (let i = 1; i < topTraders.length; i++) assert.ok(topTraders[i - 1].pnl >= topTraders[i].pnl);
-  assert.match(topTraders[0].address, /^0x5b5d.*c060$/);
-  close(topTraders[0].pnl / M, 101.1, 1e-3);
-  assert.match(topTraders[1].address, /^0xb83d.*6e36$/);
-  assert.equal((topTraders[2].pnl / M).toFixed(1), "38.0");
-  assert.equal((topTraders[9].pnl / M).toFixed(1), "19.2");
+  for (let i = 1; i < whales.length; i++) assert.ok(whales[i - 1].accountValue >= whales[i].accountValue);
+  assert.deepEqual(Object.keys(pickWhaleCandidates(LEADERBOARD, EXCLUDE)), ["whales"], "no top traders' ranking");
+  assert.ok(JSON.stringify({ whales, asOf: 0 }).length < 20_000, "the hourly entry stays small");
 });
 
-test("whales: 72 of the 150 hold 947 positions; top traders outside the 150 never enter the aggregates", () => {
-  const { whales, topTraders, data } = dec2();
+test("whales: 72 of the 150 hold 947 positions; an answer from outside the 150 never enters the sums", () => {
+  const { wa, answers, data } = dec2();
   assert.equal(data.accountsQueried, 150);
   assert.equal(data.accountsAnswered, 150);
   assert.equal(data.accountsWithPositions, 72);
   assert.equal(data.positionsTotal, 947);
-  const wa = new Set(whales.map((w) => w.address));
-  const outside = topTraders.filter((t) => !wa.has(t.address)).map((t) => t.address);
-  assert.equal(outside.length, 2);
-  for (const p of data.positions) assert.ok(wa.has(p.address));
   assert.equal(data.byCoin.length, 175);
   assert.equal((data.byCoin.reduce((s, c) => s + c.longUsd, 0) / M).toFixed(0), "451");
   assert.equal((data.byCoin.reduce((s, c) => s + c.shortUsd, 0) / M).toFixed(0), "968");
   const btc = data.byCoin.find((c) => c.coin === "BTC");
   assert.deepEqual([(btc.longUsd / M).toFixed(1), (btc.shortUsd / M).toFixed(1), btc.longN, btc.shortN, btc.accounts], ["91.6", "335.6", 11, 27, 38]);
-  assert.ok(JSON.stringify(data).length < 200_000, "the cached entry stays small");
+  // the fixture also holds 33 accounts outside the 150 (top traders the hub used to read): none counts
+  const outside = Object.keys(STATES).filter((a) => !wa.includes(a));
+  assert.equal(outside.length, 33);
+  const withOutside = parseWhales([...answers, ...outside.map((a) => ({ address: a, state: STATES[a] }))], { queried: wa.length, whales: wa });
+  assert.deepEqual(withOutside, data);
+  // the cached entry is sums and counts only: no positions, no holdings, no ranking
+  assert.deepEqual(Object.keys(data).sort(), ["accountsAnswered", "accountsQueried", "accountsWithPositions", "byCoin", "positionsTotal"]);
+  assert.ok(JSON.stringify(data).length < 20_000, "the minute entry stays small");
 });
 
-test("holdings: the top traders' long and short notional, count and largest position; no answer, no entry", () => {
-  const { topTraders, data } = dec2();
-  assert.equal(Object.keys(data.holdings).length, 15);
-  const third = data.holdings[topTraders[2].address];
-  assert.equal(third.longUsd, 0);
-  assert.equal((third.shortUsd / M).toFixed(0), "105");
-  assert.deepEqual([third.largest.coin, third.largest.side, (third.largest.notionalUsd / M).toFixed(1)], ["HYPE", "short", "29.1"]);
-  const first = data.holdings[topTraders[0].address];
-  assert.ok(first.longUsd + first.shortUsd < 100_000, "#1 holds no positions");
-  const h = holdingsFor([], ["0xa", "0xb"], new Set(["0xa"]));
-  assert.deepEqual(h, { "0xa": { longUsd: 0, shortUsd: 0, n: 0, largest: null } });
-});
-
-test("positions: a liquidation price of 0, below 0 or not a number refuses the read; null is kept as no price", () => {
-  // parseWhales refuses a read with a liquidation price of "0", below 0 or not a number (BadData, the last good entry
-  // is served; the position is never dropped from the totals unseen); null is a position with no liquidation price
-  const pos = (liquidationPx) => ({ assetPositions: [{ position: { coin: "SOL", szi: "1", positionValue: "100", entryPx: "100", unrealizedPnl: "0", leverage: { type: "cross", value: 1 }, liquidationPx } }] });
-  for (const bad of ["0", "-5", "abc"]) assert.throws(() => parseWhales([{ address: "0x" + "1".repeat(40), state: pos(bad) }], { queried: 1 }), { name: "BadData" }, bad);
-  const ok = parseWhales([{ address: "0x" + "1".repeat(40), state: pos(null) }], { queried: 1 });
-  assert.equal(ok.positionsTotal, 1);
-  assert.equal(ok.positions[0].liquidationPx, null);
-  assert.ok(!("ladders" in ok), "no liquidation ladders are computed or cached");
+test("whales: a position needs its coin, a signed size and a positive notional; liquidation price and leverage are not read", () => {
+  const A = "0x" + "1".repeat(40);
+  const pos = (p) => ({ assetPositions: [{ position: { coin: "SOL", szi: "-2", positionValue: "300", ...p } }] });
+  // no liquidation price, leverage or entry: still a short of $300 (Long vs short needs none of them)
+  for (const extra of [{}, { liquidationPx: "0" }, { liquidationPx: "abc" }, { leverage: null, entryPx: "x" }]) {
+    const d = parseWhales([{ address: A, state: pos(extra) }], { queried: 1 });
+    assert.deepEqual(d.byCoin, [{ coin: "SOL", longUsd: 0, shortUsd: 300, longN: 0, shortN: 1, accounts: 1 }], JSON.stringify(extra));
+    assert.equal(d.positionsTotal, 1);
+  }
+  // no size, a zero or unreadable notional, or a coin name the hub would not show: skipped
+  for (const bad of [{ szi: "0" }, { szi: "x" }, { positionValue: "0" }, { positionValue: "-5" }, { positionValue: null }, { coin: "<b>" }]) {
+    const d = parseWhales([{ address: A, state: pos(bad) }], { queried: 1 });
+    assert.equal(d.positionsTotal, 0, JSON.stringify(bad));
+    assert.deepEqual(d.byCoin, []);
+  }
 });
 
 // ---------- hub-hl-tao-1d-v1

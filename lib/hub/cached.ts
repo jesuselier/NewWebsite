@@ -5,8 +5,8 @@ import { unstable_cache } from "next/cache";
  * unstable_cache with a key that survives deploys. Next keys an entry by the function's source text (cb.toString())
  * plus its key parts and arguments, and the production build minifies server code, so the same function compiles to
  * new text whenever anything else in its chunk changes: every deploy would start the hub's Data Cache over (for the
- * top traders, about an hour of refills). Here the function's text is pinned to its key parts, so an entry is shared
- * across deploys until its key's version changes (the "-v1" in "hub-trader-v1"): bump it whenever what a function
+ * archive's day entries, 30 cold reads). Here the function's text is pinned to its key parts, so an entry is shared
+ * across deploys until its key's version changes (the "-v3" in "hub-whales-v3"): bump it whenever what a function
  * stores changes shape or meaning.
  */
 export const cached: typeof unstable_cache = (cb, keyParts, options) => {

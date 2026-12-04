@@ -29,14 +29,14 @@ import "./stat-tiles.css";
 // ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
 // in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 export const revalidate = 60;
-// Seconds; a regeneration that also refreshes the hourly whale list and up to 165 accounts, reads the Bittensor chain
-// (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at most, about 12 s normally),
-// stays inside it: the sources load in parallel.
+// Seconds; a regeneration that also refreshes the hourly whale list and the 150 whale accounts (20 s budget at most),
+// reads the Bittensor chain (35 s budget at most, about 4 s normally) or the archive node's 30-day history (45 s at
+// most, about 12 s normally), stays inside it: the sources load in parallel.
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whales and top traders, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whale longs and shorts, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-og-1200x630.png",
   width: 1200,

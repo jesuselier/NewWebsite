@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  NA, ageText, compact, compactUsd, direction, leverage, num, price, protectionDays, share,
-  shortAddress, sig, signedCompactUsd, signedPct, usdPrice, utcClock, utcDay, utcTime,
+  NA, ageText, compact, compactUsd, direction, num, price, protectionDays, share,
+  sig, signedCompactUsd, signedPct, usdPrice, utcClock, utcDay, utcTime,
 } from "../lib/hub/format.ts";
 
 const DASHES = /[–—]/;
@@ -82,18 +82,10 @@ test("protection days: one decimal on every view, never 0", () => {
   assert.equal(protectionDays(null), NA);
 });
 
-test("leverage and addresses", () => {
-  assert.equal(leverage(25, "cross"), "25x cross");
-  assert.equal(leverage(8, "isolated"), "8x isolated");
-  assert.equal(shortAddress("0xfc27136e42af1732ddc9ce2605ea9bff1b959d9d"), "0xfc27…9d9d");
-  assert.equal(shortAddress("not an address"), NA);
-});
-
 test("missing values read n/a everywhere", () => {
   for (const f of [num, sig, usdPrice, price, compact, compactUsd, signedCompactUsd, signedPct, share, protectionDays]) {
     for (const bad of [null, undefined, NaN, Infinity]) assert.equal(f(bad), NA, `${f.name}(${bad})`);
   }
-  assert.equal(leverage(NaN, "cross"), NA);
 });
 
 test("times are UTC with a fixed format, ages are relative", () => {

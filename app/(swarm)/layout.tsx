@@ -22,8 +22,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez" },
 };
 
-// Fonts the first view waits for, preloaded like the pitch page (same self-hosted files, same browser cache).
-const FONTS = ["unbounded-latin.woff2", "hanken-grotesk-latin.woff2", "jetbrains-mono-latin.woff2"];
+// Fonts the first view waits for, preloaded like the pitch page (same self-hosted files, same browser cache). No mono:
+// the hub's only mono text was the wallet addresses of Top traders and Largest open positions (removed Dec 4, 2026).
+const FONTS = ["unbounded-latin.woff2", "hanken-grotesk-latin.woff2"];
 
 /** The sale state when this HTML was rendered, for readers without JavaScript (the head script corrects everyone else). */
 function renderedSaleState() {
