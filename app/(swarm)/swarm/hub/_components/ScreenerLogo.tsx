@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { monogram, monogramSlot } from "@/lib/hub/bittensorScreener";
 
 /**
- * A subnet's 20 px logo in the screener: our own logo route (app/(swarm)/swarm/api/hub/logo/[netuid]: the server
+ * A subnet's 16 px logo in the screener: our own logo route (app/(swarm)/swarm/api/hub/logo/[netuid]: the server
  * fetches the URL in the subnet's on-chain identity with the SSRF guards and answers a 64 x 64 WebP, cached a day), so
  * the browser never calls the subnet's own host. The subnet's monogram disc is always drawn; a logo sits over it on a
  * light backing with a light ring and fades in once it has loaded, so a slow logo shows the monogram, never an empty
@@ -30,15 +30,15 @@ export default function ScreenerLogo({ netuid, name, logo }: { netuid: number; n
   return (
     <span className="scr-lw" aria-hidden="true">
       {mono}
-      {/* eslint-disable-next-line @next/next/no-img-element -- a 20 px icon from our own cached route; next/image adds nothing here */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a 16 px icon from our own cached route; next/image adds nothing here */}
       <img
         ref={ref}
         className={`scr-logo${state === "on" ? " on" : ""}`}
         src={`/swarm/api/hub/logo/${netuid}`}
         loading="lazy"
         decoding="async"
-        width={20}
-        height={20}
+        width={16}
+        height={16}
         alt=""
         onError={() => setState("none")}
         onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")}

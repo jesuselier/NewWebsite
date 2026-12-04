@@ -153,7 +153,7 @@ test("logo route: our own path, only this netuid's on-chain URL, the agreed head
   for (const m of src.matchAll(/catch \(error\) \{[\s\S]*?return (\w+)\(\);/g)) assert.equal(m[1], "noLogo");
   const img = read("app/(swarm)/swarm/hub/_components/ScreenerLogo.tsx");
   assert.match(img, /src=\{`\/swarm\/api\/hub\/logo\/\$\{netuid\}`\}/);
-  for (const attr of ['loading="lazy"', 'decoding="async"', "width={20}", "height={20}", 'alt=""']) assert.ok(img.includes(attr), attr);
+  for (const attr of ['loading="lazy"', 'decoding="async"', "width={16}", "height={16}", 'alt=""']) assert.ok(img.includes(attr), attr);
   assert.match(img, /naturalWidth > 1 \? "on" : "none"/, "the 1 px answer shows the monogram");
   // the monogram is drawn under the logo, which fades in only once it has loaded (never an empty disc while it loads)
   assert.match(img, /\{mono\}\s*\{\/\*[\s\S]*?\*\/\}\s*<img/);

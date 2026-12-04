@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type FocusEvent } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
@@ -14,6 +14,9 @@ import {
   phoneColumn,
   sortItems,
   sortWords,
+  SPARK_H,
+  SPARK_W,
+  weekSpark,
   type ColKey,
   type ScreenerItem,
   type ScreenerSort,
@@ -29,28 +32,31 @@ import SubnetDetail from "./SubnetDetail";
 /** The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time. */
 export type RecentInfo = { asOf: number; head: number; anchors: { key: RecentKey; block: number | null; ts: number | null }[] };
 
-const CHANGE_KEYS = ["h1", "h4", "d1", "w1", "m1"] as const;
-
 /**
- * Panel H body (browser): every subnet in one table. Each numeric header is a sort button (aria-sort
- * on its th; market cap, high to low, first); below 1,024 px a "Sort by" select and a direction button sit above the
- * table, where header buttons are small targets. The Subnet cell is a button that opens the row's detail under it
- * (one at a time, aria-expanded). The table fits a 1,440 px window whole; narrower, it scrolls sideways inside its
- * panel with the Subnet column pinned. Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more
- * column (data-phone: the sorted one when it is a change or emission share, else 1D), so a change (the sorted one, or
- * 1D) is always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in
- * the default order. 1H, 4H and 1D read n/a once their archive read is missing or more than an hour old, 1W and 1M once
- * the 30-day history is (the same bands as the panels').
+ * Panel H body (browser): every subnet in one compact table at the density of Jesus's reference screener (32 px rows
+ * on a desktop, small mono figures). Each numeric header is a sort button (aria-sort on its th; market cap, high to
+ * low, first); below 1,024 px a "Sort by" select and a direction button sit above the table, where header buttons are
+ * small targets. The Subnet cell is a button that opens the row's detail under it (one at a time, aria-expanded). Last
+ * 7 days is a small line of the history's prices (weekSpark), not a sort column. The table fits a 1,280 px window
+ * whole; narrower, it scrolls sideways inside its panel with the Subnet column pinned. Below a 600 px panel (phones) it
+ * shows Cap #, Subnet, Price
+ * and one more column (data-phone: the sorted one when it is a change, emission share or liquidity, else 1D), so a
+ * change (the sorted one, or 1D) is always on screen. 30 rows first, the rest with "Show all"; without JavaScript every
+ * row shows in the default order. 1H, 4H and 1D read n/a once their archive read is missing or more than an hour old,
+ * 1W, 1M and Last 7 days once the 30-day history is (the same bands as the panels').
  */
 export default function ScreenerTable({
   items,
   monthT,
+  weekFrom,
   recent,
   histAsOf,
   renderedAt,
 }: {
   items: ScreenerItem[];
   monthT: number[] | null;
+  /** The 1W anchor block's index on monthT, where Last 7 days starts (null: that block has no sample). */
+  weekFrom: number | null;
   recent: RecentInfo | null;
   histAsOf: number | null;
   renderedAt: number;
@@ -61,7 +67,22 @@ export default function ScreenerTable({
   const [sort, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
   const [all, setAll] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
+  // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [span, setSpan] = useState(SCR_COLUMNS.length + 1);
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    if (openId === null || !table || !table.tHead) return;
+    const head = table.tHead.rows[0];
+    const count = () => setSpan([...head.cells].filter((c) => c.getClientRects().length > 0).length || SCR_COLUMNS.length + 1);
+    count();
+    const ro = new ResizeObserver(count);
+    ro.observe(table.parentElement ?? table);
+    return () => ro.disconnect();
+  }, [openId, sort]);
   const sorted = useMemo(() => sortItems(items, sort.key, sort.dir, gone), [items, sort, gone]);
+  const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {
     const a = recent && !recentGone ? recent.anchors.find((x) => x.key === key) : undefined;
@@ -86,7 +107,7 @@ export default function ScreenerTable({
         </button>
       </div>
       <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
-        <table className="scr-x">
+        <table className="scr-x" ref={tableRef}>
           <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}`}</caption>
           <thead>
             <tr>
@@ -103,6 +124,9 @@ export default function ScreenerTable({
                   </button>
                 </th>
               ))}
+              <th scope="col" className="scr-spark">
+                Last 7 days
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -112,42 +136,38 @@ export default function ScreenerTable({
               return (
                 <Fragment key={r.netuid}>
                   <tr className={`${more}${open ? " scr-on" : ""}` || undefined}>
-                    <td className="scr-rank">
-                      <Val value={r.rank}>{r.rank === null ? "n/a" : String(r.rank)}</Val>
-                    </td>
-                    <th scope="row" className="scr-netuid">
-                      <button
-                        type="button"
-                        className="scr-sub"
-                        aria-expanded={open}
-                        aria-controls={open ? `scr-d-${r.netuid}` : undefined}
-                        onClick={() => setOpenId(open ? null : r.netuid)}
-                      >
-                        <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logo} />
-                        <span className="scr-sn">{`SN${r.netuid}`}</span>
-                        <span className="scr-name" title={r.name}>
-                          {r.name}
-                        </span>
-                      </button>
-                    </th>
-                    <td className="scr-priceTao">
-                      <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>
-                    </td>
-                    <td className="scr-marketCapTao">
-                      <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>
-                    </td>
-                    {CHANGE_KEYS.map((k) => (
-                      <td key={k} className={`scr-${k}`}>
-                        <Change value={gone.includes(k) ? null : r[k]} />
-                      </td>
-                    ))}
-                    <td className="scr-emissionShare">
-                      {r.emissionOn && r.started ? <Val value={r.emissionShare}>{emissionCell(r)}</Val> : <span className="scr-off">{emissionCell(r)}</span>}
+                    {SCR_COLUMNS.map((c) =>
+                      c.key === "netuid" ? (
+                        <th key={c.key} scope="row" className="scr-netuid">
+                          <button
+                            type="button"
+                            className="scr-sub"
+                            aria-expanded={open}
+                            aria-controls={open ? `scr-d-${r.netuid}` : undefined}
+                            onClick={() => setOpenId(open ? null : r.netuid)}
+                          >
+                            <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logo} />
+                            <span className="scr-nm">
+                              <span className="scr-name" title={r.name}>
+                                {r.name}
+                              </span>
+                              <span className="scr-sn">{`SN${r.netuid}`}</span>
+                            </span>
+                          </button>
+                        </th>
+                      ) : (
+                        <td key={c.key} className={`scr-${c.key}`}>
+                          <Cell r={r} k={c.key} gone={gone} />
+                        </td>
+                      ),
+                    )}
+                    <td className="scr-spark">
+                      <Spark s={monthGone ? null : (sparks.get(r.netuid) ?? null)} />
                     </td>
                   </tr>
                   {open ? (
                     <tr className={`scr-dr${more ? ` ${more}` : ""}`}>
-                      <td colSpan={SCR_COLUMNS.length}>
+                      <td colSpan={span}>
                         <SubnetDetail item={r} monthT={monthT} recentGone={recentGone} monthGone={monthGone} />
                       </td>
                     </tr>
@@ -166,6 +186,41 @@ export default function ScreenerTable({
     </div>
   );
 }
+
+/** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). */
+function Cell({ r, k, gone }: { r: ScreenerItem; k: ColKey; gone: ColKey[] }) {
+  switch (k) {
+    case "rank":
+      return <Val value={r.rank}>{r.rank === null ? "n/a" : String(r.rank)}</Val>;
+    case "emissionShare":
+      return r.emissionOn && r.started ? <Val value={r.emissionShare}>{emissionCell(r)}</Val> : <span className="scr-off">{emissionCell(r)}</span>;
+    case "priceTao":
+      return <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>;
+    case "marketCapTao":
+      return <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>;
+    case "poolTao":
+      return <Val value={r.poolTao}>{compact(r.poolTao)}</Val>;
+    case "h1":
+    case "h4":
+    case "d1":
+    case "w1":
+    case "m1":
+      return <Change value={gone.includes(k) ? null : r[k]} />;
+    default:
+      return null;
+  }
+}
+
+/** The Last 7 days line (decorative beside 1W, which carries the number; its direction is its name), or n/a. */
+function Spark({ s }: { s: ReturnType<typeof weekSpark> }) {
+  if (!s) return <span className="num na">n/a</span>;
+  return (
+    <svg className={`scr-spk ${s.dir}`} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" role="img" aria-label={SPARK_WORDS[s.dir]}>
+      <path d={s.d} />
+    </svg>
+  );
+}
+const SPARK_WORDS = { up: "Up", down: "Down", flat: "Flat" } as const;
 
 /** A change cell: signed percent, teal up and coral down, 0.00% muted (sign and colour, no triangle). */
 function Change({ value }: { value: HistoryChange }) {
