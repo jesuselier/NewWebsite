@@ -85,8 +85,8 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
 // name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps, 19,315 bytes on Dec 4, 2026; the answer
-// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
-// and The Attention Cycle's AXS and GALA round trips (AttentionSection.tsx) all read this one entry, at no extra weight.
+// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap
+// (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
 const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {

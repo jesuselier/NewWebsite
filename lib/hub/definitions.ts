@@ -31,10 +31,10 @@ export function bittensorDefinitions(): Definition[] {
   ];
 }
 
-/** The Attention Cycle section's lines: the thesis's source, the proof's sources, the two halves. */
+/** The Attention Cycle section's lines: the thesis's source, the boom's and the proof's figures, the multiple. */
 export const ATTENTION_DEFINITIONS: Definition[] = [
   { term: "Source", text: "Jesus Martinez, THE ATTENTION CYCLE, his pinned X Article of Aug 7 2026: the Law quoted verbatim, the cycle drawn from its argument." },
-  { term: "2021 proof", text: "The lows, peaks and multiples as the thesis states them; Microsoft's cash price per share from Activision Blizzard's 8-K, Jan 18 2022; AXS and GALA now from Hyperliquid's perp marks, read every minute." },
-  { term: "Run up", text: "Low to peak, as a multiple of the low." },
-  { term: "Round trip", text: "Peak to the later price shown, in percent. A multiple is never shown without it." },
+  { term: "Pandemic boom", text: "Newzoo's global games market forecasts and the 2019 to 2021 gaming stock prices, as the thesis reports them." },
+  { term: "2021 proof", text: "Each run's starting price and 2021 peak as the thesis states them: the 2020 lows of SAND, AXS and GALA, Activision's Feb 2019 price and Unity's IPO price. Roblox has no multiple: its start was a direct listing's reference price." },
+  { term: "Multiple", text: "Peak divided by the starting price, as the thesis states it, or computed from its prices and marked so (Unity)." },
 ];

@@ -51,8 +51,8 @@ test("marks: a delisted perp, or one without a finite positive mark and prior ma
   assert.deepEqual(first.coins.map((c) => c.coin), ["BTC", "ETH", "SOL", "HYPE"]);
   // AVAX is listed but has no mark: it counts as listed, so the heatmap can say it shows 4 of 5
   assert.equal(first.listed, 5);
-  // an unreadable open interest or volume keeps the perp's mark (the TAO "Now" and the round trips need only the
-  // mark); only that field is null, and the heatmap leaves the perp out
+  // an unreadable open interest or volume keeps the perp's mark (the TAO "Now" needs only the mark); only that field
+  // is null, and the heatmap leaves the perp out
   const eth = first.coins.find((c) => c.coin === "ETH");
   assert.equal(eth.openInterest, null);
   assert.equal(eth.markPx, Number(ctxs[at("ETH")].markPx));

@@ -34,7 +34,7 @@ test("the read: 235 perps in the universe, 56 delisted, every one of the 179 lis
     dayNtlVlm: 17263466830.33125,
     openInterest: 43651.50752,
   });
-  // the perps the hub reads elsewhere: TAO (the TAO "Now"), AXS and GALA (The Attention Cycle's round trips)
+  // spot checks on three perps of the read: TAO (the TAO "Now" reads it), AXS and GALA
   for (const [coin, markPx, prevDayPx] of [
     ["TAO", 171.475, 176.97],
     ["AXS", 0.58493, 0.61634],

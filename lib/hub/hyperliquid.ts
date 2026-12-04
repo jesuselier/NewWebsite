@@ -40,9 +40,8 @@ const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 
 /**
  * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark, 24 hour volume and open interest:
- * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap, and The Attention Cycle's AXS and GALA
- * round trips all read this one answer (hub-marks-v3). Paired by position in the answer, then used by name, never by
- * index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
+ * the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap read this one answer (hub-marks-v3).
+ * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
  * null (only the heatmap needs them, so one bad field never takes away a perp's mark). `listed` counts every listed
  * perp, so the heatmap can say how many of them it shows. Throws BadData when the answer is not [meta, contexts] of

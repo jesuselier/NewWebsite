@@ -2,7 +2,7 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid's perp marks: the TAO "Now", the crypto heatmap, The Attention Cycle's AXS and GALA round trips),
+ * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap),
  * whales (whale positions, top-trader holdings), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
  * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
  * lib/hub/sources-sentiment.ts).

@@ -23,12 +23,14 @@ export type StatTile = {
   dot?: "long" | "short";
   /** The value in a side's or a direction's colour (a signed amount, a side's share). */
   tone?: StatTone;
+  /** A short muted second line under the value, at most 6 words ("$52 IPO price to $210.00"). */
+  sub?: string;
 };
 
 /**
  * A row of stat tiles under a panel's header (whaletrades style): a small muted label over one big bold number, with
- * an optional coloured chip. Three to a row at every width (compact on phones). A description list (label = term,
- * value = description), real text only. No hooks: usable from the server sections and from the client charts.
+ * an optional coloured chip, and an optional muted second line (`sub`). Three to a row at every width (compact on
+ * phones). A description list (label = term, value = description), real text only. No hooks: usable from the server sections and from the client charts.
  */
 export default function StatTiles({ items }: { items: StatTile[] }) {
   if (!items.length) return null;
@@ -43,6 +45,7 @@ export default function StatTiles({ items }: { items: StatTile[] }) {
           <dd className={it.tone ? `tile-v tone-${it.tone}` : "tile-v"}>
             {it.value === null || it.value === undefined ? <span className="tile-na">n/a</span> : <span className="tile-n">{it.value}</span>}
             {it.delta ? <span className={`tile-d ${it.delta.dir}`}>{it.delta.text}</span> : null}
+            {it.sub ? <span className="tile-s">{it.sub}</span> : null}
           </dd>
         </div>
       ))}

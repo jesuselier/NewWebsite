@@ -260,7 +260,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
 .lk-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--k); }
 .k-long { --k: var(--viz-long); } .k-short { --k: var(--viz-short); } .k-up { --k: var(--viz-up); } .k-down { --k: var(--viz-down); }
-.k-price { --k: var(--viz-price); } .k-ref { --k: var(--viz-ref); } .k-cat1 { --k: var(--viz-cat-1); } .k-other { --k: var(--viz-other); }
+.k-price { --k: var(--viz-price); } .k-ref { --k: var(--viz-ref); } .k-cat1 { --k: var(--viz-cat-1); } .k-cat2 { --k: var(--viz-cat-2); } .k-other { --k: var(--viz-other); }
 .k-tick { --k: var(--viz-tick); } .k-label { --k: var(--viz-label); }
 /* the legend is the identity channel, so it mirrors the marks: where short and down marks are hatched (forced colours,
    "more contrast"), their keys are hatched too */
@@ -320,6 +320,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .m-wick-up { stroke: var(--viz-up); stroke-width: 1; fill: none; }
 .m-wick-down { stroke: var(--viz-down); stroke-width: 1; fill: none; }
 .m-cat1 { fill: var(--viz-cat-1); }
+.m-cat2 { fill: var(--viz-cat-2); }
 .m-ring-cat1 { fill: var(--viz-surface); stroke: var(--viz-cat-1); stroke-width: 1.5; }
 .m-other { fill: var(--viz-other); }
 .m-tick { fill: var(--viz-tick); }

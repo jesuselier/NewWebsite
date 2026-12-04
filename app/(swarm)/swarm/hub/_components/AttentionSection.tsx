@@ -4,56 +4,51 @@ import {
   CYCLE_ALT,
   CYCLE_HOW,
   CYCLE_NEXT,
+  FORECAST_UNIT,
+  GROUPS,
   LAW_BY,
   LAW_HOW,
-  ROUND_TRIP_TICKS,
-  RUNS,
-  RUN_UP_TICKS,
+  RUN_UP_UNIT,
   SRC_LABEL,
   THE_LAW,
+  boomHow,
+  boomTable,
+  boomTiles,
   cycleList,
-  liveRuns,
+  forecastAnswer,
+  forecastRows,
+  proofAnswer,
   proofHow,
-  proofRows,
   proofTable,
   proofTiles,
+  runUpRows,
   wrap,
 } from "@/lib/hub/attention";
-import type { MarksData, SourceResult } from "@/lib/hub/types";
+import AttentionForecast from "./charts/AttentionForecast";
+import AttentionRunUp from "./charts/AttentionRunUp";
 import HowTo, { ChartMore } from "./charts/HowTo";
 import { TableIcon } from "./charts/Icons";
-import StatTiles from "./charts/StatTiles";
+import StatTiles, { TileUnit } from "./charts/StatTiles";
 import TableView from "./charts/TableView";
-import PanelShell from "./PanelShell";
 import Section from "./Section";
-
-// also what a read that no longer lists either perp shows (Hyperliquid delists perps): "no current mark", not "not read"
-const PROOF_DOWN = "Unavailable. Hyperliquid has no current AXS or GALA mark, so no round trips are shown.";
 
 /**
  * The Attention Cycle, the hub's last section: Jesus Martinez's thesis (his pinned X Article of Aug 7 2026) explained
- * with as few words as possible. The cycle (full): an inline SVG loop of the thesis spine's six moves, labels of at
- * most 6 words, its text equivalent an ordered list behind the list icon. The Law (half): the one quoted line,
- * verbatim, the only full sentence outside the disclosures. The 2021 proof (half): Activision against AXS and GALA,
- * every multiple with its round trip on the same tile (the canon's both-halves rule), then two small bar charts with
- * their own axes, the run up on a log scale and the round trip, which picture the tiles without repeating numbers.
- * The cycle and the Law are fixed facts (lib/hub/attention.ts): plain frames in the hub's panel classes, no freshness
- * state. The proof's AXS and GALA round trips run to their live Hyperliquid marks (the page's marks read, hub-marks-v3,
- * measured to its time, which the chips, the table and the info line show), so that panel is a PanelShell on the
- * marks' bands: muted with its age and Refresh when stale, Unavailable when too old or when neither mark could be read
- * (never a guessed price). The section shows no "Updated" stamp. The section title carries the aperture mark,
- * unchanged, at 28 px (charts-attention.css). Server component; nothing focusable but the disclosure buttons (and the
- * proof's Refresh button while its marks are not fresh).
+ * with as few words as possible, in the order the thesis argues it. The cycle (full): an inline SVG loop of its five
+ * steps, labels of at most 6 words, its text equivalent an ordered list of the five behind the list icon (the hand-off
+ * after it, unnumbered). The Law (half): the one
+ * quoted line, verbatim, the only full sentence outside the disclosures. The pandemic gaming boom (half, beside the
+ * Law): steps 1 to 3 in numbers, Activision in the 2019 hole, Newzoo's 2020 raise, Activision's 2021 multiple, as tiles,
+ * then Newzoo's 2019 cut against its 2020 raise as a small chart. The 2021 proof (full, so its chart has room): each
+ * multiple, start to 2021 peak, as tiles in two captioned groups (stocks, the safe expression; tokens, the levered
+ * one) and one log scale bar chart of all six. Jesus, Dec 4 2026: the multiples only, so nothing here shows what came
+ * after a peak. Every figure is a closed historical fact (lib/hub/attention.ts): plain frames in the hub's panel
+ * classes, no freshness state, nothing read at run time, no "Updated" stamp. Both charts have hover, keyboard focus,
+ * an info disclosure and a table view (ChartFigure, HowTo, TableView). The section title carries the aperture mark,
+ * unchanged, at 28 px (charts-attention.css). Server component.
  */
-export default function AttentionSection({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
-  const read = marks.ok ? marks : null;
-  // a run's perp missing from a good read (delisted, or its row unreadable) drops that run until it is back: logged
-  for (const run of read ? RUNS : []) {
-    if (run.perp && read && !read.data.coins.some((c) => c.coin === run.perp)) console.warn(`[hub] attention: the marks read has no ${run.perp} mark`);
-  }
-  const rows = proofRows(liveRuns(read ? read.data.coins : null, read ? read.asOf : null));
-  // the panel's time is the marks read's, while at least one live round trip came from it
-  const proofAsOf = read && rows.some((r) => r.run.after.at !== undefined) ? read.asOf : null;
+export default function AttentionSection() {
+  const list = cycleList();
   return (
     <Section
       id="attention"
@@ -81,13 +76,19 @@ export default function AttentionSection({ marks, renderedAt }: { marks: SourceR
                 <summary className="p-tool" aria-label="Show as list" title="Show as list">
                   <TableIcon />
                 </summary>
-                <ol className="ac-ol">
-                  {cycleList().map((it) => (
-                    <li key={it.term}>
-                      <b>{it.term}</b> {it.text}
-                    </li>
-                  ))}
-                </ol>
+                <div className="ac-lv">
+                  <ol className="ac-ol">
+                    {list.steps.map((it) => (
+                      <li key={it.term}>
+                        <b>{it.term}</b> {it.text}
+                      </li>
+                    ))}
+                  </ol>
+                  {/* the hand-off back to step 1: its own line after the five steps, not a sixth */}
+                  <p className="ac-next">
+                    <b>{list.next.term}</b> {list.next.text}
+                  </p>
+                </div>
               </details>
             }
           />
@@ -104,33 +105,68 @@ export default function AttentionSection({ marks, renderedAt }: { marks: SourceR
           <ChartMore how={<HowTo items={LAW_HOW} />} />
         </div>
       </Panel>
-      <PanelShell
-        id="ac-proof"
-        title="The 2021 proof"
-        src={SRC_LABEL.proof}
-        source="marks"
-        asOf={proofAsOf}
-        renderedAt={renderedAt}
-        unavailableText={PROOF_DOWN}
-        className="c-chart half ac-proof"
-      >
-        <figure className="c-body" aria-labelledby="ac-proof-t">
+      <Panel id="ac-boom" title="The pandemic gaming boom" src={SRC_LABEL.boom} width="half" className="ac-boom">
+        <figure className="c-body" aria-labelledby="ac-boom-t">
           <div className="c-top">
-            <StatTiles items={proofTiles(rows)} />
+            <StatTiles
+              items={boomTiles().map((t) => ({
+                label: t.label,
+                value: t.pre ? (
+                  <>
+                    <TileUnit>{t.pre}</TileUnit> {t.value}
+                  </>
+                ) : (
+                  t.value
+                ),
+                sub: t.sub,
+              }))}
+            />
           </div>
-          <ProofBars rows={rows} />
+          <div className="c-bar">
+            <p className="c-unit">{FORECAST_UNIT}</p>
+          </div>
+          <AttentionForecast rows={forecastRows()} title="Newzoo games market forecasts, 2019 and 2020" summary={forecastAnswer()} />
           <ChartMore
-            how={<HowTo items={proofHow(rows)} />}
+            how={<HowTo items={boomHow()} />}
             table={
               <TableView
-                caption="The 2021 proof: each run up with its round trip"
-                columns={[{ label: "Asset" }, { label: "Run up" }, { label: "Round trip" }]}
-                rows={proofTable(rows)}
+                caption="The pandemic gaming boom, 2019 to 2021"
+                columns={[{ label: "When" }, { label: "What" }, { label: "Figure" }]}
+                rows={boomTable()}
               />
             }
           />
         </figure>
-      </PanelShell>
+      </Panel>
+      <Panel id="ac-proof" title="The 2021 proof" src={SRC_LABEL.proof} width="full" className="ac-proof">
+        <figure className="c-body" aria-labelledby="ac-proof-t">
+          <div className="c-top ac-groups">
+            {GROUPS.map((g) => (
+              <div className="ac-grp" key={g.group}>
+                <h4 className="ac-gh">
+                  <span className={`lk lk-rect k-${g.key}`} aria-hidden="true" />
+                  {g.caption}
+                </h4>
+                <StatTiles items={proofTiles(g.group)} />
+              </div>
+            ))}
+          </div>
+          <div className="c-bar">
+            <p className="c-unit">{RUN_UP_UNIT}</p>
+          </div>
+          <AttentionRunUp rows={runUpRows()} title="The 2021 proof" summary={proofAnswer()} />
+          <ChartMore
+            how={<HowTo items={proofHow()} />}
+            table={
+              <TableView
+                caption="The 2021 proof: each run's start, peak and multiple"
+                columns={[{ label: "Asset" }, { label: "Group" }, { label: "From" }, { label: "To" }, { label: "Multiple", numeric: true }]}
+                rows={proofTable()}
+              />
+            }
+          />
+        </figure>
+      </Panel>
     </Section>
   );
 }
@@ -155,52 +191,13 @@ function Panel(props: { id: string; title: string; src?: string; width: "full" |
   );
 }
 
-/**
- * The 2021 proof's bars: two small charts, each titled and with its own axis, the run up on a log scale (1x, 100x,
- * 10,000x) and the round trip on 0 to -100%; side by side on a wide panel, one under the other on a phone. The bars
- * carry no numbers: the tiles above (and the table) give them, so nothing is said twice.
- */
-function ProofBars({ rows }: { rows: ReturnType<typeof proofRows> }) {
-  const pct = (f: number) => `${(f * 100).toFixed(1)}%`;
-  const chart = (kind: "up" | "down", title: string, ticks: readonly string[]) => (
-    <div className={`ac-blk ${kind}`}>
-      <div className="ac-bh">
-        <span className={`ac-sw ${kind}`} />
-        {title}
-      </div>
-      {rows.map((r) => (
-        <div className={`ac-row ${r.kind}`} key={r.id}>
-          <span className="ac-nm">{r.name}</span>
-          <span className={`ac-tr ${kind}`}>
-            <span className={`ac-b ${kind}`} style={{ width: pct(kind === "up" ? r.upFrac : r.downFrac) }} />
-          </span>
-        </div>
-      ))}
-      <div className="ac-row ac-ticks">
-        <span className={`ac-tk ${kind}`}>
-          {ticks.map((t) => (
-            <span key={t}>{t}</span>
-          ))}
-        </span>
-      </div>
-    </div>
-  );
-  // the tiles and the table carry the numbers for assistive tech; this is their picture
-  return (
-    <div className="ac-bars" aria-hidden="true">
-      {chart("up", "Run up, log scale", RUN_UP_TICKS)}
-      {chart("down", "Round trip", ROUND_TRIP_TICKS)}
-    </div>
-  );
-}
-
 // ---------- the cycle diagram: three server-drawn variants, one shown by the panel body's width ----------
 
 type Txt = { x: number; y: number; a: "start" | "middle" | "end"; c: string; s: string; fs: number };
 type Diagram = {
   w: number;
   h: number;
-  nodes: { x: number; y: number; r: number; n: number; tone?: "up" | "down" }[];
+  nodes: { x: number; y: number; r: number; n: number; tone?: "up" }[];
   lines: { d: string; next?: boolean }[];
   heads: { d: string; next?: boolean }[];
   texts: Txt[];
@@ -224,6 +221,7 @@ function block(label: string, ex: string, fl: number, fe: number, lw: number) {
 }
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
+const rad = (a: number) => (a * Math.PI) / 180;
 
 /** An arrowhead whose tip is at (x, y), pointing along the unit vector (ux, uy). */
 function head(x: number, y: number, ux: number, uy: number): string {
@@ -233,32 +231,53 @@ function head(x: number, y: number, ux: number, uy: number): string {
 }
 
 /**
- * The loop: six nodes on a circle, clockwise from the upper left (the 2021 sequence in order), labels outside it (the
- * top pair's labels end level with their nodes and the bottom pair's start there, so no line runs over an arc), and
- * the hand-off from the round trip back to the start in text colour, named in the middle.
+ * The loop: the five steps evenly round a circle (72 degrees apart), clockwise from the top, in the 2021 order. The
+ * top step's label sits centred above it; the upper side steps' labels end level with their nodes and the lower ones'
+ * start there, each outward on its own side, so no line runs over an arc or another label. The hand-off from the last
+ * step back to the first is in text colour, named in the middle.
  */
 function ring(o: { r: number; nr: number; fl: number; fe: number; lw: number }): Diagram {
   const pad = 8;
   const gap = 12;
-  const deg = [-120, -60, 0, 60, 120, 180];
+  const above = 8;
+  const n = CYCLE.length;
+  const deg = CYCLE.map((_, i) => -90 + (360 / n) * i);
+  const dir = deg.map((a) => ({ c: Math.cos(rad(a)), s: Math.sin(rad(a)) }));
   const blocks = CYCLE.map((s) => block(s.label, s.ex, o.fl, o.fe, o.lw));
-  const s60 = Math.sin(Math.PI / 3);
   const lift = o.nr * 0.6;
-  const top = Math.max(blocks[0].h, blocks[1].h) - lift;
-  const bottom = Math.max(blocks[3].h, blocks[4].h) - lift;
-  const cy = pad + Math.max(top, o.nr) + o.r * s60;
-  const h = Math.ceil(cy + o.r * s60 + Math.max(bottom, o.nr) + pad);
-  const w = 2 * (o.r + o.nr + gap + o.lw) + 2 * pad;
+  const isTop = (i: number) => Math.abs(dir[i].c) < 1e-6 && dir[i].s < 0;
+  // how far the drawing reaches above and below the centre, and to each side
+  let up = o.r + o.nr;
+  let down = o.r + o.nr;
+  let side = o.r + o.nr;
+  dir.forEach((u, i) => {
+    const b = blocks[i];
+    if (isTop(i)) {
+      up = Math.max(up, o.r + o.nr + above + b.h);
+      side = Math.max(side, o.lw / 2);
+    } else {
+      if (u.s < 0) up = Math.max(up, -o.r * u.s - lift + b.h);
+      else down = Math.max(down, o.r * u.s - lift + b.h);
+      side = Math.max(side, o.r * Math.abs(u.c) + o.nr + gap + o.lw);
+    }
+  });
+  const w = Math.ceil(2 * (side + pad));
   const cx = w / 2;
-  const at = (a: number) => ({ x: cx + o.r * Math.cos((a * Math.PI) / 180), y: cy + o.r * Math.sin((a * Math.PI) / 180) });
-  const nodes = CYCLE.map((s, i) => ({ ...at(deg[i]), r: o.nr, n: s.n, tone: s.tone }));
+  const cy = pad + up;
+  const h = Math.ceil(cy + down + pad);
+  const nodes = CYCLE.map((s, i) => ({ x: cx + o.r * dir[i].c, y: cy + o.r * dir[i].s, r: o.nr, n: s.n, tone: s.tone }));
   const texts: Txt[] = [];
   CYCLE.forEach((_, i) => {
     const p = nodes[i];
     const b = blocks[i];
-    const right = p.x > cx + 1;
+    if (isTop(i)) {
+      const y0 = p.y - o.nr - above - b.h;
+      for (const it of b.items) texts.push({ x: r1(p.x), y: r1(y0 + it.dy), a: "middle", c: it.c, s: it.s, fs: it.fs });
+      return;
+    }
+    const right = dir[i].c > 0;
     const x = right ? p.x + o.nr + gap : p.x - o.nr - gap;
-    const y0 = p.y < cy - 1 ? p.y + lift - b.h : p.y > cy + 1 ? p.y - lift : p.y - b.h / 2;
+    const y0 = dir[i].s < 0 ? p.y + lift - b.h : p.y - lift;
     for (const it of b.items) texts.push({ x: r1(x), y: r1(y0 + it.dy), a: right ? "start" : "end", c: it.c, s: it.s, fs: it.fs });
   });
   // the middle: where it goes next
@@ -267,14 +286,14 @@ function ring(o: { r: number; nr: number; fl: number; fe: number; lw: number }):
   const lines: Diagram["lines"] = [];
   const heads: Diagram["heads"] = [];
   const d = (o.nr + 5) / o.r;
-  for (let i = 0; i < 6; i++) {
-    const a0 = (deg[i] * Math.PI) / 180 + d;
-    const tip = (deg[(i + 1) % 6] + (i === 5 ? 360 : 0)) * (Math.PI / 180) - d;
+  for (let i = 0; i < n; i++) {
+    const a0 = rad(deg[i]) + d;
+    const tip = rad(i === n - 1 ? deg[0] + 360 : deg[i + 1]) - d;
     const a1 = tip - 6 / o.r;
     const p0 = { x: cx + o.r * Math.cos(a0), y: cy + o.r * Math.sin(a0) };
     const p1 = { x: cx + o.r * Math.cos(a1), y: cy + o.r * Math.sin(a1) };
     const pt = { x: cx + o.r * Math.cos(tip), y: cy + o.r * Math.sin(tip) };
-    const next = i === 5;
+    const next = i === n - 1;
     lines.push({ d: `M${r1(p0.x)} ${r1(p0.y)}A${o.r} ${o.r} 0 0 1 ${r1(p1.x)} ${r1(p1.y)}`, next });
     heads.push({ d: head(pt.x, pt.y, -Math.sin(tip), Math.cos(tip)), next });
   }
@@ -282,7 +301,7 @@ function ring(o: { r: number; nr: number; fl: number; fe: number; lw: number }):
 }
 
 /**
- * Phones: the same six steps down a column, an arrow between each, and the hand-off dropping from the round trip and
+ * Phones: the same five steps down a column, an arrow between each, and the hand-off dropping from the last step and
  * running back up the left edge into the first step.
  */
 function column(): Diagram {
@@ -294,6 +313,7 @@ function column(): Diagram {
   const fe = 12.5;
   const lx = nx + nr + 12;
   const lw = w - lx - 4;
+  const n = CYCLE.length;
   const blocks = [...CYCLE.map((s) => block(s.label, s.ex, fl, fe, lw)), block(CYCLE_NEXT.label, CYCLE_NEXT.ex, fl, fe, lw)];
   const ys: number[] = [];
   let bottom = pad;
@@ -306,23 +326,23 @@ function column(): Diagram {
   const h = Math.ceil(bottom + pad);
   const texts: Txt[] = [];
   blocks.forEach((b, i) => {
-    for (const it of b.items) texts.push({ x: lx, y: r1(ys[i] - b.lhL / 2 + it.dy), a: "start", c: i === 6 && it.c === "ac-tl" ? "ac-tn" : it.c, s: it.s, fs: it.fs });
+    for (const it of b.items) texts.push({ x: lx, y: r1(ys[i] - b.lhL / 2 + it.dy), a: "start", c: i === n && it.c === "ac-tl" ? "ac-tn" : it.c, s: it.s, fs: it.fs });
   });
   const nodes = CYCLE.map((s, i) => ({ x: nx, y: ys[i], r: nr, n: s.n, tone: s.tone }));
   const lines: Diagram["lines"] = [];
   const heads: Diagram["heads"] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < n - 1; i++) {
     const tip = ys[i + 1] - nr - 4;
     lines.push({ d: `M${nx} ${r1(ys[i] + nr + 4)}V${r1(tip - 6)}` });
     heads.push({ d: head(nx, tip, 0, 1) });
   }
-  // the hand-off: down from step 6 to its own label's line, left, up the edge, right into step 1
-  const yn = ys[6];
+  // the hand-off: down from the last step to its own label's line, left, up the edge, right into step 1
+  const yn = ys[n];
   const lx0 = pad + 1;
   const k = 8;
   const tipX = nx - nr - 4;
   lines.push({
-    d: `M${nx} ${r1(ys[5] + nr + 4)}V${r1(yn - k)}Q${nx} ${r1(yn)} ${nx - k} ${r1(yn)}H${lx0 + k}Q${lx0} ${r1(yn)} ${lx0} ${r1(yn - k)}V${r1(ys[0] + k)}Q${lx0} ${r1(ys[0])} ${lx0 + k} ${r1(ys[0])}H${tipX - 6}`,
+    d: `M${nx} ${r1(ys[n - 1] + nr + 4)}V${r1(yn - k)}Q${nx} ${r1(yn)} ${nx - k} ${r1(yn)}H${lx0 + k}Q${lx0} ${r1(yn)} ${lx0} ${r1(yn - k)}V${r1(ys[0] + k)}Q${lx0} ${r1(ys[0])} ${lx0 + k} ${r1(ys[0])}H${tipX - 6}`,
     next: true,
   });
   heads.push({ d: head(tipX, ys[0], 1, 0), next: true });

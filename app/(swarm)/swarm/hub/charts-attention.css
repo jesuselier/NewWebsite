@@ -1,9 +1,11 @@
-/* The Attention Cycle (_components/AttentionSection.tsx), prefix ac-. Three static panels in the hub's panel classes:
-   the cycle (an inline SVG loop, three server variants, one shown by the panel body's width), the Law (the one quoted
-   line) and the 2021 proof (stat tiles, then two small bar charts: the run up on a log scale, the round trip on 0 to
-   -100%).
-   Colours only through the chart tokens (viz-tokens.css): the levered buy and the run up in the up teal, the round trip
-   in the down coral, everything else ink, tick grey or the reference grey. The aperture mark beside the section title
+/* The Attention Cycle (_components/AttentionSection.tsx), prefix ac-. Four static panels in the hub's panel classes:
+   the cycle (an inline SVG loop of five steps, three server variants, one shown by the panel body's width), the Law
+   (the one quoted line), the pandemic gaming boom (stat tiles, then Newzoo's forecast revisions as a ChartFigure) and
+   the 2021 proof (stat tiles in two captioned groups, then one log scale bar chart as a ChartFigure; both charts draw
+   with the hub's chart vocabulary in hub.css).
+   Colours only through the chart tokens (viz-tokens.css): the levered buy on the cycle in the up teal; the forecast
+   cut in the down coral and the raise in the up teal; the proof's stocks in categorical blue and its tokens in
+   categorical violet; everything else ink, tick grey or the reference grey. The aperture mark beside the section title
    is an image in its own colours, unchanged (never recoloured, rotated or given a glow); no chart colour here is gold. */
 
 /* ---------- the section label: the mark (28 px, its clear space one fifth of that on every side), the title ---------- */
@@ -31,20 +33,21 @@
 .ac-node text { font-size: 13px; font-weight: 700; fill: var(--viz-label); }
 .ac-node.up circle { fill: var(--viz-up); stroke: var(--viz-up); }
 .ac-node.up text { fill: var(--viz-on-fill-light); }
-.ac-node.down circle { fill: var(--viz-down); stroke: var(--viz-down); }
-.ac-node.down text { fill: var(--viz-on-fill-dark); }
-/* the list view takes the diagram's place while open, as a table does under a chart */
+/* the list view takes the diagram's place while open, as a table does under a chart: the five steps numbered, then
+   the hand-off back to step 1 on its own line under a rule (never a sixth step) */
 .ac-cyc .c-body:has(details.tv[open]) .ac-fig { display: none; }
-.ac-ol {
-  margin: 0; padding: 14px 18px 14px 40px; border: 1px solid var(--swarm-line); border-radius: 12px; list-style: decimal;
+.ac-lv {
+  padding: 14px 18px; border: 1px solid var(--swarm-line); border-radius: 12px;
   font: 400 14px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted);
 }
+.ac-ol { margin: 0; padding: 0 0 0 22px; list-style: decimal; }
 .ac-ol li { display: list-item; }
 .ac-ol li + li { margin-top: 8px; }
 .ac-ol li::marker { font-weight: 600; color: var(--swarm-text); }
-.ac-ol b { font-weight: 600; color: var(--swarm-text); }
+.ac-lv b { font-weight: 600; color: var(--swarm-text); }
+.ac-next { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--swarm-line); }
 
-/* ---------- the Law: one quoted line, centred in its half panel (the proof beside it sets the height) ---------- */
+/* ---------- the Law: one quoted line, centred in its half panel (the boom panel beside it sets the height) ---------- */
 .ac-lawp .p-body { display: flex; }
 .ac-lawp .c-body { flex: 1; justify-content: center; }
 .ac-q { margin: 0; padding: 2px 0 2px 18px; border-left: 3px solid var(--viz-ref); }
@@ -53,51 +56,34 @@
 .ac-by cite { font-style: normal; }
 @container (max-width: 439px) { .ac-law { font-size: 18px; } .ac-q { padding-left: 14px; } }
 
-/* ---------- the 2021 proof: two small charts with their own axes, the run up (log scale) and the round trip ---------- */
-.ac-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 20px; margin-top: 16px; }
-.ac-blk { display: grid; gap: 10px; align-content: start; min-width: 0; }
-.ac-bh { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font: 500 12px/1.2 var(--swarm-font-body); color: var(--viz-label); }
-.ac-sw { flex: none; width: 10px; height: 10px; border-radius: 2px; }
-.ac-sw.up { background: var(--viz-up); }
-.ac-sw.down { background: var(--viz-down); }
-.ac-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; column-gap: 10px; }
-.ac-nm { font: 600 13px/1.2 var(--swarm-font-body); color: var(--viz-label); white-space: nowrap; }
-/* a track: the baseline, gridlines that run on through the gap to the next row (log: 10x, 100x, 1,000x; round trip: -50%) */
-.ac-tr { position: relative; display: flex; align-items: center; height: 22px; border-left: 1px solid var(--viz-axis); }
-.ac-tr::before { content: ""; position: absolute; inset: -6px 0; pointer-events: none; }
-.ac-tr.up::before { background: repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), var(--viz-grid) calc(25% - 1px) 25%); }
-.ac-tr.down::before { background: linear-gradient(to right, transparent 0 calc(50% - 1px), var(--viz-grid) calc(50% - 1px) 50%, transparent 50%); }
-.ac-b { position: relative; z-index: 1; display: block; height: 14px; border-radius: 0 4px 4px 0; }
-.ac-b.up { background: var(--viz-up); }
-.ac-b.down { background: var(--viz-down); }
-.ac-ticks { margin-top: -4px; }
-.ac-tk { position: relative; grid-column: 2; height: 14px; font: 500 11px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--viz-tick); }
-.ac-tk span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }
-.ac-tk span:first-child { transform: none; }
-/* three ticks per axis: the start, the middle (100x, -50%) and the end (10,000x, -100%) */
-.ac-tk span:nth-child(2) { left: 50%; }
-.ac-tk span:nth-child(3) { left: 100%; transform: translateX(-100%); }
-/* the table takes the bars' place while open */
-.ac-proof .c-body:has(details.tv[open]) .ac-bars { display: none; }
-/* the asset names stay whole (the long cells wrap at their spaces instead) */
-.ac-proof .tv tbody th { overflow-wrap: normal; }
-/* phones: the two charts one under the other, each keeping its axis */
-@container (max-width: 439px) {
-  .ac-bars { grid-template-columns: minmax(0, 1fr); }
-}
+/* ---------- the pandemic gaming boom: the forecast chart's hollow start dot ---------- */
+.c-svg .ac-from { fill: var(--viz-surface); stroke-width: 1.5; }
 
-/* more contrast and forced colours: the round trip bars hatched like the hub's short marks, the diagram in system ink */
-@media (prefers-contrast: more) {
-  .ac-b.down, .ac-sw.down { background: repeating-linear-gradient(45deg, var(--viz-down) 0 2px, var(--viz-surface) 2px 4px); }
-}
+/* ---------- the 2021 proof: the tiles in two captioned groups (stocks, tokens), side by side on a wide panel ---------- */
+/* (two classes: stat-tiles.css, loaded after this file, makes .c-top a flex row) */
+.c-top.ac-groups { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.ac-grp { display: grid; gap: 8px; align-content: start; min-width: 0; }
+/* the caption: its key square mirrors the chart's bars (the group's colour), the words carry the group */
+.ac-gh { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+@container (min-width: 880px) { .c-top.ac-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; } }
+/* the table's names, prices and dates stay whole (cells wrap at their spaces only, the multiple's ", computed" under
+   its number): the whole table fits from a 390 px phone; on a 320 px one it scrolls inside its own box (.tv-wrap),
+   never the page */
+.ac-proof .tv tbody th, .ac-proof .tv td { overflow-wrap: normal; }
+.ac-proof .tv td.n { white-space: normal; }
+
+/* forced colours: the diagram in system ink */
 @media (forced-colors: active) {
-  .ac-b.up, .ac-sw.up { forced-color-adjust: none; background: CanvasText; }
-  .ac-b.down, .ac-sw.down { forced-color-adjust: none; background: repeating-linear-gradient(45deg, #111114 0 2px, #C25E53 2px 6px); }
-  .ac-node circle, .ac-node.up circle, .ac-node.down circle { fill: Canvas; stroke: CanvasText; }
-  .ac-node.up circle, .ac-node.down circle { stroke-width: 3; }
-  .ac-node text, .ac-node.up text, .ac-node.down text, .ac-svg .ac-tl, .ac-svg .ac-tn { fill: CanvasText; }
+  .ac-node circle, .ac-node.up circle { fill: Canvas; stroke: CanvasText; }
+  .ac-node.up circle { stroke-width: 3; }
+  .ac-node text, .ac-node.up text, .ac-svg .ac-tl, .ac-svg .ac-tn { fill: CanvasText; }
   .ac-svg .ac-te { fill: GrayText; }
   .ac-arc, .ac-arc.next { stroke: CanvasText; }
   .ac-head, .ac-head.next { fill: CanvasText; }
   .ac-q { border-left-color: CanvasText; }
+  .c-svg .ac-from { fill: Canvas; }
+  /* the proof's two groups stay apart without hue: stocks in system ink, tokens in grey, bars and key squares alike */
+  .ac-proof { --viz-cat-2: GrayText; }
+  .ac-proof .lk-rect.k-cat1 { forced-color-adjust: none; background: CanvasText; }
+  .ac-proof .lk-rect.k-cat2 { forced-color-adjust: none; background: GrayText; }
 }
