@@ -32,7 +32,8 @@ export const revalidate = 60;
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The whale path refreshes
 // the hourly whale list when it is due (vaultDetails 10 s and then the leaderboard file 30 s at most) and then reads the
 // 150 whale accounts (20 s at most): 60 s only if all three time out. The Bittensor chain read has a 35 s budget (about
-// 4 s normally), the archive node's 30-day history 45 s (about 12 s normally).
+// 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12 to 25 s normally; block
+// reads left running after it end by 55 s).
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";

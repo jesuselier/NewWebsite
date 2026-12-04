@@ -3,10 +3,10 @@ import { cached } from "./cached";
 import { buildBittensor } from "./bittensor";
 import { after } from "next/server";
 import { cache } from "react";
-import { assembleHistory, historyPlan, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
+import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
 import { parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, latestBuilder, limitedPost, readSnapshot } from "./chain";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
@@ -25,6 +25,7 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 //   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
 //   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
+//   hub-bt-anchor-v1            an anchor the hourly read missed (by block)     2 days   0
 //
 // Hyperliquid per IP, steady state: 20 + 300 + 7.4 + 0.3 = about 328 weight a minute, 27% of the 1,200 limit (kept
 // under 50% because Vercel egress IPs are shared). The other modules add the BTC daily candles (sources-sentiment.ts,
@@ -241,18 +242,33 @@ const bittensorCached = cached(
 // before DAY_RETRY_MS on this server instance). A render waits DAY_WAIT_MS at most for missing days, the hourly head
 // read is given HEAD_BUDGET_MS: within the page's 60 s maxDuration. Older than about 257 days the price API does not
 // exist; do not extend past 180 days without re-measuring.
+// Any call of a history read may take what is left of the read's budget: a cold 30 day old block took 6 to 23 s on its
+// own (Dec 4, 2026), so under the old 20 s cap the hourly read lost the 30D anchor in some hours (btHistory.ts header).
+// A POST's wait for a free slot counts against that time too (limitedPost countWait), so no read runs past its budget.
+// An anchor the hourly read still missed (btHistory.ts missingAnchors) is read with the days, as its own entry
+// (hub-bt-anchor-v1, by block), within the same DAY_WAIT_MS and DAY_BUDGET_MS (asked again after ANCHOR_RETRY_MS when
+// that fails too): the archive finishes a call the client gave up on, so the second ask is quick (0.4 to 0.7 s
+// measured, Dec 4). A regeneration spends HEAD_BUDGET_MS at most on the hourly read, then waits DAY_WAIT_MS at most;
+// the block reads it leaves running end DAY_BUDGET_MS after they start: 30 + 25 = 55 s at most, under maxDuration.
+//   hub-bt-anchor-v1   one anchor block's alpha prices, only when the hourly read missed it; a finalized block never
+//                      changes, but a head's anchors are wanted for about an hour, so the entry is kept 2 days
 const HIST_PARALLEL = 6;
 const HIST_GAP_MS = 150;
 const HEAD_BUDGET_MS = 30_000;
 const DAY_BUDGET_MS = 25_000;
 const DAY_WAIT_MS = 15_000;
 const DAY_RETRY_MS = 5 * MIN;
+/** A missed anchor is asked again sooner: it moves every hour, and the archive has usually finished the first ask. */
+const ANCHOR_RETRY_MS = MIN;
 
-// one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart
-const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS);
+// one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart,
+// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds
+const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
 
 function histRpc(budgetMs: number): ReturnType<typeof createRpc> {
-  return createRpc({ urls: [BT_ARCHIVE], post: histPost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: 20_000 });
+  // a call may take what is left of the read's budget (a cold month-old price call can take over 20 s), its wait for a
+  // slot included
+  return createRpc({ urls: [BT_ARCHIVE], post: histPost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: budgetMs });
 }
 
 const HEAD_READER = { readHead, blockHashes, blockTimes, pricesAtHash };
@@ -267,40 +283,57 @@ const btHeadCached = cached(
   { revalidate: 3600, tags: ["hub-bt-history"] },
 );
 
-const btDayCached = cached(
-  async (block: number): Promise<AlphaSample> => {
-    const rpc = histRpc(DAY_BUDGET_MS);
-    const known = latestBuilder();
-    const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
-    // readBlockRaw throws when the hash, the time or the prices are missing, so nothing partial is ever cached
-    const raw = await readBlockRaw(rpc, b, block);
-    const s = toSample({ block, ts: raw.ts, prices: raw.prices });
-    if (!s) throw Object.assign(new Error(`bt history: day block ${block} did not give a usable price list`), { name: "BadData" });
-    return sized("btday", s);
-  },
-  ["hub-bt-day-v1"],
-  { revalidate: false, tags: ["hub-bt-day"] },
-);
+/** One block's sample from the archive (a day block, or an anchor the hourly read missed); throws rather than return a part. */
+async function readOneBlock(block: number, what: string): Promise<AlphaSample> {
+  const started = Date.now();
+  const rpc = histRpc(DAY_BUDGET_MS);
+  const known = latestBuilder();
+  const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
+  // readBlockRaw throws when the hash, the time or the prices are missing, so nothing partial is ever cached
+  const raw = await readBlockRaw(rpc, b, block);
+  const s = toSample({ block, ts: raw.ts, prices: raw.prices });
+  if (!s) throw Object.assign(new Error(`bt history: ${what} block ${block} did not give a usable price list`), { name: "BadData" });
+  // runs only on a cache miss: one line per anchor the hourly read missed and this read recovered (a failure is warned
+  // in loadDays)
+  if (what === "anchor") console.warn(`[hub] bthist: anchor block ${block}, missed by the hourly read, read again in ${Date.now() - started} ms`);
+  return sized(`bt${what}`, s);
+}
 
-// Day reads in flight on this instance (a second render waits for the same read), and when a day's read last failed.
+const btDayCached = cached((block: number): Promise<AlphaSample> => readOneBlock(block, "day"), ["hub-bt-day-v1"], {
+  revalidate: false,
+  tags: ["hub-bt-day"],
+});
+
+const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBlock(block, "anchor"), ["hub-bt-anchor-v1"], {
+  revalidate: 2 * 86_400,
+  tags: ["hub-bt-anchor"],
+});
+
+// Block reads in flight on this instance (a second render waits for the same read), and when a block whose read failed
+// may be asked again.
 const dayReads = new Map<number, Promise<AlphaSample | null>>();
-const dayFailedAt = new Map<number, number>();
+const dayRetryAt = new Map<number, number>();
 
-/** The day samples that are cached or can be read within `waitMs`; the rest are gaps for this render. */
-async function loadDays(blocks: number[], waitMs: number): Promise<AlphaSample[]> {
+/**
+ * The day samples and the missed anchors' samples that are cached or can be read within `waitMs`; the rest are gaps
+ * for this render (their reads go on after it).
+ */
+async function loadDays(blocks: number[], anchors: number[], waitMs: number): Promise<AlphaSample[]> {
   const now = Date.now();
-  for (const [b, at] of dayFailedAt) if (now - at >= DAY_RETRY_MS) dayFailedAt.delete(b);
+  for (const [b, at] of dayRetryAt) if (now >= at) dayRetryAt.delete(b);
+  const isAnchor = new Set(anchors);
   // newest first: when a cold fill runs out of time, the gaps are the oldest days
-  const jobs = [...blocks].sort((a, b) => b - a).map((block): Promise<AlphaSample | null> => {
+  const jobs = [...new Set([...blocks, ...anchors])].sort((a, b) => b - a).map((block): Promise<AlphaSample | null> => {
     const pending = dayReads.get(block);
     if (pending) return pending;
-    if (dayFailedAt.has(block)) return Promise.resolve(null);
-    const p = btDayCached(block)
+    if (dayRetryAt.has(block)) return Promise.resolve(null);
+    const what = isAnchor.has(block) ? "anchor" : "day";
+    const p = (what === "anchor" ? btAnchorCached(block) : btDayCached(block))
       .then(
         (s) => s,
         (error) => {
-          dayFailedAt.set(block, Date.now());
-          console.warn(`[hub] bthist: day block ${block} not read: ${(error as Error)?.message}`);
+          dayRetryAt.set(block, Date.now() + (what === "anchor" ? ANCHOR_RETRY_MS : DAY_RETRY_MS));
+          console.warn(`[hub] bthist: ${what} block ${block} not read: ${(error as Error)?.message}`);
           return null;
         },
       )
@@ -339,7 +372,8 @@ export const getBtHistory = cache(
   (): Promise<SourceResult<BtHistory>> =>
     settle("bthist", "Bittensor archive node", async () => {
       const top = await btHeadCached();
-      const days = await loadDays(historyPlan(top.head).days, DAY_WAIT_MS);
+      // the day blocks, and any anchor (30D, 7D, 1D) the hourly read missed: read again as a block of its own
+      const days = await loadDays(historyPlan(top.head).days, missingAnchors(top), DAY_WAIT_MS);
       try {
         lastHistory = assembleHistory(top, days);
       } catch (error) {
