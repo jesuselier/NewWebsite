@@ -20,6 +20,8 @@ import {
   heatStep,
   heatSummary,
   shownChange,
+  heatLegend,
+  edgeWords,
   keepCount,
   labelWidth,
   layoutHeatmap,
@@ -28,8 +30,6 @@ import {
   marketStats,
   marketTable,
   marketTiles,
-  stepLabel,
-  stepValues,
   subnetAnswer,
   subnetOtherWords,
   subnetStats,
@@ -49,57 +49,113 @@ const OPTS = { steps: MARKET_STEPS, caption: "24H change", logos: false };
 const flat = (nodes) => nodes.flatMap((n) => (n.t === "g" ? [n, ...flat(n.kids)] : [n]));
 const texts = (model) => flat(model.nodes).filter((n) => n.t === "text");
 
-test("the scale: 7 steps, the nearest one wins, clamped at the ends, n/a for no reading", () => {
-  assert.deepEqual(stepValues(MARKET_STEPS).map(stepLabel), ["-13%", "-8%", "-3%", "0%", "+3%", "+8%", "+13%"]);
-  assert.deepEqual(stepValues(SUBNET_STEPS["1h"]).map(stepLabel), ["-2%", "-1%", "-0.4%", "0%", "+0.4%", "+1%", "+2%"]);
-  assert.deepEqual(stepValues(SUBNET_STEPS["1d"]).map(stepLabel), ["-15%", "-8%", "-3%", "0%", "+3%", "+8%", "+15%"]);
-  assert.deepEqual(stepValues(SUBNET_STEPS["1w"]).map(stepLabel), ["-40%", "-20%", "-8%", "0%", "+8%", "+20%", "+40%"]);
+test("the scale: direction first, grey only for a change that reads 0.0%, then a shade by the window's two edges", () => {
+  assert.deepEqual(MARKET_STEPS, [0.03, 0.08]);
+  assert.deepEqual(SUBNET_STEPS, { "1h": [0.004, 0.01], "1d": [0.03, 0.08], "1w": [0.08, 0.2] });
+  // the legend's labels: the edges at the joins of the shades they separate, "0.0%" under the grey swatch's middle
+  assert.deepEqual(heatLegend(MARKET_STEPS), [
+    { s: "-8%", at: 1 },
+    { s: "-3%", at: 2 },
+    { s: "0.0%", at: 3.5 },
+    { s: "+3%", at: 5 },
+    { s: "+8%", at: 6 },
+  ]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1h"]).map((l) => l.s), ["-1%", "-0.4%", "0.0%", "+0.4%", "+1%"]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1d"]).map((l) => l.s), ["-8%", "-3%", "0.0%", "+3%", "+8%"]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1w"]).map((l) => l.s), ["-20%", "-8%", "0.0%", "+8%", "+20%"]);
+  assert.deepEqual([edgeWords(MARKET_STEPS), edgeWords(SUBNET_STEPS["1h"]), edgeWords(SUBNET_STEPS["1w"])], ["3% and 8%", "0.4% and 1%", "8% and 20%"]);
   const cases = [
+    // grey: only what reads 0.0% at one decimal
     [0, 3],
-    [0.0149, 3],
-    [0.015, 4],
-    [0.0549, 4],
-    [0.055, 5],
-    [0.1049, 5],
-    [0.1051, 6],
-    [0.13, 6],
+    [0.0004, 3],
+    [-0.0004, 3],
+    // any other change takes its own side, however small: +0.06% reads +0.1% and is teal (the old scale gave it grey,
+    // as it did everything under 1.5%)
+    [0.0006, 4],
+    [-0.0006, 2],
+    [0.0149, 4],
+    [-0.0149, 2],
+    // the smallest shade up to 2.9% as shown; 2.96% reads 3.0%, the edge, and takes the shade that starts there
+    [0.0294, 4],
+    [0.0296, 5],
+    [0.03, 5],
+    [-0.0296, 1],
+    [0.0794, 5],
+    [0.0796, 6],
+    [0.08, 6],
+    [-0.08, 0],
     [3.5, 6],
-    [-0.0149, 3],
-    [-0.015, 2],
-    [-0.055, 1],
-    [-0.1051, 0],
     [-0.99, 0],
-    // exactly halfway takes the larger step, whatever the float error in the halfway point ((0.08 + 0.13) / 2 is
-    // 0.10500000000000001, (0.08 + 0.15) / 2 is 0.11499999999999999)
-    [0.105, 6],
-    [-0.105, 0],
-    [0.055, 5],
   ];
   for (const [x, step] of cases) assert.equal(heatStep(x, MARKET_STEPS), step, String(x));
+  // each window its own edges; the tile's one decimal decides (0.39% reads 0.4%, the 1H middle shade's edge)
   assert.equal(heatStep(0.115, SUBNET_STEPS["1d"]), 6);
   assert.equal(heatStep(0.3, SUBNET_STEPS["1w"]), 6);
+  assert.equal(heatStep(0.19, SUBNET_STEPS["1w"]), 5);
   assert.equal(heatStep(0.007, SUBNET_STEPS["1h"]), 5);
+  assert.equal(heatStep(0.0039, SUBNET_STEPS["1h"]), 5);
+  assert.equal(heatStep(0.0034, SUBNET_STEPS["1h"]), 4);
+  assert.equal(heatStep(-0.0004, SUBNET_STEPS["1h"]), 3);
   // a tile's fill is the step of the change its label shows (one decimal): HYPE's +1.455% reads "+1.5%" and is teal
   assert.deepEqual([shownChange(0.0145512), shownChange(-0.0145512), shownChange(null)], [0.015, -0.015, null]);
   assert.ok(Math.abs(shownChange(0.10449) - 0.104) < 1e-15);
+  assert.equal(heatStep(shownChange(0.0296), MARKET_STEPS), heatStep(0.0296, MARKET_STEPS), "rounding twice changes nothing");
   const hypeAt = layoutHeatmap(marketTiles(COINS, "vol"), 1000, OPTS).nodes.find((n) => n.t === "g" && n.k === "HYPE");
   assert.deepEqual(hypeAt.kids.slice(1).map((t) => t.s), ["HYPE", "+1.5%"]);
   assert.equal(hypeAt.kids[0].c, "hm-t hm-s4");
+  // every labelled tile: grey exactly when its label reads 0.0%, else its sign's side
   for (const by of ["vol", "oi"]) {
     for (const g of layoutHeatmap(marketTiles(COINS, by), 1000, OPTS).nodes.filter((n) => n.t === "g" && n.kids.length > 2)) {
       const step = Number(/hm-s(\d)/.exec(g.kids[0].c)[1]);
       const label = g.kids.at(-1).s;
       const shown = Number(label.replace("%", "")) / 100;
       if (/\.\d%$/.test(label)) assert.equal(heatStep(shown, MARKET_STEPS), step, `${g.k} ${label}`);
+      assert.equal(step === 3, label === "0.0%" || label === "0%", `${g.k} ${label}`);
+      if (step !== 3) assert.equal(step > 3, label.startsWith("+"), `${g.k} ${label}`);
     }
   }
   for (const x of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(heatStep(x, MARKET_STEPS), null);
-  // BTC's -10.12% on Dec 4 takes the -8% step, ETH's -2.53% the -3% step, ZEC's +20.70% the largest rise's colour
+  // BTC's -10.12% on Dec 4 takes the largest fall's colour (8% or more), ETH's -2.53% the smallest, ZEC's +20.70% the
+  // largest rise's
   assert.deepEqual(COINS.slice(0, 3).map((c) => [c.coin, signedPct(c.ch24h, 2), heatStep(c.ch24h, MARKET_STEPS)]), [
-    ["BTC", "-10.12%", 1],
+    ["BTC", "-10.12%", 0],
     ["ETH", "-2.53%", 2],
     ["ZEC", "+20.70%", 6],
   ]);
+});
+
+test("the scale on real data: grey only where the tile reads 0.0%, every other tile on its own side", () => {
+  // Dec 4, 2026: the 132 subnets of block 9,645,845 and the 179 perps of 05:28 UTC, tiles per class (hm-s0 to hm-s6,
+  // then n/a). The old nearest-step scale made 75 of the 132 subnets grey over 1D (every move under 1.5%).
+  const classes = (tiles, steps) => {
+    const m = layoutHeatmap(tiles, 1000, { steps, caption: "x" });
+    const out = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (const g of m.nodes.filter((n) => n.t === "g")) {
+      const k = /hm-(s(\d)|na)/.exec(g.kids[0].c);
+      out[k[2] === undefined ? 7 : Number(k[2])]++;
+    }
+    return out;
+  };
+  assert.deepEqual(classes(subnetTiles(SUBNETS, "1h"), SUBNET_STEPS["1h"]), [3, 6, 10, 95, 7, 4, 7, 0]);
+  assert.deepEqual(classes(subnetTiles(SUBNETS, "1d"), SUBNET_STEPS["1d"]), [7, 16, 57, 5, 35, 7, 5, 0]);
+  assert.deepEqual(classes(subnetTiles(SUBNETS, "1w"), SUBNET_STEPS["1w"]), [9, 32, 61, 1, 12, 7, 7, 3]);
+  assert.deepEqual(classes(marketTiles(COINS, "vol"), MARKET_STEPS), [16, 82, 50, 1, 14, 10, 6, 0]);
+  // grey is exactly the tiles whose change reads 0.0% (1H: 95 subnets moved less than 0.05% in the hour)
+  for (const [win, key] of [
+    ["1h", "h1"],
+    ["1d", "d1"],
+    ["1w", "w1"],
+  ]) {
+    const flat = SUBNETS.filter((s) => typeof s[key] === "number" && signedPct(s[key], 1) === "0.0%").length;
+    assert.equal(classes(subnetTiles(SUBNETS, win), SUBNET_STEPS[win])[3], flat, win);
+  }
+  // the old scale on the same 1D read, for the record: the nearest of -15, -8, -3, 0, +3, +8, +15 % (halfway the larger)
+  const nearest = (x) => {
+    const a = Math.abs(shownChange(x));
+    const k = a < 0.015 - 1e-12 ? 0 : a < 0.055 - 1e-12 ? 1 : a < 0.115 - 1e-12 ? 2 : 3;
+    return x < 0 ? 3 - k : 3 + k;
+  };
+  assert.equal(SUBNETS.filter((s) => nearest(s.d1) === 3).length, 75);
 });
 
 test("label tiers with logos (subnets): a logo, line and change; then a small logo; then the line; then the logo alone", () => {
@@ -111,6 +167,11 @@ test("label tiers with logos (subnets): a logo, line and change; then a small lo
   assert.deepEqual(tileLines(t, 56, 60), { f: 13, fc: 11, fn: 11, logo: 18, name: "", label: "BTC", change: "-11.9%", pad: 6 });
   // a smaller tile: the line and the change at no decimals when one decimal does not fit
   assert.deepEqual(tileLines(t, 40, 40), { f: 11, fc: 11, fn: 11, logo: 0, name: "", label: "BTC", change: "-12%", pad: 5 });
+  // never "0%" for a change that reads +0.3% (its tile is teal): the line without it; "0%" only for one that reads 0.0%
+  assert.deepEqual(tileLines({ label: "BTC", change: 0.003 }, 40, 40).change, "+0.3%");
+  assert.deepEqual(tileLines({ label: "BTC", change: 0.003 }, 32, 40), { f: 11, fc: 0, fn: 0, logo: 16, name: "", label: "BTC", change: "", pad: 4 });
+  assert.equal(tileLines({ label: "BTC", change: 0.0003 }, 32, 40).change, "0%");
+  assert.equal(tileLines({ label: "BTC", change: -0.006 }, 32, 40).change, "-1%");
   // a thin or small tile: the line alone
   assert.deepEqual(tileLines(t, 300, 24), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
   assert.deepEqual(tileLines(t, 30, 30), { f: 11, fc: 0, fn: 0, logo: 0, name: "", label: "BTC", change: "", pad: 3 });
@@ -194,11 +255,11 @@ test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, ever
         ["BTC", "hm-l hm-f28"],
         ["-10.1%", "hm-c hm-f15"],
       ]);
-      // the legend: caption and 7 swatches over their values, under the tiles
+      // the legend: caption and 7 swatches, the edges under their joins and 0.0% under the grey, under the tiles
       const legend = m.nodes.filter((n) => n.t === "rect" && /^hm-k /.test(n.c));
       assert.equal(legend.length, 7);
       for (const r of legend) assert.ok(r.y >= 384 && r.y + r.h <= m.h);
-      assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-13%", "-8%", "-3%", "0%", "+3%", "+8%", "+13%"]);
+      assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-8%", "-3%", "0.0%", "+3%", "+8%"]);
       assert.ok(m.nodes.some((n) => n.t === "text" && n.c === "t-cap" && n.s === "24H change"));
     }
   }
@@ -210,6 +271,47 @@ test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, ever
   // the same tiles by open interest: rank order still, different areas
   assert.deepEqual(oi.keys, m.keys);
   assert.notDeepEqual(oi.hits[1], m.hits[1]);
+});
+
+test("the legend: 7 swatches, each edge under the join of the shades it separates, 0.0% under the grey, n/a set apart; it fits at every width", () => {
+  const sets = [MARKET_STEPS, SUBNET_STEPS["1h"], SUBNET_STEPS["1d"], SUBNET_STEPS["1w"]];
+  const withNa = [{ ...subnetTiles(SUBNETS, "1d")[0], key: "x", change: null, text: "new" }];
+  for (const steps of sets) {
+    for (const width of [240, 256, 288, 324, 358, 599, 600, 760, 1000]) {
+      for (const na of [false, true]) {
+        const tiles = [...subnetTiles(SUBNETS, "1d").slice(0, 20), ...(na ? withNa : [])];
+        const m = layoutHeatmap(tiles, width, { steps, caption: "1W change" });
+        const tag = `${steps} ${width} ${na}`;
+        const sw = m.nodes.filter((n) => n.t === "rect" && /^hm-k /.test(n.c));
+        assert.deepEqual(sw.map((r) => r.c.slice(5)), [...[0, 1, 2, 3, 4, 5, 6].map((i) => `hm-s${i}`), ...(na ? ["hm-na"] : [])], tag);
+        const ticks = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick");
+        assert.deepEqual(ticks.map((t) => t.s), [...heatLegend(steps).map((l) => l.s), ...(na ? ["n/a"] : [])], tag);
+        // swatches and labels inside the svg, the labels (11 px) clear of each other by 2 px or more
+        for (const r of sw) assert.ok(r.x >= 0 && r.x + r.w <= m.w + 0.01 && r.y + r.h <= m.h, `${tag} swatch ${JSON.stringify(r)}`);
+        const box = ticks.map((t) => ({ s: t.s, l: t.x - labelWidth(t.s, 11) / 2, r: t.x + labelWidth(t.s, 11) / 2 }));
+        for (const b of box) assert.ok(b.l >= 0 && b.r <= m.w, `${tag} ${b.s} [${b.l}, ${b.r}]`);
+        for (let i = 1; i < box.length; i++) assert.ok(box[i].l - box[i - 1].r >= 2, `${tag} ${box[i - 1].s} / ${box[i].s}`);
+        for (const t of ticks) assert.ok(t.y <= m.h, tag);
+        // an edge sits in the gap between the two swatches it separates; 0.0% over the grey swatch's middle
+        const mid = (r) => r.x + r.w / 2;
+        const [e1, e2, zero, e3, e4] = ticks;
+        for (const [t, i] of [
+          [e1, 1],
+          [e2, 2],
+          [e3, 5],
+          [e4, 6],
+        ]) {
+          assert.ok(t.x >= sw[i - 1].x + sw[i - 1].w - 0.05 && t.x <= sw[i].x + 0.05, `${tag} ${t.s} at ${t.x}`);
+        }
+        assert.ok(Math.abs(zero.x - mid(sw[3])) < 0.06, `${tag} 0.0% at ${zero.x}`);
+        if (na) {
+          // n/a: its own swatch, further from the scale than the scale's swatches are from each other, its label under it
+          assert.ok(sw[7].x - (sw[6].x + sw[6].w) > sw[1].x - (sw[0].x + sw[0].w) + 4, tag);
+          assert.ok(Math.abs(ticks[5].x - mid(sw[7])) < 0.06, tag);
+        }
+      }
+    }
+  }
 });
 
 test("phones: tiles too small to see merge into Other N, laid out last in the bottom right, filled by their weighted change", () => {
@@ -342,7 +444,7 @@ test("crypto heatmap: tooltips, table rows and tiles from the same numbers", () 
   );
 });
 
-test("subnet heatmap: 132 tiles by market cap, each window's own clamp, names on big tiles, the selected tile outlined", () => {
+test("subnet heatmap: 132 tiles by market cap, each window's own edges, names on big tiles, the selected tile outlined", () => {
   for (const [win, key] of [
     ["1h", "h1"],
     ["1d", "d1"],
@@ -367,7 +469,14 @@ test("subnet heatmap: 132 tiles by market cap, each window's own clamp, names on
   const sn51 = m.nodes.find((n) => n.t === "g" && n.k === "sn51");
   assert.deepEqual(sn51.kids.slice(1).map((t) => t.s), ["SN51", "lium.io", "-1.8%"]);
   assert.ok(m.logos.some((l) => l.key === "sn51"));
-  assert.equal(m.logos.length, 75);
+  // never "0%" on a coloured tile: a tile too narrow for one decimal (SN2's +0.23%, teal) shows its first line, and its
+  // logo where that fits (78 logos, 3 more than when SN2, SN22 and SN18 read "0%" on grey); the tooltip and the table
+  // give the change
+  assert.equal(m.logos.length, 78);
+  for (const g of m.nodes.filter((n) => n.t === "g")) {
+    const zero = g.kids.some((k) => k.t === "text" && (k.s === "0%" || k.s === "0.0%"));
+    if (zero) assert.equal(g.kids[0].c, "hm-t hm-s3", `${g.k} reads zero on a coloured tile`);
+  }
 });
 
 test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/a, a new subnet 'new'", () => {

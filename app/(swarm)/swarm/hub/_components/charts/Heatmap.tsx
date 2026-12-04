@@ -9,14 +9,13 @@ import {
   SUBNET_DEFAULT_WINDOW,
   SUBNET_STEPS,
   SUBNET_WINDOWS,
+  edgeWords,
   layoutHeatmap,
   marketAnswer,
   marketOtherWords,
   marketStats,
   marketTable,
   marketTiles,
-  stepLabel,
-  stepValues,
   TOP_MOVER_MIN_TAO,
   weightedLabel,
   subnetAnswer,
@@ -226,12 +225,10 @@ export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapP
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
-  const steps = stepValues(MARKET_STEPS).map(stepLabel).join(", ");
-  const clamp = stepLabel(MARKET_STEPS[2]).slice(1);
   const thousands = thousandPerps(coins);
   const how: HowItem[] = [
     { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
-    { term: "Colour", text: `24H change of the mark as the tile shows it, nearest of ${steps}, halfway the larger; beyond ±${clamp} the end colour` },
+    { term: "Colour", text: `24H change of the mark as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
     { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
     { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
     { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
@@ -299,7 +296,7 @@ export type SubnetHeatmapProps = {
 
 /**
  * The subnet heatmap (Bittensor): every subnet, area its market cap in TAO, colour its change over 1H, 1D or 1W (the
- * window toggle; each window has its own clamp). A click, a tap or Enter on a tile opens that subnet's detail (the
+ * window toggle; each window has its own shade edges). A click, a tap or Enter on a tile opens that subnet's detail (the
  * screener's SubnetDetail) under the heatmap, one at a time; its Close button or Escape closes it and focus returns to
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
@@ -366,13 +363,12 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, rendere
     const el = detail.current;
     if (open !== null && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   }, [open]);
-  const steps = (w: SubnetWindow) => stepValues(SUBNET_STEPS[w]).map(stepLabel).join(", ");
   const how: HowItem[] = [
     { term: "Size", text: "Market cap in TAO, the screener's" },
-    { term: "Colour", text: `${win.label} change as the tile shows it, nearest of ${steps(shown)}, halfway the larger` },
+    { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
     {
-      term: "Clamps",
-      text: `${SUBNET_WINDOWS.map((w) => `${w.label} ±${stepLabel(SUBNET_STEPS[w.value][2]).slice(1)}`).join(", ")}: set from the largest few percent of moves on Dec 4, 2026; beyond, the end colour`,
+      term: "Shades",
+      text: `${SUBNET_WINDOWS.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
     },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
