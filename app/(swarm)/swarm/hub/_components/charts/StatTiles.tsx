@@ -4,7 +4,19 @@ import type { ReactNode } from "react";
  * A small chip beside a tile's value: up and long are the long side's teal, down and short the short side's coral, flat
  * muted. Sign and colour only (no triangle). Never gold.
  */
-export type StatDelta = { text: string; dir: "up" | "down" | "flat" | "long" | "short" };
+export type StatDelta = {
+  text: string;
+  dir: "up" | "down" | "flat" | "long" | "short";
+  /** The chip's window after the number ("24H"): on the narrowest phones always on its own line in the chip, so a chip
+   * that updates live keeps its height (stat-tiles.css .tile-du). */
+  unit?: string;
+  /**
+   * For a chip that updates live: the widest text it takes in normal running, its digits as 0s ("+00.00%"). The number
+   * keeps that width (an invisible copy under it, stat-tiles.css .tile-dn), so a live change from -1.69% to +22.95%
+   * never makes the chip wider, wraps it or moves it under the value: the tile and every panel below keep their place.
+   */
+  room?: string;
+};
 
 /** A value's colour: a side (long teal, short coral) or a direction (up teal, down coral). */
 export type StatTone = "long" | "short" | "up" | "down";
@@ -44,7 +56,21 @@ export default function StatTiles({ items }: { items: StatTile[] }) {
           </dt>
           <dd className={it.tone ? `tile-v tone-${it.tone}` : "tile-v"}>
             {it.value === null || it.value === undefined ? <span className="tile-na">n/a</span> : <span className="tile-n">{it.value}</span>}
-            {it.delta ? <span className={`tile-d ${it.delta.dir}`}>{it.delta.text}</span> : null}
+            {it.delta ? (
+              <span className={`tile-d ${it.delta.dir}`}>
+                {it.delta.room ? (
+                  <span className="tile-dn">
+                    <span>{it.delta.text}</span>
+                    <span className="tile-dg" aria-hidden="true">
+                      {it.delta.room}
+                    </span>
+                  </span>
+                ) : (
+                  it.delta.text
+                )}
+                {it.delta.unit ? <span className="tile-du"> {it.delta.unit}</span> : null}
+              </span>
+            ) : null}
             {it.sub ? <span className="tile-s">{it.sub}</span> : null}
           </dd>
         </div>

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { HLP_VAULT, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
 import * as hyperliquidModule from "../lib/hub/hyperliquid.ts";
+import { shownPx } from "../lib/hub/market.ts";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url), "utf8"));
 const META = fixture("hl-meta-ctxs.json");
@@ -22,11 +23,21 @@ test("marks: every listed perp by name with its mark, prior mark, volume and OI;
   assert.deepEqual(tao, {
     coin: "TAO",
     markPx: Number(ctx.markPx),
+    midPx: Number(ctx.midPx),
     prevDayPx: Number(ctx.prevDayPx),
     dayNtlVlm: Number(ctx.dayNtlVlm),
     openInterest: Number(ctx.openInterest),
   });
   close(tao.markPx / tao.prevDayPx - 1, Number(ctx.markPx) / Number(ctx.prevDayPx) - 1);
+  // a book without a mid (null, "0", missing): no midPx, the mark stands in (lib/hub/market.ts shownPx)
+  for (const midPx of [null, "0", undefined, "x"]) {
+    const c2 = structuredClone(ctxs);
+    c2[meta.universe.findIndex((u) => u.name === "TAO")].midPx = midPx;
+    const t2 = parseMarks([meta, c2]).coins.find((c) => c.coin === "TAO");
+    assert.equal("midPx" in t2, false, String(midPx));
+    assert.equal(shownPx(t2), Number(ctx.markPx));
+  }
+  assert.equal(shownPx(tao), Number(ctx.midPx), "the mid when there is one");
   for (const gone of ["parsePulse", "PULSE_COINS", "explorerUrl", "EXPLORER_URL", "WHALE_POSITIONS_KEPT"]) assert.ok(!(gone in hyperliquidModule), gone);
 });
 

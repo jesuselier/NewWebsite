@@ -1,3 +1,4 @@
+import { anchorTimes } from "@/lib/hub/bittensorRecent";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import ChartPanel from "./charts/ChartPanel";
 import { SubnetHeatmapBody } from "./charts/Heatmap";
@@ -52,6 +53,7 @@ export default async function SubnetHeatmap({
           block={block}
           monthT={data.monthT}
           recentAsOf={data.recent ? data.recent.asOf : null}
+          recentAnchors={anchorTimes(data.recent ? data.recent.data : null)}
           histAsOf={data.histAsOf}
           daily={daily}
           title="Subnet heatmap"

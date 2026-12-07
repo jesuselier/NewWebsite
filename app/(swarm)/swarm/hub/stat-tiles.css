@@ -35,6 +35,18 @@
   font: 600 12px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap;
   color: var(--swarm-text-muted); background: var(--swarm-ground);
 }
+/* the chip's window ("24H", a flex item after the number, column-gap the space between them): on the narrowest phones
+   always its own line inside the chip, so a live chip that turns from "-0.50%" to "+0.50%" (a wider sign) never
+   changes the tile's height (Dec 7, 2026: it did at 320 px, moving every panel below by 9 px) */
+.tile-d { column-gap: .3em; }
+.tile-du { white-space: nowrap; }
+/* a live chip's number keeps the width of its widest normal text ("+00.00%", StatDelta.room): the text and an
+   invisible copy of that share one grid cell, the text at its end (next to "24H"). So a change from -1.69% to +22.95%
+   never widens the chip, wraps it, or moves it from beside the value to under it (Dec 7, 2026: each of those changed
+   the TAO tile's height at some width between 340 and 1280 px, moving every panel below) */
+.tile-dn { display: inline-grid; justify-items: end; }
+.tile-dn > * { grid-area: 1 / 1; }
+.tile-dg { visibility: hidden; user-select: none; }
 .tile-d.up, .tile-d.long { color: var(--viz-long); background: var(--viz-long-wash); }
 .tile-d.down, .tile-d.short { color: var(--viz-div-neg-3); background: var(--viz-short-wash); }
 
@@ -57,7 +69,7 @@
   .tile-dot { margin-top: 3px; }
   .tile-v { font-size: 20px; gap: 3px 6px; }
   .tile-n { white-space: normal; }
-  .tile-d { height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
+  .tile-d { flex-wrap: wrap; height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
   .tile-s { font-size: 11px; line-height: 1.3; }
   .c-top > .tiles { flex-basis: 100%; }
   .c-top > .ctrls { margin-left: 0; }
@@ -69,6 +81,8 @@
   .tile { padding: 8px 8px 9px; }
   .tile-v { font-size: 18px; }
   .tile-d { height: auto; min-height: 20px; padding: 2px 4px; white-space: normal; line-height: 1.15; }
+  .tile-d:has(.tile-du) { flex-direction: column; align-items: flex-start; }
+  .tile-du { display: block; }
 }
 @media (forced-colors: active) {
   .tile { border: 1px solid CanvasText; }

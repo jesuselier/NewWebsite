@@ -30,6 +30,10 @@ export type CoinMark = {
   coin: string;
   /** Mark price, USD, finite and positive. */
   markPx: number;
+  /** Mid price (the book's best bid and ask), USD, when the answer has a finite positive one: the price the hub shows
+   * for the crypto heatmap and TAO, so the server's tiles and the browser's live mids (allMids) are the same kind of
+   * price. Absent in an entry cached before Dec 7, 2026, and for a perp with an empty book (the mark stands in). */
+  midPx?: number;
   /** Mark price 24 hours ago, USD, finite and positive: the 24H change is markPx / prevDayPx - 1. */
   prevDayPx: number;
   /** 24 hour notional volume, USD (dayNtlVlm), or null when the answer's value cannot be read. */

@@ -67,14 +67,18 @@ export function emissionInput(data: BittensorData, taoUsd: number | null): Emiss
   };
 }
 
-/** Props travel twice (HTML and RSC): shares and the TAO price to 6 significant digits, TAO to 0.1, names as they are. */
+/**
+ * Props travel twice (HTML and RSC): shares, the TAO price and each bar's TAO a day to 6 significant digits (the bars'
+ * TAO a day are then exactly the table's, emissionTableParts, so a bar's USD and its table row's USD agree at any TAO
+ * price, the live one too), the day's total TAO to 0.1, names as they are.
+ */
 export function compactEmission(input: EmissionInput): EmissionInput {
   const s6 = (x: number) => Number(x.toPrecision(6));
   const t1 = (x: number) => Math.round(x * 10) / 10;
   return {
     ...input,
-    rows: input.rows.map((r) => ({ ...r, share: s6(r.share), taoPerDay: t1(r.taoPerDay), poolTao: Math.round(r.poolTao), marketCapTao: r.marketCapTao === null ? null : Math.round(r.marketCapTao) })),
-    other: { ...input.other, share: s6(input.other.share), taoPerDay: t1(input.other.taoPerDay) },
+    rows: input.rows.map((r) => ({ ...r, share: s6(r.share), taoPerDay: s6(r.taoPerDay), poolTao: Math.round(r.poolTao), marketCapTao: r.marketCapTao === null ? null : Math.round(r.marketCapTao) })),
+    other: { ...input.other, share: s6(input.other.share), taoPerDay: s6(input.other.taoPerDay) },
     perDayTao: t1(input.perDayTao),
     taoUsd: input.taoUsd === null ? null : s6(input.taoUsd),
   };

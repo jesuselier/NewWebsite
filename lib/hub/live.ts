@@ -13,7 +13,7 @@
 // next refresh, so nothing on the page jumps between refreshes; only numbers and colours follow the feed.
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
 import { change24h, type MarketCoin } from "./market.ts";
-import { priceChange, type PriceList } from "./bittensorRecent.ts";
+import { RECENT_SPANS, priceChange, spanFits, type PriceList, type RecentKey } from "./bittensorRecent.ts";
 import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
 import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
@@ -212,10 +212,12 @@ const sig6 = (x: number) => Number(x.toPrecision(6));
 
 /**
  * One screener row at a live price: the price; the five changes measured from the server's own anchor prices (`a`,
- * rao) with priceChange, the server's formula; the market cap at the same alpha supply (the snapshot's cap over its
- * price); Vol/Cap at that cap. Rank, emission, volume, liquidity and Root Prop stay the server's.
+ * rao) with priceChange, the server's formula (the server measures from the row's own price too, so the row's price
+ * gives the server's numbers exactly); the market cap at the same alpha supply (the snapshot's cap over its price);
+ * Vol/Cap at that cap. Rank, emission, volume, liquidity and Root Prop stay the server's. `lapsed`: the short changes
+ * whose anchors are now too old for their label (n/a, as the server would show them at this price's time).
  */
-function liveItem(it: ScreenerItem, p: number): ScreenerItem {
+function liveItem(it: ScreenerItem, p: number, lapsed: readonly RecentKey[]): ScreenerItem {
   const next: ScreenerItem = { ...it, priceTao: p };
   if (it.marketCapTao !== null && it.priceTao !== null && it.priceTao > 0) {
     const cap = p * (it.marketCapTao / it.priceTao);
@@ -228,22 +230,33 @@ function liveItem(it: ScreenerItem, p: number): ScreenerItem {
       if (typeof ref === "number" && ref > 0 && typeof it[k] === "number") next[k] = priceChange(p, ref / 1e9);
     });
   }
+  for (const k of lapsed) if (typeof next[k] === "number") next[k] = null;
   return next;
 }
 
 /**
  * The screener's rows (and the subnet heatmap's tiles) at the chain's live prices, when they are from a newer block
- * than the server's snapshot (`block`). A row whose price did not change is the server's own object; the same array
- * when no row changed.
+ * than the server's snapshot (`block`). `anchorTs`: the 1H, 4H and 1D anchors' times (bittensorRecent.ts anchorTimes);
+ * a change whose anchor is too old for its label at the live block's time reads n/a (spanFits), on every row that
+ * takes a live price. A live price of zero or a subnet the live read does not list leaves the row as the server sent it
+ * (a zero price is not a reading to measure from). A row whose price did not change is the server's own object; the
+ * same array when no row changed.
  */
-export function liveScreenerItems(items: ScreenerItem[], block: number, bt: LiveChain | null): ScreenerItem[] {
+export function liveScreenerItems(
+  items: ScreenerItem[],
+  block: number,
+  bt: LiveChain | null,
+  anchorTs: Partial<Record<RecentKey, number>> = {},
+): ScreenerItem[] {
   if (!bt || !(bt.block > block)) return items;
+  const lapsed = RECENT_SPANS.filter((s) => !spanFits(s.ms, anchorTs[s.key], bt.t)).map((s) => s.key);
   let changed = false;
   const out = items.map((it) => {
     const p = bt.prices.get(it.netuid);
-    if (p === undefined || p === it.priceTao) return it;
+    if (p === undefined || !(p > 0)) return it;
+    if (p === it.priceTao && !lapsed.some((k) => typeof it[k] === "number")) return it;
     changed = true;
-    return liveItem(it, p);
+    return liveItem(it, p, lapsed);
   });
   return changed ? out : items;
 }

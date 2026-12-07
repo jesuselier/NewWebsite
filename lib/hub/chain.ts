@@ -192,9 +192,28 @@ function bytesToHex(u8: Uint8Array): string {
   return s;
 }
 
+/**
+ * Codecs for every storage item and runtime call, from the metadata the node returned, and the runtime spec version
+ * that metadata belongs to (its own System.Version constant; null when it cannot be read).
+ */
+export function readMetadata(hex: string): { builder: Builder; specVersion: number | null } {
+  const meta = unifyMetadata(decAnyMetadata(metadataBytes(hex)));
+  const builder = getDynamicBuilder(getLookupFn(meta));
+  let specVersion: number | null = null;
+  try {
+    const c = meta.pallets.find((p) => p.name === "System")?.constants.find((x) => x.name === "Version");
+    const v = c ? (builder.buildConstant("System", "Version").dec(c.value) as { spec_version?: unknown }) : null;
+    const n = Number(v?.spec_version);
+    specVersion = Number.isInteger(n) && n > 0 ? n : null;
+  } catch {
+    specVersion = null;
+  }
+  return { builder, specVersion };
+}
+
 /** Codecs for every storage item and runtime call, from the metadata the node returned. */
 export function builderFromMetadata(hex: string): Builder {
-  return getDynamicBuilder(getLookupFn(unifyMetadata(decAnyMetadata(metadataBytes(hex)))));
+  return readMetadata(hex).builder;
 }
 
 // One builder per runtime spec version, shared by every chain read on this server instance (the snapshot, the archive
@@ -205,10 +224,16 @@ export function builderFromMetadata(hex: string): Builder {
 const builders = new Map<number, Builder>();
 const building = new Map<number, Promise<Builder>>();
 
+// The codecs are stored under the spec version the metadata itself names, never the one asked for: callers ask with
+// state_getRuntimeVersion of the BEST block and read at the FINALIZED head, about 3 blocks (36 s) behind it. Right after
+// a runtime upgrade the best block is on the new spec while the finalized head is still on the old one, so the metadata
+// at `hash` is the old runtime's; stored under the new number it would decode every later read of the new runtime
+// with the old codecs, on this instance, until it restarts (finding of Dec 7, 2026). The caller still gets the codecs
+// of `hash`, which are the right ones for its reads at that hash.
 async function loadBuilder(rpc: Rpc, specVersion: number, hash: string): Promise<Builder> {
   const [hex] = await rpc.batch([["state_call", ["Metadata_metadata_at_version", "0x0f000000", hash]]]);
-  const builder = builderFromMetadata(hex as string);
-  builders.set(specVersion, builder);
+  const { builder, specVersion: own } = readMetadata(hex as string);
+  builders.set(own ?? specVersion, builder);
   while (builders.size > 2) builders.delete(Math.min(...builders.keys()));
   return builder;
 }

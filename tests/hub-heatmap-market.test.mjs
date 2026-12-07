@@ -30,6 +30,7 @@ test("the read: 235 perps in the universe, 56 delisted, every one of the 179 lis
   assert.deepEqual(MARKS.coins.find((c) => c.coin === "BTC"), {
     coin: "BTC",
     markPx: 51667,
+    midPx: 51666.5,
     prevDayPx: 57482,
     dayNtlVlm: 17263466830.33125,
     openInterest: 43651.50752,
@@ -48,12 +49,14 @@ test("the read: 235 perps in the universe, 56 delisted, every one of the 179 lis
   assert.ok(!MARKS.coins.some((c) => delisted.has(c.coin)));
 });
 
-test("hub-marks-v3 stays small: every listed perp in about 19 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
+test("hub-marks-v3 stays small: every listed perp in about 22 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
   const bytes = JSON.stringify({ data: MARKS, asOf: READ_AT }).length;
-  assert.equal(bytes, 19_328);
+  // 19,328 before the mids (Dec 7, 2026: the heatmap and TAO show the mid, as the browser's live mids are)
+  assert.equal(bytes, 22_239);
   assert.deepEqual(Object.keys(MARKS).sort(), ["coins", "listed"]);
   assert.ok(bytes < 50_000);
-  assert.deepEqual(Object.keys(MARKS.coins[0]).sort(), ["coin", "dayNtlVlm", "markPx", "openInterest", "prevDayPx"]);
+  assert.deepEqual(Object.keys(MARKS.coins[0]).sort(), ["coin", "dayNtlVlm", "markPx", "midPx", "openInterest", "prevDayPx"]);
+  assert.ok(MARKS.coins.every((c) => c.midPx > 0), "every listed perp had a mid on Dec 4");
 });
 
 test("the heatmap's rule: every listed perp with positive 24H volume, largest volume first", () => {
@@ -61,10 +64,10 @@ test("the heatmap's rule: every listed perp with positive 24H volume, largest vo
   assert.equal(Math.min(...COINS.map((c) => c.vol)), 26393.221181);
   for (let i = 1; i < COINS.length; i++) assert.ok(COINS[i].vol <= COINS[i - 1].vol);
   assert.deepEqual(COINS.slice(0, 8).map((c) => c.coin), ["BTC", "ETH", "ZEC", "HYPE", "SOL", "NEAR", "STRK", "XRP"]);
-  // change = mark / prior mark - 1; OI in USD = open interest x mark
+  // price = the mid (what the live mids are), change = mid / prior mark - 1; OI in USD = open interest x mark
   const btc = by("BTC");
-  assert.equal(btc.price, 51667);
-  close(btc.ch24h, 51667 / 57482 - 1);
+  assert.equal(btc.price, 51666.5);
+  close(btc.ch24h, 51666.5 / 57482 - 1);
   assert.equal(btc.vol, 17263466830.33125);
   close(btc.oi, 43651.50752 * 51667);
   close(by("kPEPE").oi, 3950039052 * 0.003264);

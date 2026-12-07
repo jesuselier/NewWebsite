@@ -12,10 +12,17 @@
 // table lists every one.
 import type { CoinMark } from "./types";
 
-/** A 24H change, a fraction: a price against the mark 24 hours ago. The one formula for the server's marks and the
+/** A 24H change, a fraction: a price against the mark 24 hours ago. The one formula for the server's prices and the
  * browser's live mids (lib/hub/live.ts), so a tile coloured by either never disagrees with the other. */
 export function change24h(px: number, prevDayPx: number): number {
   return px / prevDayPx - 1;
+}
+
+/** The price the hub shows for a perp: its mid (what the browser's live allMids are), else its mark. The server's
+ * tiles and the live ones are then the same kind of price, so a tile never changes colour from the switch alone
+ * (Dec 7, 2026: mark against mid moved 7 of 179 tiles a colour step). */
+export function shownPx(m: Pick<CoinMark, "markPx" | "midPx">): number {
+  return m.midPx !== undefined && m.midPx > 0 ? m.midPx : m.markPx;
 }
 
 /**
@@ -24,9 +31,9 @@ export function change24h(px: number, prevDayPx: number): number {
  */
 export type MarketCoin = {
   coin: string;
-  /** Mark price, USD per unit of the perp. */
+  /** Price, USD per unit of the perp: the mid, else the mark (shownPx). */
   price: number;
-  /** 24H change, a fraction (0.0123 = +1.23%): markPx / prevDayPx - 1 (change24h, which the live mids use too). */
+  /** 24H change, a fraction (0.0123 = +1.23%): price / prevDayPx - 1 (change24h, which the live mids use too). */
   ch24h: number;
   /** The mark 24 hours ago, USD per unit of the perp (prevDayPx): what a live mid's 24H change is measured from. */
   prev: number;
@@ -46,7 +53,8 @@ export function marketCoins(marks: CoinMark[]): MarketCoin[] {
     const vol = m.dayNtlVlm;
     const oi = m.openInterest;
     if (vol === null || !(vol > 0) || oi === null || !(m.markPx > 0) || !(m.prevDayPx > 0)) continue;
-    out.push({ coin: m.coin, price: m.markPx, ch24h: change24h(m.markPx, m.prevDayPx), prev: m.prevDayPx, vol, oi: oi * m.markPx });
+    const px = shownPx(m);
+    out.push({ coin: m.coin, price: px, ch24h: change24h(px, m.prevDayPx), prev: m.prevDayPx, vol, oi: oi * m.markPx });
   }
   return out.sort((a, b) => b.vol - a.vol || (a.coin < b.coin ? -1 : a.coin > b.coin ? 1 : 0));
 }

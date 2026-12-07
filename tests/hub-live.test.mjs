@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { readLiveHead } from "../lib/hub/bittensorReader.ts";
-import { decodePrices, okTs, priceChange, priceOf, recentChanges } from "../lib/hub/bittensorRecent.ts";
+import { RECENT_SPANS, anchorTimes, decodePrices, okTs, priceChange, priceOf, recentChanges, spanFits } from "../lib/hub/bittensorRecent.ts";
 import { LIVE_CHANGE_KEYS, screenerItems } from "../lib/hub/bittensorScreener.ts";
 import { changesByNetuid, screenerRow } from "../lib/hub/btHistory.ts";
 import { BT_RPC, builderFor, createRpc, readSnapshot, resetBuilders } from "../lib/hub/chain.ts";
@@ -39,6 +39,7 @@ import {
   parseLiveWire,
 } from "../lib/hub/live.ts";
 import { change24h, marketCoins } from "../lib/hub/market.ts";
+import { CHAIN_EVERY_MS, MIDS_EVERY_MS } from "../lib/hub/liveReads.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -222,34 +223,97 @@ test("BTC: the sentiment chart's open day takes the live BTC mid; earlier days a
 
 const DEC3 = JSON.parse(readFileSync(fx("bt-recent-2026-12-03.json"), "utf8"));
 
-test("screener 1H 4H 1D: the archive head's own prices give the server's changes exactly, cell and tile colour", () => {
+test("screener 1H 4H 1D: the row's own price against the anchor's; the same price live gives the server's changes exactly", () => {
   const reg = new Map(DEC3.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
   const rows = DEC3.snapshot.subnets.map((s) => ({ ...s, poolTao: 1, emissionOn: true, started: true }));
-  const items = screenerItems({ rows, registeredAt: reg, recent: DEC3.recent, ids: null, month: null });
-  // the anchors travel as whole rao, the same readings the server measured from
+  const priceTs = DEC3.snapshot.ts;
+  const items = screenerItems({ rows, registeredAt: reg, recent: DEC3.recent, ids: null, month: null, priceTs });
+  const anchorTs = anchorTimes(DEC3.recent);
+  assert.deepEqual(anchorTs, { h1: DEC3.recent.anchors[0].ts, h4: DEC3.recent.anchors[1].ts, d1: DEC3.recent.anchors[2].ts });
+  // the server: each change from the row's own price (the snapshot's, the Price column), never the archive head's (a
+  // different block); the anchors travel as whole rao, the same readings the server measured from
+  let differs = 0;
   for (const it of items) {
-    const ch = recentChanges(DEC3.recent, it.netuid, reg.get(it.netuid));
+    const ch = recentChanges(DEC3.recent, it.netuid, reg.get(it.netuid), { price: it.priceTao, ts: priceTs });
+    const head = recentChanges(DEC3.recent, it.netuid, reg.get(it.netuid));
     for (const [i, k] of ["h1", "h4", "d1"].entries()) {
+      assert.ok(Object.is(it[k], ch[k]), `SN${it.netuid} ${k}`);
       if (typeof ch[k] !== "number") assert.equal(it.a?.[i] ?? null, null, `SN${it.netuid} ${k}`);
-      else assert.equal(it.a[i] / 1e9, priceOf(DEC3.recent.anchors[i].prices, it.netuid));
+      else {
+        assert.equal(it.a[i] / 1e9, priceOf(DEC3.recent.anchors[i].prices, it.netuid));
+        assert.equal(ch[k], priceChange(it.priceTao, it.a[i] / 1e9));
+        if (typeof head[k] === "number" && head[k] !== ch[k]) differs++;
+      }
     }
   }
-  // live prices = the archive head's (the server's "now" for these three): the very same numbers
-  const bt = decoded(null, { t: DEC3.recent.headTs, block: DEC3.snapshot.block + 1, prices: DEC3.recent.prices }).bt;
-  const live = liveScreenerItems(items, DEC3.snapshot.block, bt);
+  assert.ok(differs > 0, "the snapshot's prices are not the archive head's: the basis matters");
+  // live prices = the rows' own (the snapshot's): every row is the server's own object, the array too
+  const own = DEC3.snapshot.subnets.filter((r) => r.priceTao !== null).map((r) => [r.netuid, r.priceTao]);
+  const btOwn = decoded(null, { t: priceTs + 12_000, block: DEC3.snapshot.block + 1, prices: own }).bt;
+  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, btOwn, anchorTs), items);
+  // live prices = the archive head's: the browser's formula gives exactly what the server's own reader gives for that
+  // price (recentChanges at the head), cell and tile colour
+  const bt = decoded(null, { t: priceTs + 12_000, block: DEC3.snapshot.block + 1, prices: DEC3.recent.prices }).bt;
+  const live = liveScreenerItems(items, DEC3.snapshot.block, bt, anchorTs);
   let checked = 0;
   for (const it of live) {
     const s = items.find((x) => x.netuid === it.netuid);
+    const head = recentChanges(DEC3.recent, it.netuid, reg.get(it.netuid));
     for (const k of ["h1", "h4", "d1"]) {
-      assert.ok(Object.is(it[k], s[k]), `SN${it.netuid} ${k}: ${it[k]} vs ${s[k]}`);
-      if (typeof s[k] === "number") checked++;
+      if (typeof s[k] !== "number") {
+        assert.equal(it[k], s[k], `SN${it.netuid} ${k}: n/a and new stay`);
+        continue;
+      }
+      assert.ok(Object.is(it[k], head[k]), `SN${it.netuid} ${k}: ${it[k]} vs ${head[k]}`);
+      checked++;
     }
-    assert.equal(heatStep(typeof it.d1 === "number" ? it.d1 : null, SUBNET_STEPS["1d"]), heatStep(typeof s.d1 === "number" ? s.d1 : null, SUBNET_STEPS["1d"]));
+    assert.equal(heatStep(typeof it.d1 === "number" ? it.d1 : null, SUBNET_STEPS["1d"]), heatStep(typeof head.d1 === "number" ? head.d1 : null, SUBNET_STEPS["1d"]));
     assert.equal(it.rank, s.rank, "Cap # is the server's");
   }
   assert.ok(checked >= 15, `${checked} changes compared`);
   // an older block never moves a row back; the same block neither
-  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, decoded(null, { t: 1.79e12, block: DEC3.snapshot.block, prices: DEC3.recent.prices }).bt), items);
+  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, decoded(null, { t: 1.79e12, block: DEC3.snapshot.block, prices: DEC3.recent.prices }).bt, anchorTs), items);
+});
+
+test("screener spans: a change whose anchor is too old for its label reads n/a, server and live alike", () => {
+  // the window: an anchor between half and one and a half spans before the price (the archive read's own check)
+  const T = DEC3.recent.headTs;
+  assert.equal(spanFits(3_600_000, T, T + 3_600_000), true);
+  assert.equal(spanFits(3_600_000, T, T + 1_800_000), false);
+  assert.equal(spanFits(3_600_000, T, T + 1_800_001), true);
+  assert.equal(spanFits(3_600_000, T, T + 5_400_000), false);
+  assert.equal(spanFits(3_600_000, T, T + 5_399_999), true);
+  assert.equal(spanFits(3_600_000, null, 5e12), true, "an unknown time is not checked");
+  assert.equal(spanFits(3_600_000, 1.79e12, Number.NaN), true);
+  const reg = new Map(DEC3.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
+  const rows = DEC3.snapshot.subnets.map((s) => ({ ...s, poolTao: 1, emissionOn: true, started: true }));
+  const anchorTs = anchorTimes(DEC3.recent);
+  const h1At = anchorTs.h1;
+  // the server: a snapshot 2 hours after the 1H anchor (the archive read has failed since) gives 1H n/a; 4H and 1D fit
+  const late = screenerItems({ rows, registeredAt: reg, recent: DEC3.recent, ids: null, month: null, priceTs: h1At + 2 * 3_600_000 });
+  assert.ok(late.every((it) => it.h1 === null || it.h1 === "new"), "1H n/a on every row");
+  assert.ok(late.some((it) => typeof it.d1 === "number"), "1D still measured");
+  assert.ok(late.every((it) => it.a === undefined || it.a[0] === null), "no 1H anchor travels");
+  // live: the page keeps its anchors while the chain moves on; at 2 hours past the 1H anchor, 1H reads n/a on every
+  // row that takes a live price, even one whose price did not change
+  const items = screenerItems({ rows, registeredAt: reg, recent: DEC3.recent, ids: null, month: null, priceTs: DEC3.snapshot.ts });
+  const withH1 = items.filter((it) => typeof it.h1 === "number");
+  assert.ok(withH1.length >= 5);
+  const own = DEC3.snapshot.subnets.filter((r) => r.priceTao !== null).map((r) => [r.netuid, r.priceTao]);
+  const later = decoded(null, { t: h1At + 2 * 3_600_000, block: DEC3.snapshot.block + 600, prices: own }).bt;
+  const live = liveScreenerItems(items, DEC3.snapshot.block, later, anchorTs);
+  for (const it of live) {
+    const s = items.find((x) => x.netuid === it.netuid);
+    assert.ok(typeof it.h1 !== "number", `SN${it.netuid} 1H`);
+    if (s.h1 === "new") assert.equal(it.h1, "new");
+    assert.ok(Object.is(it.h4, s.h4) && Object.is(it.d1, s.d1), `SN${it.netuid} 4H and 1D stay`);
+  }
+  // without the anchors' times (an old page's props), nothing lapses
+  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, later), items);
+  // a zero price or a subnet the live read does not list: the row as the server sent it
+  const zero = decoded(null, { t: DEC3.snapshot.ts + 12_000, block: DEC3.snapshot.block + 1, prices: [[51, 0]] }).bt;
+  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, zero, anchorTs), items);
+  assert.deepEqual(RECENT_SPANS.map((x) => x.key), ["h1", "h4", "d1"]);
 });
 
 test("screener 1W 1M, Price and MCap: the history's own anchors; the server's price leaves the row untouched", () => {
@@ -413,8 +477,12 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached onc
   assert.match(route, /import \{ getLive \} from "@\/lib\/hub\/sources-live";/);
   const src = read("lib/hub/sources-live.ts");
   assert.ok(src.startsWith('import "server-only";'));
-  assert.match(src, /\["hub-live-mids-v1"\],\n  \{ revalidate: 5,/);
-  assert.match(src, /\["hub-live-alpha-v1"\],\n  \{ revalidate: 12,/);
+  // each entry's revalidate is its gate's window (liveReads.ts: 5 s and 12 s), and every request goes through the gate
+  assert.match(src, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);
+  assert.match(src, /cached\(readChain, \["hub-live-alpha-v1"\], \{ revalidate: CHAIN_EVERY_MS \/ 1000,/);
+  assert.deepEqual([MIDS_EVERY_MS, CHAIN_EVERY_MS], [5_000, 12_000]);
+  assert.match(src, /const \[hl, bt\] = await reads\.get\(\);/);
+  assert.equal((src.match(/midsCached\(\)|chainCached\(\)/g) || []).length, 2, "the entries are asked through the gate only");
   assert.match(src, /hlInfo\(\{ type: "allMids" \}/);
   assert.match(src, /urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
   // the browser asks our own path only, never a source's host, and never while the tab is hidden
@@ -440,13 +508,42 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
   const shell = read("app/(swarm)/swarm/hub/_components/PanelShell.tsx");
   assert.match(shell, /const live = props\.liveAge === false \? null : liveAt;/);
   const uses = {
-    "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(served, block, bt\)/,
+    "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(served, block, bt, recentAnchors\)/,
     "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
     "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/SentimentChart.tsx": /liveBtcDays\(served, partial, btcAsOf, hl\)/,
-    "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt\)[\s\S]*inServerOrder\(order, items\)/,
+    "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
     "SubnetDetail.tsx": /liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, useLiveMids\(\)\)/,
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);
+  // the anchors' times reach both live screeners (a span past its window reads n/a)
+  assert.match(read("app/(swarm)/swarm/hub/_components/SubnetHeatmap.tsx"), /recentAnchors=\{anchorTimes\(data\.recent \? data\.recent\.data : null\)\}/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/screenerData.ts"), /priceTs: snapshot \? snapshot\.ts : null/);
+});
+
+test("first paint and live poll on one price: the mid on the server too; the TAO chip's unit never wraps alone", () => {
+  // the page's TAO price and the heatmap's prices are the mid (shownPx), the price the live poll carries on: the
+  // first live answer moves no number that the market did not move
+  assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /pageTaoMark\(taoCoin && marks\.ok \? \{ px: shownPx\(taoCoin\), asOf: marks\.asOf \}/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx"), /const px = coin \? shownPx\(coin\) : null;/);
+  assert.match(read("lib/hub/market.ts"), /const px = shownPx\(m\);/);
+  // "+1.23% 24H": the number keeps the width of "+00.00%" (an invisible copy in the same grid cell) and the unit is
+  // its own nowrap span, so a live change never widens the chip, wraps it or moves it under the value (measured: the
+  // TAO tile's height at 19 widths from 300 to 1440 px for six live values); at the narrowest widths the unit always
+  // sits on its own line
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx"), /delta: ch24 !== null \? \{ text: signedPct\(ch24, 2\), unit: "24H", room: "\+00\.00%", dir: direction\(ch24, 2\) \}/);
+  const statTiles = read("app/(swarm)/swarm/hub/_components/charts/StatTiles.tsx");
+  assert.match(statTiles, /<span className="tile-dn">\s*<span>\{it\.delta\.text\}<\/span>\s*<span className="tile-dg" aria-hidden="true">\s*\{it\.delta\.room\}\s*<\/span>/);
+  assert.match(statTiles, /\{it\.delta\.unit \? <span className="tile-du"> \{it\.delta\.unit\}<\/span> : null\}/);
+  const tiles = read("app/(swarm)/swarm/hub/stat-tiles.css");
+  assert.match(tiles, /\.tile-du \{ white-space: nowrap; \}/);
+  assert.match(tiles, /\.tile-dn \{ display: inline-grid; justify-items: end; \}\n\.tile-dn > \* \{ grid-area: 1 \/ 1; \}\n\.tile-dg \{ visibility: hidden; user-select: none; \}/);
+  assert.match(tiles, /\.tile-d:has\(\.tile-du\) \{ flex-direction: column; align-items: flex-start; \}/);
+  // the heatmap and sentiment headers: on desktop the age note sits over the chart's top edge, beside the source
+  // line, so its arrival moves nothing below it
+  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"]]) {
+    const css = read(`app/(swarm)/swarm/hub/${f}`);
+    assert.match(css, new RegExp(`\\.panel\\.${cls}\\[data-age="old"\\] > \\.p-head > \\.p-meta \\{ position: absolute;`), f);
+  }
 });

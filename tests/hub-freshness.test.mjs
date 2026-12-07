@@ -16,6 +16,7 @@ import {
   REFRESH_EVERY_MS,
   REGEN_WAIT_MS,
   RETRY_GAPS_MS,
+  SAME_COPY_MS,
   STALE_MARGIN_MS,
   ageNote,
   catchingUp,
@@ -24,6 +25,7 @@ import {
   nextAskIn,
   pageTaoMark,
   regenerating,
+  sameCopy,
   showAgeNote,
 } from "../lib/hub/freshness.ts";
 
@@ -119,42 +121,67 @@ test("refresh plan: an old copy is asked again 1.5 s after load, then a few seco
   assert.equal(catchingUp({ now: loaded + 20 * SEC, loadedAt: loaded, renderedAt: r2, lastAskAt: loaded + FIRST_ASK_MS }), false);
 });
 
-test("refresh plan: about once a minute while visible, when the copy turns a minute old, 15 s to 70 s apart", () => {
+test("refresh plan: about once a minute while visible, 15 s after the copy turns a minute old, 15 s to 85 s apart", () => {
   const loaded = 1_796_000_000_000;
-  // a copy rendered 10 s before load: first ask when it turns 61 s old (the CDN regenerates it then)
-  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null, retries: 0 }), 50 * SEC + STALE_MARGIN_MS);
-  assert.equal(catchingUp({ now: loaded + 51 * SEC, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null }), false, "a normal ask waits for a regenerating CDN");
-  // a new copy (rendered 5 s ago) arrived after an ask: the next one when it turns 61 s old
-  const ask = loaded + 51 * SEC;
+  assert.equal(STALE_MARGIN_MS, 15 * SEC);
+  // a copy rendered 10 s before load: first ask when it turns 75 s old (revalidate counts from the store, the render's
+  // end, about 8 s after renderedAt on Vercel and 13 s on next start: 75 s is past it either way)
+  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null, retries: 0 }), 65 * SEC);
+  assert.equal(catchingUp({ now: loaded + 65 * SEC, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null }), false, "a normal ask waits for a regenerating CDN");
+  // a new copy (rendered 8 s after the ask) arrived: the next ask when it turns 75 s old
+  const ask = loaded + 65 * SEC;
   const fresh = ask + 8 * SEC;
-  assert.equal(nextAskIn({ now: ask + 12 * SEC, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), fresh + 61 * SEC - (ask + 12 * SEC));
+  assert.equal(nextAskIn({ now: ask + 12 * SEC, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), fresh + 75 * SEC - (ask + 12 * SEC));
   // the ask brought the same copy back (the CDN was slow): asked again MIN_GAP_MS later, not a minute later
   const same = loaded - 10 * SEC;
   assert.equal(nextAskIn({ now: ask + 11 * SEC, loadedAt: loaded, renderedAt: same, lastAskAt: ask, retries: 0 }), MIN_GAP_MS - 11 * SEC);
-  // a browser clock far behind the server's (renderedAt looks in the future): a minute after load, then at most 70 s
-  // between asks (the minute plus the regeneration wait)
-  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS);
-  assert.equal(nextAskIn({ now: ask, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: ask, retries: 0 }), REFRESH_EVERY_MS + REGEN_WAIT_MS);
-  // a lone reader, step by step: the CDN regenerates on each ask (about 8 s), the page waits 10 s for it, so every
-  // refresh brings a new copy and none is wasted on the copy already on screen
-  let copy = loaded - 10 * SEC;
-  let last = null;
-  let t = loaded;
-  const cycle = [];
-  for (let i = 0; i < 4; i++) {
-    t += nextAskIn({ now: t, loadedAt: loaded, renderedAt: copy, lastAskAt: last, retries: 0 });
-    last = t;
-    assert.ok(t - copy > 60 * SEC, "the CDN's copy is due for regeneration at every ask");
-    copy = t + 8 * SEC; // regenerated during the 10 s wait, fetched by the refresh
-    cycle.push(t);
+  // a browser clock far behind the server's (renderedAt looks in the future): 75 s after load, then at most 85 s
+  // between asks (the minute, the margin and the regeneration wait)
+  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS);
+  assert.equal(nextAskIn({ now: ask, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: ask, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS);
+  // a lone reader, step by step, for both render lengths: each HEAD finds the CDN's copy past revalidate (counted from
+  // its store), so the CDN starts a new render then; the refresh brings that new copy, never the one on screen
+  for (const renderMs of [8 * SEC, 13 * SEC]) {
+    let rendered = loaded - 10 * SEC;
+    let last = null;
+    let t = loaded;
+    const cycle = [];
+    for (let i = 0; i < 5; i++) {
+      t += nextAskIn({ now: t, loadedAt: loaded, renderedAt: rendered, lastAskAt: last, retries: 0 });
+      last = t;
+      const storedAt = rendered + renderMs;
+      assert.ok(t - storedAt > REFRESH_EVERY_MS, `the CDN's copy is past revalidate at every ask (${renderMs} ms renders)`);
+      rendered = t + 500; // the HEAD started the regeneration; renderedAt is stamped at its start
+      cycle.push(t);
+    }
+    const gaps = cycle.slice(1).map((x, i) => x - cycle[i]);
+    assert.ok(gaps.every((g) => g >= 75 * SEC && g <= 85 * SEC), `about 75 s apart: ${gaps}`);
   }
-  const gaps = cycle.slice(1).map((x, i) => x - cycle[i]);
-  assert.ok(gaps.every((g) => g >= 60 * SEC && g <= 70 * SEC), `about a minute apart: ${gaps}`);
   // back after 10 minutes away (no timer ran while hidden): at once
   assert.equal(nextAskIn({ now: ask + 10 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), 0);
   // never negative, and the copy thresholds are what the page's ISR window implies
   assert.equal(OLD_COPY_MS, REFRESH_EVERY_MS);
   assert.equal(RECENT_COPY_MS, 2 * MIN);
+});
+
+test("the CDN still holding the copy on screen (its Age): no download, asked again later", () => {
+  const rendered = 1_796_000_000_000;
+  // the copy on screen was rendered at `rendered` and stored about 8 s later; 70 s on, the CDN's copy is 62 s old: ours
+  assert.equal(sameCopy("62", rendered + 70 * SEC, rendered), true);
+  assert.equal(sameCopy(" 62 ", rendered + 70 * SEC, rendered), true);
+  // just after the store: still ours
+  assert.equal(sameCopy("0", rendered + 9 * SEC, rendered), true);
+  // the CDN's copy was stored 67 s after ours was rendered: a newer copy (copies are at least revalidate apart)
+  assert.equal(sameCopy("3", rendered + 70 * SEC, rendered), false);
+  assert.equal(sameCopy(String(70 - SAME_COPY_MS / SEC), rendered + 70 * SEC, rendered), true, "the edge: stored within SAME_COPY_MS of the render");
+  assert.equal(sameCopy(String(70 - SAME_COPY_MS / SEC - 1), rendered + 70 * SEC, rendered), false);
+  // no Age (next start sends none) or an unreadable one: refresh as before
+  for (const age of [null, "", "x", "-3", "1.5"]) assert.equal(sameCopy(age, rendered + 70 * SEC, rendered), false, String(age));
+  assert.ok(SAME_COPY_MS < REFRESH_EVERY_MS, "two copies are never that close");
+  // the page checks STALE first: a regenerating CDN still serves the old copy (Age says ours), and that ask waits for
+  // the new one instead of skipping it
+  const hub = readFileSync(new URL("app/(swarm)/swarm/hub/_components/HubClient.tsx", root), "utf8");
+  assert.match(hub, /if \(!urgent && stale\) \{[\s\S]*?\} else if \(sameCopy\(res\.headers\.get\("age"\), Date\.now\(\), renderedLocal\(\)\)\) \{\s*\/\/[^\n]*\n\s*return;/);
 });
 
 test("the server's clock from a HEAD answer: Date (when the CDN cached it) plus Age", () => {

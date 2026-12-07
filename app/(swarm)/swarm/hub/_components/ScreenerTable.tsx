@@ -78,7 +78,13 @@ export default function ScreenerTable({
   daily: Daily | null;
 }) {
   const bt = useLiveChain();
-  const items = useMemo(() => liveScreenerItems(served, block, bt), [served, block, bt]);
+  // the 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts)
+  const anchorTs = useMemo(() => {
+    const out: Partial<Record<RecentKey, number>> = {};
+    if (recent) for (const a of recent.anchors) if (a.ts !== null) out[a.key] = a.ts;
+    return out;
+  }, [recent]);
+  const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
   // a column reads n/a only when its read is missing altogether
   const recentGone = recent === null;
   const monthGone = histAsOf === null;

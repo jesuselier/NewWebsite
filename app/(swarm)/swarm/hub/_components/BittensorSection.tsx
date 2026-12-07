@@ -6,7 +6,7 @@ import { EMISSION_UNIT, compactEmission, emissionAnswer, emissionInput, emission
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { sumSeries } from "@/lib/hub/charts/sumPrices";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
-import { change24h } from "@/lib/hub/market";
+import { change24h, shownPx } from "@/lib/hub/market";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
@@ -124,7 +124,9 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
   const candles: Candle[] | null = tao.ok ? tao.data.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
-  const mark = coin && marks.ok ? { px: coin.markPx, change24h: change24h(coin.markPx, coin.prevDayPx), prev: coin.prevDayPx, asOf: marks.asOf } : null;
+  // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
+  const px = coin ? shownPx(coin) : null;
+  const mark = coin && marks.ok && px !== null ? { px, change24h: change24h(px, coin.prevDayPx), prev: coin.prevDayPx, asOf: marks.asOf } : null;
   // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice renders them
   return (
     <ChartPanel

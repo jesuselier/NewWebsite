@@ -72,15 +72,22 @@ export function pageTaoMark(mark: { px: number; asOf: number } | null, oracleUsd
 // arrives. After that it asks about once a minute while the tab is visible: when its copy turns a minute old (the CDN
 // regenerates it then), never more than REFRESH_EVERY_MS after its last ask. Each ask is a HEAD request first (does the
 // page answer, and is the CDN regenerating it?): when the CDN says STALE, it has just started a new copy (about 8 s,
-// measured Dec 7, 2026), so the refresh waits REGEN_WAIT_MS and fetches that copy instead of the old one. Nothing is
-// asked while the tab is hidden; a reader who comes back after the next ask was due gets one at once. Client state
-// (sorts, toggles, open tables, scroll) survives every refresh.
+// measured Dec 7, 2026), so the refresh waits REGEN_WAIT_MS and fetches that copy instead of the old one; when the
+// HEAD's Age shows the CDN still holds the very copy on screen (sameCopy), nothing is downloaded and the page asks again
+// later. Nothing is asked while the tab is hidden; a reader who comes back after the next ask was due gets one at once.
+// Client state (sorts, toggles, open tables, scroll) survives every refresh.
 
 /** While the tab is visible, the page asks for a newer copy about this long after its copy was rendered (the CDN's
- * revalidate), and at most this long plus REGEN_WAIT_MS after its last ask. */
+ * revalidate) plus STALE_MARGIN_MS, and at most that plus REGEN_WAIT_MS after its last ask. */
 export const REFRESH_EVERY_MS = 60_000;
-/** The CDN regenerates a copy once it is older than revalidate (60 s): the page asks just after. */
-export const STALE_MARGIN_MS = 1_000;
+/**
+ * The CDN regenerates a copy once it is older than revalidate (60 s), counted from when the copy was STORED, which is
+ * the render's end: renderedAt is stamped at its start, and a render takes about 8 s on Vercel (13 s on next start,
+ * Dec 7, 2026). Asking at renderedAt + 61 s found the copy still fresh, so the refresh downloaded the same copy and a
+ * second one 15 s later brought the new one (about 1.7 times the traffic). Asking 15 s after the minute finds it past
+ * revalidate: the HEAD starts the regeneration and the one refresh brings the new copy.
+ */
+export const STALE_MARGIN_MS = 15_000;
 /** Never two asks closer than this, except while catching up on an old copy (RETRY_GAPS_MS). */
 export const MIN_GAP_MS = 15_000;
 /** A copy rendered longer ago than this when it loads is asked again FIRST_ASK_MS after load. */
@@ -112,14 +119,14 @@ export function nextAskIn(p: AskPlan): number {
   if (p.lastAskAt === null) {
     // the first ask: soon after load for a copy that was already old then, else when the copy turns a minute old
     // (at most a minute after load, whatever the clocks say)
-    at = p.loadedAt - p.renderedAt > OLD_COPY_MS ? p.loadedAt + FIRST_ASK_MS : Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.loadedAt + REFRESH_EVERY_MS);
+    at = p.loadedAt - p.renderedAt > OLD_COPY_MS ? p.loadedAt + FIRST_ASK_MS : Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.loadedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS);
   } else if (age > RECENT_COPY_MS) {
     const i = Math.max(0, p.retries - 1);
     at = p.lastAskAt + (i < RETRY_GAPS_MS.length ? RETRY_GAPS_MS[i] : REFRESH_EVERY_MS);
   } else {
     // when the copy turns a minute old; the cap only guards a clock still off (a regular cycle is the minute, plus the
     // regeneration the last ask may have waited for, so it never asks for a copy the CDN has not yet replaced)
-    at = Math.max(p.lastAskAt + MIN_GAP_MS, Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.lastAskAt + REFRESH_EVERY_MS + REGEN_WAIT_MS));
+    at = Math.max(p.lastAskAt + MIN_GAP_MS, Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.lastAskAt + REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS));
   }
   return Math.max(0, at - p.now);
 }
@@ -147,6 +154,21 @@ export function clockSkew(date: string | null, age: string | null, browserNow: n
 /** The CDN (x-vercel-cache) or Next's own cache (x-nextjs-cache, next start) answered from a copy it is regenerating. */
 export function regenerating(vercelCache: string | null, nextCache: string | null): boolean {
   return /^STALE$/i.test((vercelCache ?? nextCache ?? "").trim());
+}
+
+/** Copies are at least revalidate (60 s) apart, so a CDN copy stored within this long of the render on screen is it. */
+export const SAME_COPY_MS = 30_000;
+
+/**
+ * Whether the CDN still holds the copy on screen, from the HEAD's Age header (seconds since the CDN stored its copy;
+ * the store follows the render by the render's own length, well under SAME_COPY_MS): then a refresh would download
+ * the same copy again, so the page skips it and asks later. false without an Age header (next start sends none), so
+ * the page refreshes as before.
+ */
+export function sameCopy(age: string | null, browserNow: number, renderedLocal: number): boolean {
+  if (age === null || !/^\d+$/.test(age.trim())) return false;
+  const storedAt = browserNow - Number(age.trim()) * 1000;
+  return storedAt <= renderedLocal + SAME_COPY_MS;
 }
 
 /** How long after load an old copy has to be replaced before its panels' age notes show. */

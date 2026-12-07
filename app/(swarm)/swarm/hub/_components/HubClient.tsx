@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
-import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating } from "@/lib/hub/freshness";
+import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating, sameCopy } from "@/lib/hub/freshness";
 import { withCampaign } from "@/lib/hub/links";
 import { clockSkew, setClockSkew } from "./clock";
 import { startLivePoll } from "./livePoll";
@@ -24,7 +24,7 @@ const BUSY_MS = 30_000;
  *   apart until a copy rendered under 2 minutes ago arrives (lib/hub/freshness.ts nextAskIn). Nothing is asked while
  *   the tab is hidden or the browser is offline, and each ask first checks the page answers (a HEAD request to our own
  *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
- *   error page. React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
+ *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
  *   toggles, open tables and How to read this, tooltips, the phone menu, the scroll position).
  * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
  *   endpoint every 5 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
@@ -79,9 +79,13 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
         if (!res.ok) return;
         const skew = clockSkewOf(res.headers.get("date"), res.headers.get("age"), Date.now());
         if (skew !== null) setClockSkew(skew);
-        // the CDN has just started a new copy: fetch that one rather than the old one it still serves
-        if (!urgent && regenerating(res.headers.get("x-vercel-cache"), res.headers.get("x-nextjs-cache"))) {
+        const stale = regenerating(res.headers.get("x-vercel-cache"), res.headers.get("x-nextjs-cache"));
+        if (!urgent && stale) {
+          // the CDN has just started a new copy: fetch that one rather than the old one it still serves
           await new Promise((r) => setTimeout(r, REGEN_WAIT_MS));
+        } else if (sameCopy(res.headers.get("age"), Date.now(), renderedLocal())) {
+          // the CDN still holds the copy on screen (its Age says so): nothing to download; asked again later
+          return;
         }
         if (alive && document.visibilityState === "visible") {
           st.busySince = Date.now();

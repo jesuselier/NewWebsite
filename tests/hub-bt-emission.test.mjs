@@ -9,7 +9,9 @@ import {
   emissionHow,
   emissionInput,
   emissionTable,
+  emissionTableParts,
   emissionTiles,
+  emissionUsdCell,
   layoutEmission,
   subnetsPerDayTao,
   taoInUsd,
@@ -82,7 +84,13 @@ test("emission: the Dec 2 values (SN51 lium.io 14.24%, 512.5 TAO a day; SN8 last
   const bare = Object.fromEntries(emissionHow(emissionInput(data, null), data.network.paidToSubnetsPerBlockTao, null).map((h) => [h.dt, h.dd]));
   assert.deepEqual(bare, { "Per block": "0.50 TAO", "Per day": "3,600 TAO", Earning: "104 of 132 subnets", "TAO price": "n/a" });
   const slim = compactEmission(input);
-  assert.equal(slim.rows[0].taoPerDay, 512.5);
+  // each bar's TAO a day to 6 significant digits: exactly the table's (a bar's USD and its row's USD agree at any price)
+  assert.equal(slim.rows[0].taoPerDay, 512.481);
+  const parts = emissionTableParts(data);
+  for (const [i, r] of slim.rows.entries()) {
+    assert.equal(r.taoPerDay, parts.tao[i], r.name);
+    for (const px of [184.31, 191.77, 0.37]) assert.equal(num(r.taoPerDay * px), emissionUsdCell(parts.tao[i], px));
+  }
   assert.equal(slim.taoUsd, 184.31);
   assert.equal(compactEmission({ ...input, taoUsd: 184.3123456789 }).taoUsd, 184.312);
   assert.ok(JSON.stringify(slim).length < 3000);

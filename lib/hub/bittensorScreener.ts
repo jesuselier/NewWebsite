@@ -4,8 +4,9 @@
 // imports only from the hub's pure modules, by .ts path.
 //
 // Columns, in the order of Jesus's reference screener: Cap # (rank by market cap), Subnet (logo, name, SN), Emission
-// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the archive head against the block closest
-// in time to 1 hour, 4 hours and 1 day before it, lib/hub/bittensorRecent.ts), 1W and 1M (the 30-day history's 7D and
+// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the row's own price, the 5-minute
+// snapshot's, against the block closest in time to 1 hour, 4 hours and 1 day before the archive head,
+// lib/hub/bittensorRecent.ts: one basis with the Price column and with the browser's live prices), 1W and 1M (the 30-day history's 7D and
 // 30D: the 5-minute snapshot against the blocks exactly 50,400 and 216,000 before the history's head,
 // lib/hub/btHistory.ts), MCap τ (market cap), Vol 24h τ and Vol/Cap (the TAO swapped through the subnet's pool in the
 // 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
@@ -133,6 +134,10 @@ export type ScreenerInput = {
   recent: SubnetRecent | null;
   ids: Identities | null;
   month: Map<number, (number | null)[]> | null;
+  /** When the rows' prices were read (the snapshot block's time): 1H, 4H and 1D read n/a when it is too far past their
+   * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
+   * absent. */
+  priceTs?: number | null;
 };
 
 /** Rank by market cap, high to low, ties by netuid; subnets without a market cap get none. */
@@ -146,14 +151,18 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 }
 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
- * when the subnet's registration block is unknown (it decides "new"). Vol 24h, Vol/Cap and Root Prop come from the
+ * when the subnet's registration block is unknown (it decides "new"), and are measured from the row's own price (the
+ * Price column), so a row's changes always match its price. Vol 24h, Vol/Cap and Root Prop come from the
  * archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after the 1D
  * block), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);
   return input.rows.map((r) => {
     const reg = input.registeredAt ? input.registeredAt.get(r.netuid) : undefined;
-    const short = input.recent && reg !== undefined ? recentChanges(input.recent, r.netuid, reg) : { h1: null, h4: null, d1: null };
+    const short =
+      input.recent && reg !== undefined
+        ? recentChanges(input.recent, r.netuid, reg, { price: r.priceTao, ts: input.priceTs ?? null })
+        : { h1: null, h4: null, d1: null };
     const id = input.ids && Object.hasOwn(input.ids, String(r.netuid)) ? input.ids[String(r.netuid)] : undefined;
     const m = input.month ? input.month.get(r.netuid) : undefined;
     const fl = flowCells(input.recent ? input.recent.flows : null, r.netuid, r.marketCapTao, reg ?? null);

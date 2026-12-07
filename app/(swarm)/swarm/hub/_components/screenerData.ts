@@ -37,6 +37,6 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const weekFrom = at7 >= 0 ? at7 : null;
   const monthAnchors = frame ? { w1: frame.anchor7, m1: frame.anchor30 } : null;
   const ok = recent && recent.ok ? recent : null;
-  const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month });
+  const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month, priceTs: snapshot ? snapshot.ts : null });
   return { items, monthT, weekFrom, monthAnchors, recent: ok, histAsOf: month ? histAsOf : null };
 });

@@ -28,7 +28,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 
 /**
- * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark, 24 hour volume and open interest:
+ * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark (and mid, when its book has one),
+ * 24 hour volume and open interest:
  * the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap read this one answer (hub-marks-v3).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
@@ -59,7 +60,10 @@ export function parseMarks(raw: unknown): MarksData {
       return Number.isFinite(x) && x >= 0 ? x : null;
     };
     seen.add(u.name);
-    out.push({ coin: u.name, markPx, prevDayPx, dayNtlVlm: amount(c.dayNtlVlm), openInterest: amount(c.openInterest) });
+    const midPx = n(c.midPx);
+    const row: CoinMark = { coin: u.name, markPx, prevDayPx, dayNtlVlm: amount(c.dayNtlVlm), openInterest: amount(c.openInterest) };
+    if (Number.isFinite(midPx) && midPx > 0) row.midPx = midPx;
+    out.push(row);
   });
   if (!out.length || out.length < listed / 2) throw new BadData(`only ${out.length} of ${listed} listed perps have a usable mark`);
   return { coins: out, listed };

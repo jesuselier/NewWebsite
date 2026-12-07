@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { monogram, monogramSlot, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import {
   MARKET_SIZES,
@@ -297,6 +298,8 @@ export type SubnetHeatmapProps = {
   monthT: number[] | null;
   /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
   recentAsOf: number | null;
+  /** The 1H, 4H and 1D anchors' times (lib/hub/bittensorRecent.ts anchorTimes): live prices too far past one read n/a. */
+  recentAnchors: Partial<Record<RecentKey, number>>;
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
@@ -310,11 +313,11 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, histAsOf, daily, title }: SubnetHeatmapProps) {
+export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, recentAnchors, histAsOf, daily, title }: SubnetHeatmapProps) {
   // the rows at the chain's live prices (lib/hub/live.ts, the screener's own derivation); the tiles' areas and order
   // stay the server's market caps until the next refresh, so no tile moves
   const bt = useLiveChain();
-  const items = useMemo(() => liveScreenerItems(served, block, bt), [served, block, bt]);
+  const items = useMemo(() => liveScreenerItems(served, block, bt, recentAnchors), [served, block, bt, recentAnchors]);
   const area = useMemo(() => new Map(served.map((it) => [it.netuid, it.marketCapTao])), [served]);
   // a window is disabled only when its read is missing altogether (an old read still colours the tiles)
   const recentGone = recentAsOf === null;

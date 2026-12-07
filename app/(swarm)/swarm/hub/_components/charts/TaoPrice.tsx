@@ -97,7 +97,7 @@ export default function TaoPrice(props: TaoPriceProps) {
             {
               label: "Now",
               value: live ? usdPrice(live.px) : null,
-              delta: ch24 !== null ? { text: `${signedPct(ch24, 2)} 24H`, dir: direction(ch24, 2) } : undefined,
+              delta: ch24 !== null ? { text: signedPct(ch24, 2), unit: "24H", room: "+00.00%", dir: direction(ch24, 2) } : undefined,
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, value: tiles ? usdPrice(tiles.high) : null },
