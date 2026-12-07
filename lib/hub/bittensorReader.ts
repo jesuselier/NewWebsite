@@ -262,6 +262,41 @@ export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number): P
   }
 }
 
+/**
+ * The live endpoint's chain read (app/(swarm)/swarm/api/hub/live, through lib/hub/sources-live.ts): the finalized
+ * head's number, time and every subnet's alpha price, from the public node. Two POSTs once the head's codecs are
+ * built (the head and runtime version, then the header, the price call and Timestamp.Now pinned to that head's hash),
+ * three on an instance's first read (the metadata). Throws when any part is missing, so nothing partial is cached.
+ */
+export async function readLiveHead(
+  rpc: ReaderRpc,
+  builderFor: (specVersion: number, hash: string) => Promise<Builder>,
+): Promise<{ block: number; ts: unknown; prices: unknown }> {
+  const [hash, version] = (await rpc.batch([
+    ["chain_getFinalizedHead", []],
+    ["state_getRuntimeVersion", []],
+  ])) as [unknown, { specVersion?: unknown } | null];
+  if (typeof hash !== "string" || !HASH.test(hash)) throw new ReadError("bad finalized head");
+  const specVersion = Number(version?.specVersion);
+  if (!Number.isInteger(specVersion)) throw new ReadError("no runtime spec version");
+  const b = await builderFor(specVersion, hash);
+  const now = b.buildStorage("Timestamp", "Now");
+  const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");
+  const [header, t, p] = (await rpc.batch([
+    ["chain_getHeader", [hash]],
+    ["state_getStorage", [now.keys.enc(), hash]],
+    ["state_call", ["SwapRuntimeApi_current_alpha_price_all", bytesToHex(call.args.enc([])), hash]],
+  ])) as [{ number?: unknown } | null, unknown, unknown];
+  const block = header && typeof header.number === "string" ? parseInt(header.number, 16) : NaN;
+  if (!Number.isInteger(block) || block <= 0) throw new ReadError("bad header");
+  if (typeof t !== "string" || typeof p !== "string") throw new ReadError(`block ${block} did not answer`);
+  try {
+    return { block, ts: now.value.dec(t), prices: call.value.dec(p) };
+  } catch {
+    throw new ReadError(`block ${block} did not decode`);
+  }
+}
+
 /** A subnet's identity as the chain holds it (SubtensorModule.SubnetIdentitiesV3): byte fields, decoded later. */
 export type RawIdentity = { netuid: number; fields: Record<string, unknown> };
 

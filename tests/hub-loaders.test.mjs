@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { ARCHIVE_BATCH_MAX, builderFor, createRpc, latestBuilder, limitedPost, resetBuilders } from "../lib/hub/chain.ts";
+import { ARCHIVE_BATCH_MAX, builderFor, createRpc, latestBuilder, limitedPost, readMetadata, resetBuilders } from "../lib/hub/chain.ts";
 import { BLOCKS_30D, BLOCKS_7D, MIN_SAMPLES_ANCHORED, buildHistory, historyBlocks } from "../lib/hub/btHistory.ts";
 import { parseCandles } from "../lib/hub/candles.ts";
 import { HLP_VAULT, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
@@ -122,12 +122,20 @@ test("chain: one metadata read per runtime spec, shared by concurrent reads; the
   resetBuilders();
   const rec = JSON.parse(gunzipSync(readFileSync(fx("bt-rpc.json.gz"))).toString("utf8"));
   const meta = rec.entries.find(([m, p]) => m === "state_call" && p[0] === "Metadata_metadata_at_version")[2];
+  // the metadata names its own runtime: System.Version's spec_version (497 in the fixture), and copies of it that name
+  // 498 and 499 (the constant's spec_version bytes, u32 little endian, after spec_name, impl_name and authoring_version)
+  const VERSION_AT = "386e6f64652d73756274656e736f72386e6f64652d73756274656e736f7201000000";
+  assert.equal(meta.split(VERSION_AT + "f1010000").length, 2, "one System.Version constant on spec 497");
+  const withSpec = (n) => meta.replace(VERSION_AT + "f1010000", VERSION_AT + Buffer.from(Uint32Array.of(n).buffer).toString("hex"));
+  assert.deepEqual([497, 498, 499].map((n) => readMetadata(withSpec(n)).specVersion), [497, 498, 499]);
+  // each block hash sits on one runtime
+  const atHash = { "0x01": withSpec(497), "0x02": withSpec(498), "0x03": withSpec(499) };
   let metaPosts = 0;
   const post = async (url, body) => {
     const calls = JSON.parse(body);
     metaPosts += calls.filter((c) => c.method === "state_call").length;
     await new Promise((r) => setTimeout(r, 5));
-    return { status: 200, text: JSON.stringify(calls.map((c) => ({ jsonrpc: "2.0", id: c.id, result: meta }))) };
+    return { status: 200, text: JSON.stringify(calls.map((c) => ({ jsonrpc: "2.0", id: c.id, result: atHash[c.params[2]] }))) };
   };
   const rpc = createRpc({ urls: ["https://a.example"], post, gapMs: 0, deadline: Date.now() + 60_000 });
   assert.equal(latestBuilder(), null);
@@ -136,12 +144,27 @@ test("chain: one metadata read per runtime spec, shared by concurrent reads; the
   assert.equal(metaPosts, 1, "concurrent first reads share one metadata request");
   assert.equal(await builderFor(rpc, 497, "0x01"), a);
   assert.equal(metaPosts, 1);
-  await builderFor(rpc, 498, "0x02");
+  const b498 = await builderFor(rpc, 498, "0x02");
   await builderFor(rpc, 499, "0x03");
   assert.equal(metaPosts, 3);
   assert.notEqual(latestBuilder(), a, "the newest spec's builder");
+  assert.notEqual(latestBuilder(), b498);
   await builderFor(rpc, 497, "0x01");
   assert.equal(metaPosts, 4, "spec 497 was dropped when 499 arrived");
+  // a runtime upgrade seen from the best block (498) while the finalized head (the hash read at) is still on 497: the
+  // caller gets the codecs of its hash, and they are kept as 497's, never as 498's
+  resetBuilders();
+  metaPosts = 0;
+  const early = await builderFor(rpc, 498, "0x01");
+  assert.equal(metaPosts, 1);
+  assert.equal(await builderFor(rpc, 497, "0x01"), early, "kept under the spec its metadata names");
+  assert.equal(metaPosts, 1);
+  const late = await builderFor(rpc, 498, "0x02");
+  assert.equal(metaPosts, 2, "498's own metadata, read once the finalized head is on it");
+  assert.notEqual(late, early);
+  assert.equal(await builderFor(rpc, 498, "0x02"), late);
+  assert.equal(metaPosts, 2);
+  assert.equal(latestBuilder(), late);
   // a shared read that fails: the waiting read asks its own node
   resetBuilders();
   const bad = createRpc({ urls: ["https://b.example"], post: async () => ({ status: 500, text: "" }), gapMs: 0, deadline: Date.now() + 60_000 });

@@ -22,7 +22,8 @@ import type { SourceResult } from "./types";
 // blocks took 47 s as one batch and 11 s as five POSTs; ten took 11 s as ten POSTs, all 200), so price calls go one
 // block per POST, at most ARCHIVE_PARALLEL at a time and ARCHIVE_GAP_MS apart (one limiter for every archive read made
 // by this module on this server instance). Failure is as in lib/hub/sources.ts: a throw keeps the last good entry
-// (stale, then n/a), settle() turns no entry into { ok: false }, and nothing here throws into the page.
+// (shown as it is), settle() falls back to this instance's last good answer when there is no entry and turns neither
+// into { ok: false }, and nothing here throws into the page.
 
 type Rpc = ReturnType<typeof createRpc>;
 
@@ -89,10 +90,10 @@ const blockCached = cached(
  * Vol (24h), Vol/Cap and Root Prop through flowCells in lib/hub/subnetFlows.ts). One call per page render
  * (React cache): the page starts it before its own sources (preloadScreener) and the screener awaits the same read.
  */
-export const getSubnetRecent = cache((): Promise<SourceResult<SubnetRecent>> => settle("bthist", "Bittensor archive node", () => recentCached()));
+export const getSubnetRecent = cache((): Promise<SourceResult<SubnetRecent>> => settle("bthist", "Bittensor archive node", () => recentCached(), "bt-recent"));
 
 /** Every subnet's checked logo URL and links, by netuid (the screener's logos, the subnet chart's links). */
-export const getSubnetIdentities = cache((): Promise<SourceResult<Identities>> => settle("bittensor", "Bittensor chain", () => identityCached()));
+export const getSubnetIdentities = cache((): Promise<SourceResult<Identities>> => settle("bittensor", "Bittensor chain", () => identityCached(), "bt-identity"));
 
 /** Starts the screener's two reads at the top of the page render, so they run alongside the page's own sources. */
 export function preloadScreener(): void {

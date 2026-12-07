@@ -610,27 +610,39 @@ export type SubnetHeatItem = Pick<ScreenerItem, "netuid" | "name" | "rank" | "pr
 const windowKey = (win: SubnetWindow) => SUBNET_WINDOWS.find((w) => w.value === win)!.key;
 const numOrNull = (x: ScreenerItem["d1"]) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
-/** Subnets by market cap (largest first, ties by netuid), the order of the tiles' hits and of the table. */
-export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTao">>(items: T[]): T[] {
-  const cap = (x: T) => (typeof x.marketCapTao === "number" && Number.isFinite(x.marketCapTao) ? x.marketCapTao : -1);
-  return [...items].sort((a, b) => cap(b) - cap(a) || a.netuid - b.netuid);
+/**
+ * A tile's area by netuid: the server's market caps, which the browser keeps between the page's minute refreshes while
+ * the live prices (lib/hub/live.ts) move the caps the tooltips and the table show, so no tile moves or changes size in
+ * front of the reader. Without it, each item's own market cap.
+ */
+export type SubnetArea = ReadonlyMap<number, number | null>;
+
+const capOf = (x: Pick<ScreenerItem, "netuid" | "marketCapTao">, area?: SubnetArea): number => {
+  const v = area ? area.get(x.netuid) : x.marketCapTao;
+  return typeof v === "number" && Number.isFinite(v) ? v : -1;
+};
+
+/** Subnets by market cap (largest first, ties by netuid), the order of the tiles' hits and of the table (by `area`
+ * when given). */
+export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTao">>(items: T[], area?: SubnetArea): T[] {
+  return [...items].sort((a, b) => capOf(b, area) - capOf(a, area) || a.netuid - b.netuid);
 }
 
 /**
- * The subnets as tiles, largest market cap first: area the market cap in TAO, fill the window's change. `gone` lists
- * the windows whose source is missing or too old (their changes read n/a).
+ * The subnets as tiles, largest market cap first: area the market cap in TAO (the `area` map's when given), fill the
+ * window's change. `gone` lists the windows whose source is missing (their changes read n/a).
  */
-export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): HeatTile[] {
+export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea): HeatTile[] {
   const off = (w: SubnetWindow) => gone.includes(w);
   const cell = (it: SubnetHeatItem, w: SubnetWindow) => changeCell(off(w) ? null : it[windowKey(w)]);
-  return bySubnetCap(items).map((it) => {
+  return bySubnetCap(items, area).map((it) => {
     const raw = off(win) ? null : it[windowKey(win)];
     const c = cell(it, win);
     return {
       key: `sn${it.netuid}`,
       label: `SN${it.netuid}`,
       name: it.name,
-      size: typeof it.marketCapTao === "number" && Number.isFinite(it.marketCapTao) ? it.marketCapTao : 0,
+      size: Math.max(0, capOf(it, area)),
       change: numOrNull(raw),
       text: c.dir === "new" ? "new" : undefined,
       logo: it.logo,
@@ -652,9 +664,9 @@ export function subnetOtherWords(win: SubnetWindow): NonNullable<HeatOptions["ot
   return { many: "subnets", sizeLabel: "Market cap", size: (x) => `${compact(x)} τ`, changeLabel: `${label}, cap weighted` };
 }
 
-/** The table view: SN, name, market cap in TAO, the window's change; largest market cap first. */
-export function subnetTable(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): string[][] {
-  return bySubnetCap(items).map((it) => [
+/** The table view: SN, name, market cap in TAO, the window's change; largest market cap first (the tiles' order). */
+export function subnetTable(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea): string[][] {
+  return bySubnetCap(items, area).map((it) => [
     `SN${it.netuid}`,
     it.name,
     it.marketCapTao === null ? "n/a" : num(it.marketCapTao, 0),

@@ -1,10 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { OLD_COPY_MS, RETRY_AT_MS, UPDATING_FOR_MS } from "@/lib/hub/freshness";
+import { useEffect, useRef, useTransition } from "react";
+import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating, sameCopy } from "@/lib/hub/freshness";
 import { withCampaign } from "@/lib/hub/links";
-import { tickNow } from "./clock";
+import { clockSkew, setClockSkew } from "./clock";
+import { startLivePoll } from "./livePoll";
+
+/** A refresh not on screen after this long no longer holds the loop back (a request that never ends). */
+const BUSY_MS = 30_000;
 
 /**
  * The page's small behaviours, in one effect set; it renders nothing.
@@ -12,20 +16,121 @@ import { tickNow } from "./clock";
  *   Swarm then turns to the outline style), "out" otherwise.
  * - The CTA ring runs one lap (2.4 s) when its button comes into view, again on hover or focus; nothing loops.
  * - Scrollspy: aria-current on the section link for the section being read.
- * - Data never changes in front of the reader by itself. The page asks the server again (router.refresh(), the same
- *   cached page, no new endpoint) when the reader comes back after a minute away, and, when the CDN served an old copy
- *   (rendered more than 2 minutes ago), at 4, 10, 20, 35 and 60 s while the CDN regenerates it; meanwhile too-old panels
- *   read "Updating", and after 70 s (one clock tick) the usual "Unavailable" if no newer copy came.
+ * - The page keeps itself current (Jesus, Dec 7, 2026: "it can update live as it updates in the market"; this replaces
+ *   the old rule that data never changes in front of the reader). It asks the server for a newer copy of the page
+ *   (router.refresh(): the same cached ISR page's RSC payload, about 100 KB brotli; no source is called from the
+ *   browser) once a minute while the tab is visible, at once when the reader comes back after the next ask was due,
+ *   and, when the CDN handed out an old copy (rendered more than a minute ago), 1.5 s after load and then a few seconds
+ *   apart until a copy rendered under 2 minutes ago arrives (lib/hub/freshness.ts nextAskIn). Nothing is asked while
+ *   the tab is hidden or the browser is offline, and each ask first checks the page answers (a HEAD request to our own
+ *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
+ *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
+ *   toggles, open tables and How to read this, tooltips, the phone menu, the scroll position).
+ * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
+ *   endpoint every 5 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
+ *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the
+ *   next refresh, so nothing moves in front of the reader.
  * - Tapping a section link in the phone menu closes the menu.
  * - Campaign and affiliate links: the Join Swarm links to the pitch (/join, a[data-join]) carry the page's own utm_*
  *   and ?a= parameters (withCampaign), which the pitch's checkout passes to Whop as attribution and affiliate code.
  */
 export default function HubClient({ renderedAt }: { renderedAt: number }) {
   const router = useRouter();
+  // isPending stays true until the refreshed copy is on screen
+  const [pending, startRefresh] = useTransition();
   const rendered = useRef(renderedAt);
+  // the refresh loop's state, kept across renders (each refresh renders this component again with the new renderedAt)
+  const loop = useRef({ loadedAt: 0, lastAskAt: null as number | null, retries: 0, asking: false, busySince: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined });
+  const plan = useRef<() => void>(() => {});
+
+  // a refreshed copy arrived: a recent one ends the catch-up retries; then the next ask is planned from it
   useEffect(() => {
     rendered.current = renderedAt;
+    if (Date.now() + clockSkew() - renderedAt <= RECENT_COPY_MS) loop.current.retries = 0;
+    plan.current();
   }, [renderedAt]);
+  // a refresh ended (with or without a newer copy): plan the next ask
+  useEffect(() => {
+    if (pending) return;
+    loop.current.busySince = 0;
+    plan.current();
+  }, [pending]);
+
+  // The refresh loop (lib/hub/freshness.ts nextAskIn): one timer, planned again after every ask, every refresh, every
+  // new copy and every return to the tab.
+  useEffect(() => {
+    const st = loop.current;
+    st.loadedAt = Date.now();
+    let alive = true;
+    // the copy's render time on the browser's clock
+    const renderedLocal = () => rendered.current - clockSkew();
+    const ask = async () => {
+      if (st.asking) return;
+      st.asking = true;
+      const now = Date.now();
+      const urgent = catchingUp({ now, loadedAt: st.loadedAt, renderedAt: renderedLocal(), lastAskAt: st.lastAskAt });
+      if (now - renderedLocal() > RECENT_COPY_MS) st.retries++;
+      st.lastAskAt = now;
+      try {
+        // Does the page answer (a refresh whose request fails makes Next load the whole page again: offline, the
+        // browser's error page), and is the CDN regenerating it? reload: the CDN's own answer, never a copy in the
+        // browser's cache (the CDN ignores the request's no-cache; it never bypasses the cached page).
+        const res = await fetch(location.pathname + location.search, { method: "HEAD", cache: "reload", signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return;
+        const skew = clockSkewOf(res.headers.get("date"), res.headers.get("age"), Date.now());
+        if (skew !== null) setClockSkew(skew);
+        const stale = regenerating(res.headers.get("x-vercel-cache"), res.headers.get("x-nextjs-cache"));
+        if (!urgent && stale) {
+          // the CDN has just started a new copy: fetch that one rather than the old one it still serves
+          await new Promise((r) => setTimeout(r, REGEN_WAIT_MS));
+        } else if (sameCopy(res.headers.get("age"), Date.now(), renderedLocal())) {
+          // the CDN still holds the copy on screen (its Age says so): nothing to download; asked again later
+          return;
+        }
+        if (alive && document.visibilityState === "visible") {
+          st.busySince = Date.now();
+          startRefresh(() => router.refresh());
+        }
+      } catch {
+        // offline or no answer in 10 s: asked again at the next planned time
+      } finally {
+        st.asking = false;
+        if (alive) plan.current();
+      }
+    };
+    plan.current = () => {
+      clearTimeout(st.timer);
+      st.timer = undefined;
+      if (!alive || st.asking || document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      // a refresh still on its way: wait for it (the pending effect plans again), but never more than BUSY_MS
+      if (st.busySince && now - st.busySince < BUSY_MS) {
+        st.timer = setTimeout(() => plan.current(), st.busySince + BUSY_MS - now);
+        return;
+      }
+      st.timer = setTimeout(ask, nextAskIn({ now, loadedAt: st.loadedAt, renderedAt: renderedLocal(), lastAskAt: st.lastAskAt, retries: st.retries }));
+    };
+    // the tab hidden: nothing is asked (no timer); back, or back online: at once when the next ask was due meanwhile
+    const replan = () => plan.current();
+    // back from the browser's back-forward cache: the same
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) plan.current();
+    };
+    document.addEventListener("visibilitychange", replan);
+    addEventListener("online", replan);
+    addEventListener("pageshow", onPageShow);
+    plan.current();
+    return () => {
+      alive = false;
+      clearTimeout(st.timer);
+      document.removeEventListener("visibilitychange", replan);
+      removeEventListener("online", replan);
+      removeEventListener("pageshow", onPageShow);
+    };
+  }, [router]);
+
+  // the live numbers between refreshes (once: the store and the poller outlive every refresh)
+  useEffect(() => startLivePoll(), []);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -115,39 +220,8 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     menu?.addEventListener("click", onMenuClick);
     cleanups.push(() => menu?.removeEventListener("click", onMenuClick));
 
-    // Refresh on return after a minute away.
-    let hiddenAt = 0;
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt >= 60_000 && Date.now() - rendered.current > 60_000) router.refresh();
-    };
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted && Date.now() - rendered.current > 60_000) router.refresh();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    addEventListener("pageshow", onPageShow);
-    cleanups.push(() => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      removeEventListener("pageshow", onPageShow);
-    });
-
-    // One-time self-correction after an old cached copy.
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    if (Date.now() - rendered.current > OLD_COPY_MS) {
-      for (const at of RETRY_AT_MS) {
-        timers.push(
-          setTimeout(() => {
-            if (document.visibilityState === "visible" && Date.now() - rendered.current > OLD_COPY_MS) router.refresh();
-          }, at),
-        );
-      }
-      // End of the "Updating" window: panels still too old switch to "Unavailable" now, not at the next 30 s tick.
-      timers.push(setTimeout(tickNow, UPDATING_FOR_MS + 50));
-    }
-    cleanups.push(() => timers.forEach(clearTimeout));
-
     return () => cleanups.forEach((f) => f());
-  }, [router]);
+  }, []);
 
   return null;
 }

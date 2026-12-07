@@ -8,11 +8,13 @@ export type ChartPanelProps = {
   id: string;
   /** The header title, sentence case, e.g. "Bitcoin sentiment". */
   title: string;
-  /** The PRIMARY source: the panel's freshness state, stale dimming and Unavailable cover follow it. */
+  /** The PRIMARY source: the panel's age note and Unavailable cover (no data at all) follow it. */
   source: SourceId;
   asOf: number | null;
   renderedAt: number;
   unavailableText: string;
+  /** false: the live numbers do not keep this panel current (PanelShell's age note follows the server's read). */
+  liveAge?: boolean;
   /** Full width, or half (two side by side when the content column is 1,000 px or wider). */
   width: "full" | "half";
   className?: string;
@@ -31,7 +33,7 @@ export type ChartPanelProps = {
 };
 
 /**
- * A chart panel (BUILD-SPEC section 5): PanelShell (header, freshness state, Unavailable cover) around a <figure>
+ * A chart panel (BUILD-SPEC section 5): PanelShell (header, age note, Unavailable cover) around a <figure>
  * labelled by the panel's title. Top to bottom: the header (title, the info and table icons), the stat tiles with the
  * controls on their row (.c-top), the unit or key the chart needs (.c-bar), the chart. Nothing under the chart but its
  * own axis labels; the info or table disclosure opens there when its icon is pressed (the table takes the chart's
@@ -48,6 +50,7 @@ export default function ChartPanel(props: ChartPanelProps) {
       asOf={props.asOf}
       renderedAt={props.renderedAt}
       unavailableText={props.unavailableText}
+      liveAge={props.liveAge}
       className={`c-chart ${props.width}${props.className ? ` ${props.className}` : ""}`}
     >
       <figure className="c-body" aria-labelledby={`${props.id}-t`}>

@@ -76,6 +76,15 @@ export function decodePrices(raw: unknown): PriceList | null {
   return out.sort((a, b) => a[0] - b[0]);
 }
 
+/**
+ * A price change, a fraction: the price now against the price at an anchor. The one formula for every alpha price
+ * change on the hub (the screener's 1H to 1M, the small multiples' 7D and 30D) on the server and for the browser's
+ * live prices (lib/hub/live.ts), so a live cell and a server-rendered cell can never disagree.
+ */
+export function priceChange(now: number, then: number): number {
+  return now / then - 1;
+}
+
 /** The price of one netuid in a list (netuid ascending: binary search), or null. */
 export function priceOf(list: PriceList | null, netuid: number): number | null {
   if (!list) return null;
@@ -163,22 +172,49 @@ export function buildRecent(raw: RawRecent): { data: SubnetRecent; asOf: number 
 export type RecentChanges = Record<RecentKey, HistoryChange>;
 
 /**
- * One subnet's short changes: price at the archive head over its price at each anchor, minus 1. "new" when the subnet
- * registered after the anchor block (the netuid then belonged to an earlier subnet), null when either price is
- * missing or the anchor's is zero. Never a guess.
+ * Whether a change measured from an anchor read at `anchorTs` to a price read at `nowTs` still answers its label (1H,
+ * 4H, 1D): between half and one and a half spans, the same window buildRecent allows between the archive head and an
+ * anchor. A price newer than the anchors by more than that (the archive read has failed for a while, so the page and the
+ * live prices measure from old anchors) gives n/a, never a 3 hour move under "1H". An unknown time is not checked.
  */
-export function recentChanges(recent: SubnetRecent, netuid: number, registeredAt: number): RecentChanges {
-  const now = recent.head >= registeredAt ? priceOf(recent.prices, netuid) : null;
+export function spanFits(spanMs: number, anchorTs: number | null | undefined, nowTs: number | null | undefined): boolean {
+  if (!okTs(anchorTs) || !okTs(nowTs)) return true;
+  const age = nowTs - anchorTs;
+  return age > spanMs * 0.5 && age < spanMs * 1.5;
+}
+
+/**
+ * One subnet's short changes: its price over its price at each anchor, minus 1. The price is the archive head's, or,
+ * with `at`, the row's own (the screener shows the 5-minute snapshot's price and measures its changes from that same
+ * price, as the browser does with the live price: one basis for the whole table, lib/hub/live.ts), checked against the
+ * anchor's time when `at.ts` is known (spanFits). "new" when the subnet registered after the anchor block (the netuid
+ * then belonged to an earlier subnet), null when either price is missing or the anchor's is zero. Never a guess.
+ */
+export function recentChanges(
+  recent: SubnetRecent,
+  netuid: number,
+  registeredAt: number,
+  at?: { price: number | null; ts: number | null },
+): RecentChanges {
+  const now = at ? at.price : recent.head >= registeredAt ? priceOf(recent.prices, netuid) : null;
   const out = {} as RecentChanges;
   for (const span of RECENT_SPANS) {
     const a = recent.anchors.find((x) => x.key === span.key);
     if (!a || !a.prices) out[span.key] = null;
     else if (a.block < registeredAt) out[span.key] = "new";
+    else if (at && !spanFits(span.ms, a.ts, at.ts)) out[span.key] = null;
     else {
       const then = priceOf(a.prices, netuid);
-      out[span.key] = now !== null && then !== null && then > 0 ? now / then - 1 : null;
+      out[span.key] = now !== null && then !== null && then > 0 ? priceChange(now, then) : null;
     }
   }
+  return out;
+}
+
+/** Each anchor's time, by key (the browser checks its live prices against them with spanFits); absent without one. */
+export function anchorTimes(recent: Pick<SubnetRecent, "anchors"> | null): Partial<Record<RecentKey, number>> {
+  const out: Partial<Record<RecentKey, number>> = {};
+  if (recent) for (const a of recent.anchors) if (a.prices && okTs(a.ts)) out[a.key] = a.ts;
   return out;
 }
 

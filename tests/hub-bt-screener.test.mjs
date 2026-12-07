@@ -181,7 +181,10 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.deepEqual(r51.m, [110_000_000, null, 109_400_000], "rao per alpha, whole numbers");
   assert.deepEqual(monthPrices(r51.m), [0.11, null, 0.1094]);
   assert.equal(monthPrices([Math.round(0.058396169 * 1e9)])[0], 0.058396169, "exact round trip");
-  assert.equal(pct(r51.d1), pct(fx.verified.head.prices[51] / fx.verified.d1.prices[51] - 1));
+  // a change measures the row's own price (the snapshot's, the price the row shows) against the anchor's: the price
+  // column and its changes never come from two different blocks
+  assert.equal(pct(r51.d1), pct(0.109367616 / fx.verified.d1.prices[51] - 1));
+  assert.notEqual(pct(r51.d1), pct(fx.verified.head.prices[51] / fx.verified.d1.prices[51] - 1), "not the archive head's price");
   assert.equal(r51.w1, 0.01);
   assert.equal(r51.m1, -0.2);
   assert.equal(by.get(4).logo, false);
@@ -222,9 +225,9 @@ test("screener sort: market cap high to low first; every column both ways; n/a a
   assert.equal(sortItems(items, "m1", "desc").at(-1).netuid, 132);
   // a column whose source is too old sorts as all missing: netuid order
   assert.deepEqual(sortItems(items, "h1", "desc", ["h1", "h4", "d1"]).map((r) => r.netuid), [4, 8, 51, 53, 64, 120, 132]);
-  // 1D high to low on Dec 3: SN132 (+8.72%), SN4 (+1.22%) ... SN53 (-8.32%) last
+  // 1D high to low on Dec 3, each from its row's own (snapshot) price: SN132 first ... SN53 last
   const d1 = sortItems(items, "d1", "desc").map((r) => r.netuid);
-  assert.deepEqual(d1, [132, 4, 120, 8, 64, 51, 53]);
+  assert.deepEqual(d1, [132, 4, 120, 8, 51, 64, 53]);
 });
 
 test("screener controls: a header press flips its own column, another column starts in its first direction", () => {

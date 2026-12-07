@@ -2,19 +2,37 @@
 
 import { useSyncExternalStore } from "react";
 
-// One shared clock for every freshness label on the page: it ticks every 30 s and when the reader comes back to the
-// tab. The server snapshot is null, so the server HTML and the first client render both use the page's render time
-// (absolute "Updated Dec 2, 15:02 UTC" text) and hydrate without a mismatch; after that, ages are relative.
+// One shared clock for every age note on the page: it ticks every 30 s and when the reader comes back to the tab. The
+// server snapshot is null, so the server HTML and the first client render both use the page's render time (absolute
+// "updated 15:02 UTC" text) and hydrate without a mismatch; after that, ages are relative. It reads the server's time:
+// the browser's clock corrected by the skew HubClient measures on its HEAD requests (setClockSkew), since every asOf
+// and renderedAt is a server time.
 
 let now = 0;
 /** When this page first read the clock in the browser (its load, in practice); 0 before that. */
 let loadedAt = 0;
+/** The server's clock minus the browser's (ms), when it is off by 10 s or more; else 0. */
+let skew = 0;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function tick() {
-  now = Date.now();
+  now = Date.now() + skew;
   for (const listener of listeners) listener();
+}
+
+/** The server's clock minus the browser's, as measured (lib/hub/freshness.ts clockSkew); under 10 s counts as none. */
+export function setClockSkew(ms: number): void {
+  const next = Number.isFinite(ms) && Math.abs(ms) >= 10_000 ? Math.round(ms) : 0;
+  if (next === skew) return;
+  if (loadedAt) loadedAt += next - skew;
+  skew = next;
+  if (now) tick();
+}
+
+/** The skew in use (ms): server time = browser time + clockSkew(). */
+export function clockSkew(): number {
+  return skew;
 }
 
 function onVisible() {
@@ -37,25 +55,20 @@ function subscribe(listener: () => void) {
 }
 
 function getSnapshot() {
-  if (!now) now = loadedAt = Date.now();
+  if (!now) now = loadedAt = Date.now() + skew;
   return now;
 }
 
-/** When the page first read the clock in the browser (ms), or the current time if it has not yet. */
+/** When the page first read the clock in the browser (ms, server time), or the current time if it has not yet. */
 export function pageLoadedAt(): number {
-  return loadedAt || Date.now();
-}
-
-/** Re-read the clock now (every label updates), e.g. when the "Updating" window of an old copy ends. */
-export function tickNow(): void {
-  tick();
+  return loadedAt || Date.now() + skew;
 }
 
 function getServerSnapshot() {
   return null;
 }
 
-/** The visitor's time (ms), updated every 30 s; null during server rendering and hydration. */
+/** The time (ms, on the server's clock), updated every 30 s; null during server rendering and hydration. */
 export function useNow(): number | null {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -316,7 +316,8 @@ test("page and sections: the h1 only, index and title only, every definition in 
   const section = read(`${HUB}_components/Section.tsx`);
   assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
   assert.match(section, /<h2 className="sec-t" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
-  assert.match(section, /<p className="sec-upd">Updated \{utcClock\(props\.updated\)\}<\/p>/);
+  // the stamp is absolute; with `live` it moves to the live numbers' read time once they are newer (LiveClock.tsx)
+  assert.match(section, /<p className="sec-upd">Updated \{props\.live \? <LiveClock source=\{props\.live\} at=\{props\.updated\} \/> : utcClock\(props\.updated\)\}<\/p>/);
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details

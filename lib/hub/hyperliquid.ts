@@ -28,7 +28,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 
 /**
- * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark, 24 hour volume and open interest:
+ * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark (and mid, when its book has one),
+ * 24 hour volume and open interest:
  * the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap read this one answer (hub-marks-v3).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
@@ -59,11 +60,40 @@ export function parseMarks(raw: unknown): MarksData {
       return Number.isFinite(x) && x >= 0 ? x : null;
     };
     seen.add(u.name);
-    out.push({ coin: u.name, markPx, prevDayPx, dayNtlVlm: amount(c.dayNtlVlm), openInterest: amount(c.openInterest) });
+    const midPx = n(c.midPx);
+    const row: CoinMark = { coin: u.name, markPx, prevDayPx, dayNtlVlm: amount(c.dayNtlVlm), openInterest: amount(c.openInterest) };
+    if (Number.isFinite(midPx) && midPx > 0) row.midPx = midPx;
+    out.push(row);
   });
   if (!out.length || out.length < listed / 2) throw new BadData(`only ${out.length} of ${listed} listed perps have a usable mark`);
   return { coins: out, listed };
 }
+
+/**
+ * `POST /info {type:"allMids"}` (weight 2; about 25 KB and 1,436 entries on Dec 7, 2026, spot pairs included) -> the mid
+ * price of every perp on the main dex, by its own name: the live endpoint (app/(swarm)/swarm/api/hub/live) sends these
+ * to the browser every few seconds, so the heatmap and the TAO and BTC prices follow the market between the page's
+ * minute refreshes. Spot pairs ("@107", "PURR/USDC") and builder-deployed markets ("xyz:SP500") are left out by their
+ * names; a value that is not a finite positive number is left out (never guessed). Throws BadData when the answer is
+ * not an object or holds no perp at all (a changed format then keeps the browser's last numbers).
+ */
+export function parseAllMids(raw: unknown): Record<string, number> {
+  if (!isObj(raw)) throw new BadData("allMids is not an object");
+  const out: Record<string, number> = {};
+  let n = 0;
+  for (const [name, v] of Object.entries(raw)) {
+    if (!PERP_NAME.test(name)) continue;
+    const px = n2(v);
+    if (!(Number.isFinite(px) && px > 0)) continue;
+    out[name] = px;
+    n++;
+  }
+  if (!n) throw new BadData("allMids has no perp mid");
+  return out;
+}
+
+/** A mid as Hyperliquid writes it: a decimal string ("47901.5"); a number is taken as it is. */
+const n2 = (v: unknown): number => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
 
 /** `vaultDetails` of HLP -> the addresses to leave out of the whale list (HLP and its child vaults), lowercase. */
 export function hlpExclusions(raw: unknown): Set<string> {

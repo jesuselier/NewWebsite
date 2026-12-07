@@ -23,8 +23,9 @@ import {
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { compact, compactAmount, num, sharePct, utcTime } from "@/lib/hub/format";
+import { inServerOrder, liveScreenerItems } from "@/lib/hub/live";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
-import { isGone, useSourceState } from "./charts/useSourceState";
+import { useLiveChain } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily } from "./SubnetDetail";
@@ -46,21 +47,26 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
  * always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in the default order.
- * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a once their archive read is missing or more than an hour old, 1W,
- * 1M and Last 7 days once the 30-day history is (the same bands as the panels'). The change headers' hover titles name
- * their comparison block and its time.
+ * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
+ * and Last 7 days only without the 30-day history: an old read still shows its numbers (the age of data never hides a
+ * column). The change headers' hover titles name their comparison block and its time.
+ * Live (lib/hub/live.ts): once the chain's live prices are from a newer block than the snapshot (`block`), each row's
+ * Price, 1H to 1M, MCap and Vol/Cap follow them, measured from the server's own anchor prices; the rows keep the order
+ * and Cap # of the page's last refresh (sorting the server's numbers), so no row moves under the reader's eyes.
  */
 export default function ScreenerTable({
-  items,
+  items: served,
+  block,
   monthT,
   weekFrom,
   recent,
   monthAnchors,
   histAsOf,
   daily,
-  renderedAt,
 }: {
   items: ScreenerItem[];
+  /** The snapshot's block (live prices from a newer one move the numbers). */
+  block: number;
   monthT: number[] | null;
   /** The 1W anchor block's index on monthT, where Last 7 days starts (null: that block has no sample). */
   weekFrom: number | null;
@@ -70,10 +76,18 @@ export default function ScreenerTable({
   histAsOf: number | null;
   /** The detail's TAO a day (null: the chain's snapshot is missing). */
   daily: Daily | null;
-  renderedAt: number;
 }) {
-  const recentGone = isGone(useSourceState("bittensor", recent ? recent.asOf : null, renderedAt));
-  const monthGone = isGone(useSourceState("bthist", histAsOf, renderedAt));
+  const bt = useLiveChain();
+  // the 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts)
+  const anchorTs = useMemo(() => {
+    const out: Partial<Record<RecentKey, number>> = {};
+    if (recent) for (const a of recent.anchors) if (a.ts !== null) out[a.key] = a.ts;
+    return out;
+  }, [recent]);
+  const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
+  // a column reads n/a only when its read is missing altogether
+  const recentGone = recent === null;
+  const monthGone = histAsOf === null;
   const gone = useMemo<ColKey[]>(() => [...(recentGone ? RECENT_COLS : []), ...(monthGone ? MONTH_COLS : [])], [recentGone, monthGone]);
   const [sort, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
   const [all, setAll] = useState(false);
@@ -102,7 +116,10 @@ export default function ScreenerTable({
     ro.observe(table.parentElement ?? table);
     return () => ro.disconnect();
   }, [openId, sort]);
-  const sorted = useMemo(() => sortItems(items, sort.key, sort.dir, gone), [items, sort, gone]);
+  // the order is the server's numbers' (the last refresh), the values the live ones
+  const order = useMemo(() => sortItems(served, sort.key, sort.dir, gone), [served, sort, gone]);
+  const sorted = useMemo(() => inServerOrder(order, items), [order, items]);
+  // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {

@@ -6,8 +6,8 @@
    Colour: a value may take a side's or a direction's colour (`tone-*`: long and up teal --viz-long, short and down the
    palette's strong-down coral --viz-div-neg-3, 5.3:1); a side's dot before a label is that chart's key. The chip is
    teal or coral text on its side's 10% wash (coral text is --viz-div-neg-3, 4.6:1 on its wash where --viz-short is
-   3.9:1). Gold never appears here: no gold token, no gold hex. In a stale panel the values and chips turn muted, as
-   the marks do. */
+   3.9:1). Gold never appears here: no gold token, no gold hex. The age of the data never mutes a value or a chip
+   (Jesus, Dec 7, 2026): an old panel only adds an age note in its header. */
 
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .tile {
@@ -35,11 +35,21 @@
   font: 600 12px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap;
   color: var(--swarm-text-muted); background: var(--swarm-ground);
 }
+/* the chip's window ("24H", a flex item after the number, column-gap the space between them): on the narrowest phones
+   always its own line inside the chip, so a live chip that turns from "-0.50%" to "+0.50%" (a wider sign) never
+   changes the tile's height (Dec 7, 2026: it did at 320 px, moving every panel below by 9 px) */
+.tile-d { column-gap: .3em; }
+.tile-du { white-space: nowrap; }
+/* a live chip's number keeps the width of its widest normal text ("+00.00%", StatDelta.room): the text and an
+   invisible copy of that share one grid cell, the text at its end (next to "24H"). So a change from -1.69% to +22.95%
+   never widens the chip, wraps it, or moves it from beside the value to under it (Dec 7, 2026: each of those changed
+   the TAO tile's height at some width between 340 and 1280 px, moving every panel below) */
+.tile-dn { display: inline-grid; justify-items: end; }
+.tile-dn > * { grid-area: 1 / 1; }
+.tile-dg { visibility: hidden; user-select: none; }
 .tile-d.up, .tile-d.long { color: var(--viz-long); background: var(--viz-long-wash); }
 .tile-d.down, .tile-d.short { color: var(--viz-div-neg-3); background: var(--viz-short-wash); }
 
-.panel[data-state="stale"] .tile-v, .panel[data-state="stale"] .tile-v .tile-n { color: var(--swarm-text-muted); }
-.panel[data-state="stale"] .tile-d { opacity: var(--viz-stale); }
 
 /* the tiles' row: the tiles, and the panel's control (coin switch, range) at its right end when it fits */
 .c-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
@@ -59,7 +69,7 @@
   .tile-dot { margin-top: 3px; }
   .tile-v { font-size: 20px; gap: 3px 6px; }
   .tile-n { white-space: normal; }
-  .tile-d { height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
+  .tile-d { flex-wrap: wrap; height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
   .tile-s { font-size: 11px; line-height: 1.3; }
   .c-top > .tiles { flex-basis: 100%; }
   .c-top > .ctrls { margin-left: 0; }
@@ -71,6 +81,8 @@
   .tile { padding: 8px 8px 9px; }
   .tile-v { font-size: 18px; }
   .tile-d { height: auto; min-height: 20px; padding: 2px 4px; white-space: normal; line-height: 1.15; }
+  .tile-d:has(.tile-du) { flex-direction: column; align-items: flex-start; }
+  .tile-du { display: block; }
 }
 @media (forced-colors: active) {
   .tile { border: 1px solid CanvasText; }

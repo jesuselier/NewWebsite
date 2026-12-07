@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
-import { freshnessState } from "@/lib/hub/freshness";
+import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
+import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getMarks, getTaoCandles, getWhales } from "@/lib/hub/sources";
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
@@ -107,13 +108,14 @@ export default async function HubPage() {
     getFearGreed(),
     getBtcDaily(),
   ]);
-  // One TAO price for the whole page: Hyperliquid's TAO mark (hub-marks-v3), the TAO chart's "Now" and every USD
-  // figure in the Bittensor section, but only while it is fresh (under 3 minutes old) at render. When Hyperliquid has
-  // not answered for longer, the cached mark is still served to the TAO chart (stale, then n/a) and the Bittensor USD
-  // figures fall back to the chain's own oracle (labelled) or n/a, so an old Hyperliquid price never sits inside a
-  // fresh Bittensor panel.
-  const taoCoin = marks.ok && freshnessState("marks", marks.asOf, renderedAt) === "fresh" ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
-  const taoMark = taoCoin ? taoCoin.markPx : null;
+  // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v3: its mid, as the live mids, else its mark;
+  // lib/hub/market.ts shownPx), the TAO chart's "Now" (the last one, at any age) and every USD figure in the Bittensor
+  // section. The USD figures take the mark while it is under 3 minutes
+  // old at render; older, the chain's own oracle when it has a price (labelled), else Hyperliquid's last mark, so a USD
+  // figure never reads n/a while a price is known (Jesus, Dec 7, 2026: "they should always have data").
+  const taoCoin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
+  const oracle = bittensor.ok ? bittensor.data.network.oracleTaoUsd : null;
+  const taoMark = pageTaoMark(taoCoin && marks.ok ? { px: shownPx(taoCoin), asOf: marks.asOf } : null, oracle ? oracle.usd : null, renderedAt);
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...MARKET_DEFINITIONS] },

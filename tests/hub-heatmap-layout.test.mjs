@@ -116,12 +116,12 @@ test("the scale: direction first, grey only for a change that reads 0.0%, then a
     }
   }
   for (const x of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(heatStep(x, MARKET_STEPS), null);
-  // BTC's -10.12% on Dec 4 takes the largest fall's colour (8% or more), ETH's -2.53% the smallest, ZEC's +20.70% the
-  // largest rise's
+  // BTC's -10.12% on Dec 4 takes the largest fall's colour (8% or more), ETH's -2.54% the smallest, ZEC's +20.68% the
+  // largest rise's (each from its mid, the price the live poll carries on)
   assert.deepEqual(COINS.slice(0, 3).map((c) => [c.coin, signedPct(c.ch24h, 2), heatStep(c.ch24h, MARKET_STEPS)]), [
     ["BTC", "-10.12%", 0],
-    ["ETH", "-2.53%", 2],
-    ["ZEC", "+20.70%", 6],
+    ["ETH", "-2.54%", 2],
+    ["ZEC", "+20.68%", 6],
   ]);
 });
 
@@ -436,12 +436,13 @@ test("phones: tiles too small to see merge into Other N, laid out last in the bo
 
 test("crypto heatmap: tooltips, table rows and tiles from the same numbers", () => {
   const tiles = marketTiles(COINS, "vol");
-  // Hyperliquid's own name, the mark, then 24H, volume and open interest (USD); no logo
+  // Hyperliquid's own name, the mid (the live poll's price: no jump at its first answer), then 24H, volume and open
+  // interest (USD, from the mark); no logo
   assert.deepEqual(tiles[0], {
     key: "BTC",
     label: "BTC",
     size: 17263466830.33125,
-    change: 51667 / 57482 - 1,
+    change: 51666.5 / 57482 - 1,
     logo: false,
     tip: {
       value: "BTC $51,667",
@@ -469,25 +470,25 @@ test("crypto heatmap: tooltips, table rows and tiles from the same numbers", () 
   assert.equal(rows.length, 179);
   assert.deepEqual(rows.slice(0, 3), [
     ["BTC", "-10.12%", "17.3B", "2.26B", "51,667"],
-    ["ETH", "-2.53%", "2.96B", "1.19B", "1,574"],
-    ["ZEC", "+20.70%", "1.42B", "318M", "899.03"],
+    ["ETH", "-2.54%", "2.96B", "1.19B", "1,574"],
+    ["ZEC", "+20.68%", "1.42B", "318M", "898.93"],
   ]);
   assert.deepEqual(rows.find((r) => r[0] === "kPEPE"), ["kPEPE", "-1.27%", "23.6M", "12.9M", "0.003264"]);
   // the stat tiles: up of all shown, weighted by the size the map shows, the largest move
   const st = marketStats(COINS);
   assert.equal(st.up, 31);
   assert.equal(st.known, 179);
-  assert.ok(Math.abs(st.weighted - -0.0607547) < 1e-6);
-  assert.deepEqual(st.top, { coin: "STABLE", change: 0.33240749036824657 });
-  assert.ok(Math.abs(marketStats(COINS, "oi").weighted - -0.0333413) < 1e-6);
+  assert.ok(Math.abs(st.weighted - -0.0607663) < 1e-6);
+  assert.deepEqual(st.top, { coin: "STABLE", change: 0.329226771794642 });
+  assert.ok(Math.abs(marketStats(COINS, "oi").weighted - -0.0333366) < 1e-6);
   assert.deepEqual([weightedLabel("vol"), weightedLabel("oi")], ["Vol weighted", "OI weighted"]);
   assert.equal(
     marketAnswer(COINS, "vol"),
-    "179 Hyperliquid perps with 24 hour volume, sized by 24 hour volume and coloured by 24 hour change: 31 of 179 rose, 24 hour volume weighted change -6.08%, largest move STABLE +33.24%.",
+    "179 Hyperliquid perps with 24 hour volume, sized by 24 hour volume and coloured by 24 hour change: 31 of 179 rose, 24 hour volume weighted change -6.08%, largest move STABLE +32.92%.",
   );
   assert.equal(
     marketAnswer(COINS, "oi"),
-    "179 Hyperliquid perps with 24 hour volume, sized by open interest and coloured by 24 hour change: 31 of 179 rose, open interest weighted change -3.33%, largest move STABLE +33.24%.",
+    "179 Hyperliquid perps with 24 hour volume, sized by open interest and coloured by 24 hour change: 31 of 179 rose, open interest weighted change -3.33%, largest move STABLE +32.92%.",
   );
 });
 

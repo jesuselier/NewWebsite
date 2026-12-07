@@ -17,12 +17,15 @@ import type { Daily } from "./SubnetDetail";
  */
 export default async function Screener({
   rows,
+  block,
   hist,
   daily,
 }: {
   rows: ScreenerRow[];
-  /** When the archive history was read (null: none, or too old at render), and the page's render time. */
-  hist: { asOf: number | null; renderedAt: number };
+  /** The snapshot's block (the browser's live prices from a newer block move the numbers). */
+  block: number;
+  /** When the archive history was read (null: none). */
+  hist: { asOf: number | null };
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
 }) {
@@ -42,13 +45,13 @@ export default async function Screener({
   return (
     <ScreenerTable
       items={items}
+      block={block}
       monthT={monthT}
       weekFrom={weekFrom}
       recent={recentInfo}
       monthAnchors={histAsOf !== null ? monthAnchors : null}
       histAsOf={histAsOf}
       daily={daily}
-      renderedAt={hist.renderedAt}
     />
   );
 }
@@ -65,8 +68,11 @@ export async function ScreenerHow({ rows, histAsOf }: { rows: ScreenerRow[]; his
       items={[
         { term: "Subnets", text: num(rows.length) },
         { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
-        { term: "1H 4H 1D", text: "archive blocks, read every 5 min" },
-        { term: "1W 1M", text: "the daily archive history" },
+        { term: "Price", text: "every subnet's alpha price at the newest block, live" },
+        { term: "1H 4H 1D", text: "the price against archive blocks read every 5 min" },
+        { term: "1W 1M", text: "the price against the daily archive history" },
+        { term: "MCap", text: "the price times the alpha supply of the 5 min snapshot" },
+        { term: "Order", text: "rows and Cap # as of the page's last refresh, about a minute" },
         { term: "Vol 24h", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
         { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },
         { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },

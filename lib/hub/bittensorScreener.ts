@@ -4,15 +4,16 @@
 // imports only from the hub's pure modules, by .ts path.
 //
 // Columns, in the order of Jesus's reference screener: Cap # (rank by market cap), Subnet (logo, name, SN), Emission
-// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the archive head against the block closest
-// in time to 1 hour, 4 hours and 1 day before it, lib/hub/bittensorRecent.ts), 1W and 1M (the 30-day history's 7D and
+// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the row's own price, the 5-minute
+// snapshot's, against the block closest in time to 1 hour, 4 hours and 1 day before the archive head,
+// lib/hub/bittensorRecent.ts: one basis with the Price column and with the browser's live prices), 1W and 1M (the 30-day history's 7D and
 // 30D: the 5-minute snapshot against the blocks exactly 50,400 and 216,000 before the history's head,
 // lib/hub/btHistory.ts), MCap τ (market cap), Vol 24h τ and Vol/Cap (the TAO swapped through the subnet's pool in the
 // 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
 // tao_in), Root Prop (the chain's root proportion; Vol 24h, Vol/Cap and Root Prop come with the 1H to 1D read,
 // lib/hub/subnetFlows.ts flowCells), and Last 7 days (a line of the 30-day history's prices from the 1W block to now,
 // weekSpark; not a sort column).
-import { recentChanges, type SubnetRecent } from "./bittensorRecent.ts";
+import { RECENT_SPANS, priceOf, recentChanges, type SubnetRecent } from "./bittensorRecent.ts";
 import { direction, signedPct } from "./format.ts";
 import { flowCells } from "./subnetFlows.ts";
 import type { HistoryChange } from "./btHistory";
@@ -48,6 +49,13 @@ export type ScreenerItem = {
   /** Website and GitHub from the subnet's on-chain identity, https only (checked in lib/hub/bittensorIdentity.ts). */
   web?: string;
   gh?: string;
+  /**
+   * The prices the five changes are measured from, in rao per alpha (whole numbers: the chain's own unit, so a/1e9 is
+   * exactly the server's TAO price), in the order of LIVE_CHANGE_KEYS (h1, h4, d1, w1, m1); null where that change is
+   * not a number ("new", n/a). The browser measures its live price from them (lib/hub/live.ts liveScreenerItems), with
+   * the server's own formula. Absent when no change is a number.
+   */
+  a?: (number | null)[];
   /** Alpha price at each point of the 30-day frame (the screener's `monthT`) in rao per alpha (whole numbers: the
    * chain's own unit, exact and about a third shorter than TAO decimals; monthPrices() turns them back into TAO);
    * null before the subnet's registration or in a gap. Absent without the history. */
@@ -72,9 +80,9 @@ export type ColKey =
 export type SortDir = "asc" | "desc";
 export type ScreenerSort = { key: ColKey; dir: SortDir };
 /** The columns from the 5-minute archive read: the changes, the 24h volume and the root proportion (n/a together when
- * it is missing or too old). */
+ * it is missing). */
 export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"];
-/** The changes from the 30-day history (n/a together when it is missing or too old). */
+/** The changes from the 30-day history (n/a together when it is missing). */
 export const MONTH_COLS: ColKey[] = ["w1", "m1"];
 
 /** The sort columns in order (the reference screener's) and their short one-line headers (τ for TAO); `option` is the
@@ -98,6 +106,9 @@ export const SCR_COLUMNS: { key: ColKey; label: string; option: string; first: S
 
 export const SCR_DEFAULT_SORT: ScreenerSort = { key: "marketCapTao", dir: "desc" };
 
+/** The changes a live price moves, in the order of a ScreenerItem's anchor prices (`a`). */
+export const LIVE_CHANGE_KEYS = ["h1", "h4", "d1", "w1", "m1"] as const;
+
 /**
  * The one number column a phone shows next to Subnet and Price (the table is too wide for all of them): the sorted
  * column when it is a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D. The default market cap order is already the row
@@ -116,11 +127,17 @@ export type ScreenerInput = {
   rows: (Pick<SubnetRow, "netuid" | "name" | "priceTao" | "marketCapTao" | "poolTao" | "emissionShare" | "emissionOn" | "started"> & {
     ch7?: HistoryChange;
     ch30?: HistoryChange;
+    ref7?: number | null;
+    ref30?: number | null;
   })[];
   registeredAt: Map<number, number> | null;
   recent: SubnetRecent | null;
   ids: Identities | null;
   month: Map<number, (number | null)[]> | null;
+  /** When the rows' prices were read (the snapshot block's time): 1H, 4H and 1D read n/a when it is too far past their
+   * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
+   * absent. */
+  priceTs?: number | null;
 };
 
 /** Rank by market cap, high to low, ties by netuid; subnets without a market cap get none. */
@@ -134,14 +151,18 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 }
 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
- * when the subnet's registration block is unknown (it decides "new"). Vol 24h, Vol/Cap and Root Prop come from the
+ * when the subnet's registration block is unknown (it decides "new"), and are measured from the row's own price (the
+ * Price column), so a row's changes always match its price. Vol 24h, Vol/Cap and Root Prop come from the
  * archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after the 1D
  * block), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);
   return input.rows.map((r) => {
     const reg = input.registeredAt ? input.registeredAt.get(r.netuid) : undefined;
-    const short = input.recent && reg !== undefined ? recentChanges(input.recent, r.netuid, reg) : { h1: null, h4: null, d1: null };
+    const short =
+      input.recent && reg !== undefined
+        ? recentChanges(input.recent, r.netuid, reg, { price: r.priceTao, ts: input.priceTs ?? null })
+        : { h1: null, h4: null, d1: null };
     const id = input.ids && Object.hasOwn(input.ids, String(r.netuid)) ? input.ids[String(r.netuid)] : undefined;
     const m = input.month ? input.month.get(r.netuid) : undefined;
     const fl = flowCells(input.recent ? input.recent.flows : null, r.netuid, r.marketCapTao, reg ?? null);
@@ -165,6 +186,18 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       rootProp: sig6(fl.rootProp),
       logo: !!(id && id.logo),
     };
+    // the anchor prices of the changes that are numbers (the same readings the server measured them from)
+    const refs: (number | null)[] = [
+      ...RECENT_SPANS.map((span) => {
+        if (typeof short[span.key] !== "number" || !input.recent) return null;
+        const at = input.recent.anchors.find((x) => x.key === span.key);
+        return at ? priceOf(at.prices, r.netuid) : null;
+      }),
+      typeof item.w1 === "number" ? (r.ref7 ?? null) : null,
+      typeof item.m1 === "number" ? (r.ref30 ?? null) : null,
+    ];
+    const a = refs.map((p) => (p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null));
+    if (a.some((x) => x !== null)) item.a = a;
     if (id && id.web) item.web = id.web;
     if (id && id.gh) item.gh = id.gh;
     if (m) item.m = m.map((p) => (p === null || !Number.isFinite(p) ? null : Math.round(p * 1e9)));
@@ -185,7 +218,7 @@ function value(r: ScreenerItem, key: ColKey): number | null {
 }
 
 /** Sorted copy: missing values (n/a, "new") always last, ties by netuid (low first), the same on the server and in
- * every browser. `gone` columns (their source too old) sort as all missing. */
+ * every browser. `gone` columns (their source missing) sort as all missing. */
 export function sortItems(rows: ScreenerItem[], key: ColKey, dir: SortDir, gone: ColKey[] = []): ScreenerItem[] {
   const sign = dir === "asc" ? 1 : -1;
   const off = gone.includes(key);

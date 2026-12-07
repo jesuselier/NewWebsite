@@ -99,7 +99,6 @@
   --viz-dot-r: 4px;                /* end dots, with a 2px --viz-surface ring */
   --viz-wash: 0.10;                /* area fill opacity */
   --viz-dim: 0.35;                 /* opacity of the other marks while one is hovered or focused */
-  --viz-stale: 0.45;               /* opacity of every mark while the panel's data is stale */
 }
 
 /* Fixed entity order for the hub's coin charts (colour follows the coin, never its rank). Override per chart only

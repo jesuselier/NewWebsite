@@ -25,6 +25,7 @@
 // to 0.7 s. So the read's calls get what is left of the read's budget, and an anchor the hourly read missed
 // (missingAnchors) is read again at render time as a block of its own, like a day, and asked again a minute after a
 // failure: n/a for a render or two in such an hour, not for the hour.
+import { priceChange } from "./bittensorRecent.ts";
 import type { ScreenerRow } from "./screener";
 import type { AlphaSample, BittensorData, BtHistory, SubnetRow } from "./types";
 
@@ -258,6 +259,10 @@ export type SubnetSeries = {
   ch7: HistoryChange;
   /** Price now / price at H - 216,000 - 1. */
   ch30: HistoryChange;
+  /** The prices 7D and 30D are measured from (TAO per alpha, the anchor samples' own), null unless the change is a
+   * number: the browser measures its live price from the same ones (lib/hub/live.ts). */
+  ref7: number | null;
+  ref30: number | null;
   /** Price now: the snapshot's when it is at or after the archive head, else the head sample's. */
   priceTao: number | null;
 };
@@ -300,13 +305,14 @@ function priceIn(sample: AlphaSample, netuid: number): number | null {
   return null;
 }
 
-function change(now: number | null, history: BtHistory, anchorBlock: number, registeredAt: number, netuid: number): HistoryChange {
+/** A change against an anchor block, and the anchor's price when the change is a number (else null). */
+function change(now: number | null, history: BtHistory, anchorBlock: number, registeredAt: number, netuid: number): { ch: HistoryChange; ref: number | null } {
   const s = history.samples.find((x) => x.block === anchorBlock);
-  if (!s) return null;
-  if (anchorBlock < registeredAt) return "new";
+  if (!s) return { ch: null, ref: null };
+  if (anchorBlock < registeredAt) return { ch: "new", ref: null };
   const then = priceIn(s, netuid);
-  if (now === null || then === null || !(then > 0)) return null;
-  return now / then - 1;
+  if (now === null || then === null || !(then > 0)) return { ch: null, ref: null };
+  return { ch: priceChange(now, then), ref: then };
 }
 
 /**
@@ -322,14 +328,9 @@ function seriesOf(history: BtHistory, snapshot: SnapshotRef | null, live: boolea
   // else the newest archive reading: never an older price than the history itself.
   const atOrAfter = !!snapshot && snapshot.data.network.block >= history.head;
   const now = live || atOrAfter ? r.priceTao : headPrice;
-  return {
-    netuid: r.netuid,
-    name: r.name,
-    prices,
-    ch7: change(now, history, history.head - BLOCKS_7D, r.registeredAt, r.netuid),
-    ch30: change(now, history, history.head - BLOCKS_30D, r.registeredAt, r.netuid),
-    priceTao: now,
-  };
+  const c7 = change(now, history, history.head - BLOCKS_7D, r.registeredAt, r.netuid);
+  const c30 = change(now, history, history.head - BLOCKS_30D, r.registeredAt, r.netuid);
+  return { netuid: r.netuid, name: r.name, prices, ch7: c7.ch, ch30: c30.ch, ref7: c7.ref, ref30: c30.ref, priceTao: now };
 }
 
 /** The ten largest subnets by market cap in the 5-minute snapshot (ties by netuid), with their history (BUILD-SPEC 7.6). */
@@ -367,6 +368,6 @@ export function screenerRow(r: SubnetRow, h: SubnetSeries | undefined): Screener
     emissionOn: r.emissionOn,
     deregRank: r.deregRank,
     thinPool: r.thinPool,
-    ...(h ? { ch7: h.ch7, ch30: h.ch30 } : {}),
+    ...(h ? { ch7: h.ch7, ch30: h.ch30, ref7: h.ref7, ref30: h.ref30 } : {}),
   };
 }

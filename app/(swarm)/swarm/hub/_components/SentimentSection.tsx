@@ -12,7 +12,7 @@ const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are
  * Market sentiment, the hub's first section: two full-width panels, Fear & Greed (the Bitcoin sentiment tracker), then
  * the Crypto heatmap (MarketHeatmap.tsx, Hyperliquid's marks, its own state). Fear & Greed's primary source: alternative.me's
  * Fear & Greed readings (the tiles, the panel's state); the BTC daily closes are its plot. The panel's time is the
- * older of the two reads, so either one going stale marks the panel stale. Without the closes the tiles still show
+ * older of the two reads, so either one falling behind gives the panel its age note. Without the closes the tiles still show
  * and the plot is an empty frame. The source names sit in the header (alternative.me's terms ask for attribution next
  * to the data); every definition is in the info disclosure and the footer's Sources and method.
  */
@@ -50,7 +50,14 @@ export default function SentimentSection({
         {f && tiles ? (
           <>
             <p className="p-meta snt-src">{b ? "alternative.me · BTC price Hyperliquid" : "alternative.me"}</p>
-            <SentimentChart pack={packDays(joined)} partial={partial} btc={joined.length > 0} tiles={tiles} title="Fear & Greed and the BTC price" />
+            <SentimentChart
+              pack={packDays(joined)}
+              partial={partial}
+              btcAsOf={btc.ok ? btc.asOf : 0}
+              btc={joined.length > 0}
+              tiles={tiles}
+              title="Fear & Greed and the BTC price"
+            />
           </>
         ) : (
           <div className="snt-empty" aria-hidden="true" />

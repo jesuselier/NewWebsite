@@ -67,14 +67,18 @@ export function emissionInput(data: BittensorData, taoUsd: number | null): Emiss
   };
 }
 
-/** Props travel twice (HTML and RSC): shares and the TAO price to 6 significant digits, TAO to 0.1, names as they are. */
+/**
+ * Props travel twice (HTML and RSC): shares, the TAO price and each bar's TAO a day to 6 significant digits (the bars'
+ * TAO a day are then exactly the table's, emissionTableParts, so a bar's USD and its table row's USD agree at any TAO
+ * price, the live one too), the day's total TAO to 0.1, names as they are.
+ */
 export function compactEmission(input: EmissionInput): EmissionInput {
   const s6 = (x: number) => Number(x.toPrecision(6));
   const t1 = (x: number) => Math.round(x * 10) / 10;
   return {
     ...input,
-    rows: input.rows.map((r) => ({ ...r, share: s6(r.share), taoPerDay: t1(r.taoPerDay), poolTao: Math.round(r.poolTao), marketCapTao: r.marketCapTao === null ? null : Math.round(r.marketCapTao) })),
-    other: { ...input.other, share: s6(input.other.share), taoPerDay: t1(input.other.taoPerDay) },
+    rows: input.rows.map((r) => ({ ...r, share: s6(r.share), taoPerDay: s6(r.taoPerDay), poolTao: Math.round(r.poolTao), marketCapTao: r.marketCapTao === null ? null : Math.round(r.marketCapTao) })),
+    other: { ...input.other, share: s6(input.other.share), taoPerDay: s6(input.other.taoPerDay) },
     perDayTao: t1(input.perDayTao),
     taoUsd: input.taoUsd === null ? null : s6(input.taoUsd),
   };
@@ -136,17 +140,30 @@ export function emissionHow(input: EmissionInput, perBlockTao: number, source: T
   ];
 }
 
+/**
+ * The table view without its USD column: every subnet by share (SN, name, share, TAO a day at one decimal), and each
+ * row's TAO a day to six significant digits, which the USD column multiplies by the TAO price (emissionUsdCell): the
+ * server's table and the browser's live one (charts/EmissionLive.tsx, at the live TAO price) multiply the same numbers.
+ */
+export function emissionTableParts(data: BittensorData): { rows: string[][]; tao: number[] } {
+  const perDay = subnetsPerDayTao(data);
+  const ranked = [...data.subnets].sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid);
+  return {
+    rows: ranked.map((r) => [`SN${r.netuid}`, r.name, sharePct(shareOf(r.emissionShare)), num(shareOf(r.emissionShare) * perDay, 1)]),
+    tao: ranked.map((r) => Number((shareOf(r.emissionShare) * perDay).toPrecision(6))),
+  };
+}
+
+/** A row's USD a day, whole dollars: its TAO a day (emissionTableParts) at the TAO price. */
+export function emissionUsdCell(tao: number, taoUsd: number): string {
+  return num(tao * taoUsd);
+}
+
 /** The table view: every subnet by share (SN, name, share, TAO a day, and USD a day in whole dollars with a TAO price). */
 export function emissionTable(data: BittensorData, taoUsd: number | null): string[][] {
-  const perDay = subnetsPerDayTao(data);
+  const { rows, tao } = emissionTableParts(data);
   const price = taoUsd !== null && taoUsd > 0 ? taoUsd : null;
-  return [...data.subnets]
-    .sort((a, b) => shareOf(b.emissionShare) - shareOf(a.emissionShare) || a.netuid - b.netuid)
-    .map((r) => {
-      const tao = shareOf(r.emissionShare) * perDay;
-      const row = [`SN${r.netuid}`, r.name, sharePct(shareOf(r.emissionShare)), num(tao, 1)];
-      return price === null ? row : [...row, num(tao * price)];
-    });
+  return price === null ? rows : rows.map((row, i) => [...row, emissionUsdCell(tao[i], price)]);
 }
 
 /** Below this plot width each label sits on its own line above its bar (indented 10 px, clear of the baseline). */
