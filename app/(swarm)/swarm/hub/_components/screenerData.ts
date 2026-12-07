@@ -2,7 +2,9 @@ import { cache } from "react";
 import { screenerItems } from "@/lib/hub/bittensorScreener";
 import { changesByNetuid, historyFrame, type SnapshotRef } from "@/lib/hub/btHistory";
 import type { ScreenerRow } from "@/lib/hub/screener";
-import { getBittensor, getBtHistory } from "@/lib/hub/sources";
+import type { Identities } from "@/lib/hub/bittensorIdentity";
+import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
+import { getBittensor, getBtHistory, lastGood } from "@/lib/hub/sources";
 import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
 import { WAIT_MS, capped } from "./capped";
 
@@ -13,14 +15,15 @@ import { WAIT_MS, capped } from "./capped";
  * heatmap's 1W, the screener's Last 7 days from `weekFrom`, the 1W block's index on the frame; `monthAnchors`, the 1W and
  * 1M comparison blocks for the headers' hover titles). Once per render for the
  * same rows (React cache): the Subnet screener and the Subnet heatmap show the same numbers from one computation.
- * `histAsOf`: when the archive history was read (null: none, or too old at render).
+ * `histAsOf`: when the archive history was read (null: none).
  */
 export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number | null) => {
   const [snap, history, recent, ids] = await Promise.all([
     getBittensor(),
     histAsOf !== null ? getBtHistory() : Promise.resolve(null),
-    capped(getSubnetRecent(), WAIT_MS),
-    capped(getSubnetIdentities(), WAIT_MS),
+    // a read still running after WAIT_MS: this instance's last good answer meanwhile (n/a only without one)
+    capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastGood<SubnetRecent>("bt-recent")),
+    capped(getSubnetIdentities(), WAIT_MS).then((r) => r ?? lastGood<Identities>("bt-identity")),
   ]);
   const snapshot: SnapshotRef | null = snap.ok ? { data: snap.data, ts: snap.asOf } : null;
   const registeredAt = snapshot ? new Map(snapshot.data.subnets.map((r) => [r.netuid, r.registeredAt])) : null;

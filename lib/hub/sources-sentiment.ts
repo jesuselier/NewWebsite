@@ -16,8 +16,9 @@ import type { SourceResult } from "./types";
 // The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
 // 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
 // 2020, but the candles before Feb 26, 2023 have no volume (filled in, source unnamed), so btcDays keeps traded days
-// only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf, so the panel reads stale, then
-// Unavailable), and with no entry at all the loader answers { ok: false }.
+// only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf; the panel
+// shows it, with an age note once it is clearly old), with no entry the loader falls back to this instance's last good
+// answer, and with neither it answers { ok: false }.
 
 const fngCached = cached(
   async (): Promise<{ data: FngData; asOf: number }> => {
@@ -41,10 +42,10 @@ const btcCached = cached(
 
 /** Every Fear & Greed reading alternative.me has, one per UTC day. */
 export function getFearGreed(): Promise<SourceResult<FngData>> {
-  return settle("sentiment", "alternative.me", () => fngCached());
+  return settle("sentiment", "alternative.me", () => fngCached(), "fng");
 }
 
 /** Hyperliquid's BTC perpetual daily closes, as far back as it has them. */
 export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
-  return settle("sentiment", "Hyperliquid", () => btcCached());
+  return settle("sentiment", "Hyperliquid", () => btcCached(), "btc-1d");
 }

@@ -72,9 +72,9 @@ export type ColKey =
 export type SortDir = "asc" | "desc";
 export type ScreenerSort = { key: ColKey; dir: SortDir };
 /** The columns from the 5-minute archive read: the changes, the 24h volume and the root proportion (n/a together when
- * it is missing or too old). */
+ * it is missing). */
 export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"];
-/** The changes from the 30-day history (n/a together when it is missing or too old). */
+/** The changes from the 30-day history (n/a together when it is missing). */
 export const MONTH_COLS: ColKey[] = ["w1", "m1"];
 
 /** The sort columns in order (the reference screener's) and their short one-line headers (τ for TAO); `option` is the
@@ -185,7 +185,7 @@ function value(r: ScreenerItem, key: ColKey): number | null {
 }
 
 /** Sorted copy: missing values (n/a, "new") always last, ties by netuid (low first), the same on the server and in
- * every browser. `gone` columns (their source too old) sort as all missing. */
+ * every browser. `gone` columns (their source missing) sort as all missing. */
 export function sortItems(rows: ScreenerItem[], key: ColKey, dir: SortDir, gone: ColKey[] = []): ScreenerItem[] {
   const sign = dir === "asc" ? 1 : -1;
   const off = gone.includes(key);

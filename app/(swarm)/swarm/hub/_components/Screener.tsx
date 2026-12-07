@@ -21,8 +21,8 @@ export default async function Screener({
   daily,
 }: {
   rows: ScreenerRow[];
-  /** When the archive history was read (null: none, or too old at render), and the page's render time. */
-  hist: { asOf: number | null; renderedAt: number };
+  /** When the archive history was read (null: none). */
+  hist: { asOf: number | null };
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
 }) {
@@ -48,7 +48,6 @@ export default async function Screener({
       monthAnchors={histAsOf !== null ? monthAnchors : null}
       histAsOf={histAsOf}
       daily={daily}
-      renderedAt={hist.renderedAt}
     />
   );
 }

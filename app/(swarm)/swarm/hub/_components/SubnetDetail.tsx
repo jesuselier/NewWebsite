@@ -46,9 +46,9 @@ export default function SubnetDetail({
   initial?: PriceRange;
   /** The 30-day frame's times (null: no history). */
   monthT: number[] | null;
-  /** 1H, 4H and 1D are missing or too old (their cells read n/a). */
+  /** 1H, 4H and 1D are missing (their cells read n/a). */
   recentGone: boolean;
-  /** The 30-day history is missing or too old. */
+  /** The 30-day history is missing. */
   monthGone: boolean;
 }) {
   const { netuid, name } = item;

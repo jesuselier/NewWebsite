@@ -8,7 +8,7 @@ export type ChartPanelProps = {
   id: string;
   /** The header title, sentence case, e.g. "Bitcoin sentiment". */
   title: string;
-  /** The PRIMARY source: the panel's freshness state, stale dimming and Unavailable cover follow it. */
+  /** The PRIMARY source: the panel's age note and Unavailable cover (no data at all) follow it. */
   source: SourceId;
   asOf: number | null;
   renderedAt: number;
@@ -31,7 +31,7 @@ export type ChartPanelProps = {
 };
 
 /**
- * A chart panel (BUILD-SPEC section 5): PanelShell (header, freshness state, Unavailable cover) around a <figure>
+ * A chart panel (BUILD-SPEC section 5): PanelShell (header, age note, Unavailable cover) around a <figure>
  * labelled by the panel's title. Top to bottom: the header (title, the info and table icons), the stat tiles with the
  * controls on their row (.c-top), the unit or key the chart needs (.c-bar), the chart. Nothing under the chart but its
  * own axis labels; the info or table disclosure opens there when its icon is pressed (the table takes the chart's

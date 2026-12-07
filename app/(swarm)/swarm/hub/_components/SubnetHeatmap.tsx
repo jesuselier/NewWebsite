@@ -11,7 +11,8 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
  * the detail): the screener's own items, no new reads (screenerData.ts, computed once per render for both: the 5-minute snapshot, the 5-minute archive read for 1H and 1D,
  * the identities for the logos, the 30-day history for 1W and the detail's 1M), so a tile, the screener's row and the
  * detail always show the same numbers.
- * Primary source: the Bittensor chain (the snapshot); 1H to 1D and 1W degrade in place (n/a, their window disabled).
+ * Primary source: the Bittensor chain (the snapshot); 1H to 1D and 1W degrade in place (n/a, their window disabled)
+ * only when their read is missing altogether.
  */
 export default async function SubnetHeatmap({
   rows,
@@ -24,7 +25,7 @@ export default async function SubnetHeatmap({
   rows: ScreenerRow[] | null;
   /** The snapshot's read time. */
   asOf: number | null;
-  /** When the archive history was read (null: none, or too old at render). */
+  /** When the archive history was read (null: none). */
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
@@ -49,7 +50,6 @@ export default async function SubnetHeatmap({
           recentAsOf={data.recent ? data.recent.asOf : null}
           histAsOf={data.histAsOf}
           daily={daily}
-          renderedAt={renderedAt}
           title="Subnet heatmap"
         />
       ) : (

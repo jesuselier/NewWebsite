@@ -17,7 +17,6 @@ import {
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { SUM_UNIT, sumAnswer, sumSeries, sumTable, sumText } from "@/lib/hub/charts/sumPrices";
 import { compactUsd, direction, num, sharePct, signedPct, utcDay, utcTime } from "@/lib/hub/format";
-import { freshnessState } from "@/lib/hub/freshness";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
@@ -62,15 +61,16 @@ function Empty({ height }: { height: number }) {
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
  * method". USD figures use the page's one TAO price: Hyperliquid's TAO mark while it is
- * fresh, otherwise the chain's own oracle, otherwise n/a. Each chart takes its panel state from its PRIMARY source and
- * degrades a secondary one in place (section 5).
+ * under 3 minutes old, otherwise the chain's own oracle, otherwise Hyperliquid's last mark (page.tsx, pageTaoMark), n/a
+ * only without any. Each chart takes its panel state from its PRIMARY source and degrades a secondary one in place
+ * (section 5) only when that one is missing altogether: the age of data never hides a number (Jesus, Dec 7, 2026).
  */
 export default function BittensorSection(props: {
   bittensor: SourceResult<BittensorData>;
   tao: SourceResult<TaoCandles>;
   marks: SourceResult<MarksData>;
   bthist: SourceResult<BtHistory>;
-  /** Hyperliquid's TAO mark while the marks are fresh (under 3 minutes old at render), or null. */
+  /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
 }) {
@@ -81,9 +81,9 @@ export default function BittensorSection(props: {
   const n = d ? d.network : null;
   const mismatch = n ? n.deregCheck === "mismatch" : false;
   const snapshot: SnapshotRef | null = bittensor.ok ? { data: bittensor.data, ts: bittensor.asOf } : null;
-  // the archive history, unless it is already past its band at render (then its panel is covered and the screener
-  // leaves its three columns out, so nothing is computed or sent for it)
-  const hist = props.bthist.ok && freshnessState("bthist", props.bthist.asOf, renderedAt) !== "expired" ? props.bthist.data : null;
+  // the archive history at any age (the last good one the server has): its panels, the screener's 1W, 1M and Last 7
+  // days, and the heatmap's 1W always show it
+  const hist = props.bthist.ok ? props.bthist.data : null;
   const byNetuid = hist && snapshot ? changesByNetuid(hist, snapshot) : null;
   // one array for the screener and the heatmap, so their shared data (screenerData.ts) is computed once per render
   const rows = d ? d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined)) : null;
@@ -109,7 +109,7 @@ export default function BittensorSection(props: {
       >
         {d && rows ? (
           <>
-            <Screener rows={rows} hist={{ asOf: histAsOf, renderedAt }} daily={daily} />
+            <Screener rows={rows} hist={{ asOf: histAsOf }} daily={daily} />
             <div className="scr-more">
               <ScreenerHow rows={rows} histAsOf={histAsOf} />
             </div>
@@ -149,7 +149,6 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
           partial={last[0] + DAY_MS > (tao.ok ? tao.asOf : 0)}
           halving={{ ts: FIRST_HALVING.ts, block: FIRST_HALVING.block }}
           mark={mark}
-          renderedAt={renderedAt}
           title="TAO price"
         />
       ) : (

@@ -66,14 +66,15 @@ The page:
   the checkout's attribution and affiliate code: /?a=partner1 makes the buttons /join?a=partner1.
   The visitor's clock flips it exactly (a head script, also in an open tab); readers without JavaScript see the
   server's state; a page rendered after the instant carries only the regular offer. No countdown.
-- Every panel names its source and says how old its data is; stale data turns muted with a Refresh button; data past
-  its limit, or a source that did not answer, reads "Unavailable" with the numbers hidden. Every metric has a short
-  definition under "How these numbers are measured".
+- Every panel names its source. Its numbers keep their colours whatever their age, and a panel whose data is clearly
+  old says so in one small muted note in its header ("updated 12 min ago"); "Unavailable" only for a source the server
+  has never had an answer from (Dec 7, 2026, below). Every metric has a short definition under "How these numbers are
+  measured".
 
 Brand rules (docs/swarm-brand.md): gold only on the logo's core cell, one gold button and one gold number per view. The
 sidebar or top-bar Join Swarm is gold while the bottom CTA is off screen and turns to the outline style while the CTA's
 gold button is on screen (without JavaScript only the CTA button is gold). One gold number per view: the TAO price "Now"
-in the Bittensor view (muted while stale), $49.99/mo in the CTA's; gold is never a chart mark, fill, line or key.
+in the Bittensor view, $49.99/mo in the CTA's; gold is never a chart mark, fill, line or key.
 Chart marks use the validated teal / brick coral pair for long / short and up / down (v1 said "no green or red"; v2
 allows the pair for marks only); text never wears a data colour, and changes in text carry a sign and a drawn
 triangle. No dashed lines. No em or en dashes in visible copy. The Whop Pixel (once, in head)
@@ -271,6 +272,61 @@ day and the TAO price with its source. With no price there is no USD anywhere. T
   share with the subnet's TAO a day and its USD (TAO only with no price), Vol 24h, Vol/Cap, Liquidity and Root Prop.
   SN51 on Dec 4: 498.7 TAO a day, $81.4K, as in the Emission table.
 
+## Dec 7, 2026: no overcast, always data, the page keeps itself current
+
+> "for the website the colors seem like they have a dark overcast while they're updating or something"
+> "and also they should always have data, it can update live as it updates in the market"
+
+The overcast: a panel whose data passed its fresh band (3 minutes for the marks and the whales) turned muted (numbers,
+chips, chart marks and lines at reduced opacity or `--viz-stale` grey) with a Refresh button, and past its limit read
+"Updating" and then "Unavailable" over hidden numbers. The CDN hands the first visitor after a quiet spell a copy
+rendered minutes earlier, so a first visit often opened dimmed and then recoloured itself.
+
+**Superseded by Jesus on Dec 7, 2026:** the v2 rule "Data never changes in front of the reader"
+(`scratchpad/hub2/BUILD-SPEC.md`). The page now updates in front of the reader; nothing else in that spec changes.
+
+- **No overcast.** The age of the data never dims, greys, blurs, hides or covers a number. No stale band, no expiry,
+  no Refresh button, no "Updating": every `data-state="stale"` and `"expired"` style and `--viz-stale` are gone. A
+  panel whose data is clearly old for its source says so in one small muted note in its header, "updated 12 min ago",
+  with no colour change (`AGE_NOTE_AFTER` in `lib/hub/freshness.ts`: marks and whales 10 min, TAO candles and the chain
+  snapshot 30 min, the archive history and sentiment 3 h, several times each cache window, so a page that keeps itself
+  current never shows it in normal running). On an old CDN copy the note waits 60 s after load, since the copy is
+  replaced within seconds, unless the data was already that old when the copy was rendered.
+- **Always data.** "Unavailable" only when the server has never had an answer for that source (`asOf` null). Each
+  server instance keeps the last good answer of every source (`settle(..., memo)` and `lastGood` in
+  `lib/hub/sources.ts`) and serves it when a read fails or a cache entry is cold; the screener's recent archive read
+  and the subnet names fall back to it after their 8 s render cap (`screenerData.ts`). The whale positions' cache key
+  is stable (`hub-whales-v4`; v3 held the hourly address list, so every hour began with a cold entry that failed when
+  its 20 s budget ran out), and a whale list over 24 h old is used with a warning instead of failing. The Bittensor
+  section's TAO/USD price is Hyperliquid's mark under 3 minutes old, else the chain's oracle, else Hyperliquid's last
+  mark (`pageTaoMark`), so USD figures never read n/a while a price exists. The screener and heatmap drop a column only
+  when its data is missing, never for its age. The deregistration panel's integrity guard (snapshot and history from
+  different chain states) still reads Unavailable.
+- **The page keeps itself current** (`HubClient.tsx`, timing in `nextAskIn`): `router.refresh()` fetches the cached ISR
+  page's RSC payload (about 100 KB brotli; no data host is called from the browser) about once a minute while the tab
+  is visible, when its copy turns a minute old; at once on return to the tab when an ask was due meanwhile; and, for a
+  copy rendered more than a minute before load, 1.5 s after load and then 3, 5, 10, 15, 20 and 30 s apart until a copy
+  rendered under 2 minutes ago arrives. Each ask is a HEAD to the page first: offline or no answer, nothing is
+  refreshed (a refresh whose request fails makes Next load the whole page again); when the CDN answers STALE it has
+  just started a new copy (about 8 s, measured below), so the minute's refresh waits 10 s and fetches the new one. The
+  HEAD's Date plus Age also corrects a browser clock 10 s or more off (`setClockSkew` in `clock.ts`). React keeps all
+  client state across a refresh: the screener's sort and open row, the heatmaps' 1H/1D/1W and size toggles, open
+  tables and How to read this, tooltips, the scroll position, the phone menu.
+- **Live numbers seam.** `_components/liveStore.ts` (`publishLive`, `readLive`, `useLive`, `useLiveAsOf`) is a
+  `useSyncExternalStore` store that survives `router.refresh()`; `PanelShell` already uses the newer of
+  `useLiveAsOf(source)` and the server's `asOf` for its age note.
+- Measured on the live site with curl, Dec 7, 2026: HEAD answered STALE (age 313 s), STALE again 6 s later (age 319 s),
+  then HIT (age 4 s) about 12 s after the first: a HEAD starts the regeneration and it takes about 8 s. A request's
+  `Cache-Control: no-cache` or `Pragma: no-cache` never bypasses the CDN copy (STALE, age 92 s, both). The RSC payload
+  and the HTML share one copy and one age.
+- Checked in Chrome against a local `next start` of this build, Dec 7, 2026 (Whop, `/_vercel/*` and every other host
+  blocked): with the browser's clock 20 minutes ahead (the copy looks 20 minutes old), nothing dimmed, no "Updating",
+  no age note; the HEAD went out 2.6 s after navigation start (1.2 s after load) and the refresh right after it (the
+  RSC payload 102 KB gzip, 392 KB raw); the HEAD's Date corrected the clock, so no catch-up retries followed. Across a
+  regular refresh (a STALE HEAD, the 10 s wait, a new copy) the screener's sort and open row, five toggles, two open
+  disclosures, the scroll position and the phone menu stayed as they were. Hidden for 80 s: no request; visible again:
+  the HEAD at once and the refresh 21 ms later.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -294,14 +350,14 @@ peaks (`tests/hub-attention.test.mjs`): it is never shown, and the page's figure
 All reads happen on the server (`lib/hub/sources.ts`), each in one `unstable_cache` entry shared by every visitor; the
 page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a source.
 
-| Cache key | Data | Cached for | Fresh / stale / Unavailable after | Cost per refresh |
+| Cache key | Data | Cached for | Age note after (Dec 7, 2026) | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap (The Attention Cycle reads nothing) | 60 s | 3 min / 15 min | weight 20 |
-| `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | list may lag at most 24 h | weight 20; one 39 MB download a cold hour |
-| `hub-whales-v3` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; about 16 KB, v2 was 40,928 bytes) | 60 s | 3 min / 15 min | weight 300 |
-| `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 15 min / 6 h | weight about 37 |
-| `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 15 min / 60 min | 1 s between POSTs, 35 s budget |
-| `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h / 30 h | 30 s budget |
+| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap (The Attention Cycle reads nothing) | 60 s | 10 min | weight 20 |
+| `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
+| `hub-whales-v4` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; about 16 KB, v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour) | 60 s | 10 min | weight 300 |
+| `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
+| `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
+| `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
 
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` and
@@ -315,11 +371,14 @@ checked against 1.8 MB before it is cached (Next refuses Data Cache items over 2
 Data Cache on Dec 4, 2026: the TAO daily candles (about 54 KB), the chain snapshot (about 43 KB), the marks entry
 (about 19 KB) and the whale positions (about 16 KB since v3).
 
-Failure handling: a failed refresh keeps the last good entry with its original time, so the panel reads stale and then
-"Unavailable"; it never shows a guess. The Bittensor section uses Hyperliquid's TAO price only while the marks are
-fresh; otherwise the chain's own TAO/USD oracle (labelled), otherwise n/a. When the CDN hands a visitor an old copy of
-the page (after a quiet spell), the browser asks for a newer one at 4, 10, 20, 35 and 60 s and too-old panels read
-"Updating" meanwhile, then "Unavailable" if nothing newer came.
+Failure handling (since Dec 7, 2026): a failed refresh keeps the last good entry with its original time, and the panel
+keeps showing those numbers in their colours (with the age note once they are clearly old); it never shows a guess. A
+cold entry whose read fails, or a read past its render cap, falls back to the last good answer this server instance
+has had (`lastGood`); "Unavailable" only when there has never been one. The Bittensor section's TAO/USD price is
+Hyperliquid's mark while it is under 3 minutes old, otherwise the chain's own oracle (labelled), otherwise
+Hyperliquid's last mark. When the CDN hands a visitor an old copy of the page (after a quiet spell), the browser asks
+for a newer one 1.5 s after load and then a few seconds apart until a recent copy arrives; nothing on the page changes
+colour meanwhile.
 
 ## Files
 
@@ -333,6 +392,9 @@ New:
   `freshness.ts`, `definitions.ts`, `types.ts`.
 - `tests/hub-*.test.mjs` and `tests/fixtures/hub/` (trimmed real answers; `bt-rpc.json.gz` is a recorded chain read).
 - This file.
+
+Dec 7, 2026: `_components/RefreshButton.tsx` and `_components/charts/useSourceState.ts` are deleted;
+`_components/liveStore.ts` is new (the live numbers' store).
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
@@ -359,12 +421,13 @@ node scripts/build-swarm-site.mjs && npm run lint && npm test && npm run build
 nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, then kill that PID
 ```
 
-- Unit tests (`npm test`): formatters, freshness bands, sale switch and clock script, Pixel and analytics match the
+- Unit tests (`npm test`): formatters, age-note thresholds and the refresh plan, sale switch and clock script, Pixel and analytics match the
   pitch, routing table, Hyperliquid parsers on real fixtures, the loaders' transforms on the Dec 2 reads
   (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
   modules stay pure).
-- `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states.
+- `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
+  (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
   https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps

@@ -618,7 +618,7 @@ export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTa
 
 /**
  * The subnets as tiles, largest market cap first: area the market cap in TAO, fill the window's change. `gone` lists
- * the windows whose source is missing or too old (their changes read n/a).
+ * the windows whose source is missing (their changes read n/a).
  */
 export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): HeatTile[] {
   const off = (w: SubnetWindow) => gone.includes(w);

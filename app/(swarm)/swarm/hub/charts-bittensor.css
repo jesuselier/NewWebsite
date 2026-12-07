@@ -3,14 +3,12 @@
    Every class here starts with bt-, tao-, sm-, sum- or scr- (the screener's new columns), so the whale section's file can
    never clash with it. */
 
-/* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks;
-   a stale panel still dims every mark to --viz-stale (hub.css) */
-.panel:not([data-state="stale"]) .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
+/* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks */
+.c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
 
 /* ---------- TAO price (BUILD-SPEC 7.5) ----------
    The stat tiles (Now with its 24h chip, the range's change, the range's high: stat-tiles.css) with the range toggle
-   on their row. Now is text colour, never gold; a stale mark mutes it (its chip goes flat). */
-.tile-v .tao-stale { color: var(--swarm-text-muted); }
+   on their row. Now is text colour, never gold, and never muted for its age (its chip keeps its direction's colour). */
 /* phones: the toggle's buttons narrow to fit, never below a 44 px target */
 @container (max-width: 439px) { .c-top .seg button { min-width: 44px; padding: 0 9px; } }
 /* the hovered day's volume bar lights up in tick colour */
@@ -117,7 +115,6 @@
 .scr-spk.up { color: var(--viz-up); }
 .scr-spk.down { color: var(--viz-down); }
 .scr-spk.flat { color: var(--viz-tick); }
-.panel[data-state="stale"] .scr-spk { opacity: var(--viz-stale); }
 
 /* the Subnet cell: one button, the row's height; pinned while the numbers scroll */
 .scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 4px 0 8px; background: var(--swarm-surface); }
@@ -164,7 +161,6 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-d .tile-v { font-size: 22px; }
 .scr-d .c-unit { margin: 16px 0 4px; }
 .scr-d .c-plot { margin-top: 2px; }
-.panel[data-state="stale"] .scr-d .c-plot { opacity: var(--viz-stale); }
 .scr-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .scr-link { text-decoration: none; }
 

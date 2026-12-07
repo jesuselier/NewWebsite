@@ -1,31 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { awaitingNewCopy, expiredMessage, freshnessState, updatingMessage } from "@/lib/hub/freshness";
-import { ageText, utcClock, utcTime } from "@/lib/hub/format";
+import { ageNote, showAgeNote } from "@/lib/hub/freshness";
 import type { SourceId } from "@/lib/hub/types";
 import { pageLoadedAt, useNow } from "./clock";
-import RefreshButton from "./RefreshButton";
+import { useLiveAsOf } from "./liveStore";
 
-export type PanelState = "fresh" | "stale" | "expired" | "unavailable";
-
-/** fresh, stale or expired at `now`, or unavailable when the server had no data. */
-export function panelState(source: SourceId, asOf: number | null, now: number): PanelState {
-  return asOf === null ? "unavailable" : freshnessState(source, asOf, now);
-}
-
-/**
- * The words after the source name: absolute on the server and at hydration ("22:52 UTC", no longer than the relative
- * words that replace it, so the header keeps its line count and nothing below it moves), relative afterwards ("2 min
- * ago"). A panel marked `absolute` keeps "updated Dec 2, 22:52 UTC".
- */
-export function ageLabel(state: PanelState, asOf: number | null, now: number | null, absolute = false): string {
-  if (asOf === null) return "unavailable";
-  if (absolute) return `${state === "stale" && now !== null ? "stale, " : ""}updated ${utcTime(asOf)}`;
-  if (now === null) return `${state === "stale" ? "stale, updated " : ""}${utcClock(asOf)}`;
-  const age = ageText(asOf, now);
-  return state === "fresh" ? age : `${state === "stale" ? "stale, " : ""}updated ${age}`;
-}
+/** "ok": the panel has data (of any age); "unavailable": the server has never had data for it. */
+export type PanelState = "ok" | "unavailable";
 
 type Props = {
   id: string;
@@ -37,10 +19,6 @@ type Props = {
   renderedAt: number;
   /** What the panel says when the server had no data. */
   unavailableText: string;
-  /** Keep the absolute time (daily data). */
-  absolute?: boolean;
-  /** false: no Refresh button (a slot with nothing to fetch yet). */
-  refreshable?: boolean;
   /** A short source label shown in the header in every state ("Thesis, SEC, Hyperliquid"), at most 5 words. */
   src?: string;
   className?: string;
@@ -49,50 +27,50 @@ type Props = {
 
 /**
  * A panel frame: the header bar (the title as a bold sentence-case h3, id `${id}-t`, which labels the panel and its
- * figure; a small meta line only when the data is not fresh: its age and a Refresh button; the section carries the
- * one "Updated" stamp and the footer the sources), the server-rendered body, and its freshness state (data-state),
- * which the browser recomputes every 30 s. The right end of the header is the tools slot: the body's
- * "How to read this" and "Show as table" disclosures (HowTo, TableView) put their icon summaries there by CSS
- * (hub.css "panel tools", positioned against this section), while their content opens in the body under the chart;
- * the header keeps that room free only when the body has them. Stale data turns muted with a Refresh button; data
- * past its band, or none at all, is hidden at full height (no layout shift, the icons too) behind an "Unavailable"
- * line.
+ * figure; the section carries the one "Updated" stamp and the footer the sources), the server-rendered body, and its
+ * state (data-state "ok" or "unavailable"). The right end of the header is the tools slot: the body's "How to read
+ * this" and "Show as table" disclosures (HowTo, TableView) put their icon summaries there by CSS (hub.css "panel
+ * tools"), while their content opens in the body under the chart; the header keeps that room free only when the body
+ * has them.
+ * The age of the data never dims, hides or covers a number (Jesus, Dec 7, 2026): a panel always shows the last numbers
+ * it has. When they are clearly old for their source (lib/hub/freshness.ts AGE_NOTE_AFTER, counted from the newer of
+ * the server's read and the live numbers that keep the source current, liveStore.ts), the header adds one small muted
+ * note, "updated 12 min ago" (data-age="old"), and nothing else changes. Only a panel the server has never had data
+ * for is covered, at full height (no layout shift, the icons too), by its "Unavailable" line.
  */
 export default function PanelShell(props: Props) {
   const now = useNow();
-  const state = panelState(props.source, props.asOf, now ?? props.renderedAt);
+  const live = useLiveAsOf(props.source);
+  const asOf = props.asOf === null ? null : live !== null && live > props.asOf ? live : props.asOf;
+  const state: PanelState = asOf === null ? "unavailable" : "ok";
+  // the server HTML and hydration judge the age at render time; the browser at its own time from then on
+  const old = asOf !== null && showAgeNote(props.source, asOf, props.renderedAt, now === null ? props.renderedAt : pageLoadedAt(), now ?? props.renderedAt);
   const titleId = `${props.id}-t`;
-  // Too old to show: "Unavailable", or "Updating" while this is an old cached copy of the page and a newer one is on its
-  // way (HubClient asks for it); the numbers stay hidden either way.
-  const message =
-    state === "unavailable"
-      ? props.unavailableText
-      : state === "expired"
-        ? now !== null && props.asOf !== null && awaitingNewCopy(props.renderedAt, pageLoadedAt(), now)
-          ? updatingMessage(ageText(props.renderedAt, now))
-          : expiredMessage(props.source)
-        : null;
   return (
-    <section className={`panel${props.className ? ` ${props.className}` : ""}`} id={props.id} data-state={state} aria-labelledby={titleId}>
+    <section
+      className={`panel${props.className ? ` ${props.className}` : ""}`}
+      id={props.id}
+      data-state={state}
+      data-age={old ? "old" : undefined}
+      aria-labelledby={titleId}
+    >
       <div className="p-head">
         <h3 className="p-title" id={titleId}>
           {props.title}
         </h3>
         {props.src ? <p className="p-meta p-src">{props.src}</p> : null}
-        {state !== "fresh" ? (
+        {old && asOf !== null ? (
           <p className="p-meta">
-            {/* unavailable: the body says so; the header keeps only the Refresh button */}
-            {state !== "unavailable" ? <span className="p-age">{ageLabel(state, props.asOf, now, props.absolute)}</span> : null}
-            {props.refreshable !== false ? <RefreshButton /> : null}
+            <span className="p-age">{ageNote(asOf, now)}</span>
           </p>
         ) : null}
       </div>
-      <div className="p-body" aria-hidden={message ? true : undefined}>
+      <div className="p-body" aria-hidden={state === "unavailable" ? true : undefined}>
         {props.children}
       </div>
-      {message ? (
+      {state === "unavailable" ? (
         <p className="p-msg" role="status">
-          {message}
+          {props.unavailableText}
         </p>
       ) : null}
     </section>

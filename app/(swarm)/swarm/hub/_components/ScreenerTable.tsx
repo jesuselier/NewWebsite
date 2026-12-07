@@ -24,7 +24,6 @@ import {
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { compact, compactAmount, num, sharePct, utcTime } from "@/lib/hub/format";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
-import { isGone, useSourceState } from "./charts/useSourceState";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily } from "./SubnetDetail";
@@ -46,9 +45,9 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
  * always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in the default order.
- * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a once their archive read is missing or more than an hour old, 1W,
- * 1M and Last 7 days once the 30-day history is (the same bands as the panels'). The change headers' hover titles name
- * their comparison block and its time.
+ * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
+ * and Last 7 days only without the 30-day history: an old read still shows its numbers (the age of data never hides a
+ * column). The change headers' hover titles name their comparison block and its time.
  */
 export default function ScreenerTable({
   items,
@@ -58,7 +57,6 @@ export default function ScreenerTable({
   monthAnchors,
   histAsOf,
   daily,
-  renderedAt,
 }: {
   items: ScreenerItem[];
   monthT: number[] | null;
@@ -70,10 +68,10 @@ export default function ScreenerTable({
   histAsOf: number | null;
   /** The detail's TAO a day (null: the chain's snapshot is missing). */
   daily: Daily | null;
-  renderedAt: number;
 }) {
-  const recentGone = isGone(useSourceState("bittensor", recent ? recent.asOf : null, renderedAt));
-  const monthGone = isGone(useSourceState("bthist", histAsOf, renderedAt));
+  // a column reads n/a only when its read is missing altogether
+  const recentGone = recent === null;
+  const monthGone = histAsOf === null;
   const gone = useMemo<ColKey[]>(() => [...(recentGone ? RECENT_COLS : []), ...(monthGone ? MONTH_COLS : [])], [recentGone, monthGone]);
   const [sort, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
   const [all, setAll] = useState(false);

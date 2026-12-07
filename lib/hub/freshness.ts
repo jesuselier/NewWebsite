@@ -1,62 +1,163 @@
-// How old a panel's data may be before it reads "stale", then "Unavailable". Used by the server at render and by the
-// browser at view time (components/PanelShell), so a page the CDN kept for a while never shows old numbers as fresh.
-// Pure: no run-time imports (the tests load it with Node's type stripping).
+// How the hub treats the age of its numbers, and when the browser asks the server for a newer copy of the page. Used by
+// the server at render and by the browser (PanelShell, HubClient). Pure: it imports only the pure formatter at run time
+// (the tests load it with Node's type stripping).
+//
+// Jesus, Dec 7, 2026: "for the website the colors seem like they have a dark overcast while they're updating or
+// something" / "and also they should always have data, it can update live as it updates in the market". So the age of
+// the data never dims, greys, hides or covers a number: a panel always shows the last numbers it has (Unavailable only
+// when the server has never had any), and a panel whose numbers are clearly old says so in one small muted note in its
+// header ("updated 12 min ago"), nothing else. The page keeps itself current (HubClient: a newer copy every minute while
+// the tab is visible, at once on return, and within a couple of seconds when the CDN handed out an old copy).
+import { ageText, utcClock } from "./format.ts";
 import type { SourceId } from "./types";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
 /**
- * Age bands per source (BUILD-SPEC section 6): fresh under `stale`, stale from `stale` up to and including
- * `expired`, Unavailable after. Each band follows its cache window: a source read every minute goes stale after 3
- * minutes; the daily TAO candles and the hourly archive history allow longer.
+ * Per source: from this age on, the panel's header carries the muted "updated 12 min ago" note (its numbers and colours
+ * stay exactly as they are). Several times each source's cache window, so a page that refreshes itself every minute
+ * never shows the note in normal running: marks and whales are read every minute, the TAO candles and the chain
+ * snapshot every 5 minutes, the archive history and the sentiment readings every hour.
  */
-export const BANDS: Record<SourceId, { stale: number; expired: number }> = {
-  marks: { stale: 3 * MIN, expired: 15 * MIN },
-  whales: { stale: 3 * MIN, expired: 15 * MIN },
-  tao: { stale: 15 * MIN, expired: 6 * HOUR },
-  bittensor: { stale: 15 * MIN, expired: 60 * MIN },
-  bthist: { stale: 3 * HOUR, expired: 30 * HOUR },
-  sentiment: { stale: 3 * HOUR, expired: 30 * HOUR },
+export const AGE_NOTE_AFTER: Record<SourceId, number> = {
+  marks: 10 * MIN,
+  whales: 10 * MIN,
+  tao: 30 * MIN,
+  bittensor: 30 * MIN,
+  bthist: 3 * HOUR,
+  sentiment: 3 * HOUR,
 };
 
-export type Freshness = "fresh" | "stale" | "expired";
+/** "fresh", or "old": clearly old for its source (the header's age note). */
+export type Freshness = "fresh" | "old";
 
 export function freshnessState(source: SourceId, asOf: number, now: number): Freshness {
-  const band = BANDS[source];
   const age = now - asOf;
   // A clock that runs behind the server's (asOf in the future) reads fresh, never a negative age.
-  if (!(age >= band.stale)) return "fresh";
-  if (age <= band.expired) return "stale";
-  return "expired";
+  return age >= AGE_NOTE_AFTER[source] ? "old" : "fresh";
 }
 
-/** The words a panel shows when its data is too old to show (the numbers are hidden). */
-export function expiredMessage(source: SourceId): string {
-  const minutes = BANDS[source].expired / MIN;
-  return minutes >= 120
-    ? `Unavailable. This data is more than ${Math.round(minutes / 60)} hours old.`
-    : `Unavailable. This data is more than ${minutes} minutes old.`;
+/**
+ * The header's age note: "updated 22:52 UTC" in the server HTML and at hydration (`now` null: the same text on both,
+ * and no shorter than the relative words that replace it), "updated 12 min ago" afterwards.
+ */
+export function ageNote(asOf: number, now: number | null): string {
+  return `updated ${now === null ? utcClock(asOf) : ageText(asOf, now)}`;
 }
 
-// An old cached copy of the page. When the site has been quiet, the CDN can hand the first visitor a copy rendered many
-// minutes ago (and regenerates it in the background). The browser then asks for the page again on a schedule
-// (HubClient) and, meanwhile, panels whose numbers are too old read "Updating", not "Unavailable": the source is fine,
-// only this copy is old. Once a newer copy arrives, or the window ends, the usual states apply.
+/**
+ * Hyperliquid's TAO mark is the Bittensor section's TAO/USD price while it is under this age at render; older, the
+ * chain's own oracle is preferred when it has one, and Hyperliquid's last mark is used when it has none (a USD figure
+ * from a known price, never n/a while one exists).
+ */
+export const MARK_PREFERRED_MS = 3 * MIN;
 
-/** A copy rendered longer ago than this is an old cached copy. */
-export const OLD_COPY_MS = 120_000;
-/** When the browser asks for the page again after loading an old copy (ms after load). */
-export const RETRY_AT_MS = [4_000, 10_000, 20_000, 35_000, 60_000] as const;
-/** How long after load an old copy's too-old panels read "Updating" (the last retry and its answer). */
-export const UPDATING_FOR_MS = 70_000;
-
-/** True while an old copy (rendered at `renderedAt`, loaded at `loadedAt`) is waiting for a newer one at `now`. */
-export function awaitingNewCopy(renderedAt: number, loadedAt: number, now: number): boolean {
-  return now - renderedAt > OLD_COPY_MS && now - loadedAt < UPDATING_FOR_MS;
+/**
+ * The page's TAO/USD price for the Bittensor section: Hyperliquid's TAO mark while it is under MARK_PREFERRED_MS old at
+ * render, else null when the chain's oracle has a price (taoUsdFor then takes the oracle), else Hyperliquid's last mark
+ * at any age; null without a mark.
+ */
+export function pageTaoMark(mark: { px: number; asOf: number } | null, oracleUsd: number | null, renderedAt: number): number | null {
+  if (!mark || !(mark.px > 0)) return null;
+  if (renderedAt - mark.asOf < MARK_PREFERRED_MS) return mark.px;
+  return oracleUsd !== null && oracleUsd > 0 ? null : mark.px;
 }
 
-/** What a too-old panel says while a newer copy is on its way (the numbers stay hidden). `age` is "18 min ago". */
-export function updatingMessage(age: string): string {
-  return `Updating. Newer numbers are on the way; this copy of the page is from ${age}.`;
+// ---------- the page keeping itself current (HubClient)
+// The hub is an ISR page (revalidate 60): the CDN answers from its copy and regenerates it in the background once the
+// copy is over a minute old. After a quiet spell the first visitor gets an old copy (Dec 7, 2026: x-vercel-cache STALE,
+// age 137 s, twice in a row), so the browser asks again (router.refresh(): the same cached page's RSC payload, about
+// 100 KB brotli) soon after load and keeps asking, a few seconds apart, until a copy rendered under RECENT_COPY_MS ago
+// arrives. After that it asks about once a minute while the tab is visible: when its copy turns a minute old (the CDN
+// regenerates it then), never more than REFRESH_EVERY_MS after its last ask. Each ask is a HEAD request first (does the
+// page answer, and is the CDN regenerating it?): when the CDN says STALE, it has just started a new copy (about 8 s,
+// measured Dec 7, 2026), so the refresh waits REGEN_WAIT_MS and fetches that copy instead of the old one. Nothing is
+// asked while the tab is hidden; a reader who comes back after the next ask was due gets one at once. Client state
+// (sorts, toggles, open tables, scroll) survives every refresh.
+
+/** While the tab is visible, the page asks for a newer copy about this long after its copy was rendered (the CDN's
+ * revalidate), and at most this long plus REGEN_WAIT_MS after its last ask. */
+export const REFRESH_EVERY_MS = 60_000;
+/** The CDN regenerates a copy once it is older than revalidate (60 s): the page asks just after. */
+export const STALE_MARGIN_MS = 1_000;
+/** Never two asks closer than this, except while catching up on an old copy (RETRY_GAPS_MS). */
+export const MIN_GAP_MS = 15_000;
+/** A copy rendered longer ago than this when it loads is asked again FIRST_ASK_MS after load. */
+export const OLD_COPY_MS = 60_000;
+export const FIRST_ASK_MS = 1_500;
+/** A copy rendered longer ago than this is still an old copy: the page keeps asking, RETRY_GAPS_MS apart. */
+export const RECENT_COPY_MS = 120_000;
+/** The gaps between asks while the copy is still old (the CDN regenerates it meanwhile), then REFRESH_EVERY_MS. */
+export const RETRY_GAPS_MS = [3_000, 5_000, 10_000, 15_000, 20_000, 30_000] as const;
+/** After a HEAD that found the CDN regenerating the page (STALE), the refresh waits this long for the new copy. */
+export const REGEN_WAIT_MS = 10_000;
+
+export type AskPlan = {
+  /** The browser's time now and when the page loaded (ms). */
+  now: number;
+  loadedAt: number;
+  /** The copy's render time, on the browser's clock (the server's renderedAt minus the clock skew). */
+  renderedAt: number;
+  /** When the page last asked for a newer copy (null: not yet). */
+  lastAskAt: number | null;
+  /** Asks so far made while the copy on screen was older than RECENT_COPY_MS (reset when a recent copy arrives). */
+  retries: number;
+};
+
+/** How long (ms, 0 = now) until the page should ask for a newer copy, while the tab is visible. */
+export function nextAskIn(p: AskPlan): number {
+  const age = p.now - p.renderedAt;
+  let at: number;
+  if (p.lastAskAt === null) {
+    // the first ask: soon after load for a copy that was already old then, else when the copy turns a minute old
+    // (at most a minute after load, whatever the clocks say)
+    at = p.loadedAt - p.renderedAt > OLD_COPY_MS ? p.loadedAt + FIRST_ASK_MS : Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.loadedAt + REFRESH_EVERY_MS);
+  } else if (age > RECENT_COPY_MS) {
+    const i = Math.max(0, p.retries - 1);
+    at = p.lastAskAt + (i < RETRY_GAPS_MS.length ? RETRY_GAPS_MS[i] : REFRESH_EVERY_MS);
+  } else {
+    // when the copy turns a minute old; the cap only guards a clock still off (a regular cycle is the minute, plus the
+    // regeneration the last ask may have waited for, so it never asks for a copy the CDN has not yet replaced)
+    at = Math.max(p.lastAskAt + MIN_GAP_MS, Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.lastAskAt + REFRESH_EVERY_MS + REGEN_WAIT_MS));
+  }
+  return Math.max(0, at - p.now);
+}
+
+/**
+ * Whether an ask refreshes at once even while the CDN is regenerating the page (no REGEN_WAIT_MS): the first ask of a
+ * copy that was already old at load, and every ask while the copy on screen is older than RECENT_COPY_MS.
+ */
+export function catchingUp(p: Pick<AskPlan, "now" | "loadedAt" | "renderedAt" | "lastAskAt">): boolean {
+  return p.now - p.renderedAt > RECENT_COPY_MS || (p.lastAskAt === null && p.loadedAt - p.renderedAt > OLD_COPY_MS);
+}
+
+/**
+ * The server's clock minus the browser's (ms), from a response's Date header (when the CDN cached it, 1 s resolution)
+ * plus its Age header (seconds in the CDN since): renderedAt and every asOf are server times, so a browser clock that
+ * runs minutes off would otherwise misjudge how old a copy is. null when the Date header does not parse.
+ */
+export function clockSkew(date: string | null, age: string | null, browserNow: number): number | null {
+  const t = date ? Date.parse(date) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const a = age !== null && /^\d+$/.test(age.trim()) ? Number(age.trim()) * 1000 : 0;
+  return t + a - browserNow;
+}
+
+/** The CDN (x-vercel-cache) or Next's own cache (x-nextjs-cache, next start) answered from a copy it is regenerating. */
+export function regenerating(vercelCache: string | null, nextCache: string | null): boolean {
+  return /^STALE$/i.test((vercelCache ?? nextCache ?? "").trim());
+}
+
+/** How long after load an old copy has to be replaced before its panels' age notes show. */
+export const CATCH_UP_MS = 60_000;
+
+/**
+ * Whether a panel shows its muted age note at `now`: its data is clearly old (AGE_NOTE_AFTER), and either it was
+ * already clearly old when this copy was rendered (the source itself is behind) or the page has had CATCH_UP_MS since
+ * load to fetch a newer copy (an old copy from the CDN is replaced within seconds, so its note would only flash).
+ */
+export function showAgeNote(source: SourceId, asOf: number, renderedAt: number, loadedAt: number, now: number): boolean {
+  if (freshnessState(source, asOf, now) !== "old") return false;
+  return freshnessState(source, asOf, renderedAt) === "old" || now - loadedAt >= CATCH_UP_MS;
 }

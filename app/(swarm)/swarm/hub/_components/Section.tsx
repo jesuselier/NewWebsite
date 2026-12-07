@@ -3,7 +3,7 @@ import { utcClock } from "@/lib/hub/format";
 
 /**
  * A hub section: the h2 and one "Updated 22:52 UTC" stamp (when the section's data was read; absolute, so the server
- * HTML and hydration agree), then its panels. Each panel flags itself only when its own data is stale. Every source
+ * HTML and hydration agree), then its panels. Each panel adds an age note only when its own data is clearly old. Every source
  * and definition is in the footer's "Sources and method" (Footer.tsx). The title is text, or text with a small mark
  * (The Attention Cycle's segment mark, AttentionSection.tsx); `updated` null shows no stamp (fixed facts).
  */

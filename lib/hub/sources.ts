@@ -10,7 +10,7 @@ import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -20,7 +20,7 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 //   key                         what                                           every    Hyperliquid weight
 //   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
 //   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
-//   hub-whales-v3               clearinghouseState x 150                        60 s     300
+//   hub-whales-v4               clearinghouseState x 150                        60 s     300
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
 //   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
@@ -35,8 +35,11 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 // every entry here is checked against 1.8 MB before it is returned).
 //
 // Failure: the cached functions throw on any error (BadData, a timeout, a 429). When a stale entry exists,
-// unstable_cache keeps serving it (with its original asOf, so the panel reads "stale" and later "Unavailable"); when none
-// exists, settle() below returns { ok: false } and the panel says "Unavailable". Nothing here ever throws into the page.
+// unstable_cache keeps serving it (with its original asOf; the panel shows those numbers, with an age note once they
+// are clearly old). When none exists (a new key after a deploy, an evicted entry), settle() below falls back to the
+// last good answer this server instance has seen for that loader; only with neither does it return { ok: false } and
+// the panel say "Unavailable" (Jesus, Dec 7, 2026: "they should always have data"). Nothing here ever throws into the
+// page.
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -115,13 +118,20 @@ const candidatesCached = cached(
 // ---------- Whale positions: one clearinghouseState (weight 2) per whale a minute, six at a time: 150 requests, 300
 // weight. One refresh has 20 s in all (a normal one takes 4 to 7 s) and stops as soon as it is bound to fail (a 429, or
 // more than 20% of accounts failed or unread), so a slow or hanging Hyperliquid never holds the page's regeneration past
-// maxDuration: the last good entry is served instead (stale, then Unavailable) and the other panels keep updating. Only
-// Long vs short's sums per coin and its counts are stored, never a position. v3 since the positions list, the top
-// traders' holdings and their accounts left it (Dec 4, 2026): a v2 entry is never read, so its old shape cannot reach
-// the page.
+// maxDuration: the last good entry is served instead and the other panels keep updating. Only Long vs short's sums per
+// coin and its counts are stored, never a position. v3 since the positions list, the top traders' holdings and their
+// accounts left it (Dec 4, 2026): a v2 entry is never read, so its old shape cannot reach the page.
+// v4 (Dec 7, 2026): one key for every whale list. v3 was keyed by the 150 addresses themselves (unstable_cache adds the
+// arguments to the key), and the list is ranked by account value, so nearly every hourly list was a new, empty key: a
+// failed first read then had no last good entry to fall back on and the panel read "Unavailable". The entry is now
+// read for the current list (whaleList, set by getWhales just before), and a refresh that fails keeps the last list's
+// sums, which are still real positions a minute or more old.
 const WHALE_BUDGET_MS = 20_000;
+let whaleList: string[] = [];
 const whalesCached = cached(
-  async (addresses: string[]): Promise<{ data: WhalesData; asOf: number }> => {
+  async (): Promise<{ data: WhalesData; asOf: number }> => {
+    const addresses = whaleList;
+    if (!addresses.length) throw new Error("hyperliquid clearinghouseState: no whale list to read");
     const answers: { address: string; state: unknown }[] = [];
     const budget = AbortSignal.timeout(WHALE_BUDGET_MS);
     const maxFailed = addresses.length * 0.2;
@@ -150,7 +160,7 @@ const whalesCached = cached(
     const data = parseWhales(answers, { queried: addresses.length, whales: addresses });
     return sized("whales", { data, asOf: oldestStateTime(answers, started) });
   },
-  ["hub-whales-v3"],
+  ["hub-whales-v4"],
   { revalidate: 60, tags: ["hub-whales"] },
 );
 
@@ -175,39 +185,80 @@ function forcedFailure(id: SourceId): boolean {
   return (process.env.HUB_FAIL || "").split(",").map((s) => s.trim()).includes(id);
 }
 
-export async function settle<T>(id: SourceId, source: string, load: () => Promise<{ data: T; asOf: number }>): Promise<SourceResult<T>> {
+/**
+ * The last good answer of each loader on this server instance, by its memo key: what a loader falls back to when its
+ * cache entry is missing (a new key after a deploy, an evicted entry) and the read fails, or when a capped wait runs
+ * out (lastGood). Each entry is one loader's normalised result (the sizes in the table above), so the memo holds a few
+ * hundred KB at most.
+ */
+const goodMemo = new Map<string, SourceOk<unknown>>();
+
+/** The last good answer this instance has for a loader's memo key (settle's `memo`), or null. */
+export function lastGood<T>(memo: string): SourceOk<T> | null {
+  return (goodMemo.get(memo) as SourceOk<T> | undefined) ?? null;
+}
+
+/**
+ * Runs a loader and never throws: { ok: true } with its data and read time, or, when it fails, the last good answer
+ * this instance has under `memo` (its own, older asOf), or { ok: false } when there is none. `memo` names the loader
+ * (one per loader: getSubnetRecent shares getBtHistory's id and source name, but never its memo).
+ */
+export async function settle<T>(
+  id: SourceId,
+  source: string,
+  load: () => Promise<{ data: T; asOf: number }>,
+  memo: string,
+): Promise<SourceResult<T>> {
   if (forcedFailure(id)) return { ok: false, source, reason: "unreachable" };
   try {
     const { data, asOf } = await load();
-    return { ok: true, data, asOf, source };
+    const prev = lastGood<T>(memo);
+    // an older entry than one this instance already served (another cache tier answered): keep showing the newer one
+    if (prev && prev.asOf > asOf) return prev;
+    const out: SourceOk<T> = { ok: true, data, asOf, source };
+    goodMemo.set(memo, out);
+    return out;
   } catch (error) {
     const e = error as Error;
+    const prev = lastGood<T>(memo);
+    if (prev) {
+      console.error(`[hub] ${id}: ${e && e.message}; serving the last good answer of ${new Date(prev.asOf).toISOString()}`);
+      return prev;
+    }
     console.error(`[hub] ${id} unavailable: ${e && e.message}`);
     return { ok: false, source, reason: e && e.name === "BadData" ? "bad-data" : e && e.name === "NotBuilt" ? "not-built" : "unreachable" };
   }
 }
 
 /** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
-export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached()));
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached(), "marks"));
 
 /** Long vs short: the 150 whale accounts' long and short notional by coin. */
 export function getWhales(): Promise<SourceResult<WhalesData>> {
-  return settle("whales", "Hyperliquid", async () => {
-    const c = await candidatesCached();
-    // The list may lag (positions are still read live), but not by more than a day.
-    if (Date.now() - c.asOf > DAY) throw new Error("whale list is more than 24 hours old");
-    return whalesCached(c.whales.map((x) => x.address));
-  });
+  return settle(
+    "whales",
+    "Hyperliquid",
+    async () => {
+      const c = await candidatesCached();
+      // The list may lag (the positions are still read live, every minute); a list more than a day old is reported,
+      // and its accounts' positions are still shown (the old rule hid the panel then).
+      if (Date.now() - c.asOf > DAY) console.warn(`[hub] whales: the whale list is from ${new Date(c.asOf).toISOString()}, more than 24 hours old`);
+      // the list the whale entry reads when it refreshes (one key for every list: see whalesCached)
+      whaleList = c.whales.map((x) => x.address);
+      return whalesCached();
+    },
+    "whales",
+  );
 }
 
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
-  return settle("tao", "Hyperliquid", () => taoCached());
+  return settle("tao", "Hyperliquid", () => taoCached(), "tao");
 }
 
 // ---------- Bittensor: one snapshot of the chain every 5 minutes (3 POSTs to the public node, at least 1 s apart, plus
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
-// the lite node; after that the last good snapshot stays (stale, then Unavailable), and a layout we cannot decode is
+// the lite node; after that the last good snapshot stays (shown as it is), and a layout we cannot decode is
 // never guessed.
 const bittensorCached = cached(
   async (): Promise<{ data: BittensorData; asOf: number }> => {
@@ -358,7 +409,7 @@ async function loadDays(blocks: number[], anchors: number[], waitMs: number): Pr
 }
 
 export function getBittensor(): Promise<SourceResult<BittensorData>> {
-  return settle("bittensor", "Bittensor chain", () => bittensorCached());
+  return settle("bittensor", "Bittensor chain", () => bittensorCached(), "bittensor");
 }
 
 /** The last history this instance assembled (getBtHistory's fallback while a cold fill is still running). */
@@ -377,11 +428,11 @@ export const getBtHistory = cache(
       try {
         lastHistory = assembleHistory(top, days);
       } catch (error) {
-        // too few days so far (a cold fill still running): the last good history of this instance, if any (stale by its
+        // too few days so far (a cold fill still running): the last good history of this instance, if any (older by its
         // own time, as a cached entry would be)
         if (!lastHistory || lastHistory.asOf > top.headTs) throw error;
         console.warn(`[hub] bthist: ${(error as Error)?.message}; serving the history of ${new Date(lastHistory.asOf).toISOString()}`);
       }
       return lastHistory;
-    }),
+    }, "bthist"),
 );

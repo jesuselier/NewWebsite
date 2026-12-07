@@ -37,7 +37,6 @@ import Seg from "./Seg";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 import { useChartWidth } from "./useChartWidth";
-import { isGone, useSourceState } from "./useSourceState";
 
 /** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
 type Mark = { src: string | null; letter: string; slot: number };
@@ -292,7 +291,6 @@ export type SubnetHeatmapProps = {
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
-  renderedAt: number;
   title: string;
 };
 
@@ -303,9 +301,10 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, renderedAt, title }: SubnetHeatmapProps) {
-  const recentGone = isGone(useSourceState("bittensor", recentAsOf, renderedAt));
-  const monthGone = isGone(useSourceState("bthist", histAsOf, renderedAt));
+export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, title }: SubnetHeatmapProps) {
+  // a window is disabled only when its read is missing altogether (an old read still colours the tiles)
+  const recentGone = recentAsOf === null;
+  const monthGone = histAsOf === null;
   const gone = useMemo<SubnetWindow[]>(() => [...(recentGone ? (["1h", "1d"] as const) : []), ...(monthGone ? (["1w"] as const) : [])], [recentGone, monthGone]);
   const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
   // a window whose source is gone falls back to one that is not (its button is disabled)

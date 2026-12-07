@@ -10,7 +10,6 @@ import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
 import StatTiles from "./StatTiles";
 import TableView from "./TableView";
-import { useSourceState } from "./useSourceState";
 
 /** A day as sent to the browser: [days since the first candle, open, high, low, close, volume in whole TAO]. */
 export type TaoDay = [d: number, o: number, h: number, l: number, c: number, v: number];
@@ -24,9 +23,9 @@ export type TaoPriceProps = {
   partial: boolean;
   /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn at 1Y and ALL. */
   halving: { ts: number; block: number };
-  /** Hyperliquid's TAO mark (hub-marks-v3): "Now" and its 24h change, or null when the server had none. */
+  /** Hyperliquid's TAO mark (hub-marks-v3), the last one read at any age: "Now" and its 24h change, or null when the
+   * server has never had one. */
   mark: { px: number; change24h: number | null; asOf: number } | null;
-  renderedAt: number;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
 };
@@ -38,15 +37,14 @@ const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
  * direction's colour, the range's highest trade) with the range toggle on their row, then the figure, nothing under
  * it. The info and table icons in the header open "How to read this" (data lines) and the table under the plot, both
  * for the selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
- * the marks (a secondary source): muted with a muted chip while stale, n/a once too old; the candles still draw.
- * Never gold.
+ * the marks (a secondary source): the last mark the server has, at any age, in text colour with its 24h chip in its
+ * direction's colour (never dimmed or muted for its age; n/a only when there has never been one). Never gold.
  */
 export default function TaoPrice(props: TaoPriceProps) {
   const { t0, days, partial, halving } = props;
   const halvingTs = halving.ts;
   const candles = useMemo<Candle[]>(() => days.map(([d, o, h, l, c, v]) => [t0 + d * DAY_MS, o, h, l, c, v]), [t0, days]);
   const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
-  const markState = useSourceState("marks", props.mark ? props.mark.asOf : null, props.renderedAt);
   const slice = useMemo(() => sliceRange(candles, range), [candles, range]);
   const answer = useMemo(() => taoAnswer(candles, range), [candles, range]);
   const tiles = useMemo(() => taoTiles(candles, range), [candles, range]);
@@ -55,8 +53,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   const n = slice.length;
   const halvingIn = n > 0 && halvingTs >= slice[0][0] && halvingTs < slice[n - 1][0] + DAY_MS;
   const words = RANGE_WORDS[range];
-  const live = props.mark && (markState === "fresh" || markState === "stale") ? props.mark : null;
-  const stale = markState !== "fresh";
+  const live = props.mark;
   const ch24 = live && live.change24h !== null && Number.isFinite(live.change24h) ? live.change24h : null;
   const change = tiles ? direction(tiles.change, 1) : "flat";
   const how: HowItem[] = [
@@ -89,9 +86,8 @@ export default function TaoPrice(props: TaoPriceProps) {
           items={[
             {
               label: "Now",
-              value: live ? <span className={stale ? "tao-stale" : undefined}>{usdPrice(live.px)}</span> : null,
-              // the 24h chip is muted (no direction colour) while the mark is stale, as the value is
-              delta: ch24 !== null ? { text: `${signedPct(ch24, 2)} 24H`, dir: stale ? "flat" : direction(ch24, 2) } : undefined,
+              value: live ? usdPrice(live.px) : null,
+              delta: ch24 !== null ? { text: `${signedPct(ch24, 2)} 24H`, dir: direction(ch24, 2) } : undefined,
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, value: tiles ? usdPrice(tiles.high) : null },

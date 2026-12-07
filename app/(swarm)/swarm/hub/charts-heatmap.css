@@ -65,7 +65,6 @@
 .hm .hm-img.on { opacity: 1; }
 html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .hm-logos.is-hover .hm-lg:not(.on) { opacity: var(--hm-dim); }
-.panel.hm[data-state="stale"] .hm-lg { opacity: var(--viz-stale); }
 @media (prefers-reduced-motion: reduce) { .hm .hm-lg, .hm .hm-img { transition: none; } }
 
 /* the table view takes the figure's place while open (as hub.css does for .c-plot), the open subnet's detail too */
@@ -74,10 +73,10 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
 /* the source, next to the data: in the header left of the info and table icons while the panel body is 600 px or
-   wider and the panel is fresh; otherwise the body's first line (as the Fear & Greed panel does) */
+   wider and the header has no age note; otherwise the body's first line (as the Fear & Greed panel does) */
 .hm .hm-src { margin: 0 0 10px; }
 @container (min-width: 600px) {
-  .panel.hm:not([data-state="stale"]) .hm-src { position: absolute; z-index: 1; top: 20px; right: 108px; margin: 0; }
+  .panel.hm:not([data-age="old"]) .hm-src { position: absolute; z-index: 1; top: 20px; right: 108px; margin: 0; }
 }
 @media (pointer: coarse) {
   .panel.hm .hm-src { right: 128px; }

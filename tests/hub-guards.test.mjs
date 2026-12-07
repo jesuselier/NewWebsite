@@ -148,13 +148,13 @@ test("charts: no dashed lines, no #55555B, no gold, no HTML injection", () => {
     if (/\.tsx$/.test(f)) assert.ok(!/dangerouslySetInnerHTML/.test(text), `${f} sets HTML`);
   }
   // No gold stat or tile: the key numbers (the TAO price "Now" among them) are in text colour (gold is the logo's, the
-  // sale price's and the gold button's only), muted while stale.
+  // sale price's and the gold button's only), never muted for the age of their data (Jesus, Dec 7, 2026).
   const hub = read("app/(swarm)/swarm/hub/hub.css");
   const gold = hub.split("\n").filter((l) => /--swarm-gold\b/.test(l) && !l.trim().startsWith("/*"));
   assert.ok(!gold.some((l) => /^\.(stat|tile)/.test(l)), "no gold stat or tile class");
   assert.ok(!/className=\{?[`"][^`"]*\bgold\b/.test(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx")), "the TAO Now is never gold");
   const tiles = read("app/(swarm)/swarm/hub/stat-tiles.css");
-  assert.ok(/\.panel\[data-state="stale"\] \.tile-v[^{]*\{ color: var\(--swarm-text-muted\)/.test(tiles), "a stale tile value turns muted");
+  assert.ok(!/data-state="stale"|--viz-stale/.test(tiles), "a tile value or chip never turns muted for its age");
 });
 
 test("the chart tokens are the validated palette, verbatim, and load after the hub's styles", () => {
