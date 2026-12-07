@@ -235,8 +235,10 @@ test("emission table on phones: SN ids never split, the number headers wrap as \
   const tsx = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   const panel = tsx.slice(tsx.indexOf("function EmissionPanel"));
   assert.match(panel, /className="em-p"/);
-  assert.match(panel, /label: "TAO a\\u00a0day"/);
-  assert.match(panel, /label: "USD a\\u00a0day"/);
+  // the table is a client part (its USD column follows the live TAO price)
+  const live = read("app/(swarm)/swarm/hub/_components/charts/EmissionLive.tsx");
+  assert.match(live, /label: "TAO a\\u00a0day"/);
+  assert.match(live, /label: "USD a\\u00a0day"/);
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
   // hub.css lets table cells break anywhere: "SN120" would split over three lines in a narrow column
   assert.match(css, /\.em-p \.tv tbody th \{ white-space: nowrap; overflow-wrap: normal; \}/);

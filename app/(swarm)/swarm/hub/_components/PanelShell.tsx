@@ -19,6 +19,9 @@ type Props = {
   renderedAt: number;
   /** What the panel says when the server had no data. */
   unavailableText: string;
+  /** false: the live numbers do not keep this panel current (its numbers are the server's only), so its age note
+   * follows the server's read alone. */
+  liveAge?: boolean;
   /** A short source label shown in the header in every state ("Thesis, SEC, Hyperliquid"), at most 5 words. */
   src?: string;
   className?: string;
@@ -40,7 +43,8 @@ type Props = {
  */
 export default function PanelShell(props: Props) {
   const now = useNow();
-  const live = useLiveAsOf(props.source);
+  const liveAt = useLiveAsOf(props.source);
+  const live = props.liveAge === false ? null : liveAt;
   const asOf = props.asOf === null ? null : live !== null && live > props.asOf ? live : props.asOf;
   const state: PanelState = asOf === null ? "unavailable" : "ok";
   // the server HTML and hydration judge the age at render time; the browser at its own time from then on

@@ -5,6 +5,7 @@ import { useEffect, useRef, useTransition } from "react";
 import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating } from "@/lib/hub/freshness";
 import { withCampaign } from "@/lib/hub/links";
 import { clockSkew, setClockSkew } from "./clock";
+import { startLivePoll } from "./livePoll";
 
 /** A refresh not on screen after this long no longer holds the loop back (a request that never ends). */
 const BUSY_MS = 30_000;
@@ -25,6 +26,10 @@ const BUSY_MS = 30_000;
  *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
  *   error page. React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
  *   toggles, open tables and How to read this, tooltips, the phone menu, the scroll position).
+ * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
+ *   endpoint every 5 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
+ *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the
+ *   next refresh, so nothing moves in front of the reader.
  * - Tapping a section link in the phone menu closes the menu.
  * - Campaign and affiliate links: the Join Swarm links to the pitch (/join, a[data-join]) carry the page's own utm_*
  *   and ?a= parameters (withCampaign), which the pitch's checkout passes to Whop as attribution and affiliate code.
@@ -119,6 +124,9 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
       removeEventListener("pageshow", onPageShow);
     };
   }, [router]);
+
+  // the live numbers between refreshes (once: the store and the poller outlive every refresh)
+  useEffect(() => startLivePoll(), []);
 
   useEffect(() => {
     const html = document.documentElement;
