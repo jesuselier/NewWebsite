@@ -13,6 +13,8 @@ export type ChartPanelProps = {
   asOf: number | null;
   renderedAt: number;
   unavailableText: string;
+  /** false: the live numbers do not keep this panel current (PanelShell's age note follows the server's read). */
+  liveAge?: boolean;
   /** Full width, or half (two side by side when the content column is 1,000 px or wider). */
   width: "full" | "half";
   className?: string;
@@ -48,6 +50,7 @@ export default function ChartPanel(props: ChartPanelProps) {
       asOf={props.asOf}
       renderedAt={props.renderedAt}
       unavailableText={props.unavailableText}
+      liveAge={props.liveAge}
       className={`c-chart ${props.width}${props.className ? ` ${props.className}` : ""}`}
     >
       <figure className="c-body" aria-labelledby={`${props.id}-t`}>

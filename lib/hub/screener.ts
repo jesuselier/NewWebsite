@@ -8,9 +8,15 @@ import type { SubnetRow } from "./types";
 /**
  * What the screener needs of a subnet (the EMA price and registration block stay on the server), plus the archive
  * history's columns (BUILD-SPEC 7.9): 7D and 30D (a fraction, "new" when the subnet registered after the anchor, null
- * for n/a). Rows without them (no history) leave them out.
+ * for n/a) and the anchor prices they are measured from. Rows without them (no history) leave them out.
  */
-export type ScreenerRow = Omit<SubnetRow, "emaTao" | "registeredAt"> & { ch7?: HistoryChange; ch30?: HistoryChange };
+export type ScreenerRow = Omit<SubnetRow, "emaTao" | "registeredAt"> & {
+  ch7?: HistoryChange;
+  ch30?: HistoryChange;
+  /** The anchor prices 7D and 30D are measured from (lib/hub/btHistory.ts SubnetSeries ref7, ref30). */
+  ref7?: number | null;
+  ref30?: number | null;
+};
 
 /** A price in TAO at one precision down the column: 4 decimals from 0.001 up, else 2 significant figures. */
 export function priceTau(x: number | null | undefined): string {

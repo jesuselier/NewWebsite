@@ -50,7 +50,14 @@ export default function SentimentSection({
         {f && tiles ? (
           <>
             <p className="p-meta snt-src">{b ? "alternative.me · BTC price Hyperliquid" : "alternative.me"}</p>
-            <SentimentChart pack={packDays(joined)} partial={partial} btc={joined.length > 0} tiles={tiles} title="Fear & Greed and the BTC price" />
+            <SentimentChart
+              pack={packDays(joined)}
+              partial={partial}
+              btcAsOf={btc.ok ? btc.asOf : 0}
+              btc={joined.length > 0}
+              tiles={tiles}
+              title="Fear & Greed and the BTC price"
+            />
           </>
         ) : (
           <div className="snt-empty" aria-hidden="true" />

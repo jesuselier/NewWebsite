@@ -312,9 +312,9 @@ rendered minutes earlier, so a first visit often opened dimmed and then recolour
   HEAD's Date plus Age also corrects a browser clock 10 s or more off (`setClockSkew` in `clock.ts`). React keeps all
   client state across a refresh: the screener's sort and open row, the heatmaps' 1H/1D/1W and size toggles, open
   tables and How to read this, tooltips, the scroll position, the phone menu.
-- **Live numbers seam.** `_components/liveStore.ts` (`publishLive`, `readLive`, `useLive`, `useLiveAsOf`) is a
-  `useSyncExternalStore` store that survives `router.refresh()`; `PanelShell` already uses the newer of
-  `useLiveAsOf(source)` and the server's `asOf` for its age note.
+- **Live numbers seam.** `_components/liveStore.ts` (`publishLive`, `readLive`, `useLive`, `useLiveAsOf`,
+  `useLiveSelect`) is a `useSyncExternalStore` store that survives `router.refresh()`; `PanelShell` uses the newer of
+  `useLiveAsOf(source)` and the server's `asOf` for its age note. The live prices below go through it.
 - Measured on the live site with curl, Dec 7, 2026: HEAD answered STALE (age 313 s), STALE again 6 s later (age 319 s),
   then HIT (age 4 s) about 12 s after the first: a HEAD starts the regeneration and it takes about 8 s. A request's
   `Cache-Control: no-cache` or `Pragma: no-cache` never bypasses the CDN copy (STALE, age 92 s, both). The RSC payload
@@ -326,6 +326,73 @@ rendered minutes earlier, so a first visit often opened dimmed and then recolour
   regular refresh (a STALE HEAD, the 10 s wait, a new copy) the screener's sort and open row, five toggles, two open
   disclosures, the scroll position and the phone menu stayed as they were. Hidden for 80 s: no request; visible again:
   the HEAD at once and the refresh 21 ms later.
+
+### Live prices every 5 seconds (Dec 7, 2026)
+
+The fast-moving numbers move with the market while the tab is visible; the rest keeps the minute's refresh above.
+
+- **The endpoint.** `GET /swarm/api/hub/live` (`app/(swarm)/swarm/api/hub/live/route.ts`, reads in
+  `lib/hub/sources-live.ts`): `{v: 1, hl: {t, mids}, bt: {t, block, p}}`, Hyperliquid's mid of every perp on the main
+  market (one `allMids`, 235 perps on Dec 7, 2026; spot pairs such as `@107` and `PURR/USDC` are left out) and every
+  subnet's alpha price at the finalized chain head, as whole rao per alpha so the browser gets the exact TAO price the
+  server decodes. `Cache-Control: public, s-maxage=5, stale-while-revalidate=30` (503 with `s-maxage=5` only when the
+  server has never had either part). Each part is one Data Cache entry shared by every instance
+  (`hub-live-mids-v1` every 5 s, `hub-live-alpha-v1` every 12 s, one block), so the CDN copy bounds the function's
+  invocations and the entries bound the sources' calls, however many tabs are open. A failed read keeps the last good
+  one. The main site never serves it: `next.config.ts` sends `/swarm/api/*` on martinezaccess.com to joinswarm.ai
+  (307, checked).
+- **The chain read** (`readLiveHead` in `bittensorReader.ts`): POST 1 `chain_getFinalizedHead` and
+  `state_getRuntimeVersion`; POST 2, pinned to that block, `chain_getHeader`, the block's `Timestamp.Now` and
+  `SwapRuntimeApi_current_alpha_price_all`. The runtime's codecs are kept per version, so only an instance's first read
+  adds the metadata POST (about 916 KB). Opentensor's public node `entrypoint-finney`, `lite` when it is busy, one POST
+  a second at most.
+- **The browser** (`_components/livePoll.ts`, started by `HubClient`): asks our own path only, every 5 s while the tab
+  is visible, one request at a time with an 8 s timeout; nothing while hidden or offline, at once on return when an
+  ask was due. After failures in a row it waits 10, 20, 40 and then 60 s, and the numbers it has stay. An answer
+  (or a part) is used only when it is newer than what the page shows (`mergeLive`: a newer mids read, a newer block),
+  so an old CDN copy after a quiet spell never moves a number back.
+- **Same numbers, same formulas** (`lib/hub/live.ts`, pure). Each panel recomputes from the live price with the
+  server's own formula, so the server's price gives the server's number exactly (tested on real fixtures):
+  - Crypto heatmap: price and 24H change (`change24h(mid, mark 24 h ago)`), the tile colour from `heatStep` and
+    `MARKET_STEPS`, the Up 24H, Vol weighted and Top mover tiles. The tile areas (volume, open interest) and order are
+    the server's until the minute's refresh.
+  - TAO price: Now and its 24H chip at the mid, today's open candle (close, high, low) and the 90D change with it.
+  - Bitcoin sentiment: today's BTC dot at the BTC mid.
+  - Subnet screener: Price, 1H 4H 1D (against the same archive blocks, sent as rao anchors), 1W 1M (against the same
+    daily history), MCap (the same alpha supply) and Vol/Cap. Cap #, the row order of the current sort, and the
+    volume, liquidity and root proportion stay the server's.
+  - Subnet heatmap: colours, changes and tooltips from the live rows; areas and order the server's.
+  - Sum of subnet prices: Now, 1D and 30D (`sumOfPrices`, `sumChange`), the chart's live point replaced.
+  - Emission share: the USD amounts at the live TAO mid (6 significant digits, like the server's price); shares and
+    TAO a day stay the snapshot's. The USD figures in a screener row's details follow it too.
+  - Unchanged, on the minute's refresh: whales and Long vs short, volumes and open interest, root proportion,
+    liquidity, Fear and Greed, Deregistration watch and Largest subnets 30D (these two and Emission share keep their own
+    age note, `liveAge={false}`).
+- **No movement.** Only text and fill colours change: no tile, row, panel or line moves (measured below), no
+  animation, no flash, nothing for `prefers-reduced-motion` to stop. Without JavaScript the server HTML shows every
+  number as before.
+
+Measured Dec 7, 2026 (local `next start` of this build, and Opentensor's node from this container):
+
+| What | Measured |
+|---|---|
+| Endpoint size | 5,455 bytes of JSON (235 mids, 134 prices); 2,730 gzip, 2,269 brotli (Vercel compresses at the edge) |
+| Server time | cold 3.5 s (a new instance: both reads, the chain's metadata POST included); warm 6 ms (Data Cache) |
+| Cache-Control (production build) | `public, s-maxage=5, stale-while-revalidate=30`, `X-Content-Type-Options: nosniff` |
+| Chain read | warm 2 POSTs, 2.1 s (1 s of it the spacing), 0.7 KB up, 4.4 KB down; cold 3 POSTs, 4.5 s, 916 KB of metadata |
+| Hyperliquid weight | `allMids` is weight 2: at most 12 reads a minute (24 weight); about 352 of the 1,200 a minute in all (29%) |
+| Browser, tab visible | 720 asks an hour at about 2.7 KB each with headers (about 1.9 MB) plus 60 page refreshes at about 102 KB (6.1 MB): about 8 MB an hour; hidden: nothing |
+
+Checked in Chrome (Whop, `/_vercel/*` and every other host blocked; `page.route` answering
+`/swarm/api/hub/live` with BTC 8% up, TAO 6% down and SN51 15% up at a newer block): the BTC tile went from +1.6% in
+step 4 to +9.8% in step 6, exactly `heatStep` of its change; TAO Now read the injected mid and its 24H chip moved to
+match the same mark 24 hours ago; the SN51 row's price, 1H to 1M (each `(new / old) x (1 + change) - 1` of the row
+before, to 1e-9) and MCap (times the same ratio) moved, the subnet heatmap's SN51 tile showed the row's 1D change in its
+colour step, the Sum read the injected prices' sum, and the Emission share USD the TAO a day times the new mid. Tile
+areas, the screener's row order, every panel's box and the page height were unchanged, with no layout-shift entry.
+Answering 500: asks 4, 14 and 34 s later (5, then 10, then 20 s), every number kept, nothing Unavailable. Hidden for
+30 s: no ask; visible again: the ask 5 ms later; visible: one every 5.0 s. Without JavaScript every panel had its
+numbers. The browser asked no host but the page's own.
 
 ## Sources and licences
 
@@ -359,14 +426,18 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
+| `hub-live-mids-v1` | every perp's mid on the main market (one `allMids`; about 3.5 KB kept of the 25 KB answer), for the live endpoint (Dec 7, 2026) | 5 s | (the page's own) | weight 2; an entry over 20 s old (after a quiet spell) is read again once at once |
+| `hub-live-alpha-v1` | the finalized head's block, time and every subnet's alpha price, for the live endpoint (Dec 7, 2026) | 12 s (one block) | (the page's own) | 2 POSTs (3 on an instance's first), 8 s budget |
 
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` and
 `sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v2` since Dec 4, 2026, about 14.5 KB with
 the 24h volume and root proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
 (by block, 2 days, about 3 KB each).
 
-Hyperliquid in steady state: about 328 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3), 27% of the 1,200
-limit (kept under 50% because Vercel egress IPs are shared); the BTC daily candles add about 1 a minute. Every entry is
+Hyperliquid in steady state: about 352 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3, and 24 for the
+live mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
+daily candles add about 1 a minute. The live endpoint's chain read adds at most 10 POSTs a minute to Opentensor's
+public node. Every entry is
 checked against 1.8 MB before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local
 Data Cache on Dec 4, 2026: the TAO daily candles (about 54 KB), the chain snapshot (about 43 KB), the marks entry
 (about 19 KB) and the whale positions (about 16 KB since v3).
@@ -394,7 +465,11 @@ New:
 - This file.
 
 Dec 7, 2026: `_components/RefreshButton.tsx` and `_components/charts/useSourceState.ts` are deleted;
-`_components/liveStore.ts` is new (the live numbers' store).
+`_components/liveStore.ts` is new (the live numbers' store). For the live prices: `app/(swarm)/swarm/api/hub/live/route.ts`,
+`lib/hub/sources-live.ts` (server only), `lib/hub/live.ts` (pure: the wire format and every derivation),
+`_components/livePoll.ts`, `liveData.ts`, `LiveClock.tsx`, `charts/SumLive.tsx`, `charts/EmissionLive.tsx`;
+`readLiveHead` in `bittensorReader.ts`, `parseAllMids` in `hyperliquid.ts`; `tests/hub-live.test.mjs` and the fixture
+`hl-allmids-2026-12-07.json.gz` (Hyperliquid's whole `allMids` answer).
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

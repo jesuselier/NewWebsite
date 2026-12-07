@@ -28,8 +28,10 @@ import {
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
 import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
+import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
+import { useLiveChain, useLiveMids } from "../liveData";
 import SubnetDetail, { type Daily } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
@@ -199,7 +201,7 @@ export type MarketHeatmapProps = {
   coins: MarketCoin[];
   /** How many perps the marks read listed, delisted ones left out (the heatmap shows those with a mark and 24H volume). */
   listed: number;
-  /** When the marks were read (ms). */
+  /** When the marks were read (ms): live mids read after it move the prices, changes and colours. */
   asOf: number;
   title: string;
 };
@@ -208,10 +210,14 @@ export type MarketHeatmapProps = {
  * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
  * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
  * size, the largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to
- * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest;
- * colour: the 24h change of the mark on the 7-step scale.
+ * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest
+ * (the server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is
+ * newer than the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks).
  */
-export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapProps) {
+export function MarketHeatmapBody({ coins: served, listed, asOf, title }: MarketHeatmapProps) {
+  const hl = useLiveMids();
+  const coins = useMemo(() => liveMarketCoins(served, asOf, hl), [served, asOf, hl]);
+  const readAt = hl && hl.t > asOf ? hl.t : asOf;
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
@@ -227,7 +233,8 @@ export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapP
   const thousands = thousandPerps(coins);
   const how: HowItem[] = [
     { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
-    { term: "Colour", text: `24H change of the mark as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
+    { term: "Colour", text: `24H change of the price as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
+    { term: "Price", text: "Hyperliquid's mid, live every 5 s; the 24H change is measured from the mark 24 hours ago" },
     { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
     { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
     { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
@@ -236,7 +243,7 @@ export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapP
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API, read every minute, updated ${utcTime(asOf)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest every minute, prices every 5 s, updated ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
   return (
@@ -284,6 +291,8 @@ export function MarketHeatmapBody({ coins, listed, asOf, title }: MarketHeatmapP
 export type SubnetHeatmapProps = {
   /** The screener's rows (the same numbers as the screener). */
   items: ScreenerItem[];
+  /** The snapshot's block: live prices from a newer block move the rows' prices, changes and market caps. */
+  block: number;
   /** The 30-day frame's times for the detail's 1M chart (null: no history). */
   monthT: number[] | null;
   /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
@@ -301,7 +310,12 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, title }: SubnetHeatmapProps) {
+export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, histAsOf, daily, title }: SubnetHeatmapProps) {
+  // the rows at the chain's live prices (lib/hub/live.ts, the screener's own derivation); the tiles' areas and order
+  // stay the server's market caps until the next refresh, so no tile moves
+  const bt = useLiveChain();
+  const items = useMemo(() => liveScreenerItems(served, block, bt), [served, block, bt]);
+  const area = useMemo(() => new Map(served.map((it) => [it.netuid, it.marketCapTao])), [served]);
   // a window is disabled only when its read is missing altogether (an old read still colours the tiles)
   const recentGone = recentAsOf === null;
   const monthGone = histAsOf === null;
@@ -315,7 +329,7 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, 
   const wrap = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
-  const tiles = useMemo(() => subnetTiles(items, shown, gone), [items, shown, gone]);
+  const tiles = useMemo(() => subnetTiles(items, shown, gone, area), [items, shown, gone, area]);
   const layout = useCallback(
     (w: number) =>
       layoutHeatmap(tiles, w, {
@@ -365,7 +379,7 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, 
     if (open !== null && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   }, [open]);
   const how: HowItem[] = [
-    { term: "Size", text: "Market cap in TAO, the screener's" },
+    { term: "Size", text: "Market cap in TAO, the screener's, as of the page's last refresh" },
     { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
     {
       term: "Shades",
@@ -375,8 +389,9 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, 
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
-    { term: "1H 1D", text: "archive blocks, read every 5 min" },
-    { term: "1W", text: "the daily archive history" },
+    { term: "Price", text: "every subnet's alpha price at the newest block, live" },
+    { term: "1H 1D", text: "against archive blocks read every 5 min" },
+    { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
@@ -462,7 +477,7 @@ export function SubnetHeatmapBody({ items, monthT, recentAsOf, histAsOf, daily, 
           <TableView
             caption={`Every subnet's market cap in TAO and ${win.label} change, largest first`}
             columns={[{ label: "SN" }, { label: "Name" }, { label: "Market cap τ", numeric: true }, { label: win.label, numeric: true }]}
-            rows={subnetTable(items, shown, gone)}
+            rows={subnetTable(items, shown, gone, area)}
           />
         }
       />

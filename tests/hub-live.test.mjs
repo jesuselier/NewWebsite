@@ -1,0 +1,452 @@
+// The hub's live numbers (Jesus, Dec 7, 2026: "it can update live as it updates in the market"): the live endpoint's
+// reads and wire format, and the browser's derivations (lib/hub/live.ts). The rule under test: given the server's own
+// price, every live derivation returns the server's own number (the same change, the same tile colour, the same sum),
+// so a live tile and a server tile can never disagree; a live number replaces a server one only when it is newer.
+// Fixtures: Hyperliquid's allMids of Dec 7, 2026 (about 16:14 UTC, 1,436 entries), the marks of Dec 4, the chain
+// recording of Dec 2 (block 9,635,278), the Dec 2 snapshot and history, the Dec 3 archive read, the Dec 4 sums.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { readLiveHead } from "../lib/hub/bittensorReader.ts";
+import { decodePrices, okTs, priceChange, priceOf, recentChanges } from "../lib/hub/bittensorRecent.ts";
+import { LIVE_CHANGE_KEYS, screenerItems } from "../lib/hub/bittensorScreener.ts";
+import { changesByNetuid, screenerRow } from "../lib/hub/btHistory.ts";
+import { BT_RPC, builderFor, createRpc, readSnapshot, resetBuilders } from "../lib/hub/chain.ts";
+import { compactEmission, emissionInput, emissionTable, emissionTableParts, emissionUsdCell } from "../lib/hub/charts/emission.ts";
+import { MARKET_STEPS, SUBNET_STEPS, heatStep, subnetTiles, subnetTable } from "../lib/hub/charts/heatmap.ts";
+import { sumOfPrices, sumSeries } from "../lib/hub/charts/sumPrices.ts";
+import { DAY_MS } from "../lib/hub/candles.ts";
+import { parseAllMids, parseMarks } from "../lib/hub/hyperliquid.ts";
+import {
+  LIVE_BACKOFF_MS,
+  LIVE_PATH,
+  LIVE_POLL_MS,
+  LIVE_TIMEOUT_MS,
+  inServerOrder,
+  liveAsOf,
+  liveBtcDays,
+  liveEmission,
+  liveMarketCoins,
+  liveScreenerItems,
+  liveSumSeries,
+  liveTaoDays,
+  liveTaoMark,
+  liveTaoUsd,
+  liveWire,
+  mergeLive,
+  nextPollIn,
+  parseLiveWire,
+} from "../lib/hub/live.ts";
+import { change24h, marketCoins } from "../lib/hub/market.ts";
+import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf8");
+const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
+const gz = (name) => JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"));
+
+const ALL_MIDS = gz("hl-allmids-2026-12-07.json.gz");
+const MIDS_AT = Date.UTC(2026, 11, 7, 16, 14);
+const MARKS = parseMarks(gz("hl-meta-ctxs-2026-12-04.json.gz"));
+const COINS = marketCoins(MARKS.coins);
+const MARKS_AT = Date.UTC(2026, 11, 4, 5, 28);
+
+/** The browser's view of a wire answer (what the poller publishes). */
+const decoded = (hl, bt) => parseLiveWire(JSON.parse(JSON.stringify(liveWire(hl, bt))));
+const midsOf = (coins, t) => decoded({ t, mids: Object.fromEntries(coins.map((c) => [c.coin, c.price])) }, null).hl;
+
+// ---------- Hyperliquid's allMids
+
+test("allMids: every perp's mid by its own name (235 of 1,436 entries on Dec 7); spot pairs left out", () => {
+  const mids = parseAllMids(ALL_MIDS);
+  assert.equal(Object.keys(ALL_MIDS).length, 1436);
+  assert.equal(Object.keys(mids).length, 235);
+  assert.equal(mids.BTC, 47901.5);
+  assert.equal(mids.TAO, 155.31);
+  assert.ok(mids.kPEPE > 0, "a 1,000-unit perp keeps its own name");
+  for (const k of Object.keys(mids)) assert.match(k, /^[A-Za-z0-9]{1,20}$/);
+  assert.ok(!("PURR/USDC" in mids) && !("@107" in mids) && !Object.keys(mids).some((k) => k.startsWith("#")), "no spot pair");
+  // every perp the heatmap showed on Dec 4 that still trades has a mid
+  const listed = COINS.filter((c) => c.coin in mids).length;
+  assert.ok(listed >= 170, `${listed} of ${COINS.length}`);
+  // a value that is not a positive decimal is left out, never guessed; no perp at all, or no object, throws
+  assert.deepEqual(parseAllMids({ BTC: "47901.5", ETH: "-1", SOL: "1e3", DOGE: "x", "@1": "2" }), { BTC: 47901.5 });
+  assert.throws(() => parseAllMids({ "@1": "2" }), /no perp mid/);
+  assert.throws(() => parseAllMids([1, 2]), /not an object/);
+});
+
+// ---------- the wire format
+
+test("wire: rao per alpha on the wire, the server's exact TAO price back in the browser; each part checked on its own", () => {
+  const snap = snapshotDec2();
+  const prices = snap.data.subnets.filter((r) => r.priceTao !== null).map((r) => [r.netuid, r.priceTao]).sort((a, b) => a[0] - b[0]);
+  const wire = liveWire({ t: MIDS_AT, mids: parseAllMids(ALL_MIDS) }, { t: snap.ts, block: snap.data.network.block, prices });
+  assert.equal(wire.v, 1);
+  assert.ok(wire.bt.p.every(([, rao]) => Number.isSafeInteger(rao)), "whole rao");
+  const d = parseLiveWire(JSON.parse(JSON.stringify(wire)));
+  for (const [n, p] of prices) assert.equal(d.bt.prices.get(n), p, `SN${n}: the exact float`);
+  assert.deepEqual(d.bt.list, prices);
+  assert.equal(d.bt.block, snap.data.network.block);
+  assert.equal(d.hl.mids.get("TAO"), 155.31);
+  // the endpoint's size: about 6 KB of JSON with 235 mids and 128 prices
+  const bytes = JSON.stringify(wire).length;
+  assert.ok(bytes > 4_000 && bytes < 9_000, `${bytes} bytes`);
+  // a bad part is dropped, the other kept
+  const bad = (patch) => parseLiveWire({ ...JSON.parse(JSON.stringify(wire)), ...patch });
+  assert.equal(bad({ bt: { ...wire.bt, p: [...wire.bt.p, [3, -5]] } }).bt, null, "one bad price drops the chain part");
+  assert.equal(bad({ bt: { ...wire.bt, p: [...wire.bt.p, wire.bt.p[0]] } }).bt, null, "a repeated netuid drops it");
+  assert.equal(bad({ bt: { ...wire.bt, p: [[1, 0.5]] } }).bt, null, "rao must be whole");
+  assert.equal(bad({ bt: { ...wire.bt, block: 0 } }).bt, null);
+  assert.ok(bad({ bt: null }).hl, "the mids stay");
+  assert.equal(bad({ hl: { t: 12, mids: { BTC: 1 } } }).hl, null, "a time that is not one");
+  assert.deepEqual([...bad({ hl: { t: MIDS_AT, mids: { BTC: 1, ETH: -1, SOL: "2", "x:Y": 3 } } }).hl.mids], [["BTC", 1]]);
+  assert.equal(parseLiveWire({ v: 2, hl: wire.hl, bt: wire.bt }), null, "another version");
+  assert.equal(parseLiveWire({ v: 1, hl: null, bt: null }), null);
+  assert.equal(parseLiveWire("oops"), null);
+});
+
+test("merge: the newer mids and the newer block win, part by part; nothing newer gives the same object back", () => {
+  const a = decoded({ t: 1_000_000_000_000 * 1.7, mids: { BTC: 1 } }, { t: 1.7e12, block: 100, prices: [[1, 0.1]] });
+  const older = decoded({ t: 1.7e12 - 5_000, mids: { BTC: 2 } }, { t: 1.7e12 - 12_000, block: 99, prices: [[1, 0.2]] });
+  assert.equal(mergeLive(a, older), a, "an older CDN copy changes nothing");
+  assert.equal(mergeLive(a, decoded({ t: 1.7e12, mids: { BTC: 3 } }, { t: 1.7e12, block: 100, prices: [[1, 0.3]] })), a, "the same reads again");
+  const newMids = decoded({ t: 1.7e12 + 5_000, mids: { BTC: 4 } }, null);
+  const m = mergeLive(a, newMids);
+  assert.notEqual(m, a);
+  assert.equal(m.hl, newMids.hl);
+  assert.equal(m.bt, a.bt, "the chain part is kept as it was (same object: its panels do not redraw)");
+  const newBlock = decoded(null, { t: 1.7e12 + 12_000, block: 101, prices: [[1, 0.5]] });
+  const m2 = mergeLive(m, newBlock);
+  assert.equal(m2.hl, m.hl);
+  assert.equal(m2.bt.block, 101);
+  assert.equal(mergeLive(null, newBlock).bt.block, 101);
+  assert.deepEqual(liveAsOf(m2), { marks: 1.7e12 + 5_000, bittensor: 1.7e12 + 12_000, bthist: 1.7e12 + 12_000 });
+  assert.deepEqual(liveAsOf({ hl: null, bt: null }), {});
+});
+
+test("cadence: every 5 s, 8 s to answer, then 10, 20, 40 and 60 s after failures in a row", () => {
+  assert.equal(LIVE_PATH, "/swarm/api/hub/live");
+  assert.equal(LIVE_POLL_MS, 5_000);
+  assert.equal(LIVE_TIMEOUT_MS, 8_000);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map(nextPollIn), [5_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]);
+  assert.deepEqual([...LIVE_BACKOFF_MS], [10_000, 20_000, 40_000, 60_000]);
+});
+
+// ---------- Hyperliquid: the crypto heatmap, TAO, BTC
+
+test("crypto heatmap: the server's own prices give the server's tiles (same array); a live mid moves price, 24H and colour only", () => {
+  // mids equal to the marks: nothing changes, not even the array
+  assert.equal(liveMarketCoins(COINS, MARKS_AT, midsOf(COINS, MARKS_AT + 5_000)), COINS);
+  // the real mids of Dec 7 over the Dec 4 marks: every change is change24h(mid, prev), every colour its heatStep
+  const hl = decoded({ t: MIDS_AT, mids: parseAllMids(ALL_MIDS) }, null).hl;
+  const live = liveMarketCoins(COINS, MARKS_AT, hl);
+  assert.equal(live.length, COINS.length);
+  let moved = 0;
+  live.forEach((c, i) => {
+    const s = COINS[i];
+    assert.equal(c.coin, s.coin, "the order is the server's (volume)");
+    assert.equal(c.vol, s.vol, "the area is the server's");
+    assert.equal(c.oi, s.oi);
+    assert.equal(c.prev, s.prev);
+    const mid = hl.mids.get(c.coin);
+    if (mid === undefined) {
+      assert.equal(c, s, `${c.coin}: no mid, the server's tile`);
+      return;
+    }
+    moved++;
+    assert.equal(c.price, mid);
+    assert.equal(c.ch24h, change24h(mid, s.prev));
+    assert.equal(c.ch24h, mid / s.prev - 1);
+  });
+  assert.ok(moved >= 170);
+  // BTC: a changed mid, its tile's colour from the same steps as the server's
+  const btc = COINS.find((c) => c.coin === "BTC");
+  const up = liveMarketCoins(COINS, MARKS_AT, midsOf([{ coin: "BTC", price: btc.prev * 1.05 }], MARKS_AT + 1)).find((c) => c.coin === "BTC");
+  assert.equal(heatStep(up.ch24h, MARKET_STEPS), 5, "+5.0%: the middle teal");
+  const down = liveMarketCoins(COINS, MARKS_AT, midsOf([{ coin: "BTC", price: btc.prev * 0.9 }], MARKS_AT + 1)).find((c) => c.coin === "BTC");
+  assert.equal(heatStep(down.ch24h, MARKET_STEPS), 0, "-10.0%: the largest coral");
+  // with the server's own price the step is the server's for every perp
+  for (const c of liveMarketCoins(COINS, MARKS_AT, midsOf(COINS, MARKS_AT + 1))) assert.equal(heatStep(c.ch24h, MARKET_STEPS), heatStep(COINS.find((x) => x.coin === c.coin).ch24h, MARKET_STEPS));
+  // mids read before the marks (an old CDN copy after a quiet spell) never move a tile back
+  assert.equal(liveMarketCoins(COINS, MARKS_AT, decoded({ t: MARKS_AT - 1, mids: { BTC: 1 } }, null).hl), COINS);
+  assert.equal(liveMarketCoins(COINS, MARKS_AT, null), COINS);
+});
+
+test("TAO: Now and its 24H chip at the live mid, against the same mark 24 hours ago; the open candle follows", () => {
+  const tao = MARKS.coins.find((c) => c.coin === "TAO");
+  const mark = { px: tao.markPx, change24h: change24h(tao.markPx, tao.prevDayPx), prev: tao.prevDayPx, asOf: MARKS_AT };
+  const same = decoded({ t: MARKS_AT + 5_000, mids: { TAO: tao.markPx } }, null).hl;
+  assert.equal(liveTaoMark(mark, same), mark, "the server's own price: the server's tile");
+  const hl = decoded({ t: MARKS_AT + 5_000, mids: { TAO: 155.31 } }, null).hl;
+  const live = liveTaoMark(mark, hl);
+  assert.deepEqual(live, { px: 155.31, change24h: 155.31 / tao.prevDayPx - 1, prev: tao.prevDayPx, asOf: MARKS_AT + 5_000 });
+  assert.equal(liveTaoMark(mark, decoded({ t: MARKS_AT - 1, mids: { TAO: 1 } }, null).hl), mark, "older: kept");
+  assert.equal(liveTaoMark(null, hl).change24h, null, "no mark 24 hours ago: no chip, never a guess");
+  // USD figures: the mid at 6 significant digits once newer than the server's price, else the server's
+  assert.equal(liveTaoUsd(184.31, MARKS_AT, hl), 155.31);
+  assert.equal(liveTaoUsd(184.31, MARKS_AT + 10_000, hl), 184.31);
+  assert.equal(liveTaoUsd(184.31, 0, decoded({ t: MARKS_AT, mids: { TAO: 155.314159 } }, null).hl), 155.314, "the oracle's price (at 0) gives way");
+  assert.equal(liveTaoUsd(null, 0, null), null);
+  // today's open candle: close at the mid, high and low widened to it; yesterday's never moves
+  const t0 = Date.UTC(2026, 11, 1);
+  const days = [
+    [0, 150, 160, 149, 158, 1000],
+    [6, 158, 159, 154, 156, 200],
+  ];
+  const today = t0 + 6 * DAY_MS;
+  const mid = (px, at = today + 3_600_000) => decoded({ t: at, mids: { TAO: px } }, null).hl;
+  assert.deepEqual(liveTaoDays(days, t0, true, today + 60_000, mid(161)).at(-1), [6, 158, 161, 154, 161, 200]);
+  assert.deepEqual(liveTaoDays(days, t0, true, today + 60_000, mid(153)).at(-1), [6, 158, 159, 153, 153, 200]);
+  assert.equal(liveTaoDays(days, t0, false, today + 60_000, mid(161)), days, "a closed candle never moves");
+  assert.equal(liveTaoDays(days, t0, true, today + 60_000, mid(161, today + DAY_MS + 1)), days, "a mid of the next day does not belong to it");
+  assert.equal(liveTaoDays(days, t0, true, today + 7_200_000, mid(161)), days, "read before the candles");
+  assert.equal(liveTaoDays(days, t0, true, today + 60_000, mid(156)), days, "the same close");
+});
+
+test("BTC: the sentiment chart's open day takes the live BTC mid; earlier days and the index never move", () => {
+  const day = Math.floor(MIDS_AT / DAY_MS);
+  const days = [
+    [day - 1, 47000, 20, 0],
+    [day, 47500, 22, 0],
+  ];
+  const hl = decoded({ t: MIDS_AT, mids: { BTC: 47901.5 } }, null).hl;
+  assert.deepEqual(liveBtcDays(days, true, MIDS_AT - 60_000, hl), [days[0], [day, 47901.5, 22, 0]]);
+  assert.equal(liveBtcDays(days, false, MIDS_AT - 60_000, hl), days);
+  assert.equal(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl).length, 1);
+  assert.deepEqual(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl), days.slice(0, 1), "the last joined day is not today's");
+  assert.equal(liveBtcDays(days, true, MIDS_AT + 1, hl), days, "read before the closes");
+});
+
+// ---------- the chain: screener, heatmap, sum, emission
+
+const DEC3 = JSON.parse(readFileSync(fx("bt-recent-2026-12-03.json"), "utf8"));
+
+test("screener 1H 4H 1D: the archive head's own prices give the server's changes exactly, cell and tile colour", () => {
+  const reg = new Map(DEC3.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
+  const rows = DEC3.snapshot.subnets.map((s) => ({ ...s, poolTao: 1, emissionOn: true, started: true }));
+  const items = screenerItems({ rows, registeredAt: reg, recent: DEC3.recent, ids: null, month: null });
+  // the anchors travel as whole rao, the same readings the server measured from
+  for (const it of items) {
+    const ch = recentChanges(DEC3.recent, it.netuid, reg.get(it.netuid));
+    for (const [i, k] of ["h1", "h4", "d1"].entries()) {
+      if (typeof ch[k] !== "number") assert.equal(it.a?.[i] ?? null, null, `SN${it.netuid} ${k}`);
+      else assert.equal(it.a[i] / 1e9, priceOf(DEC3.recent.anchors[i].prices, it.netuid));
+    }
+  }
+  // live prices = the archive head's (the server's "now" for these three): the very same numbers
+  const bt = decoded(null, { t: DEC3.recent.headTs, block: DEC3.snapshot.block + 1, prices: DEC3.recent.prices }).bt;
+  const live = liveScreenerItems(items, DEC3.snapshot.block, bt);
+  let checked = 0;
+  for (const it of live) {
+    const s = items.find((x) => x.netuid === it.netuid);
+    for (const k of ["h1", "h4", "d1"]) {
+      assert.ok(Object.is(it[k], s[k]), `SN${it.netuid} ${k}: ${it[k]} vs ${s[k]}`);
+      if (typeof s[k] === "number") checked++;
+    }
+    assert.equal(heatStep(typeof it.d1 === "number" ? it.d1 : null, SUBNET_STEPS["1d"]), heatStep(typeof s.d1 === "number" ? s.d1 : null, SUBNET_STEPS["1d"]));
+    assert.equal(it.rank, s.rank, "Cap # is the server's");
+  }
+  assert.ok(checked >= 15, `${checked} changes compared`);
+  // an older block never moves a row back; the same block neither
+  assert.equal(liveScreenerItems(items, DEC3.snapshot.block, decoded(null, { t: 1.79e12, block: DEC3.snapshot.block, prices: DEC3.recent.prices }).bt), items);
+});
+
+test("screener 1W 1M, Price and MCap: the history's own anchors; the server's price leaves the row untouched", () => {
+  const snap = snapshotDec2();
+  const hist = historyDec2();
+  const byNetuid = changesByNetuid(hist, snap);
+  const rows = snap.data.subnets.map((r) => screenerRow(r, byNetuid.get(r.netuid)));
+  const items = screenerItems({ rows, registeredAt: null, recent: null, ids: null, month: null });
+  const withM1 = items.filter((it) => typeof it.m1 === "number");
+  assert.ok(withM1.length >= 100, `${withM1.length} rows with 1M`);
+  // the snapshot's own prices: every row is the server's own object, the array too
+  const prices = snap.data.subnets.filter((r) => r.priceTao !== null).map((r) => [r.netuid, r.priceTao]);
+  const same = decoded(null, { t: snap.ts + 12_000, block: snap.data.network.block + 1, prices }).bt;
+  assert.equal(liveScreenerItems(items, snap.data.network.block, same), items);
+  // the formula path with the server's price (its own price cleared so the row is derived again): 1W and 1M exact
+  const cleared = items.map((it) => ({ ...it, priceTao: -1 }));
+  const again = liveScreenerItems(cleared, snap.data.network.block, same);
+  for (const it of again) {
+    const s = items.find((x) => x.netuid === it.netuid);
+    if (!same.prices.has(it.netuid)) continue;
+    assert.ok(Object.is(it.w1, s.w1), `SN${it.netuid} 1W`);
+    assert.ok(Object.is(it.m1, s.m1), `SN${it.netuid} 1M`);
+    assert.equal(it.priceTao, s.priceTao);
+  }
+  // a live price 2% up: the price, every change from its own anchor, MCap at the same supply, Vol/Cap at that cap
+  const up = prices.map(([n, p]) => [n, Math.round(p * 1.02 * 1e9) / 1e9]);
+  const bt = decoded(null, { t: snap.ts + 12_000, block: snap.data.network.block + 1, prices: up }).bt;
+  const live = liveScreenerItems(items, snap.data.network.block, bt);
+  const s51 = items.find((x) => x.netuid === 51);
+  const l51 = live.find((x) => x.netuid === 51);
+  const p51 = bt.prices.get(51);
+  assert.equal(l51.priceTao, p51);
+  assert.equal(l51.w1, priceChange(p51, s51.a[3] / 1e9));
+  assert.equal(l51.m1, priceChange(p51, s51.a[4] / 1e9));
+  assert.ok(Math.abs(l51.marketCapTao / s51.marketCapTao - p51 / s51.priceTao) < 1e-12, "the same alpha supply");
+  assert.equal(l51.rank, s51.rank);
+  assert.equal(l51.emissionShare, s51.emissionShare);
+  assert.deepEqual(LIVE_CHANGE_KEYS, ["h1", "h4", "d1", "w1", "m1"]);
+  // "new" and n/a stay as they are: no anchor, nothing to measure from
+  for (const it of live) {
+    const s = items.find((x) => x.netuid === it.netuid);
+    for (const k of LIVE_CHANGE_KEYS) if (typeof s[k] !== "number") assert.equal(it[k], s[k]);
+  }
+  // the rows keep the server's order (its sort) with the live values
+  const order = [...items].sort((a, b) => (b.marketCapTao ?? -1) - (a.marketCapTao ?? -1));
+  const shown = inServerOrder(order, live);
+  assert.deepEqual(shown.map((x) => x.netuid), order.map((x) => x.netuid));
+  assert.equal(shown[0], live.find((x) => x.netuid === order[0].netuid));
+  assert.equal(inServerOrder(order, order), order);
+});
+
+test("subnet heatmap: tiles keep the server's areas and order, colours and tooltips follow the live rows", () => {
+  const snap = snapshotDec2();
+  const byNetuid = changesByNetuid(historyDec2(), snap);
+  const items = screenerItems({ rows: snap.data.subnets.map((r) => screenerRow(r, byNetuid.get(r.netuid))), registeredAt: null, recent: null, ids: null, month: null });
+  // odd netuids 30% up, even ones 30% down: enough to move most tiles a colour step
+  const prices = snap.data.subnets.filter((r) => r.priceTao !== null).map((r) => [r.netuid, r.priceTao * (r.netuid % 2 ? 1.3 : 0.7)]);
+  const bt = decoded(null, { t: snap.ts + 12_000, block: snap.data.network.block + 1, prices }).bt;
+  const live = liveScreenerItems(items, snap.data.network.block, bt);
+  const area = new Map(items.map((it) => [it.netuid, it.marketCapTao]));
+  const server = subnetTiles(items, "1w");
+  const moved = subnetTiles(live, "1w", [], area);
+  assert.deepEqual(moved.map((t) => t.key), server.map((t) => t.key), "the same order");
+  assert.deepEqual(moved.map((t) => t.size), server.map((t) => t.size), "the same areas");
+  assert.ok(moved.some((t, i) => t.change !== server[i].change), "the colours moved");
+  for (const t of moved) {
+    const it = live.find((x) => `sn${x.netuid}` === t.key);
+    assert.equal(t.change, typeof it.w1 === "number" ? it.w1 : null);
+  }
+  assert.deepEqual(subnetTable(live, "1w", [], area).map((r) => r[0]), subnetTable(items, "1w").map((r) => r[0]));
+  // without an area map, each item's own cap (the server's render)
+  assert.deepEqual(subnetTiles(items, "1w", [], area), server);
+});
+
+test("Sum of subnet prices: the live block's prices summed as the server sums them, 1D and 30D from the same readings", () => {
+  const DEC4 = gz("bt-sum-2026-12-04.json.gz");
+  const s = DEC4.snapshot;
+  const snap = { data: { network: { block: s.block }, subnets: s.prices.map(([netuid, priceTao]) => ({ netuid, priceTao })) }, ts: s.ts };
+  const served = sumSeries(DEC4.history, snap);
+  assert.ok(served.now.live);
+  // the snapshot's own prices at a newer block: the same sum and changes, the point replaced (not added)
+  const bt = decoded(null, { t: s.ts + 12_000, block: s.block + 1, prices: s.prices });
+  const live = liveSumSeries(served, bt.bt);
+  assert.equal(live.points.length, served.points.length);
+  assert.equal(live.now.sum, served.now.sum);
+  assert.equal(live.now.n, served.now.n);
+  assert.ok(Object.is(live.ch1, served.ch1) && Object.is(live.ch30, served.ch30));
+  assert.equal(live.now.block, s.block + 1);
+  assert.equal(live.points.at(-1), live.now);
+  // a 1% higher block: every number moves together
+  const up = s.prices.map(([n, p]) => [n, Math.round(p * 1.01 * 1e9) / 1e9]);
+  const moved = liveSumSeries(served, decoded(null, { t: s.ts + 24_000, block: s.block + 2, prices: up }).bt);
+  assert.equal(moved.now.sum, sumOfPrices(up).sum);
+  assert.equal(moved.ch30, moved.now.sum / served.from30.sum - 1);
+  assert.equal(moved.ch1, moved.now.sum / served.from1.sum - 1);
+  // an older or the same block changes nothing; a series without a live point gets one after the head
+  assert.equal(liveSumSeries(served, decoded(null, { t: s.ts, block: s.block, prices: up }).bt), served);
+  const headOnly = sumSeries(DEC4.history, null);
+  const appended = liveSumSeries(headOnly, bt.bt);
+  assert.equal(appended.points.length, headOnly.points.length + 1);
+  assert.equal(appended.points.at(-2), headOnly.points.at(-1));
+});
+
+test("Emission share: the USD column multiplies the same TAO a day by the same rounded price, live or served", () => {
+  const { data } = snapshotDec2();
+  const input = compactEmission(emissionInput(data, 184.31));
+  const { rows, tao } = emissionTableParts(data);
+  const table = emissionTable(data, input.taoUsd);
+  rows.forEach((r, i) => assert.deepEqual([...r, emissionUsdCell(tao[i], input.taoUsd)], table[i]));
+  assert.deepEqual(table[0], ["SN51", "lium.io", "14.24%", "512.5", "94,455"]);
+  // the live price, read after the server's, at the server's rounding; the server's own price gives the same input
+  const hl = decoded({ t: 2e12, mids: { TAO: 184.31 } }, null).hl;
+  assert.equal(liveEmission(input, liveTaoUsd(input.taoUsd, 1.9e12, hl)), input);
+  const at155 = liveEmission(input, liveTaoUsd(input.taoUsd, 1.9e12, decoded({ t: 2e12, mids: { TAO: 155.31 } }, null).hl));
+  assert.equal(at155.taoUsd, 155.31);
+  assert.deepEqual(at155.rows, input.rows, "shares and TAO stay the snapshot's");
+});
+
+// ---------- the chain read and the endpoint
+
+const REC = gz("bt-rpc.json.gz");
+const answers = new Map(REC.entries.map(([method, params, result]) => [`${method} ${JSON.stringify(params)}`, result]));
+function replay(log) {
+  return async (url, body) => {
+    const calls = JSON.parse(body);
+    log.push(calls.map((c) => c.method));
+    const out = calls.map((c) => {
+      const key = `${c.method} ${JSON.stringify(c.params)}`;
+      return answers.has(key) ? { jsonrpc: "2.0", id: c.id, result: answers.get(key) } : { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 60)}` } };
+    });
+    return { status: 200, text: JSON.stringify(out) };
+  };
+}
+
+test("chain read: the finalized head's block, time and every price in 2 POSTs (3 on an instance's first), as the snapshot decodes them", async () => {
+  resetBuilders();
+  const log = [];
+  const rpc = createRpc({ urls: [BT_RPC], post: replay(log), gapMs: 0, deadline: Date.now() + 60_000 });
+  const raw = await readLiveHead(rpc, (spec, hash) => builderFor(rpc, spec, hash));
+  assert.deepEqual(log, [["chain_getFinalizedHead", "state_getRuntimeVersion"], ["state_call"], ["chain_getHeader", "state_getStorage", "state_call"]]);
+  assert.equal(raw.block, 9_635_278);
+  assert.ok(okTs(Number(raw.ts)));
+  const prices = decodePrices(raw.prices);
+  assert.ok(prices && prices.length >= 120);
+  // the snapshot read of the same block decodes the very same prices
+  const snapLog = [];
+  const snap = await readSnapshot(createRpc({ urls: [BT_RPC], post: replay(snapLog), gapMs: 0, deadline: Date.now() + 60_000 }));
+  assert.deepEqual(prices, decodePrices(snap.prices));
+  const warm = [];
+  const rpc2 = createRpc({ urls: [BT_RPC], post: replay(warm), gapMs: 0, deadline: Date.now() + 60_000 });
+  await readLiveHead(rpc2, (spec, hash) => builderFor(rpc2, spec, hash));
+  assert.equal(warm.length, 2, "the codecs are kept per runtime version");
+});
+
+test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached once for every instance, sent away from the main site", () => {
+  const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
+  assert.match(route, /export const runtime = "nodejs";/);
+  assert.match(route, /export const dynamic = "force-dynamic";/);
+  assert.match(route, /const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";/);
+  assert.match(route, /"X-Content-Type-Options": "nosniff"/);
+  assert.match(route, /import \{ getLive \} from "@\/lib\/hub\/sources-live";/);
+  const src = read("lib/hub/sources-live.ts");
+  assert.ok(src.startsWith('import "server-only";'));
+  assert.match(src, /\["hub-live-mids-v1"\],\n  \{ revalidate: 5,/);
+  assert.match(src, /\["hub-live-alpha-v1"\],\n  \{ revalidate: 12,/);
+  assert.match(src, /hlInfo\(\{ type: "allMids" \}/);
+  assert.match(src, /urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
+  // the browser asks our own path only, never a source's host, and never while the tab is hidden
+  const poll = read("app/(swarm)/swarm/hub/_components/livePoll.ts");
+  assert.match(poll, /fetch\(LIVE_PATH, \{ cache: "reload"/);
+  assert.ok(!/https?:\/\//.test(poll), "no host");
+  assert.match(poll, /document\.visibilityState === "visible"/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/HubClient.tsx"), /useEffect\(\(\) => startLivePoll\(\), \[\]\);/);
+  // the main site never serves it: next.config.ts sends /swarm/api/* there back to joinswarm.ai
+  const config = read("next.config.ts");
+  assert.match(config, /source: "\/swarm\/api\/:path\*"/);
+  assert.ok(existsSync(new URL("app/(swarm)/swarm/api/hub/live/route.ts", root)));
+  assert.ok(LIVE_PATH.startsWith("/swarm/api/"));
+});
+
+test("panels: the live ones read the store; Emission share, Deregistration watch and Largest subnets keep their own age", () => {
+  const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  for (const id of ["emission", "dereg", "subnets30d"]) {
+    const at = bt.indexOf(`id="${id}"`);
+    assert.ok(at > 0, id);
+    assert.match(bt.slice(at, at + 400), /liveAge=\{false\}/, `${id} opts out of the live age`);
+  }
+  const shell = read("app/(swarm)/swarm/hub/_components/PanelShell.tsx");
+  assert.match(shell, /const live = props\.liveAge === false \? null : liveAt;/);
+  const uses = {
+    "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(served, block, bt\)/,
+    "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
+    "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
+    "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
+    "charts/SentimentChart.tsx": /liveBtcDays\(served, partial, btcAsOf, hl\)/,
+    "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt\)[\s\S]*inServerOrder\(order, items\)/,
+    "SubnetDetail.tsx": /liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, useLiveMids\(\)\)/,
+  };
+  for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);
+});

@@ -11,9 +11,9 @@ export const WHALE_DEFINITIONS: Definition[] = [
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
 export const MARKET_DEFINITIONS: Definition[] = [
-  { term: "Heatmap source", text: "Hyperliquid public API every minute: perps on the main market, by Hyperliquid's own names." },
+  { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every minute, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
-  { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the mark as the tile shows it, grey at 0.0%, coral down, teal up." },
+  { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
 ];
 
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume
@@ -22,6 +22,10 @@ export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
+    {
+      term: "Live",
+      text: "While the page is open, every subnet's alpha price at the newest finalized block (every 12 seconds) and the TAO price from Hyperliquid (every 5 seconds); changes are measured from the same archive blocks.",
+    },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
     {

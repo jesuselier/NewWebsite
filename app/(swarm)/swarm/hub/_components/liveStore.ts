@@ -3,14 +3,15 @@
 import { useSyncExternalStore } from "react";
 import type { SourceId } from "@/lib/hub/types";
 
-// The page's live numbers in the browser: one small store that a poller fills and the panels read with
-// useSyncExternalStore, so every panel sees the same answer at the same render. Nothing fills it until the live poller
-// is wired in (it polls our own origin only); until then every panel reads null and shows the server's numbers.
+// The page's live numbers in the browser: one small store that the live poller (livePoll.ts, started by HubClient.tsx;
+// it asks our own origin only) fills and the panels read with useSyncExternalStore, so every panel sees the same answer
+// at the same render. Before the first answer, during server rendering and at hydration every panel reads null and
+// shows the server's numbers.
 //
-// How to plug a poller in:
-//   publishLive({ asOf: { marks: readAt }, data }) after each good answer (keep the last one on a failure: do nothing).
-//   Panels read their numbers with useLive() (null until the first answer) and derive them with the pure functions in
-//   lib/hub, the same ones the server uses, so a live tile and a server-rendered tile can never disagree.
+//   publishLive({ asOf: liveAsOf(data), data }) after each answer that brings something newer (lib/hub/live.ts
+//   mergeLive; a failure publishes nothing, so the last numbers stay). Panels read their part with useLiveMids() or
+//   useLiveChain() (liveData.ts) and derive their numbers with the pure functions in lib/hub/live.ts, the same formulas
+//   the server uses, so a live tile and a server-rendered tile can never disagree.
 //   `asOf` says, per source, how new the live numbers for that source are: PanelShell takes the newer of it and the
 //   server's read for its age note, so a panel kept current by the poller never reads "updated 12 min ago".
 // The store survives router.refresh() (module state), so the live numbers stay on screen across the minute refreshes.
@@ -49,6 +50,15 @@ export function readLive(): LiveState | null {
 /** The live state; null during server rendering and hydration (the server's numbers) and before the first answer. */
 export function useLive(): LiveState | null {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+/**
+ * One part of the live state, picked by `select` (which returns the same object until that part changes: mergeLive
+ * keeps it), so a panel re-renders only when its own numbers change; null on the server, at hydration and before the
+ * first answer.
+ */
+export function useLiveSelect<T>(select: (s: LiveState) => T | null): T | null {
+  return useSyncExternalStore(subscribe, () => (state ? select(state) : null), getServerSnapshot);
 }
 
 /** When the live numbers for `source` were read (ms), or null when nothing live keeps that source current. */

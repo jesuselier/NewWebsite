@@ -4,7 +4,9 @@ import { useCallback, useMemo, useState } from "react";
 import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
 import { RANGE_WORDS, layoutTaoPrice, taoAnswer, taoTableRows, taoTiles, utcDate } from "@/lib/hub/charts/taoPrice";
 import { direction, num, signedPct, usdPrice } from "@/lib/hub/format";
+import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
 import type { Candle } from "@/lib/hub/types";
+import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
@@ -21,11 +23,14 @@ export type TaoPriceProps = {
   days: TaoDay[];
   /** The last candle is today's and still open. */
   partial: boolean;
+  /** When the candles were read (ms): live mids read after it move today's open candle. */
+  asOf: number;
   /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn at 1Y and ALL. */
   halving: { ts: number; block: number };
-  /** Hyperliquid's TAO mark (hub-marks-v3), the last one read at any age: "Now" and its 24h change, or null when the
-   * server has never had one. */
-  mark: { px: number; change24h: number | null; asOf: number } | null;
+  /** Hyperliquid's TAO mark (hub-marks-v3), the last one read at any age: "Now" and its 24h change (with the mark 24
+   * hours ago it is measured from), or null when the server has never had one. The live TAO mid replaces it once
+   * newer (lib/hub/live.ts liveTaoMark). */
+  mark: TaoMark | null;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
 };
@@ -38,10 +43,16 @@ const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
  * it. The info and table icons in the header open "How to read this" (data lines) and the table under the plot, both
  * for the selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
  * the marks (a secondary source): the last mark the server has, at any age, in text colour with its 24h chip in its
- * direction's colour (never dimmed or muted for its age; n/a only when there has never been one). Never gold.
+ * direction's colour (never dimmed or muted for its age; n/a only when there has never been one), then Hyperliquid's
+ * live mid every few seconds, which also moves today's open candle (its close, and its high or low when the mid
+ * passes them). Never gold.
  */
 export default function TaoPrice(props: TaoPriceProps) {
-  const { t0, days, partial, halving } = props;
+  const { t0, partial, halving } = props;
+  // Now and today's open candle at the live mid, once one is newer than the server's reads
+  const hl = useLiveMids();
+  const days = useMemo(() => liveTaoDays(props.days, t0, partial, props.asOf, hl), [props.days, t0, partial, props.asOf, hl]);
+  const live = useMemo(() => liveTaoMark(props.mark, hl), [props.mark, hl]);
   const halvingTs = halving.ts;
   const candles = useMemo<Candle[]>(() => days.map(([d, o, h, l, c, v]) => [t0 + d * DAY_MS, o, h, l, c, v]), [t0, days]);
   const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
@@ -53,7 +64,6 @@ export default function TaoPrice(props: TaoPriceProps) {
   const n = slice.length;
   const halvingIn = n > 0 && halvingTs >= slice[0][0] && halvingTs < slice[n - 1][0] + DAY_MS;
   const words = RANGE_WORDS[range];
-  const live = props.mark;
   const ch24 = live && live.change24h !== null && Number.isFinite(live.change24h) ? live.change24h : null;
   const change = tiles ? direction(tiles.change, 1) : "flat";
   const how: HowItem[] = [

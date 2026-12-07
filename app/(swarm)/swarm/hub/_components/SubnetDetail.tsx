@@ -4,18 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PRICE_RANGES, PRICE_UNIT, layoutSubnetPrice, parseRangeAnswer, priceAnswer, priceRows, type PriceInput, type PriceRange } from "@/lib/hub/bittensorChart";
 import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { compact, compactAmount, compactUsd, num, sharePct } from "@/lib/hub/format";
+import { liveTaoUsd } from "@/lib/hub/live";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { emptyModel } from "@/lib/hub/viz/model";
 import ChartFigure from "./charts/ChartFigure";
 import Seg from "./charts/Seg";
 import StatTiles, { TileUnit } from "./charts/StatTiles";
+import { useLiveMids } from "./liveData";
 
 type Fetched = "1d" | "1w";
 type Got = { status: "loading" } | { status: "failed" } | { status: "ok"; t: number[]; p: number[]; complete: boolean };
 
 /** What a subnet earns a day at the Emission share panel's rate: TAO paid to all subnets a day, and that panel's TAO
- * price (null: no USD). */
-export type Daily = { tao: number; usd: number | null };
+ * price (null: no USD) with when it was read (`at`, ms; 0 for the chain's oracle): Hyperliquid's live TAO mid replaces
+ * it once newer (lib/hub/live.ts liveTaoUsd). */
+export type Daily = { tao: number; usd: number | null; at: number };
 
 /** A partial or not-yet-read range is asked for again after these delays (the route keeps reading after it answers;
  * its partial answers are cached 10 s at the CDN). */
@@ -111,7 +114,8 @@ export default function SubnetDetail({
   const on = item.emissionOn && item.started;
   // the subnet's TAO a day at the block's rate (the Emission share table's number) and its USD at that panel's price
   const taoDay = on && daily && item.emissionShare !== null && item.emissionShare > 0 ? item.emissionShare * daily.tao : null;
-  const usdDay = taoDay !== null && daily && daily.usd !== null && daily.usd > 0 ? compactUsd(taoDay * daily.usd) : null;
+  const usd = liveTaoUsd(daily ? daily.usd : null, daily ? daily.at : 0, useLiveMids());
+  const usdDay = taoDay !== null && usd !== null && usd > 0 ? compactUsd(taoDay * usd) : null;
   const flow = (x: number | null) => (recentGone ? null : x);
 
   return (

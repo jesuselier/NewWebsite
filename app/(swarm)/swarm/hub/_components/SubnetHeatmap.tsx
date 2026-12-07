@@ -16,6 +16,7 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
  */
 export default async function SubnetHeatmap({
   rows,
+  block,
   asOf,
   histAsOf,
   daily,
@@ -23,6 +24,8 @@ export default async function SubnetHeatmap({
 }: {
   /** The screener's rows, the same array the screener gets (null: the chain did not answer). */
   rows: ScreenerRow[] | null;
+  /** The snapshot's block (the browser's live prices from a newer block move the tiles' colours). */
+  block: number;
   /** The snapshot's read time. */
   asOf: number | null;
   /** When the archive history was read (null: none). */
@@ -46,6 +49,7 @@ export default async function SubnetHeatmap({
       {data ? (
         <SubnetHeatmapBody
           items={data.items}
+          block={block}
           monthT={data.monthT}
           recentAsOf={data.recent ? data.recent.asOf : null}
           histAsOf={data.histAsOf}

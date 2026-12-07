@@ -57,8 +57,11 @@ export type SumSeries = {
   missing: number;
 };
 
-const change = (now: SumPoint, from: SumPoint | null): number | null =>
-  from && from.sum !== null && from.sum > 0 && now.sum !== null ? now.sum / from.sum - 1 : null;
+/** A sum's change, a fraction: now / from - 1, or null without a reading to compare with. The browser's live point
+ * (lib/hub/live.ts liveSumSeries) uses it too, so a live tile and a server tile never disagree. */
+export function sumChange(now: SumPoint, from: SumPoint | null): number | null {
+  return from && from.sum !== null && from.sum > 0 && now.sum !== null ? now.sum / from.sum - 1 : null;
+}
 
 /**
  * The line and its numbers from the archive history and the snapshot. The history's blocks (historyBlocks) less the
@@ -81,7 +84,7 @@ export function sumSeries(history: BtHistory, snapshot: SnapshotRef | null): Sum
   const d1 = day1Of(history);
   const from1 = d1 ? pointOf(d1) : null;
   const from30 = points[0].block === H - BLOCKS_30D && !points[0].missing ? points[0] : null;
-  return { points, now, from1, from30, ch1: change(now, from1), ch30: change(now, from30), missing: points.filter((p) => p.missing).length };
+  return { points, now, from1, from30, ch1: sumChange(now, from1), ch30: sumChange(now, from30), missing: points.filter((p) => p.missing).length };
 }
 
 /** "1.1351": a sum at 4 decimals, as the tiles, the tooltips and the table show it. */

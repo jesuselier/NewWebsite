@@ -65,6 +65,32 @@ export function parseMarks(raw: unknown): MarksData {
   return { coins: out, listed };
 }
 
+/**
+ * `POST /info {type:"allMids"}` (weight 2; about 25 KB and 1,436 entries on Dec 7, 2026, spot pairs included) -> the mid
+ * price of every perp on the main dex, by its own name: the live endpoint (app/(swarm)/swarm/api/hub/live) sends these
+ * to the browser every few seconds, so the heatmap and the TAO and BTC prices follow the market between the page's
+ * minute refreshes. Spot pairs ("@107", "PURR/USDC") and builder-deployed markets ("xyz:SP500") are left out by their
+ * names; a value that is not a finite positive number is left out (never guessed). Throws BadData when the answer is
+ * not an object or holds no perp at all (a changed format then keeps the browser's last numbers).
+ */
+export function parseAllMids(raw: unknown): Record<string, number> {
+  if (!isObj(raw)) throw new BadData("allMids is not an object");
+  const out: Record<string, number> = {};
+  let n = 0;
+  for (const [name, v] of Object.entries(raw)) {
+    if (!PERP_NAME.test(name)) continue;
+    const px = n2(v);
+    if (!(Number.isFinite(px) && px > 0)) continue;
+    out[name] = px;
+    n++;
+  }
+  if (!n) throw new BadData("allMids has no perp mid");
+  return out;
+}
+
+/** A mid as Hyperliquid writes it: a decimal string ("47901.5"); a number is taken as it is. */
+const n2 = (v: unknown): number => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
+
 /** `vaultDetails` of HLP -> the addresses to leave out of the whale list (HLP and its child vaults), lowercase. */
 export function hlpExclusions(raw: unknown): Set<string> {
   const out = new Set([HLP_VAULT]);

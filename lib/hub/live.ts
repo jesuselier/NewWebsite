@@ -1,0 +1,275 @@
+// The hub's live numbers (Jesus, Dec 7, 2026: "they should always have data, it can update live as it updates in the
+// market"). The page is the ISR copy, refreshed about once a minute (HubClient.tsx); between those refreshes the
+// browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live) every LIVE_POLL_MS while the tab is
+// visible, for the fast numbers only: Hyperliquid's mid of every perp and every subnet's alpha price at the chain's
+// newest finalized block. Everything else (volume, open interest, whales, the archive's anchors and flows, Fear &
+// Greed) keeps coming from the minute refresh.
+//
+// This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
+// the server uses (change24h, priceChange, sumOfPrices, sumChange), so a live tile and a server-rendered tile can never
+// disagree: given the server's own price, every function here returns the server's own value, unchanged. A live
+// number only replaces a server one when it was read after it (a newer time, a newer block): a CDN copy older than the
+// page never moves a number back. Sizes and orders (heatmap areas, the screener's rows) stay the server's until the
+// next refresh, so nothing on the page jumps between refreshes; only numbers and colours follow the feed.
+// Pure: run-time imports only from the hub's pure modules, by .ts path.
+import { change24h, type MarketCoin } from "./market.ts";
+import { priceChange, type PriceList } from "./bittensorRecent.ts";
+import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
+import { DAY_MS } from "./candles.ts";
+import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
+import type { EmissionInput } from "./charts/emission";
+import type { SentimentDay } from "./fng";
+import type { SourceId } from "./types";
+
+/** The live endpoint, on our own origin (served at joinswarm.ai only: on the other site's host next.config.ts sends
+ * /swarm/api/* back to joinswarm.ai). */
+export const LIVE_PATH = "/swarm/api/hub/live";
+/** How often a visible tab asks (the endpoint's CDN copy lives as long: Cache-Control s-maxage=5). */
+export const LIVE_POLL_MS = 5_000;
+/** A request with no answer by then is given up (and counts as a failure). */
+export const LIVE_TIMEOUT_MS = 8_000;
+/** After 1, 2, 3, 4 or more failures in a row, the next ask waits this long; the last numbers stay on screen. */
+export const LIVE_BACKOFF_MS = [10_000, 20_000, 40_000, 60_000] as const;
+
+/** When the next ask goes out after `errors` failures in a row (0: the normal cadence). */
+export function nextPollIn(errors: number): number {
+  if (!(errors > 0)) return LIVE_POLL_MS;
+  return LIVE_BACKOFF_MS[Math.min(errors, LIVE_BACKOFF_MS.length) - 1];
+}
+
+// ---------- the wire format (the endpoint's JSON)
+
+/**
+ * What the endpoint answers. `hl`: Hyperliquid's mid of every perp on the main dex (USD, by Hyperliquid's own names)
+ * and when they were read (ms). `bt`: the chain's newest finalized block, its time (Timestamp.Now, ms) and every
+ * subnet's alpha price as [netuid, rao per alpha] (whole numbers, the chain's own unit: rao / 1e9 is exactly the TAO
+ * price the server's snapshot decodes, lib/hub/bittensorRecent.ts decodePrices), root left out, netuid ascending.
+ * Either part is null when the server has never had it.
+ */
+export type LiveWire = {
+  v: 1;
+  hl: { t: number; mids: Record<string, number> } | null;
+  bt: { t: number; block: number; p: [netuid: number, rao: number][] } | null;
+};
+
+/** The server's side: the wire answer from its reads (prices in TAO per alpha, as decodePrices gives them). */
+export function liveWire(
+  hl: { t: number; mids: Record<string, number> } | null,
+  bt: { t: number; block: number; prices: PriceList } | null,
+): LiveWire {
+  return {
+    v: 1,
+    hl: hl ? { t: hl.t, mids: hl.mids } : null,
+    bt: bt ? { t: bt.t, block: bt.block, p: bt.prices.map(([n, p]): [number, number] => [n, Math.round(p * 1e9)]) } : null,
+  };
+}
+
+/** The live numbers as the panels read them. */
+export type LiveMids = { t: number; mids: ReadonlyMap<string, number> };
+export type LiveChain = { t: number; block: number; prices: ReadonlyMap<number, number>; list: PriceList };
+export type LiveData = { hl: LiveMids | null; bt: LiveChain | null };
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** A plausible time in ms (2020 to 2099). */
+const okT = (t: unknown): t is number => typeof t === "number" && t > 1.6e12 && t < 4.1e12;
+const NAME = /^[A-Za-z0-9]{1,20}$/;
+
+/**
+ * The browser's side: the endpoint's JSON checked and decoded, or null when nothing in it can be trusted. Each part is
+ * checked on its own: a bad part is dropped (null) and the other kept. A mid that is not a finite positive number is
+ * left out; one bad subnet entry drops the whole chain part (a sum of prices never leaves a subnet out).
+ */
+export function parseLiveWire(raw: unknown): LiveData | null {
+  if (!isObj(raw) || raw.v !== 1) return null;
+  let hl: LiveMids | null = null;
+  if (isObj(raw.hl) && okT(raw.hl.t) && isObj(raw.hl.mids)) {
+    const mids = new Map<string, number>();
+    for (const [k, v] of Object.entries(raw.hl.mids)) if (NAME.test(k) && typeof v === "number" && Number.isFinite(v) && v > 0) mids.set(k, v);
+    if (mids.size) hl = { t: raw.hl.t, mids };
+  }
+  let bt: LiveChain | null = null;
+  const b = raw.bt;
+  if (isObj(b) && okT(b.t) && Number.isSafeInteger(b.block) && (b.block as number) > 0 && Array.isArray(b.p) && b.p.length) {
+    const prices = new Map<number, number>();
+    let ok = true;
+    for (const e of b.p) {
+      const [n, rao] = Array.isArray(e) && e.length === 2 ? e : [NaN, NaN];
+      if (!Number.isInteger(n) || n < 1 || n > 65_535 || prices.has(n) || !Number.isSafeInteger(rao) || rao < 0) {
+        ok = false;
+        break;
+      }
+      prices.set(n, rao / 1e9);
+    }
+    if (ok) bt = { t: b.t, block: b.block as number, prices, list: [...prices].sort((x, y) => x[0] - y[0]) };
+  }
+  return hl || bt ? { hl, bt } : null;
+}
+
+/**
+ * The newer of each part: the mids read later, the chain at a later block (the CDN can hand out an older copy than the
+ * last one, from another edge). Returns `prev` itself when nothing is newer, so the store tells no panel to redraw.
+ */
+export function mergeLive(prev: LiveData | null, next: LiveData): LiveData {
+  const hl = next.hl && (!prev || !prev.hl || next.hl.t > prev.hl.t) ? next.hl : prev ? prev.hl : null;
+  const bt =
+    next.bt && (!prev || !prev.bt || next.bt.block > prev.bt.block || (next.bt.block === prev.bt.block && next.bt.t > prev.bt.t))
+      ? next.bt
+      : prev
+        ? prev.bt
+        : null;
+  if (prev && hl === prev.hl && bt === prev.bt) return prev;
+  return { hl, bt };
+}
+
+/**
+ * Which panels' sources the live numbers keep current, and since when (liveStore.ts asOf; PanelShell's age note takes
+ * the newer of it and the server's read). marks: the crypto heatmap's prices. bittensor: the screener's and the subnet
+ * heatmap's prices (Emission share and Deregistration watch opt out: their numbers are the snapshot's). bthist: the Sum
+ * of subnet prices' live point (Largest subnets, 30 days opts out).
+ */
+export function liveAsOf(d: LiveData): Partial<Record<SourceId, number>> {
+  const out: Partial<Record<SourceId, number>> = {};
+  if (d.hl) out.marks = d.hl.t;
+  if (d.bt) {
+    out.bittensor = d.bt.t;
+    out.bthist = d.bt.t;
+  }
+  return out;
+}
+
+// ---------- Hyperliquid: the crypto heatmap, TAO and BTC
+
+/**
+ * The crypto heatmap's perps at the live mids: price the mid, 24H change the mid against the mark 24 hours ago
+ * (change24h, the server's own formula); volume and open interest (the tiles' area and order) stay the server's. Only
+ * mids read after the marks (`asOf`). The same array when nothing changes.
+ */
+export function liveMarketCoins(coins: MarketCoin[], asOf: number, hl: LiveMids | null): MarketCoin[] {
+  if (!hl || !(hl.t > asOf)) return coins;
+  let changed = false;
+  const out = coins.map((c) => {
+    const px = hl.mids.get(c.coin);
+    if (px === undefined || px === c.price) return c;
+    changed = true;
+    return { ...c, price: px, ch24h: change24h(px, c.prev) };
+  });
+  return changed ? out : coins;
+}
+
+/** The TAO price panel's "Now": the server's mark and its 24h change, and the mark 24 hours ago they are measured from. */
+export type TaoMark = { px: number; change24h: number | null; prev: number | null; asOf: number };
+
+/** "Now" at the live TAO mid (read after the mark), its 24H change against the same mark 24 hours ago. */
+export function liveTaoMark(mark: TaoMark | null, hl: LiveMids | null): TaoMark | null {
+  const px = hl ? hl.mids.get("TAO") : undefined;
+  if (!hl || px === undefined || (mark && (!(hl.t > mark.asOf) || px === mark.px))) return mark;
+  const prev = mark ? mark.prev : null;
+  return { px, change24h: prev !== null && prev > 0 ? change24h(px, prev) : null, prev, asOf: hl.t };
+}
+
+/** Six significant digits: the TAO price the Emission share panel multiplies by (charts/emission.ts compactEmission). */
+const s6 = (x: number) => Number(x.toPrecision(6));
+
+/**
+ * The page's TAO/USD for USD figures: the live TAO mid (six significant digits, as the server rounds its price) when it
+ * was read after the server's (`asOf`: the marks' read time; 0 when the server's price is the chain's oracle), else the
+ * server's.
+ */
+export function liveTaoUsd(server: number | null, asOf: number, hl: LiveMids | null): number | null {
+  const px = hl ? hl.mids.get("TAO") : undefined;
+  return hl && px !== undefined && hl.t > asOf ? s6(px) : server;
+}
+
+/** A daily candle as the TAO panel sends it: [days after t0, open, high, low, close, volume]. */
+export type DayCandle = [d: number, o: number, h: number, l: number, c: number, v: number];
+
+/**
+ * The TAO panel's open candle at the live mid: today's (UTC) close becomes the mid, its high and low widened to it.
+ * Only while the server's last candle is today's and still open (`partial`), with mids read after the candles (`asOf`).
+ */
+export function liveTaoDays(days: DayCandle[], t0: number, partial: boolean, asOf: number, hl: LiveMids | null): DayCandle[] {
+  const px = hl ? hl.mids.get("TAO") : undefined;
+  const last = days.length ? days[days.length - 1] : null;
+  if (!hl || px === undefined || !partial || !last || !(hl.t > asOf)) return days;
+  if (t0 + last[0] * DAY_MS !== Math.floor(hl.t / DAY_MS) * DAY_MS || px === last[4]) return days;
+  const [d, o, h, l, , v] = last;
+  return [...days.slice(0, -1), [d, o, Math.max(h, px), Math.min(l, px), px, v]];
+}
+
+/** The sentiment chart's last BTC close at the live BTC mid, while that day (UTC) is today's and still open. */
+export function liveBtcDays(days: SentimentDay[], partial: boolean, asOf: number, hl: LiveMids | null): SentimentDay[] {
+  const px = hl ? hl.mids.get("BTC") : undefined;
+  const last = days.length ? days[days.length - 1] : null;
+  if (!hl || px === undefined || !partial || !last || !(hl.t > asOf)) return days;
+  if (last[0] !== Math.floor(hl.t / DAY_MS) || px === last[1]) return days;
+  return [...days.slice(0, -1), [last[0], px, last[2], last[3]]];
+}
+
+// ---------- the chain: the screener, the subnet heatmap, the Sum of subnet prices
+
+/** Six significant digits, as the server rounds Vol/Cap (bittensorScreener.ts sig6). */
+const sig6 = (x: number) => Number(x.toPrecision(6));
+
+/**
+ * One screener row at a live price: the price; the five changes measured from the server's own anchor prices (`a`,
+ * rao) with priceChange, the server's formula; the market cap at the same alpha supply (the snapshot's cap over its
+ * price); Vol/Cap at that cap. Rank, emission, volume, liquidity and Root Prop stay the server's.
+ */
+function liveItem(it: ScreenerItem, p: number): ScreenerItem {
+  const next: ScreenerItem = { ...it, priceTao: p };
+  if (it.marketCapTao !== null && it.priceTao !== null && it.priceTao > 0) {
+    const cap = p * (it.marketCapTao / it.priceTao);
+    next.marketCapTao = cap;
+    if (it.vol24h !== null && it.volCap !== null && cap > 0) next.volCap = sig6(it.vol24h / cap);
+  }
+  if (it.a) {
+    LIVE_CHANGE_KEYS.forEach((k, i) => {
+      const ref = it.a ? it.a[i] : null;
+      if (typeof ref === "number" && ref > 0 && typeof it[k] === "number") next[k] = priceChange(p, ref / 1e9);
+    });
+  }
+  return next;
+}
+
+/**
+ * The screener's rows (and the subnet heatmap's tiles) at the chain's live prices, when they are from a newer block
+ * than the server's snapshot (`block`). A row whose price did not change is the server's own object; the same array
+ * when no row changed.
+ */
+export function liveScreenerItems(items: ScreenerItem[], block: number, bt: LiveChain | null): ScreenerItem[] {
+  if (!bt || !(bt.block > block)) return items;
+  let changed = false;
+  const out = items.map((it) => {
+    const p = bt.prices.get(it.netuid);
+    if (p === undefined || p === it.priceTao) return it;
+    changed = true;
+    return liveItem(it, p);
+  });
+  return changed ? out : items;
+}
+
+/** Rows in the server's order (its sort, its Cap #), each at its live values: nothing moves between refreshes. */
+export function inServerOrder(serverSorted: ScreenerItem[], live: ScreenerItem[]): ScreenerItem[] {
+  if (serverSorted === live) return serverSorted;
+  const by = new Map(live.map((it) => [it.netuid, it]));
+  return serverSorted.map((it) => by.get(it.netuid) ?? it);
+}
+
+/**
+ * The Sum of subnet prices with the chain's live block as its last point (replacing the server's live point, or after
+ * the archive head), when that block is newer than the series' newest; the 1D and 30D changes measured from the same
+ * readings with sumChange. The server's series itself otherwise.
+ */
+export function liveSumSeries(s: SumSeries, bt: LiveChain | null): SumSeries {
+  if (!bt || !(bt.block > s.now.block) || !bt.list.length) return s;
+  const { sum, n } = sumOfPrices(bt.list);
+  const now: SumPoint = { block: bt.block, t: bt.t, sum, n, live: true };
+  const last = s.points[s.points.length - 1];
+  const points = last && last.live ? [...s.points.slice(0, -1), now] : [...s.points, now];
+  return { ...s, points, now, ch1: sumChange(now, s.from1), ch30: sumChange(now, s.from30) };
+}
+
+/** The Emission share panel's input at the page's TAO price (liveTaoUsd); the server's own object when it is the same. */
+export function liveEmission(input: EmissionInput, taoUsd: number | null): EmissionInput {
+  return taoUsd === input.taoUsd ? input : { ...input, taoUsd };
+}

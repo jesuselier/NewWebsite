@@ -76,6 +76,15 @@ export function decodePrices(raw: unknown): PriceList | null {
   return out.sort((a, b) => a[0] - b[0]);
 }
 
+/**
+ * A price change, a fraction: the price now against the price at an anchor. The one formula for every alpha price
+ * change on the hub (the screener's 1H to 1M, the small multiples' 7D and 30D) on the server and for the browser's
+ * live prices (lib/hub/live.ts), so a live cell and a server-rendered cell can never disagree.
+ */
+export function priceChange(now: number, then: number): number {
+  return now / then - 1;
+}
+
 /** The price of one netuid in a list (netuid ascending: binary search), or null. */
 export function priceOf(list: PriceList | null, netuid: number): number | null {
   if (!list) return null;
@@ -176,7 +185,7 @@ export function recentChanges(recent: SubnetRecent, netuid: number, registeredAt
     else if (a.block < registeredAt) out[span.key] = "new";
     else {
       const then = priceOf(a.prices, netuid);
-      out[span.key] = now !== null && then !== null && then > 0 ? now / then - 1 : null;
+      out[span.key] = now !== null && then !== null && then > 0 ? priceChange(now, then) : null;
     }
   }
   return out;

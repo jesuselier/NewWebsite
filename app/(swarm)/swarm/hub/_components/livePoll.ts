@@ -1,0 +1,87 @@
+import { LIVE_PATH, LIVE_TIMEOUT_MS, liveAsOf, mergeLive, nextPollIn, parseLiveWire, type LiveData } from "@/lib/hub/live";
+import { publishLive, readLive } from "./liveStore";
+
+/**
+ * The live poller (HubClient.tsx starts it once, after hydration; returns its stop function). It asks our own live
+ * endpoint (LIVE_PATH; no other host) at once, then every LIVE_POLL_MS while the tab is visible and the browser online,
+ * one request at a time, each given up after LIVE_TIMEOUT_MS. A failure (no answer, an error status, an answer that does
+ * not parse) keeps the numbers on screen and waits longer before the next ask (10, 20, 40, then 60 s: lib/hub/live.ts
+ * nextPollIn). Hidden: no timer and the request on its way is dropped; back: at once when the next ask was due
+ * meanwhile. Each answer is merged part by part with the last (the newer mids, the newer block) and published only when
+ * something is newer, so no panel redraws for a repeated CDN copy.
+ */
+export function startLivePoll(): () => void {
+  let alive = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let busy: AbortController | null = null;
+  let errors = 0;
+  let lastAsk = 0;
+  const canAsk = () => alive && document.visibilityState === "visible" && navigator.onLine;
+
+  const plan = (ms: number) => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (canAsk() && !busy) timer = setTimeout(ask, Math.max(0, ms));
+  };
+
+  const ask = async () => {
+    timer = undefined;
+    if (!canAsk() || busy) return;
+    const ctl = new AbortController();
+    busy = ctl;
+    lastAsk = Date.now();
+    const giveUp = setTimeout(() => ctl.abort(), LIVE_TIMEOUT_MS);
+    try {
+      // reload: the CDN's copy (5 s at most), never one in the browser's own cache
+      const res = await fetch(LIVE_PATH, { cache: "reload", signal: ctl.signal, headers: { accept: "application/json" } });
+      if (!res.ok) throw new Error(`live: HTTP ${res.status}`);
+      const next = parseLiveWire(await res.json());
+      if (!next) throw new Error("live: an answer that does not parse");
+      errors = 0;
+      const prevState = readLive();
+      const prev = prevState ? (prevState.data as LiveData) : null;
+      const merged = mergeLive(prev, next);
+      if (merged !== prev) publishLive({ asOf: liveAsOf(merged), data: merged });
+    } catch {
+      // dropped because the tab was hidden: not a failure
+      if (!ctl.signal.aborted || document.visibilityState === "visible") errors++;
+    } finally {
+      clearTimeout(giveUp);
+      if (busy === ctl) busy = null;
+      if (alive) plan(nextPollIn(errors));
+    }
+  };
+
+  const onVisible = () => {
+    if (document.visibilityState !== "visible") {
+      clearTimeout(timer);
+      timer = undefined;
+      if (busy) busy.abort();
+      return;
+    }
+    plan(lastAsk + nextPollIn(errors) - Date.now());
+  };
+  const onOnline = () => plan(0);
+  const onOffline = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  // back from the browser's back-forward cache
+  const onPageShow = (e: PageTransitionEvent) => {
+    if (e.persisted) plan(0);
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  addEventListener("online", onOnline);
+  addEventListener("offline", onOffline);
+  addEventListener("pageshow", onPageShow);
+  plan(0);
+  return () => {
+    alive = false;
+    clearTimeout(timer);
+    if (busy) busy.abort();
+    document.removeEventListener("visibilitychange", onVisible);
+    removeEventListener("online", onOnline);
+    removeEventListener("offline", onOffline);
+    removeEventListener("pageshow", onPageShow);
+  };
+}

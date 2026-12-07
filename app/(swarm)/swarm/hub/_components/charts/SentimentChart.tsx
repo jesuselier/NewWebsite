@@ -14,6 +14,8 @@ import {
 } from "@/lib/hub/charts/sentiment";
 import { FNG_CLASSES, FNG_PAGE, unpackDays, type FngDay, type FngTiles, type SentimentPack } from "@/lib/hub/fng";
 import { num } from "@/lib/hub/format";
+import { liveBtcDays } from "@/lib/hub/live";
+import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import { TableIcon } from "./Icons";
@@ -25,6 +27,9 @@ export type SentimentChartProps = {
   pack: SentimentPack;
   /** The last day's close is today's, still open. */
   partial: boolean;
+  /** When the BTC closes were read (ms): while today's close is open, Hyperliquid's live BTC mid read after it is the
+   * last dot's price (lib/hub/live.ts liveBtcDays). */
+  btcAsOf: number;
   /** false: Hyperliquid's BTC closes are missing, so the plot is an empty frame (the tiles still show). */
   btc: boolean;
   /** Now, yesterday, last week and last month (by date, from every reading). */
@@ -110,8 +115,10 @@ function SentimentTable({ caption, rows }: { caption: string; rows: string[][] }
  * table under the plot, the table for the selected range. Never gold.
  */
 export default function SentimentChart(props: SentimentChartProps) {
-  const { pack, partial, btc, tiles, title } = props;
-  const days = useMemo(() => unpackDays(pack), [pack]);
+  const { pack, partial, btc, tiles, title, btcAsOf } = props;
+  const hl = useLiveMids();
+  const served = useMemo(() => unpackDays(pack), [pack]);
+  const days = useMemo(() => liveBtcDays(served, partial, btcAsOf, hl), [served, partial, btcAsOf, hl]);
   const [range, setRange] = useState<SentimentRange>(SENTIMENT_DEFAULT_RANGE);
   const slice = useMemo(() => sliceDays(days, range), [days, range]);
   const answer = useMemo(() => (btc ? sentimentAnswer(days, range) : "No BTC prices."), [btc, days, range]);
@@ -133,7 +140,7 @@ export default function SentimentChart(props: SentimentChartProps) {
     },
     { term: "Dot", text: "One UTC day: BTC's daily close, in that day's class colour" },
     { term: "Sources", text: "alternative.me; BTC perp daily closes from Hyperliquid" },
-    { term: "BTC price", text: "traded days only, from Feb 26, 2023" },
+    { term: "BTC price", text: "traded days only, from Feb 26, 2023; today's dot at the live mid" },
   ];
   return (
     <>
