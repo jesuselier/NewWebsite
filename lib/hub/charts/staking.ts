@@ -129,14 +129,28 @@ export function stakingTable(r: BtRoles): string[][] {
 
 /**
  * "How to read this": the snapshot's block and time, root's TAO and weight, the take range, the root metagraph's counts
- * and concentration (with its own block), and what is minted against what the subnets emit a day at spot.
+ * and concentration (with its own block), what is minted against what the subnets emit a day at spot, and (Dec 14,
+ * 2026, B3) the basket index's change over 30 days from the archive's day blocks.
  */
-export function stakingHow(st: BtStaking, block: number, asOf: number, blockEmissionTao: number, root: BtRoot | null): { term: string; text: string }[] {
+export function stakingHow(
+  st: BtStaking,
+  block: number,
+  asOf: number,
+  blockEmissionTao: number,
+  root: BtRoot | null,
+  /** The basket index's change since the first 30D day block (lib/hub/supply.ts basketChange), that block, and whether
+   * its entry is in yet; null leaves the line out. */
+  basket30: { change: number | null; from: number; read: boolean } | null = null,
+): { term: string; text: string }[] {
   const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${utcTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
   if (st.taoWeight !== null) items.push({ term: "TaoWeight", text: String(Number(st.taoWeight.toFixed(4))) });
   if (st.minTake !== null && st.maxTake !== null) items.push({ term: "Take range", text: `${share(st.minTake)} to ${share(st.maxTake)}` });
   if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to, EMA sum ${st.gate.sum.toFixed(3)}` });
   if (st.roles) items.push({ term: "Minted vs alpha", text: `${num(blockEmissionTao * BLOCKS_PER_DAY)} τ vs ${num(st.roles.total)} τ a day` });
+  if (basket30) {
+    const text = basket30.change !== null ? `${signedPct(basket30.change, 4)} since block ${num(basket30.from)}` : basket30.read ? "n/a" : `n/a, block ${num(basket30.from)} not read yet`;
+    items.push({ term: "Basket index 30D", text });
+  }
   if (root) {
     items.push({ term: "Root UIDs", text: root.permits === null ? num(root.uids) : `${num(root.uids)}, ${num(root.permits)} with a validator permit` });
     items.push({ term: "Top 1, 5, 10", text: `${share(root.top1, 1)}, ${share(root.top5, 1)}, ${share(root.top10, 1)} of the ${num(root.uids)} UIDs' root stake` });

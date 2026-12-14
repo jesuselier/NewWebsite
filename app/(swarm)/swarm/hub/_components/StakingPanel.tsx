@@ -1,5 +1,6 @@
 import { stakingAnswer, stakingHow, stakingTable, stakingTiles } from "@/lib/hub/charts/staking";
 import { num } from "@/lib/hub/format";
+import { basketChange, type BtNet } from "@/lib/hub/supply";
 import type { BittensorData, BtRoot, SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import HowTo from "./charts/HowTo";
@@ -15,17 +16,20 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
  * that tile is left out, four tiles, never n/a). Five tiles (the root yield split, its keys "Root yield" and the
  * largest take, after inflation, the root gate, staked, hold half of root; lib/hub/charts/staking.ts stakingTiles),
  * the roles as bars in TAO a day, the table and How to read this. The snapshot's numbers only: the live prices do not
- * move it.
+ * move it. Dec 14, 2026 (B3): How to read this adds the basket index's change over 30 days, from the archive's first 30D
+ * day block (`btnet`, hub-bt-net-day-v1; n/a until that entry is in).
  */
 export default function StakingPanel({
   d,
   asOf,
   btroot,
+  btnet,
   renderedAt,
 }: {
   d: BittensorData | null;
   asOf: number | null;
   btroot: SourceResult<BtRoot>;
+  btnet: SourceResult<BtNet>;
   renderedAt: number;
 }) {
   const st = d && d.staking ? d.staking : null;
@@ -33,6 +37,10 @@ export default function StakingPanel({
   const root = btroot.ok ? btroot.data : null;
   const t = st && n ? stakingTiles(st, n.blockEmissionTao, root) : null;
   const roles = st ? st.roles : null;
+  const net = btnet.ok ? btnet.data : null;
+  const from = net && net.d30.length ? net.d30[0] : null;
+  const then = net && from !== null ? net.days.find((x) => x.block === from) : undefined;
+  const basket30 = st && from !== null ? { change: basketChange(st.betaIndex, then), from, read: then !== undefined } : null;
   return (
     <ChartPanel
       id="staking"
@@ -59,7 +67,7 @@ export default function StakingPanel({
           />
         ) : undefined
       }
-      how={st && n && asOf !== null ? <HowTo items={stakingHow(st, n.block, asOf, n.blockEmissionTao, root)} /> : undefined}
+      how={st && n && asOf !== null ? <HowTo items={stakingHow(st, n.block, asOf, n.blockEmissionTao, root, basket30)} /> : undefined}
     >
       {roles ? <StakingRoles roles={roles} summary={stakingAnswer(roles)} /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "230px" }} />}
     </ChartPanel>

@@ -383,3 +383,125 @@ test("30D window: totals only when every day block is in and every pair passed; 
   assert.equal(nine.find((s) => s.current).days, 10);
   assert.equal(r.newSubnets >= 1, true);
 });
+
+// ---------- the Supply and halving panel (lib/hub/charts/supply.ts, _components/SupplyPanel.tsx)
+
+const { SUPPLY_REFS, SUPPLY_Y_MAX, layoutSupply, signedTao, supplyAnswer, supplyCap, supplyHow, supplyTable, supplyTiles, supplyView } = await import("../lib/hub/charts/supply.ts");
+const { stakingHow } = await import("../lib/hub/charts/staking.ts");
+
+/** The page's BtNet at the probe's head: every P2 entry plus the Sep 2026 step block. */
+const btNet = (drop = () => false) => {
+  const plan = netPlan(NOW.block);
+  const days = [...netDays(), { block: 9_079_200, ts: Date.UTC(2026, 8, 16), issued: "1", stake: null, root: null, beta: null, spec: 459 }].filter((d) => !drop(d));
+  return { head: NOW.block, d30: plan.d30, d90: plan.d90, monthly: plan.monthly, days: days.sort((a, b) => a.block - b.block) };
+};
+
+test("supply panel: five tiles at most, from the snapshot and the 30D day block (block 9,722,045, 0.5 τ a block)", () => {
+  // the hub's own 30D day block is 9,511,200 (P2's window was 9,504,000); the fixture has P2's rows, so give it that one
+  const net = btNet();
+  const first = net.d30[0];
+  assert.equal(first, 9_511_200);
+  const p2 = net.days.find((d) => d.block === 9_504_000);
+  net.days.push({ ...p2, block: first, ts: p2.ts + 7_200 * 12_000 });
+  const v = supplyView(net, NOW, 0.5);
+  const tiles = supplyTiles(v);
+  assert.equal(tiles.length + 1, 5, "four tiles here plus Market cap");
+  assert.deepEqual(
+    tiles.map((t) => [t.label, t.value, t.unit ?? null, t.sub ?? null]),
+    [
+      ["TAO issued", "11,830,008", "τ", "56.33% of 21M"],
+      ["Next halving", "Dec 7, 2029", null, "in 1,089 days"],
+      ["Yearly inflation", "11.11%", null, "3,600 τ minted a day"],
+      ["Net issued 30D", signedTao(v.net30.per30), "τ", `${Math.round(v.net30.perDay).toLocaleString("en-US")} τ a day`],
+    ],
+  );
+  assert.equal(v.net30.from.block, first);
+  // the same 30 days at 0.5 τ a block, normalised as Net issued is
+  assert.ok(Math.abs(v.minted30 - ((NOW.block - first) * 0.5 * 30) / v.net30.spanDays) < 1e-6);
+  assert.ok(v.paceAt > v.halving.at, "the net pace is under the emission pace");
+  // Market cap at a TAO price: issued and 21M times it; n/a without one
+  assert.deepEqual(supplyCap(NOW.issuedTao, 156.2), { cap: "$1.85B", fdv: "$3.28B" });
+  assert.equal(supplyCap(NOW.issuedTao, null), null);
+  // the line: 40 monthly points before the head, then the snapshot; How lists the steps and the points in
+  assert.equal(v.line.length, 41);
+  assert.equal(v.monthlyIn, 40);
+  const how = supplyHow(v);
+  assert.deepEqual(how.slice(0, 4).map((h) => h.term), ["Block", "Block emission", "To go", "Date at 12 s a block"]);
+  assert.equal(how.find((h) => h.term === "To go").text, "3,919,992 τ to 15,750,000");
+  assert.ok(how.find((h) => h.term === "Date at 12 s a block").text.startsWith("Dec 7, 2029, "));
+  assert.equal(how.find((h) => h.term === "Monthly points").text, "40 of 40, every 216,000 blocks");
+  assert.deepEqual(how.slice(-4).map((h) => h.term), ["Late 2023", "May 2024", "Jul 2025", "Sep 2026"]);
+  for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80, h.term);
+  const tbl = supplyTable(v);
+  assert.equal(tbl.rows.length, 41);
+  assert.deepEqual(tbl.rows[0], ["Sep 17, 2023", "1,296,000", tbl.rows[0][2]]);
+  assert.ok(tbl.rows.at(-1)[0].endsWith(", now"));
+  assert.match(supplyAnswer(v), /^11,830,008 τ issued at block 9,722,045/);
+});
+
+test("supply panel: n/a states (no archive, a month not in, the 30D day block not in) and never a projection", () => {
+  // no archive entries: the snapshot's point only; Net issued 30D and the pace read n/a; How says what is missing
+  const bare = supplyView(null, NOW, 0.5);
+  assert.equal(bare.line.length, 1);
+  assert.equal(bare.net30, null);
+  assert.equal(supplyTiles(bare)[3].value, null);
+  assert.equal(supplyHow(bare).find((h) => h.term === "At the 30D net pace").text, "n/a");
+  // a month not in: a break in the line, never filled in
+  const gap = supplyView(btNet((d) => d.block === 5_400_000), NOW, 0.5);
+  const missing = gap.line.find((p) => p.block === 5_400_000);
+  assert.equal(missing.issued, null);
+  assert.equal(gap.monthlyIn, 39);
+  const m = layoutSupply(gap.line, 900);
+  const path = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
+  assert.equal((path.d.match(/M/g) || []).length, 2, "the line breaks once");
+  assert.equal(m.hits.length, 41);
+  assert.equal(m.hits.find((h) => h.tip.value === "No reading").tip.name, "block 5,400,000");
+  // the table lists read points only: a month not in has no time of its own, so no row (never an estimated date)
+  const gapRows = supplyTable(gap).rows;
+  assert.equal(gapRows.length, 40);
+  assert.ok(!gapRows.some((r) => r[1] === "5,400,000"));
+  assert.ok(!gapRows.some((r) => r.includes("n/a")));
+  assert.equal(supplyTable(bare).rows.length, 1);
+  assert.equal(supplyTable(bare).caption, "TAO issued every 216,000 blocks, then block 9,722,045");
+  // the 30D day block not in: Net issued reads n/a and How names the block
+  const no30 = supplyView(btNet(), NOW, 0.5);
+  assert.equal(no30.net30, null);
+  assert.equal(supplyHow(no30).find((h) => h.term === "Net issued window").text, "from block 9,511,200, not read yet");
+  // no runtime emission: no halving date
+  assert.equal(supplyTiles(supplyView(null, NOW, 0))[1].value, null);
+  // the chart: 0 to 16M, the two thresholds, the first halving's ring, nothing right of the snapshot
+  const full = layoutSupply(supplyView(btNet(), NOW, 0.5).line, 1100);
+  const ticks = full.nodes.filter((n) => n.t === "text" && n.c.startsWith("t-tick")).map((n) => n.s);
+  for (const s of ["0", "4M", "8M", "12M", "16M", "Halving 1", "Halving 2"]) assert.ok(ticks.includes(s), s);
+  assert.deepEqual(SUPPLY_REFS.map((r) => r.v), [10_500_000, 15_750_000]);
+  assert.equal(SUPPLY_Y_MAX, 16_000_000);
+  assert.equal(full.nodes.filter((n) => n.c === "viz-ref").length, 3, "two thresholds and the halving's drop");
+  assert.equal(full.nodes.filter((n) => n.c === "bt-sup-ring").length, 1);
+  const end = full.nodes.find((n) => n.t === "circle" && n.c === "m-price ring2");
+  const xs = full.nodes.filter((n) => n.t === "path" && n.c === "viz-price").flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),/g)].map((x) => Number(x[1])));
+  assert.ok(Math.max(...xs) <= end.cx + 0.01, "no point after the snapshot");
+  assert.ok(!JSON.stringify(full).includes("gold"));
+  assert.equal(layoutSupply([], 320).nodes[0].s, "No readings");
+});
+
+test("Staking How: Basket index 30D from the archive's first 30D day block; n/a until it is in", () => {
+  const st = { issuedTao: NOW.issuedTao, stakeTao: null, rootTao: 1, taoWeight: null, maxTake: null, minTake: null, betaIndex: null, gate: null, roles: null, registration: null };
+  const at = (b) => stakingHow(st, NOW.block, NOW.ts, 0.5, null, b).find((h) => h.term === "Basket index 30D");
+  assert.equal(at({ change: 0.000164, from: 9_511_200, read: true }).text, "+0.0164% since block 9,511,200");
+  assert.equal(at({ change: null, from: 9_511_200, read: false }).text, "n/a, block 9,511,200 not read yet");
+  assert.equal(at({ change: null, from: 9_511_200, read: true }).text, "n/a");
+  assert.equal(at(null), undefined, "no archive: no line");
+});
+
+test("supply panel wiring: one line in BittensorSection between the Price group and Staking, its chip, no gold", () => {
+  const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
+  assert.equal(sec.match(/<SupplyPanel /g).length, 1);
+  assert.ok(sec.indexOf("<HashLanding />") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
+  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\} \/>/);
+  const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /id="supply"/);
+  const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
+  for (const src of [panel, live]) assert.ok(!/(?<!Never )gold|[–—]|locked in|forever|for life|lifetime|coming soon/i.test(src));
+  assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
+  assert.match(live, /room: cap && served \? \[room\(served\.cap\)\]/);
+});

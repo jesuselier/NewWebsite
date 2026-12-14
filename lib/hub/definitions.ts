@@ -68,6 +68,7 @@ export function bittensorDefinitions(): Definition[] {
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
     ...STAKING_DEFINITIONS,
+    ...SUPPLY_FLOW_DEFINITIONS,
     // TAO price averages and record close, TAO vs BTC (Dec 14, 2026)
     { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
     { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
@@ -103,4 +104,24 @@ export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Hold half of root", text: "The fewest root UIDs whose TAO stake adds up to more than half of all root UIDs' stake, from the root metagraph, read hourly. Counts and shares only; no validator is named." },
   { term: "Emission by role", text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owner, miners, validators, root, burned, recycled, gamma), over the subnets the chain emits to." },
   { term: "Registration cost", text: "The chain's cost to register a subnet now. It doubles at each registration, then falls by the same amount each block to its floor; the floor time assumes no subnet registers meanwhile." },
+];
+
+// ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving.
+/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
+export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
+  { term: "TAO issued", text: "The chain's TotalIssuance at the snapshot block, in TAO: what has been minted, less what was burned or recycled. The cap is 21,000,000." },
+  {
+    term: "Next halving",
+    text: "Block emission halves each time TAO issued passes 21M x (1 - 2^-n): 10.5M, then 15.75M. The date is the TAO to go at the runtime's block emission, 12 s a block, from the snapshot's block time.",
+  },
+  { term: "Yearly inflation", text: "Block emission times 7,200 blocks a day times 365, over TAO issued." },
+  {
+    term: "Net issued 30D",
+    text: "TAO issued now less TAO issued at the first day block of the last 30 days (a multiple of 7,200 after the block 216,000 back), over the days between their block times, times 30.",
+  },
+  { term: "Market cap", text: "TAO issued times the page's TAO price, live with Hyperliquid's TAO mid; FDV is 21,000,000 times it. Not a circulating supply figure." },
+  {
+    term: "Supply line",
+    text: "TAO issued every 216,000 blocks (30 days at 12 s) from Sep 17, 2023, each read once from the archive node and kept, then the snapshot. A point not read yet is a break, never filled in.",
+  },
 ];
