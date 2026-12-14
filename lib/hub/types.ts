@@ -207,7 +207,10 @@ export type BtRoles = {
 export type BtRegistration = {
   /** The chain's own answer (get_network_registration_cost). */
   costTao: number;
-  /** Our copy of root.rs gives the same rao; when it does not, floorBlocks is null and the chain's cost still shows. */
+  /**
+   * Our copy of root.rs gives the same rao; when it does not, floorBlocks, decayPerBlockTao and decayIntervalBlocks are
+   * null and the chain's cost still shows.
+   */
   formulaMatches: boolean;
   // root.rs's inputs, null when unread
   minTao: number | null;

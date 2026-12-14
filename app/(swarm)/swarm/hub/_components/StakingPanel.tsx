@@ -11,10 +11,11 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
 
 /**
  * Staking (Dec 14, 2026, PLAN 3.5 and 3.6), primary `bittensor` (the 5-minute snapshot: totals, the root gate, what
- * each role is paid), secondary `btroot` (the hourly root metagraph: Hold half of root and its How lines, n/a in place
- * without it). Five tiles (the root yield split gross and after the largest take, after inflation, the root gate,
- * staked, hold half of root), the roles as bars in TAO a day, the table and How to read this. The snapshot's numbers
- * only: the live prices do not move it.
+ * each role is paid), secondary `btroot` (the hourly root metagraph: Hold half of root and its How lines; without it
+ * that tile is left out, four tiles, never n/a). Five tiles (the root yield split, its keys "Root yield" and the
+ * largest take, after inflation, the root gate, staked, hold half of root; lib/hub/charts/staking.ts stakingTiles),
+ * the roles as bars in TAO a day, the table and How to read this. The snapshot's numbers only: the live prices do not
+ * move it.
  */
 export default function StakingPanel({
   d,
@@ -45,15 +46,7 @@ export default function StakingPanel({
       className="bt-stake"
       tiles={
         t ? (
-          <StatTiles
-            items={[
-              { label: "Root yield", value: null, sub: "a year, alpha at spot", cols: [{ key: "Gross", value: t.gross }, { key: t.takeKey, value: t.net }] },
-              { label: "After inflation", value: t.afterInflation, tone: t.afterTone, sub: t.inflationSub },
-              { label: "Root gate", value: t.gate, sub: t.gateSub ?? undefined },
-              { label: "Staked", value: t.staked, sub: t.stakedSub ?? undefined },
-              { label: "Hold half of root", short: "Hold half", value: t.half, sub: t.halfSub ?? undefined },
-            ]}
-          />
+          <StatTiles items={t.items} />
         ) : undefined
       }
       legend={roles ? <p className="c-unit">τ a day, alpha at spot</p> : undefined}

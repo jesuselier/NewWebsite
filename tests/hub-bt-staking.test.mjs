@@ -7,8 +7,9 @@ import assert from "node:assert/strict";
 import { BT_RPC, ChainError, PER_SUBNET_MAPS, SOFT_ITEMS, createRpc, readMetadata, readSnapshot, resetBuilders } from "../lib/hub/chain.ts";
 import { RAO, buildBittensor } from "../lib/hub/bittensor.ts";
 import { emitsTo } from "../lib/hub/subnetFlows.ts";
-import { V0, gateOf, rolesOf, rootShare, rootYield, splitOf } from "../lib/hub/staking.ts";
-import { layoutStaking, roleRows, stakingAnswer, stakingHow, stakingTable, stakingTiles } from "../lib/hub/charts/staking.ts";
+import { V0, gateOf, rolesOf, rootConcentration, rootShare, rootYield, splitOf } from "../lib/hub/staking.ts";
+import { NAME_INSET, STAKING_INLINE_W, gateSub, layoutStaking, roleRows, stakingAnswer, stakingHow, stakingTable, stakingTiles } from "../lib/hub/charts/staking.ts";
+import { textWidth } from "../lib/hub/viz/marks.ts";
 import { STAKING_DEFINITIONS } from "../lib/hub/definitions.ts";
 import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
 
@@ -130,7 +131,7 @@ test("root gate: open at 1.1488688 over 135 subnets; closed (the sum forced to 0
   assert.equal(y.net, 0);
   assert.ok(Math.abs(y.afterInflation - (1 / (1 + y.inflation) - 1)) < 1e-15);
   const t = stakingTiles(closed, built.data.network.blockEmissionTao, null);
-  assert.deepEqual([t.gross, t.net, t.gate], ["0.00%", "0.00%", "Closed"]);
+  assert.deepEqual([t.gross, t.net, t.gate, t.gateSub], ["0.00%", "0.00%", "Closed", "EMA 0.99\u202f<\u202f1"]);
   // a gate at exactly 1 is closed (open only above 1)
   assert.equal(gateOf([{ emaTao: 1, firstEmission: 5n, subtokenEnabled: true, registrationAllowed: true }]).open, false);
 });
@@ -156,11 +157,28 @@ test("tiles, table and How lines: the panel's text at block 9,722,076", () => {
   const t = stakingTiles(st, built.data.network.blockEmissionTao, root);
   assert.deepEqual(
     [t.gross, t.takeKey, t.net, t.afterInflation, t.afterTone, t.inflationSub, t.gate, t.gateSub, t.staked, t.stakedSub, t.half, t.halfSub],
-    ["6.72%", "18% take", "5.51%", "-3.95%", "down", "gross vs 11.11%", "Open", "EMA sum 1.149", "63.83%", "7,551,050 τ", "3 of 64", "validators on root"],
+    ["6.72%", "18% take", "5.51%", "-3.95%", "down", "gross vs 11.11%", "Open", "EMA 1.15\u202f>\u202f1", "63.83%", "7,551,050 τ", "3 of 64", "root UIDs"],
   );
-  const none = stakingTiles(st, built.data.network.blockEmissionTao, null);
-  assert.equal(none.half, null, "without the root read Hold half of root is n/a in place");
   for (const s of [t.inflationSub, t.gateSub, t.stakedSub, t.halfSub, "a year, alpha at spot"]) assert.ok(s.split(" ").length <= 6, s);
+  // review fixes (Dec 14, 2026): the split tile's visible keys name the root yield ("Gross" alone did not; the label
+  // is for screen readers only), and the third-width tiles' subs fit one line of a 320 px phone. By this estimate
+  // "7,550,105 τ" (68) and "EMA 1.15 > 1" (74) fit an 81 px tile on one line in Chrome; "EMA sum 1.147" (81) and
+  // "validators on root" (111) took two
+  assert.deepEqual(t.items.map((i) => i.label), ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root"]);
+  assert.deepEqual(t.items[0].cols.map((c) => [c.key, c.short, c.value]), [["Root yield", "Root", "6.72%"], ["18% take", undefined, "5.51%"]]);
+  assert.equal(t.items[0].sub, "a year, alpha at spot");
+  assert.deepEqual(t.items.slice(1).map((i) => [i.value, i.sub]), [["-3.95%", "gross vs 11.11%"], ["Open", t.gateSub], ["63.83%", "7,551,050 τ"], ["3 of 64", "root UIDs"]]);
+  for (const i of t.items.slice(2)) assert.ok(textWidth(i.sub, 11, "body") <= 76, `${i.label}: "${i.sub}" ${textWidth(i.sub, 11, "body")}`);
+  assert.ok(!/validator/.test(t.halfSub), "the 64 are root UIDs, 48 of them with a validator permit");
+  // the denominator is every root UID, staked or not, and one UID reads singular
+  assert.equal(stakingTiles(st, built.data.network.blockEmissionTao, { ...root, withStake: 60 }).half, "3 of 64");
+  const one = stakingTiles(st, built.data.network.blockEmissionTao, { ...root, uids: 1, withStake: 1, half: 1 });
+  assert.deepEqual([one.half, one.halfSub], ["1 of 1", "root UID"]);
+  // without the hourly root read: Hold half of root is left out (four tiles), never a visible n/a
+  const none = stakingTiles(st, built.data.network.blockEmissionTao, null);
+  assert.equal(none.half, null);
+  assert.deepEqual(none.items.map((i) => i.label), ["Root yield", "After inflation", "Root gate", "Staked"]);
+  assert.ok(none.items.every((i) => i.value !== null || i.cols), "no tile reads n/a");
   assert.deepEqual(stakingTable(st.roles), [
     ["Miners", "3,490.3", "41.8%"],
     ["Subnet stakers", "2,285.6", "27.4%"],
@@ -178,6 +196,8 @@ test("tiles, table and How lines: the panel's text at block 9,722,076", () => {
   assert.equal(how["Minted vs alpha"], "3,600 τ vs 8,349 τ a day");
   assert.equal(how["Root UIDs"], "64, 48 with a validator permit");
   assert.equal(how["Top 1, 5, 10"], "18.0%, 63.4%, 78.4% of the 64 UIDs' root stake");
+  assert.equal(how["Gate subnets"], "135 the chain emits to, EMA sum 1.149");
+  assert.equal(how["Root read"], "block 9,722,080, hourly");
   assert.match(stakingAnswer(st.roles), /^Miners are paid the most: 3,490\.3 τ of 8,349\.2 τ a day; root stakers get 1,045\.6 τ \(12\.5%\)\.$/);
   for (const s of [...Object.values(how), stakingAnswer(st.roles)]) assert.ok(!/[–—]/.test(s));
 });
@@ -198,6 +218,81 @@ test("chart: one bar per role, largest first, root's in the categorical token an
   }
   // recycled alpha gets a row only when there is any
   assert.equal(roleRows({ ...st.roles, recycled: 5 }).length, 7);
+  // phones: each name sits over its bar 10 px right of the axis line, never on it (Dec 14, 2026 review); from 440 px
+  // the names are a column left of the axis
+  for (const w of [324, 360, STAKING_INLINE_W - 1]) {
+    const m = layoutStaking(st.roles, w);
+    const axis = m.nodes.find((n) => n.t === "line" && n.c === "viz-axis");
+    const names = m.nodes.filter((n) => n.t === "text" && n.c === "t-name");
+    assert.equal(names.length, 6);
+    for (const n of names) {
+      assert.equal(n.x, NAME_INSET, `${w}: ${n.s}`);
+      assert.ok(n.x >= axis.x1 + 8, `${w}: ${n.s} clear of the axis at ${axis.x1}`);
+      assert.ok(n.x + textWidth(n.s, 13, "body") <= w, `${w}: ${n.s} inside`);
+    }
+  }
+  for (const n of layoutStaking(st.roles, STAKING_INLINE_W).nodes.filter((x) => x.t === "text" && x.c === "t-name")) assert.equal(n.x, 0);
+});
+
+test("root gate sub: the EMA sum against 1, the sign the sum's own, more decimals only next to 1", () => {
+  assert.equal(gateSub(1.1488688), "EMA 1.15\u202f>\u202f1");
+  assert.equal(gateSub(0.99), "EMA 0.99\u202f<\u202f1");
+  assert.equal(gateSub(1.004), "EMA 1.004\u202f>\u202f1", "never 1.00 > 1");
+  assert.equal(gateSub(0.9996), "EMA 0.9996\u202f<\u202f1", "never 1.00 < 1");
+  assert.equal(gateSub(1), "EMA 1.00\u202f=\u202f1");
+  // no break inside "1.15 > 1": the only space a line may break at is after EMA
+  assert.equal(gateSub(1.2).split(" ").length, 2);
+});
+
+test("root concentration: UIDs with no stake count in the UIDs, not in withStake; half and the top shares", () => {
+  const c = rootConcentration([5_000_000_000n, 3_000_000_000n, 0n]);
+  assert.deepEqual([c.uids, c.withStake, c.sumTao, c.half], [3, 2, 8, 1]);
+  assert.equal(c.top1, 5 / 8);
+  assert.equal(c.top5, 1);
+  // half is more than half: two equal stakes need both
+  assert.equal(rootConcentration([1n, 1n]).half, 2);
+  assert.deepEqual(rootConcentration([]), { uids: 0, withStake: 0, sumTao: 0, top1: 0, top5: 0, top10: 0, half: 0 });
+});
+
+test("emit-to wiring: each of the three maps alone takes a subnet out of the gate and the roles", async () => {
+  // SN3 with registration not allowed, SN4 with its subtoken disabled (its first emission block kept), SN5 with no
+  // first emission block: in the recording each holds on all three, so each patch decides on its own
+  const enc = (item, n) => B.buildStorage("SubtensorModule", item).keys.enc(n).toLowerCase();
+  const patched = new Map([
+    [enc("NetworkRegistrationAllowed", 3), "0x00"],
+    [enc("SubtokenEnabled", 4), "0x00"],
+    [enc("FirstEmissionBlockNumber", 5), null],
+  ]);
+  for (const n of [3, 4, 5]) {
+    const m = base.raw.perSubnet.get(n);
+    assert.ok(emitsTo(m.firstEmissionBlock, m.subtokenEnabled, m.registrationAllowed), `SN${n} is emitted to in the recording`);
+  }
+  const { raw } = await read({
+    patch: (m, p, r) => (m === "state_queryStorageAt" ? [{ ...r[0], changes: r[0].changes.map(([k, v]) => [k, patched.has(k.toLowerCase()) ? patched.get(k.toLowerCase()) : v]) }] : undefined),
+  });
+  assert.equal(raw.perSubnet.get(3).registrationAllowed, false);
+  assert.equal(raw.perSubnet.get(4).subtokenEnabled, false);
+  assert.ok(raw.perSubnet.get(4).firstEmissionBlock !== undefined && raw.perSubnet.get(4).firstEmissionBlock !== null);
+  assert.ok(raw.perSubnet.get(5).firstEmissionBlock === undefined || raw.perSubnet.get(5).firstEmissionBlock === null);
+  const out = buildBittensor(raw).data.staking;
+  assert.equal(out.gate.subnets, 132);
+  assert.equal(out.roles.subnets, 132);
+  const ema = (n) => built.data.subnets.find((x) => x.netuid === n).emaTao;
+  assert.ok(Math.abs(st.gate.sum - out.gate.sum - (ema(3) + ema(4) + ema(5))) < 1e-12, `${st.gate.sum} - ${out.gate.sum}`);
+  assert.ok(out.roles.total < st.roles.total);
+});
+
+test("synthetic: the roles use the chain's TaoWeight, not a fixed 0.18", () => {
+  const one = (o) => ({
+    netuid: 1, alphaOutEmission: 1, priceTao: 0.01, emaTao: 2, alphaIn: 3_000_000, alphaOut: 0, reservoir: 0, gamma: 0,
+    split: [0, 0, 0.18, 0.41, 0.41], firstEmission: 5n, subtokenEnabled: true, registrationAllowed: true, ...o,
+  });
+  const g = gateOf([one()]);
+  const t18 = rolesOf([one()], 5_000_000, 0.18, g);
+  const t36 = rolesOf([one()], 5_000_000, 0.36, g);
+  assert.ok(Math.abs(t18.root - rootShare(0.41, 900_000, 3_000_000) * 72) < 1e-12);
+  assert.ok(Math.abs(t36.root - rootShare(0.41, 1_800_000, 3_000_000) * 72) < 1e-12);
+  assert.ok(t36.root > t18.root);
 });
 
 test("soft decode: a corrupt new item reads null and the snapshot still stands; an old item still fails loudly", async () => {

@@ -3,9 +3,9 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts). No React, no DOM;
 // run-time imports only from the hub's pure modules by .ts path.
 import { num, share, signedPct, utcTime } from "../format.ts";
-import { BLOCKS_PER_DAY, rootYield, type RootYield } from "../staking.ts";
+import { BLOCKS_PER_DAY, newSubnets, rootYield, windowBlocks, type RootYield } from "../staking.ts";
 import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
-import type { BtRoles, BtRoot, BtStaking } from "../types";
+import type { BtRegistration, BtRoles, BtRoot, BtStaking } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 
 /** The chart's unit line (over the bars). */
@@ -39,10 +39,26 @@ export function taoDay(x: number): string {
   return `${num(x, 1)} τ`;
 }
 
+/**
+ * One stat tile as StatTiles.tsx takes it, plain data (no React here): `cols` makes a split tile, whose keys are its
+ * visible label (`short` under a 300 px panel body).
+ */
+export type TileItem = {
+  label: string;
+  short?: string;
+  value: string | null;
+  tone?: "up" | "down";
+  sub?: string;
+  cols?: { key: string; short?: string; value: string | null }[];
+};
+
 /** The panel's stat tiles, as text (null: n/a). The root yield split's second key names the take it is net of. */
 export type StakingTiles = {
   gross: string | null;
   net: string | null;
+  /** The split's visible keys: "Root yield" (short "Root"), then the take ("18% take"). */
+  grossKey: string;
+  grossShort: string;
   takeKey: string;
   afterInflation: string | null;
   afterTone: "up" | "down" | undefined;
@@ -53,27 +69,57 @@ export type StakingTiles = {
   stakedSub: string | null;
   half: string | null;
   halfSub: string | null;
+  /** The tiles in order. Hold half of root is left out (four tiles) when the hourly root read is missing, never n/a. */
+  items: TileItem[];
 };
+
+/** A narrow no-break space (U+202F): keeps "1.15 > 1" on one line and narrow enough for a 320 px phone's tile. */
+const NNBSP = "\u202f";
+
+/**
+ * The root gate's sub: the EMA sum against the 1 it must pass ("EMA 1.15 > 1", "EMA 0.98 < 1"). Two decimals, more
+ * only while two would print 1.00, so the number always reads on the side of 1 the sign says. The sign is the sum's
+ * own (open is above 1, gateOf); the How line has the sum at three decimals.
+ */
+export function gateSub(sum: number): string {
+  let d = 2;
+  while (d < 6 && Number(sum.toFixed(d)) === 1 && sum !== 1) d++;
+  const sign = sum > 1 ? ">" : sum < 1 ? "<" : "=";
+  return `EMA ${sum.toFixed(d)}${NNBSP}${sign}${NNBSP}1`;
+}
 
 export function stakingTiles(st: BtStaking, blockEmissionTao: number, root: BtRoot | null): StakingTiles & { y: RootYield } {
   const y = rootYield(st, blockEmissionTao);
   const staked = st.stakeTao === null || !(st.issuedTao > 0) ? null : st.stakeTao / st.issuedTao;
-  return {
+  const afterTone: "up" | "down" | undefined =
+    y.afterInflation === null || Number((Math.abs(y.afterInflation) * 100).toFixed(2)) === 0 ? undefined : y.afterInflation > 0 ? "up" : "down";
+  const t = {
     y,
     gross: y.gross === null ? null : share(y.gross, 2),
     net: y.net === null ? null : share(y.net, 2),
+    grossKey: "Root yield",
+    grossShort: "Root",
     takeKey: st.maxTake === null ? "After take" : `${Math.round(st.maxTake * 100)}% take`,
     afterInflation: y.afterInflation === null ? null : signedPct(y.afterInflation, 2),
-    afterTone: y.afterInflation === null || Number((Math.abs(y.afterInflation) * 100).toFixed(2)) === 0 ? undefined : y.afterInflation > 0 ? "up" : "down",
+    afterTone,
     inflationSub: `gross vs ${share(y.inflation, 2)}`,
     gate: st.gate ? (st.gate.open ? "Open" : "Closed") : null,
-    gateSub: st.gate ? `EMA sum ${st.gate.sum.toFixed(3)}` : null,
+    gateSub: st.gate ? gateSub(st.gate.sum) : null,
     staked: staked === null ? null : share(staked, 2),
     stakedSub: st.stakeTao === null ? null : `${num(st.stakeTao)} τ`,
-    // "3 of 64" over "validators on root": a short value that fits a third of a phone-width panel on one line
+    // "3 of 64" over "root UIDs": the count is of root UIDs (48 of the 64 hold a validator permit), and both lines fit
+    // a third of a 320 px phone's panel on one line each ("validators on root" took two, Dec 14, 2026 review)
     half: root ? `${num(root.half)} of ${num(root.uids)}` : null,
-    halfSub: root ? (root.uids === 1 ? "validator on root" : "validators on root") : null,
+    halfSub: root ? (root.uids === 1 ? "root UID" : "root UIDs") : null,
   };
+  const items: TileItem[] = [
+    { label: "Root yield", value: null, sub: "a year, alpha at spot", cols: [{ key: t.grossKey, short: t.grossShort, value: t.gross }, { key: t.takeKey, value: t.net }] },
+    { label: "After inflation", value: t.afterInflation, tone: t.afterTone, sub: t.inflationSub },
+    { label: "Root gate", value: t.gate, sub: t.gateSub ?? undefined },
+    { label: "Staked", value: t.staked, sub: t.stakedSub ?? undefined },
+    ...(t.half === null ? [] : [{ label: "Hold half of root", short: "Hold half", value: t.half, sub: t.halfSub ?? undefined }]),
+  ];
+  return { ...t, items };
 }
 
 /** The table view: every role with its TAO a day and share, then the total. */
@@ -89,7 +135,7 @@ export function stakingHow(st: BtStaking, block: number, asOf: number, blockEmis
   const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${utcTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
   if (st.taoWeight !== null) items.push({ term: "TaoWeight", text: String(Number(st.taoWeight.toFixed(4))) });
   if (st.minTake !== null && st.maxTake !== null) items.push({ term: "Take range", text: `${share(st.minTake)} to ${share(st.maxTake)}` });
-  if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to` });
+  if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to, EMA sum ${st.gate.sum.toFixed(3)}` });
   if (st.roles) items.push({ term: "Minted vs alpha", text: `${num(blockEmissionTao * BLOCKS_PER_DAY)} τ vs ${num(st.roles.total)} τ a day` });
   if (root) {
     items.push({ term: "Root UIDs", text: root.permits === null ? num(root.uids) : `${num(root.uids)}, ${num(root.permits)} with a validator permit` });
@@ -108,6 +154,8 @@ export function stakingAnswer(r: BtRoles): string {
 }
 
 const TAIL_GAP = 4;
+/** Phones: a role's name over its bar starts this far right of the axis line (Emission share's labels do the same). */
+export const NAME_INSET = 10;
 
 /**
  * The bars: one row per role, largest first. From STAKING_INLINE_W the names sit in a left column and each bar's value
@@ -132,7 +180,8 @@ export function layoutStaking(r: BtRoles, width: number): ChartModel {
     const top = i * rowH;
     const by = inline ? top + rowH / 2 : top + 22 + barT / 2;
     const ly = inline ? top + rowH / 2 + 4 : top + 14;
-    nodes.push({ t: "text", x: 0, y: ly, s: fitText(x.label, inline ? LW - 12 : W - 4, 13, "body"), c: "t-name", k: x.key });
+    // on phones the name sits over its bar 10 px in, clear of the axis line at the bars' start (as Emission share)
+    nodes.push({ t: "text", x: inline ? 0 : NAME_INSET, y: ly, s: fitText(x.label, inline ? LW - 12 : W - NAME_INSET - 4, 13, "body"), c: "t-name", k: x.key });
     const L = x.tao > 0 ? Math.max(2, len(x.tao)) : 0;
     if (L > 0) nodes.push({ t: "path", d: barPath(x0, by, L, barT, 1), c: x.root ? "m-cat1" : "m-other", k: x.key });
     const sx = x0 + L + 6;
@@ -159,4 +208,45 @@ export function layoutStaking(r: BtRoles, width: number): ChartModel {
   });
   if (rows.length) nodes.push({ t: "line", x1: x0 + 0.5, x2: x0 + 0.5, y1: 0, y2: r1(bottom + 4), c: "viz-axis" });
   return { w: W, h: rows.length * rowH + 4, nodes, hits, hitMode: "y" };
+}
+
+/** "71 h": the hours of a block count (12 s blocks), rounded to `decimals`. */
+export function blockHours(blocks: number, decimals = 0): string {
+  return `${num((blocks * 12) / 3600, decimals)} h`;
+}
+
+/**
+ * The Deregistration watch's registration text (Dec 14, 2026): the Registration cost tile's value and its floor sub,
+ * the "16 new in 30D" under Open slots, and the How lines (the next registration window, the cost's decay and its
+ * interval, the floor, the last registration). `block` is the snapshot's block, `subnets` its subnets (their
+ * registration blocks). The tile reads n/a without the chain's cost; a line whose numbers are unknown is left out.
+ */
+export function registrationText(
+  reg: BtRegistration | null,
+  block: number,
+  subnets: { registeredAt: number }[],
+): { cost: string | null; floorSub: string | undefined; freshSub: string; how: { term: string; text: string }[] } {
+  const how: { term: string; text: string }[] = [];
+  if (reg) {
+    const wait = windowBlocks(reg, block);
+    if (reg.nextWindowBlock !== null && wait !== null) {
+      how.push({ term: "Next window", text: wait > 0 ? `${blockHours(wait, 1)}, block ${num(reg.nextWindowBlock)}` : `open since block ${num(reg.nextWindowBlock)}` });
+    }
+    if (reg.decayPerBlockTao !== null) how.push({ term: "Cost decay", text: `${num(reg.decayPerBlockTao, 4)} τ a block` });
+    if (reg.decayIntervalBlocks !== null) how.push({ term: "Decay interval", text: `${num(reg.decayIntervalBlocks)} blocks` });
+    if (reg.floorBlocks !== null && reg.minTao !== null) {
+      how.push({
+        term: "Floor",
+        text: reg.floorBlocks === 0 ? `${num(reg.minTao)} τ, reached` : `${num(reg.minTao)} τ at block ${num(block + reg.floorBlocks)}, ${blockHours(reg.floorBlocks, 1)}`,
+      });
+    }
+    if (reg.lastRegBlock !== null) how.push({ term: "Last registered", text: `block ${num(reg.lastRegBlock)}` });
+  }
+  const floorSub =
+    reg && reg.minTao !== null && reg.floorBlocks !== null
+      ? reg.floorBlocks === 0
+        ? `at the ${num(reg.minTao)} τ floor`
+        : `${num(reg.minTao)} τ floor in ${blockHours(reg.floorBlocks)}`
+      : undefined;
+  return { cost: reg ? `${num(reg.costTao, 2)} τ` : null, floorSub, freshSub: `${num(newSubnets(subnets, block))} new in 30D`, how };
 }

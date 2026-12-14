@@ -196,6 +196,7 @@ import { readFileSync } from "node:fs";
 import { BT_RPC as V3_RPC, createRpc as v3Rpc, readSnapshot as v3Read, resetBuilders as v3Reset } from "../lib/hub/chain.ts";
 import { buildBittensor as v3Build } from "../lib/hub/bittensor.ts";
 import { lockCost, newSubnets, windowBlocks } from "../lib/hub/staking.ts";
+import { blockHours, registrationText } from "../lib/hub/charts/staking.ts";
 import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
 
 v3Reset();
@@ -262,18 +263,49 @@ test("registration cost formula: the branches the live chain does not show", () 
   assert.equal(off.formulaMatches, false);
   assert.equal(off.floorBlocks, null);
   assert.equal(off.costTao, 271.438175593);
+  // nor the formula's decay and interval (Dec 14, 2026 review): only the chain's cost and the window stay
+  assert.equal(off.decayPerBlockTao, null);
+  assert.equal(off.decayIntervalBlocks, null);
+  const text = registrationText(off, v3raw.block, v3.data.subnets);
+  assert.equal(text.cost, "271.44 τ");
+  assert.equal(text.floorSub, undefined);
+  assert.deepEqual(text.how.map((i) => i.term), ["Next window", "Last registered"]);
+});
+
+test("registration text at block 9,722,076: the tile, its floor sub, 16 new in 30D and the How lines", () => {
+  const t = registrationText(reg, v3raw.block, v3.data.subnets);
+  assert.equal(t.cost, "271.44 τ");
+  assert.equal(t.floorSub, "1 τ floor in 71 h");
+  assert.equal(t.freshSub, "16 new in 30D");
+  assert.deepEqual(t.how, [
+    { term: "Next window", text: "11.7 h, block 9,725,595" },
+    { term: "Cost decay", text: "0.0126 τ a block" },
+    { term: "Decay interval", text: "14,400 blocks" },
+    { term: "Floor", text: "1 τ at block 9,743,516, 71.5 h" },
+    { term: "Last registered", text: "block 9,714,795" },
+  ]);
+  assert.equal(blockHours(300), "1 h");
+  assert.equal(blockHours(3_519, 1), "11.7 h");
+  // the window passed and the floor reached
+  const later = registrationText({ ...reg, floorBlocks: 0 }, 9_800_000, v3.data.subnets);
+  assert.equal(later.floorSub, "at the 1 τ floor");
+  assert.equal(later.how.find((i) => i.term === "Next window").text, "open since block 9,725,595");
+  assert.equal(later.how.find((i) => i.term === "Floor").text, "1 τ, reached");
+  // no cost read: n/a on the tile, no registration lines
+  const none = registrationText(null, v3raw.block, v3.data.subnets);
+  assert.deepEqual([none.cost, none.floorSub, none.how], [null, undefined, []]);
+  assert.equal(none.freshSub, "16 new in 30D");
+  for (const x of [t.floorSub, t.freshSub, ...t.how.map((i) => i.text)]) assert.ok(!/[–—]/.test(x));
 });
 
 test("Deregistration watch wiring: four tiles, the cost and its floor, 16 new in 30D, the window and decay in How", () => {
   const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
-  assert.match(src, /\{ label: "Open slots", value: num\(tiles\.free\), sub: fresh === null \? undefined : `\$\{num\(fresh\)\} new in 30D` \}/);
-  assert.match(src, /\{ label: "Registration cost", short: "Reg\. cost", value: reg \? `\$\{num\(reg\.costTao, 2\)\} τ` : null, sub: floorSub \}/);
-  assert.match(src, /`\$\{num\(reg\.minTao\)\} τ floor in \$\{blockHours\(reg\.floorBlocks\)\}`/);
-  for (const term of ["Next window", "Cost decay", "Decay interval", "Floor", "Last registered"]) assert.ok(src.includes(`term: "${term}"`), term);
+  assert.match(src, /const reg = d && n \? registrationText\(d\.staking \? d\.staking\.registration : null, n\.block, d\.subnets\) : null;/);
+  assert.match(src, /\{ label: "Open slots", value: num\(tiles\.free\), sub: reg \? reg\.freshSub : undefined \}/);
+  assert.match(src, /\{ label: "Registration cost", short: "Reg\. cost", value: reg \? reg\.cost : null, sub: reg \? reg\.floorSub : undefined \}/);
+  assert.match(src, /\.\.\.\(reg \? reg\.how : \[\]\),/);
+  assert.ok(!/function blockHours/.test(src), "the numbers are worked out in the pure module, where they are tested");
   assert.match(src, /className="bt-dereg"/);
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
   assert.match(css, /\.bt-dereg \.tiles\[data-n="4"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
-  // the tile's numbers as the panel prints them
-  assert.equal(`${num(reg.costTao, 2)} τ`, "271.44 τ");
-  assert.equal(`${num(reg.minTao)} τ floor in ${num((reg.floorBlocks * 12) / 3600)} h`, "1 τ floor in 71 h");
 });

@@ -357,7 +357,7 @@ html:not([data-js]) .dca-fix { display: block; }
 }
 #bittensor .bt-jump::-webkit-scrollbar { display: none; }
 #bittensor .bt-jump a {
-  display: inline-flex; flex: none; align-items: center; height: 44px; padding: 0 12px; border-bottom: 2px solid transparent;
+  display: inline-flex; flex: none; align-items: center; height: 44px; min-width: 44px; padding: 0 12px; border-bottom: 2px solid transparent;
   font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap;
 }
 #bittensor .bt-jump a:first-child { padding-left: 2px; }
@@ -368,7 +368,9 @@ html:not([data-js]) .dca-fix { display: block; }
 @media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
 @media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
 /* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
-   56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way */
+   56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared
+   link's first landing is redone by BtJump once the page has loaded (smooth scrolling ran during hydration). Every
+   chip is at least 44 px wide (Price was 43 px at 320 px) */
 #bittensor .panel, #bittensor details.tv { scroll-margin-top: 56px; }
 @media (max-width: 1023px) { #bittensor .panel, #bittensor details.tv { scroll-margin-top: 112px; } }
 
@@ -381,6 +383,12 @@ html:not([data-js]) .dca-fix { display: block; }
   .bt-stake .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
 }
 @container (max-width: 439px) { .bt-stake .tiles { gap: 6px; } }
+/* without the hourly root read Hold half of root is left out: four tiles in a row, two by two below 880 px */
+.bt-stake .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 879px) { .bt-stake .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* every sub at the foot of its tile's value row, so the split tile's (its values are smaller) lines up with the
+   others' instead of sitting 3 to 7 px higher (Dec 14, 2026 review) */
+.bt-stake .tile-v { align-self: stretch; align-content: space-between; }
 
 /* Deregistration watch: four tiles in one row, two by two below 600 px */
 .bt-dereg .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -936,22 +936,34 @@ Bittensor section. Nothing above the Bittensor section changes (checked below).
   Chrome, so `Section.tsx` is untouched. The current group (the last whose first panel's top is at or above 140 px,
   HubClient's own rule) gets `aria-current="true"`: text colour and a 2 px underline, never gold. It uses its own
   `data-bt-jump` attribute, so the Sidebar's section highlight (its `data-spy` links) is unchanged. A chip, or any link
-  to a Bittensor panel, lands with the panel's head 13 px under the bar (`scroll-margin-top` 56 px, 112 px under
-  1,024 px). Without JavaScript the chips are plain anchors and land the same way.
-- **Staking** (`StakingPanel.tsx`, after TAO DCA). Five tiles: Root yield (Gross and after the 18% take, a split tile,
-  "a year, alpha at spot"), After inflation (teal or coral), Root gate (Open or Closed, the EMA sum under it), Staked
-  (total stake over TAO issued, the τ under it) and Hold half of root ("3 of 64", "validators on root"; "3 validators"
-  broke over two lines at 320 and 390 px). Then "Daily emission by role": one bar per role, τ a day with its share,
-  Root stakers in the one accent colour (`m-cat1`), the rest neutral; recycled alpha only when it is above 0. How to
-  read this: Block, Root τ, TaoWeight, Take range, Gate subnets, Minted vs alpha, Root UIDs, Top 1, 5, 10, Root read.
-  The table view lists every role and the total. No validator is named anywhere: the root read keeps counts and shares
-  only.
+  to a Bittensor panel, lands with the panel's top 12 px under the bar (`scroll-margin-top` 56 px, 112 px under
+  1,024 px). Without JavaScript the chips are plain anchors and land the same way. A shared link opened cold (a full
+  load of `/#staking`) is landed again by the bar once the page has loaded (the load event, then two frames, an
+  instant `scrollIntoView`), only for a target inside the section and never after the reader has scrolled, touched or
+  pressed a key: with smooth scrolling the browser's own landing ran while hydration still changed the layout above
+  and stopped up to 124 px off at 1,440 px (on main too, for the panels it had). Every chip is at least 44 px wide.
+- **Staking** (`StakingPanel.tsx`, after TAO DCA). Five tiles: Root yield (a split tile whose visible keys are "Root
+  yield", "Root" under a 300 px panel body, and "18% take"; "a year, alpha at spot"), After inflation (teal or coral),
+  Root gate (Open or Closed, "EMA 1.15 > 1" under it: the EMA sum against the 1 it must pass, narrow no-break spaces
+  around the sign so it stays one line at 320 px), Staked (total stake over TAO issued, the τ under it) and Hold half of
+  root ("3 of 64" over "root UIDs": 48 of the 64 hold a validator permit, so they are not all validators). Without the
+  hourly root read Hold half of root is left out (four tiles, two by two below 880 px), never n/a. Every sub sits at
+  the foot of its row, one line at every width from 320 px. The tiles' text and order come from `stakingTiles`
+  (pure). Then "Daily emission by role": one bar per role, τ a day with its share, Root stakers in the one accent
+  colour (`m-cat1`), the rest neutral; recycled alpha only when it is above 0; on phones each name sits over its bar
+  10 px right of the axis line, as in Emission share. How to read this: Block, Root τ, TaoWeight, Take range, Gate
+  subnets (with the EMA sum at three decimals), Minted vs alpha, Root UIDs, Top 1, 5, 10, Root read. The table view
+  lists every role and the total. No validator is named anywhere: the root read keeps counts and shares only.
 - **Method** (`lib/hub/staking.ts`, pure, in PURE). Over the subnets the chain emits to (first emission block set,
   subtoken enabled, registration allowed; 135 on Dec 14): each subnet's alpha out emission a block at its spot price,
   times 7,200, split by its five emission weights and its gamma share; root's share is min(V, V0 x / (x + A)) with
   V0 = (1 - 11,796 / 65,535) / 2, x = root τ times TaoWeight and A = the subnet's alpha in, out and reservoir, matching
   the chain's own `root_share` to under 1e-8 on five subnets in the recording. The root gate is open while the EMA
-  prices of those subnets add up to more than 1; closed, root gets 0 and its share is counted as recycled. Root yield
+  prices of those subnets add up to more than 1; closed, root gets 0 and its share is counted as recycled. The sum uses
+  each subnet's stored moving price; the chain's `get_moving_alpha_price` counts 1 for a stable subnet
+  (`SubnetMechanism` 0) instead. Every subnet the chain emits to is dynamic today (the two sums are equal at blocks
+  9,722,443 and 9,722,532), so the snapshot does not read the mechanism; a stable subnet in the emit-to set would need
+  it (an assumption, Dec 14, 2026). Root yield
   is root's τ a day times 365 over root τ; after the take it is times (1 - the largest take); inflation is 7,200 times
   the block emission times 365 over TAO issued; After inflation is (1 + gross) / (1 + inflation) - 1. All or nothing:
   if any emit-to subnet lacks a number, or a subnet's weights and gamma do not add up to 1 (1e-6), the bars and the
@@ -960,8 +972,10 @@ Bittensor section. Nothing above the Bittensor section changes (checked below).
   "1 τ floor in 70 h" (or "at the 1 τ floor") under it; Open slots gains "16 new in 30D" (subnets registered in the
   last 216,000 blocks). How to read this adds Next window (the last registration plus `NetworkRateLimit`), Cost decay,
   Decay interval, Floor and Last registered. The cost is also rebuilt from the lock values with bigints (the last lock
-  doubled, less the last lock over the decay interval for each block since); a mismatch with the runtime's answer only
-  logs a server warning. Four tiles in a row, two by two under 600 px.
+  doubled, less the last lock over the decay interval for each block since); when that does not equal the runtime's
+  answer to the rao, the tile keeps the chain's cost and the floor time, Cost decay, Decay interval and Floor are left
+  out. The tile's and the lines' text comes from `registrationText` (pure, `lib/hub/charts/staking.ts`), tested at the
+  fixture's block. Four tiles in a row, two by two under 600 px.
 - **Reads.** `hub-bittensor-v3`: POST 2 grows from 12 to 23 calls (TotalStake, TaoWeight, MaxDelegateTake,
   MinDelegateTake, BetaIndexSnapshot, the registration cost runtime call, NetworkLastLockCost, NetworkMinLockCost,
   NetworkLockReductionInterval, NetworkRateLimit, LastRateLimitedBlock for the last registration) and POST 3 from three
@@ -997,6 +1011,34 @@ section the Sidebar shows Whales and no chip is current. A live tick moved the T
 and no panel (0 px); the only layout shifts are the Sentiment macro table's at load (0.0002 to 0.0089), the same on
 the baseline. No horizontal scroll, no clipped tile text, no gold in the new panels, no page errors. The page's HTML
 is 1,390,128 bytes against the baseline's 1,364,589 (+25,539, +1.9%; gzip +4,318), both read the same minute.
+
+**Review fixes** (Dec 14, 2026, two reviews of the batch, each reproduced first on a local `next start`). The Hold half
+of root sub said "validators on root" for 64 root UIDs of which 48 hold a permit, and broke over two lines at 320 to
+390 px: now "root UIDs" ("root UID" for one). The root yield split showed only "Gross" and "18% take" (its label is
+for screen readers): its first key is now "Root yield". The gate's "EMA sum 1.147" broke at 320 and 360 px and gave
+no threshold: now "EMA 1.15 > 1", the precise sum in How. The split tile's sub sat 7 px above its neighbours' at
+1,440 px (3 at 390): every sub now sits at the foot of its row. The role names on phones touched the axis line: 10 px
+in. The Price chip was 43 px wide at 320 px: every chip is at least 44. A missing root read showed n/a: the tile is
+left out (checked with the read forced to fail: four tiles, one row at 1,440 px, two by two from 768 down, no n/a).
+Cost decay and Decay interval showed even when root.rs's formula missed the chain's cost: now only when it matches. A
+shared link to a panel landed under the bar on desktop with smooth scrolling (the Deregistration watch's head 124 px
+under it at 1,440 px): it is landed again after load, and every panel's top now lands 12 px under the bar (its title
+28 px) at 390 and 1,440 px with and without JavaScript and reduced motion, and at 768 and 1,024 px with JavaScript. The Deregistration watch's registration text moved to a
+pure function with tests, and new tests guard TaoWeight in the roles, each of the three emit-to maps on its own, the
+How lines Gate subnets and Root read, the singular, and a root UID with no stake. Each new test fails with its finding
+put back (23 of 23).
+
+Dec 14, 2026, 19:48 UTC, block 9,722,782 (TAO $149.42 on the page, Hyperliquid mid $149.505 at 19:53): Root yield
+6.62% (Root yield) and 5.43% (18% take), After inflation -4.04% (gross vs 11.11%), Root gate Open (EMA 1.15 > 1; How:
+135 subnets, EMA sum 1.147), Staked 63.82% (7,550,187 τ), Hold half of root 3 of 64 root UIDs (root read at block
+9,722,656: 48 with a validator permit, top 1, 5 and 10 18.0%, 63.4% and 78.5%). A day: Miners 3,474.4 τ (41.8%),
+Subnet stakers 2,283.7 τ (27.5%), Owners 1,385.4 τ (16.7%), Root stakers 1,029.3 τ (12.4%), Gamma 67.0 τ (0.8%),
+Burned alpha 64.4 τ (0.8%), 8,304.2 τ in all. Deregistration watch: 22 open slots, 16 new in 30D, Registration cost
+262.53 τ (1 τ floor in 69 h), Next window 9.4 h (block 9,725,595), Cost decay 0.0126 τ a block, Decay interval 14,400
+blocks, Floor 1 τ at block 9,743,516 (69.1 h), last registered at block 9,714,795. Rechecked on port 3604: every
+section above Bittensor has the same top and height as main at 320, 360, 390, 430, 768, 1,024, 1,280, 1,440 and 1,920
+px, with and without JavaScript; the Staking panel is 14 px shorter on phones (no sub wraps); three live TAO ticks at
+each of those widths moved no panel or tile (0 px); no horizontal scroll and no page errors.
 
 ## Sources and licences
 
@@ -1130,7 +1172,10 @@ Chain track, B1 (Dec 14, 2026): `lib/hub/staking.ts` and `lib/hub/charts/staking
 and `hub-bt-jump` are new and `hub-bittensor`, `hub-bt-dereg`, `hub-bt-fixtures`, `hub-freshness`, `hub-guards`,
 `hub-live` and `hub-loaders` gain B1 checks; the fixtures `bt-snapshot-v3-2026-12-14.json.gz` (the v3 read at block
 9,722,076, with the chain's own `get_subnet_emission_weights_v2` answer to check root's share against) and
-`bt-root-2026-12-14.json.gz` (the root metagraph's stakes and permits at block 9,722,080, no keys).
+`bt-root-2026-12-14.json.gz` (the root metagraph's stakes and permits at block 9,722,080, no keys). Its review fixes
+(Dec 14, 2026) add `stakingTiles`' tile list, `gateSub`, `blockHours` and `registrationText` to
+`lib/hub/charts/staking.ts` (the Deregistration watch's registration text moved there from `BittensorSection.tsx`),
+the deep-link landing to `BtJump.tsx`, and tests to `hub-bt-staking`, `hub-bt-dereg` and `hub-bt-jump`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

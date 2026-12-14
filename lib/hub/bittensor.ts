@@ -200,7 +200,8 @@ function softBool(x: unknown): boolean | null {
 
 /**
  * The registration cost (the chain's own answer) and, from its inputs, root.rs's formula for it: when the two agree to
- * the rao the floor time is shown; when they do not, the chain's cost is still shown and the floor time is not.
+ * the rao the floor time, the decay a block and its interval are shown; when they do not, the chain's cost is still
+ * shown and those three are not.
  */
 export function buildRegistration(raw: RawChainSnapshot, block: number): BtRegistration | null {
   const cost = softBig(raw.regCost);
@@ -219,8 +220,9 @@ export function buildRegistration(raw: RawChainSnapshot, block: number): BtRegis
     formulaMatches: matches,
     minTao: min === null ? null : Number(min) / RAO,
     lastLockTao: last === null ? null : Number(last) / RAO,
-    decayPerBlockTao: f ? Number(f.perBlock) / RAO : null,
-    decayIntervalBlocks: f ? Number(f.interval) : null,
+    // the decay and its interval are root.rs's numbers: shown only when that formula gives the chain's own cost
+    decayPerBlockTao: f && matches ? Number(f.perBlock) / RAO : null,
+    decayIntervalBlocks: f && matches ? Number(f.interval) : null,
     floorBlocks: f && matches ? f.floorBlocks : null,
     lastRegBlock: lastReg === null ? null : Number(lastReg),
     rateLimitBlocks: rate === null ? null : Number(rate),

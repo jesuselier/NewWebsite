@@ -6,7 +6,7 @@ import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, sub
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { sumSeries } from "@/lib/hub/charts/sumPrices";
 import { dcaNow, dcaSeries } from "@/lib/hub/dca";
-import { newSubnets, windowBlocks } from "@/lib/hub/staking";
+import { registrationText } from "@/lib/hub/charts/staking";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
@@ -361,11 +361,6 @@ function EmissionPanel({
   );
 }
 
-/** "71 h", the hours of a block count (12 s blocks), rounded. */
-function blockHours(blocks: number, decimals = 0): string {
-  return `${num((blocks * 12) / 3600, decimals)} h`;
-}
-
 /**
  * 7.8: Deregistration watch, primary `bittensor` (no ranks, and no chart, when our line does not match the chain's).
  * Dec 14, 2026: a fourth tile, the cost to register a subnet (the chain's own answer; its floor time from root.rs's
@@ -378,11 +373,8 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
   const answer = dr && n ? deregAnswer(n, dr.rows, dr.next) : "";
   const tiles = dr && n ? deregTiles(n, dr.rows, dr.next) : null;
   const days = n ? Math.round((n.immunityBlocks * 12) / 86_400) : 0;
-  const reg = d && d.staking ? d.staking.registration : null;
-  const fresh = d && n ? newSubnets(d.subnets, n.block) : null;
-  const wait = reg && n ? windowBlocks(reg, n.block) : null;
-  const floorSub =
-    reg && reg.minTao !== null && reg.floorBlocks !== null ? (reg.floorBlocks === 0 ? `at the ${num(reg.minTao)} τ floor` : `${num(reg.minTao)} τ floor in ${blockHours(reg.floorBlocks)}`) : undefined;
+  // the registration cost tile, "16 new in 30D" and the registration How lines (lib/hub/charts/staking.ts, pure)
+  const reg = d && n ? registrationText(d.staking ? d.staking.registration : null, n.block, d.subnets) : null;
   return (
     <ChartPanel
       id="dereg"
@@ -419,10 +411,10 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
         tiles ? (
           <StatTiles
             items={[
-              { label: "Open slots", value: num(tiles.free), sub: fresh === null ? undefined : `${num(fresh)} new in 30D` },
+              { label: "Open slots", value: num(tiles.free), sub: reg ? reg.freshSub : undefined },
               { label: tiles.full ? "Next out" : "Next out if full", value: `SN${tiles.next.netuid}` },
               { label: "#2 margin", value: tiles.margin === null ? null : signedPct(tiles.margin, 1) },
-              { label: "Registration cost", short: "Reg. cost", value: reg ? `${num(reg.costTao, 2)} τ` : null, sub: floorSub },
+              { label: "Registration cost", short: "Reg. cost", value: reg ? reg.cost : null, sub: reg ? reg.floorSub : undefined },
             ]}
           />
         ) : undefined
@@ -444,15 +436,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
               { term: "Slots", text: `${num(tiles.used)} of ${num(tiles.limit)}` },
               { term: "Protection", text: `${days} days` },
               ...(tiles.below.length ? [{ term: "Protected below", text: tiles.below.map((id) => `SN${id}`).join(", ") }] : []),
-              ...(reg && reg.nextWindowBlock !== null && wait !== null
-                ? [{ term: "Next window", text: wait > 0 ? `${blockHours(wait, 1)}, block ${num(reg.nextWindowBlock)}` : `open since block ${num(reg.nextWindowBlock)}` }]
-                : []),
-              ...(reg && reg.decayPerBlockTao !== null ? [{ term: "Cost decay", text: `${num(reg.decayPerBlockTao, 4)} τ a block` }] : []),
-              ...(reg && reg.decayIntervalBlocks !== null ? [{ term: "Decay interval", text: `${num(reg.decayIntervalBlocks)} blocks` }] : []),
-              ...(reg && reg.floorBlocks !== null && reg.minTao !== null && n
-                ? [{ term: "Floor", text: reg.floorBlocks === 0 ? `${num(reg.minTao)} τ, reached` : `${num(reg.minTao)} τ at block ${num(n.block + reg.floorBlocks)}, ${blockHours(reg.floorBlocks, 1)}` }]
-                : []),
-              ...(reg && reg.lastRegBlock !== null ? [{ term: "Last registered", text: `block ${num(reg.lastRegBlock)}` }] : []),
+              ...(reg ? reg.how : []),
             ]}
           />
         ) : undefined

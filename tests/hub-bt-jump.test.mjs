@@ -58,6 +58,27 @@ test("the CSS: sticky at the top from 1,024 px and under the 56 px bar below, un
   assert.ok(!/scroll-margin/.test(read(`${HUB}hub.css`).split("\n").filter((l) => /bittensor|bt-/.test(l)).join("\n")), "hub.css is untouched");
 });
 
+test("a shared link to a Bittensor panel lands again, instantly, after load (smooth scrolling ran during hydration)", () => {
+  // Dec 14, 2026 review: /#dereg at 1,440 px with JavaScript and default motion left the panel's head 124 px under the bar
+  assert.match(jump, /decodeURIComponent\(location\.hash\.slice\(1\)\)/);
+  assert.match(jump, /if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/, "only for a panel of this section");
+  assert.match(jump, /if \(document\.readyState === "complete"\) land\(\);\s*else addEventListener\("load", land, \{ once: true \}\);/);
+  assert.match(jump, /raf = requestAnimationFrame\(\(\) => \{\s*raf = requestAnimationFrame\(/, "two frames after load");
+  assert.match(jump, /if \(!moved\) el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\);/);
+  for (const ev of ["wheel", "touchstart", "keydown"]) assert.ok(jump.includes(`addEventListener("${ev}", stop`), `${ev} by the reader cancels it`);
+});
+
+test("review fixes in the CSS: 44 px wide chips, the Staking subs on one line, four Staking tiles without the root read", () => {
+  // Price was 43 px wide at 320 px
+  assert.match(b1, /#bittensor \.bt-jump a \{[^}]*min-width: 44px;/);
+  // the split tile's sub sat 7 px above its neighbours' at 1,440 px
+  assert.match(b1, /\.bt-stake \.tile-v \{ align-self: stretch; align-content: space-between; \}/);
+  assert.match(b1, /\.bt-stake \.tiles\[data-n="4"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(b1, /@container \(max-width: 879px\) \{ \.bt-stake \.tiles\[data-n="4"\] \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \} \}/);
+  const panel = read(`${HUB}_components/StakingPanel.tsx`);
+  assert.match(panel, /<StatTiles items=\{t\.items\} \/>/, "the tiles come from stakingTiles (tested there)");
+});
+
 test("the order: Price (TAO price, DCA), Staking, then Subnets (Sum, heatmap, screener, Largest subnets 30 days, Emission, Dereg)", () => {
   const at = (s) => {
     const i = section.indexOf(s);
