@@ -111,11 +111,11 @@ export const STAKING_DEFINITIONS: Definition[] = [
 export const PERP_DEFINITIONS: Definition[] = [
   {
     term: "TAO perp source",
-    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 90 days every hour; whales from the Whale tracker's read.",
+    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales from the Whale tracker's read.",
   },
   {
     term: "Funding",
-    text: "Paid every hour between the TAO perp's longs and shorts: positive, longs pay shorts; negative, shorts pay longs. % a year is the hourly rate times 8,760. Funding now is the hour being accrued, paid at its end.",
+    text: "Paid every hour between the TAO perp's longs and shorts: positive (+), longs pay shorts; negative (-), shorts pay longs. % a year is the hourly rate times 8,760. Funding now is the hour being accrued, paid at its end.",
   },
   {
     term: "Funding averages",
@@ -125,6 +125,6 @@ export const PERP_DEFINITIONS: Definition[] = [
   { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
   {
     term: "Whales net",
-    text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only with 3 or more accounts on TAO and none holding half its notional or more; each side only when both pass the same test. No account is named.",
+    text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
   },
 ];

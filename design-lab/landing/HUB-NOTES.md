@@ -1166,22 +1166,24 @@ panel moved at 390 or 1,440 px.
 
 Built on branch `taohub-mkt` only (not pushed, no pull request, nothing live until Jesus approves the screenshots).
 Batch B5 of the TAO hub plan: a "TAO perp" panel (`#taoperp`), last in the Price group right after TAO vs BTC, on
-Hyperliquid's TAO perpetual. One new read (TAO's hourly funding history, once an hour); funding now, open interest and
-volume come from the marks read the page already makes every minute.
+Hyperliquid's TAO perpetual. One new read, TAO's hourly funding history (since the B5 review in two entries: the last
+7 days once an hour, the last 90 days once a day); funding now, open interest and volume come from the marks read the
+page already makes every minute. The B5 review fixes at the end of this section change the whale guard, the tile
+lines, the number formats and the key row; where a line here and that list differ, the list holds.
 
 - **Tiles** (five). Funding now: the marks' TAO `funding` (the hour being accrued, paid at the next hour) times 8,760
-  as % a year, the hourly rate under it ("-0.00021% an hour"). Funding 7D avg: the mean of the hourly rates paid in the
-  last 168 hours of the funding history, as % a year, the 30D mean (720 hours) under it. Open interest: contracts times
-  the mark (the heatmap's own formula, `marketCoins`), the TAO count under it, labelled Hyperliquid. Volume 24h:
-  `dayNtlVlm`, Vol/OI under it. Whales net: the TAO row of the whale read, long notional less short, its account count
-  under it. The funding tiles are uncoloured (a rate, not a side); Whales net takes its side's colour. Five in one row
-  from an 880 px panel body, three over two under it (phones too), short labels under 440 px ("Funding 7D", "OI",
-  "Vol 24h").
-- **Whale guard.** The net shows only with 3 or more accounts on TAO and no single account at 50% or more of TAO's
-  notional, both sides together (an account holds one position per coin on Hyperliquid); otherwise the tile reads
-  "Guarded" with its reason ("2 accounts, needs 3" or "one account 50% or more"), or "None". A side's own notional and
-  accounts appear in How to read this only when both sides pass the same test (the net and one side would give away
-  the other); otherwise "Sides: not shown, a side is under the guard". The largest single account's notional per coin
+  as % a year ("-7.04% a year", the unit muted beside the number), the hourly rate under it ("-0.00080% an hour").
+  Funding 7D avg: the mean of the hourly rates paid in the last 168 hours of the funding history, as % a year, the 30D
+  mean (720 hours) under it ("30D avg +0.24%"). Open interest: contracts times the mark (the heatmap's own formula,
+  `marketCoins`), the TAO count under it ("95,330 TAO"; Hyperliquid is named once, at the key row's right). Volume
+  24h: `dayNtlVlm`, Vol/OI under it. Whales net: the TAO row of the whale read, long notional less short, its account
+  count under it. The funding tiles are uncoloured (a rate, not a side); Whales net takes its side's colour. Five in one row
+  from an 880 px panel body, three over two under it, and on phones (a body under 440 px) two, two and Whales net
+  across the row, with the short labels ("Funding 7D", "OI", "Vol 24h").
+- **Whale guard** (as built; the B5 review changed it to the brief's rule, see below). The net showed with 3 or more
+  accounts on TAO and no single account at 50% or more of TAO's notional, both sides together (an account holds one
+  position per coin on Hyperliquid); otherwise the tile read "Guarded" with its reason, or "None". A side's own
+  notional and accounts appeared in How to read this only when both sides passed the same test. The largest single account's notional per coin
   and side is the only new whale figure (`hub-whales-v6` `largest`, whole dollars rounded up, never an address): the
   server uses it for the guard and never shows it or sends it to the browser. The Whale tracker's rows, tiles, table,
   How lines and chart layouts and the crypto heatmap's coins, tiles, movers, table and answers are exactly the base
@@ -1191,20 +1193,23 @@ volume come from the marks read the page already makes every minute.
   0.00125% an hour, 10.95% a year (its interest rate, the funding when the premium is zero); a right axis of signed %
   a year. 7D (the default): 168 hourly columns; 30D and 90D: one column a UTC day, the mean of that day's hourly rates,
   today so far. Crosshair: % a year, the time, the rate an hour, who pays, and for a day its number of hours. Key
-  "Longs pay", "Shorts pay", "Resting rate" with the range toggle at its right; under a 600 px panel the plot is 200 px
-  tall (260 above) and the toggle sits under it. No gold.
+  "Longs pay", "Shorts pay", "Resting rate" after the unit line "Funding, % a year", the source "Hyperliquid" and the
+  range toggle at its right; under a 600 px panel the unit and the source share the first line, the key takes the
+  next, the plot is 200 px tall (260 above) and the toggle sits under it. No gold.
 - **Table, How to read this, footer.** Table: Time (UTC) or Day (UTC), Rate an hour (Mean an hour on 30D and 90D), %
-  a year, newest first; today's day reads "Dec 14, 22 h so far". How to read this: Funding, Now (when it is paid), 7D,
-  30D and 90D avg with their hour counts and spans, Hours positive, Resting rate, 30D and 90D, Open interest (TAO x
-  mark), Volume 24h (dollars and TAO), Mark and oracle, Max leverage, Read, Whales, Sides (or Long side and Short
-  side), Guard, Venue. Footer definitions (`PERP_DEFINITIONS`): TAO perp source, Funding, Funding averages, Resting
+  a year, newest first; today's day reads "Dec 14, 22 h so far". How to read this (label and number lines only since
+  the B5 review): Now (when it is paid), 7D, 30D and 90D avg with their hour counts and spans, Hours positive, Resting
+  rate, Open interest (TAO x mark), Volume 24h (dollars and TAO), Mark, oracle, Max leverage, Read, Whales, and Long
+  side and Short side when the net shows. Footer definitions (`PERP_DEFINITIONS`): TAO perp source, Funding, Funding averages, Resting
   rate, TAO open interest, Whales net.
 - **Data.** `hub-marks-v4`: the marks entry keeps TAO's `funding`, `premium`, `oraclePx`, `dayBaseVlm` and the
   universe's `maxLeverage` as a small `taoPerp` object, found by TAO's name (null when TAO is missing, delisted or
   listed twice; 113 bytes on the Dec 4 fixture); no new request. `hub-whales-v6`: `largest` per coin and side (40,397
   bytes on the Dec 2 fixture, 33,162 in v5). `hub-hl-tao-funding-v1` (new): `fundingHistory` for TAO over the last 90
-  days, read hourly in pages of 500 rows (5 pages, about 208 weight), kept as [hour, rate] pairs (2,160 rows, about 58
-  KB); a page that is not a list, or a read with no TAO row, fails and the last good entry stays. The browser gets the
+  days in pages of 500 rows (5 pages, about 208 weight), kept as [hour, rate] pairs (2,160 rows, about 58 KB); once a
+  day since the B5 review, with `hub-hl-tao-funding-7d-v1` (1 page, about 28 weight) once an hour, merged by hour; a
+  page that is not a list, a read with no TAO row, or one that stops short of the newest hour fails, and the last good
+  entry stays. The browser gets the
   last 168 hourly rates and the 90 daily means only (about 3.4 KB). The panel's numbers are the server's, so a live tick
   moves nothing in it (`liveAge` false); its age note follows whichever read turns clearly old first (`perpAge`: the
   marks and the whale read after 10 min, the funding history after 3 h) and sits in the header's corner on desktop.
@@ -1240,11 +1245,69 @@ says how many of the window's hours there were. The tile's 30D is a mean over 72
 each day's own mean, so the svg summary says "the columns average" for its own figure. The optional 7D hourly TAO
 price range was skipped (the plan's option).
 
+**B5 review fixes (Dec 14, 2026).** Two reviews of the batch (N1 to N5, P1 to P11), each finding reproduced first on a
+local `next start` (port 3644, Chrome blocking every other host) or on the pure code, then fixed and measured the same
+way.
+
+- **Whale guard to the brief's rule (N1, P4, medium).** The build tested the largest account against both sides
+  together, so on the live read of 22:5x UTC (long side 5 accounts, the largest 87% of it; short side 10 accounts, the
+  largest 61% of it; together the largest 40%) the tile showed -$596K. The brief says "the largest single account at
+  50% or more of the side's gross": now each side that holds TAO needs 3 or more accounts and no account at 50% or
+  more of that side's notional, or the tile reads "Guarded", "concentrated side". With the net shown, How to read this
+  adds Long side and Short side (total and accounts). PLAN section 1 had written the combined test ("largest < 50% of
+  the gross", "Today the net shows"); the brief was followed and the choice is left to Jesus. The Dec 14 fixture and the
+  live reads are both guarded now.
+- **Funding reads (N2, medium).** The review's request log put 643 weight into the minute of 22:27 UTC (the 90 day
+  `fundingHistory` 208, `clearinghouseState` 300, candles 95, `metaAndAssetCtxs` 20, `vaultDetails` 20), 54% of the
+  1,200 limit. The read is two entries now: `hub-hl-tao-funding-v1`, the last 90 days, once a day (5 pages, about
+  208), and `hub-hl-tao-funding-7d-v1`, the last 7 days, once an hour (1 page of 168 rows, about 28), merged by hour,
+  the hourly read winning (`mergeFunding`), so the newest hours are never more than an hour old. The same minute
+  carries about 463 (39%); the daily read adds about 208 to one minute a day.
+- **Paging and short reads (N3, medium).** The paging is `readFundingPages` (pure, `lib/hub/hyperliquid.ts`): each
+  page from 1 ms after the last row before it, 8 pages at most, and a read whose newest row is more than 2 hours old
+  (`FUNDING_FRESH_MS`) or whose answer is not a list fails, so a page cut short never stands in for the newest hours
+  (the last good entry stays). Tested on the 5 page fixture: 5 requests, each from the right time, 2,160 rows.
+- **Weak tests (N4, N5, low).** The chart is checked against its own axis (each column's length, base and centre, a
+  one hour gap drawn as nothing, zero always in the domain, an all negative week drawn down); a max leverage of 5.5
+  or 0 reads null; a zero rate counts for neither side.
+- **Small rates read zero (P1, high).** `hourPct(-4.57e-9)` read "0.00000%" beside "-0.004%" a year. A rate that
+  rounds to zero keeps one significant digit ("-0.00000046%"); only an exact zero reads "0.00%".
+- **No unit in sight (P2, high).** "a year" was only in a hidden title. The funding tiles read "-7.04% a year" (the
+  unit muted) and the key row starts with "Funding, % a year", at every width.
+- **Sub lines in two on phones (P3, medium).** At 390 px "-0.00057% an hour" and "95,417 TAO, Hyperliquid" took two
+  lines, at 320 four subs did. Phones lay the tiles two, two and one; "an hour" never breaks; the OI sub is the TAO
+  count ("Hyperliquid" sits once at the key row's right); the guard sub is "concentrated side". Every value and sub
+  is one line at 320, 390, 768, 1,024, 1,280 and 1,440 px (tiles 124, 158, 215, 213, 169 and 201 px wide).
+- **Formats (P5, P6, low).** % a year always has 2 decimals (3 under 0.1% before) and every rate is signed
+  ("+4.73%", "-11.34%").
+- **Keys in colour only (P7, low).** The Longs pay swatch is a column above a line, Shorts pay one below it; hatched
+  under more contrast, system colours under forced colours.
+- **n/a (P8, low).** The empty chart reads "No readings" ("No funding" before). A tile's n/a stays: it is the hub's
+  word for a figure whose first read failed on a cold instance.
+- **Sentences in How to read this (P9, low).** The Funding, 30D and 90D, Guard, Venue and Sides lines are gone: label
+  and number lines only; the footer definitions keep the words.
+- **"so far" twice (P10, low).** A day's tooltip row reads "Mean of 22 hours"; the time keeps "22 h so far".
+- **Funding now vs the newest column (P11, low, not changed).** "accruing" does not fit on the tile at 320, 390 or
+  1,280 px; How to read this ("Now: ... accruing, paid 00:00 UTC") and the footer's Funding line say it.
+
+Each fixed defect was put back one at a time on a scratch copy of the tree: 29 of 29 make `tests/hub-bt-perp.test.mjs`
+fail. Live mids fed through `/swarm/api/hub/live` (TAO $143.785, $171.42, $118.07 and $149.40 with BTC moved): the
+panel's tiles, key row and plot and the Staking panel after it moved 0 px at 390 and 1,440 px, and its text did not
+change while TAO price's Now went from $143.78 to $149.40; no page errors.
+
+Checked Dec 14, 2026 at 23:18 UTC against a direct read of Hyperliquid (`metaAndAssetCtxs` and the paged
+`fundingHistory`: the 7 day read in 1 request of 168 rows, the 90 day read in 5 requests of 500, 500, 500, 500 and 160
+rows, each from 1 ms after the last row before it). The page at 23:18:43: Funding now -14.15% a year (-0.00162% an
+hour, its marks read of that minute; the direct read at 23:18:40 held -0.0000170674, -14.95% a year, the predicted
+rate moving within the hour); Funding 7D avg +4.73% (168 of 168 hours, Dec 8, 00:00 to Dec 14, 23:00 UTC), 30D
++0.24% (720 hours), 90D +9.57% (2,160 hours), the same direct; Open interest $13.7M (94,955 TAO on the page, 94,936 x
+$144.08 = $13.68M direct); Volume 24h $12.8M, Vol/OI 0.94 on both; Whales net Guarded, 15 accounts of 150 tracked.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` once an hour, and the whales' TAO net behind a concentration guard, from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
@@ -1269,7 +1332,8 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-marks-v4` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
 | `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
 | `hub-whales-v6` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins; v6, Dec 14, 2026, market track B5: also each coin's largest single account's notional per side, whole dollars, no address, for the TAO perp panel's guard only, about 41 KB) | 60 s | 10 min | weight 300 |
-| `hub-hl-tao-funding-v1` | TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5) | 1 h | 3 h | 5 requests, about 208 weight |
+| `hub-hl-tao-funding-v1` | TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5; once a day since the B5 review, merged by hour with the 7 day entry below) | 1 day | 3 h (the 7 day entry's time) | 5 requests, about 208 weight |
+| `hub-hl-tao-funding-7d-v1` | TAO's hourly funding over the last 7 days as [hour, rate] (`fundingHistory`, 1 page, 168 rows, about 4.5 KB; tag `hub-tao-funding`; a read whose newest row is over 2 hours old fails; Dec 14, 2026, B5 review) | 1 h | 3 h | 1 request, about 28 weight |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
 | `hub-bittensor-v3` | Bittensor snapshot (3 POSTs pinned to one finalized block; v3, Dec 14, 2026, chain track B1: POST 2 is 23 calls instead of 12 and POST 3 nine per-subnet maps instead of three, 1,251 keys for 139 netuids; the eleven new items are soft, null on their own when missing; about 52 KB at 138 subnets) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
@@ -1292,11 +1356,14 @@ out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before). TAO pr
 TAO vs BTC panel (Dec 14, 2026) add no read and no cache key: they are worked out at render and in the browser from
 `hub-hl-tao-1d-v1`, `hub-hl-btc-1d-v3`, `hub-marks-v3` and `hub-live-mids-v1`, which the page already reads. The TAO
 perp panel (Dec 14, 2026, market track B5) bumps `hub-marks-v4` and `hub-whales-v6` (same reads, a few more fields)
-and adds one entry, `hub-hl-tao-funding-v1`.
+and adds `hub-hl-tao-funding-v1` (daily since the B5 review) and `hub-hl-tao-funding-7d-v1` (hourly, B5 review).
 
-Hyperliquid in steady state: about 356 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 3.5, the last for
-TAO's funding history since Dec 14, 2026, and 24 for the live mids since Dec 7, 2026), 30% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
-daily candles add about 1 a minute. The live mids' 24 is per server instance (at most 12 `allMids` a minute each, one
+Hyperliquid in steady state: about 353 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 0.6, the last for
+TAO's funding history since the B5 review of Dec 14, 2026, 28 an hour and 208 a day, 3.5 before it, and 24 for the live
+mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
+daily candles add about 1 a minute. Peaks: the hourly entries refresh in the same minute after a deploy, about 463
+that minute (39%) by the B5 review's request log with the 7 day read in place of the 90 day one (643, 54%, when the 90
+day read was hourly); once a day the 90 day read adds about 208 to one minute. The live mids' 24 is per server instance (at most 12 `allMids` a minute each, one
 more after a quiet spell, when the entry is old), whatever the number of open tabs. The live endpoint's chain
 read adds at most 10 POSTs a minute per instance to Opentensor's public node. Every entry is
 checked against 1.8 MB before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local
@@ -1397,9 +1464,10 @@ the deep-link landing to `BtJump.tsx`, and tests to `hub-bt-staking`, `hub-bt-de
 
 Market track, B5 (Dec 14, 2026): `lib/hub/charts/funding.ts` (new, pure, in PURE with the other chart modules),
 `_components/TaoPerpPanel.tsx` and `_components/charts/TaoPerp.tsx` (new); `TAO_PERP`, `taoPerpCtx`, `parseFunding`,
-`FUNDING_PAGE_ROWS` and the `largest` sums in `parseWhales` in `lib/hub/hyperliquid.ts`; `TaoPerpCtx`, `CoinLargest`,
+`FUNDING_PAGE_ROWS` and the `largest` sums in `parseWhales` in `lib/hub/hyperliquid.ts` (since the B5 review also
+`readFundingPages`, `FUNDING_FRESH_MS` and `mergeFunding`); `TaoPerpCtx`, `CoinLargest`,
 `FundingRow`, `FundingData` and the `funding` source in `lib/hub/types.ts`; `hub-marks-v4`, `hub-whales-v6` and
-`getTaoFunding` (`hub-hl-tao-funding-v1`) in `lib/hub/sources.ts`; `funding` in `lib/hub/freshness.ts`; one line in
+`getTaoFunding` (`hub-hl-tao-funding-v1`, and since the B5 review `hub-hl-tao-funding-7d-v1`) in `lib/hub/sources.ts`; `funding` in `lib/hub/freshness.ts`; one line in
 `BittensorSection.tsx` (its `perp` prop from `page.tsx`); a `.tp-` block at the end of `charts-bittensor.css`;
 `PERP_DEFINITIONS` (six footer lines) in `lib/hub/definitions.ts`; `tests/hub-bt-perp.test.mjs` (new) and the fixture
 `hl-tao-funding-2026-12-14.json.gz` (the 90 day `fundingHistory` read in its 5 pages as they came, Dec 14, 2026, 21:13

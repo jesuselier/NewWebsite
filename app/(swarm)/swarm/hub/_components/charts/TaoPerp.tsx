@@ -5,6 +5,7 @@ import {
   FUNDING_DEFAULT,
   FUNDING_KEYS,
   FUNDING_RANGES,
+  FUNDING_UNIT,
   fundingAnswer,
   fundingPoints,
   fundingTable,
@@ -17,7 +18,7 @@ import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
-import StatTiles from "./StatTiles";
+import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
 export type TaoPerpProps = {
@@ -35,8 +36,9 @@ const RANGE_OPTIONS = FUNDING_RANGES.map((r) => ({ value: r, label: r }));
 
 /**
  * TAO perp (Dec 14, 2026), dashboard style: five stat tiles (Funding now, Funding 7D avg, Open interest, Volume 24h,
- * Whales net), then the key with the range toggle at the right of its row (on phones under the chart), then the figure:
- * TAO's funding as % a year, columns up when longs pay and down when shorts pay, the resting rate as a thin line; 7D
+ * Whales net; the funding values carry "a year"), then the unit and the key, with the source (Hyperliquid) and the
+ * range toggle at the right of their row (on phones the toggle sits under the chart), then the figure: TAO's funding as % a year, columns up when longs pay and down
+ * when shorts pay (the keys draw the same: a column above or below a line), the resting rate as a thin line; 7D
  * hourly, 30D and 90D one column a UTC day. The tiles are the server's text and never move between refreshes. Never gold.
  */
 export default function TaoPerp(props: TaoPerpProps) {
@@ -49,10 +51,27 @@ export default function TaoPerp(props: TaoPerpProps) {
   return (
     <>
       <div className="c-top">
-        <StatTiles items={props.tiles.map((t) => ({ label: t.label, short: t.short, value: t.value, sub: t.sub, tone: t.tone }))} />
+        <StatTiles
+          items={props.tiles.map((t) => ({
+            label: t.label,
+            short: t.short,
+            value:
+              t.value !== null && t.unit ? (
+                <>
+                  {t.value} <TileUnit>{t.unit}</TileUnit>
+                </>
+              ) : (
+                t.value
+              ),
+            sub: t.sub,
+            tone: t.tone,
+          }))}
+        />
       </div>
-      {/* the key and, from a 600 px panel, the range toggle at the right of the same row */}
+      {/* the unit and the key, then the source and, from a 600 px panel, the range toggle at the right of the same row;
+          on phones the unit and the source share the first line and the key takes the second (charts-bittensor.css) */}
       <div className="c-bar tp-bar">
+        <p className="c-unit tp-unit">{FUNDING_UNIT}</p>
         <Legend
           label="Key"
           items={[
@@ -61,6 +80,7 @@ export default function TaoPerp(props: TaoPerpProps) {
             { label: FUNDING_KEYS.rest, key: "ref", shape: "line" },
           ]}
         />
+        <p className="c-src tp-src">Hyperliquid</p>
         {props.series ? <div className="ctrls tp-ctl-top">{seg}</div> : null}
       </div>
       <ChartFigure id="tp-f" question={props.title} answer={answer} layout={layout} design="full" focusStart="last" />

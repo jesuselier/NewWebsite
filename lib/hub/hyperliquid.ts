@@ -300,3 +300,51 @@ export function parseFunding(pages: unknown[], coin = TAO_PERP): FundingRow[] {
   if (!byHour.size) throw new BadData(`fundingHistory has no ${coin} row`);
   return [...byHour].sort((a, b) => a[0] - b[0]);
 }
+
+/** A funding read must reach the newest hour: its last row no more than this before the read's end (a payment is
+ * stamped a few ms after its hour, so the newest row is at most 1 hour and a few seconds old on a good read). */
+export const FUNDING_FRESH_MS = 2 * HOUR_MS;
+
+/**
+ * Reads TAO's `fundingHistory` from `start` to `end` (ms) and returns parseFunding's rows (review fix, Dec 14, 2026: the
+ * paging was in the loader, untested). `post` sends one info request body and returns its answer (the loader passes
+ * hlInfo). Hyperliquid answers at most 500 rows a request, oldest first, so the next request starts 1 ms after the last
+ * row it got, until a page reaches the newest hour (within FUNDING_FRESH_MS of `end`), comes back empty, makes no
+ * progress, or `maxPages` were read; a short page does not end the read on its own (a smaller page size would only cost
+ * more requests). Throws BadData when an answer is not a list, or when the rows stop more than FUNDING_FRESH_MS before
+ * `end`: a read cut short never stands in for the current window (the last good entry stays instead).
+ */
+export async function readFundingPages(
+  post: (body: Record<string, unknown>) => Promise<unknown>,
+  start: number,
+  end: number,
+  opts: { coin?: string; maxPages?: number } = {},
+): Promise<FundingRow[]> {
+  const coin = opts.coin ?? TAO_PERP;
+  const maxPages = opts.maxPages ?? 8;
+  const pages: unknown[] = [];
+  let from = start;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await post({ type: "fundingHistory", coin, startTime: from, endTime: end });
+    if (!Array.isArray(page)) throw new BadData("fundingHistory is not a list");
+    pages.push(page);
+    const last = page.length ? (page[page.length - 1] as { time?: unknown }).time : undefined;
+    if (typeof last !== "number" || !(last >= from) || last >= end - FUNDING_FRESH_MS) break;
+    from = last + 1;
+  }
+  const rows = parseFunding(pages, coin);
+  const newest = rows[rows.length - 1][0];
+  if (newest < end - FUNDING_FRESH_MS) throw new BadData(`fundingHistory stops at ${new Date(newest).toISOString()}, before the newest hour`);
+  return rows;
+}
+
+/**
+ * The panel's rows from its two funding reads (N2 review fix, Dec 14, 2026): the 90 day history (read daily) and the
+ * last 7 days (read hourly), one row an hour, the recent read's row winning for an hour both hold, oldest first.
+ */
+export function mergeFunding(history: FundingRow[], recent: FundingRow[]): FundingRow[] {
+  const byHour = new Map<number, number>();
+  for (const [t, rate] of history) byHour.set(t, rate);
+  for (const [t, rate] of recent) byHour.set(t, rate);
+  return [...byHour].sort((a, b) => a[0] - b[0]);
+}

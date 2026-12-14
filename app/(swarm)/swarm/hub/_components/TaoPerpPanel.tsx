@@ -1,5 +1,5 @@
 import { TAO_PERP } from "@/lib/hub/hyperliquid";
-import { WINDOW_HOURS, fundingSeries, perpAge, perpHow, perpNow, perpTiles, whaleNet, windowMean } from "@/lib/hub/charts/funding";
+import { FUNDING_UNIT, WINDOW_HOURS, fundingSeries, perpAge, perpHow, perpNow, perpTiles, whaleNet, windowMean } from "@/lib/hub/charts/funding";
 import type { FundingData, MarksData, SourceResult, WhalesData } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import TaoPerp from "./charts/TaoPerp";
@@ -49,7 +49,7 @@ export default function TaoPerpPanel({ marks, perp, renderedAt }: { marks: Sourc
       width="full"
       className="tp-p"
     >
-      {age ? <TaoPerp tiles={tiles} how={how} series={series} title="Funding, % a year" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "420px" }} />}
+      {age ? <TaoPerp tiles={tiles} how={how} series={series} title={FUNDING_UNIT} /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "420px" }} />}
     </ChartPanel>
   );
 }

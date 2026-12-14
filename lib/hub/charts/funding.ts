@@ -31,13 +31,16 @@ export const WINDOW_HOURS: Record<FundingRange, number> = { "7D": 168, "30D": 72
 /** Days in the daily views (the last N UTC days, today so far included). */
 export const DAILY_DAYS = 90;
 
+/** The chart's name and unit, shown over the plot (review fix, Dec 14, 2026: it was only the svg's hidden title). */
+export const FUNDING_UNIT = "Funding, % a year";
+
 /** The legend keys (2 words at most): columns in the long token when longs pay, the short token when shorts pay. */
 export const FUNDING_KEYS = { longs: "Longs pay", shorts: "Shorts pay", rest: "Resting rate" } as const;
 
 /** The whale guard: the net shows only with this many accounts or more on TAO... */
 export const WHALE_MIN_ACCOUNTS = 3;
-/** ...and only while no single account holds this share or more of the notional (both sides together; a side's own
- * figures need the same of that side). */
+/** ...and only while, on each side, no single account holds this share or more of that side's notional (the B5 brief;
+ * review fix, Dec 14, 2026: the build had tested it against both sides together). */
 export const WHALE_MAX_SHARE = 0.5;
 
 // ---------- the numbers
@@ -48,21 +51,28 @@ export function yearly(rate: number): number {
 }
 
 /**
- * A rate a year as the panel writes it, from a fraction: two decimals ("10.95%", "-12.47%"), three under 0.1% so a
- * small mean is not "0.00%" ("0.004%"); a minus for negative, no plus (a rate, not a change). n/a when unknown.
+ * A signed percent with `decimals` decimals, from a fraction: "+" when longs pay, "-" when shorts pay (the axis's own
+ * convention), no sign for zero. A rate that is not zero but rounds to zero at `decimals` keeps two significant digits
+ * instead, so a small rate never reads as zero or loses its sign ("-0.00000046%", "+0.004%"; review fix, Dec 14,
+ * 2026: "0.00000% an hour" stood under "-0.004%"). n/a when unknown.
  */
-export function yearPct(x: number | null | undefined): string {
+function signedRate(x: number | null | undefined, decimals: number): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return "n/a";
+  if (x === 0) return `${(0).toFixed(decimals)}%`;
   const p = Math.abs(x) * 100;
-  const body = p.toFixed(p > 0 && p < 0.1 ? 3 : 2);
-  return `${x < 0 && Number(body) !== 0 ? "-" : ""}${body}%`;
+  let body = p.toFixed(decimals);
+  if (Number(body) === 0) body = p.toFixed(Math.min(20, 1 - Math.floor(Math.log10(p)))).replace(/(\.\d*?[1-9])0+$/, "$1");
+  return `${x < 0 ? "-" : "+"}${body}%`;
 }
 
-/** An hourly rate as the panel writes it, five decimals of a percent ("0.00125%", "-0.01778%"). */
+/** A rate a year as the panel writes it, from a fraction: two decimals, signed ("+10.95%", "-12.47%", "+0.004%"). */
+export function yearPct(x: number | null | undefined): string {
+  return signedRate(x, 2);
+}
+
+/** An hourly rate as the panel writes it, five decimals of a percent, signed ("+0.00125%", "-0.01778%"). */
 export function hourPct(x: number | null | undefined): string {
-  if (x === null || x === undefined || !Number.isFinite(x)) return "n/a";
-  const body = (Math.abs(x) * 100).toFixed(5);
-  return `${x < 0 && Number(body) !== 0 ? "-" : ""}${body}%`;
+  return signedRate(x, 5);
 }
 
 /** A window's mean: the hourly rows paid in the last `hours` hours up to the newest row, their mean rate, and how many. */
@@ -149,38 +159,37 @@ export function fundingPoints(s: FundingSeries, range: FundingRange): FundingPoi
 
 /**
  * The Whales net tile's state, from the TAO row of the whale read and its largest single account per side:
- * "none" (no tracked account holds TAO), "few" (fewer than 3 accounts), "concentrated" (one account holds half or more
- * of the TAO notional, both sides together), "unknown" (no largest account figure to check, so nothing is shown), or
- * "ok" with the net (long minus short, USD). `sides` carries each side's notional and accounts only when BOTH sides pass
- * the guard on their own (3 or more accounts and no account at half of the side or more): with the net shown, one
- * side's figure would give away the other's. The largest account's notional is used here and never returned.
+ * "none" (no tracked account holds TAO), "few" (fewer than 3 accounts), "concentrated" (on a side, one account holds
+ * half or more of that side's notional, or a side holds TAO in fewer than 3 accounts), "unknown" (no largest account
+ * figure to check, so nothing is shown), or "ok" with the net (long minus short, USD) and each side's notional and
+ * accounts (a side with no account reads 0). Every side that holds TAO passes the guard on its own then, so its total
+ * is an aggregate of 3 or more accounts, none at half of it. The largest account's notional is used here and never
+ * returned. The B5 brief's rule (review fix, Dec 14, 2026); PLAN section 1 had tested the largest account against both
+ * sides together, which let the net show while one account held 87% of the long side.
  */
 export type WhaleNet =
   | { state: "none" | "few" | "concentrated" | "unknown"; accounts: number }
-  | { state: "ok"; accounts: number; net: number; sides: { long: number; longN: number; short: number; shortN: number } | null };
+  | { state: "ok"; accounts: number; net: number; long: number; longN: number; short: number; shortN: number };
 
 export function whaleNet(split: CoinSplit | undefined, largest: CoinLargest | undefined): WhaleNet {
   if (!split || split.accounts === 0) return { state: "none", accounts: 0 };
   const accounts = split.accounts;
   if (accounts < WHALE_MIN_ACCOUNTS) return { state: "few", accounts };
   if (!largest || !(largest.long >= 0) || !(largest.short >= 0)) return { state: "unknown", accounts };
-  const gross = split.longUsd + split.shortUsd;
-  // an account holds one position per coin on Hyperliquid, so its TAO notional is its long or its short
-  if (!(gross > 0) || Math.max(largest.long, largest.short) >= WHALE_MAX_SHARE * gross) return { state: "concentrated", accounts };
-  const sideOk = (usd: number, n: number, big: number) => n >= WHALE_MIN_ACCOUNTS && usd > 0 && big < WHALE_MAX_SHARE * usd;
-  const both = sideOk(split.longUsd, split.longN, largest.long) && sideOk(split.shortUsd, split.shortN, largest.short);
-  return {
-    state: "ok",
-    accounts,
-    net: split.longUsd - split.shortUsd,
-    sides: both ? { long: split.longUsd, longN: split.longN, short: split.shortUsd, shortN: split.shortN } : null,
-  };
+  // an account holds one position per coin on Hyperliquid, so its TAO notional is on one side; a side with no notional
+  // has nothing to give away, a side with some needs 3 accounts or more and its largest under half of it
+  const sidePasses = (usd: number, n: number, big: number) => (usd > 0 ? n >= WHALE_MIN_ACCOUNTS && big < WHALE_MAX_SHARE * usd : big === 0);
+  if (!(split.longUsd + split.shortUsd > 0) || !sidePasses(split.longUsd, split.longN, largest.long) || !sidePasses(split.shortUsd, split.shortN, largest.short)) {
+    return { state: "concentrated", accounts };
+  }
+  return { state: "ok", accounts, net: split.longUsd - split.shortUsd, long: split.longUsd, longN: split.longN, short: split.shortUsd, shortN: split.shortN };
 }
 
 // ---------- the tiles
 
-/** One tile as plain values (charts/TaoPerp.tsx renders it with StatTiles). */
-export type PerpTile = { label: string; short?: string; value: string | null; sub?: string; tone?: "long" | "short" };
+/** One tile as plain values (charts/TaoPerp.tsx renders it with StatTiles): `unit` a small muted unit after the value
+ * ("a year", StatTiles' TileUnit). */
+export type PerpTile = { label: string; short?: string; value: string | null; unit?: string; sub?: string; tone?: "long" | "short" };
 
 /** The TAO perp's numbers the tiles and How to read this need, from the marks read (its TAO row and taoPerp). */
 export type PerpNow = {
@@ -217,42 +226,52 @@ export function oiUsd(p: PerpNow): number | null {
 
 const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
 
-/** The Whales net tile: the net and the account count, or the guard's state (never a number then). */
+/**
+ * The Whales net tile: the net (in its side's colour) and the account count, or the guard's state (never a number
+ * then). Every sub fits one line in the narrowest tile, a five tile row on an 880 px panel (review fix, Dec 14, 2026),
+ * so the guard tripping at a refresh never changes the row's height; the sign and colour say which way the net leans.
+ */
 export function whaleTile(w: WhaleNet | null): PerpTile {
   const label = "Whales net";
   if (!w) return { label, value: null };
   switch (w.state) {
-    case "ok": {
-      const word = w.net > 0 ? "Net long" : w.net < 0 ? "Net short" : "Even";
-      return { label, value: signedCompactUsd(w.net), tone: w.net > 0 ? "long" : w.net < 0 ? "short" : undefined, sub: `${word}, ${plural(w.accounts, "account", "accounts")}` };
-    }
+    case "ok":
+      return { label, value: signedCompactUsd(w.net), tone: w.net > 0 ? "long" : w.net < 0 ? "short" : undefined, sub: plural(w.accounts, "account", "accounts") };
     case "none":
       return { label, value: "None", sub: "no tracked account" };
     case "few":
       return { label, value: "Guarded", sub: `${plural(w.accounts, "account", "accounts")}, needs 3` };
     case "concentrated":
-      return { label, value: "Guarded", sub: "one account 50% or more" };
+      return { label, value: "Guarded", sub: "concentrated side" };
     default:
       return { label, value: null };
   }
 }
 
+/** The funding tiles' unit, after their value (review fix, Dec 14, 2026: "% a year" was nowhere on the panel). */
+export const YEAR_UNIT = "a\u00a0year";
+
 /**
- * The five tiles: Funding now (the hour being accrued, a year; the hourly rate under it), Funding 7D avg (30D under
- * it), Open interest (USD; TAO under it, labelled Hyperliquid), Volume 24h (USD; Vol/OI under it) and Whales net.
+ * The five tiles: Funding now (the hour being accrued, % a year; the hourly rate under it), Funding 7D avg (% a year;
+ * the 30D avg under it), Open interest (USD; TAO under it; the key row's source line names Hyperliquid, so the sub
+ * fits one line on a phone: review fix, Dec 14, 2026), Volume 24h (USD; Vol/OI under it) and Whales net. Each sub fits
+ * one line on a 390 px phone (charts-bittensor.css .tp-p: two tiles a row there, Whales net across both); "an hour"
+ * stays together where a 320 px phone wraps it.
  */
 export function perpTiles(p: PerpNow | null, m7: WindowMean | null, m30: WindowMean | null, w: WhaleNet | null): PerpTile[] {
   const oi = p ? oiUsd(p) : null;
   const vol = p ? p.dayNtlVlm : null;
+  const now = p && p.funding !== null ? p.funding : null;
   return [
-    { label: "Funding now", value: p && p.funding !== null ? yearPct(yearly(p.funding)) : null, sub: p && p.funding !== null ? `${hourPct(p.funding)} an hour` : undefined },
+    { label: "Funding now", value: now !== null ? yearPct(yearly(now)) : null, unit: now !== null ? YEAR_UNIT : undefined, sub: now !== null ? `${hourPct(now)} an\u00a0hour` : undefined },
     {
       label: "Funding 7D avg",
       short: "Funding 7D",
       value: m7 && m7.mean !== null ? yearPct(yearly(m7.mean)) : null,
+      unit: m7 && m7.mean !== null ? YEAR_UNIT : undefined,
       sub: m30 && m30.mean !== null ? `30D avg ${yearPct(yearly(m30.mean))}` : undefined,
     },
-    { label: "Open interest", short: "OI", value: oi !== null ? compactUsd(oi) : null, sub: p && p.openInterest !== null ? `${num(p.openInterest)} TAO, Hyperliquid` : undefined },
+    { label: "Open interest", short: "OI", value: oi !== null ? compactUsd(oi) : null, sub: p && p.openInterest !== null ? `${num(p.openInterest)} TAO` : undefined },
     { label: "Volume 24h", short: "Vol 24h", value: vol !== null ? compactUsd(vol) : null, sub: vol !== null && oi !== null && oi > 0 ? `Vol/OI ${num(vol / oi, 2)}` : undefined },
     whaleTile(w),
   ];
@@ -284,14 +303,17 @@ const hourText = (ms: number) => utcTime(ms);
 /** "Dec 7, 22:00 to Dec 14, 21:00 UTC": two hours, UTC said once. */
 const hourSpan = (from: number, to: number) => `${utcTime(from).replace(/ UTC$/, "")} to ${utcTime(to)}`;
 
-/** How to read this: short labels and numbers. */
+/**
+ * How to read this: label and number lines only (review fix, Dec 14, 2026: the funding, daily column, guard and venue
+ * wording lines went; the footer definitions carry them).
+ */
 export function perpHow(
   p: PerpNow | null,
   means: { m7: WindowMean; m30: WindowMean; m90: WindowMean } | null,
   w: WhaleNet | null,
   tracked: number | null,
 ): { term: string; text: string }[] {
-  const out: { term: string; text: string }[] = [{ term: "Funding", text: "paid hourly; positive, longs pay shorts; a year is the hourly rate x 8,760" }];
+  const out: { term: string; text: string }[] = [];
   if (p && p.funding !== null) {
     const paid = Math.floor(p.at / HOUR_MS) * HOUR_MS + HOUR_MS;
     out.push({ term: "Now", text: `${hourPct(p.funding)} an hour, accruing, paid ${hourText(paid)}` });
@@ -308,8 +330,7 @@ export function perpHow(
       text: [means.m7, means.m30, means.m90].map((m, i) => `${["7D", "30D", "90D"][i]} ${m.n ? share(m.positive / m.n) : "n/a"}`).join(", "),
     });
   }
-  out.push({ term: FUNDING_KEYS.rest, text: `${hourPct(RESTING_RATE)} an hour, ${yearPct(yearly(RESTING_RATE))} a year, Hyperliquid's interest rate` });
-  out.push({ term: "30D and 90D", text: "one column a UTC day, the mean of its hourly rates; today so far" });
+  out.push({ term: FUNDING_KEYS.rest, text: `${hourPct(RESTING_RATE)} an hour, ${yearPct(yearly(RESTING_RATE))} a year` });
   if (p) {
     const oi = oiUsd(p);
     out.push({ term: "Open interest", text: oi !== null && p.openInterest !== null ? `${num(p.openInterest, 3)} TAO x mark ${usdPrice(p.markPx)}, ${compactUsd(oi)}` : "n/a" });
@@ -320,15 +341,11 @@ export function perpHow(
   }
   if (w) {
     out.push({ term: "Whales", text: `${plural(w.accounts, "account", "accounts")} hold TAO${tracked !== null ? ` of ${num(tracked)} tracked` : ""}` });
-    if (w.state === "ok" && w.sides) {
-      out.push({ term: "Long side", text: `${compactUsd(w.sides.long)}, ${plural(w.sides.longN, "account", "accounts")}` });
-      out.push({ term: "Short side", text: `${compactUsd(w.sides.short)}, ${plural(w.sides.shortN, "account", "accounts")}` });
-    } else if (w.state === "ok") {
-      out.push({ term: "Sides", text: "not shown, a side is under the guard" });
+    if (w.state === "ok") {
+      out.push({ term: "Long side", text: w.longN ? `${compactUsd(w.long)}, ${plural(w.longN, "account", "accounts")}` : "no account" });
+      out.push({ term: "Short side", text: w.shortN ? `${compactUsd(w.short)}, ${plural(w.shortN, "account", "accounts")}` : "no account" });
     }
-    out.push({ term: "Guard", text: "3 or more accounts, none at 50% or more; a side the same" });
   }
-  out.push({ term: "Venue", text: "Hyperliquid's TAO perpetual only, one venue" });
   return out;
 }
 
@@ -379,7 +396,8 @@ export function layoutFunding(points: FundingPoint[], width: number): ChartModel
   const n = points.length;
   const vals = points.map((p) => (p.rate === null ? null : yearly(p.rate)));
   const known = vals.filter((v): v is number => v !== null);
-  if (!n || !known.length) return emptyModel(W, H, "No funding");
+  // no funding history: the hub's words for a chart without data (never "no funding", which reads as a zero rate)
+  if (!n || !known.length) return emptyModel(W, H, "No readings");
   const rest = yearly(RESTING_RATE);
   const lo0 = Math.min(0, rest, ...known);
   const hi0 = Math.max(0, rest, ...known);
@@ -435,7 +453,7 @@ export function layoutFunding(points: FundingPoint[], width: number): ChartModel
         name: pointTime(p),
         rows: [
           { key: v >= 0 ? "long" : "short", a: `${hourPct(p.rate)} an hour`, b: v > 0 ? FUNDING_KEYS.longs : v < 0 ? FUNDING_KEYS.shorts : "Nobody pays" },
-          ...(p.hours !== undefined ? [{ a: `Mean of ${plural(p.hours, "hour", "hours")}`, b: p.today ? "today so far" : undefined }] : []),
+          ...(p.hours !== undefined ? [{ a: `Mean of ${plural(p.hours, "hour", "hours")}` }] : []),
         ],
       },
     });
