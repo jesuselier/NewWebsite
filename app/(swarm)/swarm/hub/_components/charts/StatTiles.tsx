@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * A small chip beside a tile's value: up and long are the long side's teal, down and short the short side's coral, flat
@@ -37,6 +37,17 @@ export type StatTile = {
   tone?: StatTone;
   /** A short muted second line under the value, at most 6 words ("$52 IPO price to $210.00"). */
   sub?: string;
+  /** A shorter label for phones (a panel body under 440 px), at most 2 words: "From record" for "From record close".
+   * Screen readers always get the full label. */
+  short?: string;
+  /** Muted text at the right end of the label's row, a date or a time ("Dec 14": the day a reading is for). */
+  aside?: string;
+  /**
+   * A split tile: two to four small values side by side, each under its own short key ("1D ago", "1W ago", "1M ago";
+   * `short`, "1D", on the narrowest phones), where one tile holds several readings of one measure. `label` is then for
+   * screen readers only, each value is read with its key, and `value` is not used.
+   */
+  cols?: { key: string; short?: string; value: ReactNode }[];
 };
 
 /**
@@ -49,13 +60,52 @@ export default function StatTiles({ items }: { items: StatTile[] }) {
   return (
     <dl className="tiles" data-n={items.length}>
       {items.map((it) => (
-        <div className="tile" key={it.label}>
+        <div className={it.cols ? "tile tile-split" : "tile"} key={it.label} style={it.cols ? ({ "--cols": it.cols.length } as CSSProperties) : undefined}>
           <dt className="tile-k">
             {it.dot ? <span className={`tile-dot k-${it.dot}`} aria-hidden="true" /> : null}
-            {it.label}
+            {it.cols ? (
+              <>
+                <span className="sr-only">{it.label}</span>
+                <span className="tile-ck" aria-hidden="true">
+                  {it.cols.map((c) =>
+                    c.short ? (
+                      <span key={c.key}>
+                        <span className="tile-cl">{c.key}</span>
+                        <span className="tile-cs">{c.short}</span>
+                      </span>
+                    ) : (
+                      <span key={c.key}>{c.key}</span>
+                    ),
+                  )}
+                </span>
+              </>
+            ) : it.short ? (
+              <>
+                <span className="tile-kl">{it.label}</span>
+                <span className="tile-ks" aria-hidden="true">
+                  {it.short}
+                </span>
+              </>
+            ) : (
+              it.label
+            )}
+            {it.aside ? <span className="tile-a">{it.aside}</span> : null}
           </dt>
           <dd className={it.tone ? `tile-v tone-${it.tone}` : "tile-v"}>
-            {it.value === null || it.value === undefined ? <span className="tile-na">n/a</span> : <span className="tile-n">{it.value}</span>}
+            {it.cols ? (
+              <span className="tile-cv">
+                {it.cols.map((c) => (
+                  <span key={c.key}>
+                    <span className="sr-only">{c.key} </span>
+                    {c.value === null || c.value === undefined ? <span className="tile-na">n/a</span> : c.value}
+                  </span>
+                ))}
+              </span>
+            ) : it.value === null || it.value === undefined ? (
+              <span className="tile-na">n/a</span>
+            ) : (
+              <span className="tile-n">{it.value}</span>
+            )}
             {it.delta ? (
               <span className={`tile-d ${it.delta.dir}`}>
                 {it.delta.room ? (

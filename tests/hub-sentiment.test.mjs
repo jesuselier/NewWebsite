@@ -1,11 +1,13 @@
 // Market sentiment: alternative.me's Fear & Greed readings joined by UTC day with Hyperliquid's BTC daily closes, on the
-// real Dec 3, 2026 reads (tests/fixtures/hub, read 21:47 UTC): the cache transforms (hub-fng-v1, hub-hl-btc-1d-v2 in
-// lib/hub/sources-sentiment.ts), the tiles, the packed props and the chart layout (lib/hub/charts/sentiment.ts).
+// real Dec 3, 2026 reads (tests/fixtures/hub, read 21:47 UTC): the cache transforms (hub-fng-v1, hub-hl-btc-1d-v3 in
+// lib/hub/sources-sentiment.ts; its month opens are tested in hub-cycle.test.mjs), the tiles, the packed props and the
+// chart layout (lib/hub/charts/sentiment.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseCandles } from "../lib/hub/candles.ts";
+import { monthOpens } from "../lib/hub/cycle.ts";
 import { FNG_CLASSES, FNG_URL, SENTIMENT_DEFINITIONS, btcDays, fngClass, fngTiles, joinDays, packDays, parseFng, unpackDays } from "../lib/hub/fng.ts";
 import {
   CLASS_DRAW_ORDER,
@@ -96,7 +98,7 @@ test("parseFng keeps the newest row of a day and sorts oldest first", () => {
   ]);
 });
 
-// ---------- hub-hl-btc-1d-v2
+// ---------- hub-hl-btc-1d-v3
 
 test("btcDays: Hyperliquid's BTC daily closes, traded days only (from Feb 26, 2023), [day, close] only, no gaps", () => {
   // the series starts Aug 19, 2020, but its first 921 candles have no volume and no trades (filled in): left out
@@ -113,7 +115,7 @@ test("btcDays: Hyperliquid's BTC daily closes, traded days only (from Feb 26, 20
 test("the cache entries are small: about 42 KB and 34 KB, far under the 1.8 MB limit", () => {
   const asOf = Date.parse("2026-12-03T21:47:23Z");
   const fng = JSON.stringify({ data: FNG, asOf }).length;
-  const btc = JSON.stringify({ data: { days: BTC }, asOf }).length;
+  const btc = JSON.stringify({ data: { days: BTC, opens: monthOpens(parseCandles(gz("hl-btc-1d-2026-12-03.json.gz").candles)) }, asOf }).length;
   assert.ok(fng < 50_000 && fng > 30_000, `fng ${fng}`);
   assert.ok(btc < 25_000 && btc > 15_000, `btc ${btc}`);
 });

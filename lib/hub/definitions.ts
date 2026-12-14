@@ -26,6 +26,7 @@ export function bittensorDefinitions(): Definition[] {
       term: "Live",
       text: "While the page is open, every subnet's alpha price at the newest finalized block (every 12 seconds) and the TAO price from Hyperliquid (every 5 seconds); changes are measured from the same archive blocks.",
     },
+    { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
     {

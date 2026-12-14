@@ -146,8 +146,9 @@ export function layoutSentiment(input: SentimentInput, width: number): ChartMode
     for (const day of S) if (day[3] === k) d += `M${r1(x(day[0]))},${r1(y(day[1]))}h0`;
     if (d) nodes.push({ t: "path", d, c: `snt-dots snt-c${k} ${size}`, k: `c${k}` });
   }
-  // x ticks: days, months or years at their own date, kept inside the plot
-  const tt = timeTicks(d0 * DAY_MS, S[n - 1][0] * DAY_MS, phone ? 3 : 7);
+  // x ticks: days, months or years at their own date, kept inside the plot (at most 4 on phones: on 1Y the quarters,
+  // Jan, Apr, Jul and Oct)
+  const tt = timeTicks(d0 * DAY_MS, S[n - 1][0] * DAY_MS, phone ? 4 : 7);
   let lastRight = -Infinity;
   for (const tk of tt) {
     const half = textWidth(tk.label, 11) / 2;

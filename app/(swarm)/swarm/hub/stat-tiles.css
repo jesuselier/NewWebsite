@@ -47,6 +47,17 @@
 .tile-dn { display: inline-grid; justify-items: end; }
 .tile-dn > * { grid-area: 1 / 1; }
 .tile-dg { visibility: hidden; user-select: none; }
+/* a label's aside at the right end of its row, muted like the label: the day a reading is for ("Dec 14") */
+.tile-a { margin-left: auto; padding-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* a shorter label for phones (StatTile.short): shown under 440 px, while the full label stays for screen readers */
+.tile-ks { display: none; }
+/* a split tile (StatTile.cols): its keys over its values, in as many equal columns, smaller values */
+.tile-ck, .tile-cv { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); column-gap: 8px; flex: 1 1 100%; min-width: 0; }
+.tile-ck > span { min-width: 0; overflow: hidden; text-overflow: clip; }
+.tile-cv { font-size: 20px; }
+.tile-cv > span { min-width: 0; white-space: nowrap; }
+.tile-ck > span { white-space: nowrap; }
+.tile-cs { display: none; }
 .tile-d.up, .tile-d.long { color: var(--viz-long); background: var(--viz-long-wash); }
 .tile-d.down, .tile-d.short { color: var(--viz-div-neg-3); background: var(--viz-short-wash); }
 
@@ -71,6 +82,10 @@
   .tile-n { white-space: normal; }
   .tile-d { flex-wrap: wrap; height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
   .tile-s { font-size: 11px; line-height: 1.3; }
+  .tile-cv { font-size: 18px; column-gap: 6px; }
+  .tile-ck { column-gap: 6px; }
+  .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tile-ks { display: inline; }
   .c-top > .tiles { flex-basis: 100%; }
   .c-top > .ctrls { margin-left: 0; }
 }
@@ -80,6 +95,9 @@
   .tiles { gap: 6px; }
   .tile { padding: 8px 8px 9px; }
   .tile-v { font-size: 18px; }
+  .tile-cv { font-size: 16px; }
+  .tile-cl:has(+ .tile-cs) { display: none; }
+  .tile-cs { display: inline; }
   .tile-d { height: auto; min-height: 20px; padding: 2px 4px; white-space: normal; line-height: 1.15; }
   .tile-d:has(.tile-du) { flex-direction: column; align-items: flex-start; }
   .tile-du { display: block; }

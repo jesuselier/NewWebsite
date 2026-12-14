@@ -507,8 +507,10 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
 @media (max-width: 1023px) { .sec { scroll-margin-top: 72px; } #join { scroll-margin-top: 72px; } details.tv { scroll-margin-top: 72px; } }
 @media (max-width: 640px) {
   .intro { margin-top: 22px; }
-  .intro h1 { font-size: 26px; }
+  /* 22 px, the section titles' size here (Dec 14, 2026: the Fear & Greed chart on a phone's first screen) */
+  .intro h1 { font-size: 22px; }
   .sec { margin-top: 40px; }
+  .intro + .sec { margin-top: 24px; }
   .sec-t { font-size: 22px; }
   .sec-head { margin-bottom: 12px; }
   .p-head { min-height: 52px; padding: 10px 12px 8px 16px; }

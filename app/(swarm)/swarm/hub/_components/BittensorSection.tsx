@@ -137,6 +137,7 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       renderedAt={renderedAt}
       unavailableText={HL_DOWN}
       width="full"
+      className="tao-p"
     >
       {candles && last ? (
         <TaoPrice

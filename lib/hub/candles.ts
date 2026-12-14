@@ -1,7 +1,7 @@
 // Hyperliquid candles (BUILD-SPEC 7.5 TAO price, and the BTC daily closes of the sentiment chart). Pure: type-only
 // imports.
 //
-// - parseCandles: runs INSIDE the cached reads (hub-hl-tao-1d-v1, hub-hl-btc-1d-v2). Built by the foundation stage;
+// - parseCandles: runs INSIDE the cached reads (hub-hl-tao-1d-v1, hub-hl-btc-1d-v3). Built by the foundation stage;
 //   its output shape (Candle in lib/hub/types.ts) is what the cache holds.
 // - Ranges, stats, the candle-or-line rule and the halving lookup: render time, owned by the Bittensor section.
 import type { Candle } from "./types";

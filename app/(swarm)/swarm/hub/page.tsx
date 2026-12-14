@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
+import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getMarks, getTaoCandles, getWhales } from "@/lib/hub/sources";
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
@@ -118,7 +120,7 @@ export default async function HubPage() {
   const taoMark = pageTaoMark(taoCoin && marks.ok ? { px: shownPx(taoCoin), asOf: marks.asOf } : null, oracle ? oracle.usd : null, renderedAt);
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
-    { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...MARKET_DEFINITIONS] },
+    { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
     { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
     { title: SECTIONS[2].label, items: bittensorDefinitions() },
     { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },

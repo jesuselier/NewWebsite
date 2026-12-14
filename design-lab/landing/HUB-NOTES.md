@@ -435,6 +435,63 @@ at every width. An old copy whose marks turned 10 minutes old on desktop: the he
 chart's top edge and only its source line moved up 8 px; nothing else moved. Without JavaScript at 1440 and 390 px:
 35 tile values, 134 screener rows, no Unavailable. `/swarm/api/hub/live` on martinezaccess.com: 307 to joinswarm.ai.
 
+## Dec 14, 2026: Fear & Greed on a phone's first screen, BTC cycle tiles, macro calendar
+
+> "yes have them hidden for now and build them out"
+
+Four approved upgrade items (F1, F2, M3, M1), designed together as the Fear & Greed panel, plus the TAO price panel's
+share of F1 and M3. Built on the `up-m` branch and committed there only: not pushed, no PR, nothing live, no run-time
+switch (merging the branch is what would show them).
+
+- **F1, the chart on a phone's first screen.** Phones: the h1 at 22 px (the section titles' size) and 24 px between it
+  and the first section; the panel's source line sits under its title inside the header's height ("BTC price" gives way
+  below 600 px: "alternative.me · Hyperliquid"); tiles a little closer below 440 px, where the BTC tiles' second lines
+  are left to How to read this; the range toggle moved from the tiles' row to the keys' row at every width, beside the
+  unit "BTC price, USD"; the class keys in short words ("Ext fear") below 740 px. Top of the plot (local `next start`,
+  Dec 14, 2026): 390 x 844 from 622 to 466 px, 375 from 622 to 466, 320 from 611 to 483 (the keys take two lines),
+  768 from 432 to 532 (five tiles take two rows from 600 to 879 px), 1440 from 352 to 395. TAO price: on phones only its
+  range buttons moved, under the chart at the right (one of two copies shows, by the panel's width); its plot top at
+  390 px stayed at 2,631 px with the new fourth tile.
+- **F2.** The Now tile shows the reading's own UTC day at the right of its label ("Dec 14", from alternative.me's
+  timestamp; `StatTile.aside`).
+- **M3, three BTC cycle numbers, inside the 5-tile cap.** Now; Earlier readings (1D, 1W and 1M ago in one split tile,
+  `StatTile.cols`, each value read with its key); Since halving (whole UTC days since block 840,000 on Apr 20, 2024,
+  day 0); From record close (BTC now against the highest UTC daily close in `hub-hl-btc-1d-v3`, the BTC perp's traded
+  days from Feb 26, 2023, today's open day left out: $124,711 on Oct 6, 2025); This month (BTC now against the open of
+  this UTC month's 00:00 candle). BTC now is Hyperliquid's BTC mid: the marks read's (`shownPx`, 60 s), then the live
+  mid every 5 s once newer, whose read time picks the day and the month (`livePrice` in `lib/hub/live.ts`). The maths
+  are pure (`lib/hub/cycle.ts`). The month opens are the candles' own opens, kept in the cache entry: Hyperliquid's
+  daily open is the day's first trade, not the day before's close (31 of 46 BTC month opens differ; Dec 1, 2026 opened
+  at 59,588 after a 59,587 close). TAO's This month (the TAO price panel's fourth tile, four in a row, two by two below
+  600 px): the TAO price the Now tile shows against this month's open from the TAO daily candles the panel already has
+  (`hub-hl-tao-1d-v1`). No Mayer multiple and no 200-week average, as asked. When the month turns (00:00 UTC on the
+  1st), This month reads n/a until the daily read holds the new month's first candle: up to 1 h for BTC (the hourly
+  `hub-hl-btc-1d-v3`), up to 5 min for TAO.
+- **M1, the macro calendar, right under the chart (never above it).** "US macro", its sources linked in its head (Fed,
+  BLS), then a three-column table, Event, When (UTC), In: the next FOMC rate decision (the statement's time, the press
+  conference's on the same row) and the next US CPI release, soonest first (`_components/charts/MacroTable.tsx`). Fixed
+  facts, nothing read (`lib/hub/macro.ts`, every event a UTC instant): 9 FOMC decisions (Dec 9, 2026 and all 8 of
+  2027: Jan 27, Mar 17, Apr 28, Jun 9, Jul 28, Sep 15, Oct 27, Nov 17) from the Fed's meeting calendar, and 13 CPI
+  releases (Dec 10, 2026 and all 12 of 2027) from the BLS release schedule, both read Dec 14, 2026. Statements at
+  2:00 p.m. ET and press conferences at 2:30 p.m. ET (the Fed's December 2026 calendar lists both; its 2027 monthly
+  calendars were not published yet, 404), CPI at 8:30 a.m. ET; daylight time (Mar 14 to Nov 7, 2027) moves them to
+  18:00 and 12:30 UTC. In counts down on the shared clock (`clock.ts` `useNow`, every 30 s; the server HTML and
+  hydration count from the page's render time); a passed event gives its row to the next of its kind; with none left
+  there is no table. Its In column keeps a fixed width (8.5ch), so a countdown never moves a column. No forecasts, no
+  previous values. It makes way for the table view, as the chart does. Renew the list before it runs dry:
+  `tests/hub-macro.test.mjs` fails once fewer than 2 future events of either kind remain (from Oct 27, 2027, 18:00 UTC
+  with this list).
+- **Cache.** `hub-hl-btc-1d-v2` became `hub-hl-btc-1d-v3`: the entry keeps each month's open beside the closes (46
+  opens, about 0.7 KB more: 20,351 bytes on the Dec 14, 2026 read). No new read, no new Hyperliquid weight, no
+  per-request call. The footer's Sources and method gains the cycle tiles' lines, the macro calendar's and "TAO this
+  month".
+- **Checked** (local `next start` of this build on port 3551; Whop, `/_vercel/*` and every other host blocked): no
+  horizontal scroll from 320 to 1440 px; live mids fed in through `page.route` on `/swarm/api/hub/live` (BTC 130,000,
+  1,000.5 and 47,911.5, then a Jan 1, 2027 00:00:30 UTC read at 50,000; TAO 1,234.56, 0.5, 149.295, 150): From record
+  close +4.2%, -99.2%, -61.6%, -59.9%; This month +118.2%, -98.3%, -19.6%, then n/a with Since halving at 986 days; TAO
+  This month +573.5%, -99.7%, -18.6%, then n/a; at 390 and 1440 px no tile, key row, plot or table moved and the page
+  height stayed the same. Without JavaScript at 390 and 1440 px: every tile and both macro rows render, no Unavailable.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -443,6 +500,7 @@ chart's top edge and only its source line moved up 8 px; nothing else moved. Wit
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
+| The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
 
 Not used, on purpose: Taostats (written consent needed to show its API data), CoinGecko free tier (no commercial use),
 CoinPaprika (the free plan is for personal use only; showing its data to customers needs its Enterprise plan; removed on
@@ -470,7 +528,8 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-live-mids-v1` | every perp's mid on the main market (one `allMids`; about 3.5 KB kept of the 25 KB answer), for the live endpoint (Dec 7, 2026) | 5 s | (the page's own) | weight 2; each instance asks the entry at most once per 5 s, one ask at a time (`liveReads.ts`); an entry over 20 s old (after a quiet spell) is read again once at once |
 | `hub-live-alpha-v1` | the finalized head's block, time and every subnet's alpha price, for the live endpoint (Dec 7, 2026) | 12 s (one block) | (the page's own) | 2 POSTs (3 on an instance's first), 8 s budget; each instance asks the entry at most once per 12 s |
 
-The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` and
+The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` (the BTC daily
+read is `hub-hl-btc-1d-v3` since Dec 14, 2026: the closes and each month's open, 46 opens, about 0.7 KB more) and
 `sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v2` since Dec 4, 2026, about 14.5 KB with
 the 24h volume and root proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
 (by block, 2 days, about 3 KB each).
@@ -513,6 +572,11 @@ Dec 7, 2026: `_components/RefreshButton.tsx` and `_components/charts/useSourceSt
 `readLiveHead` in `bittensorReader.ts`, `parseAllMids` in `hyperliquid.ts`; `tests/hub-live.test.mjs` and the fixture
 `hl-allmids-2026-12-07.json.gz` (Hyperliquid's whole `allMids` answer).
 
+Dec 14, 2026: `lib/hub/cycle.ts` (pure: the BTC cycle numbers and month opens), `lib/hub/macro.ts` (pure: the macro
+calendar's events and words), `_components/charts/MacroTable.tsx`, `tests/hub-cycle.test.mjs` and
+`tests/hub-macro.test.mjs` are new; `StatTiles` gains `short`, `aside` and `cols` (the split tile); `livePrice` in
+`lib/hub/live.ts`; `lib/hub/fng.ts` (`BtcDaily.opens`, the short class words) and `sources-sentiment.ts` (v3).
+
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
 `ChartSvg`, `ChartTip`, `Legend`, `Seg`, `TableView`, `ChartSlot`, `useChartWidth`, `useSourceState`, and one component
@@ -542,7 +606,10 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   pitch, routing table, Hyperliquid parsers on real fixtures, the loaders' transforms on the Dec 2 reads
   (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
-  modules stay pure).
+  modules stay pure). Since Dec 14, 2026 also the BTC cycle maths on the real BTC and TAO reads (the month turning at
+  00:00 UTC in a UTC+14 process, leap days, the record close without today's open day; `hub-cycle`) and the macro
+  calendar (every instant against America/New_York with Intl, all of 2027, the countdown's width, and a check that
+  fails once fewer than 2 future FOMC decisions or CPI releases remain; `hub-macro`).
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped

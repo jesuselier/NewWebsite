@@ -7,10 +7,20 @@
 .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
 
 /* ---------- TAO price (BUILD-SPEC 7.5) ----------
-   The stat tiles (Now with its 24h chip, the range's change, the range's high: stat-tiles.css) with the range toggle
-   on their row. Now is text colour, never gold, and never muted for its age (its chip keeps its direction's colour). */
+   The stat tiles (Now with its 24h chip, the range's change, the range's high, This month: stat-tiles.css) with the
+   range toggle on their row. Now is text colour, never gold, and never muted for its age (its chip keeps its
+   direction's colour). Four tiles in one row, two by two below 600 px. */
+.tao-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .tao-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* phones (Dec 14, 2026): the range toggle sits under the chart at the right, so the plot starts one row sooner; one
+   of the two toggles TaoPrice renders shows, by the panel's width */
+.tao-ctl-under { display: none; }
+@container (max-width: 599px) {
+  .tao-ctl-top { display: none; }
+  .tao-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
+}
 /* phones: the toggle's buttons narrow to fit, never below a 44 px target */
-@container (max-width: 439px) { .c-top .seg button { min-width: 44px; padding: 0 9px; } }
+@container (max-width: 439px) { .c-top .seg button, .tao-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
 /* the hovered day's volume bar lights up in tick colour */
 .c-svg .tao-vol.on { fill: var(--viz-tick); }
 

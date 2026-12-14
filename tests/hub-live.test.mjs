@@ -28,6 +28,7 @@ import {
   liveBtcDays,
   liveEmission,
   liveMarketCoins,
+  livePrice,
   liveScreenerItems,
   liveSumSeries,
   liveTaoDays,
@@ -217,6 +218,20 @@ test("BTC: the sentiment chart's open day takes the live BTC mid; earlier days a
   assert.equal(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl).length, 1);
   assert.deepEqual(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl), days.slice(0, 1), "the last joined day is not today's");
   assert.equal(liveBtcDays(days, true, MIDS_AT + 1, hl), days, "read before the closes");
+});
+
+test("BTC cycle tiles: BTC now is the live mid with its read time once newer; the server's price until then", () => {
+  const server = { px: 47911.5, at: MIDS_AT - 60_000 };
+  const hl = decoded({ t: MIDS_AT, mids: { BTC: 47901.5 } }, null).hl;
+  assert.deepEqual(livePrice("BTC", server, hl), { px: 47901.5, at: MIDS_AT });
+  assert.equal(livePrice("BTC", { px: 47911.5, at: MIDS_AT }, hl).px, 47911.5, "read at the same time: the server's");
+  assert.equal(livePrice("BTC", server, null), server, "no live answer yet");
+  assert.equal(livePrice("BTC", server, decoded({ t: MIDS_AT, mids: { ETH: 1 } }, null).hl), server, "no BTC mid in it");
+  assert.deepEqual(livePrice("BTC", null, hl), { px: 47901.5, at: MIDS_AT }, "no server price: the mid");
+  assert.equal(livePrice("BTC", null, null), null);
+  // the same price read later still moves the time (it picks the day and the month)
+  const later = decoded({ t: MIDS_AT + 5_000, mids: { BTC: 47911.5 } }, null).hl;
+  assert.deepEqual(livePrice("BTC", server, later), { px: 47911.5, at: MIDS_AT + 5_000 });
 });
 
 // ---------- the chain: screener, heatmap, sum, emission
@@ -512,7 +527,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
     "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
     "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
-    "charts/SentimentChart.tsx": /liveBtcDays\(served, partial, btcAsOf, hl\)/,
+    "charts/SentimentChart.tsx": /livePrice\("BTC", cycle\.now, hl\)[\s\S]*liveBtcDays\(served, partial, btcAsOf, hl\)/,
     "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
     "SubnetDetail.tsx": /liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, useLiveMids\(\)\)/,
   };

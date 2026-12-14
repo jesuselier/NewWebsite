@@ -167,6 +167,18 @@ export function liveTaoMark(mark: TaoMark | null, hl: LiveMids | null): TaoMark 
   return { px, change24h: prev !== null && prev > 0 ? change24h(px, prev) : null, prev, asOf: hl.t };
 }
 
+/**
+ * A perp's price at the live mid with the mid's read time, once the mid was read after the server's price
+ * (`server.at`); else the server's price, unchanged (null when the server has none and no mid has come). The BTC cycle
+ * tiles' "now" (lib/hub/cycle.ts): the time moves on even when the price does not, since it picks the day and the
+ * month.
+ */
+export function livePrice(coin: string, server: { px: number; at: number } | null, hl: LiveMids | null): { px: number; at: number } | null {
+  const px = hl ? hl.mids.get(coin) : undefined;
+  if (!hl || px === undefined || !(px > 0) || (server && !(hl.t > server.at))) return server;
+  return { px, at: hl.t };
+}
+
 /** Six significant digits: the TAO price the Emission share panel multiplies by (charts/emission.ts compactEmission). */
 const s6 = (x: number) => Number(x.toPrecision(6));
 
