@@ -1173,16 +1173,16 @@ block. Nothing above the Bittensor section changes, and the round 1 panels keep 
   ("3,600 τ minted a day"), Net issued 30D (TAO issued now less at the first 30D day block, normalised to 30 days by
   block time, "τ a day" under it) and Market cap (TAO issued times the page's TAO price, live with Hyperliquid's TAO
   mid, FDV under it; it keeps the served text's width, so a tick never widens the tile). One row from an 880 px panel
-  body; TAO issued and Next halving over the other three below that; two columns under 600 px, TAO issued across both.
-  Then the line: TAO issued every 216,000 blocks from Sep 17, 2023 (block 1,296,000), the snapshot as its end dot, on a
-  0 to 16M axis, with 1 px reference lines at 10.5M (Halving 1) and 15.75M (Halving 2), each labelled at the left 8 px
-  over its line, and the first halving's block (7,103,975) as a ring on the 10.5M line with a 1 px drop to the time
-  axis. A monthly point not read yet is a break in the line, never filled in; nothing is drawn after the snapshot (no
-  projection). The table lists the read points only: an entry not in yet has no block time of its own, so it gets no row
-  rather than an estimated date. How to read this: Block, Block emission, To go, Date at 12 s a block, At the 30D net
-  pace, Net issued window, Minted over the same 30 days, Monthly points (how many are in), then the four steps that are
-  not emission (Late 2023, May 2024, Jul 2025 and Sep 2026, recomputed from the entries with the runtime versions at
-  their ends), each shown only once its blocks are in.
+  body; TAO issued and Next halving over the other three below that, phones included (fix round below). Then the line:
+  TAO issued every 216,000 blocks from Sep 17, 2023 (block 1,296,000), the snapshot as its end dot, on a 0 to 16M axis,
+  with 1 px reference lines at 10.5M and 15.75M labelled "Halving 1 at 10.5M" and "Halving 2 at 15.75M" at the left 8 px
+  over their lines (the first under its line on phones), and the first halving's block (7,103,975) as a ring on the
+  10.5M line with a 1 px drop to the time axis. A monthly point not read yet is a break in the line, never filled in;
+  nothing is drawn after the snapshot (no projection). The table lists the read points only: an entry not in yet has no
+  block time of its own, so it gets no row rather than an estimated date. How to read this: Block, Block emission, To
+  go, Date at 12 s a block, At the 30D net pace, Net issued window, Minted over the same 30 days, Monthly points (how
+  many are in), then the four steps that are not emission (Late 2023, May 2024, Jul 2025 and Sep 2026, recomputed from
+  the entries with the runtime versions at their ends), each shown only once its blocks are in.
 - **Stake flow** (`StakeFlowPanel.tsx`, id `flows`, after Staking, in the Staking group). A 1D, 7D, 30D and 90D toggle
   (1D first) at the right of the tiles' row, under them on phones. Four tiles: Net flow (τ, its dollars at the page's
   TAO price, live with Hyperliquid's mid, under it), In and out (a split tile, keys Stake in and Stake out, In and Out
@@ -1195,29 +1195,31 @@ block. Nothing above the Bittensor section changes, and the round 1 panels keep 
   blocks: one column a day pair, its net subnet flow (teal above zero, coral below) and root's daily change as a line in
   the first categorical colour; a day pair that is not in or failed its checks is a gap band ("No data"), and root's
   line breaks there, never interpolated. The totals of a 30D or 90D window show only when every day block is in and
-  every pair passed; otherwise every tile reads n/a and How says how many are in. The table lists every compared subnet
+  no day is a gap; until then the window cannot be chosen (fix round below). The table lists every compared subnet
   (1D and 7D: Flow 1D, Flow 7D, Pool; 30D and 90D: Flow, Chain flow, Days, Pool). How to read this: Window (its blocks),
   Times, Flow, Subnets compared, then for 1D and 7D New, left out (registered after the window began) and Pool check,
-  for 30D and 90D Day blocks in, Days passed, New in window (counted from their registration) and Root gaps, then Root
-  TAO to now (root's pool now less at the first 30D day block, which runs to the snapshot, so it is not the 30D tile)
-  and Root share (now and at that block).
+  for 30D and 90D Day blocks in, Days compared, Pool check, New in window (counted from their registration), Replaced
+  in window and Root gaps, then Root TAO to now (root's pool now less at the first 30D day block, which runs to the
+  snapshot, so it is not the 30D tile) and Root share (now and at that block).
 - **Staking.** How to read this gains Basket index 30D: the basket index's change since the first 30D day block
-  (BetaIndexSnapshot's stake level now over then, less 1) ("n/a, block 9,511,200 not read yet" until that entry is in).
+  (BetaIndexSnapshot's stake level now over then, less 1) ("block 9,511,200 not read yet" until that entry is in).
 - **Method** (`lib/hub/supply.ts`, pure, in PURE, and `lib/hub/charts/supply.ts` and `lib/hub/charts/stakeFlow.ts`,
-  pure). The day blocks follow the hub's own convention (`historyBlocks`): the 30D anchor is the snapshot's block less
-  216,000 and the 90D anchor less 648,000, and the day blocks are the multiples of 7,200 strictly after the anchor; the
-  monthly blocks are every multiple of 216,000 from 1,296,000; one more block (9,079,200) gives the Sep 2026 step its
-  runtime. 127 blocks in all at block 9,723,500. A netuid counts in a day pair only when NetworkRegisteredAt has the
-  same value at both blocks and its pool agrees with the two flow counters (`FLOW_CHECK_RAO`, 0.05 τ); otherwise the
-  pair is a gap. Root is apart: its pool also grows by root claims that neither counter books, and a day where that
-  growth passes 10,000 τ (Sep 15 to 16, 2026: 172,163.8 τ, a runtime reconciliation) is a gap on root's line only. The
-  flow counters were reset every block until Jun 30, 2026, so nothing before that day is charted. Halving: the next
-  threshold of 21M x (1 - 2^-n) above TAO issued (10.5M, 15.75M, 18.375M), its date at the runtime's block emission and
-  12 s a block from the snapshot's block time; At the 30D net pace uses Net issued 30D instead. Inflation is the block
-  emission times 7,200 times 365 over TAO issued.
+  pure). Net issued 30D, the Basket index 30D and root's share then follow the hub's own day-block convention
+  (`historyBlocks`): the 30D anchor is the snapshot's block less 216,000, and the day blocks are the multiples of 7,200
+  strictly after it. Stake flow's 30D and 90D are the 30 and 90 day pairs (31 and 91 day blocks) ending at the newest
+  day block at least 20 blocks behind the snapshot (fix round below). The monthly blocks are every multiple of 216,000
+  from 1,296,000; one more block (9,079,200) gives the Sep 2026 step its runtime. 127 blocks in all at block 9,723,980.
+  A netuid counts in a day pair only when NetworkRegisteredAt has the same value at both blocks and its pool agrees with
+  the two flow counters (`FLOW_CHECK_RAO`, 0.05 τ); a netuid that misses is left out of that day, and a day where more
+  netuids miss than agree is a gap. Root is apart: its pool also grows by root claims that neither counter books, and a
+  day where that growth passes 10,000 τ (Sep 15 to 16, 2026: 172,163.8 τ, a runtime reconciliation) is a gap on root's
+  line only. The flow counters were reset every block until Jun 30, 2026, so nothing before that day is charted.
+  Halving: the next threshold of 21M x (1 - 2^-n) above TAO issued (10.5M, 15.75M, 18.375M), its date at the runtime's
+  block emission and 12 s a block from the snapshot's block time; At the 30D net pace uses Net issued 30D instead.
+  Inflation is the block emission times 7,200 times 365 over TAO issued.
 - **Reads.** `hub-bt-net-day-v1` (new, tag `hub-bt-net-day`): one entry per block, read once from Opentensor's archive
   node and kept (a finalized block never changes): Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO,
-  BetaIndexSnapshot and the runtime version, plus, from block 9,079,200 on, SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO
+  BetaIndexSnapshot and the runtime version, plus, from block 9,072,000 on, SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO
   and NetworkRegisteredAt for netuids 0 to 160, in one `state_queryStorageAt` (2 POSTs: the hash, then about 650 keys).
   About 9 KB with the per-subnet keys and 0.3 KB without in the local Data Cache. The archive refuses historical work
   (-32004) after about 21 blocks in a burst, then allows about 6 a minute (probe P2), so new blocks are read one at a
@@ -1264,12 +1266,78 @@ snapshot) differed from the 30D tile (to the last day block); renamed Root TAO t
 320 px: the tile takes the whole row there. On phones a bar's name sat as near the bar above as its own: now 5 px over
 its own bar, 13 px from the one above. The threshold labels' halo cut a notch in their own line: now 8 px over it.
 
+**Fix round** (Dec 14, 2026, from the two reviews of B3 and B6; every finding reproduced first on a local `next start`
+on port 3634, then fixed and guarded by a test that fails on the code before it).
+
+- **30D summed 29 days, 90D 89.** The day blocks after the 30D anchor (H - 216,000) are 29 or 30 pairs, depending on
+  where the anchor falls. Stake flow's windows are now the last 30 and 90 day pairs (`FLOW_PAIRS`, `flowBlocks`): 31
+  and 91 day blocks ending at the newest day block at least 20 blocks behind the snapshot. How reads "block 9,504,000 to
+  9,720,000, 30 days" and "block 9,072,000 to 9,720,000, 90 days". The per-subnet keys start at block 9,072,000 (was
+  9,079,200), the first block of the 90 day pairs at build, so one entry (block 9,072,000, a monthly block read
+  earlier without them) was read again locally; production never had the old entry. Net issued 30D, the Basket index
+  30D and Root TAO to now keep the 30D anchor's first day block (9,511,200).
+- **One subnet off its counters blanked the window.** A netuid whose pool misses its two counters by more than 0.05 τ
+  is now left out of that day only ("N subnet days over 0.05 τ, left out" in Pool check), and a day is a gap only when
+  more netuids miss than agree (a runtime change). While the newest day block waits for the archive, the panel shows
+  the whole window one day earlier (`latestFlowWindow`), How naming the block not read yet ("Newest day block").
+- **n/a while the cache fills, and partial sums.** A 30D or 90D window that is not whole cannot be chosen (its toggle
+  button disabled, 1D first, else the first whole window), its table has no rows and How gives only Day blocks in and
+  Days compared, so no tile, cell or count is a partial sum. 1D and 7D's How say "30D and 90D: N of 91 day blocks in"
+  meanwhile. Supply leaves Net issued 30D and its two How lines out until its day block is in (four tiles, never n/a),
+  and Staking's Basket index 30D reads "block 9,511,200 not read yet" (no line once read without a basket index).
+- **Cold cache.** `getBtNet` no longer fails when no day block is in yet: it hands the plan and no entries (a server
+  warning instead), so How says "0 of 91" rather than "0 of 0", and the supply line keeps its time axis from Sep 2023
+  with the snapshot's dot (was a lone dot with no dates).
+- **The tables.** n/a cells are gone: in 1D and 7D a subnet registered after the other window began reads "new" there, a
+  value the read did not have is empty, and the other window's column is left out when that window failed its check; in
+  30D and 90D a replaced subnet ("SN7, registered 2,627,691") shows its pool at the last day block it was compared at.
+  Subnet names stay on one line (`.bt-flow .tv tbody th`, as the screener's): rows 30 px at 320 px (were 46 to 92 px,
+  names broken mid-word), the table scrolling in its own box.
+- **Counts that add up.** Subnets compared is the window's subnets (143 for 30D, 35 in plus 108 out), with "1 with no
+  flow" when a subnet's flow is exactly 0 (SN86's old subnet over 90D: 41 plus 114 plus 1 is 156). Replaced in window
+  and Root gaps ("1 day over 10,000 τ unbooked, Sep 16 +168,020 τ" for 90D) are named in How; the 90D Root TAO tile
+  still counts that day (first to last block).
+- **Tiles.** Chain flow has its tone like the others; In and out carry τ. Supply keeps two rows of tiles on phones
+  (was three under 600 px): Net 30D shows "+103K" under a 440 px body and TAO issued "11.8M" under 300 px, the full
+  value kept for screen readers.
+- **The supply chart.** No gridline at 16M (the 15.75M line ran 3 px under it, a double rule); the thresholds read
+  "Halving 1 at 10.5M" and "Halving 2 at 15.75M"; under a 480 px chart the first label sits under its line, clear of
+  the 12M gridline.
+- **Archive pacing** is one pure function, `takeNetRead` in `lib/hub/supply.ts` (6 new reads in any minute, none for 15
+  minutes after a -32004, a held read takes no place), with tests of its edges; `sources.ts` calls it.
+
+Dec 14, 2026, 23:48 UTC, block 9,723,980 (TAO $145.84 on the page; Hyperliquid mid $145.835 fed to the browser): TAO
+issued 11,830,970 τ (56.34% of 21M), Next halving Dec 7, 2029 (in 1,089 days; 3,919,030 τ to 15,750,000, 7,838,061
+blocks; Jan 28, 2030 at the 30D net pace), Yearly inflation 11.11%, Net issued 30D +103,076 τ (3,436 τ a day; block
+9,511,200 to 9,723,980, 29.56 days, +101,562 τ, against 107,976 τ minted), Market cap $1.73B (FDV $3.06B). Stake flow
+1D (block 9,716,761 to 9,723,960, 138 subnets compared): -14,300 τ (-$2.09M), in +4.48K τ over 40, out -18.8K τ over
+98, Chain flow +2,586 τ (Pools -11,714 τ), Root TAO +13,729 τ (75.2% of stake); 7D (135 compared, 3 new): -38,633 τ
+(-$5.63M), +10.5K over 47, -49.1K over 88, +22,035 τ (Pools -16,598 τ), root +62,134 τ; 30D (block 9,504,000 to
+9,720,000, 30 days, 143 compared, 10 new, 6 replaced, no root gap): -166,220 τ (-$24.2M), +16.6K over 35, -183K over
+108, +96,346 τ (Pools -69,874 τ), root +159,326 τ; 90D (block 9,072,000 to 9,720,000, Sep 15, 08:59 UTC to Dec 14, 10:31
+UTC, 90 days, 156 compared, 1 with no flow, 10 new, 19 replaced, one root gap): -399,209 τ (-$58.2M), +29.0K over 41,
+-428K over 114, +287,094 τ (Pools -112,116 τ), root +363,102 τ (+168,020 τ of it on Sep 16). Root TAO to now +167,612
+τ since block 9,511,200; root's share 75.21% now, 73.83% then; Basket index 30D +0.0147%. The 30D window equals probe
+P3's recorded day blocks to the rao (net -166,220.04 τ, in +16,602.68 τ over 35, out -182,822.72 τ over 108, chain
+flow +96,345.93 τ, root +159,326.23 τ), and the 90D window probe P3's sums (net -399,209.4 τ, chain flow +287,093.9 τ,
+root +363,101.6 τ).
+
+Browser checks (port 3634, every day block in, every other host blocked, live answers from a local copy of Hyperliquid's
+mids): 320, 390, 768, 1,024 and 1,440 px, with and without JavaScript. No n/a in any Stake flow table (138, 135, 143 and
+156 rows); table rows 30 to 31 px at every width; no horizontal page scroll; no page errors; Supply on two tile rows at
+320 and 390 px (its panel 65 to 71 px shorter there, everything below moving up by as much), one row at 1,440 px.
+Sentiment 121 and 1,676, Whales 1,852 and 601 at 1,440 px; 127 and 1,848, 2,016 and 638 at 390 px, as before; nothing at
+1,440 px moved. A live tick 1.37% up moved Market cap $1.73B to $1.75B, FDV $3.06B to $3.10B and Net flow's dollars, and
+no panel or tile (0 px at 390 and 1,440 px). With the archive entries failing (`HUB_FAIL=btnet`): four supply tiles, "0
+of 40" monthly points, the time axis with the snapshot's dot, 30D and 90D disabled and 1D kept after a click on 90D, no
+n/a.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,079,200, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read) | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 | The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
@@ -1298,7 +1366,7 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
-| `hub-bt-net-day-v1` | one block's supply, stake, root, basket index and runtime version, plus every netuid's flow counters, pool and registration from block 9,079,200 (one `state_queryStorageAt` of about 650 keys; about 9 KB with the per-subnet keys, 0.3 KB without; 127 blocks at block 9,723,500: the 30D and 90D day blocks, every 216,000th block since Sep 2023 and one step block, then one new a day; tag `hub-bt-net-day`; Dec 14, 2026, chain track B3 and B6) | never (a finalized block never changes) | 26 h (source `btnet`) | 2 POSTs when cold; new blocks one at a time, at most 6 a minute per instance, none for 15 min after a -32004 from the archive; a render waits 15 s at most, the reads go on after the response; a cold fill is about 25 minutes of renders. Read at the top level, outside any other entry, like `hub-bt-day-v1` |
+| `hub-bt-net-day-v1` | one block's supply, stake, root, basket index and runtime version, plus every netuid's flow counters, pool and registration from block 9,072,000 (one `state_queryStorageAt` of about 650 keys; about 9 KB with the per-subnet keys, 0.3 KB without; 127 blocks at block 9,723,980: the 30D anchor's day blocks, Stake flow's 31 and 91 day blocks, every 216,000th block since Sep 2023 and one step block, then one new a day; tag `hub-bt-net-day`; Dec 14, 2026, chain track B3 and B6) | never (a finalized block never changes) | 26 h (source `btnet`) | 2 POSTs when cold; new blocks one at a time, at most 6 a minute per instance, none for 15 min after a -32004 from the archive (`takeNetRead`); a render waits 15 s at most, the reads go on after the response; a cold fill is about 25 minutes of renders, the panels showing what is in meanwhile (a window not whole cannot be chosen). Read at the top level, outside any other entry, like `hub-bt-day-v1` |
 | `hub-live-mids-v1` | every perp's mid on the main market (one `allMids`; about 3.5 KB kept of the 25 KB answer), for the live endpoint (Dec 7, 2026) | 5 s | (the page's own) | weight 2; each instance asks the entry at most once per 5 s, one ask at a time (`liveReads.ts`); an entry over 20 s old (after a quiet spell) is read again once at once |
 | `hub-live-alpha-v1` | the finalized head's block, time and every subnet's alpha price, for the live endpoint (Dec 7, 2026) | 12 s (one block) | (the page's own) | 2 POSTs (3 on an instance's first), 8 s budget; each instance asks the entry at most once per 12 s |
 
@@ -1432,7 +1500,11 @@ block at the end of `charts-bittensor.css` and `SUPPLY_FLOW_DEFINITIONS` (nine f
 `hub-guards` gain checks; the fixtures `bt-net-days-2026-12-14.json.gz` (probe P2: the network keys at every 216,000th
 block since Sep 17, 2023, the 30D day block, H - 216,000 and the head), `bt-flow-days-2026-12-14.json.gz` (31 day
 blocks' per-subnet keys, probe P3) and `bt-net-day-9720000.json.gz` (one recorded `state_queryStorageAt` answer at
-block 9,720,000).
+block 9,720,000). Fix round (Dec 14, 2026): `FLOW_PAIRS`, `flowBlocks`, `windowBefore`, `latestFlowWindow` and the
+pacing (`takeNetRead`) in `lib/hub/supply.ts`; `firstFlowWindow` and the disabled toggle buttons in
+`lib/hub/charts/stakeFlow.ts` and `charts/StakeFlow.tsx`; `compactTao` in `lib/hub/charts/supply.ts` and the compact
+values in `charts/SupplyLive.tsx`; the B3 and B6 block of `charts-bittensor.css`; the Stake flow footer line in
+`SUPPLY_FLOW_DEFINITIONS`; tests in `hub-bt-supply` and `hub-bt-flows`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

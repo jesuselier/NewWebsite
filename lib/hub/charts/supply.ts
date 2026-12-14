@@ -8,7 +8,7 @@
 import { FIRST_HALVING, SUPPLY_CAP } from "../bittensor.ts";
 import { BLOCKS_PER_DAY } from "../btHistory.ts";
 import { compactUsd, num, share, utcTime } from "../format.ts";
-import { BLOCK_MS, fullDate, mintedBetween, netIssued, nextHalving, supplySteps, tao, type BtNet, type Halving, type NetIssued, type SupplyNow, type SupplyStep } from "../supply.ts";
+import { BLOCK_MS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplySteps, tao, type BtNet, type Halving, type NetIssued, type SupplyNow, type SupplyStep } from "../supply.ts";
 import { linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
@@ -17,14 +17,16 @@ const DAY_MS = 86_400_000;
 
 /** The chart's keys: the line, and the two halving thresholds drawn as reference lines. */
 export const SUPPLY_KEYS = { line: "TAO issued", ref: "Halving thresholds" } as const;
-/** The two thresholds drawn (the first halving's, passed on Dec 15, 2025, and the next), and their labels. */
+/** The two thresholds drawn (the first halving's, passed on Dec 15, 2025, and the next), and their labels with their values. */
 export const SUPPLY_REFS: readonly { v: number; label: string }[] = [
-  { v: SUPPLY_CAP / 2, label: "Halving 1" },
-  { v: SUPPLY_CAP * 0.75, label: "Halving 2" },
+  { v: SUPPLY_CAP / 2, label: "Halving 1 at 10.5M" },
+  { v: SUPPLY_CAP * 0.75, label: "Halving 2 at 15.75M" },
 ];
-/** The value axis: 0 to 16M TAO, a gridline every 4M. */
+/** The value axis: 0 to 16M TAO, a label every 4M; a gridline at each but 16M (the 15.75M threshold is 3 px under it). */
 export const SUPPLY_Y_MAX = 16_000_000;
 const Y_TICKS = [0, 4_000_000, 8_000_000, 12_000_000, 16_000_000];
+/** Under this width the first threshold's label sits under its line (over it, it met the 12M gridline). */
+const LABEL_UNDER_W = 480;
 
 /** A point of the line: a monthly day block (issued null while its entry is not in: a break, never filled in), or the
  * snapshot (`now`). */
@@ -50,14 +52,16 @@ export type SupplyView = {
 };
 
 /**
- * The panel's numbers from the snapshot (`now`, the runtime's block emission) and the day blocks filled so far (null:
- * the archive never answered). A monthly block not in yet is a break in the line, placed at 12 s a block from its
- * nearest entry; Net issued 30D reads n/a until the first 30D day block is in.
+ * The panel's numbers from the snapshot (`now`, the runtime's block emission) and the day blocks filled so far (none
+ * on a cold cache, or when the archive never answered: the plan's blocks are then the snapshot's own, netPlan). A
+ * monthly block not in yet is a break in the line, placed at 12 s a block from its nearest entry (the time axis still
+ * runs from Sep 2023); Net issued 30D is left out until the first 30D day block is in.
  */
 export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: number): SupplyView {
   const days = net ? net.days : [];
+  const plan = net ?? netPlan(now.block);
   const by = new Map(days.map((d) => [d.block, d]));
-  const monthly = net ? net.monthly.filter((b) => b < now.block) : [];
+  const monthly = plan.monthly.filter((b) => b < now.block);
   const known = monthly.filter((b) => by.has(b)).map((b) => by.get(b)!);
   const timeOf = (block: number): number => {
     let near: { block: number; ts: number } = now;
@@ -70,7 +74,7 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
   });
   line.push({ block: now.block, ts: now.ts, issued: now.issuedTao, now: true });
   const halving = nextHalving(now.issuedTao, emissionTao, now.ts);
-  const anchor30 = net && net.d30.length ? net.d30[0] : null;
+  const anchor30 = plan.d30.length ? plan.d30[0] : null;
   const net30 = anchor30 !== null ? netIssued(by.get(anchor30), now) : null;
   const paceAt = halving && net30 && net30.perDay > 0 ? now.ts + (halving.toGoTao / net30.perDay) * DAY_MS : null;
   const minted30 = net30 ? (mintedBetween(net30.from.block, net30.to.block) / net30.spanDays) * 30 : null;
@@ -89,8 +93,20 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
   };
 }
 
-/** A tile as text (null: n/a); `unit` is drawn small after the value. */
-export type SupplyTile = { label: string; short?: string; value: string | null; unit?: string; sub?: string };
+/**
+ * A tile as text (null: n/a); `unit` is drawn small after the value; `compact` is the value on phones (a panel body
+ * under `under` px: "+103K" for "+103,073"), so five tiles keep two rows there; the full value stays for screen readers.
+ */
+export type SupplyTile = { label: string; short?: string; value: string | null; unit?: string; sub?: string; compact?: { text: string; under: 440 | 300 } };
+
+/** "+103K", "11.8M": a value's phone form (three significant digits). */
+export function compactTao(x: number, signed = false): string {
+  const a = Math.abs(x);
+  const [d, u] = a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "K"] : [1, ""];
+  const v = a / d;
+  const t = `${num(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}${u}`;
+  return `${x < 0 ? "-" : signed && x > 0 ? "+" : ""}${t}`;
+}
 
 /** "+103,182", "-743,401": a signed whole TAO amount. */
 export function signedTao(x: number): string {
@@ -98,16 +114,29 @@ export function signedTao(x: number): string {
   return x > 0 && t !== "0" ? `+${t}` : t;
 }
 
-/** The four tiles that are the snapshot's and the archive's (Market cap, the fifth, follows the live price: supplyCap). */
+/**
+ * The tiles that are the snapshot's and the archive's (Market cap, the last, follows the live price: supplyCap). Net
+ * issued 30D only once its 30D day block is in (until then four tiles, never n/a).
+ */
 export function supplyTiles(v: SupplyView): SupplyTile[] {
   const perDay = v.emissionTao * BLOCKS_PER_DAY;
   const inflation = v.now.issuedTao > 0 ? (perDay * 365) / v.now.issuedTao : null;
-  return [
-    { label: "TAO issued", value: num(v.now.issuedTao), unit: "τ", sub: `${share(v.now.issuedTao / SUPPLY_CAP, 2)} of 21M` },
+  const tiles: SupplyTile[] = [
+    { label: "TAO issued", value: num(v.now.issuedTao), unit: "τ", sub: `${share(v.now.issuedTao / SUPPLY_CAP, 2)} of 21M`, compact: { text: compactTao(v.now.issuedTao), under: 300 } },
     { label: "Next halving", value: v.halving ? fullDate(v.halving.at) : null, sub: v.halving ? `in ${num(v.halving.days)} days` : undefined },
     { label: "Yearly inflation", short: "Inflation", value: inflation === null ? null : share(inflation, 2), sub: v.emissionTao > 0 ? `${num(perDay)} τ minted a day` : undefined },
-    { label: "Net issued 30D", short: "Net 30D", value: v.net30 ? signedTao(v.net30.per30) : null, unit: v.net30 ? "τ" : undefined, sub: v.net30 ? `${num(v.net30.perDay)} τ a day` : undefined },
   ];
+  if (v.net30) {
+    tiles.push({
+      label: "Net issued 30D",
+      short: "Net 30D",
+      value: signedTao(v.net30.per30),
+      unit: "τ",
+      sub: `${num(v.net30.perDay)} τ a day`,
+      compact: { text: compactTao(v.net30.per30, true), under: 440 },
+    });
+  }
+  return tiles;
 }
 
 /** Market cap and FDV at a TAO price: TAO issued and 21M times it (null without a price). */
@@ -126,7 +155,7 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
     items.push({ term: "To go", text: `${num(v.halving.toGoTao)} τ to ${num(v.halving.threshold)}` });
     items.push({ term: "Date at 12 s a block", text: `${fullDate(v.halving.at)}, ${num(v.halving.blocks)} blocks` });
   }
-  items.push({ term: "At the 30D net pace", text: v.paceAt === null ? "n/a" : fullDate(v.paceAt) });
+  if (v.paceAt !== null) items.push({ term: "At the 30D net pace", text: fullDate(v.paceAt) });
   if (v.net30) {
     items.push({
       term: "Net issued window",
@@ -135,7 +164,7 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
   } else if (v.anchor30 !== null) {
     items.push({ term: "Net issued window", text: `from block ${num(v.anchor30)}, not read yet` });
   }
-  items.push({ term: "Minted over the same 30 days", text: v.minted30 === null ? "n/a" : `${num(v.minted30)} τ` });
+  if (v.minted30 !== null) items.push({ term: "Minted over the same 30 days", text: `${num(v.minted30)} τ` });
   items.push({ term: "Monthly points", text: `${num(v.monthlyIn)} of ${num(v.monthlyWant)}, every 216,000 blocks` });
   for (const s of v.steps) items.push(s);
   return items;
@@ -167,9 +196,9 @@ function axisM(v: number): string {
 
 /**
  * The line at a width: TAO issued over time on a 0 to 16M axis (right), the two halving thresholds as 1 px reference
- * lines labelled at the left, the first halving's block marked on the 10.5M line with a ring and a 1 px drop to the
- * time axis. The line breaks where a monthly entry is not in (never interpolated); the snapshot is its end dot. One
- * hit per point ("x" mode: the crosshair snaps to it). No projection.
+ * lines labelled with their values at the left, the first halving's block marked on the 10.5M line with a ring and a
+ * 1 px drop to the time axis. The line breaks where a monthly entry is not in (never interpolated); the snapshot is its
+ * end dot. One hit per point ("x" mode: the crosshair snaps to it). No projection.
  */
 export function layoutSupply(line: SupplyLinePoint[], width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
@@ -186,7 +215,8 @@ export function layoutSupply(line: SupplyLinePoint[], width: number): ChartModel
   const nodes: SvgNode[] = [];
   Y_TICKS.forEach((v, k) => {
     const gy = r1(Y(v));
-    nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: gy, y2: gy, c: k === 0 ? "viz-axis" : "viz-grid" });
+    // no gridline at the top: the 15.75M threshold runs 3 px under it, and two rules there read as one double line
+    if (v < SUPPLY_Y_MAX) nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: gy, y2: gy, c: k === 0 ? "viz-axis" : "viz-grid" });
     nodes.push({ t: "text", x: W - m.r + 8, y: r1(gy + 4), s: labels[k], c: "t-tick" });
   });
   const maxTicks = Math.max(2, Math.floor((W - m.r - m.l) / 64));
@@ -196,12 +226,13 @@ export function layoutSupply(line: SupplyLinePoint[], width: number): ChartModel
     if (tx - half < m.l || tx + half > W - m.r) continue;
     nodes.push({ t: "text", x: r1(tx), y: H - 7, s: tk.label, c: "t-tick", a: "middle" });
   }
-  // the thresholds: 1 px reference lines, each labelled at the left over its line (the line is far below there)
-  for (const ref of SUPPLY_REFS) {
+  // the thresholds: 1 px reference lines, each labelled with its value at the left over its line (the line is far
+  // below there); on phones the first one's label under its line, clear of the 12M gridline above it
+  SUPPLY_REFS.forEach((ref, k) => {
     const ry = r1(Y(ref.v));
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
-    nodes.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s: ref.label, c: "t-tick halo" });
-  }
+    nodes.push({ t: "text", x: m.l + 2, y: r1(k === 0 && W < LABEL_UNDER_W ? ry + 15 : ry - 8), s: ref.label, c: "t-tick halo" });
+  });
   // the first halving's block: a drop from the 10.5M line to the time axis and a ring where they meet
   if (FIRST_HALVING.ts >= t0 && FIRST_HALVING.ts <= t1) {
     const hx = r1(X(FIRST_HALVING.ts));

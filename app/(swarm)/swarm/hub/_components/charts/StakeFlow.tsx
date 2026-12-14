@@ -2,8 +2,8 @@
 
 import { useCallback, useMemo, useState } from "react";
 import {
-  FLOW_DEFAULT,
   FLOW_WINDOWS,
+  firstFlowWindow,
   layoutFlowBars,
   layoutFlowDays,
   stakeFlowAnswer,
@@ -30,16 +30,18 @@ export type StakeFlowProps = {
   title: string;
 };
 
-const OPTIONS = FLOW_WINDOWS.map((w) => ({ value: w, label: w }));
-
 /**
  * Stake flow (Dec 14, 2026), dashboard style: four tiles for the chosen window (Net flow with its dollars at the live
  * TAO mid, In and out split with their subnet counts, Chain flow with the pools' change, Root TAO with root's share of
  * stake), the window toggle on the tiles' row, the key, then the chart: the 8 largest inflows and outflows for 1D and
  * 7D, daily bars of net subnet flow with root's daily change for 30D and 90D. Only the dollars move live. Never gold.
+ * A window that is not whole (30D and 90D while the archive's day blocks fill) is shown in the toggle but never offered,
+ * so no tile reads n/a; the first window is 1D, else the first whole one (firstFlowWindow).
  */
 export default function StakeFlow({ views, taoUsd, rootShare, title }: StakeFlowProps) {
-  const [win, setWin] = useState<FlowWin>(FLOW_DEFAULT);
+  const first = firstFlowWindow(views);
+  const [win, setWin] = useState<FlowWin>(first);
+  const options = FLOW_WINDOWS.map((w) => ({ value: w, label: w, disabled: w !== first && !views[w].ok }));
   const v = views[win];
   const hl = useLiveMids();
   const px = useMemo(() => (taoUsd ? liveTaoUsd(taoUsd.px, taoUsd.at, hl) : null), [taoUsd, hl]);
@@ -65,11 +67,26 @@ export default function StakeFlow({ views, taoUsd, rootShare, title }: StakeFlow
               ),
             tone: t.tone,
             sub: t.sub,
-            cols: t.cols ? t.cols.map((c) => ({ key: c.key, short: c.short, value: c.value, tone: c.tone, sub: c.sub })) : undefined,
+            cols: t.cols
+              ? t.cols.map((c) => ({
+                  key: c.key,
+                  short: c.short,
+                  value:
+                    c.value !== null && c.unit ? (
+                      <>
+                        {c.value} <TileUnit>{c.unit}</TileUnit>
+                      </>
+                    ) : (
+                      c.value
+                    ),
+                  tone: c.tone,
+                  sub: c.sub,
+                }))
+              : undefined,
           }))}
         />
         <div className="ctrls">
-          <Seg label="Window" options={OPTIONS} value={win} onChange={setWin} />
+          <Seg label="Window" options={options} value={win} onChange={setWin} />
         </div>
       </div>
       <div className="c-bar">

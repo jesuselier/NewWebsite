@@ -466,18 +466,27 @@ html:not([data-js]) .dca-fix { display: block; }
 /* ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving (bt-supply), Stake flow (bt-flow) ----------
    Every rule here is scoped to a bt- class, so the sections above keep their layout. */
 
-/* Supply and halving: five tiles in one row from an 880 px panel body; under it TAO issued and Next halving over
-   Inflation, Net 30D and Market cap; under 600 px two columns, TAO issued across both (its 10 digits) */
+/* Supply and halving: five tiles in one row from an 880 px panel body; under it, phones included, TAO issued and Next
+   halving over Inflation, Net 30D and Market cap (two rows, as Staking; fix round: under 600 px it took three). On
+   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"): the full one
+   stays for screen readers (charts/SupplyLive.tsx). Four tiles (Net 30D waits for its day block) in one row, two by
+   two under 600 px */
 .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @container (max-width: 879px) {
   .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .bt-supply .tiles[data-n="5"] > .tile { grid-column: span 2; }
   .bt-supply .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
 }
-@container (max-width: 599px) {
-  .bt-supply .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .bt-supply .tiles[data-n="5"] > .tile, .bt-supply .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: auto; }
-  .bt-supply .tiles[data-n="5"] > .tile:first-child { grid-column: 1 / -1; }
+.bt-supply .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .bt-supply .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bt-supply .bt-vs { display: none; }
+@container (max-width: 439px) {
+  .bt-supply .bt-v440 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v440 > .bt-vs { display: inline; }
+}
+@container (max-width: 299px) {
+  .bt-supply .bt-v300 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v300 > .bt-vs { display: inline; }
 }
 /* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
 .c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
@@ -491,3 +500,6 @@ html:not([data-js]) .dca-fix { display: block; }
 @container (max-width: 299px) { .bt-flow .tiles[data-n="4"] > .tile:nth-child(-n + 2) { grid-column: 1 / -1; } }
 .bt-flow .tile-v { align-self: stretch; align-content: space-between; }
 @container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
+/* the table's subnet names on one line (as .em-p, .hm and .ls-p): on a narrow phone the table scrolls in its own box,
+   the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
+.bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }

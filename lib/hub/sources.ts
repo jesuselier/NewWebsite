@@ -12,7 +12,7 @@ export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, crea
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
 import { rootConcentration } from "./staking";
-import { FLOW_FROM_BLOCK, NET_NETUIDS, netDayOf, netPlan, type BtNet, type NetDay } from "./supply";
+import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetRead, type BtNet, type NetDay } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -479,19 +479,18 @@ export const getBtHistory = cache(
 //   hub-bt-net-day-v1  Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot and the runtime version,
 //                      plus SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt for netuids 0 to 160:
 //                      2 POSTs (the hash, then one state_queryStorageAt of about 650 keys, one historical block)
-// The blocks (supply.ts netPlan, from the snapshot's block): the 30D and 90D day blocks (the hub's day-block
-// convention), every multiple of 216,000 since Sep 2023, and one step block: about 130 when cold, then one new a day.
-// The archive's historical-work budget is per client and shared by every archive read of this instance (probe P2: a
-// -32004 refusal after about 21 blocks in a burst, then about 6 blocks a minute), so new blocks are read one at a time,
-// at most NET_PASS_BLOCKS in any NET_PASS_MS, and none for NET_PAUSE_MS after this instance last saw a -32004 from any
-// archive read (lib/hub/chain.ts historicalBudgetAt): the screener keeps priority. A block held back that way throws
-// inside its cached function (Deferred), so it is never cached and is asked again on a later render; a block that
-// fails (a missing TotalIssuance or block time, a node that does not answer) is a gap, asked again after DAY_RETRY_MS.
-// The entries are looked up at render, outside any other cached function (the nested unstable_cache bypass above), a
-// render waits DAY_WAIT_MS at most and the reads go on in after(). A cold fill takes about 25 minutes of renders.
-const NET_PASS_BLOCKS = 6;
-const NET_PASS_MS = MIN;
-const NET_PAUSE_MS = 15 * MIN;
+// The blocks (supply.ts netPlan, from the snapshot's block): the 30D anchor's day blocks (the hub's day-block
+// convention), Stake flow's 30 and 90 day pairs, every multiple of 216,000 since Sep 2023, and one step block: about
+// 130 when cold, then one new a day. The archive's historical-work budget is per client and shared by every archive
+// read of this instance (probe P2: a -32004 refusal after about 21 blocks in a burst, then about 6 blocks a minute),
+// so new blocks are read one at a time, at most 6 in any minute, and none for 15 minutes after this instance last saw
+// a -32004 from any archive read (lib/hub/chain.ts historicalBudgetAt; supply.ts takeNetRead, NET_PASS_BLOCKS,
+// NET_PASS_MS, NET_PAUSE_MS): the screener keeps priority. A block held back that way throws inside its cached function
+// (Deferred), so it is never cached and is asked again on a later render; a block that fails (a missing TotalIssuance
+// or block time, a node that does not answer) is a gap, asked again after DAY_RETRY_MS. The entries are looked up at
+// render, outside any other cached function (the nested unstable_cache bypass above), a render waits DAY_WAIT_MS at
+// most and the reads go on in after(). A cold fill takes about 25 minutes of renders; until then the page gets the
+// plan and the entries in so far (none at first), and the panels show what they can.
 /** Cache lookups in flight at once in a render (the reads themselves go one at a time). */
 const NET_LOOKUPS = 8;
 
@@ -506,21 +505,11 @@ class Deferred extends Error {
 const netStarts: number[] = [];
 let netTurn: Promise<unknown> = Promise.resolve();
 
-/** Whether a new day-block read may start now on this instance (the pass cap and the -32004 pause). */
-function netOpen(now: number): boolean {
-  const refused = historicalBudgetAt();
-  if (refused && now - refused < NET_PAUSE_MS) return false;
-  while (netStarts.length && now - netStarts[0] >= NET_PASS_MS) netStarts.shift();
-  return netStarts.length < NET_PASS_BLOCKS;
-}
-
 const btNetDayCached = cached(
   (block: number): Promise<NetDay> => {
     // runs only on a cache miss: one read at a time, each taking a place in the pass, or held back (never cached)
     const run = netTurn.then(async (): Promise<NetDay> => {
-      const started = Date.now();
-      if (!netOpen(started)) throw new Deferred(block);
-      netStarts.push(started);
+      if (!takeNetRead(netStarts, Date.now(), historicalBudgetAt())) throw new Deferred(block);
       const rpc = histRpc(DAY_BUDGET_MS);
       const known = latestBuilder();
       const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
@@ -604,7 +593,8 @@ async function loadNet(order: number[], waitMs: number): Promise<NetDay[]> {
 
 /**
  * Supply and Stake flow's day blocks for the snapshot block `head` (null: no snapshot, this instance's last good answer
- * if any): every entry of the plan filled so far. asOf is the newest entry's block time (a new day block a day).
+ * if any): the plan and every entry of it filled so far, none on a cold cache (the panels then show the plan's counts,
+ * never a check that did not run). asOf is the newest entry's block time (a new day block a day), 0 with none.
  */
 export const getBtNet = cache(
   (head: number | null): Promise<SourceResult<BtNet>> =>
@@ -615,9 +605,9 @@ export const getBtNet = cache(
         if (head === null || !(head > 0)) throw new Error("bt net: no snapshot block to count back from");
         const plan = netPlan(head);
         const days = await loadNet(plan.order, DAY_WAIT_MS);
-        if (!days.length) throw new Error(`bt net: none of the ${plan.order.length} day blocks is in yet`);
+        if (!days.length) console.warn(`[hub] btnet: none of the ${plan.order.length} day blocks is in yet`);
         const asOf = days.reduce((m, d) => Math.max(m, d.ts), 0);
-        return { data: { head, d30: plan.d30, d90: plan.d90, monthly: plan.monthly, days }, asOf };
+        return { data: { head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days }, asOf };
       },
       "btnet",
     ),

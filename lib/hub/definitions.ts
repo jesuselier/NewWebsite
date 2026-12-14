@@ -126,7 +126,7 @@ export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
   },
   {
     term: "Stake flow",
-    text: "TAO staked into a subnet's pool less TAO unstaked over the window, for subnets registered before it began and whose pool agrees with the two counters; not price. 1D and 7D every 5 minutes, 30D and 90D by day block.",
+    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D every 5 minutes; 30D and 90D the last 30 or 90 days, each day by day block.",
   },
   { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
   { term: "Root TAO", text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root." },

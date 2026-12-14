@@ -13,10 +13,10 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
 /**
  * Supply and halving (Dec 14, 2026, PLAN 3.4, addendum "From P2"), primary `bittensor` (the 5-minute snapshot: TAO
  * issued, the runtime's block emission, the block's time), secondary `btnet` (the archive's day blocks: the monthly
- * points of the line, Net issued 30D, the steps in How to read this; without them the line is the snapshot's one point
- * and Net issued 30D reads n/a, the How lines saying how many are in). Five tiles (lib/hub/charts/supply.ts), the
- * Market cap at the page's TAO price and then the live TAO mid (charts/SupplyLive.tsx). The snapshot's numbers only
- * otherwise: the live prices do not move the panel's age.
+ * points of the line, Net issued 30D, the steps in How to read this; without them, on a cold cache, the line is the
+ * snapshot's point on the time axis from Sep 2023 and Net issued 30D is left out, the How lines saying how many are
+ * in). Five tiles at most (lib/hub/charts/supply.ts), the Market cap at the page's TAO price and then the live TAO mid
+ * (charts/SupplyLive.tsx). The snapshot's numbers only otherwise: the live prices do not move the panel's age.
  */
 export default function SupplyPanel({
   d,

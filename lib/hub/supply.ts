@@ -3,16 +3,21 @@
 // network keys (Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot, System.LastRuntimeUpgrade)
 // and, from FLOW_FROM_BLOCK on, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt
 // (netuids 0 to NET_NETUID_MAX). Which blocks: the hub's own day-block convention (lib/hub/btHistory.ts historyBlocks):
-// the 30D anchor is exactly H - 216,000 and the 90D anchor H - 648,000, with H the snapshot's block (hub-bittensor-v3),
-// and the day blocks are the multiples of 7,200 strictly after the anchor; plus every multiple of 216,000 from
-// Sep 17, 2023 (block 1,296,000) for the supply line, and one block for a How line (STEP_BLOCKS).
+// the 30D anchor is exactly H - 216,000, with H the snapshot's block (hub-bittensor-v3), and the day blocks are the
+// multiples of 7,200 strictly after the anchor (Net issued 30D, the Basket index 30D and root's share 30 days back count
+// from the first); Stake flow's 30D and 90D are the 30 and 90 day pairs (31 and 91 day blocks) ending at the newest day
+// block (fix round, Dec 14, 2026: the day blocks after the anchor are 29 or 30 pairs, so "30D" summed 29 days); plus
+// every multiple of 216,000 from Sep 17, 2023 (block 1,296,000) for the supply line, and one block for a How line
+// (STEP_BLOCKS).
 //
 // The day pairs (two consecutive day blocks) give the daily stake flow: a netuid 1 to 160 counts in a pair only when
 // NetworkRegisteredAt has a value at both blocks and it is the same value, and its pool must agree with the two
-// counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO) or the pair is a gap. Root (netuid 0) is apart: its
-// pool also grows by root claims booked on neither counter, and a day where that unbooked growth passes ROOT_GAP_TAO
-// (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line only. The flow counters were
-// per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever charted.
+// counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO): a netuid that misses is left out of that day (counted
+// in How), and a day where more netuids miss than agree is a gap (a runtime change, never shown as flow). Root (netuid
+// 0) is apart: its pool also grows by root claims booked on neither counter, and a day where that unbooked growth
+// passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line only. The
+// flow counters were per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever
+// charted.
 //
 // Pure: data in, plain values out (rao as decimal strings in the entries, bigint sums, TAO numbers at the end); run-time
 // imports only from the hub's pure modules, by .ts path.
@@ -21,8 +26,8 @@ import { BLOCKS_30D, BLOCKS_PER_DAY } from "./btHistory.ts";
 import { FLOW_CHECK_RAO, flowBetween } from "./subnetFlows.ts";
 import type { RawNetAt } from "./bittensorReader";
 
-/** 90 days of blocks at 12 s: the 90D anchor is H minus this. */
-export const BLOCKS_90D = 648_000;
+/** Stake flow's windows: this many day pairs, ending at the newest day block (31 and 91 day blocks). */
+export const FLOW_PAIRS = { "30D": 30, "90D": 90 } as const;
 /** The supply line's step: one point every 216,000 blocks (30 days at 12 s), from MONTHLY_FROM. */
 export const MONTH_BLOCKS = BLOCKS_30D;
 /** The first monthly block, Sep 17, 2023 (5 x 216,000 = 1,080,000 is in Aug 2023). */
@@ -34,10 +39,10 @@ export const NET_NETUID_MAX = 160;
 export const NET_NETUIDS: readonly number[] = Array.from({ length: NET_NETUID_MAX + 1 }, (_, n) => n);
 /**
  * Blocks from here on read the per-subnet keys too; older ones (monthly blocks only) read the network keys. Fixed, so
- * an entry is decided by its block alone and never read twice: the first 90D day block at build (Sep 16, 2026, block
- * 9,079,200), well after the flow counters became cumulative (Jun 30, 2026).
+ * an entry is decided by its block alone and never read twice: the first block of the 90 day pairs at build (Sep 15,
+ * 2026, block 9,072,000), well after the flow counters became cumulative (Jun 30, 2026).
  */
-export const FLOW_FROM_BLOCK = 9_079_200;
+export const FLOW_FROM_BLOCK = 9_072_000;
 /** SubnetTaoFlow and SubnetProtocolFlow were per-block counters reset every block before this day: never charted. */
 export const FLOWS_FROM_TS = Date.UTC(2026, 5, 30);
 /** Root's unbooked growth over a day pair above this (TAO) makes that day a gap on root's line (addendum, From P3). */
@@ -46,6 +51,26 @@ export const ROOT_GAP_TAO = 10_000;
 export const STEP_BLOCKS = [9_079_200] as const;
 export const BLOCK_MS = 12_000;
 const DAY_MS = 86_400_000;
+
+// Archive pacing for new day-block reads on one server instance (addendum, From P2: the archive's historical-work
+// budget is per client, refused after about 21 blocks in a burst, about 6 a minute is safe): at most NET_PASS_BLOCKS
+// new reads in any NET_PASS_MS, and none for NET_PAUSE_MS after this instance last saw a -32004 (PLAN 5.3).
+export const NET_PASS_BLOCKS = 6;
+export const NET_PASS_MS = 60_000;
+export const NET_PAUSE_MS = 15 * 60_000;
+
+/**
+ * Whether a new day-block read may start at `now`, and if so takes its place in the pass: `starts` (when this instance
+ * started its last reads, oldest first) is changed in place, keeping only the last NET_PASS_MS; `refusedAt` (when this
+ * instance last saw a -32004, 0 for never) holds every new read back for NET_PAUSE_MS. A read held back takes no place.
+ */
+export function takeNetRead(starts: number[], now: number, refusedAt: number): boolean {
+  if (refusedAt > 0 && now - refusedAt < NET_PAUSE_MS) return false;
+  while (starts.length && now - starts[0] >= NET_PASS_MS) starts.shift();
+  if (starts.length >= NET_PASS_BLOCKS) return false;
+  starts.push(now);
+  return true;
+}
 const RAO = BigInt(1_000_000_000);
 const ROOT_GAP_RAO = BigInt(ROOT_GAP_TAO) * RAO;
 
@@ -70,12 +95,17 @@ export type NetDay = {
   subnets?: NetSubnet[];
 };
 
-/** What getBtNet hands the page: the snapshot block the windows count back from, and every entry filled so far. */
+/**
+ * What getBtNet hands the page: the snapshot block the windows count back from, the plan's blocks (netPlan: the panels
+ * say how many are in) and every entry filled so far (none on a cold cache: the panels then show what they can).
+ */
 export type BtNet = {
   head: number;
-  /** The plan's blocks (netPlan): the panels say how many are in. */
+  /** The day blocks after the 30D anchor (H - 216,000): Net issued 30D, the Basket index 30D and root's share count from the first. */
   d30: number[];
-  d90: number[];
+  /** Stake flow's 30D and 90D: 31 and 91 day blocks, the 30 and 90 day pairs ending at the newest day block. */
+  f30: number[];
+  f90: number[];
   monthly: number[];
   /** The entries filled so far, oldest first. */
   days: NetDay[];
@@ -151,32 +181,48 @@ export function dayBlocksAfter(anchor: number, top: number): number[] {
   return out;
 }
 
+/** The `pairs` day pairs ending at the newest day block at least NET_MARGIN behind `head`: pairs + 1 day blocks, oldest first. */
+export function flowBlocks(head: number, pairs: number): number[] {
+  const last = Math.floor((head - NET_MARGIN) / BLOCKS_PER_DAY) * BLOCKS_PER_DAY;
+  return Array.from({ length: pairs + 1 }, (_, i) => last - (pairs - i) * BLOCKS_PER_DAY).filter((b) => b > 0);
+}
+
+/** The same window one day block earlier (shown while the newest day block is not read yet). */
+export function windowBefore(blocks: number[]): number[] {
+  return blocks.length ? [blocks[0] - BLOCKS_PER_DAY, ...blocks.slice(0, -1)] : [];
+}
+
 /**
- * The blocks for snapshot block `head`: the 30D and 90D day blocks (oldest first), the monthly blocks since Sep 2023,
- * and `order`, every block once in the order a cold fill reads them: the oldest 30D day block first (Net issued 30D,
- * Root TAO 30D and the Basket index 30D all count from it), then the other 30D day blocks newest first, the monthly
- * blocks newest first (the supply line), the step block, then the rest of the 90D day blocks newest first.
+ * The blocks for snapshot block `head`: the 30D anchor's day blocks, Stake flow's 30D and 90D windows (oldest first),
+ * the monthly blocks since Sep 2023, and `order`, every block once in the order a cold fill reads them: the first 30D
+ * day block first (Net issued 30D, the Basket index 30D and root's share 30 days back count from it), then the 30D
+ * window newest first, the monthly blocks newest first (the supply line), the step block, the rest of the 90D window
+ * newest first, and last the day block before the 90D window (its window one day earlier, kept while the newest day
+ * block waits for the archive; from FLOW_FROM_BLOCK on, so it was read the day before).
  */
-export function netPlan(head: number): { head: number; d30: number[]; d90: number[]; monthly: number[]; order: number[] } {
+export function netPlan(head: number): { head: number; d30: number[]; f30: number[]; f90: number[]; monthly: number[]; order: number[] } {
   const top = head - NET_MARGIN;
   const d30 = dayBlocksAfter(head - BLOCKS_30D, top);
-  const d90 = dayBlocksAfter(head - BLOCKS_90D, top);
+  const f30 = flowBlocks(head, FLOW_PAIRS["30D"]);
+  const f90 = flowBlocks(head, FLOW_PAIRS["90D"]);
   const monthly: number[] = [];
   for (let b = MONTHLY_FROM; b <= top; b += MONTH_BLOCKS) monthly.push(b);
   const order: number[] = [];
   const seen = new Set<number>();
   const add = (b: number) => {
-    if (!seen.has(b) && b <= top) {
+    if (b > 0 && !seen.has(b) && b <= top) {
       seen.add(b);
       order.push(b);
     }
   };
   if (d30.length) add(d30[0]);
-  [...d30].reverse().forEach(add);
+  [...f30].reverse().forEach(add);
   [...monthly].reverse().forEach(add);
   STEP_BLOCKS.forEach(add);
-  [...d90].reverse().forEach(add);
-  return { head, d30, d90, monthly, order };
+  [...f90].reverse().forEach(add);
+  const before = windowBefore(f90)[0];
+  if (before >= FLOW_FROM_BLOCK) add(before);
+  return { head, d30, f30, f90, monthly, order };
 }
 
 /** Rao (a decimal string or bigint) to TAO. */
@@ -335,18 +381,20 @@ export function rootShareAt(d: NetDay | null | undefined): number | null {
 
 // ---------- Stake flow: day pairs and the 30D and 90D windows
 
-/** One subnet's flow over a day pair: its netuid, its registration block, and TAO in minus out. */
-export type PairFlow = { netuid: number; registeredAt: number; tao: number; rao: bigint; proto: bigint; pool: bigint };
+/** One subnet's flow over a day pair: its netuid, its registration block, TAO in minus out, and its pool at the later block. */
+export type PairFlow = { netuid: number; registeredAt: number; tao: number; rao: bigint; proto: bigint; pool: bigint; poolAfter: bigint };
 
 /** Two consecutive day blocks compared (probe P3's pair, by the hub's own code). */
 export type DayPair = {
   from: { block: number; ts: number };
   to: { block: number; ts: number };
-  /** Every compared subnet passed the pool check (false: the pair is a gap). */
+  /** At least one subnet passed the pool check and no more missed than passed (false: the pair is a gap). */
   ok: boolean;
+  /** The subnets that passed, whose flows count. */
   compared: number;
   /** The largest pool miss, rao. */
   maxMiss: bigint;
+  /** Netuids whose pool missed their counters by more than FLOW_CHECK_RAO: left out of the day. */
   failed: number[];
   /** Netuids with a registration only at the later block, and netuids whose registration changed. */
   newSubnets: number[];
@@ -367,7 +415,9 @@ const B0 = BigInt(0);
 
 /**
  * One day pair: every netuid 1 to 160 with the same NetworkRegisteredAt at both blocks, its flow and pool check, the
- * sums, and root apart. Null when either entry has no per-subnet values or the pair starts before FLOWS_FROM_TS.
+ * sums, and root apart. A netuid whose pool misses its counters by more than FLOW_CHECK_RAO is left out of the day
+ * (listed in `failed`); when more miss than pass, or none passes, the pair is a gap (`ok` false). Null when either entry
+ * has no per-subnet values or the pair starts before FLOWS_FROM_TS.
  */
 export function dayPair(a: NetDay, b: NetDay): DayPair | null {
   if (!a.subnets || !b.subnets || b.block <= a.block || a.ts < FLOWS_FROM_TS) return null;
@@ -397,10 +447,13 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     const got = flowBetween({ flow: BigInt(r0[2]), proto: BigInt(r0[3]), tao: BigInt(r0[4]) }, { flow: BigInt(r1[2]), proto: BigInt(r1[3]), tao: BigInt(r1[4]) });
     if (!got) continue;
     if (got.miss > maxMiss) maxMiss = got.miss;
-    if (got.miss > FLOW_CHECK_RAO) failed.push(n);
+    if (got.miss > FLOW_CHECK_RAO) {
+      failed.push(n);
+      continue;
+    }
     const rao = BigInt(r1[2]) - BigInt(r0[2]);
     const p = BigInt(r1[3]) - BigInt(r0[3]);
-    flows.push({ netuid: n, registeredAt: r1[1], tao: got.tao, rao, proto: p, pool: BigInt(r1[4]) - BigInt(r0[4]) });
+    flows.push({ netuid: n, registeredAt: r1[1], tao: got.tao, rao, proto: p, pool: BigInt(r1[4]) - BigInt(r0[4]), poolAfter: BigInt(r1[4]) });
     net += rao;
     proto += p;
     if (rao > B0) inflow += rao;
@@ -417,7 +470,7 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
   return {
     from: { block: a.block, ts: a.ts },
     to: { block: b.block, ts: b.ts },
-    ok: failed.length === 0,
+    ok: flows.length > 0 && failed.length <= flows.length,
     compared: flows.length,
     maxMiss,
     failed,
@@ -437,18 +490,25 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
 /** A day of the 30D or 90D chart: the pair's end, its net subnet flow and root's change (null: a gap, never filled in). */
 export type FlowDay = { from: number; to: number; fromTs: number; ts: number; net: number | null; inflow: number | null; outflow: number | null; root: number | null; compared: number };
 
-/** One subnet's flows over a window, by registration (a netuid replaced mid-window is two entries). */
-export type WindowSubnet = { netuid: number; registeredAt: number; tao: number; proto: number; days: number; pool: number | null; current: boolean };
+/**
+ * One subnet's flows over a window, by registration (a netuid replaced mid-window is two entries): its sums, the days
+ * it was compared, and its pool at the last day block it was compared at (the window's end for a current subnet).
+ */
+export type WindowSubnet = { netuid: number; registeredAt: number; tao: number; proto: number; days: number; pool: number; current: boolean };
 
 export type FlowWindowView = {
   /** The window's day blocks, oldest first, and how many of them are in. */
   blocks: number[];
   daysIn: number;
-  /** Day pairs: all of them, and those present and passed. */
+  /** Day pairs: all of them, and those present and not a gap. */
   pairs: number;
   pairsOk: number;
-  /** Every day block in, every pair passed: the totals below are whole (else they are null and read n/a). */
+  /** Every day block in, no pair a gap: the totals below are whole (else they are null). */
   complete: boolean;
+  /** Subnet days left out for missing the pool check by more than FLOW_CHECK_RAO (their pairs still count). */
+  leftOut: number;
+  /** The newest day block, when it is not read yet and this is the whole window one day block earlier (else null). */
+  behind: number | null;
   from: { block: number; ts: number } | null;
   to: { block: number; ts: number } | null;
   days: FlowDay[];
@@ -461,13 +521,17 @@ export type FlowWindowView = {
   /** Root's SubnetTAO change from the first to the last day block. */
   root: number | null;
   subnets: WindowSubnet[];
+  /** Netuids that gained a subnet in the window, and netuids whose subnet was replaced (old and new counted apart). */
   newSubnets: number;
+  replaced: number;
   rootGaps: number;
+  /** Each root gap day: its end's block time and root's pool change that day (TAO, in `root`, left off root's line). */
+  rootGapDays: { ts: number; tao: number }[];
 };
 
 /**
- * A 30D or 90D window over the entries: each day pair's flows (a missing entry or a failed pair is a gap on the chart,
- * never filled in), and, only when every day block is in and every pair passed, the totals (net, in and out with
+ * A 30D or 90D window over the entries: each day pair's flows (a missing entry or a pair that is a gap is a gap on the
+ * chart, never filled in), and, only when every day block is in and no pair is a gap, the totals (net, in and out with
  * their subnet counts, chain flow, root's change). Per-subnet sums are by registration, so a netuid replaced
  * mid-window counts from its new registration (its old subnet is its own entry, `current` false).
  */
@@ -478,12 +542,14 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     return !!d && !!d.subnets && d.ts >= FLOWS_FROM_TS;
   });
   const out: FlowDay[] = [];
-  const sums = new Map<string, WindowSubnet & { rao: bigint; protoRao: bigint }>();
+  const sums = new Map<string, WindowSubnet & { rao: bigint; protoRao: bigint; poolRao: bigint }>();
   let pairsOk = 0;
   let net = B0;
   let proto = B0;
-  let rootGaps = 0;
+  let leftOut = 0;
+  const rootGapDays: { ts: number; tao: number }[] = [];
   const fresh = new Set<number>();
+  const moved = new Set<number>();
   // a block not in yet is placed by its nearest entry's time at 12 s a block (only to place its gap on the chart)
   const known = days.filter((d) => blocks.includes(d.block));
   const timeOf = (block: number): number => {
@@ -505,13 +571,16 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     pairsOk++;
     net += p.net;
     proto += p.proto;
-    if (p.rootGap) rootGaps++;
-    for (const n of [...p.newSubnets, ...p.reregistered]) fresh.add(n);
+    leftOut += p.failed.length;
+    if (p.rootGap && p.rootDelta !== null) rootGapDays.push({ ts: p.to.ts, tao: tao(p.rootDelta) });
+    for (const n of p.newSubnets) fresh.add(n);
+    for (const n of p.reregistered) moved.add(n);
     for (const f of p.flows) {
       const key = `${f.netuid}:${f.registeredAt}`;
-      const s = sums.get(key) ?? { netuid: f.netuid, registeredAt: f.registeredAt, tao: 0, proto: 0, days: 0, pool: null, current: false, rao: B0, protoRao: B0 };
+      const s = sums.get(key) ?? { netuid: f.netuid, registeredAt: f.registeredAt, tao: 0, proto: 0, days: 0, pool: 0, current: false, rao: B0, protoRao: B0, poolRao: B0 };
       s.rao += f.rao;
       s.protoRao += f.proto;
+      s.poolRao = f.poolAfter;
       s.days++;
       sums.set(key, s);
     }
@@ -534,7 +603,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     .map((s) => {
       const now = lastRows.get(s.netuid);
       const current = !!now && now[1] === s.registeredAt;
-      return { netuid: s.netuid, registeredAt: s.registeredAt, tao: tao(s.rao), proto: tao(s.protoRao), days: s.days, pool: current && now ? tao(now[4]) : null, current };
+      return { netuid: s.netuid, registeredAt: s.registeredAt, tao: tao(s.rao), proto: tao(s.protoRao), days: s.days, pool: tao(s.poolRao), current };
     })
     .sort((a, b) => b.tao - a.tao || a.netuid - b.netuid);
   const pairs = Math.max(0, blocks.length - 1);
@@ -549,6 +618,8 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     pairs,
     pairsOk,
     complete,
+    leftOut,
+    behind: null,
     from: first ? { block: first.block, ts: first.ts } : null,
     to: last ? { block: last.block, ts: last.ts } : null,
     days: out,
@@ -561,6 +632,19 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     root: complete && r0 !== null && r1 !== null ? tao(r1 - r0) : null,
     subnets,
     newSubnets: fresh.size,
-    rootGaps,
+    replaced: moved.size,
+    rootGaps: rootGapDays.length,
+    rootGapDays,
   };
+}
+
+/**
+ * The window to show: `blocks` when it is whole; else, while only its newest day block is not read yet (a new day
+ * block waits for the archive's budget), the whole window one day block earlier, with `behind` naming the newest.
+ */
+export function latestFlowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
+  const w = flowWindow(blocks, days);
+  if (w.complete || blocks.length < 2 || days.some((d) => d.block === blocks[blocks.length - 1])) return w;
+  const prev = flowWindow(windowBefore(blocks), days);
+  return prev.complete ? { ...prev, behind: blocks[blocks.length - 1] } : w;
 }

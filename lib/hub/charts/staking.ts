@@ -139,7 +139,7 @@ export function stakingHow(
   blockEmissionTao: number,
   root: BtRoot | null,
   /** The basket index's change since the first 30D day block (lib/hub/supply.ts basketChange), that block, and whether
-   * its entry is in yet; null leaves the line out. */
+   * its entry is in yet; null, or an entry with no basket index, leaves the line out. */
   basket30: { change: number | null; from: number; read: boolean } | null = null,
 ): { term: string; text: string }[] {
   const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${utcTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
@@ -147,8 +147,9 @@ export function stakingHow(
   if (st.minTake !== null && st.maxTake !== null) items.push({ term: "Take range", text: `${share(st.minTake)} to ${share(st.maxTake)}` });
   if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to, EMA sum ${st.gate.sum.toFixed(3)}` });
   if (st.roles) items.push({ term: "Minted vs alpha", text: `${num(blockEmissionTao * BLOCKS_PER_DAY)} τ vs ${num(st.roles.total)} τ a day` });
-  if (basket30) {
-    const text = basket30.change !== null ? `${signedPct(basket30.change, 4)} since block ${num(basket30.from)}` : basket30.read ? "n/a" : `n/a, block ${num(basket30.from)} not read yet`;
+  // never n/a (fix round): the block not read yet is said so; a block read without a basket index leaves the line out
+  if (basket30 && (basket30.change !== null || !basket30.read)) {
+    const text = basket30.change !== null ? `${signedPct(basket30.change, 4)} since block ${num(basket30.from)}` : `block ${num(basket30.from)} not read yet`;
     items.push({ term: "Basket index 30D", text });
   }
   if (root) {

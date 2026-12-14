@@ -13,7 +13,7 @@ import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
 import { FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
-import { compact, compactAmount, sharePct, signedAmount } from "../lib/hub/format.ts";
+import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const FX = gz("bt-flows-2026-12-04.json.gz");
@@ -588,4 +588,50 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   const none = recentView("1D", null, null, null, root, null);
   assert.equal(none.net, null);
   assert.equal(none.how.find((h) => h.term === "Pool check").text, "not passed, no flows shown");
+  assert.ok(!none.how.some((h) => h.term === "Subnets compared"), "no count for a read that did not run");
+});
+
+test("stake flow panel fix round: 1D's tiles and How to the letter, the other window's column, never n/a in the table", async () => {
+  const { recentView, stakeFlowTiles } = await import("../lib/hub/charts/stakeFlow.ts");
+  const { built } = await readRecorded();
+  const f = built.data.flows;
+  const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
+  const v = recentView("1D", f, built.data.headTs, subnets, { rootTao: 4_000_000, stakeTao: 5_000_000 }, null);
+  const vals = f.rows.map((r) => r[3]).filter((x) => typeof x === "number");
+  const [net, io, chain] = stakeFlowTiles(v, 300, 0.8);
+  // the Net flow's dollars at the TAO price, the counts under In and Out, Pools under Chain flow, each with its unit
+  assert.equal(net.sub, signedCompactUsd(v.net * 300));
+  assert.equal(io.cols[0].sub, `${vals.filter((x) => x > 0).length} subnets`);
+  assert.equal(io.cols[1].sub, `${vals.filter((x) => x < 0).length} subnets`);
+  assert.deepEqual(io.cols.map((c) => c.unit), ["τ", "τ"], "In and out carry τ like every other TAO tile");
+  assert.equal(chain.sub, `Pools ${v.pools > 0 ? "+" : ""}${Math.round(v.pools).toLocaleString("en-US")} τ`);
+  // the chain flow tile has its tone like the others (it was the text colour)
+  assert.equal(chain.tone, v.proto > 0 ? "up" : "down");
+  // How: the counts add up (in plus out plus zero is compared), the new subnets counted from the snapshot's list
+  const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
+  const flat = vals.filter((x) => x === 0).length;
+  assert.equal(how["Subnets compared"], flat ? `${vals.length}, ${flat} with no flow` : String(vals.length));
+  const zeroed = { ...f, rows: f.rows.map((r, i) => (i === 0 ? [r[0], r[1], r[2], 0, ...r.slice(4)] : r)) };
+  const zv = recentView("1D", zeroed, built.data.headTs, subnets, null, null);
+  assert.equal(Object.fromEntries(zv.how.map((h) => [h.term, h.text]))["Subnets compared"], `${zv.inCount + zv.outCount + 1}, 1 with no flow`);
+  assert.equal(v.inCount + v.outCount + vals.filter((x) => x === 0).length, vals.length);
+  assert.equal(how["New, left out"], "0 registered after the start");
+  const later = subnets.map((s, i) => (i < 2 ? { ...s, registeredAt: f.from.block + 1 } : s));
+  assert.equal(Object.fromEntries(recentView("1D", f, built.data.headTs, later, null, null).how.map((h) => [h.term, h.text]))["New, left out"], "2 registered after the start");
+  // the table: both windows' columns while both passed; a subnet registered after the 7D start reads "new" there,
+  // a value the read did not have an empty cell, never n/a
+  assert.deepEqual(v.table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Flow 7D τ", "Pool τ"]);
+  const young = f.rows.find((r) => typeof r[3] === "number");
+  const holed = { ...f, rows: f.rows.map((r) => (r === young ? [...r.slice(0, 4), null, ...r.slice(5)] : r)) };
+  const reg = subnets.map((s) => (s.netuid === young[0] ? { ...s, registeredAt: f.week.block + 1 } : s));
+  const row = (view, n) => view.table.rows.find((r) => r[0] === `SN${n} n${n}`);
+  assert.equal(row(recentView("1D", holed, built.data.headTs, reg, null, null), young[0])[2], "new");
+  assert.equal(row(recentView("1D", holed, built.data.headTs, subnets, null, null), young[0])[2], "");
+  for (const view of [v, recentView("7D", f, built.data.headTs, subnets, null, null), recentView("1D", holed, built.data.headTs, reg, null, null)]) {
+    assert.ok(!view.table.rows.some((r) => r.includes("n/a")), `${view.win}: no n/a cell`);
+  }
+  // the other window's column is left out when that window did not pass its check
+  const off = recentView("1D", { ...f, flowOk: { d1: true, w1: false } }, built.data.headTs, subnets, null, null);
+  assert.deepEqual(off.table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Pool τ"]);
+  assert.ok(off.table.rows.every((r) => r.length === 3));
 });

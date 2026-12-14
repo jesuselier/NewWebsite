@@ -34,11 +34,13 @@ export default async function StakeFlowPanel({
   const recent = await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastGood<SubnetRecent>("bt-recent"));
   const ok = recent && recent.ok ? recent : null;
   const net = btnet.ok ? btnet.data : null;
+  // the day blocks give a window only once some are in (a cold cache has the plan and none)
+  const netIn = net && net.days.length ? net : null;
   const st = d && d.staking ? d.staking : null;
   const root = st ? { rootTao: st.rootTao, stakeTao: st.stakeTao } : null;
   const rootShare = st && st.stakeTao !== null && st.stakeTao > 0 ? st.rootTao / st.stakeTao : null;
   const views =
-    ok || net
+    ok || netIn
       ? stakeFlowViews({
           flows: ok ? (ok.data.flows ?? null) : null,
           headTs: ok ? ok.data.headTs : null,
@@ -49,7 +51,7 @@ export default async function StakeFlowPanel({
       : null;
   // the age note follows the 1D read (the default window), else the day blocks when only they are in
   const source = ok ? "bthist" : "btnet";
-  const asOf = ok ? ok.asOf : btnet.ok ? btnet.asOf : null;
+  const asOf = ok ? ok.asOf : netIn && btnet.ok ? btnet.asOf : null;
   return (
     <ChartPanel
       id="flows"
