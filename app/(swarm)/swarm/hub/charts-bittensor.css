@@ -7,11 +7,27 @@
 .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
 
 /* ---------- TAO price (BUILD-SPEC 7.5) ----------
-   The stat tiles (Now with its 24h chip, the range's change, the range's high, This month: stat-tiles.css) with the
-   range toggle on their row. Now is text colour, never gold, and never muted for its age (its chip keeps its
-   direction's colour). Four tiles in one row, two by two below 600 px. */
-.tao-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@container (max-width: 599px) { .tao-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+   The stat tiles (Now with its 24h chip, the range's change, the range's high, This month, From record close:
+   stat-tiles.css), then the key of the 50D and 200D lines with the range toggle at the right of its row. Now is text
+   colour, never gold, and never muted for its age (its chip keeps its direction's colour). Five tiles in one row from
+   an 880 px panel body, three over two under it, phones included (Dec 14, 2026; it was four, two by two on phones). */
+.tao-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .tao-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tao-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .tao-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+/* the key's row keeps one height at every range: the toggle holds it from 600 px, the key's line under it (30D draws
+   no average, so its key is empty) */
+.tao-bar .tao-ctl-top { margin-left: auto; }
+@container (max-width: 599px) { .tao-p .tao-bar { min-height: 16px; } }
+/* the averages: thin solid neutral lines, told apart by weight and token, never by dashes: the 200D in tick colour at
+   1.5 px, the 50D in the context grey at 2.5 px; their keys as thick as the lines */
+.c-svg .tao-a50, .c-svg .tao-a200 { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.c-svg .tao-a50 { stroke: var(--viz-other); stroke-width: 2.5px; }
+.c-svg .tao-a200 { stroke: var(--viz-tick); stroke-width: 1.5px; }
+.tao-p .lk-line.k-other { border-top-width: 2.5px; }
+.tao-p .lk-line.k-tick { border-top-width: 1.5px; }
 /* phones (Dec 14, 2026): the range toggle sits under the chart at the right, so the plot starts one row sooner; one
    of the two toggles TaoPrice renders shows, by the panel's width */
 .tao-ctl-under { display: none; }

@@ -67,6 +67,9 @@ export function bittensorDefinitions(): Definition[] {
     { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
+    // TAO price averages and record close (Dec 14, 2026)
+    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
+    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
   ];
 }
 

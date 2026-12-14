@@ -120,3 +120,79 @@ export function indexAtOrAfter(candles: Candle[], ts: number): number {
   }
   return lo;
 }
+
+// ------------------------------------------------------------------------------------------------------------------
+// Render time (TAO price, Dec 14, 2026): the record close and the moving averages. Closes only: a daily close is the
+// price every venue agrees on at 00:00 UTC, where a wick can be one venue's squeeze (Hyperliquid's $786.61 high of Apr
+// 11, 2024 is 3.8% above the all venue high; its highest close falls on the all venue record day).
+
+/**
+ * The highest daily close over completed days: with `partial` the last candle is today's and still open, so its close
+ * is the latest price, not a close, and is left out. On a tie the earliest day. null with no completed day.
+ */
+export function highestClose(candles: Candle[], partial: boolean): { t: number; close: number } | null {
+  const n = partial ? candles.length - 1 : candles.length;
+  let best: { t: number; close: number } | null = null;
+  for (let i = 0; i < n; i++) if (!best || candles[i][4] > best.close) best = { t: candles[i][0], close: candles[i][4] };
+  return best;
+}
+
+/**
+ * A simple moving average of `n` values at each index: the mean of the value there and the n - 1 before it, null
+ * until n values exist or when any of them is missing. `upTo`: the values from this index on are not closes (today's
+ * open candle) and take the average at the index before it, so the line holds still while the price moves.
+ */
+export function movingAverage(values: (number | null)[], n: number, upTo = values.length): (number | null)[] {
+  const out: (number | null)[] = [];
+  for (let i = 0; i < values.length; i++) {
+    if (i >= upTo) {
+      out.push(i > 0 ? out[i - 1] : null);
+      continue;
+    }
+    if (i < n - 1) {
+      out.push(null);
+      continue;
+    }
+    let sum = 0;
+    let ok = true;
+    for (let j = i - n + 1; j <= i; j++) {
+      const v = values[j];
+      if (v === null || !Number.isFinite(v)) {
+        ok = false;
+        break;
+      }
+      sum += v;
+    }
+    out.push(ok ? sum / n : null);
+  }
+  return out;
+}
+
+/** The 50 and 200 day simple moving averages of the daily closes, one value per candle (today's open one at
+ * yesterday's averages). */
+export function closeAverages(candles: Candle[], partial: boolean): { d50: (number | null)[]; d200: (number | null)[] } {
+  const closes = candles.map((k) => k[4]);
+  const upTo = partial ? candles.length - 1 : candles.length;
+  return { d50: movingAverage(closes, 50, upTo), d200: movingAverage(closes, 200, upTo) };
+}
+
+/**
+ * Where the fast average last crossed the slow one: the first index of the current run in which one stays under (or
+ * over) the other, and which side. Indices where either is missing or they are equal are skipped. null when they are
+ * never both known.
+ */
+export function lastCross(fast: (number | null)[], slow: (number | null)[], upTo = fast.length): { i: number; under: boolean } | null {
+  let start = -1;
+  let under: boolean | null = null;
+  for (let i = 0; i < Math.min(upTo, fast.length, slow.length); i++) {
+    const a = fast[i];
+    const b = slow[i];
+    if (a === null || b === null || a === b) continue;
+    const u = a < b;
+    if (u !== under) {
+      under = u;
+      start = i;
+    }
+  }
+  return under === null ? null : { i: start, under };
+}

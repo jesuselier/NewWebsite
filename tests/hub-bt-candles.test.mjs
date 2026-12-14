@@ -2,8 +2,23 @@
 // lib/hub/charts/taoPrice.ts, on the real Dec 2, 2026 TAO daily candles (tests/fixtures/hub).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, indexAtOrAfter, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
-import { HALVING_LABEL, RANGE_WORDS, layoutTaoPrice, taoAnswer, taoRange, taoTableRows, taoTiles, triPct, volumeBinDays } from "../lib/hub/charts/taoPrice.ts";
+import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, closeAverages, highestClose, indexAtOrAfter, lastCross, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
+import {
+  AVG_LABELS,
+  AVG_RANGES,
+  HALVING_LABEL,
+  RANGE_WORDS,
+  averagesNow,
+  layoutTaoPrice,
+  recordTile,
+  taoAnswer,
+  taoAverages,
+  taoRange,
+  taoTableRows,
+  taoTiles,
+  triPct,
+  volumeBinDays,
+} from "../lib/hub/charts/taoPrice.ts";
 import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
 import { overlaps } from "../lib/hub/viz/marks.ts";
@@ -110,10 +125,12 @@ test("layout: no NaN, one hit a day snapping in x, today's candle in progress, l
   const last = m.hits.at(-1);
   assert.equal(last.tip.value, "$184.25");
   assert.match(last.tip.name, /Dec 2, 2026, in progress/);
+  // 90D draws the 50D and 200D averages: their values close the tooltip, today's open day at yesterday's (Dec 14, 2026)
   assert.deepEqual(
     last.tip.rows.map((r) => r.b),
-    ["vs previous close", "open", "high", "low", "volume"],
+    ["vs previous close", "open", "high", "low", "volume", "50D avg", "200D avg"],
   );
+  assert.deepEqual(last.tip.rows.slice(5).map((r) => [r.key, r.a]), [["other", "$223.94"], ["tick", "$231.78"]]);
   assert.equal(last.tip.rows[4].a, "17,290 TAO");
   assert.match(m.hits[0].tip.name, /Sep 4, 2026, close/);
   assert.ok(m.hits[0].tip.rows[0].b === "vs previous close", "the first day of a range still compares with the day before it");
@@ -215,4 +232,98 @@ test("svg summary and table: plain words from the range's own numbers", () => {
   assert.deepEqual(rows[0], ["Dec 2, 2026, in progress", "$181.81", "$185.15", "$179.89", "$184.25", "17,290"]);
   assert.equal(rows.at(-1)[0], "Sep 4, 2026");
   for (const s of [taoAnswer(candles, "1Y"), ...rows.flat()]) assert.ok(!/[–—]/.test(s));
+});
+
+// Dec 14, 2026: the 5th tile (From record close) and the 50D and 200D lines (PLAN 3.1)
+const completed = candles.slice(0, -1); // the Dec 2 candle is still open in the fixture
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+test("record close: the highest completed daily close (not the highest wick), the earliest on a tie; today's open candle never counts", () => {
+  const rec = highestClose(candles, true);
+  assert.deepEqual(rec, { t: Date.parse("2024-03-07"), close: 731.62 });
+  // the wick is higher and on another day: the tile measures from a close, as the BTC panel's From record close
+  const wick = candles.reduce((a, k) => (k[2] > a[2] ? k : a));
+  assert.equal(wick[2], 786.61);
+  assert.notEqual(wick[0], rec.t);
+  assert.equal(Math.max(...completed.map((k) => k[4])), 731.62, "by hand");
+  // an open candle above the record is not a record yet; once closed it is
+  const hot = [...completed, [candles.at(-1)[0], 700, 800, 690, 799, 1]];
+  assert.equal(highestClose(hot, true).close, 731.62);
+  assert.equal(highestClose(hot, false).close, 799);
+  // a tie keeps the first day
+  const tie = [...completed, [candles.at(-1)[0], 700, 740, 690, 731.62, 1]];
+  assert.equal(highestClose(tie, false).t, Date.parse("2024-03-07"));
+  assert.equal(highestClose([], false), null);
+  // the tile: Now against it, with the close and its day under it ("$731.62, Mar 7, 2024")
+  const tile = recordTile(candles, true, markPx);
+  assert.equal(tile.close, 731.62);
+  assert.equal(signedPct(tile.change, 1), "-74.8%");
+  assert.equal((markPx / 731.62 - 1).toFixed(6), tile.change.toFixed(6), "by hand");
+  assert.equal(recordTile(candles, true, null).change, null, "no price now: n/a, the close still known");
+});
+
+test("50D and 200D averages: the mean of the last N completed closes, null before N; today's open candle repeats yesterday's", () => {
+  const { d50, d200 } = closeAverages(candles, true);
+  assert.equal(d50.length, candles.length);
+  assert.equal(d200.length, candles.length);
+  const last = completed.length - 1;
+  assert.ok(Math.abs(d50[last] - mean(completed.slice(-50).map((k) => k[4]))) < 1e-9, "50D by hand");
+  assert.ok(Math.abs(d200[last] - mean(completed.slice(-200).map((k) => k[4]))) < 1e-9, "200D by hand");
+  assert.equal(usdPrice(d50[last]), "$223.94");
+  assert.equal(usdPrice(d200[last]), "$231.78");
+  // today's open candle carries yesterday's averages: a live tick never moves them
+  assert.equal(d50.at(-1), d50[last]);
+  assert.equal(d200.at(-1), d200[last]);
+  // every day: the mean of the N closes ending that day, by hand
+  for (const i of [49, 120, 199, 500, last]) {
+    assert.ok(Math.abs(d50[i] - mean(candles.slice(i - 49, i + 1).map((k) => k[4]))) < 1e-9, `50D on day ${i}`);
+    if (i >= 199) assert.ok(Math.abs(d200[i] - mean(candles.slice(i - 199, i + 1).map((k) => k[4]))) < 1e-9, `200D on day ${i}`);
+  }
+  assert.equal(d50[48], null, "fewer than 50 closes: no average");
+  assert.equal(d200[198], null, "fewer than 200 closes: no average");
+  // a missing value voids every window it is in
+  assert.deepEqual(movingAverage([1, 2, null, 4, 5, 6], 2), [null, 1.5, null, null, 4.5, 5.5]);
+  // without an open candle the last close counts
+  const closed = closeAverages(completed, false);
+  assert.equal(closed.d50.at(-1), d50[last]);
+  // the cross: 50D under 200D since Nov 26, 2026 in the fixture, as the How line says
+  const cross = lastCross(d50, d200, last + 1);
+  assert.equal(iso(candles[cross.i][0]), "2026-11-26");
+  assert.equal(cross.under, true);
+  assert.ok(d50[cross.i - 1] >= d200[cross.i - 1], "the day before, 50D was not under");
+  const now = averagesNow(candles, taoAverages(candles, true), true, markPx);
+  assert.equal(iso(now.cross.t), "2026-11-26");
+  assert.equal(signedPct(now.vs200, 1), "-20.5%");
+  assert.equal(averagesNow(candles, taoAverages(candles, true), true, null).vs200, null);
+});
+
+test("50D and 200D lines: drawn on 90D, 1Y and ALL only, never on 30D; solid paths, no key colour of a series", () => {
+  assert.deepEqual(AVG_RANGES, ["90D", "1Y", "ALL"]);
+  assert.deepEqual(AVG_LABELS, { d50: "50D avg", d200: "200D avg" });
+  const avgs = taoAverages(candles, true);
+  for (const w of [1000, 760, 324]) {
+    for (const range of TAO_RANGES) {
+      const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true, avgs }, w);
+      const lines = m.nodes.filter((n) => n.t === "path" && /^tao-a(50|200)$/.test(n.c));
+      if (range === "30D") {
+        assert.equal(lines.length, 0, `${w} 30D: no average lines`);
+        assert.ok(m.hits.every((h) => !h.tip.rows.some((r) => /avg$/.test(r.b ?? ""))), `${w} 30D: no average in the tooltip`);
+        assert.equal(taoTableRows(candles, range, true, avgs)[0].length, 6, "30D: no average columns");
+      } else {
+        assert.deepEqual(lines.map((n) => n.c), ["tao-a50", "tao-a200"], `${w} ${range}`);
+        assert.ok(lines.every((n) => /^M[\d.,]+(L[\d.,]+)+(M[\d.,]+(L[\d.,]+)*)*$/.test(n.d)), `${w} ${range}: plain line paths`);
+        // drawn under the price marks, inside the price pane
+        const first = m.nodes.findIndex((n) => /^tao-a/.test(n.c ?? ""));
+        const marks = m.nodes.findIndex((n) => /m-wick|viz-price|m-hollow|m-down/.test(n.c ?? ""));
+        assert.ok(first < marks, `${w} ${range}: lines under the price`);
+        const ys = lines.flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((x) => Number(x[2])));
+        assert.ok(ys.every((y) => y >= 0 && y <= (w < 600 ? 318 : 462)), `${w} ${range}: inside the figure`);
+        assert.equal(taoTableRows(candles, range, true, avgs)[0].length, 8, `${range}: the 50D and 200D columns`);
+      }
+    }
+  }
+  // the table: after Close, before Volume, today's open day at yesterday's averages
+  assert.deepEqual(taoTableRows(candles, "90D", true, avgs)[0], ["Dec 2, 2026, in progress", "$181.81", "$185.15", "$179.89", "$184.25", "$223.94", "$231.78", "17,290"]);
+  // the layout works out the averages itself when none are passed (the server's figure)
+  assert.deepEqual(layoutTaoPrice({ candles, range: "1Y", halving: FIRST_HALVING, partial: true }, 1000), layoutTaoPrice({ candles, range: "1Y", halving: FIRST_HALVING, partial: true, avgs }, 1000));
 });

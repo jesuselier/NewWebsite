@@ -2,7 +2,7 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
-import { candleMode, indexAtOrAfter, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
+import { candleMode, closeAverages, highestClose, indexAtOrAfter, lastCross, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
 import { compact, num, signedPct, usdPrice, utcDay } from "../format.ts";
 import { axisNum, linear, niceStep, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
@@ -17,7 +17,54 @@ export type TaoPriceInput = {
   halving: { ts: number };
   /** The last candle is today's and still open. */
   partial: boolean;
+  /** The 50D and 200D averages, one per candle (closeAverages); computed here when not given. Drawn on AVG_RANGES. */
+  avgs?: TaoAverages;
 };
+
+/** The 50D and 200D simple moving averages of the daily closes, one value per candle (lib/hub/candles.ts). */
+export type TaoAverages = { d50: (number | null)[]; d200: (number | null)[] };
+
+/** The ranges that draw the 50D and 200D lines: never 30D, where the 200D line sits far above a month of candles and
+ * would squash them (Dec 14, 2026: $224.72 against $143 to $200). */
+export const AVG_RANGES: readonly TaoRange[] = ["90D", "1Y", "ALL"];
+
+/** The averages' legend keys and tooltip names (2 words each). */
+export const AVG_LABELS = { d50: "50D avg", d200: "200D avg" } as const;
+
+/** The averages of every candle (today's open one at yesterday's). */
+export function taoAverages(candles: Candle[], partial: boolean): TaoAverages {
+  return closeAverages(candles, partial);
+}
+
+/** The "From record close" tile: the price now against the highest completed daily close, with that close. */
+export function recordTile(candles: Candle[], partial: boolean, px: number | null): { change: number | null; close: number; t: number } | null {
+  const rec = highestClose(candles, partial);
+  if (!rec) return null;
+  return { change: px !== null && px > 0 ? px / rec.close - 1 : null, close: rec.close, t: rec.t };
+}
+
+/**
+ * How to read this, the averages' lines: the latest 50D and 200D values (completed closes), the side the 50D is on and
+ * the first day of that run (the last cross), and the price now against the 200D. null without a 200D value.
+ */
+export function averagesNow(
+  candles: Candle[],
+  avgs: TaoAverages,
+  partial: boolean,
+  px: number | null,
+): { d50: number | null; d200: number; cross: { t: number; under: boolean } | null; vs200: number | null } | null {
+  const upTo = partial ? candles.length - 1 : candles.length;
+  if (upTo < 1) return null;
+  const d200 = avgs.d200[upTo - 1];
+  if (d200 === null || d200 === undefined) return null;
+  const c = lastCross(avgs.d50, avgs.d200, upTo);
+  return {
+    d50: avgs.d50[upTo - 1] ?? null,
+    d200,
+    cross: c ? { t: candles[c.i][0], under: c.under } : null,
+    vs200: px !== null && px > 0 ? px / d200 - 1 : null,
+  };
+}
 
 /** Below this plot width the chart is the phone variant: the close line at every range, shorter panes. */
 export const TAO_PHONE_W = 600;
@@ -103,12 +150,22 @@ export function taoAnswer(candles: Candle[], range: TaoRange): string {
   return `${dir} ${pct} ${span}; highest trade ${usdPrice(stats.high)} on ${day(stats.highT)}, lowest ${usdPrice(stats.low)} on ${day(stats.lowT)}.`;
 }
 
-/** The table view: one row a day, newest first (day, open, high, low, close, volume in TAO). */
-export function taoTableRows(candles: Candle[], range: TaoRange, partial: boolean): string[][] {
+/**
+ * The table view: one row a day, newest first (day, open, high, low, close, volume in TAO), and with `avgs` on a range
+ * that draws them, the day's 50D and 200D averages after the close ("n/a" before there are enough closes).
+ */
+export function taoTableRows(candles: Candle[], range: TaoRange, partial: boolean, avgs?: TaoAverages): string[][] {
   const slice = sliceRange(candles, range);
   const last = slice.length - 1;
+  const first = candles.length - slice.length;
+  const lines = avgs && AVG_RANGES.includes(range);
   return slice
-    .map((k, i) => [`${utcDate(k[0])}${partial && i === last ? ", in progress" : ""}`, usdPrice(k[1]), usdPrice(k[2]), usdPrice(k[3]), usdPrice(k[4]), num(k[5])])
+    .map((k, i) => {
+      const row = [`${utcDate(k[0])}${partial && i === last ? ", in progress" : ""}`, usdPrice(k[1]), usdPrice(k[2]), usdPrice(k[3]), usdPrice(k[4])];
+      if (lines) row.push(usdPrice(avgs.d50[first + i]), usdPrice(avgs.d200[first + i]));
+      row.push(num(k[5]));
+      return row;
+    })
     .reverse();
 }
 
@@ -148,10 +205,16 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   const candles = !phone && cm.mode === "candles";
   const bodyW = cm.bodyW;
   const stats = rangeStats(S);
-  // the domain holds what is drawn: the wicks with candles, the closes with the line
+  // the 50D and 200D lines on 90D, 1Y and ALL: each candle's averages, sliced as the candles are
+  const first = all.length - n;
+  const avgs = AVG_RANGES.includes(input.range) ? (input.avgs ?? taoAverages(all, input.partial)) : null;
+  const a50 = avgs ? avgs.d50.slice(first, first + n) : [];
+  const a200 = avgs ? avgs.d200.slice(first, first + n) : [];
+  const avgVals = [...a50, ...a200].filter((v): v is number => v !== null && Number.isFinite(v));
+  // the domain holds what is drawn: the wicks with candles, the closes with the line, and the average lines
   const closes = S.map((k) => k[4]);
-  const lo = candles ? stats.low : Math.min(...closes);
-  const hi = candles ? stats.high : Math.max(...closes);
+  const lo = Math.min(candles ? stats.low : Math.min(...closes), ...avgVals);
+  const hi = Math.max(candles ? stats.high : Math.max(...closes), ...avgVals);
   const span = hi - lo || hi * 0.02 || 1;
   const pad = span * 0.06;
   const y0 = lo - pad;
@@ -203,6 +266,15 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     const lx = hx + 6 + tw <= W - m.r ? hx + 6 : Math.max(0, hx - 6 - tw);
     nodes.push({ t: "text", x: r1(lx), y: m.t - 10, s: HALVING_LABEL, c: "t-tick" });
   }
+  // the averages under the price marks: two thin solid neutral lines that differ by weight and token (never by
+  // dashes): the 200D in tick colour at 1.5 px, the 50D in the context grey at 2.5 px (charts-bittensor.css)
+  if (avgs) {
+    const path = (vals: (number | null)[]) => linePath(vals.map((v, i) => (v === null ? null : [x(i), y(v)])));
+    const p200 = path(a200);
+    const p50 = path(a50);
+    if (p50) nodes.push({ t: "path", d: p50, c: "tao-a50" });
+    if (p200) nodes.push({ t: "path", d: p200, c: "tao-a200" });
+  }
   // price marks
   if (candles) {
     S.forEach((k, i) => {
@@ -234,7 +306,6 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   }
 
   // one hit per day: the crosshair, a dot on the close (line mode) and the day's numbers
-  const first = all.length - n;
   const hits: Hit[] = S.map((k, i) => {
     const [t, o, h, l, c, v] = k;
     const prev = first + i > 0 ? all[first + i - 1][4] : null;
@@ -257,6 +328,8 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
           { a: usdPrice(h), b: "high" },
           { a: usdPrice(l), b: "low" },
           { a: `${num(v)} TAO`, b: "volume" },
+          ...(avgs && a50[i] !== null ? [{ key: "other" as const, a: usdPrice(a50[i]), b: AVG_LABELS.d50 }] : []),
+          ...(avgs && a200[i] !== null ? [{ key: "tick" as const, a: usdPrice(a200[i]), b: AVG_LABELS.d200 }] : []),
         ],
       },
     };
