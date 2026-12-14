@@ -2,7 +2,7 @@
 // lib/hub/sources.ts) and no run-time imports, so the tests load it with Node's type stripping. Every function throws
 // on data it cannot trust; the loader then keeps the last good value or shows "Unavailable", never a guess.
 // Field meanings are from the data spec (DATA.md sections 2 and 4) and Hyperliquid's API docs.
-import type { CoinMark, CoinSplit, MarksData, WhaleCandidate, WhalesData } from "./types";
+import type { CoinLargest, CoinMark, CoinSplit, FundingRow, MarksData, TaoPerpCtx, WhaleCandidate, WhalesData } from "./types";
 
 export const INFO_URL = "https://api.hyperliquid.xyz/info";
 export const LEADERBOARD_URL = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
@@ -30,13 +30,14 @@ const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 /**
  * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark (and mid, when its book has one),
  * 24 hour volume and open interest:
- * the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap read this one answer (hub-marks-v3).
+ * the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap read this one answer (hub-marks-v4).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
  * null (only the heatmap needs them, so one bad field never takes away a perp's mark). `listed` counts every listed
  * perp, so the heatmap can say how many of them it shows. Throws BadData when the answer is not [meta, contexts] of
  * equal length, or when fewer than half of the listed perps can be read (a changed format fails the read, so the last
- * good entry is served, instead of shrinking the hub).
+ * good entry is served, instead of shrinking the hub). Since v4 (Dec 14, 2026) the TAO perp's own context fields are
+ * kept too (taoPerpCtx), found by TAO's name in the universe, never by its index.
  */
 export function parseMarks(raw: unknown): MarksData {
   if (!Array.isArray(raw) || raw.length !== 2) throw new BadData("metaAndAssetCtxs is not [meta, ctxs]");
@@ -66,7 +67,39 @@ export function parseMarks(raw: unknown): MarksData {
     out.push(row);
   });
   if (!out.length || out.length < listed / 2) throw new BadData(`only ${out.length} of ${listed} listed perps have a usable mark`);
-  return { coins: out, listed };
+  return { coins: out, listed, taoPerp: taoPerpCtx(meta.universe, ctxs) };
+}
+
+/** The perp the TAO perp panel reads, by its name in the universe (Hyperliquid's index for it may change). */
+export const TAO_PERP = "TAO";
+
+/**
+ * The TAO perp's context fields beyond its mark row (hub-marks-v4, Dec 14, 2026; about 120 bytes): funding (the rate
+ * for the hour being accrued), premium, oraclePx and dayBaseVlm from its context, maxLeverage from its meta. TAO is
+ * found by its name, never by its index; a TAO that is delisted, missing or listed twice gives null (never a guess).
+ * Each field is null on its own when it cannot be read: a signed decimal for funding and premium, a positive price for
+ * the oracle, an amount of 0 or more for the volume, a positive whole number for the leverage.
+ */
+export function taoPerpCtx(universe: unknown[], ctxs: unknown[]): TaoPerpCtx | null {
+  const at = universe.flatMap((u, i) => (isObj(u) && u.name === TAO_PERP ? [i] : []));
+  if (at.length !== 1) return null;
+  const u = universe[at[0]] as Record<string, unknown>;
+  const c = ctxs[at[0]];
+  if (u.isDelisted === true || !isObj(c)) return null;
+  const signed = (v: unknown) => {
+    const x = dec(v);
+    return Number.isFinite(x) ? x : null;
+  };
+  const oracle = n(c.oraclePx);
+  const base = n(c.dayBaseVlm);
+  const lev = n(u.maxLeverage);
+  return {
+    funding: signed(c.funding),
+    premium: signed(c.premium),
+    oraclePx: Number.isFinite(oracle) && oracle > 0 ? oracle : null,
+    dayBaseVlm: Number.isFinite(base) && base >= 0 ? base : null,
+    maxLeverage: Number.isInteger(lev) && lev > 0 ? lev : null,
+  };
 }
 
 /**
@@ -157,10 +190,13 @@ const dec = (v: unknown): number => (typeof v === "string" && /^-?\d+(\.\d+)?$/.
  * unrealizedPnl); a position without a readable entry or PnL still counts in the notional, and makes its side's average
  * or PnL null rather than one over part of the side. Liquidation prices, leverage and funding are never read. No answer
  * at all from the whales throws. Only the sums, averages and counts are returned (and cached), never a position.
+ * Since v6 (Dec 14, 2026) each coin also gets its largest single account's notional on each side (`largest`: a
+ * number per coin and side rounded up to the dollar, never an address), for the TAO perp panel's concentration guard; the per account sums
+ * behind it live only inside this call.
  */
 export function parseWhales(answers: { address: string; state: unknown }[], opts: { queried: number; whales?: string[] }): WhalesData {
   const whaleSet = opts.whales ? new Set(opts.whales) : null;
-  const sums = new Map<string, { long: SideSum; short: SideSum; accounts: Set<string> }>();
+  const sums = new Map<string, { long: SideSum; short: SideSum; accounts: Set<string>; byAccount: { long: Map<string, number>; short: Map<string, number> } }>();
   const holders = new Set<string>();
   let answered = 0;
   let positionsTotal = 0;
@@ -174,9 +210,11 @@ export function parseWhales(answers: { address: string; state: unknown }[], opts
       const notionalUsd = n(p.positionValue);
       if (!szi || !Number.isFinite(szi) || !Number.isFinite(notionalUsd) || notionalUsd <= 0) continue;
       let s = sums.get(p.coin);
-      if (!s) sums.set(p.coin, (s = { long: sideSum(), short: sideSum(), accounts: new Set() }));
+      if (!s) sums.set(p.coin, (s = { long: sideSum(), short: sideSum(), accounts: new Set(), byAccount: { long: new Map(), short: new Map() } }));
       const side = szi > 0 ? s.long : s.short;
       side.usd += notionalUsd;
+      const mine = szi > 0 ? s.byAccount.long : s.byAccount.short;
+      mine.set(address, (mine.get(address) ?? 0) + notionalUsd);
       side.n++;
       const entry = dec(p.entryPx);
       if (Number.isFinite(entry) && entry > 0) {
@@ -206,12 +244,19 @@ export function parseWhales(answers: { address: string; state: unknown }[], opts
       shortPnl: sidePnl(s.short),
     }))
     .sort((a, b) => b.longUsd + b.shortUsd - (a.longUsd + a.shortUsd) || (a.coin < b.coin ? -1 : 1));
+  // rounded up to the dollar: the entry stays small, and the guard can only trip sooner, never later
+  const most = (m: Map<string, number>) => Math.ceil(Math.max(0, ...m.values()));
+  const largest: CoinLargest[] = byCoin.map(({ coin }) => {
+    const s = sums.get(coin)!;
+    return { coin, long: most(s.byAccount.long), short: most(s.byAccount.short) };
+  });
   return {
     byCoin,
     accountsQueried: opts.queried,
     accountsAnswered: answered,
     accountsWithPositions: holders.size,
     positionsTotal,
+    largest,
   };
 }
 
@@ -225,3 +270,33 @@ export function oldestStateTime(answers: { state: unknown }[], fallback: number)
   return Number.isFinite(t) ? t : fallback;
 }
 
+
+// ---------- TAO funding history (hub-hl-tao-funding-v1, Dec 14, 2026, the TAO perp panel)
+
+/** Rows Hyperliquid returns at most per fundingHistory answer: a longer window is read in pages. */
+export const FUNDING_PAGE_ROWS = 500;
+const HOUR_MS = 3_600_000;
+
+/**
+ * `POST /info {type:"fundingHistory", coin, startTime, endTime}` answers (pages of at most 500 hourly rows
+ * {coin, fundingRate, premium, time}) -> one row per UTC hour paid, [hour, rate], oldest first. The hour is the payment
+ * time floored to the hour (Hyperliquid stamps it a few ms after the hour); a second row for the same hour keeps the
+ * later one; a row for another coin, without a time after 2020, or without a signed decimal rate is skipped (premium is
+ * not kept). Throws BadData when an answer is not a list, or when no row at all can be read (the loader then keeps
+ * the last good entry).
+ */
+export function parseFunding(pages: unknown[], coin = TAO_PERP): FundingRow[] {
+  const byHour = new Map<number, number>();
+  for (const page of pages) {
+    if (!Array.isArray(page)) throw new BadData("fundingHistory is not a list");
+    for (const r of page) {
+      if (!isObj(r) || r.coin !== coin) continue;
+      const time = typeof r.time === "number" ? r.time : NaN;
+      const rate = dec(r.fundingRate);
+      if (!(Number.isFinite(time) && time > 1.6e12) || !Number.isFinite(rate)) continue;
+      byHour.set(Math.floor(time / HOUR_MS) * HOUR_MS, rate);
+    }
+  }
+  if (!byHour.size) throw new BadData(`fundingHistory has no ${coin} row`);
+  return [...byHour].sort((a, b) => a[0] - b[0]);
+}

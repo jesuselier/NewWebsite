@@ -22,6 +22,7 @@ import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLi
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
 import TaoBtcPanel from "./TaoBtcPanel";
+import TaoPerpPanel, { type PerpSources } from "./TaoPerpPanel";
 import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
@@ -54,7 +55,7 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA, TAO vs BTC), Staking (Staking, StakingPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
+ * price, TAO DCA, TAO vs BTC, TAO perp), Staking (Staking, StakingPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
@@ -74,6 +75,8 @@ export default function BittensorSection(props: {
   btroot: SourceResult<BtRoot>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
   btc: SourceResult<BtcDaily>;
+  /** The whale read and TAO's hourly funding history, for the TAO perp panel. */
+  perp: PerpSources;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
@@ -110,6 +113,7 @@ export default function BittensorSection(props: {
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
+      <TaoPerpPanel marks={props.marks} perp={props.perp} renderedAt={renderedAt} />
       <HashLanding />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />

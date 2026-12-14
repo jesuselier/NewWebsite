@@ -82,6 +82,7 @@ export function bittensorDefinitions(): Definition[] {
       text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns.",
     },
     { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
+    ...PERP_DEFINITIONS,
   ];
 }
 
@@ -103,4 +104,27 @@ export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Hold half of root", text: "The fewest root UIDs whose TAO stake adds up to more than half of all root UIDs' stake, from the root metagraph, read hourly. Counts and shares only; no validator is named." },
   { term: "Emission by role", text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owner, miners, validators, root, burned, recycled, gamma), over the subnets the chain emits to." },
   { term: "Registration cost", text: "The chain's cost to register a subnet now. It doubles at each registration, then falls by the same amount each block to its floor; the floor time assumes no subnet registers meanwhile." },
+];
+
+// ---------- Market track, B5 (Dec 14, 2026): the TAO perp panel (lib/hub/charts/funding.ts).
+/** The TAO perp panel's lines, in the Bittensor list after TAO vs BTC's. */
+export const PERP_DEFINITIONS: Definition[] = [
+  {
+    term: "TAO perp source",
+    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 90 days every hour; whales from the Whale tracker's read.",
+  },
+  {
+    term: "Funding",
+    text: "Paid every hour between the TAO perp's longs and shorts: positive, longs pay shorts; negative, shorts pay longs. % a year is the hourly rate times 8,760. Funding now is the hour being accrued, paid at its end.",
+  },
+  {
+    term: "Funding averages",
+    text: "Funding 7D avg is the mean of the hourly rates paid in the last 168 hours, 30D in the last 720; a missing hour is left out. On 30D and 90D the chart shows each UTC day's mean hourly rate, today so far.",
+  },
+  { term: "Resting rate", text: "0.00125% an hour, 10.95% a year: Hyperliquid's interest rate, the funding when the perp's premium to its oracle price is zero." },
+  { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
+  {
+    term: "Whales net",
+    text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only with 3 or more accounts on TAO and none holding half its notional or more; each side only when both pass the same test. No account is named.",
+  },
 ];
