@@ -8,6 +8,7 @@ import { sumSeries } from "@/lib/hub/charts/sumPrices";
 import { dcaNow, dcaSeries } from "@/lib/hub/dca";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
+import type { BtcDaily } from "@/lib/hub/fng";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
@@ -18,6 +19,7 @@ import SubnetMultiples from "./charts/SubnetMultiples";
 import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLive";
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
+import TaoBtcPanel from "./TaoBtcPanel";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
@@ -47,7 +49,7 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), TAO DCA (full, Dec 14, 2026), Sum of subnet prices (full), the Subnet heatmap
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), TAO DCA (full, Dec 14, 2026), TAO vs BTC (full, Dec 14, 2026), Sum of subnet prices (full), the Subnet heatmap
  * (full), the Subnet screener (full), Emission share (full, top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
@@ -62,6 +64,8 @@ export default function BittensorSection(props: {
   tao: SourceResult<TaoCandles>;
   marks: SourceResult<MarksData>;
   bthist: SourceResult<BtHistory>;
+  /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
+  btc: SourceResult<BtcDaily>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
@@ -95,6 +99,7 @@ export default function BittensorSection(props: {
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />

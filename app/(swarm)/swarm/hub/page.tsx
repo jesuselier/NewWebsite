@@ -141,7 +141,7 @@ export default async function HubPage() {
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <WhaleSection whales={whales} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btc={btc} taoMark={taoMark} renderedAt={renderedAt} />
           <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />

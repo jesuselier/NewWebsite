@@ -357,3 +357,40 @@ html:not([data-js]) .dca-fix { display: block; }
 .c-svg .dca-inv { fill: none; stroke: var(--viz-tick); stroke-width: 1.5px; stroke-linejoin: miter; stroke-linecap: square; }
 .c-over .viz-dot.dca-dot { fill: var(--viz-tick); }
 .dca-p .lk-line.k-price { border-top-width: 2px; }
+
+/* ---------- TAO vs BTC (tb- classes, Dec 14, 2026) ----------
+   Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
+   with its beta, Volatility 30D of TAO with BTC's under it), then the key with the range toggle at the right of its row (on
+   phones under the chart), then the daily ratio and its 200D average. In one row from an 880 px panel body, Ratio
+   change wider for its three values; from 440 px TAO/BTC and Ratio change over the other three; under 440 px TAO/BTC
+   beside vs 200D avg, Ratio change across, then Correlation beside Volatility. */
+.tb-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .tb-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tb-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: span 4; }
+}
+@container (max-width: 439px) {
+  .tb-p .tiles[data-n="5"] { grid-auto-flow: row dense; }
+  .tb-p .tiles[data-n="5"] > .tile { grid-column: span 3; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: span 6; }
+}
+/* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
+.tb-bar .tb-ctl-top { margin-left: auto; }
+.tb-ctl-under { display: none; }
+@container (max-width: 599px) {
+  .tb-ctl-top { display: none; }
+  .tb-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
+}
+@container (max-width: 439px) { .tb-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
+/* the plot: the ratio a 1.5 px cream line, its 200D average a 1.5 px line in tick colour (.tao-a200, the TAO price's
+   own); solid lines, never dashes, their keys as thick */
+.tb-p .lk-line.k-tick { border-top-width: 1.5px; }
+/* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
+   info and table icons, over nothing, so its arrival moves nothing below it */
+@container hubmain (min-width: 602px) {
+  .panel.tb-p[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 20px; right: 108px; }
+}
+@media (pointer: coarse) {
+  .panel.tb-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
+}
