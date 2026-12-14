@@ -292,8 +292,10 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
    The inputs' row first (Amount per buy, Every, Over: a label over each control), then five tiles, the key and source,
    the plot. Without JavaScript the controls are hidden and each label sits over its default as plain text (.dca-fix:
    $100, Week, 1Y), so the row keeps its place. Phones and touch screens: the amount box and the buttons are 44 px or
-   more, the box asks for the decimal keypad (inputmode), its text 16 px or more so iOS does not zoom. Tiles: five in
-   a row from an 880 px panel body, three over two from 440 px, two by two under it with the lump sum across. */
+   more, the box asks for the decimal keypad (inputmode), its text 16 px or more so iOS does not zoom, and it is wide
+   enough for any 10 characters it takes ("999,999.99", maxLength 10). Tiles: five in a row from an 880 px panel body,
+   three over two under it, phones included (Invested, TAO held, Value now; then Profit and Lump sum with their chips
+   beside them), so two rows of tiles sit above the chart, never three. */
 .dca-in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
 .dca-f { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .dca-k { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
@@ -301,7 +303,7 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .dca-amt { display: inline-flex; align-items: center; height: 38px; padding-left: 12px; border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-ground); }
 .dca-amt > span { font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .dca-amt input {
-  width: 9ch; height: 100%; margin: 0; padding: 0 12px 0 4px; border: 0; border-radius: 0 12px 12px 0; background: transparent;
+  width: 11ch; height: 100%; margin: 0; padding: 0 4px; border: 0; border-radius: 0 12px 12px 0; background: transparent;
   font: 600 16px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); outline: none;
 }
 .dca-amt:hover { border-color: var(--swarm-hive); }
@@ -324,10 +326,16 @@ html:not([data-js]) .dca-fix { display: block; }
   .dca-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
   .dca-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
 }
-@container (max-width: 439px) {
-  .dca-p .tiles[data-n="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dca-p .tiles[data-n="5"] > .tile, .dca-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: auto; }
-  .dca-p .tiles[data-n="5"] > .tile:last-child { grid-column: span 2; }
+/* a live figure's chip stays beside it below 600 px when it fits (stat-tiles.css puts it under): Profit and Lump sum
+   keep the room of their widest text for value and chip alike (StatTile.room), so whether the chip fits is the same on
+   every tick and a tick never moves it under the value */
+@container (max-width: 599px) { .dca-p .tile-v > .tile-nr { flex-basis: auto; } }
+@container (max-width: 439px) { .dca-p .tiles { gap: 6px; } }
+/* a body under 320 px (phones under 354 px): 18 px values and 8 px sides, as stat-tiles.css under 300 px, so "$99,918"
+   and "$999.99" fit a third of the row */
+@container (max-width: 319px) {
+  .dca-p .tile { padding: 8px 8px 9px; }
+  .dca-p .tile-v { font-size: 18px; }
 }
 /* the plot: the value a 2 px cream line (its key as thick), the amount invested a 1.5 px step line in tick colour */
 .c-svg .dca-inv { fill: none; stroke: var(--viz-tick); stroke-width: 1.5px; stroke-linejoin: miter; stroke-linecap: square; }

@@ -2,11 +2,13 @@
 // had bought a fixed dollar amount of TAO on a schedule, what would you have now. The method, on the TAO price panel's
 // own daily candles (hub-hl-tao-1d-v1: no new request, no new cache key), passed to the browser as a compact series of
 // day numbers and closes:
-// - the window starts on today's UTC day less the range (3, 6, 12 or 24 calendar months, clamped to the month's last
-//   day), or on the first candle for ALL (Hyperliquid listed TAO on Feb 19, 2024); a range longer than the history is
-//   not offered;
+// - the window is the last 3, 6, 12 or 24 calendar months up to and including today (UTC), today counted as its last
+//   day the way the TAO price panel counts today as day 1 of its ranges: it starts on tomorrow's date that many months
+//   back (clamped to the month's last day), so 1Y on Dec 14, 2026 runs Dec 15, 2025 to Dec 14, 2026 (365 days, as TAO
+//   price's 1Y) and has 12 monthly buys; ALL starts on the first candle (Hyperliquid listed TAO on Feb 19, 2024); a
+//   range longer than the history is not offered;
 // - the first buy is on the window's first day, then every day, every 7 days, or on the same day of each calendar month
-//   (clamped to the month's last day: Jan 31, Feb 28, Mar 31);
+//   (clamped to the month's last day: Jan 31, Feb 28, Mar 31), so an N month window has N monthly buys;
 // - each buy pays the amount at that UTC day's close; a buy on today pays the current price (the live TAO mid in the
 //   browser, the marks' mid or the latest close on the server); a day without a candle is skipped, never guessed;
 // - no fees, no slippage. TAO bought = amount / price; invested = amount x buys; value = TAO held x the current price;
@@ -67,31 +69,48 @@ export function closeOn(s: DcaSeries, day: number): number | null {
 }
 
 /**
- * The server's current price: Hyperliquid's TAO mid from the marks (the TAO price panel's Now) when it was read at or
- * after the candles, else the latest close at the candles' read time; null without either.
+ * The server's current price: Hyperliquid's TAO mid from the marks, the same price as the TAO price panel's Now tile,
+ * whenever it was read on the candles' UTC day or later (before or after the candles, by seconds); else (marks from an
+ * earlier UTC day) the latest close at the candles' read time; null without either.
  */
 export function dcaNow(mark: { px: number; asOf: number } | null, s: DcaSeries, candlesAsOf: number): DcaNow | null {
   let last: number | null = null;
   for (let i = s.c.length - 1; i >= 0 && last === null; i--) last = s.c[i] ?? null;
   const close = last !== null && candlesAsOf > 0 ? { px: last, at: candlesAsOf } : null;
   const m = mark && okPx(mark.px) && Number.isFinite(mark.asOf) ? { px: mark.px, at: mark.asOf } : null;
-  if (m && (!close || m.at >= close.at)) return m;
+  if (m && (!close || utcDayOf(m.at) >= utcDayOf(close.at))) return m;
   return close ?? m;
 }
 
+/** Spaces that group thousands: a plain space, a no-break space and a narrow no-break space ("1 250,50"). */
+const GROUP_SPACE = /[ \u00a0\u202f]/g;
+
 /**
- * An amount per buy from what a reader typed (or what storage kept): "$1,250.5" reads 1250.5. Rounded half up to
- * whole cents on the decimal digits (99.995 is 100.00, never 99.99 from binary floats). null when empty, not a plain
- * positive decimal, or outside 1 to 1,000,000.
+ * An amount per buy from what a reader typed (or what storage kept), in US dollars:
+ * - a decimal point: "1250.5", "$1,250.50" (commas between groups of three digits);
+ * - a decimal comma, as the number pad of a comma locale types it (es-ES, pt-BR, de-DE, fr-FR): "12,50" or "12,5" (one
+ *   or two digits after a single comma), "1.250,50" (dots between groups of three), "1 250,50" (spaces between them);
+ *   "1,000" is a thousand, "1.000" is one, "0,995" is nothing (a group mark never follows a lone 0);
+ * - anything else ("1,00,0", "1e3", "12.5.1", "1 2") is null.
+ * The bounds, 1 to 1,000,000, are checked on the decimal as typed (0.995 is under $1, never $1.00), then it is rounded
+ * half up to whole cents on its digits (99.995 is 100.00, never 99.99 from binary floats). null when empty.
  */
 export function parseAmount(raw: unknown): number | null {
-  const s = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim().replace(/^\$\s*/, "").replace(/,/g, "") : "";
+  if (typeof raw === "number" && !Number.isFinite(raw)) return null;
+  let s = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim().replace(/^\$\s*/, "") : "";
+  if (s.length > 20) return null;
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) s = s.replace(/,/g, "");
+  else if (/^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(s) || /^[1-9]\d{0,2}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  else if (/^[1-9]\d{0,2}([ \u00a0\u202f]\d{3})+([.,]\d{1,2})?$/.test(s)) s = s.replace(GROUP_SPACE, "").replace(",", ".");
+  else if (/^\d*,\d{1,2}$/.test(s)) s = s.replace(",", ".");
   const m = /^(\d*)(?:\.(\d*))?$/.exec(s);
-  if (!m || (!m[1] && !m[2]) || s.length > 20) return null;
-  const frac = (m[2] ?? "").padEnd(3, "0");
-  const cents = Number(m[1] || "0") * 100 + Number(frac.slice(0, 2)) + (Number(frac[2]) >= 5 ? 1 : 0);
-  const amount = cents / 100;
-  return Number.isFinite(amount) && amount >= DCA_MIN && amount <= DCA_MAX ? amount : null;
+  if (!m || (!m[1] && !m[2])) return null;
+  const whole = Number(m[1] || "0");
+  const frac = m[2] ?? "";
+  // DCA_MIN is a whole number of dollars: under it whenever the whole part is
+  if (whole < DCA_MIN || whole > DCA_MAX || (whole === DCA_MAX && /[1-9]/.test(frac))) return null;
+  const f = frac.padEnd(3, "0");
+  return (whole * 100 + Number(f.slice(0, 2)) + (Number(f[2]) >= 5 ? 1 : 0)) / 100;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -132,15 +151,19 @@ export function addMonths(day: number, months: number, dom = dayOfMonth(day)): n
 }
 
 /**
- * The window of a range ending today: its first day and the day of the month its monthly buys keep (today's for 3M to
- * 2Y: May 31 less 3 months starts on Feb 28 and buys on Mar 31; the first candle's for ALL). null when the window would
- * start before the first candle (the range is longer than the history) or there is no history.
+ * The window of a range ending today (today its last day): its first day and the day of the month its monthly buys
+ * keep. For 3M to 2Y both come from tomorrow, the window's open end: Dec 14 less 1Y starts on Dec 15 and buys on the
+ * 15th; May 31 less 3M starts on Mar 1 and buys on the 1st; May 28 less 3M starts on Feb 28 (Feb 29 clamped) and buys
+ * on the 29th, or the month's last day. So an N month window has exactly N monthly buys. ALL: the first candle and its
+ * day of the month. null when the window would start before the first candle (the range is longer than the history)
+ * or there is no history.
  */
 export function dcaWindow(today: number, range: DcaRange, firstDay: number): { start: number; dom: number } | null {
   if (!Number.isFinite(today) || !Number.isFinite(firstDay) || firstDay > today) return null;
   if (range === "ALL") return { start: firstDay, dom: dayOfMonth(firstDay) };
-  const dom = dayOfMonth(today);
-  const start = addMonths(today, -DCA_MONTHS[range], dom);
+  const end = today + 1;
+  const dom = dayOfMonth(end);
+  const start = addMonths(end, -DCA_MONTHS[range], dom);
   return start >= firstDay ? { start, dom } : null;
 }
 

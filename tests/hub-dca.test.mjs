@@ -5,15 +5,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DAY_MS } from "../lib/hub/candles.ts";
+import { DAY_MS, sliceRange } from "../lib/hub/candles.ts";
+import { signedPct } from "../lib/hub/format.ts";
 import {
   DCA_DEFAULT, DCA_EVERY, DCA_KEY, DCA_MAX, DCA_MIN, DCA_RANGES, addMonths, buyDays, choiceText, closeOn, dcaNow, dcaRangeOptions,
   dcaSeries, dcaWindow, parseAmount, parseChoice, pickRange, runDca, utcDayOf,
 } from "../lib/hub/dca.ts";
 import {
-  DCA_SOURCE, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit, signedMoney,
-  taoText, widest,
+  DCA_SOURCE, amountInput, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit,
+  signedMoney, taoColumn, taoText, widest,
 } from "../lib/hub/charts/dca.ts";
+import { utcDate } from "../lib/hub/charts/taoPrice.ts";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const { candles, asOf, markPx } = taoDec2();
@@ -43,10 +45,14 @@ test("series: the TAO candles as day numbers and closes (1,018 days from Feb 19,
   assert.ok(JSON.stringify(series).length < JSON.stringify(candles).length / 4);
 });
 
-test("now: the marks' mid when read at or after the candles, else the latest close at the candles' read", () => {
+test("now: the marks' mid (TAO price's Now) when read on the candles' UTC day or later, else the latest close", () => {
   const last = candles.at(-1)[4];
   assert.deepEqual(dcaNow({ px: 250, asOf: asOf + 1000 }, series, asOf), { px: 250, at: asOf + 1000 });
-  assert.deepEqual(dcaNow({ px: 250, asOf: asOf - 60_000 }, series, asOf), { px: last, at: asOf });
+  // read a minute before the candles, the same UTC day: still the marks' mid, the price TAO price's Now tile shows
+  // (review N2, Dec 14: the server render used the candle's close, $154.01, beside a Now of $153.97)
+  assert.deepEqual(dcaNow({ px: 250, asOf: asOf - 60_000 }, series, asOf), { px: 250, at: asOf - 60_000 });
+  // marks from an earlier UTC day than the candles: the latest close
+  assert.deepEqual(dcaNow({ px: 250, asOf: Date.parse("2026-12-01T23:59:59Z") }, series, asOf), { px: last, at: asOf });
   assert.deepEqual(dcaNow(null, series, asOf), { px: last, at: asOf });
   assert.deepEqual(dcaNow({ px: Number.NaN, asOf }, series, asOf), { px: last, at: asOf });
   assert.equal(dcaNow(null, { d0: 0, c: [] }, asOf), null);
@@ -64,9 +70,26 @@ test("amount: a plain positive decimal from 1 to 1,000,000, rounded half up to w
   assert.equal(parseAmount(1), DCA_MIN);
   assert.equal(parseAmount("1,000,000"), DCA_MAX);
   assert.equal(parseAmount(12.5), 12.5);
-  for (const bad of ["", " ", ".", "..", "abc", "0", "0.99", "0.994", "-5", "1e3", "1000000.01", "1,000,000.005", "12.5.1", "$", "NaN", "Infinity", "10 0", null, undefined, Number.NaN, Infinity, -1, {}]) {
+  assert.equal(parseAmount("1000000.00"), DCA_MAX);
+  // a decimal comma, as a comma locale's number pad types it (review F1, Dec 14: "12,50" read as $1,250)
+  assert.equal(parseAmount("12,50"), 12.5);
+  assert.equal(parseAmount("12,5"), 12.5);
+  assert.equal(parseAmount("1,5"), 1.5);
+  assert.equal(parseAmount("100,00"), 100);
+  assert.equal(parseAmount("1.250,50"), 1250.5);
+  assert.equal(parseAmount("1.000.000"), DCA_MAX);
+  assert.equal(parseAmount("1 250,50"), 1250.5);
+  assert.equal(parseAmount("1\u202f000"), 1000);
+  // three digits after one comma group thousands; after one dot they are decimals
+  assert.equal(parseAmount("1,000"), 1000);
+  assert.equal(parseAmount("1.000"), 1);
+  // the bounds on the decimal as typed, before rounding to cents (review N5: 0.995 read as $1.00)
+  for (const bad of ["0.995", "0.999", "0,995", "1000000.001", "1000000,01"]) assert.equal(parseAmount(bad), null, bad);
+  for (const bad of ["", " ", ".", "..", "abc", "0", "0.99", "0.994", "-5", "1e3", "1e9", "1000000.01", "1,000,000.005", "12.5.1", "$", "NaN", "Infinity", "10 0", "1,00,0", "1,2345", "1 000 00", "12,", ",5", null, undefined, Number.NaN, Infinity, -1, {}]) {
     assert.equal(parseAmount(bad), null, String(bad));
   }
+  // the box when not being edited: as typed, cents as two digits, never more than the box's 10 characters
+  assert.deepEqual([100, 12.5, 999999.99, 1000000].map(amountInput), ["100", "12.50", "999999.99", "1000000"]);
 });
 
 test("stored choice: JSON {a, e, r}, each bad part the default's; nothing stored reads the default object itself", () => {
@@ -88,25 +111,50 @@ test("months: the same day of the month, clamped to its last day (Jan 31, Feb 28
   assert.equal(iso(addMonths(day("2026-05-31"), -3)), "2026-02-28");
   assert.equal(iso(addMonths(day("2026-12-14"), -24)), "2024-12-14");
   assert.deepEqual(buyDays(day("2025-01-31"), day("2025-05-31"), "month").map(iso), ["2025-01-31", "2025-02-28", "2025-03-31", "2025-04-30", "2025-05-31"]);
-  // a window from May 31 less 3 months starts on Feb 28 and keeps buying on the 31st (or the month's last day)
-  const w = dcaWindow(day("2026-05-31"), "3M", day("2024-02-19"));
-  assert.deepEqual({ start: iso(w.start), dom: w.dom }, { start: "2026-02-28", dom: 31 });
-  assert.deepEqual(buyDays(w.start, day("2026-05-31"), "month", w.dom).map(iso), ["2026-02-28", "2026-03-31", "2026-04-30", "2026-05-31"]);
+  // a window is the last N calendar months up to and including today: it starts on tomorrow's date N months back, and
+  // its monthly buys keep tomorrow's day of the month, so an N month window has exactly N monthly buys, at month ends too
+  const first = day("2024-02-19");
+  const cases = [
+    ["2026-05-31", "3M", "2026-03-01", ["2026-03-01", "2026-04-01", "2026-05-01"]],
+    ["2026-05-28", "3M", "2026-02-28", ["2026-02-28", "2026-03-29", "2026-04-29"]],
+    ["2026-04-30", "3M", "2026-02-01", ["2026-02-01", "2026-03-01", "2026-04-01"]],
+    ["2026-03-30", "3M", "2025-12-31", ["2025-12-31", "2026-01-31", "2026-02-28"]],
+    ["2026-02-28", "3M", "2025-12-01", ["2025-12-01", "2026-01-01", "2026-02-01"]],
+    ["2026-12-14", "6M", "2026-06-15", ["2026-06-15", "2026-07-15", "2026-08-15", "2026-09-15", "2026-10-15", "2026-11-15"]],
+  ];
+  for (const [today, range, start, buys] of cases) {
+    const w = dcaWindow(day(today), range, first);
+    assert.equal(iso(w.start), start, `${today} ${range}`);
+    assert.deepEqual(buyDays(w.start, day(today), "month", w.dom).map(iso), buys, `${today} ${range}`);
+  }
+  for (const today of ["2027-01-30", "2026-02-28", "2026-03-31", "2026-08-31", "2026-12-14", "2027-02-27", "2028-02-28", "2028-02-29"]) {
+    for (const [range, n] of [["3M", 3], ["6M", 6], ["1Y", 12], ["2Y", 24]]) {
+      const w = dcaWindow(day(today), range, first);
+      assert.equal(buyDays(w.start, day(today), "month", w.dom).length, n, `${today} ${range}`);
+    }
+  }
 });
 
-test("schedules: weekly every 7 days and monthly on the window's day, from the window's first day to today", () => {
+test("schedules: today is the window's last day, as TAO price counts today as day 1; weekly every 7 days, monthly on the window's day", () => {
   const today = day("2026-12-02");
   const w = dcaWindow(today, "1Y", series.d0);
-  assert.equal(iso(w.start), "2025-12-02");
+  // the same 365 days as the TAO price panel's 1Y (review N1 and F5, Dec 14: it was 366, from Dec 2, 2025)
+  assert.equal(iso(w.start), "2025-12-03");
+  assert.equal(w.start, sliceRange(candles, "1Y")[0][0] / DAY_MS);
+  assert.equal(today - w.start + 1, 365);
   const weeks = buyDays(w.start, today, "week");
   assert.equal(weeks.length, 53);
-  assert.equal(iso(weeks[0]), "2025-12-02");
-  assert.equal(iso(weeks.at(-1)), "2026-12-01");
+  assert.equal(iso(weeks[0]), "2025-12-03");
+  assert.equal(iso(weeks.at(-1)), "2026-12-02");
   for (let i = 1; i < weeks.length; i++) assert.equal(weeks[i] - weeks[i - 1], 7);
   const months = buyDays(w.start, today, "month", w.dom);
-  assert.equal(months.length, 13);
-  assert.deepEqual([iso(months[0]), iso(months[1]), iso(months.at(-1))], ["2025-12-02", "2026-01-02", "2026-12-02"]);
-  assert.equal(buyDays(w.start, today, "day").length, 366);
+  assert.equal(months.length, 12, "$100 a month over 1Y is $1,200");
+  assert.deepEqual([iso(months[0]), iso(months[1]), iso(months.at(-1))], ["2025-12-03", "2026-01-03", "2026-11-03"]);
+  assert.equal(buyDays(w.start, today, "day").length, 365);
+  // 3M: Sep 3 to Dec 2, 91 days, 3 monthly buys
+  const q = dcaWindow(today, "3M", series.d0);
+  assert.equal(iso(q.start), "2026-09-03");
+  assert.equal(buyDays(q.start, today, "month", q.dom).length, 3);
   assert.deepEqual(buyDays(today, today - 1, "day"), []);
   // ALL starts on the first candle (Hyperliquid listed TAO on Feb 19, 2024) and buys on the 19th
   const all = dcaWindow(today, "ALL", series.d0);
@@ -118,7 +166,7 @@ test("ranges: one longer than the history is not offered; the choice falls back 
   assert.deepEqual(DCA_RANGES, ["3M", "6M", "1Y", "2Y", "ALL"]);
   assert.ok(dcaRangeOptions(series, today).every((o) => !o.disabled), "Dec 2, 2026: 2Y starts Dec 2, 2024, after the listing");
   // a history of 400 days: 2Y is disabled, 1Y and ALL are not
-  const short = made("2025-10-29", Array.from({ length: 400 }, (_, i) => 100 + i));
+  const short = made("2025-10-28", Array.from({ length: 400 }, (_, i) => 100 + i));
   const end = short.d0 + 399;
   const opts = dcaRangeOptions(short, end);
   assert.deepEqual(opts.filter((o) => o.disabled).map((o) => o.value), ["2Y"]);
@@ -139,13 +187,14 @@ test("ranges: one longer than the history is not offered; the choice falls back 
 
 test("the default scenario ($100 every week over 1Y) on the Dec 2 read, against an independent count", () => {
   const r = runDca(series, now, DCA_DEFAULT);
-  // independent: every 7th candle from Dec 2, 2025, by its own date
-  const from = Date.parse("2025-12-02T00:00:00Z");
+  // independent: every 7th candle from Dec 3, 2025, by its own date; today's (Dec 2, 2026, still open) at the mark
+  const from = Date.parse("2025-12-03T00:00:00Z");
+  const todayT = Date.parse("2026-12-02T00:00:00Z");
   let tao = 0;
   let n = 0;
   for (const [t, , , , c] of candles) {
     if (t < from || (t - from) % (7 * DAY_MS) !== 0) continue;
-    tao += 100 / c;
+    tao += 100 / (t === todayT ? markPx : c);
     n++;
   }
   assert.equal(n, 53);
@@ -156,22 +205,23 @@ test("the default scenario ($100 every week over 1Y) on the Dec 2 read, against 
   assert.ok(Math.abs(r.profit - (tao * markPx - 5300)) < 1e-6);
   assert.ok(Math.abs(r.profitPct - (tao * markPx) / 5300 + 1) < 1e-12);
   assert.ok(Math.abs(r.avgCost - 5300 / tao) < 1e-9);
-  // the lump sum: $5,300 at the first buy's close (Dec 2, 2025)
+  // the lump sum: $5,300 at the first buy's close (Dec 3, 2025)
   const first = candles.find((k) => k[0] === from)[4];
   assert.equal(r.lump.px, first);
   assert.ok(Math.abs(r.lump.value - (5300 / first) * markPx) < 1e-6);
-  assert.equal(r.points.length, 366);
+  assert.equal(r.points.length, 365);
   assert.equal(r.points.at(-1).value, r.value);
   assert.equal(r.points.at(-1).invested, 5300);
   assert.equal(r.missed.length, 0);
-  // no buy today on this schedule: the last buy is Dec 1's close
-  assert.equal(r.buys.at(-1).live, false);
+  // the 53rd weekly buy is today, at the mark
+  assert.equal(r.buys.at(-1).live, true);
+  assert.equal(r.buys.at(-1).px, markPx);
 });
 
 test("a buy that falls on today pays the current price (the live mid), not today's open candle", () => {
-  const monthly = { amount: 100, every: "month", range: "1Y" };
+  const monthly = { amount: 100, every: "week", range: "1Y" };
   const a = runDca(series, now, monthly);
-  assert.equal(a.buys.length, 13);
+  assert.equal(a.buys.length, 53);
   const last = a.buys.at(-1);
   assert.equal(iso(last.day), "2026-12-02");
   assert.equal(last.live, true);
@@ -189,7 +239,7 @@ test("a buy that falls on today pays the current price (the live mid), not today
   // the mid read after midnight UTC starts a new day: the window moves with it (Dec 3 less 1Y), and that day's buy
   // pays the mid as well (there is no candle for it yet)
   const next = runDca(series, { px: 200, at: Date.parse("2026-12-03T00:00:05Z") }, monthly);
-  assert.equal(iso(next.start), "2025-12-03");
+  assert.equal(iso(next.start), "2025-12-04");
   assert.equal(iso(next.buys.at(-1).day), "2026-12-03");
   assert.equal(next.buys.at(-1).px, 200);
 });
@@ -232,23 +282,44 @@ test("rounding: one precision per scenario by the amount invested; the shown pro
   assert.equal(amountText(100), "$100");
   assert.equal(amountText(12.5), "$12.50");
   assert.deepEqual([0.674512, 35.789, 999.994, 999.996, 12_345].map(taoText), ["0.6745", "35.79", "999.99", "1.00K", "12.3K"]);
-  // over many prices, the three tiles add up exactly at the shown precision
+  // over many prices, the three tiles add up exactly at the shown precision under $100,000 invested; whole dollars
+  // with cents in the amount invested included ($12.34 a day over 1Y: 365 x $12.34 = $4,504.10 reads $4,504), where
+  // rounding the profit itself would differ by a dollar (review N3)
   const parse = (s) => Number(s.replace(/[$,+]/g, ""));
-  for (const amount of [1, 12.34, 100, 1000]) {
+  const scenarios = [[1, "week"], [12.34, "week"], [100, "week"], [1000, "week"], [12.34, "day"], [2.75, "day"], [1000, "month"]];
+  let dollarsWithCents = 0;
+  for (const [amount, every] of scenarios) {
     for (let k = 0; k < 200; k++) {
       const px = 50 + k * 1.37;
-      const r = runDca(series, { px, at: asOf }, { amount, every: "week", range: "1Y" });
+      const r = runDca(series, { px, at: asOf }, { amount, every, range: "1Y" });
       const t = dcaTiles(r);
-      if (moneyUnit(r.invested) === "compact") continue;
-      assert.ok(Math.abs(parse(t.value) - parse(t.invested) - parse(t.profit)) < 1e-9, `${amount} at ${px}: ${t.value} - ${t.invested} != ${t.profit}`);
-      assert.equal(t.profitTone, shownProfit(r.value, r.invested, moneyUnit(r.invested)) > 0 ? "up" : shownProfit(r.value, r.invested, moneyUnit(r.invested)) < 0 ? "down" : undefined);
+      const unit = moneyUnit(r.invested);
+      assert.notEqual(unit, "compact");
+      if (unit === "dollars" && r.invested % 1) dollarsWithCents++;
+      assert.ok(Math.abs(parse(t.value) - parse(t.invested) - parse(t.profit)) < 1e-9, `${amount} ${every} at ${px}: ${t.value} - ${t.invested} != ${t.profit}`);
+      assert.equal(t.profitTone, shownProfit(r.value, r.invested, unit) > 0 ? "up" : shownProfit(r.value, r.invested, unit) < 0 ? "down" : undefined);
     }
+  }
+  assert.ok(dollarsWithCents >= 400);
+  // from $100,000 invested every figure is compact (3 significant digits), each rounded on its own: the profit is the
+  // profit, not the difference of the rounded figures ($27.0M less $18.9M reads -$8.11M, review N4)
+  const big = runDca(series, now, { amount: 1_000_000, every: "week", range: "6M" });
+  assert.equal(moneyUnit(big.invested), "compact");
+  assert.equal(dcaTiles(big).profit, signedMoney(big.value - big.invested, "compact"));
+  // a profit that rounds to nothing at the shown precision reads $0.00 in muted text, never a coloured zero (review N3)
+  const flat = made("2026-01-01", [10, 10, 10]);
+  for (const f of [1.00001, 0.99999]) {
+    const r = runDca(flat, { px: 10 * f, at: Date.parse("2026-01-03T12:00:00Z") }, { amount: 100, every: "day", range: "ALL" });
+    assert.notEqual(r.profit, 0);
+    const t = dcaTiles(r);
+    assert.equal(t.profit, "$0.00");
+    assert.equal(t.profitTone, undefined);
   }
   // the invested amount is whole cents times the buys, with no float noise
   const odd = runDca(series, now, { amount: 0.1 + 12.2, every: "day", range: "1Y" });
   assert.equal(odd.amount, 12.3);
-  assert.equal(odd.invested, (1230 * 366) / 100);
-  assert.equal(dcaTiles(odd).invested, "$4,502");
+  assert.equal(odd.invested, (1230 * 365) / 100);
+  assert.equal(dcaTiles(odd).invested, "$4,490");
 });
 
 test("tiles: five, with the live figures' room (digits as 0s, a minus as a plus)", () => {
@@ -257,7 +328,12 @@ test("tiles: five, with the live figures' room (digits as 0s, a minus as a plus)
   assert.equal(t.invested, "$5,300");
   assert.equal(t.buys, "53 buys");
   assert.match(t.avg, /^Avg \$\d+\.\d\d$/);
-  assert.match(t.lumpSub, /^All on Dec 2, 2025$/);
+  assert.match(t.lumpSub, /^All on Dec 3, 2025$/);
+  // the lump sum's chip is its own change, against an independent count: $5,300 at Dec 3, 2025's close (review N3)
+  const firstClose = candles.find((k) => k[0] === Date.parse("2025-12-03T00:00:00Z"))[4];
+  assert.equal(t.lumpPct, signedPct(((5300 / firstClose) * markPx) / 5300 - 1, 1));
+  assert.notEqual(t.lumpPct, t.pct);
+  assert.equal(t.pct, signedPct(r.value / 5300 - 1, 1));
   assert.deepEqual(roomOf(["-$1,177", "+$1,234", "-$1,177"]), ["+$0,000"]);
   assert.equal(widest(["-9.9%", "+10.1%"]), "+00.0%");
   assert.equal(DCA_SOURCE.split(" ").length, 5);
@@ -265,34 +341,71 @@ test("tiles: five, with the live figures' room (digits as 0s, a minus as a plus)
 });
 
 test("table: weekly and monthly one row a buy, daily one row a month, newest first", () => {
-  const w = dcaTable(runDca(series, now, DCA_DEFAULT));
+  const wr = runDca(series, now, DCA_DEFAULT);
+  const w = dcaTable(wr);
   assert.equal(w.rows.length, 53);
-  assert.equal(w.rows[0][0], "Dec 1, 2026");
-  assert.equal(w.rows.at(-1)[0], "Dec 2, 2025");
+  assert.equal(markPx, 184.31);
+  assert.equal(w.rows[0][0], "Dec 2, 2026, today");
+  assert.equal(w.rows[0][1], "$184.31, live");
+  assert.equal(w.rows.at(-1)[0], "Dec 3, 2025");
   assert.equal(w.rows[0][3], "$5,300");
   assert.equal(w.columns.length, w.rows[0].length);
+  // a past row's Value is the TAO held after that buy at that day's close, never at today's price (review N3)
+  const b1 = wr.buys.at(-2);
+  const held1 = wr.buys.slice(0, -1).reduce((s, b) => s + b.tao, 0);
+  assert.equal(w.rows[1][0], utcDate(b1.day * DAY_MS));
+  assert.equal(w.rows[1][5], money(held1 * closeOn(series, b1.day), "dollars"));
+  assert.notEqual(w.rows[1][5], money(held1 * markPx, "dollars"));
   const m = dcaTable(runDca(series, now, { amount: 100, every: "month", range: "1Y" }));
-  assert.equal(markPx, 184.31);
-  assert.deepEqual(m.rows[0], ["Dec 2, 2026, today", "$184.31, live", "0.5426", "$1,300", "5.72", "$1,054"]);
-  assert.equal(m.rows.length, 13);
+  assert.equal(m.rows.length, 12);
+  assert.equal(m.rows[0][0], "Nov 3, 2026");
+  assert.equal(m.rows[0][3], "$1,200");
   const d = dcaTable(runDca(series, now, { amount: 100, every: "day", range: "1Y" }));
   assert.equal(d.rows.length, 13, "Dec 2025 to Dec 2026");
   assert.equal(d.rows[0][0], "Dec 2026, to today");
   assert.equal(d.rows[0][1], "2");
-  assert.equal(d.rows.at(-1)[1], "30", "Dec 2 to Dec 31, 2025");
-  assert.equal(d.rows.reduce((s, row) => s + Number(row[1]), 0), 366);
+  assert.equal(d.rows.at(-1)[1], "29", "Dec 3 to Dec 31, 2025");
+  assert.equal(d.rows.reduce((s, row) => s + Number(row[1]), 0), 365);
   assert.match(d.caption, /one row per UTC month/);
+  // a month's Avg price is what it spent over the TAO it bought, not over its buys (review N3): Nov 2026, independently
+  let spent = 0;
+  let got = 0;
+  for (const [t, , , , c] of candles) {
+    const dt = new Date(t);
+    if (dt.getUTCFullYear() !== 2026 || dt.getUTCMonth() !== 10) continue;
+    spent += 100;
+    got += 100 / c;
+  }
+  const nov = d.rows.find((row) => row[0] === "Nov 2026");
+  assert.equal(nov[1], "30");
+  assert.equal(nov[2], `$${(spent / got).toFixed(2)}`);
   for (const t of [w, m, d]) for (const row of t.rows) for (const c of row) assert.ok(!/NaN|undefined/.test(c), c);
+  // each TAO column at one precision (review F4: "1.63" over "0.8095"), set by its largest value
+  const decimals = (c) => (c.includes(".") ? c.split(".")[1].replace(/[^0-9]/g, "").length : 0);
+  for (const [t, cols] of [[w, [2, 4]], [m, [2, 4]], [d, [3, 5]]]) {
+    for (const k of cols) {
+      const ds = new Set(t.rows.map((row) => row[k]).filter((c) => c !== "n/a").map(decimals));
+      assert.equal(ds.size, 1, `${t.columns[k].label}: ${t.rows.map((row) => row[k])}`);
+    }
+  }
+  // the oldest row: TAO bought at 4 decimals like the rest of its column, TAO held at 2 like the newest (23 and up)
+  assert.deepEqual(w.rows.at(-1).slice(2, 5), [wr.buys[0].tao.toFixed(4), "$100", wr.buys[0].tao.toFixed(2)]);
+  assert.match(w.rows[0][2], /^0\.\d{4}$/);
+  assert.deepEqual([0.674512, 0.082].map(taoColumn([0.674512, 0.082])), ["0.6745", "0.0820"]);
+  assert.deepEqual([23.36, 0.3572].map(taoColumn([23.36, 0.3572])), ["23.36", "0.36"]);
+  assert.deepEqual([0.001664, 0.00031].map(taoColumn([0.001664, 0.00031])), ["0.001664", "0.000310"]);
+  assert.deepEqual([12_345, 166.7].map(taoColumn([12_345, 166.7])), ["12.3K", "167"]);
 });
 
 test("how to read this and the summary: short labels and numbers, no dashes", () => {
   const r = runDca(series, now, DCA_DEFAULT);
   const how = dcaHow(r);
   assert.deepEqual(how.map((h) => h.term), ["Schedule", "First buy", "Last buy", "Buy price", "Now", "Lump sum", "Fees"]);
-  assert.equal(how[0].text, "$100 every week, 366 days");
-  assert.match(how[1].text, /^Dec 2, 2025 at \$\d/);
+  assert.equal(how[0].text, "$100 every week, 365 days");
+  assert.match(how[1].text, /^Dec 3, 2025 at \$\d/);
+  assert.match(how[2].text, /^Dec 2, 2026 at \$184\.31, live$/);
   for (const h of how) assert.ok(h.text.split(" ").length <= 8 && !/[\u2013\u2014]/.test(h.text), h.text);
-  assert.match(dcaAnswer(r), /^\$100 of TAO every week from Dec 2, 2025: 53 buys, \$5,300 in, /);
+  assert.match(dcaAnswer(r), /^\$100 of TAO every week from Dec 3, 2025: 53 buys, \$5,300 in, /);
 });
 
 test("chart: value against invested, a step per buy, a wash split where they cross, no NaN, never gold", () => {
@@ -300,7 +413,7 @@ test("chart: value against invested, a step per buy, a wash split where they cro
   for (const w of [240, 324, 760, 1000]) {
     const mdl = layoutDca(r, w);
     assert.equal(mdl.h, w < 480 ? 220 : 300);
-    assert.equal(mdl.hits.length, 366);
+    assert.equal(mdl.hits.length, 365);
     assert.equal(mdl.hitMode, "x");
     const json = JSON.stringify(mdl);
     assert.ok(!/NaN|null,"c"|Infinity/.test(json), `NaN at ${w}`);
@@ -308,7 +421,7 @@ test("chart: value against invested, a step per buy, a wash split where they cro
     const step = mdl.nodes.find((n) => n.c === "dca-inv");
     assert.equal((step.d.match(/V/g) || []).length, 52, "a riser at each buy after the first");
     const value = mdl.nodes.find((n) => n.c === "viz-line s-price");
-    assert.equal((value.d.match(/L/g) || []).length, 365);
+    assert.equal((value.d.match(/L/g) || []).length, 364);
     for (const n of mdl.nodes) if (n.t === "text") assert.ok(n.x >= 0 && n.x <= mdl.w, `${n.s} at ${n.x}`);
     // a live price moves the last point, never the figure's size
     assert.equal(layoutDca(runDca(series, { px: markPx * 3, at: asOf }, DCA_DEFAULT), w).h, mdl.h);
@@ -347,6 +460,15 @@ test("panel wiring: after the TAO price panel, on its candles; live mids by the 
   const dca = read("app/(swarm)/swarm/hub/_components/charts/TaoDca.tsx");
   assert.match(dca, /livePrice\("TAO", served, hl\)/);
   assert.match(dca, /inputMode="decimal"/);
+  // the box takes 10 characters and is wide enough for any of them (review F2: "999999.99" read "$ 99999.99")
+  assert.match(dca, /maxLength=\{10\}/);
+  // leaving the box with something invalid puts back the amount it had on focus, not a typed prefix (review F7)
+  assert.match(dca, /onFocus=\{\(\) => \{\s*before\.current = amount;\s*\}\}/);
+  assert.match(dca, /if \(bad && before\.current !== amount\) setDca\(\{ \.\.\.stored, amount: before\.current \}\);/);
+  // screen readers: the range group is named by its visible label, and the hint is a description only (review F6)
+  assert.match(dca, /<Seg label="Over" /);
+  assert.ok(!/label="Time range"/.test(dca));
+  assert.match(dca, /<span className="sr-only" hidden id=\{`\$\{id\}-h`\}>/);
   assert.match(dca, /<p className="c-src">Hyperliquid TAO perp daily closes<\/p>/);
   const items = dca.slice(dca.indexOf("const items: StatTile[] = ["), dca.indexOf("  ];\n", dca.indexOf("const items: StatTile[] = [")));
   assert.deepEqual([...items.matchAll(/label: "(Invested|TAO held|Value now|Profit|Lump sum)"/g)].map((m) => m[1]), ["Invested", "TAO held", "Value now", "Profit", "Lump sum"]);
@@ -359,6 +481,12 @@ test("panel wiring: after the TAO price panel, on its candles; live mids by the 
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
   assert.match(css, /html:not\(\[data-js\]\) \.dca-ctl \{ display: none; \}/);
   assert.match(css, /\.dca-amt \{ height: 52px;/);
+  assert.match(css, /\.dca-amt input \{\n  width: 11ch;/);
+  // phones: three tiles over two, chips beside their values (review F3: two by two with the lump sum across put three
+  // rows of tiles and chips under their values above the chart)
+  const dcaCss = css.slice(css.indexOf("TAO DCA (dca- classes"));
+  assert.ok(!/repeat\(2, minmax\(0, 1fr\)\)/.test(dcaCss));
+  assert.match(dcaCss, /@container \(max-width: 599px\) \{ \.dca-p \.tile-v > \.tile-nr \{ flex-basis: auto; \} \}/);
 });
 
 test("day numbers: UTC midnight to midnight", () => {

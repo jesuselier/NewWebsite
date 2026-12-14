@@ -27,7 +27,8 @@ export function moneyUnit(invested: number): MoneyUnit {
   return a < 1_000 ? "cents" : a < 100_000 ? "dollars" : "compact";
 }
 
-/** A money figure at its unit: cents and whole dollars are rounded first (half up), so sums of shown figures add up. */
+/** A money figure at its unit: cents and whole dollars are rounded first (half up), so sums of shown figures add up;
+ * compact figures (3 significant digits) are rounded only as they are written. */
 export function roundMoney(x: number, unit: MoneyUnit): number {
   return unit === "cents" ? Math.round(x * 100) / 100 : unit === "dollars" ? Math.round(x) : x;
 }
@@ -53,6 +54,12 @@ export function amountText(a: number): string {
   return Number.isInteger(a) ? `$${num(a, 0)}` : `$${num(a, 2)}`;
 }
 
+/** The amount in the box when it is not being edited: "100", "12.50" (cents as two digits, no grouping, so it is as
+ * the reader would type it and at most 9 characters). */
+export function amountInput(a: number): string {
+  return Number.isInteger(a) ? String(a) : a.toFixed(2);
+}
+
 /** A TAO amount: 4 significant digits under 1 ("0.6742"), 2 decimals under 1,000 ("35.79"), else compact ("1.23K"). */
 export function taoText(x: number): string {
   if (!Number.isFinite(x)) return "n/a";
@@ -61,12 +68,26 @@ export function taoText(x: number): string {
   return sig(x, 4);
 }
 
+/**
+ * A table column of TAO amounts, written at one precision chosen by its largest value (as moneyUnit does for money),
+ * so a column never mixes "1.63" and "0.8095": compact from 1,000 ("1.23K", "167"), 2 decimals from 1 ("23.36",
+ * "0.36"), else the decimals that give the largest 4 significant digits ("0.6745", "0.0820"; "0.001664").
+ */
+export function taoColumn(values: number[]): (x: number) => string {
+  const max = Math.max(0, ...values.filter(Number.isFinite));
+  if (max >= 999.995) return (x) => (Number.isFinite(x) ? compact(x) : "n/a");
+  const decimals = max >= 1 || max === 0 ? 2 : Math.min(8, 3 - Math.floor(Math.log10(max)));
+  return (x) => (Number.isFinite(x) ? num(x, decimals) : "n/a");
+}
+
 /** "53 buys", "1 buy". */
 export function buysText(n: number): string {
   return `${num(n)} ${n === 1 ? "buy" : "buys"}`;
 }
 
-/** The five tiles' texts. Profit is the shown value less the shown invested, so the three tiles always add up. */
+/** The five tiles' texts. Under $100,000 invested Profit is the shown value less the shown invested (to the cent or the
+ * dollar), so the three tiles add up exactly; from $100,000 all three are compact (3 significant digits), each rounded
+ * on its own ($27.0M, $18.9M, -$8.11M). */
 export type DcaTileTexts = {
   invested: string;
   buys: string;
@@ -83,7 +104,8 @@ export type DcaTileTexts = {
   lumpSub: string;
 };
 
-/** The profit at a unit's precision: the rounded value less the rounded amount invested (in whole cents for cents). */
+/** The profit at a unit's precision: the rounded value less the rounded amount invested (in whole cents for cents);
+ * compact: the profit itself, rounded as it is written. */
 export function shownProfit(value: number, invested: number, unit: MoneyUnit): number {
   if (unit === "cents") return (Math.round(value * 100) - Math.round(invested * 100)) / 100;
   if (unit === "dollars") return Math.round(value) - Math.round(invested);
@@ -174,13 +196,16 @@ export function dcaTable(r: DcaResult): { caption: string; columns: { label: str
       m.end = p;
       months.set(key, m);
     }
-    const rows = [...months.values()].reverse().map((m) => [
+    const list = [...months.values()].reverse();
+    const bought = taoColumn(list.map((m) => m.tao));
+    const held = taoColumn(list.map((m) => m.end.tao));
+    const rows = list.map((m) => [
       m.end.day === r.today ? `${m.label}, to today` : m.label,
       num(m.buys),
       m.tao > 0 ? usdPrice(m.spent / m.tao) : "n/a",
-      m.tao > 0 ? taoText(m.tao) : "n/a",
+      m.tao > 0 ? bought(m.tao) : "n/a",
       money(m.end.invested, unit),
-      taoText(m.end.tao),
+      held(m.end.tao),
       m.end.value === null ? "n/a" : money(m.end.value, unit),
     ]);
     return {
@@ -190,14 +215,16 @@ export function dcaTable(r: DcaResult): { caption: string; columns: { label: str
     };
   }
   const rows: string[][] = [];
+  const bought = taoColumn(r.buys.map((b) => b.tao));
+  const held = taoColumn([r.tao]);
   for (const p of r.points) {
     const b = p.buy ? byDay.get(p.day) : undefined;
     const missed = !b && r.missed.includes(p.day);
     if (!b && !missed) continue;
     rows.push(
       b
-        ? [`${utcDate(p.day * DAY_MS)}${b.live ? ", today" : ""}`, `${usdPrice(b.px)}${b.live ? ", live" : ""}`, taoText(b.tao), money(p.invested, unit), taoText(p.tao), p.value === null ? "n/a" : money(p.value, unit)]
-        : [utcDate(p.day * DAY_MS), "No candle", "n/a", money(p.invested, unit), taoText(p.tao), "n/a"],
+        ? [`${utcDate(p.day * DAY_MS)}${b.live ? ", today" : ""}`, `${usdPrice(b.px)}${b.live ? ", live" : ""}`, bought(b.tao), money(p.invested, unit), held(p.tao), p.value === null ? "n/a" : money(p.value, unit)]
+        : [utcDate(p.day * DAY_MS), "No candle", "n/a", money(p.invested, unit), held(p.tao), "n/a"],
     );
   }
   return {

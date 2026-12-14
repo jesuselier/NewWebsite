@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useId, useMemo, useState, type ChangeEvent } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { DAY_MS } from "@/lib/hub/candles";
 import { DCA_EVERY, dcaRangeOptions, parseAmount, pickRange, runDca, utcDayOf, type DcaChoice, type DcaNow, type DcaResult, type DcaSeries } from "@/lib/hub/dca";
-import { EVERY_LABEL, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
+import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
 import { livePrice } from "@/lib/hub/live";
 import { emptyModel } from "@/lib/hub/viz/model";
 import { setDca, useDca } from "../dcaStore";
@@ -64,11 +64,18 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const bad = draft !== null && parseAmount(draft) === null;
+  // the amount when the box gained focus: leaving the box with something invalid in it puts this back (and keeps it),
+  // never the last valid prefix of what was being typed ("1" of "1e9")
+  const before = useRef(amount);
   const onAmount = (e: ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
     setDraft(v);
     const a = parseAmount(v);
     if (a !== null && a !== amount) setDca({ ...stored, amount: a });
+  };
+  const onBlur = () => {
+    if (bad && before.current !== amount) setDca({ ...stored, amount: before.current });
+    setDraft(null);
   };
 
   const items: StatTile[] = [
@@ -122,15 +129,20 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
               enterKeyHint="done"
               autoComplete="off"
               spellCheck={false}
-              maxLength={12}
-              value={draft ?? String(amount)}
+              maxLength={10}
+              value={draft ?? amountInput(amount)}
               aria-invalid={bad || undefined}
               aria-describedby={`${id}-h`}
               onChange={onAmount}
-              onBlur={() => setDraft(null)}
+              onFocus={() => {
+                before.current = amount;
+              }}
+              onBlur={onBlur}
             />
           </span>
-          <span className="sr-only" id={`${id}-h`}>
+          {/* hidden: read as the box's description only, never in the reading flow or on the page without JavaScript
+              (sr-only as well, so the hub's no-sentence guard counts it as unseen text) */}
+          <span className="sr-only" hidden id={`${id}-h`}>
             US dollars, 1 to 1,000,000
           </span>
           <span className="dca-fix">{amountText(amount)}</span>
@@ -145,7 +157,7 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
         <div className="dca-f">
           <span className="dca-k">Over</span>
           <div className="dca-ctl">
-            <Seg label="Time range" options={ranges} value={range} onChange={(v) => setDca({ ...stored, range: v })} />
+            <Seg label="Over" options={ranges} value={range} onChange={(v) => setDca({ ...stored, range: v })} />
           </div>
           <span className="dca-fix">{range}</span>
         </div>

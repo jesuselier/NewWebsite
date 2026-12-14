@@ -825,46 +825,57 @@ Built on branch `dca` only (not pushed, no pull request, nothing live until Jesu
 panel right after TAO price in the Bittensor section: what a fixed buy of TAO every day, week or month is worth now.
 
 - **Inputs.** Amount per buy in USD: default $100, 1 to 1,000,000, `inputmode="decimal"` so phones show the number
-  pad; "$1,250.50" reads 1,250.50, rounded half up to whole cents (99.995 is 100). Every: Day, Week (default), Month.
-  Over: 3M, 6M, 1Y (default), 2Y, ALL (since Hyperliquid listed TAO, Feb 19, 2024). A range that would start before
-  the listing is disabled; a stored one falls back to 1Y, then the longest left. While the box holds something invalid
-  (empty, letters, under 1, over 1,000,000) its label reads "1 to 1,000,000" in coral and the tiles keep the last valid
-  result, never NaN; leaving the box puts the last valid amount back. The choice is kept in `localStorage`
-  "swarm-hub-dca-v1" (inside try/catch, like the τ or $ switch); the default is never written.
+  pad; "$1,250.50" reads 1,250.50, and a decimal comma reads as one ("12,50", "1.250,50", "1 250,50": the iOS pad in
+  es-ES, pt-BR, de-DE and fr-FR has only a comma), rounded half up to whole cents (99.995 is 100). The bounds are
+  checked on what was typed, so 0.995 is under $1. Every: Day, Week (default), Month. Over: 3M, 6M, 1Y (default), 2Y,
+  ALL (since Hyperliquid listed TAO, Feb 19, 2024). A range that would start before the listing is disabled; a stored
+  one falls back to 1Y, then the longest left. While the box holds something invalid (empty, letters, under 1, over
+  1,000,000) its label reads "1 to 1,000,000" in coral and the tiles keep the last valid result, never NaN; leaving
+  the box with something invalid in it puts back the amount it had when it gained focus. The box is 11ch wide and
+  takes 10 characters, so "999,999.99" shows whole. The choice is kept in `localStorage` "swarm-hub-dca-v1" (inside
+  try/catch, like the τ or $ switch); the default is never written.
 - **Data.** The TAO price panel's own daily candles (`hub-hl-tao-1d-v1`): no new upstream request, no new cache key.
-  The server passes a compact series (the first UTC day and the closes, about 7 KB) and the price now: the marks' mid
-  when it was read after the candles, else the latest close. In the browser the live TAO mid replaces it (the same
-  basis as TAO price's Now).
-- **Method** (`lib/hub/dca.ts`, pure). Window: today (UTC) less 3, 6, 12 or 24 calendar months; ALL from the first
-  candle. Buys on the window's first day, then every 1 or 7 days, or monthly on the first day's date, clamped to the
-  month's last day (Jan 31, Feb 28, Mar 31). Each buy pays that UTC day's close; a buy that falls on today pays the
+  The server passes a compact series (the first UTC day and the closes, about 7 KB) and the price now: the marks' mid,
+  the same price as TAO price's Now tile, whenever it was read on the candles' UTC day or later, else the latest close.
+  In the browser the live TAO mid replaces it (the same basis as TAO price's Now).
+- **Method** (`lib/hub/dca.ts`, pure). Window: the last 3, 6, 12 or 24 calendar months up to and including today
+  (UTC), today its last day the way TAO price counts today as day 1: it starts on tomorrow's date that many months
+  back, so 1Y on Dec 14 runs Dec 15, 2025 to Dec 14, 2026, the same 365 days as TAO price's 1Y; ALL from the first
+  candle. Buys on the window's first day, then every 1 or 7 days, or monthly on tomorrow's day of the month, clamped
+  to the month's last day (Jan 31, Feb 28, Mar 31), so an N month window has exactly N monthly buys ($100 a month over
+  1Y is $1,200, at month ends too). Each buy pays that UTC day's close; a buy that falls on today pays the
   price now (live). A buy day with no candle is skipped and counted ("No candle" in How to read this; there are none on
   Dec 14). No fees, no slippage. Lump sum: the whole amount invested, bought at the first buy's price.
 - **Tiles** (five): Invested (buys under it), TAO held (average cost under it), Value now, Profit ($ in teal or coral,
   with a % chip), Lump sum (its value now, a % chip, "All on" the first day). Money to the cent under $1,000 invested,
-  whole dollars under $100,000, then compact; Profit is the shown Value less the shown Invested, so the three always
-  add up. The live tiles reserve the width of a price 10% either way, so a tick never moves anything.
+  whole dollars under $100,000, then compact. Under $100,000 Profit is the shown Value less the shown Invested, so the
+  three add up exactly; compact figures (3 significant digits) are each rounded on their own ($27.0M, $18.9M,
+  -$8.11M). The live tiles reserve the width of a price 10% either way, so a tick never moves anything.
 - **Chart.** Value (2 px cream line, end dot) against the amount invested (1.5 px stepped line in tick colour, a step at
   each buy), with a faint teal or coral wash between them, split where they cross. The lines differ by shape as well as
   colour, and the legend draws a line and a step. No gold, no dashes. One crosshair point a day: value, invested, the
   change against invested, TAO held, that day's close (the live price today). Date labels about one per 72 px (4 to
   12), the first always with its year.
 - **Table and How to read this.** Week and Month: a row per buy (Day, Price, TAO bought, Invested, TAO held, Value),
-  newest first. Day: a row per UTC month (Buys, Avg price, TAO bought, Invested, TAO held, Value at the month's last
+  newest first; each τ column at one precision set by its largest value (4 significant digits under 1, 2 decimals
+  from 1, compact from 1,000), never "1.63" over "0.8095". Day: a row per UTC month (Buys, Avg price, TAO bought, Invested, TAO held, Value at the month's last
   close), as the caption says. How to read this: Schedule, First buy, Last buy, Buy price, Now, Lump sum, Fees. Footer
   definitions: TAO DCA, DCA value, Lump sum.
 - **Without JavaScript** the default scenario renders whole (tiles, chart, table, How to read this); the controls are
   replaced by their values ($100, Week, 1Y).
-- **Phones.** Under 640 px the amount box is 52 px with 17 px type (no iOS zoom) and every button is 44 px; tiles two
-  across with Lump sum full width; nothing overflows at 320 px.
+- **Phones.** Under 640 px the amount box is 52 px with 17 px type (no iOS zoom) and every button is 44 px. Tiles
+  three over two at every width under an 880 px body (Invested, TAO held, Value now; Profit and Lump sum with their
+  chips beside them), 18 px values under a 320 px body; nothing overflows at 320 px.
 - **Unavailable.** With no candles the panel shows the standard Hyperliquid Unavailable state (checked with
   `HUB_FAIL=tao`).
 
-Dec 14, 2026, 16:42 UTC, Hyperliquid read by curl (1,030 daily candles from Feb 19, 2024, no gaps; TAO mid $153.615),
-checked against an independent count in Python: $100 every week over 1Y, Dec 14, 2025 to Dec 13, 2026, is 53 buys,
-$5,300 invested, 23.36 τ at an average $226.84, worth $3,589, -$1,711 (-32.3%). The same $5,300 all on Dec 14, 2025
-(at $279.94) would be worth $2,908 (-45.1%). Every day over 1Y: $36,600 in, $24,900 now (-32.0%). Every day since
-the listing: 1,030 buys, $103K in, $52.4K now (-49.1%).
+Dec 14, 2026, 17:42 UTC, Hyperliquid read by curl (1,030 daily candles from Feb 19, 2024, no gaps; TAO mid $151.295),
+checked against an independent count in Python and against the page with the same mid fed to its live prices (390 and
+1,440 px, every figure the same): $100 every week over 1Y, Dec 15, 2025 to Dec 14, 2026 (the 53rd buy today at the
+live price), is 53 buys, $5,300 invested, 23.31 τ at an average $227.38, worth $3,527, -$1,773 (-33.5%). The same
+$5,300 all on Dec 15, 2025 (at $269.19) would be worth $2,979 (-43.8%). $100 every month over 1Y: 12 buys, $1,200 in,
+$772 now (-35.6%). $250 every month over 2Y: 24 buys, $6,000 in, $3,184 now (-46.9%). $50 every day since the
+listing: 1,030 buys, $51,500 in, $25,807 now (-49.9%).
 
 **Browser checks** (local `next start` on ports 3581 and 3582, Chrome blocking every other host): 320, 390, 768, 1,024
 and 1,440 px with and without JavaScript; every control at every width (each Every and Over; amounts 250, empty,
@@ -872,6 +883,43 @@ and 1,440 px with and without JavaScript; every control at every width (each Eve
 fed through `/swarm/api/hub/live` at 1.08, 0.85 and 1.6 times on Week (no buy today) and Day (a buy today): the value
 tiles change, TAO held only on Day, and the page height, the panel's box and every tile's box stay the same (0 px); no
 page errors.
+
+**Review fixes (Dec 14).** Two independent reviews (a method check against an independent calculator, and a page
+review at nine widths), each finding reproduced on a local `next start` (port 3585) before the fix:
+
+- **1Y meant 366 days (medium; N1, F5).** The window counted both its first day and today, so 1Y was 366 days with
+  13 monthly buys ($1,300 for "$100 a month over a year"), while TAO price's 1Y just above is 365 days. Now today is
+  the window's last day and the monthly day comes from tomorrow's date: 3 buys for 3M, 6, 12 and 24, at month ends too
+  (May 31 less 3M starts Mar 1 and buys on the 1st). The default's first buy moved from Dec 14, 2025 ($279.94) to
+  Dec 15, 2025 ($269.19), and its 53rd buy is today at the live price.
+- **"12,50" read as $1,250 (high; F1).** Every comma was taken as a thousands mark. Comma decimals now read as such
+  (above); "1,00,0" and "0,995" are invalid and show the coral hint.
+- **The amount box cut large amounts (medium; F2).** 9ch showed "999999.99" as "$ 99999.99" while typing and
+  "$ 999999.9" after. 11ch with 4 px sides fits any 10 characters (maxLength 10; 0 px over for "9999999999" at 320,
+  390 and 1,440), and the row stays one line at 390.
+- **Phones: three rows of tiles above a small chart (medium; F3).** At 390 the plot started 578 px into an 815 px
+  panel. Three over two, chips beside their values (both keep their room, so a tick cannot move a chip under its
+  value): the plot starts 462 px into a 699 px panel at 390 (544 to 582 into 781 to 819 at 320), the second lines
+  kept.
+- **Server price beside TAO price's Now (low; N2).** Prerendered, the DCA used the candle's close ($154.01) beside a
+  Now of $153.97; it now uses the marks' mid whenever it is from the candles' UTC day (Dec 14 17:30 prerender: both
+  $150.38).
+- **0.995 became $1.00 (low; N5)**, **a typed prefix became the saved amount (low; F7)**, **mixed τ decimals in the
+  table (low; F4)**: fixed as above. **Screen readers (low; F6):** the range group is named "Over" like its label
+  (TAO price's group is "Time range"), and the "US dollars, 1 to 1,000,000" hint is `hidden`, read as the box's
+  description only.
+- **Compact tiles did not add up (low; N4).** At $27.0M invested and $18.9M value the profit reads -$8.11M: from
+  $100,000 each figure is rounded on its own, and the notes no longer claim they add up there.
+- **Tests that could not fail (low; N3).** `hub-dca` now checks the add-up rule on whole dollars with cents in the
+  amount invested (365 x $12.34), the Lump sum chip against an independent count, a past row's Value at that day's
+  close, a month's Avg price as spent over TAO, and a profit that rounds to $0.00 staying muted. Each of the five
+  reviewer mutations to `lib/hub/charts/dca.ts`, and one per fix above, now fails a test.
+
+Checked after the fixes (port 3585, Chrome blocking every other host): 320, 360, 390, 430, 768, 1,024 and 1,440 px,
+with JavaScript in eleven scenarios each ($1 to $1,000,000; Day, Week and Month; 3M to ALL) and without: no overflow,
+overlap, clipped text, NaN or dash, every phone control 44 px or more, no page errors. Live ticks at 1.05, 0.95, 1.099
+and 0.901 times at 320, 390 and 1,440 in four scenarios: 48 ticks, the panel, every tile, chip and second line and the
+page height moved 0 px.
 
 ## Sources and licences
 
@@ -1046,7 +1094,10 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   `hub-whale-longshort` that a side of 1 or 2 positions has no entry or uPnL (n/a) and 3 keep theirs.
   Also Dec 14: `hub-dca` checks the TAO DCA method on the Dec 2 TAO candles against an independent count (weekly and
   monthly schedules, month-end clamping, a range longer than the history, today's buy at the live price, a missing
-  candle, rounding and tiles that add up, empty or invalid amounts), the table, the chart's date labels and the wiring.
+  candle, rounding and tiles that add up, empty or invalid amounts), the table, the chart's date labels and the wiring;
+  since the review fixes also the 1Y window against TAO price's `sliceRange`, N monthly buys in N months at month ends,
+  decimal commas, the bounds before rounding, the Lump sum chip, a past row's Value, a month's Avg price, one
+  precision per τ column, the box's width and blur rule, and the phone tile grid.
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
