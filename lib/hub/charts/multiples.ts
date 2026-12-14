@@ -217,8 +217,9 @@ export function multiplesTiles(series: MultipleSeries[]): {
   };
 }
 
-/** The unit of the small multiples' shared scale (the ticks are % change since the first reading). */
-export const MULTIPLES_UNIT = "Price in TAO";
+/** The unit of the small multiples' shared scale: each line is the alpha price in TAO, drawn as its % change since the
+ * first reading (the ticks are "+20%", "0%", "-20%"), so the unit names both (Dec 14, 2026; it said "Price in TAO"). */
+export const MULTIPLES_UNIT = "Price in TAO, % change";
 
 /**
  * The figure's hidden summary (its aria label, never shown), one sentence from the tiles' values: "2 of the 10 largest

@@ -20,7 +20,7 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 //   key                         what                                           every    Hyperliquid weight
 //   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
 //   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
-//   hub-whales-v4               clearinghouseState x 150                        60 s     300
+//   hub-whales-v5               clearinghouseState x 150                        60 s     300
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
 //   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
@@ -126,6 +126,9 @@ const candidatesCached = cached(
 // failed first read then had no last good entry to fall back on and the panel read "Unavailable". The entry is now
 // read for the current list (whaleList, set by getWhales just before), and a refresh that fails keeps the last list's
 // sums, which are still real positions a minute or more old.
+// v5 (Dec 14, 2026): each coin's side also keeps its size weighted average entry and its unrealized PnL (CoinSplit), from
+// the same answers: no new request, no new weight. About 34 KB on the Dec 14 read (176 coins; v4 was about 16 KB). A v4
+// entry has neither, so it is never read.
 const WHALE_BUDGET_MS = 20_000;
 let whaleList: string[] = [];
 const whalesCached = cached(
@@ -160,7 +163,7 @@ const whalesCached = cached(
     const data = parseWhales(answers, { queried: addresses.length, whales: addresses });
     return sized("whales", { data, asOf: oldestStateTime(answers, started) });
   },
-  ["hub-whales-v4"],
+  ["hub-whales-v5"],
   { revalidate: 60, tags: ["hub-whales"] },
 );
 

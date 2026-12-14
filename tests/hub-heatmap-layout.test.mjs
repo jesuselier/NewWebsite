@@ -53,17 +53,18 @@ const texts = (model) => flat(model.nodes).filter((n) => n.t === "text");
 test("the scale: direction first, grey only for a change that reads 0.0%, then a shade by the window's two edges", () => {
   assert.deepEqual(MARKET_STEPS, [0.03, 0.08]);
   assert.deepEqual(SUBNET_STEPS, { "1h": [0.004, 0.01], "1d": [0.03, 0.08], "1w": [0.08, 0.2] });
-  // the legend's labels: the edges at the joins of the shades they separate, "0.0%" under the grey swatch's middle
+  // the legend's labels: the edges at the joins of the shades they separate, "0%" under the grey swatch's middle (it
+  // read "0.0%" until Dec 14, 2026: the tile still reads 0.0% when it is grey)
   assert.deepEqual(heatLegend(MARKET_STEPS), [
     { s: "-8%", at: 1 },
     { s: "-3%", at: 2 },
-    { s: "0.0%", at: 3.5 },
+    { s: "0%", at: 3.5 },
     { s: "+3%", at: 5 },
     { s: "+8%", at: 6 },
   ]);
-  assert.deepEqual(heatLegend(SUBNET_STEPS["1h"]).map((l) => l.s), ["-1%", "-0.4%", "0.0%", "+0.4%", "+1%"]);
-  assert.deepEqual(heatLegend(SUBNET_STEPS["1d"]).map((l) => l.s), ["-8%", "-3%", "0.0%", "+3%", "+8%"]);
-  assert.deepEqual(heatLegend(SUBNET_STEPS["1w"]).map((l) => l.s), ["-20%", "-8%", "0.0%", "+8%", "+20%"]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1h"]).map((l) => l.s), ["-1%", "-0.4%", "0%", "+0.4%", "+1%"]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1d"]).map((l) => l.s), ["-8%", "-3%", "0%", "+3%", "+8%"]);
+  assert.deepEqual(heatLegend(SUBNET_STEPS["1w"]).map((l) => l.s), ["-20%", "-8%", "0%", "+8%", "+20%"]);
   assert.deepEqual([edgeWords(MARKET_STEPS), edgeWords(SUBNET_STEPS["1h"]), edgeWords(SUBNET_STEPS["1w"])], ["3% and 8%", "0.4% and 1%", "8% and 20%"]);
   const cases = [
     // grey: only what reads 0.0% at one decimal
@@ -250,7 +251,8 @@ test("every change a tile shows names the shade it is filled with, at one decima
 test("the footer's heatmap definitions name no edge the scales do not have", () => {
   // the crypto heatmap's line once said "from -13% to +13%", a clamp the scale no longer has
   const pcts = (s) => (s.match(/[+-]?\d+(?:\.\d+)?%/g) ?? []).map((p) => p.replace(/^[+-]/, ""));
-  const labels = (sets) => sets.flatMap((s) => heatLegend(s).map((l) => l.s.replace(/^[+-]/, "")));
+  // the legend's labels, and "0.0%": the reading a grey tile shows (the legend writes it "0%" since Dec 14, 2026)
+  const labels = (sets) => [...sets.flatMap((s) => heatLegend(s).map((l) => l.s.replace(/^[+-]/, ""))), "0.0%"];
   const tile = MARKET_DEFINITIONS.find((d) => d.term === "Heatmap tile").text;
   assert.match(tile, /grey at 0\.0%, coral down, teal up/);
   for (const p of pcts(tile)) assert.ok(labels([MARKET_STEPS]).includes(p), `Heatmap tile: ${p}`);
@@ -302,11 +304,11 @@ test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, ever
         ["BTC", "hm-l hm-f28"],
         ["-10.1%", "hm-c hm-f15"],
       ]);
-      // the legend: caption and 7 swatches, the edges under their joins and 0.0% under the grey, under the tiles
+      // the legend: caption and 7 swatches, the edges under their joins and 0% under the grey, under the tiles
       const legend = m.nodes.filter((n) => n.t === "rect" && /^hm-k /.test(n.c));
       assert.equal(legend.length, 7);
       for (const r of legend) assert.ok(r.y >= 384 && r.y + r.h <= m.h);
-      assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-8%", "-3%", "0.0%", "+3%", "+8%"]);
+      assert.deepEqual(m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((t) => t.s), ["-8%", "-3%", "0%", "+3%", "+8%"]);
       assert.ok(m.nodes.some((n) => n.t === "text" && n.c === "t-cap" && n.s === "24H change"));
     }
   }
@@ -320,7 +322,7 @@ test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, ever
   assert.notDeepEqual(oi.hits[1], m.hits[1]);
 });
 
-test("the legend: 7 swatches, each edge under the join of the shades it separates, 0.0% under the grey, n/a set apart; it fits at every width", () => {
+test("the legend: 7 swatches, each edge under the join of the shades it separates, 0% under the grey, n/a set apart; it fits at every width", () => {
   const sets = [MARKET_STEPS, SUBNET_STEPS["1h"], SUBNET_STEPS["1d"], SUBNET_STEPS["1w"]];
   const withNa = [{ ...subnetTiles(SUBNETS, "1d")[0], key: "x", change: null, text: "new" }];
   for (const steps of sets) {
@@ -339,7 +341,7 @@ test("the legend: 7 swatches, each edge under the join of the shades it separate
         for (const b of box) assert.ok(b.l >= 0 && b.r <= m.w, `${tag} ${b.s} [${b.l}, ${b.r}]`);
         for (let i = 1; i < box.length; i++) assert.ok(box[i].l - box[i - 1].r >= 2, `${tag} ${box[i - 1].s} / ${box[i].s}`);
         for (const t of ticks) assert.ok(t.y <= m.h, tag);
-        // an edge sits in the gap between the two swatches it separates; 0.0% over the grey swatch's middle
+        // an edge sits in the gap between the two swatches it separates; 0% over the grey swatch's middle
         const mid = (r) => r.x + r.w / 2;
         const [e1, e2, zero, e3, e4] = ticks;
         for (const [t, i] of [
@@ -350,7 +352,8 @@ test("the legend: 7 swatches, each edge under the join of the shades it separate
         ]) {
           assert.ok(t.x >= sw[i - 1].x + sw[i - 1].w - 0.05 && t.x <= sw[i].x + 0.05, `${tag} ${t.s} at ${t.x}`);
         }
-        assert.ok(Math.abs(zero.x - mid(sw[3])) < 0.06, `${tag} 0.0% at ${zero.x}`);
+        assert.equal(zero.s, "0%", tag);
+        assert.ok(Math.abs(zero.x - mid(sw[3])) < 0.06, `${tag} 0% at ${zero.x}`);
         if (na) {
           // n/a: its own swatch, further from the scale than the scale's swatches are from each other, its label under it
           assert.ok(sw[7].x - (sw[6].x + sw[6].w) > sw[1].x - (sw[0].x + sw[0].w) + 4, tag);
@@ -474,21 +477,23 @@ test("crypto heatmap: tooltips, table rows and tiles from the same numbers", () 
     ["ZEC", "+20.68%", "1.42B", "318M", "898.93"],
   ]);
   assert.deepEqual(rows.find((r) => r[0] === "kPEPE"), ["kPEPE", "-1.27%", "23.6M", "12.9M", "0.003264"]);
-  // the stat tiles: up of all shown, weighted by the size the map shows, the largest move
+  // the stat tiles: up of all shown, weighted by the size the map shows, the largest move of a perp with $10M or more of
+  // 24H volume (STRK; STABLE's larger move was on $1.9M, see the floor's own test)
   const st = marketStats(COINS);
   assert.equal(st.up, 31);
   assert.equal(st.known, 179);
   assert.ok(Math.abs(st.weighted - -0.0607663) < 1e-6);
-  assert.deepEqual(st.top, { coin: "STABLE", change: 0.329226771794642 });
+  assert.deepEqual(st.top, { coin: "STRK", change: 0.3077858880778588 });
+  assert.equal(st.pool, 24);
   assert.ok(Math.abs(marketStats(COINS, "oi").weighted - -0.0333366) < 1e-6);
   assert.deepEqual([weightedLabel("vol"), weightedLabel("oi")], ["Vol weighted", "OI weighted"]);
   assert.equal(
     marketAnswer(COINS, "vol"),
-    "179 Hyperliquid perps with 24 hour volume, sized by 24 hour volume and coloured by 24 hour change: 31 of 179 rose, 24 hour volume weighted change -6.08%, largest move STABLE +32.92%.",
+    "179 Hyperliquid perps with 24 hour volume, sized by 24 hour volume and coloured by 24 hour change: 31 of 179 rose, 24 hour volume weighted change -6.08%, largest move of a perp with $10M or more 24 hour volume STRK +30.78%.",
   );
   assert.equal(
     marketAnswer(COINS, "oi"),
-    "179 Hyperliquid perps with 24 hour volume, sized by open interest and coloured by 24 hour change: 31 of 179 rose, open interest weighted change -3.33%, largest move STABLE +32.92%.",
+    "179 Hyperliquid perps with 24 hour volume, sized by open interest and coloured by 24 hour change: 31 of 179 rose, open interest weighted change -3.33%, largest move of a perp with $10M or more 24 hour volume STRK +30.78%.",
   );
 });
 

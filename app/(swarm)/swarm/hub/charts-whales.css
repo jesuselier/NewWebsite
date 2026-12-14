@@ -9,3 +9,16 @@
 }
 .ls-empty { min-height: 360px; }
 .ls-empty p { margin: 0; }
+
+/* ---------- the tiles (Dec 14, 2026): four over every coin the accounts hold (the long and short share in one split
+   tile, total notional, each side's uPnL); one row on a wide panel, two by two below 880 px, so the uPnL pair sits
+   under the shares and the total ---------- */
+.ls-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 879px) { .ls-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* a share in the split tile: its side's dot (the chart's key), then the value in text colour */
+.ls-pv { display: inline-flex; align-items: center; gap: 6px; }
+@container (max-width: 439px) { .ls-pv { gap: 4px; } }
+/* the source line's parts each keep to one line, so a narrow phone breaks it only between them */
+.ls-src > span { white-space: nowrap; }
+/* the table view: a coin name or a price never wraps inside its cell; on a phone the table scrolls in its box */
+.ls-p .tv th, .ls-p .tv td { white-space: nowrap; overflow-wrap: normal; }

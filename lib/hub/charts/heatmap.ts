@@ -109,15 +109,16 @@ export function edgeWords(steps: HeatSteps): string {
 
 /**
  * The legend's labels, each at a place counted in swatch widths from the first swatch's left edge (swatch i spans i to
- * i + 1): an edge at the join of the two shades it separates (-8% between hm-s0 and hm-s1), and "0.0%" under the grey
- * swatch's middle (grey is a reading, not a band). Largest fall to largest rise.
+ * i + 1): an edge at the join of the two shades it separates (-8% between hm-s0 and hm-s1), and "0%" under the grey
+ * swatch's middle (grey is a reading, not a band: a tile is grey when its change reads 0.0%). "0%" like the edges'
+ * whole numbers since Dec 14, 2026 (it read "0.0%"). Largest fall to largest rise.
  */
 export function heatLegend(steps: HeatSteps): { s: string; at: number }[] {
   const [mid, large] = steps;
   return [
     { s: stepLabel(-large), at: 1 },
     { s: stepLabel(-mid), at: 2 },
-    { s: tileChange(0), at: 3.5 },
+    { s: stepLabel(0), at: 3.5 },
     { s: stepLabel(mid), at: 5 },
     { s: stepLabel(large), at: 6 },
   ];
@@ -475,7 +476,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
     if (at) nodes.push({ t: "rect", x: r1(at.x + 1), y: r1(at.y + 1), w: r1(Math.max(0.5, at.w - 2)), h: r1(Math.max(0.5, at.h - 2)), rx: 3, c: "hm-sel" });
   }
 
-  // the legend: the caption, then the 7 swatches with the edges under their joins and "0.0%" under the grey (heatLegend),
+  // the legend: the caption, then the 7 swatches with the edges under their joins and "0%" under the grey (heatLegend),
   // and, set apart, a small "n/a" swatch when a tile has no reading (so the scale keeps 30 px swatches at 240 px)
   const ly = th + (lh === 48 ? 22 : 10);
   let x0 = 0;
@@ -580,10 +581,77 @@ export function marketTable(coins: MarketCoin[]): [string, string, string, strin
   return coins.map((c) => [c.coin, signedPct(c.ch24h, 2), compact(c.vol), compact(c.oi), price(c.price)]);
 }
 
-/** The stat tiles: perps up in 24h of all shown, the 24h change weighted by the tiles' size (volume or OI), the largest move. */
+/**
+ * The crypto heatmap's Top mover and its Gainers and Losers 24H lists count only perps with at least this much 24 hour
+ * volume (USD), whatever size the tiles show (volume or open interest). Without a floor thin perps took the tile: on the
+ * read of Dec 4, 2026, 05:28 UTC, STABLE's +32.9% on $1.9M of volume (STRK's +30.8% on $109M at the floor), on Dec 7
+ * ZETA's +56.9% on $5.7M, on Dec 14, 01:12 UTC TNSR's -26.3% on $1.1M (HYPE's +3.2% on $158M at the floor). $5M would
+ * still have let ZETA through. 24, 12 and 8 of 179 perps qualified on those three reads; 130 of 179 traded under $1M on
+ * Dec 14. Next to TOP_MOVER_MIN_TAO, the subnet heatmap's floor.
+ */
+export const MOVER_MIN_VOL_USD = 10_000_000;
+
+/** The floor in words: "$10M". */
+export const MOVER_FLOOR = `$${MOVER_MIN_VOL_USD / 1_000_000}M`;
+
+/** Rows in each of the Gainers and Losers 24H lists. */
+export const MOVER_ROWS = 5;
+
+/** The perps at or above the floor (MOVER_MIN_VOL_USD of 24 hour volume) with a 24 hour change. */
+export function moverPool<T extends Pick<MarketCoin, "vol" | "ch24h">>(coins: T[]): T[] {
+  return coins.filter((c) => Number.isFinite(c.vol) && c.vol >= MOVER_MIN_VOL_USD && Number.isFinite(c.ch24h));
+}
+
+/**
+ * The stat tiles: perps up in 24h of all shown, the 24h change weighted by the tiles' size (volume or OI), and the top
+ * mover: the largest move among the perps with MOVER_MIN_VOL_USD or more of 24h volume, in both size views (the floor
+ * is on volume, never on the tiles' size: heatSummary's minSize would make it an open interest floor in the OI view).
+ * Ties go to the larger volume (the coins come largest volume first).
+ */
 export function marketStats(coins: MarketCoin[], by: MarketSize = "vol") {
   const s = heatSummary(coins.map((c) => ({ key: c.coin, size: sizeOf(c, by), change: c.ch24h })));
-  return { up: s.up, known: s.known, weighted: s.weighted, top: s.top ? { coin: s.top.key, change: s.top.change } : null };
+  const t = heatSummary(
+    coins.map((c) => ({ key: c.coin, size: c.vol, change: c.ch24h })),
+    MOVER_MIN_VOL_USD,
+  ).top;
+  return { up: s.up, known: s.known, weighted: s.weighted, top: t ? { coin: t.key, change: t.change } : null, pool: moverPool(coins).length };
+}
+
+/**
+ * The Gainers and Losers 24H lists' members, in order: the MOVER_ROWS perps at or above the floor with the largest rise
+ * (largest first) and the largest fall (largest first), each counted only on its own side as the table shows it at 2
+ * decimals (a change that reads 0.00% is on neither), so a short side gives a short list, never a faller among the
+ * gainers. Ties by the larger volume. The browser fixes them at each minute's refresh (charts/Heatmap.tsx), so live
+ * prices move the numbers but never the order.
+ */
+export function moverLists(coins: MarketCoin[], rows = MOVER_ROWS): { up: string[]; down: string[] } {
+  const pool = moverPool(coins);
+  const side = (dir: "up" | "down") =>
+    pool
+      .filter((c) => direction(c.ch24h, 2) === dir)
+      .sort((a, b) => (dir === "up" ? b.ch24h - a.ch24h : a.ch24h - b.ch24h) || b.vol - a.vol || (a.coin < b.coin ? -1 : a.coin > b.coin ? 1 : 0))
+      .slice(0, rows)
+      .map((c) => c.coin);
+  return { up: side("up"), down: side("down") };
+}
+
+/** A list row as the table shows it: the perp, its 24h change (2 decimals, signed) and its 24h volume (compact). */
+export type MoverRow = { coin: string; change: string; dir: "up" | "down"; vol: string };
+
+/**
+ * One list's rows at the coins' current (live) prices, in the fixed order: each member still on its list's side at 2
+ * decimals, so a gainer whose live change reads 0.00% or turns down leaves its row (the list's box keeps its height, so
+ * nothing moves) until the next refresh orders the lists again. A member missing from the coins is left out.
+ */
+export function moverRows(order: string[], coins: MarketCoin[], dir: "up" | "down"): MoverRow[] {
+  const by = new Map(coins.map((c) => [c.coin, c]));
+  const out: MoverRow[] = [];
+  for (const coin of order) {
+    const c = by.get(coin);
+    if (!c || direction(c.ch24h, 2) !== dir) continue;
+    out.push({ coin, change: signedPct(c.ch24h, 2), dir, vol: compact(c.vol) });
+  }
+  return out;
 }
 
 /** The svg's summary sentence (its <desc>, never shown). */
@@ -592,7 +660,7 @@ export function marketAnswer(coins: MarketCoin[], by: MarketSize): string {
   const size = by === "vol" ? "24 hour volume" : "open interest";
   return `${coins.length} Hyperliquid perps with 24 hour volume, sized by ${size} and coloured by 24 hour change: ${st.up} of ${st.known} rose${
     st.weighted === null ? "" : `, ${size} weighted change ${signedPct(st.weighted, 2)}`
-  }${st.top ? `, largest move ${st.top.coin} ${signedPct(st.top.change, 2)}` : ""}.`;
+  }${st.top ? `, largest move of a perp with ${MOVER_FLOOR} or more 24 hour volume ${st.top.coin} ${signedPct(st.top.change, 2)}` : ""}.`;
 }
 
 // ---------- the subnet heatmap (Bittensor): the screener's rows
@@ -630,9 +698,10 @@ export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTa
 
 /**
  * The subnets as tiles, largest market cap first: area the market cap in TAO (the `area` map's when given), fill the
- * window's change. `gone` lists the windows whose source is missing (their changes read n/a).
+ * window's change. `gone` lists the windows whose source is missing (their changes read n/a); `hidden` the windows
+ * not shown at all (a 1H with no number on any subnet, bittensorScreener.ts hiddenCols), left out of the tooltips.
  */
-export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea): HeatTile[] {
+export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea, hidden: SubnetWindow[] = []): HeatTile[] {
   const off = (w: SubnetWindow) => gone.includes(w);
   const cell = (it: SubnetHeatItem, w: SubnetWindow) => changeCell(off(w) ? null : it[windowKey(w)]);
   return bySubnetCap(items, area).map((it) => {
@@ -650,7 +719,7 @@ export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
         value: `SN${it.netuid}`,
         name: it.name,
         rows: [
-          ...SUBNET_WINDOWS.map((w) => ({ a: w.label, b: cell(it, w.value).text })),
+          ...SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)).map((w) => ({ a: w.label, b: cell(it, w.value).text })),
           { a: "Market cap", b: it.marketCapTao === null ? "n/a" : `${compact(it.marketCapTao)} τ` },
           { a: "Price", b: it.priceTao === null ? "n/a" : `${priceTau(it.priceTao)} τ` },
         ],

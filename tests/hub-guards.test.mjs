@@ -53,6 +53,7 @@ const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
   "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
   "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
+  "www.federalreserve.gov", "www.bls.gov", // the macro calendar's official schedules (lib/hub/macro.ts), linked; never read
 ]);
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
@@ -108,6 +109,7 @@ const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
   "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "cycle", "macro",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

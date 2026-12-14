@@ -9,8 +9,14 @@
 // closestAnchor). The chart's series use fixed block numbers instead (multiples of 300 or 1,800), which never change,
 // so each one is read from the archive once and cached for good (rangeBlocks).
 //
-// The same read carries the screener's Vol (24h), Vol/Cap and Root Prop (lib/hub/subnetFlows.ts): the TAO swapped
-// between the 1D anchor and the head, and the root proportion at the head.
+// The same read carries the screener's Vol (24h), Vol/Cap, Root Prop and Flow 1D, and the detail's Flow 7D
+// (lib/hub/subnetFlows.ts): the TAO swapped between the 1D anchor and the head, the root proportion at the head, and the
+// TAO flow from the 1D anchor and from a block 7 days back (WEEK_SPAN, found like the anchors; no price is read there).
+//
+// A 1H, 4H or 1D column is never blank across every subnet (E1, Dec 14, 2026; on Dec 7 at 17:47 UTC every subnet's 1H
+// read n/a for over an hour): an anchor whose price call failed is read once more on its own (readRecentRaw), else the
+// last good read's anchor is kept while it still fits its label (keepAnchors, spanFits), else the screener hides that
+// column and the subnet heatmap its window (bittensorScreener.ts hiddenCols).
 import type { HistoryChange } from "./btHistory";
 import { buildFlows, type RawFlows, type SubnetFlows } from "./subnetFlows.ts";
 
@@ -25,17 +31,22 @@ export const RECENT_SPANS = [
   { key: "d1", ms: 86_400_000, label: "1D" },
 ] as const;
 export type RecentKey = (typeof RECENT_SPANS)[number]["key"];
+/** The flows' 7-day window: its start block is found like the anchors' (closest in time), checked the same way. */
+export const WEEK_SPAN = { key: "w1", ms: 7 * 86_400_000, label: "7D" } as const;
 
 /** Prices of every subnet at one block, TAO per alpha, netuid ascending, root (netuid 0) left out. */
 export type PriceList = [netuid: number, price: number][];
 
-/** One anchor of the short changes: the block, its time, and the prices there (null: the archive did not answer). */
-export type RecentAnchor = { key: RecentKey; block: number; ts: number; prices: PriceList | null };
+/**
+ * One anchor of the short changes: the block, its time, and the prices there (null: the archive did not answer).
+ * `kept`: taken from an earlier read because this read's failed twice (keepAnchors); its block and time are its own.
+ */
+export type RecentAnchor = { key: RecentKey; block: number; ts: number; prices: PriceList | null; kept?: true };
 
 /**
- * What the 5-minute cache entry holds (hub-bt-recent-v2, lib/hub/sources-subnets.ts): the prices at the archive head
- * and at the three anchors, and the flows (24h volume and root proportion per subnet; null when they did not load,
- * absent in an entry made before them). About 15 KB.
+ * What the 5-minute cache entry holds (hub-bt-recent-v3, lib/hub/sources-subnets.ts): the prices at the archive head
+ * and at the three anchors, and the flows (24h volume, root proportion and the 1D and 7D TAO flow per subnet; null
+ * when they did not load, absent in an entry made before them). About 18 KB.
  */
 export type SubnetRecent = { head: number; headTs: number; specVersion: number; prices: PriceList; anchors: RecentAnchor[]; flows?: SubnetFlows | null };
 
@@ -135,7 +146,9 @@ export type RawRecent = {
   headTs: unknown;
   headPrices: unknown;
   anchors: { key: RecentKey; block: number; ts: unknown; prices: unknown }[];
-  /** The flows' storage at the head and the 1D anchor (null or absent: not read, or too late). */
+  /** The flows' 7-day block and its time (null or absent: not found). */
+  week?: { block: number; ts: unknown } | null;
+  /** The flows' storage at the head, the 1D anchor and the 7-day block (null or absent: not read, or too late). */
   flows?: RawFlows | null;
 };
 
@@ -159,13 +172,40 @@ export function buildRecent(raw: RawRecent): { data: SubnetRecent; asOf: number 
     if (ok && span.key === "d1") from = { block: a!.block, ts };
     return { key: span.key, block: a ? a.block : 0, ts: okTs(ts) ? ts : 0, prices: ok ? decodePrices(a!.prices) : null };
   });
+  let week: { block: number; ts: number } | null = null;
+  if (raw.week) {
+    const ts = toNumber(raw.week.ts);
+    const age = headTs - ts;
+    if (okTs(ts) && raw.week.block < raw.head && age > WEEK_SPAN.ms * 0.5 && age < WEEK_SPAN.ms * 1.5) week = { block: raw.week.block, ts };
+  }
   let flows: SubnetFlows | null = null;
   try {
-    flows = buildFlows(raw.flows, raw.head, from);
+    flows = buildFlows(raw.flows, raw.head, from, week);
   } catch (error) {
     console.warn(`[hub] ${(error as Error)?.message}`);
   }
   return { data: { head: raw.head, headTs, specVersion: raw.specVersion, prices, anchors, flows }, asOf: headTs };
+}
+
+/**
+ * E1 step 2: an anchor this read could not price (even after its retry) takes the last good read's anchor for the same
+ * label while that one still fits it against this read's head (spanFits: an anchor read 5 minutes ago is 1 hour 5
+ * minutes before the head, still a 1H; after 30 minutes of failures it is not, and the column hides). Only an anchor
+ * with prices and a known time, before this head; it keeps its own block and time (the header's hover title names
+ * them) and is marked `kept`. The fresh read itself when nothing is missing or nothing fits.
+ */
+export function keepAnchors(fresh: SubnetRecent, prev: SubnetRecent | null | undefined): SubnetRecent {
+  if (!prev || !Array.isArray(prev.anchors)) return fresh;
+  let changed = false;
+  const anchors = fresh.anchors.map((a) => {
+    if (a.prices) return a;
+    const span = RECENT_SPANS.find((s) => s.key === a.key);
+    const old = prev.anchors.find((x) => x.key === a.key);
+    if (!span || !old || !old.prices || !okTs(old.ts) || !(old.block < fresh.head) || !spanFits(span.ms, old.ts, fresh.headTs)) return a;
+    changed = true;
+    return { key: old.key, block: old.block, ts: old.ts, prices: old.prices, kept: true as const };
+  });
+  return changed ? { ...fresh, anchors } : fresh;
 }
 
 /** 1H, 4H and 1D of one subnet: a fraction, "new" (registered after the anchor block), or null (n/a). */

@@ -18,7 +18,12 @@ export type Tile = {
   unit?: string;
   key?: "long" | "short";
   tone?: Tone;
-  delta?: { text: string; dir: "up" | "down" | "flat" | "long" | "short" };
+  /** `room`: the chip's widest text in normal running, digits as 0s ("Net short 00%"), so a new figure at the minute's
+   * refresh never moves the chip from beside the value to under it (StatDelta.room). */
+  delta?: { text: string; dir: "up" | "down" | "flat" | "long" | "short"; room?: string };
+  /** A split tile (StatTile.cols): two to four values of one measure side by side, each under its own short key and
+   * after its side's dot; `label` is then for screen readers only and `value` is not used. */
+  cols?: { key: string; value: string | null; dot?: "long" | "short" }[];
 };
 
 /** A value's colour: a side (long teal, short coral) or a direction (up teal, down coral). */

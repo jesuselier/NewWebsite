@@ -7,6 +7,12 @@ export type Definition = { term: string; text: string };
 export const WHALE_DEFINITIONS: Definition[] = [
   { term: "Source", text: "Hyperliquid public API: crypto perps on the main market, the 150 largest accounts active in 30 days, HLP excluded." },
   { term: "Notional", text: "Position size times the mark price, in USD." },
+  { term: "Tiles", text: "Every coin the accounts hold; the chart shows the 10 largest by notional." },
+  { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD; entry and uPnL read n/a for a side of fewer than 3 positions." },
+  {
+    term: "uPnL",
+    text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each minute's read, not with the live prices.",
+  },
 ];
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
@@ -14,10 +20,15 @@ export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every minute, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
+  { term: "Top mover", text: "The largest 24h move, up or down, among perps with $10M or more of 24h volume, in either tile size." },
+  {
+    term: "Gainers, Losers 24H",
+    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each minute's refresh, their prices move every 5 seconds in between.",
+  },
 ];
 
-/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume
- * and root proportion, emission share and EMA. */
+/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume,
+ * flow, the τ or $ switch and root proportion, emission share and EMA. */
 export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
@@ -26,13 +37,22 @@ export function bittensorDefinitions(): Definition[] {
       term: "Live",
       text: "While the page is open, every subnet's alpha price at the newest finalized block (every 12 seconds) and the TAO price from Hyperliquid (every 5 seconds); changes are measured from the same archive blocks.",
     },
+    { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
     {
       term: "Vol 24h",
       text: "TAO swapped through a subnet's pool in the 24 hours to the archive block: buys and sells, the chain's own buybacks and other protocol swaps included. From SubtensorModule.SubnetVolume.",
     },
+    {
+      term: "Flow",
+      text: "TAO staked into a subnet's pool less TAO unstaked: 1 day in the screener, 7 days in a subnet's detail; emission and buybacks not counted. new: younger than the window.",
+    },
     { term: "Vol/Cap", text: "Vol 24h over market cap." },
+    {
+      term: "τ or $",
+      text: "The screener's Price, MCap, Vol 24h, Flow and Liquidity in TAO, or in USD at the page's TAO price (live); the 1H to 1M changes stay changes of the TAO price. A subnet's detail shows both.",
+    },
     {
       term: "Root Prop",
       text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. n/a for a subnet the chain does not emit to.",

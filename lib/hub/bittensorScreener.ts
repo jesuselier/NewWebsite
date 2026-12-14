@@ -11,11 +11,16 @@
 // lib/hub/btHistory.ts), MCap τ (market cap), Vol 24h τ and Vol/Cap (the TAO swapped through the subnet's pool in the
 // 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
 // tao_in), Root Prop (the chain's root proportion; Vol 24h, Vol/Cap and Root Prop come with the 1H to 1D read,
-// lib/hub/subnetFlows.ts flowCells), and Last 7 days (a line of the 30-day history's prices from the 1W block to now,
-// weekSpark; not a sort column).
-import { RECENT_SPANS, priceOf, recentChanges, type SubnetRecent } from "./bittensorRecent.ts";
-import { direction, signedPct } from "./format.ts";
-import { flowCells } from "./subnetFlows.ts";
+// lib/hub/subnetFlows.ts flowCells), Flow 1D τ after Vol 24h (stake in minus stake out over the same 24 hours, from the
+// same read; Dec 14, 2026), and Last 7 days (a line of the 30-day history's prices from the 1W block to now, weekSpark;
+// not a sort column).
+//
+// A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
+// (MONEY_COLS, moneyText); the changes stay changes of the TAO price and say so in their headers ("1D τ", colLabel).
+import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type SubnetRecent } from "./bittensorRecent.ts";
+import { compact, compactAmount, compactUsd, direction, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
+import { priceTau } from "./screener.ts";
+import { flowCells, type FlowValue } from "./subnetFlows.ts";
 import type { HistoryChange } from "./btHistory";
 import type { Identities } from "./bittensorIdentity";
 import type { SubnetRow } from "./types";
@@ -44,6 +49,11 @@ export type ScreenerItem = {
   vol24h: number | null;
   volCap: number | null;
   rootProp: number | null;
+  /** TAO flow (SubtensorModule.SubnetTaoFlow: stake in minus stake out) over the 24 hours of Vol 24h and over 7 days,
+   * signed; "new" for a subnet registered after the window started; null for n/a or a window that failed the pool
+   * check (lib/hub/subnetFlows.ts). */
+  flow1d: FlowValue;
+  flow7d: FlowValue;
   /** The chain names a logo that passed the checks (the logo route then serves it; else the monogram). */
   logo: boolean;
   /** Website and GitHub from the subnet's on-chain identity, https only (checked in lib/hub/bittensorIdentity.ts). */
@@ -74,14 +84,15 @@ export type ColKey =
   | "m1"
   | "marketCapTao"
   | "vol24h"
+  | "flow1d"
   | "volCap"
   | "poolTao"
   | "rootProp";
 export type SortDir = "asc" | "desc";
 export type ScreenerSort = { key: ColKey; dir: SortDir };
-/** The columns from the 5-minute archive read: the changes, the 24h volume and the root proportion (n/a together when
- * it is missing). */
-export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"];
+/** The columns from the 5-minute archive read: the changes, the 24h volume, the 1D flow and the root proportion (n/a
+ * together when it is missing). */
+export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "flow1d", "volCap", "rootProp"];
 /** The changes from the 30-day history (n/a together when it is missing). */
 export const MONTH_COLS: ColKey[] = ["w1", "m1"];
 
@@ -99,6 +110,7 @@ export const SCR_COLUMNS: { key: ColKey; label: string; option: string; first: S
   { key: "m1", label: "1M", option: "1M change", first: "desc" },
   { key: "marketCapTao", label: "MCap τ", option: "Market cap", first: "desc" },
   { key: "vol24h", label: "Vol 24h τ", option: "Volume 24h", first: "desc" },
+  { key: "flow1d", label: "Flow 1D τ", option: "Flow 1D", first: "desc" },
   { key: "volCap", label: "Vol/Cap", option: "Volume over market cap", first: "desc" },
   { key: "poolTao", label: "Liquidity τ", option: "Liquidity", first: "desc" },
   { key: "rootProp", label: "Root Prop", option: "Root proportion", first: "desc" },
@@ -111,15 +123,94 @@ export const LIVE_CHANGE_KEYS = ["h1", "h4", "d1", "w1", "m1"] as const;
 
 /**
  * The one number column a phone shows next to Subnet and Price (the table is too wide for all of them): the sorted
- * column when it is a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D. The default market cap order is already the row
+ * column when it is a change, emission share, volume, Flow, Vol/Cap, liquidity or Root Prop (and not hidden), else 1D. The default market cap order is already the row
  * order, so a phone's first view shows the 1D change instead of market cap; sorting by any change brings that one into
  * view.
  */
-export function phoneColumn(key: ColKey): ColKey {
-  return key === "rank" || key === "netuid" || key === "priceTao" || key === "marketCapTao" ? "d1" : key;
+export function phoneColumn(key: ColKey, hidden: readonly ColKey[] = []): ColKey {
+  return key === "rank" || key === "netuid" || key === "priceTao" || key === "marketCapTao" || hidden.includes(key) ? "d1" : key;
 }
 /** Rows shown before "Show all". */
 export const SCR_FIRST = 30;
+
+/**
+ * E1 (Dec 14, 2026): the short change columns that are hidden, with their heatmap window, rather than show n/a on every
+ * row (on Dec 7 at 17:47 UTC every subnet's 1H read n/a for over an hour).
+ */
+export const BLANK_HIDES: readonly ("h1" | "h4")[] = ["h1", "h4"];
+/**
+ * How far ahead the server looks when it renders: a 1H or 4H anchor that will no longer fit its label within this time
+ * (the archive read has failed for a while) hides its column now, so the browser's live prices, measured later than the
+ * page's snapshot, never turn a whole column n/a before the next refresh hides it.
+ */
+export const LAPSE_AHEAD_MS = 10 * 60_000;
+
+/**
+ * The columns to hide: each of BLANK_HIDES whose every row has no number (n/a or "new"), or, given the anchors' times
+ * and the time the rows are measured at (`nowTs`, the server's snapshot), whose anchor will not fit its label
+ * LAPSE_AHEAD_MS from now. The browser calls it on its live rows without times (a column the live prices turned n/a
+ * everywhere hides then too, the rare case of an archive read that has failed for a long time).
+ */
+export function hiddenCols(
+  items: Pick<ScreenerItem, "h1" | "h4">[],
+  anchorTs: Partial<Record<RecentKey, number>> = {},
+  nowTs: number | null = null,
+): ColKey[] {
+  return BLANK_HIDES.filter((k) => {
+    const span = RECENT_SPANS.find((s) => s.key === k);
+    const t = anchorTs[k];
+    if (span && typeof t === "number" && typeof nowTs === "number" && !spanFits(span.ms, t, nowTs + LAPSE_AHEAD_MS)) return true;
+    return !items.some((it) => typeof it[k] === "number" && Number.isFinite(it[k]));
+  });
+}
+
+/** The table's unit: TAO (the default) or US dollars at the page's TAO price. */
+export type ScreenerUnit = "tao" | "usd";
+/** Where the browser keeps the reader's choice (localStorage, read and written inside try/catch). */
+export const UNIT_KEY = "swarm-hub-unit-v1";
+/** The amount columns that switch to dollars ($ mode); changes, shares and the rank never do. */
+export const MONEY_COLS: ColKey[] = ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"];
+/** The change columns: in $ mode their headers name TAO ("1D τ"), since they are changes of the TAO price. */
+export const CHANGE_COLS: ColKey[] = ["h1", "h4", "d1", "w1", "m1"];
+
+/** A header in a unit: "Price τ" or "Price $", "1D" or "1D τ"; the rest as they are. */
+export function colLabel(c: { key: ColKey; label: string }, unit: ScreenerUnit): string {
+  if (unit === "tao") return c.label;
+  if (MONEY_COLS.includes(c.key)) return c.label.replace("τ", "$");
+  if (CHANGE_COLS.includes(c.key)) return `${c.label} τ`;
+  return c.label;
+}
+
+/** The reader's stored choice, or TAO for anything else. */
+export function parseUnit(raw: unknown): ScreenerUnit {
+  return raw === "usd" ? "usd" : "tao";
+}
+
+/**
+ * An amount column's text: in TAO without a price (`usd` null: TAO mode, or no TAO price), else in dollars at that
+ * price. Price: 4 decimals in τ, usdPrice in $ ("$16.83", "$0.4567"); MCap and Liquidity compact ("716K", "$108M"); Vol
+ * 24h compact, never "0" when it is not ("<0.01", "<$0.01"); Flow signed (signedAmount: "+2.09K", "-$52.1K").
+ */
+export function moneyText(key: "priceTao" | "marketCapTao" | "vol24h" | "poolTao" | "flow1d" | "flow7d", v: number | null, usd: number | null): string {
+  const $ = typeof usd === "number" && Number.isFinite(usd) && usd > 0 ? usd : null;
+  if (v === null || !Number.isFinite(v)) return "n/a";
+  switch (key) {
+    case "priceTao":
+      return $ === null ? priceTau(v) : usdPrice(v * $);
+    case "vol24h":
+      return $ === null ? compactAmount(v) : usdAmount(v * $);
+    case "flow1d":
+    case "flow7d":
+      return $ === null ? signedAmount(v) : signedAmount(v * $, true);
+    default:
+      return $ === null ? compact(v) : compactUsd(v * $);
+  }
+}
+
+/** A flow's direction by its sign (teal in, coral out, muted at exactly 0). */
+export function flowDir(v: number): "up" | "down" | "flat" {
+  return v > 0 ? "up" : v < 0 ? "down" : "flat";
+}
 
 /** What the rows are built from (all on the server): the page's snapshot rows with their 7D and 30D, each subnet's
  * registration block, the 5-minute archive read, the identities and the 30-day prices (null: that source is missing). */
@@ -152,9 +243,9 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
  * when the subnet's registration block is unknown (it decides "new"), and are measured from the row's own price (the
- * Price column), so a row's changes always match its price. Vol 24h, Vol/Cap and Root Prop come from the
- * archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after the 1D
- * block), to six significant digits. */
+ * Price column), so a row's changes always match its price. Vol 24h, Vol/Cap, Root Prop and the 1D and 7D flows come
+ * from the archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after
+ * the 1D block, whose flows read "new"), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);
   return input.rows.map((r) => {
@@ -184,6 +275,8 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       vol24h: sig6(fl.vol24hTao),
       volCap: sig6(fl.volCap),
       rootProp: sig6(fl.rootProp),
+      flow1d: typeof fl.flow1d === "number" ? sig6(fl.flow1d) : fl.flow1d,
+      flow7d: typeof fl.flow7d === "number" ? sig6(fl.flow7d) : fl.flow7d,
       logo: !!(id && id.logo),
     };
     // the anchor prices of the changes that are numbers (the same readings the server measured them from)

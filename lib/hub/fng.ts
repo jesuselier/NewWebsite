@@ -2,12 +2,14 @@
 // Hyperliquid's BTC daily closes. Pure: its only run-time import is the hub's own pure candle module, by its .ts path
 // (the tests load it with Node's type stripping).
 //
-// - parseFng, btcDays: run INSIDE the cached reads (hub-fng-v1, hub-hl-btc-1d-v2 in lib/hub/sources-sentiment.ts); their
-//   output shapes (FngData, BtcDaily) are what the cache holds: [day, value, class] and [day, close] tuples only.
+// - parseFng, btcDays: run INSIDE the cached reads (hub-fng-v1, hub-hl-btc-1d-v3 in lib/hub/sources-sentiment.ts); their
+//   output shapes (FngData, BtcDaily) are what the cache holds: [day, value, class] and [day, close] tuples only, plus
+//   each month's open (lib/hub/cycle.ts monthOpens, v3 since Dec 14, 2026).
 // - joinDays, fngTiles, packDays / unpackDays: render time.
 // alternative.me's terms allow use "as long as the attribution is given right next to the display of the data": the
 // panel's header names it, and the info disclosure links its page.
 import { DAY_MS } from "./candles.ts";
+import type { MonthOpen } from "./cycle";
 import type { Candle } from "./types";
 
 export const FNG_URL = "https://api.alternative.me/fng/?limit=0&format=json";
@@ -22,6 +24,8 @@ class BadData extends Error {
 
 /** The index's five classes, fear to greed, in alternative.me's words (sentence case). */
 export const FNG_CLASSES = ["Extreme fear", "Fear", "Neutral", "Greed", "Extreme greed"] as const;
+/** The same classes in at most 9 characters, for phones (the full words stay for screen readers). */
+export const FNG_CLASSES_SHORT = ["Ext fear", "Fear", "Neutral", "Greed", "Ext greed"] as const;
 export type FngClass = 0 | 1 | 2 | 3 | 4;
 
 /** One reading: [UTC day (whole days since Jan 1, 1970), value 0 to 100, its class as alternative.me gave it]. */
@@ -30,8 +34,9 @@ export type FngDay = [day: number, value: number, cls: FngClass];
 export type FngData = { days: FngDay[] };
 /** A BTC daily close: [UTC day, close in USD]. The last is today's while that day is still open. */
 export type BtcDay = [day: number, close: number];
-/** Hyperliquid's BTC perpetual daily closes, oldest first. */
-export type BtcDaily = { days: BtcDay[] };
+/** Hyperliquid's BTC perpetual daily closes, oldest first, and the open of every month's first day (the BTC cycle
+ * tiles' "This month", lib/hub/cycle.ts). */
+export type BtcDaily = { days: BtcDay[]; opens: MonthOpen[] };
 /** A day with both: [UTC day, BTC close, index value, class]. */
 export type SentimentDay = [day: number, close: number, value: number, cls: FngClass];
 

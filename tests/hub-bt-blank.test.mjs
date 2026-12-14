@@ -1,0 +1,276 @@
+// Dec 14, 2026 (Jesus: "build them out"): the subnet screener never shows a blank 1H or 4H column (E1: keep the last
+// good anchor while it fits its label, else hide the column and the heatmap's window), and its τ or $ switch (N4).
+// Fixture: the archive read of Dec 3, 2026 cut to 7 subnets (tests/fixtures/hub/bt-recent-2026-12-03.json).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+import { RECENT_SPANS, keepAnchors, spanFits } from "../lib/hub/bittensorRecent.ts";
+import {
+  BLANK_HIDES,
+  CHANGE_COLS,
+  LAPSE_AHEAD_MS,
+  MONEY_COLS,
+  SCR_COLUMNS,
+  UNIT_KEY,
+  colLabel,
+  flowDir,
+  hiddenCols,
+  moneyText,
+  parseUnit,
+  screenerItems,
+} from "../lib/hub/bittensorScreener.ts";
+import { subnetTiles } from "../lib/hub/charts/heatmap.ts";
+import { liveScreenerItems } from "../lib/hub/live.ts";
+import { compactUsd, signedAmount, usdAmount, usdPrice } from "../lib/hub/format.ts";
+
+const fx = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-recent-2026-12-03.json", import.meta.url), "utf8"));
+const recent = fx.recent;
+const reg = new Map(fx.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
+const rows = fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true, ch7: 0.01, ch30: -0.2 }));
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const HOUR = 3_600_000;
+
+/** The Dec 3 read with the 1H anchor's prices gone (its call failed twice), `ago` ms later than it was made. */
+const failedH1 = (ago = 5 * 60_000) => ({
+  ...recent,
+  head: recent.head + Math.round(ago / 12_000),
+  headTs: recent.headTs + ago,
+  anchors: recent.anchors.map((a) => (a.key === "h1" ? { ...a, block: a.block + 25, ts: a.ts + ago, prices: null } : a)),
+});
+
+test("E1: the all-blank case: a 1H or 4H with no number on any subnet is hidden, never 7 empty cells", () => {
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
+  assert.deepEqual(hiddenCols(items), [], "the Dec 3 read: every column has numbers");
+  // the 1H anchor failed: every subnet's 1H reads n/a, so the column goes (4H and 1D stay)
+  const noH1 = screenerItems({ rows, registeredAt: reg, recent: failedH1(), ids: null, month: null });
+  assert.ok(noH1.every((r) => r.h1 === null));
+  assert.deepEqual(hiddenCols(noH1), ["h1"]);
+  // both short anchors gone: both columns; "new" everywhere is no number either
+  assert.deepEqual(hiddenCols(noH1.map((r) => ({ ...r, h4: null }))), ["h1", "h4"]);
+  assert.deepEqual(hiddenCols(noH1.map((r) => ({ ...r, h4: "new" }))), ["h1", "h4"]);
+  // one number in the column keeps it (a missing price on some rows reads n/a in place, as before)
+  assert.deepEqual(hiddenCols(noH1.map((r, i) => (i === 3 ? { ...r, h1: 0.004 } : r))), []);
+  // only 1H and 4H hide: 1D is the default view and the flows' window; 1W and 1M come from the daily history
+  assert.deepEqual([...BLANK_HIDES], ["h1", "h4"]);
+  assert.deepEqual(hiddenCols(noH1.map((r) => ({ ...r, d1: null, w1: null, m1: null }))), ["h1"]);
+  assert.deepEqual(hiddenCols([]), ["h1", "h4"], "no rows at all: nothing to show in either");
+});
+
+test("E1: the server hides a column whose anchor will not fit its label within 10 minutes", () => {
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
+  const anchorTs = { h1: recent.headTs - HOUR, h4: recent.headTs - 4 * HOUR };
+  assert.equal(LAPSE_AHEAD_MS, 10 * 60_000);
+  // a fresh read: an hour old at the head, shown
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 5 * 60_000), []);
+  // the 1H anchor 1 hour 21 minutes before the snapshot: in 10 minutes past 1.5 hours, hidden now (before the live
+  // prices, measured later, would turn every cell n/a)
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 21 * 60_000), ["h1"]);
+  assert.ok(spanFits(HOUR, anchorTs.h1, recent.headTs + 21 * 60_000), "it still fits right now");
+  // 4H has 2 hours of room
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 100 * 60_000), ["h1"]);
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 111 * 60_000), ["h1", "h4"]);
+  // no times (the browser's live rows): only the all-blank rule
+  assert.deepEqual(hiddenCols(items, {}, recent.headTs + 10 * HOUR), []);
+});
+
+test("E1: the last good anchor stands in while it fits its label, marked kept, with its own block and time", () => {
+  const fresh = failedH1(5 * 60_000);
+  const kept = keepAnchors(fresh, recent);
+  const h1 = kept.anchors.find((a) => a.key === "h1");
+  const old = recent.anchors.find((a) => a.key === "h1");
+  assert.equal(h1.kept, true);
+  assert.deepEqual([h1.block, h1.ts, h1.prices], [old.block, old.ts, old.prices]);
+  assert.equal(kept.headTs - h1.ts, HOUR + 5 * 60_000, "1 hour 5 minutes before the new head: still a 1H");
+  // the rows measure 1H from it again: no blank column
+  const items = screenerItems({ rows, registeredAt: reg, recent: kept, ids: null, month: null });
+  assert.ok(items.some((r) => typeof r.h1 === "number"));
+  assert.deepEqual(hiddenCols(items), []);
+  // the other anchors and the flows are this read's own
+  assert.equal(kept.anchors.find((a) => a.key === "d1"), fresh.anchors.find((a) => a.key === "d1"));
+  assert.equal(kept.head, fresh.head);
+  // after 35 minutes of failed reads the old anchor is 1 hour 35 minutes back: past 1.5 hours, not kept, the column hides
+  const late = keepAnchors(failedH1(35 * 60_000), recent);
+  assert.equal(late.anchors.find((a) => a.key === "h1").prices, null);
+  assert.deepEqual(hiddenCols(screenerItems({ rows, registeredAt: reg, recent: late, ids: null, month: null })), ["h1"]);
+  // nothing missing, no earlier read, an earlier read without that anchor's prices: the fresh read as it is
+  assert.equal(keepAnchors(recent, recent), recent);
+  assert.equal(keepAnchors(fresh, null), fresh);
+  const noPrev = { ...recent, anchors: recent.anchors.map((a) => (a.key === "h1" ? { ...a, prices: null } : a)) };
+  assert.equal(keepAnchors(fresh, noPrev), fresh);
+  // an earlier anchor at or after this head never stands in
+  assert.equal(keepAnchors({ ...fresh, head: old.block }, recent).anchors[0].prices, null);
+  assert.deepEqual(RECENT_SPANS.map((s) => s.key), ["h1", "h4", "d1"]);
+});
+
+test("E1: live prices past the 1H anchor's span turn the column n/a everywhere; the browser hides it too", () => {
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
+  const anchors = { h1: recent.headTs - HOUR, h4: recent.headTs - 4 * HOUR, d1: recent.headTs - 24 * HOUR };
+  const list = recent.prices.map(([n, p]) => [n, p * 1.01]);
+  const at = (t) => liveScreenerItems(items, recent.head, { t, block: recent.head + 10, prices: new Map(list), list }, anchors);
+  assert.deepEqual(hiddenCols(at(recent.headTs + 20 * 60_000)), []);
+  assert.deepEqual(hiddenCols(at(recent.headTs + 40 * 60_000)), ["h1"]);
+});
+
+test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
+  const rowsOf = (hidden) => subnetTiles(items, "1d", [], undefined, hidden)[0].tip.rows.map((r) => r.a);
+  assert.deepEqual(rowsOf([]), ["1H", "1D", "1W", "Market cap", "Price"]);
+  assert.deepEqual(rowsOf(["1h"]), ["1D", "1W", "Market cap", "Price"]);
+  // the screener and the heatmap share the rule: the table removes the column, the heatmap its 1H button
+  const heat = read("app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx");
+  assert.match(heat, /const h1Off = hide\.includes\("h1"\) \|\| hiddenCols\(items\)\.includes\("h1"\);/);
+  assert.match(heat, /options=\{windows\.map\(/);
+  const table = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
+  assert.match(table, /const live = hiddenCols\(items\)\.filter/);
+  assert.match(table, /const cols = useMemo\(\(\) => SCR_COLUMNS\.filter\(\(c\) => !hidden\.includes\(c\.key\)\), \[hidden\]\);/);
+  assert.match(table, /const sort = hidden\.includes\(picked\.key\) \? SCR_DEFAULT_SORT : picked;/);
+  const data = read("app/(swarm)/swarm/hub/_components/screenerData.ts");
+  assert.match(data, /hiddenCols\(items, anchorTimes\(ok \? ok\.data : null\), snapshot \? snapshot\.ts : null\)/);
+  assert.match(data, /flowOn\.d1 \? \[\] : \(\["flow1d"\] as const\)/);
+  // the server keeps the last good read for step 2, under a new cache key for the new shape
+  const src = read("lib/hub/sources-subnets.ts");
+  assert.match(src, /keepAnchors\(built\.data, prev\)/);
+  assert.match(src, /\["hub-bt-recent-v3"\]/);
+  assert.ok(!/hub-bt-recent-v2"\]/.test(src));
+});
+
+test("τ or $: amount headers swap τ for $, the changes say τ, the rest stay; the choice is τ unless it reads usd", () => {
+  const label = (key, unit) => colLabel(SCR_COLUMNS.find((c) => c.key === key), unit);
+  assert.deepEqual(
+    SCR_COLUMNS.map((c) => colLabel(c, "usd")),
+    ["Cap #", "Subnet", "Emission", "Price $", "1H τ", "4H τ", "1D τ", "1W τ", "1M τ", "MCap $", "Vol 24h $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
+  );
+  assert.deepEqual(SCR_COLUMNS.map((c) => colLabel(c, "tao")), SCR_COLUMNS.map((c) => c.label));
+  assert.equal(label("d1", "usd"), "1D τ");
+  assert.deepEqual(MONEY_COLS, ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"]);
+  assert.deepEqual(CHANGE_COLS, ["h1", "h4", "d1", "w1", "m1"]);
+  assert.equal(UNIT_KEY, "swarm-hub-unit-v1");
+  assert.equal(parseUnit("usd"), "usd");
+  for (const x of ["tao", null, undefined, "USD", "", "{}", 1]) assert.equal(parseUnit(x), "tao");
+});
+
+test("τ or $: each amount in TAO or at the TAO price, with the hub's own formats", () => {
+  // SN51 on Dec 3 (0.1094 τ, 716K τ market cap) at $286.62 a TAO
+  const px = 286.62;
+  assert.equal(moneyText("priceTao", 0.109367616, null), "0.1094");
+  assert.equal(moneyText("priceTao", 0.109367616, px), usdPrice(0.109367616 * px));
+  assert.equal(moneyText("priceTao", 0.109367616, px), "$31.35");
+  assert.equal(moneyText("marketCapTao", 715799.8742884719, null), "716K");
+  assert.equal(moneyText("marketCapTao", 715799.8742884719, px), "$205M");
+  assert.equal(moneyText("poolTao", 185_211.100209164, px), compactUsd(185_211.100209164 * px));
+  assert.equal(moneyText("vol24h", 0.0037, null), "<0.01");
+  assert.equal(moneyText("vol24h", 0.00001, px), "<$0.01");
+  assert.equal(moneyText("vol24h", 5432.59, px), "$1.56M");
+  assert.equal(moneyText("flow1d", -674.18, null), "-674");
+  assert.equal(moneyText("flow1d", -674.18, px), "-$193K");
+  assert.equal(moneyText("flow1d", 750.78, px), "+$215K");
+  // no price (or a broken one): TAO, never a made-up dollar figure
+  for (const bad of [0, -1, Number.NaN, null]) assert.equal(moneyText("marketCapTao", 715799.87, bad), "716K");
+  assert.equal(moneyText("priceTao", null, px), "n/a");
+  // the sign and its colour agree
+  assert.deepEqual([flowDir(1), flowDir(-0.001), flowDir(0)], ["up", "down", "flat"]);
+});
+
+test("format: signed amounts and dollar amounts never read 0 when they are not", () => {
+  assert.equal(signedAmount(2093.5), "+2.09K");
+  assert.equal(signedAmount(-365), "-365");
+  assert.equal(signedAmount(-4680.5), "-4.68K");
+  assert.equal(signedAmount(0.0001), "+<0.01");
+  assert.equal(signedAmount(-0.0001), "-<0.01");
+  assert.equal(signedAmount(0), "0.00");
+  assert.equal(signedAmount(52_100, true), "+$52.1K");
+  assert.equal(signedAmount(-0.001, true), "-<$0.01");
+  assert.equal(signedAmount(0, true), "$0.00");
+  assert.equal(signedAmount(null), "n/a");
+  assert.equal(usdAmount(0.004), "<$0.01");
+  assert.equal(usdAmount(0), "$0.00");
+  assert.equal(usdAmount(1_560_000), "$1.56M");
+  // no dashes but the minus sign
+  for (const t of [signedAmount(-1), signedAmount(-1, true)]) assert.ok(!/[‒-―]/.test(t));
+});
+
+test("τ or $: the switch sits in the tools row at every width, $ disabled without a price, kept in try/catch", () => {
+  const table = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
+  assert.match(table, /\{ value: "usd", label: "\$", disabled: !hasUsd \}/);
+  assert.match(table, /const usd = liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, useLiveMids\(\)\);/);
+  assert.match(table, /const unit: ScreenerUnit = chosen === "usd" && hasUsd \? "usd" : "tao";/);
+  const store = read("app/(swarm)/swarm/hub/_components/unitStore.ts");
+  // every localStorage read and write inside try/catch; the server and hydration render τ
+  const uses = [...store.matchAll(/localStorage/g)].filter((u) => !/^\s*\/\//.test(store.slice(store.lastIndexOf("\n", u.index) + 1, u.index)));
+  assert.equal(uses.length, 2, "one read, one write");
+  for (const u of uses) {
+    const before = store.slice(0, u.index);
+    assert.ok(before.lastIndexOf("try {") > before.lastIndexOf("} catch"), "inside a try block");
+  }
+  assert.match(store, /useSyncExternalStore\(subscribe, read, \(\) => "tao"\)/);
+  const css = read("app/(swarm)/swarm/hub/hub.css");
+  assert.match(css, /html\[data-js\] \.scr-tools \{ display: flex;/);
+  assert.match(css, /@media \(min-width: 1024px\) \{ \.scr-tools :is\(\.scr-sort, \.scr-dir\) \{ display: none; \} \}/);
+  // phones: Sort by, the select and the switch on one line from 390 px (measured: 318 of 324 px)
+  assert.match(css, /\.scr-sort select \{ max-width: 156px; padding: 0 30px 0 12px;/);
+  assert.match(css, /\.scr-unit \.seg button \{ min-width: 44px; padding: 0 9px; \}/);
+  // fixed column widths, set for the wider of the τ and $ headers: a switch never moves a column
+  const bt = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  // the whole table fits a 1,440 px window (a 1,078 px panel body; Dec 14, 2026 review: at 1,136 px it scrolled there)
+  const minW = Number((bt.match(/\.scr-x \{ width: 100%; min-width: (\d+)px; table-layout: fixed;/) || [])[1]);
+  assert.equal(minW, 1073);
+  assert.match(bt, /\.scr-x \.scr-flow1d \{ width: 68px; \}/);
+  const widths = [...bt.matchAll(/^\.scr-x (\.scr-[\w]+(?:, \.scr-x \.scr-[\w]+)*) \{ width: (\d+)px;/gm)].flatMap(([, sel, w]) => sel.split(", ").map(() => Number(w)));
+  assert.equal(widths.length, 15, "every column but Subnet has a width");
+  const sum = widths.reduce((a, b) => a + b, 0);
+  assert.ok(sum + 128 <= minW, `columns ${sum} px and Subnet 128 px in the table's ${minW} px`);
+  // a 1,440 px window gives the screener a 1,078 px panel body (measured Dec 14, 2026, macOS overlay scrollbars): the
+  // table's minimum width must fit it, and the scroll rules must start exactly one pixel under that minimum
+  assert.ok(minW <= 1078, `the ${minW} px table fits a 1,440 px window's 1,078 px panel body`);
+  assert.equal([...bt.matchAll(new RegExp(`@container scr (?:\\(min-width: 600px\\) and )?\\(max-width: ${minW - 1}px\\)`, "g"))].length, 2, "both scroll rules start under the table's minimum");
+  // every change column holds an 8 character change ("+138.27%"): none narrower than 60 px
+  for (const col of ["h1", "h4", "d1", "w1", "m1"]) {
+    const w = Number((bt.match(new RegExp(`^\\.scr-x [^{]*\\.scr-${col}\\b[^{]*\\{ width: (\\d+)px;`, "m")) || [])[1]);
+    assert.ok(w >= 60, `${col} column ${w} px`);
+  }
+  // the page passes its own TAO price, apart from the Emission share input (which can be missing)
+  const section = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  assert.match(section, /const taoUsd: TaoUsd \| null = tao && tao\.usd > 0 \? \{ px: Number\(tao\.usd\.toPrecision\(6\)\), at: usdAt \} : null;/);
+  assert.match(section, /<Screener rows=\{rows\} block=\{block\} hist=\{\{ asOf: histAsOf \}\} daily=\{daily\} taoUsd=\{taoUsd\} \/>/);
+  // the detail shows both: τ values with their $ under them
+  const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
+  assert.match(detail, /sub: inUsd\(item\.priceTao, usdPrice\)/);
+  assert.match(detail, /sub: inUsd\(item\.marketCapTao, compactUsd\)/);
+  // a subnet switched off or not started reads "0%" with why under it, never the table's "not started" in the value,
+  // which printed over Root Prop in the split tile (Dec 14, 2026 final review); keys short enough for a 61 px column
+  assert.match(detail, /value: !on \? "0%" : item\.emissionShare === null \? null : emissionCell\(item\),/);
+  assert.match(detail, /sub: !item\.emissionOn \? "off" : !item\.started \? "not started" : undefined,/);
+  assert.ok(!/key: "Market cap"|key: `\$\{label\} change`/.test(detail), "no key wider than a 61 px column");
+  // five across, the split values are 16 px, in the screener and in the subnet heatmap's detail
+  assert.match(read("app/(swarm)/swarm/hub/charts-bittensor.css"), /@container scr \(min-width: 1040px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\/\*[^*]*\*\/\s*\.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
+  assert.match(read("app/(swarm)/swarm/hub/charts-heatmap.css"), /\.hm \.hm-d \.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
+});
+
+test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 build had ten)", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SubnetDetail.tsx", import.meta.url), "utf8");
+  const sf = ts.createSourceFile("SubnetDetail.tsx", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let arr = null;
+  const walk = (n) => {
+    if (ts.isVariableDeclaration(n) && n.name.getText(sf) === "tiles" && n.initializer && ts.isArrayLiteralExpression(n.initializer)) arr = n.initializer;
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  assert.ok(arr, "const tiles = [...]");
+  // four split tiles, then the stake flow: one split tile for both windows or one plain tile for one (a spread)
+  const fixed = arr.elements.filter((e) => !ts.isSpreadElement(e));
+  const spreads = arr.elements.filter((e) => ts.isSpreadElement(e));
+  assert.equal(fixed.length, 4);
+  assert.equal(spreads.length, 1);
+  assert.match(spreads[0].getText(sf), /flows\.length > 1\s*\?\s*\[\{ label: "Stake flow", cols: flows, value: undefined \}\]\s*:\s*flows\.map/);
+  assert.ok(src.includes("<StatTiles items={tiles} />"));
+});
+
+test("no footer definition is a prose block: every line is at most 244 characters (the Flow line had 397)", async () => {
+  const defs = await import("../lib/hub/definitions.ts");
+  const all = Object.values(defs).flatMap((v) => (typeof v === "function" ? v() : Array.isArray(v) ? v : []));
+  assert.ok(all.length > 20);
+  for (const d of all) assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length} characters`);
+  const flow = all.find((d) => d.term === "Flow");
+  assert.ok(flow && flow.text.length <= 170 && !/Subtensor|SubnetTaoFlow|SubnetProtocolFlow/.test(flow.text), "Flow: short, no storage names");
+});

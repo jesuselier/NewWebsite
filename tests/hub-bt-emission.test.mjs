@@ -4,20 +4,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   EMISSION_TOP,
+  EMISSION_UNIT,
+  EMISSION_UNIT_TAO,
   compactEmission,
   emissionAnswer,
   emissionHow,
   emissionInput,
+  emissionLabel,
+  emissionTail,
   emissionTable,
   emissionTableParts,
   emissionTiles,
+  emissionUnit,
   emissionUsdCell,
   layoutEmission,
   subnetsPerDayTao,
   taoInUsd,
 } from "../lib/hub/charts/emission.ts";
 import { bittensorDefinitions } from "../lib/hub/definitions.ts";
-import { compactUsd, num, sharePct } from "../lib/hub/format.ts";
+import { compact, compactUsd, num, sharePct } from "../lib/hub/format.ts";
 import { MARK_PREFERRED_MS } from "../lib/hub/freshness.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
@@ -122,16 +127,59 @@ test("emission: a chain with fewer earners than 5 keeps only the earners as bars
   assert.equal(x.other.count, 129);
   assert.equal(x.other.share, 0);
   assert.equal(x.zero, 129);
-  // with a TAO price: the 3 bars carry their USD a day; Other (0.00%, 0 TAO) has no USD at its tip or in its card
+  // with a TAO price: the 3 bars carry their TAO and USD a day; Other (0.00%, 0 TAO) has neither, in its row or its card
   const m = layoutEmission(compactEmission(emissionInput(few, 184.31)), 520);
-  const tips = m.nodes.filter((n) => n.t === "text" && (n.c === "t-lab" || /^\$/.test(n.s))).map((n) => n.s);
-  assert.deepEqual(tips, ["33.33%", "$221K", "33.33%", "$221K", "33.33%", "$221K", "0.00%"]);
+  assert.deepEqual(labels(m), ["33.33% · 1.20K τ · $221K", "33.33% · 1.20K τ · $221K", "33.33% · 1.20K τ · $221K", "0.00%"]);
   assert.deepEqual(m.hits.at(-1).tip.rows.map((r) => r.b), ["a day, together", "of them earn nothing now"]);
   assert.deepEqual(m.hits[0].tip.rows.slice(0, 2).map((r) => r.b), ["a day", "a day in USD"]);
-  assert.ok(!JSON.stringify(m).includes("$0.00"));
+  assert.ok(!JSON.stringify(m).includes("$0.00") && !/· 0 τ/.test(JSON.stringify(m)));
+  // three equal bars: each fills the plot
+  assert.deepEqual(new Set(barEnds(m)).size, 1);
 });
 
-test("emission layout: inline labels from 440 px, own line below it; bars, tips and hits per row", () => {
+/** Each row's label as it reads: the share, then the rest of the label after it (same row key). */
+function labels(m) {
+  const shares = m.nodes.filter((n) => n.t === "text" && /\bt-lab\b/.test(n.c));
+  return shares.map((s) => {
+    const tail = m.nodes.find((n) => n.t === "text" && n.k === s.k && n.c === "t-tick" && n.s.startsWith("·"));
+    return tail ? `${s.s} ${tail.s}` : s.s;
+  });
+}
+/** Where each bar's rounded end starts (x0 + length - 4), in row order. */
+const barEnds = (m) => m.nodes.filter((n) => n.t === "path" && /m-cat1/.test(n.c)).map((n) => Number(n.d.match(/H([\d.]+)A/)[1]));
+
+test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash; the unit line names TAO and USD a day", () => {
+  assert.equal(emissionLabel(0.1385, 498.7, 161.2), "13.85% · 499 τ · $80.4K");
+  assert.equal(emissionLabel(0.1385, 498.7, null), "13.85% · 499 τ");
+  assert.equal(emissionLabel(0.6195, 2230.2, 184.31), "61.95% · 2.23K τ · $411K");
+  assert.equal(emissionLabel(0, 0, 184.31), "0.00%");
+  assert.equal(emissionTail(512.481, 184.31), "· 512 τ · $94.5K");
+  assert.equal(emissionTail(0, 184.31), null);
+  assert.equal(emissionTail(Number.NaN, 184.31), null);
+  assert.equal(EMISSION_UNIT, "Emission share, TAO and USD a day");
+  assert.equal(EMISSION_UNIT_TAO, "Emission share, TAO a day");
+  assert.equal(emissionUnit(184.31), EMISSION_UNIT);
+  assert.equal(emissionUnit(null), EMISSION_UNIT_TAO);
+  assert.equal(emissionUnit(0), EMISSION_UNIT_TAO, "a zero price is no price");
+  for (const s of [EMISSION_UNIT, EMISSION_UNIT_TAO, emissionLabel(0.1385, 498.7, 161.2)]) assert.ok(!/[–—]|\s-\s/.test(s), s);
+  // the Dec 2 bars and Other as they read at $184.31
+  assert.deepEqual(labels(layoutEmission(compactEmission(input), 520)), [
+    "14.24% · 512 τ · $94.5K",
+    "7.48% · 269 τ · $49.6K",
+    "6.57% · 236 τ · $43.6K",
+    "4.92% · 177 τ · $32.7K",
+    "4.84% · 174 τ · $32.1K",
+    "61.95% · 2.23K τ · $411K",
+  ]);
+  // the client puts the unit line over the bars at the live TAO price, like the bars' own USD
+  const live = read("app/(swarm)/swarm/hub/_components/charts/EmissionLive.tsx");
+  assert.match(live, /export function EmissionUnit\(props: Priced\) \{\n  const \{ input \} = useLiveInput\(props\);\n  return <p className="c-unit">\{emissionUnit\(input\.taoUsd\)\}<\/p>;/);
+  const tsx = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  assert.match(tsx, /legend=\{input \? <EmissionUnit input=\{input\} at=\{usdAt\} \/> : undefined\}/);
+  assert.ok(!/Daily TAO share/.test(tsx + live + read("lib/hub/charts/emission.ts")));
+});
+
+test("emission layout: 5 bars scaled to the largest subnet, Other a muted text row with no bar; inline labels from 440 px", () => {
   for (const w of [1038, 760, 700, 662, 520, 440, 439, 358, 324, 300, 254, 240]) {
     const m = layoutEmission(input, w);
     assert.ok(!/NaN|Infinity/.test(JSON.stringify(m)));
@@ -139,40 +187,61 @@ test("emission layout: inline labels from 440 px, own line below it; bars, tips 
     assert.equal(m.hitMode, "y");
     for (const h of m.hits) assert.ok(h.h >= 24);
     const inline = w >= 440;
-    const names = m.nodes.filter((n) => n.t === "text" && n.c === "t-name");
+    const LW = inline ? Math.min(172, Math.round(w * 0.34)) : 0;
+    const names = m.nodes.filter((n) => n.t === "text" && /\bt-name\b/.test(n.c));
     assert.equal(names.length, 6);
-    const bars = m.nodes.filter((n) => n.t === "path" && /m-cat1|m-other/.test(n.c));
-    assert.equal(bars.length, 6);
-    // a label never runs into its bar or past the plot
-    for (const n of names) {
-      const right = n.x + textWidth(n.s, 13, "body");
-      if (inline) assert.ok(right <= Math.min(172, Math.round(w * 0.34)) - 8, `${w}: ${n.s}`);
-      else assert.ok(n.x >= 10 && right <= w, `${w}: ${n.s}`);
-    }
-    // the share at each bar's tip, then its USD a day, stay inside the plot and never touch each other
-    const tips = m.nodes.filter((n) => n.t === "text" && /%$/.test(n.s));
+    // five bars, one colour; Other draws none (no m-other mark, no path of its own)
+    const bars = m.nodes.filter((n) => n.t === "path");
+    assert.equal(bars.length, 5);
+    assert.ok(bars.every((n) => n.c === "m-cat1"));
+    assert.ok(!m.nodes.some((n) => n.k === "other" && n.t !== "text"));
+    // the top subnet fills the plot: its bar runs to the label room (VW) and the others are in proportion to it
+    const ends = barEnds(m);
+    const lens = ends.map((e) => e + 4 - LW);
+    const shares = input.rows.map((r) => r.share);
+    for (let i = 1; i < lens.length; i++) assert.ok(Math.abs(lens[i] / lens[0] - shares[i] / shares[0]) < 0.002, `${w}: bar ${i}`);
+    // the share at each bar's tip, then the rest of its label, stay inside the plot and never touch each other
+    const tips = m.nodes.filter((n) => n.t === "text" && /\bt-lab\b/.test(n.c));
+    const tails = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick" && n.s.startsWith("·"));
     assert.equal(tips.length, 6);
-    const usd = m.nodes.filter((n) => n.t === "text" && /^\$/.test(n.s));
-    assert.equal(usd.length, 6);
+    assert.equal(tails.length, 6);
     for (const t of tips) assert.ok(t.x + textWidth(t.s, 12) <= w + 1, `${w}: ${t.s}`);
-    for (const u of usd) assert.ok(u.x + textWidth(u.s, 11) <= w - 4, `${w}: ${u.s} ends at ${u.x + textWidth(u.s, 11)}`);
+    for (const u of tails) assert.ok(u.x + textWidth(u.s, 11) <= w - 4, `${w}: ${u.s} ends at ${u.x + textWidth(u.s, 11)}`);
+    // the longest label with a six-character USD still fits right of the top bar (a live price never moves a bar)
+    const top = tails[0];
+    assert.ok(top.x + textWidth(top.s.replace(/\$[^ ]+$/, "$00.0K"), 11) <= w - 4, `${w}: room for the widest USD`);
     const boxes = [
       ...tips.map((t) => ({ x: t.x, y: t.y - 10, w: textWidth(t.s, 12), h: 12, priority: 0 })),
-      ...usd.map((t) => ({ x: t.x, y: t.y - 10, w: textWidth(t.s, 11), h: 12, priority: 0 })),
+      ...tails.map((t) => ({ x: t.x, y: t.y - 10, w: textWidth(t.s, 11), h: 12, priority: 0 })),
     ];
     for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) assert.ok(!overlaps(boxes[a], boxes[b]), `${w}: ${a} ${b}`);
-    // each USD sits right after its own share, on the same baseline, with the bar's own label and not a neighbour's
-    for (const u of usd) {
+    // each tail sits right after its own share, on the same baseline
+    for (const u of tails) {
       const s = tips.find((t) => t.k === u.k);
       assert.equal(s.y, u.y);
-      assert.ok(u.x >= s.x + textWidth(s.s, 12) + 4 - 0.1 && u.x <= s.x + textWidth(s.s, 12) + 4 + 0.1, `${w}: ${s.s} ${u.s}`);
+      assert.ok(Math.abs(u.x - (s.x + textWidth(s.s, 12) + 4)) <= 0.1, `${w}: ${s.s} ${u.s}`);
     }
-    // and no tip label runs into a name or an SN label (phones: those sit on the line above the bar)
-    const named = m.nodes.filter((n) => n.t === "text" && (n.c === "t-name" || /^SN\d+$/.test(n.s)));
-    for (const t of [...tips, ...usd]) {
+    // a label never runs into its bar or past the plot, and no tip runs into a name or an SN label
+    for (const n of names) {
+      const right = n.x + textWidth(n.s, 13, "body");
+      if (inline) assert.ok(right <= LW - 8, `${w}: ${n.s}`);
+      else assert.ok(n.x >= 10 && right <= w, `${w}: ${n.s}`);
+    }
+    const named = m.nodes.filter((n) => n.t === "text" && (/\bt-name\b/.test(n.c) || /^SN\d+$/.test(n.s)));
+    for (const t of [...tips, ...tails]) {
       const tb = { x: t.x, y: t.y - 10, w: textWidth(t.s, 12), h: 12 };
-      for (const n of named) assert.ok(!overlaps(tb, { x: n.x, y: n.y - 10, w: textWidth(n.s, 13, n.c === "t-name" ? "body" : "mono"), h: 12 }), `${w}: ${t.s} / ${n.s}`);
+      for (const n of named) assert.ok(!overlaps(tb, { x: n.x, y: n.y - 10, w: textWidth(n.s, 13, /\bt-name\b/.test(n.c) ? "body" : "mono"), h: 12 }), `${w}: ${t.s} / ${n.s}`);
     }
+    // Other: last, below every bar with 10 px more air, its name and share muted (t-oth), its label where a bar starts
+    const other = m.nodes.filter((n) => n.k === "other");
+    assert.deepEqual(other.map((n) => n.c), ["t-name t-oth", "t-lab t-oth", "t-tick"]);
+    const lastBar = m.hits.at(-2);
+    assert.ok(other.every((n) => n.y - 10 >= lastBar.y + lastBar.h), `${w}: Other under the bars`);
+    assert.equal(m.hits.at(-1).y - (lastBar.y + lastBar.h), 10);
+    assert.equal(other[1].x, inline ? LW + 6 : 10);
+    // the baseline stops at the bars
+    const axis = m.nodes.find((n) => n.t === "line");
+    assert.ok(axis.y2 <= m.hits.at(-1).y, `${w}: axis ends at ${axis.y2}`);
   }
   const m = layoutEmission(input, 520);
   assert.equal(m.hits[0].tip.value, "14.24%");
@@ -181,48 +250,68 @@ test("emission layout: inline labels from 440 px, own line below it; bars, tips 
   assert.deepEqual(m.hits[0].tip.rows.slice(0, 2).map((r) => r.a), ["512.5 TAO", "$94.5K"]);
   assert.equal(m.hits.at(-1).tip.name, "Other, 127 subnets");
   assert.deepEqual(m.hits.at(-1).tip.rows.map((r) => r.b), ["a day, together", "a day in USD", "of them earn nothing now"]);
+  assert.ok(m.hits.at(-1).tip.rows.every((r) => r.key === undefined), "Other has no mark, so its card draws no key");
   assert.equal(m.hits.at(-1).tip.rows[2].a, "28");
-  // the bars' tip labels: the share then its USD a day, at the same TAO price as the tooltips
-  const labels = (mm) => mm.nodes.filter((n) => n.t === "text" && (n.c === "t-lab" || /^\$/.test(n.s))).map((n) => n.s);
-  assert.deepEqual(labels(m), ["14.24%", "$94.5K", "7.48%", "$49.6K", "6.57%", "$43.6K", "4.92%", "$32.7K", "4.84%", "$32.1K", "61.95%", "$411K"]);
-  // the card opens right of both numbers
-  const s0 = m.nodes.find((n) => n.t === "text" && n.s === "$94.5K");
-  assert.ok(m.hits[0].cx >= s0.x + textWidth("$94.5K", 11));
-  // Other is last, with extra air above it
-  assert.ok(m.hits.at(-1).y - (m.hits.at(-2).y + m.hits.at(-2).h) === 10);
-  // no TAO price: no USD row, no USD at the tips, and the bars as long as before (room for the share only)
+  // the card opens right of the whole label where the plot has room (SN64's row); the top bar fills the plot, so its
+  // anchor stays 40 px inside the right edge and the card goes over the dimmed rows below (ChartTip, "vertical")
+  const tail1 = m.nodes.find((n) => n.t === "text" && n.s === "· 269 τ · $49.6K");
+  assert.ok(m.hits[1].cx >= tail1.x + textWidth(tail1.s, 11));
+  assert.equal(m.hits[0].cx, 520 - 40);
+  // Dec 2: the bars were scaled to Other (61.95%), so SN51's 14.24% filled about 23% of its room; now it fills all of it
+  assert.equal(barEnds(m)[0] + 4, 520 - Math.max(58, 6 + Math.max(...input.rows.map((r) => textWidth(sharePct(r.share), 12) + 4 + textWidth(`· ${compact(r.taoPerDay)} τ · $00.0K`, 11))) + 4));
+  // no TAO price: no USD row and no USD in any label, the bars exactly as long (the USD room is kept)
   const bare = layoutEmission(emissionInput(data, null), 520);
   assert.equal(bare.hits[0].tip.rows.length, 3, "no TAO price: no USD row");
   assert.equal(bare.hits.at(-1).tip.rows.length, 2);
-  assert.deepEqual(labels(bare), ["14.24%", "7.48%", "6.57%", "4.92%", "4.84%", "61.95%"]);
-  const longest = (mm) => Math.max(...mm.nodes.filter((n) => n.t === "path" && /m-cat1|m-other/.test(n.c)).map((n) => Number(n.d.match(/H([\d.]+)A/)[1])));
-  // the longest bar's rounded end starts 4 px before its tip: x0 + (W - x0 - 58) - 4
-  assert.equal(longest(bare), 520 - 58 - 4, "VW 58 as before");
-  assert.ok(longest(m) < longest(bare), "with USD the bars leave room for it");
+  assert.deepEqual(labels(bare), ["14.24% · 512 τ", "7.48% · 269 τ", "6.57% · 236 τ", "4.92% · 177 τ", "4.84% · 174 τ", "61.95% · 2.23K τ"]);
+  assert.deepEqual(barEnds(bare), barEnds(m));
 });
 
-test("emission layout: the share and its USD fit the plot at any TAO price, down to the narrowest plot", () => {
-  for (const price of [0.5, 5, 184.31, 2000, 25000]) {
+test("emission layout: labels fit the plot at any TAO price, and a live price never moves a bar", () => {
+  const base = barEnds(layoutEmission(compactEmission(emissionInput(data, 184.31)), 520));
+  for (const price of [0.5, 5, 184.31, 2000, 25000, 1e6]) {
     const x = compactEmission(emissionInput(data, price));
-    for (const w of [240, 254, 300, 324, 439, 440, 520, 700]) {
+    for (const w of [240, 254, 300, 324, 439, 440, 520, 700, 1038]) {
       const m = layoutEmission(x, w);
-      const tips = m.nodes.filter((n) => n.t === "text" && (n.c === "t-lab" || /^\$/.test(n.s)));
-      assert.equal(tips.length, 12);
-      for (const t of tips) assert.ok(t.x + textWidth(t.s, t.c === "t-lab" ? 12 : 11) <= w, `${price} ${w}: ${t.s}`);
+      const texts = m.nodes.filter((n) => n.t === "text" && (/\bt-lab\b/.test(n.c) || n.s.startsWith("·")));
+      assert.equal(texts.length, 12);
+      for (const t of texts) assert.ok(t.x + textWidth(t.s, /\bt-lab\b/.test(t.c) ? 12 : 11) <= w, `${price} ${w}: ${t.s}`);
+      // every bar's length is the same at any price (the live TAO price only rewrites the USD)
+      assert.deepEqual(barEnds(m), barEnds(layoutEmission(compactEmission(emissionInput(data, null)), w)), `${price} ${w}`);
     }
+    assert.deepEqual(barEnds(layoutEmission(x, 520)), base);
   }
 });
 
-test("emission svg: labels are subnet numbers, names and shares (no captions, no sentences)", () => {
+test("emission svg: labels are subnet numbers, names, shares and their TAO and USD a day (no captions, no sentences)", () => {
   for (const w of [760, 520, 324]) {
     const m = layoutEmission(input, w);
     for (const n of m.nodes.filter((x) => x.t === "text")) {
-      if (n.c === "t-tick") assert.match(n.s, /^(?:SN\d+|\$\d+(?:\.\d+)?[KMB]?)$/);
-      else if (n.c === "t-lab") assert.match(n.s, /^(?:<?\d+\.\d+%)$/);
-      else assert.equal(n.c, "t-name", n.s);
+      if (n.c === "t-tick") assert.match(n.s, /^(?:SN\d+|· \d+(?:\.\d+)?[KMB]? τ(?: · \$\d+(?:\.\d+)?[KMB]?)?)$/);
+      else if (/\bt-lab\b/.test(n.c)) assert.match(n.s, /^(?:<?\d+\.\d+%)$/);
+      else assert.match(n.c, /^t-name(?: t-oth)?$/, n.s);
+      assert.ok(!/[–—]/.test(n.s), n.s);
     }
     // the only non-name words: "Other, 127 subnets"
-    assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Other, 127 subnets"));
+    assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Other, 127 subnets" && n.c === "t-name t-oth"));
+  }
+  // Other's muted text is the tick colour, a token (hub's .c-svg vocabulary), never gold
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  assert.match(css, /\.em-p \.c-svg \.t-oth \{ fill: var\(--viz-tick\); \}/);
+});
+
+test("emission: a bar's USD is its table row's USD, at the served and the live price", () => {
+  const parts = emissionTableParts(data);
+  for (const px of [184.31, 155.31, 0.37, 2000]) {
+    const x = compactEmission(emissionInput(data, px));
+    const m = layoutEmission(x, 760);
+    const tails = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick" && n.s.startsWith("·"));
+    x.rows.forEach((r, i) => {
+      // the bar multiplies the table's own TAO a day by the same price; the table prints it in whole dollars
+      assert.equal(r.taoPerDay, parts.tao[i]);
+      assert.equal(tails[i].s, `· ${compact(parts.tao[i])} τ · ${compactUsd(parts.tao[i] * x.taoUsd)}`);
+      assert.equal(emissionUsdCell(parts.tao[i], x.taoUsd), num(parts.tao[i] * x.taoUsd));
+    });
   }
 });
 

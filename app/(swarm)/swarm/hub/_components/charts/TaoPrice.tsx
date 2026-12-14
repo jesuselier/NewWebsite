@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
 import { RANGE_WORDS, layoutTaoPrice, taoAnswer, taoTableRows, taoTiles, utcDate } from "@/lib/hub/charts/taoPrice";
 import { direction, num, signedPct, usdPrice } from "@/lib/hub/format";
+import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/cycle";
 import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
 import type { Candle } from "@/lib/hub/types";
 import { useLiveMids } from "../liveData";
@@ -38,10 +39,11 @@ export type TaoPriceProps = {
 const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
 
 /**
- * TAO price (BUILD-SPEC 7.5), dashboard style: three stat tiles (Now with its 24h chip, the range's change in its
- * direction's colour, the range's highest trade) with the range toggle on their row, then the figure, nothing under
- * it. The info and table icons in the header open "How to read this" (data lines) and the table under the plot, both
- * for the selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
+ * TAO price (BUILD-SPEC 7.5), dashboard style: four stat tiles (Now with its 24h chip, the range's change in its
+ * direction's colour, the range's highest trade, and This month: Now against the open of this UTC month's first daily
+ * candle, lib/hub/cycle.ts) with the range toggle on their row (on phones under the chart), then the figure. The info
+ * and table icons in the header open "How to read this" (data lines) and the table under the plot, both for the
+ * selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
  * the marks (a secondary source): the last mark the server has, at any age, in text colour with its 24h chip in its
  * direction's colour (never dimmed or muted for its age; n/a only when there has never been one), then Hyperliquid's
  * live mid every few seconds, which also moves today's open candle (its close, and its high or low when the mid
@@ -66,6 +68,12 @@ export default function TaoPrice(props: TaoPriceProps) {
   const words = RANGE_WORDS[range];
   const ch24 = live && live.change24h !== null && Number.isFinite(live.change24h) ? live.change24h : null;
   const change = tiles ? direction(tiles.change, 1) : "flat";
+  // This month: Now against the open of this UTC month's first daily candle (the month of Now's own read time)
+  const opens = useMemo(() => monthOpens(candles), [candles]);
+  const open = live ? monthOpenAt(opens, live.asOf) : null;
+  const month = live && open ? changeFrom(live.px, open[1]) : null;
+  const monthDir = direction(month, 1);
+  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
   const how: HowItem[] = [
     {
       term: "Candles",
@@ -76,6 +84,18 @@ export default function TaoPrice(props: TaoPriceProps) {
       ),
     },
     { term: "Range", text: `${num(n)} days${partial ? ", last one open" : ""}` },
+    ...(open
+      ? [
+          {
+            term: "Month open",
+            text: (
+              <>
+                <span className="num">{usdPrice(open[1])}</span>, {utcDate(open[0] * DAY_MS)}, 00:00 UTC candle
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(halvingIn
       ? [
           {
@@ -97,19 +117,23 @@ export default function TaoPrice(props: TaoPriceProps) {
             {
               label: "Now",
               value: live ? usdPrice(live.px) : null,
+              // the price keeps the width of the served one's digits ("$000.00"), so a live price never moves its chip
+              room: live && props.mark ? [usdPrice(props.mark.px).replace(/\d/g, "0")] : undefined,
               delta: ch24 !== null ? { text: signedPct(ch24, 2), unit: "24H", room: "+00.00%", dir: direction(ch24, 2) } : undefined,
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, value: tiles ? usdPrice(tiles.high) : null },
+            { label: "This month", value: month !== null ? signedPct(month, 1) : null, tone: monthDir === "flat" ? undefined : monthDir },
           ]}
         />
-        <div className="ctrls">
-          <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />
-        </div>
+        <div className="ctrls tao-ctl-top">{seg}</div>
       </div>
       <div className="tao-wrap">
         <ChartFigure id="tao-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
       </div>
+      {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two is shown, by the
+          panel's width: charts-bittensor.css) */}
+      <div className="ctrls tao-ctl-under">{seg}</div>
       <ChartMore
         how={<HowTo items={how} />}
         table={

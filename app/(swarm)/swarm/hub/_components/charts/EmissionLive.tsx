@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { EMISSION_TOP, emissionHow, emissionTiles, emissionUsdCell, type EmissionInput, type TaoPriceSource } from "@/lib/hub/charts/emission";
+import { EMISSION_TOP, emissionHow, emissionTiles, emissionUnit, emissionUsdCell, type EmissionInput, type TaoPriceSource } from "@/lib/hub/charts/emission";
 import { compactUsd, num, sharePct } from "@/lib/hub/format";
 import { liveEmission, liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
@@ -13,7 +13,7 @@ import TableView from "./TableView";
 // Emission share, the parts whose USD follows the live TAO price (lib/hub/live.ts liveTaoUsd: Hyperliquid's TAO mid,
 // six significant digits, once it is newer than the server's price; `at` is when the server's was read, 0 for the
 // chain's oracle). The shares and TAO amounts are the 5-minute snapshot's (the panel opts out of the live age note);
-// only the dollars move, from the same rounded price in the tiles, the bars, the table and How to read this.
+// only the dollars move, from the same rounded price in the tiles, the bars' labels, the table and How to read this.
 
 type Priced = { input: EmissionInput; at: number };
 
@@ -53,6 +53,12 @@ export function EmissionTiles(props: Priced) {
       ]}
     />
   );
+}
+
+/** The unit line over the bars: "Emission share, TAO and USD a day" (no USD named without a TAO price). */
+export function EmissionUnit(props: Priced) {
+  const { input } = useLiveInput(props);
+  return <p className="c-unit">{emissionUnit(input.taoUsd)}</p>;
 }
 
 export function EmissionFigure(props: Priced & { title: string; summary: string }) {

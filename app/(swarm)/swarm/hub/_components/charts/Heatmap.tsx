@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
-import { monogram, monogramSlot, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import { hiddenCols, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import type { FlowWindow } from "@/lib/hub/subnetFlows";
 import {
   MARKET_SIZES,
   MARKET_STEPS,
+  MOVER_FLOOR,
+  MOVER_ROWS,
   OTHER_KEY,
   SUBNET_DEFAULT_WINDOW,
   SUBNET_STEPS,
@@ -17,6 +20,9 @@ import {
   marketStats,
   marketTable,
   marketTiles,
+  moverLists,
+  moverPool,
+  moverRows,
   TOP_MOVER_MIN_TAO,
   weightedLabel,
   subnetAnswer,
@@ -26,6 +32,7 @@ import {
   subnetTiles,
   type HeatModel,
   type MarketSize,
+  type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
 import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
@@ -33,7 +40,7 @@ import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useLiveChain, useLiveMids } from "../liveData";
-import SubnetDetail, { type Daily } from "../SubnetDetail";
+import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
@@ -190,9 +197,10 @@ function openTable(from: HTMLElement | null) {
   if (typeof details.scrollIntoView === "function") details.scrollIntoView({ block: "nearest" });
 }
 
+/** A Top mover's chip; it updates live, so its number keeps the width of "+000.0%" (StatDelta.room). */
 function chipOf(x: number) {
   const d = direction(x, 1);
-  return { text: signedPct(x, 1), dir: d };
+  return { text: signedPct(x, 1), dir: d, room: "+000.0%" };
 }
 
 // ---------- the crypto heatmap (Market sentiment)
@@ -208,12 +216,71 @@ export type MarketHeatmapProps = {
 };
 
 /**
+ * One of the Gainers and Losers 24H lists under the treemap: a head (its name, the floor) and a three-column table,
+ * Coin, 24H %, Vol 24H $ (phones: Coin and 24H %). Its rows are the list's members still on its side at their live
+ * prices (moverRows); its box keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css
+ * .mv), so a live change, or a row that leaves, never moves anything. Whether the list shows is decided by its members,
+ * fixed at the refresh (`members`), never by the live rows: when every member crosses zero between refreshes the head
+ * and the empty box stay (Dec 14, 2026: the whole list left, moving the page up by 231 px on a phone). A list with no
+ * member at the refresh is left out.
+ */
+function MoverList({ id, title, rows, members }: { id: string; title: string; rows: MoverRow[]; members: number }) {
+  if (!members) return null;
+  return (
+    <div className="mv-l">
+      <div className="mv-head">
+        <h4 className="mv-t" id={id}>
+          {title}
+        </h4>
+        <p className="c-src mv-f">{MOVER_FLOOR}+ vol</p>
+      </div>
+      <div className="mv-box">
+        <table className="mv-tb" aria-labelledby={id}>
+          <colgroup>
+            <col />
+            <col className="mv-cc" />
+            <col className="mv-cv" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Coin</th>
+              <th scope="col" className="n">
+                24H %
+              </th>
+              <th scope="col" className="n">
+                Vol 24H $
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.coin}>
+                <th scope="row" title={r.coin}>
+                  {r.coin}
+                </th>
+                <td className="n">
+                  <span className={`chg ${r.dir}`}>{r.change}</span>
+                </td>
+                <td className="n">{r.vol}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
  * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
- * size, the largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to
- * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest
- * (the server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is
- * newer than the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks).
+ * size, the largest move of a perp with MOVER_MIN_VOL_USD or more of 24h volume) with the size toggle on their row (it
+ * names the size, so no unit line), the figure, then the Gainers and Losers 24H lists (the same floor); How to read
+ * this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest (the
+ * server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is newer than
+ * the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks). The lists' members
+ * and order are fixed when the coins arrive (the first render, then each minute's refresh) from the prices shown then;
+ * between refreshes only their numbers move.
  */
 export function MarketHeatmapBody({ coins: served, listed, asOf, title }: MarketHeatmapProps) {
   const hl = useLiveMids();
@@ -228,6 +295,15 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   );
   const stats = useMemo(() => marketStats(coins, by), [coins, by]);
   const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
+  // the lists' members and order: from the prices on screen when the served coins arrive (the server's at hydration, so
+  // the server HTML and the first render agree), fixed until the next refresh brings new served coins
+  const [lists, setLists] = useState(() => ({ served, order: moverLists(coins) }));
+  if (lists.served !== served) setLists({ served, order: moverLists(coins) });
+  const gainers = useMemo(() => moverRows(lists.order.up, coins, "up"), [lists, coins]);
+  const losers = useMemo(() => moverRows(lists.order.down, coins, "down"), [lists, coins]);
+  // the Top mover's name keeps the width of the widest it can take until the refresh: the perps at the floor (their
+  // volume is the minute's, so the pool is fixed until then)
+  const topRoom = useMemo(() => moverPool(served).map((c) => c.coin), [served]);
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
@@ -238,7 +314,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     { term: "Price", text: "Hyperliquid's mid, live every 5 s; the 24H change is measured from the mark 24 hours ago" },
     { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
     { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
-    { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
+    {
+      term: "Top mover",
+      text: `the largest 24H move, up or down, of the ${num(stats.pool)} perps with ${MOVER_FLOOR} or more of 24H volume, in either size view`,
+    },
+    {
+      term: "Gainers",
+      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each minute's refresh, prices live, a row whose change crosses zero leaves until then`,
+    },
     { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
     {
       term: "Names",
@@ -265,7 +348,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            // MOVER_FLOOR's words (tests/hub-heatmap-movers checks); no-break spaces: on a phone the label breaks only
+            // after "mover," ("$10M+ vol" never alone or split)
+            {
+              label: "Top\u00a0mover, $10M+\u00a0vol",
+              value: stats.top ? stats.top.coin : null,
+              room: stats.top ? topRoom : undefined,
+              delta: stats.top ? chipOf(stats.top.change) : undefined,
+            },
           ]}
         />
         <div className="ctrls">
@@ -273,6 +363,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         </div>
       </div>
       <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
+      {lists.order.up.length || lists.order.down.length ? (
+        <div className="mv">
+          <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />
+          <MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />
+        </div>
+      ) : null}
       <ChartMore
         how={<HowTo items={how} />}
         table={
@@ -303,6 +399,12 @@ export type SubnetHeatmapProps = {
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
+  /** The page's TAO price for the detail's $ (null or absent: τ only). */
+  taoUsd?: TaoUsd | null;
+  /** The screener's hidden columns (screenerData.ts): a hidden 1H hides the 1H window too. */
+  hide?: ColKey[];
+  /** The flow windows the detail shows. */
+  flowOn?: Record<FlowWindow, boolean>;
   title: string;
 };
 
@@ -313,7 +415,19 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, recentAnchors, histAsOf, daily, title }: SubnetHeatmapProps) {
+export function SubnetHeatmapBody({
+  items: served,
+  block,
+  monthT,
+  recentAsOf,
+  recentAnchors,
+  histAsOf,
+  daily,
+  taoUsd = null,
+  hide = [],
+  flowOn,
+  title,
+}: SubnetHeatmapProps) {
   // the rows at the chain's live prices (lib/hub/live.ts, the screener's own derivation); the tiles' areas and order
   // stay the server's market caps until the next refresh, so no tile moves
   const bt = useLiveChain();
@@ -323,16 +437,22 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
   const recentGone = recentAsOf === null;
   const monthGone = histAsOf === null;
   const gone = useMemo<SubnetWindow[]>(() => [...(recentGone ? (["1h", "1d"] as const) : []), ...(monthGone ? (["1w"] as const) : [])], [recentGone, monthGone]);
+  // a 1H with no number on any subnet (the server's check, or the live prices') is not shown at all: no button, no
+  // tooltip row (E1, the screener hides its column the same way)
+  const h1Off = hide.includes("h1") || hiddenCols(items).includes("h1");
+  const hidden = useMemo<SubnetWindow[]>(() => (h1Off ? ["1h"] : []), [h1Off]);
+  const windows = useMemo(() => SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)), [hidden]);
   const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
-  // a window whose source is gone falls back to one that is not (its button is disabled)
-  const shown: SubnetWindow = gone.includes(picked) ? (SUBNET_WINDOWS.find((w) => !gone.includes(w.value))?.value ?? picked) : picked;
+  // a window whose source is gone falls back to one that is not (its button is disabled); a hidden one to the default
+  const want: SubnetWindow = hidden.includes(picked) ? SUBNET_DEFAULT_WINDOW : picked;
+  const shown: SubnetWindow = gone.includes(want) ? (windows.find((w) => !gone.includes(w.value))?.value ?? want) : want;
   const win = SUBNET_WINDOWS.find((w) => w.value === shown)!;
   const [open, setOpen] = useState<number | null>(null);
   const [live, setLive] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
-  const tiles = useMemo(() => subnetTiles(items, shown, gone, area), [items, shown, gone, area]);
+  const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
   const layout = useCallback(
     (w: number) =>
       layoutHeatmap(tiles, w, {
@@ -345,6 +465,8 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
     [tiles, shown, win.label, openItem],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
+  // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
+  const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
   const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
   const marks = useMemo(
     () =>
@@ -386,14 +508,14 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
     { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
     {
       term: "Shades",
-      text: `${SUBNET_WINDOWS.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
+      text: `${windows.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
     },
     { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-    { term: "1H 1D", text: "against archive blocks read every 5 min" },
+    { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 5 min" },
     { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
@@ -426,13 +548,13 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.label : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            { label: "Top mover", value: stats.top ? stats.top.label : null, room: stats.top ? snRoom : undefined, delta: stats.top ? chipOf(stats.top.change) : undefined },
           ]}
         />
         <div className="ctrls">
           <Seg
             label="Change window"
-            options={SUBNET_WINDOWS.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
+            options={windows.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
             value={shown}
             onChange={setPicked}
           />
@@ -471,6 +593,8 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
             monthGone={monthGone}
             initial={shown === "1w" ? "1w" : "1d"}
             daily={daily}
+            taoUsd={taoUsd}
+            flowOn={flowOn}
           />
         </div>
       ) : null}

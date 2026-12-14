@@ -23,9 +23,9 @@ export default function WhaleWords({ words }: { words: Words }) {
 }
 
 /**
- * A whale panel's stat tiles from its pure builder (longShortTiles): plain
- * values through the shared StatTiles, a qualifier as TileUnit, a side's dot (`key`) and a value colour (`tone`). No
- * hooks: usable from server and client components. Text nodes only.
+ * A whale panel's stat tiles from its pure builder (longShortTiles): plain values through the shared StatTiles, a
+ * qualifier as TileUnit, a side's dot (`key`), a value colour (`tone`), and a split tile's values each after its
+ * side's dot (`cols`). No hooks: usable from server and client components. Text nodes only.
  */
 export function WhaleTiles({ tiles }: { tiles: Tile[] }) {
   return (
@@ -43,6 +43,18 @@ export function WhaleTiles({ tiles }: { tiles: Tile[] }) {
         delta: t.delta,
         dot: t.key,
         tone: t.tone,
+        cols: t.cols?.map((c) => ({
+          key: c.key,
+          value:
+            c.value === null ? null : c.dot ? (
+              <span className="ls-pv">
+                <span className={`tile-dot k-${c.dot}`} aria-hidden="true" />
+                {c.value}
+              </span>
+            ) : (
+              c.value
+            ),
+        })),
       }))}
     />
   );
