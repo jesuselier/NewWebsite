@@ -6,6 +6,8 @@ import { monogram, monogramSlot, type ScreenerItem } from "@/lib/hub/bittensorSc
 import {
   MARKET_SIZES,
   MARKET_STEPS,
+  MOVER_FLOOR,
+  MOVER_ROWS,
   OTHER_KEY,
   SUBNET_DEFAULT_WINDOW,
   SUBNET_STEPS,
@@ -17,6 +19,8 @@ import {
   marketStats,
   marketTable,
   marketTiles,
+  moverLists,
+  moverRows,
   TOP_MOVER_MIN_TAO,
   weightedLabel,
   subnetAnswer,
@@ -26,6 +30,7 @@ import {
   subnetTiles,
   type HeatModel,
   type MarketSize,
+  type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
 import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
@@ -208,12 +213,66 @@ export type MarketHeatmapProps = {
 };
 
 /**
+ * One of the Gainers and Losers 24H lists under the treemap: a head (its name, the floor) and a three-column table,
+ * Coin, 24H %, Vol 24H $. Its rows are the list's members still on its side at their live prices (moverRows); its box
+ * keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css .mv), so a live change, or a
+ * row that leaves, never moves anything. A list with no member is left out.
+ */
+function MoverList({ id, title, rows }: { id: string; title: string; rows: MoverRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="mv-l">
+      <div className="mv-head">
+        <h4 className="mv-t" id={id}>
+          {title}
+        </h4>
+        <p className="c-src mv-f">{MOVER_FLOOR}+ vol</p>
+      </div>
+      <div className="mv-box">
+        <table className="mv-tb" aria-labelledby={id}>
+          <colgroup>
+            <col />
+            <col className="mv-cc" />
+            <col className="mv-cv" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Coin</th>
+              <th scope="col" className="n">
+                24H %
+              </th>
+              <th scope="col" className="n">
+                Vol 24H $
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.coin}>
+                <th scope="row">{r.coin}</th>
+                <td className="n">
+                  <span className={`chg ${r.dir}`}>{r.change}</span>
+                </td>
+                <td className="n">{r.vol}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/**
  * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
  * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
- * size, the largest move) with the size toggle on their row (it names the size, so no unit line), the figure; How to
- * read this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest
- * (the server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is
- * newer than the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks).
+ * size, the largest move of a perp with MOVER_MIN_VOL_USD or more of 24h volume) with the size toggle on their row (it
+ * names the size, so no unit line), the figure, then the Gainers and Losers 24H lists (the same floor); How to read
+ * this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest (the
+ * server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is newer than
+ * the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks). The lists' members
+ * and order are fixed when the coins arrive (the first render, then each minute's refresh) from the prices shown then;
+ * between refreshes only their numbers move.
  */
 export function MarketHeatmapBody({ coins: served, listed, asOf, title }: MarketHeatmapProps) {
   const hl = useLiveMids();
@@ -228,6 +287,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   );
   const stats = useMemo(() => marketStats(coins, by), [coins, by]);
   const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
+  // the lists' members and order: from the prices on screen when the served coins arrive (the server's at hydration, so
+  // the server HTML and the first render agree), fixed until the next refresh brings new served coins
+  const [lists, setLists] = useState(() => ({ served, order: moverLists(coins) }));
+  if (lists.served !== served) setLists({ served, order: moverLists(coins) });
+  const gainers = useMemo(() => moverRows(lists.order.up, coins, "up"), [lists, coins]);
+  const losers = useMemo(() => moverRows(lists.order.down, coins, "down"), [lists, coins]);
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
@@ -238,7 +303,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     { term: "Price", text: "Hyperliquid's mid, live every 5 s; the 24H change is measured from the mark 24 hours ago" },
     { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
     { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
-    { term: "Top mover", text: "the largest 24H move, up or down, of every perp shown, at any volume" },
+    {
+      term: "Top mover",
+      text: `the largest 24H move, up or down, of the ${num(stats.pool)} perps with ${MOVER_FLOOR} or more of 24H volume, in either size view`,
+    },
+    {
+      term: "Gainers",
+      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each minute's refresh, prices live, a row whose change crosses zero leaves until then`,
+    },
     { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
     {
       term: "Names",
@@ -265,7 +337,9 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            // MOVER_FLOOR's words (tests/hub-heatmap-movers checks); no-break spaces: on a phone the label breaks only
+            // after "mover," ("$10M+ vol" never alone or split)
+            { label: "Top\u00a0mover, $10M+\u00a0vol", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
           ]}
         />
         <div className="ctrls">
@@ -273,6 +347,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         </div>
       </div>
       <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
+      {gainers.length || losers.length ? (
+        <div className="mv">
+          <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} />
+          <MoverList id="mv-down-t" title="Losers 24H" rows={losers} />
+        </div>
+      ) : null}
       <ChartMore
         how={<HowTo items={how} />}
         table={

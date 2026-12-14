@@ -14,6 +14,11 @@ export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every minute, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
+  { term: "Top mover", text: "The largest 24h move, up or down, among perps with $10M or more of 24h volume, in either tile size." },
+  {
+    term: "Gainers, Losers 24H",
+    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each minute's refresh, their prices move every 5 seconds in between.",
+  },
 ];
 
 /** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume

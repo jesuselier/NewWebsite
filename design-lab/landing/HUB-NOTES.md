@@ -368,7 +368,8 @@ The fast-moving numbers move with the market while the tab is visible; the rest 
 - **Same numbers, same formulas** (`lib/hub/live.ts`, pure). Each panel recomputes from the live price with the
   server's own formula, so the server's price gives the server's number exactly (tested on real fixtures):
   - Crypto heatmap: price and 24H change (`change24h(mid, mark 24 h ago)`), the tile colour from `heatStep` and
-    `MARKET_STEPS`, the Up 24H, Vol weighted and Top mover tiles. The tile areas (volume, open interest) and order are
+    `MARKET_STEPS`, the Up 24H, Vol weighted and Top mover tiles (and since Dec 14, 2026 the Gainers and Losers 24H
+    rows, whose members and order wait for the refresh). The tile areas (volume, open interest) and order are
     the server's until the minute's refresh. The server also shows the mid (`shownPx` in `market.ts`; the mark when a
     perp has no mid), so the first live answer never moves a price the market did not move (the mark and the mid
     differed in the second decimal on 122 of 179 perps on Dec 4, colour steps on none). Open interest in USD stays
@@ -492,11 +493,60 @@ switch (merging the branch is what would show them).
   This month +573.5%, -99.7%, -18.6%, then n/a; at 390 and 1440 px no tile, key row, plot or table moved and the page
   height stayed the same. Without JavaScript at 390 and 1440 px: every tile and both macro rows render, no Unavailable.
 
+## Dec 14, 2026: Top mover at $10M+ vol, Gainers and Losers 24H (D3)
+
+> "build them out"
+
+Approved upgrade D3, on the Crypto heatmap. Built on the `up-m` branch after the Fear & Greed work above and committed
+there only: not pushed, no PR, nothing live.
+
+- **The floor.** `MOVER_MIN_VOL_USD = 10_000_000` (24h volume, USD) next to `TOP_MOVER_MIN_TAO` in
+  `lib/hub/charts/heatmap.ts`. The Top mover tile reads **"Top mover, $10M+ vol"** (no-break spaces: on a phone it
+  breaks only after "mover,") and counts only perps at or above the floor, in both size views: the floor is on volume,
+  never on the tiles' size (`heatSummary`'s `minSize` would have turned it into an open interest floor in the OI view,
+  which on the Dec 14 read would have let MON through, -5.04% on $5.6M of volume). Thin perps took the tile before:
+  STABLE +32.92% on $1.9M on the read of Dec 4, 05:28 UTC (STRK +30.78% on $109M at the floor), TNSR -26.28% on $1.1M
+  on the read of Dec 14, 01:12 UTC (HYPE +3.21% on $158M at the floor). That read: 8 of 179 perps at the floor, 130
+  under $1M a day (a quiet Sunday night; 24 qualified on Dec 4). How to read this names the count ("the 8 perps with
+  $10M or more of 24H volume").
+- **Gainers 24H and Losers 24H**, two tables right under the treemap's legend (`MoverList` in
+  `charts/Heatmap.tsx`): Coin, 24H %, Vol 24H $; the 5 largest rises and the 5 largest falls among the same perps,
+  "$10M+ vol" muted in each head (a `.c-src` line). Each side counts only what reads on that side at the table's 2
+  decimals (`direction`), so a short side gives a short list and a faller is never listed as a gainer; a side with no
+  member is left out, and with neither there is no block. Ties go to the larger volume. 24H % is teal or coral with its
+  sign; the volume is neutral and compact (`compact`, "158M", as the table view writes it). Side by side in the macro
+  table's 640 px at 600 px and wider (two 312 px tables at 1440, columns 142, 84 and 84 px), stacked below 600 px
+  (324 px wide at 390, columns 170, 76 and 76 px).
+- **Live.** The rows' 24H % follow the live mids like the treemap (`change24h(mid, prevDayPx)` through
+  `liveMarketCoins`); the volume is the minute's. The members and their order are fixed when the served coins arrive
+  (the first render, from the server's prices, so the server HTML and hydration agree; then each minute's refresh,
+  from the prices on screen at that moment) and never reorder in between (`moverLists`, held in state in
+  `MarketHeatmapBody`). A member whose live change no longer reads on its side (a gainer at 0.00% or below) leaves its
+  row until the next refresh (`moverRows`). Fixed row heights (30 px head, 32 px rows), fixed column widths
+  (`table-layout: fixed`) and each list's box at the height of 5 rows (192 px) whatever the rows, so a live change or a
+  row leaving moves nothing. The lists make way for the table view, as the figure does.
+- **Legend.** The midpoint under the grey swatch reads "0%" (was "0.0%"), in both heatmaps' legends (one
+  `heatLegend`); a grey tile still reads 0.0%.
+- **Words.** How to read this: Top mover and Gainers lines (the floor, the count, the refresh order). Footer: "Top
+  mover" and "Gainers, Losers 24H" under the heatmap's lines (`MARKET_DEFINITIONS`). The svg's summary names the
+  floor.
+- **Data.** No new read, no new cache key: the floor and the lists use the marks entry's existing fields
+  (`dayNtlVlm`, `prevDayPx`, the mid); `hub-marks-v3` keeps its shape. No new Hyperliquid weight.
+- **Checked** (local `next start` of this build on port 3552; Whop, `/_vercel/*` and every other host blocked): at
+  1440, 768, 390 and 320 px no horizontal scroll; the page grew by the lists (8,719 to 8,953 px at 1440, 10,627 to
+  11,104 at 390). Live mids fed in through `page.route` on `/swarm/api/hub/live` at 390 and 1440 (HYPE x0.95, ETH
+  x1.05, BTC x1.02, XRP x2.5669, ZEC x0.0001, then NEAR x1.5, ZEC x0.5, XMR x0.7): HYPE left Gainers, BTC left Losers,
+  ETH kept its row at +5.7%, XRP read +158.19% and ZEC -99.99% inside their cells (no overflow), the Top mover tile
+  went HYPE, XRP +158.2%, NEAR +51.3%; the tiles, the figure, both list boxes, their head cells and the page height
+  never moved. The minute's refresh (a GET `?_rsc`, 16 s after the injection at 1440) then reordered both lists from
+  the prices on screen: Gainers NEAR, HYPE, ETH, XRP, SOL; Losers ZEC, XMR, BTC. Without JavaScript at 390 and 1440
+  px both lists render with the server's rows.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
@@ -518,7 +568,7 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 | Cache key | Data | Cached for | Age note after (Dec 7, 2026) | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap (The Attention Cycle reads nothing) | 60 s | 10 min | weight 20 |
+| `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing) | 60 s | 10 min | weight 20 |
 | `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
 | `hub-whales-v4` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; about 16 KB, v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour) | 60 s | 10 min | weight 300 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
@@ -575,7 +625,12 @@ Dec 7, 2026: `_components/RefreshButton.tsx` and `_components/charts/useSourceSt
 Dec 14, 2026: `lib/hub/cycle.ts` (pure: the BTC cycle numbers and month opens), `lib/hub/macro.ts` (pure: the macro
 calendar's events and words), `_components/charts/MacroTable.tsx`, `tests/hub-cycle.test.mjs` and
 `tests/hub-macro.test.mjs` are new; `StatTiles` gains `short`, `aside` and `cols` (the split tile); `livePrice` in
-`lib/hub/live.ts`; `lib/hub/fng.ts` (`BtcDaily.opens`, the short class words) and `sources-sentiment.ts` (v3).
+`lib/hub/live.ts`; `lib/hub/fng.ts` (`BtcDaily.opens`, the short class words) and `sources-sentiment.ts` (v3). D3:
+`MOVER_MIN_VOL_USD`, `MOVER_FLOOR`, `MOVER_ROWS`, `moverPool`, `moverLists` and `moverRows` in
+`lib/hub/charts/heatmap.ts` (`marketStats` gains the floor and `pool`, `heatLegend` writes "0%"), `MoverList` in
+`charts/Heatmap.tsx`, the `.mv` rules in `charts-heatmap.css`, two footer lines in `lib/hub/definitions.ts`,
+`tests/hub-heatmap-movers.test.mjs` and the fixture `hl-meta-ctxs-2026-12-14.json.gz` (Hyperliquid's whole
+`metaAndAssetCtxs` answer, Dec 14, 2026, 01:12 UTC) are new or changed.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
@@ -609,7 +664,10 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   modules stay pure). Since Dec 14, 2026 also the BTC cycle maths on the real BTC and TAO reads (the month turning at
   00:00 UTC in a UTC+14 process, leap days, the record close without today's open day; `hub-cycle`) and the macro
   calendar (every instant against America/New_York with Intl, all of 2027, the countdown's width, and a check that
-  fails once fewer than 2 future FOMC decisions or CPI releases remain; `hub-macro`).
+  fails once fewer than 2 future FOMC decisions or CPI releases remain; `hub-macro`), and the crypto heatmap's $10M
+  volume floor on two real reads where a thin perp tops the unfiltered list (STABLE on Dec 4, TNSR on Dec 14), in both
+  size views, the Gainers and Losers lists (each side only, a short side short, ties, the floor exactly), and the lists
+  at live mids (numbers move, order fixed, a row that crosses zero leaves; `hub-heatmap-movers`).
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
