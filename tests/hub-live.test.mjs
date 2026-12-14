@@ -529,7 +529,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/SentimentChart.tsx": /livePrice\("BTC", cycle\.now, hl\)[\s\S]*liveBtcDays\(served, partial, btcAsOf, hl\)/,
     "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
-    "SubnetDetail.tsx": /liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, useLiveMids\(\)\)/,
+    "SubnetDetail.tsx": /const mids = useLiveMids\(\);[\s\S]*liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, mids\)[\s\S]*liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, mids\)/,
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);
   // the anchors' times reach both live screeners (a span past its window reads n/a)

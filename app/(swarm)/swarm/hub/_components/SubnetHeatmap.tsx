@@ -3,7 +3,7 @@ import type { ScreenerRow } from "@/lib/hub/screener";
 import ChartPanel from "./charts/ChartPanel";
 import { SubnetHeatmapBody } from "./charts/Heatmap";
 import { screenerData } from "./screenerData";
-import type { Daily } from "./SubnetDetail";
+import type { Daily, TaoUsd } from "./SubnetDetail";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 
@@ -13,7 +13,7 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
  * the identities for the logos, the 30-day history for 1W and the detail's 1M), so a tile, the screener's row and the
  * detail always show the same numbers.
  * Primary source: the Bittensor chain (the snapshot); 1H to 1D and 1W degrade in place (n/a, their window disabled)
- * only when their read is missing altogether.
+ * only when their read is missing altogether; a 1H with no number on any subnet is hidden with the screener's column.
  */
 export default async function SubnetHeatmap({
   rows,
@@ -21,6 +21,7 @@ export default async function SubnetHeatmap({
   asOf,
   histAsOf,
   daily,
+  taoUsd,
   renderedAt,
 }: {
   /** The screener's rows, the same array the screener gets (null: the chain did not answer). */
@@ -33,6 +34,8 @@ export default async function SubnetHeatmap({
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
+  /** The page's TAO price, for the detail's $ (null: τ only). */
+  taoUsd: TaoUsd | null;
   renderedAt: number;
 }) {
   const data = rows ? await screenerData(rows, histAsOf) : null;
@@ -56,6 +59,9 @@ export default async function SubnetHeatmap({
           recentAnchors={anchorTimes(data.recent ? data.recent.data : null)}
           histAsOf={data.histAsOf}
           daily={daily}
+          taoUsd={taoUsd}
+          hide={data.hide}
+          flowOn={data.flowOn}
           title="Subnet heatmap"
         />
       ) : (

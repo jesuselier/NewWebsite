@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { BLOCKS_30D, BLOCKS_7D, buildHistory, changesByNetuid, historyBlocks, historyFrame, screenerRow, topSeries } from "../lib/hub/btHistory.ts";
 import { builderFromMetadata, hexToBytes } from "../lib/hub/chain.ts";
-import { changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, multiplesTiles, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
+import { MULTIPLES_UNIT, changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, multiplesTiles, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 import { signedPct } from "../lib/hub/format.ts";
 
@@ -171,6 +171,18 @@ test("small multiples: every svg text is a tick or a date (no captions, no sente
       for (const n of m.nodes.filter((x) => x.t === "text")) assert.match(n.s, /^(?:[+-]?\d+%|[A-Z][a-z]{2} \d+)$/, `${w}: "${n.s}"`);
     }
   }
+});
+
+test("small multiples: the unit line names what the axis shows, the price in TAO as a % change (Dec 14, 2026)", () => {
+  // the ticks are % changes of the alpha price in TAO since each line's first reading, never TAO amounts
+  assert.equal(MULTIPLES_UNIT, "Price in TAO, % change");
+  const { frame, series } = topSeries(hist, snap);
+  const scale = sharedScale(series, frame.t);
+  const m = layoutMultiple({ series: series[0], t: frame.t, scale, first: true, bottom: true }, 182);
+  const ticks = m.nodes.filter((n) => n.t === "text" && n.a === "end" && /%$/.test(n.s)).map((n) => n.s);
+  assert.deepEqual(ticks, ["-20%", "+20%", "0%"]);
+  const tsx = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
+  assert.match(tsx, /legend=\{top \? <p className="c-unit">\{MULTIPLES_UNIT\}<\/p> : undefined\}/);
 });
 
 test("svg summary and table", () => {

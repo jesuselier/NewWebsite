@@ -22,6 +22,21 @@
 // block, SubtokenEnabled, NetworkRegistrationAllowed); for any other subnet the stored value is left from the last
 // block it was emitted to (SN109 on Dec 4, 2026: 27.84% stored, 96.95% by the formula), so it reads n/a. Checked on the
 // archive node at block 9,649,271: the stored value of every emitted-to subnet matched the formula within 2e-9.
+//
+// SubtensorModule.SubnetTaoFlow (i64, rao): the screener's Flow 1D and the detail's Flow 7D (Jesus, Dec 14, 2026: "build
+// them out"), stake in minus stake out. In the runtime (staking/stake_utils.rs and coinbase/subnet_emissions.rs, as
+// read Dec 7, 2026) record_tao_inflow adds the TAO a stake swaps into the pool and record_tao_outflow takes off the TAO
+// an unstake takes out (the block author's fee included); the chain's own TAO (the emission it adds to the pool, its
+// buybacks, root claims and basket swaps) is booked on SubnetProtocolFlow instead. So over any window the pool's TAO
+// (SubnetTAO, u64) changes by exactly the two: dSubnetTAO = dSubnetTaoFlow + dSubnetProtocolFlow. Checked on the
+// archive node, Dec 14, 2026 (head 9,716,984, spec 502): over 1D every one of 137 subnets to the rao, over 7D all 134
+// within 0.00003 TAO. Each read checks it again for every subnet older than the window (FLOW_CHECK_RAO): one miss and
+// that window's flows are left out, so a counter the runtime starts to reset (get_ema_flow calls reset_tao_outflow
+// every block; unused today) can never show a wrong flow. Root is left out (its pool grows by root claims booked on
+// neither counter). Not an emission input: the chain pays emission by EMA price, not by flow.
+
+/** The three counters behind the flows and their check, read at the head and at the start of each window. */
+const TAO_FLOW_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO"] as const;
 
 /** The per-subnet storage items read at the archive head (one state_queryStorageAt with the 1H, 4H and 1D price calls). */
 export const FLOW_HEAD_ITEMS = [
@@ -31,9 +46,12 @@ export const FLOW_HEAD_ITEMS = [
   "SubtokenEnabled",
   "NetworkRegistrationAllowed",
   "NetworkRegisteredAt",
+  ...TAO_FLOW_ITEMS,
 ] as const;
-/** The item read at the 1D anchor. */
-export const FLOW_ANCHOR_ITEMS = ["SubnetVolume"] as const;
+/** The items read at the 1D anchor. */
+export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS] as const;
+/** The items read at the 7-day window's start (the detail's Flow 7D; no price is read there). */
+export const FLOW_WEEK_ITEMS = TAO_FLOW_ITEMS;
 
 export type FlowHeadItem = (typeof FLOW_HEAD_ITEMS)[number];
 
@@ -42,28 +60,39 @@ export type RawMaps = Record<string, [netuid: number, value: unknown][]>;
 
 /**
  * What the reader hands back for these columns: the registered netuids at the head (SubtensorModule.NetworksAdded) and
- * the decoded storage at the head and at the 1D anchor; a part that did not load is null.
+ * the decoded storage at the head, at the 1D anchor and at the 7-day window's start; a part that did not load is null.
  */
-export type RawFlows = { netuids: number[] | null; head: RawMaps | null; anchor: RawMaps | null };
+export type RawFlows = { netuids: number[] | null; head: RawMaps | null; anchor: RawMaps | null; week?: RawMaps | null };
+
+/** A flow window: the screener's Flow 1D (from the 1D anchor) or the detail's Flow 7D (from the 7-day block). */
+export type FlowWindow = "d1" | "w1";
+/** One flow: TAO, signed (stake in minus stake out); "new" when the subnet registered after the window started. */
+export type FlowValue = number | "new" | null;
 
 /**
- * What the 5-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v2): the block the values are read at (the
+ * What the 5-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v3): the block the values are read at (the
  * archive head, the same as the 1H, 4H and 1D prices), the 24-hour window's start (the 1D anchor; null when it did not
- * load or its time is off), and per subnet (netuid ascending, root left out) the TAO swapped in that window and the
- * root proportion, each null for n/a. About 5 KB.
+ * load or its time is off), the 7-day window's start (the same rules), whether each window's flows passed the pool
+ * check for every subnet (false: that window's flows are all null and the screener hides them), and per subnet (netuid
+ * ascending, root left out) the TAO swapped in 24 hours, the root proportion, and the TAO flow over 1D and 7D, each
+ * null for n/a. About 8 KB.
  */
 export type SubnetFlows = {
   head: number;
   from: { block: number; ts: number } | null;
-  rows: [netuid: number, vol24hTao: number | null, rootProp: number | null][];
+  week: { block: number; ts: number } | null;
+  flowOk: Record<FlowWindow, boolean>;
+  rows: [netuid: number, vol24hTao: number | null, rootProp: number | null, flow1d: number | null, flow7d: number | null][];
 };
 
-/** One subnet's three cells: TAO, a fraction, a fraction; null reads n/a. */
-export type FlowCells = { vol24hTao: number | null; volCap: number | null; rootProp: number | null };
+/** One subnet's cells: TAO, a fraction, a fraction, and the two flows; null reads n/a. */
+export type FlowCells = { vol24hTao: number | null; volCap: number | null; rootProp: number | null; flow1d: FlowValue; flow7d: FlowValue };
 
 const RAO = 1e9;
 const FRAC_32 = 2 ** 32;
-const NONE: FlowCells = { vol24hTao: null, volCap: null, rootProp: null };
+const NONE: FlowCells = { vol24hTao: null, volCap: null, rootProp: null, flow1d: null, flow7d: null };
+/** The pool check's tolerance: 0.05 TAO (rounding moves a subnet by at most 0.011 TAO over 30 days). */
+export const FLOW_CHECK_RAO = BigInt(50_000_000);
 
 class BadData extends Error {
   constructor(message: string) {
@@ -79,7 +108,14 @@ function big(x: unknown): bigint | null {
   return null;
 }
 
-function byNetuid(maps: RawMaps | null, item: string): Map<number, unknown> | null {
+/** A signed chain integer (i64 from the codecs as a bigint, or a safe integer), or null. */
+function signedBig(x: unknown): bigint | null {
+  if (typeof x === "bigint") return x;
+  if (typeof x === "number" && Number.isSafeInteger(x)) return BigInt(x);
+  return null;
+}
+
+function byNetuid(maps: RawMaps | null | undefined, item: string): Map<number, unknown> | null {
   const list = maps ? maps[item] : undefined;
   return Array.isArray(list) ? new Map(list) : null;
 }
@@ -111,11 +147,73 @@ export function volumeBetween(then: unknown, now: unknown, registeredAt: number 
 }
 
 /**
- * Checks the reader's answer and keeps what the screener shows. `head` is the archive head the maps were read at;
- * `from` the 1D anchor when buildRecent accepted its time (else null, and every volume reads n/a). Null when the head's
- * maps did not load; BadData when they do not look like the layout above.
+ * The TAO flow over a window (stake in minus stake out) and whether the pool agrees with it: the counters' readings at
+ * the window's start (`then`) and at the head (`now`), each { flow, proto, tao } (SubnetTaoFlow and SubnetProtocolFlow,
+ * i64; SubnetTAO, u64; rao). `miss` is the pool's change minus the two counters' changes, in rao, absolute (0 when the
+ * books balance). Null when a reading is missing.
  */
-export function buildFlows(raw: RawFlows | null | undefined, head: number, from: { block: number; ts: number } | null): SubnetFlows | null {
+export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown }, now: { flow: unknown; proto: unknown; tao: unknown }): { tao: number; miss: bigint } | null {
+  const f0 = signedBig(then.flow);
+  const f1 = signedBig(now.flow);
+  const p0 = signedBig(then.proto);
+  const p1 = signedBig(now.proto);
+  const t0 = big(then.tao);
+  const t1 = big(now.tao);
+  if (f0 === null || f1 === null || p0 === null || p1 === null || t0 === null || t1 === null) return null;
+  const flow = f1 - f0;
+  const gap = t1 - t0 - (flow + (p1 - p0));
+  return { tao: Number(flow) / RAO, miss: gap < BigInt(0) ? -gap : gap };
+}
+
+/**
+ * One window's flows by netuid, or null when the window or its maps are missing or the check failed. Every subnet
+ * registered at or before the window's start (by the head's NetworkRegisteredAt) gets its flow, and its pool must
+ * agree within FLOW_CHECK_RAO; one that does not fails the whole window (logged, never shown). A subnet registered
+ * after the start, or with a missing reading, has none (the screener shows "new" or n/a).
+ */
+function windowFlows(
+  label: string,
+  head: RawMaps,
+  then: RawMaps | null | undefined,
+  start: { block: number } | null,
+  netuids: number[],
+  reg: Map<number, unknown>,
+  headBlock: number,
+): Map<number, number> | null {
+  if (!start || !then) return null;
+  const at = (maps: RawMaps) => TAO_FLOW_ITEMS.map((item) => byNetuid(maps, item));
+  const [f1, p1, t1] = at(head);
+  const [f0, p0, t0] = at(then);
+  if (!f1 || !p1 || !t1 || !f0 || !p0 || !t0) return null;
+  const out = new Map<number, number>();
+  for (const n of netuids) {
+    if (n === 0) continue;
+    const r = big(reg.get(n));
+    if (r === null || r > BigInt(headBlock) || r > BigInt(start.block)) continue;
+    if (![f0, p0, t0].every((m) => m.has(n))) continue;
+    const got = flowBetween({ flow: f0.get(n), proto: p0.get(n), tao: t0.get(n) }, { flow: f1.get(n), proto: p1.get(n), tao: t1.get(n) });
+    if (!got) continue;
+    if (got.miss > FLOW_CHECK_RAO) {
+      console.warn(`[hub] bt flows: SN${n}'s pool missed its flows by ${Number(got.miss) / RAO} TAO over ${label}; that window's flows are left out`);
+      return null;
+    }
+    out.set(n, got.tao);
+  }
+  return out.size ? out : null;
+}
+
+/**
+ * Checks the reader's answer and keeps what the screener shows. `head` is the archive head the maps were read at;
+ * `from` the 1D anchor when buildRecent accepted its time (else null, and every volume and 1D flow reads n/a); `week`
+ * the 7-day window's start under the same rule. Null when the head's maps did not load; BadData when they do not look
+ * like the layout above.
+ */
+export function buildFlows(
+  raw: RawFlows | null | undefined,
+  head: number,
+  from: { block: number; ts: number } | null,
+  week: { block: number; ts: number } | null = null,
+): SubnetFlows | null {
   if (!raw || !raw.netuids || !raw.head) return null;
   const vol = byNetuid(raw.head, "SubnetVolume");
   const prop = byNetuid(raw.head, "RootProp");
@@ -126,28 +224,39 @@ export function buildFlows(raw: RawFlows | null | undefined, head: number, from:
   if (!vol || !prop || !first || !subtoken || !allowed || !reg) throw new BadData("the head's maps are incomplete");
   const then = from ? byNetuid(raw.anchor, "SubnetVolume") : null;
   const seen = new Set<number>();
-  const rows: SubnetFlows["rows"] = [];
   for (const n of raw.netuids) {
     if (!Number.isInteger(n) || n < 0 || n > 65535) throw new BadData("a netuid is not a u16");
     if (seen.has(n)) throw new BadData(`SN${n} is listed twice`);
     seen.add(n);
+  }
+  const d1 = windowFlows("1D", raw.head, raw.anchor, from, raw.netuids, reg, head);
+  const w1 = windowFlows("7D", raw.head, raw.week, week, raw.netuids, reg, head);
+  const rows: SubnetFlows["rows"] = [];
+  for (const n of raw.netuids) {
     if (n === 0) continue;
     const r = big(reg.get(n));
     const registeredAt = r !== null && r <= BigInt(head) ? Number(r) : null;
     const v24 = then && from && then.has(n) ? volumeBetween(then.get(n), vol.get(n), registeredAt, from.block) : null;
     const rp = registeredAt !== null && emitsTo(first.get(n), subtoken.get(n), allowed.get(n)) ? rootPropOf(prop.get(n)) : null;
-    rows.push([n, v24, rp]);
+    rows.push([n, v24, rp, d1 ? (d1.get(n) ?? null) : null, w1 ? (w1.get(n) ?? null) : null]);
   }
   if (!rows.length) throw new BadData("no subnets");
   rows.sort((a, b) => a[0] - b[0]);
-  return { head, from, rows };
+  return { head, from, week: w1 ? week : null, flowOk: { d1: !!d1, w1: !!w1 }, rows };
+}
+
+/** Whether a window's flows can be shown: read, checked against the pool for every subnet, with a start block. */
+export function flowsOn(flows: SubnetFlows | null | undefined, win: FlowWindow): boolean {
+  if (!flows || !flows.flowOk || !flows.flowOk[win]) return false;
+  return win === "d1" ? !!flows.from : !!flows.week;
 }
 
 /**
- * The screener's three cells for one subnet: Vol (24h) in TAO, Vol/Cap (that volume over the snapshot's market cap in
- * TAO, a fraction) and Root Prop (a fraction). `registeredAt` is the snapshot's registration block (null: unknown): a
- * subnet registered after the archive head reads n/a everywhere (the netuid's flows belong to the subnet before it),
- * one registered after the 1D anchor has no 24h volume. Never a guess: anything missing is null (n/a).
+ * The screener's cells for one subnet: Vol (24h) in TAO, Vol/Cap (that volume over the snapshot's market cap in TAO, a
+ * fraction), Root Prop (a fraction) and the TAO flow over 1D and 7D. `registeredAt` is the snapshot's registration
+ * block (null: unknown): a subnet registered after the archive head reads n/a everywhere (the netuid's flows belong to
+ * the subnet before it), one registered after the 1D anchor has no 24h volume and its flows read "new" (from the 7-day
+ * start, its 7D flow). Never a guess: anything missing is null (n/a).
  */
 export function flowCells(
   flows: SubnetFlows | null | undefined,
@@ -174,5 +283,16 @@ export function flowCells(
   const newSince = typeof registeredAt === "number" && (!flows.from || registeredAt > flows.from.block);
   const vol = newSince ? null : row[1];
   const cap = typeof marketCapTao === "number" && Number.isFinite(marketCapTao) && marketCapTao > 0 ? marketCapTao : null;
-  return { vol24hTao: vol, volCap: vol !== null && cap !== null ? vol / cap : null, rootProp: row[2] };
+  const flow = (win: FlowWindow, value: number | null | undefined, start: { block: number } | null): FlowValue => {
+    if (!flowsOn(flows, win) || !start) return null;
+    if (typeof registeredAt === "number" && registeredAt > start.block) return "new";
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  return {
+    vol24hTao: vol,
+    volCap: vol !== null && cap !== null ? vol / cap : null,
+    rootProp: row[2],
+    flow1d: flow("d1", row[3], flows.from),
+    flow7d: flow("w1", row[4], flows.week),
+  };
 }

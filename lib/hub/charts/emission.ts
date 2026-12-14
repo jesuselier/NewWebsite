@@ -1,4 +1,5 @@
-// Emission share: top 5 subnets plus Other, ranked bars (BUILD-SPEC 7.7).
+// Emission share: top 5 subnets as ranked bars plus Other as a text row (BUILD-SPEC 7.7; Dec 14, 2026: the bars scale
+// to the largest single subnet, each labelled "13.85% · 499 τ · $80.4K").
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
@@ -12,7 +13,7 @@ export const EMISSION_TOP = 5;
 const BLOCKS_PER_DAY = 7200;
 
 export type EmissionRow = { netuid: number; name: string; share: number; taoPerDay: number; poolTao: number; marketCapTao: number | null };
-/** The top 5 by share and one "Other, N subnets" bar (props of EmissionShare.tsx). */
+/** The top 5 by share (the bars) and one "Other, N subnets" text row (props of EmissionShare.tsx). */
 export type EmissionInput = {
   rows: EmissionRow[];
   other: { count: number; share: number; taoPerDay: number; zero: number };
@@ -111,8 +112,15 @@ export function emissionTiles(input: EmissionInput): {
   };
 }
 
-/** The bars' unit, one caption over the plot (3 words). */
-export const EMISSION_UNIT = "Daily TAO share";
+/** The unit line over the plot: what each bar's label reads (its share, its TAO a day and that in USD). */
+export const EMISSION_UNIT = "Emission share, TAO and USD a day";
+/** The same without a TAO price (then no USD anywhere in the panel). */
+export const EMISSION_UNIT_TAO = "Emission share, TAO a day";
+
+/** The unit line for the panel's TAO price: USD named only when there is one. */
+export function emissionUnit(taoUsd: number | null): string {
+  return taoUsd !== null && taoUsd > 0 ? EMISSION_UNIT : EMISSION_UNIT_TAO;
+}
 
 /** The svg's hidden summary (its <desc>): "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 5 take 38.05%." */
 export function emissionAnswer(input: EmissionInput): string {
@@ -168,14 +176,41 @@ export function emissionTable(data: BittensorData, taoUsd: number | null): strin
 
 /** Below this plot width each label sits on its own line above its bar (indented 10 px, clear of the baseline). */
 export const EMISSION_INLINE_W = 440;
-/** The gap between a bar's share and its USD a day at the bar's tip. */
-const USD_GAP = 4;
+/** The gap between a bar's share and the rest of its label. */
+const TAIL_GAP = 4;
+/** The widest USD a day compactUsd writes (six characters: "$80.4K", "$1.00M"): the bars' room keeps it whatever the
+ * TAO price, so a live price never moves a bar. */
+const USD_ROOM = "$00.0K";
+
+/** A TAO amount a day on a label, three significant digits ("499", "2.26K"); null for none (never "0 τ"). */
+function taoDay(tao: number): string | null {
+  return Number.isFinite(tao) && tao > 0 ? compact(tao) : null;
+}
 
 /**
- * Ranked bars, one colour (cat-1) plus Other (--viz-other, same scale, last, 10 px more air above it), the share at
- * each bar's tip and, with a TAO price, its USD a day beside it in tick colour ("14.24%  $94.5K"). Labels "SN51" (tick
- * colour, mono) then the name: an inline column (34% of the width, at most 172 px) from 440 px, else on their own line.
- * The bars leave room right of the longest for the widest tip label, so no tip runs past the plot. One hit per row.
+ * What follows a share on its label, middle dots between the parts (never a dash): "· 499 τ · $80.4K", "· 499 τ"
+ * without a TAO price, null for no TAO (Other when fewer than 5 subnets earn: its 0.00% stands alone).
+ */
+export function emissionTail(tao: number, taoUsd: number | null): string | null {
+  const t = taoDay(tao);
+  if (t === null) return null;
+  const usd = taoInUsd(tao, taoUsd);
+  return usd ? `· ${t} τ · ${usd}` : `· ${t} τ`;
+}
+
+/** A row's whole label as it reads: "13.85% · 499 τ · $80.4K". */
+export function emissionLabel(share: number, tao: number, taoUsd: number | null): string {
+  const tail = emissionTail(tao, taoUsd);
+  return tail ? `${sharePct(share)} ${tail}` : sharePct(share);
+}
+
+/**
+ * Ranked bars in one colour (cat-1), scaled to the largest single subnet so the top earner fills the plot, each
+ * labelled at its tip with its share (label colour) then "· 499 τ · $80.4K" (tick colour). Other is a muted text row
+ * under them, 10 px further down, with no bar: its name, then the same label. Names: "SN51" (tick colour, mono) then
+ * the name, in an inline column (34% of the width, at most 172 px) from 440 px, else on their own line. The bars leave
+ * room right of the longest for the widest label with its USD at six characters (with or without a TAO price), so no
+ * label runs past the plot and a live TAO price never changes a bar's length. One hit per row.
  */
 export function layoutEmission(input: EmissionInput, width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
@@ -184,60 +219,91 @@ export function layoutEmission(input: EmissionInput, width: number): ChartModel 
   const rowH = inline ? 28 : 42;
   const barT = 14;
   const OG = 10;
-  const usdOf = (tao: number) => taoInUsd(tao, input.taoUsd);
-  const items = [
-    ...input.rows.map((r) => ({ key: `sn${r.netuid}`, sn: `SN${r.netuid}`, name: r.name, share: r.share, usd: usdOf(r.taoPerDay), other: false, r })),
-    { key: "other", sn: "", name: `Other, ${input.other.count} subnets`, share: input.other.share, usd: usdOf(input.other.taoPerDay), other: true, r: null },
-  ];
-  // a tip label's width: the share (12 px), then the USD (11 px) after a gap
-  const tipW = (it: (typeof items)[number]) => textWidth(sharePct(it.share), 12) + (it.usd ? USD_GAP + textWidth(it.usd, 11) : 0);
-  const VW = Math.max(58, 6 + Math.max(...items.map(tipW)) + 4);
-  const H = items.length * rowH + OG + 4;
-  const max = Math.max(...items.map((it) => it.share), 1e-12);
+  const bars = input.rows.map((r) => ({ key: `sn${r.netuid}`, sn: `SN${r.netuid}`, r, share: sharePct(r.share), tao: taoDay(r.taoPerDay), tail: emissionTail(r.taoPerDay, input.taoUsd) }));
+  const labelW = (share: string, tail: string | null) => textWidth(share, 12) + (tail ? TAIL_GAP + textWidth(tail, 11) : 0);
+  // the room a bar's label keeps: its share and TAO a day as they read, its USD at the widest
+  const roomW = (b: (typeof bars)[number]) => textWidth(b.share, 12) + (b.tao ? TAIL_GAP + textWidth(`· ${b.tao} τ · ${USD_ROOM}`, 11) : 0);
+  const VW = Math.max(58, 6 + Math.max(0, ...bars.map(roomW)) + 4);
+  const H = (bars.length + 1) * rowH + OG + 4;
+  const max = Math.max(...bars.map((b) => b.r.share), 1e-12);
   const x0 = LW;
   const len = (v: number) => (v / max) * (W - LW - VW);
-  const snW = Math.max(...input.rows.map((r) => textWidth(`SN${r.netuid}`, 11)), 0);
+  const snW = Math.max(...bars.map((b) => textWidth(b.sn, 11)), 0);
   const nodes: SvgNode[] = [];
   const hits: Hit[] = [];
-  items.forEach((it, i) => {
-    const top = i * rowH + (it.other ? OG : 0);
+  const usdRow = (tao: number) => {
+    const u = taoInUsd(tao, input.taoUsd);
+    return u ? [{ a: u, b: "a day in USD" }] : [];
+  };
+  let bottom = 0;
+  bars.forEach((b, i) => {
+    const top = i * rowH;
     const by = inline ? top + rowH / 2 : top + 22 + barT / 2;
     const ly = inline ? top + rowH / 2 + 4 : top + 14;
     const lx = inline ? 0 : 10;
-    const nameX = it.other ? lx : lx + snW + 6;
+    const nameX = lx + snW + 6;
     const room = inline ? LW - 12 - nameX : W - nameX - 4;
-    if (!it.other) nodes.push({ t: "text", x: lx, y: ly, s: it.sn, c: "t-tick", k: it.key });
-    nodes.push({ t: "text", x: nameX, y: ly, s: fitText(it.name, room, 13, "body"), c: "t-name", k: it.key });
-    const L = Math.max(2, len(it.share));
-    nodes.push({ t: "path", d: barPath(x0, by, L, barT, 1), c: it.other ? "m-other" : "m-cat1", k: it.key });
-    const shareText = sharePct(it.share);
-    nodes.push({ t: "text", x: r1(x0 + L + 6), y: r1(by + 4), s: shareText, c: "t-lab", k: it.key });
-    if (it.usd) nodes.push({ t: "text", x: r1(x0 + L + 6 + textWidth(shareText, 12) + USD_GAP), y: r1(by + 4), s: it.usd, c: "t-tick", k: it.key });
-    const usdRow = it.usd ? [{ a: it.usd, b: "a day in USD" }] : [];
-    const tip = it.other
-      ? {
-          value: sharePct(it.share),
-          name: it.name,
-          rows: [
-            { key: "other" as const, a: `${num(input.other.taoPerDay, 1)} TAO`, b: "a day, together" },
-            ...usdRow,
-            { a: String(input.other.zero), b: "of them earn nothing now" },
-          ],
-        }
-      : {
-          value: sharePct(it.share),
-          name: `${it.sn} ${it.name}`,
-          rows: [
-            { key: "cat1" as const, a: `${num(it.r!.taoPerDay, 1)} TAO`, b: "a day" },
-            ...usdRow,
-            { a: `${num(it.r!.poolTao)} TAO`, b: "in its pool" },
-            { a: `${compact(it.r!.marketCapTao)} TAO`, b: "market cap" },
-            ...(input.taoUsd && it.r!.marketCapTao !== null ? [{ a: compactUsd(it.r!.marketCapTao * input.taoUsd), b: "market cap in USD" }] : []),
-          ],
-        };
-    // the card opens right of the printed share and USD, so the hovered bar and its numbers stay in view
-    hits.push({ key: it.key, x: 0, y: top, w: W, h: rowH, cx: r1(Math.min(x0 + L + 8 + tipW(it), W - 40)), cy: r1(by), tip });
+    nodes.push({ t: "text", x: lx, y: ly, s: b.sn, c: "t-tick", k: b.key });
+    nodes.push({ t: "text", x: nameX, y: ly, s: fitText(b.r.name, room, 13, "body"), c: "t-name", k: b.key });
+    const L = Math.max(2, len(b.r.share));
+    nodes.push({ t: "path", d: barPath(x0, by, L, barT, 1), c: "m-cat1", k: b.key });
+    const sx = x0 + L + 6;
+    nodes.push({ t: "text", x: r1(sx), y: r1(by + 4), s: b.share, c: "t-lab", k: b.key });
+    if (b.tail) nodes.push({ t: "text", x: r1(sx + textWidth(b.share, 12) + TAIL_GAP), y: r1(by + 4), s: b.tail, c: "t-tick", k: b.key });
+    bottom = by + barT / 2;
+    const r = b.r;
+    // the card opens right of the printed label, so the hovered bar and its numbers stay in view
+    hits.push({
+      key: b.key,
+      x: 0,
+      y: top,
+      w: W,
+      h: rowH,
+      cx: r1(Math.min(sx + 2 + labelW(b.share, b.tail), W - 40)),
+      cy: r1(by),
+      tip: {
+        value: b.share,
+        name: `${b.sn} ${r.name}`,
+        rows: [
+          { key: "cat1", a: `${num(r.taoPerDay, 1)} TAO`, b: "a day" },
+          ...usdRow(r.taoPerDay),
+          { a: `${num(r.poolTao)} TAO`, b: "in its pool" },
+          { a: `${compact(r.marketCapTao)} TAO`, b: "market cap" },
+          ...(input.taoUsd && r.marketCapTao !== null ? [{ a: compactUsd(r.marketCapTao * input.taoUsd), b: "market cap in USD" }] : []),
+        ],
+      },
+    });
   });
-  nodes.push({ t: "line", x1: x0 + 0.5, x2: x0 + 0.5, y1: 0, y2: H - 2, c: "viz-axis" });
+  // Other: a muted text row, no bar (its share would dwarf the bars), its label where a bar's would start
+  const top = bars.length * rowH + OG;
+  const name = `Other, ${input.other.count} subnets`;
+  const oShare = sharePct(input.other.share);
+  const oTail = emissionTail(input.other.taoPerDay, input.taoUsd);
+  const ny = inline ? top + rowH / 2 + 4 : top + 14;
+  const vx = inline ? x0 + 6 : 10;
+  const vy = inline ? ny : top + 22 + barT / 2 + 4;
+  nodes.push({ t: "text", x: inline ? 0 : 10, y: ny, s: fitText(name, inline ? LW - 12 : W - 14, 13, "body"), c: "t-name t-oth", k: "other" });
+  nodes.push({ t: "text", x: vx, y: vy, s: oShare, c: "t-lab t-oth", k: "other" });
+  if (oTail) nodes.push({ t: "text", x: r1(vx + textWidth(oShare, 12) + TAIL_GAP), y: vy, s: oTail, c: "t-tick", k: "other" });
+  hits.push({
+    key: "other",
+    x: 0,
+    y: top,
+    w: W,
+    h: rowH,
+    cx: r1(Math.min(vx + 2 + labelW(oShare, oTail), W - 40)),
+    cy: r1(vy - 4),
+    tip: {
+      value: oShare,
+      name,
+      rows: [
+        { a: `${num(input.other.taoPerDay, 1)} TAO`, b: "a day, together" },
+        ...usdRow(input.other.taoPerDay),
+        { a: String(input.other.zero), b: "of them earn nothing now" },
+      ],
+    },
+  });
+  // the baseline runs the bars' height only
+  if (bars.length) nodes.push({ t: "line", x1: x0 + 0.5, x2: x0 + 0.5, y1: 0, y2: r1(bottom + 4), c: "viz-axis" });
   return { w: W, h: H, nodes, hits, hitMode: "y" };
 }

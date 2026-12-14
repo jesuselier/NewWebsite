@@ -1,7 +1,9 @@
-// The subnet screener's Vol (24h), Vol/Cap and Root Prop (lib/hub/subnetFlows.ts), read with the 5-minute archive read
-// (lib/hub/bittensorReader.ts readRecentRaw). Fixture: every answer the archive node gave that read on Dec 4, 2026
-// (head 9,649,438, 1D anchor 9,642,238), cut to 13 subnets, replayed by a small node stand-in; the same values read
-// again with plain JSON-RPC (hand-built keys, decoded by hand) as `verified`; the snapshot's market caps.
+// The subnet screener's Vol (24h), Vol/Cap, Root Prop and Flow 1D, and the detail's Flow 7D (lib/hub/subnetFlows.ts),
+// read with the 5-minute archive read (lib/hub/bittensorReader.ts readRecentRaw). Fixture: every answer the archive
+// node gave that read on Dec 4, 2026 (head 9,649,438, 1D anchor 9,642,238), cut to 13 subnets, replayed by a small node
+// stand-in, extended on Dec 14, 2026 with the TAO flow maps and the 7-day block (9,599,047) read from the same node;
+// the same values read again with plain JSON-RPC (hand-built keys, decoded by hand) as `verified`; the snapshot's
+// market caps.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,9 +11,9 @@ import { gunzipSync } from "node:zlib";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
-import { FLOW_HEAD_ITEMS, buildFlows, emitsTo, flowCells, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
-import { RECENT_COLS, SCR_COLUMNS, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
-import { compact, compactAmount, sharePct } from "../lib/hub/format.ts";
+import { FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
+import { compact, compactAmount, sharePct, signedAmount } from "../lib/hub/format.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const FX = gz("bt-flows-2026-12-04.json.gz");
@@ -21,6 +23,7 @@ const REC = gz("bt-rpc.json.gz");
 const B = builderFromMetadata(REC.entries.find(([m, p]) => m === "state_call" && p[0] === "Metadata_metadata_at_version")[2]);
 const HEAD = 9_649_438;
 const FROM = 9_642_238;
+const WEEK = 9_599_038;
 const TOP10 = [51, 64, 4, 8, 53, 120, 44, 9, 28, 3];
 
 /** A node that answers from the recording; `fail(call, n)` turns the n-th call of a method into a JSON-RPC error. */
@@ -81,6 +84,11 @@ function le(hex) {
   for (let i = h.length - 2; i >= 0; i -= 2) v = (v << 8n) | BigInt(parseInt(h.slice(i, i + 2), 16));
   return v;
 }
+/** An i64 storage value as hex, decoded by hand (little-endian, two's complement). */
+const i64 = (hex) => {
+  const v = le(hex);
+  return v >= 1n << 63n ? v - (1n << 64n) : v;
+};
 
 const row = (flows, n) => flows.rows.find((r) => r[0] === n);
 
@@ -89,16 +97,25 @@ test("flows: the recorded archive read gives the head, a 24-hour window and one 
   const f = built.data.flows;
   assert.equal(f.head, HEAD);
   assert.deepEqual(f.from, { block: FROM, ts: built.data.headTs - 86_400_000 }, "the 1D anchor, exactly 24 hours before the head");
+  // the 7-day block: the guess 50,400 blocks back, taken as it is (the anchors needed no correction POST, so it gets
+  // none either), 7 days and 108 seconds before the head
+  assert.equal(f.week.block, WEEK);
+  assert.equal(built.data.headTs - f.week.ts, 7 * 86_400_000 + 108_000);
+  assert.deepEqual(f.flowOk, { d1: true, w1: true }, "both windows passed the pool check");
   assert.deepEqual(
     f.rows.map((r) => r[0]),
     [3, 4, 8, 9, 28, 44, 51, 53, 64, 109, 120, 133],
   );
-  // the prices are read as before; the flows add three POSTs (the netuid list and the two per-subnet map reads)
+  // the prices are read as before; the flows add three POSTs (the netuid list, the head's maps, and the 1D and 7D
+  // maps together), and the 7-day block rides in the anchors' hash and time POSTs: 15, as before Dec 14
   const methods = log.flat();
+  assert.equal(log.length, 15);
   assert.equal(methods.filter((m) => m === "state_getKeysPaged").length, 1);
-  assert.equal(methods.filter((m) => m === "state_queryStorageAt").length, 2);
+  assert.equal(methods.filter((m) => m === "state_queryStorageAt").length, 3);
   assert.equal(methods.filter((m) => m === "state_call").length, 4);
-  assert.ok(log.every((calls) => !calls.includes("state_queryStorageAt") || calls.length === 1), "each map read is its own POST");
+  const mapPosts = log.filter((calls) => calls.includes("state_queryStorageAt"));
+  assert.deepEqual(mapPosts.map((calls) => calls.length).sort(), [1, 2], "the head's maps alone, the 1D and 7D maps in one POST");
+  assert.ok(mapPosts.every((calls) => calls.every((m) => m === "state_queryStorageAt")));
   assert.ok(built.data.anchors.every((a) => a.prices !== null));
 });
 
@@ -125,14 +142,92 @@ test("flows: Vol (24h) and Root Prop match the plain JSON-RPC reads of the same 
   assert.equal(row(f, 4)[1].toFixed(2), "7073.99");
 });
 
+test("flows: Flow 1D and 7D are SubnetTaoFlow's change, to the rao, and every pool balances against the two counters", async () => {
+  const { built } = await readRecorded();
+  const f = built.data.flows;
+  const v = FX.verified;
+  assert.equal(v.week.block, WEEK);
+  assert.equal(N.blockHashes[WEEK], v.week.hash);
+  for (const s of v.subnets) {
+    const d1 = i64(s.taoFlowAtHead) - i64(s.taoFlowAtFrom);
+    const d7 = i64(s.taoFlowAtHead) - i64(s.taoFlowAtWeek);
+    assert.equal(row(f, s.netuid)[3], Number(d1) / 1e9, `SN${s.netuid} 1D flow`);
+    assert.equal(row(f, s.netuid)[4], Number(d7) / 1e9, `SN${s.netuid} 7D flow`);
+    // the pool's TAO moved by the user flow plus the chain's own (emission, buybacks, root claims): within 0.05 TAO
+    for (const [w, d] of [["From", d1], ["Week", d7]]) {
+      const pool = le(s.subnetTaoAtHead) - le(s[`subnetTaoAt${w}`]);
+      const proto = i64(s.protocolFlowAtHead) - i64(s[`protocolFlowAt${w}`]);
+      const miss = pool - d - proto;
+      assert.ok((miss < 0n ? -miss : miss) <= FLOW_CHECK_RAO, `SN${s.netuid} ${w}`);
+    }
+  }
+  // as read: SN51 +750.78 TAO in the day and -8,882.88 over the week, SN64 -674.18 and -4,418.21, SN4 +1,215.86 and +201.46
+  assert.deepEqual([row(f, 51)[3].toFixed(2), row(f, 51)[4].toFixed(2)], ["750.78", "-8882.88"]);
+  assert.deepEqual([row(f, 64)[3].toFixed(2), row(f, 64)[4].toFixed(2)], ["-674.18", "-4418.21"]);
+  assert.deepEqual([row(f, 4)[3].toFixed(2), row(f, 4)[4].toFixed(2)], ["1215.86", "201.46"]);
+  // printed: signed and compact, in TAO or in dollars at a TAO price
+  assert.equal(signedAmount(row(f, 51)[3]), "+751");
+  assert.equal(signedAmount(row(f, 51)[4]), "-8.88K");
+  assert.equal(moneyText("flow1d", row(f, 64)[3], 300), "-$202K");
+  // root is left out (its pool grows by root claims booked on neither counter)
+  assert.equal(row(f, 0), undefined);
+});
+
+test("flows: one subnet whose pool does not balance hides that window's flows for every subnet; the other window stays", async () => {
+  const { raw } = await readRecorded();
+  const from = { block: FROM, ts: 1 };
+  const week = { block: WEEK, ts: 1 };
+  const ok = buildFlows(raw.flows, HEAD, from, week);
+  assert.ok(flowsOn(ok, "d1") && flowsOn(ok, "w1"));
+  // SN9's pool 0.06 TAO more at the 1D anchor than its counters say: Flow 1D is gone for all, Flow 7D is not
+  const bump = (maps, item, n, by) => ({ ...maps, [item]: maps[item].map(([k, x]) => [k, k === n ? x + by : x]) });
+  const warn = console.warn;
+  const warned = [];
+  console.warn = (m) => warned.push(m);
+  try {
+    const off = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 60_000_000n) }, HEAD, from, week);
+    assert.equal(flowsOn(off, "d1"), false);
+    assert.equal(flowsOn(off, "w1"), true);
+    assert.ok(off.rows.every((r) => r[3] === null));
+    assert.equal(row(off, 51)[4], row(ok, 51)[4]);
+    assert.equal(row(off, 51)[1], row(ok, 51)[1], "Vol 24h does not need the check");
+    assert.match(warned[0], /SN9's pool missed its flows by 0\.06/);
+    // within 0.05 TAO it stands (rounding: a subnet drifts by at most 0.011 TAO over 30 days)
+    const near = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 40_000_000n) }, HEAD, from, week);
+    assert.equal(flowsOn(near, "d1"), true);
+    // the 7-day block's protocol counter off by 1 TAO: Flow 7D is gone, Flow 1D stays
+    const wk = buildFlows({ ...raw.flows, week: bump(raw.flows.week, "SubnetProtocolFlow", 51, 1_000_000_000n) }, HEAD, from, week);
+    assert.deepEqual([flowsOn(wk, "d1"), flowsOn(wk, "w1")], [true, false]);
+    assert.equal(wk.week, null);
+  } finally {
+    console.warn = warn;
+  }
+  // a missing map or window start: that window is off, never zeros
+  assert.equal(flowsOn(buildFlows({ ...raw.flows, week: null }, HEAD, from, week), "w1"), false);
+  assert.equal(flowsOn(buildFlows(raw.flows, HEAD, from, null), "w1"), false);
+  assert.equal(flowsOn(buildFlows(raw.flows, HEAD, null, week), "d1"), false);
+  assert.equal(flowsOn(null, "d1"), false);
+  assert.equal(flowsOn({ ...ok, flowOk: undefined }, "d1"), false, "an entry made before the flows");
+  // the counters' rules: signed bigints, and a missing reading is no flow
+  assert.deepEqual(flowBetween({ flow: -5_000_000_000n, proto: 0n, tao: 10n }, { flow: 1_000_000_000n, proto: 2n, tao: 6_000_000_012n }), { tao: 6, miss: 0n });
+  assert.equal(flowBetween({ flow: undefined, proto: 0n, tao: 0n }, { flow: 1n, proto: 0n, tao: 1n }), null);
+  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+});
+
 test("flows: a subnet the chain does not emit to has no Root Prop; one registered after the anchor has no volume", async () => {
   const { built } = await readRecorded();
   const f = built.data.flows;
   // SN109: no first emission block, so the stored RootProp is left over from earlier (27.84% stored, 96.95% by formula)
   assert.equal(typeof row(f, 109)[1], "number");
   assert.equal(row(f, 109)[2], null);
-  // SN133: registered at block 9,648,116, after the anchor: its counter restarted at 0
+  // SN133: registered at block 9,648,116, after the anchor: its counter restarted at 0, and it has no flow over either
+  // window (the screener shows "new"); SN109, registered before the 7-day block, has both
   assert.equal(row(f, 133)[1], null);
+  assert.deepEqual([row(f, 133)[3], row(f, 133)[4]], [null, null]);
+  assert.deepEqual(flowCells(f, 133, 1000, 9_648_116).flow1d, "new");
+  assert.deepEqual(flowCells(f, 133, 1000, 9_648_116).flow7d, "new");
+  assert.equal(typeof row(f, 109)[3], "number");
+  assert.equal(typeof row(f, 109)[4], "number");
   assert.equal((row(f, 133)[2] * 100).toFixed(2), "96.86");
 });
 
@@ -146,10 +241,12 @@ test("flows: flowCells joins the snapshot's market cap and registration block (V
     assert.equal(c.vol24hTao, row(f, n)[1]);
     assert.equal(c.volCap, row(f, n)[1] / s.marketCapTao);
     assert.equal(c.rootProp, row(f, n)[2]);
+    assert.equal(c.flow1d, row(f, n)[3]);
+    assert.equal(c.flow7d, row(f, n)[4]);
   }
   assert.equal((flowCells(f, 51, snap.get(51).marketCapTao, snap.get(51).registeredAt).volCap * 100).toFixed(2), "0.75");
   assert.equal((flowCells(f, 28, snap.get(28).marketCapTao, snap.get(28).registeredAt).volCap * 100).toFixed(2), "5.65");
-  const none = { vol24hTao: null, volCap: null, rootProp: null };
+  const none = { vol24hTao: null, volCap: null, rootProp: null, flow1d: null, flow7d: null };
   // no market cap, or none to divide by: no Vol/Cap
   assert.equal(flowCells(f, 51, null, 0).volCap, null);
   assert.equal(flowCells(f, 51, 0, 0).volCap, null);
@@ -161,6 +258,10 @@ test("flows: flowCells joins the snapshot's market cap and registration block (V
   assert.equal(mid.vol24hTao, null);
   assert.equal(mid.volCap, null);
   assert.equal(mid.rootProp, row(f, 51)[2]);
+  assert.deepEqual([mid.flow1d, mid.flow7d], ["new", "new"]);
+  // registered between the 7-day block and the 1D anchor: a 1D flow, "new" over 7D
+  const wk = flowCells(f, 51, 1000, WEEK + 1);
+  assert.deepEqual([wk.flow1d, wk.flow7d], [row(f, 51)[3], "new"]);
   // unknown registration (no snapshot): the archive's own check stands
   assert.equal(flowCells(f, 51, null, null).vol24hTao, row(f, 51)[1]);
   assert.deepEqual(flowCells(f, 999, 1, 0), none, "a netuid the archive does not list");
@@ -172,11 +273,19 @@ test("flows: a failed map read is tried once more; one that fails twice leaves o
   // the head's map read fails once (a node that does not know the block yet): the second try answers
   const once = await readRecorded({ fail: (c, n) => c.method === "state_queryStorageAt" && n === 1 });
   assert.ok(once.built.data.flows, "flows after one retry");
-  // the anchor's read fails every time: Root Prop is there, every volume is n/a
+  // the 1D map fails in the POST it shares with the 7D map: it alone is asked again, in one more POST
   const anchorHash = N.blockHashes[FROM];
+  let failed = false;
+  const oneD = await readRecorded({ fail: (c) => c.method === "state_queryStorageAt" && c.params[1] === anchorHash && !failed && (failed = true) });
+  assert.ok(flowsOn(oneD.built.data.flows, "d1") && flowsOn(oneD.built.data.flows, "w1"));
+  const maps = oneD.log.filter((calls) => calls.includes("state_queryStorageAt")).map((calls) => calls.length);
+  assert.deepEqual(maps.sort(), [1, 1, 2]);
+  // the anchor's read fails every time: Root Prop and the 7D flow are there, every volume and 1D flow is n/a
   const noAnchor = await readRecorded({ fail: (c) => c.method === "state_queryStorageAt" && c.params[1] === anchorHash });
-  assert.ok(noAnchor.built.data.flows.rows.every((r) => r[1] === null));
+  assert.ok(noAnchor.built.data.flows.rows.every((r) => r[1] === null && r[3] === null));
+  assert.equal(flowsOn(noAnchor.built.data.flows, "d1"), false);
   assert.equal(row(noAnchor.built.data.flows, 51)[2], row(once.built.data.flows, 51)[2]);
+  assert.equal(row(noAnchor.built.data.flows, 51)[4], row(once.built.data.flows, 51)[4]);
   // the head's read fails every time: no flows at all, and the prices are read as before
   const headHash = N.blockHashes[HEAD];
   const noHead = await readRecorded({ fail: (c) => c.method === "state_queryStorageAt" && c.params[1] === headHash });
@@ -186,6 +295,44 @@ test("flows: a failed map read is tried once more; one that fails twice leaves o
   const noKeys = await readRecorded({ fail: (c) => c.method === "state_getKeysPaged" });
   assert.equal(noKeys.built.data.flows, null);
   assert.equal(noKeys.built.data.prices.length > 100, true);
+});
+
+test("E1: a price call that fails is made once more on its own; one that fails twice leaves only its anchor empty", async () => {
+  const h1Hash = N.blockHashes[9_649_138];
+  const calls = (log) => log.flat().filter((m) => m === "state_call").length;
+  // the 1H anchor's call fails once: asked again alone, every anchor priced
+  let failed = false;
+  const once = await readRecorded({ fail: (c) => c.method === "state_call" && c.params[2] === h1Hash && !failed && (failed = true) });
+  assert.ok(once.built.data.anchors.every((a) => a.prices !== null));
+  assert.equal(calls(once.log), 5);
+  assert.deepEqual(once.built.data.anchors[0].prices, (await readRecorded()).built.data.anchors[0].prices);
+  // it fails every time: one retry only, 1H empty, 4H and 1D priced, the read stands
+  const twice = await readRecorded({ fail: (c) => c.method === "state_call" && c.params[2] === h1Hash });
+  assert.equal(calls(twice.log), 5);
+  assert.deepEqual(twice.built.data.anchors.map((a) => a.prices !== null), [false, true, true]);
+  // the head's call fails once: asked again, the read stands
+  const headHash = N.blockHashes[HEAD];
+  let headFailed = false;
+  const head = await readRecorded({ fail: (c) => c.method === "state_call" && c.params[2] === headHash && !headFailed && (headFailed = true) });
+  assert.ok(head.built.data.prices.length > 0);
+  // the 1H block's hash missing from the guesses' answer: its hash, time and prices are read again (two POSTs)
+  const node = recorded();
+  let dropped = false;
+  const post = async (url, body) => {
+    const res = await node.post(url, body);
+    const c = JSON.parse(body);
+    if (dropped || c[0].method !== "chain_getBlockHash" || c[0].params[0].length < 2) return res;
+    dropped = true;
+    const out = JSON.parse(res.text);
+    out[0].result[c[0].params[0].indexOf(9_649_138)] = null;
+    return { ...res, text: JSON.stringify(out) };
+  };
+  const rpc = createRpc({ urls: ["https://archive.example"], post, gapMs: 0, deadline: Date.now() + 60_000 });
+  const raw = await readRecentRaw(rpc, () => Promise.resolve(B), all, RECENT_MARGIN);
+  const built = buildRecent(raw);
+  assert.ok(dropped);
+  assert.deepEqual(built.data.anchors.map((a) => a.prices !== null), [true, true, true]);
+  assert.equal(built.data.headTs - built.data.anchors[0].ts, 3_600_000, "its own time, read again");
 });
 
 test("flows: they may finish at most graceMs after the prices; later, they are left out", async () => {
@@ -199,7 +346,14 @@ test("flows: the 24-hour window needs a 1D anchor whose time passed buildRecent'
   const { raw } = await readRecorded();
   const off = buildRecent({ ...raw, anchors: raw.anchors.map((a) => (a.key === "d1" ? { ...a, ts: BigInt(Number(raw.headTs) - 3 * 86_400_000) } : a)) });
   assert.equal(off.data.flows.from, null);
-  assert.ok(off.data.flows.rows.every((r) => r[1] === null), "no window, no volume");
+  assert.ok(off.data.flows.rows.every((r) => r[1] === null && r[3] === null), "no window, no volume and no 1D flow");
+  assert.equal(flowsOn(off.data.flows, "d1"), false);
+  // the 7-day block's time off by a day and more: no 7D flow
+  const offWeek = buildRecent({ ...raw, week: { ...raw.week, ts: BigInt(Number(raw.headTs) - 11 * 86_400_000) } });
+  assert.equal(offWeek.data.flows.week, null);
+  assert.equal(flowsOn(offWeek.data.flows, "w1"), false);
+  assert.equal(flowsOn(offWeek.data.flows, "d1"), true);
+  assert.equal(buildRecent({ ...raw, week: null }).data.flows.week, null);
   assert.equal(row(off.data.flows, 51)[2] > 0, true, "Root Prop does not need the window");
   // flows that do not look right are left out, never a failed read
   const dup = buildRecent({ ...raw, flows: { ...raw.flows, netuids: [...raw.flows.netuids, 51] } });
@@ -245,9 +399,19 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
   // a subnet missing from the anchor's answer is n/a, never "the whole counter"
   const cut = { ...raw.flows, anchor: { SubnetVolume: raw.flows.anchor.SubnetVolume.filter(([n]) => n !== 51) } };
   assert.equal(row(buildFlows(cut, HEAD, from), 51)[1], null);
-  assert.deepEqual([...FLOW_HEAD_ITEMS].sort(), ["FirstEmissionBlockNumber", "NetworkRegisteredAt", "NetworkRegistrationAllowed", "RootProp", "SubnetVolume", "SubtokenEnabled"]);
-  // the entry stays small: about 30 bytes a subnet
-  assert.ok(JSON.stringify(buildFlows(raw.flows, HEAD, from)).length < 40 * raw.flows.netuids.length);
+  assert.deepEqual([...FLOW_HEAD_ITEMS].sort(), [
+    "FirstEmissionBlockNumber",
+    "NetworkRegisteredAt",
+    "NetworkRegistrationAllowed",
+    "RootProp",
+    "SubnetProtocolFlow",
+    "SubnetTAO",
+    "SubnetTaoFlow",
+    "SubnetVolume",
+    "SubtokenEnabled",
+  ]);
+  // the entry stays small: under 80 bytes a subnet with both flows
+  assert.ok(JSON.stringify(buildFlows(raw.flows, HEAD, from, { block: WEEK, ts: 1 })).length < 80 * raw.flows.netuids.length);
 });
 
 test("flows: the netuid list is NetworksAdded's keys at the head, sorted", async () => {
@@ -291,7 +455,16 @@ test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells,
   assert.equal(sharePct(by.get(133).rootProp), "96.86%");
   // the columns sit between market cap and Last 7 days in the reference's order
   const keys = SCR_COLUMNS.map((c) => c.key);
-  assert.deepEqual(keys.slice(keys.indexOf("m1")), ["m1", "marketCapTao", "vol24h", "volCap", "poolTao", "rootProp"]);
+  assert.deepEqual(keys.slice(keys.indexOf("m1")), ["m1", "marketCapTao", "vol24h", "flow1d", "volCap", "poolTao", "rootProp"]);
+  // Flow 1D and the detail's Flow 7D, to six significant digits; SN133 (registered after the 1D block) reads "new"
+  assert.equal(by.get(51).flow1d, Number(row(f, 51)[3].toPrecision(6)));
+  assert.equal(by.get(51).flow7d, Number(row(f, 51)[4].toPrecision(6)));
+  assert.deepEqual([by.get(133).flow1d, by.get(133).flow7d], ["new", "new"]);
+  assert.deepEqual(
+    sortItems(items, "flow1d", "desc").map((r) => r.netuid),
+    [53, 4, 51, 28, 109, 120, 3, 44, 9, 64, 8, 133],
+    "inflow first, the largest outflow last, new after it",
+  );
   // numeric sort both ways, n/a last both ways
   for (const key of ["vol24h", "volCap", "rootProp"]) {
     for (const dir of ["asc", "desc"]) {
@@ -306,10 +479,10 @@ test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells,
   assert.equal(sortItems(items, "vol24h", "desc")[0].netuid, 28, "SN28 swapped the most TAO in this read");
   assert.equal(sortItems(items, "rootProp", "desc").at(-1).netuid, 109);
   // they come with the 1H to 1D archive read: n/a together when it is gone, and without its flows (an old v1 entry)
-  for (const k of ["h1", "h4", "d1", "vol24h", "volCap", "rootProp"]) assert.ok(RECENT_COLS.includes(k), k);
+  for (const k of ["h1", "h4", "d1", "vol24h", "flow1d", "volCap", "rootProp"]) assert.ok(RECENT_COLS.includes(k), k);
   assert.deepEqual(sortItems(items, "vol24h", "desc", RECENT_COLS).map((r) => r.netuid), [...items.map((r) => r.netuid)].sort((a, b) => a - b));
   const old = screenerItems({ rows, registeredAt, recent: { ...built.data, flows: undefined }, ids: null, month: null });
-  assert.ok(old.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null));
+  assert.ok(old.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null && r.flow1d === null && r.flow7d === null));
   const none = screenerItems({ rows, registeredAt, recent: null, ids: null, month: null });
-  assert.ok(none.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null));
+  assert.ok(none.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null && r.flow1d === null));
 });

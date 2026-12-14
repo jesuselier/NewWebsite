@@ -55,7 +55,7 @@ The page:
   (removed Dec 4, 2026, see "Dec 4, 2026" below).
 - **02 Bittensor hub**: TAO price (Hyperliquid daily candles and volume, 30D / 90D / 1Y / ALL, the first halving
   marked), Largest subnets over 30 days (ten small multiples on one % scale, from the archive node), Emission share (top
-  15 plus Other), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
+  5 bars scaled to the largest subnet, Other as a text row, since Dec 14, 2026), Deregistration watch (a dot plot of EMA price from the next-out line, checked against the chain's own
   `get_subnet_to_prune`), and the sortable Subnet screener (v1 plus 7D, 30D and a 30-day line; compact, with Vol 24h, Vol/Cap,
   Liquidity and Root Prop, since Dec 4, 2026).
 - **Year End Sale CTA** at the bottom (Black Friday until Dec 3). Until 2027-01-01T05:00:00Z: "Year End Sale", struck
@@ -593,12 +593,131 @@ branch after D3 and committed there only: not pushed, no PR, nothing live.
   (Dec 14, 01:48:59 UTC): every drawn entry within 0.15% (the display's rounding), the totals $503M and $909M against
   $503.3M and $909.2M, the uPnL tiles -$29.2M and +$223M against -$29.28M and +$223.16M.
 
+## Dec 14, 2026: Flow 1D, τ or $, 1H never blank
+
+Jesus on Dec 14, 2026, on the ranked upgrade list: "build them out", and keep them hidden for now. These three are
+built on branch `up-t` only (not pushed, no pull request, nothing live); there is no feature flag, so going live is a
+merge. Every figure below was read on Dec 14.
+
+**Flow 1D τ (B1).** A sortable screener column after Vol 24h: stake in minus stake out over the day.
+- Source: the chain's cumulative `SubtensorModule.SubnetTaoFlow` (i64 rao: TAO staked into the pool less TAO unstaked)
+  at the archive head minus the same at the 1D block. The chain books its own emission, buybacks and root claims apart
+  in `SubnetProtocolFlow`; they are never counted (`lib/hub/subnetFlows.ts`).
+- Integrity check: for every subnet the change in `SubnetTAO` must equal the change in SubnetTaoFlow plus
+  SubnetProtocolFlow within 0.05 τ (`FLOW_CHECK_RAO`). One subnet missing it hides that window for all (the column, or
+  the detail's 7D tile) with a server warning naming the subnet. Dec 14, head 9,717,171: 137 subnets over 1D, worst
+  miss 0 rao; 134 over 7D, worst 0.000028 τ (SN9).
+- No new request: the three maps ride the screener's existing `state_queryStorageAt` calls at the head and the 1D block
+  (the Dec 4 fixture's read is still 15 POSTs). The 7D block is found like the 1H to 1D anchors (head minus 50,400
+  blocks, refined from its measured time), but its refinement only rides along when those anchors need one, so it can
+  sit a few blocks off 7 days (Dec 14: 9,666,781, 50,390 blocks back); How to read this names the blocks.
+- Cells: signed, compact ("+2.10K", "-322"), teal in, coral out, "new" for a subnet registered after the window's first
+  block (SN138 over 1D; SN135 to SN138 over 7D), n/a when the read failed; n/a and new sort last. The header's tooltip
+  names the blocks. Phones: "Flow 1D" in Sort by; the third column follows the sort.
+- The detail (screener row and subnet heatmap) adds Flow 1D and Flow 7D tiles, τ only (the verifier dropped USD from
+  them): ten tiles in five columns from a 900 px panel, two on phones.
+- Footer definition "Flow"; How to read this: "Flow 1D: stake in minus stake out, archive blocks A to B" and
+  "Flow 7D: in a subnet's detail, archive blocks A to B".
+- Dec 14, 01:12 UTC (blocks 9,709,975 to 9,717,171, 7D from 9,666,781), checked against an independent plain JSON-RPC
+  read of the same blocks with keys built by hand: all 138 subnets equal. 1D in: SN9 +2,095.9, SN44 +491.5, SN61
+  +341.9 τ; out: SN64 -364.0, SN80 -348.3, SN28 -338.7 τ; 68 of 137 positive, net -247.1 τ. 7D in: SN39 +1,845.6,
+  SN9 +1,601.6; out: SN51 -4,682.3, SN64 -3,889.2, SN95 -2,098.7 τ.
+
+**τ or $ (N4).** A two-button switch at the right end of the screener's tools row at every width (it needs JavaScript;
+the row is hidden without). In $: Price, MCap, Vol 24h, Liquidity and Flow 1D in dollars at the live TAO price
+(`liveTaoUsd`: the live store's TAO mid while fresh, else the page's price, a separate `taoUsd` prop), headers "Price
+$", "MCap $"; the change columns keep their labels. The detail shows τ with $ under it (Price, Market cap, Vol 24h,
+Liquidity). The choice is kept in `localStorage` "swarm-hub-unit-v1" (inside try/catch); default τ, the server always
+renders τ (a $ reader sees τ until the page hydrates); $ is disabled when the page has no TAO price.
+- Widths are fixed for the wider $ figures (MCap 61, Vol 24h 69, Flow 72, Liquidity 74 px): switching moved nothing
+  (0 px on every header at 1,440). The table fits whole from 1,136 px (about a 1,500 px window: a 1,512 px MacBook
+  fits, Subnet 142 px; 1,920: Subnet 258 px). At 1,440, 1,280, 1,024 and 768 it scrolls inside its panel with Subnet
+  pinned (208 px); the page never scrolls sideways.
+- Phones: Sort by, the select (156 px) and the switch (two 44 px buttons) share one line from 390 px; below that the
+  switch wraps to a second line.
+- Dec 14, about 01:11 UTC in the browser (the page's TAO price $148.31, the live one about $148.4): SN9 Price 0.0259 τ
+  and $3.84, Market cap 176K τ and $26.1M, Liquidity 56.5K τ and $8.39M, Flow 1D +2.10K τ; sorted by Flow 1D in $:
+  SN9 +$311K, SN44 +$73.0K, SN61 +$50.8K.
+
+**1H never blank (E1).** The 1H and 4H columns never show n/a on every row.
+- A failed anchor price call is asked once more on its own (one more POST) before the anchor counts as missing.
+- Still missing: the previous good anchor is kept (`keepAnchors`, marked `kept`, with a server warning) while it still
+  answers its label (0.5 to 1.5 spans before the head).
+- Otherwise, or once a kept anchor would pass 1.5 spans within 10 minutes (`LAPSE_AHEAD_MS`, so a cached page never
+  shows a 2 hour move under "1H"), the 1H (or 4H) column and the subnet heatmap's 1H window are hidden; the live
+  prices do the same in the browser when their rows all turn n/a. Sorting by a hidden column falls back to market
+  cap.
+
+**Browser checks** (local `next start` on port 3554, Chrome blocking every other host): 1,440, 1,512, 1,920, 1,280,
+1,024, 768, 390, 360 and 320 px, no sideways page scroll anywhere, no cell overflow, the choice kept after a reload,
+no page errors. Chrome needs `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable` here, or it upgrades
+the mapped http URL and fails.
+
+## Dec 14, 2026: Emission share bars and honest chart labels
+
+Jesus on Dec 14, 2026, on the ranked upgrade list: "build them out", hidden for now. The Bittensor half of F4 (honest
+labels), on branch `up-t` only (not pushed, no pull request, nothing live). The whale half of F4 is not in this branch.
+
+- **Emission share bars.** The bars were scaled to Other (66.09% on Dec 14), so the top subnet's bar filled under a
+  fifth of the plot. They now scale to the largest single subnet: the top earner fills the plot and the other four are
+  in proportion to it (`layoutEmission` in `lib/hub/charts/emission.ts`). Still 5 bars at every width.
+- **Labels.** Each bar reads "12.35% · 444 τ · $66.1K": the share in label colour, then its TAO a day (three
+  significant digits) and that in USD in tick colour, middle dots between them (`emissionLabel`, `emissionTail`). No
+  TAO price: "12.35% · 444 τ"; no TAO (Other when fewer than 5 subnets earn): the share alone.
+- **Other** is a muted text row with no bar, 10 px under the bars: "Other, 133 subnets" in the name column, then
+  "66.09% · 2.38K τ · $354K" where a bar would start (class `t-oth`, `--viz-tick`). Its card keeps the TAO and USD a day
+  and how many earn nothing; it draws no key, as there is no mark. The baseline stops at the bars.
+- **Unit line** "Emission share, TAO and USD a day" ("Emission share, TAO a day" without a TAO price; `emissionUnit`,
+  rendered by `EmissionUnit` in `charts/EmissionLive.tsx`, so it follows the live price like the figures). It said
+  "Daily TAO share".
+- **Live price.** The bars keep room for the widest USD a day (six characters, "$80.4K", "$1.00M") with or without a
+  price, so a live TAO price rewrites only the dollars. Checked in Chrome with an injected TAO mid 7% higher: 0 bars, 0
+  labels and 0 px of panel height moved at 1,440, 390 and 320 px. The bars' USD and the table's USD a day multiply the
+  same TAO a day (six significant digits) by the same rounded price, served or live.
+- **Largest subnets, 30 days**: the unit line says "Price in TAO, % change" (it said "Price in TAO" over a % axis).
+- **Every other Bittensor chart checked** (Dec 14, about 01:25 UTC, 1,440 px): TAO price (dollar axis, volume tick "300K
+  TAO", table "prices in US dollars and volume in TAO"), Sum of subnet prices ("Sum in TAO" over TAO ticks), Subnet
+  heatmap ("Area: market cap", legend "1D change" following the window), Deregistration watch ("EMA vs SN49" under a %
+  axis of EMA against the next out), the screener detail ("Price in TAO" over TAO ticks; "· UTC" on the hour ranges).
+  Each names what its axis shows; nothing else changed.
+- Dec 14, 2026, page rendered 01:26 UTC from block 9,717,259, TAO $148.69 (Hyperliquid): 3,600 TAO a day to subnets, 111 of 138 earning. SN51
+  lium.io 12.35% · 444 τ · $66.1K, SN64 Chutes 6.70% · 241 τ · $35.9K, SN4 Targon 6.03% · 217 τ · $32.3K, SN120 Affine
+  4.53% · 163 τ · $24.2K, SN8 Vanta 4.30% · 155 τ · $23.0K; Other, 133 subnets, 66.09% · 2.38K τ · $354K. At 1,440 the
+  top bar is 702 px (it would have been about 19% of its room scaled to Other); at 390 px 160 of a 324 px plot, at 320
+  px 90 of 254.
+- Sources and cache: no new request and no cached shape changed (the bars come from `hub-bittensor-v2`, the multiples
+  from `hub-bt-history-v2`, both as before), so no key is bumped.
+
+## Dec 14, 2026: the two lanes together
+
+Jesus's "build them out" (hidden for now) was built in two lanes: `up-m` (the Fear & Greed panel, the TAO price's This
+month, the crypto heatmap's floor and lists, the whales' entries and uPnL) and `up-t` (the screener's Flow 1D, τ or $
+and 1H never blank, the emission bars and the chart units). `up-t` is merged into `up-m`, so every Dec 14 section above
+is on `up-m` (the whale half of F4 included); still not pushed, no pull request, nothing live.
+
+- Conflicts: this file only (the five Dec 14 sections kept, the Hyperliquid and Bittensor source rows both updated, the
+  cache paragraph naming `hub-hl-btc-1d-v3` and `hub-bt-recent-v3`, the tests paragraph listing both lanes). Code merged
+  without conflicts: both lanes touched `BittensorSection.tsx`, `charts/Heatmap.tsx`, `lib/hub/charts/heatmap.ts`,
+  `lib/hub/definitions.ts`, `hub.css`, `charts-bittensor.css`, `hub-live` and `hub-shell`, in different places. The
+  PURE list is `up-m`'s (`cycle`, `macro`; `up-t` adds no pure module); `lib/hub/live.ts` is `up-m`'s (`livePrice`).
+  Cache keys after the merge: `hub-hl-btc-1d-v3`, `hub-whales-v5`, `hub-bt-recent-v3`; every other key as before.
+- Checked on the merged build (local `next start` on port 3556, every other host blocked, Dec 14, 2026, about 01:55
+  UTC), 1,440 and 390 px, with and without JavaScript: the 8 changed panels (Fear & Greed with the macro table, Crypto
+  heatmap, Long vs short, TAO price, Subnet heatmap, Subnet screener with a row's detail and the $ view, Emission share,
+  Largest subnets 30 days) all `data-state="ok"`, no Unavailable, no dash, no sideways page scroll. Page height 9,008 px
+  at 1,440 and 11,180 at 390. Live mids fed in (BTC x1.05, TAO x1.07, HYPE x0.9, ETH x1.1): the cycle tiles, TAO This
+  month, the Top mover and the lists, the emission dollars and the screener's $ figures followed; the uPnL tiles did not
+  (by design). At 1,440 nothing moved but the lists' rows inside their fixed boxes. Open: at 390 the Top mover tile's
+  chip wraps under a four letter coin (HYPE) and not under a three letter one (ETH), so when the live top mover went
+  from HYPE to ETH its tile row went from 97 to 74 px and everything under it moved up 23 px (the tile has done this
+  since the live prices of Dec 7; the D3 notes above name it for tablets). It needs room kept for the chip's line.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 | The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
@@ -631,9 +750,11 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` (the BTC daily
 read is `hub-hl-btc-1d-v3` since Dec 14, 2026: the closes and each month's open, 46 opens, about 0.7 KB more) and
-`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v2` since Dec 4, 2026, about 14.5 KB with
-the 24h volume and root proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
-(by block, 2 days, about 3 KB each).
+`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
+Dec 14 with the 1D and 7D flows and the 7D block; v2 of Dec 4 was about 14.5 KB with the 24h volume and root
+proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
+(by block, 2 days, about 3 KB each). The Dec 14, 2026 emission bars and unit lines change no cache key (they are laid
+out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before).
 
 Hyperliquid in steady state: about 352 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3, and 24 for the
 live mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
@@ -690,6 +811,14 @@ calendar's events and words), `_components/charts/MacroTable.tsx`, `tests/hub-cy
 source-line guard also reads a line given in parts: at most 3 parts of at most 5 words) and the fixture
 `hl-whale-states-2026-12-14.json.gz` (the 150 accounts' `clearinghouseState` answers of Dec 14, 2026, 01:29 UTC,
 addresses replaced by placeholders, each position cut to coin, szi, positionValue, entryPx and unrealizedPnl).
+Screener (B1, N4, E1): `_components/unitStore.ts` (new: the τ or $ choice, `swarm-hub-unit-v1` in localStorage),
+`ScreenerTable.tsx`, `Screener.tsx`, `screenerData.ts`, `SubnetDetail.tsx` (Flow 1D and 7D, τ with $ under);
+`lib/hub/subnetFlows.ts` (`FLOW_CHECK_RAO`), `bittensorReader.ts`, `bittensorRecent.ts` (`keepAnchors`),
+`bittensorScreener.ts` (`hiddenCols`, `LAPSE_AHEAD_MS`, `MONEY_COLS`, `moneyText`, `colLabel`), `sources-subnets.ts`
+(`hub-bt-recent-v3`), `format.ts`; `tests/hub-bt-blank.test.mjs` is new and the fixture `bt-flows-2026-12-04.json.gz`
+re-recorded. Emission and units: `layoutEmission`, `emissionLabel`, `emissionTail`, `emissionUnit` in
+`lib/hub/charts/emission.ts`, `EmissionUnit` in `charts/EmissionLive.tsx`, `MULTIPLES_UNIT` in
+`lib/hub/charts/multiples.ts`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
@@ -729,7 +858,14 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   at live mids (numbers move, order fixed, a row that crosses zero leaves; `hub-heatmap-movers`), and the whales'
   size weighted entries and uPnL on the Dec 2 and Dec 14 reads, checked against an independent sum of the raw
   answers, with unreadable fields giving n/a, the four tiles over every coin, the source line, and the plot's four
-  columns from 840 px (`hub-loaders`, `hub-whale-longshort`).
+  columns from 840 px (`hub-loaders`, `hub-whale-longshort`). Also since Dec 14, 2026: `hub-bt-flows` reads the flows from the Dec 4 fixture, re-recorded with
+  SubnetTaoFlow, SubnetProtocolFlow and SubnetTAO at the head, the 1D and the 7D block (and checks the integrity rule,
+  "new", the retries and the POST count), and `hub-bt-blank` covers 1H and 4H never blank (every row n/a, a kept
+  anchor, the look-ahead), the τ or $ switch and its formats. Also Dec 14 (honest labels): `hub-bt-emission` checks the
+  bars against the largest subnet, Other as a muted text row with no bar, the "12.35% · 444 τ · $66.1K" labels and the
+  unit line, that a live TAO price never moves a bar at any width or price, and that a bar's USD is its table row's;
+  `hub-bt-history` checks the multiples' unit against their % ticks; `hub-shell` allows a unit of at most 7 words with
+  one comma (what is shown, then its measure), still never a sentence.
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped

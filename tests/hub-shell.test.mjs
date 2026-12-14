@@ -216,12 +216,19 @@ test("stat tiles: every label is at most 4 words, no trailing colon", () => {
   assert.match(read(`${HUB}_components/charts/StatTiles.tsx`), /at most 4 words, no colon/);
 });
 
-test("units over a chart: one to three words, never a sentence (.c-unit, the screener's spark header)", () => {
+test("units over a chart: a short label, never a sentence (.c-unit, the screener's spark header)", () => {
   const units = [];
   for (const f of COMPONENTS) for (const t of jsxTexts(f)) if (!t.hidden && t.classes.some((c) => /\bc-unit\b/.test(c))) units.push(t.text);
-  for (const f of LIB) for (const [, u] of read(f).matchAll(/export const (?:MULTIPLES_UNIT|EMISSION_UNIT|SPARK_LABEL|HALVING_LABEL) = "([^"]*)"/g)) units.push(u);
-  assert.ok(units.length >= 4, `${units.length} units`);
-  for (const u of units) assert.ok(words(u) >= 1 && words(u) <= 3 && !/[.!?]$/.test(u), `"${u}"`);
+  for (const f of LIB) for (const [, u] of read(f).matchAll(/export const (?:MULTIPLES_UNIT|EMISSION_UNIT|EMISSION_UNIT_TAO|SPARK_LABEL|HALVING_LABEL) = "([^"]*)"/g)) units.push(u);
+  assert.ok(units.length >= 5, `${units.length} units`);
+  // one to three words, or (Dec 14, 2026, honest labels) what a chart shows and its measure after one comma:
+  // "Price in TAO, % change", "Emission share, TAO and USD a day"; at most 7 words, no sentence punctuation
+  for (const u of units) {
+    const parts = u.split(",");
+    assert.ok(words(u) >= 1 && words(u) <= 7 && parts.length <= 2 && !/[.!?;:]$/.test(u), `"${u}"`);
+    if (parts.length === 1) assert.ok(words(u) <= 3, `"${u}"`);
+  }
+  assert.ok(units.includes("Price in TAO, % change") && units.includes("Emission share, TAO and USD a day"), units.join(" / "));
 });
 
 test("no triangles: changes are sign and colour only, in the sources and the CSS", () => {

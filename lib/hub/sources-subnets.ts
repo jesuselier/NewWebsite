@@ -3,16 +3,17 @@ import { cached } from "./cached";
 import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
 import { readBlockRaw, readHead, readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
-import { RECENT_MARGIN, buildBlockPrices, buildRecent, rangeBlocks, type BlockPrices, type ChartRange, type SubnetRecent } from "./bittensorRecent";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, latestBuilder, limitedPost, settle, sized, type Builder } from "./sources";
+import { RECENT_MARGIN, buildBlockPrices, buildRecent, keepAnchors, rangeBlocks, type BlockPrices, type ChartRange, type SubnetRecent } from "./bittensorRecent";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, lastGood, latestBuilder, limitedPost, settle, sized, type Builder } from "./sources";
 import type { SourceResult } from "./types";
 
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
 //   key                      what                                                       every
-//   hub-bt-recent-v2         prices at the archive head and 1H, 4H, 1D before it, and   5 min    about 15 KB
-//                            each subnet's 24h volume and root proportion (the flows,
-//                            lib/hub/subnetFlows.ts; v1 had no flows)
+//   hub-bt-recent-v3         prices at the archive head and 1H, 4H, 1D before it, and   5 min    about 18 KB
+//                            each subnet's 24h volume, root proportion and 1D and 7D
+//                            TAO flow (the flows, lib/hub/subnetFlows.ts; v1 had no
+//                            flows, v2 no TAO flow; v3 since Dec 14, 2026)
 //   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
@@ -51,14 +52,24 @@ const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.ma
 
 // ---------- 1H, 4H and 1D: every 5 minutes, about 13 POSTs (2 to 11 s cold, the four price calls at once). The flows add
 // three of them and no round trip: the netuid list goes with the anchors' times, the head's per-subnet maps and the 1D
-// anchor's SubnetVolume with the price calls, and they may finish at most FLOWS_GRACE_MS (4 s) after the prices.
+// anchor's and 7-day block's maps (one POST, two calls) with the price calls, and they may finish at most
+// FLOWS_GRACE_MS (4 s) after the prices. A price call that failed is made once more on its own (a failed read costs one
+// to three more POSTs), and an anchor still missing then takes the last good read's while it fits its label
+// (keepAnchors: this instance's newest read, its own or the one it last served).
+let lastRecent: SubnetRecent | null = null;
 const recentCached = cached(
   async (): Promise<{ data: SubnetRecent; asOf: number }> => {
     const rpc = archiveRpc(25_000);
     const raw = await readRecentRaw(rpc, (spec, hash) => builderFor(rpc, spec, hash), all, RECENT_MARGIN);
-    return sized("btrecent", buildRecent(raw));
+    const built = buildRecent(raw);
+    const served = lastGood<SubnetRecent>("bt-recent");
+    const prev = served && (!lastRecent || served.data.headTs > lastRecent.headTs) ? served.data : lastRecent;
+    const data = keepAnchors(built.data, prev);
+    for (const a of data.anchors) if (a.kept) console.warn(`[hub] bt recent: the ${a.key} anchor did not read; block ${a.block} from an earlier read is kept`);
+    lastRecent = data;
+    return sized("btrecent", { data, asOf: built.asOf });
   },
-  ["hub-bt-recent-v2"],
+  ["hub-bt-recent-v3"],
   { revalidate: 300, tags: ["hub-bt-recent"] },
 );
 
@@ -87,7 +98,7 @@ const blockCached = cached(
 
 /**
  * Prices at the archive head and 1H, 4H and 1D before it (the screener's short columns), with the flows (`data.flows`:
- * Vol (24h), Vol/Cap and Root Prop through flowCells in lib/hub/subnetFlows.ts). One call per page render
+ * Vol (24h), Vol/Cap, Root Prop and the 1D and 7D TAO flow through flowCells in lib/hub/subnetFlows.ts). One call per page render
  * (React cache): the page starts it before its own sources (preloadScreener) and the screener awaits the same read.
  */
 export const getSubnetRecent = cache((): Promise<SourceResult<SubnetRecent>> => settle("bthist", "Bittensor archive node", () => recentCached(), "bt-recent"));
