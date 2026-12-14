@@ -1,7 +1,7 @@
 /* 02 Bittensor section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
-   Every class here starts with bt-, tao-, sm-, sum- or scr- (the screener's new columns), so the whale section's file can
-   never clash with it. */
+   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so the whale section's
+   file can never clash with it. */
 
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks */
 .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
@@ -287,3 +287,49 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 @container (max-width: 439px) { .em-p .tv thead th.n { white-space: normal; } }
 /* Other is a muted text row with no bar (Dec 14, 2026): its name and share in tick colour, like the rest of its label */
 .em-p .c-svg .t-oth { fill: var(--viz-tick); }
+
+/* ---------- TAO DCA (dca- classes, Dec 14, 2026) ----------
+   The inputs' row first (Amount per buy, Every, Over: a label over each control), then five tiles, the key and source,
+   the plot. Without JavaScript the controls are hidden and each label sits over its default as plain text (.dca-fix:
+   $100, Week, 1Y), so the row keeps its place. Phones and touch screens: the amount box and the buttons are 44 px or
+   more, the box asks for the decimal keypad (inputmode), its text 16 px or more so iOS does not zoom. Tiles: five in
+   a row from an 880 px panel body, three over two from 440 px, two by two under it with the lump sum across. */
+.dca-in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
+.dca-f { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.dca-k { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.dca-bad { color: var(--viz-div-neg-3); }
+.dca-amt { display: inline-flex; align-items: center; height: 38px; padding-left: 12px; border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-ground); }
+.dca-amt > span { font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.dca-amt input {
+  width: 9ch; height: 100%; margin: 0; padding: 0 12px 0 4px; border: 0; border-radius: 0 12px 12px 0; background: transparent;
+  font: 600 16px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); outline: none;
+}
+.dca-amt:hover { border-color: var(--swarm-hive); }
+.dca-amt:focus-within { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.dca-amt:has(input[aria-invalid="true"]) { border-color: var(--viz-div-neg-3); }
+.dca-fix { display: none; font: 700 16px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+html:not([data-js]) .dca-ctl { display: none; }
+html:not([data-js]) .dca-fix { display: block; }
+@media (max-width: 640px), (pointer: coarse) {
+  .dca-amt { height: 52px; border-radius: 15px; }
+  .dca-amt input { border-radius: 0 14px 14px 0; font-size: 17px; }
+}
+@container (max-width: 439px) {
+  .dca-in { gap: 10px 16px; margin-bottom: 14px; }
+  .dca-in .seg button { min-width: 44px; padding: 0 9px; }
+}
+.dca-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .dca-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dca-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .dca-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+@container (max-width: 439px) {
+  .dca-p .tiles[data-n="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dca-p .tiles[data-n="5"] > .tile, .dca-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: auto; }
+  .dca-p .tiles[data-n="5"] > .tile:last-child { grid-column: span 2; }
+}
+/* the plot: the value a 2 px cream line (its key as thick), the amount invested a 1.5 px step line in tick colour */
+.c-svg .dca-inv { fill: none; stroke: var(--viz-tick); stroke-width: 1.5px; stroke-linejoin: miter; stroke-linecap: square; }
+.c-over .viz-dot.dca-dot { fill: var(--viz-tick); }
+.dca-p .lk-line.k-price { border-top-width: 2px; }

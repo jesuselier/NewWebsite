@@ -38,6 +38,12 @@ export function bittensorDefinitions(): Definition[] {
       text: "While the page is open, every subnet's alpha price at the newest finalized block (every 12 seconds) and the TAO price from Hyperliquid (every 5 seconds); changes are measured from the same archive blocks.",
     },
     { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
+    {
+      term: "TAO DCA",
+      text: "A fixed dollar amount of TAO bought every day, week or month (the same day each month, or its last day) from the range's first day, each buy at that UTC day's close on Hyperliquid, today's at the live price. No fees or slippage.",
+    },
+    { term: "DCA value", text: "TAO held times the TAO price now (live); profit is value less invested; average cost is invested over TAO held." },
+    { term: "Lump sum", text: "The same total invested all at once at the first buy's price, valued at the TAO price now." },
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
     {

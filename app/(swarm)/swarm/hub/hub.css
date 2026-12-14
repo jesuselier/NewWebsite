@@ -249,6 +249,10 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .lk-line.k-ref { border-top-width: 1px; }
 .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
 .lk-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--k); }
+/* a stepped line (TAO DCA's amount invested): low on the left, a riser, high on the right, 1.5 px like its line */
+.lk-step { position: relative; width: 16px; height: 9px; }
+.lk-step::before { content: ""; position: absolute; left: 0; bottom: 0; box-sizing: border-box; width: 8px; height: 100%; border-right: 1.5px solid var(--k); border-bottom: 1.5px solid var(--k); }
+.lk-step::after { content: ""; position: absolute; top: 0; left: 6.5px; right: 0; border-top: 1.5px solid var(--k); }
 .k-long { --k: var(--viz-long); } .k-short { --k: var(--viz-short); } .k-up { --k: var(--viz-up); } .k-down { --k: var(--viz-down); }
 .k-price { --k: var(--viz-price); } .k-ref { --k: var(--viz-ref); } .k-cat1 { --k: var(--viz-cat-1); } .k-cat2 { --k: var(--viz-cat-2); } .k-other { --k: var(--viz-other); }
 .k-tick { --k: var(--viz-tick); } .k-label { --k: var(--viz-label); }

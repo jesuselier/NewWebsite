@@ -5,6 +5,7 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { sumSeries } from "@/lib/hub/charts/sumPrices";
+import { dcaNow, dcaSeries } from "@/lib/hub/dca";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
@@ -16,6 +17,7 @@ import StatTiles, { type StatDelta } from "./charts/StatTiles";
 import SubnetMultiples from "./charts/SubnetMultiples";
 import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLive";
 import TableView from "./charts/TableView";
+import TaoDca from "./charts/TaoDca";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
@@ -45,7 +47,7 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), Sum of subnet prices (full), the Subnet heatmap
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), TAO DCA (full, Dec 14, 2026), Sum of subnet prices (full), the Subnet heatmap
  * (full), the Subnet screener (full), Emission share (full, top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
@@ -92,6 +94,7 @@ export default function BittensorSection(props: {
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
@@ -155,6 +158,33 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       ) : (
         <Empty height={560} />
       )}
+    </ChartPanel>
+  );
+}
+
+/**
+ * TAO DCA (Jesus, Dec 14, 2026: "TAO DCA calculator, how much would you have if you had dca'd would be nice"), primary
+ * `tao` (the TAO price panel's own daily candles: the same read, no new request, sent on as day numbers and closes),
+ * secondary `marks` (the current price: Hyperliquid's TAO mid, the TAO price's Now, else the latest close). The server
+ * renders $100 every week over 1Y; the browser keeps the reader's choice and follows the live TAO mid
+ * (charts/TaoDca.tsx, lib/hub/dca.ts).
+ */
+function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
+  const series = tao.ok ? dcaSeries(tao.data.candles) : null;
+  const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
+  const now = series && tao.ok ? dcaNow(coin && marks.ok ? { px: shownPx(coin), asOf: marks.asOf } : null, series, tao.asOf) : null;
+  return (
+    <ChartPanel
+      id="dca"
+      title="TAO DCA"
+      source="tao"
+      asOf={tao.ok && now ? tao.asOf : null}
+      renderedAt={renderedAt}
+      unavailableText={HL_DOWN}
+      width="full"
+      className="dca-p"
+    >
+      {series && now ? <TaoDca series={series} now={now} title="TAO DCA" /> : <Empty height={640} />}
     </ChartPanel>
   );
 }

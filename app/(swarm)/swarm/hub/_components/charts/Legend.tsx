@@ -3,8 +3,8 @@ import type { KeyName } from "@/lib/hub/viz/model";
 export type LegendItem = {
   label: string;
   key: KeyName;
-  /** The key mirrors the mark: rect for bars, line for lines, dot or ring for dot plots. */
-  shape?: "rect" | "line" | "dot" | "ring";
+  /** The key mirrors the mark: rect for bars, line for lines, step for a stepped line, dot or ring for dot plots. */
+  shape?: "rect" | "line" | "step" | "dot" | "ring";
   /** A value printed after the label in text colour, e.g. the mark "59,709". */
   value?: string;
 };
