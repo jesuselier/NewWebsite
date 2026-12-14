@@ -255,7 +255,9 @@ function MoverList({ id, title, rows, members }: { id: string; title: string; ro
           <tbody>
             {rows.map((r) => (
               <tr key={r.coin}>
-                <th scope="row">{r.coin}</th>
+                <th scope="row" title={r.coin}>
+                  {r.coin}
+                </th>
                 <td className="n">
                   <span className={`chg ${r.dir}`}>{r.change}</span>
                 </td>

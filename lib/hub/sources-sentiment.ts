@@ -55,5 +55,19 @@ export function getFearGreed(): Promise<SourceResult<FngData>> {
 
 /** Hyperliquid's BTC perpetual daily closes, as far back as it has them. */
 export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
-  return settle("sentiment", "Hyperliquid", () => btcCached(new Date().toISOString().slice(0, 7)), "btc-1d");
+  return settle(
+    "sentiment",
+    "Hyperliquid",
+    () => {
+      const now = new Date();
+      const month = now.toISOString().slice(0, 7);
+      // a new month's key starts empty, and a failed first read of it would leave a fresh instance with no plot (an
+      // empty key has no stale entry to fall back on; Dec 14, 2026 review): last month's entry stands in, normally a
+      // Data Cache hit with no upstream read, so the plot and the record close stay and This month reads n/a until a
+      // later render reads the new month
+      const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+      return btcCached(month).catch(() => btcCached(prev));
+    },
+    "btc-1d",
+  );
 }

@@ -51,7 +51,7 @@ export function WhaleSection({ whales, renderedAt }: { whales: SourceResult<Whal
   const d = whales.ok ? whales.data : null;
   const asOf = whales.ok ? whales.asOf : null;
   const ls = d ? { rows: topCoins(d.byCoin).map(roundSplit) } : null;
-  const lsTotals = d && ls ? longShortTotals(d.byCoin, ls.rows, { accountsWithPositions: d.accountsWithPositions, accounts: d.accountsQueried, positions: d.positionsTotal }) : null;
+  const lsTotals = d && ls ? longShortTotals(d.byCoin, ls.rows, { accountsWithPositions: d.accountsWithPositions, accounts: d.accountsAnswered, positions: d.positionsTotal }) : null;
   return (
     <Section id="whales" title="Whale tracker" updated={asOf}>
       <ChartPanel
@@ -64,7 +64,7 @@ export function WhaleSection({ whales, renderedAt }: { whales: SourceResult<Whal
         width="full"
         className="ls-p"
         tiles={ls && ls.rows.length && lsTotals ? <WhaleTiles tiles={longShortTiles(lsTotals)} /> : undefined}
-        legend={d && ls && ls.rows.length ? <WhoLine parts={longShortSource(d.accountsQueried, ls.rows.length, d.byCoin.length)} /> : undefined}
+        legend={d && ls && ls.rows.length ? <WhoLine parts={longShortSource(d.accountsAnswered, ls.rows.length, d.byCoin.length)} /> : undefined}
         table={
           ls && ls.rows.length ? (
             <TableView caption="Long and short notional, average entry and uPnL of the tracked accounts, 10 largest coins" columns={LONG_SHORT_TABLE_COLUMNS} rows={longShortTable(ls)} />

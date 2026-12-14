@@ -211,3 +211,14 @@ test("the footer's lines: one per tile and one for BTC now, plain words", () => 
   assert.match(CYCLE_DEFINITIONS[0].text, /840,000/);
   assert.match(CYCLE_DEFINITIONS[2].text, /00:00 UTC/);
 });
+
+test("the BTC daily read is keyed by UTC month and falls back to last month's entry (Dec 14, 2026 final review)", () => {
+  const src = readFileSync(new URL("../lib/hub/sources-sentiment.ts", import.meta.url), "utf8");
+  // a new month's empty key has no stale entry to serve when its first read fails: last month's entry stands in
+  assert.match(src, /const month = now\.toISOString\(\)\.slice\(0, 7\);/);
+  assert.match(src, /const prev = new Date\(Date\.UTC\(now\.getUTCFullYear\(\), now\.getUTCMonth\(\) - 1, 1\)\)\.toISOString\(\)\.slice\(0, 7\);/);
+  assert.match(src, /return btcCached\(month\)\.catch\(\(\) => btcCached\(prev\)\);/);
+  // January's previous month is December of the year before
+  const now = new Date("2027-01-01T00:00:20Z");
+  assert.equal(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7), "2026-12");
+});

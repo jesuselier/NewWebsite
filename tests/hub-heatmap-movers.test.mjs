@@ -182,7 +182,15 @@ test("a live tick never takes the Gainers or Losers box away (Dec 14 review): pr
   assert.match(src, /if \(!members\) return null;/);
   assert.ok(src.includes("members={lists.order.up.length}") && src.includes("members={lists.order.down.length}"));
   assert.ok(src.includes("lists.order.up.length || lists.order.down.length ?"), "the pair hangs on the refresh's members");
-  assert.ok(!/rows\.up\.length \|\| rows\.down\.length/.test(src), "never on the live rows");
+  // never on the live rows (the final review's mutations: an early return on empty rows, or the pair on the live lists,
+  // both brought the vanishing box back and passed the earlier check)
+  const list = src.slice(src.indexOf("function MoverList("), src.indexOf("\n}\n", src.indexOf("function MoverList(")));
+  assert.ok(list.length > 200, "MoverList found");
+  assert.equal((list.match(/return null/g) || []).length, 1, "MoverList's only early return is on members");
+  assert.ok(!/rows\.length/.test(list), "MoverList never hangs on its live rows");
+  const pair = src.slice(src.indexOf('<div className="mv">') - 120, src.indexOf('<div className="mv">'));
+  assert.ok(pair.includes("lists.order.up.length || lists.order.down.length"), "the pair hangs on the refresh's members");
+  assert.ok(!/(gainers|losers|rows)[\w.]*\.length/.test(pair), "never on the live rows");
   // the Top mover tile keeps its width: the chip's widest text and every coin that can lead are kept in the cell
   assert.ok(src.includes('room: "+000.0%"'), "the chip's room");
   assert.match(src, /room: stats\.top \? topRoom : undefined/);

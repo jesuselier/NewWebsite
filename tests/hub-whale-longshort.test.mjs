@@ -50,7 +50,7 @@ function dec2() {
 }
 const DATA = dec2();
 const INPUT = { rows: topCoins(DATA.byCoin) };
-const TOTALS = longShortTotals(DATA.byCoin, INPUT.rows, { accountsWithPositions: DATA.accountsWithPositions, accounts: DATA.accountsQueried, positions: DATA.positionsTotal });
+const TOTALS = longShortTotals(DATA.byCoin, INPUT.rows, { accountsWithPositions: DATA.accountsWithPositions, accounts: DATA.accountsAnswered, positions: DATA.positionsTotal });
 const split = (coin, longUsd, shortUsd, o = {}) => ({
   coin,
   longUsd,
@@ -200,8 +200,8 @@ test("stat tiles over every coin, svg summary and How to read this (BUILD-SPEC 7
 test("the Dec 14 read: tiles over all 176 coins, the source line says the chart draws the top 10 of them", () => {
   const d = dec14();
   const rows = topCoins(d.byCoin).map(roundSplit);
-  const t = longShortTotals(d.byCoin, rows, { accountsWithPositions: d.accountsWithPositions, accounts: d.accountsQueried, positions: d.positionsTotal });
-  assert.deepEqual(longShortSource(d.accountsQueried, rows.length, d.byCoin.length), ["Hyperliquid", "150 largest accounts", "top 10 of 176 coins"]);
+  const t = longShortTotals(d.byCoin, rows, { accountsWithPositions: d.accountsWithPositions, accounts: d.accountsAnswered, positions: d.positionsTotal });
+  assert.deepEqual(longShortSource(d.accountsAnswered, rows.length, d.byCoin.length), ["Hyperliquid", "150 largest accounts", "top 10 of 176 coins"]);
   assert.deepEqual(
     longShortTiles(t).map((x) => [x.label, x.value ?? x.cols.map((c) => c.value).join(" "), x.delta?.text ?? x.tone ?? ""]),
     [
@@ -318,11 +318,15 @@ test("layout: one line per row at every width (compact under 600 px); every row 
 
 test("the whale panel is dashboard style: tiles from the pure builder, nothing under the chart, the figure titled by its panel", () => {
   const whales = read(`${C}Whales.tsx`);
+  // the source line and How to read this count the accounts that answered, not the 150 asked (a read may keep up to a
+  // fifth unanswered; Dec 14, 2026 final review)
+  assert.ok(whales.includes("longShortSource(d.accountsAnswered,") && whales.includes("accounts: d.accountsAnswered,"), "answered accounts");
+  assert.ok(!whales.includes("accountsQueried"), "never the accounts asked");
   // the tiles come from the builder, over every coin (longShortTotals of the whole byCoin), through WhaleTiles (StatTiles)
   assert.match(whales, /tiles=\{ls && ls\.rows\.length && lsTotals \? <WhaleTiles tiles=\{longShortTiles\(lsTotals\)\} \/> : undefined\}/);
   assert.match(whales, /const lsTotals = d && ls \? longShortTotals\(d\.byCoin, ls\.rows, /);
   // the source line names the coins drawn of all the accounts hold
-  assert.match(whales, /<WhoLine parts=\{longShortSource\(d\.accountsQueried, ls\.rows\.length, d\.byCoin\.length\)\} \/>/);
+  assert.match(whales, /<WhoLine parts=\{longShortSource\(d\.accountsAnswered, ls\.rows\.length, d\.byCoin\.length\)\} \/>/);
   // the liquidation levels panel is gone (hub v3: the sentiment section replaced it)
   assert.ok(!/LiqLevels|liqCoins|title="Liquidation levels"/.test(whales), "no liquidation levels panel");
   assert.ok(!existsSync(new URL(`../${C}charts/LiqLevels.tsx`, import.meta.url)), "the liquidation chart is gone");

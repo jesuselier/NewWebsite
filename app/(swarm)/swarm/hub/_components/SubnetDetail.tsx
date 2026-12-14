@@ -166,14 +166,16 @@ export default function SubnetDetail({
       label: `Price and ${label} change`,
       cols: [
         { key: "Price", value: tau(item.priceTao, priceTau), sub: inUsd(item.priceTao, usdPrice) },
-        { key: `${label} change`, value: ch.dir === "na" ? null : ch.text, tone: ch.dir === "up" || ch.dir === "down" ? ch.dir : undefined },
+        // short keys ("1M", "MCap", the screener's own headers): a 5-across tile from a 1,040 px panel body has 61 px
+        // columns, where "1M change" and "Market cap" were cut (Dec 14, 2026 review)
+        { key: label, value: ch.dir === "na" ? null : ch.text, tone: ch.dir === "up" || ch.dir === "down" ? ch.dir : undefined },
       ],
       value: undefined,
     },
     {
       label: "Market cap and liquidity",
       cols: [
-        { key: "Market cap", value: tau(item.marketCapTao, compact), sub: inUsd(item.marketCapTao, compactUsd) },
+        { key: "MCap", value: tau(item.marketCapTao, compact), sub: inUsd(item.marketCapTao, compactUsd) },
         { key: "Liquidity", value: tau(item.poolTao, compact), sub: inUsd(item.poolTao, compactUsd) },
       ],
       value: undefined,
@@ -181,7 +183,13 @@ export default function SubnetDetail({
     {
       label: "Emission and Root Prop",
       cols: [
-        { key: "Emission", value: on && item.emissionShare === null ? null : emissionCell(item) },
+        // a subnet switched off or not started gets none: "0%", with why on the muted line under it (the table's "not
+        // started" in the value printed over Root Prop in a split column; Dec 14, 2026 review)
+        {
+          key: "Emission",
+          value: !on ? "0%" : item.emissionShare === null ? null : emissionCell(item),
+          sub: !item.emissionOn ? "off" : !item.started ? "not started" : undefined,
+        },
         { key: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
       ],
       value: undefined,

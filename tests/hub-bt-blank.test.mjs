@@ -213,12 +213,22 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   // fixed column widths, set for the wider of the τ and $ headers: a switch never moves a column
   const bt = read("app/(swarm)/swarm/hub/charts-bittensor.css");
   // the whole table fits a 1,440 px window (a 1,078 px panel body; Dec 14, 2026 review: at 1,136 px it scrolled there)
-  assert.match(bt, /\.scr-x \{ width: 100%; min-width: 1064px; table-layout: fixed;/);
+  const minW = Number((bt.match(/\.scr-x \{ width: 100%; min-width: (\d+)px; table-layout: fixed;/) || [])[1]);
+  assert.equal(minW, 1073);
   assert.match(bt, /\.scr-x \.scr-flow1d \{ width: 68px; \}/);
   const widths = [...bt.matchAll(/^\.scr-x (\.scr-[\w]+(?:, \.scr-x \.scr-[\w]+)*) \{ width: (\d+)px;/gm)].flatMap(([, sel, w]) => sel.split(", ").map(() => Number(w)));
   assert.equal(widths.length, 15, "every column but Subnet has a width");
-  assert.ok(widths.reduce((a, b) => a + b, 0) + 128 <= 1064, `columns ${widths.reduce((a, b) => a + b, 0)} px and Subnet 128 px in 1,064 px`);
-  assert.ok(1064 <= 1078, "fits a 1,440 px window's panel body");
+  const sum = widths.reduce((a, b) => a + b, 0);
+  assert.ok(sum + 128 <= minW, `columns ${sum} px and Subnet 128 px in the table's ${minW} px`);
+  // a 1,440 px window gives the screener a 1,078 px panel body (measured Dec 14, 2026, macOS overlay scrollbars): the
+  // table's minimum width must fit it, and the scroll rules must start exactly one pixel under that minimum
+  assert.ok(minW <= 1078, `the ${minW} px table fits a 1,440 px window's 1,078 px panel body`);
+  assert.equal([...bt.matchAll(new RegExp(`@container scr (?:\\(min-width: 600px\\) and )?\\(max-width: ${minW - 1}px\\)`, "g"))].length, 2, "both scroll rules start under the table's minimum");
+  // every change column holds an 8 character change ("+138.27%"): none narrower than 60 px
+  for (const col of ["h1", "h4", "d1", "w1", "m1"]) {
+    const w = Number((bt.match(new RegExp(`^\\.scr-x [^{]*\\.scr-${col}\\b[^{]*\\{ width: (\\d+)px;`, "m")) || [])[1]);
+    assert.ok(w >= 60, `${col} column ${w} px`);
+  }
   // the page passes its own TAO price, apart from the Emission share input (which can be missing)
   const section = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(section, /const taoUsd: TaoUsd \| null = tao && tao\.usd > 0 \? \{ px: Number\(tao\.usd\.toPrecision\(6\)\), at: usdAt \} : null;/);
@@ -227,6 +237,14 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /sub: inUsd\(item\.priceTao, usdPrice\)/);
   assert.match(detail, /sub: inUsd\(item\.marketCapTao, compactUsd\)/);
+  // a subnet switched off or not started reads "0%" with why under it, never the table's "not started" in the value,
+  // which printed over Root Prop in the split tile (Dec 14, 2026 final review); keys short enough for a 61 px column
+  assert.match(detail, /value: !on \? "0%" : item\.emissionShare === null \? null : emissionCell\(item\),/);
+  assert.match(detail, /sub: !item\.emissionOn \? "off" : !item\.started \? "not started" : undefined,/);
+  assert.ok(!/key: "Market cap"|key: `\$\{label\} change`/.test(detail), "no key wider than a 61 px column");
+  // five across, the split values are 16 px, in the screener and in the subnet heatmap's detail
+  assert.match(read("app/(swarm)/swarm/hub/charts-bittensor.css"), /@container scr \(min-width: 1040px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\/\*[^*]*\*\/\s*\.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
+  assert.match(read("app/(swarm)/swarm/hub/charts-heatmap.css"), /\.hm \.hm-d \.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
 });
 
 test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 build had ten)", () => {

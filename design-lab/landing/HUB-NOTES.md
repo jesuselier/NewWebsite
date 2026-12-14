@@ -788,6 +788,35 @@ each finding reproduced first, then fixed on `up-m` only: not pushed, no pull re
   Longs uPnL -$34.1M, Shorts uPnL +$224M; SN51 lium.io 0.1040 τ ($15.43), 689K τ ($102M), Flow 1D -614 τ (-$91.0K),
   Flow 7D -5.11K τ, 444.0 TAO a day ($65.9K).
 
+## Dec 14, 2026: final review fixes before going live (PR 14)
+
+> "yeah" (Jesus, to putting the hub upgrades live)
+
+An independent review of the whole pull request, aimed at the review fixes commit (84932dc) that nobody had reviewed,
+with a second agent trying to refute each finding. Nothing blocking; seven confirmed findings, all fixed:
+
+- **A not started subnet's detail (medium).** The Emission value "not started" ran over Root Prop in the split tile
+  (4 of 138 subnets on Dec 14: SN109, SN134, SN137, SN138). A subnet switched off or not started now reads "0%" with
+  "off" or "not started" on the muted line under it. The table keeps its "not started" cell.
+- **Cut keys in the five-across detail (medium).** From a 1,040 px panel body the split columns are 61 px, where
+  "Market cap" (66 px) and "1M change" (63 px) were cut, by 1 px even at 1,440. The keys are now the screener's own
+  headers, "MCap" and the range ("1D", "1W", "1M"); the tiles' screen reader labels keep the long words. Found while
+  checking the fix: two shares at 18 px ("12.15%" and "13.34%") touched at a 1,040 px body and sat 3 px apart at 1,440,
+  so five across the split values are 16 px (closest pair over all 138 subnets: 7.4 px at 1,040, 11.2 px at 1,440).
+- **Change columns (low).** 1H, 4H and 1D were 57 px, so a "+138.27%" ran into the figure before it. Every change
+  column is 60 px: the table is 1,073 px (Subnet 133 px in a 1,440 px window) and the scroll rules start under 1,073.
+- **320 px phones (low).** The side by side lists cut "TRUMP" to "TRU...". Under a 300 px body the 24H % column is
+  62 px and the name gets 8 px more; a longer name ends in an ellipsis with the full name in its title.
+- **First read of a month (low).** The BTC daily read is keyed by UTC month, and an empty key has no stale entry, so a
+  failed first read on the 1st left a fresh instance with no plot. It now falls back to last month's entry (normally a
+  Data Cache hit, no upstream read): the plot and the record close stay, This month reads n/a until a later read.
+- **Whale source line (low).** It counted the 150 accounts asked; a read may keep up to a fifth unanswered. The
+  source line and How to read this now count the accounts that answered.
+- **Two guard tests that could not fail (low).** The width test compared two literals; it now reads the table's
+  minimum from the CSS, checks it fits the measured 1,078 px body at 1,440, that both scroll rules start one pixel
+  under it and that no change column is under 60 px. The movers test missed an early return on empty rows and a pair
+  hung on the live lists; it now rejects both (each mutation checked to fail).
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -953,7 +982,8 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   one comma (what is shown, then its measure), still never a sentence. Review fixes (Dec 14): `hub-heatmap-movers`
   checks that the lists' presence follows the refresh's members, never the live rows, and the Top mover's room;
   `hub-bt-blank` that a subnet's detail has at most five tiles (four split tiles and one flow tile), the screener's 15
-  column widths plus Subnet fit its 1,064 px, and every footer definition is at most 244 characters;
+  column widths plus Subnet fit its 1,073 px (and that fits the 1,078 px body of a 1,440 px window), no change column is
+  under 60 px, and every footer definition is at most 244 characters;
   `hub-whale-longshort` that a side of 1 or 2 positions has no entry or uPnL (n/a) and 3 keep theirs.
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
