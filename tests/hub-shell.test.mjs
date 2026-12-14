@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { longShortSource } from "../lib/hub/charts/longShort.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -185,8 +186,14 @@ test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, h
 
 test("source lines (.c-src): a name and a count, at most 5 words, never a sentence", () => {
   const lines = [];
-  for (const f of COMPONENTS) for (const [, t] of read(f).matchAll(/<p className="c-src">\{?[`"]([^`"]*)[`"]\}?<\/p>/g)) lines.push(t);
-  assert.ok(lines.length >= 1, `${lines.length} source lines`);
+  for (const f of COMPONENTS) for (const [, t] of read(f).matchAll(/<p className="c-src">\{?[`"]?([^`"<{]*)[`"]?\}?<\/p>/g)) lines.push(t);
+  // Long vs short's line comes in parts, joined with " · " (Dec 14, 2026): the source, its accounts, the coins drawn
+  // ("Hyperliquid", "150 largest accounts", "top 10 of 176 coins"); each part is held to the same rule, at most 3 parts
+  const parts = longShortSource(150, 10, 176);
+  assert.ok(parts.length <= 3);
+  lines.push(...parts);
+  assert.match(read(`${HUB}_components/Whales.tsx`), /<WhoLine parts=\{longShortSource\(/);
+  assert.ok(lines.length >= 4, `${lines.length} source lines`);
   for (const t of lines) {
     const w = t.replace(/\$\{[^}]*\}/g, "N");
     assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);

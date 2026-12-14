@@ -542,11 +542,62 @@ there only: not pushed, no PR, nothing live.
   the prices on screen: Gainers NEAR, HYPE, ETH, XRP, SOL; Losers ZEC, XMR, BTC. Without JavaScript at 390 and 1440
   px both lists render with the server's rows.
 
+## Dec 14, 2026: whale entries and uPnL, honest totals (D4, F4)
+
+> "build them out"
+
+Approved upgrades D4 and the Long vs short part of F4, on the Whale tracker's Long vs short panel. Built on the `up-m`
+branch after D3 and committed there only: not pushed, no PR, nothing live.
+
+- **Entry and uPnL (D4).** `parseWhales` keeps two more fields of each position it already reads (`entryPx`,
+  `unrealizedPnl`) and folds them per coin and side: the size weighted average entry, sum(|szi| x entryPx) / sum(|szi|),
+  and the summed uPnL (`CoinSplit.longEntry`, `shortEntry`, `longPnl`, `shortPnl`). A side with no position has no
+  entry (null) and a uPnL of 0; a side where any position's entry or uPnL is unreadable gets null (n/a), never an
+  average or a sum over part of its positions. Still aggregated per coin and side: no address, no leaderboard, no
+  liquidation price, leverage or funding is read (`tests/hub-guards` unchanged). The uPnL is Hyperliquid's own, at its
+  mark when the minute's read was made; the page never recomputes it from the live prices.
+- **The plot.** From a plot of 840 px (`LONG_SHORT_COLS`, a panel body of 880 px or more: the wide server variant)
+  each row goes on after Net with four right aligned 84 px columns, short before long as the bars are drawn: Avg entry
+  S, Avg entry L (label colour), uPnL S, uPnL L (signed, teal up, coral down, "$0" and n/a neutral); the bars give up
+  the room (on the 1038 px plot at 1440 each half of the bars is 221 px instead of 389). Narrower plots (1024 px and down)
+  keep the bars as they were and give every figure in the row's tooltip (long notional, Long avg entry, Long uPnL, the
+  short side's three, Long share) and in the table view, whose columns are Coin, Long, Short, Net, Long share,
+  Accounts, Avg entry L, Avg entry S, uPnL L, uPnL S (no wrapped cell; on a phone the table scrolls in its box).
+- **The tiles (D4, F4).** Four, over every coin the accounts hold, not only the 10 drawn (`longShortTotals`): one
+  split tile "Longs | Shorts" (36% | 64%, the dots in their colours), Total notional with its Net short chip (its
+  width reserved for "Net short 00%", so a new share moves nothing), Longs uPnL and Shorts uPnL (teal or coral by sign;
+  n/a when any coin's is unknown). Before, Longs, Shorts and Total notional summed the top 10 only: $1.30B, 35%, Net
+  short 30% on the read of Dec 14, 01:29 UTC, where the 176 coins hold $1.42B (the other 166 coins $116M), 36% long,
+  Net short 28%. One row of four at 1440 (78 px, the same height as the three before); two by two under a panel body of
+  880 px.
+- **The source line (F4).** "Hyperliquid · 150 largest accounts · top 10 of 176 coins" (`longShortSource`: the
+  answered accounts, the drawn rows and the coins held, each read from the entry); it breaks only between its parts
+  (at 320 px on two lines).
+- **Words.** How to read this: All coins (the count, long and short), Top 10 (the drawn coins' long and short),
+  Accounts, "Avg entry: weighted by size, per coin and side", "uPnL: at Hyperliquid's mark when read, not live",
+  Biggest gap. Footer: Tiles, Avg entry and uPnL under the whale lines (`WHALE_DEFINITIONS`). The table's caption names
+  the entries and uPnL.
+- **Data.** No new request and no new weight: the same `clearinghouseState` answers. The cache key is
+  `hub-whales-v5` (a v4 entry has neither field, so it is never read); the entry is about 34 KB (34,113 bytes on the
+  Dec 14 read, 176 coins; v4 was about 16 KB). The figures stay on the minute's refresh, like the notional: the live
+  prices change nothing in this panel.
+- **The Dec 14 read** (01:29 UTC, `tests/fixtures/hub/hl-whale-states-2026-12-14.json.gz`, 150 of 150 accounts
+  answered, 84 with positions, 1,080 positions, 176 coins): longs $504.9M, shorts $911.7M; Longs uPnL -$27.9M, Shorts
+  uPnL +$220.3M. BTC: shorts $331M from $58,528 at +$75.9M, longs $182M from $48,364 at -$2.87M.
+- **Checked** (local `next start` of this build on port 3553; Whop, `/_vercel/*` and every other host blocked): from
+  320 to 1440 px no horizontal scroll, `data-state` ok, no dash, no svg text outside its box or over another; the page
+  height at 1440 unchanged (8,953 px), at 390 68 px more (11,104 to 11,172: the tiles' second row). Live mids fed in
+  through `page.route` on `/swarm/api/hub/live` (BTC x1.25, ETH x0.8, HYPE x1.5) changed no text and moved nothing in
+  the panel at any width. Without JavaScript at 390 and 1440 px: the 4 tiles, the plot (1000 px variant with the
+  columns at 1440, 324 px at 390) and the 10 table rows, no Unavailable. A direct read a second after the page's
+  (Dec 14, 01:48:59 UTC): every drawn entry within 0.15% (the display's rounding), the totals $503M and $909M against
+  $503.3M and $909.2M, the uPnL tiles -$29.2M and +$223M against -$29.28M and +$223.16M.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
@@ -570,7 +621,7 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 |---|---|---|---|---|
 | `hub-marks-v3` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing) | 60 s | 10 min | weight 20 |
 | `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
-| `hub-whales-v4` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; about 16 KB, v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour) | 60 s | 10 min | weight 300 |
+| `hub-whales-v5` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins) | 60 s | 10 min | weight 300 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
 | `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
@@ -591,7 +642,7 @@ more after a quiet spell, when the entry is old), whatever the number of open ta
 read adds at most 10 POSTs a minute per instance to Opentensor's public node. Every entry is
 checked against 1.8 MB before it is cached (Next refuses Data Cache items over 2 MB). Largest measured in the local
 Data Cache on Dec 4, 2026: the TAO daily candles (about 54 KB), the chain snapshot (about 43 KB), the marks entry
-(about 19 KB) and the whale positions (about 16 KB since v3).
+(about 19 KB) and the whale positions (about 16 KB since v3; about 34 KB since v5, Dec 14, 2026).
 
 Failure handling (since Dec 7, 2026): a failed refresh keeps the last good entry with its original time, and the panel
 keeps showing those numbers in their colours (with the age note once they are clearly old); it never shows a guess. A
@@ -630,7 +681,15 @@ calendar's events and words), `_components/charts/MacroTable.tsx`, `tests/hub-cy
 `lib/hub/charts/heatmap.ts` (`marketStats` gains the floor and `pool`, `heatLegend` writes "0%"), `MoverList` in
 `charts/Heatmap.tsx`, the `.mv` rules in `charts-heatmap.css`, two footer lines in `lib/hub/definitions.ts`,
 `tests/hub-heatmap-movers.test.mjs` and the fixture `hl-meta-ctxs-2026-12-14.json.gz` (Hyperliquid's whole
-`metaAndAssetCtxs` answer, Dec 14, 2026, 01:12 UTC) are new or changed.
+`metaAndAssetCtxs` answer, Dec 14, 2026, 01:12 UTC) are new or changed. D4 and F4: `parseWhales` in
+`lib/hub/hyperliquid.ts` (entries and uPnL), `CoinSplit` in `lib/hub/types.ts`, `hub-whales-v5` in `lib/hub/sources.ts`,
+`LONG_SHORT_COLS`, `longShortTotals`, `roundSplit`, `entryText`, `pnlParts`, `longShortSource` and the new tiles in
+`lib/hub/charts/longShort.ts`, `Tile.cols` and `delta.room` in `lib/hub/charts/tiles.ts`, `_components/Whales.tsx`
+(`WhoLine`), `charts/WhaleWords.tsx`, the `.ls-p` rules in `charts-whales.css`, three footer lines in
+`lib/hub/definitions.ts`; the tests `hub-loaders`, `hub-hyperliquid`, `hub-whale-longshort` and `hub-shell` (its
+source-line guard also reads a line given in parts: at most 3 parts of at most 5 words) and the fixture
+`hl-whale-states-2026-12-14.json.gz` (the 150 accounts' `clearinghouseState` answers of Dec 14, 2026, 01:29 UTC,
+addresses replaced by placeholders, each position cut to coin, szi, positionValue, entryPx and unrealizedPnl).
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
@@ -667,7 +726,10 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   fails once fewer than 2 future FOMC decisions or CPI releases remain; `hub-macro`), and the crypto heatmap's $10M
   volume floor on two real reads where a thin perp tops the unfiltered list (STABLE on Dec 4, TNSR on Dec 14), in both
   size views, the Gainers and Losers lists (each side only, a short side short, ties, the floor exactly), and the lists
-  at live mids (numbers move, order fixed, a row that crosses zero leaves; `hub-heatmap-movers`).
+  at live mids (numbers move, order fixed, a row that crosses zero leaves; `hub-heatmap-movers`), and the whales'
+  size weighted entries and uPnL on the Dec 2 and Dec 14 reads, checked against an independent sum of the raw
+  answers, with unreadable fields giving n/a, the four tiles over every coin, the source line, and the plot's four
+  columns from 840 px (`hub-loaders`, `hub-whale-longshort`).
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped

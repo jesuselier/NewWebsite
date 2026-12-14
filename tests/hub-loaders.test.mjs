@@ -24,7 +24,7 @@ function dec2() {
   return { whales, wa, answers, data: parseWhales(answers, { queried: wa.length, whales: wa }) };
 }
 
-// ---------- hub-whale-candidates-v3 and hub-whales-v3
+// ---------- hub-whale-candidates-v3 and hub-whales-v5
 
 test("candidates: the 150 whales by account value, no HLP family, addresses and account values only", () => {
   const { whales } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
@@ -54,19 +54,87 @@ test("whales: 72 of the 150 hold 947 positions; an answer from outside the 150 n
   assert.equal(outside.length, 33);
   const withOutside = parseWhales([...answers, ...outside.map((a) => ({ address: a, state: STATES[a] }))], { queried: wa.length, whales: wa });
   assert.deepEqual(withOutside, data);
-  // the cached entry is sums and counts only: no positions, no holdings, no ranking
+  // the cached entry is sums, averages and counts only: no positions, no holdings, no ranking
   assert.deepEqual(Object.keys(data).sort(), ["accountsAnswered", "accountsQueried", "accountsWithPositions", "byCoin", "positionsTotal"]);
-  assert.ok(JSON.stringify(data).length < 20_000, "the minute entry stays small");
+  for (const c of data.byCoin) {
+    assert.deepEqual(Object.keys(c).sort(), ["accounts", "coin", "longEntry", "longN", "longPnl", "longUsd", "shortEntry", "shortN", "shortPnl", "shortUsd"], "per coin and side only");
+  }
+  // v5 (Dec 14, 2026) adds each side's average entry and uPnL: 33,162 bytes on this read (v4 was about 16 KB)
+  assert.ok(JSON.stringify(data).length < 40_000, "the minute entry stays small");
+});
+
+test("whales: each side's size weighted average entry and summed uPnL, on the Dec 2 read, computed here independently", () => {
+  const { wa, data } = dec2();
+  const set = new Set(wa);
+  const side = new Map();
+  for (const [address, state] of Object.entries(STATES)) {
+    if (!set.has(address)) continue;
+    for (const { position: p } of state.assetPositions) {
+      const szi = Number(p.szi);
+      if (!szi || !(Number(p.positionValue) > 0)) continue;
+      const k = `${p.coin}|${szi > 0 ? "L" : "S"}`;
+      const s = side.get(k) ?? { size: 0, cost: 0, pnl: 0 };
+      s.size += Math.abs(szi);
+      s.cost += Math.abs(szi) * Number(p.entryPx);
+      s.pnl += Number(p.unrealizedPnl);
+      side.set(k, s);
+    }
+  }
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${what}: ${a} vs ${b}`);
+  let sides = 0;
+  for (const c of data.byCoin) {
+    for (const [L, entry, pnl, n] of [["L", c.longEntry, c.longPnl, c.longN], ["S", c.shortEntry, c.shortPnl, c.shortN]]) {
+      const s = side.get(`${c.coin}|${L}`);
+      if (!n) {
+        assert.ok(!s && entry === null && pnl === 0, `${c.coin} ${L}: no position, no entry, $0 uPnL`);
+        continue;
+      }
+      near(entry, s.cost / s.size, `${c.coin} ${L} entry`);
+      near(pnl, s.pnl, `${c.coin} ${L} uPnL`);
+      sides++;
+    }
+  }
+  assert.equal(sides, [...side.keys()].length, "every side with a position");
+  const btc = data.byCoin.find((c) => c.coin === "BTC");
+  assert.deepEqual([btc.longEntry.toFixed(2), btc.shortEntry.toFixed(2), (btc.longPnl / M).toFixed(2), (btc.shortPnl / M).toFixed(2)], ["64680.33", "68827.45", "-7.63", "51.26"]);
+});
+
+test("whales: the Dec 14 read (150 accounts, addresses replaced), BTC's sides and the totals over every coin", () => {
+  const fx14 = gz("hl-whale-states-2026-12-14.json.gz");
+  const d = parseWhales(fx14.answers, { queried: fx14.queried, whales: fx14.answers.map((a) => a.address) });
+  assert.equal(new Date(fx14.readAt).toISOString(), "2026-12-14T01:29:08.724Z");
+  assert.deepEqual([d.accountsQueried, d.accountsAnswered, d.accountsWithPositions, d.positionsTotal, d.byCoin.length], [150, 150, 84, 1080, 176]);
+  const btc = d.byCoin.find((c) => c.coin === "BTC");
+  assert.deepEqual(
+    [btc.longUsd, btc.shortUsd, btc.longEntry, btc.shortEntry, btc.longPnl, btc.shortPnl].map((x) => Math.round(x)),
+    [182_187_870, 331_030_096, 48_364, 58_528, -2_865_264, 75_880_309],
+  );
+  const sum = (f) => d.byCoin.reduce((s, c) => s + f(c), 0);
+  assert.deepEqual([sum((c) => c.longUsd), sum((c) => c.shortUsd), sum((c) => c.longPnl), sum((c) => c.shortPnl)].map((x) => (x / M).toFixed(1)), ["504.9", "911.7", "-27.9", "220.3"]);
+  assert.ok(d.byCoin.every((c) => c.longPnl !== null && c.shortPnl !== null && (c.longN ? c.longEntry > 0 : c.longEntry === null) && (c.shortN ? c.shortEntry > 0 : c.shortEntry === null)));
+  // the fixture holds only what parseWhales reads: no liquidation price, leverage or funding
+  for (const { state } of fx14.answers) for (const { position } of state.assetPositions) assert.deepEqual(Object.keys(position).sort(), ["coin", "entryPx", "positionValue", "szi", "unrealizedPnl"]);
 });
 
 test("whales: a position needs its coin, a signed size and a positive notional; liquidation price and leverage are not read", () => {
   const A = "0x" + "1".repeat(40);
   const pos = (p) => ({ assetPositions: [{ position: { coin: "SOL", szi: "-2", positionValue: "300", ...p } }] });
-  // no liquidation price, leverage or entry: still a short of $300 (Long vs short needs none of them)
-  for (const extra of [{}, { liquidationPx: "0" }, { liquidationPx: "abc" }, { leverage: null, entryPx: "x" }]) {
+  // no liquidation price, leverage, entry or uPnL: still a short of $300 (the notional needs none of them); without a
+  // readable entry or uPnL the side has none (n/a), never a guess
+  for (const extra of [{}, { liquidationPx: "0" }, { liquidationPx: "abc" }, { leverage: null, entryPx: "x" }, { entryPx: "", unrealizedPnl: " " }, { entryPx: "0", unrealizedPnl: null }]) {
     const d = parseWhales([{ address: A, state: pos(extra) }], { queried: 1 });
-    assert.deepEqual(d.byCoin, [{ coin: "SOL", longUsd: 0, shortUsd: 300, longN: 0, shortN: 1, accounts: 1 }], JSON.stringify(extra));
+    assert.deepEqual(
+      d.byCoin,
+      [{ coin: "SOL", longUsd: 0, shortUsd: 300, longN: 0, shortN: 1, accounts: 1, longEntry: null, shortEntry: null, longPnl: 0, shortPnl: null }],
+      JSON.stringify(extra),
+    );
     assert.equal(d.positionsTotal, 1);
+  }
+  // the liquidation price and leverage never change a figure
+  const base = parseWhales([{ address: A, state: pos({ entryPx: "150", unrealizedPnl: "-12.5" }) }], { queried: 1 });
+  assert.deepEqual(base.byCoin[0], { coin: "SOL", longUsd: 0, shortUsd: 300, longN: 0, shortN: 1, accounts: 1, longEntry: null, shortEntry: 150, longPnl: 0, shortPnl: -12.5 });
+  for (const extra of [{ liquidationPx: "1" }, { leverage: { type: "cross", value: 40 } }, { cumFunding: { sinceOpen: "9" } }]) {
+    assert.deepEqual(parseWhales([{ address: A, state: pos({ entryPx: "150", unrealizedPnl: "-12.5", ...extra }) }], { queried: 1 }), base, JSON.stringify(extra));
   }
   // no size, a zero or unreadable notional, or a coin name the hub would not show: skipped
   for (const bad of [{ szi: "0" }, { szi: "x" }, { positionValue: "0" }, { positionValue: "-5" }, { positionValue: null }, { coin: "<b>" }]) {
@@ -74,6 +142,25 @@ test("whales: a position needs its coin, a signed size and a positive notional; 
     assert.equal(d.positionsTotal, 0, JSON.stringify(bad));
     assert.deepEqual(d.byCoin, []);
   }
+});
+
+test("whales: the average entry is weighted by size (sum of |size| x entry over sum of |size|), the uPnL is summed per side", () => {
+  const acct = (i) => "0x" + String(i).repeat(40);
+  const p = (coin, szi, entryPx, unrealizedPnl, positionValue = "1000") => ({ position: { coin, szi, positionValue, entryPx, unrealizedPnl } });
+  const d = parseWhales(
+    [
+      { address: acct(1), state: { assetPositions: [p("BTC", "-3", "60000", "30000"), p("ETH", "10", "2000", "-50")] } },
+      { address: acct(2), state: { assetPositions: [p("BTC", "-1", "50000", "-500"), p("BTC", "2", "40000", "-1000.25")] } },
+      { address: acct(3), state: { assetPositions: [p("ETH", "30", "1800", "4000"), p("ETH", "-0.5", "x", "7")] } },
+    ],
+    { queried: 3 },
+  );
+  const btc = d.byCoin.find((c) => c.coin === "BTC");
+  const eth = d.byCoin.find((c) => c.coin === "ETH");
+  // BTC shorts: (3 x 60,000 + 1 x 50,000) / 4 = 57,500 (a plain average of the two entries would say 55,000)
+  assert.deepEqual([btc.shortEntry, btc.shortPnl, btc.longEntry, btc.longPnl, btc.shortN, btc.longN], [57_500, 29_500, 40_000, -1000.25, 2, 1]);
+  // ETH longs: (10 x 2,000 + 30 x 1,800) / 40 = 1,850; its one short has no readable entry, so the short side has none
+  assert.deepEqual([eth.longEntry, eth.longPnl, eth.shortEntry, eth.shortPnl], [1850, 3950, null, 7]);
 });
 
 // ---------- hub-hl-tao-1d-v1

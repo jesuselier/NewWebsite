@@ -2,23 +2,96 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles, the svg summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports
 // only from the hub's pure modules by .ts path.
-import { num, share, signedCompactUsd } from "../format.ts";
+import { NA, num, share, signedCompactUsd, usdPrice } from "../format.ts";
 import type { CoinSplit } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 import { barPath, r1 } from "../viz/marks.ts";
 import { linTicks } from "../viz/scale.ts";
-import { usd, type Tile, type Words } from "./tiles.ts";
+import { toneOf, usd, type Tile, type Tone, type Words } from "./tiles.ts";
 
 /** Coins in the chart. */
 export const LONG_SHORT_ROWS = 10;
 /** Under this plot width the row is compact (narrower coin and net columns, 30 px rows); every row is one line. */
 export const LONG_SHORT_STACK = 600;
+/**
+ * From this plot width (a panel body of 880 px or more, where the page shows the wide server variant) each row also
+ * shows its sides' average entry and uPnL in four columns after Net (Dec 14, 2026). Narrower plots keep them in the
+ * row's tooltip and the table view.
+ */
+export const LONG_SHORT_COLS = 840;
+/** The four columns after Net, short before long as the bars are drawn: their heads and width. */
+const COLS = ["Avg entry S", "Avg entry L", "uPnL S", "uPnL L"] as const;
+const COL_W = 84;
 
 /** The top 10 coins by whale notional (props of LongShortChart.tsx), largest total first. */
 export type LongShortInput = { rows: CoinSplit[] };
 
-/** Totals for How to read this (every coin, every tracked account). */
-export type LongShortTotals = { coins: number; allLong: number; allShort: number; accountsWithPositions: number; accounts: number; positions: number };
+/**
+ * Totals over every coin the tracked accounts hold (not only the 10 drawn), for the stat tiles and How to read this:
+ * the notional and the uPnL of each side (a uPnL is null when one coin's is), the 10 drawn coins' notional, and the
+ * counts.
+ */
+export type LongShortTotals = {
+  coins: number;
+  allLong: number;
+  allShort: number;
+  longPnl: number | null;
+  shortPnl: number | null;
+  shownLong: number;
+  shownShort: number;
+  accountsWithPositions: number;
+  accounts: number;
+  positions: number;
+};
+
+/** A sum of uPnL over coins: null as soon as one coin's is unknown (never a total over part of the coins). */
+function pnlSum(xs: (number | null)[]): number | null {
+  let s = 0;
+  for (const x of xs) {
+    if (x === null || !Number.isFinite(x)) return null;
+    s += x;
+  }
+  return s;
+}
+
+/** The totals the tiles and How to read this give, over every coin in `byCoin` (the cached entry's), and the drawn rows. */
+export function longShortTotals(
+  byCoin: CoinSplit[],
+  shown: CoinSplit[],
+  counts: { accountsWithPositions: number; accounts: number; positions: number },
+): LongShortTotals {
+  return {
+    coins: byCoin.length,
+    allLong: byCoin.reduce((s, c) => s + c.longUsd, 0),
+    allShort: byCoin.reduce((s, c) => s + c.shortUsd, 0),
+    longPnl: pnlSum(byCoin.map((c) => c.longPnl)),
+    shortPnl: pnlSum(byCoin.map((c) => c.shortPnl)),
+    shownLong: shown.reduce((s, c) => s + c.longUsd, 0),
+    shownShort: shown.reduce((s, c) => s + c.shortUsd, 0),
+    ...counts,
+  };
+}
+
+/**
+ * A row as the page's props carry it (they travel twice, in the HTML and in the RSC payload): notional in whole
+ * dollars; the entries and uPnL exactly as read (20 numbers), so each is rounded once, where it is shown ("$68,827"
+ * from 68,827.45 would read "$68,828" from a 6 digit copy).
+ */
+export function roundSplit(c: CoinSplit): CoinSplit {
+  return { ...c, longUsd: Math.round(c.longUsd), shortUsd: Math.round(c.shortUsd) };
+}
+
+/** A side's average entry as the page writes it: a USD price ("$58,528", "$1,878", "$73.49", "$0.003830"), else n/a. */
+export function entryText(x: number | null): string {
+  return x === null ? NA : usdPrice(x);
+}
+
+/** A uPnL as the page writes it, signed ("+$75.9M", "-$2.87M", "$0"), else n/a; and its direction's colour. */
+export function pnlParts(x: number | null): { s: string; tone: Tone | undefined } {
+  if (x === null) return { s: NA, tone: undefined };
+  const s = signedCompactUsd(x);
+  return { s, tone: s === "$0" ? undefined : toneOf(x) };
+}
 
 /** The top `n` coins by whale notional (long + short), largest first; ties keep the input order. */
 export function topCoins(byCoin: CoinSplit[], n = LONG_SHORT_ROWS): CoinSplit[] {
@@ -56,31 +129,42 @@ export function netSigned(r: CoinSplit): { s: string; c: string } {
   return { s: net === 0 ? "$0" : signedCompactUsd(net), c: net > 0 ? "t-pos" : net < 0 ? "t-neg" : "t-tick" };
 }
 
+/** The colour class of a signed amount in the plot: teal up, coral down, tick colour for $0 and n/a. */
+const toneClass = (t: Tone | undefined) => (t === "up" ? "t-pos" : t === "down" ? "t-neg" : "t-tick");
+
 /**
  * Diverging bars from a 1px zero line: short to the left (coral), long to the right (teal), values at both tips, the
- * net as a signed coloured number at the row's end; headers Short | Long over the bars and Net over the net column.
- * Every row is one line (coin, bars, net); under 600 px the coin and net columns and the rows are narrower. Hits: one
- * per row ("y" mode).
+ * net as a signed coloured number in its column; headers Short | Long over the bars and Net over the net column.
+ * Every row is one line (coin, bars, net); under 600 px the coin and net columns and the rows are narrower. From
+ * LONG_SHORT_COLS the row goes on with four columns, short before long as the bars are drawn: each side's average
+ * entry (label colour) and uPnL (signed, teal up, coral down). Hits: one per row ("y" mode); the tooltip has every
+ * figure of the row at every width.
  */
 export function layoutLongShort(input: LongShortInput, width: number): ChartModel {
   const rows = input.rows;
   const W = Math.max(Math.round(width), 240);
   const compact = W < LONG_SHORT_STACK;
+  const cols = W >= LONG_SHORT_COLS;
+  const colsW = cols ? COLS.length * COL_W : 0;
   const rowH = compact ? 30 : 32;
   const top0 = 24;
   const H = top0 + rows.length * rowH + 4;
   const coinW = compact ? 44 : 64;
   const netW = compact ? 56 : 84;
   const valRoom = compact ? 44 : 56;
-  const half = Math.max(20, (W - coinW - netW - 2 * valRoom) / 2);
+  const half = Math.max(20, (W - coinW - netW - colsW - 2 * valRoom) / 2);
   const cx = coinW + valRoom + half;
+  // the net column's right edge, then each extra column's (right aligned, like the net)
+  const netX = W - colsW;
+  const colX = (i: number) => netX + (i + 1) * COL_W;
   const vmax = symmetricMax(rows);
   const len = (v: number) => (v > 0 ? Math.max(2, (v / vmax) * half) : 0);
   const thick = compact ? 14 : 16;
   const nodes: SvgNode[] = [
     { t: "text", x: r1(cx - 8), y: 12, s: "Short", c: "t-cap", a: "end" },
     { t: "text", x: r1(cx + 8), y: 12, s: "Long", c: "t-cap" },
-    { t: "text", x: W, y: 12, s: "Net", c: "t-cap", a: "end" },
+    { t: "text", x: netX, y: 12, s: "Net", c: "t-cap", a: "end" },
+    ...(cols ? COLS.map((s, i): SvgNode => ({ t: "text", x: colX(i), y: 12, s, c: "t-cap", a: "end" })) : []),
     { t: "line", x1: Math.round(cx) + 0.5, y1: top0 - 4, x2: Math.round(cx) + 0.5, y2: H - 2, c: "viz-axis" },
   ];
   const hits: Hit[] = [];
@@ -96,7 +180,18 @@ export function layoutLongShort(input: LongShortInput, width: number): ChartMode
     nodes.push({ t: "text", x: r1(cx + 1 + lL + 6), y: r1(yc + 4), s: usd(r.longUsd), c: "t-lab", k: key });
     nodes.push({ t: "text", x: 0, y: r1(yc + 4), s: r.coin, c: "t-coin" });
     const n = netSigned(r);
-    nodes.push({ t: "text", x: W, y: r1(yc + 4), s: n.s, c: n.c, a: "end" });
+    nodes.push({ t: "text", x: netX, y: r1(yc + 4), s: n.s, c: n.c, a: "end" });
+    const pS = pnlParts(r.shortPnl);
+    const pL = pnlParts(r.longPnl);
+    if (cols) {
+      const cells: { s: string; c: string }[] = [
+        { s: entryText(r.shortEntry), c: r.shortEntry === null ? "t-tick" : "t-lab" },
+        { s: entryText(r.longEntry), c: r.longEntry === null ? "t-tick" : "t-lab" },
+        { s: pS.s, c: toneClass(pS.tone) },
+        { s: pL.s, c: toneClass(pL.tone) },
+      ];
+      cells.forEach((cell, j) => nodes.push({ t: "text", x: colX(j), y: r1(yc + 4), s: cell.s, c: cell.c, a: "end" }));
+    }
     const net = r.longUsd - r.shortUsd;
     const total = r.longUsd + r.shortUsd;
     hits.push({
@@ -112,7 +207,9 @@ export function layoutLongShort(input: LongShortInput, width: number): ChartMode
         name: `${r.coin}, ${plural(r.accounts, "account", "accounts")}`,
         rows: [
           { key: "long", a: usd(r.longUsd), b: `Long, ${plural(r.longN, "position", "positions")}` },
+          ...(r.longN ? [{ a: entryText(r.longEntry), b: "Long avg entry" }, { a: pL.s, b: "Long uPnL" }] : []),
           { key: "short", a: usd(r.shortUsd), b: `Short, ${plural(r.shortN, "position", "positions")}` },
+          ...(r.shortN ? [{ a: entryText(r.shortEntry), b: "Short avg entry" }, { a: pS.s, b: "Short uPnL" }] : []),
           { a: total > 0 ? share(r.longUsd / total) : "n/a", b: "Long share" },
         ],
       },
@@ -130,32 +227,51 @@ function sides(rows: CoinSplit[]) {
 }
 
 /**
- * The stat tiles over the chart, over the coins drawn: the long and the short share of their notional (two decimals
- * that add up to 100.00; each tile carries its side's colour dot, the chart's key) and their total notional with a
- * skew chip (long share minus short share, coloured by the side that leads). No rows: no tiles (the panel shows its
+ * The stat tiles over the chart, over every coin the tracked accounts hold (the chart draws the 10 largest; its source
+ * line says so). Four tiles: the long and the short share of their notional in one split tile (whole percents that add
+ * up to 100, each after its side's colour dot, the chart's key), their total notional with a skew chip (long share
+ * minus short share, coloured by the side that leads; its width kept for "Net short 00%"), then each side's uPnL
+ * (signed, teal up, coral down; n/a when one coin's is unknown). No notional at all: no tiles (the panel shows its
  * empty state).
  */
-export function longShortTiles(input: LongShortInput): Tile[] {
-  const rows = input.rows;
-  if (!rows.length) return [];
-  const long = rows.reduce((s, r) => s + r.longUsd, 0);
-  const total = long + rows.reduce((s, r) => s + r.shortUsd, 0);
+export function longShortTiles(t: Pick<LongShortTotals, "allLong" | "allShort" | "longPnl" | "shortPnl">): Tile[] {
+  const total = t.allLong + t.allShort;
+  if (!(total > 0)) return [];
   // whole percents that add up to 100; the chip is their difference, so the three numbers agree at a glance
-  const longPct = total > 0 ? Math.round((long / total) * 100) : null;
-  const shortPct = longPct === null ? null : 100 - longPct;
-  const skew = longPct === null || shortPct === null ? null : longPct - shortPct;
+  const longPct = Math.round((t.allLong / total) * 100);
+  const shortPct = 100 - longPct;
+  const skew = longPct - shortPct;
+  const pnl = (label: string, x: number | null): Tile => {
+    const p = pnlParts(x);
+    return x === null ? { label, value: null } : p.tone ? { label, value: p.s, tone: p.tone } : { label, value: p.s };
+  };
   return [
-    { label: "Longs", key: "long", value: longPct === null ? null : `${longPct}%` },
-    { label: "Shorts", key: "short", value: shortPct === null ? null : `${shortPct}%` },
+    {
+      label: "Long and short share",
+      value: null,
+      cols: [
+        { key: "Longs", value: `${longPct}%`, dot: "long" },
+        { key: "Shorts", value: `${shortPct}%`, dot: "short" },
+      ],
+    },
     {
       label: "Total notional",
       value: usd(total),
-      delta:
-        skew === null
-          ? undefined
-          : { text: skew > 0 ? `Net long ${skew}%` : skew < 0 ? `Net short ${-skew}%` : "Even", dir: skew > 0 ? "long" : skew < 0 ? "short" : "flat" },
+      delta: {
+        text: skew > 0 ? `Net long ${skew}%` : skew < 0 ? `Net short ${-skew}%` : "Even",
+        dir: skew > 0 ? "long" : skew < 0 ? "short" : "flat",
+        room: "Net short 00%",
+      },
     },
+    pnl("Longs uPnL", t.longPnl),
+    pnl("Shorts uPnL", t.shortPnl),
   ];
+}
+
+/** The source line over the chart, in its parts (joined with " · "): whose positions, and what the chart draws of
+ * them: "Hyperliquid", "150 largest accounts", "top 10 of 176 coins". */
+export function longShortSource(accounts: number, drawn: number, coins: number): string[] {
+  return ["Hyperliquid", `${num(accounts)} largest accounts`, `top ${num(drawn)} of ${num(coins)} coins`];
 }
 
 /**
@@ -181,13 +297,17 @@ export function longShortAnswer(input: LongShortInput): string {
 }
 
 /**
- * "How to read this" (the info icon; it opens under the plot): data lines only. Every coin's totals, the accounts that
- * hold positions, and the biggest gap among the coins drawn.
+ * "How to read this" (the info icon; it opens under the plot): data lines only. Every coin's totals (the tiles'), the
+ * 10 drawn coins' notional, the accounts that hold positions, how the average entry and the uPnL are measured, and the
+ * biggest gap among the coins drawn.
  */
 export function longShortHow(input: LongShortInput, t: LongShortTotals): { dt: string; dd: Words }[] {
   const out: { dt: string; dd: Words }[] = [
     { dt: "All coins", dd: [{ t: num(t.coins), b: true }, { t: " · long " }, { t: usd(t.allLong), b: true }, { t: " · short " }, { t: usd(t.allShort), b: true }] },
+    { dt: `Top ${num(input.rows.length)}`, dd: [{ t: "long " }, { t: usd(t.shownLong), b: true }, { t: " · short " }, { t: usd(t.shownShort), b: true }] },
     { dt: "Accounts", dd: [{ t: `${num(t.accountsWithPositions)} of ${num(t.accounts)}`, b: true }, { t: ` · ${num(t.positions)} positions` }] },
+    { dt: "Avg entry", dd: [{ t: "weighted by size, per coin and side" }] },
+    { dt: "uPnL", dd: [{ t: "at Hyperliquid's mark when read, not live" }] },
   ];
   if (input.rows.length) {
     const { gap } = sides(input.rows);
@@ -196,6 +316,8 @@ export function longShortHow(input: LongShortInput, t: LongShortTotals): { dt: s
   return out;
 }
 
+/** The table view: the chart's rows in full, each side's average entry and uPnL after them (long before short, as
+ * the notional columns). */
 export const LONG_SHORT_TABLE_COLUMNS = [
   { label: "Coin" },
   { label: "Long", numeric: true },
@@ -203,11 +325,26 @@ export const LONG_SHORT_TABLE_COLUMNS = [
   { label: "Net", numeric: true },
   { label: "Long share", numeric: true },
   { label: "Accounts", numeric: true },
+  { label: "Avg entry L", numeric: true },
+  { label: "Avg entry S", numeric: true },
+  { label: "uPnL L", numeric: true },
+  { label: "uPnL S", numeric: true },
 ];
 
 export function longShortTable(input: LongShortInput): string[][] {
   return input.rows.map((r) => {
     const total = r.longUsd + r.shortUsd;
-    return [r.coin, usd(r.longUsd), usd(r.shortUsd), netSigned(r).s, total > 0 ? share(r.longUsd / total) : "n/a", num(r.accounts)];
+    return [
+      r.coin,
+      usd(r.longUsd),
+      usd(r.shortUsd),
+      netSigned(r).s,
+      total > 0 ? share(r.longUsd / total) : "n/a",
+      num(r.accounts),
+      entryText(r.longEntry),
+      entryText(r.shortEntry),
+      pnlParts(r.longPnl).s,
+      pnlParts(r.shortPnl).s,
+    ];
   });
 }

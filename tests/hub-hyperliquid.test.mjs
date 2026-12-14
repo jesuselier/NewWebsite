@@ -124,6 +124,17 @@ test("long vs short: side from the sign of size, notional from positionValue, su
     assert.equal(c.longN, longs.length);
     assert.equal(c.shortN, shorts.length);
     assert.equal(c.accounts, new Set(mine.map((p) => p.address)).size);
+    // each side's size weighted entry and summed uPnL (Dec 14, 2026); no position: no entry, $0 uPnL
+    for (const [ps, entry, pnl] of [[longs, c.longEntry, c.longPnl], [shorts, c.shortEntry, c.shortPnl]]) {
+      if (!ps.length) {
+        assert.equal(entry, null);
+        assert.equal(pnl, 0);
+        continue;
+      }
+      const size = ps.reduce((s, p) => s + Math.abs(Number(p.szi)), 0);
+      close(entry, ps.reduce((s, p) => s + Math.abs(Number(p.szi)) * Number(p.entryPx), 0) / size);
+      close(pnl, ps.reduce((s, p) => s + Number(p.unrealizedPnl), 0));
+    }
   }
   for (let i = 1; i < w.byCoin.length; i++) {
     assert.ok(w.byCoin[i - 1].longUsd + w.byCoin[i - 1].shortUsd >= w.byCoin[i].longUsd + w.byCoin[i].shortUsd);

@@ -7,6 +7,12 @@ export type Definition = { term: string; text: string };
 export const WHALE_DEFINITIONS: Definition[] = [
   { term: "Source", text: "Hyperliquid public API: crypto perps on the main market, the 150 largest accounts active in 30 days, HLP excluded." },
   { term: "Notional", text: "Position size times the mark price, in USD." },
+  { term: "Tiles", text: "Every coin the accounts hold; the chart shows the 10 largest by notional." },
+  { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD." },
+  {
+    term: "uPnL",
+    text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each minute's read, not with the live prices.",
+  },
 ];
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */

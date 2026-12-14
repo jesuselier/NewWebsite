@@ -137,16 +137,30 @@ export function pickWhaleCandidates(raw: unknown, exclude: Set<string>, limit = 
   return { whales: whales.slice(0, limit) };
 }
 
+/** One side of one coin while the answers are summed: notional, positions, the size and size times entry for the
+ * weighted entry, the unrealized PnL, and whether a position lacked its entry or its PnL. */
+type SideSum = { usd: number; n: number; size: number; cost: number; pnl: number; noEntry: boolean; noPnl: boolean };
+const sideSum = (): SideSum => ({ usd: 0, n: 0, size: 0, cost: 0, pnl: 0, noEntry: false, noPnl: false });
+/** A side's size weighted entry: null with no position, or when one of its positions had no readable entry. */
+const sideEntry = (s: SideSum): number | null => (s.n && !s.noEntry && s.size > 0 ? s.cost / s.size : null);
+/** A side's unrealized PnL: 0 with no position, null when one of its positions had no readable PnL. */
+const sidePnl = (s: SideSum): number | null => (s.noPnl ? null : s.pnl);
+/** A decimal as Hyperliquid writes it, signed ("-0.852412"); a number is taken as it is; anything else is NaN. */
+const dec = (v: unknown): number => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
+
 /**
  * `clearinghouseState` answers -> Long vs short: long and short notional per coin, and the counts its "How to read
  * this" gives. `whales` is the whale universe (the 150 accounts): an answer from any other address never enters the
  * sums. Side comes from the sign of szi, notional from positionValue (size times the mark when Hyperliquid answered);
- * those, and the coin's name, are all a position needs: one without them is skipped. No answer at all from the whales
- * throws. Only the sums and counts are returned (and cached), never a position.
+ * those, and the coin's name, are all a position needs: one without them is skipped. Since Dec 14, 2026 each side also
+ * gets its size weighted average entry (sum of |szi| x entryPx over sum of |szi|) and its unrealized PnL (the sum of
+ * unrealizedPnl); a position without a readable entry or PnL still counts in the notional, and makes its side's average
+ * or PnL null rather than one over part of the side. Liquidation prices, leverage and funding are never read. No answer
+ * at all from the whales throws. Only the sums, averages and counts are returned (and cached), never a position.
  */
 export function parseWhales(answers: { address: string; state: unknown }[], opts: { queried: number; whales?: string[] }): WhalesData {
   const whaleSet = opts.whales ? new Set(opts.whales) : null;
-  const sums = new Map<string, { longUsd: number; shortUsd: number; longN: number; shortN: number; accounts: Set<string> }>();
+  const sums = new Map<string, { long: SideSum; short: SideSum; accounts: Set<string> }>();
   const holders = new Set<string>();
   let answered = 0;
   let positionsTotal = 0;
@@ -160,14 +174,18 @@ export function parseWhales(answers: { address: string; state: unknown }[], opts
       const notionalUsd = n(p.positionValue);
       if (!szi || !Number.isFinite(szi) || !Number.isFinite(notionalUsd) || notionalUsd <= 0) continue;
       let s = sums.get(p.coin);
-      if (!s) sums.set(p.coin, (s = { longUsd: 0, shortUsd: 0, longN: 0, shortN: 0, accounts: new Set() }));
-      if (szi > 0) {
-        s.longUsd += notionalUsd;
-        s.longN++;
-      } else {
-        s.shortUsd += notionalUsd;
-        s.shortN++;
-      }
+      if (!s) sums.set(p.coin, (s = { long: sideSum(), short: sideSum(), accounts: new Set() }));
+      const side = szi > 0 ? s.long : s.short;
+      side.usd += notionalUsd;
+      side.n++;
+      const entry = dec(p.entryPx);
+      if (Number.isFinite(entry) && entry > 0) {
+        side.size += Math.abs(szi);
+        side.cost += Math.abs(szi) * entry;
+      } else side.noEntry = true;
+      const pnl = dec(p.unrealizedPnl);
+      if (Number.isFinite(pnl)) side.pnl += pnl;
+      else side.noPnl = true;
       s.accounts.add(address);
       holders.add(address);
       positionsTotal++;
@@ -175,7 +193,18 @@ export function parseWhales(answers: { address: string; state: unknown }[], opts
   }
   if (answered === 0) throw new BadData("no clearinghouseState answers");
   const byCoin: CoinSplit[] = [...sums]
-    .map(([coin, s]) => ({ coin, longUsd: s.longUsd, shortUsd: s.shortUsd, longN: s.longN, shortN: s.shortN, accounts: s.accounts.size }))
+    .map(([coin, s]) => ({
+      coin,
+      longUsd: s.long.usd,
+      shortUsd: s.short.usd,
+      longN: s.long.n,
+      shortN: s.short.n,
+      accounts: s.accounts.size,
+      longEntry: sideEntry(s.long),
+      shortEntry: sideEntry(s.short),
+      longPnl: sidePnl(s.long),
+      shortPnl: sidePnl(s.short),
+    }))
     .sort((a, b) => b.longUsd + b.shortUsd - (a.longUsd + a.shortUsd) || (a.coin < b.coin ? -1 : 1));
   return {
     byCoin,
