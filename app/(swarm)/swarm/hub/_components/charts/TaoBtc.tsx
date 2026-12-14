@@ -127,7 +127,7 @@ export default function TaoBtc(props: TaoBtcProps) {
           label="Key"
           items={[
             { label: TAO_BTC_KEYS.ratio, key: "price", shape: "line" },
-            { label: TAO_BTC_KEYS.avg, key: "tick", shape: "line" },
+            { label: TAO_BTC_KEYS.avg, key: "ref", shape: "line" },
           ]}
         />
         <div className="ctrls tb-ctl-top">{seg}</div>

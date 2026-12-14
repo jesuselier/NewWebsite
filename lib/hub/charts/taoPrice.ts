@@ -82,13 +82,15 @@ export function triPct(x: number | null, decimals = 1): string {
 
 /**
  * What each range is called: in the svg's hidden summary (`span`), on its two stat tiles (`change`, `high`: at most 4
- * words, no colon) and in the table's caption.
+ * words, no colon; `short`: the two shorter labels a narrow panel shows, as "90D change" and "90D high" read, so no
+ * label takes a second line on one range only and the panel keeps its height, Dec 14, 2026 B2 review) and in the
+ * table's caption.
  */
-export const RANGE_WORDS: Record<TaoRange, { span: string; label: string; change: string; high: string; table: string }> = {
+export const RANGE_WORDS: Record<TaoRange, { span: string; label: string; change: string; high: string; table: string; short?: { change: string; high: string } }> = {
   "30D": { span: "over 30 days", label: "30D", change: "30D change", high: "30D high", table: "the last 30 days" },
   "90D": { span: "over 90 days", label: "90D", change: "90D change", high: "90D high", table: "the last 90 days" },
   "1Y": { span: "over the past year", label: "1Y", change: "1Y change", high: "1Y high", table: "the past year" },
-  ALL: { span: "since it listed on Hyperliquid", label: "All", change: "Since listing", high: "High since listing", table: "since listing" },
+  ALL: { span: "since it listed on Hyperliquid", label: "All", change: "Since listing", high: "High since listing", table: "since listing", short: { change: "All change", high: "All high" } },
 };
 
 /** Round ticks inside [a, b], as many as fit up to `count` (the domain itself stays the data's, padded). */
@@ -150,9 +152,13 @@ export function taoAnswer(candles: Candle[], range: TaoRange): string {
   return `${dir} ${pct} ${span}; highest trade ${usdPrice(stats.high)} on ${day(stats.highT)}, lowest ${usdPrice(stats.low)} on ${day(stats.lowT)}.`;
 }
 
+/** A table cell for an average that does not exist yet (fewer closes since TAO listed than its days): the screener's
+ * word for a subnet newer than a column's window, never n/a (Dec 14, 2026 B2 review). */
+export const AVG_NEW = "new";
+
 /**
  * The table view: one row a day, newest first (day, open, high, low, close, volume in TAO), and with `avgs` on a range
- * that draws them, the day's 50D and 200D averages after the close ("n/a" before there are enough closes).
+ * that draws them, the day's 50D and 200D averages after the close (AVG_NEW before there are enough closes).
  */
 export function taoTableRows(candles: Candle[], range: TaoRange, partial: boolean, avgs?: TaoAverages): string[][] {
   const slice = sliceRange(candles, range);
@@ -162,7 +168,7 @@ export function taoTableRows(candles: Candle[], range: TaoRange, partial: boolea
   return slice
     .map((k, i) => {
       const row = [`${utcDate(k[0])}${partial && i === last ? ", in progress" : ""}`, usdPrice(k[1]), usdPrice(k[2]), usdPrice(k[3]), usdPrice(k[4])];
-      if (lines) row.push(usdPrice(avgs.d50[first + i]), usdPrice(avgs.d200[first + i]));
+      if (lines) row.push(...[avgs.d50[first + i], avgs.d200[first + i]].map((v) => (v === null || v === undefined ? AVG_NEW : usdPrice(v))));
       row.push(num(k[5]));
       return row;
     })
@@ -266,8 +272,9 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     const lx = hx + 6 + tw <= W - m.r ? hx + 6 : Math.max(0, hx - 6 - tw);
     nodes.push({ t: "text", x: r1(lx), y: m.t - 10, s: HALVING_LABEL, c: "t-tick" });
   }
-  // the averages under the price marks: two thin solid neutral lines that differ by weight and token (never by
-  // dashes): the 200D in tick colour at 1.5 px, the 50D in the context grey at 2.5 px (charts-bittensor.css)
+  // the averages under the price marks: two solid neutral lines that differ by weight and token (never by dashes): the
+  // 50D in tick colour at 2 px, the 200D a 1 px reference line (charts-bittensor.css; both 5.47:1 on the panel, Dec 14,
+  // 2026 B2 review: the 50D was the context grey, 2.04:1)
   if (avgs) {
     const path = (vals: (number | null)[]) => linePath(vals.map((v, i) => (v === null ? null : [x(i), y(v)])));
     const p200 = path(a200);
@@ -328,8 +335,8 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
           { a: usdPrice(h), b: "high" },
           { a: usdPrice(l), b: "low" },
           { a: `${num(v)} TAO`, b: "volume" },
-          ...(avgs && a50[i] !== null ? [{ key: "other" as const, a: usdPrice(a50[i]), b: AVG_LABELS.d50 }] : []),
-          ...(avgs && a200[i] !== null ? [{ key: "tick" as const, a: usdPrice(a200[i]), b: AVG_LABELS.d200 }] : []),
+          ...(avgs && a50[i] !== null ? [{ key: "tick" as const, a: usdPrice(a50[i]), b: AVG_LABELS.d50 }] : []),
+          ...(avgs && a200[i] !== null ? [{ key: "ref" as const, a: usdPrice(a200[i]), b: AVG_LABELS.d200 }] : []),
         ],
       },
     };

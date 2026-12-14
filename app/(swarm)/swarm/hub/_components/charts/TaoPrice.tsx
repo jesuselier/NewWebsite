@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
-import { AVG_LABELS, AVG_RANGES, RANGE_WORDS, averagesNow, layoutTaoPrice, recordTile, taoAnswer, taoAverages, taoTableRows, taoTiles, utcDate } from "@/lib/hub/charts/taoPrice";
+import { AVG_LABELS, AVG_NEW, AVG_RANGES, RANGE_WORDS, averagesNow, layoutTaoPrice, recordTile, taoAnswer, taoAverages, taoTableRows, taoTiles, utcDate } from "@/lib/hub/charts/taoPrice";
 import { direction, num, signedPct, usdPrice } from "@/lib/hub/format";
 import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/cycle";
 import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
@@ -122,16 +122,20 @@ export default function TaoPrice(props: TaoPriceProps) {
           },
         ]
       : []),
-    ...(lines && avgNow
+    ...(lines && avgNow && avgNow.d50 !== null
       ? [
           {
             term: AVG_LABELS.d50,
             text: (
               <>
-                <span className="num">{avgNow.d50 !== null ? usdPrice(avgNow.d50) : "n/a"}</span>, mean of the last 50 completed closes
+                <span className="num">{usdPrice(avgNow.d50)}</span>, mean of the last 50 completed closes
               </>
             ),
           },
+        ]
+      : []),
+    ...(lines && avgNow
+      ? [
           {
             term: AVG_LABELS.d200,
             text: (
@@ -169,8 +173,8 @@ export default function TaoPrice(props: TaoPriceProps) {
               room: live && props.mark ? [usdPrice(props.mark.px).replace(/\d/g, "0")] : undefined,
               delta: ch24 !== null ? { text: signedPct(ch24, 2), unit: "24H", room: "+00.00%", dir: direction(ch24, 2) } : undefined,
             },
-            { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
-            { label: words.high, value: tiles ? usdPrice(tiles.high) : null },
+            { label: words.change, short: words.short?.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
+            { label: words.high, short: words.short?.high, value: tiles ? usdPrice(tiles.high) : null },
             { label: "This month", value: month !== null ? signedPct(month, 1) : null, tone: monthDir === "flat" ? undefined : monthDir },
             {
               label: "From record close",
@@ -178,7 +182,10 @@ export default function TaoPrice(props: TaoPriceProps) {
               value: record && record.change !== null ? signedPct(record.change, 1) : null,
               room: record && record.change !== null && recordServed && recordServed.change !== null ? [signedPct(recordServed.change, 1).replace(/\d/g, "0").replace(/^-/, "+")] : undefined,
               tone: recordDir === "flat" ? undefined : recordDir,
-              sub: record ? `${usdPrice(record.close)}, ${utcDate(record.t)}` : undefined,
+              // the basis under the value at every width ("close", as This month's "open"): on phones the label is "From
+              // record", beside the range's high, a wick (Dec 14, 2026 B2 review). The date never splits: a narrow tile
+              // breaks after the close ("close $731.62," over "Mar 7, 2024")
+              sub: record ? `close ${usdPrice(record.close)}, ${utcDate(record.t).replace(/ /g, "\u00a0")}` : undefined,
             },
           ]}
         />
@@ -190,8 +197,8 @@ export default function TaoPrice(props: TaoPriceProps) {
           <Legend
             label="Key"
             items={[
-              { label: AVG_LABELS.d50, key: "other", shape: "line" },
-              { label: AVG_LABELS.d200, key: "tick", shape: "line" },
+              { label: AVG_LABELS.d50, key: "tick", shape: "line" },
+              { label: AVG_LABELS.d200, key: "ref", shape: "line" },
             ]}
           />
         ) : null}
@@ -207,7 +214,7 @@ export default function TaoPrice(props: TaoPriceProps) {
         how={<HowTo items={how} />}
         table={
           <TableView
-            caption={`TAO daily prices${lines ? ", 50D and 200D averages," : ""} in US dollars and volume in TAO, ${words.table}, newest first`}
+            caption={`TAO daily prices${lines ? ", 50D and 200D averages," : ""} in US dollars and volume in TAO, ${words.table}, newest first${lines && range === "ALL" ? `; ${AVG_NEW} before 50 or 200 closes` : ""}`}
             columns={[
               { label: "Day (UTC)" },
               { label: "Open", numeric: true },

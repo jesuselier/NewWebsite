@@ -20,6 +20,7 @@ import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLi
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
 import TaoBtcPanel from "./TaoBtcPanel";
+import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
@@ -100,6 +101,7 @@ export default function BittensorSection(props: {
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
+      <HashLanding />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />

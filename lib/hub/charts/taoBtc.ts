@@ -8,11 +8,12 @@
 // .ts path.
 import { DAY_MS, movingAverage } from "../candles.ts";
 import { num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
+import { AGE_NOTE_AFTER } from "../freshness.ts";
 import { pairRatio, type PairNow } from "../live.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
-import { priceTicks, utcDate } from "./taoPrice.ts";
+import { AVG_NEW, priceTicks, utcDate } from "./taoPrice.ts";
 import type { BtcDay } from "../fng";
 import type { Candle } from "../types";
 
@@ -223,12 +224,14 @@ export function volText(x: number | null | undefined): string {
 
 /**
  * The chart's points for a range: the completed days from today - (N - 1) on, then today's point at the price now
- * (live, with yesterday's 200D average) when it is newer than the last completed day.
+ * (live, with yesterday's 200D average) when it is newer than the last completed day. A price read before the last
+ * completed day ended (the marks read just before 00:00 UTC, the candles just after) keeps that day's close and adds no
+ * point: a close is never dropped for an older price, and a day never shows twice (Dec 14, 2026 B2 review).
  */
 export function rangePoints(days: RatioDay[], s: TaoBtcStats, range: TaoBtcRange): RatioDay[] {
   const n = TAO_BTC_DAYS[range];
   const from = Number.isFinite(n) ? s.today - (n - 1) : -Infinity;
-  const out = days.filter((d) => d.day >= from && d.day < s.today);
+  const out = days.filter((d) => d.day >= from);
   const last = days.length ? days[days.length - 1] : null;
   if (s.now && (!last || s.today > last.day)) out.push({ day: s.today, tao: s.now.pair.tao, btc: s.now.pair.btc, r: s.now.r, avg: s.avg, live: true });
   return out;
@@ -247,13 +250,25 @@ export function taoBtcAnswer(points: RatioDay[], s: TaoBtcStats, range: TaoBtcRa
 
 /** The table view: one row a day, newest first (day, TAO close, BTC close, ratio, 200D average); today's at the mids. */
 export function taoBtcTable(points: RatioDay[], range: TaoBtcRange): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
+  const young = points.some((p) => p.avg === null);
   return {
-    caption: `TAO and BTC daily closes in US dollars, TAO in BTC and its 200 day average, ${RANGE_SPAN[range]}, newest first; today at the live mids`,
+    caption: `TAO and BTC daily closes in US dollars, TAO in BTC and its 200 day average, ${RANGE_SPAN[range]}, newest first; today at the live mids${young ? `; ${AVG_NEW} before 200 days of ratios` : ""}`,
     columns: [{ label: "Day (UTC)" }, { label: "TAO", numeric: true }, { label: "BTC", numeric: true }, { label: "TAO/BTC", numeric: true }, { label: TAO_BTC_KEYS.avg, numeric: true }],
     rows: points
-      .map((p) => [`${utcDate(p.day * DAY_MS)}${p.live ? ", live" : ""}`, usdPrice(p.tao), usdPrice(p.btc), ratioText(p.r), p.avg === null ? "n/a" : ratioText(p.avg)])
+      .map((p) => [`${utcDate(p.day * DAY_MS)}${p.live ? ", live" : ""}`, usdPrice(p.tao), usdPrice(p.btc), ratioText(p.r), p.avg === null ? AVG_NEW : ratioText(p.avg)])
       .reverse(),
   };
+}
+
+/**
+ * The panel's age note (PanelShell): it follows the read that turns clearly old first, each at its own source's age
+ * (freshness.ts AGE_NOTE_AFTER: TAO's 5 minute candles after 30 minutes, the hourly BTC closes after 3 hours, as the
+ * Bitcoin sentiment panel), and says that read's own time. While the BTC refresh keeps failing the ratio history, its
+ * 200D average, correlation and volatility stop at BTC's last day, so the note must not follow TAO alone (Dec 14, 2026
+ * B2 review).
+ */
+export function taoBtcAge(taoAsOf: number, btcAsOf: number): { source: "tao" | "sentiment"; asOf: number } {
+  return btcAsOf + AGE_NOTE_AFTER.sentiment < taoAsOf + AGE_NOTE_AFTER.tao ? { source: "sentiment", asOf: btcAsOf } : { source: "tao", asOf: taoAsOf };
 }
 
 /** How to read this: short labels and numbers. */
@@ -284,8 +299,8 @@ export const TAO_BTC_PHONE_W = 600;
 
 /**
  * The chart at a width (320 px tall, 240 under a 600 px plot): a right axis of round ratios (BTC), date ticks under the
- * plot, the 200D average as a 1.5 px line in tick colour, the ratio as a 1.5 px cream line with an end dot (the last
- * point live). Solid lines that differ by colour, never dashes. One crosshair hit a day: the ratio, its sats, the two prices and the 200D average.
+ * plot, the 200D average as a 1 px reference line (--viz-ref, TAO price's own .tao-a200), the ratio as a 1.5 px cream
+ * line with an end dot (the last point live). Solid lines that differ by colour and weight, never dashes. One crosshair hit a day: the ratio, its sats, the two prices and the 200D average.
  */
 export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
@@ -360,7 +375,7 @@ export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
           ...(prev ? [{ a: signedPct(p.r / prev.r - 1, 2), b: "vs previous day" }] : []),
           { a: usdPrice(p.tao), b: "TAO" },
           { a: usdPrice(p.btc), b: "BTC" },
-          ...(p.avg !== null ? [{ key: "tick" as const, a: ratioText(p.avg), b: TAO_BTC_KEYS.avg }] : []),
+          ...(p.avg !== null ? [{ key: "ref" as const, a: ratioText(p.avg), b: TAO_BTC_KEYS.avg }] : []),
         ],
       },
     };

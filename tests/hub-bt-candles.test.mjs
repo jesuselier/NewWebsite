@@ -22,6 +22,8 @@ import {
 import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
 import { overlaps } from "../lib/hub/viz/marks.ts";
+import * as taoPriceMod from "../lib/hub/charts/taoPrice.ts";
+import { readFileSync } from "node:fs";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const { candles, markPx, prevDayPx } = taoDec2();
@@ -130,7 +132,7 @@ test("layout: no NaN, one hit a day snapping in x, today's candle in progress, l
     last.tip.rows.map((r) => r.b),
     ["vs previous close", "open", "high", "low", "volume", "50D avg", "200D avg"],
   );
-  assert.deepEqual(last.tip.rows.slice(5).map((r) => [r.key, r.a]), [["other", "$223.94"], ["tick", "$231.78"]]);
+  assert.deepEqual(last.tip.rows.slice(5).map((r) => [r.key, r.a]), [["tick", "$223.94"], ["ref", "$231.78"]]);
   assert.equal(last.tip.rows[4].a, "17,290 TAO");
   assert.match(m.hits[0].tip.name, /Sep 4, 2026, close/);
   assert.ok(m.hits[0].tip.rows[0].b === "vs previous close", "the first day of a range still compares with the day before it");
@@ -326,4 +328,99 @@ test("50D and 200D lines: drawn on 90D, 1Y and ALL only, never on 30D; solid pat
   assert.deepEqual(taoTableRows(candles, "90D", true, avgs)[0], ["Dec 2, 2026, in progress", "$181.81", "$185.15", "$179.89", "$184.25", "$223.94", "$231.78", "17,290"]);
   // the layout works out the averages itself when none are passed (the server's figure)
   assert.deepEqual(layoutTaoPrice({ candles, range: "1Y", halving: FIRST_HALVING, partial: true }, 1000), layoutTaoPrice({ candles, range: "1Y", halving: FIRST_HALVING, partial: true, avgs }, 1000));
+});
+
+// ---------- the B2 review (Dec 14, 2026): each test here fails on the code before its fix, or on a one line break of
+// what it guards (a column shifted a day, the axis without the averages)
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+test("B2 review: every table row's 50D and 200D cells are that day's own averages, by hand; new before 50 or 200 closes, never n/a", () => {
+  const avgs = taoAverages(candles, true);
+  const byHand = (j, n) => (j + 1 >= n ? usdPrice(mean(candles.slice(j + 1 - n, j + 1).map((k) => k[4]))) : "new");
+  for (const range of AVG_RANGES) {
+    const slice = sliceRange(candles, range);
+    const first = candles.length - slice.length;
+    const rows = taoTableRows(candles, range, true, avgs).reverse();
+    assert.equal(rows.length, slice.length, range);
+    for (let i = 0; i < slice.length; i++) {
+      // the open candle (today) carries yesterday's averages
+      const j = first + i === candles.length - 1 ? first + i - 1 : first + i;
+      assert.equal(rows[i][4], usdPrice(slice[i][4]), `${range} row ${i}: the close`);
+      assert.equal(rows[i][5], byHand(j, 50), `${range} ${iso(slice[i][0])}: 50D`);
+      assert.equal(rows[i][6], byHand(j, 200), `${range} ${iso(slice[i][0])}: 200D`);
+    }
+    assert.ok(!rows.flat().includes("n/a"), `${range}: no n/a`);
+  }
+  // a one day shift would show: the 50D differs from the day before's on most rows
+  const rows = taoTableRows(candles, "1Y", true, avgs).reverse();
+  assert.ok(rows.filter((r, i) => i > 0 && r[5] !== rows[i - 1][5]).length > 300);
+  // ALL: TAO's first 49 days have no 50D, its first 199 no 200D
+  const all = taoTableRows(candles, "ALL", true, avgs).reverse();
+  assert.equal(all.filter((r) => r[5] === "new").length, 49);
+  assert.equal(all.filter((r) => r[6] === "new").length, 199);
+  assert.equal(taoPriceMod.AVG_NEW, "new");
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx"), /newest first\$\{lines && range === "ALL" \? `; \$\{AVG_NEW\} before 50 or 200 closes` : ""\}/);
+});
+
+test("B2 review: the price axis stretches to hold the average lines when the price falls far under them", () => {
+  // 400 days at $400, then 90 at $200: on 90D the candles span $198 to $202, the 200D runs $399 down to $310
+  const t0 = Date.parse("2025-08-01T00:00:00Z");
+  const synth = Array.from({ length: 490 }, (_, i) => {
+    const p = i < 400 ? 400 : 200;
+    return [t0 + i * DAY_MS, p, p * 1.01, p * 0.99, p, 1000];
+  });
+  const avgs = taoAverages(synth, false);
+  for (const [w, bottom] of [[1000, 362], [760, 362], [358, 242], [300, 242]]) {
+    for (const range of ["90D", "1Y"]) {
+      const m = layoutTaoPrice({ candles: synth, range, halving: FIRST_HALVING, partial: false, avgs }, w);
+      const lines = m.nodes.filter((n) => n.t === "path" && /^tao-a(50|200)$/.test(n.c));
+      assert.equal(lines.length, 2, `${w} ${range}`);
+      const ys = lines.flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),(-?[\d.]+)/g)].map((x) => Number(x[2])));
+      // inside the price pane (22 to 362 px, 242 on phones), the highest average near its top
+      assert.ok(ys.every((y) => y >= 22 - 0.5 && y <= bottom + 0.5), `${w} ${range}: ${Math.min(...ys)} to ${Math.max(...ys)}`);
+      assert.ok(Math.min(...ys) <= 22 + (bottom - 22) * 0.1, `${w} ${range}: the axis reaches the averages`);
+      // and the axis labels a price above the candles
+      assert.ok(m.nodes.some((n) => n.t === "text" && /^\$\d/.test(n.s) && Number(n.s.replace(/[$,]/g, "")) >= 300), `${w} ${range}: a $300+ label`);
+    }
+  }
+});
+
+test("B2 review: the averages are solid and legible (2 px tick colour, 1 px reference), keys in whole pixels; no context grey", () => {
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  const block = css.slice(0, css.indexOf("TAO vs BTC (tb- classes"));
+  assert.match(css, /\.c-svg \.tao-a50 \{ stroke: var\(--viz-tick\); stroke-width: 2px; \}/);
+  assert.match(css, /\.c-svg \.tao-a200 \{ stroke: var\(--viz-ref\); stroke-width: 1px; \}/);
+  assert.match(css, /\.tao-p \.lk-line\.k-tick \{ border-top-width: 2px; \}/);
+  assert.match(css, /\.tao-p \.lk-line\.k-ref, \.tb-p \.lk-line\.k-ref \{ border-top-width: 1px; \}/);
+  assert.ok(!/\.tao-a(50|200)[^}]*--viz-other|\.tao-p \.lk-line\.k-other/.test(css), "never the context grey (2.04:1)");
+  assert.ok(!/border-top-width: \d+\.\d+px/.test(block), "a border's width rounds down to whole pixels");
+  // both tokens read at least 4.5:1 on the panel
+  const tokens = read("app/(swarm)/swarm/hub/viz-tokens.css");
+  const hex = (name) => tokens.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1];
+  const lum = (h) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const t of ["viz-tick", "viz-ref"]) assert.ok(ratio(hex(t), hex("viz-surface")) >= 4.5, `${t} ${ratio(hex(t), hex("viz-surface")).toFixed(2)}:1`);
+  const tsx = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
+  assert.match(tsx, /\{ label: AVG_LABELS\.d50, key: "tick", shape: "line" \},\s*\{ label: AVG_LABELS\.d200, key: "ref", shape: "line" \}/);
+});
+
+test("B2 review: TAO price keeps one row of five tiles from a 640 px panel body, short labels under 880 px, one height at every range", () => {
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  assert.match(css, /\.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}\n@container \(max-width: 639px\) \{\n  \.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+  const narrow = css.slice(css.indexOf("@container (max-width: 879px) {\n  .tao-p .tile-kl"));
+  assert.match(narrow, /^@container \(max-width: 879px\) \{\n  \.tao-p \.tile-kl:has\(\+ \.tile-ks\) \{ position: absolute;[^}]+\}\n  \.tao-p \.tile-ks \{ display: inline; \}\n\}/);
+  // ALL's two long labels have short ones as the other ranges' read; the panel passes them
+  assert.deepEqual(TAO_RANGES.map((r) => RANGE_WORDS[r].short ?? null), [null, null, null, { change: "All change", high: "All high" }]);
+  const tsx = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
+  assert.match(tsx, /\{ label: words\.change, short: words\.short\?\.change, /);
+  assert.match(tsx, /\{ label: words\.high, short: words\.short\?\.high, /);
+  // the record tile says its basis at every width: "close $731.62, Mar 7, 2024"
+  assert.match(tsx, /sub: record \? `close \$\{usdPrice\(record\.close\)\}, \$\{utcDate\(record\.t\)\.replace\(\/ \/g, "\\u00a0"\)\}` : undefined,/);
+  // How never says n/a for the 50D: the line is left out until there is one
+  assert.match(tsx, /\.\.\.\(lines && avgNow && avgNow\.d50 !== null\n/);
+  assert.ok(!/avgNow\.d50 !== null \? usdPrice\(avgNow\.d50\) : "n\/a"/.test(tsx));
 });

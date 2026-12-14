@@ -254,6 +254,9 @@ test("TAO/BTC (Dec 14, 2026): TAO mid over BTC mid once newer than the marks, it
   assert.ok(Math.abs(ch24 - (155.31 / tao.prevDayPx / (47901.5 / btc.prevDayPx) - 1)) < 1e-15);
   // older than the marks, or missing either coin: the server's
   assert.equal(liveTaoBtc(server, decoded({ t: MARKS_AT - 1, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "older: kept");
+  // read at the marks' own time (B2 review): the server's, the same object, so nothing re-renders for it
+  assert.equal(liveTaoBtc(server, decoded({ t: MARKS_AT, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "same time: kept");
+  assert.notEqual(liveTaoBtc(server, decoded({ t: MARKS_AT + 1, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "a millisecond later: the mids");
   assert.equal(liveTaoBtc(server, decoded({ t: MIDS_AT, mids: { TAO: 155.31 } }, null).hl), server, "no BTC mid");
   assert.equal(liveTaoBtc(server, null), server, "no live answer yet");
   // no marks on the server: the mids, with no chip (no price a day before), never a guess

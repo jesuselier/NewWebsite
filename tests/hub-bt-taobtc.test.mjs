@@ -7,11 +7,14 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
 import { btcDays } from "../lib/hub/fng.ts";
-import { signedPct } from "../lib/hub/format.ts";
+import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import {
   AVG_DAYS, TAO_BTC_DAYS, TAO_BTC_DEFAULT, TAO_BTC_KEYS, TAO_BTC_RANGES, coef, dailyReturns, layoutTaoBtc, rangePoints, ratioDays, ratioText,
   returnStats, satsText, taoBtcAnswer, taoBtcHow, taoBtcSeries, taoBtcStats, taoBtcTable, volText,
 } from "../lib/hub/charts/taoBtc.ts";
+import * as taoBtcMod from "../lib/hub/charts/taoBtc.ts";
+import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
+import { pairRatio } from "../lib/hub/live.ts";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -206,7 +209,7 @@ test("chart: the daily ratio and its 200D average, today's point at the mids; 90
     assert.match(last.tip.name, /^Dec 2, 2026, now \(live mids\)$/);
     assert.deepEqual(last.tip.rows.map((r) => r.b ?? null), [null, "vs previous day", "TAO", "BTC", "200D avg"]);
     assert.equal(last.tip.rows[0].a, "312,904 sats");
-    assert.equal(last.tip.rows[4].key, "tick");
+    assert.equal(last.tip.rows[4].key, "ref", "the 200D a reference line, as its key");
   }
   // without a price now the chart ends on the last close
   const closed = rangePoints(days, taoBtcStats(days, null), "90D");
@@ -244,7 +247,10 @@ test("panel: right after TAO DCA, the page's own reads (no new request), its own
   const panel = read("app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx");
   assert.match(panel, /id="taobtc"/);
   assert.match(panel, /title="TAO vs BTC"/);
-  assert.match(panel, /source="tao"/);
+  // the age note follows the read that turns old first, TAO's candles or BTC's closes (taoBtcAge, the B2 review)
+  assert.match(panel, /const age = series && tao\.ok && btc\.ok \? taoBtcAge\(tao\.asOf, btc\.asOf\) : null;/);
+  assert.match(panel, /source=\{age \? age\.source : "tao"\}/);
+  assert.match(panel, /asOf=\{age \? age\.asOf : null\}/);
   // the cached TAO candles, the cached BTC closes and the marks: nothing new is fetched
   for (const f of ["lib/hub/charts/taoBtc.ts", "app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx", "app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx"]) {
     assert.ok(!/cached\(|hlInfo|fetch\(|unstable_cache/.test(read(f)), f);
@@ -262,4 +268,92 @@ test("panel: right after TAO DCA, the page's own reads (no new request), its own
   const block = css.slice(css.indexOf("TAO vs BTC (tb- classes"));
   assert.ok(block.length > 100 && !/--swarm-gold|dasharray/.test(block));
   assert.ok(!/--swarm-gold|dasharray/.test(client + read("lib/hub/charts/taoBtc.ts")));
+});
+
+// ---------- the B2 review (Dec 14, 2026): each test here fails on the code before its fix, or guards a line no test read
+
+test("B2 review: a price read on the last completed day keeps that day's close and adds no point; a day never shows twice", () => {
+  // the marks read just before 00:00 UTC, the candles just after: today is the last completed day
+  const late = { ...pair, at: Date.parse("2026-12-01T23:59:40Z") };
+  const s = taoBtcStats(days, late);
+  assert.equal(iso(s.today), "2026-12-01");
+  for (const range of TAO_BTC_RANGES) {
+    const pts = rangePoints(days, s, range);
+    assert.equal(pts.at(-1), days.at(-1), `${range}: ends on the Dec 1 close, never dropped`);
+    assert.ok(!pts.some((p) => p.live), `${range}: no live point for an older price`);
+    assert.equal(new Set(pts.map((p) => p.day)).size, pts.length, `${range}: one point a day`);
+    const n = TAO_BTC_DAYS[range];
+    assert.equal(pts.length, Number.isFinite(n) ? n : days.length, range);
+  }
+  // a price read later than the last close: its own point after it, as before
+  assert.equal(rangePoints(days, stats, "90D").at(-2), days.at(-1));
+});
+
+test("B2 review: How's 30D returns and Days lines, and the tooltip's day change never across a missing day", () => {
+  const how = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
+  assert.equal(how["30D returns"], "Nov 2, 2026 to Dec 1, 2026, completed UTC days");
+  assert.equal(how.Days, "1,017 since Feb 19, 2024");
+  // too few days for a 30D window: no 30D returns line, never n/a; no days: no Days line
+  const short = days.slice(0, 20);
+  const shortHow = taoBtcHow(short, taoBtcStats(short, null)).map((x) => x.term);
+  assert.ok(!shortHow.includes("30D returns") && shortHow.includes("Days"));
+  assert.ok(!taoBtcHow([], taoBtcStats([], null)).some((x) => x.term === "Days"));
+  // BTC without Nov 20: the Nov 21 point has no "vs previous day" (its day before has no ratio), Nov 22 has Nov 21's
+  const holed = ratioDays(taoBtcSeries(candles, taoAsOf, btc.filter(([d]) => d !== day("2026-11-20")), btcAsOf));
+  const pts = rangePoints(holed, taoBtcStats(holed, pair), "90D");
+  assert.ok(!pts.some((p) => p.day === day("2026-11-20")));
+  const m = layoutTaoBtc(pts, 1000);
+  const tip = (d) => m.hits[pts.findIndex((p) => p.day === day(d))].tip;
+  assert.ok(!tip("2026-11-21").rows.some((r) => r.b === "vs previous day"), "never against Nov 19 across the gap");
+  const r21 = taoBy.get(day("2026-11-21")) / btcBy.get(day("2026-11-21"));
+  const r22 = taoBy.get(day("2026-11-22")) / btcBy.get(day("2026-11-22"));
+  assert.deepEqual(tip("2026-11-22").rows[1], { a: signedPct(r22 / r21 - 1, 2), b: "vs previous day" });
+  assert.deepEqual(tip("2026-11-19").rows[1].b, "vs previous day");
+});
+
+test("B2 review: the ALL table says new, never n/a, before 200 days of ratios, and its caption says so", () => {
+  const t = taoBtcTable(rangePoints(days, stats, "ALL"), "ALL");
+  assert.equal(t.rows.length, days.length + 1);
+  assert.ok(!t.rows.flat().includes("n/a"), "no n/a cell");
+  assert.equal(t.rows.filter((r) => r[4] === "new").length, 199, "the first 199 days");
+  assert.deepEqual(t.rows.at(-1), ["Feb 19, 2024", usdPrice(days[0].tao), usdPrice(days[0].btc), ratioText(days[0].r), "new"]);
+  assert.equal(t.rows.at(-200)[4], ratioText(days[199].avg), "day 200 has its average");
+  assert.match(t.caption, /; new before 200 days of ratios$/);
+  // a range whose every day has its average: no such words
+  assert.ok(!/; new before/.test(taoBtcTable(rangePoints(days, stats, "1Y"), "1Y").caption));
+});
+
+test("B2 review: the age note follows whichever read turns old first, TAO's candles at 30 minutes or BTC's closes at 3 hours", () => {
+  const { taoBtcAge } = taoBtcMod;
+  assert.equal(typeof taoBtcAge, "function");
+  assert.equal(AGE_NOTE_AFTER.tao, 30 * 60_000);
+  assert.equal(AGE_NOTE_AFTER.sentiment, 3 * 3_600_000);
+  const T = Date.parse("2026-12-14T12:00:00Z");
+  // both fresh, BTC read 2 hours before TAO: TAO's read turns old first (12:30 before 13:00)
+  assert.deepEqual(taoBtcAge(T, T - 2 * 3_600_000), { source: "tao", asOf: T });
+  // the BTC refresh failing since 3 hours before the TAO read: BTC's turns old first, and the note says BTC's time
+  assert.deepEqual(taoBtcAge(T, T - 3 * 3_600_000), { source: "sentiment", asOf: T - 3 * 3_600_000 });
+  // a tie goes to TAO, the panel's main read
+  assert.deepEqual(taoBtcAge(T, T - 2.5 * 3_600_000), { source: "tao", asOf: T });
+  // the fixtures: TAO read Dec 2 20:08, BTC Dec 3 21:47, TAO's turns old first
+  assert.deepEqual(taoBtcAge(taoAsOf, btcAsOf), { source: "tao", asOf: taoAsOf });
+});
+
+test("B2 review: phones keep TAO vs BTC's five tiles in two rows; the 200D is a 1 px reference line and key", () => {
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  const block = css.slice(css.indexOf("TAO vs BTC (tb- classes"));
+  const phone = block.slice(block.indexOf("@container (max-width: 439px) {\n  .tb-p .tiles"));
+  const rule = phone.slice(0, phone.indexOf("\n}\n") + 3);
+  // three columns, TAO/BTC, vs 200D avg and Correlation in the first row, Ratio change across two beside Volatility
+  assert.match(rule, /\.tb-p \.tiles\[data-n="5"\] \{ grid-template-columns: minmax\(0, 1\.5fr\) minmax\(0, 1\.3fr\) minmax\(0, 1fr\); grid-auto-flow: row; \}/);
+  assert.match(rule, /> \.tile:nth-child\(2\) \{ grid-column: 1 \/ span 2; grid-row: 3 \/ span 2; \}/);
+  assert.match(rule, /> \.tile:nth-child\(5\) \{ grid-column: 3; grid-row: 3 \/ span 2; \}/);
+  assert.ok(!/span 6|span 3/.test(rule), "no tile spans the row on phones (that made three rows)");
+  // the 200D: a 1 px line in the reference token, its key 1 px, in the tooltip and the key alike
+  assert.match(css, /\.c-svg \.tao-a200 \{ stroke: var\(--viz-ref\); stroke-width: 1px; \}/);
+  assert.match(css, /\.tb-p \.lk-line\.k-ref \{ border-top-width: 1px; \}/);
+  assert.ok(!/border-top-width: \d+\.\d+px/.test(block), "whole pixel key widths");
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx"), /\{ label: TAO_BTC_KEYS\.avg, key: "ref", shape: "line" \}/);
+  // pairRatio is what the tile and the live point both use
+  assert.equal(pairRatio(pair).r, stats.now.r);
 });

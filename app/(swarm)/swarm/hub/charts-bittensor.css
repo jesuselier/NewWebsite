@@ -10,24 +10,34 @@
    The stat tiles (Now with its 24h chip, the range's change, the range's high, This month, From record close:
    stat-tiles.css), then the key of the 50D and 200D lines with the range toggle at the right of its row. Now is text
    colour, never gold, and never muted for its age (its chip keeps its direction's colour). Five tiles in one row from
-   an 880 px panel body, three over two under it, phones included (Dec 14, 2026; it was four, two by two on phones). */
+   a 640 px panel body, three over two under it, phones included (Dec 14, 2026; it was four, two by two on phones; the
+   B2 review moved one row down from 880 px, so tablets keep the one row the four tiles had). */
 .tao-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@container (max-width: 879px) {
+@container (max-width: 639px) {
   .tao-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .tao-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
   .tao-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+/* under an 880 px body the tiles show their short labels ("From record", on ALL "All change" and "All high";
+   StatTile.short, the full label kept for screen readers), as stat-tiles.css does under 440 px for every panel: so a
+   label fits its fifth of the row, and no label takes a second line on one range only */
+@container (max-width: 879px) {
+  .tao-p .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tao-p .tile-ks { display: inline; }
 }
 /* the key's row keeps one height at every range: the toggle holds it from 600 px, the key's line under it (30D draws
    no average, so its key is empty) */
 .tao-bar .tao-ctl-top { margin-left: auto; }
 @container (max-width: 599px) { .tao-p .tao-bar { min-height: 16px; } }
-/* the averages: thin solid neutral lines, told apart by weight and token, never by dashes: the 200D in tick colour at
-   1.5 px, the 50D in the context grey at 2.5 px; their keys as thick as the lines */
+/* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
+   the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D
+   was the context grey, 2.04:1, under the 3:1 a line needs); their keys as thick as the lines, in whole pixels (a
+   border's width rounds down to one: 2.5 px drew 2) */
 .c-svg .tao-a50, .c-svg .tao-a200 { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.c-svg .tao-a50 { stroke: var(--viz-other); stroke-width: 2.5px; }
-.c-svg .tao-a200 { stroke: var(--viz-tick); stroke-width: 1.5px; }
-.tao-p .lk-line.k-other { border-top-width: 2.5px; }
-.tao-p .lk-line.k-tick { border-top-width: 1.5px; }
+.c-svg .tao-a50 { stroke: var(--viz-tick); stroke-width: 2px; }
+.c-svg .tao-a200 { stroke: var(--viz-ref); stroke-width: 1px; }
+.tao-p .lk-line.k-tick { border-top-width: 2px; }
+.tao-p .lk-line.k-ref, .tb-p .lk-line.k-ref { border-top-width: 1px; }
 /* phones (Dec 14, 2026): the range toggle sits under the chart at the right, so the plot starts one row sooner; one
    of the two toggles TaoPrice renders shows, by the panel's width */
 .tao-ctl-under { display: none; }
@@ -362,19 +372,26 @@ html:not([data-js]) .dca-fix { display: block; }
    Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
    with its beta, Volatility 30D of TAO with BTC's under it), then the key with the range toggle at the right of its row (on
    phones under the chart), then the daily ratio and its 200D average. In one row from an 880 px panel body, Ratio
-   change wider for its three values; from 440 px TAO/BTC and Ratio change over the other three; under 440 px TAO/BTC
-   beside vs 200D avg, Ratio change across, then Correlation beside Volatility. */
+   change wider for its three values; from 440 px TAO/BTC and Ratio change over the other three; under 440 px (phones)
+   two rows as well: TAO/BTC, vs 200D avg and Correlation, then Ratio change across two columns beside Volatility
+   (the B2 review: it was three rows, the plot 372 px down the panel at 390). */
 .tb-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
 @container (max-width: 879px) {
   .tb-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .tb-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
   .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: span 4; }
 }
+/* phones: three columns, the first widest for TAO/BTC's 8 characters ("0.003169"), the third narrowest (Correlation's
+   "0.78"; Volatility's "104% TAO" wraps at its space there, as a tile value may); Ratio change takes the first two in
+   the second row, so its three values fit at 320 px. Measured on Dec 14, 2026 at 320 to 430 px: nothing past its tile */
 @container (max-width: 439px) {
-  .tb-p .tiles[data-n="5"] { grid-auto-flow: row dense; }
-  .tb-p .tiles[data-n="5"] > .tile { grid-column: span 3; }
-  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: span 6; }
+  .tb-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1fr); grid-auto-flow: row; }
+  .tb-p .tiles[data-n="5"] > .tile { grid-column: auto; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: 1 / span 2; grid-row: 3 / span 2; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(5) { grid-column: 3; grid-row: 3 / span 2; }
 }
+/* the narrowest phones (a body under 320 px): Ratio change's three values at 16 px, as stat-tiles.css sets under 300 */
+@container (max-width: 319px) { .tb-p .tile-cv { font-size: 16px; } }
 /* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
 .tb-bar .tb-ctl-top { margin-left: auto; }
 .tb-ctl-under { display: none; }
@@ -383,9 +400,8 @@ html:not([data-js]) .dca-fix { display: block; }
   .tb-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
 }
 @container (max-width: 439px) { .tb-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
-/* the plot: the ratio a 1.5 px cream line, its 200D average a 1.5 px line in tick colour (.tao-a200, the TAO price's
-   own); solid lines, never dashes, their keys as thick */
-.tb-p .lk-line.k-tick { border-top-width: 1.5px; }
+/* the plot: the ratio a 1.5 px cream line, its 200D average a 1 px reference line (.tao-a200, the TAO price's own);
+   solid lines, never dashes, told apart by colour and weight */
 /* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
    info and table icons, over nothing, so its arrival moves nothing below it */
 @container hubmain (min-width: 602px) {

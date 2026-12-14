@@ -212,13 +212,17 @@ test("the footer's lines: one per tile and one for BTC now, plain words", () => 
   assert.match(CYCLE_DEFINITIONS[2].text, /00:00 UTC/);
 });
 
-test("the BTC daily read is keyed by UTC month and falls back to last month's entry (Dec 14, 2026 final review)", () => {
+test("the BTC daily read is keyed by UTC day and falls back to yesterday's entry (Dec 14, 2026 final review, B2 review)", () => {
   const src = readFileSync(new URL("../lib/hub/sources-sentiment.ts", import.meta.url), "utf8");
-  // a new month's empty key has no stale entry to serve when its first read fails: last month's entry stands in
-  assert.match(src, /const month = now\.toISOString\(\)\.slice\(0, 7\);/);
-  assert.match(src, /const prev = new Date\(Date\.UTC\(now\.getUTCFullYear\(\), now\.getUTCMonth\(\) - 1, 1\)\)\.toISOString\(\)\.slice\(0, 7\);/);
-  assert.match(src, /return btcCached\(month\)\.catch\(\(\) => btcCached\(prev\)\);/);
-  // January's previous month is December of the year before
+  // a new day's empty key has no stale entry to serve when its first read fails: yesterday's entry stands in. A day
+  // key (not the month's, as before the B2 review) puts yesterday's close in within a minute of 00:00 UTC, for TAO vs
+  // BTC's ratio, and the month's open on the 1st, for This month
+  assert.match(src, /const day = now\.toISOString\(\)\.slice\(0, 10\);/);
+  assert.match(src, /const prev = new Date\(now\.getTime\(\) - 86_400_000\)\.toISOString\(\)\.slice\(0, 10\);/);
+  assert.match(src, /return btcCached\(day\)\.catch\(\(\) => btcCached\(prev\)\);/);
+  assert.ok(!/slice\(0, 7\)/.test(src), "no month key left");
+  // just after midnight the key is the new day, and yesterday's across a month and a year
   const now = new Date("2027-01-01T00:00:20Z");
-  assert.equal(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7), "2026-12");
+  assert.equal(now.toISOString().slice(0, 10), "2027-01-01");
+  assert.equal(new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10), "2026-12-31");
 });
