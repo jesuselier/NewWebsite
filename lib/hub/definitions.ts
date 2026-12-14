@@ -68,6 +68,20 @@ export function bittensorDefinitions(): Definition[] {
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
     ...STAKING_DEFINITIONS,
+    // TAO price averages and record close, TAO vs BTC (Dec 14, 2026)
+    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
+    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
+    {
+      term: "TAO/BTC",
+      text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid, today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
+    },
+    { term: "Ratio change", text: "TAO/BTC now against its close 7 or 30 UTC days before today, or on Dec 31 of last year (YTD); a day without both closes reads n/a." },
+    { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
+    {
+      term: "Correlation 30D",
+      text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns.",
+    },
+    { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
   ];
 }
 

@@ -14,7 +14,7 @@ import type { SourceResult } from "./types";
 //   hub-fng-v1           alternative.me Fear & Greed, every reading (limit=0)  1 h      about 45 KB ([day, value, class])
 //   hub-hl-btc-1d-v3     candleSnapshot BTC 1d, traded days (1 POST)           1 h      about 22 KB ([day, close], and
 //                        each month's open [day, open]: v3 since Dec 14, 2026, for the BTC cycle tiles' This month;
-//                        one entry per UTC month, "2026-12", so a new month starts a fresh read)
+//                        one entry per UTC day, "2026-12-14", so a new day, and so a new month, starts a fresh read)
 //
 // The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
 // 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
@@ -33,12 +33,15 @@ const fngCached = cached(
   { revalidate: 3600, tags: ["hub-sentiment"] },
 );
 
-// keyed by the UTC month too (its argument, which the read itself never uses): the first render of a month starts a
-// new entry, so the BTC This month tile has the month's first candle open within a minute of 00:00 UTC on the 1st,
-// not up to an hour later (Dec 14, 2026 review: it read n/a until the hourly entry turned); one more read a month
+// keyed by the UTC day too (its argument, which the read itself never uses): the first render of a day starts a new
+// entry, so yesterday's close is in within a minute of 00:00 UTC, not up to an hour later: the BTC This month tile has
+// the month's first candle open on the 1st (Dec 14, 2026 review: it read n/a until the hourly entry turned), and TAO vs
+// BTC has yesterday's ratio when TAO's 5 minute candles do (Dec 14, 2026 B2 review: for up to an hour after midnight
+// it ended two days back while TAO price's averages had yesterday). It was keyed by the month until then; at most one
+// more read a day, as the hourly reads of the day before stop
 const btcCached = cached(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async (_month: string): Promise<{ data: BtcDaily; asOf: number }> => {
+  async (_day: string): Promise<{ data: BtcDaily; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "BTC", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);
     const candles = parseCandles(raw);
@@ -60,13 +63,13 @@ export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
     "Hyperliquid",
     () => {
       const now = new Date();
-      const month = now.toISOString().slice(0, 7);
-      // a new month's key starts empty, and a failed first read of it would leave a fresh instance with no plot (an
-      // empty key has no stale entry to fall back on; Dec 14, 2026 review): last month's entry stands in, normally a
-      // Data Cache hit with no upstream read, so the plot and the record close stay and This month reads n/a until a
-      // later render reads the new month
-      const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-      return btcCached(month).catch(() => btcCached(prev));
+      const day = now.toISOString().slice(0, 10);
+      // a new day's key starts empty, and a failed first read of it would leave a fresh instance with no plot (an empty
+      // key has no stale entry to fall back on; Dec 14, 2026 review): yesterday's entry stands in, normally a Data Cache
+      // hit with no upstream read, so the plot and the record close stay (This month reads n/a on the 1st) until a
+      // later render reads the new day
+      const prev = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+      return btcCached(day).catch(() => btcCached(prev));
     },
     "btc-1d",
   );

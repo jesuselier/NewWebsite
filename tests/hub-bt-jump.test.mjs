@@ -10,7 +10,10 @@ const HUB = "app/(swarm)/swarm/hub/";
 const jump = read(`${HUB}_components/BtJump.tsx`);
 const section = read(`${HUB}_components/BittensorSection.tsx`);
 const css = read(`${HUB}charts-bittensor.css`);
-const b1 = css.slice(css.indexOf("/* ---------- Chain track, B1"));
+const b1Start = css.indexOf("/* ---------- Chain track, B1");
+// the B1 block runs to the next block header (the market track's TAO vs BTC block follows it since the merge)
+const b1End = css.indexOf("/* ---------- ", b1Start + 1);
+const b1 = css.slice(b1Start, b1End < 0 ? undefined : b1End);
 
 test("the bar: a nav named Bittensor, four one-word chips to the groups' first panels, shown only when the panel is there", () => {
   assert.match(jump, /<nav className="bt-jump" aria-label="Bittensor" ref=\{ref\}>/);
@@ -59,13 +62,18 @@ test("the CSS: sticky at the top from 1,024 px and under the 56 px bar below, un
 });
 
 test("a shared link to a Bittensor panel lands again, instantly, after load (smooth scrolling ran during hydration)", () => {
-  // Dec 14, 2026 review: /#dereg at 1,440 px with JavaScript and default motion left the panel's head 124 px under the bar
-  assert.match(jump, /decodeURIComponent\(location\.hash\.slice\(1\)\)/);
-  assert.match(jump, /if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/, "only for a panel of this section");
-  assert.match(jump, /if \(document\.readyState === "complete"\) land\(\);\s*else addEventListener\("load", land, \{ once: true \}\);/);
-  assert.match(jump, /raf = requestAnimationFrame\(\(\) => \{\s*raf = requestAnimationFrame\(/, "two frames after load");
-  assert.match(jump, /if \(!moved\) el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\);/);
-  for (const ev of ["wheel", "touchstart", "keydown"]) assert.ok(jump.includes(`addEventListener("${ev}", stop`), `${ev} by the reader cancels it`);
+  // Dec 14, 2026 review: /#dereg at 1,440 px with JavaScript and default motion left the panel's head 124 px under the bar.
+  // Since the merge with the market track one component (HashLanding.tsx) lands every anchor of the section; the bar
+  // itself no longer scrolls.
+  const land = read(`${HUB}_components/HashLanding.tsx`);
+  assert.match(land, /decodeURIComponent\(location\.hash\.slice\(1\)\)/);
+  assert.match(land, /try \{[\s\S]*?decodeURIComponent[\s\S]*?\} catch \{\s*return;\s*\}/, "a malformed fragment never throws in the effect");
+  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/, "only for a panel of this section");
+  assert.match(land, /if \(document\.readyState === "complete"\) afterLoad\(\);\s*else addEventListener\("load", afterLoad, \{ once: true \}\);/);
+  assert.match(land, /raf = requestAnimationFrame\(\(\) => \{\s*raf = requestAnimationFrame\(land\);/, "two frames after load");
+  assert.match(land, /el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);
+  for (const ev of ["wheel", "touchstart", "keydown", "mousedown"]) assert.ok(land.includes(`"${ev}"`), `${ev} by the reader cancels it`);
+  assert.ok(!/scrollIntoView|location\.hash/.test(jump), "the bar does not land links itself (one landing, not two)");
 });
 
 test("review fixes in the CSS: 44 px wide chips, the Staking subs on one line, four Staking tiles without the root read", () => {

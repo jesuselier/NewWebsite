@@ -34,6 +34,35 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   });
 });
 
+test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to the hub's Bittensor section, on joinswarm.ai only", () => {
+  const find = (source) => redirects.filter(isSwarm).find((r) => r.source === source);
+  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/#bittensor", permanent: false });
+  // the one /tao rule there is: martinezaccess.com's /tao answers as before (no rule; its own 404)
+  assert.deepEqual(redirects.filter((r) => /^\/tao\b/i.test(r.source)), [find("/tao")]);
+  // redirects run before the rewrites, so the Swarm 404 catch-all (which "tao" alone would reach) never sees it
+  const inner = rewrites.beforeFiles.at(-1).source.match(/^\/:path\((.*)\)$/)[1];
+  assert.ok(new RegExp(`^${inner}$`).test("tao"));
+  // the fragment names the section's id
+  assert.match(readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8"), /<Section id="bittensor" /);
+});
+
+test("joinswarm.ai/tao lands with the Bittensor section's top at its scroll margin, once, before the reader moves (B2 review)", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const land = read("app/(swarm)/swarm/hub/_components/HashLanding.tsx");
+  assert.match(land, /^"use client";/);
+  // only an anchor inside the Bittensor section (nothing above it moves), at once, never animated
+  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/);
+  assert.match(land, /el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);
+  // never after the reader scrolls, clicks or presses a key, nor after the page's first 5 seconds
+  assert.match(land, /const events = \["wheel", "touchstart", "keydown", "mousedown"\] as const;/);
+  assert.match(land, /if \(touched \|\| performance\.now\(\) > LAND_MS\) return;/);
+  assert.match(land, /^export const LAND_MS = 5_000;$/m);
+  assert.match(land, /\n  return null;\n\}\n$/);
+  const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  assert.match(bt, /^import HashLanding from "\.\/HashLanding";$/m);
+  assert.match(bt, /^ {6}<HashLanding \/>$/m);
+});
+
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
   const rule = rewrites.beforeFiles.at(-1);
   assert.equal(rule.destination, "/swarm/page-not-found");

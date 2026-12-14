@@ -20,49 +20,11 @@ const SPY_TOP = 140;
  * HubClient collects for the section highlight): the current group is the last whose first panel's top is at or above
  * 140 px, marked aria-current="true" (text colour and an underline, charts-bittensor.css). No data.
  *
- * A shared link straight to a Bittensor panel (/#staking) is landed again, at once, after the page's load event and two
- * frames: the browser's own landing runs while hydration still changes the layout above, and with smooth scrolling it
- * stopped short or past (Dec 14, 2026 review: the Deregistration watch's head 124 px under the bar at 1,440 px). Only
- * for a target inside #bittensor, once, and never after the reader has scrolled, touched or pressed a key.
+ * A shared link straight to a Bittensor panel (/#staking) is landed again by HashLanding.tsx, which BittensorSection
+ * mounts once for the whole section.
  */
 export default function BtJump({ present }: { present: readonly string[] }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    let id = "";
-    try {
-      id = decodeURIComponent(location.hash.slice(1));
-    } catch {
-      return;
-    }
-    const el = id ? document.getElementById(id) : null;
-    if (!el || !el.closest("#bittensor")) return;
-    let raf = 0;
-    let moved = false;
-    const stop = () => {
-      moved = true;
-    };
-    const land = () => {
-      raf = requestAnimationFrame(() => {
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          if (!moved) el.scrollIntoView({ behavior: "instant", block: "start" });
-        });
-      });
-    };
-    const opts = { passive: true, once: true } as const;
-    addEventListener("wheel", stop, opts);
-    addEventListener("touchstart", stop, opts);
-    addEventListener("keydown", stop, { once: true });
-    if (document.readyState === "complete") land();
-    else addEventListener("load", land, { once: true });
-    return () => {
-      removeEventListener("load", land);
-      removeEventListener("wheel", stop);
-      removeEventListener("touchstart", stop);
-      removeEventListener("keydown", stop);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, []);
   useEffect(() => {
     const nav = ref.current;
     if (!nav) return;

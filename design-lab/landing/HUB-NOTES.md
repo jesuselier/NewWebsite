@@ -468,7 +468,7 @@ switch (merging the branch is what would show them).
   (`hub-hl-tao-1d-v1`). No Mayer multiple and no 200-week average, as asked. When the month turns (00:00 UTC on the
   1st), This month reads n/a until the daily read holds the new month's first candle: about a minute for BTC (since the
   review fixes the hourly `hub-hl-btc-1d-v3` entry is keyed by the UTC month, so a month's first render reads anew; it
-  was up to 1 h), up to 5 min for TAO.
+  was up to 1 h; since the B2 review it is keyed by the UTC day), up to 5 min for TAO.
 - **M1, the macro calendar, right under the chart (never above it).** "US macro", its sources linked in its head (Fed,
   BLS), then a three-column table, Event, When (UTC), In: the next FOMC rate decision (the statement's time, the press
   conference's on the same row) and the next US CPI release, soonest first (`_components/charts/MacroTable.tsx`). Fixed
@@ -754,7 +754,7 @@ each finding reproduced first, then fixed on `up-m` only: not pushed, no pull re
   cycle tiles use (`liveBtcDays` on the server). Checked: the chart's "Latest: BTC $47,326 on Dec 14", From record
   close -62.1% and This month -20.6% all from $47,326.
 - **This month after the month turns (low).** BTC: about a minute instead of up to 1 h (`hub-hl-btc-1d-v3` keyed by
-  the UTC month, one more read a month). TAO stays up to 5 min.
+  the UTC month, one more read a month; by the UTC day since the B2 review, one more read a day). TAO stays up to 5 min.
 - **Whale sides of one or two positions (low).** `MIN_SIDE_N = 3`: a side with fewer positions shows n/a for its
   average entry and uPnL (its notional still counts; the totals over every coin are sums and stay whole), so no single
   account's entry and uPnL are published. On the Dec 14 read the drawn coins' smallest side holds 5 positions, so
@@ -810,6 +810,7 @@ with a second agent trying to refute each finding. Nothing blocking; seven confi
 - **First read of a month (low).** The BTC daily read is keyed by UTC month, and an empty key has no stale entry, so a
   failed first read on the 1st left a fresh instance with no plot. It now falls back to last month's entry (normally a
   Data Cache hit, no upstream read): the plot and the record close stay, This month reads n/a until a later read.
+  (Since the B2 review the key is the UTC day and the fallback yesterday's entry, the same way.)
 - **Whale source line (low).** It counted the 150 accounts asked; a read may keep up to a fifth unanswered. The
   source line and How to read this now count the accounts that answered.
 - **Two guard tests that could not fail (low).** The width test compared two literals; it now reads the table's
@@ -938,8 +939,9 @@ Bittensor section. Nothing above the Bittensor section changes (checked below).
   `data-bt-jump` attribute, so the Sidebar's section highlight (its `data-spy` links) is unchanged. A chip, or any link
   to a Bittensor panel, lands with the panel's top 12 px under the bar (`scroll-margin-top` 56 px, 112 px under
   1,024 px). Without JavaScript the chips are plain anchors and land the same way. A shared link opened cold (a full
-  load of `/#staking`) is landed again by the bar once the page has loaded (the load event, then two frames, an
-  instant `scrollIntoView`), only for a target inside the section and never after the reader has scrolled, touched or
+  load of `/#staking`) is landed again once the page has loaded (the load event, then two frames, an instant
+  `scrollIntoView`; since the merge with the market track this runs in `HashLanding.tsx`, one component for the whole
+  section, not in the bar), only for a target inside the section and never after the reader has scrolled, touched or
   pressed a key: with smooth scrolling the browser's own landing ran while hydration still changed the layout above
   and stopped up to 124 px off at 1,440 px (on main too, for the panels it had). Every chip is at least 44 px wide.
 - **Staking** (`StakingPanel.tsx`, after TAO DCA). Five tiles: Root yield (a split tile whose visible keys are "Root
@@ -1040,11 +1042,131 @@ section above Bittensor has the same top and height as main at 320, 360, 390, 43
 px, with and without JavaScript; the Staking panel is 14 px shorter on phones (no sub wraps); three live TAO ticks at
 each of those widths moved no panel or tile (0 px); no horizontal scroll and no page errors.
 
+## Dec 14, 2026: TAO price averages and record close, TAO vs BTC, /tao
+
+Built on branch `taohub-mkt` only (not pushed, no pull request, nothing live until Jesus approves the screenshots).
+Batch B2 of the TAO hub plan: a fifth tile and two average lines on TAO price, a "TAO vs BTC" panel right after TAO
+DCA, and the short link joinswarm.ai/tao. No new upstream request and no new cache key.
+
+- **From record close** (TAO price's fifth tile). TAO now, the same price as Now (the live mid), against the highest
+  completed UTC daily close since Hyperliquid listed TAO (Feb 19, 2024), that close and its date under it. Closes, not
+  wicks: the record is $731.62 on Mar 7, 2024, not that day's $786.61 high; today's open candle never counts, and on a
+  tie the earlier day stays the record. The tile reserves the width of the served value, so a tick never moves it.
+  Under the value "close $731.62, Mar 7, 2024" at every width (the date never splits). Five tiles in one row from a
+  640 px panel body (880 px before the B2 review), three over two under it, phones included (it was four, two by two on
+  phones); under an 880 px body the tiles show their short labels ("From record", on ALL "All change" and "All high").
+- **50D and 200D averages.** The mean of the last 50 and 200 completed daily closes (`movingAverage` in
+  `lib/hub/candles.ts`; worked out from the server's candles, since a live tick moves only today's open candle, which
+  neither counts), drawn on 90D, 1Y and ALL, never on 30D. Solid lines told apart by weight, never dashed: 50D avg
+  2 px in tick colour (`--viz-tick`), 200D avg a 1 px reference line (`--viz-ref`), both 5.47:1 on the panel, under
+  the cream price line; no gold; keys in whole pixels. Their key ("50D avg", "200D avg") has its own row above the chart with the range toggle
+  at its right from a 600 px panel; the row keeps its height on 30D, where the key is empty. The crosshair adds both
+  averages for the day, the table two columns (8 on 90D, 1Y and ALL, 6 on 30D; "new" before TAO's 50th or 200th close,
+  said in the ALL caption), How to read this five lines: Record close, 50D avg, 200D avg, 50D vs 200D (the last cross:
+  "under since Nov 26, 2026") and Now vs 200D.
+- **TAO vs BTC, data.** TAO's daily candles (`hub-hl-tao-1d-v1`), the Bitcoin sentiment panel's BTC daily closes
+  (`hub-hl-btc-1d-v3`) and the marks' TAO and BTC mids: three reads the page already makes. The ratio is the TAO close
+  over the BTC close of each completed UTC day both have (`taoBtcSeries` in `lib/hub/charts/taoBtc.ts`: a TAO day once
+  its candle closed before the candles' read, a BTC day once it ended before its read); today it is the live TAO mid
+  over the live BTC mid, both from the same live read (`liveTaoBtc` in `lib/hub/live.ts`). The 24H chip is TAO over
+  its mark 24 hours ago, over BTC over its mark 24 hours ago, less 1 (the marks' own `prevDayPx`).
+- **TAO vs BTC, tiles** (five). TAO/BTC (4 significant digits, a 24H chip, sats under it); Ratio change, a split tile
+  of 7D, 30D and YTD (now against the close 7 or 30 UTC days before today, or on Dec 31 of last year; a missing day
+  reads n/a); vs 200D avg (now against the mean of the last 200 completed daily ratios, that mean under it);
+  Correlation 30D (Pearson, of the daily log returns of the last 30 completed days both have, consecutive days only;
+  beta under it); Volatility 30D (TAO's, the sample SD times the square root of 365; BTC's under it). One row from an
+  880 px body, Ratio change wider for its three values; from 440 px TAO/BTC and Ratio change over the other three;
+  under 440 px two rows as well (TAO/BTC, vs 200D avg and Correlation, then Ratio change across two columns beside
+  Volatility; three rows before the B2 review). Every live value reserves the width of the served one.
+- **TAO vs BTC, chart.** The daily ratio (the 1.5 px cream price line, a ring on the live point) and its 200D average
+  (a 1 px reference line, TAO price's own `.tao-a200`), one right axis in BTC; 90D, 1Y and ALL, default 1Y, the last
+  point today at the live mids. Crosshair: the ratio, sats, vs previous day, the TAO and BTC closes in dollars, the
+  200D average. Under a 600 px panel the plot is 240 px tall and the toggle sits under it.
+- **Table, How to read this, footer.** Table: Day (UTC), TAO, BTC, TAO/BTC and 200D avg over the selected range,
+  newest first, today's row marked live; "new" in 200D avg before 200 days of ratios, said in the caption. How to read this: Ratio, Now, 7D vs, 30D vs, YTD vs, 200D avg, Correlation and
+  Beta (30D, 90D, 1Y), Volatility (the same three), 30D returns, Method, High, Low, Days, Prices. Footer definitions:
+  TAO record close, 50D and 200D avg, TAO/BTC, Ratio change, TAO/BTC 200D avg, Correlation 30D, Volatility 30D.
+- **Without JavaScript** both panels render the server's numbers whole (tiles, the default range's chart, the table
+  and How to read this). Without TAO or BTC candles TAO vs BTC shows "Unavailable. Hyperliquid did not answer, so no
+  TAO/BTC ratio is shown." Its age note follows whichever read turns clearly old first (`taoBtcAge`: TAO's candles
+  after 30 min, BTC's closes after 3 h) and says that read's time; it sits in the header's corner on desktop, so it
+  moves nothing.
+- **joinswarm.ai/tao.** A redirect in `next.config.ts` (joinswarm.ai hosts only, like the site's other host rules) to
+  `/#bittensor`, temporary (307), so the section can move or get its own page later. The browser keeps the fragment
+  from the Location header; a query is kept (`/tao?x=1` goes to `/?x=1#bittensor`); `/TAO` matches too (Next matches
+  paths without case). martinezaccess.com is unchanged (its /tao is still its 404). Since the B2 review the section's
+  heading lands at its scroll margin at every width (`HashLanding.tsx`, below).
+
+Dec 14, 2026, 18:54 UTC, Hyperliquid read by curl (1,030 TAO daily candles from Feb 19, 2024, the BTC daily candles,
+`metaAndAssetCtxs` and `allMids`: TAO $149.125, BTC $46,765.5), checked against an independent count from the raw
+answers and against the page with the same mids fed to its live prices (320 to 1,440 px, every figure the same; a read
+at 18:16 matched as well). TAO price: record close $731.62 (Mar 7, 2024), From record close -79.6%; 50D avg $196.29,
+200D avg $224.72, 50D under 200D since Nov 26, 2026; Now vs 200D -33.6%. TAO vs BTC: 0.003189 (318,878 sats); 24H
++2.81% against the curl's marks (TAO $148.78, BTC $47,967 a day before; the page's own later marks read gave +2.77%);
+7D -0.9% (from 0.0032180 on Dec 7), 30D +11.4% (0.0028636, Nov 14), YTD +27.5% (0.0025008, Dec 31, 2025); 200D avg
+0.0032191, vs 200D avg -0.94%; correlation 30D 0.78, beta 0.95 (90D 0.74 and 1.18, 1Y 0.66 and 1.20); volatility 30D
+TAO 104%, BTC 86% (90D 95% and 59%, 1Y 89% and 49%); high 0.012372 (Feb 19, 2024), low 0.0021736 (Feb 11, 2026);
+1,029 shared completed days.
+
+**Browser checks** (local `next start` on port 3611, Chrome blocking every other host): 320, 390, 768, 1,024 and
+1,440 px with and without JavaScript; every range on both panels, the crosshair, How to read this and the table; live
+mids fed through `/swarm/api/hub/live` (the real mids, then a higher ratio at TAO $171.42 and BTC $45,012, a lower one
+at $118.07 and $52,987, then a small move): TAO price, TAO DCA, TAO vs BTC and Sum of subnet prices, every tile, chip
+and the plot moved 0 px; no page errors. The age note forced on at 768, 1,024 and 1,440 px (pointer and touch) moves
+nothing; at 390 it takes the header's next line, as on the other panels. curl: joinswarm.ai/tao answers 307 with
+`location: /#bittensor`; every other path on both hosts answers as before.
+
+**Design calls.** Volatility 30D is one tile (TAO's value, BTC's under it), not a split tile: split, it showed only the
+keys "TAO" and "BTC" with no label. Ratio change stays split (its three windows, "TAO/BTC change" under them). The
+averages and the record close count completed closes only, so they never move on a tick. Correlation pairs only
+consecutive days both coins have, so a gap never makes a two day return. The TAO vs BTC section adds about 89 KB of
+HTML (three chart widths and the 1Y table's 365 rows); the hub page is 1.48 MB, 290 KB gzipped.
+
+**B2 review fixes (Dec 14, 2026).** Each reproduced on a local `next start` first (port 3614, Chrome blocking every
+other host); before and after measured the same way.
+
+- **TAO vs BTC had three tile rows on phones (high).** At 320 and 390 the plot started 365 and 372 px into the panel.
+  Now two rows at 320 to 430 (three columns, 1.5, 1.3 and 1 fr: TAO/BTC, vs 200D avg and Correlation, then Ratio
+  change across two beside Volatility; its three values at 16 px under a 320 px body): the plot at 323 and 326 px, the
+  panel 644 and 647 px tall (686 and 693 before). Nothing leaves its tile from 320 to 1,440 px; "104% TAO" and
+  "0.0032191 BTC" wrap at their space on the narrowest phones.
+- **TAO price tiles in two rows at 768 and 1,024 (medium).** One row from a 640 px panel body now, with the short
+  labels under 880 px: the plot at 241 px instead of 308, the panel 724 px instead of 791.
+- **n/a in the ALL tables (medium).** 248 cells in TAO price, 199 in TAO vs BTC. An average that does not exist yet
+  now reads "new" (the screener's word for a subnet newer than a column), and the ALL captions say so; 0 n/a.
+- **BTC closes a day late after 00:00 UTC (medium).** The `hub-hl-btc-1d-v3` entry was keyed by the UTC month, so for
+  up to an hour after midnight TAO vs BTC lacked yesterday's BTC close. It is keyed by the UTC day ("2026-12-14") and
+  falls back to yesterday's entry when the day's first read fails: one more read a day, same shape, no key bump.
+- **A price read on the last completed day (low).** `rangePoints` dropped that day's close for an older price; it now
+  keeps the close and adds no point.
+- **The age note ignored the BTC read (low).** It follows whichever read turns clearly old first (`taoBtcAge`).
+- **The 50D line at 2.04:1 (low).** Now `--viz-tick` at 2 px, the 200D `--viz-ref` at 1 px (5.47:1 each); the keys were
+  2.5 and 1.5 px in CSS but drew 2 and 1, now whole pixels.
+- **The record's basis on phones (low).** The sub says "close $731.62, Mar 7, 2024" at every width.
+- **ALL made TAO price 14 px taller at 320 (low).** ALL's tiles read "All change" and "All high" in a narrow panel; the
+  panel keeps one height on every range (685 px at 320, 672 at 390, 724 at 768, 716 at 1,440).
+- **/tao landed with the heading out of view (low).** The browser's smooth scroll to the fragment ended where the
+  section was before the panels above settled: `#bittensor` at -28 px at 1,440 (158 at 1,280, 179 at 1,024). Once the
+  page runs, and again when its fonts are in, `HashLanding.tsx` puts an anchor inside the Bittensor section at its
+  scroll margin at once (never after the reader scrolls, clicks or presses a key, never after 5 s; renders nothing).
+  Now 16 px at 1,024 to 1,440 and 72 px at 390 and 768, still there at 3 s; a wheel after landing is never pulled back.
+- **Not changed.** The page HTML (low): 1.48 MB (1,483,325 and 1,484,573 bytes on two reads); TAO vs BTC is about 89 KB of it (the 1Y table about 55 KB,
+  the three chart widths about 29 KB), TAO price about 74 KB. Left for Jesus: a shorter table or one chart width would
+  trim it, at a cost to the no-JS page. The 30D volume tick ("99.3K TAO") cut by 1 px on phones: the same on the live
+  page before this batch (its geometry is unchanged), so left for a later pass.
+
+Checked Dec 14, 2026 at 20:57:20 UTC with the live mids (TAO $147.485, BTC $46,555.5; a direct `allMids` at 20:57:27
+gave $147.26 and $46,529.5): TAO price Now $147.49 (-0.93% 24H), 90D change -32.3%, 90D high $341.48, This month
+-19.5%, From record close -79.8% (147.485 / 731.62 - 1); TAO vs BTC 0.003168 (316,794 sats, +1.99% 24H), 7D -1.6%, 30D
++10.6%, YTD +26.7%, vs 200D avg -1.59% (0.0032191), correlation 30D 0.78 (beta 0.95), volatility 30D TAO 104%, BTC
+86%. Live mids fed at TAO $152.31, $143.07 and $147.80 (BTC $47,100.2, $45,900.9, $46,000.1): no tile, key, plot or
+panel moved at 390 or 1,440 px.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
@@ -1079,14 +1201,17 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` (the BTC daily
 read is `hub-hl-btc-1d-v3` since Dec 14, 2026: the closes and each month's open, 46 opens, about 0.7 KB more; since
-the review fixes of that day the entry is keyed by the UTC month, "2026-12", so a new month starts with a fresh read:
-one more read a month, same shape, no key bump) and
+the review fixes of that day the entry is keyed by the UTC month, "2026-12", so a new month starts with a fresh read;
+since the B2 review by the UTC day, "2026-12-14", so TAO vs BTC has yesterday's BTC close within a minute of 00:00 UTC,
+falling back to yesterday's entry when the day's first read fails: one more read a day, same shape, no key bump) and
 `sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
 Dec 14 with the 1D and 7D flows and the 7D block; v2 of Dec 4 was about 14.5 KB with the 24h volume and root
 proportion; the read itself is 14 POSTs as before but 2,224 storage keys instead of 973, 162 KB up and 234 KB down
 instead of 72 and 117, measured by the Dec 14 review). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
 (by block, 2 days, about 3 KB each). The Dec 14, 2026 emission bars and unit lines change no cache key (they are laid
-out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before).
+out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before). TAO price's 50D and 200D averages and record close and the
+TAO vs BTC panel (Dec 14, 2026) add no read and no cache key: they are worked out at render and in the browser from
+`hub-hl-tao-1d-v1`, `hub-hl-btc-1d-v3`, `hub-marks-v3` and `hub-live-mids-v1`, which the page already reads.
 
 Hyperliquid in steady state: about 352 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3, and 24 for the
 live mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
@@ -1159,7 +1284,19 @@ tiles) with the `.scr-d` and column width rules in `charts-bittensor.css`; the s
 `hub-bt-blank`, `hub-heatmap-movers` and `hub-whale-longshort`. TAO DCA (Dec 14): `lib/hub/dca.ts` and `lib/hub/charts/dca.ts`
 (pure, both in PURE), `_components/dcaStore.ts` (the choice, `swarm-hub-dca-v1`), `_components/charts/TaoDca.tsx`,
 `DcaPanel` in `BittensorSection.tsx`, the step key (`charts/Legend.tsx`, `.lk-step` in `hub.css`), the `.dca-` rules in
-`charts-bittensor.css`, three footer lines in `lib/hub/definitions.ts`, `tests/hub-dca.test.mjs`.
+`charts-bittensor.css`, three footer lines in `lib/hub/definitions.ts`, `tests/hub-dca.test.mjs`. TAO price averages
+and record close, TAO vs BTC, /tao (Dec 14): `highestClose`, `movingAverage`, `closeAverages` and `lastCross` in
+`lib/hub/candles.ts`; `AVG_RANGES`, `AVG_LABELS`, `taoAverages`, `recordTile`, `averagesNow` and the average paths in
+`lib/hub/charts/taoPrice.ts`; `charts/TaoPrice.tsx` (the fifth tile, the key's row); `lib/hub/charts/taoBtc.ts` (new,
+pure, in PURE); `PairNow`, `liveTaoBtc` and `pairRatio` in `lib/hub/live.ts`; `_components/TaoBtcPanel.tsx` and
+`_components/charts/TaoBtc.tsx` (new); `TaoBtcPanel` in `BittensorSection.tsx` (its `btc` prop from `page.tsx`); the
+`.tao-p` and `.tb-` rules in `charts-bittensor.css`; seven footer lines in `lib/hub/definitions.ts`; the `/tao`
+redirect in `next.config.ts`; `tests/hub-bt-taobtc.test.mjs` (new) and the tests `hub-bt-candles`, `hub-live` and
+`hub-routing`. B2 review fixes (Dec 14): `AVG_NEW` and `RANGE_WORDS` short labels in `lib/hub/charts/taoPrice.ts`;
+`rangePoints`, `taoBtcTable` and `taoBtcAge` in `lib/hub/charts/taoBtc.ts`; `charts/TaoPrice.tsx`, `charts/TaoBtc.tsx`
+and `TaoBtcPanel.tsx`; the `.tao-p` and `.tb-p` rules in `charts-bittensor.css`; `sources-sentiment.ts` (day key);
+`_components/HashLanding.tsx` (new) and its line in `BittensorSection.tsx`; the tests `hub-bt-taobtc`,
+`hub-bt-candles`, `hub-live`, `hub-routing` and `hub-cycle`.
 
 Chain track, B1 (Dec 14, 2026): `lib/hub/staking.ts` and `lib/hub/charts/staking.ts` (pure, both in PURE),
 `_components/StakingPanel.tsx`, `_components/charts/StakingRoles.tsx` and `_components/BtJump.tsx` are new;

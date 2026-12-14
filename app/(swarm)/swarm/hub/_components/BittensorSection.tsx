@@ -9,6 +9,7 @@ import { dcaNow, dcaSeries } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
+import type { BtcDaily } from "@/lib/hub/fng";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import BtJump from "./BtJump";
 import ChartPanel from "./charts/ChartPanel";
@@ -20,6 +21,8 @@ import SubnetMultiples from "./charts/SubnetMultiples";
 import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLive";
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
+import TaoBtcPanel from "./TaoBtcPanel";
+import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
@@ -51,8 +54,9 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA), Staking (Staking, StakingPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the Subnet
- * screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. Dashboard style,
+ * price, TAO DCA, TAO vs BTC), Staking (Staking, StakingPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
+ * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
+ * shared link to any of them lands through HashLanding.tsx. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
@@ -68,6 +72,8 @@ export default function BittensorSection(props: {
   bthist: SourceResult<BtHistory>;
   /** The root metagraph's concentration (hourly), for the Staking panel. */
   btroot: SourceResult<BtRoot>;
+  /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
+  btc: SourceResult<BtcDaily>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
@@ -103,6 +109,8 @@ export default function BittensorSection(props: {
       <BtJump present={["tao", "staking", "sumprices"]} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
+      <HashLanding />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
