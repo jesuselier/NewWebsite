@@ -34,6 +34,18 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   });
 });
 
+test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to the hub's Bittensor section, on joinswarm.ai only", () => {
+  const find = (source) => redirects.filter(isSwarm).find((r) => r.source === source);
+  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/#bittensor", permanent: false });
+  // the one /tao rule there is: martinezaccess.com's /tao answers as before (no rule; its own 404)
+  assert.deepEqual(redirects.filter((r) => /^\/tao\b/i.test(r.source)), [find("/tao")]);
+  // redirects run before the rewrites, so the Swarm 404 catch-all (which "tao" alone would reach) never sees it
+  const inner = rewrites.beforeFiles.at(-1).source.match(/^\/:path\((.*)\)$/)[1];
+  assert.ok(new RegExp(`^${inner}$`).test("tao"));
+  // the fragment names the section's id
+  assert.match(readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8"), /<Section id="bittensor" /);
+});
+
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
   const rule = rewrites.beforeFiles.at(-1);
   assert.equal(rule.destination, "/swarm/page-not-found");

@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/join", permanent: true },
       { source: "/swarm/hub", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
+      // joinswarm.ai/tao, a short link to the hub's Bittensor section (Dec 14, 2026): temporary, so the section can move
+      // or get its own page later; the browser keeps the #bittensor fragment from the Location header
+      { source: "/tao", has: SWARM_HOST, destination: "/#bittensor", permanent: false },
     ];
   },
   async rewrites() {
