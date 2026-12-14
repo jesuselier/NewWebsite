@@ -529,3 +529,63 @@ test("stake flow: root's SubnetTAO is in the reader's key list; each window's ro
     console.warn = warn;
   }
 });
+
+test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same rows; flowOk false makes every tile n/a", async () => {
+  const { recentView, stakeFlowTiles, topBars, layoutFlowBars, FLOW_TOP } = await import("../lib/hub/charts/stakeFlow.ts");
+  const { built } = await readRecorded();
+  const f = built.data.flows;
+  const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
+  const root = { rootTao: 4_000_000, stakeTao: 5_000_000 };
+  for (const [win, col, sums] of [["1D", 3, f.sums.d1], ["7D", 4, f.sums.w1]]) {
+    const v = recentView(win, f, built.data.headTs, subnets, root, null);
+    const vals = f.rows.map((r) => r[col]).filter((x) => typeof x === "number");
+    assert.equal(v.ok, true);
+    assert.equal(v.net, vals.reduce((s, x) => s + x, 0));
+    assert.equal(v.inflow, vals.filter((x) => x > 0).reduce((s, x) => s + x, 0));
+    assert.equal(v.outflow, vals.filter((x) => x < 0).reduce((s, x) => s + x, 0));
+    assert.equal(v.inCount + v.outCount, vals.filter((x) => x !== 0).length);
+    assert.equal(v.proto, sums.protoTao);
+    assert.equal(v.root, sums.rootDeltaTao);
+    assert.ok(Math.abs(v.pools - (v.net + v.proto)) < 1e-9, "pools = net + chain flow");
+    // the bars: the largest inflows then the largest outflows, at most 8 each
+    const ins = v.bars.filter((b) => b.tao > 0);
+    const outs = v.bars.filter((b) => b.tao < 0);
+    assert.ok(ins.length <= FLOW_TOP && outs.length <= FLOW_TOP);
+    assert.deepEqual(ins.map((b) => b.tao), vals.filter((x) => x > 0).sort((a, b) => b - a).slice(0, FLOW_TOP));
+    assert.deepEqual(outs.map((b) => b.tao), vals.filter((x) => x < 0).sort((a, b) => a - b).slice(0, FLOW_TOP));
+    assert.equal(v.table.rows.length, vals.length, "every compared subnet in the table");
+    const tiles = stakeFlowTiles(v, 300, 0.8);
+    assert.equal(tiles.length, 4);
+    assert.equal(tiles[0].label, `Net flow ${win}`);
+    assert.equal(tiles[3].sub, "80.0% of stake");
+    const m = layoutFlowBars(v.bars, 900);
+    assert.equal(m.hits.length, v.bars.length);
+    assert.ok(m.nodes.every((n) => !/gold/.test(n.c)));
+    assert.ok(m.nodes.filter((n) => n.t === "path").every((n) => n.c === "m-long" || n.c === "m-short"));
+    // phones: each name over its own bar, nearer to it than to the bar above
+    const p = layoutFlowBars(v.bars, 320);
+    const name1 = p.nodes.filter((n) => n.c === "t-name")[1];
+    const bar0Bottom = p.hits[0].cy + 6;
+    assert.equal(p.hits[0].h, 38);
+    assert.equal(p.hits[0].cy - 12, p.nodes.filter((n) => n.c === "t-name")[0].y, "name 12 px over its bar's middle");
+    assert.ok(name1.y - 10 - bar0Bottom >= 6, "the next name sits clear of the bar above");
+  }
+  // eight of each at most, from more than eight
+  const many = Array.from({ length: 30 }, (_, i) => ({ netuid: i + 1, tao: i % 2 ? i : -i }));
+  const bars = topBars(many, new Map());
+  assert.equal(bars.length, 16);
+  assert.deepEqual(bars.slice(0, 3).map((b) => b.tao), [29, 27, 25]);
+  assert.deepEqual(bars.slice(8, 11).map((b) => b.tao), [-28, -26, -24]);
+  // a window whose pool check failed (flowOk false): every tile n/a, no bars; the other window stays
+  const off = { ...f, flowOk: { d1: false, w1: true } };
+  const v1 = recentView("1D", off, built.data.headTs, subnets, root, null);
+  const t1 = stakeFlowTiles(v1, 300, 0.8);
+  assert.equal(v1.bars, null);
+  assert.deepEqual([t1[0].value, t1[1].cols[0].value, t1[1].cols[1].value, t1[2].value, t1[3].value], [null, null, null, null, null]);
+  assert.equal(recentView("7D", off, built.data.headTs, subnets, root, null).ok, true);
+  assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
+  // no read at all: n/a, How says so
+  const none = recentView("1D", null, null, null, root, null);
+  assert.equal(none.net, null);
+  assert.equal(none.how.find((h) => h.term === "Pool check").text, "not passed, no flows shown");
+});

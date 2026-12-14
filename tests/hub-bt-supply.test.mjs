@@ -505,3 +505,63 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
   assert.match(live, /room: cap && served \? \[room\(served\.cap\)\]/);
 });
+
+test("stake flow panel 30D and 90D: the day blocks' window, totals only when whole, gaps on the chart, Root TAO to now in How", async () => {
+  const { windowView, stakeFlowTiles, layoutFlowDays } = await import("../lib/hub/charts/stakeFlow.ts");
+  const days = flowDays();
+  const blocks = days.map((d) => d.block);
+  const net = { head: blocks.at(-1) + 7_200, d30: blocks, d90: blocks, monthly: [], days };
+  const v = windowView("30D", net, [{ netuid: 9, name: "nine" }], { rootTao: 4_000_000, stakeTao: 5_000_000 });
+  // probe P3's window: net -166,220.0 τ, chain flow +96,345.9 τ, root +159,326.23 τ, in over 35 subnets, out over 108
+  assert.equal(v.ok, true);
+  assert.equal(v.net.toFixed(1), "-166220.0");
+  assert.equal(v.proto.toFixed(1), "96345.9");
+  assert.equal(v.root.toFixed(2), "159326.23");
+  assert.equal(v.inCount, 35);
+  assert.equal(v.outCount, 108);
+  assert.equal(v.days.length, 30);
+  const tiles = stakeFlowTiles(v, null, null);
+  assert.deepEqual(tiles.map((t) => t.label), ["Net flow 30D", "In and out", "Chain flow 30D", "Root TAO 30D"]);
+  assert.equal(tiles[0].value, "-166,220");
+  assert.equal(tiles[0].sub, undefined, "no dollars without a price");
+  assert.equal(tiles[1].cols[0].value, "+16.6K");
+  assert.equal(tiles[1].cols[1].sub, "108 subnets");
+  assert.deepEqual(tiles[1].cols.map((c) => [c.key, c.short]), [["Stake in", "In"], ["Stake out", "Out"]]);
+  assert.equal(v.how.find((h) => h.term === "Day blocks in").text, "31 of 31");
+  assert.ok(v.table.rows.some((r) => r[0] === "SN9 nine"));
+  // root from the first day block to the snapshot is named for that span, never the 30D tile's own term
+  assert.match(v.how.find((h2) => h2.term === "Root TAO to now").text, /^[+-][\d,]+ τ since block /);
+  assert.ok(v.how.some((h2) => h2.term === "Root share"));
+  assert.ok(!v.how.some((h2) => h2.term === "Root TAO 30D"));
+  // one day block missing: two gaps on the chart, the totals n/a, How says how many are in
+  const holed = { ...net, days: days.filter((d) => d.block !== blocks[10]) };
+  const h = windowView("30D", holed, null, null);
+  assert.equal(h.ok, false);
+  assert.equal(h.net, null);
+  assert.deepEqual(stakeFlowTiles(h, 300, 0.75).map((t) => t.value), [null, null, null, null]);
+  assert.equal(h.days.filter((d) => d.net === null).length, 2);
+  assert.equal(h.how.find((h2) => h2.term === "Day blocks in").text, "30 of 31");
+  const m = layoutFlowDays(h.days, 1100);
+  assert.equal(m.hits.length, 30);
+  assert.ok(m.nodes.some((n) => n.c === "viz-gap"));
+  assert.equal(m.nodes.filter((n) => n.t === "rect" && /^m-(long|short)$/.test(n.c)).length, 28);
+  const rootLine = m.nodes.find((n) => n.c === "viz-line s-cat1");
+  assert.ok((rootLine.d.match(/M/g) || []).length >= 2, "root's line breaks at the gap, never interpolated");
+  // nothing read: n/a everywhere, no chart days
+  const empty = windowView("90D", null, null, null);
+  assert.equal(empty.net, null);
+  assert.equal(layoutFlowDays(empty.days, 320).nodes[0].s, "No days in yet");
+});
+
+test("stake flow wiring: one line after Staking, ids flows and supply, four windows, default 1D, never before Jun 30", () => {
+  const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
+  assert.equal(sec.match(/<StakeFlowPanel /g).length, 1);
+  assert.ok(sec.indexOf("<StakingPanel ") < sec.indexOf("<StakeFlowPanel ") && sec.indexOf("<StakeFlowPanel ") < sec.indexOf("<SumPanel "));
+  const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/StakeFlowPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /id="flows"/);
+  assert.match(panel, /capped\(getSubnetRecent\(\), WAIT_MS\)/);
+  const client = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/StakeFlow.tsx", import.meta.url), "utf8");
+  assert.match(client, /useState<FlowWin>\(FLOW_DEFAULT\)/);
+  for (const src of [panel, client]) assert.ok(!/(?<!Never )gold|[–—]|locked in|forever|for life|lifetime|coming soon/i.test(src));
+  assert.equal(FLOWS_FROM_TS, Date.UTC(2026, 5, 30));
+});

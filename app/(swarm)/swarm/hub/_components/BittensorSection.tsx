@@ -29,6 +29,7 @@ import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
+import StakeFlowPanel from "./StakeFlowPanel";
 import StakingPanel from "./StakingPanel";
 import SupplyPanel from "./SupplyPanel";
 import SubnetHeatmap from "./SubnetHeatmap";
@@ -56,8 +57,8 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx), Subnets
- * (Sum of subnet prices, the Subnet heatmap, the
+ * price, TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
+ * flow, StakeFlowPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
@@ -75,7 +76,7 @@ export default function BittensorSection(props: {
   bthist: SourceResult<BtHistory>;
   /** The root metagraph's concentration (hourly), for the Staking panel. */
   btroot: SourceResult<BtRoot>;
-  /** The archive's day blocks (hub-bt-net-day-v1), for Supply and Staking's Basket index 30D. */
+  /** The archive's day blocks (hub-bt-net-day-v1), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
   btc: SourceResult<BtcDaily>;
@@ -118,6 +119,7 @@ export default function BittensorSection(props: {
       <HashLanding />
       <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
+      <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />

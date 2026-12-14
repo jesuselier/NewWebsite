@@ -106,8 +106,8 @@ export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Registration cost", text: "The chain's cost to register a subnet now. It doubles at each registration, then falls by the same amount each block to its floor; the floor time assumes no subnet registers meanwhile." },
 ];
 
-// ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving.
-/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
+// ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow.
+/** The Supply and halving panel's and the Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
 export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
   { term: "TAO issued", text: "The chain's TotalIssuance at the snapshot block, in TAO: what has been minted, less what was burned or recycled. The cap is 21,000,000." },
   {
@@ -124,4 +124,10 @@ export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
     term: "Supply line",
     text: "TAO issued every 216,000 blocks (30 days at 12 s) from Sep 17, 2023, each read once from the archive node and kept, then the snapshot. A point not read yet is a break, never filled in.",
   },
+  {
+    term: "Stake flow",
+    text: "TAO staked into a subnet's pool less TAO unstaked over the window, for subnets registered before it began and whose pool agrees with the two counters; not price. 1D and 7D every 5 minutes, 30D and 90D by day block.",
+  },
+  { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
+  { term: "Root TAO", text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root." },
 ];

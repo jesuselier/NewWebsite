@@ -463,7 +463,7 @@ html:not([data-js]) .dca-fix { display: block; }
   .panel.tb-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
 }
 
-/* ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving (bt-supply) ----------
+/* ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving (bt-supply), Stake flow (bt-flow) ----------
    Every rule here is scoped to a bt- class, so the sections above keep their layout. */
 
 /* Supply and halving: five tiles in one row from an 880 px panel body; under it TAO issued and Next halving over
@@ -481,3 +481,10 @@ html:not([data-js]) .dca-fix { display: block; }
 }
 /* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
 .c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
+   two under it; the window toggle at the right of the tiles' row, under them on phones */
+.bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+.bt-flow .c-top > .tiles { max-width: none; }
+@container (max-width: 599px) { .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bt-flow .tile-v { align-self: stretch; align-content: space-between; }
+@container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
