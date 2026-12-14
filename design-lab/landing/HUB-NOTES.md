@@ -817,6 +817,62 @@ with a second agent trying to refute each finding. Nothing blocking; seven confi
   under it and that no change column is under 60 px. The movers test missed an early return on empty rows and a pair
   hung on the live lists; it now rejects both (each mutation checked to fail).
 
+## Dec 14, 2026: TAO DCA
+
+> "TAO DCA calculator, how much would you have if you had dca'd would be nice" (Jesus)
+
+Built on branch `dca` only (not pushed, no pull request, nothing live until Jesus approves the screenshots). A "TAO DCA"
+panel right after TAO price in the Bittensor section: what a fixed buy of TAO every day, week or month is worth now.
+
+- **Inputs.** Amount per buy in USD: default $100, 1 to 1,000,000, `inputmode="decimal"` so phones show the number
+  pad; "$1,250.50" reads 1,250.50, rounded half up to whole cents (99.995 is 100). Every: Day, Week (default), Month.
+  Over: 3M, 6M, 1Y (default), 2Y, ALL (since Hyperliquid listed TAO, Feb 19, 2024). A range that would start before
+  the listing is disabled; a stored one falls back to 1Y, then the longest left. While the box holds something invalid
+  (empty, letters, under 1, over 1,000,000) its label reads "1 to 1,000,000" in coral and the tiles keep the last valid
+  result, never NaN; leaving the box puts the last valid amount back. The choice is kept in `localStorage`
+  "swarm-hub-dca-v1" (inside try/catch, like the τ or $ switch); the default is never written.
+- **Data.** The TAO price panel's own daily candles (`hub-hl-tao-1d-v1`): no new upstream request, no new cache key.
+  The server passes a compact series (the first UTC day and the closes, about 7 KB) and the price now: the marks' mid
+  when it was read after the candles, else the latest close. In the browser the live TAO mid replaces it (the same
+  basis as TAO price's Now).
+- **Method** (`lib/hub/dca.ts`, pure). Window: today (UTC) less 3, 6, 12 or 24 calendar months; ALL from the first
+  candle. Buys on the window's first day, then every 1 or 7 days, or monthly on the first day's date, clamped to the
+  month's last day (Jan 31, Feb 28, Mar 31). Each buy pays that UTC day's close; a buy that falls on today pays the
+  price now (live). A buy day with no candle is skipped and counted ("No candle" in How to read this; there are none on
+  Dec 14). No fees, no slippage. Lump sum: the whole amount invested, bought at the first buy's price.
+- **Tiles** (five): Invested (buys under it), TAO held (average cost under it), Value now, Profit ($ in teal or coral,
+  with a % chip), Lump sum (its value now, a % chip, "All on" the first day). Money to the cent under $1,000 invested,
+  whole dollars under $100,000, then compact; Profit is the shown Value less the shown Invested, so the three always
+  add up. The live tiles reserve the width of a price 10% either way, so a tick never moves anything.
+- **Chart.** Value (2 px cream line, end dot) against the amount invested (1.5 px stepped line in tick colour, a step at
+  each buy), with a faint teal or coral wash between them, split where they cross. The lines differ by shape as well as
+  colour, and the legend draws a line and a step. No gold, no dashes. One crosshair point a day: value, invested, the
+  change against invested, TAO held, that day's close (the live price today). Date labels about one per 72 px (4 to
+  12), the first always with its year.
+- **Table and How to read this.** Week and Month: a row per buy (Day, Price, TAO bought, Invested, TAO held, Value),
+  newest first. Day: a row per UTC month (Buys, Avg price, TAO bought, Invested, TAO held, Value at the month's last
+  close), as the caption says. How to read this: Schedule, First buy, Last buy, Buy price, Now, Lump sum, Fees. Footer
+  definitions: TAO DCA, DCA value, Lump sum.
+- **Without JavaScript** the default scenario renders whole (tiles, chart, table, How to read this); the controls are
+  replaced by their values ($100, Week, 1Y).
+- **Phones.** Under 640 px the amount box is 52 px with 17 px type (no iOS zoom) and every button is 44 px; tiles two
+  across with Lump sum full width; nothing overflows at 320 px.
+- **Unavailable.** With no candles the panel shows the standard Hyperliquid Unavailable state (checked with
+  `HUB_FAIL=tao`).
+
+Dec 14, 2026, 16:42 UTC, Hyperliquid read by curl (1,030 daily candles from Feb 19, 2024, no gaps; TAO mid $153.615),
+checked against an independent count in Python: $100 every week over 1Y, Dec 14, 2025 to Dec 13, 2026, is 53 buys,
+$5,300 invested, 23.36 τ at an average $226.84, worth $3,589, -$1,711 (-32.3%). The same $5,300 all on Dec 14, 2025
+(at $279.94) would be worth $2,908 (-45.1%). Every day over 1Y: $36,600 in, $24,900 now (-32.0%). Every day since
+the listing: 1,030 buys, $103K in, $52.4K now (-49.1%).
+
+**Browser checks** (local `next start` on ports 3581 and 3582, Chrome blocking every other host): 320, 390, 768, 1,024
+and 1,440 px with and without JavaScript; every control at every width (each Every and Over; amounts 250, empty,
+"abc", 0.5, 1,000,001, 12.50, $1,000,000 and 99.995; a blur after an invalid one; a reload keeps the choice); live mids
+fed through `/swarm/api/hub/live` at 1.08, 0.85 and 1.6 times on Week (no buy today) and Day (a buy today): the value
+tiles change, TAO held only on Day, and the page height, the panel's box and every tile's box stay the same (0 px); no
+page errors.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -932,7 +988,10 @@ the `.mv` phone rules in `charts-heatmap.css`; `charts/TaoPrice.tsx` (Now's room
 tiles) with the `.scr-d` and column width rules in `charts-bittensor.css`; the switch in the header in `hub.css`;
 `SentimentSection.tsx` (`liveBtcDays` on the server); `sources-sentiment.ts` (month key); `MIN_SIDE_N` and
 `roundSplit` in `lib/hub/charts/longShort.ts`; the Flow and Avg entry lines in `lib/hub/definitions.ts`; the tests
-`hub-bt-blank`, `hub-heatmap-movers` and `hub-whale-longshort`.
+`hub-bt-blank`, `hub-heatmap-movers` and `hub-whale-longshort`. TAO DCA (Dec 14): `lib/hub/dca.ts` and `lib/hub/charts/dca.ts`
+(pure, both in PURE), `_components/dcaStore.ts` (the choice, `swarm-hub-dca-v1`), `_components/charts/TaoDca.tsx`,
+`DcaPanel` in `BittensorSection.tsx`, the step key (`charts/Legend.tsx`, `.lk-step` in `hub.css`), the `.dca-` rules in
+`charts-bittensor.css`, three footer lines in `lib/hub/definitions.ts`, `tests/hub-dca.test.mjs`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
@@ -985,6 +1044,9 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   column widths plus Subnet fit its 1,073 px (and that fits the 1,078 px body of a 1,440 px window), no change column is
   under 60 px, and every footer definition is at most 244 characters;
   `hub-whale-longshort` that a side of 1 or 2 positions has no entry or uPnL (n/a) and 3 keep theirs.
+  Also Dec 14: `hub-dca` checks the TAO DCA method on the Dec 2 TAO candles against an independent count (weekly and
+  monthly schedules, month-end clamping, a range longer than the history, today's buy at the live price, a missing
+  candle, rounding and tiles that add up, empty or invalid amounts), the table, the chart's date labels and the wiring.
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
