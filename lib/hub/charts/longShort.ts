@@ -73,12 +73,27 @@ export function longShortTotals(
 }
 
 /**
+ * The fewest positions a side needs before the page shows its average entry and uPnL. A side of one or two positions
+ * would publish one account's entry and uPnL nearly exactly, enough to find it on Hyperliquid's public explorer, so
+ * such a side reads n/a there (its notional still counts). The totals over every coin are sums and stay whole.
+ */
+export const MIN_SIDE_N = 3;
+
+/**
  * A row as the page's props carry it (they travel twice, in the HTML and in the RSC payload): notional in whole
  * dollars; the entries and uPnL exactly as read (20 numbers), so each is rounded once, where it is shown ("$68,827"
- * from 68,827.45 would read "$68,828" from a 6 digit copy).
+ * from 68,827.45 would read "$68,828" from a 6 digit copy); a side under MIN_SIDE_N positions without them (null).
  */
 export function roundSplit(c: CoinSplit): CoinSplit {
-  return { ...c, longUsd: Math.round(c.longUsd), shortUsd: Math.round(c.shortUsd) };
+  const thinL = c.longN > 0 && c.longN < MIN_SIDE_N;
+  const thinS = c.shortN > 0 && c.shortN < MIN_SIDE_N;
+  return {
+    ...c,
+    longUsd: Math.round(c.longUsd),
+    shortUsd: Math.round(c.shortUsd),
+    ...(thinL ? { longEntry: null, longPnl: null } : {}),
+    ...(thinS ? { shortEntry: null, shortPnl: null } : {}),
+  };
 }
 
 /** A side's average entry as the page writes it: a USD price ("$58,528", "$1,878", "$73.49", "$0.003830"), else n/a. */
@@ -306,7 +321,7 @@ export function longShortHow(input: LongShortInput, t: LongShortTotals): { dt: s
     { dt: "All coins", dd: [{ t: num(t.coins), b: true }, { t: " · long " }, { t: usd(t.allLong), b: true }, { t: " · short " }, { t: usd(t.allShort), b: true }] },
     { dt: `Top ${num(input.rows.length)}`, dd: [{ t: "long " }, { t: usd(t.shownLong), b: true }, { t: " · short " }, { t: usd(t.shownShort), b: true }] },
     { dt: "Accounts", dd: [{ t: `${num(t.accountsWithPositions)} of ${num(t.accounts)}`, b: true }, { t: ` · ${num(t.positions)} positions` }] },
-    { dt: "Avg entry", dd: [{ t: "weighted by size, per coin and side" }] },
+    { dt: "Avg entry", dd: [{ t: `size weighted, per side of ${MIN_SIDE_N}+ positions` }] },
     { dt: "uPnL", dd: [{ t: "at Hyperliquid's mark when read, not live" }] },
   ];
   if (input.rows.length) {

@@ -32,11 +32,12 @@ export type TaoUsd = { px: number; at: number };
 const RETRY_MS = [12_000, 30_000];
 
 /**
- * A screener row's detail (opened by the Subnet button): up to ten tiles (price, market cap, the shown range's change,
- * emission share with the subnet's TAO a day and its USD; Vol 24h, Vol/Cap, liquidity and Root Prop, the row's own
- * numbers; Flow 1D and Flow 7D, stake in minus stake out, each only while its window passed the pool check), price,
- * market cap, Vol 24h and liquidity in τ with their $ under them at the page's TAO price (both at once, whatever the
- * table's switch says; Jesus, Dec 14, 2026: "build them out"), the alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity.
+ * A screener row's detail (opened by the Subnet button): at most five tiles, the readings that belong together in one
+ * split tile (price and the shown range's change; market cap and liquidity; emission share and Root Prop with the
+ * subnet's TAO a day and its USD; Vol 24h and Vol/Cap, the row's own numbers; Flow 1D and Flow 7D, stake in minus stake
+ * out, each only while its window passed the pool check), price, market cap, Vol 24h and liquidity in τ with their $
+ * under them at the page's TAO price (both at once, whatever the table's switch says; Jesus, Dec 14, 2026: "build them
+ * out"), the alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity.
  * 1M is the page's own 30-day history (no request); 1D and 1W come from our cached history route
  * (/swarm/api/hub/subnet/{netuid}/history), asked for once when the row opens. A range the route cannot give reads
  * n/a: its button is disabled (muted) and the chart stays on 1M. The chart's text equivalent is a visually hidden
@@ -136,12 +137,12 @@ export default function SubnetDetail({
   // the $ under each τ amount: the page's TAO price, live (none without a price)
   const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, mids);
   const inUsd = (x: number | null, fmt: (v: number) => string): string | undefined => (x !== null && px !== null && px > 0 ? fmt(x * px) : undefined);
-  // a flow tile: signed, teal in and coral out, "new" for a subnet younger than the window (τ only, no $)
-  const flowTile = (label: string, v: FlowValue): StatTile => {
-    if (v === "new" || v === null) return { label, value: v };
+  // a flow reading: signed, teal in and coral out, "new" for a subnet younger than the window (τ only, no $)
+  const flowCol = (key: string, v: FlowValue) => {
+    if (v === "new" || v === null) return { key, value: v };
     const dir = flowDir(v);
     return {
-      label,
+      key,
       value: (
         <>
           {signedAmount(v)} <TileUnit>τ</TileUnit>
@@ -150,68 +151,59 @@ export default function SubnetDetail({
       tone: dir === "flat" ? undefined : dir,
     };
   };
-  const flows = [...(flowOn.d1 && !recentGone ? [flowTile("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone ? [flowTile("Flow 7D", item.flow7d)] : [])];
+  const flows = [...(flowOn.d1 && !recentGone ? [flowCol("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone ? [flowCol("Flow 7D", item.flow7d)] : [])];
+  const tau = (x: number | null, fmt: (v: number) => string) =>
+    x === null ? null : (
+      <>
+        {fmt(x)} <TileUnit>τ</TileUnit>
+      </>
+    );
+  // at most five tiles (the hub's cap; Dec 14, 2026: the detail had ten): the readings that belong together share a
+  // split tile, price with the shown range's change, market cap with liquidity, emission share with Root Prop (the
+  // subnet's TAO a day under both), Vol 24h with Vol/Cap, Flow 1D with Flow 7D; a τ amount's dollars under it
+  const tiles: StatTile[] = [
+    {
+      label: `Price and ${label} change`,
+      cols: [
+        { key: "Price", value: tau(item.priceTao, priceTau), sub: inUsd(item.priceTao, usdPrice) },
+        { key: `${label} change`, value: ch.dir === "na" ? null : ch.text, tone: ch.dir === "up" || ch.dir === "down" ? ch.dir : undefined },
+      ],
+      value: undefined,
+    },
+    {
+      label: "Market cap and liquidity",
+      cols: [
+        { key: "Market cap", value: tau(item.marketCapTao, compact), sub: inUsd(item.marketCapTao, compactUsd) },
+        { key: "Liquidity", value: tau(item.poolTao, compact), sub: inUsd(item.poolTao, compactUsd) },
+      ],
+      value: undefined,
+    },
+    {
+      label: "Emission and Root Prop",
+      cols: [
+        { key: "Emission", value: on && item.emissionShare === null ? null : emissionCell(item) },
+        { key: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
+      ],
+      value: undefined,
+      sub: taoDay !== null ? `${num(taoDay, 1)} TAO a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
+    },
+    {
+      label: "Vol 24h and Vol/Cap",
+      cols: [
+        { key: "Vol 24h", value: tau(flow(item.vol24h), compactAmount), sub: inUsd(flow(item.vol24h), usdAmount) },
+        { key: "Vol/Cap", value: flow(item.volCap) === null ? null : sharePct(item.volCap) },
+      ],
+      value: undefined,
+    },
+    ...(flows.length > 1
+      ? [{ label: "Stake flow", cols: flows, value: undefined }]
+      : flows.map((f) => ({ label: f.key, value: f.value, tone: "tone" in f ? f.tone : undefined }))),
+  ];
 
   return (
     <div className="scr-d" id={`scr-d-${netuid}`} role="region" aria-label={`SN${netuid} ${name}`}>
       <div className="c-top">
-        <StatTiles
-          items={[
-            {
-              label: "Price",
-              value:
-                item.priceTao === null ? null : (
-                  <>
-                    {priceTau(item.priceTao)} <TileUnit>τ</TileUnit>
-                  </>
-                ),
-              sub: inUsd(item.priceTao, usdPrice),
-            },
-            {
-              label: "Market cap",
-              value:
-                item.marketCapTao === null ? null : (
-                  <>
-                    {compact(item.marketCapTao)} <TileUnit>τ</TileUnit>
-                  </>
-                ),
-              sub: inUsd(item.marketCapTao, compactUsd),
-            },
-            {
-              label: `${label} change`,
-              value: ch.dir === "na" ? null : ch.text,
-              tone: ch.dir === "up" || ch.dir === "down" ? ch.dir : undefined,
-            },
-            {
-              label: "Emission share",
-              value: on && item.emissionShare === null ? null : emissionCell(item),
-              sub: taoDay !== null ? `${num(taoDay, 1)} TAO a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
-            },
-            {
-              label: "Vol 24h",
-              value:
-                flow(item.vol24h) === null ? null : (
-                  <>
-                    {compactAmount(item.vol24h)} <TileUnit>τ</TileUnit>
-                  </>
-                ),
-              sub: inUsd(flow(item.vol24h), usdAmount),
-            },
-            { label: "Vol/Cap", value: flow(item.volCap) === null ? null : sharePct(item.volCap) },
-            {
-              label: "Liquidity",
-              value:
-                item.poolTao === null ? null : (
-                  <>
-                    {compact(item.poolTao)} <TileUnit>τ</TileUnit>
-                  </>
-                ),
-              sub: inUsd(item.poolTao, compactUsd),
-            },
-            { label: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
-            ...flows,
-          ]}
-        />
+        <StatTiles items={tiles} />
         <div className="ctrls">
           <Seg
             label={`Price range for SN${netuid}`}

@@ -47,6 +47,12 @@
 .tile-dn { display: inline-grid; justify-items: end; }
 .tile-dn > * { grid-area: 1 / 1; }
 .tile-dg { visibility: hidden; user-select: none; }
+/* a live value keeps the width of the widest text it can take until the next refresh (StatTile.room: every name the
+   Top mover can show, "$000.00" for TAO's price): the value and invisible copies share one grid cell, the value at
+   its start, so a new name or price never moves the chip after it, and whether the chip fits beside the value is
+   the same for every live text (Dec 14, 2026) */
+.tile-nr { display: inline-grid; justify-items: start; }
+.tile-nr > * { grid-area: 1 / 1; }
 /* a label's aside at the right end of its row, muted like the label: the day a reading is for ("Dec 14") */
 .tile-a { margin-left: auto; padding-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* a shorter label for phones (StatTile.short): shown under 440 px, while the full label stays for screen readers */
@@ -58,6 +64,9 @@
 .tile-cv > span { min-width: 0; white-space: nowrap; }
 .tile-ck > span { white-space: nowrap; }
 .tile-cs { display: none; }
+/* a split tile's value stays on one line, and may carry its own muted second line under it (a τ amount's dollars) */
+.tile-cv .tile-n { white-space: nowrap; }
+.tile-cu { display: block; font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--swarm-text-muted); white-space: nowrap; }
 .tile-d.up, .tile-d.long { color: var(--viz-long); background: var(--viz-long-wash); }
 .tile-d.down, .tile-d.short { color: var(--viz-div-neg-3); background: var(--viz-short-wash); }
 
@@ -71,6 +80,9 @@
 
 /* half panels and tablets: a little smaller */
 @container (max-width: 879px) { .tile-v { font-size: 24px; } }
+/* a tile whose value and chip move live (StatTile.room): below a 600 px panel body its chip always takes its own line
+   under the value, so the tile's height is the same whatever the live name, price or change (Dec 14, 2026) */
+@container (max-width: 599px) { .tile-v > .tile-nr { flex-basis: 100%; } }
 /* phones (a panel body under 440 px): still three in one row, compact; a label may take two lines (the values stay
    level), a value too wide for its tile wraps at a space and the chip goes under it; a chip too long for its tile
    ("-99.6% to 05:47 UTC" on a 390 px phone) wraps inside its tint instead of running into the next tile */
@@ -81,7 +93,7 @@
   .tile-v { font-size: 20px; gap: 3px 6px; }
   .tile-n { white-space: normal; }
   .tile-d { flex-wrap: wrap; height: auto; min-height: 20px; max-width: 100%; padding: 2px 5px; font-size: 11px; line-height: 1.15; white-space: normal; }
-  .tile-s { font-size: 11px; line-height: 1.3; }
+  .tile-s, .tile-cu { font-size: 11px; line-height: 1.3; }
   .tile-cv { font-size: 18px; column-gap: 6px; }
   .tile-ck { column-gap: 6px; }
   .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

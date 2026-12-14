@@ -174,3 +174,17 @@ test("the footer names the floor and the lists", () => {
   const lists = MARKET_DEFINITIONS.find((d) => d.term === "Gainers, Losers 24H");
   assert.ok(lists && lists.text.includes(`The ${MOVER_ROWS} largest 24h rises`), "Gainers, Losers 24H");
 });
+
+test("a live tick never takes the Gainers or Losers box away (Dec 14 review): presence is fixed at the refresh", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx", import.meta.url), "utf8");
+  // the box is there while the refresh gave it members, even when every live row has crossed zero (it then shows the
+  // head over an empty table of the same height); the pair is there while either side had members at the refresh
+  assert.match(src, /if \(!members\) return null;/);
+  assert.ok(src.includes("members={lists.order.up.length}") && src.includes("members={lists.order.down.length}"));
+  assert.ok(src.includes("lists.order.up.length || lists.order.down.length ?"), "the pair hangs on the refresh's members");
+  assert.ok(!/rows\.up\.length \|\| rows\.down\.length/.test(src), "never on the live rows");
+  // the Top mover tile keeps its width: the chip's widest text and every coin that can lead are kept in the cell
+  assert.ok(src.includes('room: "+000.0%"'), "the chip's room");
+  assert.match(src, /room: stats\.top \? topRoom : undefined/);
+  assert.match(src, /room: stats\.top \? snRoom : undefined/);
+});

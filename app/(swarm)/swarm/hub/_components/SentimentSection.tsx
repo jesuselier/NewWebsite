@@ -1,6 +1,7 @@
 import { DAY_MS } from "@/lib/hub/candles";
 import { recordClose, type PriceAt } from "@/lib/hub/cycle";
 import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib/hub/fng";
+import { liveBtcDays } from "@/lib/hub/live";
 import { shownPx } from "@/lib/hub/market";
 import type { MarksData, SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
@@ -46,6 +47,12 @@ export default function SentimentSection({
   const now: PriceAt | null =
     btcCoin && marks.ok ? { px: shownPx(btcCoin), at: marks.asOf } : partial && lastBtc && btc.ok ? { px: lastBtc[1], at: btc.asOf } : null;
   const cycle = { now, record: b ? recordClose(b.days, partial) : null, opens: b && Array.isArray(b.opens) ? b.opens.slice(-2) : [] };
+  // the plot's open day at that same BTC mid when it is newer than the daily read and of the same UTC day (the step the
+  // browser takes with each live mid, liveBtcDays), so the server HTML's last close and the cycle tiles read one price
+  // (Dec 14, 2026: the hourly close and the minute's mid were up to an hour apart without JavaScript)
+  const mid = btcCoin && marks.ok ? { t: marks.asOf, mids: new Map([["BTC", shownPx(btcCoin)]]) } : null;
+  const days = btc.ok ? liveBtcDays(joined, partial, btc.asOf, mid) : joined;
+  const daysAt = days !== joined && mid ? mid.t : btc.ok ? btc.asOf : 0;
   return (
     <Section id="sentiment" title="Market sentiment" updated={asOf}>
       <ChartPanel
@@ -72,9 +79,9 @@ export default function SentimentSection({
               )}
             </p>
             <SentimentChart
-              pack={packDays(joined)}
+              pack={packDays(days)}
               partial={partial}
-              btcAsOf={btc.ok ? btc.asOf : 0}
+              btcAsOf={daysAt}
               btc={joined.length > 0}
               tiles={tiles}
               title="Fear & Greed and the BTC price"

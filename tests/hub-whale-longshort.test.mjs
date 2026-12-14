@@ -23,6 +23,7 @@ import {
   netWords,
   pnlParts,
   roundSplit,
+  MIN_SIDE_N,
   symmetricMax,
   topCoins,
 } from "../lib/hub/charts/longShort.ts";
@@ -166,7 +167,7 @@ test("stat tiles over every coin, svg summary and How to read this (BUILD-SPEC 7
       ["All coins", "175 · long $451M · short $968M"],
       ["Top 10", "long $412M · short $890M"],
       ["Accounts", "72 of 150 · 947 positions"],
-      ["Avg entry", "weighted by size, per coin and side"],
+      ["Avg entry", "size weighted, per side of 3+ positions"],
       ["uPnL", "at Hyperliquid's mark when read, not live"],
       ["Biggest gap", "BTC · -$244M"],
     ],
@@ -231,6 +232,12 @@ test("table: coin, long, short, signed net, long share, accounts, then each side
   assert.deepEqual(rows[0], ["BTC", "$91.6M", "$336M", "-$244M", "21%", "38", "$64,680", "$68,827", "-$7.63M", "+$51.3M"]);
   // the page's props keep the entries and uPnL exact, so each is rounded once (68,827.45 reads $68,827)
   assert.deepEqual(longShortTable({ rows: INPUT.rows.map(roundSplit) })[0], rows[0]);
+  // a side of 1 or 2 positions: no entry and no uPnL (n/a), so no one account's position reads exactly; 3 keep theirs
+  const thin = roundSplit(split("T", 1e6, 2e6, { longN: 2, shortN: 3, longEntry: 150, shortEntry: 160, longPnl: -12.5, shortPnl: 4 }));
+  assert.deepEqual([thin.longEntry, thin.longPnl, thin.shortEntry, thin.shortPnl, thin.longUsd, thin.longN], [null, null, 160, 4, 1e6, 2]);
+  assert.deepEqual(longShortTable({ rows: [thin] })[0].slice(6), ["n/a", "$160.00", "n/a", "+$4.00"]);
+  assert.deepEqual(roundSplit(split("U", 1e6, 0, { shortN: 0, shortEntry: null })).shortPnl, 0);
+  assert.equal(MIN_SIDE_N, 3);
   // no long position: $0 notional, no entry (n/a), $0 uPnL
   assert.deepEqual(longShortTable({ rows: [split("Z", 0, 3e6, { longN: 0, longEntry: null })] })[0].slice(1), ["$0", "$3.00M", "-$3.00M", "0%", "1", "n/a", "$100.00", "$0", "$0"]);
   assert.deepEqual([entryText(null), entryText(58528.4), entryText(0.0023718), pnlParts(null).s, pnlParts(0).s, pnlParts(-0.2).s], ["n/a", "$58,528", "$0.002372", "n/a", "$0", "-$0.20"]);

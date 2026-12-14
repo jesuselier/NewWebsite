@@ -8,7 +8,7 @@ export const WHALE_DEFINITIONS: Definition[] = [
   { term: "Source", text: "Hyperliquid public API: crypto perps on the main market, the 150 largest accounts active in 30 days, HLP excluded." },
   { term: "Notional", text: "Position size times the mark price, in USD." },
   { term: "Tiles", text: "Every coin the accounts hold; the chart shows the 10 largest by notional." },
-  { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD." },
+  { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD; entry and uPnL read n/a for a side of fewer than 3 positions." },
   {
     term: "uPnL",
     text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each minute's read, not with the live prices.",
@@ -46,7 +46,7 @@ export function bittensorDefinitions(): Definition[] {
     },
     {
       term: "Flow",
-      text: "Stake in minus stake out: TAO staked into a subnet's pool less TAO unstaked, over 1 day (the screener) and 7 days (a subnet's detail), from SubtensorModule.SubnetTaoFlow at the archive blocks; the chain's own emission, buybacks and root claims are booked apart (SubnetProtocolFlow). A window shows only while every subnet's pool change equals the two within 0.05 TAO. new: younger than the window.",
+      text: "TAO staked into a subnet's pool less TAO unstaked: 1 day in the screener, 7 days in a subnet's detail; emission and buybacks not counted. new: younger than the window.",
     },
     { term: "Vol/Cap", text: "Vol 24h over market cap." },
     {

@@ -68,11 +68,13 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .hm .hm-lg, .hm .hm-img { transition: none; } }
 
 /* the Gainers and Losers 24H lists under the treemap (Heatmap.tsx MoverList): two compact tables side by side in the
-   macro table's width (640 px), stacked in a panel under 600 px; the hub's table style (12 px Hanken Grotesk, tabular
-   figures, 1 px rules, a 12 px radius), teal and coral only on the signed change. Fixed row heights and column widths,
-   and each list's box keeps the height of 5 rows, so a live change, or a row that leaves between refreshes, never moves
-   anything; a short list ends early inside its box. The coin column takes what is left; a name too long for it ends
-   in an ellipsis */
+   macro table's width (640 px), and side by side on phones too (Dec 14, 2026: stacked, two short lists left up to
+   128 px of empty rows between them and the panel grew by 450 px); the hub's table style (12 px Hanken Grotesk,
+   tabular figures, 1 px rules, a 12 px radius), teal and coral only on the signed change. Fixed row heights and column
+   widths, and each list's box keeps the height of 5 rows, so a live change, or a row that leaves between refreshes,
+   never moves anything; a short list ends early inside its box, and a list whose every member crossed zero keeps its
+   head and box until the refresh. The coin column takes what is left; a name too long for it ends in an ellipsis.
+   Phones (a body under 440 px) show Coin and 24H %: the volume is the table view's (every perp there is $10M+) */
 .hm .mv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 640px; margin-top: 18px; }
 .hm .mv-l { min-width: 0; }
 .hm .mv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
@@ -97,13 +99,17 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .mv-tb tbody tr:last-child > * { border-bottom: 0; }
 .hm .mv-tb .n { text-align: right; text-overflow: clip; }
 @container (max-width: 599px) {
-  .hm .mv { grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: none; margin-top: 16px; }
+  .hm .mv { gap: 12px; max-width: none; margin-top: 16px; }
+  .hm .mv-cc, .hm .mv-cv { width: 76px; }
 }
 @container (max-width: 439px) {
+  /* the floor under the name in both heads, so the two tables start level whatever the width */
+  .hm .mv-head { flex-direction: column; align-items: flex-start; gap: 1px; margin-bottom: 6px; }
   .hm .mv-tb th, .hm .mv-tb td { padding: 0 6px; }
   .hm .mv-tb :is(th, td):first-child { padding-left: 8px; }
-  .hm .mv-tb :is(th, td):last-child { padding-right: 8px; }
-  .hm .mv-cc, .hm .mv-cv { width: 76px; }
+  .hm .mv-tb :is(th, td):nth-child(2) { padding-right: 8px; }
+  .hm .mv-cc { width: 70px; }
+  .hm .mv-cv, .hm .mv-tb :is(th, td):nth-child(3) { display: none; }
 }
 
 /* the table view takes the figure's place while open (as hub.css does for .c-plot), the open subnet's detail and the
@@ -137,9 +143,22 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .hm-x:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 @media (max-width: 640px), (pointer: coarse) { .hm .hm-x { height: 44px; } }
 .hm .hm-d .scr-d { position: static; width: auto; padding: 10px 0 0; }
+/* the detail's five tiles as in the screener (charts-bittensor.css .scr-d): five in a row from a 1,040 px panel body,
+   three over two below, two by two on phones with the last across both, one a row on the narrowest */
+@container (min-width: 1040px) {
+  .hm .hm-d .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .hm .hm-d .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }
+  .hm .hm-d .scr-d .c-top > .tiles[data-n="5"] { flex-basis: 480px; max-width: none; }
+}
 @container (max-width: 599px) {
   .hm .hm-d .scr-d .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm .hm-d .scr-d .tiles > .tile, .hm .hm-d .scr-d .tiles[data-n] > .tile { grid-column: auto; }
+  .hm .hm-d .scr-d .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hm .hm-d .scr-d .tile-v { font-size: 18px; }
+  .hm .hm-d .scr-d .tile-cv { font-size: 16px; }
+}
+@container (max-width: 299px) {
+  .hm .hm-d .scr-d .tiles { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* an empty frame at the panel's height behind the Unavailable cover (no layout shift, no words) */

@@ -117,6 +117,8 @@ export default function TaoPrice(props: TaoPriceProps) {
             {
               label: "Now",
               value: live ? usdPrice(live.px) : null,
+              // the price keeps the width of the served one's digits ("$000.00"), so a live price never moves its chip
+              room: live && props.mark ? [usdPrice(props.mark.px).replace(/\d/g, "0")] : undefined,
               delta: ch24 !== null ? { text: signedPct(ch24, 2), unit: "24H", room: "+00.00%", dir: direction(ch24, 2) } : undefined,
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },

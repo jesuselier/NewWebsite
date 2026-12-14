@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import ts from "typescript";
 import { RECENT_SPANS, keepAnchors, spanFits } from "../lib/hub/bittensorRecent.ts";
 import {
   BLANK_HIDES,
@@ -211,8 +212,13 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   assert.match(css, /\.scr-unit \.seg button \{ min-width: 44px; padding: 0 9px; \}/);
   // fixed column widths, set for the wider of the τ and $ headers: a switch never moves a column
   const bt = read("app/(swarm)/swarm/hub/charts-bittensor.css");
-  assert.match(bt, /\.scr-x \{ width: 100%; min-width: 1136px; table-layout: fixed;/);
-  assert.match(bt, /\.scr-x \.scr-flow1d \{ width: 72px; \}/);
+  // the whole table fits a 1,440 px window (a 1,078 px panel body; Dec 14, 2026 review: at 1,136 px it scrolled there)
+  assert.match(bt, /\.scr-x \{ width: 100%; min-width: 1064px; table-layout: fixed;/);
+  assert.match(bt, /\.scr-x \.scr-flow1d \{ width: 68px; \}/);
+  const widths = [...bt.matchAll(/^\.scr-x (\.scr-[\w]+(?:, \.scr-x \.scr-[\w]+)*) \{ width: (\d+)px;/gm)].flatMap(([, sel, w]) => sel.split(", ").map(() => Number(w)));
+  assert.equal(widths.length, 15, "every column but Subnet has a width");
+  assert.ok(widths.reduce((a, b) => a + b, 0) + 128 <= 1064, `columns ${widths.reduce((a, b) => a + b, 0)} px and Subnet 128 px in 1,064 px`);
+  assert.ok(1064 <= 1078, "fits a 1,440 px window's panel body");
   // the page passes its own TAO price, apart from the Emission share input (which can be missing)
   const section = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(section, /const taoUsd: TaoUsd \| null = tao && tao\.usd > 0 \? \{ px: Number\(tao\.usd\.toPrecision\(6\)\), at: usdAt \} : null;/);
@@ -221,4 +227,32 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /sub: inUsd\(item\.priceTao, usdPrice\)/);
   assert.match(detail, /sub: inUsd\(item\.marketCapTao, compactUsd\)/);
+});
+
+test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 build had ten)", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SubnetDetail.tsx", import.meta.url), "utf8");
+  const sf = ts.createSourceFile("SubnetDetail.tsx", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let arr = null;
+  const walk = (n) => {
+    if (ts.isVariableDeclaration(n) && n.name.getText(sf) === "tiles" && n.initializer && ts.isArrayLiteralExpression(n.initializer)) arr = n.initializer;
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  assert.ok(arr, "const tiles = [...]");
+  // four split tiles, then the stake flow: one split tile for both windows or one plain tile for one (a spread)
+  const fixed = arr.elements.filter((e) => !ts.isSpreadElement(e));
+  const spreads = arr.elements.filter((e) => ts.isSpreadElement(e));
+  assert.equal(fixed.length, 4);
+  assert.equal(spreads.length, 1);
+  assert.match(spreads[0].getText(sf), /flows\.length > 1\s*\?\s*\[\{ label: "Stake flow", cols: flows, value: undefined \}\]\s*:\s*flows\.map/);
+  assert.ok(src.includes("<StatTiles items={tiles} />"));
+});
+
+test("no footer definition is a prose block: every line is at most 244 characters (the Flow line had 397)", async () => {
+  const defs = await import("../lib/hub/definitions.ts");
+  const all = Object.values(defs).flatMap((v) => (typeof v === "function" ? v() : Array.isArray(v) ? v : []));
+  assert.ok(all.length > 20);
+  for (const d of all) assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length} characters`);
+  const flow = all.find((d) => d.term === "Flow");
+  assert.ok(flow && flow.text.length <= 170 && !/Subtensor|SubnetTaoFlow|SubnetProtocolFlow/.test(flow.text), "Flow: short, no storage names");
 });

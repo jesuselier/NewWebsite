@@ -72,9 +72,10 @@
    docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Hanken
    Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
    left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Flow 1D τ (Dec 14, 2026), Vol/Cap, Liquidity τ,
-   Root Prop and the Last 7 days line. It fits whole from a 1,136 px table (a window of about 1,500 px and up: a 1,512 px
-   MacBook window fits; from a 1,208 px panel body every column shares the extra width instead of Subnet alone);
-   narrower (1,440 and 1,280 px windows, tablets) it scrolls sideways inside .scr-wrap with the Subnet column pinned.
+   Root Prop and the Last 7 days line. It fits whole from a 1,064 px table (a window of about 1,430 px and up: a 1,440 px
+   window fits again, as before Flow 1D, Subnet 142 px; from a 1,136 px panel body every column shares the extra width
+   instead of Subnet alone); narrower (1,366 and 1,280 px windows, tablets) it scrolls sideways inside .scr-wrap with
+   the Subnet column pinned.
    The τ or $ switch swaps the amount columns' text only: every width below is fixed, set for the wider of the two
    headers ("Flow 1D $"), so a switch never moves a column. Phones and touch screens keep 44 px rows and header
    buttons. The Subnet
@@ -83,7 +84,7 @@
    number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the line is --viz-up or
    --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg, .scr-off, .more) are
    in hub.css. */
-.scr-x { width: 100%; min-width: 1136px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.scr-x { width: 100%; min-width: 1064px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .scr-x th, .scr-x td { height: 32px; padding: 0 6px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
 /* a figure is never cut: one wider than its cell runs into the padding on its left, so its right edge stays in line
    with the figures above and below it (a flex box overflows at its start; plain right-aligned text would spill right) */
@@ -92,7 +93,7 @@
 .scr-x td .num { font: 500 12px/1.2 var(--swarm-font-mono); letter-spacing: -.02em; }
 .scr-x thead th { height: 30px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .scr-x thead th button {
-  display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; min-height: 30px; padding: 0 6px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; min-height: 30px; padding: 0 6px 0 2px;
   border: 0; background: none; font: inherit; text-align: right; color: inherit; cursor: pointer;
 }
 .scr-x thead th button:hover, .scr-x thead th[aria-sort] button { color: var(--swarm-text); }
@@ -100,25 +101,28 @@
 .scr-x .caret { width: 6px; height: 5px; }
 .scr-x .scr-rank, .scr-x .scr-netuid { text-align: left; }
 .scr-x thead .scr-rank button, .scr-x thead .scr-netuid button { justify-content: flex-start; text-align: left; }
-/* column widths: each header holds its label and the sort caret (label + 22 px, in τ and in $), each figure column its
-   usual widest figure ("-$44.6K", "$0.9551"); Subnet takes what is left (128 px at the table's 1,136 px, 142 px in a
-   1,512 px window). A change column holds a 7 character change ("+32.61%"); an 8 character one ("+138.27%") runs 2 px
-   into its padding */
+.scr-x thead .scr-netuid button { padding-left: 6px; }
+/* column widths: each header holds its label and the sort caret (label + 18 px: 2 px before the label, the caret's 10
+   and the 6 px that line it up with the figures, in τ and in $, measured Dec 14, 2026: "Liquidity $" 51.1 px), each
+   figure column its usual widest figure ("-$66.2K", "$0.9570"); Subnet takes what is left (128 px at the table's 1,064
+   px, 142 px in a 1,440 px window). A 1H, 4H or 1D column holds a 7 character change ("+32.61%"), 1W and 1M one more
+   pixel each side ("+138.27%" runs 2 px into the padding); Last 7 days draws a 62 px line */
 .scr-x .scr-rank { width: 58px; padding-left: 16px; }
 .scr-x thead th.scr-rank { padding-left: 0; }
 .scr-x thead .scr-rank button { padding-left: 16px; padding-right: 0; }
-.scr-x .scr-emissionShare { width: 66px; }
+.scr-x .scr-emissionShare { width: 62px; }
 .scr-x .scr-priceTao { width: 58px; }
-.scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1, .scr-x .scr-w1, .scr-x .scr-m1 { width: 62px; }
+.scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1 { width: 57px; }
+.scr-x .scr-w1, .scr-x .scr-m1 { width: 60px; }
 .scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1) { padding-left: 2px; }
-.scr-x .scr-marketCapTao { width: 61px; }
-.scr-x .scr-vol24h { width: 69px; }
-.scr-x .scr-flow1d { width: 72px; }
-.scr-x .scr-volCap { width: 64px; }
-.scr-x .scr-poolTao { width: 74px; }
-.scr-x .scr-rootProp { width: 72px; }
-.scr-x .scr-spark { width: 104px; padding-right: 20px; }
-.scr-x thead th.scr-spark { padding: 0 20px 0 6px; }
+.scr-x .scr-marketCapTao { width: 57px; }
+.scr-x .scr-vol24h { width: 65px; }
+.scr-x .scr-flow1d { width: 68px; }
+.scr-x .scr-volCap { width: 59px; }
+.scr-x .scr-poolTao { width: 70px; }
+.scr-x .scr-rootProp { width: 68px; }
+.scr-x .scr-spark { width: 80px; padding-right: 12px; }
+.scr-x thead th.scr-spark { padding: 0 12px 0 6px; }
 .scr-x td.scr-rank { color: var(--swarm-text-muted); }
 .scr-x td.scr-rank .num { color: inherit; }
 .scr-x .chg { justify-content: flex-end; }
@@ -171,23 +175,32 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 /* the detail row: pinned to the panel's width, so it stays in view while the table scrolls */
 .scr-x tr.scr-dr > td { height: auto; padding: 0; border-top: 0; overflow: visible; white-space: normal; text-align: left; }
 .scr-d { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 20px 20px; }
-.scr-d .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* at most five tiles, the hub's cap (Dec 14, 2026: there were ten), the related readings paired in split tiles (price
+   and the range's change, market cap and liquidity, emission share and Root Prop, Vol 24h and Vol/Cap, Flow 1D and 7D;
+   stat-tiles.css .tile-split), each τ amount's dollars under it. Five in a row from a 1,040 px panel, beside the range switch;
+   below, three over two (a six-column grid); on phones two by two, the last one across both */
+.scr-d .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.scr-d .tiles > .tile { grid-column: span 2; }
+/* (:where keeps these at the base rule's weight, so the 1,040 px and phone layouts below override them) */
+.scr-d .tiles:where([data-n="5"]) > .tile:where(:nth-child(n + 4)), .scr-d .tiles:where([data-n="4"]) > .tile { grid-column: span 3; }
+/* under a 1,040 px panel the tiles take the row's whole width and the range switch goes under them */
+.scr-d .c-top > .tiles[data-n="5"] { flex-basis: 100%; max-width: none; }
 .scr-d .tile-v { font-size: 22px; }
+.scr-d .tile-cv { font-size: 18px; }
 .scr-d .c-unit { margin: 16px 0 4px; }
 .scr-d .c-plot { margin-top: 2px; }
-/* nine or ten tiles (Flow 1D and Flow 7D, Dec 14, 2026): five to a row while the panel has room, the range switch under
-   them; four to a row below, two on phones */
-@container scr (min-width: 900px) {
-  .scr-d .tiles:is([data-n="9"], [data-n="10"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .scr-d .c-top > .tiles:is([data-n="9"], [data-n="10"]) { max-width: none; }
+@container scr (min-width: 1040px) {
+  .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }
+  .scr-d .c-top > .tiles[data-n="5"] { flex-basis: 480px; }
 }
 .scr-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .scr-link { text-decoration: none; }
 
-/* a wide panel body (a window of about 1,570 px and up, to the 1,558 px table of a 1,920 px one): Subnet gets a width
-   too (the columns add up to 1,208 px), so the table shares the extra width out over every column by its width, as the
+/* a wide panel body (a window of about 1,500 px and up, to the 1,558 px table of a 1,920 px one): Subnet gets a width
+   too (the columns add up to 1,136 px), so the table shares the extra width out over every column by its width, as the
    reference spreads its columns, instead of leaving it all to Subnet */
-@container scr (min-width: 1208px) {
+@container scr (min-width: 1136px) {
   .scr-x .scr-netuid { width: 200px; }
 }
 /* touch screens: 44 px rows and header buttons (the rows stay dense with a mouse) */
@@ -196,17 +209,17 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
   .scr-x thead th { height: 44px; }
   .scr-x thead th button, .scr-sub { min-height: 44px; }
 }
-/* below a 1,136 px panel body (1,440 and 1,280 px windows, tablets) the table scrolls anyway, so it widens to give names
+/* below a 1,064 px panel body (1,366 and 1,280 px windows, tablets) the table scrolls anyway, so it widens to give names
    room (Subnet 208 px), and a rule marks the pinned column's edge */
-@container scr (max-width: 1135px) {
-  .scr-x { min-width: 1216px; }
+@container scr (max-width: 1063px) {
+  .scr-x { min-width: 1144px; }
   .scr-x .scr-netuid { border-right: 1px solid var(--swarm-line); }
 }
-/* while it scrolls (a 600 to 1,135 px panel body), the box's right edge fades out over 28 px so the cut columns read as
+/* while it scrolls (a 600 to 1,063 px panel body), the box's right edge fades out over 28 px so the cut columns read as
    more to the right (a Mac hides the scrollbar); where an animation can follow the scroll, the fade goes at the end */
 @property --scr-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes scr-fade { 0%, 90% { --scr-fade: 28px; } 100% { --scr-fade: 0px; } }
-@container scr (min-width: 600px) and (max-width: 1135px) {
+@container scr (min-width: 600px) and (max-width: 1063px) {
   .scr-wrap { --scr-fade: 28px; mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }
   @supports (animation-timeline: scroll()) {
     .scr-wrap { animation: scr-fade linear both; animation-timeline: scroll(self inline); }
@@ -241,7 +254,14 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
   .scr-sn { font-size: 11px; }
   .scr-d { padding: 12px 16px 16px; }
   .scr-d .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scr-d .tiles > .tile, .scr-d .tiles[data-n] > .tile { grid-column: auto; }
+  .scr-d .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .scr-d .tile-v { font-size: 18px; }
+  .scr-d .tile-cv { font-size: 16px; }
+}
+/* the narrowest phones: one tile a row, so each pair keeps its two readings side by side */
+@container scr (max-width: 299px) {
+  .scr-d .tiles { grid-template-columns: minmax(0, 1fr); }
 }
 /* the narrowest phones: Subnet, Price and the one number (Cap # is still the "Sort by" select's first choice) */
 @container scr (max-width: 439px) {

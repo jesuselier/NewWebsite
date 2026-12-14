@@ -21,6 +21,7 @@ import {
   marketTable,
   marketTiles,
   moverLists,
+  moverPool,
   moverRows,
   TOP_MOVER_MIN_TAO,
   weightedLabel,
@@ -196,9 +197,10 @@ function openTable(from: HTMLElement | null) {
   if (typeof details.scrollIntoView === "function") details.scrollIntoView({ block: "nearest" });
 }
 
+/** A Top mover's chip; it updates live, so its number keeps the width of "+000.0%" (StatDelta.room). */
 function chipOf(x: number) {
   const d = direction(x, 1);
-  return { text: signedPct(x, 1), dir: d };
+  return { text: signedPct(x, 1), dir: d, room: "+000.0%" };
 }
 
 // ---------- the crypto heatmap (Market sentiment)
@@ -215,12 +217,15 @@ export type MarketHeatmapProps = {
 
 /**
  * One of the Gainers and Losers 24H lists under the treemap: a head (its name, the floor) and a three-column table,
- * Coin, 24H %, Vol 24H $. Its rows are the list's members still on its side at their live prices (moverRows); its box
- * keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css .mv), so a live change, or a
- * row that leaves, never moves anything. A list with no member is left out.
+ * Coin, 24H %, Vol 24H $ (phones: Coin and 24H %). Its rows are the list's members still on its side at their live
+ * prices (moverRows); its box keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css
+ * .mv), so a live change, or a row that leaves, never moves anything. Whether the list shows is decided by its members,
+ * fixed at the refresh (`members`), never by the live rows: when every member crosses zero between refreshes the head
+ * and the empty box stay (Dec 14, 2026: the whole list left, moving the page up by 231 px on a phone). A list with no
+ * member at the refresh is left out.
  */
-function MoverList({ id, title, rows }: { id: string; title: string; rows: MoverRow[] }) {
-  if (!rows.length) return null;
+function MoverList({ id, title, rows, members }: { id: string; title: string; rows: MoverRow[]; members: number }) {
+  if (!members) return null;
   return (
     <div className="mv-l">
       <div className="mv-head">
@@ -294,6 +299,9 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   if (lists.served !== served) setLists({ served, order: moverLists(coins) });
   const gainers = useMemo(() => moverRows(lists.order.up, coins, "up"), [lists, coins]);
   const losers = useMemo(() => moverRows(lists.order.down, coins, "down"), [lists, coins]);
+  // the Top mover's name keeps the width of the widest it can take until the refresh: the perps at the floor (their
+  // volume is the minute's, so the pool is fixed until then)
+  const topRoom = useMemo(() => moverPool(served).map((c) => c.coin), [served]);
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
@@ -340,7 +348,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
             },
             // MOVER_FLOOR's words (tests/hub-heatmap-movers checks); no-break spaces: on a phone the label breaks only
             // after "mover," ("$10M+ vol" never alone or split)
-            { label: "Top\u00a0mover, $10M+\u00a0vol", value: stats.top ? stats.top.coin : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            {
+              label: "Top\u00a0mover, $10M+\u00a0vol",
+              value: stats.top ? stats.top.coin : null,
+              room: stats.top ? topRoom : undefined,
+              delta: stats.top ? chipOf(stats.top.change) : undefined,
+            },
           ]}
         />
         <div className="ctrls">
@@ -348,10 +361,10 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         </div>
       </div>
       <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
-      {gainers.length || losers.length ? (
+      {lists.order.up.length || lists.order.down.length ? (
         <div className="mv">
-          <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} />
-          <MoverList id="mv-down-t" title="Losers 24H" rows={losers} />
+          <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />
+          <MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />
         </div>
       ) : null}
       <ChartMore
@@ -450,6 +463,8 @@ export function SubnetHeatmapBody({
     [tiles, shown, win.label, openItem],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
+  // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
+  const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
   const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
   const marks = useMemo(
     () =>
@@ -531,7 +546,7 @@ export function SubnetHeatmapBody({
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.label : null, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            { label: "Top mover", value: stats.top ? stats.top.label : null, room: stats.top ? snRoom : undefined, delta: stats.top ? chipOf(stats.top.change) : undefined },
           ]}
         />
         <div className="ctrls">

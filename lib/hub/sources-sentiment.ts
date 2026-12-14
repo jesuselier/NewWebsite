@@ -13,7 +13,8 @@ import type { SourceResult } from "./types";
 //   key                  what                                                every    size
 //   hub-fng-v1           alternative.me Fear & Greed, every reading (limit=0)  1 h      about 45 KB ([day, value, class])
 //   hub-hl-btc-1d-v3     candleSnapshot BTC 1d, traded days (1 POST)           1 h      about 22 KB ([day, close], and
-//                        each month's open [day, open]: v3 since Dec 14, 2026, for the BTC cycle tiles' This month)
+//                        each month's open [day, open]: v3 since Dec 14, 2026, for the BTC cycle tiles' This month;
+//                        one entry per UTC month, "2026-12", so a new month starts a fresh read)
 //
 // The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
 // 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
@@ -32,8 +33,12 @@ const fngCached = cached(
   { revalidate: 3600, tags: ["hub-sentiment"] },
 );
 
+// keyed by the UTC month too (its argument, which the read itself never uses): the first render of a month starts a
+// new entry, so the BTC This month tile has the month's first candle open within a minute of 00:00 UTC on the 1st,
+// not up to an hour later (Dec 14, 2026 review: it read n/a until the hourly entry turned); one more read a month
 const btcCached = cached(
-  async (): Promise<{ data: BtcDaily; asOf: number }> => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async (_month: string): Promise<{ data: BtcDaily; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "BTC", interval: "1d", startTime: 0, endTime: now } }, undefined, 15_000);
     const candles = parseCandles(raw);
@@ -50,5 +55,5 @@ export function getFearGreed(): Promise<SourceResult<FngData>> {
 
 /** Hyperliquid's BTC perpetual daily closes, as far back as it has them. */
 export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
-  return settle("sentiment", "Hyperliquid", () => btcCached(), "btc-1d");
+  return settle("sentiment", "Hyperliquid", () => btcCached(new Date().toISOString().slice(0, 7)), "btc-1d");
 }
