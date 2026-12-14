@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PRICE_RANGES, PRICE_UNIT, layoutSubnetPrice, parseRangeAnswer, priceAnswer, priceRows, type PriceInput, type PriceRange } from "@/lib/hub/bittensorChart";
 import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorScreener";
-import { compact, compactAmount, compactUsd, num, sharePct } from "@/lib/hub/format";
+import { compact, compactAmount, compactUsd, num, sharePct, signedAmount, usdAmount, usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
+import { flowDir } from "@/lib/hub/bittensorScreener";
+import type { FlowValue, FlowWindow } from "@/lib/hub/subnetFlows";
 import { emptyModel } from "@/lib/hub/viz/model";
 import ChartFigure from "./charts/ChartFigure";
 import Seg from "./charts/Seg";
-import StatTiles, { TileUnit } from "./charts/StatTiles";
+import StatTiles, { TileUnit, type StatTile } from "./charts/StatTiles";
 import { useLiveMids } from "./liveData";
 
 type Fetched = "1d" | "1w";
@@ -20,14 +22,21 @@ type Got = { status: "loading" } | { status: "failed" } | { status: "ok"; t: num
  * it once newer (lib/hub/live.ts liveTaoUsd). */
 export type Daily = { tao: number; usd: number | null; at: number };
 
+/** The page's TAO price for the screener's τ or $ switch and the detail's dollars: Hyperliquid's mark, else the chain's
+ * oracle, at six significant digits (`px`), and when it was read (`at`, ms; 0 for the oracle). The browser's live TAO
+ * mid replaces it once newer (lib/hub/live.ts liveTaoUsd). */
+export type TaoUsd = { px: number; at: number };
+
 /** A partial or not-yet-read range is asked for again after these delays (the route keeps reading after it answers;
  * its partial answers are cached 10 s at the CDN). */
 const RETRY_MS = [12_000, 30_000];
 
 /**
- * A screener row's detail (opened by the Subnet button): eight tiles (price, market cap, the shown range's change,
+ * A screener row's detail (opened by the Subnet button): up to ten tiles (price, market cap, the shown range's change,
  * emission share with the subnet's TAO a day and its USD; Vol 24h, Vol/Cap, liquidity and Root Prop, the row's own
- * numbers), the alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity.
+ * numbers; Flow 1D and Flow 7D, stake in minus stake out, each only while its window passed the pool check), price,
+ * market cap, Vol 24h and liquidity in τ with their $ under them at the page's TAO price (both at once, whatever the
+ * table's switch says; Jesus, Dec 14, 2026: "build them out"), the alpha price in TAO over 1D, 1W or 1M, and the subnet's website and GitHub from its on-chain identity.
  * 1M is the page's own 30-day history (no request); 1D and 1W come from our cached history route
  * (/swarm/api/hub/subnet/{netuid}/history), asked for once when the row opens. A range the route cannot give reads
  * n/a: its button is disabled (muted) and the chart stays on 1M. The chart's text equivalent is a visually hidden
@@ -40,8 +49,14 @@ export default function SubnetDetail({
   monthGone,
   initial,
   daily,
+  taoUsd = null,
+  flowOn = { d1: false, w1: false },
 }: {
   item: ScreenerItem;
+  /** The page's TAO price for the $ under the τ amounts (null or absent: τ only). */
+  taoUsd?: TaoUsd | null;
+  /** The flow windows shown (read, and the pool check held for every subnet); absent: none. */
+  flowOn?: Record<FlowWindow, boolean>;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for this subnet's TAO a day (null or
    * absent: no daily line). */
   daily?: Daily | null;
@@ -114,9 +129,28 @@ export default function SubnetDetail({
   const on = item.emissionOn && item.started;
   // the subnet's TAO a day at the block's rate (the Emission share table's number) and its USD at that panel's price
   const taoDay = on && daily && item.emissionShare !== null && item.emissionShare > 0 ? item.emissionShare * daily.tao : null;
-  const usd = liveTaoUsd(daily ? daily.usd : null, daily ? daily.at : 0, useLiveMids());
+  const mids = useLiveMids();
+  const usd = liveTaoUsd(daily ? daily.usd : null, daily ? daily.at : 0, mids);
   const usdDay = taoDay !== null && usd !== null && usd > 0 ? compactUsd(taoDay * usd) : null;
   const flow = (x: number | null) => (recentGone ? null : x);
+  // the $ under each τ amount: the page's TAO price, live (none without a price)
+  const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, mids);
+  const inUsd = (x: number | null, fmt: (v: number) => string): string | undefined => (x !== null && px !== null && px > 0 ? fmt(x * px) : undefined);
+  // a flow tile: signed, teal in and coral out, "new" for a subnet younger than the window (τ only, no $)
+  const flowTile = (label: string, v: FlowValue): StatTile => {
+    if (v === "new" || v === null) return { label, value: v };
+    const dir = flowDir(v);
+    return {
+      label,
+      value: (
+        <>
+          {signedAmount(v)} <TileUnit>τ</TileUnit>
+        </>
+      ),
+      tone: dir === "flat" ? undefined : dir,
+    };
+  };
+  const flows = [...(flowOn.d1 && !recentGone ? [flowTile("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone ? [flowTile("Flow 7D", item.flow7d)] : [])];
 
   return (
     <div className="scr-d" id={`scr-d-${netuid}`} role="region" aria-label={`SN${netuid} ${name}`}>
@@ -131,6 +165,7 @@ export default function SubnetDetail({
                     {priceTau(item.priceTao)} <TileUnit>τ</TileUnit>
                   </>
                 ),
+              sub: inUsd(item.priceTao, usdPrice),
             },
             {
               label: "Market cap",
@@ -140,6 +175,7 @@ export default function SubnetDetail({
                     {compact(item.marketCapTao)} <TileUnit>τ</TileUnit>
                   </>
                 ),
+              sub: inUsd(item.marketCapTao, compactUsd),
             },
             {
               label: `${label} change`,
@@ -159,6 +195,7 @@ export default function SubnetDetail({
                     {compactAmount(item.vol24h)} <TileUnit>τ</TileUnit>
                   </>
                 ),
+              sub: inUsd(flow(item.vol24h), usdAmount),
             },
             { label: "Vol/Cap", value: flow(item.volCap) === null ? null : sharePct(item.volCap) },
             {
@@ -169,8 +206,10 @@ export default function SubnetDetail({
                     {compact(item.poolTao)} <TileUnit>τ</TileUnit>
                   </>
                 ),
+              sub: inUsd(item.poolTao, compactUsd),
             },
             { label: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
+            ...flows,
           ]}
         />
         <div className="ctrls">

@@ -77,6 +77,26 @@ export function compactAmount(x: number | null | undefined): string {
   return compact(x);
 }
 
+/** A dollar amount that never reads $0 when it is not: compactUsd, but a positive amount under half a cent reads
+ * "<$0.01" (the screener's Vol 24h in dollars). */
+export function usdAmount(x: number | null | undefined): string {
+  if (ok(x) && x > 0 && x < 0.005) return "<$0.01";
+  return compactUsd(x);
+}
+
+/**
+ * A signed amount, compact, that never reads 0 when it is not (the screener's Flow): "+2.09K", "-365", "+<0.01", "0.00";
+ * in dollars (`usd`) "+$52.1K", "-<$0.01", "$0.00". The sign comes from the value, so the text and its colour agree.
+ */
+export function signedAmount(x: number | null | undefined, usd = false): string {
+  if (!ok(x)) return NA;
+  const unit = usd ? "$" : "";
+  if (x === 0) return `${unit}${compact(0)}`;
+  const sign = x < 0 ? "-" : "+";
+  const a = Math.abs(x);
+  return a < 0.005 ? `${sign}<${unit}0.01` : `${sign}${unit}${compact(a)}`;
+}
+
 /** "$2.13B", "-$184K". */
 export function compactUsd(x: number | null | undefined): string {
   if (!ok(x)) return NA;

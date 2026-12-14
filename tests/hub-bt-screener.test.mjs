@@ -236,8 +236,8 @@ test("screener controls: a header press flips its own column, another column sta
   assert.deepEqual(nextSort(SCR_DEFAULT_SORT, "rank"), { key: "rank", dir: "asc" });
   assert.deepEqual(firstSort("rank"), { key: "rank", dir: "asc" });
   assert.deepEqual(firstSort("emissionShare"), { key: "emissionShare", dir: "desc" });
-  // short one-line headers, tau for TAO; the fourteen sort columns in the reference screener's order (Last 7 days
-  // follows, unsorted): ... 1M, market cap, Vol (24h), Vol/Cap, Liquidity, Root Prop
+  // short one-line headers, tau for TAO; the fifteen sort columns in the reference screener's order (Last 7 days
+  // follows, unsorted): ... 1M, market cap, Vol (24h), Flow 1D (Dec 14, 2026), Vol/Cap, Liquidity, Root Prop
   assert.deepEqual(SCR_COLUMNS.map((c) => c.label), [
     "Cap #",
     "Subnet",
@@ -250,19 +250,23 @@ test("screener controls: a header press flips its own column, another column sta
     "1M",
     "MCap τ",
     "Vol 24h τ",
+    "Flow 1D τ",
     "Vol/Cap",
     "Liquidity τ",
     "Root Prop",
   ]);
   assert.deepEqual(firstSort("poolTao"), { key: "poolTao", dir: "desc" });
-  for (const k of ["vol24h", "volCap", "rootProp"]) assert.deepEqual(firstSort(k), { key: k, dir: "desc" });
-  // a phone shows one number column after Price: the sorted one when it is a change, emission, volume, Vol/Cap,
+  for (const k of ["vol24h", "flow1d", "volCap", "rootProp"]) assert.deepEqual(firstSort(k), { key: k, dir: "desc" });
+  // a phone shows one number column after Price: the sorted one when it is a change, emission, volume, flow, Vol/Cap,
   // liquidity or Root Prop, else 1D (so the default market cap view shows a gain column, not market cap)
   assert.deepEqual(
-    ["rank", "netuid", "priceTao", "marketCapTao", "h1", "m1", "emissionShare", "poolTao", "vol24h", "volCap", "rootProp"].map(phoneColumn),
-    ["d1", "d1", "d1", "d1", "h1", "m1", "emissionShare", "poolTao", "vol24h", "volCap", "rootProp"],
+    ["rank", "netuid", "priceTao", "marketCapTao", "h1", "m1", "emissionShare", "poolTao", "vol24h", "flow1d", "volCap", "rootProp"].map((k) => phoneColumn(k)),
+    ["d1", "d1", "d1", "d1", "h1", "m1", "emissionShare", "poolTao", "vol24h", "flow1d", "volCap", "rootProp"],
   );
   assert.equal(phoneColumn(SCR_DEFAULT_SORT.key), "d1");
+  // a hidden column is never the phone's one number (1D instead)
+  assert.equal(phoneColumn("h1", ["h1"]), "d1");
+  assert.equal(phoneColumn("flow1d", ["flow1d"]), "d1");
 });
 
 test("screener cells: sign and colour, 0.00% muted without a sign, new and n/a", () => {

@@ -435,12 +435,72 @@ at every width. An old copy whose marks turned 10 minutes old on desktop: the he
 chart's top edge and only its source line moved up 8 px; nothing else moved. Without JavaScript at 1440 and 390 px:
 35 tile values, 134 screener rows, no Unavailable. `/swarm/api/hub/live` on martinezaccess.com: 307 to joinswarm.ai.
 
+## Dec 14, 2026: Flow 1D, τ or $, 1H never blank
+
+Jesus on Dec 14, 2026, on the ranked upgrade list: "build them out", and keep them hidden for now. These three are
+built on branch `up-t` only (not pushed, no pull request, nothing live); there is no feature flag, so going live is a
+merge. Every figure below was read on Dec 14.
+
+**Flow 1D τ (B1).** A sortable screener column after Vol 24h: stake in minus stake out over the day.
+- Source: the chain's cumulative `SubtensorModule.SubnetTaoFlow` (i64 rao: TAO staked into the pool less TAO unstaked)
+  at the archive head minus the same at the 1D block. The chain books its own emission, buybacks and root claims apart
+  in `SubnetProtocolFlow`; they are never counted (`lib/hub/subnetFlows.ts`).
+- Integrity check: for every subnet the change in `SubnetTAO` must equal the change in SubnetTaoFlow plus
+  SubnetProtocolFlow within 0.05 τ (`FLOW_CHECK_RAO`). One subnet missing it hides that window for all (the column, or
+  the detail's 7D tile) with a server warning naming the subnet. Dec 14, head 9,717,171: 137 subnets over 1D, worst
+  miss 0 rao; 134 over 7D, worst 0.000028 τ (SN9).
+- No new request: the three maps ride the screener's existing `state_queryStorageAt` calls at the head and the 1D block
+  (the Dec 4 fixture's read is still 15 POSTs). The 7D block is found like the 1H to 1D anchors (head minus 50,400
+  blocks, refined from its measured time), but its refinement only rides along when those anchors need one, so it can
+  sit a few blocks off 7 days (Dec 14: 9,666,781, 50,390 blocks back); How to read this names the blocks.
+- Cells: signed, compact ("+2.10K", "-322"), teal in, coral out, "new" for a subnet registered after the window's first
+  block (SN138 over 1D; SN135 to SN138 over 7D), n/a when the read failed; n/a and new sort last. The header's tooltip
+  names the blocks. Phones: "Flow 1D" in Sort by; the third column follows the sort.
+- The detail (screener row and subnet heatmap) adds Flow 1D and Flow 7D tiles, τ only (the verifier dropped USD from
+  them): ten tiles in five columns from a 900 px panel, two on phones.
+- Footer definition "Flow"; How to read this: "Flow 1D: stake in minus stake out, archive blocks A to B" and
+  "Flow 7D: in a subnet's detail, archive blocks A to B".
+- Dec 14, 01:12 UTC (blocks 9,709,975 to 9,717,171, 7D from 9,666,781), checked against an independent plain JSON-RPC
+  read of the same blocks with keys built by hand: all 138 subnets equal. 1D in: SN9 +2,095.9, SN44 +491.5, SN61
+  +341.9 τ; out: SN64 -364.0, SN80 -348.3, SN28 -338.7 τ; 68 of 137 positive, net -247.1 τ. 7D in: SN39 +1,845.6,
+  SN9 +1,601.6; out: SN51 -4,682.3, SN64 -3,889.2, SN95 -2,098.7 τ.
+
+**τ or $ (N4).** A two-button switch at the right end of the screener's tools row at every width (it needs JavaScript;
+the row is hidden without). In $: Price, MCap, Vol 24h, Liquidity and Flow 1D in dollars at the live TAO price
+(`liveTaoUsd`: the live store's TAO mid while fresh, else the page's price, a separate `taoUsd` prop), headers "Price
+$", "MCap $"; the change columns keep their labels. The detail shows τ with $ under it (Price, Market cap, Vol 24h,
+Liquidity). The choice is kept in `localStorage` "swarm-hub-unit-v1" (inside try/catch); default τ, the server always
+renders τ (a $ reader sees τ until the page hydrates); $ is disabled when the page has no TAO price.
+- Widths are fixed for the wider $ figures (MCap 61, Vol 24h 69, Flow 72, Liquidity 74 px): switching moved nothing
+  (0 px on every header at 1,440). The table fits whole from 1,136 px (about a 1,500 px window: a 1,512 px MacBook
+  fits, Subnet 142 px; 1,920: Subnet 258 px). At 1,440, 1,280, 1,024 and 768 it scrolls inside its panel with Subnet
+  pinned (208 px); the page never scrolls sideways.
+- Phones: Sort by, the select (156 px) and the switch (two 44 px buttons) share one line from 390 px; below that the
+  switch wraps to a second line.
+- Dec 14, about 01:11 UTC in the browser (the page's TAO price $148.31, the live one about $148.4): SN9 Price 0.0259 τ
+  and $3.84, Market cap 176K τ and $26.1M, Liquidity 56.5K τ and $8.39M, Flow 1D +2.10K τ; sorted by Flow 1D in $:
+  SN9 +$311K, SN44 +$73.0K, SN61 +$50.8K.
+
+**1H never blank (E1).** The 1H and 4H columns never show n/a on every row.
+- A failed anchor price call is asked once more on its own (one more POST) before the anchor counts as missing.
+- Still missing: the previous good anchor is kept (`keepAnchors`, marked `kept`, with a server warning) while it still
+  answers its label (0.5 to 1.5 spans before the head).
+- Otherwise, or once a kept anchor would pass 1.5 spans within 10 minutes (`LAPSE_AHEAD_MS`, so a cached page never
+  shows a 2 hour move under "1H"), the 1H (or 4H) column and the subnet heatmap's 1H window are hidden; the live
+  prices do the same in the browser when their rows all turn n/a. Sorting by a hidden column falls back to market
+  cap.
+
+**Browser checks** (local `next start` on port 3554, Chrome blocking every other host): 1,440, 1,512, 1,920, 1,280,
+1,024, 768, 390, 360 and 320 px, no sideways page scroll anywhere, no cell overflow, the choice kept after a reload,
+no page errors. Chrome needs `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable` here, or it upgrades
+the mapped http URL and fails.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker, TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 
@@ -471,8 +531,9 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-live-alpha-v1` | the finalized head's block, time and every subnet's alpha price, for the live endpoint (Dec 7, 2026) | 12 s (one block) | (the page's own) | 2 POSTs (3 on an instance's first), 8 s budget; each instance asks the entry at most once per 12 s |
 
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` and
-`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v2` since Dec 4, 2026, about 14.5 KB with
-the 24h volume and root proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
+`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
+Dec 14 with the 1D and 7D flows and the 7D block; v2 of Dec 4 was about 14.5 KB with the 24h volume and root
+proportion). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
 (by block, 2 days, about 3 KB each).
 
 Hyperliquid in steady state: about 352 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3, and 24 for the
@@ -542,7 +603,10 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   pitch, routing table, Hyperliquid parsers on real fixtures, the loaders' transforms on the Dec 2 reads
   (`hub-loaders`), the chart geometry (`hub-viz-geometry`), each chart's layout, the Bittensor decoder on a recorded
   chain read, screener sorting, and guards (no banned sources, no dashes, no dashed lines, no gold in charts, pure
-  modules stay pure).
+  modules stay pure). Since Dec 14, 2026: `hub-bt-flows` reads the flows from the Dec 4 fixture, re-recorded with
+  SubnetTaoFlow, SubnetProtocolFlow and SubnetTAO at the head, the 1D and the 7D block (and checks the integrity rule,
+  "new", the retries and the POST count), and `hub-bt-blank` covers 1H and 4H never blank (every row n/a, a kept
+  anchor, the look-ahead), the τ or $ switch and its formats.
 - `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped

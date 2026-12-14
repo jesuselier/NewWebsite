@@ -4,8 +4,8 @@
 // handed in (lib/hub/sources.ts re-exports the chain reader's), so this module imports only pure modules and the tests
 // can drive it with recorded answers.
 import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
-import { RECENT_SPANS, anchorGuess, anchorRefine, closestAnchor, type RawRecent, type RecentKey } from "./bittensorRecent.ts";
-import { FLOW_ANCHOR_ITEMS, FLOW_HEAD_ITEMS, type RawFlows, type RawMaps } from "./subnetFlows.ts";
+import { RECENT_SPANS, WEEK_SPAN, anchorGuess, anchorRefine, closestAnchor, type RawRecent, type RecentKey } from "./bittensorRecent.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, type RawFlows, type RawMaps } from "./subnetFlows.ts";
 
 type Builder = ReturnType<typeof getDynamicBuilder>;
 type Settled = { ok: true; result: unknown } | { ok: false; error: string };
@@ -116,56 +116,100 @@ export async function subnetNetuids(rpc: ReaderRpc, b: Builder, hash: string): P
 }
 
 /**
- * SubtensorModule per-subnet maps at one hash, one state_queryStorageAt POST: each item's decoded value per netuid. A
- * key the node answers with no value holds the item's default (as the runtime reads it); a key it leaves out of its
- * answer is left out here too (never filled in, so a missing reading cannot pass for a zero).
+ * SubtensorModule per-subnet maps at one or more hashes, one POST: one state_queryStorageAt per hash (a JSON-RPC batch
+ * when there are several), each item's decoded value per netuid. A key the node answers with no value holds the item's
+ * default (as the runtime reads it); a key it leaves out of its answer is left out here too (never filled in, so a
+ * missing reading cannot pass for a zero). Each hash's answer stands alone: one that fails or does not decode is null.
  */
-export async function readSubnetMaps(rpc: ReaderRpc, b: Builder, hash: string, items: readonly string[], netuids: number[]): Promise<RawMaps> {
-  const codecs = items.map((item) => b.buildStorage("SubtensorModule", item));
-  const keys: string[] = [];
-  const keyTo = new Map<string, [number, number]>();
-  codecs.forEach((c, i) =>
-    netuids.forEach((n) => {
-      const k = c.keys.enc(n);
-      keys.push(k);
-      keyTo.set(k.toLowerCase(), [i, n]);
-    }),
-  );
-  const [sets] = (await rpc.batch([["state_queryStorageAt", [keys, hash]]])) as [{ changes?: [string, string | null][] }[]];
-  const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
-  if (!changes) throw new ReadError("state_queryStorageAt gave no changes");
-  const out: RawMaps = {};
-  for (const item of items) out[item] = [];
-  for (const [k, raw] of changes) {
-    const hit = keyTo.get(String(k).toLowerCase());
-    if (!hit) continue;
-    const [i, n] = hit;
-    let value: unknown;
-    try {
-      value = raw == null ? codecs[i].fallback : codecs[i].value.dec(raw);
-    } catch {
-      throw new ReadError(`cannot decode ${items[i]}[${n}]`);
+export async function readSubnetMapsAt(
+  rpc: ReaderRpc,
+  b: Builder,
+  reads: { hash: string; items: readonly string[] }[],
+  netuids: number[],
+): Promise<(RawMaps | null)[]> {
+  const plans = reads.map(({ hash, items }) => {
+    const codecs = items.map((item) => b.buildStorage("SubtensorModule", item));
+    const keys: string[] = [];
+    const keyTo = new Map<string, [number, number]>();
+    codecs.forEach((c, i) =>
+      netuids.forEach((n) => {
+        const k = c.keys.enc(n);
+        keys.push(k);
+        keyTo.set(k.toLowerCase(), [i, n]);
+      }),
+    );
+    return { hash, items, codecs, keys, keyTo };
+  });
+  const answers = await rpc.batchSettled(plans.map((p) => ["state_queryStorageAt", [p.keys, p.hash]]));
+  return plans.map((p, at) => {
+    const got = answers[at];
+    const sets = got && got.ok ? (got.result as { changes?: [string, string | null][] }[]) : null;
+    const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
+    if (!changes) return null;
+    const out: RawMaps = {};
+    for (const item of p.items) out[item] = [];
+    for (const [k, raw] of changes) {
+      const hit = p.keyTo.get(String(k).toLowerCase());
+      if (!hit) continue;
+      const [i, n] = hit;
+      let value: unknown;
+      try {
+        value = raw == null ? p.codecs[i].fallback : p.codecs[i].value.dec(raw);
+      } catch {
+        return null; // one value we cannot decode: this hash's maps are not used
+      }
+      out[p.items[i]].push([n, value]);
     }
-    out[items[i]].push([n, value]);
-  }
-  return out;
+    return out;
+  });
+}
+
+/** The same maps at one hash (one POST); throws when the node does not answer them. */
+export async function readSubnetMaps(rpc: ReaderRpc, b: Builder, hash: string, items: readonly string[], netuids: number[]): Promise<RawMaps> {
+  const [maps] = await readSubnetMapsAt(rpc, b, [{ hash, items }], netuids);
+  if (!maps) throw new ReadError(`state_queryStorageAt gave no usable answer for ${items.join(", ")}`);
+  return maps;
 }
 
 /** How long the flows (lib/hub/subnetFlows.ts) may still run once the prices are in; later, they are left out (n/a). */
 export const FLOWS_GRACE_MS = 4_000;
 
 /**
- * The flows' storage: the netuid list (already asked for), then the head's maps and the 1D anchor's SubnetVolume, two
- * POSTs at once, each tried twice. Never throws: a part that does not load is null.
+ * The flows' storage: the netuid list (already asked for), then the head's maps (one POST) and, in one more POST, the
+ * 1D anchor's and the 7-day block's (two state_queryStorageAt in one batch), the two POSTs at once, each tried twice.
+ * Never throws: a part that does not load is null.
  */
-async function readFlows(rpc: ReaderRpc, b: Builder, headHash: string, anchorHash: string | null, netuidsP: Promise<number[] | null>): Promise<RawFlows> {
+async function readFlows(
+  rpc: ReaderRpc,
+  b: Builder,
+  headHash: string,
+  anchorHash: string | null,
+  weekHash: string | null,
+  netuidsP: Promise<number[] | null>,
+): Promise<RawFlows> {
   const netuids = await netuidsP;
-  if (!netuids) return { netuids: null, head: null, anchor: null };
-  const [head, anchor] = await Promise.all([
+  if (!netuids) return { netuids: null, head: null, anchor: null, week: null };
+  const past = [
+    ...(anchorHash ? [{ hash: anchorHash, items: FLOW_ANCHOR_ITEMS }] : []),
+    ...(weekHash ? [{ hash: weekHash, items: FLOW_WEEK_ITEMS }] : []),
+  ];
+  // the 1D and 7D maps in one POST; a hash whose answer failed is asked once more on its own (one more POST)
+  const readPast = async (): Promise<(RawMaps | null)[]> => {
+    if (!past.length) return [];
+    const none = (n: number) => Array.from({ length: n }, (): RawMaps | null => null);
+    const got = await readSubnetMapsAt(rpc, b, past, netuids).catch(() => none(past.length));
+    const missing = got.flatMap((m, i) => (m === null ? [i] : []));
+    if (missing.length) {
+      const again = await readSubnetMapsAt(rpc, b, missing.map((i) => past[i]), netuids).catch(() => none(missing.length));
+      missing.forEach((i, k) => (got[i] = again[k]));
+    }
+    return got;
+  };
+  const [head, back] = await Promise.all([
     twice(() => readSubnetMaps(rpc, b, headHash, FLOW_HEAD_ITEMS, netuids)).catch(() => null),
-    anchorHash ? twice(() => readSubnetMaps(rpc, b, anchorHash, FLOW_ANCHOR_ITEMS, netuids)).catch(() => null) : Promise.resolve(null),
+    readPast(),
   ]);
-  return { netuids, head, anchor };
+  return { netuids, head, anchor: anchorHash ? back[0] : null, week: weekHash ? back[anchorHash ? 1 : 0] : null };
 }
 
 /**
@@ -174,9 +218,16 @@ async function readFlows(rpc: ReaderRpc, b: Builder, headHash: string, anchorHas
  * and the anchors, all at once (`parallel` runs the four price calls concurrently). POSTs: head and version, header,
  * the hashes and times of the guesses (2), of the corrections (2), and four price calls. A failed anchor is a null.
  *
- * The flows (24h volume, root proportion) add three POSTs and no round trip: the netuid list goes alongside the
- * guesses' times, the head's maps and the 1D anchor's SubnetVolume alongside the price calls. They may finish at most
- * `graceMs` after the prices; a part that is late or fails is null (those columns read n/a), never a failed read.
+ * E1 (Dec 14, 2026): a price call that failed (a cold block past its time, a node that does not know the block yet) is
+ * made once more on its own, with its hash and time read again when they were missing too (readBlockRaw), while the
+ * read's budget lasts. Only then is the anchor a null (keepAnchors and the screener take it from there).
+ *
+ * The flows (24h volume, root proportion, the 1D and 7D TAO flow) add three POSTs and no round trip: the netuid list
+ * goes alongside the guesses' times, the head's maps and the 1D anchor's and 7-day block's maps (one POST) alongside the
+ * price calls. The 7-day block is found with the anchors: its guess rides in the guesses' hash and time POSTs, its
+ * correction in the anchors' correction POSTs only when those are made anyway (else the guess stands, a few blocks
+ * off 7 days); no price is read there. They may finish at most `graceMs` after the prices; a part that is late or
+ * fails is null (those columns read n/a, or hide), never a failed read.
  */
 export async function readRecentRaw(
   rpc: ReaderRpc,
@@ -195,7 +246,9 @@ export async function readRecentRaw(
     if (h) break;
     if (extra === 7) throw new ReadError(`no hash for block ${head}`);
   }
-  const guesses = RECENT_SPANS.map((s) => anchorGuess(head, s.ms));
+  // the three price anchors, then the flows' 7-day block (found the same way, in the same POSTs)
+  const spans: { key: RecentKey | typeof WEEK_SPAN.key; ms: number }[] = [...RECENT_SPANS, WEEK_SPAN];
+  const guesses = spans.map((s) => anchorGuess(head, s.ms));
   const h1 = await blockHashes(rpc, [head, ...guesses]);
   const headHash = h1[0];
   if (!headHash) throw new ReadError(`no hash for block ${head}`);
@@ -203,28 +256,57 @@ export async function readRecentRaw(
   const t1 = await blockTimes(rpc, b, h1);
   const headTs = t1[0];
   if (headTs === null) throw new ReadError(`no time for block ${head}`);
-  const refined = RECENT_SPANS.map((s, i) => {
+  const refined = spans.map((s, i) => {
     const gt = t1[i + 1];
     return gt === null ? guesses[i] : anchorRefine(head, headTs, guesses[i], gt, s.ms);
   });
-  const again = refined.filter((r, i) => r !== guesses[i]);
+  // the price anchors' corrections; the 7-day block's rides along only when they need that POST anyway, else its guess
+  // stands (a few blocks off 7 days, its own time read): the flows never add a POST to the read
+  const fix = refined.map((r, i) => r !== guesses[i]);
+  const anchorsFix = fix.slice(0, RECENT_SPANS.length).some(Boolean);
+  const again = refined.filter((_, i) => fix[i] && (i < RECENT_SPANS.length || anchorsFix));
   const h2 = await blockHashes(rpc, again);
   const t2 = await blockTimes(rpc, b, h2);
   const known = new Map<number, { hash: string | null; ts: number | null }>();
   [head, ...guesses].forEach((n, i) => known.set(n, { hash: h1[i], ts: t1[i] }));
   again.forEach((n, i) => known.set(n, { hash: h2[i], ts: t2[i] }));
-  const picks = RECENT_SPANS.map((s, i) => {
+  const found = spans.map((s, i) => {
     const cands = [guesses[i], refined[i]]
       .map((n) => ({ block: n, ts: known.get(n)?.ts ?? NaN, hash: known.get(n)?.hash ?? null }))
       .filter((c) => c.hash !== null);
     const best = closestAnchor(cands, headTs - s.ms);
     const hit = best ? cands.find((c) => c.block === best.block)! : null;
-    return { key: s.key as RecentKey, block: hit ? hit.block : guesses[i], ts: hit ? hit.ts : null, hash: hit ? hit.hash : null };
+    return { block: hit ? hit.block : guesses[i], ts: hit ? hit.ts : null, hash: hit ? hit.hash : null };
   });
+  const picks = RECENT_SPANS.map((s, i) => ({ key: s.key as RecentKey, ...found[i] }));
+  const week = found[RECENT_SPANS.length];
   const hashes = [headHash, ...picks.map((p) => p.hash)];
   const d1 = picks.find((p) => p.key === "d1");
-  const flowsP = readFlows(rpc, b, headHash, d1 ? d1.hash : null, netuidsP);
+  const flowsP = readFlows(rpc, b, headHash, d1 ? d1.hash : null, week.hash, netuidsP);
   const prices = await parallel(hashes.map((h) => () => (h ? pricesAtHash(rpc, b, h) : Promise.resolve(null))));
+  // E1 step 1: each read that failed, once more on its own (the head's price call alone; an anchor's with its hash and
+  // time again when either was missing)
+  const retry = prices.map((p, i) => (p === null ? i : -1)).filter((i) => i >= 0);
+  if (retry.length) {
+    const redo = await parallel(
+      retry.map((i) => async (): Promise<{ prices: unknown; ts?: unknown } | null> => {
+        if (i === 0) return { prices: await pricesAtHash(rpc, b, headHash) };
+        const p = picks[i - 1];
+        if (p.hash) return { prices: await pricesAtHash(rpc, b, p.hash) };
+        // no hash or time for the block either: its hash, then its time and prices (readBlockRaw, two POSTs)
+        return readBlockRaw(rpc, b, p.block).catch(() => null);
+      }),
+    );
+    retry.forEach((i, k) => {
+      const r = redo[k];
+      if (!r || r.prices === null || r.prices === undefined) return;
+      prices[i] = r.prices;
+      if (i > 0 && r.ts !== undefined) {
+        const t = typeof r.ts === "bigint" ? Number(r.ts) : typeof r.ts === "number" ? r.ts : null;
+        picks[i - 1] = { ...picks[i - 1], ts: t };
+      }
+    });
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), graceMs);
@@ -237,6 +319,7 @@ export async function readRecentRaw(
     headTs,
     headPrices: prices[0],
     anchors: picks.map((p, i) => ({ key: p.key, block: p.block, ts: p.ts, prices: prices[i + 1] })),
+    week: week.hash ? { block: week.block, ts: week.ts } : null,
     flows,
   };
 }

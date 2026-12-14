@@ -1,5 +1,7 @@
 import { cache } from "react";
-import { screenerItems } from "@/lib/hub/bittensorScreener";
+import { hiddenCols, screenerItems, type ColKey } from "@/lib/hub/bittensorScreener";
+import { anchorTimes } from "@/lib/hub/bittensorRecent";
+import { flowsOn, type FlowWindow } from "@/lib/hub/subnetFlows";
 import { changesByNetuid, historyFrame, type SnapshotRef } from "@/lib/hub/btHistory";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { Identities } from "@/lib/hub/bittensorIdentity";
@@ -38,5 +40,10 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const monthAnchors = frame ? { w1: frame.anchor7, m1: frame.anchor30 } : null;
   const ok = recent && recent.ok ? recent : null;
   const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month, priceTs: snapshot ? snapshot.ts : null });
-  return { items, monthT, weekFrom, monthAnchors, recent: ok, histAsOf: month ? histAsOf : null };
+  // the flows each window may show (read, and the pool check held for every subnet), and the columns to hide: a 1H or
+  // 4H column with no number on any row or an anchor about to outlive its label (E1), the Flow column without its 1D
+  const flows = ok ? ok.data.flows : null;
+  const flowOn: Record<FlowWindow, boolean> = { d1: flowsOn(flows, "d1"), w1: flowsOn(flows, "w1") };
+  const hide: ColKey[] = [...hiddenCols(items, anchorTimes(ok ? ok.data : null), snapshot ? snapshot.ts : null), ...(flowOn.d1 ? [] : (["flow1d"] as const))];
+  return { items, monthT, weekFrom, monthAnchors, recent: ok, histAsOf: month ? histAsOf : null, hide, flowOn };
 });

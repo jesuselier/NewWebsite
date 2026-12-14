@@ -20,7 +20,7 @@ import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
 import Section from "./Section";
-import type { Daily } from "./SubnetDetail";
+import type { Daily, TaoUsd } from "./SubnetDetail";
 import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
@@ -85,13 +85,16 @@ export default function BittensorSection(props: {
   // mid replaces it once newer, lib/hub/live.ts liveTaoUsd)
   const usdAt = tao && tao.source === "hyperliquid" && props.marks.ok ? props.marks.asOf : 0;
   const daily: Daily | null = d && emission ? { tao: subnetsPerDayTao(d), usd: emission.taoUsd, at: usdAt } : null;
+  // the screener's τ or $ switch and the detail's dollar figures: the same TAO price, at the same six significant
+  // digits (the browser's live TAO mid replaces it once newer)
+  const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
-      <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} renderedAt={renderedAt} />
+      <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
       <PanelShell
         id="screener"
         title="Subnet screener"
@@ -103,7 +106,7 @@ export default function BittensorSection(props: {
       >
         {d && rows ? (
           <>
-            <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} />
+            <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} taoUsd={taoUsd} />
             <div className="scr-more">
               <ScreenerHow rows={rows} histAsOf={histAsOf} />
             </div>

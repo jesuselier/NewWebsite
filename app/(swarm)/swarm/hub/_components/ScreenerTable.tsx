@@ -9,7 +9,11 @@ import {
   SCR_DEFAULT_SORT,
   SCR_FIRST,
   changeCell,
+  colLabel,
   firstSort,
+  flowDir,
+  hiddenCols,
+  moneyText,
   nextSort,
   phoneColumn,
   sortItems,
@@ -20,18 +24,30 @@ import {
   type ColKey,
   type ScreenerItem,
   type ScreenerSort,
+  type ScreenerUnit,
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
-import { compact, compactAmount, num, sharePct, utcTime } from "@/lib/hub/format";
-import { inServerOrder, liveScreenerItems } from "@/lib/hub/live";
-import { emissionCell, priceTau } from "@/lib/hub/screener";
-import { useLiveChain } from "./liveData";
+import { num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
+import { inServerOrder, liveScreenerItems, liveTaoUsd } from "@/lib/hub/live";
+import { emissionCell } from "@/lib/hub/screener";
+import type { FlowValue } from "@/lib/hub/subnetFlows";
+import Seg from "./charts/Seg";
+import { useLiveChain, useLiveMids } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
-import SubnetDetail, { type Daily } from "./SubnetDetail";
+import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
+import { setUnit, useUnit } from "./unitStore";
 
-/** The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time. */
-export type RecentInfo = { asOf: number; head: number; anchors: { key: RecentKey; block: number | null; ts: number | null }[] };
+/**
+ * The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time; and the
+ * flows' window starts (`d1`, `w1`: the block, null when that window is not shown) and head, for Flow's hover title.
+ */
+export type RecentInfo = {
+  asOf: number;
+  head: number;
+  anchors: { key: RecentKey; block: number | null; ts: number | null }[];
+  flows?: { head: number; d1: number | null; w1: number | null } | null;
+};
 
 /** The 30-day history's comparison blocks behind 1W and 1M (null: the archive could not answer for that block). */
 export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { block: number; ts: number } | null };
@@ -53,6 +69,13 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * Live (lib/hub/live.ts): once the chain's live prices are from a newer block than the snapshot (`block`), each row's
  * Price, 1H to 1M, MCap and Vol/Cap follow them, measured from the server's own anchor prices; the rows keep the order
  * and Cap # of the page's last refresh (sorting the server's numbers), so no row moves under the reader's eyes.
+ * Dec 14, 2026 (Jesus: "build them out"): Flow 1D τ after Vol 24h (stake in minus stake out, teal in, coral out, "new"
+ * for a subnet under a day old; hidden when the server's pool check failed); a 1H or 4H column with no number on any
+ * row is hidden, never shown blank (`hide` from the server, and the same check on the live rows, bittensorScreener.ts
+ * hiddenCols); and a τ or $ switch in the tools row at every width: in $ the amount columns read dollars at the page's
+ * TAO price (Hyperliquid's live mid once newer than the server's), the change headers say τ, the column widths stay
+ * (fixed widths, the same cells), and the choice is kept in this browser (unitStore.ts). $ is disabled without a TAO
+ * price.
  */
 export default function ScreenerTable({
   items: served,
@@ -63,6 +86,8 @@ export default function ScreenerTable({
   monthAnchors,
   histAsOf,
   daily,
+  taoUsd = null,
+  hide = [],
 }: {
   items: ScreenerItem[];
   /** The snapshot's block (live prices from a newer one move the numbers). */
@@ -76,8 +101,18 @@ export default function ScreenerTable({
   histAsOf: number | null;
   /** The detail's TAO a day (null: the chain's snapshot is missing). */
   daily: Daily | null;
+  /** The page's TAO price for the τ or $ switch and the detail's dollars (null: none, $ disabled). */
+  taoUsd?: TaoUsd | null;
+  /** Columns the server hides (screenerData.ts): a 1H or 4H with no number, Flow 1D without a checked window. */
+  hide?: ColKey[];
 }) {
   const bt = useLiveChain();
+  // the page's TAO price at this moment: Hyperliquid's live mid once newer than the server's (six significant digits)
+  const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());
+  const hasUsd = usd !== null && usd > 0;
+  const chosen = useUnit();
+  const unit: ScreenerUnit = chosen === "usd" && hasUsd ? "usd" : "tao";
+  const rate = unit === "usd" ? usd : null;
   // the 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts)
   const anchorTs = useMemo(() => {
     const out: Partial<Record<RecentKey, number>> = {};
@@ -89,7 +124,15 @@ export default function ScreenerTable({
   const recentGone = recent === null;
   const monthGone = histAsOf === null;
   const gone = useMemo<ColKey[]>(() => [...(recentGone ? RECENT_COLS : []), ...(monthGone ? MONTH_COLS : [])], [recentGone, monthGone]);
-  const [sort, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
+  // hidden columns: the server's, and a 1H or 4H the live prices turned n/a on every row (E1: never a blank column)
+  const hidden = useMemo<ColKey[]>(() => {
+    const live = hiddenCols(items).filter((k) => !hide.includes(k));
+    return live.length ? [...hide, ...live] : hide;
+  }, [items, hide]);
+  const cols = useMemo(() => SCR_COLUMNS.filter((c) => !hidden.includes(c.key)), [hidden]);
+  const [picked, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
+  // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)
+  const sort = hidden.includes(picked.key) ? SCR_DEFAULT_SORT : picked;
   const [all, setAll] = useState(false);
   // "Show top 30" at the foot of all the rows: once they fold away the button would sit far above the window (in the
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
@@ -110,12 +153,12 @@ export default function ScreenerTable({
     const table = tableRef.current;
     if (openId === null || !table || !table.tHead) return;
     const head = table.tHead.rows[0];
-    const count = () => setSpan([...head.cells].filter((c) => c.getClientRects().length > 0).length || SCR_COLUMNS.length + 1);
+    const count = () => setSpan([...head.cells].filter((c) => c.getClientRects().length > 0).length || cols.length + 1);
     count();
     const ro = new ResizeObserver(count);
     ro.observe(table.parentElement ?? table);
     return () => ro.disconnect();
-  }, [openId, sort]);
+  }, [openId, sort, cols]);
   // the order is the server's numbers' (the last refresh), the values the live ones
   const order = useMemo(() => sortItems(served, sort.key, sort.dir, gone), [served, sort, gone]);
   const sorted = useMemo(() => inServerOrder(order, items), [order, items]);
@@ -123,6 +166,10 @@ export default function ScreenerTable({
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {
+    if (key === "flow1d") {
+      const f = recent && !recentGone ? recent.flows : null;
+      return f && f.d1 !== null ? `blocks ${num(f.d1)} to ${num(f.head)}` : undefined;
+    }
     const a =
       key === "w1" || key === "m1"
         ? monthAnchors && !monthGone
@@ -133,38 +180,50 @@ export default function ScreenerTable({
           : undefined;
     return a && a.block !== null && a.ts !== null ? `vs block ${num(a.block)}, ${utcTime(a.ts)}` : undefined;
   };
+  const flowOn = { d1: !hidden.includes("flow1d"), w1: !!(recent && !recentGone && recent.flows && recent.flows.w1 !== null) };
   return (
-    <div className={`scr more${all ? " open" : ""}`} data-phone={phoneColumn(sort.key)}>
+    <div className={`scr more${all ? " open" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
       <div className="scr-tools">
         <label className="scr-sort">
           <span>Sort by</span>
           <select value={sort.key} onChange={(e) => setSort(firstSort(e.target.value as ColKey))}>
-            {SCR_COLUMNS.map((c) => (
+            {cols.map((c) => (
               <option key={c.key} value={c.key}>
                 {c.option}
               </option>
             ))}
           </select>
         </label>
-        <button type="button" className="btn-out scr-dir" onClick={() => setSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }))}>
+        <button type="button" className="btn-out scr-dir" onClick={() => setSort({ ...sort, dir: sort.dir === "asc" ? "desc" : "asc" })}>
           <span className="sr-only">Sort direction: </span>
           {sortWords(sort.dir)}
         </button>
+        <div className="scr-unit" title={hasUsd ? `1 τ = ${usdPrice(usd)}` : undefined}>
+          <Seg
+            label="Amounts in"
+            options={[
+              { value: "tao", label: "τ" },
+              { value: "usd", label: "$", disabled: !hasUsd },
+            ]}
+            value={unit}
+            onChange={(u: ScreenerUnit) => setUnit(u)}
+          />
+        </div>
       </div>
       <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
         <table className="scr-x" ref={tableRef}>
-          <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}`}</caption>
+          <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}${unit === "usd" ? `, amounts in US dollars at ${usdPrice(usd)} per TAO` : ""}`}</caption>
           <thead>
             <tr>
-              {SCR_COLUMNS.map((c) => (
+              {cols.map((c) => (
                 <th
                   key={c.key}
                   scope="col"
                   className={`scr-${c.key}`}
                   aria-sort={sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                 >
-                  <button type="button" onClick={() => setSort((s) => nextSort(s, c.key))} title={anchorTitle(c.key)}>
-                    <span>{c.label}</span>
+                  <button type="button" onClick={() => setSort(nextSort(sort, c.key))} title={anchorTitle(c.key)}>
+                    <span>{colLabel(c, unit)}</span>
                     <span className={`caret ${sort.key === c.key ? `on ${sort.dir}` : c.first}`} aria-hidden="true" />
                   </button>
                 </th>
@@ -181,7 +240,7 @@ export default function ScreenerTable({
               return (
                 <Fragment key={r.netuid}>
                   <tr className={`${more}${open ? " scr-on" : ""}` || undefined}>
-                    {SCR_COLUMNS.map((c) =>
+                    {cols.map((c) =>
                       c.key === "netuid" ? (
                         <th key={c.key} scope="row" className="scr-netuid">
                           <button
@@ -202,7 +261,7 @@ export default function ScreenerTable({
                         </th>
                       ) : (
                         <td key={c.key} className={`scr-${c.key}`}>
-                          <Cell r={r} k={c.key} gone={gone} />
+                          <Cell r={r} k={c.key} gone={gone} rate={rate} />
                         </td>
                       ),
                     )}
@@ -213,7 +272,15 @@ export default function ScreenerTable({
                   {open ? (
                     <tr className={`scr-dr${more ? ` ${more}` : ""}`}>
                       <td colSpan={span}>
-                        <SubnetDetail item={r} monthT={monthT} recentGone={recentGone} monthGone={monthGone} daily={daily} />
+                        <SubnetDetail
+                          item={r}
+                          monthT={monthT}
+                          recentGone={recentGone}
+                          monthGone={monthGone}
+                          daily={daily}
+                          taoUsd={taoUsd}
+                          flowOn={flowOn}
+                        />
                       </td>
                     </tr>
                   ) : null}
@@ -232,24 +299,25 @@ export default function ScreenerTable({
   );
 }
 
-/** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). */
-function Cell({ r, k, gone }: { r: ScreenerItem; k: ColKey; gone: ColKey[] }) {
+/** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). `rate`: the TAO price in $
+ * mode (the amount columns read dollars), null in τ mode. The exact value stays in TAO in <data value>. */
+function Cell({ r, k, gone, rate }: { r: ScreenerItem; k: ColKey; gone: ColKey[]; rate: number | null }) {
   switch (k) {
     case "rank":
       return <Val value={r.rank}>{r.rank === null ? "n/a" : String(r.rank)}</Val>;
     case "emissionShare":
       return r.emissionOn && r.started ? <Val value={r.emissionShare}>{emissionCell(r)}</Val> : <span className="scr-off">{emissionCell(r)}</span>;
     case "priceTao":
-      return <Val value={r.priceTao}>{priceTau(r.priceTao)}</Val>;
     case "marketCapTao":
-      return <Val value={r.marketCapTao}>{compact(r.marketCapTao)}</Val>;
+    case "poolTao":
+      return <Val value={r[k]}>{moneyText(k, r[k], rate)}</Val>;
     case "vol24h":
-      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r.vol24h}>{compactAmount(r.vol24h)}</Val>;
+      return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r.vol24h}>{moneyText(k, r.vol24h, rate)}</Val>;
+    case "flow1d":
+      return <Flow value={gone.includes(k) ? null : r.flow1d} rate={rate} />;
     case "volCap":
     case "rootProp":
       return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r[k]}>{sharePct(r[k])}</Val>;
-    case "poolTao":
-      return <Val value={r.poolTao}>{compact(r.poolTao)}</Val>;
     case "h1":
     case "h4":
     case "d1":
@@ -273,6 +341,20 @@ function Spark({ s }: { s: ReturnType<typeof weekSpark> }) {
   );
 }
 const SPARK_WORDS = { up: "Up", down: "Down", flat: "Flat" } as const;
+
+/** A flow cell: signed and compact, teal in and coral out, exactly 0 muted (sign and colour, no triangle); "new" for a
+ * subnet younger than the window; in dollars at `rate` in $ mode. */
+function Flow({ value, rate }: { value: FlowValue; rate: number | null }) {
+  if (value === "new") return <span className="scr-new">new</span>;
+  if (value === null || !Number.isFinite(value)) return <span className="num na">n/a</span>;
+  return (
+    <span className={`chg ${flowDir(value)}`}>
+      <data value={String(value)} className="num">
+        {moneyText("flow1d", value, rate)}
+      </data>
+    </span>
+  );
+}
 
 /** A change cell: signed percent, teal up and coral down, 0.00% muted (sign and colour, no triangle). */
 function Change({ value }: { value: HistoryChange }) {

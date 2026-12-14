@@ -630,9 +630,10 @@ export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTa
 
 /**
  * The subnets as tiles, largest market cap first: area the market cap in TAO (the `area` map's when given), fill the
- * window's change. `gone` lists the windows whose source is missing (their changes read n/a).
+ * window's change. `gone` lists the windows whose source is missing (their changes read n/a); `hidden` the windows
+ * not shown at all (a 1H with no number on any subnet, bittensorScreener.ts hiddenCols), left out of the tooltips.
  */
-export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea): HeatTile[] {
+export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea, hidden: SubnetWindow[] = []): HeatTile[] {
   const off = (w: SubnetWindow) => gone.includes(w);
   const cell = (it: SubnetHeatItem, w: SubnetWindow) => changeCell(off(w) ? null : it[windowKey(w)]);
   return bySubnetCap(items, area).map((it) => {
@@ -650,7 +651,7 @@ export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
         value: `SN${it.netuid}`,
         name: it.name,
         rows: [
-          ...SUBNET_WINDOWS.map((w) => ({ a: w.label, b: cell(it, w.value).text })),
+          ...SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)).map((w) => ({ a: w.label, b: cell(it, w.value).text })),
           { a: "Market cap", b: it.marketCapTao === null ? "n/a" : `${compact(it.marketCapTao)} τ` },
           { a: "Price", b: it.priceTao === null ? "n/a" : `${priceTau(it.priceTao)} τ` },
         ],

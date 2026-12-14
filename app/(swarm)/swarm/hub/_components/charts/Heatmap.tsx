@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
-import { monogram, monogramSlot, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import { hiddenCols, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import type { FlowWindow } from "@/lib/hub/subnetFlows";
 import {
   MARKET_SIZES,
   MARKET_STEPS,
@@ -33,7 +34,7 @@ import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useLiveChain, useLiveMids } from "../liveData";
-import SubnetDetail, { type Daily } from "../SubnetDetail";
+import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
@@ -303,6 +304,12 @@ export type SubnetHeatmapProps = {
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
+  /** The page's TAO price for the detail's $ (null or absent: τ only). */
+  taoUsd?: TaoUsd | null;
+  /** The screener's hidden columns (screenerData.ts): a hidden 1H hides the 1H window too. */
+  hide?: ColKey[];
+  /** The flow windows the detail shows. */
+  flowOn?: Record<FlowWindow, boolean>;
   title: string;
 };
 
@@ -313,7 +320,19 @@ export type SubnetHeatmapProps = {
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
  */
-export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, recentAnchors, histAsOf, daily, title }: SubnetHeatmapProps) {
+export function SubnetHeatmapBody({
+  items: served,
+  block,
+  monthT,
+  recentAsOf,
+  recentAnchors,
+  histAsOf,
+  daily,
+  taoUsd = null,
+  hide = [],
+  flowOn,
+  title,
+}: SubnetHeatmapProps) {
   // the rows at the chain's live prices (lib/hub/live.ts, the screener's own derivation); the tiles' areas and order
   // stay the server's market caps until the next refresh, so no tile moves
   const bt = useLiveChain();
@@ -323,16 +342,22 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
   const recentGone = recentAsOf === null;
   const monthGone = histAsOf === null;
   const gone = useMemo<SubnetWindow[]>(() => [...(recentGone ? (["1h", "1d"] as const) : []), ...(monthGone ? (["1w"] as const) : [])], [recentGone, monthGone]);
+  // a 1H with no number on any subnet (the server's check, or the live prices') is not shown at all: no button, no
+  // tooltip row (E1, the screener hides its column the same way)
+  const h1Off = hide.includes("h1") || hiddenCols(items).includes("h1");
+  const hidden = useMemo<SubnetWindow[]>(() => (h1Off ? ["1h"] : []), [h1Off]);
+  const windows = useMemo(() => SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)), [hidden]);
   const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
-  // a window whose source is gone falls back to one that is not (its button is disabled)
-  const shown: SubnetWindow = gone.includes(picked) ? (SUBNET_WINDOWS.find((w) => !gone.includes(w.value))?.value ?? picked) : picked;
+  // a window whose source is gone falls back to one that is not (its button is disabled); a hidden one to the default
+  const want: SubnetWindow = hidden.includes(picked) ? SUBNET_DEFAULT_WINDOW : picked;
+  const shown: SubnetWindow = gone.includes(want) ? (windows.find((w) => !gone.includes(w.value))?.value ?? want) : want;
   const win = SUBNET_WINDOWS.find((w) => w.value === shown)!;
   const [open, setOpen] = useState<number | null>(null);
   const [live, setLive] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
-  const tiles = useMemo(() => subnetTiles(items, shown, gone, area), [items, shown, gone, area]);
+  const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
   const layout = useCallback(
     (w: number) =>
       layoutHeatmap(tiles, w, {
@@ -386,14 +411,14 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
     { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
     {
       term: "Shades",
-      text: `${SUBNET_WINDOWS.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
+      text: `${windows.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
     },
     { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-    { term: "1H 1D", text: "against archive blocks read every 5 min" },
+    { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 5 min" },
     { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
@@ -432,7 +457,7 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
         <div className="ctrls">
           <Seg
             label="Change window"
-            options={SUBNET_WINDOWS.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
+            options={windows.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
             value={shown}
             onChange={setPicked}
           />
@@ -471,6 +496,8 @@ export function SubnetHeatmapBody({ items: served, block, monthT, recentAsOf, re
             monthGone={monthGone}
             initial={shown === "1w" ? "1w" : "1d"}
             daily={daily}
+            taoUsd={taoUsd}
+            flowOn={flowOn}
           />
         </div>
       ) : null}

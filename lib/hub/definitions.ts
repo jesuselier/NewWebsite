@@ -16,8 +16,8 @@ export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
 ];
 
-/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume
- * and root proportion, emission share and EMA. */
+/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume,
+ * flow, the τ or $ switch and root proportion, emission share and EMA. */
 export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
@@ -32,7 +32,15 @@ export function bittensorDefinitions(): Definition[] {
       term: "Vol 24h",
       text: "TAO swapped through a subnet's pool in the 24 hours to the archive block: buys and sells, the chain's own buybacks and other protocol swaps included. From SubtensorModule.SubnetVolume.",
     },
+    {
+      term: "Flow",
+      text: "Stake in minus stake out: TAO staked into a subnet's pool less TAO unstaked, over 1 day (the screener) and 7 days (a subnet's detail), from SubtensorModule.SubnetTaoFlow at the archive blocks; the chain's own emission, buybacks and root claims are booked apart (SubnetProtocolFlow). A window shows only while every subnet's pool change equals the two within 0.05 TAO. new: younger than the window.",
+    },
     { term: "Vol/Cap", text: "Vol 24h over market cap." },
+    {
+      term: "τ or $",
+      text: "The screener's Price, MCap, Vol 24h, Flow and Liquidity in TAO, or in USD at the page's TAO price (live); the 1H to 1M changes stay changes of the TAO price. A subnet's detail shows both.",
+    },
     {
       term: "Root Prop",
       text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. n/a for a subnet the chain does not emit to.",
