@@ -200,7 +200,7 @@ export function layoutSupply(line: SupplyLinePoint[], width: number): ChartModel
   for (const ref of SUPPLY_REFS) {
     const ry = r1(Y(ref.v));
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
-    nodes.push({ t: "text", x: m.l + 2, y: r1(ry - 5), s: ref.label, c: "t-tick halo" });
+    nodes.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s: ref.label, c: "t-tick halo" });
   }
   // the first halving's block: a drop from the 10.5M line to the time axis and a ring where they meet
   if (FIRST_HALVING.ts >= t0 && FIRST_HALVING.ts <= t1) {

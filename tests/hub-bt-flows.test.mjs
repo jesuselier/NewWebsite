@@ -566,9 +566,9 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
     const p = layoutFlowBars(v.bars, 320);
     const name1 = p.nodes.filter((n) => n.c === "t-name")[1];
     const bar0Bottom = p.hits[0].cy + 6;
-    assert.equal(p.hits[0].h, 38);
-    assert.equal(p.hits[0].cy - 12, p.nodes.filter((n) => n.c === "t-name")[0].y, "name 12 px over its bar's middle");
-    assert.ok(name1.y - 10 - bar0Bottom >= 6, "the next name sits clear of the bar above");
+    assert.equal(p.hits[0].h, 40);
+    assert.equal(p.hits[0].cy - 11, p.nodes.filter((n) => n.c === "t-name")[0].y, "name 11 px over its bar's middle");
+    assert.ok(name1.y - 10 - bar0Bottom >= 12, "the next name sits well clear of the bar above");
   }
   // eight of each at most, from more than eight
   const many = Array.from({ length: 30 }, (_, i) => ({ netuid: i + 1, tao: i % 2 ? i : -i }));

@@ -22,11 +22,12 @@ test("the bar: a nav named Bittensor, four one-word chips to the groups' first p
   assert.match(jump, /BT_GROUPS\.filter\(\(g\) => present\.includes\(g\.id\)\)/);
   // the section passes the panels it renders; each has that id
   const present = JSON.parse(/<BtJump present=\{(\[[^\]]*\])\} \/>/.exec(section)[1]);
-  assert.deepEqual(present, ["tao", "staking", "sumprices"]);
+  assert.deepEqual(present, ["tao", "supply", "staking", "sumprices"]);
   const ids = new Set();
-  for (const f of ["BittensorSection.tsx", "StakingPanel.tsx"]) for (const [, id] of read(`${HUB}_components/${f}`).matchAll(/\bid="([a-z0-9-]+)"/g)) ids.add(id);
+  for (const f of ["BittensorSection.tsx", "StakingPanel.tsx", "SupplyPanel.tsx"]) for (const [, id] of read(`${HUB}_components/${f}`).matchAll(/\bid="([a-z0-9-]+)"/g)) ids.add(id);
   for (const id of present) assert.ok(ids.has(id), `#${id} is a panel on the page`);
-  assert.ok(!present.includes("supply"), "Supply's chip waits for its panel");
+  // Supply's chip shows with its panel (chain track B3, Dec 14, 2026), the panel before Staking's
+  assert.ok(section.indexOf("<SupplyPanel ") < section.indexOf("<StakingPanel "), "Supply's chip lands on its panel");
   // the first child of the section's grid, before every panel
   assert.ok(section.indexOf("<BtJump ") < section.indexOf("<TaoPanel "));
   assert.ok(!/<p\b|<h[1-6]\b/.test(jump), "no paragraph or heading in the bar");

@@ -283,8 +283,8 @@ export function layoutFlowBars(bars: FlowBar[], width: number): ChartModel {
   const inline = W >= FLOW_INLINE_W;
   if (!bars.length) return emptyModel(W, 120, "No flows");
   const LW = inline ? Math.min(180, Math.round(W * 0.28)) : 0;
-  // phones: the name close over its own bar (6 px), farther from the bar above (10 px), so a name reads with its bar
-  const rowH = inline ? 28 : 38;
+  // phones: the name close over its own bar (5 px), far from the bar above (13 px), so a name reads with its bar
+  const rowH = inline ? 28 : 40;
   const thick = inline ? 14 : 12;
   const sepGap = 10;
   const vals = bars.map((b) => signedTao(b.tao));
@@ -304,7 +304,7 @@ export function layoutFlowBars(bars: FlowBar[], width: number): ChartModel {
     if (i === firstOut && i > 0) y += sepGap;
     const key = `b${b.netuid}`;
     const top = y;
-    const by = inline ? top + rowH / 2 : top + 25;
+    const by = inline ? top + rowH / 2 : top + 24;
     const label = b.name ? `SN${b.netuid} ${b.name}` : `SN${b.netuid}`;
     nodes.push({ t: "text", x: inline ? 0 : 4, y: inline ? r1(by + 4) : top + 13, s: fitText(label, inline ? LW - 12 : W - 8, 13, "body"), c: "t-name", k: key });
     const len = Math.max(2, Math.abs(b.tao) * k);

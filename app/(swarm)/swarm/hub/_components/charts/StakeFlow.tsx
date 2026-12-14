@@ -76,9 +76,9 @@ export default function StakeFlow({ views, taoUsd, rootShare, title }: StakeFlow
         <Legend
           label="Key"
           items={[
-            { label: daily ? "Net in, a day" : "Stake in", key: "long", shape: "rect" },
-            { label: daily ? "Net out, a day" : "Stake out", key: "short", shape: "rect" },
-            ...(daily ? [{ label: "Root TAO, a day", key: "cat1" as const, shape: "line" as const }] : []),
+            { label: daily ? "Net in" : "Stake in", key: "long", shape: "rect" },
+            { label: daily ? "Net out" : "Stake out", key: "short", shape: "rect" },
+            ...(daily ? [{ label: "Root TAO", key: "cat1" as const, shape: "line" as const }] : []),
           ]}
         />
         <p className="c-unit">{daily ? "τ a day" : "τ, the largest 8 each way"}</p>
