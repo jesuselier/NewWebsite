@@ -70,12 +70,12 @@ export type FlowWindow = "d1" | "w1";
 export type FlowValue = number | "new" | null;
 
 /**
- * What the 5-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v3): the block the values are read at (the
+ * What the 5-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v4): the block the values are read at (the
  * archive head, the same as the 1H, 4H and 1D prices), the 24-hour window's start (the 1D anchor; null when it did not
  * load or its time is off), the 7-day window's start (the same rules), whether each window's flows passed the pool
  * check for every subnet (false: that window's flows are all null and the screener hides them), and per subnet (netuid
  * ascending, root left out) the TAO swapped in 24 hours, the root proportion, and the TAO flow over 1D and 7D, each
- * null for n/a. About 8 KB.
+ * null for n/a, and (v4, Dec 14, 2026) each window's chain flow and root change (sums). About 8 KB.
  */
 export type SubnetFlows = {
   head: number;
@@ -83,7 +83,16 @@ export type SubnetFlows = {
   week: { block: number; ts: number } | null;
   flowOk: Record<FlowWindow, boolean>;
   rows: [netuid: number, vol24hTao: number | null, rootProp: number | null, flow1d: number | null, flow7d: number | null][];
+  /** Per window that passed (hub-bt-recent-v4, Stake flow): chain flow and root's pool change; absent in older entries. */
+  sums?: Record<FlowWindow, WindowSums | null>;
 };
+
+/**
+ * A window's two network sums for Stake flow (Dec 14, 2026, PLAN 3.7), from the counters the read already has (no new
+ * POST): the chain's own flow, SubnetProtocolFlow's change summed over the same subnets as the window's flows, and
+ * root's pool, SubnetTAO[0] at the head minus at the window's start (null when either reading is missing). TAO.
+ */
+export type WindowSums = { protoTao: number; rootDeltaTao: number | null };
 
 /** One subnet's cells: TAO, a fraction, a fraction, and the two flows; null reads n/a. */
 export type FlowCells = { vol24hTao: number | null; volCap: number | null; rootProp: number | null; flow1d: FlowValue; flow7d: FlowValue };
@@ -202,6 +211,21 @@ function windowFlows(
   return out.size ? out : null;
 }
 
+/** A window's chain flow over the subnets that have a flow in it, and root's pool change (WindowSums). */
+export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>): WindowSums {
+  const [p1, t1] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(head, item));
+  const [p0, t0] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(then, item));
+  let proto = BigInt(0);
+  for (const n of flows.keys()) {
+    const a = p0 ? signedBig(p0.get(n)) : null;
+    const b = p1 ? signedBig(p1.get(n)) : null;
+    if (a !== null && b !== null) proto += b - a;
+  }
+  const r0 = t0 ? big(t0.get(0)) : null;
+  const r1 = t1 ? big(t1.get(0)) : null;
+  return { protoTao: Number(proto) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
+}
+
 /**
  * Checks the reader's answer and keeps what the screener shows. `head` is the archive head the maps were read at;
  * `from` the 1D anchor when buildRecent accepted its time (else null, and every volume and 1D flow reads n/a); `week`
@@ -242,7 +266,8 @@ export function buildFlows(
   }
   if (!rows.length) throw new BadData("no subnets");
   rows.sort((a, b) => a[0] - b[0]);
-  return { head, from, week: w1 ? week : null, flowOk: { d1: !!d1, w1: !!w1 }, rows };
+  const sums = { d1: d1 ? windowSums(raw.head, raw.anchor, d1) : null, w1: w1 ? windowSums(raw.head, raw.week, w1) : null };
+  return { head, from, week: w1 ? week : null, flowOk: { d1: !!d1, w1: !!w1 }, rows, sums };
 }
 
 /** Whether a window's flows can be shown: read, checked against the pool for every subnet, with a start block. */

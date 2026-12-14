@@ -5,9 +5,10 @@
  * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap),
  * whales (the whale accounts' long and short notional), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
  * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
- * lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake is).
+ * lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake is), btnet (the
+ * archive's day blocks for Supply and Stake flow, lib/hub/supply.ts: a new one a day).
  */
-export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment" | "btroot";
+export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment" | "btroot" | "btnet";
 
 /**
  * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the

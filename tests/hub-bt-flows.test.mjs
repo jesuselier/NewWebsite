@@ -410,8 +410,10 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
     "SubnetVolume",
     "SubtokenEnabled",
   ]);
-  // the entry stays small: under 80 bytes a subnet with both flows
-  assert.ok(JSON.stringify(buildFlows(raw.flows, HEAD, from, { block: WEEK, ts: 1 })).length < 80 * raw.flows.netuids.length);
+  // the entry stays small: under 80 bytes a subnet with both flows, plus the two windows' sums (v4, about 120 bytes)
+  const built = buildFlows(raw.flows, HEAD, from, { block: WEEK, ts: 1 });
+  assert.ok(JSON.stringify(built).length - JSON.stringify(built.sums).length < 80 * raw.flows.netuids.length);
+  assert.ok(JSON.stringify(built.sums).length < 160);
 });
 
 test("flows: the netuid list is NetworksAdded's keys at the head, sorted", async () => {
@@ -485,4 +487,45 @@ test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells,
   assert.ok(old.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null && r.flow1d === null && r.flow7d === null));
   const none = screenerItems({ rows, registeredAt, recent: null, ids: null, month: null });
   assert.ok(none.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null && r.flow1d === null));
+});
+
+// ---------- chain track, B3 (Dec 14, 2026): hub-bt-recent-v4, each window's chain flow and root change for Stake flow
+// (lib/hub/subnetFlows.ts WindowSums), from the reads the screener already makes: 0 new POSTs.
+test("stake flow: root's SubnetTAO is in the reader's key list; each window's root change and chain flow, to the rao", async () => {
+  const { raw, built, log } = await readRecorded();
+  assert.ok(raw.flows.netuids.includes(0), "NetworksAdded lists root, so every map is read for netuid 0");
+  const map = (maps, item) => new Map(maps[item]);
+  for (const at of ["head", "anchor", "week"]) assert.ok(map(raw.flows[at], "SubnetTAO").has(0), `root's pool at the ${at}`);
+  const f = built.data.flows;
+  // root: SubnetTAO[0] at the head minus at the window's start, as the node answered it
+  const rootAt = (at) => map(raw.flows[at], "SubnetTAO").get(0);
+  assert.equal(typeof rootAt("head"), "bigint");
+  assert.equal(f.sums.d1.rootDeltaTao, Number(rootAt("head") - rootAt("anchor")) / 1e9);
+  assert.equal(f.sums.w1.rootDeltaTao, Number(rootAt("head") - rootAt("week")) / 1e9);
+  // chain flow: SubnetProtocolFlow's change over the same subnets as the window's flows (hand-decoded for the ten
+  // verified subnets, the codecs' values for the rest)
+  const verified = new Map(FX.verified.subnets.map((s) => [s.netuid, s]));
+  for (const [win, at, key] of [["d1", "anchor", "From"], ["w1", "week", "Week"]]) {
+    let proto = 0n;
+    for (const r of f.rows) {
+      if (r[win === "d1" ? 3 : 4] === null) continue;
+      const v = verified.get(r[0]);
+      proto += v ? i64(v.protocolFlowAtHead) - i64(v[`protocolFlowAt${key}`]) : map(raw.flows.head, "SubnetProtocolFlow").get(r[0]) - map(raw.flows[at], "SubnetProtocolFlow").get(r[0]);
+    }
+    assert.equal(f.sums[win].protoTao, Number(proto) / 1e9, `${win} chain flow`);
+  }
+  // still 15 POSTs: the sums come from the maps already read
+  assert.equal(log.length, 15);
+  // a window that failed its check has no sums
+  const from = { block: FROM, ts: 1 };
+  const week = { block: WEEK, ts: 1 };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const off = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000n : x]) } }, HEAD, from, week);
+    assert.equal(off.sums.d1, null);
+    assert.notEqual(off.sums.w1, null);
+  } finally {
+    console.warn = warn;
+  }
 });

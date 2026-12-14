@@ -345,6 +345,105 @@ export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number): P
   }
 }
 
+// ---------- chain track, B3 and B6 (Dec 14, 2026): one day block's network and per-subnet values (lib/hub/supply.ts)
+
+/** The per-subnet items a day block reads for each netuid (Stake flow's 30D and 90D, lib/hub/supply.ts dayPairs). */
+export const NET_SUBNET_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO", "NetworkRegisteredAt"] as const;
+
+/**
+ * One day block as the node answered it, decoded: Timestamp.Now and TotalIssuance (required), TotalStake, SubnetTAO[0]
+ * (root's pool), BetaIndexSnapshot and System.LastRuntimeUpgrade (null when the item has no value at the block, or its bytes do not decode with
+ * the current runtime's codecs), and per netuid asked [netuid, NetworkRegisteredAt (null: no value), SubnetTaoFlow,
+ * SubnetProtocolFlow, SubnetTAO] (an absent counter is its default, 0, as readSubnetMapsAt reads it). `subnets` is null
+ * when no netuid was asked (a monthly block older than the flows).
+ */
+export type RawNetAt = {
+  block: number;
+  ts: unknown;
+  issued: unknown;
+  stake: unknown;
+  root: unknown;
+  beta: unknown;
+  /** System.LastRuntimeUpgrade (spec_version and spec_name), null when it does not decode. */
+  spec: unknown;
+  subnets: [netuid: number, registeredAt: unknown, taoFlow: unknown, protocolFlow: unknown, subnetTao: unknown][] | null;
+};
+
+/**
+ * One block's network keys and, for `netuids`, its per-subnet keys: the block's hash (one POST), then every key in one
+ * state_queryStorageAt (one POST, one historical block for the archive's budget however many keys: probe P3, 649 keys,
+ * about 60 KB). Throws when the hash, the time or TotalIssuance is missing, when the node leaves a key out of its answer
+ * or when a required or per-subnet value does not decode, so nothing partial is ever cached; a -32004 refusal throws
+ * lib/hub/chain.ts's HistoricalBudget (rpc.batch).
+ */
+export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netuids: readonly number[] | null): Promise<RawNetAt> {
+  const [hash] = await blockHashes(rpc, [block]);
+  if (!hash) throw new ReadError(`no hash for block ${block}`);
+  const now = b.buildStorage("Timestamp", "Now");
+  const issued = b.buildStorage("SubtensorModule", "TotalIssuance");
+  const stake = b.buildStorage("SubtensorModule", "TotalStake");
+  const tao = b.buildStorage("SubtensorModule", "SubnetTAO");
+  const beta = b.buildStorage("SubtensorModule", "BetaIndexSnapshot");
+  const upgrade = b.buildStorage("System", "LastRuntimeUpgrade");
+  const net = [now.keys.enc(), issued.keys.enc(), stake.keys.enc(), tao.keys.enc(0), beta.keys.enc(), upgrade.keys.enc()];
+  const per = netuids ? NET_SUBNET_ITEMS.map((item) => b.buildStorage("SubtensorModule", item)) : [];
+  const perKeys = (netuids ?? []).map((n) => per.map((c) => c.keys.enc(n)));
+  const keys = [...new Set([...net, ...perKeys.flat()].map((k) => k.toLowerCase()))];
+  const [sets] = (await rpc.batch([["state_queryStorageAt", [keys, hash]]])) as [{ changes?: [string, string | null][] }[] | null];
+  const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
+  if (!changes) throw new ReadError(`block ${block}: state_queryStorageAt gave no changes`);
+  const got = new Map<string, string | null>();
+  for (const [k, v] of changes) got.set(String(k).toLowerCase(), typeof v === "string" ? v : null);
+  for (const k of keys) if (!got.has(k)) throw new ReadError(`block ${block}: the node left a key out of its answer`);
+  const raw = (k: string) => got.get(k.toLowerCase()) ?? null;
+  // required: a missing or undecodable time or issuance throws
+  const need = (c: typeof now, k: string, what: string): unknown => {
+    const v = raw(k);
+    if (v === null) throw new ReadError(`block ${block}: no ${what}`);
+    try {
+      return c.value.dec(v);
+    } catch {
+      throw new ReadError(`block ${block}: ${what} did not decode`);
+    }
+  };
+  // optional: no value, or bytes the current codecs cannot read (a layout from another runtime), is null
+  const soft = (c: typeof now, k: string): unknown => {
+    const v = raw(k);
+    if (v === null) return null;
+    try {
+      return c.value.dec(v);
+    } catch {
+      return null;
+    }
+  };
+  let subnets: RawNetAt["subnets"] = null;
+  if (netuids) {
+    subnets = netuids.map((n, i) => {
+      const [flow, proto, pool, reg] = perKeys[i].map((k, j) => {
+        const v = raw(k);
+        // NetworkRegisteredAt with no value means no subnet at that netuid; an absent counter holds its default (0)
+        if (v === null) return j === 3 ? null : per[j].fallback;
+        try {
+          return per[j].value.dec(v);
+        } catch {
+          throw new ReadError(`block ${block}: ${NET_SUBNET_ITEMS[j]}[${n}] did not decode`);
+        }
+      });
+      return [n, reg, flow, proto, pool];
+    });
+  }
+  return {
+    block,
+    ts: need(now, net[0], "Timestamp.Now"),
+    issued: need(issued, net[1], "TotalIssuance"),
+    stake: soft(stake, net[2]),
+    root: soft(tao, net[3]),
+    beta: soft(beta, net[4]),
+    spec: soft(upgrade, net[5]),
+    subnets,
+  };
+}
+
 /**
  * The live endpoint's chain read (app/(swarm)/swarm/api/hub/live, through lib/hub/sources-live.ts): the finalized
  * head's number, time and every subnet's alpha price, from the public node. Two POSTs once the head's codecs are

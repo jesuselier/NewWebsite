@@ -112,6 +112,8 @@ const PURE = [
   "cycle", "macro", "dca",
   // chain track, B1 (Dec 14, 2026)
   "staking",
+  // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
+  "supply",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

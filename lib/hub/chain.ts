@@ -43,6 +43,36 @@ export class ChainError extends Error {
   }
 }
 
+/** JSON-RPC error code of the archive node's per-client historical-work budget ("Historical work rate limit exceeded"). */
+export const HISTORICAL_BUDGET_CODE = -32004;
+
+/**
+ * The archive node refused a call with -32004 (Dec 14, 2026, probe P2): its per-client budget of historical blocks is
+ * spent for now (about 21 blocks in a burst, then about 6 a minute, shared by every archive read of this instance).
+ * Not retried: the caller waits (lib/hub/sources.ts pauses every new day-block read for NET_PAUSE_MS).
+ */
+export class HistoricalBudget extends ChainError {
+  constructor(message: string) {
+    super(message);
+    this.name = "HistoricalBudget";
+  }
+}
+
+/** Whether a JSON-RPC error (the error object, or its JSON as batchSettled returns it) is the historical-work refusal. */
+export function isHistoricalBudget(error: unknown): boolean {
+  if (typeof error === "string") return /"code":\s*-32004\b/.test(error);
+  return !!error && typeof error === "object" && (error as { code?: unknown }).code === HISTORICAL_BUDGET_CODE;
+}
+
+// When this instance last saw a -32004 from any archive read (the screener's, the history's, the day blocks'): 0 when
+// never. lib/hub/sources.ts holds new day-block reads back for a while after it, so the screener keeps priority.
+let budgetRefusedAt = 0;
+
+/** When this server instance last saw the archive's historical-work refusal (ms since the epoch; 0: never). */
+export function historicalBudgetAt(): number {
+  return budgetRefusedAt;
+}
+
 /** The node is busy or unreachable (429, 5xx, timeout, network): worth one try on the fallback node. */
 export class ChainUnreachable extends Error {
   status: number | null;
@@ -146,6 +176,7 @@ export function createRpc(opts: {
     if (!Array.isArray(parsed)) throw new ChainError("bittensor: the node did not answer the batch with a list");
     const byId = new Map<unknown, { result?: unknown; error?: unknown }>();
     for (const item of parsed) if (item && typeof item === "object") byId.set((item as { id?: unknown }).id, item);
+    if ([...byId.values()].some((item) => isHistoricalBudget(item.error))) budgetRefusedAt = now();
     return body.map((b) => {
       const item = byId.get(b.id);
       if (!item) throw new ChainError(`bittensor ${b.method}: no answer`);
@@ -155,6 +186,7 @@ export function createRpc(opts: {
 
   async function batch(calls: RpcCall[]): Promise<unknown[]> {
     return (await send(calls)).map(({ method, item }) => {
+      if (item.error && isHistoricalBudget(item.error)) throw new HistoricalBudget(`bittensor ${method}: ${JSON.stringify(item.error).slice(0, 200)}`);
       if (item.error) throw new ChainError(`bittensor ${method}: ${JSON.stringify(item.error).slice(0, 200)}`);
       return item.result;
     });

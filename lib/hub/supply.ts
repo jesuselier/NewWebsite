@@ -1,0 +1,566 @@
+// Supply and halving, and Stake flow's 30D and 90D (Dec 14, 2026, PLAN 3.4 and 3.7, addendum "From P2" and "From P3"):
+// one archive entry per day block (hub-bt-net-day-v1, lib/hub/sources.ts), read once and kept for good, holding the
+// network keys (Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot, System.LastRuntimeUpgrade)
+// and, from FLOW_FROM_BLOCK on, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt
+// (netuids 0 to NET_NETUID_MAX). Which blocks: the hub's own day-block convention (lib/hub/btHistory.ts historyBlocks):
+// the 30D anchor is exactly H - 216,000 and the 90D anchor H - 648,000, with H the snapshot's block (hub-bittensor-v3),
+// and the day blocks are the multiples of 7,200 strictly after the anchor; plus every multiple of 216,000 from
+// Sep 17, 2023 (block 1,296,000) for the supply line, and one block for a How line (STEP_BLOCKS).
+//
+// The day pairs (two consecutive day blocks) give the daily stake flow: a netuid 1 to 160 counts in a pair only when
+// NetworkRegisteredAt has a value at both blocks and it is the same value, and its pool must agree with the two
+// counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO) or the pair is a gap. Root (netuid 0) is apart: its
+// pool also grows by root claims booked on neither counter, and a day where that unbooked growth passes ROOT_GAP_TAO
+// (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line only. The flow counters were
+// per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever charted.
+//
+// Pure: data in, plain values out (rao as decimal strings in the entries, bigint sums, TAO numbers at the end); run-time
+// imports only from the hub's pure modules, by .ts path.
+import { FIRST_HALVING, SUPPLY_CAP } from "./bittensor.ts";
+import { BLOCKS_30D, BLOCKS_PER_DAY } from "./btHistory.ts";
+import { FLOW_CHECK_RAO, flowBetween } from "./subnetFlows.ts";
+import type { RawNetAt } from "./bittensorReader";
+
+/** 90 days of blocks at 12 s: the 90D anchor is H minus this. */
+export const BLOCKS_90D = 648_000;
+/** The supply line's step: one point every 216,000 blocks (30 days at 12 s), from MONTHLY_FROM. */
+export const MONTH_BLOCKS = BLOCKS_30D;
+/** The first monthly block, Sep 17, 2023 (5 x 216,000 = 1,080,000 is in Aug 2023). */
+export const MONTHLY_FROM = 1_296_000;
+/** The newest block asked for is at least this far behind H (lib/hub/chain.ts HEAD_MARGIN: the archive may lag the tip). */
+export const NET_MARGIN = 20;
+/** The netuids whose per-subnet keys a day block reads (probe P3: 0 to 160, 649 keys in one call). */
+export const NET_NETUID_MAX = 160;
+export const NET_NETUIDS: readonly number[] = Array.from({ length: NET_NETUID_MAX + 1 }, (_, n) => n);
+/**
+ * Blocks from here on read the per-subnet keys too; older ones (monthly blocks only) read the network keys. Fixed, so
+ * an entry is decided by its block alone and never read twice: the first 90D day block at build (Sep 16, 2026, block
+ * 9,079,200), well after the flow counters became cumulative (Jun 30, 2026).
+ */
+export const FLOW_FROM_BLOCK = 9_079_200;
+/** SubnetTaoFlow and SubnetProtocolFlow were per-block counters reset every block before this day: never charted. */
+export const FLOWS_FROM_TS = Date.UTC(2026, 5, 30);
+/** Root's unbooked growth over a day pair above this (TAO) makes that day a gap on root's line (addendum, From P3). */
+export const ROOT_GAP_TAO = 10_000;
+/** A block outside the plan read once for a How line: the day block after the Sep 2026 step, for its runtime. */
+export const STEP_BLOCKS = [9_079_200] as const;
+export const BLOCK_MS = 12_000;
+const DAY_MS = 86_400_000;
+const RAO = BigInt(1_000_000_000);
+const ROOT_GAP_RAO = BigInt(ROOT_GAP_TAO) * RAO;
+
+/** One netuid at a day block: [netuid, NetworkRegisteredAt (null: no value), SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO], rao. */
+export type NetSubnet = [netuid: number, registeredAt: number | null, taoFlow: string, protocolFlow: string, subnetTao: string];
+
+/**
+ * One cached day-block entry (hub-bt-net-day-v1), rao as decimal strings (TotalIssuance is past 2^53). stake, root, beta
+ * and spec are null when the chain had no value there (root before dTAO, the basket index before Aug 28, 2026).
+ * `subnets` (from FLOW_FROM_BLOCK on): root and every netuid with a NetworkRegisteredAt, netuid ascending.
+ */
+export type NetDay = {
+  block: number;
+  ts: number;
+  issued: string;
+  stake: string | null;
+  root: string | null;
+  /** BetaIndexSnapshot: stake_level's U64F64 bits and the block the snapshot was taken at. */
+  beta: { bits: string; block: number } | null;
+  /** System.LastRuntimeUpgrade's spec_version at the block. */
+  spec: number | null;
+  subnets?: NetSubnet[];
+};
+
+/** What getBtNet hands the page: the snapshot block the windows count back from, and every entry filled so far. */
+export type BtNet = {
+  head: number;
+  /** The plan's blocks (netPlan): the panels say how many are in. */
+  d30: number[];
+  d90: number[];
+  monthly: number[];
+  /** The entries filled so far, oldest first. */
+  days: NetDay[];
+};
+
+class BadData extends Error {
+  constructor(message: string) {
+    super(`bt net: ${message}`);
+    this.name = "BadData";
+  }
+}
+
+const isBig = (x: unknown): x is bigint => typeof x === "bigint";
+
+/** An unsigned chain integer (bigint, or a safe integer) as a decimal string, or null. */
+function uStr(x: unknown): string | null {
+  if (isBig(x)) return x >= BigInt(0) ? x.toString() : null;
+  if (typeof x === "number" && Number.isSafeInteger(x) && x >= 0) return String(x);
+  return null;
+}
+
+/** A signed chain integer as a decimal string, or null. */
+function iStr(x: unknown): string | null {
+  if (isBig(x)) return x.toString();
+  if (typeof x === "number" && Number.isSafeInteger(x)) return String(x);
+  return null;
+}
+
+/**
+ * Checks one reader answer (lib/hub/bittensorReader.ts readNetAt) and keeps it as an entry. Throws BadData when the time
+ * or TotalIssuance is not a real value, or a per-subnet value is not an integer, so nothing wrong is ever cached.
+ */
+export function netDayOf(raw: RawNetAt): NetDay {
+  const ts = isBig(raw.ts) ? Number(raw.ts) : typeof raw.ts === "number" ? raw.ts : NaN;
+  if (!(ts > 1.5e12 && ts < 4.1e12)) throw new BadData(`block ${raw.block} has no block time`);
+  const issued = uStr(raw.issued);
+  if (issued === null || BigInt(issued) <= BigInt(0) || BigInt(issued) > BigInt(SUPPLY_CAP) * RAO) throw new BadData(`block ${raw.block}: TotalIssuance is out of range`);
+  const b = raw.beta as { stake_level?: unknown; block?: unknown } | null;
+  const bits = b ? uStr(b.stake_level) : null;
+  const bBlock = b ? uStr(b.block) : null;
+  const spec = raw.spec as { spec_version?: unknown } | null;
+  const specVersion = spec && typeof spec.spec_version === "number" && Number.isInteger(spec.spec_version) ? spec.spec_version : null;
+  const out: NetDay = {
+    block: raw.block,
+    ts,
+    issued,
+    stake: uStr(raw.stake),
+    root: uStr(raw.root),
+    beta: bits !== null && bBlock !== null ? { bits, block: Number(bBlock) } : null,
+    spec: specVersion,
+  };
+  if (raw.subnets) {
+    const rows: NetSubnet[] = [];
+    for (const [n, reg, flow, proto, tao] of raw.subnets) {
+      const r = reg === null || reg === undefined ? null : uStr(reg);
+      if (reg !== null && reg !== undefined && r === null) throw new BadData(`block ${raw.block}: NetworkRegisteredAt[${n}] is not a block`);
+      const f = iStr(flow);
+      const p = iStr(proto);
+      const t = uStr(tao);
+      if (f === null || p === null || t === null) throw new BadData(`block ${raw.block}: SN${n}'s counters are not integers`);
+      // root always (it has no NetworkRegisteredAt), every other netuid only while a subnet holds it
+      if (n === 0 || r !== null) rows.push([n, r === null ? null : Number(r), f, p, t]);
+    }
+    out.subnets = rows.sort((a, c) => a[0] - c[0]);
+  }
+  return out;
+}
+
+/** The multiples of 7,200 strictly after `anchor`, up to `top` (lib/hub/btHistory.ts historyBlocks' rule). */
+export function dayBlocksAfter(anchor: number, top: number): number[] {
+  const out: number[] = [];
+  for (let b = (Math.floor(anchor / BLOCKS_PER_DAY) + 1) * BLOCKS_PER_DAY; b <= top; b += BLOCKS_PER_DAY) out.push(b);
+  return out;
+}
+
+/**
+ * The blocks for snapshot block `head`: the 30D and 90D day blocks (oldest first), the monthly blocks since Sep 2023,
+ * and `order`, every block once in the order a cold fill reads them: the oldest 30D day block first (Net issued 30D,
+ * Root TAO 30D and the Basket index 30D all count from it), then the other 30D day blocks newest first, the monthly
+ * blocks newest first (the supply line), the step block, then the rest of the 90D day blocks newest first.
+ */
+export function netPlan(head: number): { head: number; d30: number[]; d90: number[]; monthly: number[]; order: number[] } {
+  const top = head - NET_MARGIN;
+  const d30 = dayBlocksAfter(head - BLOCKS_30D, top);
+  const d90 = dayBlocksAfter(head - BLOCKS_90D, top);
+  const monthly: number[] = [];
+  for (let b = MONTHLY_FROM; b <= top; b += MONTH_BLOCKS) monthly.push(b);
+  const order: number[] = [];
+  const seen = new Set<number>();
+  const add = (b: number) => {
+    if (!seen.has(b) && b <= top) {
+      seen.add(b);
+      order.push(b);
+    }
+  };
+  if (d30.length) add(d30[0]);
+  [...d30].reverse().forEach(add);
+  [...monthly].reverse().forEach(add);
+  STEP_BLOCKS.forEach(add);
+  [...d90].reverse().forEach(add);
+  return { head, d30, d90, monthly, order };
+}
+
+/** Rao (a decimal string or bigint) to TAO. */
+export function tao(x: string | bigint): number {
+  const v = typeof x === "bigint" ? x : BigInt(x);
+  const neg = v < BigInt(0);
+  const a = neg ? -v : v;
+  const t = Number(a / RAO) + Number(a % RAO) / 1e9;
+  return neg ? -t : t;
+}
+
+// ---------- Supply and halving
+
+/** The next halving threshold for `issuedTao`: 21M x (1 - 2^-(k+1)), k the halvings so far (10.5M, 15.75M, 18.375M, ...). */
+export function nextThreshold(issuedTao: number): { k: number; threshold: number } {
+  for (let k = 0; k < 64; k++) {
+    const threshold = SUPPLY_CAP * (1 - 2 ** -(k + 1));
+    if (threshold > issuedTao) return { k, threshold };
+  }
+  return { k: 64, threshold: SUPPLY_CAP };
+}
+
+/** "Dec 7, 2029". */
+export function fullDate(ms: number): string {
+  const d = new Date(ms);
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
+/** Whole UTC calendar days from one time's day to another's. */
+export function daysBetween(from: number, to: number): number {
+  const day = (ms: number) => Math.floor(ms / DAY_MS);
+  return day(to) - day(from);
+}
+
+export type Halving = {
+  threshold: number;
+  toGoTao: number;
+  /** Blocks to the threshold at the current block emission. */
+  blocks: number;
+  /** The date at 12 s a block from the snapshot's block time, and the whole days to it. */
+  at: number;
+  days: number;
+};
+
+/** The next halving from the snapshot: TAO issued, the runtime's block emission, the block's time. */
+export function nextHalving(issuedTao: number, blockEmissionTao: number, ts: number): Halving | null {
+  if (!(issuedTao > 0) || !(blockEmissionTao > 0) || !Number.isFinite(ts)) return null;
+  const { threshold } = nextThreshold(issuedTao);
+  const toGoTao = threshold - issuedTao;
+  const blocks = Math.ceil(toGoTao / blockEmissionTao);
+  const at = ts + blocks * BLOCK_MS;
+  return { threshold, toGoTao, blocks, at, days: daysBetween(ts, at) };
+}
+
+/** The snapshot's point (hub-bittensor-v3): its block, block time and TotalIssuance in TAO. */
+export type SupplyNow = { block: number; ts: number; issuedTao: number };
+
+/** TAO issued over a window, from an entry to the snapshot, normalised to 30 days by the two block times. */
+export type NetIssued = { from: { block: number; ts: number }; to: { block: number; ts: number }; deltaTao: number; spanDays: number; perDay: number; per30: number };
+
+export function netIssued(from: NetDay | null | undefined, now: SupplyNow): NetIssued | null {
+  if (!from || !(now.ts > from.ts) || now.block <= from.block) return null;
+  const deltaTao = now.issuedTao - tao(from.issued);
+  const spanDays = (now.ts - from.ts) / DAY_MS;
+  const perDay = deltaTao / spanDays;
+  return { from: { block: from.block, ts: from.ts }, to: { block: now.block, ts: now.ts }, deltaTao, spanDays, perDay, per30: perDay * 30 };
+}
+
+/** TAO minted between two blocks at 1 TAO a block before the first halving and 0.5 after it. */
+export function mintedBetween(from: number, to: number): number {
+  const h = FIRST_HALVING.block;
+  if (to <= h) return to - from;
+  if (from >= h) return (to - from) * 0.5;
+  return h - from + (to - h) * 0.5;
+}
+
+/** A point of the supply line: a monthly entry, or the snapshot (last). */
+export type SupplyPoint = { block: number; ts: number; issuedTao: number; now?: true };
+
+/** The supply line: every monthly entry filled so far, oldest first, then the snapshot. */
+export function supplyPoints(days: NetDay[], monthly: number[], now: SupplyNow | null): SupplyPoint[] {
+  const want = new Set(monthly);
+  const out: SupplyPoint[] = days.filter((d) => want.has(d.block)).map((d) => ({ block: d.block, ts: d.ts, issuedTao: tao(d.issued) }));
+  out.sort((a, b) => a.block - b.block);
+  if (now && (!out.length || now.block > out[out.length - 1].block)) out.push({ block: now.block, ts: now.ts, issuedTao: now.issuedTao, now: true });
+  return out;
+}
+
+/** A step in TotalIssuance that is not emission (How to read this), recomputed from the entries. */
+export type SupplyStep = { term: string; text: string };
+
+/**
+ * The four steps of the supply line that are not emission (probe P2), each recomputed from the monthly entries: the
+ * largest monthly excess over emission in late 2023 (1,296,000 to 2,160,000), the May 2024 drop (2,808,000 to
+ * 3,024,000, its change in TotalIssuance), the Jul 2025 rise (5,832,000 to 6,048,000) and the Sep 2026 rise (9,072,000
+ * to 9,288,000), with the runtime versions at their ends (Sep 2026's from the day block after the step, 9,079,200). A
+ * step whose blocks are not in yet is left out.
+ */
+export function supplySteps(days: NetDay[]): SupplyStep[] {
+  const by = new Map(days.map((d) => [d.block, d]));
+  const delta = (a: number, b: number): number | null => {
+    const x = by.get(a);
+    const y = by.get(b);
+    return x && y ? tao(y.issued) - tao(x.issued) : null;
+  };
+  const excess = (a: number, b: number): number | null => {
+    const d = delta(a, b);
+    return d === null ? null : d - mintedBetween(a, b);
+  };
+  const specs = (a: number, b: number): string | null => {
+    const x = by.get(a)?.spec;
+    const y = by.get(b)?.spec;
+    return typeof x === "number" && typeof y === "number" ? `runtime ${x} to ${y}` : null;
+  };
+  const signed = (x: number, decimals: number) => `${x < 0 ? "-" : "+"}${fmt(Math.abs(x), decimals)} τ`;
+  const out: SupplyStep[] = [];
+  const late: number[] = [];
+  for (let b = 1_296_000; b < 2_160_000; b += MONTH_BLOCKS) {
+    const e = excess(b, b + MONTH_BLOCKS);
+    if (e !== null) late.push(e);
+  }
+  if (late.length === 4) out.push({ term: "Late 2023", text: `up to ${signed(Math.max(...late), 0)} a month above emission` });
+  const may = delta(2_808_000, 3_024_000);
+  const maySpec = specs(2_808_000, 3_024_000);
+  if (may !== null) out.push({ term: "May 2024", text: `${signed(may, 1)}${maySpec ? `, ${maySpec}` : ""}` });
+  const jul = excess(5_832_000, 6_048_000);
+  const julSpec = specs(5_832_000, 6_048_000);
+  if (jul !== null) out.push({ term: "Jul 2025", text: `${signed(jul, 0)} above emission${julSpec ? `, ${julSpec}` : ""}` });
+  const sep = excess(9_072_000, 9_288_000);
+  const sepSpec = specs(9_072_000, STEP_BLOCKS[0]);
+  if (sep !== null) out.push({ term: "Sep 2026", text: `${signed(sep, 1)} above emission${sepSpec ? `, ${sepSpec}` : ""}` });
+  return out;
+}
+
+/** 1,234,567.8 with `decimals` (no Intl: the server and the browser format alike). */
+function fmt(x: number, decimals: number): string {
+  const [i, f] = x.toFixed(decimals).split(".");
+  const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return f ? `${g}.${f}` : g;
+}
+
+/** The basket index's change since an entry: BetaIndexSnapshot stake_level now over then, minus 1 (null without both). */
+export function basketChange(now: { level: number } | null | undefined, then: NetDay | null | undefined): number | null {
+  if (!now || !then || !then.beta || !(now.level > 0)) return null;
+  const was = Number(BigInt(then.beta.bits)) / 2 ** 64;
+  return was > 0 ? now.level / was - 1 : null;
+}
+
+/** Root's pool and its share of all stake at an entry (null without both). */
+export function rootShareAt(d: NetDay | null | undefined): number | null {
+  if (!d || d.root === null || d.stake === null) return null;
+  const s = tao(d.stake);
+  return s > 0 ? tao(d.root) / s : null;
+}
+
+// ---------- Stake flow: day pairs and the 30D and 90D windows
+
+/** One subnet's flow over a day pair: its netuid, its registration block, and TAO in minus out. */
+export type PairFlow = { netuid: number; registeredAt: number; tao: number; rao: bigint; proto: bigint; pool: bigint };
+
+/** Two consecutive day blocks compared (probe P3's pair, by the hub's own code). */
+export type DayPair = {
+  from: { block: number; ts: number };
+  to: { block: number; ts: number };
+  /** Every compared subnet passed the pool check (false: the pair is a gap). */
+  ok: boolean;
+  compared: number;
+  /** The largest pool miss, rao. */
+  maxMiss: bigint;
+  failed: number[];
+  /** Netuids with a registration only at the later block, and netuids whose registration changed. */
+  newSubnets: number[];
+  reregistered: number[];
+  flows: PairFlow[];
+  net: bigint;
+  inflow: bigint;
+  outflow: bigint;
+  proto: bigint;
+  /** Root: SubnetTAO[0]'s change (rao), and the part booked on neither counter. */
+  rootDelta: bigint | null;
+  rootUnbooked: bigint | null;
+  /** Root's unbooked growth passed ROOT_GAP_TAO: a gap on root's line. */
+  rootGap: boolean;
+};
+
+const B0 = BigInt(0);
+
+/**
+ * One day pair: every netuid 1 to 160 with the same NetworkRegisteredAt at both blocks, its flow and pool check, the
+ * sums, and root apart. Null when either entry has no per-subnet values or the pair starts before FLOWS_FROM_TS.
+ */
+export function dayPair(a: NetDay, b: NetDay): DayPair | null {
+  if (!a.subnets || !b.subnets || b.block <= a.block || a.ts < FLOWS_FROM_TS) return null;
+  const then = new Map(a.subnets.map((r) => [r[0], r]));
+  const flows: PairFlow[] = [];
+  const failed: number[] = [];
+  const newSubnets: number[] = [];
+  const reregistered: number[] = [];
+  let maxMiss = B0;
+  let net = B0;
+  let inflow = B0;
+  let outflow = B0;
+  let proto = B0;
+  for (const r1 of b.subnets) {
+    const n = r1[0];
+    if (n === 0) continue;
+    const r0 = then.get(n);
+    if (r1[1] === null) continue;
+    if (!r0 || r0[1] === null) {
+      newSubnets.push(n);
+      continue;
+    }
+    if (r0[1] !== r1[1]) {
+      reregistered.push(n);
+      continue;
+    }
+    const got = flowBetween({ flow: BigInt(r0[2]), proto: BigInt(r0[3]), tao: BigInt(r0[4]) }, { flow: BigInt(r1[2]), proto: BigInt(r1[3]), tao: BigInt(r1[4]) });
+    if (!got) continue;
+    if (got.miss > maxMiss) maxMiss = got.miss;
+    if (got.miss > FLOW_CHECK_RAO) failed.push(n);
+    const rao = BigInt(r1[2]) - BigInt(r0[2]);
+    const p = BigInt(r1[3]) - BigInt(r0[3]);
+    flows.push({ netuid: n, registeredAt: r1[1], tao: got.tao, rao, proto: p, pool: BigInt(r1[4]) - BigInt(r0[4]) });
+    net += rao;
+    proto += p;
+    if (rao > B0) inflow += rao;
+    else outflow += rao;
+  }
+  const root0 = then.get(0);
+  const root1 = b.subnets.find((r) => r[0] === 0);
+  let rootDelta: bigint | null = null;
+  let rootUnbooked: bigint | null = null;
+  if (root0 && root1) {
+    rootDelta = BigInt(root1[4]) - BigInt(root0[4]);
+    rootUnbooked = rootDelta - (BigInt(root1[2]) - BigInt(root0[2])) - (BigInt(root1[3]) - BigInt(root0[3]));
+  }
+  return {
+    from: { block: a.block, ts: a.ts },
+    to: { block: b.block, ts: b.ts },
+    ok: failed.length === 0,
+    compared: flows.length,
+    maxMiss,
+    failed,
+    newSubnets,
+    reregistered,
+    flows,
+    net,
+    inflow,
+    outflow,
+    proto,
+    rootDelta,
+    rootUnbooked,
+    rootGap: rootUnbooked !== null && rootUnbooked > ROOT_GAP_RAO,
+  };
+}
+
+/** A day of the 30D or 90D chart: the pair's end, its net subnet flow and root's change (null: a gap, never filled in). */
+export type FlowDay = { from: number; to: number; fromTs: number; ts: number; net: number | null; inflow: number | null; outflow: number | null; root: number | null; compared: number };
+
+/** One subnet's flows over a window, by registration (a netuid replaced mid-window is two entries). */
+export type WindowSubnet = { netuid: number; registeredAt: number; tao: number; proto: number; days: number; pool: number | null; current: boolean };
+
+export type FlowWindowView = {
+  /** The window's day blocks, oldest first, and how many of them are in. */
+  blocks: number[];
+  daysIn: number;
+  /** Day pairs: all of them, and those present and passed. */
+  pairs: number;
+  pairsOk: number;
+  /** Every day block in, every pair passed: the totals below are whole (else they are null and read n/a). */
+  complete: boolean;
+  from: { block: number; ts: number } | null;
+  to: { block: number; ts: number } | null;
+  days: FlowDay[];
+  net: number | null;
+  inflow: number | null;
+  outflow: number | null;
+  inCount: number | null;
+  outCount: number | null;
+  proto: number | null;
+  /** Root's SubnetTAO change from the first to the last day block. */
+  root: number | null;
+  subnets: WindowSubnet[];
+  newSubnets: number;
+  rootGaps: number;
+};
+
+/**
+ * A 30D or 90D window over the entries: each day pair's flows (a missing entry or a failed pair is a gap on the chart,
+ * never filled in), and, only when every day block is in and every pair passed, the totals (net, in and out with
+ * their subnet counts, chain flow, root's change). Per-subnet sums are by registration, so a netuid replaced
+ * mid-window counts from its new registration (its old subnet is its own entry, `current` false).
+ */
+export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
+  const by = new Map(days.map((d) => [d.block, d]));
+  const usable = blocks.filter((b) => {
+    const d = by.get(b);
+    return !!d && !!d.subnets && d.ts >= FLOWS_FROM_TS;
+  });
+  const out: FlowDay[] = [];
+  const sums = new Map<string, WindowSubnet & { rao: bigint; protoRao: bigint }>();
+  let pairsOk = 0;
+  let net = B0;
+  let proto = B0;
+  let rootGaps = 0;
+  const fresh = new Set<number>();
+  // a block not in yet is placed by its nearest entry's time at 12 s a block (only to place its gap on the chart)
+  const known = days.filter((d) => blocks.includes(d.block));
+  const timeOf = (block: number): number => {
+    const d = by.get(block);
+    if (d) return d.ts;
+    let near: NetDay | null = null;
+    for (const k of known) if (!near || Math.abs(k.block - block) < Math.abs(near.block - block)) near = k;
+    return near ? near.ts + (block - near.block) * BLOCK_MS : NaN;
+  };
+  for (let i = 1; i < blocks.length; i++) {
+    const a = by.get(blocks[i - 1]);
+    const b = by.get(blocks[i]);
+    const p = a && b ? dayPair(a, b) : null;
+    if (!p || !p.ok) {
+      const ts = timeOf(blocks[i]);
+      if (Number.isFinite(ts)) out.push({ from: blocks[i - 1], to: blocks[i], fromTs: timeOf(blocks[i - 1]), ts, net: null, inflow: null, outflow: null, root: null, compared: 0 });
+      continue;
+    }
+    pairsOk++;
+    net += p.net;
+    proto += p.proto;
+    if (p.rootGap) rootGaps++;
+    for (const n of [...p.newSubnets, ...p.reregistered]) fresh.add(n);
+    for (const f of p.flows) {
+      const key = `${f.netuid}:${f.registeredAt}`;
+      const s = sums.get(key) ?? { netuid: f.netuid, registeredAt: f.registeredAt, tao: 0, proto: 0, days: 0, pool: null, current: false, rao: B0, protoRao: B0 };
+      s.rao += f.rao;
+      s.protoRao += f.proto;
+      s.days++;
+      sums.set(key, s);
+    }
+    out.push({
+      from: p.from.block,
+      to: p.to.block,
+      fromTs: p.from.ts,
+      ts: p.to.ts,
+      net: tao(p.net),
+      inflow: tao(p.inflow),
+      outflow: tao(p.outflow),
+      root: p.rootDelta !== null && !p.rootGap ? tao(p.rootDelta) : null,
+      compared: p.compared,
+    });
+  }
+  const last = blocks.length ? by.get(blocks[blocks.length - 1]) : undefined;
+  const first = blocks.length ? by.get(blocks[0]) : undefined;
+  const lastRows = new Map((last && last.subnets ? last.subnets : []).map((r) => [r[0], r]));
+  const subnets: WindowSubnet[] = [...sums.values()]
+    .map((s) => {
+      const now = lastRows.get(s.netuid);
+      const current = !!now && now[1] === s.registeredAt;
+      return { netuid: s.netuid, registeredAt: s.registeredAt, tao: tao(s.rao), proto: tao(s.protoRao), days: s.days, pool: current && now ? tao(now[4]) : null, current };
+    })
+    .sort((a, b) => b.tao - a.tao || a.netuid - b.netuid);
+  const pairs = Math.max(0, blocks.length - 1);
+  const complete = blocks.length > 1 && usable.length === blocks.length && pairsOk === pairs;
+  const inSubs = subnets.filter((s) => s.tao > 0);
+  const outSubs = subnets.filter((s) => s.tao < 0);
+  const r0 = first && first.root !== null ? BigInt(first.root) : null;
+  const r1 = last && last.root !== null ? BigInt(last.root) : null;
+  return {
+    blocks,
+    daysIn: usable.length,
+    pairs,
+    pairsOk,
+    complete,
+    from: first ? { block: first.block, ts: first.ts } : null,
+    to: last ? { block: last.block, ts: last.ts } : null,
+    days: out,
+    net: complete ? tao(net) : null,
+    inflow: complete ? inSubs.reduce((s, x) => s + x.tao, 0) : null,
+    outflow: complete ? outSubs.reduce((s, x) => s + x.tao, 0) : null,
+    inCount: complete ? inSubs.length : null,
+    outCount: complete ? outSubs.length : null,
+    proto: complete ? tao(proto) : null,
+    root: complete && r0 !== null && r1 !== null ? tao(r1 - r0) : null,
+    subnets,
+    newSubnets: fresh.size,
+    rootGaps,
+  };
+}

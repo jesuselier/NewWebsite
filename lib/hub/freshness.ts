@@ -28,6 +28,8 @@ export const AGE_NOTE_AFTER: Record<SourceId, number> = {
   bthist: 3 * HOUR,
   sentiment: 3 * HOUR,
   btroot: 3 * HOUR,
+  // a new day block every 24 hours (Supply and Stake flow, hub-bt-net-day-v1): clearly old once one is 2 hours late
+  btnet: 26 * HOUR,
 };
 
 /** "fresh", or "old": clearly old for its source (the header's age note). */
