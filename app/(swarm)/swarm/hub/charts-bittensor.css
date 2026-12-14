@@ -252,3 +252,5 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .em-p .tile-s { flex-basis: auto; }
 .em-p .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 @container (max-width: 439px) { .em-p .tv thead th.n { white-space: normal; } }
+/* Other is a muted text row with no bar (Dec 14, 2026): its name and share in tick colour, like the rest of its label */
+.em-p .c-svg .t-oth { fill: var(--viz-tick); }

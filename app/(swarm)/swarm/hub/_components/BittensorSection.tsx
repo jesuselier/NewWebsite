@@ -2,7 +2,7 @@ import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
 import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
 import { DAY_MS } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
-import { EMISSION_UNIT, compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
+import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { sumSeries } from "@/lib/hub/charts/sumPrices";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
@@ -10,7 +10,7 @@ import { change24h, shownPx } from "@/lib/hub/market";
 import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
-import { EmissionFigure, EmissionHow, EmissionTable, EmissionTiles } from "./charts/EmissionLive";
+import { EmissionFigure, EmissionHow, EmissionTable, EmissionTiles, EmissionUnit } from "./charts/EmissionLive";
 import HowTo from "./charts/HowTo";
 import StatTiles, { type StatDelta } from "./charts/StatTiles";
 import SubnetMultiples from "./charts/SubnetMultiples";
@@ -308,7 +308,7 @@ function EmissionPanel({
       width="full"
       className="em-p"
       tiles={input ? <EmissionTiles input={input} at={usdAt} /> : undefined}
-      legend={input ? <p className="c-unit">{EMISSION_UNIT}</p> : undefined}
+      legend={input ? <EmissionUnit input={input} at={usdAt} /> : undefined}
       table={
         table && input ? (
           <EmissionTable input={input} at={usdAt} caption={`Emission share of every subnet in block ${n ? num(n.block) : "n/a"}, largest first`} rows={table.rows} tao={table.tao} />
