@@ -6,9 +6,11 @@ import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, sub
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { sumSeries } from "@/lib/hub/charts/sumPrices";
 import { dcaNow, dcaSeries } from "@/lib/hub/dca";
+import { newSubnets, windowBlocks } from "@/lib/hub/staking";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
-import type { BittensorData, BtHistory, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
+import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
+import BtJump from "./BtJump";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
 import { EmissionFigure, EmissionHow, EmissionTable, EmissionTiles, EmissionUnit } from "./charts/EmissionLive";
@@ -23,6 +25,7 @@ import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
+import StakingPanel from "./StakingPanel";
 import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
@@ -47,8 +50,9 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9): TAO price (full), TAO DCA (full, Dec 14, 2026), Sum of subnet prices (full), the Subnet heatmap
- * (full), the Subnet screener (full), Emission share (full, top 5), Deregistration watch (full), Largest subnets, 30 days (full). Dashboard style,
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
+ * price, TAO DCA), Staking (Staking, StakingPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the Subnet
+ * screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
@@ -62,6 +66,8 @@ export default function BittensorSection(props: {
   tao: SourceResult<TaoCandles>;
   marks: SourceResult<MarksData>;
   bthist: SourceResult<BtHistory>;
+  /** The root metagraph's concentration (hourly), for the Staking panel. */
+  btroot: SourceResult<BtRoot>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
@@ -93,8 +99,11 @@ export default function BittensorSection(props: {
   const block = d ? d.network.block : 0;
   return (
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+      {/* the jump bar: one chip per group whose first panel is on the page */}
+      <BtJump present={["tao", "staking", "sumprices"]} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <StakingPanel d={d} asOf={asOf} btroot={props.btroot} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
@@ -118,9 +127,9 @@ export default function BittensorSection(props: {
           <div className="scr-empty" />
         )}
       </PanelShell>
+      <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />
       <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
-      <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
     </Section>
   );
 }
@@ -352,13 +361,28 @@ function EmissionPanel({
   );
 }
 
-/** 7.8: Deregistration watch, primary `bittensor` (no ranks, and no chart, when our line does not match the chain's). */
+/** "71 h", the hours of a block count (12 s blocks), rounded. */
+function blockHours(blocks: number, decimals = 0): string {
+  return `${num((blocks * 12) / 3600, decimals)} h`;
+}
+
+/**
+ * 7.8: Deregistration watch, primary `bittensor` (no ranks, and no chart, when our line does not match the chain's).
+ * Dec 14, 2026: a fourth tile, the cost to register a subnet (the chain's own answer; its floor time from root.rs's
+ * formula when that equals it to the rao), the subnets registered in 30 days under Open slots, and the registration
+ * window and the cost's decay in How to read this.
+ */
 function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null; asOf: number | null; mismatch: boolean; renderedAt: number }) {
   const n = d ? d.network : null;
   const dr = d && !mismatch ? deregRows(d, DEREG_WATCH) : null;
   const answer = dr && n ? deregAnswer(n, dr.rows, dr.next) : "";
   const tiles = dr && n ? deregTiles(n, dr.rows, dr.next) : null;
   const days = n ? Math.round((n.immunityBlocks * 12) / 86_400) : 0;
+  const reg = d && d.staking ? d.staking.registration : null;
+  const fresh = d && n ? newSubnets(d.subnets, n.block) : null;
+  const wait = reg && n ? windowBlocks(reg, n.block) : null;
+  const floorSub =
+    reg && reg.minTao !== null && reg.floorBlocks !== null ? (reg.floorBlocks === 0 ? `at the ${num(reg.minTao)} τ floor` : `${num(reg.minTao)} τ floor in ${blockHours(reg.floorBlocks)}`) : undefined;
   return (
     <ChartPanel
       id="dereg"
@@ -376,6 +400,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
             : BT_DOWN
       }
       width="full"
+      className="bt-dereg"
       legend={
         dr && dr.rows.some((r) => r.protectedDaysLeft !== null) ? (
           <ul className="legend" aria-label="Key">
@@ -394,9 +419,10 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
         tiles ? (
           <StatTiles
             items={[
-              { label: "Open slots", value: num(tiles.free) },
+              { label: "Open slots", value: num(tiles.free), sub: fresh === null ? undefined : `${num(fresh)} new in 30D` },
               { label: tiles.full ? "Next out" : "Next out if full", value: `SN${tiles.next.netuid}` },
               { label: "#2 margin", value: tiles.margin === null ? null : signedPct(tiles.margin, 1) },
+              { label: "Registration cost", short: "Reg. cost", value: reg ? `${num(reg.costTao, 2)} τ` : null, sub: floorSub },
             ]}
           />
         ) : undefined
@@ -418,6 +444,15 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
               { term: "Slots", text: `${num(tiles.used)} of ${num(tiles.limit)}` },
               { term: "Protection", text: `${days} days` },
               ...(tiles.below.length ? [{ term: "Protected below", text: tiles.below.map((id) => `SN${id}`).join(", ") }] : []),
+              ...(reg && reg.nextWindowBlock !== null && wait !== null
+                ? [{ term: "Next window", text: wait > 0 ? `${blockHours(wait, 1)}, block ${num(reg.nextWindowBlock)}` : `open since block ${num(reg.nextWindowBlock)}` }]
+                : []),
+              ...(reg && reg.decayPerBlockTao !== null ? [{ term: "Cost decay", text: `${num(reg.decayPerBlockTao, 4)} τ a block` }] : []),
+              ...(reg && reg.decayIntervalBlocks !== null ? [{ term: "Decay interval", text: `${num(reg.decayIntervalBlocks)} blocks` }] : []),
+              ...(reg && reg.floorBlocks !== null && reg.minTao !== null && n
+                ? [{ term: "Floor", text: reg.floorBlocks === 0 ? `${num(reg.minTao)} τ, reached` : `${num(reg.minTao)} τ at block ${num(n.block + reg.floorBlocks)}, ${blockHours(reg.floorBlocks, 1)}` }]
+                : []),
+              ...(reg && reg.lastRegBlock !== null ? [{ term: "Last registered", text: `block ${num(reg.lastRegBlock)}` }] : []),
             ]}
           />
         ) : undefined

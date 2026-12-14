@@ -305,3 +305,14 @@ test("archive read: the decoded Dec 2 fixture converts the same way (root left o
   assert.throws(() => buildHistory({ ...raw, samples: keep(MIN_SAMPLES_ANCHORED, false) }), /usable samples/);
   assert.throws(() => buildHistory({ ...raw, samples: raw.samples.filter((x) => x.block !== H) }), /head sample/);
 });
+
+// ---------- chain track, B1 (Dec 14, 2026): the snapshot's key bumped for the staking and registration items, and the
+// hourly root read's own key
+test("keys: hub-bittensor-v3 (5 minutes) and hub-bt-root-v1 (hourly); v2 is gone", () => {
+  const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
+  assert.match(src, /\["hub-bittensor-v3"\],\s*\{ revalidate: 300, tags: \["hub-bittensor"\] \}/);
+  assert.match(src, /\["hub-bt-root-v1"\],\s*\{ revalidate: 3600, tags: \["hub-bt-root"\] \}/);
+  assert.ok(!/hub-bittensor-v2"/.test(src));
+  assert.match(src, /hub-bittensor-v3 {12}chain snapshot/);
+  assert.match(src, /hub-bt-root-v1 {14}root metagraph/);
+});

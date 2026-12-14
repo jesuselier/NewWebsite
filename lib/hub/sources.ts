@@ -6,11 +6,12 @@ import { cache } from "react";
 import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
 import { parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readSnapshot } from "./chain";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import { rootConcentration } from "./staking";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -22,7 +23,8 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 //   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
 //   hub-whales-v5               clearinghouseState x 150                        60 s     300
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
-//   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
+//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      5 min    0
+//   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
 //   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
 //   hub-bt-anchor-v1            an anchor the hourly read missed (by block)     2 days   0
@@ -180,7 +182,7 @@ const taoCached = cached(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment,btroot makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -268,6 +270,8 @@ const bittensorCached = cached(
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 35_000 });
     const out = buildBittensor(await readSnapshot(rpc));
     const n = out.data.network;
+    const reg = out.data.staking?.registration;
+    if (reg && !reg.formulaMatches) console.warn(`[hub] bittensor: our registration cost formula does not match the chain's ${reg.costTao} TAO at block ${n.block}`);
     if (Math.abs(n.paidToSubnetsPerBlockTao - n.blockEmissionTao) > 0.05 * n.blockEmissionTao) {
       console.warn(`[hub] bittensor: subnets were paid ${n.paidToSubnetsPerBlockTao} TAO in block ${n.block}, emission is ${n.blockEmissionTao}`);
     }
@@ -276,9 +280,35 @@ const bittensorCached = cached(
     }
     return sized("bittensor", out);
   },
-  ["hub-bittensor-v2"],
+  ["hub-bittensor-v3"],
   { revalidate: 300, tags: ["hub-bittensor"] },
 );
+
+// ---------- Root concentration (Dec 14, 2026, the Staking panel's "Hold half of root"): the root metagraph once an hour,
+// off the 5-minute snapshot so a change in its layout can never take the snapshot down. 2 POSTs (head and version,
+// then the header, get_metagraph(0) at about 20 KB, and Timestamp.Now), its own 20 s deadline. Only counts and shares
+// are kept: chain.ts drops every key before the answer reaches this loader, and nothing here stores one.
+const btRootCached = cached(
+  async (): Promise<{ data: BtRoot; asOf: number }> => {
+    const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 20_000 });
+    const raw = await readRootMetagraph(rpc);
+    const stakes = raw.taoStake.map((x) => {
+      if (typeof x !== "bigint" || x < BigInt(0)) throw Object.assign(new Error("bittensor: a root stake is not an amount"), { name: "BadData" });
+      return x;
+    });
+    if (!stakes.length) throw Object.assign(new Error("bittensor: the root metagraph lists no UIDs"), { name: "BadData" });
+    const asOf = typeof raw.timestamp === "bigint" ? Number(raw.timestamp) : NaN;
+    if (!(asOf > 1.6e12 && asOf < 4.1e12) || !(raw.block > 0)) throw Object.assign(new Error("bittensor: the root read has no block time"), { name: "BadData" });
+    return sized("btroot", { data: { block: raw.block, permits: raw.permits, ...rootConcentration(stakes) }, asOf });
+  },
+  ["hub-bt-root-v1"],
+  { revalidate: 3600, tags: ["hub-bt-root"] },
+);
+
+/** How concentrated root stake is (the root metagraph, hourly). */
+export function getRootConcentration(): Promise<SourceResult<BtRoot>> {
+  return settle("btroot", "Bittensor chain", () => btRootCached(), "btroot");
+}
 
 // ---------- Alpha price history, 30 days (BUILD-SPEC 7.6), from the archive node, in two kinds of entries:
 //   hub-bt-history-v2  hourly: the archive head (20 blocks behind its finalized tip) and the blocks that move with it,

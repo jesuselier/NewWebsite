@@ -341,3 +341,47 @@ html:not([data-js]) .dca-fix { display: block; }
 .c-svg .dca-inv { fill: none; stroke: var(--viz-tick); stroke-width: 1.5px; stroke-linejoin: miter; stroke-linecap: square; }
 .c-over .viz-dot.dca-dot { fill: var(--viz-tick); }
 .dca-p .lk-line.k-price { border-top-width: 2px; }
+
+/* ---------- Chain track, B1 (Dec 14, 2026): the jump bar, Staking, the Deregistration watch's fourth tile ----------
+   Every rule here is scoped to #bittensor or a bt- class, so the sections above keep their layout. */
+
+/* the jump bar (BtJump.tsx, PLAN 6.2): the first full-width row of the section's grid, sticky while the section is in
+   view (a grid item sticks within its grid container, checked in Chrome), at the top from 1,024 px and under the 56 px
+   phone top bar below that, under it in the stacking order (.side is 20, its menu a popover). 44 px tall, its chips
+   44 px touch targets, one row that scrolls sideways when it does not fit. The current group: text colour and a 2 px
+   underline in text colour, never gold. */
+#bittensor .bt-jump {
+  grid-column: 1 / -1; position: sticky; top: 0; z-index: 15; display: flex; align-items: stretch; gap: 4px;
+  height: 44px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  background: var(--swarm-ground); box-shadow: inset 0 -1px var(--swarm-line);
+}
+#bittensor .bt-jump::-webkit-scrollbar { display: none; }
+#bittensor .bt-jump a {
+  display: inline-flex; flex: none; align-items: center; height: 44px; padding: 0 12px; border-bottom: 2px solid transparent;
+  font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap;
+}
+#bittensor .bt-jump a:first-child { padding-left: 2px; }
+#bittensor .bt-jump a:hover { color: var(--swarm-text); }
+#bittensor .bt-jump a[aria-current="true"] { color: var(--swarm-text); border-bottom-color: var(--swarm-text); }
+#bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
+@media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
+@media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
+@media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
+/* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
+   56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way */
+#bittensor .panel, #bittensor details.tv { scroll-margin-top: 56px; }
+@media (max-width: 1023px) { #bittensor .panel, #bittensor details.tv { scroll-margin-top: 112px; } }
+
+/* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the
+   first row and the gate, Staked and Hold half of root the second (a six-column grid, as the Fear & Greed panel) */
+.bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bt-stake .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .bt-stake .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
+}
+@container (max-width: 439px) { .bt-stake .tiles { gap: 6px; } }
+
+/* Deregistration watch: four tiles in one row, two by two below 600 px */
+.bt-dereg .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .bt-dereg .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

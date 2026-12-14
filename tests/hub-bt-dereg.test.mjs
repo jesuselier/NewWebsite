@@ -188,3 +188,92 @@ test("dereg table: the protected subnets the chart draws come first, so the tabl
   assert.ok(rows.some((r) => r[1] === "SN86 OnSale" && r[0] === "11.8d"));
   assert.deepEqual(rows[3].slice(0, 2), ["#1", "SN40 Ralph"]);
 });
+
+// ---------- chain track, B1 (Dec 14, 2026): the registration cost tile, the new-subnet count and the window, on the
+// extended snapshot of block 9,722,076 (probe P1) replayed through the real reader
+
+import { readFileSync } from "node:fs";
+import { BT_RPC as V3_RPC, createRpc as v3Rpc, readSnapshot as v3Read, resetBuilders as v3Reset } from "../lib/hub/chain.ts";
+import { buildBittensor as v3Build } from "../lib/hub/bittensor.ts";
+import { lockCost, newSubnets, windowBlocks } from "../lib/hub/staking.ts";
+import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
+
+v3Reset();
+const v3raw = await v3Read(v3Rpc({ urls: [V3_RPC], post: replayV3(), gapMs: 0, deadline: Date.now() + 60_000 }));
+const v3 = v3Build(v3raw);
+const reg = v3.data.staking.registration;
+
+test("registration cost: root.rs's formula equals the chain's own answer to the rao", () => {
+  const f = lockCost({
+    last: v3raw.lastLock,
+    min: v3raw.minLock,
+    lastReg: v3raw.lastReg,
+    lockInterval: v3raw.lockInterval,
+    blockEmission: v3raw.blockEmission,
+    block: BigInt(v3raw.block),
+  });
+  assert.equal(v3raw.regCost, 271_438_175_592n);
+  assert.equal(f.cost, v3raw.regCost);
+  assert.equal(String(f.cost), SNAP_V3.expected.registrationCostRao);
+  // by hand: 181.64 τ last cost, doubled, less last / 14,400 a block for the 7,281 blocks since the last registration
+  const interval = (v3raw.lockInterval * v3raw.blockEmission) / 1_000_000_000n;
+  assert.equal(interval, 14_400n);
+  assert.equal(v3raw.lastLock * 2n - (v3raw.lastLock / interval) * (BigInt(v3raw.block) - v3raw.lastReg), v3raw.regCost);
+  assert.equal(reg.formulaMatches, true);
+  assert.equal(reg.costTao, 271.438175592);
+  assert.equal(reg.decayPerBlockTao.toFixed(7), "0.0126139");
+  assert.equal(reg.decayIntervalBlocks, 14_400);
+});
+
+test("registration cost: the floor in 21,440 blocks (71.5 hours), the next window at block 9,725,595 (11.7 hours)", () => {
+  assert.equal(reg.minTao, 1);
+  assert.equal(reg.floorBlocks, SNAP_V3.expected.floorBlocks);
+  assert.equal(reg.floorBlocks, 21_440);
+  assert.equal(((reg.floorBlocks * 12) / 3600).toFixed(2), "71.47");
+  assert.equal(reg.nextWindowBlock, SNAP_V3.expected.nextWindowBlock);
+  assert.equal(reg.lastRegBlock + reg.rateLimitBlocks, 9_725_595);
+  const wait = windowBlocks(reg, v3raw.block);
+  assert.equal(wait, 3_519);
+  assert.equal(((wait * 12) / 3600).toFixed(1), "11.7");
+  assert.equal(windowBlocks(reg, 9_800_000), 0, "open once the window has passed");
+});
+
+test("open slots: 16 subnets registered in 30 days (216,000 blocks)", () => {
+  assert.equal(newSubnets(v3.data.subnets, v3raw.block), SNAP_V3.expected.newIn30D);
+  assert.equal(newSubnets(v3.data.subnets, v3raw.block), 16);
+  assert.equal(newSubnets([{ registeredAt: 1000 }, { registeredAt: 216_999 }, { registeredAt: 217_000 }], 433_000), 1, "216,000 blocks back counts, one more does not");
+});
+
+test("registration cost formula: the branches the live chain does not show", () => {
+  const at = (o) => lockCost({ last: 100_000_000_000n, min: 1_000_000_000n, lastReg: 1_000n, lockInterval: 28_800n, blockEmission: 500_000_000n, block: 1_000n, ...o });
+  // just registered: twice the last cost
+  assert.equal(at({}).cost, 200_000_000_000n);
+  // never registered (lastReg 0): no doubling
+  assert.equal(at({ lastReg: 0n, block: 0n }).cost, 100_000_000_000n);
+  // long after: the floor, and 0 blocks to it
+  const low = at({ block: 1_000_000n });
+  assert.equal(low.cost, 1_000_000_000n);
+  assert.equal(low.floorBlocks, 0);
+  // the floor time rounds up to a whole block
+  const mid = at({ block: 2_000n });
+  assert.equal(mid.floorBlocks, Number((mid.cost - 1_000_000_000n + mid.perBlock - 1n) / mid.perBlock));
+  // a cost the formula does not reproduce: the chain's cost still shows, without a floor time
+  const off = v3Build({ ...v3raw, regCost: v3raw.regCost + 1n }).data.staking.registration;
+  assert.equal(off.formulaMatches, false);
+  assert.equal(off.floorBlocks, null);
+  assert.equal(off.costTao, 271.438175593);
+});
+
+test("Deregistration watch wiring: four tiles, the cost and its floor, 16 new in 30D, the window and decay in How", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
+  assert.match(src, /\{ label: "Open slots", value: num\(tiles\.free\), sub: fresh === null \? undefined : `\$\{num\(fresh\)\} new in 30D` \}/);
+  assert.match(src, /\{ label: "Registration cost", short: "Reg\. cost", value: reg \? `\$\{num\(reg\.costTao, 2\)\} τ` : null, sub: floorSub \}/);
+  assert.match(src, /`\$\{num\(reg\.minTao\)\} τ floor in \$\{blockHours\(reg\.floorBlocks\)\}`/);
+  for (const term of ["Next window", "Cost decay", "Decay interval", "Floor", "Last registered"]) assert.ok(src.includes(`term: "${term}"`), term);
+  assert.match(src, /className="bt-dereg"/);
+  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
+  assert.match(css, /\.bt-dereg \.tiles\[data-n="4"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  // the tile's numbers as the panel prints them
+  assert.equal(`${num(reg.costTao, 2)} τ`, "271.44 τ");
+  assert.equal(`${num(reg.minTao)} τ floor in ${num((reg.floorBlocks * 12) / 3600)} h`, "1 τ floor in 71 h");
+});

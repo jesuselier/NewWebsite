@@ -1,8 +1,12 @@
 // Bittensor hub transforms: from the chain's decoded values (lib/hub/chain.ts) to the small, JSON-safe numbers the hub
 // shows. Units, prices, emission shares, protection and the deregistration line are all defined here, once, after DATA.md section 5 (read on chain, spec 497, Dec 2, 2026). Anything that does not look like the
 // layout we know throws BadData, so the panel says "Unavailable" instead of showing a guess.
-// Pure: type-only imports (the tests load it with Node's type stripping).
-import type { BittensorData, BittensorNetwork, SubnetRow } from "./types";
+// Since hub-bittensor-v3 (Dec 14, 2026) it also builds the Staking panel's totals and the registration cost
+// (lib/hub/staking.ts): those come from the snapshot's soft items, so an unread one makes its own numbers null and
+// never fails the snapshot.
+// Pure: its only run-time import is the pure staking module (the tests load it with Node's type stripping).
+import { gammaOf, gateOf, lockCost, rolesOf, splitOf, type RoleSubnet } from "./staking.ts";
+import type { BittensorData, BittensorNetwork, BtRegistration, BtStaking, SubnetRow } from "./types";
 
 /** 1 TAO = 1e9 rao; alpha amounts use the same 1e9 base unit. */
 export const RAO = 1e9;
@@ -24,8 +28,29 @@ export const NAME_MAX = 40;
 /** The chain's TAO/USD oracle is only used (as a fallback) when it was fed within the last hour. */
 export const ORACLE_MAX_AGE_BLOCKS = 300;
 
-/** Decoded per-subnet storage, keyed by netuid (absent keys hold the storage item's default from the metadata). */
-export type RawSubnetMaps = Map<number, { excessTao: unknown; firstEmissionBlock: unknown; emissionEnabled: unknown }>;
+/**
+ * One subnet's decoded per-subnet storage (absent keys hold the storage item's default from the metadata). The fields
+ * after emissionEnabled came with hub-bittensor-v3 (Dec 14, 2026) and are soft: null when the metadata lacks the map or
+ * the value would not decode, undefined in a snapshot made before them.
+ */
+export type RawSubnetRow = {
+  excessTao: unknown;
+  firstEmissionBlock: unknown;
+  emissionEnabled: unknown;
+  /** SubtensorModule.SubnetEmissionWeights: [burn, recycle, owner, validators, miners] as parts of u64::MAX. */
+  emissionWeights?: unknown;
+  /** Swap.BalancerAlphaReservoir: alpha held back from the pool (base units). */
+  alphaReservoir?: unknown;
+  /** SubtensorModule.SubnetGammaEmission: [netuid, share as parts of u64::MAX] pairs this subnet sends elsewhere. */
+  gamma?: unknown;
+  subtokenEnabled?: unknown;
+  registrationAllowed?: unknown;
+  /** Swap.FeeRate: the pool's swap fee in parts of 65,535 (33 = 0.05%). */
+  feeRate?: unknown;
+};
+
+/** Decoded per-subnet storage, keyed by netuid. */
+export type RawSubnetMaps = Map<number, RawSubnetRow>;
 
 /** Everything lib/hub/chain.ts reads for one snapshot, as decoded (bigints, byte arrays, options as undefined). */
 export type RawChainSnapshot = {
@@ -46,7 +71,40 @@ export type RawChainSnapshot = {
   subnetLimit: unknown;
   cleanupQueue: unknown;
   taoUsd: unknown;
+  // Soft items (hub-bittensor-v3, Dec 14, 2026): null when they could not be read this time, undefined before them.
+  /** SubtensorModule.TotalStake, rao. */
+  totalStake?: unknown;
+  /** SubtensorModule.TaoWeight: root TAO's weight against alpha, as parts of 2^64 (0.18 on Dec 14, 2026). */
+  taoWeight?: unknown;
+  /** SubtensorModule.MaxDelegateTake and MinDelegateTake: a validator's take bounds, parts of 65,535. */
+  maxTake?: unknown;
+  minTake?: unknown;
+  /** SubtensorModule.BetaIndexSnapshot: { bag_level, stake_level (U64F64), block }. */
+  betaIndex?: unknown;
+  /** SubnetRegistrationRuntimeApi.get_network_registration_cost, rao. */
+  regCost?: unknown;
+  /** NetworkLastLockCost, NetworkMinLockCost (rao), NetworkLockReductionInterval and NetworkRateLimit (blocks). */
+  lastLock?: unknown;
+  minLock?: unknown;
+  lockInterval?: unknown;
+  rateLimit?: unknown;
+  /** LastRateLimitedBlock(NetworkLastRegistered): the block of the last subnet registration. */
+  lastReg?: unknown;
   perSubnet: RawSubnetMaps;
+  /** The soft items and maps that read null this time (the hub logs them; nothing else depends on the list). */
+  soft?: string[];
+};
+
+/** The root metagraph, reduced (chain.ts readRootMetagraph): no key of any kind. */
+export type RawRootMetagraph = {
+  block: number;
+  specVersion: number;
+  /** Timestamp.Now at the block. */
+  timestamp: unknown;
+  /** Every root UID's tao_stake, rao, in UID order. */
+  taoStake: unknown[];
+  /** How many root UIDs hold a validator permit, or null when the answer has no permit list. */
+  permits: number | null;
 };
 
 class BadData extends Error {
@@ -122,6 +180,80 @@ export function deregOrder(rows: { netuid: number; protectedDaysLeft: number | n
     .map((r) => r.netuid);
 }
 
+/** A soft item's unsigned integer as a bigint, or null (unread, or not an integer): never throws. */
+export function softBig(x: unknown): bigint | null {
+  if (typeof x === "bigint") return x >= BigInt(0) ? x : null;
+  if (typeof x === "number" && Number.isSafeInteger(x) && x >= 0) return BigInt(x);
+  return null;
+}
+
+/** A soft rao amount in TAO, or null. */
+function softTao(x: unknown): number | null {
+  const b = softBig(x);
+  return b === null ? null : Number(b) / RAO;
+}
+
+/** A soft boolean map value: true, false, or null when unread (undefined before hub-bittensor-v3). */
+function softBool(x: unknown): boolean | null {
+  return typeof x === "boolean" ? x : null;
+}
+
+/**
+ * The registration cost (the chain's own answer) and, from its inputs, root.rs's formula for it: when the two agree to
+ * the rao the floor time is shown; when they do not, the chain's cost is still shown and the floor time is not.
+ */
+export function buildRegistration(raw: RawChainSnapshot, block: number): BtRegistration | null {
+  const cost = softBig(raw.regCost);
+  if (cost === null) return null;
+  const last = softBig(raw.lastLock);
+  const min = softBig(raw.minLock);
+  const interval = softBig(raw.lockInterval);
+  const lastReg = softBig(raw.lastReg);
+  const rate = softBig(raw.rateLimit);
+  const emission = softBig(raw.blockEmission);
+  const known = last !== null && min !== null && interval !== null && lastReg !== null && emission !== null;
+  const f = known ? lockCost({ last, min, lastReg, lockInterval: interval, blockEmission: emission, block: BigInt(block) }) : null;
+  const matches = f !== null && f.cost === cost;
+  return {
+    costTao: Number(cost) / RAO,
+    formulaMatches: matches,
+    minTao: min === null ? null : Number(min) / RAO,
+    lastLockTao: last === null ? null : Number(last) / RAO,
+    decayPerBlockTao: f ? Number(f.perBlock) / RAO : null,
+    decayIntervalBlocks: f ? Number(f.interval) : null,
+    floorBlocks: f && matches ? f.floorBlocks : null,
+    lastRegBlock: lastReg === null ? null : Number(lastReg),
+    rateLimitBlocks: rate === null ? null : Number(rate),
+    nextWindowBlock: lastReg === null || rate === null ? null : Number(lastReg + rate),
+  };
+}
+
+/** Network staking totals, the root gate and what each role is paid (lib/hub/staking.ts), from one snapshot. */
+export function buildStaking(raw: RawChainSnapshot, block: number, rootTao: number, issuedTao: number, subnets: RoleSubnet[]): BtStaking {
+  const tw = softBig(raw.taoWeight);
+  const taoWeight = tw === null ? null : Number(tw) / 2 ** 64;
+  const take = (x: unknown) => {
+    const b = softBig(x);
+    return b === null || b > BigInt(65_535) ? null : Number(b) / 65_535;
+  };
+  const beta = raw.betaIndex as { stake_level?: unknown; block?: unknown } | null | undefined;
+  const level = beta ? softBig(beta.stake_level) : null;
+  const betaBlock = beta ? softBig(beta.block) : null;
+  const gate = gateOf(subnets);
+  return {
+    issuedTao,
+    stakeTao: softTao(raw.totalStake),
+    rootTao,
+    taoWeight,
+    maxTake: take(raw.maxTake),
+    minTake: take(raw.minTake),
+    betaIndex: level !== null && betaBlock !== null ? { level: Number(level) / 2 ** 64, block: Number(betaBlock) } : null,
+    gate,
+    roles: rolesOf(subnets, rootTao, taoWeight, gate),
+    registration: buildRegistration(raw, block),
+  };
+}
+
 function optNumber(x: unknown): number | null {
   if (x === undefined || x === null) return null;
   if (typeof x === "number" && Number.isInteger(x)) return x;
@@ -159,6 +291,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
 
   let root: { tao_in?: unknown } | null = null;
   const rows: Working[] = [];
+  const roleInputs: RoleSubnet[] = [];
   const seen = new Set<number>();
   for (const entry of raw.dynamicInfo as unknown[]) {
     if (entry === undefined || entry === null) continue; // Option::None: a netuid with no subnet
@@ -184,6 +317,24 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
     const taoPerBlock = (Number(toBig(d.tao_in_emission, `tao_in_emission of SN${n}`)) + Number(excess)) / RAO;
     const first = maps ? maps.firstEmissionBlock : undefined;
     const started = first !== undefined && first !== null && first !== 0 && !(typeof first === "bigint" && first === BigInt(0));
+    // the Staking panel's inputs (soft: an unread value is null, and only the staking numbers it feeds go n/a)
+    const aOut = softBig(d.alpha_out_emission);
+    const reservoir = maps ? softBig(maps.alphaReservoir) : null;
+    roleInputs.push({
+      netuid: n,
+      alphaOutEmission: aOut === null ? null : Number(aOut) / RAO,
+      priceTao: priceOf.has(n) ? priceOf.get(n)! : null,
+      emaTao,
+      alphaIn,
+      alphaOut,
+      reservoir: reservoir === null ? null : Number(reservoir) / RAO,
+      split: maps ? splitOf(maps.emissionWeights) : null,
+      gamma: maps ? gammaOf(maps.gamma) : null,
+      firstEmission: maps ? maps.firstEmissionBlock : undefined,
+      subtokenEnabled: maps ? softBool(maps.subtokenEnabled) : null,
+      registrationAllowed: maps ? softBool(maps.registrationAllowed) : null,
+    });
+    const fee = maps ? softBig(maps.feeRate) : null;
     const identity = d.subnet_identity as { subnet_name?: unknown } | undefined | null;
     const name = cleanName(chainText(identity?.subnet_name) || chainText(d.subnet_name)) || `SN${n}`;
     rows.push({
@@ -202,10 +353,13 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
       emissionOn: maps ? maps.emissionEnabled !== false : true,
       deregRank: null,
       thinPool: poolTao < THIN_POOL_TAO,
+      alphaInTao: alphaIn,
+      feeRate: fee === null ? null : Number(fee),
       emaBits,
     });
   }
   if (!root) throw new BadData("root (netuid 0) is missing");
+  const rootTao = fromRao((root as { tao_in?: unknown }).tao_in, "tao_in of root");
   if (!rows.length) throw new BadData("no subnets");
   if (rows.some((r) => r.priceTao !== null && !(r.priceTao >= 0))) throw new BadData("a negative price");
   if (rows.some((r) => !(r.poolTao >= 0) || !(r.taoPerBlock >= 0))) throw new BadData("a negative pool or emission");
@@ -266,7 +420,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
     void taoPerBlock;
     return row;
   });
-  return { data: { network, subnets }, asOf };
+  return { data: { network, subnets, staking: buildStaking(raw, block, rootTao, taoIssued, roleInputs) }, asOf };
 }
 
 /** The TAO/USD price for every USD figure in the section: Hyperliquid's TAO mark (hub-marks-v3, the TAO price chart's

@@ -451,13 +451,18 @@ test("Emission share: the USD column multiplies the same TAO a day by the same r
 
 const REC = gz("bt-rpc.json.gz");
 const answers = new Map(REC.entries.map(([method, params, result]) => [`${method} ${JSON.stringify(params)}`, result]));
+// hub-bittensor-v3's snapshot asks nine per-subnet maps where this recording holds three: answered by key, the six it
+// never read as absent (tests/hub-bittensor.test.mjs replay)
+const STORED = new Map(REC.entries.filter(([m]) => m === "state_queryStorageAt").flatMap(([, , r]) => r[0].changes.map(([k, v]) => [k.toLowerCase(), v])));
 function replay(log) {
   return async (url, body) => {
     const calls = JSON.parse(body);
     log.push(calls.map((c) => c.method));
     const out = calls.map((c) => {
       const key = `${c.method} ${JSON.stringify(c.params)}`;
-      return answers.has(key) ? { jsonrpc: "2.0", id: c.id, result: answers.get(key) } : { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 60)}` } };
+      if (answers.has(key)) return { jsonrpc: "2.0", id: c.id, result: answers.get(key) };
+      if (c.method === "state_queryStorageAt") return { jsonrpc: "2.0", id: c.id, result: [{ block: c.params[1], changes: c.params[0].map((k) => [k, STORED.get(k.toLowerCase()) ?? null]) }] };
+      return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 60)}` } };
     });
     return { status: 200, text: JSON.stringify(out) };
   };

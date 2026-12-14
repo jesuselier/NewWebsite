@@ -19,6 +19,12 @@ const answers = new Map(REC.entries.map(([method, params, result]) => [`${method
 const META_HEX = REC.entries.find(([m, p]) => m === "state_call" && p[0] === "Metadata_metadata_at_version")[2];
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 
+// The per-subnet maps as recorded, by storage key. Since hub-bittensor-v3 (Dec 14, 2026) the reader asks for nine maps in
+// its state_queryStorageAt, this recording holds three: the call is answered by its keys, the recorded values for the
+// three and null (absent: the item's default) for the six it never read. POST 2's eleven new calls are not recorded
+// and come back as JSON-RPC errors, which the reader takes softly (null, the snapshot still stands).
+const STORED = new Map(REC.entries.filter(([m]) => m === "state_queryStorageAt").flatMap(([, , r]) => r[0].changes.map(([k, v]) => [k.toLowerCase(), v])));
+
 /** A fake POST that answers from the recording (and counts what was sent where). */
 function replay(log = []) {
   return async (url, body) => {
@@ -26,9 +32,12 @@ function replay(log = []) {
     log.push({ url, methods: calls.map((c) => c.method) });
     const out = calls.map((c) => {
       const key = `${c.method} ${JSON.stringify(c.params)}`;
-      return answers.has(key)
-        ? { jsonrpc: "2.0", id: c.id, result: answers.get(key) }
-        : { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 80)}` } };
+      if (answers.has(key)) return { jsonrpc: "2.0", id: c.id, result: answers.get(key) };
+      if (c.method === "state_queryStorageAt") {
+        const [keys, at] = c.params;
+        return { jsonrpc: "2.0", id: c.id, result: [{ block: at, changes: keys.map((k) => [k, STORED.get(k.toLowerCase()) ?? null]) }] };
+      }
+      return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 80)}` } };
     });
     return { status: 200, text: JSON.stringify(out) };
   };
@@ -49,7 +58,7 @@ test("decode: one snapshot is 4 POSTs on a cold start (head, metadata, batch, pe
   assert.equal(log.length, 4);
   assert.deepEqual(log[0].methods, ["chain_getFinalizedHead", "state_getRuntimeVersion"]);
   assert.deepEqual(log[1].methods, ["state_call"]);
-  assert.equal(log[2].methods.length, 12, "no registration queue read since the network panel went");
+  assert.equal(log[2].methods.length, 23, "12 calls, and 11 more since hub-bittensor-v3 (no registration queue read since the network panel went)");
   assert.deepEqual(log[3].methods, ["state_queryStorageAt"]);
   assert.equal(raw.block, 9_635_278);
   assert.equal(raw.specVersion, 497);
@@ -75,7 +84,17 @@ test("decode: chain types come out as the layout we expect (spec 497)", async ()
   assert.deepEqual(raw.cleanupQueue, []);
   assert.equal(raw.taoUsd.fed_at, 9_635_267n);
   // absent per-subnet keys take the storage item's own default from the metadata
-  assert.deepEqual(raw.perSubnet.get(57), { excessTao: 0n, firstEmissionBlock: undefined, emissionEnabled: true });
+  const sn57 = raw.perSubnet.get(57);
+  assert.deepEqual({ excessTao: sn57.excessTao, firstEmissionBlock: sn57.firstEmissionBlock, emissionEnabled: sn57.emissionEnabled }, { excessTao: 0n, firstEmissionBlock: undefined, emissionEnabled: true });
+  // the six maps this recording never read are absent: each reads its own default from the metadata, never null
+  assert.deepEqual(sn57.emissionWeights.length, 5);
+  assert.equal(sn57.alphaReservoir, 0n);
+  assert.deepEqual(sn57.gamma, []);
+  assert.equal(sn57.feeRate, 33);
+  // POST 2's new items were never recorded: the node's error makes each null, named in `soft`, and nothing fails
+  assert.deepEqual(raw.soft, ["totalStake", "taoWeight", "maxTake", "minTake", "betaIndex", "regCost", "lastLock", "minLock", "lockInterval", "rateLimit", "lastReg"]);
+  assert.equal(raw.totalStake, null);
+  assert.equal(raw.regCost, null);
   assert.equal(raw.perSubnet.get(110).emissionEnabled, false);
   assert.equal(raw.perSubnet.get(51).excessTao, 56_681_196n);
 });

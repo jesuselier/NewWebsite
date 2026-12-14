@@ -921,12 +921,89 @@ overlap, clipped text, NaN or dash, every phone control 44 px or more, no page e
 and 0.901 times at 320, 390 and 1,440 in four scenarios: 48 ticks, the panel, every tile, chip and second line and the
 page height moved 0 px.
 
+## Dec 14, 2026: TAO hub, chain track B1 (jump bar, Staking, registration cost)
+
+Built on branch `taohub-chain` (from the DCA branch, eded0e6) only: not pushed, no pull request, nothing live until
+Jesus approves the screenshots. The first batch of the chain track in the TAO hub plan: the snapshot reads more of the
+chain in the same three POSTs, a new Staking panel, a fourth tile on the Deregistration watch and a jump bar for the
+Bittensor section. Nothing above the Bittensor section changes (checked below).
+
+- **Jump bar** (`BtJump.tsx`). The section's first row: one word per group, Price (TAO price), Staking and Subnets (Sum
+  of subnet prices, the first panel of the subnet group); Supply joins when its panel lands (a chip shows only when its
+  panel is on the page). 44 px tall, its chips 44 px touch targets, one row that scrolls sideways if it ever does not
+  fit. Sticky while the section is in view: at the top from 1,024 px, under the 56 px phone bar below that; it leaves
+  with the section's last panel, before The Attention Cycle. A sticky grid item sticks across its whole grid, checked in
+  Chrome, so `Section.tsx` is untouched. The current group (the last whose first panel's top is at or above 140 px,
+  HubClient's own rule) gets `aria-current="true"`: text colour and a 2 px underline, never gold. It uses its own
+  `data-bt-jump` attribute, so the Sidebar's section highlight (its `data-spy` links) is unchanged. A chip, or any link
+  to a Bittensor panel, lands with the panel's head 13 px under the bar (`scroll-margin-top` 56 px, 112 px under
+  1,024 px). Without JavaScript the chips are plain anchors and land the same way.
+- **Staking** (`StakingPanel.tsx`, after TAO DCA). Five tiles: Root yield (Gross and after the 18% take, a split tile,
+  "a year, alpha at spot"), After inflation (teal or coral), Root gate (Open or Closed, the EMA sum under it), Staked
+  (total stake over TAO issued, the τ under it) and Hold half of root ("3 of 64", "validators on root"; "3 validators"
+  broke over two lines at 320 and 390 px). Then "Daily emission by role": one bar per role, τ a day with its share,
+  Root stakers in the one accent colour (`m-cat1`), the rest neutral; recycled alpha only when it is above 0. How to
+  read this: Block, Root τ, TaoWeight, Take range, Gate subnets, Minted vs alpha, Root UIDs, Top 1, 5, 10, Root read.
+  The table view lists every role and the total. No validator is named anywhere: the root read keeps counts and shares
+  only.
+- **Method** (`lib/hub/staking.ts`, pure, in PURE). Over the subnets the chain emits to (first emission block set,
+  subtoken enabled, registration allowed; 135 on Dec 14): each subnet's alpha out emission a block at its spot price,
+  times 7,200, split by its five emission weights and its gamma share; root's share is min(V, V0 x / (x + A)) with
+  V0 = (1 - 11,796 / 65,535) / 2, x = root τ times TaoWeight and A = the subnet's alpha in, out and reservoir, matching
+  the chain's own `root_share` to under 1e-8 on five subnets in the recording. The root gate is open while the EMA
+  prices of those subnets add up to more than 1; closed, root gets 0 and its share is counted as recycled. Root yield
+  is root's τ a day times 365 over root τ; after the take it is times (1 - the largest take); inflation is 7,200 times
+  the block emission times 365 over TAO issued; After inflation is (1 + gross) / (1 + inflation) - 1. All or nothing:
+  if any emit-to subnet lacks a number, or a subnet's weights and gamma do not add up to 1 (1e-6), the bars and the
+  yields read n/a instead of a partial sum.
+- **Deregistration watch.** A fourth tile, Registration cost (the chain's own `get_network_registration_cost`, 2 dp),
+  "1 τ floor in 70 h" (or "at the 1 τ floor") under it; Open slots gains "16 new in 30D" (subnets registered in the
+  last 216,000 blocks). How to read this adds Next window (the last registration plus `NetworkRateLimit`), Cost decay,
+  Decay interval, Floor and Last registered. The cost is also rebuilt from the lock values with bigints (the last lock
+  doubled, less the last lock over the decay interval for each block since); a mismatch with the runtime's answer only
+  logs a server warning. Four tiles in a row, two by two under 600 px.
+- **Reads.** `hub-bittensor-v3`: POST 2 grows from 12 to 23 calls (TotalStake, TaoWeight, MaxDelegateTake,
+  MinDelegateTake, BetaIndexSnapshot, the registration cost runtime call, NetworkLastLockCost, NetworkMinLockCost,
+  NetworkLockReductionInterval, NetworkRateLimit, LastRateLimitedBlock for the last registration) and POST 3 from three
+  maps to nine (SubnetEmissionWeights, Swap.BalancerAlphaReservoir, SubnetGammaEmission, SubtokenEnabled,
+  NetworkRegistrationAllowed, Swap.FeeRate): 1,251 keys for 139 netuids instead of 417, still one block, still 3 POSTs
+  warm. The new items are soft: one missing from the runtime's metadata is not asked for, and one that errors or does
+  not decode makes only its own numbers null (a server warning), never the snapshot. About 52 KB per entry at 138
+  subnets (0.7 KB of staking totals, 6.1 KB of each subnet's alpha in and fee rate for B4). `hub-bt-root-v1` (new,
+  hourly, tag `hub-bt-root`): the root metagraph (`get_metagraph(0)`, 2 POSTs, 1.9 s live), kept as block, UIDs,
+  permits, total and the top 1, 5 and 10 shares and the half count only, a few hundred bytes; source `btroot`, age
+  note after 3 h. The yield and the tiles are worked out at render from the stored totals.
+
+Dec 14, 2026, 18:32 UTC, block 9,722,402 (TAO $149.84 on the page, Hyperliquid mid $149.525 at 18:38): Root yield
+6.66% gross, 5.46% after the 18% take, After inflation -4.01% (inflation 11.11%), Root gate Open (EMA sum 1.148 over
+135 subnets), Staked 63.82% (7,550,511 τ), Hold half of root 3 of 64 (48 with a validator permit; top 1, 5 and 10:
+18.0%, 63.4% and 78.4%, root read at block 9,722,347). A day: Miners 3,477.8 τ (41.8%), Subnet stakers 2,282.2 τ
+(27.4%), Owners 1,387.9 τ (16.7%), Root stakers 1,035.5 τ (12.5%), Gamma 68.3 τ (0.8%), Burned alpha 64.5 τ (0.8%),
+8,316.1 τ in all against 3,600 τ minted. Deregistration watch: 22 open slots (138 of 160), 16 new in 30D, Registration
+cost 267.33 τ, falling 0.0126 τ a block (interval 14,400 blocks) to the 1 τ floor at block 9,743,516 (70.4 h), next
+window at block 9,725,595 (10.6 h), last registration at block 9,714,795. Checked by curl against Opentensor's archive
+at the same block: TotalIssuance 11,830,185.845 τ, TotalStake 7,550,510.881 τ (63.824%), SubnetTAO of root
+5,677,580.698 τ, TaoWeight 0.18, MaxDelegateTake absent (the default, 11,796 / 65,535), the runtime's registration
+cost 267.326049408 τ, the last lock 181.639932498 τ (doubled, less 7,607 blocks at 0.012613884 τ: 267.326 τ).
+
+**Browser checks** (local `next start` on port 3601 and the DCA build eded0e6 on 3602 as the baseline, Chrome blocking
+every other host, live answers fed through `/swarm/api/hub/live` from the local server with TAO's mid 1.37% up): 320,
+390, 768, 1,024 and 1,440 px with and without JavaScript. Every section above Bittensor (Sentiment, its BTC and
+heatmap panels, Whales, Long vs short) has the same top and height as the baseline at every width, with and without
+JavaScript (Sentiment 121 and 1,676, Whales 1,852 and 601 at 1,440; 127 and 1,848, 2,016 and 638 at 390). The bar
+sits at 0 (1,024 and up) or 56 px (below) through Staking and the Deregistration watch; each chip lands its panel's
+head 13 px under the bar and moves `aria-current` to itself, the Sidebar keeps Bittensor current, and above the
+section the Sidebar shows Whales and no chip is current. A live tick moved the TAO tile ($149.97 to $152.02 at 1,440)
+and no panel (0 px); the only layout shifts are the Sentiment macro table's at load (0.0002 to 0.0089), the same on
+the baseline. No horizontal scroll, no clipped tile text, no gold in the new panels, no page errors. The page's HTML
+is 1,390,128 bytes against the baseline's 1,364,589 (+25,539, +1.9%; gzip +4,318), both read the same minute.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot) | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 | The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
@@ -951,7 +1028,8 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
 | `hub-whales-v5` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins) | 60 s | 10 min | weight 300 |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
-| `hub-bittensor-v2` | Bittensor snapshot (3 POSTs pinned to one finalized block) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
+| `hub-bittensor-v3` | Bittensor snapshot (3 POSTs pinned to one finalized block; v3, Dec 14, 2026, chain track B1: POST 2 is 23 calls instead of 12 and POST 3 nine per-subnet maps instead of three, 1,251 keys for 139 netuids; the eleven new items are soft, null on their own when missing; about 52 KB at 138 subnets) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
+| `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
 | `hub-live-mids-v1` | every perp's mid on the main market (one `allMids`; about 3.5 KB kept of the 25 KB answer), for the live endpoint (Dec 7, 2026) | 5 s | (the page's own) | weight 2; each instance asks the entry at most once per 5 s, one ask at a time (`liveReads.ts`); an entry over 20 s old (after a quiet spell) is read again once at once |
@@ -1040,6 +1118,19 @@ tiles) with the `.scr-d` and column width rules in `charts-bittensor.css`; the s
 (pure, both in PURE), `_components/dcaStore.ts` (the choice, `swarm-hub-dca-v1`), `_components/charts/TaoDca.tsx`,
 `DcaPanel` in `BittensorSection.tsx`, the step key (`charts/Legend.tsx`, `.lk-step` in `hub.css`), the `.dca-` rules in
 `charts-bittensor.css`, three footer lines in `lib/hub/definitions.ts`, `tests/hub-dca.test.mjs`.
+
+Chain track, B1 (Dec 14, 2026): `lib/hub/staking.ts` and `lib/hub/charts/staking.ts` (pure, both in PURE),
+`_components/StakingPanel.tsx`, `_components/charts/StakingRoles.tsx` and `_components/BtJump.tsx` are new;
+`readSnapshot` (`PER_SUBNET_MAPS`, `SOFT_ITEMS`) and the new `readRootMetagraph` in `lib/hub/chain.ts`,
+`buildStaking` and `buildRegistration` in `lib/hub/bittensor.ts`, the `Bt*` types and `btroot` in `lib/hub/types.ts`,
+`hub-bittensor-v3` and `hub-bt-root-v1` (`getRootConcentration`) in `lib/hub/sources.ts`, `btroot` in
+`lib/hub/freshness.ts`, `StakingPanel`, `BtJump` and the Deregistration watch's tile and How lines in
+`BittensorSection.tsx`, `btroot` passed in `page.tsx`, a block at the end of `charts-bittensor.css` and
+`STAKING_DEFINITIONS` (seven footer lines) in `lib/hub/definitions.ts`; the tests `hub-bt-staking`, `hub-bt-root`
+and `hub-bt-jump` are new and `hub-bittensor`, `hub-bt-dereg`, `hub-bt-fixtures`, `hub-freshness`, `hub-guards`,
+`hub-live` and `hub-loaders` gain B1 checks; the fixtures `bt-snapshot-v3-2026-12-14.json.gz` (the v3 read at block
+9,722,076, with the chain's own `get_subnet_emission_weights_v2` answer to check root's share against) and
+`bt-root-2026-12-14.json.gz` (the root metagraph's stakes and permits at block 9,722,080, no keys).
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

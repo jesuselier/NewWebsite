@@ -67,6 +67,7 @@ export function bittensorDefinitions(): Definition[] {
     { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
+    ...STAKING_DEFINITIONS,
   ];
 }
 
@@ -76,4 +77,16 @@ export const ATTENTION_DEFINITIONS: Definition[] = [
   { term: "Pandemic boom", text: "Newzoo's global games market forecasts and the 2019 to 2021 gaming stock prices, as the thesis reports them." },
   { term: "2021 proof", text: "Each run's starting price and 2021 peak as the thesis states them: the 2020 lows of SAND, AXS and GALA, Activision's Feb 2019 price and Unity's IPO price. Roblox has no multiple: its start was a direct listing's reference price." },
   { term: "Multiple", text: "Peak divided by the starting price, as the thesis states it, or computed from its prices and marked so (Unity)." },
+];
+
+// ---------- Chain track, B1 (Dec 14, 2026): the Staking panel and the Deregistration watch's registration cost.
+/** The Staking panel's and the registration cost's lines (lib/hub/staking.ts), in the Bittensor list after EMA. */
+export const STAKING_DEFINITIONS: Definition[] = [
+  { term: "Root yield", text: "Root stakers' TAO a day times 365 over the TAO staked on root, their alpha valued at spot. The take column is after the largest take a validator may charge. 0% while the root gate is closed." },
+  { term: "After inflation", text: "One plus the gross root yield, over one plus inflation (TAO minted a year over TAO issued), less one: what root stake earns against dilution." },
+  { term: "Root gate", text: "Open while the moving prices of the subnets the chain emits to add up to more than 1. While it is closed root is paid nothing and its alpha is recycled." },
+  { term: "Staked", text: "The chain's total stake over TAO issued." },
+  { term: "Hold half of root", text: "The fewest root UIDs whose TAO stake adds up to more than half of all root UIDs' stake, from the root metagraph, read hourly. Counts and shares only; no validator is named." },
+  { term: "Emission by role", text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owner, miners, validators, root, burned, recycled, gamma), over the subnets the chain emits to." },
+  { term: "Registration cost", text: "The chain's cost to register a subnet now. It doubles at each registration, then falls by the same amount each block to its floor; the floor time assumes no subnet registers meanwhile." },
 ];

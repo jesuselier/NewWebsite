@@ -18,7 +18,7 @@ const HOUR = 60 * MIN;
  * Per source: from this age on, the panel's header carries the muted "updated 12 min ago" note (its numbers and colours
  * stay exactly as they are). Several times each source's cache window, so a page that refreshes itself every minute
  * never shows the note in normal running: marks and whales are read every minute, the TAO candles and the chain
- * snapshot every 5 minutes, the archive history and the sentiment readings every hour.
+ * snapshot every 5 minutes, the archive history, the sentiment readings and the root metagraph every hour.
  */
 export const AGE_NOTE_AFTER: Record<SourceId, number> = {
   marks: 10 * MIN,
@@ -27,6 +27,7 @@ export const AGE_NOTE_AFTER: Record<SourceId, number> = {
   bittensor: 30 * MIN,
   bthist: 3 * HOUR,
   sentiment: 3 * HOUR,
+  btroot: 3 * HOUR,
 };
 
 /** "fresh", or "old": clearly old for its source (the header's age note). */
