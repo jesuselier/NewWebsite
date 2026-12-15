@@ -10,7 +10,9 @@ import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
+import { TAO_PERP, mergeFunding, readFundingPages } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import type { FundingData } from "./types";
 import { rootConcentration } from "./staking";
 import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetRead, type BtNet, type NetDay } from "./supply";
 
@@ -20,9 +22,11 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
+//   hub-marks-v4                metaAndAssetCtxs: every listed perp (22 KB)     60 s     20
 //   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
-//   hub-whales-v5               clearinghouseState x 150                        60 s     300
+//   hub-whales-v6               clearinghouseState x 150                        60 s     300
+//   hub-hl-tao-funding-v1       fundingHistory TAO, 90 days, 5 pages            1 day    about 208
+//   hub-hl-tao-funding-7d-v1    fundingHistory TAO, 7 days, 1 page              1 h      about 28
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
 //   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      5 min    0
 //   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
@@ -32,9 +36,11 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 //   hub-bt-net-day-v1           one day block's supply, stake and flow counters never    0
 //                               (archive node; Supply and Stake flow, Dec 14, 2026)
 //
-// Hyperliquid per IP, steady state: 20 + 300 + 7.4 + 0.3 = about 328 weight a minute, 27% of the 1,200 limit (kept
+// Hyperliquid per IP, steady state: 20 + 300 + 7.4 + 0.3 + 0.6 = about 328 weight a minute, 27% of the 1,200 limit (kept
 // under 50% because Vercel egress IPs are shared). The other modules add the BTC daily candles (sources-sentiment.ts,
-// hourly, about 1 a minute). A 429 is never retried inside a refresh.
+// hourly, about 1 a minute). A 429 is never retried inside a refresh. Peaks: the hourly entries (the whale list, the
+// BTC candles, the 7 day funding) refresh in the same minute after a deploy, about 463 that minute (39%); once a day the
+// 90 day funding read adds about 208 to one minute (the Dec 14 review measured 643 when it was hourly).
 // A fetch inside unstable_cache is never cached on its own and never turns the page dynamic; only these small
 // normalised results are stored (the 39 MB leaderboard file never is: the Data Cache refuses items over 2 MB, and
 // every entry here is checked against 1.8 MB before it is returned).
@@ -85,13 +91,15 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 // itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap
 // (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
+// v4 (Dec 14, 2026, the TAO perp panel): the same answer also keeps TAO's funding, premium, oracle price, 24 hour volume
+// in TAO and maximum leverage (MarksData.taoPerp, about 110 bytes): no new request. A v3 entry has none, so it is never read.
 const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
     return sized("marks", { data: parseMarks(raw), asOf });
   },
-  ["hub-marks-v3"],
+  ["hub-marks-v4"],
   { revalidate: 60, tags: ["hub-marks"] },
 );
 
@@ -134,6 +142,9 @@ const candidatesCached = cached(
 // v5 (Dec 14, 2026): each coin's side also keeps its size weighted average entry and its unrealized PnL (CoinSplit), from
 // the same answers: no new request, no new weight. About 34 KB on the Dec 14 read (176 coins; v4 was about 16 KB). A v4
 // entry has neither, so it is never read.
+// v6 (Dec 14, 2026, the TAO perp panel): each coin also keeps its largest single account's notional per side
+// (WhalesData.largest: numbers, never an address), for the Whales net tile's concentration guard; byCoin is unchanged.
+// About 8 KB more. A v5 entry has none, so it is never read.
 const WHALE_BUDGET_MS = 20_000;
 let whaleList: string[] = [];
 const whalesCached = cached(
@@ -168,7 +179,7 @@ const whalesCached = cached(
     const data = parseWhales(answers, { queried: addresses.length, whales: addresses });
     return sized("whales", { data, asOf: oldestStateTime(answers, started) });
   },
-  ["hub-whales-v5"],
+  ["hub-whales-v6"],
   { revalidate: 60, tags: ["hub-whales"] },
 );
 
@@ -185,7 +196,7 @@ const taoCached = cached(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment,btroot,btnet makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment,btroot,btnet,funding makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -262,6 +273,50 @@ export function getWhales(): Promise<SourceResult<WhalesData>> {
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached(), "tao");
+}
+
+// ---------- TAO funding history (Dec 14, 2026, market track B5: the TAO perp panel's Funding 7D avg, its 30D and 90D
+// lines and its chart), in two entries (N2 review fix, Dec 14, 2026: one hourly 90 day read put 208 weight into one
+// minute, 643 in all with the other hourly reads):
+//   hub-hl-tao-funding-v1     the last 90 days, once a day: Hyperliquid answers at most 500 hourly rows a request, so
+//                             the 2,160 hours come in 5 pages (each from 1 ms after the last row before it), weight 20
+//                             plus 1 per 20 rows, about 208 a day; about 58 KB as [hour, rate] rows
+//   hub-hl-tao-funding-7d-v1  the last 7 days, once an hour: 1 page of 168 rows, weight about 28; about 4.5 KB
+// The panel merges them by hour, the hourly read winning (lib/hub/hyperliquid.ts mergeFunding), so its newest hours are
+// never more than an hour old while older hours, which never change, are read once a day. Paging and the check that a
+// read reaches the newest hour are lib/hub/hyperliquid.ts readFundingPages (tested on the 5 page fixture). 20 s for a
+// whole read; a page that fails, or a read that stops short of the newest hour, fails the read (the last good entry
+// stays). The page sends the browser 168 hourly rows and 90 daily means (lib/hub/charts/funding.ts).
+export const FUNDING_DAYS = 90;
+export const FUNDING_RECENT_DAYS = 7;
+const FUNDING_BUDGET_MS = 20_000;
+/** Pages at most: 90 days are 2,160 rows (5 pages of 500). */
+const FUNDING_MAX_PAGES = 8;
+function readFunding(days: number): Promise<{ data: FundingData; asOf: number }> {
+  const asOf = Date.now();
+  const budget = AbortSignal.timeout(FUNDING_BUDGET_MS);
+  return readFundingPages((body) => hlInfo(body, budget), asOf - days * DAY, asOf, { coin: TAO_PERP, maxPages: FUNDING_MAX_PAGES }).then((rows) =>
+    sized("funding", { data: { rows }, asOf }),
+  );
+}
+const fundingHistoryCached = cached(() => readFunding(FUNDING_DAYS), ["hub-hl-tao-funding-v1"], { revalidate: 86_400, tags: ["hub-tao-funding"] });
+const fundingRecentCached = cached(() => readFunding(FUNDING_RECENT_DAYS), ["hub-hl-tao-funding-7d-v1"], { revalidate: 3600, tags: ["hub-tao-funding"] });
+
+/**
+ * TAO's hourly funding on Hyperliquid over the last 90 days (the TAO perp panel): the daily 90 day read and the hourly
+ * 7 day read merged by hour. Its time is the hourly read's (the newest hours'); either read failing with no entry to
+ * fall back on fails the whole read, so a 30D or 90D figure is never a mean over the last 7 days alone.
+ */
+export function getTaoFunding(): Promise<SourceResult<FundingData>> {
+  return settle(
+    "funding",
+    "Hyperliquid",
+    async () => {
+      const [history, recent] = await Promise.all([fundingHistoryCached(), fundingRecentCached()]);
+      return { data: { rows: mergeFunding(history.data.rows, recent.data.rows) }, asOf: recent.asOf };
+    },
+    "funding",
+  );
 }
 
 // ---------- Bittensor: one snapshot of the chain every 5 minutes (3 POSTs to the public node, at least 1 s apart, plus

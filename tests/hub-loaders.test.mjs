@@ -24,7 +24,7 @@ function dec2() {
   return { whales, wa, answers, data: parseWhales(answers, { queried: wa.length, whales: wa }) };
 }
 
-// ---------- hub-whale-candidates-v3 and hub-whales-v5
+// ---------- hub-whale-candidates-v3 and hub-whales-v6
 
 test("candidates: the 150 whales by account value, no HLP family, addresses and account values only", () => {
   const { whales } = pickWhaleCandidates(LEADERBOARD, EXCLUDE);
@@ -55,12 +55,18 @@ test("whales: 72 of the 150 hold 947 positions; an answer from outside the 150 n
   const withOutside = parseWhales([...answers, ...outside.map((a) => ({ address: a, state: STATES[a] }))], { queried: wa.length, whales: wa });
   assert.deepEqual(withOutside, data);
   // the cached entry is sums, averages and counts only: no positions, no holdings, no ranking
-  assert.deepEqual(Object.keys(data).sort(), ["accountsAnswered", "accountsQueried", "accountsWithPositions", "byCoin", "positionsTotal"]);
+  assert.deepEqual(Object.keys(data).sort(), ["accountsAnswered", "accountsQueried", "accountsWithPositions", "byCoin", "largest", "positionsTotal"]);
   for (const c of data.byCoin) {
     assert.deepEqual(Object.keys(c).sort(), ["accounts", "coin", "longEntry", "longN", "longPnl", "longUsd", "shortEntry", "shortN", "shortPnl", "shortUsd"], "per coin and side only");
   }
-  // v5 (Dec 14, 2026) adds each side's average entry and uPnL: 33,162 bytes on this read (v4 was about 16 KB)
-  assert.ok(JSON.stringify(data).length < 40_000, "the minute entry stays small");
+  // v6 (Dec 14, 2026, the TAO perp panel's guard): per coin and side the largest single account's notional, a number
+  // only (no address), in byCoin's order
+  assert.deepEqual(data.largest.map((c) => c.coin), data.byCoin.map((c) => c.coin));
+  for (const c of data.largest) assert.deepEqual(Object.keys(c).sort(), ["coin", "long", "short"]);
+  // v5 (Dec 14, 2026) adds each side's average entry and uPnL: 33,162 bytes on this read (v4 was about 16 KB); v6 the
+  // largest accounts' notionals in whole dollars, 40,397 bytes
+  assert.ok(JSON.stringify(data).length < 48_000, "the minute entry stays small");
+  assert.ok(data.largest.every((c) => Number.isInteger(c.long) && Number.isInteger(c.short)), "whole dollars");
 });
 
 test("whales: each side's size weighted average entry and summed uPnL, on the Dec 2 read, computed here independently", () => {
