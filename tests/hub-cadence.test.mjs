@@ -1,0 +1,212 @@
+// Dec 15, 2026: the hub re-saves every 10 minutes, not every minute. Vercel's Hobby plan counts every regeneration of
+// the ISR page (about 1.7 MB of HTML and 0.5 MB of RSC) against 200,000 ISR writes (8 KB units) a month, and the team
+// had used 100% of them (design-lab/landing/HUB-NOTES.md, "Dec 15, 2026: the hub re-saves every 10 minutes"). These
+// checks pin the page's revalidate, the Data Cache entries its render reads (Next lowers the page's revalidate to the
+// shortest one), and the browser's ask rhythm (lib/hub/freshness.ts, as HubClient.tsx runs it). The live prices keep
+// their own 5 s endpoint, which is not ISR (tests/hub-live.test.mjs).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { MIN_GAP_MS, RECENT_COPY_MS, REFRESH_EVERY_MS, REGEN_WAIT_MS, RETRY_GAPS_MS, catchingUp, nextAskIn, sameCopy } from "../lib/hub/freshness.ts";
+
+const SEC = 1_000;
+const MIN = 60 * SEC;
+const HOUR = 60 * MIN;
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const HUB = "app/(swarm)/swarm/hub";
+
+test("the hub page is ISR with revalidate 600, and the browser's rhythm is that same 10 minutes", () => {
+  const page = read(`${HUB}/page.tsx`);
+  const all = [...page.matchAll(/^export const revalidate = (\d+);$/gm)];
+  assert.equal(all.length, 1, "one revalidate export");
+  assert.equal(Number(all[0][1]), 600);
+  assert.equal(REFRESH_EVERY_MS, Number(all[0][1]) * 1000);
+  assert.match(page, /^export const maxDuration = 60;$/m, "the render budget is unchanged");
+  assert.ok(!/export const dynamic/.test(page), "never forced dynamic");
+});
+
+test("every Data Cache entry the page's render reads is kept 10 minutes or longer, so Next never lowers the page's revalidate", () => {
+  // Next 16 (unstable_cache in a prerender) sets the page's revalidate to the shortest entry its render reads: one at
+  // 300 s made the build read "5m" (measured Dec 15, 2026). The live endpoint's entries (sources-live.ts, 5 s and 12 s)
+  // are read by the endpoint only, never by the page.
+  // every module under lib/hub/ that defines an entry, so a new one (a feed at 60 s, say) fails here
+  const files = readdirSync(new URL("lib/hub/", root))
+    .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
+    .map((f) => `lib/hub/${f}`);
+  for (const f of ["lib/hub/sources.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts"]) assert.ok(files.includes(f), f);
+  for (const f of files) {
+    const src = read(f);
+    const entries = (src.match(/= cached\(/g) || []).length;
+    const values = [...src.matchAll(/\brevalidate:\s*([^,}\n]+?)\s*[,}\n]/g)].map((m) => m[1].trim());
+    assert.ok(entries > 0 && values.length === entries, `${f}: ${entries} entries, ${values.length} revalidate values`);
+    for (const v of values) {
+      if (v === "false") continue;
+      assert.match(v, /^[\d_]+(?: \* [\d_]+)?$/, `${f}: ${v}`);
+      const secs = v.split(" * ").reduce((a, x) => a * Number(x.replaceAll("_", "")), 1);
+      assert.ok(secs >= 600, `${f}: an entry at ${secs} s would make the page regenerate every ${secs} s`);
+    }
+  }
+  const sources = read("lib/hub/sources.ts");
+  for (const key of ["hub-marks-v4", "hub-whales-v6", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
+    assert.match(sources, new RegExp(`\\["${key}"\\],\\s*(?://[^\\n]*\\n\\s*)?\\{ revalidate: 600,`), `${key} at 600`);
+  }
+  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v4"\],\s*\{ revalidate: 600,/);
+  // the live endpoint's reads stay exactly as they are, and nothing the page renders imports them
+  const live = read("lib/hub/sources-live.ts");
+  assert.match(live, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);
+  assert.match(live, /cached\(readChain, \["hub-live-alpha-v1"\], \{ revalidate: CHAIN_EVERY_MS \/ 1000,/);
+  const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
+  assert.match(route, /export const dynamic = "force-dynamic";/);
+  assert.match(route, /const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";/);
+  const hubFiles = readdirSync(new URL(`${HUB}/`, root), { recursive: true }).filter((f) => /\.tsx?$/.test(f));
+  assert.ok(hubFiles.length > 20);
+  for (const f of hubFiles) assert.ok(!/sources-live/.test(read(`${HUB}/${f}`)), `${f} imports the live endpoint's reads`);
+});
+
+test("the browser's loop: one planned timer, one refresh call, no fixed interval", () => {
+  const hub = read(`${HUB}/_components/HubClient.tsx`);
+  const code = hub.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  assert.equal((code.match(/router\.refresh\(\)/g) || []).length, 1);
+  assert.match(hub, /startRefresh\(\(\) => router\.refresh\(\)\)/);
+  assert.ok(!/setInterval\(/.test(hub), "no fixed interval");
+  assert.match(hub, /st\.timer = setTimeout\(ask, nextAskIn\(/, "every ask is planned by nextAskIn");
+});
+
+/**
+ * Vercel's CDN in front of the page, as HubClient meets it: one copy at a time; a request (the HEAD or the refresh)
+ * that finds the copy past revalidate, counted from its store, gets it with STALE and starts one regeneration
+ * (renderedAt stamped 0.5 s in, stored `renderMs` later). `stuck`: a regeneration never lands. Age: seconds since the
+ * store. Each landed regeneration is one ISR write. The reader loads a copy stored `copyAge` before.
+ */
+function cdn({ start, renderMs = 8 * SEC, stuck = false, copyAge = 10 * SEC }) {
+  let copy = { renderedAt: start - copyAge - renderMs, storedAt: start - copyAge };
+  let regen = null;
+  let writes = 0;
+  return {
+    request(t) {
+      if (regen && regen.storedAt <= t) {
+        copy = regen;
+        regen = null;
+        writes++;
+      }
+      const stale = t - copy.storedAt > REFRESH_EVERY_MS;
+      if (stale && !regen && !stuck) regen = { renderedAt: t + 500, storedAt: t + renderMs };
+      return { stale, age: String(Math.floor((t - copy.storedAt) / SEC)), renderedAt: copy.renderedAt };
+    },
+    writes: () => writes,
+  };
+}
+
+/** HubClient's ask loop (ask, plan, the renderedAt and pending effects) against a CDN, for a tab kept visible. */
+function reader(server, start, minutes) {
+  const st = { loadedAt: start, lastAskAt: null, retries: 0 };
+  let rendered = server.request(start).renderedAt;
+  const heads = [];
+  const refreshes = [];
+  const end = start + minutes * MIN;
+  let t = start;
+  for (;;) {
+    t += nextAskIn({ now: t, loadedAt: st.loadedAt, renderedAt: rendered, lastAskAt: st.lastAskAt, retries: st.retries });
+    if (t > end) break;
+    const urgent = catchingUp({ now: t, loadedAt: st.loadedAt, renderedAt: rendered, lastAskAt: st.lastAskAt });
+    if (t - rendered > RECENT_COPY_MS) st.retries++;
+    st.lastAskAt = t;
+    const head = server.request(t);
+    heads.push(t);
+    let at = t;
+    if (!urgent && head.stale) at += REGEN_WAIT_MS;
+    else if (sameCopy(head.age, t, rendered)) continue;
+    const got = server.request(at);
+    refreshes.push({ at, same: got.renderedAt === rendered });
+    if (got.renderedAt !== rendered) {
+      rendered = got.renderedAt;
+      if (at - rendered <= RECENT_COPY_MS) st.retries = 0;
+    }
+    t = at;
+  }
+  return { heads, refreshes };
+}
+
+const gapsOf = (xs) => xs.slice(1).map((x, i) => x - xs[i]);
+
+test("a reader with the hub open: no ask for 10 minutes, then one every 10 minutes, each bringing a new copy", () => {
+  // a regeneration that lands within REGEN_WAIT_MS: one HEAD and one download per 10 minutes
+  const start = 1_796_000_000_000;
+  const server = cdn({ start, renderMs: 8 * SEC });
+  const { heads, refreshes } = reader(server, start, 2 * 60);
+  // nothing is asked in the first 9 minutes (every minute before Dec 15, 2026), the first ask at the 10 minute mark
+  assert.equal(heads.filter((t) => t < start + 9 * MIN).length, 0);
+  const first = heads[0] - (start - 10 * SEC);
+  assert.ok(first >= REFRESH_EVERY_MS && first <= REFRESH_EVERY_MS + 25 * SEC, `first ask at copy age ${first / SEC} s`);
+  // then every 10 minutes and a few seconds, never closer
+  const gaps = gapsOf(heads);
+  assert.ok(gaps.every((g) => g >= REFRESH_EVERY_MS && g <= REFRESH_EVERY_MS + 25 * SEC), `${gaps.map((g) => g / SEC)}`);
+  assert.ok(heads.length >= 11 && heads.length <= 12, `${heads.length} asks in 2 hours (95 with revalidate 60)`);
+  // each ask downloads once, and never the copy already on screen
+  assert.equal(refreshes.length, heads.length);
+  assert.ok(refreshes.every((r) => !r.same), "a refresh never brings the same copy back");
+  // the page is saved once per ask: about 6 writes an hour (about 48 to 60 with revalidate 60)
+  assert.ok(server.writes() >= 11 && server.writes() <= 12, `${server.writes()} writes in 2 hours`);
+});
+
+test("a regeneration longer than the 10 s wait: one or two follow-up asks 15 s apart, still one write per 10 minutes", () => {
+  const start = 1_796_000_000_000;
+  for (const renderMs of [13 * SEC, 25 * SEC]) {
+    const server = cdn({ start, renderMs });
+    const { heads, refreshes } = reader(server, start, 2 * 60);
+    assert.equal(heads.filter((t) => t < start + 9 * MIN).length, 0, `${renderMs} ms: nothing in the first 9 minutes`);
+    // the follow-up comes MIN_GAP_MS later (the copy is still the one on screen), then 10 minutes again
+    const gaps = gapsOf(heads);
+    const ok = (g) => g === MIN_GAP_MS || (g >= REFRESH_EVERY_MS && g <= REFRESH_EVERY_MS + 25 * SEC);
+    assert.ok(gaps.every(ok), `${renderMs} ms renders: ${gaps.map((g) => g / SEC)}`);
+    const cycles = gaps.filter((g) => g >= REFRESH_EVERY_MS).length + 1;
+    assert.ok(cycles >= 11 && cycles <= 12, `${cycles} cycles in 2 hours`);
+    assert.ok(heads.length <= 3 * cycles, `${heads.length} asks in ${cycles} cycles`);
+    assert.ok(refreshes.filter((r) => !r.same).length >= 11, "a new copy every cycle");
+    assert.ok(server.writes() >= 11 && server.writes() <= 12, `${server.writes()} writes in 2 hours`);
+  }
+});
+
+test("a slow regeneration (40 s): the catch-up's quick asks until the new copy lands, then the 10 minute rhythm again", () => {
+  // the in-cycle pattern is the one revalidate 60 had (15 s apart, then the catch-up's 3 to 30 s gaps once the copy is
+  // older than RECENT_COPY_MS), but once per 10 minutes instead of once a minute
+  const start = 1_796_000_000_000;
+  const server = cdn({ start, renderMs: 40 * SEC });
+  const { heads, refreshes } = reader(server, start, 2 * 60);
+  const gaps = gapsOf(heads);
+  assert.ok(gaps.every((g) => g >= RETRY_GAPS_MS[0]), `never closer than ${RETRY_GAPS_MS[0] / SEC} s: ${gaps.map((g) => g / SEC)}`);
+  assert.equal(heads.filter((t) => t < start + 9 * MIN).length, 0, "nothing in the first 9 minutes");
+  // after each new copy the next ask is at least 9 minutes away
+  const news = refreshes.filter((r) => !r.same);
+  for (const n of news) assert.equal(heads.filter((t) => t > n.at && t < n.at + 9 * MIN).length, 0, `ask within 9 min of ${n.at}`);
+  const cycles = news.length;
+  assert.ok(cycles >= 11 && cycles <= 12, `${cycles} new copies in 2 hours`);
+  assert.ok(heads.length <= 8 * cycles, `${heads.length} asks in ${cycles} cycles (545 in 2 hours with revalidate 60)`);
+  assert.ok(server.writes() >= 11 && server.writes() <= 12, `${server.writes()} writes in 2 hours`);
+});
+
+test("a copy that never changes (regeneration failing): a few quick asks, then one every 10 minutes, never a download loop", () => {
+  const start = 1_796_000_000_000;
+  const server = cdn({ start, stuck: true });
+  const { heads, refreshes } = reader(server, start, 3 * 60);
+  // the due ask and the MIN_GAP_MS asks under RECENT_COPY_MS, the catch-up's 3 to 30 s gaps, then 10 minutes apart
+  const late = heads.filter((t) => t > start + HOUR);
+  assert.ok(late.length <= 2 * 6 + 1, `${late.length} asks in hours 2 and 3`);
+  assert.ok(gapsOf(late).every((g) => g === REFRESH_EVERY_MS), `${gapsOf(late).map((g) => g / SEC)}`);
+  // downloads of the same copy stop once the copy is old: the CDN's Age shows it is the one on screen (sameCopy)
+  assert.ok(refreshes.length <= 4, `${refreshes.length} downloads in 3 hours`);
+  assert.ok(refreshes.every((r) => r.at < start + RECENT_COPY_MS));
+  assert.equal(server.writes(), 0);
+});
+
+test("an old copy at load (after a quiet spell): asked again 1.5 s after load, the new copy within seconds", () => {
+  const start = 1_796_000_000_000;
+  const server = cdn({ start, copyAge: 25 * MIN });
+  const { heads, refreshes } = reader(server, start, 30);
+  assert.equal(heads[0], start + 1_500);
+  const got = refreshes.find((r) => !r.same);
+  assert.ok(got && got.at - start < 15 * SEC, `the new copy ${(got?.at - start) / SEC} s after load`);
+  // then the 10 minute rhythm: no ask between 15 s and 10 minutes after the new copy
+  assert.equal(heads.filter((t) => t > got.at && t < got.at + 9 * MIN).length, 0);
+});

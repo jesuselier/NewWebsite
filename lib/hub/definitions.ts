@@ -11,19 +11,19 @@ export const WHALE_DEFINITIONS: Definition[] = [
   { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD; entry and uPnL read n/a for a side of fewer than 3 positions." },
   {
     term: "uPnL",
-    text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each minute's read, not with the live prices.",
+    text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each 10 minute read, not with the live prices.",
   },
 ];
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
 export const MARKET_DEFINITIONS: Definition[] = [
-  { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every minute, prices every 5 seconds while the page is open." },
+  { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every 10 minutes, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
   { term: "Top mover", text: "The largest 24h move, up or down, among perps with $10M or more of 24h volume, in either tile size." },
   {
     term: "Gainers, Losers 24H",
-    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each minute's refresh, their prices move every 5 seconds in between.",
+    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each 10 minute refresh, their prices move every 5 seconds in between.",
   },
 ];
 
@@ -36,7 +36,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
  */
 export function bittensorDefinitions(): Definition[] {
   return [
-    { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
+    { term: "Source", text: "The Bittensor chain via Opentensor's public node every 10 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     {
       term: "Live",
@@ -150,7 +150,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
 export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
-    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D every 5 minutes; 30D and 90D the last 30 or 90 days, each day by day block.",
+    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D every 10 minutes; 30D and 90D the last 30 or 90 days, each day by day block.",
   },
   { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
   {
@@ -164,7 +164,7 @@ export const FLOW_DEFINITIONS: Definition[] = [
 export const PERP_DEFINITIONS: Definition[] = [
   {
     term: "TAO perp source",
-    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales from the Whale tracker's read.",
+    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every 10 minutes; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales from the Whale tracker's read.",
   },
   {
     term: "Funding",
@@ -193,7 +193,7 @@ export const PERP_DEFINITIONS: Definition[] = [
 export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
   {
     term: "Cost 100 τ",
-    text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the 5 minute snapshot. A sell of that size costs the same while pool weights are 0.5.",
+    text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the 10 minute snapshot. A sell of that size costs the same while pool weights are 0.5.",
   },
   {
     term: "Subnet vol 24h",

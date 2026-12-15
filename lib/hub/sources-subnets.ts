@@ -10,7 +10,7 @@ import type { SourceResult } from "./types";
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
 //   key                      what                                                       every
-//   hub-bt-recent-v4         prices at the archive head and 1H, 4H, 1D before it, and   5 min    about 18 KB
+//   hub-bt-recent-v4         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 18 KB
 //                            each subnet's 24h volume, root proportion and 1D and 7D
 //                            TAO flow (the flows, lib/hub/subnetFlows.ts; v1 had no
 //                            flows, v2 no TAO flow; v3 since Dec 14, 2026), and per
@@ -52,12 +52,13 @@ async function currentBuilder(rpc: Rpc): Promise<Builder> {
 
 const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.map((j) => j()));
 
-// ---------- 1H, 4H and 1D: every 5 minutes, about 13 POSTs (2 to 11 s cold, the four price calls at once). The flows add
-// three of them and no round trip: the netuid list goes with the anchors' times, the head's per-subnet maps and the 1D
-// anchor's and 7-day block's maps (one POST, two calls) with the price calls, and they may finish at most
-// FLOWS_GRACE_MS (4 s) after the prices. A price call that failed is made once more on its own (a failed read costs one
-// to three more POSTs), and an anchor still missing then takes the last good read's while it fits its label
-// (keepAnchors: this instance's newest read, its own or the one it last served).
+// ---------- 1H, 4H and 1D: every 10 minutes (5 until Dec 15, 2026: the page's revalidate, which Next lowers to the
+// shortest entry its render reads, app/(swarm)/swarm/hub/page.tsx), about 13 POSTs (2 to 11 s cold, the four price
+// calls at once). The flows add three of them and no round trip: the netuid list goes with the anchors' times, the
+// head's per-subnet maps and the 1D anchor's and 7-day block's maps (one POST, two calls) with the price calls, and
+// they may finish at most FLOWS_GRACE_MS (4 s) after the prices. A price call that failed is made once more on its own
+// (a failed read costs one to three more POSTs), and an anchor still missing then takes the last good read's while it
+// fits its label (keepAnchors: this instance's newest read, its own or the one it last served).
 let lastRecent: SubnetRecent | null = null;
 const recentCached = cached(
   async (): Promise<{ data: SubnetRecent; asOf: number }> => {
@@ -72,7 +73,7 @@ const recentCached = cached(
     return sized("btrecent", { data, asOf: built.asOf });
   },
   ["hub-bt-recent-v4"],
-  { revalidate: 300, tags: ["hub-bt-recent"] },
+  { revalidate: 600, tags: ["hub-bt-recent"] },
 );
 
 // ---------- Identities: once an hour from the public node (lite fallback), 3 to 4 POSTs, 1 s apart.
