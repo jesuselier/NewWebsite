@@ -271,8 +271,9 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
   const most = (e) => {
     if (!ts.isSpreadElement(e)) return 1;
     const t = e.expression.getText(sf);
-    // `cost === null ? [] : [{ ... }]`: one at most
-    const m = /^\(?cost === null \? \[\] : \[\{[^\]]*\}\]\)?$/s.exec(t);
+    // `cost === null ? [] : [{ ... }]` or, for Root Prop (final review fixes, Dec 15, 2026), `rootPropCell(item) === "" ?
+    // [] : [{ ... }]`: one at most
+    const m = /^\(?(?:cost === null|rootPropCell\(item\) === "") \? \[\] : \[\{[^\]]*\}\]\)?$/s.exec(t);
     assert.ok(m, `a spread column of a known size: ${t}`);
     return 1;
   };
@@ -285,7 +286,7 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
   // the cost column: the snapshot's own 100 τ cost, left out (never n/a) where the pool cannot be priced, and the detail
   // takes its wider layout only then
   assert.ok(src.includes("const cost = item.tc ? item.tc[COST_SIZES.indexOf(COST_SIZE)] : null;"));
-  assert.ok(src.includes("...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}τ`, value: sharePct(cost) }]),"));
+  assert.ok(src.includes("...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}\\u00a0τ`, value: sharePct(cost) }]),"));
   assert.ok(src.includes('className={cost === null ? "scr-d" : "scr-d scr-d3"}'));
   for (const [file, scope, any] of [
     ["charts-bittensor.css", ".scr-d.scr-d3", "@container scr "],

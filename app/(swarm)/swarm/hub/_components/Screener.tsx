@@ -100,7 +100,7 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         // B4 (Dec 15, 2026): the detail's Cost 100τ; the open row's 10, 100 and 1,000 τ follow (ScreenerHowLive). One
         // line from a 390 px phone, two at 320 px with the block number never alone on the second (Dec 15 review: "pool
         // at block" then "9,724,349" alone at 390 and 1,440 px)
-        ...(subnets.some((s) => s.tc) ? [{ term: `Cost ${COST_SIZE}τ`, text: `${sizeWords(COST_SIZE)} buy against spot, fee in, block\u00a0${num(block)}` }] : []),
+        ...(subnets.some((s) => s.tc) ? [{ term: `Cost ${COST_SIZE} τ`, text: `${sizeWords(COST_SIZE)} buy against spot, fee in, block\u00a0${num(block)}` }] : []),
       ]}
     />
   );

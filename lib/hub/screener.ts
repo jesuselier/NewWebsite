@@ -35,3 +35,14 @@ export function emissionCell(r: Pick<ScreenerRow, "emissionOn" | "started" | "em
   if (r.emissionShare === 0) return "0%";
   return sharePct(r.emissionShare);
 }
+
+/**
+ * The Root Prop cell: the share, or "" (left blank) for a subnet not started or switched off whose RootProp is not read
+ * (subnetFlows.ts reads it only for a subnet the chain emits to; a stored value of one not started is stale): final
+ * review fixes, Dec 15, 2026, those rows read n/a, the section's only n/a. n/a only for a subnet the chain emits to
+ * whose value is missing.
+ */
+export function rootPropCell(r: { emissionOn: boolean; started: boolean; rootProp: number | null }): string {
+  if (r.rootProp === null && !(r.emissionOn && r.started)) return "";
+  return sharePct(r.rootProp);
+}

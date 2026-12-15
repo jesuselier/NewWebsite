@@ -29,7 +29,7 @@ import {
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
 import { inServerOrder, liveScreenerItems, liveTaoUsd } from "@/lib/hub/live";
-import { emissionCell } from "@/lib/hub/screener";
+import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
 import Seg from "./charts/Seg";
 import { useLiveChain, useLiveMids } from "./liveData";
@@ -323,8 +323,10 @@ function Cell({ r, k, gone, rate }: { r: ScreenerItem; k: ColKey; gone: ColKey[]
     case "flow1d":
       return <Flow value={gone.includes(k) ? null : r.flow1d} rate={rate} />;
     case "volCap":
-    case "rootProp":
       return gone.includes(k) ? <span className="num na">n/a</span> : <Val value={r[k]}>{sharePct(r[k])}</Val>;
+    case "rootProp":
+      // a subnet not started or switched off with no value read: blank, its Emission cell says why (rootPropCell)
+      return gone.includes(k) ? <span className="num na">n/a</span> : rootPropCell(r) === "" ? null : <Val value={r[k]}>{rootPropCell(r)}</Val>;
     case "h1":
     case "h4":
     case "d1":

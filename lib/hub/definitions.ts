@@ -62,9 +62,9 @@ export function bittensorDefinitions(): Definition[] {
     { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
     {
       term: "Correlation 30D",
-      text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns.",
+      text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns. How to read this adds 90D and 1Y (90 and 365 returns).",
     },
-    { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
+    { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure. How to read this adds 90D and 1Y (90 and 365 returns)." },
     // TAO perp, Supply and halving, Staking, Stake flow
     ...PERP_DEFINITIONS,
     ...SUPPLY_DEFINITIONS,
@@ -92,9 +92,9 @@ export function bittensorDefinitions(): Definition[] {
     },
     {
       term: "Root Prop",
-      text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. n/a for a subnet the chain does not emit to.",
+      text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. Blank, never n/a, for a subnet not started or switched off whose value is not read; its Emission cell says which.",
     },
-    subnetExtra("Cost 100τ"),
+    subnetExtra("Cost 100 τ"),
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
     ...REGISTRATION_DEFINITIONS,
@@ -117,7 +117,10 @@ export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Root gate", text: "Open while the moving prices of the subnets the chain emits to add up to more than 1. While it is closed root is paid nothing and its alpha is recycled." },
   { term: "Staked", text: "The chain's total stake over TAO issued." },
   { term: "Hold half of root", text: "The fewest root UIDs whose TAO stake adds up to more than half of all root UIDs' stake, from the root metagraph, read hourly. Counts and shares only; no validator is named." },
-  { term: "Emission by role", text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owner, miners, validators, root, burned, recycled, gamma), over the subnets the chain emits to." },
+  {
+    term: "Emission by role",
+    text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owners, miners, subnet stakers: validators and their stakers, root stakers, burned alpha, recycled alpha, gamma), over the subnets the chain emits to.",
+  },
 ];
 /** The Deregistration watch's registration cost line, last in the Bittensor list (its panel is the section's last). */
 export const REGISTRATION_DEFINITIONS: Definition[] = [
@@ -169,7 +172,7 @@ export const PERP_DEFINITIONS: Definition[] = [
   },
   {
     term: "Funding averages",
-    text: "Funding 7D avg is the mean of the hourly rates paid in the last 168 hours, 30D in the last 720; a missing hour is left out. On 30D and 90D the chart shows each UTC day's mean hourly rate, today so far.",
+    text: "Funding 7D avg is the mean of the hourly rates paid in the last 168 hours, 30D in the last 720, 90D in the last 2,160; a missing hour is left out. On 30D and 90D the chart shows each UTC day's mean hourly rate, today so far.",
   },
   { term: "Resting rate", text: "0.00125% an hour, 10.95% a year: Hyperliquid's interest rate, the funding when the perp's premium to its oracle price is zero." },
   { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
@@ -179,17 +182,17 @@ export const PERP_DEFINITIONS: Definition[] = [
   },
 ];
 
-// ---------- Subnets track, B4 (Dec 15, 2026): the subnet heatmap's lists, the screener detail's Cost 100τ, Sum of
+// ---------- Subnets track, B4 (Dec 15, 2026): the subnet heatmap's lists, the screener detail's Cost 100 τ, Sum of
 // subnet prices' Subnet vol 24h.
 /**
  * The subnet extras' lines, each placed in the Bittensor list with its panel (page order, Dec 15, 2026 merge): Subnet
- * vol 24h after Sum of prices, Subnet gainers, losers after Subnet heatmap, Cost 100τ (the screener detail's split
+ * vol 24h after Sum of prices, Subnet gainers, losers after Subnet heatmap, Cost 100 τ (the screener detail's split
  * tile) after the screener's Root Prop. tests/hub-bt-sum.test.mjs and the I5 test check each is in the list once,
  * in that spot.
  */
 export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
   {
-    term: "Cost 100τ",
+    term: "Cost 100 τ",
     text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the 5 minute snapshot. A sell of that size costs the same while pool weights are 0.5.",
   },
   {

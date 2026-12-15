@@ -225,7 +225,7 @@ export function layoutSumPrices(points: SumPoint[], width: number): ChartModel {
       dots: ok ? [{ x: r1(xs[i]), y: r1(Y(p.sum as number)) }] : undefined,
       tip: ok
         ? {
-            value: `${sumText(p.sum as number)} TAO`,
+            value: `${sumText(p.sum as number)} τ`,
             name: `${utcTime(p.t)}${p.live ? ", live" : ""}`,
             rows: [{ a: `${num(p.n)} subnets` }, { key, a: chText, b: "since start" }],
           }

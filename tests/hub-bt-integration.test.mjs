@@ -339,7 +339,7 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
   // SUBNET_EXTRA_DEFINITIONS) are each listed at their own panel, taken when present: a merge that appends them after
   // Registration cost fails here, one that puts each after its panel's line passes with no change to this test
-  const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100τ"]);
+  const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100 τ"]);
   const panels = [
     ["Source", "History", "Live"],
     ["TAO this month", "TAO record close", "50D and 200D avg"],
@@ -351,7 +351,7 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     ["Stake flow", "Chain flow", "Root TAO"],
     ["Sum of prices", "Subnet vol 24h"],
     ["Subnet heatmap", "Subnet gainers, losers"],
-    ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100τ"],
+    ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100 τ"],
     ["Emission share", "EMA"],
     ["Registration cost"],
   ];

@@ -263,11 +263,11 @@ test("layoutSumPrices: right axis, one hit per point, the newest last with its t
   }
   const m = layoutSumPrices(s.points, 1000);
   assert.deepEqual(m.hits.at(-1).tip, {
-    value: "1.1359 TAO",
+    value: "1.1359 τ",
     name: "Dec 4, 03:37 UTC, live",
     rows: [{ a: "132 subnets" }, { key: "down", a: "-8.77%", b: "since start" }],
   });
-  assert.deepEqual(m.hits[0].tip.value, "1.2450 TAO");
+  assert.deepEqual(m.hits[0].tip.value, "1.2450 τ");
   const ticks = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((n) => n.s);
   assert.deepEqual(ticks, ["1.10", "1.15", "1.20", "1.25", "Nov 5", "Nov 12", "Nov 19", "Nov 26", "Dec 3"]);
   assert.equal(m.nodes.filter((n) => n.t === "circle" && n.r === 3.5).length, 1, "one end dot, no halo");
@@ -353,14 +353,14 @@ test("the subnet extras' footer lines: each in the Bittensor list once, with its
   const terms = bittensorDefinitions().map((d) => d.term);
   assert.deepEqual(
     SUBNET_EXTRA_DEFINITIONS.map((d) => d.term),
-    ["Cost 100τ", "Subnet vol 24h", "Subnet gainers, losers"],
+    ["Cost 100 τ", "Subnet vol 24h", "Subnet gainers, losers"],
   );
   for (const d of SUBNET_EXTRA_DEFINITIONS) assert.equal(terms.filter((t) => t === d.term).length, 1, d.term);
   // page order (Dec 15, 2026 merge with the integration track): each line right after its panel's own line
   for (const [before, term] of [
     ["Sum of prices", "Subnet vol 24h"],
     ["Subnet heatmap", "Subnet gainers, losers"],
-    ["Root Prop", "Cost 100τ"],
+    ["Root Prop", "Cost 100 τ"],
   ]) {
     const at = terms.indexOf(before);
     assert.ok(at > 0, before);

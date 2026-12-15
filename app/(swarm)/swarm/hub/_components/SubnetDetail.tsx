@@ -6,7 +6,7 @@ import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorS
 import { compact, compactAmount, compactUsd, num, sharePct, signedAmount, usdAmount, usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
 import { COST_SIZE, COST_SIZES } from "@/lib/hub/tradeCost";
-import { emissionCell, priceTau } from "@/lib/hub/screener";
+import { emissionCell, priceTau, rootPropCell } from "@/lib/hub/screener";
 import { flowDir } from "@/lib/hub/bittensorScreener";
 import type { FlowValue, FlowWindow } from "@/lib/hub/subnetFlows";
 import { emptyModel } from "@/lib/hub/viz/model";
@@ -181,7 +181,7 @@ export default function SubnetDetail({
         { key: "Liquidity", value: tau(item.poolTao, compact), sub: inUsd(item.poolTao, compactUsd) },
         // what a 100 τ buy loses against spot, the fee in, from the snapshot's own pool (lib/hub/tradeCost.ts; B4, Dec
         // 15, 2026); a pool that cannot be priced leaves the column out, never an n/a (scr-d3: the detail's layout for it)
-        ...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}τ`, value: sharePct(cost) }]),
+        ...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}\u00a0τ`, value: sharePct(cost) }]),
       ],
       value: undefined,
     },
@@ -195,10 +195,11 @@ export default function SubnetDetail({
           value: !on ? "0%" : item.emissionShare === null ? null : emissionCell(item),
           sub: !item.emissionOn ? "off" : !item.started ? "not started" : undefined,
         },
-        { key: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) },
+        // left out for a subnet not started or switched off with no value read (rootPropCell), never n/a
+        ...(rootPropCell(item) === "" ? [] : [{ key: "Root Prop", value: flow(item.rootProp) === null ? null : sharePct(item.rootProp) }]),
       ],
       value: undefined,
-      sub: taoDay !== null ? `${num(taoDay, 1)} TAO a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
+      sub: taoDay !== null ? `${num(taoDay, 1)} τ a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
     },
     {
       label: "Vol 24h and Vol/Cap",
