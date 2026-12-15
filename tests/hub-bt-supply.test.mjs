@@ -799,7 +799,10 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
     for (const n of m.nodes.filter((n) => n.t === "text" && (n.s === "Recount" || n.s === "Root mint"))) {
       for (const l of refLines) assert.ok(l.y1 <= n.y - 8 - 4 - 1 || l.y1 >= n.y + 4 + 1, `${W}: ${n.s} at ${n.x},${n.y} on the line at ${l.y1}`);
+      // a word under its ring sits on the wash alone: no halo (it drew a dark box there)
+      if (n.a !== "middle") assert.equal(n.c, "t-tick", `${W}: ${n.s}`);
     }
+    if (W >= 600) assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Recount" && n.a !== "middle"), `${W}: Jul 2025's word under its ring`);
     // the time axis: years, to Jan 1, 2034 (Jan 1, 2031 under 480 px)
     const years = texts.filter((t) => /^\d{4}$/.test(t));
     assert.deepEqual([years[0], years.at(-1)], ["2024", W >= 760 ? "2033" : wide ? "2032" : "2030"], `${W}: ${years}`);

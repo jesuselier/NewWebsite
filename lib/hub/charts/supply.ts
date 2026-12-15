@@ -562,10 +562,11 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
     // under the step's end, to its right (only the wash is there: the line runs from that end up and to the right),
     // when a threshold line runs where the word would sit over the step (review, Dec 15, 2026: Jul 2025's recount ends
-    // 13 px under the 10.5M line, so its word sat on that line from 600 px)
+    // 13 px under the 10.5M line, so its word sat on that line from 600 px); no halo there, only the wash is under it
+    // (a halo drew a dark box on the wash at 1440 px)
     const under = y + 14;
     if (onRef(top - 9) && !onRef(under) && x + 8 + w + HALO <= todayX - 6) {
-      labels.push({ t: "text", x: r1(x + 8), y: r1(under), s: word, c: "t-tick halo" });
+      labels.push({ t: "text", x: r1(x + 8), y: r1(under), s: word, c: "t-tick" });
       return;
     }
     // clear of the Today rule: right-aligned before it when centred would reach it
