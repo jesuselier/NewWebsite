@@ -29,8 +29,8 @@ export const MARKET_DEFINITIONS: Definition[] = [
 
 /**
  * The Bittensor section's lines in the panels' order, top to bottom (integration fixes, Dec 15, 2026: Staking, Supply
- * and Stake flow came before TAO price and TAO vs BTC, TAO perp last): the chain and archive sources, then TAO price,
- * TAO DCA, TAO vs BTC, TAO perp, Supply and halving, Staking, Stake flow, then the subnet panels (Sum of subnet prices,
+ * and Stake flow came before TAO price and TAO vs BTC): the chain and archive sources, then TAO price,
+ * TAO DCA, TAO vs BTC, Supply and halving, Staking, Stake flow, then the subnet panels (Sum of subnet prices,
  * the Subnet heatmap, the screener's alpha price, liquidity, volume, flow, the τ or $ switch and root proportion,
  * Emission share and EMA, the Deregistration watch's registration cost).
  */
@@ -67,8 +67,7 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
       text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns. How to read this adds 90D and 1Y (90 and 365 returns).",
     },
     { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure. How to read this adds 90D and 1Y (90 and 365 returns)." },
-    // TAO perp, Supply and halving, Staking, Stake flow
-    ...PERP_DEFINITIONS,
+    // Supply and halving, Staking, Stake flow
     ...SUPPLY_DEFINITIONS,
     ...STAKING_DEFINITIONS,
     ...FLOW_DEFINITIONS,
@@ -138,7 +137,7 @@ export const REGISTRATION_DEFINITIONS: Definition[] = [
 ];
 
 // ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow.
-/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after TAO perp's. */
+/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after TAO vs BTC's. */
 export const SUPPLY_DEFINITIONS: Definition[] = [
   { term: "TAO issued", text: "The chain's TotalIssuance at the snapshot block, in TAO: what has been minted, less what was burned or recycled. The cap is 21,000,000." },
   {
@@ -179,29 +178,6 @@ export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Root TAO",
     text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root. 30D and 90D leave out a day whose unbooked growth passes 10,000 τ (a root gap).",
-  },
-];
-
-// ---------- Market track, B5 (Dec 14, 2026): the TAO perp panel (lib/hub/charts/funding.ts).
-/** The TAO perp panel's lines, in the Bittensor list after TAO vs BTC's. */
-export const PERP_DEFINITIONS: Definition[] = [
-  {
-    term: "TAO perp source",
-    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales from the Whale tracker's read.",
-  },
-  {
-    term: "Funding",
-    text: "Paid every hour between the TAO perp's longs and shorts: positive (+), longs pay shorts; negative (-), shorts pay longs. % a year is the hourly rate times 8,760. Funding now is the hour being accrued, paid at its end.",
-  },
-  {
-    term: "Funding averages",
-    text: "Funding 7D avg is the mean of the hourly rates paid in the last 168 hours, 30D in the last 720, 90D in the last 2,160; a missing hour is left out. On 30D and 90D the chart shows each UTC day's mean hourly rate, today so far.",
-  },
-  { term: "Resting rate", text: "0.00125% an hour, 10.95% a year: Hyperliquid's interest rate, the funding when the perp's premium to its oracle price is zero." },
-  { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
-  {
-    term: "Whales net",
-    text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
   },
 ];
 

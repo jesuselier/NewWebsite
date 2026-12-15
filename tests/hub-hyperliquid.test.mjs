@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { HLP_VAULT, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "../lib/hub/hyperliquid.ts";
 import * as hyperliquidModule from "../lib/hub/hyperliquid.ts";
 import { shownPx } from "../lib/hub/market.ts";
-// market track, B5 (Dec 14, 2026): hub-marks-v4's taoPerp and hub-whales-v6's largest accounts, on the real reads
+// market track, B5 (Dec 14, 2026): hub-whales-v6's largest accounts, on the real reads; hub-marks-v4 without taoPerp
+// since the TAO perp panel went (Dec 15, 2026)
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { marketCoins } from "../lib/hub/market.ts";
@@ -175,7 +176,8 @@ test("the oldest answer time", () => {
   assert.equal(oldestStateTime([{ state: {} }], 42), 42);
 });
 
-// ---------- Market track, B5 (Dec 14, 2026): hub-marks-v4 (TAO's perp context) and hub-whales-v6 (largest accounts)
+// ---------- Market track, B5 (Dec 14, 2026): hub-marks-v4 (TAO's perp context, gone with the TAO perp panel on Dec 15,
+// 2026) and hub-whales-v6 (largest accounts)
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const hash = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
@@ -221,51 +223,23 @@ const dec14Whales = () => {
   return { fx, data: parseWhales(fx.answers, { queried: fx.queried, whales: fx.answers.map((a) => a.address) }) };
 };
 
-test("taoPerp: TAO's funding, premium, oracle, base volume and max leverage, by name, on the Dec 14 read", () => {
-  const raw = gz("hl-meta-ctxs-2026-12-14.json.gz");
-  const m = parseMarks(raw);
-  // the answer's own TAO entry (index 116 on Dec 14): funding "0.0000125", premium "-0.0005053227", oraclePx "148.42",
-  // dayBaseVlm "13136.124", maxLeverage 5
-  assert.equal(raw[0].universe[116].name, "TAO");
-  assert.deepEqual(m.taoPerp, { funding: 0.0000125, premium: -0.0005053227, oraclePx: 148.42, dayBaseVlm: 13136.124, maxLeverage: 5 });
-  // by name, never by index: a reversed universe gives the same context
-  const order = raw[0].universe.map((_, i) => i).reverse();
-  const reversed = [{ ...raw[0], universe: order.map((i) => raw[0].universe[i]) }, order.map((i) => raw[1][i])];
-  assert.deepEqual(parseMarks(reversed).taoPerp, m.taoPerp);
-  // Dec 4: a different read, a different context
-  assert.deepEqual(parseMarks(gz("hl-meta-ctxs-2026-12-04.json.gz")).taoPerp, { funding: 0.0000125, premium: -0.0001515593, oraclePx: 171.55, dayBaseVlm: 52918.176, maxLeverage: 5 });
-});
-
-test("taoPerp: null without TAO, for a delisted or doubled TAO; an unreadable field alone reads null", () => {
-  const raw = gz("hl-meta-ctxs-2026-12-14.json.gz");
-  const at = raw[0].universe.findIndex((u) => u.name === "TAO");
-  const edit = (f) => {
-    const r = structuredClone(raw);
-    f(r[0].universe, r[1]);
-    return parseMarks(r).taoPerp;
-  };
-  assert.equal(edit((u) => (u[at] = { ...u[at], name: "TAOX" })), null);
-  assert.equal(edit((u) => (u[at] = { ...u[at], isDelisted: true })), null);
-  assert.equal(edit((u, c) => (u.push({ ...u[at] }), c.push({ ...c[at] }))), null);
-  const bad = edit((u, c) => (c[at] = { ...c[at], funding: "1e-5", oraclePx: "0", dayBaseVlm: "-3" }));
-  assert.deepEqual(bad, { funding: null, premium: -0.0005053227, oraclePx: null, dayBaseVlm: null, maxLeverage: 5 });
-  assert.equal(edit((u, c) => (c[at] = { ...c[at], funding: "-0.0000142352" })).funding, -0.0000142352);
-});
-
-test("v4 marks: the coins and the crypto heatmap's derived output are exactly the base commit's (bc9a5d7), on both reads", () => {
+test("marks without the TAO perp context: parseMarks is v3's again, and the crypto heatmap's derived output is the base commit's (bc9a5d7), on both reads", () => {
   // sha256 of the base commit's parseMarks output and of the heatmap's derived output (tiles, stats, movers, table,
-  // answers), computed at bc9a5d7 before this change
+  // answers), computed at bc9a5d7, before v4 added taoPerp (Dec 14, 2026); the field went with the TAO perp panel
+  // (Dec 15, 2026), so parseMarks returns exactly the coins and the count again, and the heatmap renders as before
   const BASE = {
     "hl-meta-ctxs-2026-12-04.json.gz": ["18e425f90e253fa2", "839e1b67c6b7e1cc"],
     "hl-meta-ctxs-2026-12-14.json.gz": ["eb0e0c2364fab093", "8b1a49f52bfbd686"],
   };
   for (const [f, [data, derived]] of Object.entries(BASE)) {
     const m = parseMarks(gz(f));
-    const { taoPerp, ...v3 } = m;
-    assert.ok(taoPerp, f);
-    assert.equal(hash(v3), data, `${f}: the coins and the count are v3's`);
+    assert.deepEqual(Object.keys(m).sort(), ["coins", "listed"], f);
+    assert.equal(hash(m), data, `${f}: the coins and the count are v3's`);
     assert.equal(hash(heatmapOut(m)), derived, `${f}: the heatmap renders as before`);
   }
+  // an entry cached before the field went still reads the same: nothing reads taoPerp
+  const old = { ...parseMarks(gz("hl-meta-ctxs-2026-12-14.json.gz")), taoPerp: { funding: 0.0000125, premium: -0.0005053227, oraclePx: 148.42, dayBaseVlm: 13136.124, maxLeverage: 5 } };
+  assert.equal(hash(heatmapOut(old)), BASE["hl-meta-ctxs-2026-12-14.json.gz"][1]);
 });
 
 test("v6 whales: byCoin and the Whale tracker's derived output are exactly the base commit's (bc9a5d7), on both reads", () => {

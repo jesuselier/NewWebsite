@@ -7,7 +7,7 @@ import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
 import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
-import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles, getTaoFunding, getWhales } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles, getWhales } from "@/lib/hub/sources";
 import { getAnnouncements } from "@/lib/hub/sources-discord";
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
@@ -111,8 +111,6 @@ export default async function HubPage() {
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
   const bittensorRead = getBittensor();
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
-  // the TAO perp panel's hourly funding history (read hourly), alongside the others
-  const fundingRead = getTaoFunding();
   // Bittensor announcements (Discord, every minute; none without the bot token or when Discord fails), alongside the others
   const announceRead = getAnnouncements();
   const [marks, whales, tao, bittensor, bthist, fng, btc] = await Promise.all([
@@ -126,7 +124,6 @@ export default async function HubPage() {
   ]);
   const btroot = await btrootRead;
   const btnet = await btnetRead;
-  const funding = await fundingRead;
   const announcements = await announceRead;
   // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v3: its mid, as the live mids, else its mark;
   // lib/hub/market.ts shownPx), the TAO chart's "Now" (the last one, at any age) and every USD figure in the Bittensor
@@ -159,7 +156,7 @@ export default async function HubPage() {
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <WhaleSection whales={whales} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />
           <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />

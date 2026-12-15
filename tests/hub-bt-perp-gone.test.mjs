@@ -1,0 +1,117 @@
+// The TAO perp panel is gone (Dec 15, 2026: Jesus, "tao perp isn't useful"): the panel, its chart, its pure module,
+// its CSS, its footer lines, its funding history reads and their cache entries, its age window, TAO's perp context in
+// the marks entry, and its tests and fixture. What it shared stays: the whale read (the Whale tracker's, with its
+// `largest` field until that read is settled at integration), the marks read (TAO's row is the TAO price's Now), the
+// chart parts and the viz helpers. "TAO perp" itself stays in TAO DCA's source line: those closes are Hyperliquid's
+// TAO perp daily candles (lib/hub/charts/dca.ts DCA_SOURCE), so the phrase is not banned here.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+import * as hyperliquid from "../lib/hub/hyperliquid.ts";
+import * as definitions from "../lib/hub/definitions.ts";
+import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
+import { DCA_SOURCE } from "../lib/hub/charts/dca.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const walk = (dir) =>
+  readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(fileURLToPath(root), join(e.parentPath, e.name)));
+const HUB = "app/(swarm)/swarm/hub/";
+const CODE = [...walk("app/"), ...walk("lib/")].filter((f) => /\.(tsx?|css|mjs)$/.test(f));
+
+test("the panel's files are gone: its server panel, its chart, its pure module, its tests and its fixture", () => {
+  for (const gone of [
+    `${HUB}_components/TaoPerpPanel.tsx`,
+    `${HUB}_components/charts/TaoPerp.tsx`,
+    "lib/hub/charts/funding.ts",
+    "tests/hub-bt-perp.test.mjs",
+    "tests/fixtures/hub/hl-tao-funding-2026-12-14.json.gz",
+  ]) {
+    assert.ok(!existsSync(new URL(gone, root)), `${gone} is gone`);
+  }
+});
+
+test("nothing in app/ or lib/ names the panel, its reads, its cache entries or its types", () => {
+  assert.ok(CODE.length > 100 && CODE.some((f) => f.endsWith("swarm/hub/page.tsx")), "the scan sees the hub");
+  const banned = [
+    /TaoPerpPanel|PerpSources|charts\/TaoPerp\b/,
+    /charts\/funding(\.ts)?"/,
+    /\bgetTaoFunding\b|\bfundingRead\b/,
+    /\bfundingHistory\b/,
+    /hub-hl-tao-funding|hub-tao-funding/,
+    /\bTaoPerpCtx\b|\bFundingData\b|\bFundingRow\b/,
+    /\bPERP_DEFINITIONS\b/,
+    /id="taoperp"|title="TAO perp"|#taoperp/,
+    /no TAO perp figures/,
+  ];
+  for (const f of CODE) {
+    const text = read(f);
+    for (const re of banned) assert.ok(!re.test(text), `${f} matches ${re}`);
+  }
+});
+
+test("its CSS is gone: no tp- selector and no TAO perp block in the hub's stylesheets", () => {
+  const css = CODE.filter((f) => f.startsWith(HUB) && f.endsWith(".css"));
+  assert.ok(css.some((f) => f.endsWith("charts-bittensor.css")));
+  for (const f of css) {
+    const text = read(f);
+    assert.ok(!/\.tp-[a-z]/.test(text), `${f} has a tp- selector`);
+    assert.ok(!text.includes("TAO perp (tp- classes"), `${f} has the TAO perp block`);
+  }
+});
+
+test("the section and the page: no perp prop or read, and the Price group ends at TAO vs BTC", () => {
+  const sec = read(`${HUB}_components/BittensorSection.tsx`);
+  assert.ok(!/\bperp[=:?]/.test(sec), "no perp prop on the section");
+  // after TAO vs BTC comes Supply, with only the section's HashLanding between: nothing took the perp's place
+  const from = sec.indexOf("<TaoBtcPanel ");
+  const to = sec.indexOf("<SupplyPanel ");
+  assert.ok(from > 0 && to > from);
+  const between = sec.slice(sec.indexOf("\n", from) + 1, to).trim();
+  assert.equal(between, "<HashLanding />");
+  const page = read(`${HUB}page.tsx`);
+  assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
+  // the page still reads the whales for the Whale tracker (shared with the perp until now)
+  assert.match(page, /<WhaleSection whales=\{whales\}/);
+  // the jump bar never had a perp chip; it still has none
+  assert.ok(!/perp/i.test(read(`${HUB}_components/BtJump.tsx`)));
+});
+
+test("the Hyperliquid module: no funding parser, no TAO perp context, and every info read the hub sends is one it knows", () => {
+  for (const gone of ["parseFunding", "readFundingPages", "mergeFunding", "FUNDING_PAGE_ROWS", "FUNDING_FRESH_MS", "taoPerpCtx", "TAO_PERP"]) {
+    assert.ok(!(gone in hyperliquid), `${gone} is gone`);
+  }
+  // the marks entry is the coins and the count again; TAO's own row stays (the TAO price's Now and the page's TAO/USD)
+  const raw = JSON.parse(gunzipSync(readFileSync(new URL("tests/fixtures/hub/hl-meta-ctxs-2026-12-14.json.gz", root))).toString("utf8"));
+  const m = hyperliquid.parseMarks(raw);
+  assert.deepEqual(Object.keys(m).sort(), ["coins", "listed"]);
+  assert.ok(m.coins.some((c) => c.coin === "TAO"));
+  // the info request types the hub sends (weight 20, or 2 for clearinghouseState and allMids; candleSnapshot adds 1
+  // per 60 candles): fundingHistory (20 plus 1 per 20 rows) is no longer one of them
+  const types = new Set();
+  const hlFiles = CODE.filter((x) => /^lib\/hub\/(hyperliquid|sources[-a-z]*)\.ts$/.test(x));
+  assert.ok(hlFiles.includes("lib/hub/hyperliquid.ts") && hlFiles.includes("lib/hub/sources.ts"));
+  for (const f of hlFiles) for (const [, t] of read(f).matchAll(/\{ type: "([A-Za-z]+)"/g)) types.add(t);
+  assert.ok(types.has("metaAndAssetCtxs") && types.has("candleSnapshot") && types.has("allMids"), [...types].join(", "));
+  for (const t of types) assert.ok(["metaAndAssetCtxs", "vaultDetails", "clearinghouseState", "candleSnapshot", "allMids"].includes(t), `${t}: a read this test does not know`);
+});
+
+test("the age windows and the footer: no funding source, none of the panel's six lines", () => {
+  assert.ok(!("funding" in AGE_NOTE_AFTER));
+  assert.ok(!("PERP_DEFINITIONS" in definitions));
+  const terms = definitions.bittensorDefinitions().map((d) => d.term);
+  for (const t of ["TAO perp source", "Funding", "Funding averages", "Resting rate", "TAO open interest", "Whales net"]) {
+    assert.ok(!terms.includes(t), `${t} is gone from the footer`);
+  }
+  // TAO vs BTC's last line is followed by Supply and halving's first
+  assert.equal(terms[terms.indexOf("Volatility 30D") + 1], "TAO issued");
+});
+
+test("TAO DCA keeps naming its data: Hyperliquid's TAO perp daily closes", () => {
+  assert.equal(DCA_SOURCE, "Hyperliquid TAO perp daily closes");
+});
