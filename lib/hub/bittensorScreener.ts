@@ -21,6 +21,7 @@ import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type Su
 import { compact, compactAmount, compactUsd, direction, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
+import { tradeCosts } from "./tradeCost.ts";
 import type { HistoryChange } from "./btHistory";
 import type { Identities } from "./bittensorIdentity";
 import type { SubnetRow } from "./types";
@@ -56,6 +57,13 @@ export type ScreenerItem = {
   flow7d: FlowValue;
   /** The chain names a logo that passed the checks (the logo route then serves it; else the monogram). */
   logo: boolean;
+  /**
+   * The one-way cost of a buy of 10, 100 and 1,000 TAO against the spot price, fee included (fractions, six significant
+   * digits), from the 5-minute snapshot's own price, pool and fee rate (lib/hub/tradeCost.ts; TAO hub B4, Dec 15, 2026):
+   * the detail's Cost 100τ and the screener's How lines. A live price never moves it. Absent when the pool cannot be
+   * priced (an older snapshot without alpha in, an unread fee rate).
+   */
+  tc?: [number, number, number];
   /** Website and GitHub from the subnet's on-chain identity, https only (checked in lib/hub/bittensorIdentity.ts). */
   web?: string;
   gh?: string;
@@ -215,7 +223,7 @@ export function flowDir(v: number): "up" | "down" | "flat" {
 /** What the rows are built from (all on the server): the page's snapshot rows with their 7D and 30D, each subnet's
  * registration block, the 5-minute archive read, the identities and the 30-day prices (null: that source is missing). */
 export type ScreenerInput = {
-  rows: (Pick<SubnetRow, "netuid" | "name" | "priceTao" | "marketCapTao" | "poolTao" | "emissionShare" | "emissionOn" | "started"> & {
+  rows: (Pick<SubnetRow, "netuid" | "name" | "priceTao" | "marketCapTao" | "poolTao" | "emissionShare" | "emissionOn" | "started" | "alphaInTao" | "feeRate"> & {
     ch7?: HistoryChange;
     ch30?: HistoryChange;
     ref7?: number | null;
@@ -291,6 +299,9 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     ];
     const a = refs.map((p) => (p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null));
     if (a.some((x) => x !== null)) item.a = a;
+    // the trade cost at the snapshot's own price and pool (never a live price)
+    const tc = tradeCosts(r);
+    if (tc) item.tc = [sig6(tc[0]) as number, sig6(tc[1]) as number, sig6(tc[2]) as number];
     if (id && id.web) item.web = id.web;
     if (id && id.gh) item.gh = id.gh;
     if (m) item.m = m.map((p) => (p === null || !Number.isFinite(p) ? null : Math.round(p * 1e9)));

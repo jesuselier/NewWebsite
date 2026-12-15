@@ -22,7 +22,7 @@ import {
 } from "../lib/hub/bittensorScreener.ts";
 import { subnetTiles } from "../lib/hub/charts/heatmap.ts";
 import { liveScreenerItems } from "../lib/hub/live.ts";
-import { compactUsd, signedAmount, usdAmount, usdPrice } from "../lib/hub/format.ts";
+import { compactUsd, sharePct, signedAmount, usdAmount, usdPrice } from "../lib/hub/format.ts";
 
 const fx = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-recent-2026-12-03.json", import.meta.url), "utf8"));
 const recent = fx.recent;
@@ -265,6 +265,54 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
   assert.equal(spreads.length, 1);
   assert.match(spreads[0].getText(sf), /flows\.length > 1\s*\?\s*\[\{ label: "Stake flow", cols: flows, value: undefined \}\]\s*:\s*flows\.map/);
   assert.ok(src.includes("<StatTiles items={tiles} />"));
+  // B4 (Dec 15, 2026): every split tile has at most four columns (stat-tiles.css --cols; a spread counts as the most it
+  // can add): Market cap and liquidity has three with Cost 100τ, the stake flow two
+  const prop = (o, name) => o.properties.find((p) => p.name && p.name.getText(sf) === name);
+  const most = (e) => {
+    if (!ts.isSpreadElement(e)) return 1;
+    const t = e.expression.getText(sf);
+    // `cost === null ? [] : [{ ... }]`: one at most
+    const m = /^\(?cost === null \? \[\] : \[\{[^\]]*\}\]\)?$/s.exec(t);
+    assert.ok(m, `a spread column of a known size: ${t}`);
+    return 1;
+  };
+  const counts = fixed.map((e) => {
+    const cols = prop(e, "cols");
+    return cols && ts.isArrayLiteralExpression(cols.initializer) ? cols.initializer.elements.reduce((n, c) => n + most(c), 0) : 0;
+  });
+  assert.deepEqual(counts, [2, 3, 2, 2]);
+  assert.match(src, /const flows = \[\.\.\.\(flowOn\.d1[^\n]*\[flowCol\("Flow 1D", item\.flow1d\)\][^\n]*\.\.\.\(flowOn\.w1[^\n]*\[flowCol\("Flow 7D", item\.flow7d\)\]/);
+  // the cost column: the snapshot's own 100 τ cost, left out (never n/a) where the pool cannot be priced, and the detail
+  // takes its wider layout only then
+  assert.ok(src.includes("const cost = item.tc ? item.tc[COST_SIZES.indexOf(COST_SIZE)] : null;"));
+  assert.ok(src.includes("...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}τ`, value: sharePct(cost) }]),"));
+  assert.ok(src.includes('className={cost === null ? "scr-d" : "scr-d scr-d3"}'));
+  for (const [file, scope, any] of [
+    ["charts-bittensor.css", ".scr-d.scr-d3", "@container scr "],
+    ["charts-heatmap.css", ".hm .hm-d .scr-d.scr-d3", "@container "],
+  ]) {
+    const css = read(`app/(swarm)/swarm/hub/${file}`);
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // five across with the second tile half again as wide; on phones the first two take a row each
+    assert.match(css, new RegExp(`${esc(any)}\\(min-width: 1040px\\) \\{\\s*${esc(scope)} \\.c-top > \\.tiles\\[data-n="5"\\] \\{ flex-basis: 100%; \\}\\s*${esc(scope)} \\.tiles\\[data-n="5"\\] \\{ grid-template-columns: minmax\\(0, 1fr\\) minmax\\(0, 1\\.5fr\\) repeat\\(3, minmax\\(0, 1fr\\)\\); \\}`));
+    assert.ok(css.includes(`${scope} .tiles > .tile:nth-child(2) { grid-column: span 4; }`), file);
+    assert.ok(css.includes(`${scope} .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }`), file);
+  }
+});
+
+test("B4: a detail's Cost 100τ column shows a priced pool's cost and is absent for one that cannot be priced", () => {
+  const slip = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-slip-2026-12-14.json", import.meta.url), "utf8"));
+  const p = slip.pools[0];
+  const base = { name: "x", marketCapTao: 1_000, emissionShare: null, emissionOn: true, started: true };
+  const priced = { netuid: p.netuid, priceTao: Number(p.priceRao) / 1e9, poolTao: Number(p.taoInRao) / 1e9, alphaInTao: Number(p.alphaInRao) / 1e9, feeRate: p.feeRate, ...base };
+  const [a, b] = screenerItems({ rows: [priced, { ...priced, netuid: 2, alphaInTao: undefined, feeRate: undefined }], registeredAt: null, recent: null, ids: null, month: null });
+  assert.equal(sharePct(a.tc[1]), "0.10%");
+  assert.equal(b.tc, undefined);
+  // the live price never changes it: the live rows carry the snapshot's numbers
+  const live = liveScreenerItems([a, b], 100, { t: Date.now(), block: 101, prices: new Map([[64, 0.06], [2, 0.06]]), list: [] });
+  assert.equal(live[0].priceTao, 0.06);
+  assert.deepEqual(live[0].tc, a.tc);
+  assert.equal(live[1].tc, undefined);
 });
 
 test("no footer definition is a prose block: every line is at most 244 characters (the Flow line had 397)", async () => {

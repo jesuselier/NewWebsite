@@ -140,7 +140,7 @@ export default function BittensorSection(props: {
           <>
             <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} taoUsd={taoUsd} />
             <div className="scr-more">
-              <ScreenerHow rows={rows} histAsOf={histAsOf} />
+              <ScreenerHow rows={rows} histAsOf={histAsOf} block={block} />
             </div>
           </>
         ) : (

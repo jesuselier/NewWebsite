@@ -368,6 +368,9 @@ export function screenerRow(r: SubnetRow, h: SubnetSeries | undefined): Screener
     emissionOn: r.emissionOn,
     deregRank: r.deregRank,
     thinPool: r.thinPool,
+    // the pool's alpha and fee rate for the trade cost (TAO hub B4, lib/hub/tradeCost.ts; absent in older snapshots)
+    ...(r.alphaInTao !== undefined ? { alphaInTao: r.alphaInTao } : {}),
+    ...(r.feeRate !== undefined ? { feeRate: r.feeRate } : {}),
     ...(h ? { ch7: h.ch7, ch30: h.ch30, ref7: h.ref7, ref30: h.ref30 } : {}),
   };
 }

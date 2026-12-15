@@ -182,3 +182,18 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
   .hm .c-svg .m.on > .hm-t, .hm .c-svg .hm-sel { stroke: Highlight; stroke-width: 2; }
   .hm .hm-mono { forced-color-adjust: none; background: Canvas; color: CanvasText; }
 }
+
+/* ---------- Subnets track, B4 (Dec 15, 2026) ----------
+   the open subnet's detail with Cost 100τ (scr-d3), as in the screener (charts-bittensor.css, its B4 block) */
+@container (min-width: 1040px) {
+  .hm .hm-d .scr-d.scr-d3 .c-top > .tiles[data-n="5"] { flex-basis: 100%; }
+  .hm .hm-d .scr-d.scr-d3 .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 600px) and (max-width: 1039px) {
+  .hm .hm-d .scr-d.scr-d3 .tiles > .tile:nth-child(1) { grid-column: span 2; }
+  .hm .hm-d .scr-d.scr-d3 .tiles > .tile:nth-child(2) { grid-column: span 4; }
+  .hm .hm-d .scr-d.scr-d3 .tiles[data-n="5"] > .tile:nth-child(n + 3) { grid-column: span 2; }
+}
+@container (max-width: 599px) {
+  .hm .hm-d .scr-d.scr-d3 .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }
+}

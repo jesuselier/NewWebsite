@@ -1,0 +1,205 @@
+{
+ "_note": "TAO hub B4 (Dec 15, 2026): the trade cost check. buys and sells: the 6 subnets x 3 buy sizes and the 6 sells of probe-trader/out-slip.json (taohub probe slip.mjs, Dec 14, 2026, 16:51 UTC), copied as read: the chain's own simulator, SwapRuntimeApi_sim_swap_tao_for_alpha (buys of 10, 100 and 1,000 TAO) and sim_swap_alpha_for_tao (alpha worth 100 TAO at spot), at finalized block 9,721,897 from entrypoint-finney.opentensor.ai. pools: each subnet's alpha_in and tao_in (get_all_dynamic_info), spot price (current_alpha_price_all) and Swap.FeeRate as stored, read again at the same block from archive.chain.opentensor.ai on Dec 15, 2026 (one historical block; the slip probe kept only the pool's TAO, to 0.01). They give the probe's own formula values exactly, and the archive's simulator at that block (archiveSims) answered SN64 and SN16 at 100 TAO to the rao of the rows. Amounts in rao (1e-9 TAO) as strings; no keys.",
+ "block": 9721897,
+ "hash": "0x0b1878e8e93fada5c1ab8b9de601854f7031c76bc26a871f8bae2dfdd4259069",
+ "time": "2026-12-14T16:51:12.000Z",
+ "spec": 502,
+ "pools": [
+  {
+   "netuid": 64,
+   "alphaInRao": "3283492940188969",
+   "taoInRao": "186429753058475",
+   "priceRao": "56777876",
+   "feeRate": 33
+  },
+  {
+   "netuid": 51,
+   "alphaInRao": "1777506619668241",
+   "taoInRao": "176174108317042",
+   "priceRao": "99113058",
+   "feeRate": 33
+  },
+  {
+   "netuid": 4,
+   "alphaInRao": "2682471319518832",
+   "taoInRao": "135122098733870",
+   "priceRao": "50372245",
+   "feeRate": 33
+  },
+  {
+   "netuid": 90,
+   "alphaInRao": "562863225821341",
+   "taoInRao": "5316135120259",
+   "priceRao": "9444809",
+   "feeRate": 33
+  },
+  {
+   "netuid": 138,
+   "alphaInRao": "43455965403073",
+   "taoInRao": "182505800509",
+   "priceRao": "4199787",
+   "feeRate": 33
+  },
+  {
+   "netuid": 16,
+   "alphaInRao": "103835771402661",
+   "taoInRao": "121596261786",
+   "priceRao": "1171045",
+   "feeRate": 33
+  }
+ ],
+ "buys": [
+  {
+   "netuid": 64,
+   "sizeTao": 10,
+   "alphaOutRao": "176026813277",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 64,
+   "sizeTao": 100,
+   "alphaOutRao": "1759419236536",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 64,
+   "sizeTao": 1000,
+   "alphaOutRao": "17509750905798",
+   "taoFeeRao": "503547722"
+  },
+  {
+   "netuid": 51,
+   "sizeTao": 10,
+   "alphaOutRao": "100838351910",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 51,
+   "sizeTao": 100,
+   "alphaOutRao": "1007868929387",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 51,
+   "sizeTao": 1000,
+   "alphaOutRao": "10027517718195",
+   "taoFeeRao": "503547722"
+  },
+  {
+   "netuid": 4,
+   "sizeTao": 10,
+   "alphaOutRao": "198407381716",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 4,
+   "sizeTao": 100,
+   "alphaOutRao": "1982753938261",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 4,
+   "sizeTao": 1000,
+   "alphaOutRao": "19696510948316",
+   "taoFeeRao": "503547722"
+  },
+  {
+   "netuid": 90,
+   "sizeTao": 10,
+   "alphaOutRao": "1056263517912",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 90,
+   "sizeTao": 100,
+   "alphaOutRao": "10387202476805",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 90,
+   "sizeTao": 1000,
+   "alphaOutRao": "89077346015869",
+   "taoFeeRao": "503547722"
+  },
+  {
+   "netuid": 138,
+   "sizeTao": 10,
+   "alphaOutRao": "2256307046074",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 138,
+   "sizeTao": 100,
+   "alphaOutRao": "15377321948048",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 138,
+   "sizeTao": 1000,
+   "alphaOutRao": "36746193290474",
+   "taoFeeRao": "503547722"
+  },
+  {
+   "netuid": 16,
+   "sizeTao": 10,
+   "alphaOutRao": "7886800133036",
+   "taoFeeRao": "5035477"
+  },
+  {
+   "netuid": 16,
+   "sizeTao": 100,
+   "alphaOutRao": "46845098237673",
+   "taoFeeRao": "50354772"
+  },
+  {
+   "netuid": 16,
+   "sizeTao": 1000,
+   "alphaOutRao": "92573478972397",
+   "taoFeeRao": "503547722"
+  }
+ ],
+ "sells": [
+  {
+   "netuid": 64,
+   "alphaInRao": "1761249399326",
+   "taoOutRao": "99896089638"
+  },
+  {
+   "netuid": 51,
+   "alphaInRao": "1008948790582",
+   "taoOutRao": "99892973349"
+  },
+  {
+   "netuid": 4,
+   "alphaInRao": "1985220233881",
+   "taoOutRao": "99875767348"
+  },
+  {
+   "netuid": 90,
+   "alphaInRao": "10587826604011",
+   "taoOutRao": "98105160779"
+  },
+  {
+   "netuid": 138,
+   "alphaInRao": "23810731353757",
+   "taoOutRao": "64581477940"
+  },
+  {
+   "netuid": 16,
+   "alphaInRao": "85393814925985",
+   "taoOutRao": "54857741140"
+  }
+ ],
+ "archiveSims": [
+  {
+   "netuid": 64,
+   "sizeTao": 100,
+   "alphaOutRao": "1759419236536"
+  },
+  {
+   "netuid": 16,
+   "sizeTao": 100,
+   "alphaOutRao": "46845098237673"
+  }
+ ]
+}

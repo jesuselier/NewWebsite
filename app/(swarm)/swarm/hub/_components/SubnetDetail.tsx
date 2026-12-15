@@ -5,6 +5,7 @@ import { PRICE_RANGES, PRICE_UNIT, layoutSubnetPrice, parseRangeAnswer, priceAns
 import { changeCell, monthPrices, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { compact, compactAmount, compactUsd, num, sharePct, signedAmount, usdAmount, usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
+import { COST_SIZE, COST_SIZES } from "@/lib/hub/tradeCost";
 import { emissionCell, priceTau } from "@/lib/hub/screener";
 import { flowDir } from "@/lib/hub/bittensorScreener";
 import type { FlowValue, FlowWindow } from "@/lib/hub/subnetFlows";
@@ -33,7 +34,7 @@ const RETRY_MS = [12_000, 30_000];
 
 /**
  * A screener row's detail (opened by the Subnet button): at most five tiles, the readings that belong together in one
- * split tile (price and the shown range's change; market cap and liquidity; emission share and Root Prop with the
+ * split tile (price and the shown range's change; market cap, liquidity and what a 100 τ buy costs; emission share and Root Prop with the
  * subnet's TAO a day and its USD; Vol 24h and Vol/Cap, the row's own numbers; Flow 1D and Flow 7D, stake in minus stake
  * out, each only while its window passed the pool check), price, market cap, Vol 24h and liquidity in τ with their $
  * under them at the page's TAO price (both at once, whatever the table's switch says; Jesus, Dec 14, 2026: "build them
@@ -161,6 +162,7 @@ export default function SubnetDetail({
   // at most five tiles (the hub's cap; Dec 14, 2026: the detail had ten): the readings that belong together share a
   // split tile, price with the shown range's change, market cap with liquidity, emission share with Root Prop (the
   // subnet's TAO a day under both), Vol 24h with Vol/Cap, Flow 1D with Flow 7D; a τ amount's dollars under it
+  const cost = item.tc ? item.tc[COST_SIZES.indexOf(COST_SIZE)] : null;
   const tiles: StatTile[] = [
     {
       label: `Price and ${label} change`,
@@ -177,6 +179,9 @@ export default function SubnetDetail({
       cols: [
         { key: "MCap", value: tau(item.marketCapTao, compact), sub: inUsd(item.marketCapTao, compactUsd) },
         { key: "Liquidity", value: tau(item.poolTao, compact), sub: inUsd(item.poolTao, compactUsd) },
+        // what a 100 τ buy loses against spot, the fee in, from the snapshot's own pool (lib/hub/tradeCost.ts; B4, Dec
+        // 15, 2026); a pool that cannot be priced leaves the column out, never an n/a (scr-d3: the detail's layout for it)
+        ...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}τ`, value: sharePct(cost) }]),
       ],
       value: undefined,
     },
@@ -209,7 +214,7 @@ export default function SubnetDetail({
   ];
 
   return (
-    <div className="scr-d" id={`scr-d-${netuid}`} role="region" aria-label={`SN${netuid} ${name}`}>
+    <div className={cost === null ? "scr-d" : "scr-d scr-d3"} id={`scr-d-${netuid}`} role="region" aria-label={`SN${netuid} ${name}`}>
       <div className="c-top">
         <StatTiles items={tiles} />
         <div className="ctrls">

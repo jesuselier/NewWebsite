@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
@@ -36,6 +36,7 @@ import { useLiveChain, useLiveMids } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
+import { setOpenCost } from "./costStore";
 import { setUnit, useUnit } from "./unitStore";
 
 /**
@@ -145,6 +146,12 @@ export default function ScreenerTable({
     });
   };
   const [openId, setOpenId] = useState<number | null>(null);
+  // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live
+  useEffect(() => {
+    const it = openId === null ? undefined : served.find((r) => r.netuid === openId);
+    setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
+  }, [openId, served]);
+  useEffect(() => () => setOpenCost(null), []);
   // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
   // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
   const tableRef = useRef<HTMLTableElement>(null);
