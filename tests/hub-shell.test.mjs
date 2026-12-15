@@ -9,7 +9,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { longShortSource } from "../lib/hub/charts/longShort.ts";
+import { DCA_SOURCE, DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
+import { MOVER_FLOOR, SUBNET_MOVER_FLOOR } from "../lib/hub/charts/heatmap.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -136,7 +137,7 @@ function objects(f, need) {
 }
 
 test("shell guard parses the hub's components", () => {
-  assert.ok(PANEL_FILES.some((f) => f.endsWith("charts/ChartPanel.tsx")) && PANEL_FILES.some((f) => f.endsWith("Whales.tsx")));
+  assert.ok(PANEL_FILES.some((f) => f.endsWith("charts/ChartPanel.tsx")) && PANEL_FILES.some((f) => f.endsWith("BittensorSection.tsx")));
   assert.ok(!PANEL_FILES.some((f) => f.endsWith("SaleCta.tsx")));
   // the parser sees what it should: the footer's summary and links, a hidden How item, a visible tile label
   const foot = jsxTexts(`${HUB}_components/Footer.tsx`);
@@ -187,15 +188,30 @@ test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, h
 });
 
 test("source lines (.c-src): a name and a count, at most 5 words, never a sentence", () => {
+  // every one-line source line, whatever classes it adds to c-src (Dec 15, 2026: Long vs short's line in parts left with
+  // the Whale tracker; the panels' own lines, such as TAO perp's and the movers' floor, are held to the rule instead):
+  // its text, a quoted string, or every value of a known expression ("{floor}" and "{dcaSource(r)}" had been read as
+  // the one words "floor}" and "dcaSource(r)}"; review fix, Dec 15, 2026)
+  const EXPRESSIONS = new Map([
+    ["dcaSource(r)", [DCA_SOURCE, DCA_SOURCE_EARLY]],
+    ["floor", [`${MOVER_FLOOR}+ vol`, `${SUBNET_MOVER_FLOOR}+ cap`]],
+  ]);
   const lines = [];
-  for (const f of COMPONENTS) for (const [, t] of read(f).matchAll(/<p className="c-src">\{?[`"]?([^`"<{]*)[`"]?\}?<\/p>/g)) lines.push(t);
-  // Long vs short's line comes in parts, joined with " · " (Dec 14, 2026): the source, its accounts, the coins drawn
-  // ("Hyperliquid", "150 largest accounts", "top 10 of 176 coins"); each part is held to the same rule, at most 3 parts
-  const parts = longShortSource(150, 10, 176);
-  assert.ok(parts.length <= 3);
-  lines.push(...parts);
-  assert.match(read(`${HUB}_components/Whales.tsx`), /<WhoLine parts=\{longShortSource\(/);
-  assert.ok(lines.length >= 4, `${lines.length} source lines`);
+  for (const f of COMPONENTS) {
+    for (const [, body] of read(f).matchAll(/<p className="c-src[^"]*">([^<]*)<\/p>/g)) {
+      const t = body.trim();
+      const quoted = /^\{\s*([`"])([^`"]*)\1\s*\}$/.exec(t);
+      const expr = /^\{([^}]*)\}$/.exec(t);
+      if (quoted) lines.push(quoted[2]);
+      else if (expr) {
+        const values = EXPRESSIONS.get(expr[1].trim());
+        assert.ok(values, `${basename(f)}: a source line from {${expr[1]}}; add its values to this test`);
+        lines.push(...values);
+      } else lines.push(t);
+    }
+  }
+  // a text line (Sum of subnet prices') and both expression lines (TAO DCA's, the movers' floor) are read
+  assert.ok(lines.includes("Bittensor chain") && lines.includes(DCA_SOURCE) && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
   for (const t of lines) {
     const w = t.replace(/\$\{[^}]*\}/g, "N");
     assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);
@@ -339,10 +355,10 @@ test("page and sections: the h1 only, index and title only, every definition in 
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
   // (Dec 14, 2026: the Fear & Greed panel's BTC cycle tiles and macro calendar have their lines next to Fear & Greed's)
   assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.SENTIMENT_DEFINITIONS, \.\.\.CYCLE_DEFINITIONS, \.\.\.MACRO_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
-  assert.match(page, /\{ title: SECTIONS\[1\]\.label, items: WHALE_DEFINITIONS \}/);
-  assert.match(page, /title: SECTIONS\[2\]\.label,\s*items: bittensorDefinitions\(/);
+  // the Whale tracker's group left with it (Dec 15, 2026): Bittensor is the second group
+  assert.match(page, /title: SECTIONS\[1\]\.label,\s*items: bittensorDefinitions\(/);
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(sidebar, /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "whales", label: "Whale tracker" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
+  assert.match(sidebar, /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
   assert.match(page, /<Footer links=\{links\} method=\{method\} \/>/);
   const foot = read(`${HUB}_components/Footer.tsx`);
   assert.match(foot, /<details className="defs meth" id="method">\s*<summary>Sources and method<\/summary>/);

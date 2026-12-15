@@ -76,8 +76,8 @@ test("the section and the page: no perp prop or read, and the Price group ends a
   assert.equal(between, "<HashLanding />");
   const page = read(`${HUB}page.tsx`);
   assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
-  // the page still reads the whales for the Whale tracker (shared with the perp until now)
-  assert.match(page, /<WhaleSection whales=\{whales\}/);
+  // the Whale tracker, the whale read's other reader, left too (hub-nowh, merged in the release candidate rel7)
+  assert.ok(!/<WhaleSection\b/.test(page), "no Whale tracker on the page");
   // the jump bar never had a perp chip; it still has none
   assert.ok(!/perp/i.test(read(`${HUB}_components/BtJump.tsx`)));
 });

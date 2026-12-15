@@ -13,8 +13,8 @@ import { useChartWidth } from "./useChartWidth";
  * phone); a third, middle width is kept because the panel widths fall in three groups, and a figure drawn far from its
  * width scales its text and its height until the exact-width render replaces it:
  *   full panel: 1,000 at a body of 880 px and up, 760 from 600 to 879 (tablets, 1,024 px laptops), 324 below 600;
- *   half panel:   700 at 600 and up (stacked under a 1,000 px content column: tablets and laptops; under 720 so the
- *                 long vs short rows stack as they do there), 520 from 440 to 599 (side by side at 1,440), 324 below 440.
+ *   half panel:   700 at 600 and up (stacked under a 1,000 px content column: tablets and laptops), 520 from 440 to
+ *                 599 (side by side at 1,440), 324 below 440.
  * 324 px is the plot on a 390 px phone (358 px panel, 16 px padding). After mount the chart is laid out once at its
  * exact width and only that variant stays.
  */

@@ -75,7 +75,7 @@ export type CoinSplit = {
 /** A whale account from the leaderboard file: the 150 with the largest account value that traded in 30 days. */
 export type WhaleCandidate = { address: string; accountValue: number };
 
-/** What Long vs short shows: sums, averages and counts only (never a position), about 34 KB (Dec 14, 2026: 176 coins). */
+/** The whale read: sums, averages and counts only (never a position), about 34 KB (Dec 14, 2026: 176 coins). */
 export type WhalesData = {
   /** Long and short notional per coin over every tracked account, largest total first (all coins). */
   byCoin: CoinSplit[];

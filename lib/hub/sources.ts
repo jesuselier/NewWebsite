@@ -128,8 +128,8 @@ const candidatesCached = cached(
 // ---------- Whale positions: one clearinghouseState (weight 2) per whale a minute, six at a time: 150 requests, 300
 // weight. One refresh has 20 s in all (a normal one takes 4 to 7 s) and stops as soon as it is bound to fail (a 429, or
 // more than 20% of accounts failed or unread), so a slow or hanging Hyperliquid never holds the page's regeneration past
-// maxDuration: the last good entry is served instead and the other panels keep updating. Only Long vs short's sums per
-// coin and its counts are stored, never a position. v3 since the positions list, the top traders' holdings and their
+// maxDuration: the last good entry is served instead and the other panels keep updating. Only the sums per coin and
+// their counts are stored, never a position. v3 since the positions list, the top traders' holdings and their
 // accounts left it (Dec 4, 2026): a v2 entry is never read, so its old shape cannot reach the page.
 // v4 (Dec 7, 2026): one key for every whale list. v3 was keyed by the 150 addresses themselves (unstable_cache adds the
 // arguments to the key), and the list is ranked by account value, so nearly every hourly list was a new, empty key: a
@@ -249,7 +249,7 @@ export async function settle<T>(
 /** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
 export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached(), "marks"));
 
-/** Long vs short: the 150 whale accounts' long and short notional by coin. */
+/** The 150 whale accounts' long and short notional by coin: the TAO perp panel's Whales net (TAO's row). */
 export function getWhales(): Promise<SourceResult<WhalesData>> {
   return settle(
     "whales",
