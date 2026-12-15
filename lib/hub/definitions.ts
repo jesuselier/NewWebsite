@@ -4,17 +4,6 @@
 
 export type Definition = { term: string; text: string };
 
-export const WHALE_DEFINITIONS: Definition[] = [
-  { term: "Source", text: "Hyperliquid public API: crypto perps on the main market, the 150 largest accounts active in 30 days, HLP excluded." },
-  { term: "Notional", text: "Position size times the mark price, in USD." },
-  { term: "Tiles", text: "Every coin the accounts hold; the chart shows the 10 largest by notional." },
-  { term: "Avg entry", text: "The entry prices of a coin's long or short positions, weighted by position size, in USD; entry and uPnL read n/a for a side of fewer than 3 positions." },
-  {
-    term: "uPnL",
-    text: "Unrealized profit or loss of those positions at Hyperliquid's mark when they were read, summed per coin and side; it moves with each minute's read, not with the live prices.",
-  },
-];
-
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
 export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every minute, prices every 5 seconds while the page is open." },
@@ -177,7 +166,7 @@ export const FLOW_DEFINITIONS: Definition[] = [
 export const PERP_DEFINITIONS: Definition[] = [
   {
     term: "TAO perp source",
-    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales from the Whale tracker's read.",
+    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales: the 150 largest active accounts.",
   },
   {
     term: "Funding",
@@ -191,7 +180,7 @@ export const PERP_DEFINITIONS: Definition[] = [
   { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
   {
     term: "Whales net",
-    text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
+    text: "The whales' TAO longs less their shorts, HLP excluded, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
   },
 ];
 

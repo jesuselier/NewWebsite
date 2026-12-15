@@ -9,7 +9,6 @@ import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { marketCoins } from "../lib/hub/market.ts";
 import { marketAnswer, marketStats, marketTable, marketTiles, moverLists } from "../lib/hub/charts/heatmap.ts";
-import { layoutLongShort, longShortAnswer, longShortHow, longShortSource, longShortTable, longShortTiles, longShortTotals, roundSplit, topCoins } from "../lib/hub/charts/longShort.ts";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url), "utf8"));
 const META = fixture("hl-meta-ctxs.json");
@@ -194,22 +193,6 @@ function heatmapOut(m) {
   };
 }
 
-/** The Whale tracker's derived output (what Whales.tsx renders from), as the base commit computed it. */
-function trackerOut(d) {
-  const rows = topCoins(d.byCoin).map(roundSplit);
-  const totals = longShortTotals(d.byCoin, rows, { accountsWithPositions: d.accountsWithPositions, accounts: d.accountsAnswered, positions: d.positionsTotal });
-  return {
-    rows,
-    totals,
-    tiles: longShortTiles(totals),
-    source: longShortSource(d.accountsAnswered, rows.length, d.byCoin.length),
-    answer: longShortAnswer({ rows }),
-    how: longShortHow({ rows }, totals),
-    table: longShortTable({ rows }),
-    layouts: [320, 390, 600, 840, 1040].map((w) => layoutLongShort({ rows }, w)),
-  };
-}
-
 const dec2Whales = () => {
   const ex = new Set([HLP_VAULT, ...fixture("hl-hlp-exclusions-2026-12-02.json")]);
   const st = gz("hl-states-2026-12-02.json.gz");
@@ -268,13 +251,14 @@ test("v4 marks: the coins and the crypto heatmap's derived output are exactly th
   }
 });
 
-test("v6 whales: byCoin and the Whale tracker's derived output are exactly the base commit's (bc9a5d7), on both reads", () => {
-  const BASE = { dec2: ["9047fac18b17ce46", "6e5496667d9ec0fc"], dec14: ["97508cb43f224614", "ed33250cd364a22d"] };
+// The Whale tracker's own derived output (its tiles, table and layouts) left with the tracker (Dec 15, 2026); the read
+// stays for the TAO perp panel's Whales net, so its byCoin is still pinned to the base commit's.
+test("v6 whales: byCoin and every v5 field are exactly the base commit's (bc9a5d7), on both reads", () => {
+  const BASE = { dec2: "9047fac18b17ce46", dec14: "97508cb43f224614" };
   for (const [name, d] of [["dec2", dec2Whales().data], ["dec14", dec14Whales().data]]) {
     const { largest, ...v5 } = d;
     assert.equal(largest.length, d.byCoin.length, name);
-    assert.equal(hash(v5), BASE[name][0], `${name}: every v5 field as before`);
-    assert.equal(hash(trackerOut(d)), BASE[name][1], `${name}: the tracker renders as before`);
+    assert.equal(hash(v5), BASE[name], `${name}: every v5 field as before`);
   }
 });
 

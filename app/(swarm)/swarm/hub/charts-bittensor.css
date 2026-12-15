@@ -1,6 +1,6 @@
 /* 02 Bittensor section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
-   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so the whale section's
+   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so another section's
    file can never clash with it. */
 
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks */
@@ -543,7 +543,7 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container (max-width: 299px) { .bt-flow .tiles[data-n="4"] > .tile:nth-child(-n + 2) { grid-column: 1 / -1; } }
 .bt-flow .tile-v { align-self: stretch; align-content: space-between; }
 @container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
-/* the table's subnet names on one line (as .em-p, .hm and .ls-p): on a narrow phone the table scrolls in its own box,
+/* the table's subnet names on one line (as .em-p and .hm): on a narrow phone the table scrolls in its own box,
    the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
 .bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 

@@ -9,7 +9,7 @@ export const LEADERBOARD_URL = "https://stats-data.hyperliquid.xyz/Mainnet/leade
 /** Hyperliquidity Provider, the protocol vault. Its child vaults come from vaultDetails. */
 export const HLP_VAULT = "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303";
 
-/** How many accounts the whale tracker reads each minute (weight 2 each; DATA.md section 4.5). */
+/** How many accounts the whale read covers each minute (weight 2 each; DATA.md section 4.5). */
 export const WHALE_ACCOUNTS = 150;
 
 const ADDRESS = /^0x[0-9a-f]{40}$/;
@@ -182,8 +182,8 @@ const sidePnl = (s: SideSum): number | null => (s.noPnl ? null : s.pnl);
 const dec = (v: unknown): number => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
 
 /**
- * `clearinghouseState` answers -> Long vs short: long and short notional per coin, and the counts its "How to read
- * this" gives. `whales` is the whale universe (the 150 accounts): an answer from any other address never enters the
+ * `clearinghouseState` answers -> the whale read: long and short notional per coin, and its counts (the TAO perp
+ * panel's Whales net reads TAO's row). `whales` is the whale universe (the 150 accounts): an answer from any other address never enters the
  * sums. Side comes from the sign of szi, notional from positionValue (size times the mark when Hyperliquid answered);
  * those, and the coin's name, are all a position needs: one without them is skipped. Since Dec 14, 2026 each side also
  * gets its size weighted average entry (sum of |szi| x entryPx over sum of |szi|) and its unrealized PnL (the sum of

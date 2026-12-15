@@ -206,7 +206,8 @@ test("the CDN regenerating the page: STALE from Vercel's CDN or Next's own cache
 test("no overcast: no hub style dims, greys or hides a panel for the age of its data", () => {
   const dir = "app/(swarm)/swarm/hub/";
   const css = readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".css"));
-  assert.ok(css.length >= 8);
+  // 7 since charts-whales.css left with the Whale tracker (Dec 15, 2026)
+  assert.ok(css.length >= 7);
   for (const f of css) {
     const text = read(dir + f).replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/data-state="(?:stale|expired)"/.test(text), `${f}: a stale or expired rule`);

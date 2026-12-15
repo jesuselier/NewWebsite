@@ -9,7 +9,8 @@
      its core the only gold), Unbounded 600 / JetBrains Mono 500, honeycomb outlines in #1C1C21 (the Black Friday card's
      field, ../black-friday/share-og.html). All text is real HTML text set in the kit fonts; no image model drew
      anything. The copy column stays left of x 672 and the mark sits right, so X's domain label (bottom left of a
-     large card) never covers the title. -->
+     large card) never covers the title. Dec 15, 2026: the Hyperliquid whales line left with the hub's Whale tracker;
+     the copy moved 20 px down so its block stays centred on the mark as the three lines were (mid y 310, the mark 315). -->
 <link rel="stylesheet" href="../brand/swarm/swarm-tokens.css">
 <style>
   @font-face { font-family: "Unbounded"; font-weight: 600; src: url("../../../public/swarm-site/fonts/unbounded-latin.woff2") format("woff2"); }
@@ -20,13 +21,13 @@
   .mark { position: absolute; width: 300px; height: 300px; left: calc(var(--cx) - 150px); top: calc(var(--cy) - 150px); }
   .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 600px; }
   .pill {
-    position: absolute; left: 0; top: 103px; margin: 0; display: inline-flex; align-items: center; gap: 12px;
+    position: absolute; left: 0; top: 123px; margin: 0; display: inline-flex; align-items: center; gap: 12px;
     font: 500 17px/1 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--swarm-text);
     border: 1px solid var(--swarm-line); border-radius: 10px; padding: 12px 13px 12px 15px; background: var(--swarm-ground);
   }
   .pill::before { content: ""; width: 12px; height: 13px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M9 1.2 16.4 5.5v9L9 18.8 1.6 14.5v-9Z' fill='none' stroke='%2355555B' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat; }
-  .h { position: absolute; left: -4px; top: 179px; margin: 0; font: 600 96px/1.02 var(--swarm-font-display); letter-spacing: -.035em; color: var(--swarm-text); }
-  .meta { position: absolute; left: 0; top: 411px; margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; font: 500 21px/1.2 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); }
+  .h { position: absolute; left: -4px; top: 199px; margin: 0; font: 600 96px/1.02 var(--swarm-font-display); letter-spacing: -.035em; color: var(--swarm-text); }
+  .meta { position: absolute; left: 0; top: 431px; margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; font: 500 21px/1.2 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); }
   .meta b { font-weight: 500; color: var(--swarm-text); }
   .url { position: absolute; right: 56px; bottom: 44px; margin: 0; font: 500 17px/1 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
 </style>
@@ -40,7 +41,6 @@
     <h1 class="h">Swarm<br>Data Hub</h1>
     <ul class="meta">
       <li><b>BTC</b> sentiment · heatmap</li>
-      <li><b>Hyperliquid</b> whales</li>
       <li><b>TAO</b> · Bittensor subnets</li>
     </ul>
   </div>

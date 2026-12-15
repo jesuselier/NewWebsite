@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { pageTaoMark } from "@/lib/hub/freshness";
@@ -18,10 +18,8 @@ import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
 import SentimentSection from "./_components/SentimentSection";
 import Sidebar, { SECTIONS } from "./_components/Sidebar";
-import { WhaleSection } from "./_components/Whales";
 import "./hub.css";
 import "./viz-tokens.css";
-import "./charts-whales.css";
 import "./charts-bittensor.css";
 import "./charts-sentiment.css";
 import "./charts-heatmap.css";
@@ -39,9 +37,9 @@ export const revalidate = 60;
 // reads left running after it end by 55 s).
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
+const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whale longs and shorts, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
 // The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
 // design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
@@ -50,7 +48,7 @@ const OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "Swarm Data Hub: BTC sentiment and heatmap, Hyperliquid whales, TAO and Bittensor subnets, beside the glowing Swarm hexagon in a dark honeycomb",
+  alt: "Swarm Data Hub: BTC sentiment and heatmap, TAO and Bittensor subnets, beside the glowing Swarm hexagon in a dark honeycomb",
 };
 
 export const metadata: Metadata = {
@@ -134,9 +132,8 @@ export default async function HubPage() {
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
-    { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
-    { title: SECTIONS[2].label, items: bittensorDefinitions() },
-    { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },
+    { title: SECTIONS[1].label, items: bittensorDefinitions() },
+    { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
   ];
   return (
     <>
@@ -153,7 +150,6 @@ export default async function HubPage() {
             <h1>Swarm data hub</h1>
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
-          <WhaleSection whales={whales} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} renderedAt={renderedAt} />
           <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />

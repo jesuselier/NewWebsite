@@ -2600,3 +2600,67 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+
+## Dec 15, 2026: Whale tracker removed
+
+Jesus: "take off whale tracker". Branch hub-nowh from 4abf9e0; the TAO perp panel leaves separately (hub-noperp).
+
+What changed:
+
+- **The section.** Whales.tsx, LongShortChart.tsx, WhaleWords.tsx, charts-whales.css and the chart helpers
+  lib/hub/charts/longShort.ts and tiles.ts are deleted. The nav and the phone menu read Market sentiment, Bittensor,
+  The Attention Cycle (Sidebar SECTIONS), and Sources and method has the same three groups (WHALE_DEFINITIONS is gone).
+  Old links to /#whales or /#longshort open at the top of the page.
+- **Copy that named it.** The title is "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor" (was "...
+  Hyperliquid Whales, Bittensor"); the description lists Fear and Greed, the crypto heatmap, the TAO price, subnet
+  prices, the screener and heatmap, and The Attention Cycle; the share card's alt text drops whales. The README's
+  section list drops the tracker clause. No Swarm page, structured data file or layout promised it.
+- **Share card.** The "Hyperliquid whales" line is gone from hub-og/share-og.html; the pill, headline and two lines
+  moved 20 px down so the copy block stays centred on the mark as before (mid y 310, the mark 315). Re-rendered with
+  hub-og/render.mjs: public/brand/swarm/social/swarm-hub-og-1200x630.png, 1200 by 630, 139,793 bytes.
+- **TAO perp definitions** no longer point at the tracker: "TAO perp source" and "Whales net" are 237 characters
+  each (the limit is 244).
+- **Comments** in hyperliquid.ts, sources.ts, types.ts, hub.css and charts-bittensor.css that named the tracker.
+- **Tests.** hub-whale-longshort.test.mjs left with the chart. hub-no-whale-tracker.test.mjs (6 tests) guards the
+  removal: the files, the nav, the page and its definitions, ids and CSS, the metadata and share card, and the Swarm
+  pages and structured data. It fails on 4abf9e0 (tests 1 to 5) and passes here. hub-hyperliquid still pins the v6
+  whale read to bc9a5d7's output; hub-shell, hub-attention and hub-freshness (7 hub stylesheets now) follow the
+  three sections.
+
+Kept because the TAO perp panel's Whales net tile reads TAO's row of the same whale read:
+
+- sources.ts getWhales, whalesCached, candidatesCached; hyperliquid.ts LEADERBOARD_URL, HLP_VAULT, WHALE_ACCOUNTS,
+  ADDRESS, hlpExclusions, monthVolume, pickWhaleCandidates, sideSum, sideEntry, sidePnl, parseWhales,
+  oldestStateTime; types.ts SourceId "whales", CoinSplit, WhaleCandidate, WhalesData, CoinLargest; freshness.ts
+  AGE_NOTE_AFTER.whales; stats-data.hyperliquid.xyz in DATA_HOSTS; the 7 whale fixtures and the hub-loaders whale tests.
+- StatTiles' dot prop and .tile-dot in stat-tiles.css (no caller now, a generic tile feature) and the viz-tokens
+  long and short colours (other charts use them).
+
+Once this branch and hub-noperp are both in, that list can go in one follow-up.
+
+Hyperliquid weight. Source: Hyperliquid API docs, Rate limits and user limits (1,200 a minute per IP;
+clearinghouseState, allMids, l2Book 2; candleSnapshot 20 plus 1 per 60 items; every other info request 20; the
+stats-data leaderboard file is not an info request). Measured with a fetch counter on next start, the page requested
+every 61 s on 4abf9e0 and every 75 s on this branch:
+
+- Before: 5 regenerations, each 150 clearinghouseState (300) and 1 metaAndAssetCtxs (20), 320 weight.
+- After: 3 regenerations, each the same 320. The hourly candidate list (vaultDetails 20 and the leaderboard file)
+  is unchanged.
+- Saved on this branch: 0 a minute. The tracker had no read of its own; the 150 account read also feeds Whales net.
+  The hub stays about 353 a minute (29% of the container's 1,200), about 463 at its hourly peak.
+- With TAO perp gone too and the shared read deleted: about 300 a minute less, the hub about 52 a minute (4.4%),
+  about 115 at its peak.
+- Page: the rendered HTML is 1,683 KB against 1,730 KB on 4abf9e0 (47 KB less).
+
+Verified: lint, build (/swarm/hub static, revalidate 1m), tsc and npm test (607 of 607). In Chrome against next start
+with www.joinswarm.ai mapped to it, at 320, 390, 768, 1,440 and 2,560 px and without JavaScript at 390: three
+sections in order with even gaps (40 px on phones, 56 px from 768), no sideways scroll, the nav and menu with three
+labels, three method groups, the scrollspy on each section, the phone menu landing on #bittensor, /#whales and
+/#longshort at the top, TAO perp's Whales net tile still shown, and the title, description, Open Graph, Twitter and
+structured data matching. Console: only the harness's own blocked Whop and Vercel scripts.
+
+A harness slip, fixed: the first run answered /swarm/api/hub/live with Playwright's route.fetch, which runs in Node
+outside Chrome's host mapping, so one GET reached the live www.joinswarm.ai/swarm/api/hub/live (19:43:56 UTC, a
+Vercel cache miss). No page was loaded there and no Hyperliquid weight was spent from this container. The harness now
+lets the first live request through the browser (mapped to localhost), replays that answer, and stops if an answer
+carries Vercel headers.

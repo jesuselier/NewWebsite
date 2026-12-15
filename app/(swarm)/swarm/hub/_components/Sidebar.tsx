@@ -5,7 +5,6 @@ import { DISCLAIMER } from "./Footer";
 /** The sections in page order (the nav, the scrollspy through data-spy, the footer's Sources and method groups). */
 export const SECTIONS = [
   { id: "sentiment", label: "Market sentiment" },
-  { id: "whales", label: "Whale tracker" },
   { id: "bittensor", label: "Bittensor" },
   { id: "attention", label: "The Attention Cycle" },
 ] as const;
