@@ -1844,6 +1844,181 @@ Open: SN35 (Emission "0% off") shows Root Prop 76.55%. The flow reads take a sub
 emission block, subtoken and registration flags, while the Emission cell follows EmissionEnabled; whether that stored
 value is current was not checked.
 
+## Dec 15, 2026: TAO and BTC daily closes before Hyperliquid (seed, track P)
+
+Jesus: "for TAO DCA can we go further back, 2022 for the ALL", then "same for TAO BTC". This adds the data only: no
+panel reads it yet, and nothing on the page changes.
+
+2022: no. No real traded TAO price that can be fetched exists for 2022. Bittensor ran on Nakamoto from Nov 2021 and
+Finney from Mar 20, 2023. The first exchange listing with an announcement is MEXC's: TAO/USDT trading from Mar 3, 2023,
+14:00 UTC (announced Mar 2, 2023). CoinMarketCap's TAO history starts on Mar 5, 2023 (that day's $0.126 is a
+placeholder; Mar 6 closes at $87.78). Messari's asset page lists a "first trade" on Aug 16, 2022 on BitMart: no BitMart
+announcement was found and BitMart's API is not reachable from this container, so it is unverified and not used.
+Earliest daily candles that can be fetched: MEXC Mar 3, 2023 (the listing day, 10 hours of trading), Bitget Mar 30, 2023,
+Gate Sep 5, 2023; BingX listed Nov 7, 2023; LBank's history starts Aug 2024; KuCoin and OKX had nothing before Nov 2023,
+Kraken starts Dec 2024. So ALL can start on Mar 4, 2023, MEXC's first full trading day: 352 more days than Hyperliquid.
+
+The seed: `lib/hub/taoEarly.ts` (`EARLY_SOURCE`, `EARLY_FETCHED` "2026-12-15", `EARLY_D0` 19420 = Mar 4, 2023,
+`EARLY_TAO`, `EARLY_BTC`), written by `scripts/build-tao-early.mjs` from MEXC's public spot klines (TAOUSDT and
+BTCUSDT, 1d, no key) and checked against Gate's before it writes. 352 closes each, Mar 4, 2023 to Feb 18, 2024 (the day
+before Hyperliquid's first TAO candle), no gaps; index i is UTC day `EARLY_D0 + i`. TAO: 101 on the first day, low 33.88
+(May 15, 2023), high 670.1 (Feb 15, 2024), 637.31 on the last. BTC: 22,346.70 to 52,136.55. USDT is taken as $1.
+`tests/hub-tao-early.test.mjs` checks the shape, no gaps, the seam with the TAO fixture (`EARLY_D0 + 352` is its first
+day), spot closes, and MEXC's BTC against Hyperliquid's BTC fixture.
+
+Why MEXC: most history, most volume before Feb 19, 2024 (base volume times close, roughly: MEXC $830M, Gate $234M from
+Sep 2023, Bitget $186M), and the best agreement:
+
+| Daily closes compared | Days | Median | p95 | Largest |
+|---|---|---|---|---|
+| TAO, MEXC vs Gate (from Gate's first full day) | 166, Sep 6, 2023 to Feb 18, 2024 | 0.23% | 0.97% | 2.99% (Nov 18, 2023) |
+| TAO, MEXC vs Bitget | 326, Mar 30, 2023 to Feb 18, 2024 | 0.29% | 1.75% | 10.57% (Jun 14, 2023) |
+| TAO, Bitget vs Gate | 167 | 0.25% | 1.46% | 7.19% (Jan 10, 2024) |
+| TAO, MEXC vs CoinMarketCap's average | 350, Mar 6, 2023 to Feb 18, 2024 | 0.29% | 2.05% | 7.22% (Jun 13, 2023) |
+| BTC, MEXC vs Gate / Bitget | 352 | 0.006% / 0.003% | 0.02% / 0.01% | 0.21% / 0.03% |
+| BTC, MEXC vs Hyperliquid (the seed's days) | 352 | 0.045% | 0.13% | 0.23% |
+| TAO, MEXC vs Hyperliquid, Feb 19, 2024 to Dec 14, 2026 | 1,030 | 0.070% | 0.34% | 1.90% (Feb 22, 2024) |
+| TAO, Bitget / Gate vs Hyperliquid, same days | 1,030 | 0.076% / 0.069% | 0.29% / 0.25% | 1.89% / 8.12% (Mar 21, 2024) |
+| TAO/BTC, MEXC vs Hyperliquid, same days | 1,030 | 0.064% | 0.31% | 1.89% |
+
+The mid 2023 gaps are a thin, split market, not a bad feed: on Jun 14, 2023 MEXC closed at 59.81, Bitget 54.09 and
+CoinMarketCap's average 56.84. On Jan 10, 2024 Bitget alone was off (222.83 against MEXC 238.77 and Gate 240.10). The
+seam: MEXC Feb 18, 2024 637.31, MEXC Feb 19 639.32, Hyperliquid Feb 19 641.11 (TAO); BTC 52,136.55 against
+Hyperliquid's 52,193 on Feb 18. USDT: Coinbase's USDT-USD daily closes over the seed's days were 0.03% from $1 at the
+median, at most 0.78% (Mar 12, 2023, the USDC depeg weekend; range 0.9985 to 1.0078).
+
+Day labels: MEXC, Gate, Hyperliquid, CoinMarketCap and Coinbase all label a daily candle by its 00:00 UTC open (MEXC's
+close time is the next 00:00, Hyperliquid's `T` is 1 ms before it, CoinMarketCap's `timeClose` 23:59:59.999). Bitget's
+`1day` candles are UTC+8 days (they open at 16:00 UTC the day before); only its `1Dutc` candles are UTC days, which is
+what the checks used. Gate marks finished candles with `closed`.
+
+Licence: neither MEXC's nor Gate's public terms that could be found say anything about showing their market data: the
+same position as Hyperliquid (nothing found, low but not zero risk). The Sources table gets a row when a panel shows it
+(it has one since the wiring below).
+The module names no host and no excluded source (`hub-guards`).
+
+Not changed: the TAO price panel. Extending its ALL is not clean with this seed: it draws daily candles (open, high,
+low, close) and a volume pane, so it would need MEXC's full candles (the script could write them) and a choice for the
+volume pane (MEXC spot volume before Feb 19, 2024 against Hyperliquid perp volume after is a step at the seam, not a
+market change). Its 50D and 200D lines would gain 352 earlier closes; its record close stays Hyperliquid's 731.62 (Mar 7,
+2024; the seed's high is 670.1). Hyperliquid's own BTC daily candles reach back to Feb 26, 2023 with trades, but the seed
+keeps MEXC's BTC so that TAO/BTC before the seam is one exchange's two closes on one day.
+
+## Dec 15, 2026: TAO DCA and TAO vs BTC reach back to Mar 4, 2023 (track P, wiring)
+
+Jesus: "for TAO DCA can we go further back, 2022 for the ALL", then "same for TAO BTC". The answer on 2022 is in the
+section above: no real traded TAO price that can be fetched exists for 2022 (Finney launched Mar 20, 2023; MEXC opened
+TAO/USDT on Mar 3, 2023 at 14:00 UTC), so ALL now starts on Mar 4, 2023, MEXC's first full trading day, 352 days before
+Hyperliquid's first TAO candle (Feb 19, 2024). No new read, no new cache key, no new host: the seed is the committed
+`lib/hub/taoEarly.ts`.
+
+- **Join.** `withEarly` in `lib/hub/dca.ts` and `taoBtcSeries(..., early)` in `lib/hub/charts/taoBtc.ts` put the
+  seed's days before Hyperliquid's first TAO day in front of Hyperliquid's series; from that day on only Hyperliquid's
+  candles are used (Hyperliquid wins on any overlap; a Hyperliquid day without a candle stays without one). Each day
+  once, no gap at the joint: MEXC's Feb 18, 2024 close (637.31) is followed by Hyperliquid's Feb 19 close (641.11). The
+  series carry `h0`, Hyperliquid's first day, so the words can say where each close is from. The join runs on the
+  server (`DcaPanel` in `BittensorSection.tsx`, `TaoBtcPanel.tsx`): the browser's modules never import the seed, so
+  it ships once, inside each panel's series, and is not also in the script bundle.
+- **TAO DCA.** A buy on a day pays that day's close from whichever source covers it (MEXC spot TAO/USDT, USDT as $1,
+  before Feb 19, 2024; Hyperliquid's TAO perp from it; today's live). ALL starts on Mar 4, 2023 and buys monthly on
+  the 4th. 3M, 6M, 1Y and 2Y are exactly as before (all start after Feb 19, 2024; a test compares every result with
+  and without the seed). No 3Y range was added: Jesus asked for ALL; history now covers 3Y (Dec 16, 2023 to today), so
+  it could be offered if he wants it. On ALL the source line reads "MEXC spot, then Hyperliquid perp" (Hyperliquid's
+  otherwise), How adds "Hyperliquid: TAO perp daily closes from Feb 19, 2024" and "MEXC spot: TAO/USDT daily closes to
+  Feb 18, 2024", the table caption ends "MEXC spot closes to Feb 18, 2024, Hyperliquid's from Feb 19, 2024", and the
+  crosshair names a seed day "MEXC close (UTC day)".
+- **TAO vs BTC.** Before Feb 19, 2024 the ratio is MEXC's TAO/USDT over MEXC's BTC/USDT on the same UTC day (one
+  exchange, never Hyperliquid's BTC beside MEXC's TAO). The 200D average and every stat run on the joined days: the
+  average now starts on Sep 19, 2023 (was Sep 5, 2024) and is continuous across the joint (0.0048397 on Feb 18, 2024,
+  0.0048901 on Feb 19, 2024); the tiles (now, 7D, 30D, YTD, vs 200D avg, correlation, beta, volatility) read the
+  latest days only and are unchanged; ALL's High and Low are now seed days and say so. ALL's span is "since Mar 4,
+  2023"; How's Prices line becomes "Hyperliquid: TAO and BTC perps, UTC daily closes from Feb 19, 2024" and "MEXC spot:
+  TAO/USDT and BTC/USDT daily closes to Feb 18, 2024"; the caption and crosshair as the DCA's. 90D and 1Y are unchanged.
+- **Footer.** The TAO DCA and TAO/BTC lines in `lib/hub/definitions.ts` add "(MEXC spot before Feb 19, 2024)".
+
+**Checked on a local `next start`** (port 3692, built and served with the whale, funding and chain reads switched off,
+`HUB_FAIL=whales,bittensor,bthist,btroot,btnet,funding`; the browser blocked every other host and `/swarm/api/hub/*`, so
+the page kept the server's prices), Dec 15, 2026, page rendered 16:55 UTC with Hyperliquid's TAO mid at $144.415 and
+BTC at $45,044.50, at 390 and 1,440 px, no page errors, no tile overflow, no horizontal scroll. Every figure matched an
+independent count over raw candles fetched the same minute (Hyperliquid `candleSnapshot` TAO and BTC 1d, MEXC
+`klines` TAOUSDT and BTCUSDT 1d, not the seed):
+
+| ALL, from Mar 4, 2023 | Buys | Invested | TAO held (avg) | Value now | Profit | Same total on Mar 4, 2023 at $101.00 |
+|---|---|---|---|---|---|---|
+| $100 every week (last buy Dec 12, 2026) | 198 | $19,800 | 116.77 τ ($169.57) | $16,863 | -$2,937 (-14.8%) | $28,311 (+43.0%) |
+| $100 every month (the 4th; last Dec 4, 2026) | 46 | $4,600 | 27.81 τ ($165.38) | $4,017 | -$583 (-12.7%) | $6,577 (+43.0%) |
+| $100 every day (today's at the live price) | 1,383 | $138K | 814.29 τ ($169.84) | $118K ($117,595) | -$20.7K (-15.0%) | $198K ($197,748, +43.0%) |
+
+TAO vs BTC on ALL: 1,382 completed days plus today's live point. First point Mar 4, 2023, 0.0045197 (MEXC 101 over
+22,346.70); Feb 18, 2024 0.012224 (MEXC 637.31 over 52,136.55); Feb 19, 2024 0.012372 (Hyperliquid 641.11 over
+51,821); last completed day Dec 14, 2026 0.0031601; now 0.0032061 (320,605 sats), down 29.1% since Mar 4, 2023; 200D
+average 0.0032172, now -0.35% against it; High 0.012916 (Feb 15, 2024, MEXC), Low 0.0012473 (May 15, 2023, MEXC).
+Screenshots: `pxhist/dca-all-week-390.png`, `dca-all-week-1440.png`, `dca-all-day-390.png`, `dca-all-day-1440.png`,
+`taobtc-all-390.png`, `taobtc-all-1440.png` in the session's scratch folder (`taohub/v6/pxhist/`).
+
+**Page weight.** The two series gain 352 days each (the DCA's 1,383 closes, TAO vs BTC's 1,382 TAO and BTC closes):
+the hub's HTML goes from 626,879 to 634,167 characters (+7,288), from 146,924 to 149,411 bytes gzipped (+2,487) and
+from 93,098 to 95,210 bytes with brotli (+2,112), measured on that page by taking the seed's days out of the two series.
+The How lines and footer words add about 300 characters more.
+
+**Files.** `lib/hub/dca.ts` (`withEarly`, `DcaSeries.h0`, `DcaResult.h0`), `lib/hub/charts/dca.ts` (`DCA_SOURCE_EARLY`,
+`dcaSource`, How, caption, crosshair), `lib/hub/charts/taoBtc.ts` (`EarlyPair`, `taoBtcSeries`' `early`,
+`RatioDay.early`, ALL's span, How's price lines, High and Low, caption, crosshair), `_components/BittensorSection.tsx`
+and `_components/TaoBtcPanel.tsx` (the seed passed in), `_components/charts/TaoDca.tsx` (the source line),
+`lib/hub/definitions.ts`, `tests/hub-pxhist.test.mjs` (new: the join, overlap and gaps, ALL's three DCA schedules
+against a count by hand, the windows unchanged, TAO/BTC's first and last points and 200D average across the joint by
+hand, the words, the wiring and the footer), `tests/hub-dca.test.mjs` (the wiring lines).
+
+**Not changed: the TAO price panel.** Extending its ALL the same way is not clean: it draws daily candles (open, high,
+low, close) and a volume pane, while the seed holds closes only, so it needs a second seed of MEXC's full candles and a
+decision on volume (MEXC spot before Feb 19, 2024 against Hyperliquid perp after would show a step at the joint that is
+not a market move). Its footer lines (record close, 50D and 200D averages) are defined on Hyperliquid's closes and would
+change meaning; its record close would stay Hyperliquid's 731.62 (Mar 7, 2024). Jesus decides.
+
+## Dec 15, 2026: review of track P (TAO DCA and TAO vs BTC before Hyperliquid)
+
+Adversarial review of `hub-pxhist` (98a8391 and afb7a40) against main 93a6f31. No code on the page changed in the
+review; one test was strengthened and this section added.
+
+- **Seed.** `node scripts/build-tao-early.mjs` run again on Dec 15, 2026 rewrote `lib/hub/taoEarly.ts` byte for byte (Gate
+  check: TAO 166 days, median 0.234%, largest 2.99% on Nov 18, 2023; BTC 352 days, median 0.006%). A separate fetch of
+  MEXC's 1d klines matched all 352 TAO and 352 BTC closes exactly. MEXC's 60m klines confirm the first TAO/USDT hour is
+  Mar 3, 2023 14:00 UTC (open 80, high 119); Bitget's first `1day` candle is Mar 30, 2023; LBank's TAO history starts
+  Aug 2024; XT and Poloniex return nothing before Apr 2023; CoinPaprika's first TAO data is Nov 3, 2023; BitMart's API
+  is still not reachable from this container (proxy 502).
+- **2022, one addition.** On chain, wrapped TAO traded before MEXC: GeckoTerminal lists a wTAO/WETH 1% Uniswap v3 pool
+  (`0x433a...1bbc`) created Jan 31, 2023 01:07 UTC, wTAO/USDC 1% on Feb 7, 2023 and wTAO/WETH 0.3% on Feb 9, 2023. No
+  2022 pool is listed. Its daily history older than 180 days is paid only on GeckoTerminal, and the public Ethereum
+  node that answered wants a token for archive logs, so those trades were not checked and are not used. The answer to
+  Jesus stands (no 2022), with one nuance: a wrapped TAO pool on Uniswap existed about a month before MEXC, a DEX
+  price in ETH, not a fetchable exchange candle.
+- **Numbers, recounted** from raw Hyperliquid `candleSnapshot` TAO and BTC 1d (fetched 17:31 UTC) and raw MEXC klines,
+  not the seed or the hub's code, at the page's own prices (rendered 17:30:40 UTC: TAO $143.825, BTC $44,904.50). Every
+  figure on the page matched at 320, 390 and 1,440 px:
+  - DCA $100 a week on ALL: 198 buys, $19,800, 116.77 TAO (avg $169.57), $16,794, -$3,006 (-15.2%), lump sum $28,195
+    (+42.4%), last buy Dec 12, 2026 at $147.72.
+  - $100 a month: 46 buys, $4,600, 27.81 TAO (avg $165.38), $4,000, -$600 (-13.0%), lump sum $6,550.
+  - $100 a day: 1,383 buys, $138K, 814.29 TAO (avg $169.84), $117K ($117,115), -$21.2K (-15.3%), lump sum $197K
+    ($196,941).
+  - TAO vs BTC on ALL: now 0.0032029 (320,291 sats), down 29.1% from 0.0045197 on Mar 4, 2023; 1,382 completed days,
+    the last Dec 14, 2026 at 0.0031601; switch 0.012224 (Feb 18, 2024, MEXC) then 0.012372 (Feb 19, Hyperliquid),
+    200D average 0.0048397 then 0.0048901; 200D average now 0.0032172 (-0.44%), first on Sep 19, 2023; High 0.012916
+    (Feb 15, 2024, MEXC), Low 0.0012473 (May 15, 2023, MEXC).
+- **Page.** No page errors, no horizontal scroll, no overlap of the key and the source line at 320, 390 and 1,440 px;
+  no-JS renders 1Y as before. The seed's closes are in the page's data only, not in `.next/static`. At 320 px the
+  TAO DCA panel grows 17 px (781 to 798) going from 1Y to ALL on Week: the Profit and Lump sum tiles take a second line
+  for five digit values ($28,195). This is the panel's existing behaviour for any choice with longer numbers (Day on 1Y
+  is 819 px at 320 on the same code as main), after a click, so it is not counted as layout shift; at 360 px and wider
+  ALL Week keeps 1Y's height. A reader whose stored choice is ALL sees that 17 px change once on load at 320 px, as one
+  whose stored choice is Day sees 38 px today. Not changed.
+- **Tests.** Mutations of the new code (Hyperliquid's first day off by one, Hyperliquid's BTC beside MEXC's TAO, the
+  seed winning on overlap in the DCA join, the labels, the MEXC end date, the DCA source on every range) each fail a
+  test, except one: dropping the cut at Hyperliquid's first day in `taoBtcSeries` passed, because Hyperliquid's rows
+  overwrite the seed on days both have. `tests/hub-pxhist.test.mjs` now drops a Hyperliquid BTC day inside an
+  overlapping seed and checks that day stays empty (f818bff).
+- **Hyperliquid and archive use in the review:** 2 `candleSnapshot` calls plus two short `next start` sessions on port
+  3692 with the chain, whale and funding reads off and the browser's live updates blocked; no archive reads.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -1851,6 +2026,7 @@ value is current was not checked.
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read; since the subnets track's B4, Dec 15, 2026, the screener detail's Cost 100τ from the same snapshot's pools (SubnetAlphaIn, SubnetTAO, the alpha price and `Swap.FeeRate`), and the subnet heatmap's Gainers and Losers and Sum of subnet prices' Subnet vol 24h from the screener's rows, no new read) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
+| MEXC public spot API (`api.mexc.com/api/v3/klines`, TAOUSDT and BTCUSDT, 1d), read once on Dec 15, 2026 by `scripts/build-tao-early.mjs` and committed as `lib/hub/taoEarly.ts`; Gate's public spot candles (`api.gateio.ws`) only as that script's cross-check | TAO DCA and TAO vs BTC before Feb 19, 2024, when Hyperliquid listed TAO (Mar 4, 2023 to Feb 18, 2024; ALL only). Nothing is read at run time; not a data host | No term about showing market data was found in MEXC's or Gate's public terms: the same position as Hyperliquid (low but not zero risk). Named on the page as "MEXC spot" (source line, How, captions, footer); no logo. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 | The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
 

@@ -15,6 +15,13 @@ import type { DcaEvery, DcaResult } from "../dca";
 
 /** The panel's source line (at most 5 words). */
 export const DCA_SOURCE = "Hyperliquid TAO perp daily closes";
+/** The source line when the window starts before Hyperliquid listed TAO (ALL): the seed's MEXC spot closes first. */
+export const DCA_SOURCE_EARLY = "MEXC spot, then Hyperliquid perp";
+
+/** The source line of a result (none: Hyperliquid's, as the server renders 1Y). */
+export function dcaSource(r: DcaResult | null): string {
+  return r && r.h0 !== null ? DCA_SOURCE_EARLY : DCA_SOURCE;
+}
 /** The Every control's buttons, and the word each makes in a line ("$100 every week"). */
 export const EVERY_LABEL: Record<DcaEvery, string> = { day: "Day", week: "Week", month: "Month" };
 const EVERY_WORD: Record<DcaEvery, string> = { day: "day", week: "week", month: "month" };
@@ -165,7 +172,19 @@ export function dcaHow(r: DcaResult): { term: string; text: string }[] {
     { term: "Lump sum", text: `${money(r.invested, moneyUnit(r.invested))} at ${usdPrice(r.lump.px)}, ${utcDate(r.lump.day * DAY_MS)}` },
     { term: "Fees", text: "none, no slippage" },
     ...(r.missed.length ? [{ term: "No candle", text: `${buysText(r.missed.length)} skipped` }] : []),
+    // ALL reaches back before Hyperliquid listed TAO: where each part's closes come from (lib/hub/taoEarly.ts)
+    ...(r.h0 !== null
+      ? [
+          { term: "Hyperliquid", text: `TAO perp daily closes from ${utcDate(r.h0 * DAY_MS)}` },
+          { term: "MEXC spot", text: `TAO/USDT daily closes to ${utcDate((r.h0 - 1) * DAY_MS)}` },
+        ]
+      : []),
   ];
+}
+
+/** The table caption's source note when the window starts before Hyperliquid listed TAO. */
+function earlyNote(r: DcaResult): string {
+  return r.h0 === null ? "" : `; MEXC spot closes to ${utcDate((r.h0 - 1) * DAY_MS)}, Hyperliquid's from ${utcDate(r.h0 * DAY_MS)}`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -209,7 +228,7 @@ export function dcaTable(r: DcaResult): { caption: string; columns: { label: str
       m.end.value === null ? "n/a" : money(m.end.value, unit),
     ]);
     return {
-      caption: `${head}, one row per UTC month, newest first; value at the month's last close in the window, today's live`,
+      caption: `${head}, one row per UTC month, newest first; value at the month's last close in the window, today's live${earlyNote(r)}`,
       columns: [{ label: "Month (UTC)" }, { label: "Buys", numeric: true }, { label: "Avg price", numeric: true }, { label: "TAO bought", numeric: true }, { label: "Invested", numeric: true }, { label: "TAO held", numeric: true }, { label: "Value", numeric: true }],
       rows,
     };
@@ -228,7 +247,7 @@ export function dcaTable(r: DcaResult): { caption: string; columns: { label: str
     );
   }
   return {
-    caption: `${head}, one row per buy, newest first; value after the buy at that day's price`,
+    caption: `${head}, one row per buy, newest first; value after the buy at that day's price${earlyNote(r)}`,
     columns: [{ label: "Day (UTC)" }, { label: "Price", numeric: true }, { label: "TAO bought", numeric: true }, { label: "Invested", numeric: true }, { label: "TAO held", numeric: true }, { label: "Value", numeric: true }],
     rows: rows.reverse(),
   };
@@ -389,7 +408,9 @@ export function layoutDca(r: DcaResult, width: number): ChartModel {
     const left = i > 0 ? (xs[i - 1] + xs[i]) / 2 : m.l;
     const right = i < n - 1 ? (xs[i] + xs[i + 1]) / 2 : W - m.r;
     const today = p.day === r.today;
-    const name = `${utcDate(p.day * DAY_MS)}${today ? ", now" : ", close (UTC day)"}${p.buy ? ", a buy" : ""}`;
+    // a day before Hyperliquid listed TAO is the seed's MEXC spot close
+    const early = r.h0 !== null && p.day < r.h0;
+    const name = `${utcDate(p.day * DAY_MS)}${today ? ", now" : early ? ", MEXC close (UTC day)" : ", close (UTC day)"}${p.buy ? ", a buy" : ""}`;
     const box = { key: `d${i}`, x: r1(left), y: m.t, w: r1(Math.max(1, right - left)), h: H - m.b - m.t, cx: r1(xs[i]) };
     if (p.value === null || p.px === null) return { ...box, cy: mid, tip: { value: "No candle", name } };
     const ch = p.invested > 0 ? p.value / p.invested - 1 : null;

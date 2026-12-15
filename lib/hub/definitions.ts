@@ -49,14 +49,14 @@ export function bittensorDefinitions(): Definition[] {
     // TAO DCA
     {
       term: "TAO DCA",
-      text: "A fixed dollar amount of TAO bought every day, week or month (the same day each month, or its last day) from the range's first day, each buy at that UTC day's close on Hyperliquid, today's at the live price. No fees or slippage.",
+      text: "A fixed dollar amount of TAO bought every day, week or month (the same day each month, or its last day) from the range's first day, at that UTC day's close on Hyperliquid (MEXC spot before Feb 19, 2024), today's live. No fees or slippage.",
     },
     { term: "DCA value", text: "TAO held times the TAO price now (live); profit is value less invested; average cost is invested over TAO held." },
     { term: "Lump sum", text: "The same total invested all at once at the first buy's price, valued at the TAO price now." },
     // TAO vs BTC
     {
       term: "TAO/BTC",
-      text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid, today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
+      text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid (MEXC spot before Feb 19, 2024), today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
     },
     { term: "Ratio change", text: "TAO/BTC now against its close 7 or 30 UTC days before today, or on Dec 31 of last year (YTD); a day without both closes reads n/a." },
     { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
