@@ -3234,3 +3234,17 @@ weight to count at that merge. These notes conflict as usual: keep both. StatTil
 **Checked before this commit**, on 1b3981c: tsc 0 errors, 618 of 618 tests, eslint clean on lib/hub, the hub's app
 folder and tests; the counted `next build` showed `/swarm/hub` static with revalidate 1m. The gates and the browser
 check on this branch's last commit are in the release report.
+
+**Found by the browser check, fixed** (aae4270). The first smoke run on 5585676 saw `/#taoperp` land TAO vs BTC but
+the address go back to `#taoperp` about 2.5 s later, at 1,440 and 390, whenever the page served was an old copy
+(reproduced with a copy 91 and 101 s old: the hook's replaceState at 0.9 s, then the router's own `/#taoperp` at 2.6
+and 2.4 s). HashLanding's effect runs before the app router's (children first), and the router's effect is what hooks
+`history.replaceState` into Next's router; so the router never heard of `#taobtc`, and its next update (HubClient's
+first refresh of an old copy) wrote its own URL back. The rename now runs a task later, through the hooked
+replaceState, and only while the page still lands (so the address never names a panel it did not open). Checked on
+aae4270 with a fresh copy and with copies 135 and 100 s old, at 1,440 and 390: TAO vs BTC at its scroll margin (56 and
+112 px), the router writes `/#taobtc` itself right after, and every later refresh keeps it. hub-bt-perp-gone pins the
+order, the condition and the cancel. This supersedes "the address becomes `#taobtc`" above only in its timing.
+
+hub-fng has since moved to 26eaa4d (its review fixes); what is said above for it still holds there (its ETH candles
+still call `hlInfo(body, undefined, 15_000)`, and perpRates still sits right before hlpExclusions).
