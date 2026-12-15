@@ -117,3 +117,19 @@ test("the age windows and the footer: no funding source, none of the panel's six
 test("TAO DCA keeps naming its data: Hyperliquid's TAO perp daily closes", () => {
   assert.equal(DCA_SOURCE, "Hyperliquid TAO perp daily closes");
 });
+
+test("a shared link to the retired panel's anchor opens TAO vs BTC, the panel it followed (HashLanding.tsx)", () => {
+  // the TAO perp panel was live before this release, so links to its anchor may be out there (release candidate rel7)
+  const land = read(`${HUB}_components/HashLanding.tsx`);
+  assert.match(land, /^export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map\(\[\["taoperp", "taobtc"\]\]\);$/m);
+  // looked up after the fragment is decoded, only when the new panel is on the page; the address then names it, and
+  // the same landing (inside #bittensor, instant, before the reader moves) runs on the new target
+  assert.match(
+    land,
+    /const moved = MOVED_ANCHORS\.get\(id\);\s*if \(moved && document\.getElementById\(moved\)\) \{\s*id = moved;[\s\S]*?history\.replaceState\(null, "", `#\$\{moved\}`\);\s*\}\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
+  );
+  // the target is a panel of the section: TAO vs BTC's own id
+  assert.match(read(`${HUB}_components/TaoBtcPanel.tsx`), /<ChartPanel\s+id="taobtc"/);
+  // nothing renders the old id again (a hidden anchor would put the retired panel's id back in the HTML)
+  for (const f of CODE) assert.ok(!/id="taoperp"|id=\{?["'`]taoperp/.test(read(f)), f);
+});

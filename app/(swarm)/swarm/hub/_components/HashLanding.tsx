@@ -6,6 +6,14 @@ import { useEffect } from "react";
 export const LAND_MS = 5_000;
 
 /**
+ * Anchors of Bittensor panels that left the hub, and the panel a shared link to one now opens. The TAO perp panel was
+ * live (Dec 14, 2026) until this release removed it (Dec 15, 2026), so links to its anchor may be out there: they open
+ * TAO vs BTC, the panel it followed, and the address bar then names that panel. The Whale tracker's old anchors
+ * (whales, longshort) were never inside this section and still open the page at its top.
+ */
+export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map([["taoperp", "taobtc"]]);
+
+/**
  * Landing on the Bittensor section from a link (joinswarm.ai/tao redirects to /#bittensor; a panel's own anchor such as
  * /#taobtc or /#staking too). The browser starts its smooth scroll to the fragment at first paint and ends it where the
  * target was then, but the panels above it settle 12 to 31 px shorter once the page runs, so on a desktop the section
@@ -14,7 +22,8 @@ export const LAND_MS = 5_000;
  * again two frames after the load event, the target goes to its scroll margin at once (no animation left running); from
  * there the browser's scroll anchoring holds it while anything above settles. Never after the reader has scrolled,
  * clicked or pressed a key, never after LAND_MS, and never for an anchor outside the Bittensor section (nothing above it
- * changes). A fragment that is not valid percent-encoding is left to the browser. Renders nothing.
+ * changes). A retired panel's anchor (MOVED_ANCHORS) lands on the panel that took its place, the same way. A fragment
+ * that is not valid percent-encoding is left to the browser. Renders nothing.
  */
 export default function HashLanding() {
   useEffect(() => {
@@ -23,6 +32,13 @@ export default function HashLanding() {
       id = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "";
     } catch {
       return;
+    }
+    const moved = MOVED_ANCHORS.get(id);
+    if (moved && document.getElementById(moved)) {
+      id = moved;
+      // the address names the panel shown, so a reload or a copied link lands on it too (Next's router keeps its state
+      // through a native replaceState)
+      history.replaceState(null, "", `#${moved}`);
     }
     const el = id ? document.getElementById(id) : null;
     if (!el || !el.closest("#bittensor")) return;
