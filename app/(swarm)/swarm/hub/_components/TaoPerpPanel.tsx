@@ -50,7 +50,7 @@ export default function TaoPerpPanel({ marks, perp, renderedAt }: { marks: Sourc
       width="full"
       className="tp-p"
     >
-      {age ? <TaoPerp tiles={tiles} how={how} series={series} title={FUNDING_UNIT} /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "420px" }} />}
+      {age ? <TaoPerp tiles={tiles} how={how} series={series} down={!perp.funding.ok} title={FUNDING_UNIT} /> : <div className="bt-empty" aria-hidden="true" />}
     </ChartPanel>
   );
 }

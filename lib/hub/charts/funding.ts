@@ -273,13 +273,14 @@ export const YEAR_UNIT = "a\u00a0year";
  * the 30D avg under it), Open interest (USD; TAO under it; the key row's source line names Hyperliquid, so the sub
  * fits one line on a phone: review fix, Dec 14, 2026), Volume 24h (USD; Vol/OI under it) and Whales net. Each sub fits
  * one line on a 390 px phone (charts-bittensor.css .tp-p: two tiles a row there, Whales net across both); "an hour"
- * stays together where a 320 px phone wraps it.
+ * stays together where a 320 px phone wraps it. A tile whose read is missing is left out, never an n/a (final review
+ * fixes, Dec 15, 2026: without the funding history Funding 7D avg read n/a; four tiles then, charts-bittensor.css).
  */
 export function perpTiles(p: PerpNow | null, m7: WindowMean | null, m30: WindowMean | null, w: WhaleNet | null): PerpTile[] {
   const oi = p ? oiUsd(p) : null;
   const vol = p ? p.dayNtlVlm : null;
   const now = p && p.funding !== null ? p.funding : null;
-  return [
+  const all: PerpTile[] = [
     { label: "Funding now", value: now !== null ? yearPct(yearly(now)) : null, unit: now !== null ? YEAR_UNIT : undefined, sub: now !== null ? `${hourPct(now)} an\u00a0hour` : undefined },
     {
       label: "Funding 7D avg",
@@ -288,10 +289,11 @@ export function perpTiles(p: PerpNow | null, m7: WindowMean | null, m30: WindowM
       unit: m7 && m7.mean !== null ? YEAR_UNIT : undefined,
       sub: m30 && m30.mean !== null ? `30D avg ${yearPct(yearly(m30.mean))}` : undefined,
     },
-    { label: "Open interest", short: "OI", value: oi !== null ? compactUsd(oi) : null, sub: p && p.openInterest !== null ? `${num(p.openInterest)} TAO` : undefined },
+    { label: "Open interest", short: "OI", value: oi !== null ? compactUsd(oi) : null, sub: p && p.openInterest !== null ? `${num(p.openInterest)} τ` : undefined },
     { label: "Volume 24h", short: "Vol 24h", value: vol !== null ? compactUsd(vol) : null, sub: vol !== null && oi !== null && oi > 0 ? `Vol/OI ${num(vol / oi, 2)}` : undefined },
     whaleTile(w),
   ];
+  return all.filter((t) => t.value !== null);
 }
 
 /** The panel's three reads. */
@@ -350,8 +352,8 @@ export function perpHow(
   out.push({ term: FUNDING_KEYS.rest, text: `${hourPct(RESTING_RATE)} an hour, ${yearPct(yearly(RESTING_RATE))} a year` });
   if (p) {
     const oi = oiUsd(p);
-    out.push({ term: "Open interest", text: oi !== null && p.openInterest !== null ? `${num(p.openInterest, 3)} TAO x mark ${usdPrice(p.markPx)}, ${compactUsd(oi)}` : "n/a" });
-    out.push({ term: "Volume 24h", text: p.dayNtlVlm !== null ? `${compactUsd(p.dayNtlVlm)}${p.dayBaseVlm !== null ? `, ${num(p.dayBaseVlm)} TAO` : ""}, rolling 24 hours` : "n/a" });
+    out.push({ term: "Open interest", text: oi !== null && p.openInterest !== null ? `${num(p.openInterest, 3)} τ x mark ${usdPrice(p.markPx)}, ${compactUsd(oi)}` : "n/a" });
+    out.push({ term: "Volume 24h", text: p.dayNtlVlm !== null ? `${compactUsd(p.dayNtlVlm)}${p.dayBaseVlm !== null ? `, ${num(p.dayBaseVlm)} τ` : ""}, rolling 24 hours` : "n/a" });
     out.push({ term: "Mark, oracle", text: `${usdPrice(p.markPx)}, ${p.oraclePx !== null ? usdPrice(p.oraclePx) : "n/a"}` });
     if (p.maxLeverage !== null) out.push({ term: "Max leverage", text: `${num(p.maxLeverage)}x` });
     out.push({ term: "Read", text: utcTime(p.at) });
@@ -385,16 +387,31 @@ export function fundingTable(points: FundingPoint[], range: FundingRange): { cap
   };
 }
 
-/** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers. */
+/**
+ * The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers. The average is over the
+ * hours shown, a day's mean weighted by its hours (final review fixes, Dec 15, 2026: a plain mean of the daily means
+ * let 2 hours of a new UTC day count as much as a full one, and 30D read -0.39% a year beside the tile's +0.30%). "No
+ * TAO funding" only for a read that answered with no rows; a read that failed shows no chart (TaoPerp.tsx, FUNDING_DOWN).
+ */
 export function fundingAnswer(points: FundingPoint[], range: FundingRange): string {
   const known = points.filter((p): p is FundingPoint & { rate: number } => p.rate !== null);
   if (!known.length) return "No TAO funding in this range.";
   const last = known[known.length - 1];
-  const mean = known.reduce((s, p) => s + p.rate, 0) / known.length;
+  let hours = 0;
+  let sum = 0;
+  for (const p of known) {
+    const h = p.hours === undefined ? 1 : p.hours;
+    hours += h;
+    sum += p.rate * h;
+  }
+  const mean = hours > 0 ? sum / hours : 0;
   const longs = known.filter((p) => p.rate > 0).length;
   const unit = range === "7D" ? "hours" : "days";
-  return `TAO funding on Hyperliquid, ${RANGE_SPAN[range]}: ${yearPct(yearly(last.rate))} a year at ${pointTime(last)}; the columns average ${yearPct(yearly(mean))} a year; longs paid in ${num(longs)} of ${num(known.length)} ${unit}.`;
+  return `TAO funding on Hyperliquid, ${RANGE_SPAN[range]}: ${yearPct(yearly(last.rate))} a year at ${pointTime(last)}; the ${num(hours)} hours shown average ${yearPct(yearly(mean))} a year; longs paid in ${num(longs)} of ${num(known.length)} ${unit}.`;
 }
+
+/** In place of the chart when TAO's funding history did not answer (the tiles and How to read this keep the marks). */
+export const FUNDING_DOWN = "Unavailable. Hyperliquid's funding history did not answer, so no funding chart is shown.";
 
 // ---------- the chart
 

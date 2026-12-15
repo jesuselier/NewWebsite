@@ -535,6 +535,13 @@ html:not([data-js]) .dca-fix { display: block; }
   .tp-p .tiles[data-n="5"] > .tile, .tp-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 1; }
   .tp-p .tiles[data-n="5"] > .tile:nth-child(5) { grid-column: span 2; }
 }
+/* a read missing (final review fixes, Dec 15, 2026): its tiles are left out, never n/a. Without the funding history,
+   four tiles in one row, two a row under a 600 px body; without the marks, Funding 7D avg and Whales net side by side.
+   The funding history's Unavailable line takes the key's and the chart's place (.tp-msg, the panel cover's type). */
+.tp-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .tp-p .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tp-p .tiles[data-n="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tp-msg { margin: 16px 0 0; padding: 20px 8px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* the key's row: the unit and the keys at its left, the source and, from a 600 px panel body, the toggle at its right;
    under 600 px the toggle sits under the chart, the unit and the source share the first line, the keys the second */
 .tp-bar { justify-content: flex-start; }

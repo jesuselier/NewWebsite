@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   FUNDING_DEFAULT,
+  FUNDING_DOWN,
   FUNDING_KEYS,
   FUNDING_RANGES,
   FUNDING_UNIT,
@@ -28,6 +29,8 @@ export type TaoPerpProps = {
   how: { term: string; text: string }[];
   /** The last 168 hourly rates and 90 daily means (fundingSeries), or null without the funding history. */
   series: FundingSeries | null;
+  /** true when the funding history read failed: its Unavailable line in place of the key and the chart. */
+  down?: boolean;
   /** The chart's name: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
 };
@@ -68,22 +71,31 @@ export default function TaoPerp(props: TaoPerpProps) {
           }))}
         />
       </div>
-      {/* the unit and the key, then the source and, from a 600 px panel, the range toggle at the right of the same row;
-          on phones the unit and the source share the first line and the key takes the second (charts-bittensor.css) */}
-      <div className="c-bar tp-bar">
-        <p className="c-unit tp-unit">{FUNDING_UNIT}</p>
-        <Legend
-          label="Key"
-          items={[
-            { label: FUNDING_KEYS.longs, key: "long", shape: "rect" },
-            { label: FUNDING_KEYS.shorts, key: "short", shape: "rect" },
-            { label: FUNDING_KEYS.rest, key: "ref", shape: "line" },
-          ]}
-        />
-        <p className="c-src tp-src">Hyperliquid</p>
-        {props.series ? <div className="ctrls tp-ctl-top">{seg}</div> : null}
-      </div>
-      <ChartFigure id="tp-f" question={props.title} answer={answer} layout={layout} design="full" focusStart="last" />
+      {/* the funding history did not answer (final review fixes, Dec 15, 2026): one Unavailable line where the key and
+          the chart go, never an empty plot under a key or "No TAO funding", which reads as a zero rate */}
+      {props.down ? (
+        <p className="tp-msg">{FUNDING_DOWN}</p>
+      ) : (
+        <>
+          {/* the unit and the key, then the source and, from a 600 px panel, the range toggle at the right of the same
+              row; on phones the unit and the source share the first line and the key takes the second
+              (charts-bittensor.css) */}
+          <div className="c-bar tp-bar">
+            <p className="c-unit tp-unit">{FUNDING_UNIT}</p>
+            <Legend
+              label="Key"
+              items={[
+                { label: FUNDING_KEYS.longs, key: "long", shape: "rect" },
+                { label: FUNDING_KEYS.shorts, key: "short", shape: "rect" },
+                { label: FUNDING_KEYS.rest, key: "ref", shape: "line" },
+              ]}
+            />
+            <p className="c-src tp-src">Hyperliquid</p>
+            {props.series ? <div className="ctrls tp-ctl-top">{seg}</div> : null}
+          </div>
+          <ChartFigure id="tp-f" question={props.title} answer={answer} layout={layout} design="full" focusStart="last" />
+        </>
+      )}
       {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two shows, by the panel's
           width: charts-bittensor.css) */}
       {props.series ? <div className="ctrls tp-ctl-under">{seg}</div> : null}

@@ -318,7 +318,7 @@ test("tiles on the Dec 14 reads: funding now and 7D avg a year, OI as mark x con
   assert.deepEqual(tiles, [
     { label: "Funding now", value: "+10.95%", unit: YEAR_UNIT, sub: "+0.00125% an\u00a0hour" },
     { label: "Funding 7D avg", short: "Funding 7D", value: "+4.94%", unit: YEAR_UNIT, sub: "30D avg +0.15%" },
-    { label: "Open interest", short: "OI", value: "$12.7M", sub: "85,704 TAO" },
+    { label: "Open interest", short: "OI", value: "$12.7M", sub: "85,704 τ" },
     { label: "Volume 24h", short: "Vol 24h", value: "$1.96M", sub: "Vol/OI 0.15" },
     { label: "Whales net", value: "Guarded", sub: "concentrated side" },
   ]);
@@ -332,13 +332,12 @@ test("tiles on the Dec 14 reads: funding now and 7D avg a year, OI as mark x con
   // with the guard passing, the net in its side's colour and the account count
   const ok = perpTiles(p, m7, m30, { state: "ok", accounts: 15, net: -595_990, long: 698_402, longN: 5, short: 1_294_392, shortN: 10 });
   assert.deepEqual(ok[4], { label: "Whales net", value: "-$596K", tone: "short", sub: "15 accounts" });
-  // missing reads read n/a in place, never a guess
+  // a missing read's tiles are left out, never n/a and never a guess (final review fixes, Dec 15, 2026)
   const none = perpTiles(null, null, null, null);
-  assert.deepEqual(none.map((t) => t.value), [null, null, null, null, null]);
+  assert.deepEqual(none, []);
   const noCtx = perpTiles(perpNow(TAO_ROW, null, MARKS_AT), m7, m30, w);
-  assert.equal(noCtx[0].value, null, "no TAO context, no funding now");
-  assert.equal(noCtx[0].unit, undefined, "no unit after n/a");
-  assert.equal(noCtx[2].value, "$12.7M");
+  assert.deepEqual(noCtx.map((t) => t.label), ["Funding 7D avg", "Open interest", "Volume 24h", "Whales net"], "no TAO context, no funding now");
+  assert.equal(noCtx[1].value, "$12.7M");
 });
 
 test("whale guard (the B5 brief): 3 or more accounts, and on each side none at half of that side's notional", () => {
@@ -419,8 +418,8 @@ test("How to read this: label and number lines, no dashes, no sentence over the 
   assert.equal(by["90D avg"], "+9.59%, 2,160 of 2,160 hours, Sep 15, 22:00 to Dec 14, 21:00 UTC");
   assert.equal(by["Hours positive"], "7D 81%, 30D 66%, 90D 87%");
   assert.equal(by[FUNDING_KEYS.rest], "+0.00125% an hour, +10.95% a year");
-  assert.equal(by["Open interest"], "85,704.078 TAO x mark $148.32, $12.7M");
-  assert.equal(by["Volume 24h"], "$1.96M, 13,136 TAO, rolling 24 hours");
+  assert.equal(by["Open interest"], "85,704.078 τ x mark $148.32, $12.7M");
+  assert.equal(by["Volume 24h"], "$1.96M, 13,136 τ, rolling 24 hours");
   assert.equal(by["Mark, oracle"], "$148.32, $148.42");
   assert.equal(by["Max leverage"], "5x");
   assert.equal(by["Whales"], "13 accounts hold TAO of 150 tracked");
@@ -589,7 +588,7 @@ test("table and summary: time, rate an hour and % a year, newest first; the summ
   assert.equal(d.rows.at(-1)[0], "Sep 16");
   assert.equal(
     fundingAnswer(fundingPoints(s, "7D"), "7D"),
-    "TAO funding on Hyperliquid, hourly over the last 7 days: +10.95% a year at Dec 14, 21:00 UTC; the columns average +4.94% a year; longs paid in 136 of 168 hours.",
+    "TAO funding on Hyperliquid, hourly over the last 7 days: +10.95% a year at Dec 14, 21:00 UTC; the 168 hours shown average +4.94% a year; longs paid in 136 of 168 hours.",
   );
   // a zero rate is nobody paying, not longs (review N5, F38)
   const zero = [
@@ -616,7 +615,7 @@ test("the panel: last in the Price group after TAO vs BTC, its own files, server
   assert.match(panel, /id="taoperp"/);
   assert.match(panel, /title="TAO perp"/);
   assert.match(panel, /liveAge=\{false\}/);
-  assert.match(panel, /<TaoPerp tiles=\{tiles\} how=\{how\} series=\{series\} title=\{FUNDING_UNIT\} \/>/);
+  assert.match(panel, /<TaoPerp tiles=\{tiles\} how=\{how\} series=\{series\} down=\{!perp\.funding\.ok\} title=\{FUNDING_UNIT\} \/>/);
   assert.equal(FUNDING_UNIT, "Funding, % a year");
   assert.ok(!/largest=|whales=\{/.test(panel.split("return (")[1]), "the client gets text and rates, never the whale read");
   const client = read("app/(swarm)/swarm/hub/_components/charts/TaoPerp.tsx");
