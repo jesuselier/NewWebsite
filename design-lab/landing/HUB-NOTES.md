@@ -2600,3 +2600,67 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+
+## Dec 15, 2026: Fear and Greed panel toggle to key analytics
+
+Jesus: "on fear & greed index part you should have a toggle there to go to some other key analytics, but not have
+people have to scroll down to do so". The Fear & Greed panel at the top of the hub now has three tabs under its
+header: **Fear & Greed** (first, and the view the server renders), **Perps** and **ETH/BTC**. A tab swaps the panel's
+title, source line, tiles, chart, table and How to read this in place. The US macro calendar stays where it was, at
+the foot of the panel, now under every view.
+
+How it works:
+- Native radios and CSS `:has()`, no client state. Without JavaScript every view is a tap away; a browser without
+  `:has()` shows Fear & Greed alone, as before. The page stays static ISR (revalidate 60, no new dynamic API).
+- The views share one grid cell and the hidden ones are `visibility: hidden`, so the panel keeps the tallest view's
+  height: switching never moves anything below it, and a hidden view takes no pointer, tab stop or screen reader
+  time. The tabs are a radio group (arrow keys move between them), 44 px tall, no gold.
+- On a 390 px phone the tabs end 292 px from the top of the page, on the first screen, above the chart.
+- Five tiles a view, labels and numbers only.
+
+The views and their reads:
+- **Perps** (Hyperliquid main perps): Open interest (size x mark, every listed perp), Volume 24H, Avg funding (a
+  year, weighted by open interest), BTC funding (ETH under it), Shorts paying (perps with negative funding, of all).
+  The chart: funding a year of the 12 largest perps by open interest (10 on phones), longs pay in teal, shorts pay in
+  coral, a thin line at the resting rate (0.00125% an hour, +10.95% a year). The table lists every perp. Funding comes
+  from the metaAndAssetCtxs answer the hub already reads each minute (hub-marks-v4): **no new Hyperliquid weight**;
+  the cached entry grows by about 3.5 KB (179 rates).
+- **ETH/BTC**: the ratio now (24H chip, ETH's USD price under it), its change over 30D and 1Y, vs its 200D average,
+  from its 1Y high, and 30D volatility (ETH, with BTC's under it). The chart: daily ratio and 200D average, 3M, 1Y
+  and ALL like the Fear & Greed chart, today's point at the live mids. One new read: candleSnapshot ETH 1d from Feb
+  26, 2023 (hub-hl-eth-1d-v1, cached an hour, about 23 KB): weight 20 plus 1 per 60 candles, **about 44 an hour,
+  under 1 a minute**. BTC's daily closes are the panel's existing read (hub-hl-btc-1d-v3).
+- Sources: alternative.me (Fear & Greed), Hyperliquid's info API (marks and funding, ETH and BTC daily candles, live
+  mids). Both hosts were already in DATA_HOSTS; no host added.
+
+Left out, and why: BTC dominance and stablecoin supply (no allowed host covers the whole market; alternative.me's
+global answer covers 196 coins), ETF flows (no allowed host), market-wide liquidations and open interest history (no
+Hyperliquid endpoint for them), a BTC funding history chart (fundingHistory, which hub-noperp's guard bans), trade.xyz
+builder perps (a TradFi venue: needs Jesus's OK), whale and TAO perp data (excluded by the ask).
+
+Verified: lint, build (/swarm/hub static, revalidate 1m), tsc and npm test, with 15 new tests in
+tests/hub-sentiment-views.test.mjs (the views, the CSS rules for each, funding parsing on a recorded answer, the
+perps totals and chart, the ETH/BTC series, stats, chart, table and Unavailable texts). A local production server at
+320, 390, 768, 1,440 and 2,560 px, and at 390 px without JavaScript: each tab shows its own view and title, the panel
+height is the same in every view at each width, no sideways scroll, no console errors besides the blocked third-party
+requests, arrow keys and Tab skip the hidden views, tooltips on both new charts, an open table hides the macro
+calendar only in its own view. The panel's numbers against a direct Hyperliquid read the same minute: open interest
+$5.74B (direct $5.75B), volume $7.42B ($7.43B), 1.29x, avg funding +8.03% (+8.10%), 53 of 179 negative (54), the same
+12 perps in the same order; ETH/BTC 0.03099 (0.03098), 30D +10.4% (+10.3%), 1Y -9.7%, vs 200D avg +5.47% (+5.43%),
+200D avg 0.02938, from the 1Y high -11.8% (0.03514, Jan 6), volatility 76% ETH, 84% BTC. The small gaps are the
+minute between the two reads.
+
+Fixed during the check:
+- The ETH/BTC tiles were about 60 px too tall. The panel's `.snt .tile-n` (a flex row, for the Now tile) turned a
+  live value's invisible room copies into wrapping lines. `.snt .tile-nr` stays one grid cell again.
+- Three change columns (30D, 90D, 1Y) overlapped at 390 and 1,440 px ("+10.5%" ran into "-2.2%"). Two columns now
+  (30D, 1Y), whole percents from 100%.
+- The phone tabs read "F&G" at 390 px. The full labels now fit from a 320 px phone up; "F&G" only under a 270 px body.
+- The resting rate line ran through value labels ("+1.61%"). The labels are drawn last, with the charts' surface halo.
+
+Known and left:
+- On phones the Perps view has empty space under its chart: the panel keeps the tallest view's height (ETH/BTC's)
+  so switching never moves the page.
+- The marks cache key stays hub-marks-v4 (siblings edit the same file). An entry cached before this deploy has no
+  funding, so the Perps view reads Unavailable until the next minute's read; the other views are unaffected.
+- The panel's title follows the view (Fear & Greed, Perps, ETH/BTC). A fixed title would also work if Jesus prefers.

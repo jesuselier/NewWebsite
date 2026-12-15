@@ -3,6 +3,7 @@ import { cached } from "./cached";
 import { parseCandles } from "./candles";
 import { monthOpens } from "./cycle";
 import { FNG_URL, btcDays, parseFng, type BtcDaily, type FngData } from "./fng";
+import { ETH_FROM, type EthDaily } from "./charts/ethBtc";
 import { hlInfo, settle, sized } from "./sources";
 import type { SourceResult } from "./types";
 
@@ -15,9 +16,12 @@ import type { SourceResult } from "./types";
 //   hub-hl-btc-1d-v3     candleSnapshot BTC 1d, traded days (1 POST)           1 h      about 22 KB ([day, close], and
 //                        each month's open [day, open]: v3 since Dec 14, 2026, for the BTC cycle tiles' This month;
 //                        one entry per UTC day, "2026-12-14", so a new day, and so a new month, starts a fresh read)
+//   hub-hl-eth-1d-v1     candleSnapshot ETH 1d from Feb 26, 2023, traded days  1 h      about 23 KB ([day, close]; Dec 15,
+//                        2026, the Fear & Greed panel's ETH/BTC view; one entry per UTC day, as BTC's)
 //
 // The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
-// 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
+// 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. ETH's read starts at Feb 26,
+// 2023 (1,389 candles on Dec 15, 2026): weight 20 plus 1 per 60 candles, about 44 an hour, under 1 a minute. Its BTC series starts Aug 19,
 // 2020, but the candles before Feb 26, 2023 have no volume (filled in, source unnamed), so btcDays keeps traded days
 // only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf; the panel
 // shows it, with an age note once it is clearly old), with no entry the loader falls back to this instance's last good
@@ -72,5 +76,35 @@ export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
       return btcCached(day).catch(() => btcCached(prev));
     },
     "btc-1d",
+  );
+}
+
+// ETH's daily closes (Dec 15, 2026: the Fear & Greed panel's ETH/BTC view), read as BTC's: hourly, one entry per UTC
+// day with yesterday's entry standing in for a failed first read of a new day. Only the traded days are kept (btcDays:
+// a candle with volume), from Feb 26, 2023, the day Hyperliquid's ETH and BTC candles start to trade, so the request
+// never asks for the 920 filled-in days before it.
+const ethCached = cached(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async (_day: string): Promise<{ data: EthDaily; asOf: number }> => {
+    const now = Date.now();
+    const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "ETH", interval: "1d", startTime: ETH_FROM, endTime: now } }, undefined, 15_000);
+    return sized("eth-1d", { data: { days: btcDays(parseCandles(raw)) }, asOf: now });
+  },
+  ["hub-hl-eth-1d-v1"],
+  { revalidate: 3600, tags: ["hub-sentiment"] },
+);
+
+/** Hyperliquid's ETH perpetual daily closes from Feb 26, 2023 (traded days). */
+export function getEthDaily(): Promise<SourceResult<EthDaily>> {
+  return settle(
+    "sentiment",
+    "Hyperliquid",
+    () => {
+      const now = new Date();
+      const day = now.toISOString().slice(0, 10);
+      const prev = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+      return ethCached(day).catch(() => ethCached(prev));
+    },
+    "eth-1d",
   );
 }
