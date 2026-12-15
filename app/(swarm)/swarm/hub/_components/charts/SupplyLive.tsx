@@ -130,21 +130,29 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
         </div>
       </div>
       <div className="c-bar">
-        <Legend
-          label="Key"
-          items={
-            unit === "usd"
-              ? [
-                  { label: SUPPLY_KEYS.usdLine, key: "price", shape: "line" },
-                  { label: SUPPLY_KEYS.usdSchedule, key: "price", shape: "line", faint: true },
-                ]
-              : [
-                  { label: SUPPLY_KEYS.line, key: "price", shape: "line" },
-                  { label: SUPPLY_KEYS.schedule, key: "price", shape: "line", faint: true },
-                  { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
-                ]
-          }
-        />
+        {/* both units' keys in one grid cell, the other one hidden, so the row is as tall in τ as in $ and the switch
+            never moves the chart (review, Dec 15, 2026: at 390 px the $ key took two lines, the τ key one) */}
+        <div className="bt-sup-keys">
+          <div className={unit === "usd" ? "bt-sup-off" : undefined} aria-hidden={unit === "usd" ? true : undefined}>
+            <Legend
+              label="Key"
+              items={[
+                { label: SUPPLY_KEYS.line, key: "price", shape: "line" },
+                { label: SUPPLY_KEYS.schedule, key: "price", shape: "line", faint: true },
+                { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
+              ]}
+            />
+          </div>
+          <div className={unit === "usd" ? undefined : "bt-sup-off"} aria-hidden={unit === "usd" ? undefined : true}>
+            <Legend
+              label="Key"
+              items={[
+                { label: SUPPLY_KEYS.usdLine, key: "price", shape: "line" },
+                { label: SUPPLY_KEYS.usdSchedule, key: "price", shape: "line", faint: true },
+              ]}
+            />
+          </div>
+        </div>
       </div>
       <ChartFigure id="sup-f" question={title} answer={answer} layout={layout} design="full" className="bt-ts bt-sup" />
       <ChartMore how={<HowTo items={how} />} table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />} />

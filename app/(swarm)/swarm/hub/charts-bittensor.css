@@ -522,6 +522,11 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .c-svg .bt-sup-proj { fill: none; stroke: var(--viz-price); stroke-width: 1px; stroke-opacity: .55; stroke-linejoin: round; stroke-linecap: round; }
 .c-svg .bt-sup-step { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
 .bt-supply .c-top > .tiles { max-width: none; }
+/* review, Dec 15, 2026: both units' keys in one grid cell, the other unit's hidden, so the key row keeps one height and
+   the τ or $ switch never moves the chart (at 390 px the $ key wrapped to two lines, the τ key took one) */
+.bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }
+.bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }
+.bt-sup-keys > .bt-sup-off { visibility: hidden; }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }

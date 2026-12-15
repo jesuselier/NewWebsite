@@ -1005,6 +1005,11 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   assert.match(live, /room: s && s\.value \? \[room\(s\.value\)\] : undefined/);
   // the schedule's key is the line's, fainter (hub.css), never dashed
   assert.match(live, /\{ label: SUPPLY_KEYS\.schedule, key: "price", shape: "line", faint: true \}/);
+  // both units' keys in one grid cell, the other hidden, so τ to $ never moves the chart (review, Dec 15, 2026: at
+  // 390 px the $ key took two lines, the τ key one, and the chart moved 21 px)
+  assert.match(live, /<div className="bt-sup-keys">\s*<div className=\{unit === "usd" \? "bt-sup-off" : undefined\} aria-hidden=\{unit === "usd" \? true : undefined\}>/);
+  assert.match(live, /<div className=\{unit === "usd" \? undefined : "bt-sup-off"\} aria-hidden=\{unit === "usd" \? undefined : true\}>/);
+  assert.equal(live.match(/<Legend\b/g).length, 2);
   assert.match(readFileSync(new URL("../app/(swarm)/swarm/hub/hub.css", import.meta.url), "utf8"), /\.lk-line\.lk-faint \{ border-top-width: 1px; opacity: \.55; \}/);
   // phones: the compact value shown under its width, the full one kept for screen readers
   assert.match(live, /<span className=\{`bt-v bt-v\$\{compact\.under\}`\}>\s*<span className="bt-vf">\{full\}<\/span>\s*<span className="bt-vs" aria-hidden="true">/);
@@ -1018,6 +1023,7 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   assert.ok(css.includes('html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }'));
   for (const c of ["bt-sup-wash", "bt-sup-proj", "bt-sup-step", "bt-sup-ring"]) assert.match(css, new RegExp(`\\.c-svg \\.${c}\\b`), c);
   assert.ok(!/dasharray/.test(css.slice(css.indexOf(".c-svg .bt-sup-proj"), css.indexOf("}", css.indexOf(".c-svg .bt-sup-proj")))));
+  assert.ok(css.includes(".bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }\n.bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }\n.bt-sup-keys > .bt-sup-off { visibility: hidden; }"));
   const chain = css.slice(css.indexOf("Chain track, B3 and B6"));
   assert.match(chain, /@container \(max-width: 879px\) \{\n {2}\.bt-supply \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   assert.ok(!/@container \(max-width: 599px\) \{[^}]*\.bt-supply \.tiles\[data-n="5"\]/.test(chain), "no 2-column override for five tiles");
