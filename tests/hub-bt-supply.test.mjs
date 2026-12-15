@@ -15,6 +15,7 @@ import {
   FLOW_FROM_BLOCK,
   FLOW_PAIRS,
   FLOWS_FROM_TS,
+  GENESIS_BLOCK,
   MONTHLY_FROM,
   NET_NETUIDS,
   NET_PASS_BLOCKS,
@@ -36,15 +37,24 @@ import {
   nextHalving,
   nextThreshold,
   rootShareAt,
-  supplyPoints,
+  SUPPLY_STEPS,
+  lineBlocks,
+  seedPoints,
+  supplyLine,
+  supplySchedule,
   supplySteps,
+  supplyStepsAt,
   takeNetRead,
   tao,
   windowBefore,
 } from "../lib/hub/supply.ts";
 import { FLOW_CHECK_RAO } from "../lib/hub/subnetFlows.ts";
-import { utcDay, utcTime } from "../lib/hub/format.ts";
-import { SNAP_V3 } from "./hub-bt-fixtures.mjs";
+import { SEED_FETCHED, SEED_LAST_MONTHLY, SEED_SOURCE, SUPPLY_SEED } from "../lib/hub/supplySeed.ts";
+import { EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
+import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
+import { textWidth } from "../lib/hub/viz/marks.ts";
+import { compactUsd, signedCompactUsd, usdPrice, utcDay, utcTime } from "../lib/hub/format.ts";
+import { SNAP_V3, taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const NET = gz("bt-net-days-2026-12-14.json.gz");
@@ -241,8 +251,9 @@ test("net plan: the 30D anchor (H - 216,000, days strictly after) and Stake flow
   // the same day blocks as the price history (btHistory.ts historyBlocks) for the same head
   const hist = historyBlocks(H).filter((b) => b % 7200 === 0);
   assert.deepEqual(p.d30, hist);
-  // monthly: every multiple of 216,000 from Sep 17, 2023
-  assert.equal(p.monthly.length, 40);
+  // monthly: every multiple of 216,000 from Apr 19, 2023 (the line starts at genesis, block 1, a month before)
+  assert.equal(MONTHLY_FROM, 216_000);
+  assert.equal(p.monthly.length, 45);
   assert.equal(p.monthly[0], MONTHLY_FROM);
   assert.equal(p.monthly.at(-1), 9_720_000);
   assert.ok(p.monthly.every((b) => b % 216_000 === 0));
@@ -250,9 +261,18 @@ test("net plan: the 30D anchor (H - 216,000, days strictly after) and Stake flow
   assert.equal(p.order[0], 9_511_200);
   assert.equal(p.order[1], 9_720_000);
   assert.equal(new Set(p.order).size, p.order.length);
-  assert.equal(p.order.length, new Set([...p.d30, ...p.f30, ...p.f90, ...p.monthly, 9_079_200]).size);
+  // Dec 15, 2026: the seed holds every monthly block to 9,720,000 and the steps' blocks, so a cold fill reads only the
+  // moving day blocks (it read 37 monthly blocks and the Sep 2026 step's day block before the 90D window)
+  assert.equal(SEED_LAST_MONTHLY, 9_720_000);
+  assert.equal(p.order.length, new Set([...p.d30, ...p.f30, ...p.f90]).size);
+  assert.equal(p.order.length, 91);
+  for (const b of [1_296_000, 5_400_000, 8_856_000, 2_848_979, 9_075_799]) assert.ok(!p.order.includes(b), `${b}: seeded, never read`);
   assert.ok(p.order.indexOf(9_504_000) < p.order.indexOf(9_086_400), "the 30D window before the rest of 90D");
-  assert.ok(p.order.indexOf(1_296_000) < p.order.indexOf(9_086_400), "the supply line's months before the rest of 90D");
+  // a monthly block after the seed and older than the 90D window is read after the 30D window, before the rest of 90D
+  const five = netPlan(H + 5 * 216_000);
+  assert.ok(!five.f90.includes(9_936_000) && five.order.includes(9_936_000));
+  assert.ok(five.order.indexOf(9_936_000) > five.order.indexOf(five.f30[0]) && five.order.indexOf(9_936_000) < five.order.indexOf(five.f90.at(-32)));
+  assert.ok(!five.order.includes(9_720_000), "a seeded month outside the day windows is never read");
   // the block before the 90D window (its window a day earlier, while the newest waits): only from FLOW_FROM_BLOCK on,
   // so at build it is not asked (9,064,800 has no per-subnet keys); three days later it is 9,086,400, read last
   assert.ok(!p.order.includes(9_064_800));
@@ -308,32 +328,121 @@ test("Net issued 30D: from the oldest 30D day block to the snapshot, to the rao,
   assert.equal(mintedBetween(7_000_000, 7_216_000), 103_975 + 112_025 * 0.5);
 });
 
-test("supply line: every monthly entry, then the snapshot; the four steps that are not emission, recomputed", () => {
-  const days = netDays();
-  const plan = netPlan(NOW.block);
-  const pts = supplyPoints(days, plan.monthly, NOW);
-  assert.equal(pts.length, 41);
-  assert.equal(pts[0].block, 1_296_000);
-  assert.ok(pts.at(-1).now && pts.at(-1).block === NOW.block);
-  assert.ok(pts.every((p, i) => i === 0 || p.block > pts[i - 1].block));
-  // issuance peaked at 7,592,260 τ on Apr 22, 2024 and fell to 6,848,860 on May 24, 2024 (probe P2)
-  assert.equal(Math.round(pts.find((p) => p.block === 2_808_000).issuedTao), 7_592_260);
-  assert.equal(Math.round(pts.find((p) => p.block === 3_024_000).issuedTao), 6_848_860);
-  // a month not in yet is left out (a gap), never filled in
-  assert.equal(supplyPoints(days.filter((d) => d.block !== 5_400_000), plan.monthly, NOW).length, 40);
-  // the steps, from the entries (the Sep 2026 runtime needs the day block after it, 9,079,200)
-  const withStep = [...days, { block: 9_079_200, ts: 0, issued: "1", stake: null, root: null, beta: null, spec: 459 }];
-  assert.deepEqual(supplySteps(withStep), [
-    { term: "Late 2023", text: "up to +278,640 τ a month above emission" },
-    { term: "May 2024", text: "-743,400.7 τ, runtime 144 to 150" },
-    { term: "Jul 2025", text: "+369,527 τ above emission, runtime 277 to 292" },
-    { term: "Sep 2026", text: "+169,585.7 τ above emission, runtime 458 to 459" },
-  ]);
-  // a step whose blocks are not in is left out
+test("supply seed: genesis, every multiple of 216,000 to 9,720,000 and the steps' two blocks, each equal to probe P2's to the rao", () => {
+  // lib/hub/supplySeed.ts, written by scripts/build-supply-seed.mjs from the archive node on Dec 15, 2026
+  assert.equal(SUPPLY_SEED.length, 1 + 45 + 6);
+  assert.equal(SEED_FETCHED, "2026-12-15");
+  assert.match(SEED_SOURCE, /^Bittensor archive node: /);
+  const blocks = SUPPLY_SEED.map((e) => e[0]);
+  assert.equal(blocks[0], GENESIS_BLOCK);
+  for (let k = 1; k <= 45; k++) assert.ok(blocks.includes(k * 216_000), `${k * 216_000}`);
+  for (const st of SUPPLY_STEPS) assert.ok(st.after === st.before + 1 && blocks.includes(st.before) && blocks.includes(st.after));
+  SUPPLY_SEED.forEach(([b, ts, issued, spec, hash], i) => {
+    assert.match(issued, /^[1-9]\d*$/);
+    assert.match(hash, /^0x[0-9a-f]{64}$/);
+    assert.ok(Number.isInteger(spec) && spec >= 101);
+    if (i === 0) return;
+    const [pb, pts, , pspec] = SUPPLY_SEED[i - 1];
+    assert.ok(b > pb && ts > pts && spec >= pspec, `block ${b}: block, time and runtime never go back`);
+  });
+  assert.equal(new Set(SUPPLY_SEED.map((e) => e[4])).size, SUPPLY_SEED.length, "one hash per block");
+  // Finney genesis: block 1, Mar 20, 2023 18:48 UTC, 4,181,329.66 τ (block 0 has the same TotalIssuance and no time)
+  assert.deepEqual(SUPPLY_SEED[0].slice(0, 4), [1, 1679338080009, "4181329662284940", 101]);
+  // every block probe P2 read on Dec 14 (40 monthly blocks) has the same time, TotalIssuance and runtime
+  let same = 0;
+  for (const r of NET.rows) {
+    const e = SUPPLY_SEED.find((x) => x[0] === r.block);
+    if (!e) continue;
+    assert.deepEqual([e[1], e[2], e[3]], [r.ts, r.issued, r.spec], `block ${r.block}`);
+    same++;
+  }
+  assert.equal(same, 40);
+  // the steps' blocks, to the rao
+  const at = (b) => SUPPLY_SEED.find((e) => e[0] === b);
   assert.deepEqual(
-    supplySteps(days.filter((d) => d.block !== 3_024_000 && d.block !== 1_512_000)).map((s) => s.term),
-    ["Jul 2025", "Sep 2026"],
+    SUPPLY_STEPS.map((st) => [at(st.before)[3], at(st.after)[3], (BigInt(at(st.after)[2]) - BigInt(at(st.before)[2])).toString(), Math.round((at(st.after)[1] - at(st.before)[1]) / 1000)]),
+    [
+      [145, 146, "-943052405695494", 108],
+      [277, 290, "387347560658654", 24],
+      [458, 459, "172001936798878", 12],
+    ],
   );
+  // pure data: no import, nothing read at run time; generated, with the script named
+  const text = readFileSync(new URL("../lib/hub/supplySeed.ts", import.meta.url), "utf8");
+  assert.ok(!/^import\b/m.test(text) && !text.includes("fetch("));
+  assert.match(text, /^\/\/ GENERATED by scripts\/build-supply-seed\.mjs on 2026-12-15 from the Bittensor archive node \(archive\.chain\.opentensor\.ai\);/);
+  // the script: the archive node only, one block every 12 s (5 a minute, under the shared budget of about 6)
+  const script = readFileSync(new URL("../scripts/build-supply-seed.mjs", import.meta.url), "utf8");
+  assert.deepEqual([...new Set([...script.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]))], ["archive.chain.opentensor.ai"]);
+  assert.match(script, /const GAP_MS = 12_000;/);
+  assert.match(script, /const LAST_MONTHLY = 9_720_000;/);
+});
+
+test("supply line: the seed whole on a cold cache, the archive's newer months added, the snapshot last, never cut", () => {
+  const cold = supplyLine([], NOW);
+  assert.equal(cold.points.length, 53, "genesis, 45 monthly blocks, the steps' six blocks, the snapshot");
+  assert.deepEqual([cold.have, cold.want], [46, 46]);
+  assert.equal(cold.points[0].block, GENESIS_BLOCK);
+  assert.ok(cold.points.at(-1).now && cold.points.at(-1).block === NOW.block && cold.points.at(-1).issuedTao === NOW.issuedTao);
+  assert.ok(cold.points.every((p, i) => i === 0 || (p.block > cold.points[i - 1].block && p.ts > cold.points[i - 1].ts)));
+  assert.deepEqual(seedPoints().map((p) => p.block), cold.points.slice(0, -1).map((p) => p.block));
+  // the archive's entries for the same blocks change nothing (the same values); its other day blocks are not points
+  const warm = supplyLine(netDays(), NOW);
+  assert.deepEqual(warm.points, cold.points.map((p) => (p.now ? p : { ...p })));
+  // issuance was 7,592,260 τ on Apr 22, 2024 and 6,848,860 on May 24, 2024 (probe P2): the drop between is the
+  // Apr 29, 2024 recount, -943,052.4 τ at one block, with a month of emission and staking around it
+  const by = (b) => cold.points.find((p) => p.block === b);
+  assert.equal(Math.round(by(2_808_000).issuedTao), 7_592_260);
+  assert.equal(Math.round(by(3_024_000).issuedTao), 6_848_860);
+  assert.equal((by(3_024_000).issuedTao - by(2_808_000).issuedTao).toFixed(1), "-743400.7");
+  assert.deepEqual(supplySteps(cold.points), [
+    { term: "Apr 29, 2024", text: "-943,052.4 τ, block 2,848,979, runtime 146 recount" },
+    { term: "Jul 7, 2025", text: "+387,347.6 τ, block 5,947,549, runtime 290 recount" },
+    { term: "Sep 15, 2026", text: "+172,001.9 τ, block 9,075,799, runtime 459 root mint" },
+  ]);
+  assert.deepEqual(supplyStepsAt(cold.points).map((st) => [st.kind, st.before.spec, st.after.spec]), [
+    ["recount", 145, 146],
+    ["recount", 277, 290],
+    ["root mint", 458, 459],
+  ]);
+  // a month after the seed: wanted from the archive, left out until read (the line runs on), then in
+  const later = { block: 9_940_000, ts: NOW.ts + (9_940_000 - NOW.block) * 12_000, issuedTao: NOW.issuedTao + 108_977 };
+  assert.deepEqual(lineBlocks(later.block).monthly.slice(-2), [9_720_000, 9_936_000]);
+  // review, Dec 15, 2026: a monthly block is wanted from NET_MARGIN (20) blocks after it, as netPlan reads it; before,
+  // the 20 blocks after each showed "46 of 47" with nothing to read
+  assert.deepEqual(lineBlocks(9_936_000).monthly.slice(-1), [9_936_000]);
+  const early = { block: 9_936_019, ts: later.ts - 3_981 * 12_000, issuedTao: NOW.issuedTao + 107_000 };
+  assert.deepEqual([supplyLine([], early).have, supplyLine([], early).want], [46, 46]);
+  assert.ok(netPlan(early.block).order.every((b) => b !== 9_936_000));
+  const due = { ...early, block: 9_936_020 };
+  assert.deepEqual([supplyLine([], due).have, supplyLine([], due).want], [46, 47]);
+  assert.ok(netPlan(due.block).order.includes(9_936_000));
+  const waiting = supplyLine([], later);
+  assert.deepEqual([waiting.points.length, waiting.have, waiting.want], [53, 46, 47]);
+  const read = supplyLine([{ block: 9_936_000, ts: later.ts - 4_000 * 12_000, issued: "11937000000000000", stake: null, root: null, beta: null, spec: 510 }], later);
+  assert.deepEqual([read.points.length, read.have, read.want], [54, 47, 47]);
+  assert.equal(read.points.at(-2).block, 9_936_000);
+  // no snapshot: the seed alone
+  assert.equal(supplyLine([], null).points.length, 52);
+});
+
+test("schedule: from the snapshot at 0.5 τ a block, Halving 2 on Next halving's date, Halving 3 10,500,000 blocks later", () => {
+  const h = nextHalving(NOW.issuedTao, 0.5, NOW.ts);
+  const s = supplySchedule(NOW, 0.5, Date.UTC(2034, 0, 1));
+  assert.equal(s.length, 3);
+  assert.deepEqual([s[0].halving, s[0].issuedTao, s[0].block, s[0].ts, s[0].rateAfter], [2, 15_750_000, NOW.block + h.blocks, h.at, 0.25]);
+  assert.equal(fullDate(s[0].ts), "Dec 7, 2029");
+  assert.deepEqual([s[1].halving, s[1].issuedTao, s[1].block - s[0].block, s[1].rateAfter], [3, 18_375_000, 10_500_000, 0.125]);
+  assert.equal(s[1].ts, s[0].ts + 10_500_000 * 12_000);
+  assert.equal(fullDate(s[1].ts), "Dec 4, 2033");
+  // the end, Jan 1, 2034, at 0.125 τ a block
+  const n = Math.floor((Date.UTC(2034, 0, 1) - s[1].ts) / 12_000);
+  assert.deepEqual([s[2].halving, s[2].ts, s[2].block, s[2].issuedTao], [undefined, Date.UTC(2034, 0, 1), s[1].block + n, 18_375_000 + n * 0.125]);
+  // to Jan 1, 2031 (phones): Halving 2, then the end
+  assert.deepEqual(supplySchedule(NOW, 0.5, Date.UTC(2031, 0, 1)).map((x) => x.halving), [2, undefined]);
+  // nothing without emission, or with no time ahead
+  assert.deepEqual(supplySchedule(NOW, 0, Date.UTC(2034, 0, 1)), []);
+  assert.deepEqual(supplySchedule(NOW, 0.5, NOW.ts), []);
 });
 
 test("Basket index 30D and root's share of stake, from the same entry", () => {
@@ -543,23 +652,51 @@ test("the window shown: while only the newest day block waits, the whole window 
 
 // ---------- the Supply and halving panel (lib/hub/charts/supply.ts, _components/SupplyPanel.tsx)
 
-const { SUPPLY_REFS, SUPPLY_Y_MAX, compactTao, layoutSupply, signedTao, supplyAnswer, supplyCap, supplyHow, supplyTable, supplyTiles, supplyView } = await import("../lib/hub/charts/supply.ts");
+const {
+  SUPPLY_END,
+  SUPPLY_KEYS,
+  SUPPLY_REFS,
+  compactTao,
+  layoutSupply,
+  layoutSupplyUsd,
+  signedTao,
+  supplyAnswer,
+  supplyCap,
+  supplyHow,
+  supplyTable,
+  supplyTiles,
+  supplyUsd,
+  supplyUsdAnswer,
+  supplyUsdHow,
+  supplyUsdTable,
+  supplyUsdTiles,
+  supplyView,
+  taoCloses,
+  usdSchedule,
+} = await import("../lib/hub/charts/supply.ts");
 const { stakingHow } = await import("../lib/hub/charts/staking.ts");
 
-/** The page's BtNet at the probe's head: every P2 entry plus the Sep 2026 step block. */
+/** The page's BtNet at the probe's head: every P2 entry. */
 const btNet = (drop = () => false) => {
   const plan = netPlan(NOW.block);
-  const days = [...netDays(), { block: 9_079_200, ts: Date.UTC(2026, 8, 16), issued: "1", stake: null, root: null, beta: null, spec: 459 }].filter((d) => !drop(d));
+  const days = netDays().filter((d) => !drop(d));
   return { head: NOW.block, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days: days.sort((a, b) => a.block - b.block) };
 };
+/** btNet with the hub's own first 30D day block (9,511,200; P2's window was 9,504,000), as P2's entry 7,200 blocks on. */
+const btNet30 = () => {
+  const net = btNet();
+  const p2 = net.days.find((d) => d.block === 9_504_000);
+  net.days.push({ ...p2, block: net.d30[0], ts: p2.ts + 7_200 * 12_000 });
+  return net;
+};
+const DAY = 86_400_000;
+/** The closes the panel values TAO at: the early seed (MEXC) and Hyperliquid's daily candles of Dec 2, 2026. */
+const closesDec2 = () => taoCloses({ d0: EARLY_D0, closes: EARLY_TAO }, taoDec2().candles);
+const PX = 184.25; // the Dec 2, 2026 candle's close
 
 test("supply panel: five tiles at most, from the snapshot and the 30D day block (block 9,722,045, 0.5 τ a block)", () => {
-  // the hub's own 30D day block is 9,511,200 (P2's window was 9,504,000); the fixture has P2's rows, so give it that one
-  const net = btNet();
-  const first = net.d30[0];
-  assert.equal(first, 9_511_200);
-  const p2 = net.days.find((d) => d.block === 9_504_000);
-  net.days.push({ ...p2, block: first, ts: p2.ts + 7_200 * 12_000 });
+  const net = btNet30();
+  assert.equal(net.d30[0], 9_511_200);
   const v = supplyView(net, NOW, 0.5);
   const tiles = supplyTiles(v);
   assert.equal(tiles.length + 1, 5, "four tiles here plus Market cap");
@@ -572,113 +709,286 @@ test("supply panel: five tiles at most, from the snapshot and the 30D day block 
       ["Net issued 30D", signedTao(v.net30.deltaTao), "τ", `${Math.round(v.net30.perDay).toLocaleString("en-US")} τ a day`],
     ],
   );
-  assert.equal(v.net30.from.block, first);
-  // the same window at 0.5 τ a block, the window's own as Net issued's tile (final review fixes, Dec 15, 2026)
-  assert.ok(Math.abs(v.minted30 - (NOW.block - first) * 0.5) < 1e-6);
+  assert.equal(v.net30.from.block, 9_511_200);
+  assert.ok(Math.abs(v.minted30 - (NOW.block - 9_511_200) * 0.5) < 1e-6);
   assert.ok(v.paceAt > v.halving.at, "the net pace is under the emission pace");
-  // phones: Net 30D's compact value under a 440 px body, TAO issued's under 300 (two rows of tiles, charts-bittensor.css)
   assert.deepEqual(tiles.map((t) => t.compact ?? null), [{ text: "11.8M", under: 300 }, null, null, { text: compactTao(v.net30.deltaTao, true), under: 440 }]);
   assert.deepEqual([compactTao(103_073, true), compactTao(-166_220, true), compactTao(11_830_905), compactTao(950)], ["+103K", "-166K", "11.8M", "950"]);
-  // Market cap at a TAO price: issued and 21M times it; n/a without one
   assert.deepEqual(supplyCap(NOW.issuedTao, 156.2), { cap: "$1.85B", fdv: "$3.28B" });
   assert.equal(supplyCap(NOW.issuedTao, null), null);
-  // the line: 40 monthly points before the head, then the snapshot; How lists the steps and the points in
-  assert.equal(v.line.length, 41);
-  assert.equal(v.monthlyIn, 40);
+  // the line: the seed's 52 points and the snapshot; How names where it starts and how many points are in
+  assert.equal(v.line.length, 53);
+  assert.deepEqual([v.pointsIn, v.pointsWant], [46, 46]);
+  assert.equal(v.steps.length, 3);
   const how = supplyHow(v);
   assert.deepEqual(how.slice(0, 4).map((h) => h.term), ["Block", "Block emission", "To go", "Date at 12 s a block"]);
   assert.equal(how.find((h) => h.term === "To go").text, "3,919,992 τ to 15,750,000");
   assert.ok(how.find((h) => h.term === "Date at 12 s a block").text.startsWith("Dec 7, 2029, "));
-  assert.equal(how.find((h) => h.term === "Monthly points").text, "40 of 40, every 216,000 blocks");
-  // the date at the 30D net pace and the TAO minted over the same days, to the letter
   assert.equal(how.find((h) => h.term === "At the 30D net pace").text, fullDate(NOW.ts + (v.halving.toGoTao / v.net30.perDay) * 86_400_000));
-  assert.match(how.find((h) => h.term === "At the 30D net pace").text, /^[A-Z][a-z]{2} \d{1,2}, 20\d\d$/);
   assert.equal(how.find((h) => h.term === "Minted in window").text, `${Math.round(v.minted30).toLocaleString("en-US")} τ`);
-  assert.deepEqual(how.slice(-4).map((h) => h.term), ["Late 2023", "May 2024", "Jul 2025", "Sep 2026"]);
-  for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80, h.term);
+  assert.equal(how.find((h) => h.term === "Line from").text, "Finney genesis, Mar 20, 2023, 4,181,330 τ");
+  assert.equal(how.find((h) => h.term === "Points").text, "every 216,000 blocks, 46 of 46");
+  assert.equal(how.find((h) => h.term === "Schedule").text, "halves at 10.5M, 15.75M, 18.375M, toward 21M");
+  // review, Dec 15, 2026: the two marked recounts are not the only ones (every runtime upgrade from mid 2024 into 2026
+  // ran migrate_init_total_issuance; archive, Aug 2025: +27,724.3 τ at runtime 297 to 298, +58,403.3 at 298 to 301)
+  assert.deepEqual(how.slice(-5), [
+    { term: "Apr 29, 2024", text: "-943,052.4 τ, block 2,848,979, runtime 146 recount" },
+    { term: "Jul 7, 2025", text: "+387,347.6 τ, block 5,947,549, runtime 290 recount" },
+    { term: "Sep 15, 2026", text: "+172,001.9 τ, block 9,075,799, runtime 459 root mint" },
+    { term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" },
+    { term: "Before Apr 29, 2024", text: "staking and unstaking moved the count" },
+  ]);
+  for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80 && !/\bn\/a\b/.test(h.text), h.term);
+  // the table: every point, oldest first, then the schedule's two halvings to Jan 1, 2034
   const tbl = supplyTable(v);
-  assert.equal(tbl.rows.length, 41);
-  assert.deepEqual(tbl.rows[0], ["Sep 17, 2023", "1,296,000", tbl.rows[0][2]]);
-  assert.ok(tbl.rows.at(-1)[0].endsWith(", now"));
+  assert.equal(tbl.rows.length, 53 + 2);
+  assert.deepEqual(tbl.rows[0], ["Mar 20, 2023, genesis", "1", "4,181,329.7"]);
+  assert.deepEqual(tbl.rows.find((r) => r[1] === "2,848,979"), ["Apr 29, 2024, recount", "2,848,979", "6,695,558.5"]);
+  assert.deepEqual(tbl.rows.find((r) => r[1] === "9,075,799"), ["Sep 15, 2026, root mint", "9,075,799", "11,517,224.3"]);
+  assert.equal(tbl.rows[52][0], `${fullDate(NOW.ts)}, now`);
+  assert.deepEqual(tbl.rows.slice(-2).map((r) => [r[0], r[2]]), [
+    ["Dec 7, 2029, schedule", "15,750,000.0"],
+    ["Dec 4, 2033, schedule", "18,375,000.0"],
+  ]);
+  assert.ok(!tbl.rows.flat().some((c) => /n\/a|[–—]/.test(c)));
   assert.match(supplyAnswer(v), /^11,830,008 τ issued at block 9,722,045/);
 });
 
-test("supply panel: a cold cache, a month not in, the 30D day block not in: never an n/a tile, never a projection", () => {
-  // no archive entries (a cold cache, or no archive): the plan's months put the snapshot on a time axis from Sep 2023;
-  // Net issued 30D and its two How lines are left out until its day block is in (four tiles), How says what is missing
+test("supply chart, τ: one unbroken line from genesis, the schedule after Today, thresholds, halvings and steps per width", () => {
+  const v = supplyView(btNet(), NOW, 0.5);
+  for (const W of [1000, 760, 600, 599, 480, 479, 324]) {
+    const m = layoutSupply(v, W);
+    const wide = W >= 480;
+    const line = m.nodes.filter((n) => n.t === "path" && n.c === "viz-price");
+    assert.equal(line.length, 1);
+    assert.equal((line[0].d.match(/M/g) || []).length, 1, `${W}: the line is never cut`);
+    assert.equal((line[0].d.match(/L/g) || []).length, 52, `${W}: 53 points`);
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-wash").length, 1);
+    const proj = m.nodes.filter((n) => n.c === "bt-sup-proj");
+    assert.equal(proj.length, 1);
+    const end = m.nodes.find((n) => n.c === "m-price ring2");
+    assert.ok(proj[0].d.startsWith(`M${end.cx},${end.cy}`), `${W}: the schedule starts at the snapshot`);
+    // the thresholds (Halving 3 from 480 px) and 21M, labelled at the left; their values at the right; no gridlines
+    const texts = m.nodes.filter((n) => n.t === "text").map((n) => n.s);
+    const refs = wide ? SUPPLY_REFS : SUPPLY_REFS.filter((r) => !r.wide);
+    // review, Dec 15, 2026: a threshold's label that would reach Today (and the now point under it) takes its short
+    // form; at 324 px "Halving 1 at 10.5M" and its halo covered the now point and cut the Today rule
+    for (const r of refs) assert.ok((texts.includes(r.label) || (W < 360 && texts.includes(r.short))) && texts.includes(r.tick), `${W}: ${r.label}`);
+    if (W === 324) assert.ok(texts.includes("Halving 2") && !texts.includes("Halving 2 at 15.75M"), `${W}: ${texts}`);
+    assert.equal(texts.includes("Halving 3 at 18.375M"), wide);
+    // each label clear of its own line: the baseline 8 px over it (6 put the halo of "g" across the line), and clear of
+    // Today (6 px before its rule, with the 4 px halo)
+    const refLines = m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref" && n.y1 === n.y2);
+    const todayRule = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref" && n.x1 === n.x2);
+    for (const r of refs) {
+      const label = m.nodes.find((n) => n.t === "text" && (n.s === r.label || n.s === r.short));
+      assert.ok(refLines.some((l) => Math.abs(l.y1 - 8 - label.y) < 0.11), `${W}: ${label.s} 8 px over its line`);
+      assert.ok(label.x + textWidth(label.s, 11, "body") + 4 <= todayRule.x1 - 6 + 0.11, `${W}: ${label.s} clear of Today`);
+      assert.equal(label.s, label.x + textWidth(r.label, 11, "body") + 4 > todayRule.x1 - 6 ? r.short : r.label, `${W}: the full label where it fits`);
+    }
+    assert.equal(m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref").length, refs.length + 1, `${W}: the refs and Today`);
+    assert.ok(texts.includes("Today") && texts.includes("0"));
+    assert.equal(m.nodes.filter((n) => n.c === "viz-grid").length, 0);
+    // halvings: the first on the history, then on the schedule (Halving 3 inside the axis only from 480 px)
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-ring").length, wide ? 3 : 2);
+    // the steps: a ring each at every width, labelled from 600 px (the first from 480)
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 3);
+    const words = texts.filter((t) => t === "Recount" || t === "Root mint");
+    assert.deepEqual(words, W >= 600 ? ["Recount", "Recount", "Root mint"] : W >= 480 ? ["Recount"] : []);
+    // review, Dec 15, 2026: no step label on a threshold line (at 1440 px the Jul 2025 "Recount" sat on Halving 1's
+    // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
+    for (const n of m.nodes.filter((n) => n.t === "text" && (n.s === "Recount" || n.s === "Root mint"))) {
+      for (const l of refLines) assert.ok(l.y1 <= n.y - 8 - 4 - 1 || l.y1 >= n.y + 4 + 1, `${W}: ${n.s} at ${n.x},${n.y} on the line at ${l.y1}`);
+      // a word under its ring sits on the wash alone: no halo (it drew a dark box there)
+      if (n.a !== "middle") assert.equal(n.c, "t-tick", `${W}: ${n.s}`);
+    }
+    if (W >= 600) assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Recount" && n.a !== "middle"), `${W}: Jul 2025's word under its ring`);
+    // the time axis: years, to Jan 1, 2034 (Jan 1, 2031 under 480 px)
+    const years = texts.filter((t) => /^\d{4}$/.test(t));
+    assert.deepEqual([years[0], years.at(-1)], ["2024", W >= 760 ? "2033" : wide ? "2032" : "2030"], `${W}: ${years}`);
+    // hits: the 53 points with each step's two blocks as one, then the schedule's halvings; the keyboard starts on now
+    assert.equal(m.hits.length, 53 - 3 + (wide ? 2 : 1));
+    assert.equal(m.hitMode, "x");
+    assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
+    assert.equal(m.hits[0].tip.name, "Mar 20, 2023, Finney genesis");
+    const step = m.hits.find((h) => h.tip.name === "Apr 29, 2024, recount");
+    assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["block 2,848,979", "runtime 145 to 146"]]);
+    assert.equal(m.hits.at(-1).tip.name, wide ? "Dec 4, 2033, Halving 3" : "Dec 7, 2029, Halving 2");
+    assert.ok(!JSON.stringify(m).includes("gold") && !/[–—]/.test(JSON.stringify(m)));
+  }
+  assert.equal(layoutSupply({ ...v, line: [] }, 320).nodes[0].s, "No readings");
+});
+
+test("supply panel: a cold cache shows the whole seeded line; Net issued 30D left out until its day block is in, never n/a", () => {
   for (const bare of [supplyView(null, NOW, 0.5), supplyView({ ...btNet(), days: [] }, NOW, 0.5)]) {
-    assert.equal(bare.line.length, 41);
-    assert.equal(bare.line.filter((p) => p.issued !== null).length, 1, "the snapshot's point only");
-    assert.equal(bare.line[0].block, 1_296_000);
+    assert.equal(bare.line.length, 53);
+    assert.deepEqual([bare.pointsIn, bare.pointsWant], [46, 46]);
+    assert.equal(bare.steps.length, 3);
     assert.equal(bare.net30, null);
     assert.deepEqual(supplyTiles(bare).map((t) => [t.label, t.value !== null]), [["TAO issued", true], ["Next halving", true], ["Yearly inflation", true]]);
     const how = supplyHow(bare);
     assert.ok(!how.some((h) => h.term === "At the 30D net pace" || h.term === "Minted in window"));
-    assert.ok(!how.some((h) => /\bn\/a\b/.test(h.text)), "no n/a in How");
+    assert.ok(!how.some((h) => /\bn\/a\b/.test(h.text)));
     assert.equal(how.find((h) => h.term === "Net issued window").text, "from block 9,511,200, not read yet");
-    assert.equal(how.find((h) => h.term === "Monthly points").text, "0 of 40, every 216,000 blocks");
-    // the chart: a time axis under the lone point (was a dot with no dates), no line drawn
-    const cold = layoutSupply(bare.line, 390);
-    const dates = cold.nodes.filter((n) => n.t === "text" && n.a === "middle").map((n) => n.s);
-    assert.ok(dates.length >= 2 && dates.some((d) => /202[34]/.test(d)), `dates ${dates}`);
-    assert.ok(!cold.nodes.some((n) => n.t === "path" && n.c === "viz-price" && n.d.includes("L")), "no line drawn");
-    assert.equal(cold.nodes.filter((n) => n.c === "m-price ring2").length, 1);
+    const m = layoutSupply(bare, 390);
+    const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
+    assert.equal((line.d.match(/M/g) || []).length, 1);
+    assert.equal((line.d.match(/L/g) || []).length, 52);
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-proj").length, 1, "the schedule from the snapshot");
+    assert.equal(supplyTable(bare).rows.length, 53 + 2);
   }
-  const bare = supplyView(null, NOW, 0.5);
-  // a month not in: a break in the line, never filled in
-  const gap = supplyView(btNet((d) => d.block === 5_400_000), NOW, 0.5);
-  const missing = gap.line.find((p) => p.block === 5_400_000);
-  assert.equal(missing.issued, null);
-  assert.equal(gap.monthlyIn, 39);
-  const m = layoutSupply(gap.line, 900);
-  const path = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
-  assert.equal((path.d.match(/M/g) || []).length, 2, "the line breaks once");
-  assert.equal(m.hits.length, 41);
-  assert.equal(m.hits.find((h) => h.tip.value === "No reading").tip.name, "block 5,400,000");
-  // the table lists read points only: a month not in has no time of its own, so no row (never an estimated date)
-  const gapRows = supplyTable(gap).rows;
-  assert.equal(gapRows.length, 40);
-  assert.ok(!gapRows.some((r) => r[1] === "5,400,000"));
-  assert.ok(!gapRows.some((r) => r.includes("n/a")));
-  assert.equal(supplyTable(bare).rows.length, 1);
-  assert.equal(supplyTable(bare).caption, "TAO issued every 216,000 blocks, then block 9,722,045");
-  // the 30D day block not in: Net issued 30D left out (four tiles, never n/a), How names the block
+  // the 30D day block not in: three tiles here, How names the block
   const no30 = supplyView(btNet(), NOW, 0.5);
   assert.equal(no30.net30, null);
   assert.equal(supplyTiles(no30).length, 3);
-  assert.ok(!supplyTiles(no30).some((t) => t.label === "Net issued 30D"));
-  assert.equal(supplyHow(no30).find((h) => h.term === "Net issued window").text, "from block 9,511,200, not read yet");
-  // no runtime emission: no halving date
-  assert.equal(supplyTiles(supplyView(null, NOW, 0))[1].value, null);
-  // the chart: 0 to 16M, the two thresholds, the first halving's ring, nothing right of the snapshot
-  const full = layoutSupply(supplyView(btNet(), NOW, 0.5).line, 1100);
-  const ticks = full.nodes.filter((n) => n.t === "text" && n.c.startsWith("t-tick")).map((n) => n.s);
-  for (const s of ["0", "4M", "8M", "12M", "16M", "Halving 1 at 10.5M", "Halving 2 at 15.75M"]) assert.ok(ticks.includes(s), s);
-  assert.deepEqual(SUPPLY_REFS.map((r) => r.v), [10_500_000, 15_750_000]);
-  assert.equal(SUPPLY_Y_MAX, 16_000_000);
-  assert.equal(full.nodes.filter((n) => n.c === "viz-ref").length, 3, "two thresholds and the halving's drop");
-  // one rule at the top: the 16M label stays, its gridline goes (the 15.75M threshold runs 3 px under it)
-  for (const W of [1100, 390, 320]) {
-    const mod = layoutSupply(supplyView(btNet(), NOW, 0.5).line, W);
-    const label = (s) => mod.nodes.find((n) => n.t === "text" && n.s === s);
-    const rules = mod.nodes.filter((n) => n.t === "line" && n.y1 === n.y2);
-    const y16 = label("16M").y - 4;
-    assert.ok(!rules.some((n) => n.c === "viz-grid" && Math.abs(n.y1 - y16) < 0.01), `${W}: no gridline at 16M`);
-    assert.ok(rules.filter((n) => Math.abs(n.y1 - y16) <= 4).length === 1, `${W}: one rule near 16M`);
-    assert.equal(rules.filter((n) => n.c === "viz-grid").length, 3, `${W}: 4M, 8M, 12M`);
-    // the Halving 1 label (11 px text, its halo 3 px round it) clear of the 12M gridline: under its line on phones
-    const h1 = label("Halving 1 at 10.5M");
-    const ref1 = rules.find((n) => n.c === "viz-ref");
-    const y12 = label("12M").y - 4;
-    assert.ok(h1.y - 9 - 3 > y12 || h1.y + 3 + 3 < y12, `${W}: the label's halo clears 12M (${h1.y} vs ${y12})`);
-    assert.equal(h1.y, W < 480 ? ref1.y1 + 15 : ref1.y1 - 8);
+  // no runtime emission: no halving date, no schedule, no halving rings on it
+  const still = supplyView(null, NOW, 0);
+  // review, Dec 15, 2026: the tile is left out, never n/a (StatTiles shows n/a for a null value)
+  assert.deepEqual(supplyTiles(still).map((t) => t.label), ["TAO issued", "Yearly inflation"]);
+  assert.ok(supplyTiles(still).every((t) => t.value !== null));
+  const m0 = layoutSupply(still, 1000);
+  assert.equal(m0.nodes.filter((n) => n.c === "bt-sup-proj").length, 0);
+  assert.equal(m0.nodes.filter((n) => n.c === "bt-sup-ring").length, 1);
+  assert.ok(!supplyHow(still).some((h) => h.term === "To go"));
+});
+
+test("supply in $: TAO minted at each day's close from genesis (MEXC, then Hyperliquid), the halving's period split, steps out", () => {
+  const closes = closesDec2();
+  // the early seed's first day (Mar 4, 2023) to Hyperliquid's last candle (Dec 2, 2026), no day without a close
+  assert.equal(closes.d0, EARLY_D0);
+  assert.equal(closes.hlFrom, Date.UTC(2024, 1, 19) / DAY);
+  assert.equal(closes.hlFrom, EARLY_D0 + EARLY_TAO.length);
+  assert.equal(closes.d0 + closes.c.length - 1, Date.UTC(2026, 11, 2) / DAY);
+  assert.ok(closes.c.every((c) => c !== null && c > 0));
+  assert.equal(taoCloses(null, null), null);
+  const v = supplyView(btNet30(), NOW, 0.5);
+  const usd = supplyUsd(v, closes);
+  // one point per point of the line, the steps' six blocks left out: genesis at $0, the 45 months, the snapshot
+  assert.equal(usd.points.length, 47);
+  assert.deepEqual([usd.points[0].block, usd.points[0].totalUsd, usd.points[0].from], [GENESIS_BLOCK, 0, null]);
+  assert.ok(usd.points.at(-1).now);
+  assert.ok(!usd.points.some((p) => SUPPLY_STEPS.some((st) => st.before === p.block || st.after === p.block)));
+  // the TAO: block emission from block 1 to the snapshot, 1 τ a block to the first halving, 0.5 after
+  const tao = usd.points.reduce((t, p) => t + p.mintedTao, 0);
+  assert.equal(tao, FIRST_HALVING.block - 1 + (NOW.block - FIRST_HALVING.block) * 0.5);
+  assert.equal(tao, 8_413_009);
+  assert.equal(usd.points.find((p) => p.block === 7_128_000).mintedTao, 191_975 + 24_025 * 0.5, "the halving's period");
+  // each period, recomputed here day by day: the TAO minted evenly over its time, each UTC day at that day's close
+  const closeOn = (d) => closes.c[Math.min(d - closes.d0, closes.c.length - 1)];
+  const byHand = (tao, s, e) => {
+    let usd = 0;
+    for (let t = s; t < e; ) {
+      const d = Math.floor(t / DAY);
+      const next = Math.min(e, (d + 1) * DAY);
+      usd += (tao * (next - t)) / (e - s) * closeOn(d);
+      t = next;
+    }
+    return usd;
+  };
+  let total = 0;
+  for (const p of usd.points.slice(1)) {
+    const h = FIRST_HALVING;
+    const want =
+      p.from.block < h.block && p.block > h.block
+        ? byHand(h.block - p.from.block, p.from.ts, h.ts) + byHand((p.block - h.block) * 0.5, h.ts, p.ts)
+        : byHand(mintedBetween(p.from.block, p.block), p.from.ts, p.ts);
+    assert.ok(Math.abs(p.mintedUsd - want) < 1e-6 * want, `period to ${p.block}`);
+    total += want;
+    assert.ok(Math.abs(p.totalUsd - total) < 1e-6 * total);
   }
-  assert.equal(full.nodes.filter((n) => n.c === "bt-sup-ring").length, 1);
-  const end = full.nodes.find((n) => n.t === "circle" && n.c === "m-price ring2");
-  const xs = full.nodes.filter((n) => n.t === "path" && n.c === "viz-price").flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),/g)].map((x) => Number(x[1])));
-  assert.ok(Math.max(...xs) <= end.cx + 0.01, "no point after the snapshot");
-  assert.ok(!JSON.stringify(full).includes("gold"));
-  assert.equal(layoutSupply([], 320).nodes[0].s, "No readings");
+  // against an independent count (block by block, each block's TAO at the close of the UTC day of its time, Dec 15,
+  // 2026, HUB-NOTES): Mar 19 to Apr 22, 2024 on Hyperliquid's closes, Apr 19 to May 19, 2023 on MEXC's, the peak
+  // period (Feb 16 to Mar 19, 2024: 216,000 τ at $646.93, $139.74M), the halving's period and the total to Dec 14, 2026
+  const at = (b) => usd.points.find((p) => p.block === b);
+  assert.equal(at(2_808_000).from.block, 2_592_000);
+  for (const [b, tao, avg, dollars] of [
+    [432_000, 216_000, 43.9408, 9.491e6],
+    [2_592_000, 216_000, 646.927, 139.736e6],
+    [2_808_000, 216_000, 551.4624, 119.116e6],
+    [7_128_000, 203_987.5, 288.6403, 58.879e6],
+    [9_720_000, 108_000, 185.9317, 20.081e6],
+  ]) {
+    assert.equal(at(b).mintedTao, tao);
+    assert.ok(Math.abs(at(b).avgClose - avg) < 0.01, `${b}: ${at(b).avgClose}`);
+    assert.ok(Math.abs(at(b).mintedUsd - dollars) < 1e3, `${b}: ${at(b).mintedUsd}`);
+  }
+  assert.equal(at(216_000).mintedTao, 215_999, "block 1 to 216,000");
+  assert.ok(Math.abs(usd.points.at(-1).totalUsd - 2_523_053_384) < 2e4);
+  assert.equal(compactUsd(usd.points.at(-1).totalUsd), "$2.52B");
+  assert.equal(fullDate(usd.peak.ts), "Mar 19, 2024");
+  assert.equal(compactUsd(usd.peak.mintedUsd), "$140M");
+  // the days after Dec 2 (the fixture's last candle) at Dec 2's close, counted
+  assert.equal(usd.filledDays, 12);
+  assert.ok(Math.abs(usd.net30.usd - v.net30.deltaTao * byHand(1, v.net30.from.ts, v.net30.to.ts)) < 1e-6 * usd.net30.usd);
+  // the closes stop short of genesis: no $ view
+  assert.equal(supplyUsd(v, taoCloses(null, taoDec2().candles)), null);
+  assert.equal(supplyUsd(v, null), null);
+  // the schedule at a price: the dollars so far, then each TAO still to be issued at that price
+  const sched = usdSchedule(v, usd, PX, SUPPLY_END.wide);
+  assert.deepEqual(sched.map((s) => s.halving), [2, 3, undefined]);
+  assert.ok(Math.abs(sched[0].usd - (usd.points.at(-1).totalUsd + (15_750_000 - NOW.issuedTao) * PX)) < 1e-3);
+});
+
+test("supply in $: the toggle's tiles, How, table and chart, at $184.25 (the Dec 2 close)", () => {
+  const v = supplyView(btNet30(), NOW, 0.5);
+  const usd = supplyUsd(v, closesDec2());
+  const total = usd.points.at(-1).totalUsd;
+  const tiles = supplyUsdTiles(v, usd, PX);
+  assert.equal(tiles.length + 1, 5, "four tiles plus Market cap, as in τ");
+  assert.deepEqual(
+    tiles.map((t) => [t.label, t.short ?? null, t.value, t.sub ?? null, t.live ?? false]),
+    [
+      ["Minted since Mar 2023", "Minted", compactUsd(total), "at each day's close", false],
+      ["Next halving", null, "Dec 7, 2029", "in 1,089 days", false],
+      ["Yearly inflation", "Inflation", "$242M", "$663K minted a day", true],
+      ["Net issued 30D", "Net 30D", signedCompactUsd(usd.net30.usd), `${usdPrice(usd.net30.avgClose)} avg close`, false],
+    ],
+  );
+  assert.equal(tiles[2].subCompact.text, "$663K a day");
+  // one line on phones (it wrapped at 320 and 390 px on the local server, Dec 15, 2026)
+  assert.deepEqual(tiles[3].subCompact, { text: `at ${usdPrice(usd.net30.avgClose)}`, under: 520 });
+  // the same tiles in τ, and the Market cap the same in both
+  assert.deepEqual(supplyTiles(v).map((t) => t.label), ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D"]);
+  const how = supplyUsdHow(v, usd, PX);
+  const term = (t) => how.find((h) => h.term === t).text;
+  assert.equal(term("TAO price"), "Hyperliquid daily closes from Feb 19, 2024, MEXC TAO/USDT before");
+  assert.equal(term("Minted"), "1 τ a block to block 7,103,975, 0.5 τ after");
+  assert.equal(term("Since genesis"), `8,413,009 τ, ${compactUsd(total)}`);
+  assert.equal(term("Schedule"), "at $184.25, live");
+  assert.equal(term("To Halving 2"), `+${compactUsd(v.halving.toGoTao * PX)}, Dec 7, 2029`);
+  assert.equal(term("Steps"), "recounts and root mint not in $");
+  assert.equal(term("Days without a close"), "12, at the close before");
+  // review, Dec 15, 2026: a period is 216,000 blocks (about 30 days, 31.6 for the latest whole one), so not "30 days"
+  assert.ok(how.some((h) => h.term === "Peak period") && how.some((h) => h.term === "Latest period"));
+  assert.ok(!how.some((h) => /30 days/.test(h.term)));
+  for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80 && !/\bn\/a\b/.test(h.text), h.term);
+  const tbl = supplyUsdTable(v, usd, PX);
+  assert.deepEqual(tbl.columns.map((c) => c.label), ["Period end (UTC)", "Minted τ", "Avg close", "Minted $", "Total $"]);
+  assert.equal(tbl.rows.length, 46 + 2);
+  assert.equal(tbl.rows[0][0], "Apr 19, 2023");
+  assert.equal(tbl.rows[45][0], `${fullDate(NOW.ts)}, now`);
+  assert.deepEqual(tbl.rows.slice(-2).map((r) => [r[0], r[2]]), [
+    ["Dec 7, 2029, schedule", "$184.25"],
+    ["Dec 4, 2033, schedule", "$184.25"],
+  ]);
+  assert.ok(!tbl.rows.flat().some((c) => /n\/a|[–—]/.test(c)));
+  assert.match(supplyUsdAnswer(usd, PX), /^\$[\d.]+[KMB] of TAO minted since Finney genesis at each day's close; the schedule at \$184\.25 a TAO\.$/);
+  for (const W of [1000, 760, 324]) {
+    const m = layoutSupplyUsd(v, usd, PX, W);
+    const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
+    assert.equal((line.d.match(/M/g) || []).length, 1);
+    assert.equal((line.d.match(/L/g) || []).length, 46);
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-proj").length, 1);
+    assert.ok(m.nodes.filter((n) => n.c === "viz-grid").length >= 2, "dollar gridlines");
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 0, "the steps are not minting");
+    assert.equal(m.nodes.filter((n) => n.c === "bt-sup-ring").length, W >= 480 ? 2 : 1);
+    assert.ok(!m.nodes.some((n) => n.t === "text" && /Halving \d at/.test(n.s)), "no TAO thresholds in $");
+    assert.equal(m.hits.length, 47 + (W >= 480 ? 2 : 1));
+    assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
+    assert.ok(!JSON.stringify(m).includes("gold"));
+  }
+  // the keys, per unit
+  assert.deepEqual(Object.values(SUPPLY_KEYS), ["TAO issued", "Schedule", "Halving thresholds", "Minted, $ at each day's close", "Schedule at the live price"]);
 });
 
 test("Staking How: Basket index 30D from the archive's first 30D day block; until it is in, the block named", () => {
@@ -695,12 +1005,33 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   assert.equal(sec.match(/<SupplyPanel /g).length, 1);
   assert.ok(sec.indexOf("<HashLanding />") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
   assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\} \/>/);
+  // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
+  assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} \/>/);
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /id="supply"/);
+  assert.match(panel, /supplyUsd\(view, taoCloses\(\{ d0: EARLY_D0, closes: EARLY_TAO \}, tao\.data\.candles\)\)/);
+  assert.match(panel, /<SupplyChart view=\{view\} usd=\{usd\} taoUsd=\{taoUsd\} title="Supply and halving" \/>/);
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   for (const src of [panel, live]) assert.ok(!/(?<!Never )gold|[–—]|locked in|forever|for life|lifetime|coming soon/i.test(src));
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
-  assert.match(live, /room: cap && served \? \[room\(served\.cap\)\]/);
+  // Market cap only with a TAO price, left out without one, never n/a (review, Dec 15, 2026)
+  assert.match(live, /\.\.\.\(cap \? \[\{ label: "Market cap", short: "Mkt cap", value: cap\.cap, room: servedCap \? \[room\(servedCap\.cap\)\] : undefined, sub: `FDV \$\{cap\.fdv\}` \}\] : \[\]\)/);
+  // the τ or $ switch: the section's one choice (the screener's store), $ only with a price and the dollar history;
+  // without JavaScript τ only (the $ button hidden, charts-bittensor.css)
+  assert.match(live, /import \{ setUnit, useUnit \} from "\.\.\/unitStore";/);
+  assert.match(live, /const unit: ScreenerUnit = chosen === "usd" && dollars \? "usd" : "tao";/);
+  assert.match(live, /<Seg\s+label="Amounts in"\s+options=\{\[\s+\{ value: "tao", label: "τ" \},\s+\{ value: "usd", label: "\$", disabled: !dollars \},\s+\]\}/);
+  assert.match(live, /onChange=\{\(u: ScreenerUnit\) => setUnit\(u\)\}/);
+  // a live tile keeps the served text's room, so a tick never widens it
+  assert.match(live, /room: s && s\.value \? \[room\(s\.value\)\] : undefined/);
+  // the schedule's key is the line's, fainter (hub.css), never dashed
+  assert.match(live, /\{ label: SUPPLY_KEYS\.schedule, key: "price", shape: "line", faint: true \}/);
+  // both units' keys in one grid cell, the other hidden, so τ to $ never moves the chart (review, Dec 15, 2026: at
+  // 390 px the $ key took two lines, the τ key one, and the chart moved 21 px)
+  assert.match(live, /<div className="bt-sup-keys">\s*<div className=\{unit === "usd" \? "bt-sup-off" : undefined\} aria-hidden=\{unit === "usd" \? true : undefined\}>/);
+  assert.match(live, /<div className=\{unit === "usd" \? undefined : "bt-sup-off"\} aria-hidden=\{unit === "usd" \? undefined : true\}>/);
+  assert.equal(live.match(/<Legend\b/g).length, 2);
+  assert.match(readFileSync(new URL("../app/(swarm)/swarm/hub/hub.css", import.meta.url), "utf8"), /\.lk-line\.lk-faint \{ border-top-width: 1px; opacity: \.55; \}/);
   // phones: the compact value shown under its width, the full one kept for screen readers
   assert.match(live, /<span className=\{`bt-v bt-v\$\{compact\.under\}`\}>\s*<span className="bt-vf">\{full\}<\/span>\s*<span className="bt-vs" aria-hidden="true">/);
   assert.match(live, /const v = phoneText\(t\.value, t\.compact\);/);
@@ -710,6 +1041,10 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   // two rows of tiles on phones (fix round: three under 600 px): the 3 + 2 grid from 879 px down, no 599 px override
   // for five; four tiles one row, two by two under 600 px; the compact values swap in under 440 and 300 px
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
+  assert.ok(css.includes('html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }'));
+  for (const c of ["bt-sup-wash", "bt-sup-proj", "bt-sup-step", "bt-sup-ring"]) assert.match(css, new RegExp(`\\.c-svg \\.${c}\\b`), c);
+  assert.ok(!/dasharray/.test(css.slice(css.indexOf(".c-svg .bt-sup-proj"), css.indexOf("}", css.indexOf(".c-svg .bt-sup-proj")))));
+  assert.ok(css.includes(".bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }\n.bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }\n.bt-sup-keys > .bt-sup-off { visibility: hidden; }"));
   const chain = css.slice(css.indexOf("Chain track, B3 and B6"));
   assert.match(chain, /@container \(max-width: 879px\) \{\n {2}\.bt-supply \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   assert.ok(!/@container \(max-width: 599px\) \{[^}]*\.bt-supply \.tiles\[data-n="5"\]/.test(chain), "no 2-column override for five tiles");

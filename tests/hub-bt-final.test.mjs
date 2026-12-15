@@ -145,6 +145,14 @@ test("V4: Net issued 30D's tile is the window's measured TAO, the window line's 
   assert.ok(!def.includes("times 30") && def.includes("29 to 30 days"), def);
 });
 
+test("supply review, Dec 15, 2026: the footer's Recount names the two marked steps and the unmarked recounts", () => {
+  // every runtime upgrade from mid 2024 into 2026 ran migrate_init_total_issuance; the archive at runtime 297 to 298
+  // (+27,724.3 τ) and 298 to 301 (+58,403.3 τ), Aug 2025, shows two of them
+  const def = term(bittensorDefinitions(), "Recount");
+  assert.ok(def.includes("Marked: Apr 29, 2024 and Jul 7, 2025") && def.includes("unmarked (Aug 2025: +27.7K, +58.4K τ)"), def);
+  assert.ok(def.length <= 244 && !/[–—]/.test(def), def);
+});
+
 // ---------- MKT-2, chain-3, chain-5: the footer
 
 test("MKT-2, chain-3: the footer names 90D funding and the 90D and 1Y return windows, and every emission role", () => {

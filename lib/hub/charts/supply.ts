@@ -1,45 +1,75 @@
-// Supply and halving (Dec 14, 2026, PLAN 3.4, addendum "From P2"): the panel's view of the snapshot (TAO issued, the
-// runtime's block emission, the block time) and the archive's day blocks (hub-bt-net-day-v1, lib/hub/supply.ts): the
-// stat tiles' text, the "TAO issued" line (every 216,000 blocks from Sep 2023, plus the snapshot), the table, How to
-// read this and the svg's summary. The Market cap tile follows the live TAO mid in the browser
-// (_components/charts/SupplyLive.tsx), from supplyCap here.
+// Supply and halving (Dec 14, 2026, PLAN 3.4, addendum "From P2"; redrawn Dec 15, 2026 after Jesus asked for a full
+// steady line, a supply growth chart like the token unlock charts he named, and a toggle to see the inflation in
+// dollars instead of in TAO; design-lab/landing/HUB-NOTES.md has his words): the panel's view of the
+// snapshot (TAO issued, the runtime's block emission, the block time), the supply line (the committed seed and the
+// archive's day blocks, lib/hub/supply.ts supplyLine) and the halving schedule, in TAO or in US dollars:
+//   τ: TAO issued from Finney genesis (Mar 20, 2023) as a cumulative area, the three large one-block steps that are
+//      not emission marked where they happened (smaller recounts at other upgrades are not), then the schedule (block emission halving at 15.75M and 18.375M, 12 s a
+//      block) as a fainter line to Jan 1, 2034 (Jan 1, 2031 on phones), the thresholds and 21M as reference lines.
+//   $: the TAO minted by block emission (1 τ a block to the first halving, 0.5 after) valued at each day's close
+//      (MEXC TAO/USDT before Feb 19, 2024, lib/hub/taoEarly.ts; Hyperliquid's TAO daily closes from then), summed from
+//      genesis, then the schedule at the live TAO price. The steps are not minting and are not in it.
+// The stat tiles' text, the chart, How to read this, the table and the svg's summary for each unit. The browser picks
+// the unit (the Bittensor section's one τ or $ choice, _components/unitStore.ts) and follows the live TAO mid for the
+// dollar projection, the inflation tile and Market cap (_components/charts/SupplyLive.tsx).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts). No React, no DOM;
 // run-time imports only from the hub's pure modules by .ts path.
 import { FIRST_HALVING, SUPPLY_CAP } from "../bittensor.ts";
 import { BLOCKS_PER_DAY } from "../btHistory.ts";
-import { compactUsd, num, share, utcTime } from "../format.ts";
-import { BLOCK_MS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplySteps, tao, type BtNet, type Halving, type NetIssued, type SupplyNow, type SupplyStep } from "../supply.ts";
-import { linear, timeTicks } from "../viz/scale.ts";
-import { linePath, r1, textWidth } from "../viz/marks.ts";
+import { compactUsd, num, share, signedCompactUsd, usdPrice, utcTime } from "../format.ts";
+import { GENESIS_BLOCK, SUPPLY_STEPS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplyLine, supplySchedule, supplySteps, supplyStepsAt, type BtNet, type Halving, type NetIssued, type SchedulePoint, type SupplyNow, type SupplyPoint, type SupplyStepAt } from "../supply.ts";
+import type { Candle } from "../types";
+import { axisUsd, linear, linTicks, timeTicks } from "../viz/scale.ts";
+import { areaPath, linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
 
 const DAY_MS = 86_400_000;
 
-/** The chart's keys: the line, and the two halving thresholds drawn as reference lines. */
-export const SUPPLY_KEYS = { line: "TAO issued", ref: "Halving thresholds" } as const;
-/** The two thresholds drawn (the first halving's, passed on Dec 15, 2025, and the next), and their labels with their values. */
-export const SUPPLY_REFS: readonly { v: number; label: string }[] = [
-  { v: SUPPLY_CAP / 2, label: "Halving 1 at 10.5M" },
-  { v: SUPPLY_CAP * 0.75, label: "Halving 2 at 15.75M" },
+/** The chart's keys, per unit. */
+export const SUPPLY_KEYS = {
+  line: "TAO issued",
+  schedule: "Schedule",
+  ref: "Halving thresholds",
+  usdLine: "Minted, $ at each day's close",
+  usdSchedule: "Schedule at the live price",
+} as const;
+/**
+ * The reference lines of the τ chart: the halving thresholds and the cap, each labelled at the left; `wide` only from
+ * SUPPLY_WIDE. `short` is the label when the full one would reach the Today rule (review, Dec 15, 2026: at 320 px
+ * "Halving 1 at 10.5M" and its halo covered the now point and the schedule's start, and "Halving 2 at 15.75M" cut the
+ * Today rule); the value stays at the right.
+ */
+export const SUPPLY_REFS: readonly { v: number; label: string; short: string; tick: string; wide?: true }[] = [
+  { v: SUPPLY_CAP / 2, label: "Halving 1 at 10.5M", short: "Halving 1", tick: "10.5M" },
+  { v: SUPPLY_CAP * 0.75, label: "Halving 2 at 15.75M", short: "Halving 2", tick: "15.75M" },
+  { v: SUPPLY_CAP * 0.875, label: "Halving 3 at 18.375M", short: "Halving 3", tick: "18.4M", wide: true },
+  { v: SUPPLY_CAP, label: "Max 21M", short: "Max 21M", tick: "21M" },
 ];
-/** The value axis: 0 to 16M TAO, a label every 4M; a gridline at each but 16M (the 15.75M threshold is 3 px under it). */
-export const SUPPLY_Y_MAX = 16_000_000;
-const Y_TICKS = [0, 4_000_000, 8_000_000, 12_000_000, 16_000_000];
-/** Under this width the first threshold's label sits under its line (over it, it met the 12M gridline). */
-const LABEL_UNDER_W = 480;
+/** An svg label's halo (.c-svg .halo: an 8 px stroke) reaches this far round its glyphs. */
+const HALO = 4;
+/** From this chart width the time axis runs to Jan 1, 2034 (Halving 3 inside) and Halving 3 is drawn; under it to 2031. */
+export const SUPPLY_WIDE = 480;
+/** From this chart width every step is labelled; from SUPPLY_WIDE only the first (Apr 2024); under it rings only. */
+export const STEP_LABELS_ALL = 600;
+export const SUPPLY_END = { wide: Date.UTC(2034, 0, 1), narrow: Date.UTC(2031, 0, 1) } as const;
+const STEP_WORD: Record<SupplyStepAt["kind"], string> = { recount: "Recount", "root mint": "Root mint" };
 
-/** A point of the line: a monthly day block (issued null while its entry is not in: a break, never filled in), or the
- * snapshot (`now`). */
-export type SupplyLinePoint = { block: number; ts: number; issued: number | null; now?: true };
+/** The time axis's end at a chart width. */
+export function supplyEnd(width: number): number {
+  return Math.round(width) >= SUPPLY_WIDE ? SUPPLY_END.wide : SUPPLY_END.narrow;
+}
 
 export type SupplyView = {
   now: SupplyNow;
   /** The runtime's TAO a block (get_block_emission). */
   emissionTao: number;
-  line: SupplyLinePoint[];
-  /** Monthly blocks in, of those the line wants. */
-  monthlyIn: number;
-  monthlyWant: number;
+  /** The line: genesis, the monthly blocks, the steps' blocks, then the snapshot (lib/hub/supply.ts supplyLine). */
+  line: SupplyPoint[];
+  /** Genesis and monthly points on the line, of those it wants (every one with the seed until a new month is read). */
+  pointsIn: number;
+  pointsWant: number;
+  /** The three steps that are not emission, from their two blocks. */
+  steps: SupplyStepAt[];
   halving: Halving | null;
   /** The first 30D day block (the window Net issued 30D counts from), null without the plan. */
   anchor30: number | null;
@@ -52,58 +82,166 @@ export type SupplyView = {
    * difference overstated what was not issued by about a quarter).
    */
   minted30: number | null;
-  steps: SupplyStep[];
 };
 
 /**
- * The panel's numbers from the snapshot (`now`, the runtime's block emission) and the day blocks filled so far (none
- * on a cold cache, or when the archive never answered: the plan's blocks are then the snapshot's own, netPlan). A
- * monthly block not in yet is a break in the line, placed at 12 s a block from its nearest entry (the time axis still
- * runs from Sep 2023); Net issued 30D is left out until the first 30D day block is in.
+ * The panel's numbers from the snapshot (`now`, the runtime's block emission), the seed and the day blocks filled so
+ * far (none on a cold cache, or when the archive never answered: the plan's blocks are then the snapshot's own,
+ * netPlan). Net issued 30D is left out until the first 30D day block is in.
  */
 export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: number): SupplyView {
   const days = net ? net.days : [];
   const plan = net ?? netPlan(now.block);
   const by = new Map(days.map((d) => [d.block, d]));
-  const monthly = plan.monthly.filter((b) => b < now.block);
-  const known = monthly.filter((b) => by.has(b)).map((b) => by.get(b)!);
-  const timeOf = (block: number): number => {
-    let near: { block: number; ts: number } = now;
-    for (const k of known) if (Math.abs(k.block - block) < Math.abs(near.block - block)) near = k;
-    return near.ts + (block - near.block) * BLOCK_MS;
-  };
-  const line: SupplyLinePoint[] = monthly.map((b) => {
-    const d = by.get(b);
-    return d ? { block: b, ts: d.ts, issued: tao(d.issued) } : { block: b, ts: timeOf(b), issued: null };
-  });
-  line.push({ block: now.block, ts: now.ts, issued: now.issuedTao, now: true });
+  const { points, have, want } = supplyLine(days, now);
   const halving = nextHalving(now.issuedTao, emissionTao, now.ts);
   const anchor30 = plan.d30.length ? plan.d30[0] : null;
   const net30 = anchor30 !== null ? netIssued(by.get(anchor30), now) : null;
   const paceAt = halving && net30 && net30.perDay > 0 ? now.ts + (halving.toGoTao / net30.perDay) * DAY_MS : null;
   const minted30 = net30 ? mintedBetween(net30.from.block, net30.to.block) : null;
-  return {
-    now,
-    emissionTao,
-    line,
-    monthlyIn: known.length,
-    monthlyWant: monthly.length,
-    halving,
-    anchor30,
-    net30,
-    paceAt,
-    minted30,
-    steps: supplySteps(days),
-  };
+  return { now, emissionTao, line: points, pointsIn: have, pointsWant: want, steps: supplyStepsAt(points), halving, anchor30, net30, paceAt, minted30 };
 }
 
+// ---------- dollars: TAO minted, valued at each day's close
+
+/** TAO's daily closes, one per UTC day from `d0` (ms / DAY_MS), null for a day without one; `hlFrom` is Hyperliquid's first. */
+export type DailyCloses = { d0: number; c: (number | null)[]; hlFrom: number | null };
+
 /**
- * A tile as text (null: n/a); `unit` is drawn small after the value; `compact` is the value on phones (a panel body
- * under `under` px: "+103K" for "+103,073"), so five tiles keep two rows there; the full value stays for screen readers.
+ * The closes the dollar view values the minted TAO at: the early seed's (MEXC TAO/USDT, lib/hub/taoEarly.ts, from its
+ * first day) and then Hyperliquid's TAO daily candles (the last one is today's, in progress: its close is the latest
+ * trade), Hyperliquid's winning on a day both have. Null without either.
+ */
+export function taoCloses(early: { d0: number; closes: readonly number[] } | null, candles: readonly Candle[] | null): DailyCloses | null {
+  const map = new Map<number, number>();
+  if (early) early.closes.forEach((c, i) => c > 0 && map.set(early.d0 + i, c));
+  let hlFrom: number | null = null;
+  for (const k of candles ?? []) {
+    if (!(k[4] > 0)) continue;
+    const d = Math.floor(k[0] / DAY_MS);
+    if (hlFrom === null || d < hlFrom) hlFrom = d;
+    map.set(d, k[4]);
+  }
+  if (!map.size) return null;
+  const days = [...map.keys()];
+  const d0 = Math.min(...days);
+  const d1 = Math.max(...days);
+  const c: (number | null)[] = [];
+  for (let d = d0; d <= d1; d++) c.push(map.get(d) ?? null);
+  return { d0, c, hlFrom };
+}
+
+/** A point of the dollar line: the period that ends at it (from the point before) and the running total. */
+export type UsdPoint = {
+  block: number;
+  ts: number;
+  now?: true;
+  from: { block: number; ts: number } | null;
+  mintedTao: number;
+  /** The period's dollars over its TAO: its days' closes weighted by the time each day holds of it. */
+  avgClose: number;
+  mintedUsd: number;
+  totalUsd: number;
+};
+
+export type SupplyUsd = {
+  /** Genesis at $0, every monthly point, then the snapshot. */
+  points: UsdPoint[];
+  /** Days inside the line without a close of their own, valued at the close before (0 with both sources whole). */
+  filledDays: number;
+  hlFrom: number | null;
+  /** Net issued 30D's TAO at its window's closes (null without Net issued 30D). */
+  net30: { usd: number; avgClose: number } | null;
+  /** The whole period with the most dollars minted. */
+  peak: UsdPoint | null;
+};
+
+/**
+ * The dollar line from the τ view: for each period between two points of the line (genesis, the monthly blocks, the
+ * snapshot; the steps are not emission and are left out), the TAO block emission minted (mintedBetween) valued at each
+ * day's close in proportion to the time that day holds of the period (the halving's period in its two parts), summed
+ * from genesis. Null when the closes do not reach back to genesis.
+ */
+export function supplyUsd(v: SupplyView, closes: DailyCloses | null): SupplyUsd | null {
+  if (!closes || !v.line.length) return null;
+  const filled = new Set<number>();
+  const closeOn = (d: number): number | null => {
+    for (let i = Math.min(d - closes.d0, closes.c.length - 1); i >= 0; i--) {
+      const c = closes.c[i];
+      if (c !== null) {
+        if (i !== d - closes.d0) filled.add(d);
+        return c;
+      }
+    }
+    return null;
+  };
+  // the dollars of `tao` minted evenly over [s, e]
+  const valued = (tao: number, s: number, e: number): number | null => {
+    if (!(e > s)) return 0;
+    let sum = 0;
+    for (let d = Math.floor(s / DAY_MS); d * DAY_MS < e; d++) {
+      const c = closeOn(d);
+      if (c === null) return null;
+      sum += ((Math.min(e, (d + 1) * DAY_MS) - Math.max(s, d * DAY_MS)) / (e - s)) * c;
+    }
+    return tao * sum;
+  };
+  const steps = new Set(SUPPLY_STEPS.flatMap((s) => [s.before, s.after]));
+  const ends = v.line.filter((p) => !steps.has(p.block));
+  const points: UsdPoint[] = [];
+  let total = 0;
+  for (let i = 0; i < ends.length; i++) {
+    const b = ends[i];
+    if (i === 0) {
+      points.push({ block: b.block, ts: b.ts, from: null, mintedTao: 0, avgClose: 0, mintedUsd: 0, totalUsd: 0 });
+      continue;
+    }
+    const a = ends[i - 1];
+    const h = FIRST_HALVING;
+    const parts: [number, number, number][] =
+      a.block < h.block && b.block > h.block
+        ? [
+            [mintedBetween(a.block, h.block), a.ts, h.ts],
+            [mintedBetween(h.block, b.block), h.ts, b.ts],
+          ]
+        : [[mintedBetween(a.block, b.block), a.ts, b.ts]];
+    let usd = 0;
+    for (const [t, s, e] of parts) {
+      const x = valued(t, s, e);
+      if (x === null) return null;
+      usd += x;
+    }
+    const tao = parts.reduce((s, p) => s + p[0], 0);
+    total += usd;
+    points.push({ block: b.block, ts: b.ts, now: b.now, from: { block: a.block, ts: a.ts }, mintedTao: tao, avgClose: tao > 0 ? usd / tao : 0, mintedUsd: usd, totalUsd: total });
+  }
+  let net30: SupplyUsd["net30"] = null;
+  if (v.net30) {
+    const one = valued(1, v.net30.from.ts, v.net30.to.ts);
+    if (one !== null) net30 = { usd: v.net30.deltaTao * one, avgClose: one };
+  }
+  const whole = points.filter((p) => p.from && !p.now);
+  const peak = whole.length ? whole.reduce((m, p) => (p.mintedUsd > m.mintedUsd ? p : m)) : null;
+  return { points, filledDays: filled.size, hlFrom: closes.hlFrom, net30, peak };
+}
+
+/** The schedule in dollars at `px`: the dollars so far plus the TAO still to be issued on the schedule at that price. */
+export function usdSchedule(v: SupplyView, usd: SupplyUsd, px: number, until: number): { ts: number; usd: number; tao: number; halving?: number }[] {
+  const now = usd.points[usd.points.length - 1];
+  return supplySchedule(v.now, v.emissionTao, until).map((s) => ({ ts: s.ts, tao: s.issuedTao - v.now.issuedTao, usd: now.totalUsd + (s.issuedTao - v.now.issuedTao) * px, halving: s.halving }));
+}
+
+// ---------- tiles
+
+/**
+ * A tile as text (a null value: the tile is left out, never n/a; review, Dec 15, 2026); `unit` is drawn small after
+ * the value; `compact` is the value on phones (a panel body under `under` px: "+103K" for "+103,073"), so five tiles
+ * keep two rows there; the full value stays for screen readers.
  * `subCompact` is the same for the sub line ("3,600 τ a day" for "3,600 τ minted a day"), so every sub keeps one line
  * in a three tile row on a phone (integration fixes, Dec 15, 2026: "day" wrapped alone at 390 px). Its body is 520 px,
  * not 440: a tile of a three tile row needs about 140 px for the full sub, a body of 462 (fix round: it wrapped at 474 to
- * 494 px wide windows); four tiles in one row take it from 600 to 679 px (charts-bittensor.css).
+ * 494 px wide windows); four tiles in one row take it from 600 to 679 px (charts-bittensor.css). `live`: the value
+ * follows the live TAO mid, so it keeps the served text's width (StatTile.room).
  */
 export type SupplyTile = {
   label: string;
@@ -113,6 +251,7 @@ export type SupplyTile = {
   sub?: string;
   compact?: { text: string; under: 440 | 300 };
   subCompact?: { text: string; under: 520 };
+  live?: true;
 };
 
 /** "+103K", "11.8M": a value's phone form (three significant digits). */
@@ -130,8 +269,13 @@ export function signedTao(x: number): string {
   return x > 0 && t !== "0" ? `+${t}` : t;
 }
 
+/** The Next halving tile, the same in both units. */
+function halvingTile(v: SupplyView): SupplyTile {
+  return { label: "Next halving", value: v.halving ? fullDate(v.halving.at) : null, sub: v.halving ? `in ${num(v.halving.days)} days` : undefined };
+}
+
 /**
- * The tiles that are the snapshot's and the archive's (Market cap, the last, follows the live price: supplyCap). Net
+ * The τ tiles that are the snapshot's and the archive's (Market cap, the last, follows the live price: supplyCap). Net
  * issued 30D only once its 30D day block is in (until then four tiles, never n/a). Its value is the window's measured
  * TAO, the same number as How to read this's window line, and its sub the window's pace a day (final review fixes, Dec
  * 15, 2026: the tile was the window scaled to 30 days, +103,089 beside a window line of +101,915 τ).
@@ -141,7 +285,7 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
   const inflation = v.now.issuedTao > 0 ? (perDay * 365) / v.now.issuedTao : null;
   const tiles: SupplyTile[] = [
     { label: "TAO issued", value: num(v.now.issuedTao), unit: "τ", sub: `${share(v.now.issuedTao / SUPPLY_CAP, 2)} of 21M`, compact: { text: compactTao(v.now.issuedTao), under: 300 } },
-    { label: "Next halving", value: v.halving ? fullDate(v.halving.at) : null, sub: v.halving ? `in ${num(v.halving.days)} days` : undefined },
+    halvingTile(v),
     {
       label: "Yearly inflation",
       short: "Inflation",
@@ -160,7 +304,35 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
       compact: { text: compactTao(v.net30.deltaTao, true), under: 440 },
     });
   }
-  return tiles;
+  return tiles.filter((t) => t.value !== null);
+}
+
+/**
+ * The $ tiles at TAO price `px` (Market cap, the last, is the same in both units): the dollars minted since genesis at
+ * each day's close, Next halving, the yearly inflation in dollars at `px` (live), and Net issued 30D's TAO at its
+ * window's closes (left out until its day block is in, as in τ; its sub "at $170.46" on phones, where "$170.46 avg
+ * close" wrapped at 320 and 390 px).
+ */
+export function supplyUsdTiles(v: SupplyView, usd: SupplyUsd, px: number): SupplyTile[] {
+  const perDay = v.emissionTao * BLOCKS_PER_DAY;
+  const total = usd.points[usd.points.length - 1].totalUsd;
+  const tiles: SupplyTile[] = [
+    { label: "Minted since Mar 2023", short: "Minted", value: compactUsd(total), sub: "at each day's close" },
+    halvingTile(v),
+    {
+      label: "Yearly inflation",
+      short: "Inflation",
+      value: v.emissionTao > 0 ? compactUsd(perDay * 365 * px) : null,
+      sub: v.emissionTao > 0 ? `${compactUsd(perDay * px)} minted a day` : undefined,
+      subCompact: v.emissionTao > 0 ? { text: `${compactUsd(perDay * px)} a day`, under: 520 } : undefined,
+      live: true,
+    },
+  ];
+  if (usd.net30) {
+    const avg = usdPrice(usd.net30.avgClose);
+    tiles.push({ label: "Net issued 30D", short: "Net 30D", value: signedCompactUsd(usd.net30.usd), sub: `${avg} avg close`, subCompact: { text: `at ${avg}`, under: 520 } });
+  }
+  return tiles.filter((t) => t.value !== null);
 }
 
 /** Market cap and FDV at a TAO price: TAO issued and 21M times it (null without a price). */
@@ -169,16 +341,29 @@ export function supplyCap(issuedTao: number, taoUsd: number | null): { cap: stri
   return { cap: compactUsd(issuedTao * taoUsd), fdv: compactUsd(SUPPLY_CAP * taoUsd) };
 }
 
-/** How to read this: label and number lines (the steps in TotalIssuance that are not emission last). */
-export function supplyHow(v: SupplyView): { term: string; text: string }[] {
+// ---------- How to read this, the table, the summary
+
+/** "0.25", "0.125": a block emission. */
+function rate(x: number): string {
+  return String(Number(x.toPrecision(6)));
+}
+
+/** The lines both units start with: the block, the emission, the next halving and the 30D window. */
+function howBase(v: SupplyView): { term: string; text: string }[] {
   const items: { term: string; text: string }[] = [
     { term: "Block", text: `${num(v.now.block)}, ${utcTime(v.now.ts)}` },
-    { term: "Block emission", text: `${v.emissionTao} τ a block` },
+    { term: "Block emission", text: `${rate(v.emissionTao)} τ a block` },
   ];
   if (v.halving) {
     items.push({ term: "To go", text: `${num(v.halving.toGoTao)} τ to ${num(v.halving.threshold)}` });
     items.push({ term: "Date at 12 s a block", text: `${fullDate(v.halving.at)}, ${num(v.halving.blocks)} blocks` });
   }
+  return items;
+}
+
+/** How to read this, τ: label and number lines (the steps in TotalIssuance that are not emission last). */
+export function supplyHow(v: SupplyView): { term: string; text: string }[] {
+  const items = howBase(v);
   if (v.paceAt !== null) items.push({ term: "At the 30D net pace", text: fullDate(v.paceAt) });
   if (v.net30) {
     items.push({
@@ -189,115 +374,316 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
     items.push({ term: "Net issued window", text: `from block ${num(v.anchor30)}, not read yet` });
   }
   if (v.minted30 !== null) items.push({ term: "Minted in window", text: `${num(v.minted30)} τ` });
-  items.push({ term: "Monthly points", text: `${num(v.monthlyIn)} of ${num(v.monthlyWant)}, every 216,000 blocks` });
-  for (const s of v.steps) items.push(s);
+  const first = v.line[0];
+  if (first && first.block === GENESIS_BLOCK) items.push({ term: "Line from", text: `Finney genesis, ${fullDate(first.ts)}, ${num(first.issuedTao)} τ` });
+  items.push({ term: "Points", text: `every 216,000 blocks, ${num(v.pointsIn)} of ${num(v.pointsWant)}` });
+  items.push({ term: "Schedule", text: "halves at 10.5M, 15.75M, 18.375M, toward 21M" });
+  for (const s of supplySteps(v.line)) items.push(s);
+  // review, Dec 15, 2026: the marked steps are not the only recounts (lib/hub/supply.ts SUPPLY_STEPS)
+  if (v.steps.length) items.push({ term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" });
+  if (v.steps.some((s) => s.after.block === SUPPLY_STEPS[0].after)) items.push({ term: `Before ${fullDate(v.steps[0].after.ts)}`, text: "staking and unstaking moved the count" });
   return items;
 }
 
-/** The table view: every point of the line, oldest first. */
+/** "Feb 16 to Mar 19, 2024": a period's two dates, the first year only when it differs. */
+function span(a: number, b: number): string {
+  const ya = new Date(a).getUTCFullYear();
+  const yb = new Date(b).getUTCFullYear();
+  const first = fullDate(a);
+  return `${ya === yb ? first.replace(/, \d{4}$/, "") : first} to ${fullDate(b)}`;
+}
+
+/** How to read this, $: the price sources and method, the totals, the peak period, the schedule at `px`. */
+export function supplyUsdHow(v: SupplyView, usd: SupplyUsd, px: number): { term: string; text: string }[] {
+  const items = howBase(v).slice(0, 1);
+  items.push({ term: "TAO price", text: `Hyperliquid daily closes${usd.hlFrom !== null ? ` from ${fullDate(usd.hlFrom * DAY_MS)}` : ""}, MEXC TAO/USDT before` });
+  items.push({ term: "Valued at", text: "each day's close" });
+  items.push({ term: "Minted", text: `1 τ a block to block ${num(FIRST_HALVING.block)}, 0.5 τ after` });
+  const now = usd.points[usd.points.length - 1];
+  const tao = usd.points.reduce((s, p) => s + p.mintedTao, 0);
+  items.push({ term: "Since genesis", text: `${num(tao)} τ, ${compactUsd(now.totalUsd)}` });
+  // a period is 216,000 blocks, 30 days only at 12 s a block (review, Dec 15, 2026: the peak, Feb 16 to Mar 19, 2024,
+  // is 31.6 days, its tooltip "in 32 days", so "Peak 30 days" was wrong)
+  if (usd.peak && usd.peak.from) items.push({ term: "Peak period", text: `${compactUsd(usd.peak.mintedUsd)}, ${span(usd.peak.from.ts, usd.peak.ts)}` });
+  const last = [...usd.points].reverse().find((p) => p.from && !p.now);
+  if (last && last.from) items.push({ term: "Latest period", text: `${compactUsd(last.mintedUsd)}, ${num(last.mintedTao)} τ at ${usdPrice(last.avgClose)}` });
+  if (usd.net30) items.push({ term: "Net issued 30D", text: `${signedTao(v.net30 ? v.net30.deltaTao : 0)} τ at ${usdPrice(usd.net30.avgClose)}` });
+  items.push({ term: "Schedule", text: `at ${usdPrice(px)}, live` });
+  if (v.halving) {
+    const n = Math.round(Math.log2(SUPPLY_CAP / (SUPPLY_CAP - v.halving.threshold)));
+    items.push({ term: `To Halving ${n}`, text: `+${compactUsd(v.halving.toGoTao * px)}, ${fullDate(v.halving.at)}` });
+  }
+  items.push({ term: "Steps", text: "recounts and root mint not in $" });
+  if (usd.filledDays > 0) items.push({ term: "Days without a close", text: `${num(usd.filledDays)}, at the close before` });
+  return items;
+}
+
+/** The schedule's halvings inside the wide axis, for the tables. */
+function scheduleRows(v: SupplyView): SchedulePoint[] {
+  return supplySchedule(v.now, v.emissionTao, SUPPLY_END.wide).filter((s) => s.halving !== undefined);
+}
+
+/** The table view, τ: every point of the line, oldest first, then the schedule's halvings. */
 export function supplyTable(v: SupplyView): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
-  // only points read from the archive: an entry not in yet has no time of its own, so it gets no row (never an estimate)
-  const read = v.line.filter((p) => p.issued !== null);
-  const rows = read.map((p) => [`${fullDate(p.ts)}${p.now ? ", now" : ""}`, num(p.block), num(p.issued as number, 1)]);
-  const first = read.find((p) => !p.now);
+  const stepAfter = new Map(v.steps.map((s) => [s.after.block, s]));
+  const rows = v.line.map((p) => {
+    const s = stepAfter.get(p.block);
+    const note = p.now ? ", now" : p.block === GENESIS_BLOCK ? ", genesis" : s ? `, ${s.kind}` : "";
+    return [`${fullDate(p.ts)}${note}`, num(p.block), num(p.issuedTao, 1)];
+  });
+  for (const s of scheduleRows(v)) rows.push([`${fullDate(s.ts)}, schedule`, num(s.block), num(s.issuedTao, 1)]);
+  const first = v.line[0];
   return {
-    caption: `TAO issued every 216,000 blocks${first ? ` since ${fullDate(first.ts)}` : ""}, then block ${num(v.now.block)}`,
+    caption: `TAO issued from ${first && first.block === GENESIS_BLOCK ? `Finney genesis, ${fullDate(first.ts)}` : "the first point"}, every 216,000 blocks and at each step, then the schedule at 12 s a block`,
     columns: [{ label: "Date (UTC)" }, { label: "Block", numeric: true }, { label: "Issued τ", numeric: true }],
     rows,
   };
 }
 
-/** The svg's hidden summary (its <desc>, never shown). */
+/** The table view, $: one row per period, the snapshot's part period, then the schedule's halvings at `px`. */
+export function supplyUsdTable(v: SupplyView, usd: SupplyUsd, px: number): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
+  const rows = usd.points.filter((p) => p.from).map((p) => [`${fullDate(p.ts)}${p.now ? ", now" : ""}`, num(p.mintedTao), usdPrice(p.avgClose), compactUsd(p.mintedUsd), compactUsd(p.totalUsd)]);
+  const now = usd.points[usd.points.length - 1];
+  let at = v.now.issuedTao;
+  for (const s of scheduleRows(v)) {
+    const tao = s.issuedTao - at;
+    at = s.issuedTao;
+    rows.push([`${fullDate(s.ts)}, schedule`, num(tao), usdPrice(px), compactUsd(tao * px), compactUsd(now.totalUsd + (s.issuedTao - v.now.issuedTao) * px)]);
+  }
+  return {
+    caption: `TAO minted by block emission each 216,000 blocks from Finney genesis, valued at each day's close (MEXC TAO/USDT, then Hyperliquid), then the schedule at ${usdPrice(px)}`,
+    columns: [{ label: "Period end (UTC)" }, { label: "Minted τ", numeric: true }, { label: "Avg close", numeric: true }, { label: "Minted $", numeric: true }, { label: "Total $", numeric: true }],
+    rows,
+  };
+}
+
+/** The svg's hidden summary (its <desc>, never shown), τ. */
 export function supplyAnswer(v: SupplyView): string {
   const h = v.halving ? `; next halving at ${num(v.halving.threshold)} τ, ${fullDate(v.halving.at)} at 12 s a block` : "";
   return `${num(v.now.issuedTao)} τ issued at block ${num(v.now.block)}, ${share(v.now.issuedTao / SUPPLY_CAP, 2)} of 21M${h}.`;
 }
 
-/** "4M", "0". */
-function axisM(v: number): string {
-  return v === 0 ? "0" : `${num(v / 1e6, Number.isInteger(v / 1e6) ? 0 : 1)}M`;
+/** The svg's hidden summary, $. */
+export function supplyUsdAnswer(usd: SupplyUsd, px: number): string {
+  const now = usd.points[usd.points.length - 1];
+  return `${compactUsd(now.totalUsd)} of TAO minted since Finney genesis at each day's close; the schedule at ${usdPrice(px)} a TAO.`;
 }
 
-/**
- * The line at a width: TAO issued over time on a 0 to 16M axis (right), the two halving thresholds as 1 px reference
- * lines labelled with their values at the left, the first halving's block marked on the 10.5M line with a ring and a
- * 1 px drop to the time axis. The line breaks where a monthly entry is not in (never interpolated); the snapshot is its
- * end dot. One hit per point ("x" mode: the crosshair snaps to it). No projection.
- */
-export function layoutSupply(line: SupplyLinePoint[], width: number): ChartModel {
+// ---------- the chart
+
+/** The frame both units share: size, margins, the time scale, the year ticks and the Today rule with its label. */
+function frame(width: number, rightLabels: string[], nowTs: number, t0: number) {
   const W = Math.max(240, Math.round(width));
-  const H = W < 480 ? 220 : 300;
-  const pts = line.filter((p) => Number.isFinite(p.ts));
-  if (!pts.length) return emptyModel(W, H, "No readings");
-  const labels = Y_TICKS.map(axisM);
-  const labelW = Math.max(...labels.map((s) => textWidth(s, 11)));
-  const m = { l: 6, r: Math.ceil(labelW) + 18, t: 18, b: 26 };
-  const t0 = pts[0].ts;
-  const t1 = pts[pts.length - 1].ts;
+  const H = W < SUPPLY_WIDE ? 220 : 300;
+  const labelW = Math.max(...rightLabels.map((s) => textWidth(s, 11)));
+  const m = { l: 6, r: Math.ceil(labelW) + 18, t: 26, b: 26 };
+  const t1 = supplyEnd(W);
   const X = linear(t0, t1, m.l + 6, W - m.r - 10);
-  const Y = linear(0, SUPPLY_Y_MAX, H - m.b, m.t);
   const nodes: SvgNode[] = [];
-  Y_TICKS.forEach((v, k) => {
-    const gy = r1(Y(v));
-    // no gridline at the top: the 15.75M threshold runs 3 px under it, and two rules there read as one double line
-    if (v < SUPPLY_Y_MAX) nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: gy, y2: gy, c: k === 0 ? "viz-axis" : "viz-grid" });
-    nodes.push({ t: "text", x: W - m.r + 8, y: r1(gy + 4), s: labels[k], c: "t-tick" });
-  });
-  const maxTicks = Math.max(2, Math.floor((W - m.r - m.l) / 64));
+  const labels: SvgNode[] = [];
+  const maxTicks = Math.max(2, Math.floor((W - m.r - m.l) / 56));
   for (const tk of timeTicks(t0, t1, maxTicks)) {
     const tx = X(tk.t);
     const half = textWidth(tk.label, 11, "body") / 2;
     if (tx - half < m.l || tx + half > W - m.r) continue;
-    nodes.push({ t: "text", x: r1(tx), y: H - 7, s: tk.label, c: "t-tick", a: "middle" });
+    labels.push({ t: "text", x: r1(tx), y: H - 7, s: tk.label, c: "t-tick", a: "middle" });
   }
-  // the thresholds: 1 px reference lines, each labelled with its value at the left over its line (the line is far
-  // below there); on phones the first one's label under its line, clear of the 12M gridline above it
-  SUPPLY_REFS.forEach((ref, k) => {
+  // Today: a 1 px rule from the baseline to the plot's top, labelled over the plot (right-aligned near the edge)
+  const tx = r1(X(nowTs));
+  nodes.push({ t: "line", x1: tx, x2: tx, y1: m.t, y2: H - m.b, c: "viz-ref" });
+  const tw = textWidth("Today", 11, "body");
+  const near = tx + tw / 2 > W - m.r;
+  labels.push({ t: "text", x: near ? r1(W - m.r) : tx, y: m.t - 9, s: "Today", c: "t-tick halo", a: near ? "end" : "middle" });
+  return { W, H, m, t1, X, nodes, labels };
+}
+
+/** One hit per x, each from halfway to its neighbours. */
+function hitsAt(items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[], m: { l: number; r: number; t: number; b: number }, W: number, H: number): Hit[] {
+  return items.map((it, i) => {
+    const left = i > 0 ? (items[i - 1].x + it.x) / 2 : m.l;
+    const right = i < items.length - 1 ? (it.x + items[i + 1].x) / 2 : W - m.r;
+    return { key: `p${i}`, x: r1(left), y: m.t, w: r1(Math.max(1, right - left)), h: H - m.b - m.t, cx: r1(it.x), cy: r1(it.y), dots: it.dots, tip: it.tip };
+  });
+}
+
+/**
+ * The τ chart at a width: TAO issued from genesis as a 1.5 px line over a 10% wash down to 0 (the steps vertical at
+ * their own block), then the schedule from the snapshot as a fainter 1 px line, on 0 to 21M (no gridlines: the
+ * thresholds and 21M are the reference lines, labelled at the left, their values at the right). Today is a 1 px rule;
+ * rings where the line meets each threshold and at the end of each step (labelled from 600 px, the first from 480 px).
+ * One hit per point ("x" mode), a step's two blocks one hit; the keyboard starts on Today.
+ */
+export function layoutSupply(v: SupplyView, width: number): ChartModel {
+  const pts = v.line;
+  const W0 = Math.max(240, Math.round(width));
+  if (!pts.length) return emptyModel(W0, W0 < SUPPLY_WIDE ? 220 : 300, "No readings");
+  const wide = W0 >= SUPPLY_WIDE;
+  const refs = SUPPLY_REFS.filter((r) => wide || !r.wide);
+  const ticks = [{ v: 0, s: "0" }, ...refs.map((r) => ({ v: r.v, s: r.tick }))];
+  const { W, H, m, t1, X, nodes, labels } = frame(W0, ticks.map((t) => t.s), v.now.ts, pts[0].ts);
+  const Y = linear(0, SUPPLY_CAP, H - m.b, m.t);
+  const xy = (ts: number, tao: number): [number, number] => [X(ts), Y(tao)];
+  const hist = pts.map((p) => xy(p.ts, p.issuedTao));
+  const wash = areaPath(hist, H - m.b);
+  const lines: SvgNode[] = [];
+  ticks.forEach((tk) => labels.push({ t: "text", x: W - m.r + 8, y: r1(Y(tk.v) + 4), s: tk.s, c: "t-tick" }));
+  const todayX = X(v.now.ts);
+  for (const ref of refs) {
     const ry = r1(Y(ref.v));
-    nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
-    nodes.push({ t: "text", x: m.l + 2, y: r1(k === 0 && W < LABEL_UNDER_W ? ry + 15 : ry - 8), s: ref.label, c: "t-tick halo" });
-  });
-  // the first halving's block: a drop from the 10.5M line to the time axis and a ring where they meet
-  if (FIRST_HALVING.ts >= t0 && FIRST_HALVING.ts <= t1) {
-    const hx = r1(X(FIRST_HALVING.ts));
-    const hy = r1(Y(SUPPLY_REFS[0].v));
-    nodes.push({ t: "line", x1: hx, x2: hx, y1: hy, y2: H - m.b, c: "viz-ref" });
-    nodes.push({ t: "circle", cx: hx, cy: hy, r: 4, c: "bt-sup-ring" });
+    lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
+    // 8 px over its line, so the halo under "g" never cuts it (review: at 6 px it notched each threshold line); the
+    // short label when the full one and its halo would reach 6 px before the Today rule
+    const s = m.l + 2 + textWidth(ref.label, 11, "body") + HALO > todayX - 6 ? ref.short : ref.label;
+    labels.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s, c: "t-tick halo" });
   }
-  const xy = (p: SupplyLinePoint): [number, number] | null => (p.issued === null ? null : [X(p.ts), Y(p.issued)]);
-  const path = linePath(pts.map(xy));
-  if (path) nodes.push({ t: "path", d: path, c: "viz-price", k: "s" });
-  // a reading with no neighbour on either side is a dot (a line needs two)
-  const has = (i: number) => i >= 0 && i < pts.length && pts[i].issued !== null;
-  const last = pts.length - 1;
-  pts.forEach((p, i) => {
-    if (p.issued === null || i === last || has(i - 1) || has(i + 1)) return;
-    nodes.push({ t: "circle", cx: r1(X(p.ts)), cy: r1(Y(p.issued)), r: 2.5, c: "m-price", k: "s" });
+  const base = r1(Y(0));
+  lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: base, y2: base, c: "viz-axis" });
+  const refYs = refs.map((r) => Y(r.v));
+  if (wash) nodes.unshift({ t: "path", d: wash, c: "bt-sup-wash", k: "s" });
+  nodes.unshift(...lines);
+  nodes.push({ t: "path", d: linePath(hist), c: "viz-price", k: "s" });
+  const sched = supplySchedule(v.now, v.emissionTao, t1);
+  const now = pts[pts.length - 1];
+  if (sched.length) nodes.push({ t: "path", d: linePath([xy(now.ts, now.issuedTao), ...sched.map((s) => xy(s.ts, s.issuedTao))]), c: "bt-sup-proj", k: "s" });
+  // the halvings: where the line meets each threshold (the first on the history, the next ones on the schedule)
+  const rings: [number, number][] = [];
+  if (FIRST_HALVING.ts >= pts[0].ts && FIRST_HALVING.ts <= now.ts) rings.push(xy(FIRST_HALVING.ts, SUPPLY_CAP / 2));
+  for (const s of sched) if (s.halving !== undefined) rings.push(xy(s.ts, s.issuedTao));
+  for (const [x, y] of rings) nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 4, c: "bt-sup-ring" });
+  // the steps: a 3 px ring at the end of each, its word over the higher end (all from 600 px, the first from 480)
+  // a word's band over its baseline (11 px caps, about 8 px) and its halo: true when a threshold line runs through it
+  const onRef = (baseline: number) => refYs.some((ry) => ry > baseline - 8 - HALO - 1 && ry < baseline + HALO + 1);
+  v.steps.forEach((s, i) => {
+    const [x, y] = xy(s.after.ts, s.after.issuedTao);
+    nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 3, c: "bt-sup-step" });
+    if (W < SUPPLY_WIDE || (W < STEP_LABELS_ALL && i > 0)) return;
+    const word = STEP_WORD[s.kind];
+    const w = textWidth(word, 11, "body");
+    const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
+    // under the step's end, to its right (only the wash is there: the line runs from that end up and to the right),
+    // when a threshold line runs where the word would sit over the step (review, Dec 15, 2026: Jul 2025's recount ends
+    // 13 px under the 10.5M line, so its word sat on that line from 600 px); no halo there, only the wash is under it
+    // (a halo drew a dark box on the wash at 1440 px)
+    const under = y + 14;
+    if (onRef(top - 9) && !onRef(under) && x + 8 + w + HALO <= todayX - 6) {
+      labels.push({ t: "text", x: r1(x + 8), y: r1(under), s: word, c: "t-tick" });
+      return;
+    }
+    // clear of the Today rule: right-aligned before it when centred would reach it
+    const cx = x + w / 2 + 6 > todayX ? todayX - 6 - w / 2 : x;
+    labels.push({ t: "text", x: r1(cx), y: r1(top - 9), s: word, c: "t-tick halo", a: "middle" });
   });
-  const end = pts[last];
-  if (end.issued !== null) nodes.push({ t: "circle", cx: r1(X(end.ts)), cy: r1(Y(end.issued)), r: 4, c: "m-price ring2", k: "s" });
-  const xs = pts.map((p) => X(p.ts));
-  const hits: Hit[] = pts.map((p, i) => {
-    const left = i > 0 ? (xs[i - 1] + xs[i]) / 2 : m.l;
-    const right = i < last ? (xs[i] + xs[i + 1]) / 2 : W - m.r;
-    const ok = p.issued !== null;
+  nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.issuedTao)), r: 4, c: "m-price ring2", k: "s" });
+  // hits: every point (a step's two blocks as one), then the schedule's halvings inside the axis
+  const stepAfter = new Map(v.steps.map((s) => [s.after.block, s]));
+  const stepBefore = new Set(v.steps.map((s) => s.before.block));
+  const items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[] = [];
+  let start = 0;
+  for (const p of pts) {
+    if (stepBefore.has(p.block)) continue;
+    const [x, y] = xy(p.ts, p.issuedTao);
+    const s = stepAfter.get(p.block);
+    if (s) {
+      const [bx, by] = xy(s.before.ts, s.before.issuedTao);
+      items.push({
+        x,
+        y,
+        dots: [
+          { x: r1(bx), y: r1(by) },
+          { x: r1(x), y: r1(y) },
+        ],
+        tip: {
+          value: `${s.deltaTao < 0 ? "-" : "+"}${num(Math.abs(s.deltaTao))} τ`,
+          name: `${fullDate(s.after.ts)}, ${s.kind}`,
+          rows: [{ a: `block ${num(s.after.block)}` }, { a: s.before.spec !== null && s.after.spec !== null ? `runtime ${s.before.spec} to ${s.after.spec}` : "a runtime upgrade" }],
+        },
+      });
+      continue;
+    }
+    if (p.now) start = items.length;
+    items.push({
+      x,
+      y,
+      dots: [{ x: r1(x), y: r1(y) }],
+      tip: {
+        value: `${num(p.issuedTao)} τ`,
+        name: `${fullDate(p.ts)}${p.now ? ", now" : p.block === GENESIS_BLOCK ? ", Finney genesis" : ""}`,
+        rows: [{ a: `block ${num(p.block)}` }, { key: "price", a: share(p.issuedTao / SUPPLY_CAP, 2), b: "of 21M" }],
+      },
+    });
+  }
+  for (const s of sched) {
+    if (s.halving === undefined) continue;
+    const [x, y] = xy(s.ts, s.issuedTao);
+    items.push({
+      x,
+      y,
+      dots: [{ x: r1(x), y: r1(y) }],
+      tip: { value: `${num(s.issuedTao)} τ`, name: `${fullDate(s.ts)}, Halving ${s.halving}`, rows: [{ a: "schedule, 12 s a block" }, { a: `${rate(s.rateAfter)} τ a block after` }] },
+    });
+  }
+  return { w: W, h: H, nodes: [...nodes, ...labels], hits: hitsAt(items, m, W, H), hitMode: "x", crosshair: { y0: m.t, y1: H - m.b }, start };
+}
+
+/**
+ * The $ chart at a width and TAO price: the dollars minted since genesis at each day's close as the same line and wash,
+ * then the schedule at `px` as the fainter line, on $0 to a round top with a gridline at each step (axisUsd labels at
+ * the right); Today as in τ, rings where the schedule halves. No thresholds and no steps (they are TAO counts, not
+ * minting). One hit per point, then the schedule's halvings; the keyboard starts on Today.
+ */
+export function layoutSupplyUsd(v: SupplyView, usd: SupplyUsd, px: number, width: number): ChartModel {
+  const pts = usd.points;
+  const W0 = Math.max(240, Math.round(width));
+  if (!pts.length || !(px > 0)) return emptyModel(W0, W0 < SUPPLY_WIDE ? 220 : 300, "No readings");
+  const now = pts[pts.length - 1];
+  const sched = usdSchedule(v, usd, px, supplyEnd(W0));
+  const top = Math.max(now.totalUsd, ...sched.map((s) => s.usd));
+  const H0 = W0 < SUPPLY_WIDE ? 220 : 300;
+  const lt = linTicks(0, top, Math.max(3, Math.floor((H0 - 52) / 44) + 1));
+  const tickText = lt.ticks.map(axisUsd);
+  const { W, H, m, X, nodes, labels } = frame(W0, tickText, now.ts, pts[0].ts);
+  const Y = linear(0, lt.hi, H - m.b, m.t);
+  const lines: SvgNode[] = [];
+  lt.ticks.forEach((tv, k) => {
+    const gy = r1(Y(tv));
+    lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: gy, y2: gy, c: k === 0 ? "viz-axis" : "viz-grid" });
+    labels.push({ t: "text", x: W - m.r + 8, y: r1(gy + 4), s: tickText[k], c: "t-tick" });
+  });
+  const xy = (ts: number, x: number): [number, number] => [X(ts), Y(x)];
+  const hist = pts.map((p) => xy(p.ts, p.totalUsd));
+  const wash = areaPath(hist, H - m.b);
+  if (wash) nodes.unshift({ t: "path", d: wash, c: "bt-sup-wash", k: "s" });
+  nodes.unshift(...lines);
+  nodes.push({ t: "path", d: linePath(hist), c: "viz-price", k: "s" });
+  if (sched.length) nodes.push({ t: "path", d: linePath([xy(now.ts, now.totalUsd), ...sched.map((s) => xy(s.ts, s.usd))]), c: "bt-sup-proj", k: "s" });
+  for (const s of sched) if (s.halving !== undefined) nodes.push({ t: "circle", cx: r1(X(s.ts)), cy: r1(Y(s.usd)), r: 4, c: "bt-sup-ring" });
+  nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.totalUsd)), r: 4, c: "m-price ring2", k: "s" });
+  const items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[] = pts.map((p) => {
+    const [x, y] = xy(p.ts, p.totalUsd);
+    const days = p.from ? Math.round((p.ts - p.from.ts) / DAY_MS) : 0;
     return {
-      key: `p${i}`,
-      x: r1(left),
-      y: m.t,
-      w: r1(Math.max(1, right - left)),
-      h: H - m.b - m.t,
-      cx: r1(xs[i]),
-      cy: ok ? r1(Y(p.issued as number)) : r1((m.t + H - m.b) / 2),
-      dots: ok ? [{ x: r1(xs[i]), y: r1(Y(p.issued as number)) }] : undefined,
-      tip: ok
+      x,
+      y,
+      dots: [{ x: r1(x), y: r1(y) }],
+      tip: p.from
         ? {
-            value: `${num(p.issued as number)} τ`,
+            value: compactUsd(p.totalUsd),
             name: `${fullDate(p.ts)}${p.now ? ", now" : ""}`,
-            rows: [{ a: `block ${num(p.block)}` }, { key: "price", a: share((p.issued as number) / SUPPLY_CAP, 2), b: "of 21M" }],
+            rows: [{ a: `+${compactUsd(p.mintedUsd)} in ${days <= 1 ? "1 day" : `${num(days)} days`}` }, { a: `${num(p.mintedTao)} τ at ${usdPrice(p.avgClose)} avg` }],
           }
-        : { value: "No reading", name: `block ${num(p.block)}` },
+        : { value: compactUsd(0), name: `${fullDate(p.ts)}, Finney genesis`, rows: [{ a: `block ${num(p.block)}` }] },
     };
   });
-  return { w: W, h: H, nodes, hits, hitMode: "x", crosshair: { y0: m.t, y1: H - m.b } };
+  const start = items.length - 1;
+  for (const s of sched) {
+    if (s.halving === undefined) continue;
+    const [x, y] = xy(s.ts, s.usd);
+    items.push({
+      x,
+      y,
+      dots: [{ x: r1(x), y: r1(y) }],
+      tip: { value: compactUsd(s.usd), name: `${fullDate(s.ts)}, Halving ${s.halving}`, rows: [{ a: `schedule at ${usdPrice(px)}` }, { a: `+${compactUsd(s.usd - now.totalUsd)} from now` }] },
+    });
+  }
+  return { w: W, h: H, nodes: [...nodes, ...labels], hits: hitsAt(items, m, W, H), hitMode: "x", crosshair: { y0: m.t, y1: H - m.b }, start };
 }

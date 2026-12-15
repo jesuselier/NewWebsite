@@ -2019,12 +2019,161 @@ review; one test was strengthened and this section added.
 - **Hyperliquid and archive use in the review:** 2 `candleSnapshot` calls plus two short `next start` sessions on port
   3692 with the chain, whale and funding reads off and the browser's live updates blocked; no archive reads.
 
+## Dec 15, 2026: Supply and halving, a whole line from genesis, the schedule, τ or $ (track S)
+
+Jesus: "on the supply and halving chart what's this bump down?", and before it that the line was cut off and should be
+a full steady line, a supply growth chart like the token unlock charts he named, with a way to see the inflation in
+dollars. Built in worktree `NewWebsite-sup` on branch `hub-supply` (on 93a6f31, the live build, plus track P's seed
+commit cherry-picked as a1276e0): not pushed, no pull request, nothing live until Jesus approves.
+
+**The bump down.** The monthly line fell from 7,592,260 τ (Apr 22, 2024, block 2,808,000) to 6,848,860 τ (May 24, 2024,
+block 3,024,000), -743,400.7 τ. It is one block: at block 2,848,979 (Apr 29, 2024, 16:08:00 UTC), the first block of
+runtime 146, `migration5_total_issuance` (subtensor PR 254) set TotalIssuance from 7,638,610.898 τ to 6,695,558.493 τ,
+-943,052.406 τ: the counter recounted as balances plus stake plus subnet locks. No TAO was burned or moved; before that
+runtime, staking and unstaking moved the counter, so it had drifted up. The two monthly points are 216,000 blocks apart,
+so the drop between them also holds the month's issuance: +46,350.4 τ from Apr 22 to the step, +153,301.3 τ after it
+(-943,052.4 + 46,350.4 + 153,301.3 = -743,400.7). Two more one-block steps are not emission: Jul 7,
+2025, block 5,947,549 (runtime 277 to 290, `migrate_init_total_issuance`, another recount), +387,347.6 τ; Sep 15, 2026,
+block 9,075,799 (runtime 458 to 459, `migrate_fix_root_pot_shortfall`, TAO minted into root's pool to match root's
+stakes), +172,001.9 τ. The chart now marks all three at their own block (a ring each, "Recount" and "Root mint"
+labelled from 600 px, the first from 480 px), and How to read this lists them to the tenth of a TAO with the block and
+runtime, then "Before Apr 29, 2024: staking and unstaking moved the count". They replace the month-span lines of Dec 14
+(Late 2023, May 2024, Jul 2025, Sep 2026).
+
+**Why it was cut.** A cold cache (any deploy, any eviction) read 37 monthly blocks (Sep 2023 to Aug 2026) plus the Sep
+2026 step's day block before the rest of the 90D window, at 6 a minute per instance, so the line stayed partial for
+minutes after a deploy, and a -32004 from the archive (its budget is per IP and shared by everything an instance reads
+there, the screener's history route included) paused all reads for 15 minutes with the line cut. Fixed in our code:
+the points that never change are now a committed seed, and a cold fill reads only the moving day blocks (91 at block
+9,722,045: the 30D and 90D windows; the 30D window whole after 31 reads, about 5 minutes). A monthly block after the seed
+is read like a day block (one new a month); a monthly point not read yet is left out and the line runs from the point
+before to the point after, never cut. The -32004 trigger itself (other archive readers bursting) is not in this track.
+
+**The seed.** `lib/hub/supplySeed.ts` (`SEED_SOURCE`, `SEED_FETCHED` "2026-12-15", `SEED_LAST_MONTHLY` 9,720,000,
+`SUPPLY_SEED`: 52 entries of [block, block time, TotalIssuance in rao, runtime, block hash]), written by
+`scripts/build-supply-seed.mjs` from Opentensor's archive node (already a data host: nothing new is read at run time).
+Blocks: block 1 (Finney genesis, Mar 20, 2023 18:48:00 UTC, 4,181,329.662 τ; block 0 has the same TotalIssuance and no
+block time, read only to check that), every multiple of 216,000 from 216,000 to 9,720,000 (45), and each step's two
+blocks (the last of the old runtime, the first of the new). One block every 12 s (5 a minute), stopping at the first
+error. Checks before it writes: block times increase, each step pair has a runtime change and its second block within
+10 minutes (block 2,848,979 came 108 s after 2,848,978, the runtime 146 upgrade block; the others 24 s and 12 s: the
+first run's 30 s limit failed on it and wrote nothing, the limit was widened and the run repeated with a read journal
+so a failed check never spends the budget twice), block 0 equals block 1, and every cached `hub-bt-net-day-v1` entry
+for a seeded block (40 in this worktree's Data Cache and 40 in `NewWebsite-v6`'s) has the same time, TotalIssuance and
+runtime. The two runs (16:48 and 17:00 UTC) gave the same 53 values; `--check --sample 6` at 17:15 re-read blocks 1,
+1,728,000, 3,024,000, 4,752,000, 6,048,000 and 7,776,000, all equal. `tests/hub-bt-supply` checks the seed against
+probe P2's 40 entries of Dec 14 to the rao.
+
+**The chart** (`lib/hub/charts/supply.ts`, `charts/SupplyLive.tsx`; `SupplyPanel.tsx` passes the TAO daily candles).
+τ: TAO issued from genesis as a 1.5 px line over a 10% wash, 53 points (genesis, 45 months, the six step blocks, the
+snapshot), on 0 to 21M with the thresholds as 1 px reference lines labelled at the left ("Halving 1 at 10.5M", "Halving
+2 at 15.75M", "Halving 3 at 18.375M" from 480 px, "Max 21M") and their values at the right; no gridlines. A Today rule,
+then the schedule as a fainter 1 px line (never dashed; its key is the line's at 55%): the runtime's block emission at
+12 s a block from the snapshot, halving at 15.75M (Dec 7, 2029) and 18.375M (Dec 4, 2033, 10,500,000 blocks later), to
+Jan 1, 2034 (Jan 1, 2031 under 480 px, Halving 2 only). Rings where the line meets each threshold (Halving 1 on the
+history, Dec 2025). $: the TAO minted by block emission valued at each day's close, summed from genesis, then the
+schedule at the live TAO price; dollar gridlines, no thresholds and no steps (they are counts, not minting). One hit
+per point in both units, a step's two blocks as one hit with two dots; the keyboard starts on Today's point (new
+`ChartModel.start`). Tiles, five at most in both units: τ TAO issued, Next halving, Yearly inflation, Net issued 30D,
+Market cap; $ Minted since Mar 2023, Next halving, Yearly inflation in $ (live), Net issued 30D in $ (at the window's
+average daily close; "at $170.46" on phones, where "$170.46 avg close" wrapped at 320 and 390 px), Market cap. The τ or
+$ switch is the Bittensor section's one choice (the screener's `unitStore`), at the right of the tiles' row; without
+JavaScript τ only (the $ button hidden by the existing rule). Four new footer lines (Recount, Root mint, Schedule,
+Minted value) and three changed (Yearly inflation, Net issued 30D, Supply line).
+
+**The $ method.** Each period between two non-step points: the TAO minted at 1 τ a block to block 7,103,975 and 0.5
+after (`mintedBetween`; the halving's period in its two parts at the halving block's time), spread evenly over the
+period's time, each UTC day at that day's close: MEXC TAO/USDT (track P's seed) to Feb 18, 2024, Hyperliquid's TAO
+daily candles from Feb 19, 2024 (the last is today's, in progress). A day without a close takes the close before and
+is counted in How ("Days without a close", shown only when above 0; 0 on the server). Net issued 30D in $ is the
+window's measured TAO times the window's time-weighted close.
+
+**Seen on the local production server** (port 3691, Dec 15, 2026, snapshot block 9,729,200, 17:12:12 UTC, TAO $143.97
+live). τ: TAO issued 11,833,563 τ (56.35% of 21M), Next halving Dec 7, 2029 (in 1,088 days; 3,916,437 τ to go,
+7,832,875 blocks; Jan 11, 2030 at the 30D net pace), Yearly inflation 11.10% (3,600 τ minted a day), Net issued 30D
++102,105 τ (block 9,518,400 to 9,729,200, 29.28 days, 3,487 τ a day; 105,400 τ minted in the window), Market cap $1.70B
+(FDV $3.02B); Points every 216,000 blocks, 46 of 46; the table 53 rows plus Dec 7, 2029 (block 17,562,075) and Dec 4,
+2033 (block 28,062,075). $: Minted since Mar 2023 $2.52B (8,416,587 τ), Yearly inflation $189M ($518K a day), Net
+issued 30D +$17.4M at $170.46, the peak 30 days $140M (Feb 16 to Mar 19, 2024, 216,000 τ at $646.93), the latest 30
+days $18.7M (108,000 τ at $172.95), to Halving 2 +$564M ($3.09B in all), Halving 3 $3.46B. Checked apart from the hub's
+code: TotalIssuance and the block time at 9,729,200 from the public node (11,833,562.681 τ), block 9,518,400 from the
+archive (+102,104.636 τ over 29.2846 days, $170.4594 time-weighted from Hyperliquid's candles), and the $ line by a
+block-by-block count (each block's TAO at the close of the UTC day of its time): $2,522,126,508 in all, every whole
+period's average close to the cent; the snapshot's part period $144.28 on the page against $144.20 from candles read a
+few minutes later (today's candle moves). No page scroll at 320, 390 or 1440 px, no console error but the two blocked
+requests, no "n/a", no dash.
+
+## Dec 15, 2026: Supply and halving review (track S)
+
+An adversarial review of `hub-supply` (93a6f31..7c7edf9) in the same worktree, with every number the panel shows
+recomputed apart from the hub's code. Seven fix commits on the branch after 7c7edf9; nothing pushed, nothing live.
+
+**The bump down, read again from the archive** (21 block reads in all, 14 s apart, one `state_queryStorageAt` each for
+Timestamp.Now, SubtensorModule.TotalIssuance and System.LastRuntimeUpgrade, storage keys hashed here by our own
+twox128): block 2,848,977 7,638,610.718 τ (runtime 145), 2,848,978 7,638,610.898 τ (145), 2,848,979 6,695,558.493 τ
+(146, Apr 29, 2024 16:08:00 UTC), 2,848,980 6,695,563.370 τ (146). The drop is one block, -943,052.406 τ, at the first
+block of runtime 146, as track S found. The seed is equal to the archive for blocks 1, 2,808,000, 2,848,978, 2,848,979,
+3,024,000, 5,947,548, 5,947,549, 9,075,798, 9,075,799 and 9,720,000 (time, TotalIssuance, runtime and hash).
+
+**Not the only recounts (fixed in the copy).** Subtensor's runtime kept `migrate_init_total_issuance` in its
+Migrations from about Aug 2024 ("Leave this migration in the runtime, so every runtime upgrade tiny rounding errors
+... are cleaned up") until its body was turned off in Apr 2026, so every upgrade in that time counted TotalIssuance
+again. Seven archive reads 27,000 blocks apart (blocks 6,075,000 to 6,237,000, Jul and Aug 2025, 1 τ a block then)
+show the issuance over block emission near 0 inside one runtime (-127.1 τ) and steps across upgrades: runtime 292 to
+297 +2,604.9 τ, 297 to 298 +27,724.3 τ, 298 to 301 +58,403.3 τ, 301 to 302 -4,459.3 τ. The panel and footer said there
+were two recounts. The chart still marks the two large ones and the root mint; How adds "Other recounts: each runtime
+upgrade, mid 2024 into 2026, not marked" and the footer's Recount says "Marked: Apr 29, 2024 and Jul 7, 2025. Upgrades
+from mid 2024 into 2026 did it too, unmarked (Aug 2025: +27.7K, +58.4K τ)" (239 characters).
+
+**Numbers checked apart from the code.** Public node and archive: block 9,729,289 (17:30:00 UTC) 11,833,606.978 τ
+(56.351%, 11.104% a year at 3,600 τ a day), block 9,518,400 11,731,458.045 τ, so +102,148.933 τ over 29.2969 days,
+3,486.68 τ a day, the page's numbers at its own block. $: MEXC's TAO/USDT daily klines (352 days, Mar 4, 2023 to Feb
+18, 2024) equal `EARLY_TAO` for every day; Hyperliquid's TAO daily candles read once; an hourly count of block
+emission at each UTC day's close gave $2,522,132,349 and 8,416,631 τ through 17:30 UTC, 0 days without a close, every
+whole period's average close and total to the cent (Mar 19, 2024 $646.93 $139.736M; Apr 22, 2024 $551.46; Dec 14,
+2026 $172.95 $18.679M), the 30D window's time-weighted close $170.4421 (page $170.45; the snapshot's part period
+$144.06 against $144.19 on the page, today's candle moving). No new data host and no new Hyperliquid request (the $
+view uses the hub's existing TAO 1d candles); the archive reads stay in `netPlan` at 6 a minute.
+
+**Fixed** (each its own commit, tests in `tests/hub-bt-supply` and `tests/hub-bt-final`):
+- Threshold labels: at 320 px "Halving 1 at 10.5M" and its halo covered the now point, the schedule's start and the
+  Today rule, and "Halving 2 at 15.75M" cut the rule. A label that would reach 6 px before Today (halo included) is
+  now "Halving 1", "Halving 2"; the value stays at the right. At 6 px over its line the halo under "g" notched each
+  threshold line; labels now sit 8 px over it.
+- Step words: at 1440 px the Jul 2025 "Recount" sat on the 10.5M line (its step ends 13 px under it). A word that
+  would sit on a threshold line goes under its ring, to the right, on the wash, with no halo.
+- The key row: at 390 px the $ key took two lines and the τ key one, so τ to $ grew the panel from 568 to 589 px and
+  moved the chart 21 px (a shift on the click, so not counted as CLS, but the chart jumped). Both keys now share one
+  grid cell, the other hidden (`.bt-sup-keys`); the panel is the same height in both units at 320, 360, 375, 390,
+  430, 480, 600, 760, 1000 and 1440 px.
+- n/a: Next halving with no runtime emission and Market cap with no TAO price were passed as a null value, which
+  StatTiles prints as n/a; they are now left out.
+- "Peak 30 days" and "Latest 30 days" in the $ How: a period is 216,000 blocks (the latest whole one 31.6 days, its
+  tooltip "in 32 days"); now "Peak period" and "Latest period".
+- "46 of 47": the line wanted every monthly block below the head, `netPlan` reads to head minus 20, so for the 20
+  blocks after each new monthly block How counted a block that could not be read yet. `lineBlocks` now takes the
+  plan's own top.
+
+**Seen on the local production server after the fixes** (port 3691, block 9,729,352, Dec 15, 17:42 UTC, TAO $144.00
+live). τ: 11,833,638 τ (56.35% of 21M), Dec 7, 2029 (1,088 days, 3,916,362 τ and 7,832,724 blocks to go, Jan 11,
+2030 at the 30D net pace), 11.10%, Net issued 30D +102,180 τ (29.31 days, 3,487 τ a day, 105,476 τ minted), Market
+cap $1.70B (FDV $3.02B), 46 of 46 points, the table 55 rows. $: $2.52B minted (8,416,663 τ), $189M a year ($518K a
+day), +$17.4M at $170.44, Peak period $140M (Feb 16 to Mar 19, 2024), Latest period $18.7M (108,000 τ at $172.95),
+To Halving 2 +$564M. No page scroll, no svg text over text, a line, a ring or the Today rule at any of the ten widths;
+no console error but the two blocked requests; without JavaScript τ only, the $ button hidden. The only layout shift
+on load is the existing one in `#sentiment-btc` (0.0005 to 0.02), not this panel.
+
+**Left as is.** The τ or $ choice is shared with the screener (one store, by design). Root's Sep 2026 mint is not in
+the $ line (How says "recounts and root mint not in $"). MEXC's klines are a public endpoint; whether their terms
+allow showing them is track P's open question.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read; since the subnets track's B4, Dec 15, 2026, the screener detail's Cost 100τ from the same snapshot's pools (SubnetAlphaIn, SubnetTAO, the alpha price and `Swap.FeeRate`), and the subnet heatmap's Gainers and Losers and Sum of subnet prices' Subnet vol 24h from the screener's rows, no new read) | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read; since the subnets track's B4, Dec 15, 2026, the screener detail's Cost 100τ from the same snapshot's pools (SubnetAlphaIn, SubnetTAO, the alpha price and `Swap.FeeRate`), and the subnet heatmap's Gainers and Losers and Sum of subnet prices' Subnet vol 24h from the screener's rows, no new read; since Dec 15, 2026, track S, the supply line's points that never change, read once from `archive` by `scripts/build-supply-seed.mjs` into the committed seed `lib/hub/supplySeed.ts`) | Public blockchain data read directly; no third-party licence involved. |
+| MEXC's public spot klines (TAOUSDT, 1d, `api.mexc.com`, no key), read once on Dec 15, 2026 by `scripts/build-tao-early.mjs` into the committed seed `lib/hub/taoEarly.ts` (track P); nothing is read at run time and the hub names no MEXC host | Supply and halving's $ view (since Dec 15, 2026, track S): TAO's daily closes from Mar 4, 2023 to Feb 18, 2024, before Hyperliquid's first TAO candle; named in its How to read this ("MEXC TAO/USDT before") and its footer line | No terms about showing its market data were found: the same position as Hyperliquid (low but not zero risk). |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | MEXC public spot API (`api.mexc.com/api/v3/klines`, TAOUSDT and BTCUSDT, 1d), read once on Dec 15, 2026 by `scripts/build-tao-early.mjs` and committed as `lib/hub/taoEarly.ts`; Gate's public spot candles (`api.gateio.ws`) only as that script's cross-check | TAO DCA and TAO vs BTC before Feb 19, 2024, when Hyperliquid listed TAO (Mar 4, 2023 to Feb 18, 2024; ALL only). Nothing is read at run time; not a data host | No term about showing market data was found in MEXC's or Gate's public terms: the same position as Hyperliquid (low but not zero risk). Named on the page as "MEXC spot" (source line, How, captions, footer); no logo. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
@@ -2056,7 +2205,7 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 | `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
-| `hub-bt-net-day-v1` | one block's supply, stake, root, basket index and runtime version, plus every netuid's flow counters, pool and registration from block 9,072,000 (one `state_queryStorageAt` of about 650 keys; about 9 KB with the per-subnet keys, 0.3 KB without; 127 blocks at block 9,723,980: the 30D anchor's day blocks, Stake flow's 31 and 91 day blocks, every 216,000th block since Sep 2023 and one step block, then one new a day; tag `hub-bt-net-day`; Dec 14, 2026, chain track B3 and B6) | never (a finalized block never changes) | 26 h (source `btnet`) | 2 POSTs when cold; new blocks one at a time, at most 6 a minute per instance, none for 15 min after a -32004 from the archive (`takeNetRead`); a render waits 15 s at most, the reads go on after the response; a cold fill is about 25 minutes of renders, the panels showing what is in meanwhile (a window not whole cannot be chosen). Read at the top level, outside any other entry, like `hub-bt-day-v1` |
+| `hub-bt-net-day-v1` | one block's supply, stake, root, basket index and runtime version, plus every netuid's flow counters, pool and registration from block 9,072,000 (one `state_queryStorageAt` of about 650 keys; about 9 KB with the per-subnet keys, 0.3 KB without; 127 blocks at block 9,723,980: the 30D anchor's day blocks, Stake flow's 31 and 91 day blocks, every 216,000th block since Sep 2023 and one step block, then one new a day; since Dec 15, 2026, track S, 91 at block 9,722,045, the 30D and 90D windows only: the supply line's points to block 9,720,000 are the committed seed `lib/hub/supplySeed.ts`, and a monthly block after it is read like a day block; tag `hub-bt-net-day`; Dec 14, 2026, chain track B3 and B6) | never (a finalized block never changes) | 26 h (source `btnet`) | 2 POSTs when cold; new blocks one at a time, at most 6 a minute per instance, none for 15 min after a -32004 from the archive (`takeNetRead`); a render waits 15 s at most, the reads go on after the response; a cold fill is about 25 minutes of renders (about 15 since the supply seed, Dec 15, 2026), the panels showing what is in meanwhile (a window not whole cannot be chosen). Read at the top level, outside any other entry, like `hub-bt-day-v1` |
 | `hub-live-mids-v1` | every perp's mid on the main market (one `allMids`; about 3.5 KB kept of the 25 KB answer), for the live endpoint (Dec 7, 2026) | 5 s | (the page's own) | weight 2; each instance asks the entry at most once per 5 s, one ask at a time (`liveReads.ts`); an entry over 20 s old (after a quiet spell) is read again once at once |
 | `hub-live-alpha-v1` | the finalized head's block, time and every subnet's alpha price, for the live endpoint (Dec 7, 2026) | 12 s (one block) | (the page's own) | 2 POSTs (3 on an instance's first), 8 s budget; each instance asks the entry at most once per 12 s |
 
@@ -2248,7 +2397,13 @@ tooltip unit in `lib/hub/charts/sumPrices.ts`, five footer lines in `lib/hub/def
 `charts/TaoPerp.tsx`, `charts/TaoBtc.tsx`, `charts/TaoPrice.tsx` and the subnet heatmap's body in `charts/Heatmap.tsx`;
 the unavailable, no-JS, `.tb-p` and `.tp-p` rules in `charts-bittensor.css`; `tests/hub-bt-final.test.mjs` (new) and
 the tests `hub-bt-perp`, `hub-bt-supply`, `hub-bt-sum`, `hub-bt-blank`, `hub-bt-integration`, `hub-bt-tradecost`,
-`hub-bt-jump` and `hub-shell`.
+`hub-bt-jump` and `hub-shell`. Track P (Dec 15, 2026): `lib/hub/taoEarly.ts` and `scripts/build-tao-early.mjs` (new),
+`tests/hub-tao-early.test.mjs`. Track S (Dec 15, 2026): `lib/hub/supplySeed.ts` and `scripts/build-supply-seed.mjs`
+(new; `supplySeed` in PURE), the seed, line, steps and schedule in `lib/hub/supply.ts`, the τ and $ views in
+`lib/hub/charts/supply.ts`, `start` in `lib/hub/viz/model.ts` and `charts/ChartFigure.tsx`, `faint` in
+`charts/Legend.tsx` (`.lk-faint` in `hub.css`), `charts/SupplyLive.tsx`, `SupplyPanel.tsx` and its line in
+`BittensorSection.tsx`, the `.bt-sup-*` rules in `charts-bittensor.css`, seven footer lines in `lib/hub/definitions.ts`;
+the tests `hub-bt-supply`, `hub-bt-integration` and `hub-guards`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

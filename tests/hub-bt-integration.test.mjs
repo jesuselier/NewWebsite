@@ -346,7 +346,7 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     ["TAO DCA", "DCA value", "Lump sum"],
     ["TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D"],
     ["TAO perp source", "Funding", "Funding averages", "Resting rate", "TAO open interest", "Whales net"],
-    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line"],
+    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
     ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
     ["Stake flow", "Chain flow", "Root TAO"],
     ["Sum of prices", "Subnet vol 24h"],
@@ -364,7 +364,8 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     assert.equal(terms[i], expected[i], `line ${i + 1} is "${terms[i]}", "${expected[i]}" belongs there: each panel's lines after the panel's before it`);
   }
   assert.equal(terms.length, expected.length);
-  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 47, "this branch's 47 lines");
+  // 47 lines, then Supply and halving's four (Dec 15, 2026: the steps, the schedule and the $ view)
+  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 51, "this branch's 51 lines");
   // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
   assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
   assert.ok(terms.indexOf("Whales net") < terms.indexOf("TAO issued"));
