@@ -10,7 +10,7 @@ import { emitsTo } from "../lib/hub/subnetFlows.ts";
 import { V0, gateOf, rolesOf, rootConcentration, rootShare, rootYield, splitOf } from "../lib/hub/staking.ts";
 import { NAME_INSET, STAKING_INLINE_W, gateSub, layoutStaking, roleRows, stakingAnswer, stakingHow, stakingTable, stakingTiles } from "../lib/hub/charts/staking.ts";
 import { textWidth } from "../lib/hub/viz/marks.ts";
-import { STAKING_DEFINITIONS } from "../lib/hub/definitions.ts";
+import { REGISTRATION_DEFINITIONS, STAKING_DEFINITIONS } from "../lib/hub/definitions.ts";
 import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
 
 const E = SNAP_V3.expected;
@@ -388,10 +388,13 @@ test("no keys stored: the cached entry holds totals only, and the definitions ar
   const entry = JSON.stringify(built.data.staking);
   assert.ok(!/hotkey|coldkey|owner_|"owner"|5[1-9A-HJ-NP-Za-km-z]{46}/.test(entry));
   assert.ok(entry.length < 1500, `${entry.length} bytes`);
-  for (const d of STAKING_DEFINITIONS) {
+  for (const d of [...STAKING_DEFINITIONS, ...REGISTRATION_DEFINITIONS]) {
     assert.ok(d.text.length <= 244, d.term);
     assert.ok(!/[–—]/.test(d.text + d.term));
     assert.ok(!/locked in|forever|for life|lifetime|coming soon/i.test(d.text + d.term), d.term);
   }
-  assert.deepEqual(STAKING_DEFINITIONS.map((d) => d.term), ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role", "Registration cost"]);
+  // the Staking panel's lines; the registration cost's line is the Deregistration watch's, last in the footer's list
+  // (integration fixes, Dec 15, 2026: the footer follows the panels' order)
+  assert.deepEqual(STAKING_DEFINITIONS.map((d) => d.term), ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"]);
+  assert.deepEqual(REGISTRATION_DEFINITIONS.map((d) => d.term), ["Registration cost"]);
 });

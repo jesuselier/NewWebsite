@@ -28,7 +28,7 @@ export const FUNDING_RANGES: FundingRange[] = ["7D", "30D", "90D"];
 export const FUNDING_DEFAULT: FundingRange = "7D";
 /** Hours in each window: 7D is drawn hourly (168 columns), 30D and 90D one column a UTC day. */
 export const WINDOW_HOURS: Record<FundingRange, number> = { "7D": 168, "30D": 720, "90D": 2_160 };
-/** Days in the daily views (the last N UTC days, today so far included). */
+/** Days in the daily views (the last N UTC days, the newest row's day last). */
 export const DAILY_DAYS = 90;
 
 /** The chart's name and unit, shown over the plot (review fix, Dec 14, 2026: it was only the svg's hidden title). */
@@ -105,8 +105,11 @@ const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
 
 /**
  * What the browser gets (about 4 KB): the last 168 hour slots as one rate a slot from the first one (null for an hour
- * with no row: a gap), and the last 90 UTC days, today so far included, as each day's mean hourly rate and its number
- * of hours (null and 0 for a day with no row). A day is the UTC day of the hour paid.
+ * with no row: a gap), and the last 90 UTC days, the newest day's row included, as each day's mean hourly rate and its
+ * number of hours (null and 0 for a day with no row). A day is the UTC day of the hour paid. `at` is when the hourly
+ * read was made: its UTC day, or the newest row's day when that is later (the daily read, served apart, can be the
+ * newer one), is the one day "so far" while it has fewer than 24 hours paid (integration fixes, Dec 15, 2026: at 00:02
+ * UTC a complete Dec 14, the newest row's day, read "24 h so far").
  */
 export type FundingSeries = {
   /** The first hourly slot (ms) and one rate a slot after it. */
@@ -116,13 +119,18 @@ export type FundingSeries = {
   d0: number;
   daily: (number | null)[];
   hours: number[];
+  /** The read's time (ms). */
+  at: number;
 };
+
+/** A UTC day has this many funding hours once it is over (00:00 to 23:00 UTC). */
+const DAY_HOURS = 24;
 
 /** A rate as it travels: 8 significant digits (a mean of Hyperliquid's 10 decimal rates needs no more). */
 const trim = (x: number) => Number(x.toPrecision(8));
 
-/** The cached hourly rows -> the browser's series (FundingSeries). null without a row. */
-export function fundingSeries(rows: FundingRow[]): FundingSeries | null {
+/** The cached hourly rows and the read's time -> the browser's series (FundingSeries). null without a row. */
+export function fundingSeries(rows: FundingRow[], at: number): FundingSeries | null {
   if (!rows.length) return null;
   const last = rows[rows.length - 1][0];
   const h0 = last - (WINDOW_HOURS["7D"] - 1) * HOUR_MS;
@@ -140,19 +148,28 @@ export function fundingSeries(rows: FundingRow[]): FundingSeries | null {
       hours[d]++;
     }
   }
-  return { h0, hourly, d0, daily: sums.map((s, i) => (hours[i] ? trim(s / hours[i]) : null)), hours };
+  return { h0, hourly, d0, daily: sums.map((s, i) => (hours[i] ? trim(s / hours[i]) : null)), hours, at };
 }
 
-/** One column of the chart: its time (the hour paid, or the UTC day's start), its rate an hour, and for a day its hours. */
+/**
+ * One column of the chart: its time (the hour paid, or the UTC day's start), its rate an hour, and for a day its hours;
+ * `today` marks the read's own UTC day while it has fewer than 24 hours paid (it reads "so far").
+ */
 export type FundingPoint = { t: number; rate: number | null; hours?: number; today?: boolean };
 
-/** The range's columns: 168 hours for 7D, the last 30 or 90 UTC days (today so far last) for 30D and 90D. */
+/**
+ * The range's columns: 168 hours for 7D, the last 30 or 90 UTC days for 30D and 90D. Only the open UTC day, while it has
+ * fewer than 24 hours paid, is marked today ("so far"); a day that is over reads its plain date, the newest one too (at
+ * 00:02 UTC, all 24 of yesterday's hours paid and none of today's yet). The open day is the read's own, or the newest
+ * row's when that is later: the 90 day read can be newer than the hourly one, both served while they refresh, and then
+ * brings the first hour of a day the hourly read has not reached (integration fix round, Dec 15, 2026).
+ */
 export function fundingPoints(s: FundingSeries, range: FundingRange): FundingPoint[] {
   if (range === "7D") return s.hourly.map((rate, i) => ({ t: s.h0 + i * HOUR_MS, rate }));
   const n = range === "30D" ? 30 : DAILY_DAYS;
   const from = s.daily.length - n;
-  const last = s.daily.length - 1;
-  return s.daily.slice(from).map((rate, k) => ({ t: (s.d0 + from + k) * DAY_MS, rate, hours: s.hours[from + k], today: from + k === last }));
+  const open = Math.max(dayOf(s.at), s.d0 + s.daily.length - 1);
+  return s.daily.slice(from).map((rate, k) => ({ t: (s.d0 + from + k) * DAY_MS, rate, hours: s.hours[from + k], today: s.d0 + from + k === open && s.hours[from + k] < DAY_HOURS }));
 }
 
 // ---------- the whales' net, behind the concentration guard
@@ -383,6 +400,50 @@ export function fundingAnswer(points: FundingPoint[], range: FundingRange): stri
 
 /** Below this plot width the chart is the phone variant (shorter). */
 export const FUNDING_PHONE_W = 600;
+/**
+ * The most date ticks on a phone's plot. 5, not 3 (integration fixes, Dec 15, 2026): a 7 day axis has 3 or 4 even
+ * days, so with 3 timeTicks fell to one tick a week and a 390 px phone showed a single date under 168 hourly columns;
+ * a 30 day axis has 4 or 5 weekly days, so with 4 it fell to two weeks a tick, 2 dates on 52 days of 2026 (fix round).
+ * 7D keeps its 2 day step and 90D its months.
+ */
+export const FUNDING_PHONE_TICKS = 5;
+
+/**
+ * The date labels under the plot, between x0 and x1: the most of `max` ticks (lib/hub/viz/scale.ts timeTicks) whose
+ * labels all fit, each kept inside the plot and 8 px from the one before. Only an end label may be left out: the first
+ * or the last, when pushing it in from the plot's edge brings it within 8 px of its neighbour (a 7 day axis starting or
+ * ending at 00:00 UTC on a 320 px phone); any other label that would not fit takes fewer ticks of a wider step, never
+ * an uneven run with one left out in the middle. The first label shown carries its year (a bare "Nov" after a left out
+ * "Oct 2026" would not), as the TAO DCA's dateMarks (lib/hub/charts/dca.ts).
+ */
+export function fundingTicks(t0: number, t1: number, xOf: (t: number) => number, x0: number, x1: number, max: number): { x: number; s: string }[] {
+  for (let k = max; k >= 1; k--) {
+    const ticks = timeTicks(t0, t1, k);
+    const out: { x: number; s: string; half: number; nudged: boolean }[] = [];
+    let fits = true;
+    for (let i = 0; i < ticks.length; i++) {
+      const s = !out.length && !/\d/.test(ticks[i].label) ? `${ticks[i].label} ${new Date(ticks[i].t).getUTCFullYear()}` : ticks[i].label;
+      const half = textWidth(s, 11) / 2;
+      const at = xOf(ticks[i].t);
+      const x = Math.max(x0 + half, Math.min(x1 - half, at));
+      const prev = out[out.length - 1];
+      if (prev && x - half < prev.x + prev.half + 8) {
+        if (i === 1 && prev.nudged) {
+          // the first, pushed in from the left edge, is left out; this one is placed again as the first shown
+          out.pop();
+          i--;
+          continue;
+        }
+        if (i === ticks.length - 1 && x < at) break;
+        fits = false;
+        break;
+      }
+      out.push({ x, s, half, nudged: x > at });
+    }
+    if (fits && out.length) return out.map(({ x, s }) => ({ x, s }));
+  }
+  return [];
+}
 
 /**
  * The chart at a width (260 px tall, 200 under a 600 px plot): columns from a zero line, up in the long token when longs
@@ -422,15 +483,9 @@ export function layoutFunding(points: FundingPoint[], width: number): ChartModel
   // date ticks: days for 7D and 30D, months for 90D, each kept inside the plot and 8 px from the one before
   const t0 = points[0].t;
   const t1 = points[n - 1].t;
-  const tt = timeTicks(t0, t1, W < FUNDING_PHONE_W ? 3 : 7);
   const xOf = (t: number) => X(0) + ((t - t0) / Math.max(1, t1 - t0)) * (X(n - 1) - X(0));
-  let lastRight = -Infinity;
-  for (const tk of tt) {
-    const half = textWidth(tk.label, 11) / 2;
-    const tx = Math.max(m.l + half, Math.min(W - m.r - half, xOf(tk.t)));
-    if (tx - half < lastRight + 8) continue;
-    lastRight = tx + half;
-    nodes.push({ t: "text", x: r1(tx), y: H - 7, s: tk.label, c: "t-tick", a: "middle" });
+  for (const tk of fundingTicks(t0, t1, xOf, m.l, W - m.r, W < FUNDING_PHONE_W ? FUNDING_PHONE_TICKS : 7)) {
+    nodes.push({ t: "text", x: r1(tk.x), y: H - 7, s: tk.s, c: "t-tick", a: "middle" });
   }
   const y0 = Y(0);
   const hits: Hit[] = [];

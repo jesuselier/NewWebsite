@@ -27,8 +27,13 @@ export const MARKET_DEFINITIONS: Definition[] = [
   },
 ];
 
-/** The Bittensor section's lines: the chain and archive sources, then alpha price, the screener's liquidity, volume,
- * flow, the τ or $ switch and root proportion, emission share and EMA. */
+/**
+ * The Bittensor section's lines in the panels' order, top to bottom (integration fixes, Dec 15, 2026: Staking, Supply
+ * and Stake flow came before TAO price and TAO vs BTC, TAO perp last): the chain and archive sources, then TAO price,
+ * TAO DCA, TAO vs BTC, TAO perp, Supply and halving, Staking, Stake flow, then the subnet panels (Sum of subnet prices,
+ * the Subnet heatmap, the screener's alpha price, liquidity, volume, flow, the τ or $ switch and root proportion,
+ * Emission share and EMA, the Deregistration watch's registration cost).
+ */
 export function bittensorDefinitions(): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
@@ -37,16 +42,41 @@ export function bittensorDefinitions(): Definition[] {
       term: "Live",
       text: "While the page is open, every subnet's alpha price at the newest finalized block (every 12 seconds) and the TAO price from Hyperliquid (every 5 seconds); changes are measured from the same archive blocks.",
     },
+    // TAO price
     { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
+    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
+    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
+    // TAO DCA
     {
       term: "TAO DCA",
       text: "A fixed dollar amount of TAO bought every day, week or month (the same day each month, or its last day) from the range's first day, each buy at that UTC day's close on Hyperliquid, today's at the live price. No fees or slippage.",
     },
     { term: "DCA value", text: "TAO held times the TAO price now (live); profit is value less invested; average cost is invested over TAO held." },
     { term: "Lump sum", text: "The same total invested all at once at the first buy's price, valued at the TAO price now." },
+    // TAO vs BTC
+    {
+      term: "TAO/BTC",
+      text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid, today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
+    },
+    { term: "Ratio change", text: "TAO/BTC now against its close 7 or 30 UTC days before today, or on Dec 31 of last year (YTD); a day without both closes reads n/a." },
+    { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
+    {
+      term: "Correlation 30D",
+      text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns.",
+    },
+    { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
+    // TAO perp, Supply and halving, Staking, Stake flow
+    ...PERP_DEFINITIONS,
+    ...SUPPLY_DEFINITIONS,
+    ...STAKING_DEFINITIONS,
+    ...FLOW_DEFINITIONS,
+    // the subnet panels: Sum of subnet prices, the Subnet heatmap, the Subnet screener, Emission share, Deregistration watch
+    { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
+    subnetExtra("Subnet vol 24h"),
+    { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
+    subnetExtra("Subnet gainers, losers"),
     { term: "Alpha price", text: "A subnet token's price in TAO, in its pool." },
     { term: "Liquidity", text: "The TAO in a subnet's pool, the side that alpha trades against." },
-    ...SUBNET_EXTRA_DEFINITIONS,
     {
       term: "Vol 24h",
       text: "TAO swapped through a subnet's pool in the 24 hours to the archive block: buys and sells, the chain's own buybacks and other protocol swaps included. From SubtensorModule.SubnetVolume.",
@@ -64,27 +94,10 @@ export function bittensorDefinitions(): Definition[] {
       term: "Root Prop",
       text: "The chain's RootProp: root's TAO weighted stake over that plus the subnet's alpha issuance. n/a for a subnet the chain does not emit to.",
     },
-    { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
-    { term: "Subnet heatmap", text: "Area: a subnet's market cap in TAO. Colour: its 1H, 1D or 1W change, the screener's numbers." },
+    subnetExtra("Cost 100τ"),
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
     { term: "EMA", text: "The chain's slow moving average of alpha price; emission and the deregistration line follow it." },
-    ...STAKING_DEFINITIONS,
-    ...SUPPLY_FLOW_DEFINITIONS,
-    // TAO price averages and record close, TAO vs BTC (Dec 14, 2026)
-    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
-    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
-    {
-      term: "TAO/BTC",
-      text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid, today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
-    },
-    { term: "Ratio change", text: "TAO/BTC now against its close 7 or 30 UTC days before today, or on Dec 31 of last year (YTD); a day without both closes reads n/a." },
-    { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
-    {
-      term: "Correlation 30D",
-      text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns.",
-    },
-    { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
-    ...PERP_DEFINITIONS,
+    ...REGISTRATION_DEFINITIONS,
   ];
 }
 
@@ -97,7 +110,7 @@ export const ATTENTION_DEFINITIONS: Definition[] = [
 ];
 
 // ---------- Chain track, B1 (Dec 14, 2026): the Staking panel and the Deregistration watch's registration cost.
-/** The Staking panel's and the registration cost's lines (lib/hub/staking.ts), in the Bittensor list after EMA. */
+/** The Staking panel's lines (lib/hub/staking.ts), in the Bittensor list after Supply and halving's. */
 export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Root yield", text: "Root stakers' TAO a day times 365 over the TAO staked on root, their alpha valued at spot. The take column is after the largest take a validator may charge. 0% while the root gate is closed." },
   { term: "After inflation", text: "One plus the gross root yield, over one plus inflation (TAO minted a year over TAO issued), less one: what root stake earns against dilution." },
@@ -105,12 +118,15 @@ export const STAKING_DEFINITIONS: Definition[] = [
   { term: "Staked", text: "The chain's total stake over TAO issued." },
   { term: "Hold half of root", text: "The fewest root UIDs whose TAO stake adds up to more than half of all root UIDs' stake, from the root metagraph, read hourly. Counts and shares only; no validator is named." },
   { term: "Emission by role", text: "Each subnet's alpha emission a day at its spot price, split by its emission weights (owner, miners, validators, root, burned, recycled, gamma), over the subnets the chain emits to." },
+];
+/** The Deregistration watch's registration cost line, last in the Bittensor list (its panel is the section's last). */
+export const REGISTRATION_DEFINITIONS: Definition[] = [
   { term: "Registration cost", text: "The chain's cost to register a subnet now. It doubles at each registration, then falls by the same amount each block to its floor; the floor time assumes no subnet registers meanwhile." },
 ];
 
 // ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow.
-/** The Supply and halving panel's and the Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
-export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
+/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after TAO perp's. */
+export const SUPPLY_DEFINITIONS: Definition[] = [
   { term: "TAO issued", text: "The chain's TotalIssuance at the snapshot block, in TAO: what has been minted, less what was burned or recycled. The cap is 21,000,000." },
   {
     term: "Next halving",
@@ -126,12 +142,18 @@ export const SUPPLY_FLOW_DEFINITIONS: Definition[] = [
     term: "Supply line",
     text: "TAO issued every 216,000 blocks (30 days at 12 s) from Sep 17, 2023, each read once from the archive node and kept, then the snapshot. A point not read yet is a break, never filled in.",
   },
+];
+/** The Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
+export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
     text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D every 5 minutes; 30D and 90D the last 30 or 90 days, each day by day block.",
   },
   { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
-  { term: "Root TAO", text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root." },
+  {
+    term: "Root TAO",
+    text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root. 30D and 90D leave out a day whose unbooked growth passes 10,000 τ (a root gap).",
+  },
 ];
 
 // ---------- Market track, B5 (Dec 14, 2026): the TAO perp panel (lib/hub/charts/funding.ts).
@@ -160,10 +182,10 @@ export const PERP_DEFINITIONS: Definition[] = [
 // ---------- Subnets track, B4 (Dec 15, 2026): the subnet heatmap's lists, the screener detail's Cost 100τ, Sum of
 // subnet prices' Subnet vol 24h.
 /**
- * The subnet extras' lines, in the Bittensor list right after the screener's Liquidity: Cost 100τ (the detail's split
- * tile with market cap and liquidity), then Subnet vol 24h and the heatmap's lists. That spot is a line no other track
- * edits, so merging with the integration track's page order of the list (Dec 15, 2026) needs no hand fix; the lines
- * then sit in its subnet panels block (tests/hub-bt-sum.test.mjs checks each is in the list once).
+ * The subnet extras' lines, each placed in the Bittensor list with its panel (page order, Dec 15, 2026 merge): Subnet
+ * vol 24h after Sum of prices, Subnet gainers, losers after Subnet heatmap, Cost 100τ (the screener detail's split
+ * tile) after the screener's Root Prop. tests/hub-bt-sum.test.mjs and the I5 test check each is in the list once,
+ * in that spot.
  */
 export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
   {
@@ -179,3 +201,9 @@ export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
     text: "The subnet heatmap's lists: the 5 largest rises and falls over its window (1H, 1D or 1W) of subnets with 10,000 TAO market cap or more, the screener sorted by that window; ordered at each refresh, prices live.",
   },
 ];
+
+function subnetExtra(term: string): Definition {
+  const d = SUBNET_EXTRA_DEFINITIONS.find((x) => x.term === term);
+  if (!d) throw new Error(`no subnet extra line ${term}`);
+  return d;
+}

@@ -400,8 +400,12 @@ test("root gap rule: root's unbooked growth above 10,000 τ in a day is a gap on
   assert.equal(w.days[0].root, null, "root's line has a gap there");
   assert.notEqual(w.days[0].net, null, "the subnet bar stays");
   assert.equal(w.rootGaps, 1);
-  // the window's root change still counts every day (first to last block)
-  assert.equal(w.root, tao(BigInt(bumped[2].root) - BigInt(bumped[0].root)));
+  // the window's root change leaves the gap day out, as the line does (integration fixes, Dec 15, 2026: it had counted
+  // every day, first to last block): here the second day's change alone
+  assert.equal(w.root, tao(BigInt(bumped[2].root) - BigInt(bumped[0].root) - p.rootDelta));
+  assert.equal(w.root, w.days[1].root);
+  assert.equal(w.days[0].rootGap, tao(p.rootDelta), "the gap day keeps its change for the tooltip");
+  assert.equal(w.days[1].rootGap, undefined);
   assert.deepEqual(w.rootGapDays, [{ ts: bumped[1].ts, tao: tao(p.rootDelta) }], "the gap day and its change, for How");
 });
 
@@ -698,8 +702,11 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
   assert.match(live, /room: cap && served \? \[room\(served\.cap\)\]/);
   // phones: the compact value shown under its width, the full one kept for screen readers
-  assert.match(live, /<span className=\{`bt-v bt-v\$\{t\.compact\.under\}`\}>\s*<span className="bt-vf">\{t\.value\}<\/span>\s*<span className="bt-vs" aria-hidden="true">/);
+  assert.match(live, /<span className=\{`bt-v bt-v\$\{compact\.under\}`\}>\s*<span className="bt-vf">\{full\}<\/span>\s*<span className="bt-vs" aria-hidden="true">/);
+  assert.match(live, /const v = phoneText\(t\.value, t\.compact\);/);
   assert.match(live, /value: tileValue\(t\)/);
+  // the subs the same way (integration fixes, Dec 15, 2026: "3,600 τ minted a day" wrapped at 390 px)
+  assert.match(live, /sub: t\.sub === undefined \? undefined : phoneText\(t\.sub, t\.subCompact\)/);
   // two rows of tiles on phones (fix round: three under 600 px): the 3 + 2 grid from 879 px down, no 599 px override
   // for five; four tiles one row, two by two under 600 px; the compact values swap in under 440 and 300 px
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
@@ -814,7 +821,9 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   const gapDays = days.map((d, i) => (i < 10 ? d : { ...d, root: (BigInt(d.root) + extra).toString(), subnets: d.subnets.map((r) => (r[0] === 0 ? [0, null, r[2], r[3], (BigInt(r[4]) + extra).toString()] : r)) }));
   const rg = windowView("30D", { ...net, days: gapDays }, null, null);
   const delta = tao(BigInt(gapDays[10].root) - BigInt(gapDays[9].root));
-  assert.equal(rg.how.find((h) => h.term === "Root gaps").text, `1 day over 10,000 τ unbooked, ${utcDay(days[10].ts)} +${Math.round(delta).toLocaleString("en-US")} τ`);
+  assert.equal(rg.how.find((h) => h.term === "Root gaps").text, `1 day over 10,000 τ unbooked, left out: ${utcDay(days[10].ts)} +${Math.round(delta).toLocaleString("en-US")} τ`);
+  // the Root TAO tile leaves that day out, as root's line does (integration fixes, Dec 15, 2026)
+  assert.ok(Math.abs(rg.root - (v.root - tao(BigInt(days[10].root) - BigInt(days[9].root)))) < 1e-6, `${rg.root}`);
   // one day block missing: two gaps on the chart, no totals, How says how many are in
   const holed = { ...net, days: days.filter((d) => d.block !== blocks[10]) };
   const h = windowView("30D", holed, null, null);

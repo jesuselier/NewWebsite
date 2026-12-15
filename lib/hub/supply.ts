@@ -15,8 +15,9 @@
 // counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO): a netuid that misses is left out of that day (counted
 // in How), and a day where more netuids miss than agree is a gap (a runtime change, never shown as flow). Root (netuid
 // 0) is apart: its pool also grows by root claims booked on neither counter, and a day where that unbooked growth
-// passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line only. The
-// flow counters were per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever
+// passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line, and the
+// window's Root TAO leaves that day out by the same rule (integration fixes, Dec 15, 2026: the 90D tile had counted
+// it, +363,102 TAO where the line and How left it out; +195,082 TAO without it). The flow counters were per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever
 // charted.
 //
 // Pure: data in, plain values out (rao as decimal strings in the entries, bigint sums, TAO numbers at the end); run-time
@@ -487,8 +488,12 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
   };
 }
 
-/** A day of the 30D or 90D chart: the pair's end, its net subnet flow and root's change (null: a gap, never filled in). */
-export type FlowDay = { from: number; to: number; fromTs: number; ts: number; net: number | null; inflow: number | null; outflow: number | null; root: number | null; compared: number };
+/**
+ * A day of the 30D or 90D chart: the pair's end, its net subnet flow and root's change (null: a gap, never filled in).
+ * On a root gap day `root` is null and `rootGap` holds root's change that day (TAO), left off the line and out of the
+ * window's Root TAO, so the tooltip names it rather than reading n/a (integration fixes, Dec 15, 2026).
+ */
+export type FlowDay = { from: number; to: number; fromTs: number; ts: number; net: number | null; inflow: number | null; outflow: number | null; root: number | null; rootGap?: number; compared: number };
 
 /**
  * One subnet's flows over a window, by registration (a netuid replaced mid-window is two entries): its sums, the days
@@ -518,21 +523,24 @@ export type FlowWindowView = {
   inCount: number | null;
   outCount: number | null;
   proto: number | null;
-  /** Root's SubnetTAO change from the first to the last day block. */
+  /**
+   * Root's SubnetTAO change from the first to the last day block, less its change on each root gap day: the same days
+   * root's line leaves out (integration fixes, Dec 15, 2026: it had counted them).
+   */
   root: number | null;
   subnets: WindowSubnet[];
   /** Netuids that gained a subnet in the window, and netuids whose subnet was replaced (old and new counted apart). */
   newSubnets: number;
   replaced: number;
   rootGaps: number;
-  /** Each root gap day: its end's block time and root's pool change that day (TAO, in `root`, left off root's line). */
+  /** Each root gap day: its end's block time and root's pool change that day (TAO, left off root's line and out of `root`). */
   rootGapDays: { ts: number; tao: number }[];
 };
 
 /**
  * A 30D or 90D window over the entries: each day pair's flows (a missing entry or a pair that is a gap is a gap on the
  * chart, never filled in), and, only when every day block is in and no pair is a gap, the totals (net, in and out with
- * their subnet counts, chain flow, root's change). Per-subnet sums are by registration, so a netuid replaced
+ * their subnet counts, chain flow, root's change less its root gap days). Per-subnet sums are by registration, so a netuid replaced
  * mid-window counts from its new registration (its old subnet is its own entry, `current` false).
  */
 export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
@@ -548,6 +556,8 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   let proto = B0;
   let leftOut = 0;
   const rootGapDays: { ts: number; tao: number }[] = [];
+  // root's change on the gap days, taken out of the window's Root TAO (the line leaves those days out too)
+  let rootGapRao = B0;
   const fresh = new Set<number>();
   const moved = new Set<number>();
   // a block not in yet is placed by its nearest entry's time at 12 s a block (only to place its gap on the chart)
@@ -572,7 +582,10 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     net += p.net;
     proto += p.proto;
     leftOut += p.failed.length;
-    if (p.rootGap && p.rootDelta !== null) rootGapDays.push({ ts: p.to.ts, tao: tao(p.rootDelta) });
+    if (p.rootGap && p.rootDelta !== null) {
+      rootGapDays.push({ ts: p.to.ts, tao: tao(p.rootDelta) });
+      rootGapRao += p.rootDelta;
+    }
     for (const n of p.newSubnets) fresh.add(n);
     for (const n of p.reregistered) moved.add(n);
     for (const f of p.flows) {
@@ -593,6 +606,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
       inflow: tao(p.inflow),
       outflow: tao(p.outflow),
       root: p.rootDelta !== null && !p.rootGap ? tao(p.rootDelta) : null,
+      ...(p.rootGap && p.rootDelta !== null ? { rootGap: tao(p.rootDelta) } : {}),
       compared: p.compared,
     });
   }
@@ -629,7 +643,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     inCount: complete ? inSubs.length : null,
     outCount: complete ? outSubs.length : null,
     proto: complete ? tao(proto) : null,
-    root: complete && r0 !== null && r1 !== null ? tao(r1 - r0) : null,
+    root: complete && r0 !== null && r1 !== null ? tao(r1 - r0 - rootGapRao) : null,
     subnets,
     newSubnets: fresh.size,
     replaced: moved.size,
