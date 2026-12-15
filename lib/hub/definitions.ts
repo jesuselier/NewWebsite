@@ -135,7 +135,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
   { term: "Yearly inflation", text: "Block emission times 7,200 blocks a day times 365, over TAO issued." },
   {
     term: "Net issued 30D",
-    text: "TAO issued now less TAO issued at the first day block of the last 30 days (a multiple of 7,200 after the block 216,000 back), over the days between their block times, times 30.",
+    text: "TAO issued now less TAO issued at the first day block of the last 30 days (a multiple of 7,200 after the block 216,000 back, so 29 to 30 days); a day is that over the days between their block times.",
   },
   { term: "Market cap", text: "TAO issued times the page's TAO price, live with Hyperliquid's TAO mid; FDV is 21,000,000 times it. Not a circulating supply figure." },
   {

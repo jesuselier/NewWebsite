@@ -569,15 +569,15 @@ test("supply panel: five tiles at most, from the snapshot and the 30D day block 
       ["TAO issued", "11,830,008", "τ", "56.33% of 21M"],
       ["Next halving", "Dec 7, 2029", null, "in 1,089 days"],
       ["Yearly inflation", "11.11%", null, "3,600 τ minted a day"],
-      ["Net issued 30D", signedTao(v.net30.per30), "τ", `${Math.round(v.net30.perDay).toLocaleString("en-US")} τ a day`],
+      ["Net issued 30D", signedTao(v.net30.deltaTao), "τ", `${Math.round(v.net30.perDay).toLocaleString("en-US")} τ a day`],
     ],
   );
   assert.equal(v.net30.from.block, first);
-  // the same 30 days at 0.5 τ a block, normalised as Net issued is
-  assert.ok(Math.abs(v.minted30 - ((NOW.block - first) * 0.5 * 30) / v.net30.spanDays) < 1e-6);
+  // the same window at 0.5 τ a block, the window's own as Net issued's tile (final review fixes, Dec 15, 2026)
+  assert.ok(Math.abs(v.minted30 - (NOW.block - first) * 0.5) < 1e-6);
   assert.ok(v.paceAt > v.halving.at, "the net pace is under the emission pace");
   // phones: Net 30D's compact value under a 440 px body, TAO issued's under 300 (two rows of tiles, charts-bittensor.css)
-  assert.deepEqual(tiles.map((t) => t.compact ?? null), [{ text: "11.8M", under: 300 }, null, null, { text: compactTao(v.net30.per30, true), under: 440 }]);
+  assert.deepEqual(tiles.map((t) => t.compact ?? null), [{ text: "11.8M", under: 300 }, null, null, { text: compactTao(v.net30.deltaTao, true), under: 440 }]);
   assert.deepEqual([compactTao(103_073, true), compactTao(-166_220, true), compactTao(11_830_905), compactTao(950)], ["+103K", "-166K", "11.8M", "950"]);
   // Market cap at a TAO price: issued and 21M times it; n/a without one
   assert.deepEqual(supplyCap(NOW.issuedTao, 156.2), { cap: "$1.85B", fdv: "$3.28B" });
@@ -593,7 +593,7 @@ test("supply panel: five tiles at most, from the snapshot and the 30D day block 
   // the date at the 30D net pace and the TAO minted over the same days, to the letter
   assert.equal(how.find((h) => h.term === "At the 30D net pace").text, fullDate(NOW.ts + (v.halving.toGoTao / v.net30.perDay) * 86_400_000));
   assert.match(how.find((h) => h.term === "At the 30D net pace").text, /^[A-Z][a-z]{2} \d{1,2}, 20\d\d$/);
-  assert.equal(how.find((h) => h.term === "Minted over the same 30 days").text, `${Math.round(v.minted30).toLocaleString("en-US")} τ`);
+  assert.equal(how.find((h) => h.term === "Minted in window").text, `${Math.round(v.minted30).toLocaleString("en-US")} τ`);
   assert.deepEqual(how.slice(-4).map((h) => h.term), ["Late 2023", "May 2024", "Jul 2025", "Sep 2026"]);
   for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80, h.term);
   const tbl = supplyTable(v);
@@ -613,7 +613,7 @@ test("supply panel: a cold cache, a month not in, the 30D day block not in: neve
     assert.equal(bare.net30, null);
     assert.deepEqual(supplyTiles(bare).map((t) => [t.label, t.value !== null]), [["TAO issued", true], ["Next halving", true], ["Yearly inflation", true]]);
     const how = supplyHow(bare);
-    assert.ok(!how.some((h) => h.term === "At the 30D net pace" || h.term === "Minted over the same 30 days"));
+    assert.ok(!how.some((h) => h.term === "At the 30D net pace" || h.term === "Minted in window"));
     assert.ok(!how.some((h) => /\bn\/a\b/.test(h.text)), "no n/a in How");
     assert.equal(how.find((h) => h.term === "Net issued window").text, "from block 9,511,200, not read yet");
     assert.equal(how.find((h) => h.term === "Monthly points").text, "0 of 40, every 216,000 blocks");

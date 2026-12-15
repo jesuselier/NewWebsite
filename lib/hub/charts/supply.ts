@@ -46,7 +46,11 @@ export type SupplyView = {
   net30: NetIssued | null;
   /** The next halving's date at the 30D net pace (null without Net issued 30D, or when that is not positive). */
   paceAt: number | null;
-  /** TAO minted over the same window at 1 τ a block before the first halving and 0.5 after, normalised to 30 days. */
+  /**
+   * TAO minted over the same window at 1 τ a block before the first halving and 0.5 after, the window's own (final
+   * review fixes, Dec 15, 2026: it was normalised to 30 days beside the window's measured net issued, so the two lines'
+   * difference overstated what was not issued by about a quarter).
+   */
   minted30: number | null;
   steps: SupplyStep[];
 };
@@ -77,7 +81,7 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
   const anchor30 = plan.d30.length ? plan.d30[0] : null;
   const net30 = anchor30 !== null ? netIssued(by.get(anchor30), now) : null;
   const paceAt = halving && net30 && net30.perDay > 0 ? now.ts + (halving.toGoTao / net30.perDay) * DAY_MS : null;
-  const minted30 = net30 ? (mintedBetween(net30.from.block, net30.to.block) / net30.spanDays) * 30 : null;
+  const minted30 = net30 ? mintedBetween(net30.from.block, net30.to.block) : null;
   return {
     now,
     emissionTao,
@@ -128,7 +132,9 @@ export function signedTao(x: number): string {
 
 /**
  * The tiles that are the snapshot's and the archive's (Market cap, the last, follows the live price: supplyCap). Net
- * issued 30D only once its 30D day block is in (until then four tiles, never n/a).
+ * issued 30D only once its 30D day block is in (until then four tiles, never n/a). Its value is the window's measured
+ * TAO, the same number as How to read this's window line, and its sub the window's pace a day (final review fixes, Dec
+ * 15, 2026: the tile was the window scaled to 30 days, +103,089 beside a window line of +101,915 τ).
  */
 export function supplyTiles(v: SupplyView): SupplyTile[] {
   const perDay = v.emissionTao * BLOCKS_PER_DAY;
@@ -148,10 +154,10 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
     tiles.push({
       label: "Net issued 30D",
       short: "Net 30D",
-      value: signedTao(v.net30.per30),
+      value: signedTao(v.net30.deltaTao),
       unit: "τ",
       sub: `${num(v.net30.perDay)} τ a day`,
-      compact: { text: compactTao(v.net30.per30, true), under: 440 },
+      compact: { text: compactTao(v.net30.deltaTao, true), under: 440 },
     });
   }
   return tiles;
@@ -182,7 +188,7 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
   } else if (v.anchor30 !== null) {
     items.push({ term: "Net issued window", text: `from block ${num(v.anchor30)}, not read yet` });
   }
-  if (v.minted30 !== null) items.push({ term: "Minted over the same 30 days", text: `${num(v.minted30)} τ` });
+  if (v.minted30 !== null) items.push({ term: "Minted in window", text: `${num(v.minted30)} τ` });
   items.push({ term: "Monthly points", text: `${num(v.monthlyIn)} of ${num(v.monthlyWant)}, every 216,000 blocks` });
   for (const s of v.steps) items.push(s);
   return items;
