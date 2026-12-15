@@ -5,8 +5,12 @@
 // - the window is the last 3, 6, 12 or 24 calendar months up to and including today (UTC), today counted as its last
 //   day the way the TAO price panel counts today as day 1 of its ranges: it starts on tomorrow's date that many months
 //   back (clamped to the month's last day), so 1Y on Dec 14, 2026 runs Dec 15, 2025 to Dec 14, 2026 (365 days, as TAO
-//   price's 1Y) and has 12 monthly buys; ALL starts on the first candle (Hyperliquid listed TAO on Feb 19, 2024); a
-//   range longer than the history is not offered;
+//   price's 1Y) and has 12 monthly buys; ALL starts on the series' first day; a range longer than the history is not
+//   offered;
+// - the series is Hyperliquid's closes with the days before its first TAO candle (Feb 19, 2024) put in front from the
+//   committed seed lib/hub/taoEarly.ts, MEXC spot TAO/USDT daily closes from Mar 4, 2023 (withEarly; Jesus, Dec 15,
+//   2026: "for TAO DCA can we go further back, 2022 for the ALL"; there is no real traded TAO price for 2022, see
+//   HUB-NOTES): Hyperliquid's from its first candle on, each day once, so ALL starts on Mar 4, 2023;
 // - the first buy is on the window's first day, then every day, every 7 days, or on the same day of each calendar month
 //   (clamped to the month's last day: Jan 31, Feb 28, Mar 31), so an N month window has N monthly buys;
 // - each buy pays the amount at that UTC day's close; a buy on today pays the current price (the live TAO mid in the
@@ -22,7 +26,7 @@ export type DcaEvery = "day" | "week" | "month";
 export type DcaRange = "3M" | "6M" | "1Y" | "2Y" | "ALL";
 export const DCA_EVERY: DcaEvery[] = ["day", "week", "month"];
 export const DCA_RANGES: DcaRange[] = ["3M", "6M", "1Y", "2Y", "ALL"];
-/** Calendar months in each range (ALL: from the first candle). */
+/** Calendar months in each range (ALL: from the series' first day). */
 export const DCA_MONTHS: Record<Exclude<DcaRange, "ALL">, number> = { "3M": 3, "6M": 6, "1Y": 12, "2Y": 24 };
 /** The amount per buy, US dollars, in whole cents. */
 export const DCA_MIN = 1;
@@ -35,8 +39,9 @@ export const DCA_DEFAULT: DcaChoice = { amount: 100, every: "week", range: "1Y" 
 export const DCA_KEY = "swarm-hub-dca-v1";
 
 /** Daily closes as the browser gets them: `d0` is the first candle's UTC day number (ms / DAY_MS), `c[i]` the close of
- * day d0 + i, or null for a day without a candle. */
-export type DcaSeries = { d0: number; c: (number | null)[] };
+ * day d0 + i, or null for a day without a candle. `h0`, only when earlier closes were put in front (withEarly): the
+ * first day from Hyperliquid's candles; the days before it are the seed's (MEXC spot). */
+export type DcaSeries = { d0: number; c: (number | null)[]; h0?: number };
 
 /** The current TAO price and when it was read (ms): the buy on today pays it and the holdings are valued at it. */
 export type DcaNow = { px: number; at: number };
@@ -60,6 +65,25 @@ export function dcaSeries(candles: readonly Candle[]): DcaSeries {
     c.push(okPx(k[4]) ? k[4] : null);
   }
   return { d0, c };
+}
+
+/**
+ * Hyperliquid's series with earlier closes put in front (lib/hub/taoEarly.ts: `{ d0: EARLY_D0, c: EARLY_TAO }`, passed
+ * in by the server so the seed never ships in the browser's script): each day before Hyperliquid's first candle that
+ * `early` has, then Hyperliquid's own series from its first candle on. Hyperliquid wins on any overlap (an early close
+ * on or after its first day is never used, and a Hyperliquid day without a candle stays without one); a day neither has
+ * between the two is null, never guessed (none for the seed, which ends the day before). Each day once: the result's
+ * day d0 + i is c[i]. Without Hyperliquid days, or nothing earlier than them, the series as it is.
+ */
+export function withEarly(hl: DcaSeries, early: { d0: number; c: readonly (number | null)[] }): DcaSeries {
+  if (!hl.c.length || !early.c.length || !Number.isInteger(early.d0) || early.d0 >= hl.d0) return hl;
+  const head: (number | null)[] = [];
+  for (let d = early.d0; d < hl.d0; d++) {
+    const x = early.c[d - early.d0];
+    head.push(okPx(x) ? x : null);
+  }
+  if (!head.some((x) => x !== null)) return hl;
+  return { d0: early.d0, c: [...head, ...hl.c], h0: hl.d0 };
 }
 
 /** The close of a UTC day, or null without a candle that day. */
@@ -154,8 +178,8 @@ export function addMonths(day: number, months: number, dom = dayOfMonth(day)): n
  * The window of a range ending today (today its last day): its first day and the day of the month its monthly buys
  * keep. For 3M to 2Y both come from tomorrow, the window's open end: Dec 14 less 1Y starts on Dec 15 and buys on the
  * 15th; May 31 less 3M starts on Mar 1 and buys on the 1st; May 28 less 3M starts on Feb 28 (Feb 29 clamped) and buys
- * on the 29th, or the month's last day. So an N month window has exactly N monthly buys. ALL: the first candle and its
- * day of the month. null when the window would start before the first candle (the range is longer than the history)
+ * on the 29th, or the month's last day. So an N month window has exactly N monthly buys. ALL: the series' first day
+ * and its day of the month. null when the window would start before the first candle (the range is longer than the history)
  * or there is no history.
  */
 export function dcaWindow(today: number, range: DcaRange, firstDay: number): { start: number; dom: number } | null {
@@ -213,6 +237,9 @@ export type DcaResult = {
   /** The window's first and last UTC days (the last is today). */
   start: number;
   today: number;
+  /** The first day on Hyperliquid's closes when the window starts before it (the days before are the seed's MEXC spot
+   * closes, DcaSeries.h0), else null. */
+  h0: number | null;
   now: DcaNow;
   buys: DcaBuy[];
   /** Buy days without a candle: skipped, nothing paid. */
@@ -270,6 +297,7 @@ export function runDca(s: DcaSeries, now: DcaNow, choice: DcaChoice): DcaResult 
     range: choice.range,
     start: win.start,
     today,
+    h0: s.h0 !== undefined && win.start < s.h0 ? s.h0 : null,
     now,
     buys,
     missed,

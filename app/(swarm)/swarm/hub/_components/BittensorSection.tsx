@@ -5,8 +5,9 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
-import { dcaNow, dcaSeries } from "@/lib/hub/dca";
+import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
+import { EARLY_D0, EARLY_TAO } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
@@ -207,7 +208,9 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
  * (charts/TaoDca.tsx, lib/hub/dca.ts).
  */
 function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
-  const series = tao.ok ? dcaSeries(tao.data.candles) : null;
+  // the days before Hyperliquid listed TAO from the committed seed (lib/hub/taoEarly.ts, MEXC spot closes from Mar 4,
+  // 2023), put in front here on the server so ALL reaches back (Jesus, Dec 15, 2026); the browser gets one series
+  const series = tao.ok ? withEarly(dcaSeries(tao.data.candles), { d0: EARLY_D0, c: EARLY_TAO }) : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const now = series && tao.ok ? dcaNow(coin && marks.ok ? { px: shownPx(coin), asOf: marks.asOf } : null, series, tao.asOf) : null;
   return (

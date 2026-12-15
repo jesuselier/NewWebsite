@@ -454,7 +454,8 @@ test("panel wiring: after the TAO price panel, on its candles; live mids by the 
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.ok(bt.indexOf("<TaoPanel ") < bt.indexOf("<DcaPanel ") && bt.indexOf("<DcaPanel ") < bt.indexOf("<SumPanel "));
   assert.match(bt, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>/);
-  assert.match(bt, /const series = tao\.ok \? dcaSeries\(tao\.data\.candles\) : null;/);
+  // with the seed's MEXC closes before Hyperliquid's first candle put in front (Dec 15, 2026; tests/hub-pxhist.test.mjs)
+  assert.match(bt, /const series = tao\.ok \? withEarly\(dcaSeries\(tao\.data\.candles\), \{ d0: EARLY_D0, c: EARLY_TAO \}\) : null;/);
   assert.match(bt, /dcaNow\(coin && marks\.ok \? \{ px: shownPx\(coin\), asOf: marks\.asOf \} : null, series, tao\.asOf\)/);
   assert.match(bt, /id="dca"\s+title="TAO DCA"\s+source="tao"/);
   const dca = read("app/(swarm)/swarm/hub/_components/charts/TaoDca.tsx");
@@ -469,7 +470,8 @@ test("panel wiring: after the TAO price panel, on its candles; live mids by the 
   assert.match(dca, /<Seg label="Over" /);
   assert.ok(!/label="Time range"/.test(dca));
   assert.match(dca, /<span className="sr-only" hidden id=\{`\$\{id\}-h`\}>/);
-  assert.match(dca, /<p className="c-src">Hyperliquid TAO perp daily closes<\/p>/);
+  // the source line: Hyperliquid's, or on ALL "MEXC spot, then Hyperliquid perp" (charts/dca.ts dcaSource)
+  assert.match(dca, /<p className="c-src">\{dcaSource\(r\)\}<\/p>/);
   const items = dca.slice(dca.indexOf("const items: StatTile[] = ["), dca.indexOf("  ];\n", dca.indexOf("const items: StatTile[] = [")));
   assert.deepEqual([...items.matchAll(/label: "(Invested|TAO held|Value now|Profit|Lump sum)"/g)].map((m) => m[1]), ["Invested", "TAO held", "Value now", "Profit", "Lump sum"]);
   const store = read("app/(swarm)/swarm/hub/_components/dcaStore.ts");
