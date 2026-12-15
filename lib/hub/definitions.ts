@@ -44,8 +44,8 @@ export function bittensorDefinitions(): Definition[] {
     },
     // TAO price
     { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
-    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
-    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
+    { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid (MEXC spot before Feb 19, 2024), completed days only; From record close is TAO now against it." },
+    { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid (MEXC spot before Feb 19, 2024), drawn on 90D, 1Y and ALL; today's open day is not counted." },
     // TAO DCA
     {
       term: "TAO DCA",
@@ -59,7 +59,7 @@ export function bittensorDefinitions(): Definition[] {
       text: "TAO's price in BTC: the TAO close over the BTC close of the same UTC day on Hyperliquid (MEXC spot before Feb 19, 2024), today the live TAO mid over the live BTC mid. Sats: BTC times 100,000,000.",
     },
     { term: "Ratio change", text: "TAO/BTC now against its close 7 or 30 UTC days before today, or on Dec 31 of last year (YTD); a day without both closes reads n/a." },
-    { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios; vs 200D avg is TAO/BTC now against it." },
+    { term: "TAO/BTC 200D avg", text: "The mean of the last 200 completed daily TAO/BTC ratios, drawn on 90D, 1Y and ALL; vs 200D avg is TAO/BTC now against it." },
     {
       term: "Correlation 30D",
       text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns. How to read this adds 90D and 1Y (90 and 365 returns).",

@@ -1,4 +1,7 @@
-// TAO price: daily candles (or the close line) and a volume pane, 30D / 90D / 1Y / ALL (BUILD-SPEC 7.5).
+// TAO price: daily candles (or the close line) and a volume pane, 30D / 90D / 1Y / ALL (BUILD-SPEC 7.5). Before
+// Hyperliquid's first TAO candle (Feb 19, 2024) the candles are MEXC spot TAO/USDT's (lib/hub/taoEarly.ts, put in front
+// by the server: candles.ts withEarlyCandles), so ALL starts on Mar 4, 2023 as TAO DCA's and TAO vs BTC's do (Jesus, Dec
+// 15, 2026: "tao price & tao vs btc should be the same"); `h0` says where Hyperliquid's begin.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
@@ -10,7 +13,7 @@ import type { Candle } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
 
 export type TaoPriceInput = {
-  /** Every daily candle since listing, oldest first; the last is today's (in progress when `partial`). */
+  /** Every daily candle, oldest first (MEXC's before `h0`); the last is today's (in progress when `partial`). */
   candles: Candle[];
   range: TaoRange;
   /** The first halving, drawn as a labelled reference line when inside the range. */
@@ -19,7 +22,51 @@ export type TaoPriceInput = {
   partial: boolean;
   /** The 50D and 200D averages, one per candle (closeAverages); computed here when not given. Drawn on AVG_RANGES. */
   avgs?: TaoAverages;
+  /** Hyperliquid's first candle (open time, ms) when MEXC's candles are in front of it; the days before it are MEXC
+   * spot's (their crosshair and volume say so, and no volume bar mixes the two venues). Absent: every candle is
+   * Hyperliquid's. */
+  h0?: number | null;
 };
+
+/** A candle that opened before Hyperliquid's first (`h0`): MEXC spot's, from the seed. */
+export function isEarly(t: number, h0: number | null | undefined): boolean {
+  return typeof h0 === "number" && t < h0;
+}
+
+/** The panel's source line when the range starts on MEXC's candles: TAO DCA's own words (charts/dca.ts
+ * DCA_SOURCE_EARLY), and TAO vs BTC's (taoBtc.ts). */
+export const SOURCE_EARLY = "MEXC spot, then Hyperliquid perp";
+/** The source line when every candle in the range is Hyperliquid's (at most 5 words, as TAO DCA's). */
+export const TAO_SOURCE = "Hyperliquid TAO perp daily candles";
+
+/** The key row's source line for a range's candles (TaoPrice.tsx, the same place as TAO DCA's and TAO vs BTC's). */
+export function taoSource(slice: Candle[], h0: number | null | undefined): string {
+  return slice.length && isEarly(slice[0][0], h0) ? SOURCE_EARLY : TAO_SOURCE;
+}
+
+/** Where a series' candles switch from MEXC's to Hyperliquid's: the last MEXC day and the first Hyperliquid day (ms;
+ * null when every candle is MEXC's); null without a MEXC candle. */
+export function sourceSplit(candles: Candle[], h0: number | null | undefined): { mexcTo: number; hlFrom: number | null } | null {
+  let mexcTo: number | null = null;
+  let hlFrom: number | null = null;
+  for (const k of candles) {
+    if (isEarly(k[0], h0)) mexcTo = k[0];
+    else if (hlFrom === null) hlFrom = k[0];
+  }
+  return mexcTo === null ? null : { mexcTo, hlFrom };
+}
+
+/** How to read this, the price lines (as TAO vs BTC's): Hyperliquid's perp, and before its first day MEXC spot's
+ * candles, each with its span, over every candle (not the range). */
+export function taoSourceLines(candles: Candle[], h0: number | null | undefined): { term: string; text: string }[] {
+  const split = sourceSplit(candles, h0);
+  const hl = { term: "Prices", text: "Hyperliquid's TAO perpetual, UTC daily candles and volume" };
+  if (!split) return [hl];
+  return [
+    split.hlFrom !== null ? { term: "Hyperliquid", text: `TAO perp, UTC daily candles and volume from ${utcDate(split.hlFrom)}` } : hl,
+    { term: "MEXC spot", text: `TAO/USDT, UTC daily candles and volume to ${utcDate(split.mexcTo)}` },
+  ];
+}
 
 /** The 50D and 200D simple moving averages of the daily closes, one value per candle (lib/hub/candles.ts). */
 export type TaoAverages = { d50: (number | null)[]; d200: (number | null)[] };
@@ -82,16 +129,24 @@ export function triPct(x: number | null, decimals = 1): string {
 
 /**
  * What each range is called: in the svg's hidden summary (`span`), on its two stat tiles (`change`, `high`: at most 4
- * words, no colon; `short`: the two shorter labels a narrow panel shows, as "90D change" and "90D high" read, so no
- * label takes a second line on one range only and the panel keeps its height, Dec 14, 2026 B2 review) and in the
- * table's caption.
+ * words, no colon, as short as "90D change" and "90D high" read, so no label takes a second line on one range only and
+ * the panel keeps its height, Dec 14, 2026 B2 review) and in the table's caption. ALL's change and high read "All
+ * change" and "All high" at every width: since MEXC's candles are in front, ALL starts before TAO listed on Hyperliquid,
+ * so "Since listing" would be wrong (Dec 15, 2026); its span and table words are the first candle's day (rangeSpan).
  */
-export const RANGE_WORDS: Record<TaoRange, { span: string; label: string; change: string; high: string; table: string; short?: { change: string; high: string } }> = {
+export const RANGE_WORDS: Record<TaoRange, { span: string; label: string; change: string; high: string; table: string }> = {
   "30D": { span: "over 30 days", label: "30D", change: "30D change", high: "30D high", table: "the last 30 days" },
   "90D": { span: "over 90 days", label: "90D", change: "90D change", high: "90D high", table: "the last 90 days" },
   "1Y": { span: "over the past year", label: "1Y", change: "1Y change", high: "1Y high", table: "the past year" },
-  ALL: { span: "since it listed on Hyperliquid", label: "All", change: "Since listing", high: "High since listing", table: "since listing", short: { change: "All change", high: "All high" } },
+  ALL: { span: "since it listed on Hyperliquid", label: "All", change: "All change", high: "All high", table: "since listing" },
 };
+
+/** A range's span words for its candles: ALL from MEXC's first day is "since Mar 4, 2023" (as TAO vs BTC's), not
+ * Hyperliquid's listing; `table` for the table's caption. */
+export function rangeSpan(slice: Candle[], range: TaoRange, h0: number | null | undefined, table = false): string {
+  if (range === "ALL" && slice.length && isEarly(slice[0][0], h0)) return `since ${utcDate(slice[0][0])}`;
+  return table ? RANGE_WORDS[range].table : RANGE_WORDS[range].span;
+}
 
 /** Round ticks inside [a, b], as many as fit up to `count` (the domain itself stays the data's, padded). */
 export function ticksInside(a: number, b: number, count: number): { step: number; ticks: number[] } {
@@ -138,17 +193,20 @@ export function taoTiles(candles: Candle[], range: TaoRange): { change: number; 
 /**
  * The svg's summary (its <desc>, never shown), one sentence from the same numbers as the tiles: "Down 18.3% over 90
  * days; highest trade $341.48 on Sep 14, lowest $165.47 on Nov 21." High and low are the range's wicks (single trades
- * inside a day), which the chart marks and labels at every width. Dates carry the year on the 1Y and ALL ranges.
+ * inside a day), which the chart marks and labels at every width. Dates carry the year on the 1Y and ALL ranges. A
+ * range that starts on MEXC's candles says so, as TAO vs BTC's summary: "Up 47.4% since Mar 4, 2023 (MEXC spot); ...
+ * lowest $29.00 on May 8, 2023 (MEXC)."
  */
-export function taoAnswer(candles: Candle[], range: TaoRange): string {
+export function taoAnswer(candles: Candle[], range: TaoRange, h0?: number | null): string {
   const r = taoRange(candles, range);
   if (!r) return "No TAO candles in this range.";
   const { stats, slice } = r;
   const long = range === "1Y" || range === "ALL";
-  const day = (t: number) => (long ? utcDate(t) : utcDay(t));
+  const day = (t: number) => `${long ? utcDate(t) : utcDay(t)}${isEarly(t, h0) ? " (MEXC)" : ""}`;
   const pct = signedPct(Math.abs(stats.change), 1).replace(/^\+/, "");
   const dir = stats.change >= 0 ? "Up" : "Down";
-  const span = range === "ALL" ? `since it listed on Hyperliquid on ${utcDate(slice[0][0])}` : RANGE_WORDS[range].span;
+  const span =
+    range === "ALL" ? (isEarly(slice[0][0], h0) ? `${rangeSpan(slice, range, h0)} (MEXC spot)` : `since it listed on Hyperliquid on ${utcDate(slice[0][0])}`) : RANGE_WORDS[range].span;
   return `${dir} ${pct} ${span}; highest trade ${usdPrice(stats.high)} on ${day(stats.highT)}, lowest ${usdPrice(stats.low)} on ${day(stats.lowT)}.`;
 }
 
@@ -175,9 +233,33 @@ export function taoTableRows(candles: Candle[], range: TaoRange, partial: boolea
     .reverse();
 }
 
+/**
+ * The table's caption: what the columns hold over the range, newest first; "new" before 50 or 200 closes on ALL; and
+ * where the range's candles come from when it reaches MEXC's (as TAO vs BTC's caption).
+ */
+export function taoTableCaption(candles: Candle[], range: TaoRange, lines: boolean, h0?: number | null): string {
+  const slice = sliceRange(candles, range);
+  const split = sourceSplit(slice, h0);
+  const early = split ? `; MEXC spot candles to ${utcDate(split.mexcTo)}${split.hlFrom !== null ? `, Hyperliquid's from ${utcDate(split.hlFrom)}` : ""}` : "";
+  return `TAO daily prices${lines ? ", 50D and 200D averages," : ""} in US dollars and volume in TAO, ${rangeSpan(slice, range, h0, true)}, newest first${lines && range === "ALL" ? `; ${AVG_NEW} before 50 or 200 closes` : ""}${early}`;
+}
+
 /** Days per volume bar: one a day while a day's slot is at least 2.5 px, else a week, two weeks or 30 days. */
 export function volumeBinDays(slotPx: number): number {
   return [1, 7, 14, 30].find((b) => b * slotPx >= 2.5) ?? 30;
+}
+
+/**
+ * The volume bars' first and last index in a range of `n` candles, `bin` days each: counted from the range's first
+ * candle, or, when the range holds MEXC's days and then Hyperliquid's (`joint`: Hyperliquid's first index, above 0),
+ * from the joint both ways, so no bar averages one venue's volume with the other's (the first bar may be shorter).
+ */
+export function volumeBins(n: number, bin: number, joint = 0): { i0: number; i1: number }[] {
+  const edges: number[] = [];
+  for (let e = joint; e > 0; e -= bin) edges.unshift(e);
+  edges.unshift(0);
+  for (let e = Math.max(joint, 0) + bin; e < n; e += bin) edges.push(e);
+  return edges.filter((e) => e < n).map((e, k, a) => ({ i0: e, i1: k + 1 < a.length ? a[k + 1] - 1 : n - 1 }));
 }
 
 /** The halving's reference line label (its date is in the tooltip and How to read this). */
@@ -241,15 +323,15 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: r1(py), y2: r1(py), c: "viz-grid" });
     if (labelled(v)) nodes.push({ t: "text", x: W - m.r + 10, y: r1(py + 4), s: `$${axisNum(v, yt.step)}`, c: "t-tick" });
   }
-  // volume pane: baseline, bars (a day each, or binned), one tick at the tallest bar, in TAO
+  // volume pane: baseline, bars (a day each, or binned), one tick at the tallest bar, in TAO. Before Hyperliquid's first
+  // day the volume is MEXC spot's, as the candles above it: the bins meet at that day, so no bar mixes the two venues
   const bin = volumeBinDays(slot);
-  const bars: { i0: number; i1: number; v: number }[] = [];
-  for (let i0 = 0; i0 < n; i0 += bin) {
-    const i1 = Math.min(n - 1, i0 + bin - 1);
+  const joint = typeof input.h0 === "number" && isEarly(S[0][0], input.h0) ? S.findIndex((k) => k[0] >= (input.h0 as number)) : -1;
+  const bars = volumeBins(n, bin, joint > 0 ? joint : 0).map(({ i0, i1 }) => {
     let sum = 0;
     for (let i = i0; i <= i1; i++) sum += S[i][5];
-    bars.push({ i0, i1, v: sum / (i1 - i0 + 1) });
-  }
+    return { i0, i1, v: sum / (i1 - i0 + 1) };
+  });
   const vmax = Math.max(...bars.map((b) => b.v), 0) || 1;
   const vy = (v: number) => vb - (v / vmax) * VH;
   nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: vb, y2: vb, c: "viz-axis" });
@@ -317,6 +399,8 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     const [t, o, h, l, c, v] = k;
     const prev = first + i > 0 ? all[first + i - 1][4] : null;
     const today = input.partial && i === n - 1;
+    // a MEXC day (before Hyperliquid's first): its close and volume are MEXC spot's, as TAO DCA's and TAO vs BTC's say
+    const mexc = isEarly(t, input.h0);
     return {
       key: `d${i}`,
       x: r1(x(i) - slot / 2),
@@ -328,13 +412,13 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
       dots: candles ? undefined : [{ x: r1(x(i)), y: r1(y(c)) }],
       tip: {
         value: usdPrice(c),
-        name: today ? `${utcDate(t)}, in progress (last price)` : `${utcDate(t)}, close (UTC day)`,
+        name: today ? `${utcDate(t)}, in progress (last price)` : `${utcDate(t)}, ${mexc ? "MEXC close" : "close"} (UTC day)`,
         rows: [
           ...(prev ? [{ a: signedPct(c / prev - 1, 2), b: "vs previous close" }] : []),
           { a: usdPrice(o), b: "open" },
           { a: usdPrice(h), b: "high" },
           { a: usdPrice(l), b: "low" },
-          { a: `${num(v)} TAO`, b: "volume" },
+          { a: `${num(v)} TAO`, b: mexc ? "volume, MEXC spot" : "volume" },
           ...(avgs && a50[i] !== null ? [{ key: "tick" as const, a: usdPrice(a50[i]), b: AVG_LABELS.d50 }] : []),
           ...(avgs && a200[i] !== null ? [{ key: "ref" as const, a: usdPrice(a200[i]), b: AVG_LABELS.d200 }] : []),
         ],

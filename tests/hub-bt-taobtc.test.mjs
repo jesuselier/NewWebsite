@@ -177,8 +177,9 @@ test("high and low: the highest and lowest daily ratio since TAO listed on Hyper
   assert.equal(iso(stats.low.day), "2026-02-11");
 });
 
-test("chart: the daily ratio and its 200D average, today's point at the mids; 90D, 1Y (default) and ALL", () => {
-  assert.deepEqual(TAO_BTC_RANGES, ["90D", "1Y", "ALL"]);
+test("chart: the daily ratio and its 200D average, today's point at the mids; 30D, 90D, 1Y (default) and ALL", () => {
+  // the TAO price panel's ranges and default (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same")
+  assert.deepEqual(TAO_BTC_RANGES, ["30D", "90D", "1Y", "ALL"]);
   assert.equal(TAO_BTC_DEFAULT, "1Y");
   assert.deepEqual(TAO_BTC_KEYS, { ratio: "TAO/BTC", avg: "200D avg" });
   for (const range of TAO_BTC_RANGES) {

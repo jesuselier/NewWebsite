@@ -2600,3 +2600,71 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+
+## Dec 15, 2026: TAO price made the same as TAO vs BTC
+
+Jesus: "tao price & tao vs btc should be the same" (branch hub-taopx, on 4abf9e0). Each panel keeps its own meaning,
+TAO in US dollars and TAO in BTC; what differed between them for no reason now matches.
+
+What changed:
+
+- **ALL from Mar 4, 2023.** TAO price's ALL starts where TAO vs BTC's and TAO DCA's do: MEXC spot TAO/USDT daily
+  candles to Feb 18, 2024, Hyperliquid's TAO perp from Feb 19, 2024. The seed `lib/hub/taoEarly.ts` gains
+  `EARLY_TAO_OPEN`, `EARLY_TAO_HIGH`, `EARLY_TAO_LOW` and `EARLY_TAO_VOL` from the same MEXC answer
+  (`scripts/build-tao-early.mjs`, re-run Dec 15, 19:43 UTC; `EARLY_TAO` and `EARLY_BTC` came back unchanged, byte for
+  byte). The server puts the seed's candles in front (`withEarlyCandles` in `lib/hub/candles.ts`, TaoPanel in
+  `BittensorSection.tsx`) and the browser gets one series plus `h0`, Hyperliquid's first day; no browser module imports
+  the seed (tests/hub-pxhist).
+- **Same ranges, same default.** Both panels: 30D, 90D, 1Y and ALL, opening on 1Y. TAO price opened on 90D and TAO vs
+  BTC had no 30D. One list and one default (`TAO_RANGES`, `TAO_DEFAULT_RANGE` in `lib/hub/candles.ts`), which TAO vs
+  BTC now uses, so they cannot drift apart again. 1Y is TAO DCA's and Bitcoin sentiment's default too.
+- **Averages on the same ranges.** TAO price's 50D and 200D and TAO vs BTC's 200D are drawn on 90D, 1Y and ALL. On
+  30D neither panel draws its average (line, key, crosshair row, table column); before, TAO vs BTC drew its 200D on
+  every range, which on a month squashed the ratio. The vs 200D avg tile stays on every range.
+- **Same key row.** The key at the left; at the right the source line and the range toggle. The source line uses TAO
+  DCA's words: "MEXC spot, then Hyperliquid perp" on ALL, else "Hyperliquid TAO perp daily candles" or "Hyperliquid TAO
+  and BTC perps". Under a 600 px panel the toggle sits under the chart on both, as before, and the source line takes
+  its own line at the right. The row never changes height with the range: a key that is not drawn keeps its place
+  unseen, and `SourceLine.tsx` holds the line as wide as its longer words, so the toggle never moves.
+- **Words.** ALL's tiles read "All change" and "All high". The svg answer reads "Up X% since Mar 4, 2023 (MEXC spot);
+  highest trade $786.61 on Apr 11, 2024, lowest $29.00 on May 8, 2023 (MEXC)." A seed day's tooltip reads "Feb 18,
+  2024, MEXC close (UTC day)" with "volume, MEXC spot". How to read this has "Days: N since Mar 4, 2023", the record
+  close "since Mar 4, 2023", and TAO vs BTC's two price lines (Hyperliquid from Feb 19, 2024, MEXC spot to Feb 18,
+  2024). The table caption names MEXC spot candles to Feb 18, 2024. The footer's TAO record close and 50D and 200D avg
+  name MEXC spot before Feb 19, 2024; TAO/BTC 200D avg names its ranges.
+- **Volume.** Seed days show MEXC's own spot volume (each day's candle and volume from one venue). Volume bars are
+  counted from the Feb 19, 2024 joint both ways, so no weekly bar mixes MEXC's volume with Hyperliquid's.
+
+Not changed: the tiles of either panel; TAO price's 30D, 90D and 1Y on the same candles (layout, table and words tested
+equal); the record close (Hyperliquid's $731.62, Mar 7, 2024; MEXC's best close was $670.10, Feb 15, 2024); the
+averages now (the last 200 days are Hyperliquid's). No new data host and no new Hyperliquid read: the same
+candleSnapshot, and the seed is committed. TAO vs BTC gets no 50D line or halving line, and there is no single panel
+with a USD and BTC switch; both are left for Jesus.
+
+Sources and checks:
+
+- **MEXC** `api/v3/klines` TAOUSDT 1d, fetched Dec 15, 2026: 352 days, every candle whole (high at or over open and
+  close, low at or under them), each open the day before's close. Against Gate's TAO_USDT the closes sit a median
+  0.23% apart, highs 0.46%, lows 0.52%; the largest gap, highs 30% on Oct 24, 2023, is Gate's own wick to 100 (MEXC 70).
+  The seed's lowest trade is $29.00 on May 8, 2023, a MEXC wick (Bitget's low that day was $33.00); its highest is
+  $698 on Feb 16, 2024.
+- **The page against the raw answers.** On a local `next start` of this build, the ALL table's 1,382 completed rows
+  were compared with the raw MEXC klines and a Hyperliquid candleSnapshot of 19:25 UTC: every open, high, low, close,
+  volume, 50D and 200D matches, except 7 averages that sit exactly on a half cent (50D on Sep 1, 2026 is $205.545
+  exactly) and show a cent lower ($205.54) because `usdPrice` rounds the binary value. That is so for every price on the
+  hub (`format.ts`) and was not changed here.
+- **Browser** at 320, 390, 768, 1,440 and 2,560 px, every range on both panels: panel, key row and plot top identical
+  across ranges on each panel; nothing past a panel's edge; no sideways page scroll. Crosshair: Mar 4, 2023 (MEXC);
+  Feb 18, 2024 (MEXC, 50D $369.83, 200D $193.32); Feb 19, 2024 (Hyperliquid, $641.11, 50D $377.32, 200D $196.19).
+  Without JavaScript at 390 px both panels render 1Y with their source lines. The age note, put in as PanelShell
+  renders it, lands in the header on both panels without moving anything on desktop and takes one header line on
+  phones on both, as before.
+- **Page weight**: the 352 candles add 11,960 bytes of HTML (TaoPrice's props), 5.0 KB gzipped, 4.3 KB brotli, on a
+  1.84 MB page (355 KB gzipped).
+- **Tests**: tests/hub-tao-same.test.mjs (new, 11 tests on the Dec 2, 2026 fixtures plus the seed, every number by
+  hand), tests/hub-tao-early.test.mjs (the four new arrays and MEXC's values), and the ranges, labels and wiring in
+  tests/hub-bt-candles, tests/hub-bt-taobtc and tests/hub-pxhist.
+
+Merge notes: `lib/hub/definitions.ts` changes the TAO record close, 50D and 200D avg and TAO/BTC 200D avg lines, next to
+where hub-feed inserts its announcement definitions (keep both). `charts-bittensor.css` changes only the two panels'
+key row rules.
