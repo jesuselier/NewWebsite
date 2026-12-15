@@ -449,6 +449,9 @@ html:not([data-js]) .dca-fix { display: block; }
 }
 /* the narrowest phones (a body under 320 px): Ratio change's three values at 16 px, as stat-tiles.css sets under 300 */
 @container (max-width: 319px) { .tb-p .tile-cv { font-size: 16px; } }
+/* phones: Volatility 30D reads "Vol 30D", "90%", "BTC 84%", three lines as its row's split tile; the unit "TAO" (22 px
+   beside a 42 px value in a 61 px tile at 390 px) is kept for screen readers only (final review fixes, Dec 15, 2026) */
+@container (max-width: 439px) { .tb-p .tile-v .tile-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 /* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
 .tb-bar .tb-ctl-top { margin-left: auto; }
 .tb-ctl-under { display: none; }

@@ -105,12 +105,17 @@ export default function TaoBtc(props: TaoBtcProps) {
               value: stats.vsAvg !== null ? signedPct(stats.vsAvg, 2) : null,
               room: stats.vsAvg !== null && vsRoom ? [vsRoom] : undefined,
               tone: tone(stats.vsAvg, 2),
-              sub: stats.avg !== null ? `${ratioText(stats.avg)} BTC` : undefined,
+              // the ratio's own 4 significant digits, as the TAO/BTC tile (final review fixes, Dec 15, 2026: 0.0032172)
+              sub: stats.avg !== null ? `${ratioText(stats.avg, 4)} BTC` : undefined,
             },
             { label: "Correlation 30D", short: "Corr 30D", value: w30 ? coef(w30.corr) : null, sub: w30 ? `beta ${coef(w30.beta)}` : undefined },
-            // TAO's over BTC's: one label on top, as every other tile (a split tile would show only "TAO" and "BTC")
+            // TAO's over BTC's: one label on top, as every other tile (a split tile would show only "TAO" and "BTC").
+            // Phones (final review fixes, Dec 15, 2026): "Volatility 30D" took two lines and "TAO" a line of its own,
+            // pushing Ratio change's values under their keys; the short label fits one line and the unit, which does
+            // not fit beside "90%" in an 81 px tile, is for screen readers there (charts-bittensor.css .tb-p .tile-u)
             {
               label: "Volatility 30D",
+              short: "Vol 30D",
               value: w30 ? (
                 <>
                   {volText(w30.volTao)} <TileUnit>TAO</TileUnit>
