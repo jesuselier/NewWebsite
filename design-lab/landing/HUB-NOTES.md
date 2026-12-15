@@ -2613,12 +2613,14 @@ against the screen's):
 
 | Width | Before | After |
 | --- | --- | --- |
-| 1,920 | 56 / 56, offset +124 | the same (nothing moves at 1,920 and below) |
+| 1,920 | 56 / 56, offset +124 | the same (nothing moves up to 2,168) |
 | 2,560 | 56 / 696, offset -196 | 56 / 500, offset 0, 196 px of ground left of the sidebar |
 | 3,440 | 56 / 1,576, offset -636 | 56 / 940, offset 0, 636 px of ground left of the sidebar |
 
-From 1,920 to 2,168 the spacer grows from 0 to 248 px and the page renders as before (offset +124 shrinking to 0,
-+60 at 2,048); from 2,168 up the content sits exactly on the screen's centre. Why this option:
+Up to 2,168 px the page renders exactly as before: to 1,920 the spacer is 0, and from 1,920 to 2,168 it takes exactly
+the old right gap (offset +124 shrinking to 0, +60 at 2,048). Above 2,168 the sections move left by half the width
+minus 1,084 px and sit exactly on the screen's centre: 36 px at 2,240 (the 24 inch iMac), 116 at 2,400, 196 at 2,560,
+292 at 2,752 (3,440 at 125%) and 636 at 3,440. Why this option:
 
 - **D (chosen):** the only one that puts the sections themselves on the screen's centre, with the nav staying 56 px
   from them; no 100vw, so it centres on the visible width with a classic scrollbar too.
@@ -2628,8 +2630,22 @@ From 1,920 to 2,168 the spacer grows from 0 to 248 px and the page renders as be
   (2,560) to 1,085 px (3,840) away from the sections.
 - **Current:** the reported problem, 696 px of empty ground on the right at 2,560 and 1,576 at 3,440.
 
-Left as they are: at 1,920 px and below every option renders exactly as before, so on a 1080p monitor, a MacBook or a
-1440p screen at 125% (2,048 CSS px) the change is small or none; if Jesus still sees it off centre there, it is the
-sidebar's +124 px or a panel's own content, a separate decision. The skip link (swarm.css, keyboard only) stays at the
-screen's top left corner, on empty ground at wide widths rather than over the logo. The sidebar keeps only its right
-rule, as X's nav does.
+Where nothing changes: every width up to 2,168 px. Measured on the build against the 4abf9e0 rules in the same page
+load, the sidebar, the content and all 20 panels are identical at 1,024, 1,279, 1,280, 1,366, 1,440, 1,512, 1,536
+(1080p laptops at 125%), 1,728, 1,920 (1080p, or 4K at 200%), 2,048 (1440p at 125%), 2,133 and 2,168, with 0 changed
+pixels at 1,440 and 1,920. So on a 1080p monitor, any MacBook or a 1440p screen at 125% the change is none: the
+sections stay centred between the sidebar and the right edge (56 px each side), 124 px right of the screen's centre
+(108 px from 1,024 to 1,279). Moving them there needs the content narrowed or the sidebar collapsed, which is Jesus's
+call: ask for his window width (window.innerWidth) or a screenshot before calling this done. A measured trial, not
+built: a fixed spacer as wide as the sidebar centres the sections at every width from 1,280 px but narrows the content
+by 248 px (1,560 to 1,312 at 1,920, 1,368 to 1,120 at 1,728, 1,080 to 832 at 1,440), so every panel gets narrower,
+and at 1,440 the Fear & Greed tiles wrap to two rows, two half width panels go full width and the page grows 1,337 px.
+
+Also left as they are: if Jesus still sees a panel off centre at laptop widths, it may be the panel's own content (the
+US macro table and the heatmaps' Gainers and Losers lists are capped at 640 px and left aligned under full width
+charts, `.mac` and `.hm .mv`), a separate decision. The skip link (swarm.css, keyboard only) stays at the screen's top
+left corner, on empty ground at wide widths rather than over the logo. The sidebar keeps only its right rule, as X's
+nav does. The guard reads only rules whose selector is exactly `.hub` or `.main` and models only (min-width) and
+(max-width) media: an override under another selector (`.swarm .hub`, `body > .hub`) or on `.side` or `body` is not
+seen, and a harmless `.hub` or `.main` rule under print, reduced motion or range syntax media fails it until the guard
+is taught that media.

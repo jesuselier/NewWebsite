@@ -1,9 +1,11 @@
 // The hub's sections sit on the screen's centre on wide screens (Jesus, Dec 15, 2026: "can u make all the sections more
 // centered on the site?"). From 1280 px the hub is three columns (the sidebar, the main column, an empty spacer as wide
-// as the sidebar at most) capped at 2 x --side + --main-max = 2168 px and centred; at 1920 px and below it renders as
-// before. Like the hub's other guards this reads the sources: it cascades every .hub and .main rule of the stylesheets
-// the hub page loads, in load order, at a set of widths, lays out the grid's tracks, and checks where the main column
-// lands, so a later edit cannot drop the centring, move the content at 1920 px and below, or resize a panel.
+// as the sidebar at most) capped at 2 x --side + --main-max = 2168 px and centred; up to 2168 px it renders as before.
+// Like the hub's other guards this reads the sources: it cascades every .hub and .main rule of the stylesheets the hub
+// page loads, in load order, at a set of widths, lays out the grid's tracks, and checks where the main column lands, so
+// an edit to those rules that drops the centring, moves the content up to 2168 px or resizes a panel fails here. Its
+// reach: only rules whose selector is exactly .hub or .main, and only (min-width) and (max-width) media; an override
+// under another selector (.swarm .hub, body > .hub) or on .side or body is not seen.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

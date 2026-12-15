@@ -19,8 +19,9 @@
    went to the right (696 px of empty ground at 2560, 1576 at 3440). Now, from 1280 px, the hub is three columns: the
    sidebar, the main column (it fills first, up to --main-max) and an empty spacer that only takes what is left, at most
    the sidebar's width; the hub is capped at 2 x --side + --main-max (2168 px) and centred. From 2168 px up the sections
-   sit on the screen's centre with the sidebar beside them; at 1920 px and below the spacer is 0 and nothing moves, and
-   from 1920 to 2168 it grows from 0 to 248 px exactly as the old right gap did. The main column's width (hubmain) is
+   sit on the screen's centre with the sidebar beside them. Up to 2168 px nothing moves: to 1920 the spacer is 0, then
+   it grows from 0 to 248 px exactly as the old right gap did (centring below 2168 needs a narrower main column, Jesus's
+   call, see HUB-NOTES Dec 15, 2026). The main column's width (hubmain) is
    the same at every width, so no panel changes size. No 100vw, so it centres on the visible width with a classic
    scrollbar too. .hub keeps exactly two children (.side, .main): a third would land in the spacer, 0 px wide to 1920. */
 @media (min-width: 1280px) {
