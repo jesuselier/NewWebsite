@@ -4,11 +4,12 @@ import { DAY_MS } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
-import { sumSeries } from "@/lib/hub/charts/sumPrices";
+import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
 import { dcaNow, dcaSeries } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
+import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/fng";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import type { BtNet } from "@/lib/hub/supply";
@@ -28,6 +29,7 @@ import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
+import { screenerData } from "./screenerData";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
 import StakeFlowPanel from "./StakeFlowPanel";
@@ -124,7 +126,7 @@ export default function BittensorSection(props: {
       <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
+      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
       <PanelShell
@@ -223,21 +225,36 @@ function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
  * when it is newer than the archive head). lib/hub/charts/sumPrices.ts: every subnet's alpha price in TAO added up,
  * root left out; a day the archive did not answer has no sum (a gap, never filled in). The tiles, the line, the table
  * and How to read this are client parts (charts/SumLive.tsx) rendered here with the server's series: in the browser
- * they take the chain's live block as the last point, together.
+ * they take the chain's live block as the last point, together. A fourth tile (B4, Dec 15, 2026), Subnet vol 24h: the
+ * subnet screener's Vol 24h column added up (sumPrices.ts subnetVolume), its $ at the page's TAO price.
  */
-function SumPanel({
+async function SumPanel({
   bthist,
   hist,
   snapshot,
+  rows,
+  histAsOf,
+  taoUsd,
   renderedAt,
 }: {
   bthist: SourceResult<BtHistory>;
   hist: BtHistory | null;
   snapshot: SnapshotRef | null;
+  /** The screener's rows and history time (B4, Dec 15, 2026): Subnet vol 24h adds up its Vol 24h column. */
+  rows: ScreenerRow[] | null;
+  histAsOf: number | null;
+  /** The page's TAO price for the tile's $ (the browser's live TAO mid replaces it once newer). */
+  taoUsd: TaoUsd | null;
   renderedAt: number;
 }) {
   const s = hist ? sumSeries(hist, snapshot) : null;
   const ok = s && s.now.sum !== null ? s : null;
+  // Subnet vol 24h: the screener's own rows (screenerData.ts, the same cached computation), their Vol 24h added up,
+  // and the archive blocks behind them; left out when no row has one
+  const scr = rows ? await screenerData(rows, histAsOf) : null;
+  const sum = scr ? subnetVolume(scr.items) : null;
+  const f = scr && scr.recent && scr.recent.data.flows ? scr.recent.data.flows : null;
+  const vol = sum && f && f.from ? { ...sum, from: f.from.block, head: f.head } : null;
   return (
     <ChartPanel
       id="sumprices"
@@ -248,10 +265,10 @@ function SumPanel({
       unavailableText={ARCHIVE_DOWN}
       width="full"
       className="sum-p"
-      tiles={ok ? <SumTiles s={ok} /> : undefined}
+      tiles={ok ? <SumTiles s={ok} vol={vol} taoUsd={taoUsd} /> : undefined}
       legend={ok ? <SumLegend /> : undefined}
       table={ok ? <SumTable s={ok} since={utcDay(ok.points[0].t)} /> : undefined}
-      how={ok ? <SumHow s={ok} /> : undefined}
+      how={ok ? <SumHow s={ok} vol={vol} /> : undefined}
     >
       {ok ? <SumFigure s={ok} title="Sum of subnet prices" /> : <Empty height={280} />}
     </ChartPanel>

@@ -87,6 +87,23 @@ export function sumSeries(history: BtHistory, snapshot: SnapshotRef | null): Sum
   return { points, now, from1, from30, ch1: sumChange(now, from1), ch30: sumChange(now, from30), missing: points.filter((p) => p.missing).length };
 }
 
+/**
+ * The Subnet vol 24h tile (TAO hub B4, Dec 15, 2026): the subnet screener's Vol 24h column added up, the TAO swapped
+ * through the subnets' pools in the 24 hours to the archive head (SubnetVolume's change, lib/hub/subnetFlows.ts; a
+ * subnet registered after the 1D block reads "new" there and is not counted), exactly the numbers the column shows, and
+ * how many subnets it adds. Null when no row has one: the tile is then left out, never n/a.
+ */
+export function subnetVolume(items: readonly { vol24h: number | null }[]): { tao: number; n: number } | null {
+  let tao = 0;
+  let n = 0;
+  for (const it of items) {
+    if (typeof it.vol24h !== "number" || !Number.isFinite(it.vol24h)) continue;
+    tao += it.vol24h;
+    n++;
+  }
+  return n ? { tao, n } : null;
+}
+
 /** "1.1351": a sum at 4 decimals, as the tiles, the tooltips and the table show it. */
 export function sumText(x: number): string {
   return x.toFixed(4);
