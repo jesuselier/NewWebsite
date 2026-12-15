@@ -23,7 +23,11 @@ import {
   moverLists,
   moverPool,
   moverRows,
+  SUBNET_MOVER_FLOOR,
+  subnetMoverLists,
+  subnetMoverRows,
 } from "../lib/hub/charts/heatmap.ts";
+import { sortItems } from "../lib/hub/bittensorScreener.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const read = (name) => marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"))).coins);
@@ -164,7 +168,9 @@ test("the tile's label and the lists' heads name the floor the code uses", () =>
   const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx", import.meta.url), "utf8");
   // the label is a plain literal (the shell test counts its words): "Top mover, $10M+ vol", no-break spaces inside
   assert.ok(src.includes(`label: "Top\\u00a0mover, ${MOVER_FLOOR}+\\u00a0vol"`), "Top mover tile label");
-  assert.ok(src.includes(`<p className="c-src mv-f">{MOVER_FLOOR}+ vol</p>`), "the lists' heads");
+  // the heads' floor is MoverList's default (the crypto lists pass none; the subnet lists their own, B4)
+  assert.ok(src.includes("floor = `${MOVER_FLOOR}+ vol`,") && src.includes('<p className="c-src mv-f">{floor}</p>'), "the lists' heads");
+  assert.ok(src.includes('heads = ["Coin", "24H %", "Vol 24H $"],'), "the crypto lists' column heads");
   assert.ok(src.includes('title="Gainers 24H"') && src.includes('title="Losers 24H"'));
 });
 
@@ -195,4 +201,113 @@ test("a live tick never takes the Gainers or Losers box away (Dec 14 review): pr
   assert.ok(src.includes('room: "+000.0%"'), "the chip's room");
   assert.match(src, /room: stats\.top \? topRoom : undefined/);
   assert.match(src, /room: stats\.top \? snRoom : undefined/);
+});
+
+// ---------- the subnet heatmap's Gainers and Losers lists (TAO hub B4, Dec 15, 2026)
+
+const SN = JSON.parse(readFileSync(fx("bt-heatmap-items-2026-12-04.json"), "utf8")).items;
+const KEY = { "1h": "h1", "1d": "d1", "1w": "w1" };
+
+test("subnet lists: the screener sorted by the window with the Top mover's floor, its first five each way", () => {
+  assert.equal(SN.length, 132);
+  assert.equal(SUBNET_MOVER_FLOOR, "10K τ");
+  assert.equal(SN.filter((it) => it.marketCapTao >= TOP_MOVER_MIN_TAO).length, 88);
+  for (const win of ["1h", "1d", "1w"]) {
+    const key = KEY[win];
+    const lists = subnetMoverLists(SN, win);
+    // the screener's own sort of that column (its order: largest first, ties by netuid), then the floor and the side
+    const screener = (dir, side) =>
+      sortItems(SN, key, dir)
+        .filter((it) => it.marketCapTao >= TOP_MOVER_MIN_TAO && typeof it[key] === "number" && (side === "up" ? it[key] >= 0.00005 : it[key] <= -0.00005))
+        .slice(0, 5)
+        .map((it) => it.netuid);
+    assert.deepEqual(lists.up, screener("desc", "up"), `${win} gainers`);
+    assert.deepEqual(lists.down, screener("asc", "down"), `${win} losers`);
+    // and by an independent sort of the numbers
+    const pool = SN.filter((it) => it.marketCapTao >= 10_000 && typeof it[key] === "number");
+    const rise = [...pool].sort((a, b) => b[key] - a[key] || a.netuid - b.netuid).slice(0, 5).map((it) => it.netuid);
+    const fall = [...pool].sort((a, b) => a[key] - b[key] || a.netuid - b.netuid).slice(0, 5).map((it) => it.netuid);
+    assert.deepEqual(lists.up, rise, win);
+    assert.deepEqual(lists.down, fall, win);
+  }
+  // the read of Dec 4, 2026 (block 9,645,845), as the lists show it
+  const rows = (win, dir) => subnetMoverRows(subnetMoverLists(SN, win)[dir], SN, win, dir).map((r) => `${r.coin} ${r.change} ${r.vol}`);
+  assert.deepEqual(rows("1d", "up"), ["SN92 +14.03% 14.2K", "SN58 +7.06% 11.4K", "SN74 +4.79% 27.0K", "SN25 +4.10% 26.8K", "SN114 +3.04% 55.4K"]);
+  assert.deepEqual(rows("1d", "down"), ["SN28 -14.18% 144K", "SN117 -13.07% 16.9K", "SN21 -8.14% 15.2K", "SN41 -7.84% 43.4K", "SN80 -7.09% 37.7K"]);
+  assert.deepEqual(subnetMoverRows([92], SN, "1d", "up")[0], { coin: "SN92", name: "REAX", change: "+14.03%", dir: "up", vol: "14.2K" });
+});
+
+test("subnet lists: the floor keeps out what nobody can trade (SN131 +115.98% on a 317 τ cap)", () => {
+  const thin = SN.find((it) => it.netuid === 131);
+  assert.ok(thin.marketCapTao < 400 && thin.d1 > 1.15);
+  const all = (win) => [...SN].filter((it) => typeof it[KEY[win]] === "number").sort((a, b) => b[KEY[win]] - a[KEY[win]]);
+  // unfiltered, thin subnets lead every window
+  assert.deepEqual(all("1d").slice(0, 3).map((it) => it.netuid), [131, 84, 47]);
+  assert.deepEqual(all("1w").slice(0, 3).map((it) => it.netuid), [78, 84, 113]);
+  for (const win of ["1h", "1d", "1w"]) {
+    const l = subnetMoverLists(SN, win);
+    for (const n of [...l.up, ...l.down]) assert.ok(SN.find((it) => it.netuid === n).marketCapTao >= TOP_MOVER_MIN_TAO, `${win} SN${n}`);
+  }
+  // at the floor counts, a fraction under does not
+  const at = { netuid: 1, name: "a", marketCapTao: 10_000, h1: 0.01, d1: 0.01, w1: 0.01 };
+  const under = { netuid: 2, name: "b", marketCapTao: 9_999.99, h1: 0.5, d1: 0.5, w1: 0.5 };
+  assert.deepEqual(subnetMoverLists([at, under], "1d"), { up: [1], down: [] });
+});
+
+test("subnet lists: the window switch, a short side, 0.00%, new, n/a and a gone window", () => {
+  assert.deepEqual(subnetMoverLists(SN, "1h"), { up: [31, 117, 53, 28, 114], down: [92, 50, 94, 65, 8] });
+  assert.deepEqual(subnetMoverLists(SN, "1d"), { up: [92, 58, 74, 25, 114], down: [28, 117, 21, 41, 80] });
+  assert.deepEqual(subnetMoverLists(SN, "1w"), { up: [74, 114, 42, 39, 11], down: [65, 28, 41, 46, 117] });
+  // the window's source gone: no lists (the panel shows none)
+  assert.deepEqual(subnetMoverLists(SN, "1d", ["1h", "1d"]), { up: [], down: [] });
+  assert.deepEqual(subnetMoverLists(SN, "1w", ["1h", "1d"]).up, [74, 114, 42, 39, 11]);
+  const big = (netuid, d1) => ({ netuid, name: `s${netuid}`, marketCapTao: 50_000, h1: null, d1, w1: null });
+  // ties by netuid low first; 0.00% (at 2 decimals), "new" and n/a on neither side; a short side a short list
+  const few = [big(9, 0.02), big(3, 0.02), big(5, 0.00004), big(6, "new"), big(7, null), big(8, -0.00006), big(4, 0.01)];
+  assert.deepEqual(subnetMoverLists(few, "1d"), { up: [3, 9, 4], down: [8] });
+  assert.deepEqual(subnetMoverRows([8], few, "1d", "down"), [{ coin: "SN8", name: "s8", change: "-0.01%", dir: "down", vol: "50.0K" }]);
+  // 1H with no number anywhere: empty lists
+  assert.deepEqual(subnetMoverLists(few, "1h"), { up: [], down: [] });
+});
+
+test("subnet lists at live prices: the numbers move, the order is the refresh's, a row that crosses zero leaves", () => {
+  const order = subnetMoverLists(SN, "1d");
+  const live = SN.map((it) => {
+    if (it.netuid === 58) return { ...it, d1: -0.002, marketCapTao: it.marketCapTao * 0.9 }; // turned down: leaves Gainers
+    if (it.netuid === 25) return { ...it, d1: 0.2, marketCapTao: it.marketCapTao * 1.15 }; // now the largest: keeps its row
+    if (it.netuid === 28) return { ...it, d1: 0.00004 }; // reads 0.00%: leaves Losers
+    return it;
+  });
+  assert.deepEqual(subnetMoverRows(order.up, live, "1d", "up").map((r) => [r.coin, r.change]), [
+    ["SN92", "+14.03%"],
+    ["SN74", "+4.79%"],
+    ["SN25", "+20.00%"],
+    ["SN114", "+3.04%"],
+  ]);
+  assert.deepEqual(subnetMoverRows(order.down, live, "1d", "down").map((r) => r.coin), ["SN117", "SN21", "SN41", "SN80"]);
+  // the market cap column is live
+  assert.equal(subnetMoverRows([25], live, "1d", "up")[0].vol, "30.8K");
+  // the next refresh orders them again
+  assert.deepEqual(subnetMoverLists(live, "1d"), { up: [25, 92, 74, 114, 10], down: [117, 21, 41, 80, 105] });
+});
+
+test("subnet lists in the panel: under the treemap, the crypto lists' component, members from the server's rows", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx", import.meta.url), "utf8");
+  // the crypto heatmap's lists exactly as before (no floor or heads of their own)
+  assert.ok(src.includes('<MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />'));
+  assert.ok(src.includes('<MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />'));
+  // the subnet lists: the window's names, the floor on market cap, members from the served rows (the screener's order)
+  assert.ok(src.includes("const lists = useMemo(() => subnetMoverLists(served, shown, gone), [served, shown, gone]);"));
+  assert.ok(src.includes("title={`Gainers ${win.label}`}") && src.includes("title={`Losers ${win.label}`}"));
+  assert.ok(src.includes("floor={`${SUBNET_MOVER_FLOOR}+ cap`}"));
+  assert.ok(src.includes('heads={["Subnet", `${win.label} %`, "MCap τ"]}'));
+  const at = src.indexOf('<div className="mv mv-sn">');
+  assert.ok(at > src.indexOf('id="hm-sn-f"') && at < src.indexOf("{openItem ? ("), "under the treemap, above the open subnet");
+  const pair = src.slice(at - 80, at);
+  assert.ok(pair.includes("lists.up.length || lists.down.length ?") && !/(gainers|losers)\.length/.test(pair), "the pair hangs on the refresh's members");
+  // phones stacked, each across the body with its three columns; side by side from 600 px (the crypto lists' rule)
+  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-heatmap.css", import.meta.url), "utf8");
+  assert.match(css, /@container \(max-width: 599px\) \{\s*\.hm \.mv-sn \{ grid-template-columns: minmax\(0, 1fr\); \}\s*\}/);
+  assert.ok(css.includes(".hm .mv-sn .mv-tb :is(th, td):nth-child(3) { display: table-cell; padding-right: 8px; }"));
+  assert.ok(css.includes(".hm .mv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 640px; margin-top: 18px; }"));
 });

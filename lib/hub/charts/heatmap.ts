@@ -10,7 +10,7 @@
 // the validator's numbers). Direction first: a change, at the one decimal its tile shows, is grey only when it reads
 // 0.0%; any other change takes its own side's colour, the smallest shade under the first edge, the next from it, the
 // largest from the second edge (HeatSteps). The legend under the tiles puts the edges at the joins of the swatches.
-import { changeCell, type ScreenerItem } from "../bittensorScreener.ts";
+import { changeCell, sortItems, type ScreenerItem } from "../bittensorScreener.ts";
 import { compact, compactUsd, direction, num, price, signedPct, usdPrice } from "../format.ts";
 import { priceTau } from "../screener.ts";
 import { squarify, type Box } from "../viz/treemap.ts";
@@ -635,8 +635,9 @@ export function moverLists(coins: MarketCoin[], rows = MOVER_ROWS): { up: string
   return { up: side("up"), down: side("down") };
 }
 
-/** A list row as the table shows it: the perp, its 24h change (2 decimals, signed) and its 24h volume (compact). */
-export type MoverRow = { coin: string; change: string; dir: "up" | "down"; vol: string };
+/** A list row as the table shows it: the perp, its 24h change (2 decimals, signed) and its 24h volume (compact). The
+ * subnet lists (subnetMoverRows): "SN64" with the subnet's `name`, the window's change, and its market cap in `vol`. */
+export type MoverRow = { coin: string; name?: string; change: string; dir: "up" | "down"; vol: string };
 
 /**
  * One list's rows at the coins' current (live) prices, in the fixed order: each member still on its list's side at 2
@@ -759,6 +760,53 @@ export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
     TOP_MOVER_MIN_TAO,
   );
   return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, change: s.top.change } : null };
+}
+
+/** The subnet lists' floor in words: "10K τ" (TOP_MOVER_MIN_TAO, as MOVER_FLOOR is the crypto lists'). */
+export const SUBNET_MOVER_FLOOR = `${TOP_MOVER_MIN_TAO / 1_000}K τ`;
+
+/**
+ * The subnet heatmap's Gainers and Losers lists' members, in order (TAO hub B4, Dec 15, 2026): the subnets of
+ * TOP_MOVER_MIN_TAO market cap or more, sorted by the window's change as the screener sorts that column
+ * (bittensorScreener.ts sortItems: largest rise first for Gainers, largest fall first for Losers, ties by netuid low
+ * first), each counted only on its own side as the table shows it at 2 decimals (a 0.00% is on neither list, "new" and
+ * n/a on none), the first MOVER_ROWS of each. So a list is the screener sorted by that window with the same floor, its
+ * first rows. Called with the server's rows (the page's last refresh, the screener's own order); a window whose source
+ * is gone has no lists.
+ */
+export function subnetMoverLists(
+  items: ScreenerItem[],
+  win: SubnetWindow,
+  gone: SubnetWindow[] = [],
+  rows = MOVER_ROWS,
+): { up: number[]; down: number[] } {
+  if (gone.includes(win)) return { up: [], down: [] };
+  const key = windowKey(win);
+  const pool = items.filter((it) => typeof it.marketCapTao === "number" && Number.isFinite(it.marketCapTao) && it.marketCapTao >= TOP_MOVER_MIN_TAO);
+  const side = (dir: "up" | "down") =>
+    sortItems(pool, key, dir === "up" ? "desc" : "asc")
+      .filter((it) => numOrNull(it[key]) !== null && direction(numOrNull(it[key]), 2) === dir)
+      .slice(0, rows)
+      .map((it) => it.netuid);
+  return { up: side("up"), down: side("down") };
+}
+
+/**
+ * One subnet list's rows at the live prices (`items`, lib/hub/live.ts), in the fixed order of its members: each still
+ * on its side at 2 decimals (a gainer whose live change reads 0.00% or turns down leaves its row until the next
+ * refresh, as the crypto lists' moverRows), with its window change and its market cap in TAO (compact, live).
+ */
+export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netuid" | "name" | "marketCapTao" | "h1" | "d1" | "w1">[], win: SubnetWindow, dir: "up" | "down"): MoverRow[] {
+  const key = windowKey(win);
+  const by = new Map(items.map((it) => [it.netuid, it]));
+  const out: MoverRow[] = [];
+  for (const netuid of order) {
+    const it = by.get(netuid);
+    const x = it ? numOrNull(it[key]) : null;
+    if (!it || x === null || direction(x, 2) !== dir) continue;
+    out.push({ coin: `SN${netuid}`, name: it.name, change: signedPct(x, 2), dir, vol: compact(it.marketCapTao) });
+  }
+  return out;
 }
 
 export function subnetAnswer(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): string {
