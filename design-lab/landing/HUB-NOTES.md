@@ -1483,15 +1483,16 @@ page already makes (0 new reads, no cache key bump: `hub-bittensor-v3` holds eac
 - **Subnet heatmap: Gainers and Losers.** Under the treemap, two lists of 5 rows, "Gainers 1D" and "Losers 1D", their
   window following the heatmap's 1H, 1D and 1W switch: the window's largest rises and falls among subnets of 10,000 τ
   market cap or more (`TOP_MOVER_MIN_TAO`, the Top mover tile's floor; "10K τ+ cap" in each list's head). Columns:
-  Subnet (the SN, then its name, muted, cut with an ellipsis when narrow and whole in the row's title), the window's
-  % and MCap τ. Each list is the screener sorted by that window with the same floor, its first 5 rows
+  Subnet (the SN, then its name, muted, cut with an ellipsis when narrow and whole in the row's title), the window's %
+  and MCap τ. Each list is the screener sorted by that window with the same floor, its first 5 rows
   (`subnetMoverLists` sorts with the screener's own `sortItems`, ties by netuid, low first); a 0.00% change is on
   neither list, "new" and n/a on none, and a window whose source is gone has no lists. The members are set at each
   minute's refresh from the server's rows; the numbers move with the live alpha prices, the members and their order do
-  not (the crypto lists' rule: a row whose live change crosses zero leaves until the next refresh, and the box keeps
-  its 5 row height). It is the crypto heatmap's `MoverList` with two new props, `floor` and `heads`, whose defaults
-  keep the crypto lists as they were (rendered with the base commit's and the new component on the Dec 4 and Dec 14
-  fixtures: 8 of 8 identical). Side by side from a 600 px heatmap body, stacked under it, three columns at 320 px.
+  not (the crypto lists' rule: a row whose live change crosses zero, or whose live market cap falls under the 10K τ
+  floor, leaves until the next refresh, and the box keeps its 5 row height). It is the crypto heatmap's `MoverList`
+  with two new props, `floor` and `heads`, whose defaults keep the crypto lists as they were (rendered with the base
+  commit's and the new component on the Dec 4 and Dec 14 fixtures: 8 of 8 identical). Side by side from a 600 px
+  heatmap body, stacked under it, three columns at 320 px.
 - **Screener detail: Cost 100τ.** The split tile "Market cap and liquidity" gains a third column, Cost 100τ: what a
   100 τ buy loses against the spot price, the swap fee included, from the snapshot's own pool. `lib/hub/tradeCost.ts`
   (new, pure, in PURE) is the chain's balancer swap: with x the pool's alpha, y its TAO, p the spot price and f =
@@ -1502,18 +1503,18 @@ page already makes (0 new reads, no cache key bump: `hub-bittensor-v3` holds eac
   detail then keeps its old layout. With the column (`scr-d3`): five across from a 1,040 px screener body, the split
   tile 1.5 times as wide and the range switch under the tiles; from 600 px a six column grid, the price tile 2 wide,
   the split tile 4, the other three 2 each; under 600 px the first two tiles take the whole row; one column at 320 px.
-  The heatmap's own detail follows the same rules. How to read this under the screener adds "Cost 100τ: a 100 τ buy
-  against spot, swap fee in, pool at block 9,724,194" and, while a row is open, that subnet's 10, 100 and 1,000 τ
-  costs ("SN51 cost 1,000 τ: 0.63%"), from a small store (`costStore.ts`) the table sets when a row opens and clears
-  when it closes.
+  The heatmap's own detail follows the same rules. How to read this under the screener adds "Cost 100τ: 100 τ buy
+  against spot, fee in, block 9,724,501" (one line from 390 px; "block" and its number joined by a no-break space)
+  and, while a row is open, that subnet's 10, 100 and 1,000 τ costs ("SN51 cost 1,000 τ: 0.63%"), from a small store
+  (`costStore.ts`) the table sets when a row opens and clears when it closes.
 - **Sum of subnet prices: Subnet vol 24h.** A fourth tile: the screener's Vol 24h column added up (`subnetVolume` in
   `lib/hub/charts/sumPrices.ts`, over the same cached screener computation, `screenerData`, so the tile always equals
   the column's sum; a subnet younger than the 1D block reads "new" there and is not counted), "120,679 τ" with its $
   under it at the page's TAO price ("$17.4M"), live with the TAO mid. Left out, never n/a, when no row has a volume.
   Two and two on phones, four across from 768 px. How to read this adds "Subnet vol 24h: the screener's Vol 24h added
   up, 138 subnets, archive blocks 9,716,975 to 9,724,174; $ at the TAO price, live".
-- **Footer definitions** (`SUBNET_EXTRA_DEFINITIONS`, after the TAO perp's): Subnet gainers, losers; Cost 100τ; Subnet
-  vol 24h (186 to 233 characters, under the 244 limit).
+- **Footer definitions** (`SUBNET_EXTRA_DEFINITIONS`, right after the screener's Liquidity): Cost 100τ; Subnet vol
+  24h; Subnet gainers, losers (186 to 233 characters, under the 244 limit).
 
 Checked Dec 15, 2026, 00:38 UTC against the chain's own simulator (`SwapRuntimeApi_sim_swap_tao_for_alpha`, one
 historical block on the archive node, 2 POSTs) at the page's snapshot block 9,724,194 (00:30:48 UTC, spec 502): the
@@ -1532,13 +1533,51 @@ px with and without JavaScript, live mids fed through `/swarm/api/hub/live` from
 UTC, alpha prices at block 9,724,077), then TAO x 1.06: the vol tile's $ went from $17.4M to $18.5M and nothing on the
 page moved (0 px at every width). The lists, the 1H, 1D and 1W switch, the screener detail (SN51) and its How lines
 (gone when the row closes), and the heatmap's detail. No page errors (only the two blocked requests), no element past
-its tile, no page wider than the window, and no gold token in any added line. Without JavaScript the lists and the fourth tile render; the
-screener detail opens only with JavaScript, as before.
+its tile, no page wider than the window, and no gold token in any added line. Without JavaScript the lists and the
+fourth tile render; the screener detail opens only with JavaScript, as before.
 
 **Design calls.** The column shows a buy; a sell of alpha worth the same costs the same while every pool's weights
 are 0.5 (they all were on Dec 14), so one number. The cost is the snapshot's (5 min), not the live price's: the
-pool's depth does not move with a price tick. The lists' floor reads the server's market cap, the screener's column
-the live one, so a subnet near 10,000 τ can sit on either side of the floor between refreshes (SN69 at 10.0K).
+pool's depth does not move with a price tick. The lists' members take the floor on the server's market cap; between
+refreshes a member whose live cap falls under 10,000 τ leaves its row, and a subnet that climbs over it joins at the
+next refresh, so no row ever shows a cap under its head's "10K τ+ cap" (SN69 sat at 10.0K).
+
+**Review fixes (Dec 15, 2026).** Two reviews of the build above; each finding reproduced on a local `next start`
+(port 3664) before the fix, each fix guarded by a test that fails on the code before it (checked on a scratch copy).
+
+- **A list row under its own floor.** With a crafted live answer (SN118's alpha price at 0.92 times the read, block
+  9,724,509, through `route.fulfill`), Gainers 1D read "SN118 HeyDitto +5.18% 9.77K" under "10K τ+ cap" while the Top
+  mover tile had moved to SN95. `subnetMoverRows` now skips a member whose live cap is under `TOP_MOVER_MIN_TAO` (the
+  same `aboveFloor` rule as `subnetMoverLists`): the same tick on the fixed build (block 9,724,544) leaves SN74 to
+  SN120 in Gainers, the box at 192 px. Test: hub-heatmap-movers, a member at 9,999.99 τ, 9,770 τ, null, NaN and 0
+  leaves its row; at 10,000 τ it stays.
+- **1H and 1W rows untested.** Every row assertion used 1D, so a window key fixed to `d1` in `subnetMoverRows` passed.
+  The test now pins the 1H and 1W rows of the Dec 4 fixture and checks every row of every window against
+  `signedPct` of that window's own number; the `d1` mutant fails it.
+- **The heatmap's detail opened under the lists.** A tapped tile's detail sat 478 px under the treemap on a 390 px
+  phone (251 px at 1,440), the treemap scrolled off screen. The lists now follow the open detail: 16 px from the
+  legend at 390 and 1,440 px, the tapped tile still on screen. Test: the panel source puts `hm-d` before `mv-sn`.
+- **A lone block number in How to read this.** "a 100 τ buy against spot, swap fee in, pool at block" then
+  "9,724,349" alone, at 390 and 1,440 px. Now "100 τ buy against spot, fee in, block 9,724,501": one line at 390 and
+  1,440 px, two at 320 px ("block 9,724,501" together). Test: hub-bt-tradecost, 48 characters or fewer with a 10
+  digit block, the number bound to "block".
+- **Merge with the integration track.** `git merge-tree` against `taohub-mkt` conflicted in `lib/hub/definitions.ts`:
+  B4's spread sat after the TAO perp's lines, which that track reorders into page order. The spread now sits right
+  after the screener's Liquidity, a line neither track edits: `git merge-file` of the three versions is clean and puts
+  the three lines inside its subnet panels block. Test: hub-bt-sum, each line once, right after Liquidity. HUB-NOTES
+  still meets the integration track's notes at the same two places (its Dec 15 section and its Files paragraph, both
+  appended after B5's): keep both blocks.
+- **Kept as built.** Subnet vol 24h is the column's six significant digit cells added up, by design (the tile equals
+  the column): 0.018 τ under the chain's exact sum at the review's read, the same whole τ shown. The cost is within
+  1e-6 relative in alpha out and about 5e-7 absolute in cost (the price is read in rao), now said in `tradeCost.ts`.
+
+Checked on the final build, Dec 15, 2026, 01:36 UTC (snapshot block 9,724,501, live mids at block
+9,724,514, TAO $142.705): Subnet vol 24h 122,441 τ ($17.5M), the 138 cells of the Vol 24h column adding up
+to 122,441.107 τ (archive blocks 9,717,282 to 9,724,481); SN51's detail 5 tiles, the split tile MCap 631K
+τ, Liquidity 173K τ, Cost 100τ 0.11%, its How lines 0.06%, 0.11% and 0.63% at 10, 100 and 1,000 τ; Gainers
+1D SN118 +14.33% (10.6K), SN74 +8.69%, SN61 +7.25%, SN10 +7.02%, SN120 +4.34%; Losers 1D SN92 -13.58%,
+SN95 -12.08%, SN50 -11.74%, SN90 -11.21%, SN116 -9.09%; the same lists without JavaScript; no page wider
+than the window at 390 and 1,440 px, no page error.
 
 ## Sources and licences
 
@@ -1740,13 +1779,15 @@ Subnets track, B4 (Dec 15, 2026): `lib/hub/tradeCost.ts` (new, pure, in PURE), `
 row's costs) and `_components/ScreenerHowLive.tsx` (new); `tc` on `ScreenerItem` and the pool fields of its rows in
 `lib/hub/bittensorScreener.ts`, and `screenerRow` in `lib/hub/btHistory.ts`; the third column in `SubnetDetail.tsx`;
 the open row in `ScreenerTable.tsx`; the Cost line in `Screener.tsx` (`ScreenerHow`); `SUBNET_MOVER_FLOOR`,
-`subnetMoverLists` and `subnetMoverRows` in `lib/hub/charts/heatmap.ts`; `MoverList`'s `floor` and `heads` and the
-subnet lists in `charts/Heatmap.tsx`; `subnetVolume` in `lib/hub/charts/sumPrices.ts`; the fourth tile and its How line
-in `charts/SumLive.tsx`; `SumPanel` (the screener's rows) and `ScreenerHow`'s block in `BittensorSection.tsx`; a B4
-block at the end of `charts-bittensor.css` and of `charts-heatmap.css`; `SUBNET_EXTRA_DEFINITIONS` (three footer
-lines) in `lib/hub/definitions.ts`; `tests/hub-bt-tradecost.test.mjs` (new) and the fixture `bt-slip-2026-12-14.json`
-(6 pools at block 9,721,897 with the chain's own `sim_swap_tao_for_alpha` and `sim_swap_alpha_for_tao` answers, no
-keys); the tests `hub-heatmap-movers`, `hub-bt-blank`, `hub-bt-sum` and `hub-guards`.
+`subnetMoverLists` and `subnetMoverRows` (members and live rows on the same floor) in `lib/hub/charts/heatmap.ts`;
+`MoverList`'s `floor` and `heads` and the subnet lists, after the open subnet's detail, in `charts/Heatmap.tsx`;
+`subnetVolume` in `lib/hub/charts/sumPrices.ts`; the fourth tile and its How line in `charts/SumLive.tsx`; `SumPanel`
+(the screener's rows) and `ScreenerHow`'s block in `BittensorSection.tsx`; a B4 block at the end of
+`charts-bittensor.css` and of `charts-heatmap.css`; `SUBNET_EXTRA_DEFINITIONS` (three footer lines, spread after
+Liquidity) in `lib/hub/definitions.ts`; `tests/hub-bt-tradecost.test.mjs` (new) and the fixture
+`bt-slip-2026-12-14.json` (6 pools at block 9,721,897 with the chain's own `sim_swap_tao_for_alpha` and
+`sim_swap_alpha_for_tao` answers, no keys); the tests `hub-heatmap-movers`, `hub-bt-blank`, `hub-bt-sum` and
+`hub-guards`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

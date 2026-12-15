@@ -347,3 +347,19 @@ test("Subnet vol 24h in the panel: the screener's own rows, a fourth tile, $ liv
   assert.ok(css.includes('.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }'));
   assert.ok(css.includes('@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }'));
 });
+
+test("the subnet extras' footer lines: each in the Bittensor list once, right after the screener's Liquidity", async () => {
+  const { SUBNET_EXTRA_DEFINITIONS, bittensorDefinitions } = await import("../lib/hub/definitions.ts");
+  const terms = bittensorDefinitions().map((d) => d.term);
+  assert.deepEqual(
+    SUBNET_EXTRA_DEFINITIONS.map((d) => d.term),
+    ["Cost 100τ", "Subnet vol 24h", "Subnet gainers, losers"],
+  );
+  for (const d of SUBNET_EXTRA_DEFINITIONS) assert.equal(terms.filter((t) => t === d.term).length, 1, d.term);
+  // a line no other track edits (Dec 15 review: after TAO perp's lines, the integration track's reordered list
+  // conflicted at merge); merged with its page order, the lines sit in its subnet panels block
+  const at = terms.indexOf("Liquidity");
+  assert.ok(at > 0);
+  assert.deepEqual(terms.slice(at + 1, at + 4), ["Cost 100τ", "Subnet vol 24h", "Subnet gainers, losers"]);
+  assert.equal(terms[at + 4], "Vol 24h");
+});
