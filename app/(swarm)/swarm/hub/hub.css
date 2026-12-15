@@ -223,7 +223,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
    here). No sentences: no question, no answer, nothing under the plot but its axis labels; every definition, method,
    side summary, scope and source note is in details.how.
    SVG vocabulary (lib/hub/viz/model.ts SvgNode `c`): chrome .viz-grid .viz-axis .viz-ref .viz-cross .viz-price
-   .viz-line + .s-*, text .t-tick .t-lab .t-cap .t-coin .t-name .t-empty (+ .halo), marks .m-* (fills), .w-* (10%
+   .viz-line + .s-*, text .t-tick .t-lab .t-cap .t-name .t-empty (+ .halo), marks .m-* (fills), .w-* (10%
    washes), .tag (axis tag). Data marks carry .m (from `k`): hover dims the rest to --viz-dim (the age of the
    data never dims a mark). Colours only through the --viz-* tokens (viz-tokens.css); gold is never a chart colour. */
 .p-body { container-type: inline-size; }
@@ -307,7 +307,6 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-svg .t-lab { font-size: 12px; fill: var(--viz-label); }
 /* a column header or axis caption, 1 to 3 words, sentence case */
 .c-svg .t-cap { font-size: 12px; fill: var(--viz-tick); }
-.c-svg .t-coin { font-size: 13px; font-weight: 600; fill: var(--viz-label); }
 /* a signed amount in its side's colour ("-$283M" coral, "+$2.23M" teal) */
 .c-svg .t-pos { font-size: 12px; font-weight: 600; fill: var(--viz-long); }
 .c-svg .t-neg { font-size: 12px; font-weight: 600; fill: var(--viz-div-neg-3); }

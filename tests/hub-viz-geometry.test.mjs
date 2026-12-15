@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DAY, axisNum, axisPct, axisUsd, linTicks, linear, niceStep, stepDecimals, tickCountFor, timeTicks } from "../lib/hub/viz/scale.ts";
-import { areaPath, barPath, colPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
+import { areaPath, barPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
 import { emptyModel, pickHit, stepHit, tipText } from "../lib/hub/viz/model.ts";
 
 test("niceStep rounds up to 1, 2, 2.5, 5 or 10 x 10^k", () => {
@@ -82,8 +82,6 @@ test("barPath: rounded data end, square baseline, radius min(4, len / 2, thick /
   assert.match(barPath(0, 10, 100, 2, 1), /A1,1/, "a thin bar keeps a half-thickness radius");
   assert.equal(barPath(0, 10, 0, 12, 1), "");
   assert.equal(barPath(0, 10, -5, 12, 1), "");
-  assert.equal(colPath(10, 100, 50, 8, 1), "M6,100V54A4,4 0 0 1 10,50H10A4,4 0 0 1 14,54V100Z");
-  assert.ok(!/NaN/.test(colPath(10, 100, 0.5, 8, -1)));
 });
 
 test("line and area paths: gaps stay gaps, never interpolated", () => {
