@@ -236,6 +236,6 @@ test("layout: dot size by day width; empty frames at the plot's height", () => {
 });
 
 test("Sources and method lines: plain words, no dashes", () => {
-  assert.deepEqual(SENTIMENT_DEFINITIONS.map((d) => d.term), ["Source", "Fear & Greed", "Days"]);
+  assert.deepEqual(SENTIMENT_DEFINITIONS.map((d) => d.term), ["Source", "Fear & Greed", "Days", "Funding", "Perps totals", "ETH/BTC"]);
   for (const d of SENTIMENT_DEFINITIONS) assert.ok(!/[–—]/.test(d.text) && d.text.length < 140, d.text);
 });

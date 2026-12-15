@@ -9,7 +9,7 @@ import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
-import { INFO_URL, parseMarks } from "./hyperliquid";
+import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
 import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetRead, type BtNet, type NetDay } from "./supply";
@@ -20,7 +20,8 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v4                metaAndAssetCtxs: every listed perp (22 KB)     60 s     20
+//   hub-marks-v4                metaAndAssetCtxs: every listed perp (25 KB)     60 s     20
+//                               and its funding rate (3.6 KB of it, Dec 15, 2026)
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37 (20, and 1 per 60
 //                               (1,031 candles on Dec 15, 2026)                          candles answered)
 //   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      5 min    0
@@ -33,10 +34,12 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 //
 // Hyperliquid's weights (its API docs, Rate limits and user limits): 1,200 a minute per IP; candleSnapshot 20 plus 1
 // per 60 candles answered; allMids 2; every other info request the hub sends 20. Per IP, steady state: 20 + 7.4 here,
-// plus the BTC daily candles (sources-sentiment.ts, about 59 an hour: about 1 a minute) and the live mids
-// (sources-live.ts, allMids every 5 s: 24 a minute per instance refreshing them): about 52 a minute, 4.4% of the limit
-// (kept under 50% because Vercel egress IPs are shared). A 429 is never retried inside a refresh. Peak: the minute
-// after a deploy, when every entry is read at once: 20 + 37 + 59 + 24, about 140 (12%).
+// plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
+// together; ETH's since Dec 15, 2026, the Fear & Greed panel's ETH/BTC view) and the live mids (sources-live.ts,
+// allMids every 5 s: 24 a minute per instance refreshing them): about 53 a minute, 4.4% of the limit (kept under 50%
+// because Vercel egress IPs are shared). The Perps view's funding rates come with the marks above (no request of their
+// own). A 429 is never retried inside a refresh. Peak: the minute after a deploy, when every entry is read at once:
+// 20 + 37 + 59 + 43 + 24, about 183 (15%).
 // Gone (Dec 15, 2026): TAO's funding history (the TAO perp panel's, 29 requests and about 880 weight a day), and then
 // the whale read, once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7):
 // 150 clearinghouseState a minute (300) and the hourly whale list (HLP's vaultDetails, 20, and the leaderboard file),
@@ -86,20 +89,56 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
 // name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps, 19,315 bytes on Dec 4, 2026; the answer
-// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap
-// (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
+// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
+// and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one entry, at no extra
+// weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
 // v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel; the field went with the
 // panel (Dec 15, 2026). The key stays v4: an entry that still holds the field reads the same (nothing reads it), and a
 // new key would start cold, with no stale entry to serve if its first read failed.
 const marksCached = cached(
-  async (): Promise<{ data: MarksData; asOf: number }> => {
+  async (): Promise<MarksEntry> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
-    return sized("marks", { data: parseMarks(raw), asOf });
+    return sized("marks", { data: parseMarks(raw), asOf, perps: perpRates(raw) });
   },
   ["hub-marks-v4"],
   { revalidate: 60, tags: ["hub-marks"] },
+);
+
+/**
+ * The marks entry. `perps` (Dec 15, 2026, the Fear & Greed panel's Perps view): every listed perp's funding rate for
+ * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
+ * weight. The key stays v4: an entry written before it has no `perps`, and only the Perps view waits for the next
+ * minute's read (getPerpRates fails as "not-built", the view says it waits for that read, never that Hyperliquid did not
+ * answer) while every other reader of the marks is served as before; a new key would start cold for all of them. Such
+ * an entry reaches a render only while it is under a minute old (a stale one is read again before an ISR render or the
+ * build's prerender uses it, unless that read fails), so after a deploy at most the build's own copy and the first
+ * minute's page have it.
+ */
+type MarksEntry = { data: MarksData; asOf: number; perps?: PerpRate[] };
+
+/** One read of the marks entry per page render, shared by getMarks and getPerpRates. */
+const marksEntry = cache((): Promise<MarksEntry> => marksCached());
+
+/** Every listed perp's funding rate for the hour, from the marks read (its time is the marks' time). */
+export type PerpRates = { rates: PerpRate[] };
+
+/** The Perps view's funding rates: the marks entry's own (no request of its own), with the marks' read time. */
+export const getPerpRates = cache(
+  (): Promise<SourceResult<PerpRates>> =>
+    settle(
+      "marks",
+      "Hyperliquid",
+      async () => {
+        const e = await marksEntry();
+        // an entry written before the field: Hyperliquid answered, the rates come with the next read
+        if (!Array.isArray(e.perps)) throw Object.assign(new Error("hyperliquid: the marks entry predates the funding rates"), { name: "NotBuilt" });
+        if (!e.perps.length) throw new Error("hyperliquid: the marks read has no funding rates");
+        return { data: { rates: e.perps }, asOf: e.asOf };
+      },
+      "perp-rates",
+    ),
 );
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
@@ -169,7 +208,7 @@ export async function settle<T>(
 }
 
 /** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
-export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached(), "marks"));
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksEntry(), "marks"));
 
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {

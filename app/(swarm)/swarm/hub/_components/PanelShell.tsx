@@ -11,7 +11,9 @@ export type PanelState = "ok" | "unavailable";
 
 type Props = {
   id: string;
-  title: string;
+  /** The title: a short text, or (a panel whose views switch in place, the Fear & Greed panel's) one span per view,
+   * only the shown one displayed. */
+  title: ReactNode;
   source: SourceId;
   /** When the data was read (ms), or null when the server had none. */
   asOf: number | null;

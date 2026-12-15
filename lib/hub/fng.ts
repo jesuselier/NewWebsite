@@ -164,4 +164,8 @@ export const SENTIMENT_DEFINITIONS: { term: string; text: string }[] = [
   { term: "Source", text: "alternative.me's Crypto Fear & Greed Index, read hourly; BTC daily closes from Hyperliquid's public API." },
   { term: "Fear & Greed", text: "A daily score from 0 (extreme fear) to 100 (extreme greed); each day's class is alternative.me's own." },
   { term: "Days", text: "UTC days with both a reading and a BTC close that traded on Hyperliquid (from Feb 26, 2023)." },
+  // the panel's other two views (Dec 15, 2026): Perps and ETH/BTC
+  { term: "Funding", text: "Each perp's Hyperliquid funding rate for the hour, x 8,760 a year; positive: longs pay shorts." },
+  { term: "Perps totals", text: "Open interest (size x mark) and 24h volume over every listed main market perp but TAO, read each minute." },
+  { term: "ETH/BTC", text: "ETH daily close over BTC daily close, same UTC day, Hyperliquid perps; today at the live mids." },
 ];

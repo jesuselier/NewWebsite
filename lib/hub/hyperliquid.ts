@@ -88,3 +88,31 @@ export function parseAllMids(raw: unknown): Record<string, number> {
 
 /** A mid as Hyperliquid writes it: a decimal string ("47901.5"); a number is taken as it is. */
 const n2 = (v: unknown): number => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
+
+/** A perp's funding rate for the hour being accrued, a fraction an hour (0.0000125 = 0.00125% an hour). */
+export type PerpRate = [coin: string, hourly: number];
+
+/**
+ * The same `metaAndAssetCtxs` answer (the marks read, hub-marks-v4) -> each listed perp's funding rate for the hour
+ * being accrued, by its own name, in the answer's order: the Fear & Greed panel's Perps view (Dec 15, 2026), at no new
+ * request. Only a signed decimal is taken ("-0.0000034"; a finite number as it is); a perp whose rate cannot be read, a
+ * delisted perp and a name the marks would not show are left out, never guessed. Never throws (the marks are what
+ * fails a read): a changed format gives fewer rows, and the view says how many it has. About 3.5 KB for 179 perps.
+ */
+export function perpRates(raw: unknown): PerpRate[] {
+  if (!Array.isArray(raw) || raw.length !== 2) return [];
+  const [meta, ctxs] = raw;
+  if (!isObj(meta) || !Array.isArray(meta.universe) || !Array.isArray(ctxs) || meta.universe.length !== ctxs.length) return [];
+  const out: PerpRate[] = [];
+  const seen = new Set<string>();
+  meta.universe.forEach((u: unknown, i: number) => {
+    const c = ctxs[i];
+    if (!isObj(u) || u.isDelisted === true || typeof u.name !== "string" || !PERP_NAME.test(u.name) || seen.has(u.name) || !isObj(c)) return;
+    const f = c.funding;
+    const rate = typeof f === "string" && /^-?\d+(\.\d+)?$/.test(f) ? Number(f) : typeof f === "number" ? f : NaN;
+    if (!Number.isFinite(rate)) return;
+    seen.add(u.name);
+    out.push([u.name, rate]);
+  });
+  return out;
+}
