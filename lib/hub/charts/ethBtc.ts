@@ -219,13 +219,16 @@ export function volText(x: number | null | undefined): string {
 }
 
 /**
- * The chart's points for a range: the completed days from today - (N - 1) on (today is day 1), then today's point at
- * the price now (live, with yesterday's 200D average) when it is newer than the last completed day. A price read before
- * the last completed day ended adds no point: a close is never dropped for an older price, and a day never shows twice.
+ * The chart's points for a range: the completed days from the close N days before today on (the day the tiles' change
+ * and the 1Y high count from, ethBtcStats, so the 1Y chart, its summary, the 1Y tile and How's "1Y vs" start on the
+ * same close; review, Dec 15, 2026: the chart started a day later and its summary said -8.2% beside the tile's -9.7%),
+ * then today's point at the price now (live, with yesterday's 200D average) when it is newer than the last completed
+ * day. A price read before the last completed day ended adds no point: a close is never dropped for an older price,
+ * and a day never shows twice.
  */
 export function ethRangePoints(days: EthBtcDay[], s: EthBtcStats, range: SentimentRange): EthBtcDay[] {
   const n = SENTIMENT_RANGE_DAYS[range];
-  const from = Number.isFinite(n) ? s.today - (n - 1) : -Infinity;
+  const from = Number.isFinite(n) ? s.today - n : -Infinity;
   const out = days.filter((d) => d.day >= from);
   const last = days.length ? days[days.length - 1] : null;
   if (s.now && (!last || s.today > last.day)) out.push({ day: s.today, eth: s.now.pair.eth, btc: s.now.pair.btc, r: s.now.r, avg: s.avg, live: true });

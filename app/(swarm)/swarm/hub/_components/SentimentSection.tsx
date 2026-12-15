@@ -21,6 +21,9 @@ import Section from "./Section";
 const PANEL_ID = "sentiment-btc";
 const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are shown.";
 const PERPS_DOWN = "Unavailable. Hyperliquid's perps did not answer.";
+// the marks entry was written before it carried the funding rates (lib/hub/sources.ts getPerpRates, "not-built": the
+// first minute after a deploy): Hyperliquid did answer, so the line never says it did not
+const PERPS_NEXT = "Unavailable until the next Hyperliquid read.";
 const ALL_DOWN = "Unavailable. alternative.me and Hyperliquid did not answer, so no readings are shown.";
 
 /** A view's own Unavailable line, in the view's place (the other views keep their numbers). */
@@ -157,7 +160,7 @@ export default async function SentimentSection({
                 <PerpsView rows={perps} asOf={perpsAsOf} title="Funding rates of the largest Hyperliquid perps" />
               </>
             ) : (
-              <Down text={PERPS_DOWN} />
+              <Down text={!rates.ok && rates.reason === "not-built" ? PERPS_NEXT : PERPS_DOWN} />
             )}
           </figure>
           <figure className="c-body snt-v" data-v="ethbtc" aria-labelledby={`${PANEL_ID}-t-ethbtc`}>

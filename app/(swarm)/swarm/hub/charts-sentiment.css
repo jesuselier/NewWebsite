@@ -155,6 +155,10 @@
 /* the table's Show all: under the scrolling table, a 44 px button; without JavaScript the first 30 rows show */
 .snt-all { margin-top: 12px; }
 html:not([data-js]) .snt-all { display: none; }
+/* without JavaScript a range button cannot switch (Fear & Greed's and ETH/BTC's): the checked one stays as the label of
+   the range drawn, the others go, as in the Bittensor section (charts-bittensor.css; review, Dec 15, 2026) */
+html:not([data-js]) .snt .seg button[aria-checked="false"] { display: none; }
+html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
 
 /* ---------- the views (Dec 15, 2026: SentimentSection.tsx, charts/SntTabs.tsx, lib/hub/charts/sntViews.ts) ----------
    The panel switches in place between Fear & Greed, Perps and ETH/BTC. Tabs first in the body at every width (native

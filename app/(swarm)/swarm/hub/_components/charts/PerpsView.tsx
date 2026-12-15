@@ -5,6 +5,7 @@ import {
   PERPS_KEYS,
   PERPS_UNIT,
   YEAR_UNIT,
+  fundingTone,
   layoutPerps,
   perpsAnswer,
   perpsHow,
@@ -14,11 +15,11 @@ import {
   yearly,
   type PerpRow,
 } from "@/lib/hub/charts/perps";
-import { compactUsd, direction, num } from "@/lib/hub/format";
+import { compactUsd, num } from "@/lib/hub/format";
 import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore } from "./HowTo";
 import Legend from "./Legend";
-import StatTiles, { TileUnit, type StatTone } from "./StatTiles";
+import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
 export type PerpsViewProps = {
@@ -29,13 +30,6 @@ export type PerpsViewProps = {
   /** The svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
 };
-
-/** A funding rate's colour: teal when longs pay, coral when shorts pay, none when it rounds to 0.00%. */
-function tone(x: number | null): StatTone | undefined {
-  if (x === null) return undefined;
-  const d = direction(x, 2);
-  return d === "up" ? "long" : d === "down" ? "short" : undefined;
-}
 
 /** A rate a year with its unit, or null (the tile's n/a). */
 function year(rate: number | null) {
@@ -56,7 +50,8 @@ function year(rate: number | null) {
 export default function PerpsView({ rows, asOf, title }: PerpsViewProps) {
   const s = useMemo(() => perpsSummary(rows), [rows]);
   const layout = useCallback((w: number) => layoutPerps(rows, w), [rows]);
-  const answer = useMemo(() => perpsAnswer(rows, s), [rows, s]);
+  // the summary of the rows drawn at each width (10 on a phone, 12 wider), as the layout draws them
+  const answer = useCallback((w: number) => perpsAnswer(rows, s, w), [rows, s]);
   const table = useMemo(() => perpsTable(rows, asOf), [rows, asOf]);
   const how = [...perpsHow(s, asOf), { term: "Macro", text: "Fed and BLS schedules, Eastern times in UTC" }];
   const ratio = s.oi > 0 ? s.vol / s.oi : null;
@@ -67,8 +62,8 @@ export default function PerpsView({ rows, asOf, title }: PerpsViewProps) {
           items={[
             { label: "Open interest", value: s.nOi ? compactUsd(s.oi) : null, sub: s.nOi ? `${num(s.nOi)} perps` : undefined },
             { label: "Volume 24H", value: s.nVol ? compactUsd(s.vol) : null, sub: ratio !== null ? `${num(ratio, 2)}x open interest` : undefined },
-            { label: "Avg funding", value: year(s.weighted), tone: tone(s.weighted), sub: s.weighted !== null ? "weighted by open interest" : undefined },
-            { label: "BTC funding", value: year(s.btc), tone: tone(s.btc), sub: s.eth !== null ? `ETH ${yearPct(yearly(s.eth))}` : undefined },
+            { label: "Avg funding", value: year(s.weighted), tone: fundingTone(s.weighted), sub: s.weighted !== null ? "weighted by open interest" : undefined },
+            { label: "BTC funding", value: year(s.btc), tone: fundingTone(s.btc), sub: s.eth !== null ? `ETH ${yearPct(yearly(s.eth))}` : undefined },
             {
               label: "Shorts paying",
               short: "Shorts pay",

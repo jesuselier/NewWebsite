@@ -108,8 +108,11 @@ const marksCached = cached(
  * The marks entry. `perps` (Dec 15, 2026, the Fear & Greed panel's Perps view): every listed perp's funding rate for
  * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
  * weight. The key stays v4: an entry written before it has no `perps`, and only the Perps view waits for the next
- * minute's read (getPerpRates fails, the view shows its own Unavailable line) while every other reader of the marks is
- * served as before; a new key would start cold for all of them.
+ * minute's read (getPerpRates fails as "not-built", the view says it waits for that read, never that Hyperliquid did not
+ * answer) while every other reader of the marks is served as before; a new key would start cold for all of them. Such
+ * an entry reaches a render only while it is under a minute old (a stale one is read again before an ISR render or the
+ * build's prerender uses it, unless that read fails), so after a deploy at most the build's own copy and the first
+ * minute's page have it.
  */
 type MarksEntry = { data: MarksData; asOf: number; perps?: PerpRate[] };
 
@@ -127,7 +130,9 @@ export const getPerpRates = cache(
       "Hyperliquid",
       async () => {
         const e = await marksEntry();
-        if (!Array.isArray(e.perps) || !e.perps.length) throw new Error("hyperliquid: the marks entry has no funding rates yet");
+        // an entry written before the field: Hyperliquid answered, the rates come with the next read
+        if (!Array.isArray(e.perps)) throw Object.assign(new Error("hyperliquid: the marks entry predates the funding rates"), { name: "NotBuilt" });
+        if (!e.perps.length) throw new Error("hyperliquid: the marks read has no funding rates");
         return { data: { rates: e.perps }, asOf: e.asOf };
       },
       "perp-rates",

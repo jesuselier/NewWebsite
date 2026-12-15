@@ -2661,8 +2661,45 @@ Fixed during the check:
 - The resting rate line ran through value labels ("+1.61%"). The labels are drawn last, with the charts' surface halo.
 
 Known and left:
-- On phones the Perps view has empty space under its chart: the panel keeps the tallest view's height (ETH/BTC's)
-  so switching never moves the page.
-- The marks cache key stays hub-marks-v4 (siblings edit the same file). An entry cached before this deploy has no
-  funding, so the Perps view reads Unavailable until the next minute's read; the other views are unaffected.
+- A view shorter than ETH/BTC has empty space under its chart (Fear & Greed 11 to 26 px, Perps 33 to 48 px, from 320
+  to 1,440 px): the panel keeps the tallest view's height so switching never moves the page. At 1,440 px ETH/BTC is
+  the tallest because its 24H chip sits under the value (the shared tile rule when a value and its chip do not fit
+  side by side), and on a 320 px phone "24H" takes its own line inside the chip (the shared Dec 7 rule that keeps a
+  live chip's height fixed). Both are stat-tiles.css rules every TAO tile shares, so they stay.
+- The marks cache key stays hub-marks-v4 (siblings edit the same file, and hub-rel7 keeps it too: a new key starts
+  cold). An entry written before this deploy has no funding, so the build's own copy and at most the first minute's
+  page show "Unavailable until the next Hyperliquid read." in the Perps view; the other views are unaffected.
+- The Perps view has no age note of its own: the panel's note follows the Fear & Greed reads (3 hours), while the
+  Perps numbers are the minute's marks (10 minutes). Only when the marks read fails does the view show an older read
+  without a note (its How line keeps the read time). A note per view needs a header design; proposed, not built.
+- Page weight: the panel's server HTML is about 4x the Fear & Greed panel alone (the ETH/BTC view's 1Y table and its
+  three width variants are most of it). Rendering the hidden views' tables on demand would cut it; not done here.
 - The panel's title follows the view (Fear & Greed, Perps, ETH/BTC). A fixed title would also work if Jesus prefers.
+
+Review fixes (the same day, on top of e22c58c):
+- The Avg funding and BTC funding tiles never took their colour at real rates: the tone was judged on the hourly
+  fraction, which reads 0.00% below 43.8% a year. It is now judged on the rate a year the tile shows
+  (`fundingTone`, lib/hub/charts/perps.ts), the same sign rule as the chart's bars: teal when longs pay, coral when
+  shorts pay, none at zero. Browser: "+8.23% a year" and "+10.95% a year" teal at 320, 390 and 1,440 px, server HTML
+  included.
+- The Perps chart's hidden summary said "12 largest" on phones, where it draws 10. ChartFigure now takes a summary
+  that depends on the width (a string still works for every other chart), so each drawn svg's summary tells its own
+  rows. Browser: "10 largest ... 6 at the resting rate" at 390 and 320 px, "12 largest ... 7" at 1,440; the server's
+  324 px variant says 10.
+- The ETH/BTC 1Y summary said "down 8.2% from Dec 16, 2025" beside the 1Y tile's -9.7% from the Dec 15 close. The
+  chart's ranges now start on the close the tiles count from (today minus 365 or 90 days), so the 1Y chart, its
+  summary, the 1Y tile, How's "1Y vs" and the 1Y high window share one day. Browser: "down 9.7% from 0.034298 on Dec
+  15, 2025" with the tile at -9.7%.
+- Without JavaScript the range buttons (ETH/BTC's and Fear & Greed's) showed all three options and did nothing. As in
+  the Bittensor section, only the checked one stays, as the label of the range drawn, and it takes no clicks.
+- An old marks entry (written before the funding rates) made the Perps view say "Hyperliquid's perps did not answer"
+  when it had. getPerpRates now fails that case as "not-built" and the view says "Unavailable until the next
+  Hyperliquid read." Reproduced and re-checked on a local production server with such an entry under a minute old:
+  before, the regenerated page said "did not answer"; after, it says "until the next Hyperliquid read", and the next
+  regeneration shows the Perps view again.
+- Checked again: lint, build (/swarm/hub static, revalidate 1m), tsc, npm test (626 pass; tests/hub-sentiment-views
+  gains a tone test and checks for the summaries, the range anchor, the not-built line and the no-JS rule).
+- For whoever runs the browser checks: Playwright's route.fetch() runs in Node, not in Chromium, so Chromium's
+  host-resolver-rules do not apply to it. Replaying /swarm/api/hub/live that way must name the local server
+  (`r.fetch({ url: "http://127.0.0.1:<port>/swarm/api/hub/live", headers: { host: "www.joinswarm.ai" }, maxRedirects:
+  0 })`), or the one read goes to the live site.

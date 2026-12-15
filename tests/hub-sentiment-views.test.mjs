@@ -13,6 +13,7 @@ import { parseCandles } from "../lib/hub/candles.ts";
 import { btcDays } from "../lib/hub/fng.ts";
 import { parseMarks, perpRates } from "../lib/hub/hyperliquid.ts";
 import { SNT_VIEWS } from "../lib/hub/charts/sntViews.ts";
+import { direction } from "../lib/hub/format.ts";
 import {
   HOURS_A_YEAR,
   PERPS_KEYS,
@@ -21,6 +22,7 @@ import {
   PERPS_UNIT,
   RESTING_RATE,
   chartRows,
+  fundingTone,
   hourPct,
   layoutPerps,
   perpRows,
@@ -148,6 +150,9 @@ test("CSS: one rule set per view id, in step with SNT_VIEWS, :has() only inside 
   // a live value's room stays one grid cell, never a wrapping row of invisible copies
   assert.match(code, /\.snt \.tile-nr \{ display: inline-grid; \}/);
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(code));
+  // without JavaScript the range buttons are a label of the range drawn (the checked one), as in the Bittensor section
+  assert.match(code, /html:not\(\[data-js\]\) \.snt \.seg button\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(code, /html:not\(\[data-js\]\) \.snt \.seg button \{ pointer-events: none; cursor: default; \}/);
   // the inert rule went with the macro calendar's move out of the figure
   assert.ok(!/\.c-body:has\(details\.tv\[open\]\) \.mac/.test(code));
 });
@@ -285,6 +290,37 @@ test("perps chart: the largest perps by open interest, a bar each from zero, the
   assert.equal(empty.hits.length, 0);
 });
 
+test("perps tiles: funding coloured from the rate a year they show, as each bar is (review, Dec 15, 2026)", () => {
+  const rows = perpRows(parseMarks(META).coins, perpRates(META));
+  const s = perpsSummary(rows);
+  // Dec 14, 2026: +3.62% and +2.80% a year, longs pay; ETH -0.13%, shorts pay. On the hourly fraction at two decimals of
+  // a percent each read flat (the tiles stayed white below 43.8% a year)
+  assert.equal(fundingTone(s.weighted), "long");
+  assert.equal(fundingTone(s.btc), "long");
+  assert.equal(fundingTone(s.eth), "short");
+  for (const x of [s.weighted, s.btc, s.eth]) assert.equal(direction(x, 2), "flat", "the old rule's reading");
+  // the review's rates: resting 10.95%, -34.08%, 43.80% a year; a tiny rate keeps its colour as it keeps its sign
+  assert.equal(fundingTone(RESTING_RATE), "long");
+  assert.equal(fundingTone(-0.0000389), "short");
+  assert.equal(fundingTone(0.00005), "long");
+  assert.equal(fundingTone(4e-5 / HOURS_A_YEAR), "long");
+  assert.equal(yearPct(yearly(4e-5 / HOURS_A_YEAR)), "+0.004%");
+  for (const x of [0, -0, null, undefined, NaN, Infinity]) assert.equal(fundingTone(x), undefined, String(x));
+  // every perp: the colour follows the sign the tile writes and the class its bar gets
+  const bars = new Map(layoutPerps(rows, 1000).nodes.filter((x) => x.t === "path").map((b) => [rows[Number(b.k.slice(1))].coin, b.c]));
+  for (const r of rows) {
+    const text = yearPct(yearly(r.rate));
+    const tone = fundingTone(r.rate);
+    assert.equal(tone, text.startsWith("+") ? "long" : text.startsWith("-") ? "short" : undefined, `${r.coin} ${text}`);
+    if (bars.has(r.coin)) assert.equal(bars.get(r.coin), `m-${tone}`, r.coin);
+  }
+  // the view uses it for both funding tiles, and no longer judges the hourly fraction
+  const view = read(`${HUB}_components/charts/PerpsView.tsx`);
+  assert.match(view, /label: "Avg funding", value: year\(s\.weighted\), tone: fundingTone\(s\.weighted\),/);
+  assert.match(view, /label: "BTC funding", value: year\(s\.btc\), tone: fundingTone\(s\.btc\),/);
+  assert.ok(!/direction\(/.test(view));
+});
+
 test("perps: summary sentence, table of every perp, How lines, keys and unit", () => {
   const rows = perpRows(parseMarks(META).coins, perpRates(META));
   const s = perpsSummary(rows);
@@ -292,6 +328,21 @@ test("perps: summary sentence, table of every perp, How lines, keys and unit", (
     perpsAnswer(rows, s),
     "Funding a year of the 12 largest Hyperliquid perps by open interest: 5 at the resting rate of +10.95%, shorts pay on ETH, XRP, XMR, AAVE; 51 of 178 listed perps have negative funding.",
   );
+  // the summary tells what the svg at each width draws: 12 rows wide, 10 on a phone (review, Dec 15, 2026: a phone
+  // heard "12 largest" under a chart of 10)
+  for (const w of [1000, 760, 324, 254]) {
+    const m = layoutPerps(rows, w);
+    const said = perpsAnswer(rows, s, m.w);
+    assert.match(said, new RegExp(`^Funding a year of the ${m.hits.length} largest `), `${w}`);
+    const neg = chartRows(rows, m.w).filter((r) => r.rate < 0).map((r) => r.coin);
+    assert.ok(said.includes(neg.length ? `shorts pay on ${neg.join(", ")};` : "none where shorts pay"), `${w}: ${said}`);
+  }
+  // the view hands ChartFigure the summary as a function of the width, and ChartFigure asks it at the width it draws
+  assert.match(read(`${HUB}_components/charts/PerpsView.tsx`), /const answer = useCallback\(\(w: number\) => perpsAnswer\(rows, s, w\), \[rows, s\]\);/);
+  const fig = read(`${HUB}_components/charts/ChartFigure.tsx`);
+  assert.match(fig, /answer: string \| \(\(width: number\) => string\);/);
+  assert.match(fig, /<ChartSvg model=\{model\} ids=\{`\$\{id\}-x`\} question=\{question\} answer=\{say\(model\.w\)\}/);
+  assert.match(fig, /<ChartSvg key=\{i\} model=\{layout\(w\)\} ids=\{`\$\{id\}-v\$\{i \+ 1\}`\} question=\{question\} answer=\{say\(w\)\}/);
   const t = perpsTable(rows, Date.UTC(2026, 11, 14, 21, 0));
   assert.equal(t.rows.length, 178);
   assert.deepEqual(t.rows[0], ["BTC", "+2.80%", "+0.00032%", "$2.02B", "$1.98B"]);
@@ -313,6 +364,10 @@ test("the marks entry carries the funding rates at no new request, key unchanged
   assert.match(src, /const marksEntry = cache\(\(\): Promise<MarksEntry> => marksCached\(\)\);/);
   assert.match(src, /export const getMarks = cache\(\(\): Promise<SourceResult<MarksData>> => settle\("marks", "Hyperliquid", \(\) => marksEntry\(\), "marks"\)\);/);
   assert.match(src, /export const getPerpRates = cache\(/);
+  // an entry written before the funding rates fails as "not-built" (Hyperliquid answered); an empty list is a failure
+  assert.match(src, /if \(!Array\.isArray\(e\.perps\)\) throw Object\.assign\(new Error\("[^"]+"\), \{ name: "NotBuilt" \}\);/);
+  assert.match(src, /if \(!e\.perps\.length\) throw new Error\(/);
+  assert.match(src, /e && e\.name === "NotBuilt" \? "not-built"/);
   assert.equal((src.match(/type: "metaAndAssetCtxs"/g) || []).length, 1, "still one metaAndAssetCtxs request");
   const snt = read("lib/hub/sources-sentiment.ts");
   assert.match(snt, /hlInfo\(\{ type: "candleSnapshot", req: \{ coin: "ETH", interval: "1d", startTime: ETH_FROM, endTime: now \} \}, undefined, 15_000\)/);
@@ -408,11 +463,18 @@ test("ETH/BTC points, chart, table, How and summary", () => {
   const s = ethBtcStats(days, pair);
   assert.equal(ETH_BTC_DEFAULT, "1Y");
   const p1 = ethRangePoints(days, s, "1Y");
-  // today is day 1 of the range; today's point is live, at the mids, with yesterday's average
-  assert.equal(p1.length, 365);
-  assert.equal(p1[0].day, day("2025-12-04"));
+  // the range starts on the close the tiles count from (today - 365, How's "1Y vs"), today's point is live, at the
+  // mids, with yesterday's average
+  assert.equal(p1.length, 366);
+  assert.equal(p1[0].day, day("2025-12-03"));
+  const y1 = s.changes.find((c) => c.key === "1Y");
+  assert.equal(p1[0].day, y1.day);
+  assert.equal(p1[0], y1.from);
+  // the 1Y high is on the 1Y chart
+  assert.ok(p1.some((d) => d === s.high));
   assert.deepEqual(p1.at(-1), { day: day("2026-12-03"), eth: 1500, btc: 50_000, r: 0.03, avg: days.at(-1).avg, live: true });
-  assert.equal(ethRangePoints(days, s, "3M").length, 90);
+  assert.equal(ethRangePoints(days, s, "3M").length, 91);
+  assert.equal(ethRangePoints(days, s, "3M")[0].day, day("2026-09-04"));
   assert.equal(ethRangePoints(days, s, "ALL").length, days.length + 1);
   // a price read before the last completed day ended adds no point
   const older = ethBtcStats(days, { ...pair, at: Date.UTC(2026, 11, 2, 23, 0) });
@@ -435,10 +497,13 @@ test("ETH/BTC points, chart, table, How and summary", () => {
   assert.equal(lastTip.value, "0.030000");
   assert.equal(lastTip.name, "Dec 3, 2026, now (live mids)");
   const t = ethBtcTable(p1, "1Y");
-  assert.equal(t.rows.length, 365);
+  assert.equal(t.rows.length, 366);
   assert.deepEqual(t.rows[0].slice(0, 4), ["Dec 3, 2026, live", "$1,500", "$50,000", "0.030000"]);
   assert.deepEqual(t.columns.map((c) => c.label), ["Day (UTC)", "ETH", "BTC", "ETH/BTC", "200D avg"]);
-  assert.match(ethBtcAnswer(p1, s, "1Y"), /^ETH\/BTC the past year: 0\.030000 on Dec 3, 2026, (up|down) [\d.]+% from [\d.]+ on Dec 4, 2025; 200D average [\d.]+\.$/);
+  assert.match(ethBtcAnswer(p1, s, "1Y"), /^ETH\/BTC the past year: 0\.030000 on Dec 3, 2026, (up|down) [\d.]+% from [\d.]+ on Dec 3, 2025; 200D average [\d.]+\.$/);
+  // the summary's change is the 1Y tile's (review, Dec 15, 2026: -8.2% beside the tile's -9.7%)
+  const said = ethBtcAnswer(p1, s, "1Y").match(/(up|down) ([\d.]+)%/);
+  assert.equal(`${said[1] === "down" ? "-" : "+"}${said[2]}`, `${y1.change < 0 ? "-" : "+"}${Math.abs(y1.change * 100).toFixed(1)}`);
   const how = ethBtcHow(days, s);
   assert.deepEqual(how.slice(0, 2).map((h) => h.term), ["Ratio", "Prices"]);
   assert.ok(how.some((h) => h.term === "1Y high") && how.some((h) => h.term === "Volatility 30D"));
@@ -461,4 +526,10 @@ test("views' Unavailable lines name what failed", () => {
   assert.equal(ethBtcDown(true, false), "Unavailable. Hyperliquid's BTC daily candles did not answer.");
   assert.equal(ethBtcDown(false, false), "Unavailable. Hyperliquid's ETH and BTC daily candles did not answer.");
   assert.match(ethBtcDown(true, true), /^Unavailable\. /);
+  // Perps: an entry from before the funding rates (the first minute after a deploy) never says Hyperliquid failed
+  const src = read(`${HUB}_components/SentimentSection.tsx`);
+  assert.match(src, /const PERPS_DOWN = "Unavailable\. Hyperliquid's perps did not answer\.";/);
+  assert.match(src, /const PERPS_NEXT = "Unavailable until the next Hyperliquid read\.";/);
+  assert.match(src, /<Down text=\{!rates\.ok && rates\.reason === "not-built" \? PERPS_NEXT : PERPS_DOWN\} \/>/);
+  for (const line of src.match(/const [A-Z_]+ = "Unavailable[^"]*";/g)) assert.ok(!/[–—]|Coming soon/i.test(line), line);
 });

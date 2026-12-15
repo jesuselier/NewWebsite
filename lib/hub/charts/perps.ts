@@ -64,6 +64,18 @@ export function hourPct(x: number | null | undefined): string {
 }
 
 /**
+ * A funding rate's colour on a tile, the same as its bar's: "long" (teal) when longs pay, "short" (coral) when shorts
+ * pay, none at exactly zero or when unknown. Judged on the rate a year the tile shows (yearPct signs every rate that is
+ * not zero), never on the hourly fraction: at two decimals of a percent any usual hourly rate reads 0.00 (+10.95% a
+ * year is +0.00125% an hour), so the tiles stayed uncoloured below 43.8% a year (review, Dec 15, 2026).
+ */
+export function fundingTone(rate: number | null | undefined): "long" | "short" | undefined {
+  if (rate === null || rate === undefined || !Number.isFinite(rate)) return undefined;
+  const y = yearly(rate);
+  return y > 0 ? "long" : y < 0 ? "short" : undefined;
+}
+
+/**
  * Perps this view leaves out, in its totals, chart and table alike: TAO's. Jesus removed the TAO perp panel on Dec 15,
  * 2026 ("tao perp isn't useful"), and the hub's TAO numbers live in its Bittensor section.
  */
@@ -239,7 +251,10 @@ export function layoutPerps(rows: PerpRow[], width: number): ChartModel {
   return { w: W, h: H, nodes, hits, hitMode: "y" };
 }
 
-/** The svg's hidden summary (its desc, never shown): one sentence from the drawn perps' own numbers. */
+/**
+ * The svg's hidden summary (its desc, never shown): one sentence from the drawn perps' own numbers at the plot's width
+ * (12 rows on a wide plot, 10 on a phone; ChartFigure asks at each width it draws).
+ */
 export function perpsAnswer(rows: PerpRow[], s: PerpsSummary, width = 1000): string {
   const shown = chartRows(rows, width);
   if (!shown.length) return "No funding rates in the marks read.";
