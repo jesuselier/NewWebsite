@@ -1494,8 +1494,10 @@ definitions. No new read, no new cache key, no new source: Refresh cadence and S
   day block not read yet ("Newest day block 9,727,200, not read yet"), two gap days and a window with a hole (Root TAO
   null, as before).
 - **I2, TAO perp 7D showed one date on a phone.** With at most 3 ticks under a 600 px plot, a 7 day axis holding 4
-  even days (the read at 00:0x UTC, whose newest hour is 00:00) made `timeTicks` fall to one tick a week: "Dec 10"
-  alone at 390 px. Phones now take up to 4 (`FUNDING_PHONE_TICKS`), and `fundingTicks` (`lib/hub/charts/funding.ts`)
+  even days made `timeTicks` fall to one tick a week: "Dec 10" alone at 320 to 430 px. That was every other UTC day
+  at any hour, not only a read at 00:0x UTC (a6a06ba's code: 48 of the 96 end hours from Dec 12, 00:00 to Dec 15,
+  23:00, all of Dec 13 and Dec 15). Phones now take up to 4 (`FUNDING_PHONE_TICKS`; 5 since the fix round below), and
+  `fundingTicks` (`lib/hub/charts/funding.ts`)
   keeps the most ticks whose labels all fit 8 px apart inside the plot; only an end label pushed in from the plot's
   edge may be left out (the browser check found "Dec 10" alone again at 320 px before that rule: Dec 15 at the right
   edge touched Dec 13), any other misfit takes a wider step, never a hole in the run (the TAO DCA's `dateMarks`
@@ -1521,26 +1523,31 @@ definitions. No new read, no new cache key, no new source: Refresh cadence and S
   to Root TAO, Sum of prices, Subnet heatmap, the screener's Alpha price to EMA, Registration cost last (47 lines,
   texts unchanged but Root TAO's). `SUPPLY_FLOW_DEFINITIONS` is split into `SUPPLY_DEFINITIONS` and
   `FLOW_DEFINITIONS`, and Registration cost moves from `STAKING_DEFINITIONS` to `REGISTRATION_DEFINITIONS`.
-- **I6, page weight (measured, nothing changed).** The prerendered page is 1,734,439 bytes (327,683 gzip), not the
-  1.39 MB of round 1: the Bittensor section's markup is 952,848 bytes (142,680 gzip) and the RSC payload in the page's
-  scripts 496,475 bytes (139,464 gzip, 560,915 bytes as script tags). Per panel, HTML raw and gzip, then its share of
-  the RSC payload raw and gzip: tao 74,164 and 13,705, 40,805 and 17,862; dca 61,688 and 14,792, 7,544 and 3,549;
-  taobtc 88,776 and 19,224, 14,008 and 6,672; taoperp 79,139 and 11,904, 5,108 and 1,509; supply 15,425 and 3,580,
-  16,490 and 3,460; staking 10,122 and 2,412, 8,257 and 1,876; flows 32,157 and 6,326, 54,674 and 14,564; sumprices
-  11,910 and 2,561, 3,269 and 1,030; subnet heatmap 140,055 and 17,026, 115,057 and 44,346 (its `items`, shared with
-  the screener); screener 279,471 and 33,986, 3,965 and 1,213; subnets30d 95,736 and 10,194, 34,441 and 5,492;
-  emission 25,491 and 4,351, 7,678 and 2,964; dereg 38,252 and 6,515, 50,199 and 6,121. The biggest parts: the
-  server's chart svgs at the three design widths, 346,024 bytes (63,032 gzip; TAO price 25,518 at 1,000 px against
-  12,066 at 760 and 11,538 at 324, TAO perp about 19,000 at each width, the heatmap 20,681, 29,850 and 33,889, the
-  largest subnets' 30 small multiples about 78,000); the tables, 464,653 bytes (59,966 gzip; the screener's 139 rows
-  276,141, TAO vs BTC's 366 rows 55,039); client props (the heatmap's 138 items 113,646, Stake flow's views 54,129, TAO
-  price's 1,031 days 40,194); server rendered tables inside a client panel go twice, as markup and again in the RSC
-  payload (dereg's 117 rows about 43,000 there). Trims that change nothing on screen: numbers in the RSC payload to 8
-  significant digits (the heatmap's items carry full doubles such as -6.3646773137415735e-06), 13,910 bytes (6,694
-  gzip; heatmap 8,516, Stake flow 2,784); the screener's `<data value>` to 8 significant digits, 8,731 bytes (5,019
-  gzip; 6 digits 11,120 and 6,231), the sort order the same; Stake flow's days without `from`, `fromTs` and `net`
-  (the day before's `to` and `ts`, inflow plus outflow), 7,159 bytes (30D 1,794, 90D 5,365); `class="num"` on the
-  1,916 `<data>` tags styled through the tag, 23,196 bytes but 749 gzip. Chart paths already use one decimal.
+- **I6, page weight (measured, nothing changed).** Every gzip figure here is gzip -9 (the fix round's render: 327,794
+  bytes at -9, 334,754 at -6). The prerendered page is 1,734,439 bytes (327,683 gzip). The brief's 1.39 MB is the chain
+  track's B1 page (1,390,128 bytes, Dec 14, above); round 2 brought the rest: a6a06ba served 1,734,259 bytes in the
+  review's baseline build, and this batch adds a few hundred bytes (the phone sub's spans), within one render's data
+  noise. The Bittensor section's markup is 952,848 bytes (142,680 gzip) and the RSC payload in the page's scripts
+  496,475 bytes (139,464 gzip, 560,915 bytes as script tags). Per panel, HTML raw and gzip, then its share of the RSC
+  payload raw and gzip: tao 74,164 and 13,705, 40,805 and 17,862; dca 61,688 and 14,792, 7,544 and 3,549; taobtc 88,776
+  and 19,224, 14,008 and 6,672; taoperp 79,139 and 11,904, 5,108 and 1,509; supply 15,425 and 3,580, 16,490 and 3,460;
+  staking 10,122 and 2,412, 8,257 and 1,876; flows 32,157 and 6,326, 54,674 and 14,564; sumprices 11,910 and 2,561,
+  3,269 and 1,030; subnet heatmap 140,055 and 17,026, 115,057 and 44,346 (its `items`, shared with the screener);
+  screener 279,471 and 33,986, 3,965 and 1,213; subnets30d 95,736 and 10,194, 34,441 and 5,492; emission 25,491 and
+  4,351, 7,678 and 2,964; dereg 38,252 and 6,515, 50,199 and 6,121. The biggest parts: the server's chart svgs at the
+  three design widths, 346,024 bytes (63,032 gzip; TAO price 25,518 at 1,000 px against 12,066 at 760 and 11,538 at 324,
+  TAO perp about 19,000 at each width, the heatmap 20,681, 29,850 and 33,889, the largest subnets' 30 small multiples
+  about 78,000); the tables, 464,653 bytes (59,966 gzip; the screener's 139 rows 276,141, TAO vs BTC's 366 rows 55,039);
+  client props (the heatmap's 138 items 113,646, Stake flow's views 54,129, TAO price's 1,031 days 40,194); server
+  rendered tables inside a client panel go twice, as markup and again in the RSC payload (dereg's 117 rows about 43,000
+  there). Trims that change nothing on screen: numbers in the RSC payload to 8 significant digits (the heatmap's items
+  carry full doubles such as -6.3646773137415735e-06), 13,910 bytes (6,694 gzip; heatmap 8,516, Stake flow 2,784); the
+  screener's `<data value>` to 8 significant digits, 8,731 bytes (5,019 gzip; 6 digits 11,120 and 6,231), the sort order
+  the same; Stake flow's days without `from`, `fromTs` and `net` (the day before's `to` and `ts`, inflow plus outflow),
+  the first day keeping its `from` and `fromTs` (its tooltip "Sep 15 to Sep 16" and a no data day's "block X to Y" read
+  them), about 7,100 bytes (30D 1,794, 90D 5,365 less the first day's two fields); `class="num"` on the 1,916 `<data>`
+  tags styled through the tag, 1,916 times 12, 22,992 bytes (640 to 680 gzip, by render). Chart paths already use one
+  decimal.
 
 Each new test fails on the code before it (checked on a scratch copy, one fix put back at a time):
 `tests/hub-bt-integration.test.mjs` (new, 10 tests) with the fixture `bt-flow-90d-root-2026-12-14.json.gz` (the 91 day
@@ -1558,6 +1565,58 @@ $1.71B (FDV $3.03B). Stake flow 90D: Net flow -399,209 τ (-$57.7M), Stake in +2
 (114 subnets), Chain flow +287,094 τ (Pools -112,116 τ), Root TAO +195,082 τ (75.2% of stake); 30D: -166,220 τ, Chain
 flow +96,346 τ, Root TAO +159,326 τ. TAO perp: Funding now -18.71% a year, Funding 7D avg +4.55%, OI $13.6M, Vol 24h
 $13.0M, Whales net Guarded.
+
+**Fix round** (Dec 15, 2026, on the review of 8530876; each finding reproduced first, on a local `next start` on port
+3674, a scratch three way merge or the pure functions on a scratch copy):
+
+- **R1, the merge with the subnets track.** A three way merge of a6a06ba, this branch and `taohub-chain` (1cc5ca0)
+  conflicts once in `lib/hub/definitions.ts`: B4 appends `...SUBNET_EXTRA_DEFINITIONS` after `...PERP_DEFINITIONS`,
+  the old tail this batch moved. `charts-bittensor.css` merges clean; `HUB-NOTES.md` has two conflicts, both appends
+  at the same place (the Dec 15 sections and the Files list): keep both. The I5 test pinned 47 lines, so a naive
+  resolution (the three lines after Registration cost) failed 50 against 47, and even a right one needed the test
+  edited. The test now lists B4's three lines at their panels, taken when present: "Subnet vol 24h" after Sum of
+  prices, "Subnet gainers, losers" after Subnet heatmap, "Cost 100τ" after Root Prop. Checked on scratch copies with
+  B4's `BittensorSection.tsx`: the naive resolution fails (line 37 is "Subnet heatmap" where "Subnet vol 24h"
+  belongs), the placed one passes with no test change. At the merge: put each of the three lines after its
+  panel's line inside `bittensorDefinitions()` (split `SUBNET_EXTRA_DEFINITIONS` or spread its entries in place).
+- **R2, Inflation's sub wrapped from 474 to 494 px wide windows.** The 440 px body rule left a three tile row whose
+  tiles were 131 to 137 px wide with the full "3,600 τ minted a day", which needs 138 (bodies 440 to 460 px). The
+  short sub now shows under a 520 px body (`subCompact.under` 520, `.bt-v520`), and with four tiles in one row (Net
+  30D waiting for its day block) from 600 to 679 px of body, where the same wrap showed at 636 to 680 px windows.
+  Sweeps every 2 px from 320 to 1,100 px, with and without JavaScript and with four tiles: every Supply sub on one
+  line but at a 334 px window (open issue below). Phones and 768 px and up look as before (0 px moved at 320 to
+  1,440 px against the batch's own check).
+- **R3, TAO perp 30D on phones fell to 2 dates on 52 days of 2026.** With 4 ticks at most, a 30 day axis holding 5
+  weekly days went to two weeks a tick (the window ending Jan 8: "Dec 18, Jan 1"). `FUNDING_PHONE_TICKS` is 5: every
+  day of 2026 now has 3 to 5 dates at the 254 to 364 px plots (the window ending Jan 8: "Dec 11, Dec 18, Dec 25, Jan
+  1, Jan 8" at 390 px, "Dec 18, Dec 25, Jan 1" at 320), never closer than 8.7 px. 7D keeps its 2 day step (3 or 4
+  dates) and 90D its months (2 to 4), the same as with 4.
+- **R4, "so far" missed a day the 90 day read brought first.** The open day was the hourly read's UTC day only; the 90
+  day entry, served apart, can be the newer one (its refresh in the hour after 00:00 UTC, the hourly one still from
+  23:40), and then the new day's first hour read its plain date. `fundingPoints` takes the later of the read's day and
+  the newest row's day; a day of 24 hours still reads plain. Reproduced on the fixture (rows to Dec 14, 00:00 UTC, read
+  time Dec 13, 23:40: "Dec 14" for 1 hour; now "Dec 14, 1 h so far").
+- **R5, no test held the wider step rule.** Leaving out a middle date (`continue` for `fits = false`) passed every
+  test. A unit case on `fundingTicks` with a made up x scale now puts a 7 day axis's Dec 13 20 px from Dec 11 (one
+  tick a week, "Dec 10", not "Dec 9, Dec 11, Dec 15") and a 30 day axis's Dec 3 30 px from Nov 26 ("Nov 19, Dec 3",
+  not "Nov 19, Nov 26, Dec 10"); that mutation now fails it.
+- **R6, the notes.** I2's cause and I6's gzip level, `class="num"` trim, Stake flow trim and 1.39 MB are corrected
+  above.
+
+Each new test fails on 8530876's code or the mutation it guards (R2, R3, R4 on 8530876; R5 on the mutation; R1 on the
+naive merge). Open: at a 334 px window (a 300.0 px panel body) Inflation's and Net 30D's short subs ("3,600 τ a day",
+"3,436 τ a day", 64.2 px) wrap in a 64.0 px content box, where the tiles' padding steps from 8 to 10 px
+(`stat-tiles.css`); 333 and 335 px are one line, as are 320, 360, 390 and 430. It was the same at 8530876 and is left
+for a later round.
+
+Fix round browser check (port 3674, render of Dec 15, 01:39:53 UTC, live mids fed from a local JSON: TAO $142.725,
+BTC $45,621.5, chain block 9,724,528): 320, 360, 390, 430, 768, 1,024 and 1,440 px with and without JavaScript, no
+page errors, no horizontal scroll, every panel and section at the same top and height as the batch's own check. Stake
+flow 90D: Net flow -399,209 τ (-$57.0M), Root TAO +195,082 τ, Root gaps "1 day over 10,000 τ unbooked, left out: Sep
+16 +168,020 τ", 90 tooltips without n/a; 30D Root TAO +159,326 τ. TAO perp: 7D "Dec 9, Dec 11, Dec 13" at 320 px,
+"Dec 9, Dec 11, Dec 13, Dec 15" at 360 to 430 px; 30D "Nov 19, Nov 26, Dec 3, Dec 10"; 90D "Oct 2026, Nov, Dec" on
+phones; 90D table "Dec 15, 2 h so far -0.00248% -21.77%", "Dec 14 +0.00108% +9.49%". Supply: "3,600 τ a day" under a
+520 px body, "3,600 τ minted a day" from 768 px.
 
 ## Sources and licences
 
@@ -1758,7 +1817,10 @@ rule, `FUNDING_PHONE_TICKS` and `fundingTicks` in `lib/hub/charts/funding.ts` (t
 `_components/charts/SupplyLive.tsx`, a node `sub` in `_components/charts/StatTiles.tsx` and the Supply comment in
 `charts-bittensor.css`; `bittensorDefinitions` in page order with `SUPPLY_DEFINITIONS`, `FLOW_DEFINITIONS` and
 `REGISTRATION_DEFINITIONS` in `lib/hub/definitions.ts`; `tests/hub-bt-integration.test.mjs` and the fixture
-`bt-flow-90d-root-2026-12-14.json.gz` (new); the tests `hub-bt-supply`, `hub-bt-perp` and `hub-bt-staking`.
+`bt-flow-90d-root-2026-12-14.json.gz` (new); the tests `hub-bt-supply`, `hub-bt-perp` and `hub-bt-staking`. Fix round:
+`FUNDING_PHONE_TICKS` 5 and the open day of `fundingPoints` in `lib/hub/charts/funding.ts`; `subCompact.under` 520 in
+`lib/hub/charts/supply.ts` and `charts/SupplyLive.tsx`, the `.bt-v520` rules in `charts-bittensor.css`; the R1 to R5
+cases in `tests/hub-bt-integration.test.mjs` (12 tests).
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

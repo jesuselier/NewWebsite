@@ -468,10 +468,12 @@ html:not([data-js]) .dca-fix { display: block; }
 
 /* Supply and halving: five tiles in one row from an 880 px panel body; under it, phones included, TAO issued and Next
    halving over Inflation, Net 30D and Market cap (two rows, as Staking; fix round: under 600 px it took three). On
-   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"); under a 440 px
+   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"); under a 520 px
    body Inflation's sub reads "3,600 τ a day" for "3,600 τ minted a day", one line at 320 to 430 px (integration
-   fixes, Dec 15, 2026): the full ones stay for screen readers (charts/SupplyLive.tsx). Four tiles (Net 30D waits for its day block) in one row, two by
-   two under 600 px */
+   fixes, Dec 15, 2026; 520, not 440, in the fix round: a three tile row's tile needs about 140 px for the full sub, so
+   it wrapped from 440 to 460 px of body): the full ones stay for screen readers (charts/SupplyLive.tsx). Four tiles
+   (Net 30D waits for its day block) in one row, two by two under 600 px; in one row the short sub from 600 to 679 px,
+   the same tile widths */
 .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @container (max-width: 879px) {
   .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -488,6 +490,14 @@ html:not([data-js]) .dca-fix { display: block; }
 @container (max-width: 299px) {
   .bt-supply .bt-v300 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bt-supply .bt-v300 > .bt-vs { display: inline; }
+}
+@container (max-width: 519px) {
+  .bt-supply .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v520 > .bt-vs { display: inline; }
+}
+@container (min-width: 600px) and (max-width: 679px) {
+  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vs { display: inline; }
 }
 /* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
 .c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }

@@ -21,7 +21,7 @@ function room(text: string): string {
  * A text with its phone form: the full text, and under `compact.under` px of panel body (charts-bittensor.css) the
  * compact one instead ("+103K", "3,600 τ a day"), the full one kept for screen readers.
  */
-function phoneText(full: string, compact: { text: string; under: 440 | 300 } | undefined) {
+function phoneText(full: string, compact: { text: string; under: 520 | 440 | 300 } | undefined) {
   return compact ? (
     <span className={`bt-v bt-v${compact.under}`}>
       <span className="bt-vf">{full}</span>

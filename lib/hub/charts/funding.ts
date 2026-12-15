@@ -107,8 +107,9 @@ const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
  * What the browser gets (about 4 KB): the last 168 hour slots as one rate a slot from the first one (null for an hour
  * with no row: a gap), and the last 90 UTC days, the newest day's row included, as each day's mean hourly rate and its
  * number of hours (null and 0 for a day with no row). A day is the UTC day of the hour paid. `at` is when the hourly
- * read was made: its UTC day, while it has fewer than 24 hours paid, is the one day "so far" (integration fixes, Dec
- * 15, 2026: at 00:02 UTC a complete Dec 14, the newest row's day, read "24 h so far").
+ * read was made: its UTC day, or the newest row's day when that is later (the daily read, served apart, can be the
+ * newer one), is the one day "so far" while it has fewer than 24 hours paid (integration fixes, Dec 15, 2026: at 00:02
+ * UTC a complete Dec 14, the newest row's day, read "24 h so far").
  */
 export type FundingSeries = {
   /** The first hourly slot (ms) and one rate a slot after it. */
@@ -157,15 +158,17 @@ export function fundingSeries(rows: FundingRow[], at: number): FundingSeries | n
 export type FundingPoint = { t: number; rate: number | null; hours?: number; today?: boolean };
 
 /**
- * The range's columns: 168 hours for 7D, the last 30 or 90 UTC days for 30D and 90D. Only the read's own UTC day, while
- * it has fewer than 24 hours paid, is marked today ("so far"); a day that is over reads its plain date, the newest one
- * too (at 00:02 UTC, all 24 of yesterday's hours paid and none of today's yet).
+ * The range's columns: 168 hours for 7D, the last 30 or 90 UTC days for 30D and 90D. Only the open UTC day, while it has
+ * fewer than 24 hours paid, is marked today ("so far"); a day that is over reads its plain date, the newest one too (at
+ * 00:02 UTC, all 24 of yesterday's hours paid and none of today's yet). The open day is the read's own, or the newest
+ * row's when that is later: the 90 day read can be newer than the hourly one, both served while they refresh, and then
+ * brings the first hour of a day the hourly read has not reached (integration fix round, Dec 15, 2026).
  */
 export function fundingPoints(s: FundingSeries, range: FundingRange): FundingPoint[] {
   if (range === "7D") return s.hourly.map((rate, i) => ({ t: s.h0 + i * HOUR_MS, rate }));
   const n = range === "30D" ? 30 : DAILY_DAYS;
   const from = s.daily.length - n;
-  const open = dayOf(s.at);
+  const open = Math.max(dayOf(s.at), s.d0 + s.daily.length - 1);
   return s.daily.slice(from).map((rate, k) => ({ t: (s.d0 + from + k) * DAY_MS, rate, hours: s.hours[from + k], today: s.d0 + from + k === open && s.hours[from + k] < DAY_HOURS }));
 }
 
@@ -398,10 +401,12 @@ export function fundingAnswer(points: FundingPoint[], range: FundingRange): stri
 /** Below this plot width the chart is the phone variant (shorter). */
 export const FUNDING_PHONE_W = 600;
 /**
- * The most date ticks on a phone's plot. 4, not 3 (integration fixes, Dec 15, 2026): a 7 day axis has 3 or 4 even
- * days, so with 3 timeTicks fell to one tick a week and a 390 px phone showed a single date under 168 hourly columns.
+ * The most date ticks on a phone's plot. 5, not 3 (integration fixes, Dec 15, 2026): a 7 day axis has 3 or 4 even
+ * days, so with 3 timeTicks fell to one tick a week and a 390 px phone showed a single date under 168 hourly columns;
+ * a 30 day axis has 4 or 5 weekly days, so with 4 it fell to two weeks a tick, 2 dates on 52 days of 2026 (fix round).
+ * 7D keeps its 2 day step and 90D its months.
  */
-export const FUNDING_PHONE_TICKS = 4;
+export const FUNDING_PHONE_TICKS = 5;
 
 /**
  * The date labels under the plot, between x0 and x1: the most of `max` ticks (lib/hub/viz/scale.ts timeTicks) whose

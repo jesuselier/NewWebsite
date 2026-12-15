@@ -3,6 +3,9 @@
 // I1 Stake flow's 30D and 90D Root TAO counted root gap days (the 90D tile read +363,102 τ while root's line and How
 //    left Sep 16 out); I2 the TAO perp 7D axis showed one date on a phone; I3 a complete day read "24 h so far";
 // I4 Supply's Inflation sub wrapped on phones; I5 the footer's Bittensor definitions were not in the panels' order.
+// The fix round on the review of those (same day): R1 the I5 test takes the subnets track's three lines at their
+// panels, R2 Inflation's sub wrapped again from 440 to 460 px of body, R3 30D on phones fell to 2 dates on 52 days of
+// 2026, R4 "so far" missed a day the 90 day read brought first, R5 no test held the wider step rule.
 // Fixtures: bt-flow-90d-root-2026-12-14.json.gz (the 91 day blocks of the 90D window of Dec 14, as the hub read them
 // from Opentensor's archive node, reduced to the network keys and the rows of root and netuids 1 to 3) and
 // hl-tao-funding-2026-12-14.json.gz (TAO's hourly funding on Hyperliquid, 90 days to Dec 14, 21:13 UTC).
@@ -12,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { flowWindow, tao } from "../lib/hub/supply.ts";
 import { layoutFlowDays, stakeFlowTiles, windowView } from "../lib/hub/charts/stakeFlow.ts";
-import { FUNDING_PHONE_TICKS, FUNDING_PHONE_W, fundingAnswer, fundingPoints, fundingSeries, fundingTable, layoutFunding } from "../lib/hub/charts/funding.ts";
+import { FUNDING_PHONE_TICKS, FUNDING_PHONE_W, fundingAnswer, fundingPoints, fundingSeries, fundingTable, fundingTicks, layoutFunding } from "../lib/hub/charts/funding.ts";
 import { parseFunding } from "../lib/hub/hyperliquid.ts";
 import { supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
 import { bittensorDefinitions, FLOW_DEFINITIONS } from "../lib/hub/definitions.ts";
@@ -147,7 +150,7 @@ const PHONES = [254, 294, 324, 364];
 const dateTicks = (m) => m.nodes.filter((n) => n.t === "text" && n.c === "t-tick" && n.a === "middle");
 
 test("I2 TAO perp 7D on phones: at least 3 dates 2 days apart, none closer than 8 px, inside the plot, at every hour", () => {
-  assert.equal(FUNDING_PHONE_TICKS, 4);
+  assert.equal(FUNDING_PHONE_TICKS, 5);
   // every hour of two days the newest row can fall on: every way the 7 days can sit against UTC midnight, on both
   // parities of timeTicks' 2 day step (ending at 00:00 on Dec 15, the 4th date sits at the plot's right edge)
   for (let h = 0; h < 48; h++) {
@@ -191,7 +194,37 @@ test("I2 TAO perp 7D on phones: at least 3 dates 2 days apart, none closer than 
   assert.equal(dateTicks(layoutFunding(fundingPoints(s, "7D"), 760)).length, 7);
 });
 
-test("I2 TAO perp 30D and 90D on phones: 2 dates or more, an even run, none closer than 8 px", () => {
+/** The UTC day numbers of a daily chart's date ticks (each tick is one of its columns' days). */
+const tickDays = (ticks, pts) => ticks.map((t) => pts.find((p) => utcDay(p.t) === t.s).t / D);
+
+test("I2 and R3 TAO perp 30D on phones: 3 dates or more on every day of 2026, an even run, none closer than 8 px", () => {
+  // fix round (R3): with 4 ticks at most, a 30 day axis holding 5 weekly days fell to two weeks a tick, 2 dates on 52
+  // days of 2026 (the window ending Jan 8: "Dec 18, Jan 1"); with 5, weekly, 3 to 5 dates
+  const last = ROWS.at(-1)[0];
+  for (let d = 0; d < 365; d++) {
+    const end = Date.UTC(2026, 0, 1 + d, 21);
+    const s = fundingSeries(ROWS.map(([t, rate]) => [t - last + end, rate]), end + 13 * 60_000);
+    const pts = fundingPoints(s, "30D");
+    for (const w of PHONES) {
+      const ticks = dateTicks(layoutFunding(pts, w));
+      const at = `30D ${w} px, ending ${utcDay(end)}: ${ticks.map((t) => t.s).join(", ")}`;
+      assert.ok(ticks.length >= 3, at);
+      const days = tickDays(ticks, pts);
+      for (let i = 1; i < ticks.length; i++) {
+        assert.equal(days[i] - days[i - 1], days[1] - days[0], `an even run: ${at}`);
+        const gap = ticks[i].x - textWidth(ticks[i].s, 11) / 2 - (ticks[i - 1].x + textWidth(ticks[i - 1].s, 11) / 2);
+        assert.ok(gap >= 8 - 0.1, `${gap} px: ${at}`);
+      }
+    }
+  }
+  const end = Date.UTC(2026, 0, 8, 21);
+  const jan8 = fundingPoints(fundingSeries(ROWS.map(([t, rate]) => [t - last + end, rate]), end + 13 * 60_000), "30D");
+  assert.deepEqual(dateTicks(layoutFunding(jan8, 324)).map((t) => t.s), ["Dec 11", "Dec 18", "Dec 25", "Jan 1", "Jan 8"]);
+  // 320 px: both end dates, pushed in from the plot's edges, are left out; the three weeks between stay
+  assert.deepEqual(dateTicks(layoutFunding(jan8, 254)).map((t) => t.s), ["Dec 18", "Dec 25", "Jan 1"]);
+});
+
+test("I2 TAO perp 30D and 90D: phones 2 dates or more on 90D (its months), 4 or more from 600 px, none closer than 8 px", () => {
   for (let d = 0; d < 14; d++) {
     const end = Date.UTC(2026, 11, 14 - d, 21);
     const rows = ROWS.map(([t, rate]) => [t - d * D, rate]);
@@ -199,7 +232,7 @@ test("I2 TAO perp 30D and 90D on phones: 2 dates or more, an even run, none clos
     for (const range of ["30D", "90D"]) {
       for (const w of [...PHONES, 760, 1000]) {
         const ticks = dateTicks(layoutFunding(fundingPoints(s, range), w));
-        assert.ok(ticks.length >= (w < FUNDING_PHONE_W ? 2 : 4), `${range} ${w} px: ${ticks.map((t) => t.s).join(", ")}`);
+        assert.ok(ticks.length >= (w < FUNDING_PHONE_W ? (range === "30D" ? 3 : 2) : 4), `${range} ${w} px: ${ticks.map((t) => t.s).join(", ")}`);
         for (let i = 1; i < ticks.length; i++) {
           const gap = ticks[i].x - textWidth(ticks[i].s, 11) / 2 - (ticks[i - 1].x + textWidth(ticks[i - 1].s, 11) / 2);
           assert.ok(gap >= 8 - 0.1, `${range} ${w} px: ${ticks[i - 1].s} ${ticks[i].s}`);
@@ -207,6 +240,29 @@ test("I2 TAO perp 30D and 90D on phones: 2 dates or more, an even run, none clos
       }
     }
   }
+  // the read of Dec 14 on a 390 px phone: weekly 30D, 90D by month, as on the page
+  const s = fundingSeries(ROWS, FUND.readAt);
+  assert.deepEqual(dateTicks(layoutFunding(fundingPoints(s, "30D"), 324)).map((t) => t.s), ["Nov 19", "Nov 26", "Dec 3", "Dec 10"]);
+  assert.deepEqual(dateTicks(layoutFunding(fundingPoints(s, "90D"), 324)).map((t) => t.s), ["Oct 2026", "Nov", "Dec"]);
+});
+
+test("R5 a middle date that does not fit takes a wider step for the whole axis, never a hole in the run", () => {
+  // a 7 day axis on a 300 px plot whose Dec 13 sits 20 px right of Dec 11 (a made up x scale: the chart's is linear,
+  // so only label widths and the plot's edges can make a middle date misfit there)
+  const t0 = Date.UTC(2026, 11, 8, 13);
+  const t1 = Date.UTC(2026, 11, 15, 12);
+  const lin = (t) => 40 + ((t - t0) / (t1 - t0)) * 300;
+  assert.deepEqual(fundingTicks(t0, t1, lin, 40, 340, 5).map((t) => t.s), ["Dec 9", "Dec 11", "Dec 13", "Dec 15"]);
+  const squeezed = (t) => (t === Date.UTC(2026, 11, 13) ? lin(Date.UTC(2026, 11, 11)) + 20 : lin(t));
+  // not "Dec 9, Dec 11, Dec 15": every 2 days has no room, so one tick a week (Thursdays, timeTicks)
+  assert.deepEqual(fundingTicks(t0, t1, squeezed, 40, 340, 5).map((t) => t.s), ["Dec 10"]);
+  // a 30 day axis whose Dec 3 sits 30 px right of Nov 26: every 2 weeks, not "Nov 19, Nov 26, Dec 10"
+  const a0 = Date.UTC(2026, 10, 15);
+  const a1 = Date.UTC(2026, 11, 14);
+  const lin30 = (t) => 40 + ((t - a0) / (a1 - a0)) * 300;
+  assert.deepEqual(fundingTicks(a0, a1, lin30, 40, 340, 5).map((t) => t.s), ["Nov 19", "Nov 26", "Dec 3", "Dec 10"]);
+  const sq30 = (t) => (t === Date.UTC(2026, 11, 3) ? lin30(Date.UTC(2026, 10, 26)) + 30 : lin30(t));
+  assert.deepEqual(fundingTicks(a0, a1, sq30, 40, 340, 5).map((t) => t.s), ["Nov 19", "Dec 3"]);
 });
 
 test("I3 a complete UTC day reads its plain date; only the read's own day with fewer than 24 hours paid reads so far", () => {
@@ -236,18 +292,37 @@ test("I3 a complete UTC day reads its plain date; only the read's own day with f
   // all 24 hours of the read's day paid (read at 23:30): over, the plain date
   const full = fundingSeries(upTo("2026-12-13T23:00:00Z"), Date.parse("2026-12-13T23:30:00Z"));
   assert.equal(name(full, "30D"), "Dec 13");
+  // fix round (R4): the 90 day read, served apart, can be newer than the hourly one: rows to 00:00 UTC of Dec 14 with
+  // the hourly read's time 23:40 of Dec 13; Dec 14 has 1 hour paid and is open ("so far"), Dec 13 (24 hours) is over
+  const ahead = fundingSeries(upTo("2026-12-14T00:00:00Z"), Date.parse("2026-12-13T23:40:00Z"));
+  for (const range of ["30D", "90D"]) {
+    const pts = fundingPoints(ahead, range);
+    assert.deepEqual([pts.at(-1).hours, pts.at(-1).today, pts.at(-2).hours, pts.at(-2).today], [1, true, 24, false], range);
+    assert.equal(name(ahead, range), "Dec 14, 1 h so far");
+    assert.deepEqual(fundingTable(pts, range).rows.slice(0, 2).map((r) => r[0]), ["Dec 14, 1 h so far", "Dec 13"]);
+  }
+  // ... and a newer row's day that is over (24 hours) still reads its plain date
+  const aheadDone = fundingSeries(upTo("2026-12-13T23:00:00Z"), Date.parse("2026-12-12T23:40:00Z"));
+  assert.equal(name(aheadDone, "30D"), "Dec 13");
   // the panel passes the hourly read's time
   assert.match(read("app/(swarm)/swarm/hub/_components/TaoPerpPanel.tsx"), /const series = perp\.funding\.ok \? fundingSeries\(rows, perp\.funding\.asOf\) : null;/);
 });
 
 // ---------- I4: Supply and halving's subs on one line on phones
 
-test("I4 Supply: Inflation's sub has a phone form (3,600 τ a day under a 440 px body), the full one for screen readers", () => {
+test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a 520 px body), the full one for screen readers", () => {
   const now = { block: 9_722_045, ts: Date.UTC(2026, 11, 14, 17, 20, 48), issuedTao: 11_830_008 };
   const tiles = supplyTiles(supplyView(null, now, 0.5));
   const infl = tiles.find((t) => t.label === "Yearly inflation");
   assert.equal(infl.sub, "3,600 τ minted a day");
-  assert.deepEqual(infl.subCompact, { text: "3,600 τ a day", under: 440 });
+  // fix round (R2): under 440 px of body it still wrapped from 440 to 460 (a three tile row's tile under 138 px wide,
+  // windows 474 to 494 px wide); 520 leaves room, and four tiles in one row take it from 600 to 679 px of body
+  assert.deepEqual(infl.subCompact, { text: "3,600 τ a day", under: 520 });
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  const hide = "position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;";
+  assert.ok(css.includes(`@container (max-width: 519px) {\n  .bt-supply .bt-v520 > .bt-vf { ${hide} }\n  .bt-supply .bt-v520 > .bt-vs { display: inline; }\n}`));
+  assert.ok(css.includes(`@container (min-width: 600px) and (max-width: 679px) {\n  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vf { ${hide} }\n  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vs { display: inline; }\n}`));
+  assert.match(css, /\.bt-supply \.tiles\[data-n="4"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}\n@container \(max-width: 599px\)/, "four in one row from 600 px");
   assert.equal(supplyTiles(supplyView(null, now, 0)).find((t) => t.label === "Yearly inflation").subCompact, undefined);
   const live = read("app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx");
   assert.match(live, /sub: t\.sub === undefined \? undefined : phoneText\(t\.sub, t\.subCompact\)/);
@@ -261,7 +336,10 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   const tags = ["<TaoPanel ", "<DcaPanel ", "<TaoBtcPanel ", "<TaoPerpPanel ", "<SupplyPanel ", "<StakingPanel ", "<StakeFlowPanel ", "<SumPanel ", "<SubnetHeatmap ", 'id="screener"', "<EmissionPanel ", "<DeregPanel "];
   const at = tags.map((t) => sec.indexOf(t));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "the page's panel order");
-  // each panel's lines, in the page's order
+  // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
+  // SUBNET_EXTRA_DEFINITIONS) are each listed at their own panel, taken when present: a merge that appends them after
+  // Registration cost fails here, one that puts each after its panel's line passes with no change to this test
+  const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100τ"]);
   const panels = [
     ["Source", "History", "Live"],
     ["TAO this month", "TAO record close", "50D and 200D avg"],
@@ -271,23 +349,22 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line"],
     ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
     ["Stake flow", "Chain flow", "Root TAO"],
-    ["Sum of prices"],
-    ["Subnet heatmap"],
-    ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop"],
+    ["Sum of prices", "Subnet vol 24h"],
+    ["Subnet heatmap", "Subnet gainers, losers"],
+    ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100τ"],
     ["Emission share", "EMA"],
     ["Registration cost"],
   ];
   const terms = bittensorDefinitions().map((d) => d.term);
   assert.equal(new Set(terms).size, terms.length, "each term once");
-  let last = -1;
-  for (const group of panels) {
-    const idx = group.map((t) => terms.indexOf(t));
-    assert.ok(idx.every((i) => i >= 0), `${group}`);
-    assert.deepEqual(idx, idx.map((_, k) => idx[0] + k), `${group[0]}: its lines together, in order`);
-    assert.ok(idx[0] > last, `${group[0]} after the panel before it`);
-    last = idx.at(-1);
+  const panelOf = new Map(panels.flatMap((g, k) => g.map((t) => [t, k])));
+  for (const t of terms) assert.ok(panelOf.has(t), `"${t}" is in no panel's group here: add it to its panel's lines, in the page's order`);
+  const expected = panels.flat().filter((t) => !SUBNETS_TRACK.has(t) || terms.includes(t));
+  for (let i = 0; i < terms.length; i++) {
+    assert.equal(terms[i], expected[i], `line ${i + 1} is "${terms[i]}", "${expected[i]}" belongs there: each panel's lines after the panel's before it`);
   }
-  assert.equal(terms.length, panels.flat().length);
+  assert.equal(terms.length, expected.length);
+  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 47, "this branch's 47 lines");
   // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
   assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
   assert.ok(terms.indexOf("Whales net") < terms.indexOf("TAO issued"));

@@ -97,7 +97,9 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
  * A tile as text (null: n/a); `unit` is drawn small after the value; `compact` is the value on phones (a panel body
  * under `under` px: "+103K" for "+103,073"), so five tiles keep two rows there; the full value stays for screen readers.
  * `subCompact` is the same for the sub line ("3,600 τ a day" for "3,600 τ minted a day"), so every sub keeps one line
- * in a three tile row on a phone (integration fixes, Dec 15, 2026: "day" wrapped alone at 390 px).
+ * in a three tile row on a phone (integration fixes, Dec 15, 2026: "day" wrapped alone at 390 px). Its body is 520 px,
+ * not 440: a tile of a three tile row needs about 140 px for the full sub, a body of 462 (fix round: it wrapped at 474 to
+ * 494 px wide windows); four tiles in one row take it from 600 to 679 px (charts-bittensor.css).
  */
 export type SupplyTile = {
   label: string;
@@ -106,7 +108,7 @@ export type SupplyTile = {
   unit?: string;
   sub?: string;
   compact?: { text: string; under: 440 | 300 };
-  subCompact?: { text: string; under: 440 | 300 };
+  subCompact?: { text: string; under: 520 };
 };
 
 /** "+103K", "11.8M": a value's phone form (three significant digits). */
@@ -139,7 +141,7 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
       short: "Inflation",
       value: inflation === null ? null : share(inflation, 2),
       sub: v.emissionTao > 0 ? `${num(perDay)} τ minted a day` : undefined,
-      subCompact: v.emissionTao > 0 ? { text: `${num(perDay)} τ a day`, under: 440 } : undefined,
+      subCompact: v.emissionTao > 0 ? { text: `${num(perDay)} τ a day`, under: 520 } : undefined,
     },
   ];
   if (v.net30) {
