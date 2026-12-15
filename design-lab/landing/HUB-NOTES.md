@@ -2624,7 +2624,9 @@ The views and their reads:
   The chart: funding a year of the 12 largest perps by open interest (10 on phones), longs pay in teal, shorts pay in
   coral, a thin line at the resting rate (0.00125% an hour, +10.95% a year). The table lists every perp. Funding comes
   from the metaAndAssetCtxs answer the hub already reads each minute (hub-marks-v4): **no new Hyperliquid weight**;
-  the cached entry grows by about 3.5 KB (179 rates).
+  the cached entry grows by about 3.5 KB (179 rates). TAO's perp is left out of the view, totals included (178 of
+  the 179 listed perps): the ask said no TAO perp data, Jesus removed the TAO perp panel the same day, and the hub's
+  TAO numbers live in the Bittensor section (`PERPS_LEFT_OUT` in lib/hub/charts/perps.ts; one line to undo).
 - **ETH/BTC**: the ratio now (24H chip, ETH's USD price under it), its change over 30D and 1Y, vs its 200D average,
   from its 1Y high, and 30D volatility (ETH, with BTC's under it). The chart: daily ratio and 200D average, 3M, 1Y
   and ALL like the Fear & Greed chart, today's point at the live mids. One new read: candleSnapshot ETH 1d from Feb
@@ -2644,11 +2646,11 @@ perps totals and chart, the ETH/BTC series, stats, chart, table and Unavailable 
 320, 390, 768, 1,440 and 2,560 px, and at 390 px without JavaScript: each tab shows its own view and title, the panel
 height is the same in every view at each width, no sideways scroll, no console errors besides the blocked third-party
 requests, arrow keys and Tab skip the hidden views, tooltips on both new charts, an open table hides the macro
-calendar only in its own view. The panel's numbers against a direct Hyperliquid read the same minute: open interest
-$5.74B (direct $5.75B), volume $7.42B ($7.43B), 1.29x, avg funding +8.03% (+8.10%), 53 of 179 negative (54), the same
-12 perps in the same order; ETH/BTC 0.03099 (0.03098), 30D +10.4% (+10.3%), 1Y -9.7%, vs 200D avg +5.47% (+5.43%),
-200D avg 0.02938, from the 1Y high -11.8% (0.03514, Jan 6), volatility 76% ETH, 84% BTC. The small gaps are the
-minute between the two reads.
+calendar only in its own view. The panel's numbers against a direct Hyperliquid read the same minute (plain
+arithmetic, none of the hub's code; TAO left out of both): open interest $5.74B (direct $5.73B), volume $7.40B
+($7.40B), 1.29x, avg funding +8.11% (+8.11%), 54 of 178 negative (54); ETH/BTC 0.03097 (0.03097), 30D +10.3%
+(+10.3%), 1Y -9.7% (-9.7%), vs 200D avg +5.41% (+5.41%), 200D avg 0.02938 (0.02938), from the 1Y high -11.9% (0.03514,
+Jan 6; the same), volatility 76% ETH and 84% BTC (the same).
 
 Fixed during the check:
 - The ETH/BTC tiles were about 60 px too tall. The panel's `.snt .tile-n` (a flex row, for the Now tile) turned a

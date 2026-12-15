@@ -1,10 +1,10 @@
 // Perps (Dec 15, 2026): the Fear & Greed panel's second view, Hyperliquid's main dex at the minute's marks read
 // (hub-marks-v4: every listed perp's mark, 24 hour volume and open interest, and since Dec 15 its funding rate for the
-// hour, lib/hub/hyperliquid.ts perpRates), no request of its own. Five tiles (open interest and 24 hour volume over
-// every listed perp, the funding rate weighted by open interest, BTC's funding with ETH's under it, how many perps'
-// shorts pay), a chart of the funding rate a year of the largest perps by open interest, its table (every perp) and
-// How to read this. Funding is Hyperliquid's own hourly rate for the hour being accrued, shown a year (x 8,760), the
-// way the hub has always written it: positive when longs pay shorts.
+// hour, lib/hub/hyperliquid.ts perpRates), no request of its own, TAO's perp left out. Five tiles (open interest and
+// 24 hour volume over every listed perp, the funding rate weighted by open interest, BTC's funding with ETH's under
+// it, how many perps' shorts pay), a chart of the funding rate a year of the largest perps by open interest, its table
+// (every perp) and How to read this. Funding is Hyperliquid's own hourly rate for the hour being accrued, shown a
+// year (x 8,760), the way the hub has always written it: positive when longs pay shorts.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { compactUsd, num, utcTime } from "../format.ts";
@@ -64,14 +64,21 @@ export function hourPct(x: number | null | undefined): string {
 }
 
 /**
- * The marks' perps with their funding rates: every listed perp the marks read could use, open interest in USD
- * (openInterest, in units of the perp, times its mark, as the crypto heatmap sizes it), largest open interest first (a
+ * Perps this view leaves out, in its totals, chart and table alike: TAO's. Jesus removed the TAO perp panel on Dec 15,
+ * 2026 ("tao perp isn't useful"), and the hub's TAO numbers live in its Bittensor section.
+ */
+export const PERPS_LEFT_OUT: readonly string[] = ["TAO"];
+
+/**
+ * The marks' perps with their funding rates: every listed perp the marks read could use but PERPS_LEFT_OUT, open
+ * interest in USD (openInterest, in units of the perp, times its mark, as the crypto heatmap sizes it), largest open
+ * interest first (a
  * perp without one last; ties by name). A rate is paired by the perp's name, never by position.
  */
 export function perpRows(coins: CoinMark[], rates: PerpRate[]): PerpRow[] {
   const byCoin = new Map<string, number>();
   for (const [coin, rate] of rates) if (Number.isFinite(rate)) byCoin.set(coin, rate);
-  const rows = coins.map((c): PerpRow => {
+  const rows = coins.filter((c) => !PERPS_LEFT_OUT.includes(c.coin)).map((c): PerpRow => {
     const oi = c.openInterest !== null && Number.isFinite(c.openInterest) && c.markPx > 0 ? c.openInterest * c.markPx : null;
     const vol = c.dayNtlVlm !== null && Number.isFinite(c.dayNtlVlm) ? c.dayNtlVlm : null;
     return { coin: c.coin, oi, vol, rate: byCoin.get(c.coin) ?? null };
@@ -80,7 +87,7 @@ export function perpRows(coins: CoinMark[], rates: PerpRate[]): PerpRow[] {
 }
 
 export type PerpsSummary = {
-  /** Perps in the read (every listed perp the marks could use). */
+  /** Perps in the read (every listed perp the marks could use, but PERPS_LEFT_OUT). */
   n: number;
   /** Open interest and 24 hour volume summed over the perps that have one, USD, and how many have one. */
   oi: number;
@@ -259,7 +266,7 @@ export function perpsTable(rows: PerpRow[], asOf: number): { caption: string; co
 /** How to read this: short labels and numbers. */
 export function perpsHow(s: PerpsSummary, asOf: number): { term: string; text: string }[] {
   return [
-    { term: "Source", text: `Hyperliquid main market, every listed perp, read ${utcTime(asOf)}` },
+    { term: "Source", text: `Hyperliquid main market, every listed perp but TAO, read ${utcTime(asOf)}` },
     { term: "Funding", text: "the rate for the hour being accrued, x 8,760 a year; positive: longs pay" },
     { term: PERPS_KEYS.rest, text: `${hourPct(RESTING_RATE)} an hour, ${yearPct(yearly(RESTING_RATE))} a year` },
     { term: "Open interest", text: `${compactUsd(s.oi)}, ${num(s.nOi)} perps, size x mark` },

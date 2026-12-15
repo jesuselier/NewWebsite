@@ -16,6 +16,7 @@ import { SNT_VIEWS } from "../lib/hub/charts/sntViews.ts";
 import {
   HOURS_A_YEAR,
   PERPS_KEYS,
+  PERPS_LEFT_OUT,
   PERPS_TOP,
   PERPS_UNIT,
   RESTING_RATE,
@@ -184,7 +185,10 @@ test("perpRates: each listed perp's hourly funding by name, never throws, never 
 test("perps: totals and funding from the marks read (Dec 14, 2026)", () => {
   const marks = parseMarks(META);
   const rows = perpRows(marks.coins, perpRates(META));
-  assert.equal(rows.length, 179);
+  // every listed perp but TAO's (the TAO perp panel went on Dec 15, 2026; TAO lives in the Bittensor section)
+  assert.deepEqual(PERPS_LEFT_OUT, ["TAO"]);
+  assert.ok(marks.coins.some((c) => c.coin === "TAO") && !rows.some((r) => r.coin === "TAO"));
+  assert.equal(rows.length, 178);
   // largest open interest first, open interest in USD as the crypto heatmap sizes it (size x mark)
   assert.deepEqual(rows.slice(0, 6).map((r) => r.coin), ["BTC", "HYPE", "ETH", "SOL", "ZEC", "XRP"]);
   for (let k = 1; k < rows.length; k++) assert.ok((rows[k - 1].oi ?? -1) >= (rows[k].oi ?? -1));
@@ -197,6 +201,7 @@ test("perps: totals and funding from the marks read (Dec 14, 2026)", () => {
   let w = 0;
   let neg = 0;
   for (const c of marks.coins) {
+    if (c.coin === "TAO") continue;
     oi += c.openInterest * c.markPx;
     vol += c.dayNtlVlm;
   }
@@ -205,14 +210,14 @@ test("perps: totals and funding from the marks read (Dec 14, 2026)", () => {
     if (r.rate < 0) neg++;
   }
   assert.ok(Math.abs(s.oi - oi) < 1e-3 && Math.abs(s.vol - vol) < 1e-3);
-  assert.equal(s.nOi, 179);
-  assert.equal(s.nRate, 179);
+  assert.equal(s.nOi, 178);
+  assert.equal(s.nRate, 178);
   assert.equal(s.negative, neg);
   assert.equal(s.negative, 51);
-  assert.equal(s.positive, 128);
+  assert.equal(s.positive, 127);
   assert.ok(Math.abs(s.weighted - w / oi) < 1e-15);
   // as the tiles write them
-  assert.equal(yearPct(yearly(s.weighted)), "+3.63%");
+  assert.equal(yearPct(yearly(s.weighted)), "+3.62%");
   assert.equal(yearPct(yearly(s.btc)), "+2.80%");
   assert.equal(yearPct(yearly(s.eth)), "-0.13%");
   assert.equal(hourPct(s.btc), "+0.00032%");
@@ -285,15 +290,15 @@ test("perps: summary sentence, table of every perp, How lines, keys and unit", (
   const s = perpsSummary(rows);
   assert.equal(
     perpsAnswer(rows, s),
-    "Funding a year of the 12 largest Hyperliquid perps by open interest: 5 at the resting rate of +10.95%, shorts pay on ETH, XRP, XMR, AAVE; 51 of 179 listed perps have negative funding.",
+    "Funding a year of the 12 largest Hyperliquid perps by open interest: 5 at the resting rate of +10.95%, shorts pay on ETH, XRP, XMR, AAVE; 51 of 178 listed perps have negative funding.",
   );
   const t = perpsTable(rows, Date.UTC(2026, 11, 14, 21, 0));
-  assert.equal(t.rows.length, 179);
+  assert.equal(t.rows.length, 178);
   assert.deepEqual(t.rows[0], ["BTC", "+2.80%", "+0.00032%", "$2.02B", "$1.98B"]);
   assert.deepEqual(t.columns.map((c) => c.label), ["Perp", "Funding a year", "An hour", "Open interest", "Volume 24H"]);
   assert.match(t.caption, /Dec 14, 21:00 UTC/);
   const how = perpsHow(s, Date.UTC(2026, 11, 14, 21, 0));
-  assert.deepEqual(how.find((h) => h.term === "Shorts pay"), { term: "Shorts pay", text: "51 of 179 perps" });
+  assert.deepEqual(how.find((h) => h.term === "Shorts pay"), { term: "Shorts pay", text: "51 of 178 perps" });
   assert.deepEqual(how.find((h) => h.term === "Resting rate"), { term: "Resting rate", text: "+0.00125% an hour, +10.95% a year" });
   for (const h of how) assert.ok(!/[–—]/.test(h.text) && h.text.length < 100, h.text);
   for (const k of Object.values(PERPS_KEYS)) assert.ok(words(k) <= 2, k);

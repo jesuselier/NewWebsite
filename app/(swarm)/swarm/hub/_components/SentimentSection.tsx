@@ -91,7 +91,7 @@ export default async function SentimentSection({
   const days = btc.ok ? liveBtcDays(joined, partial, btc.asOf, mid) : joined;
   const daysAt = days !== joined && mid ? mid.t : btc.ok ? btc.asOf : 0;
 
-  // ---------- Perps: every listed perp with its funding rate, largest open interest first
+  // ---------- Perps: every listed perp but TAO's with its funding rate, largest open interest first
   const perps = marks.ok && rates.ok ? perpRows(marks.data.coins, rates.data.rates) : null;
   const perpsAsOf = perps && rates.ok ? rates.asOf : null;
 
