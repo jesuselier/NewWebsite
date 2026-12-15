@@ -435,8 +435,9 @@ export type SubnetHeatmapProps = {
  * screener's SubnetDetail) under the heatmap, one at a time; its Close button or Escape closes it and focus returns to
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
  * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more. Under the treemap (B4, Dec 15,
- * 2026), the window's Gainers and Losers lists, the crypto heatmap's MoverList on the same floor as the Top mover: the
- * screener sorted by that window, its first five rows each way (lib/hub/charts/heatmap.ts subnetMoverLists).
+ * 2026), after the open subnet's detail, the window's Gainers and Losers lists, the crypto heatmap's MoverList on the
+ * same floor as the Top mover: the screener sorted by that window, its first five rows each way (lib/hub/charts/
+ * heatmap.ts subnetMoverLists).
  */
 export function SubnetHeatmapBody({
   items: served,
@@ -605,26 +606,6 @@ export function SubnetHeatmapBody({
         marks={marks}
         onActivate={onActivate}
       />
-      {lists.up.length || lists.down.length ? (
-        <div className="mv mv-sn">
-          <MoverList
-            id="mv-sn-up-t"
-            title={`Gainers ${win.label}`}
-            rows={gainers}
-            members={lists.up.length}
-            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
-            heads={["Subnet", `${win.label} %`, "MCap τ"]}
-          />
-          <MoverList
-            id="mv-sn-down-t"
-            title={`Losers ${win.label}`}
-            rows={losers}
-            members={lists.down.length}
-            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
-            heads={["Subnet", `${win.label} %`, "MCap τ"]}
-          />
-        </div>
-      ) : null}
       <p className="sr-only" aria-live="polite">
         {live}
       </p>
@@ -648,6 +629,28 @@ export function SubnetHeatmapBody({
             daily={daily}
             taoUsd={taoUsd}
             flowOn={flowOn}
+          />
+        </div>
+      ) : null}
+      {/* the lists under the open subnet's detail, so a tapped tile's detail opens right under the treemap (Dec 15, 2026
+          review: under the lists it opened 478 px below the treemap on a 390 px phone) */}
+      {lists.up.length || lists.down.length ? (
+        <div className="mv mv-sn">
+          <MoverList
+            id="mv-sn-up-t"
+            title={`Gainers ${win.label}`}
+            rows={gainers}
+            members={lists.up.length}
+            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
+            heads={["Subnet", `${win.label} %`, "MCap τ"]}
+          />
+          <MoverList
+            id="mv-sn-down-t"
+            title={`Losers ${win.label}`}
+            rows={losers}
+            members={lists.down.length}
+            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
+            heads={["Subnet", `${win.label} %`, "MCap τ"]}
           />
         </div>
       ) : null}

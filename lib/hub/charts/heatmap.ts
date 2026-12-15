@@ -765,6 +765,10 @@ export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
 /** The subnet lists' floor in words: "10K τ" (TOP_MOVER_MIN_TAO, as MOVER_FLOOR is the crypto lists'). */
 export const SUBNET_MOVER_FLOOR = `${TOP_MOVER_MIN_TAO / 1_000}K τ`;
 
+/** A subnet on the lists' floor: a market cap of TOP_MOVER_MIN_TAO or more (the members at the refresh, the rows live). */
+const aboveFloor = (it: { marketCapTao: number | null }): boolean =>
+  typeof it.marketCapTao === "number" && Number.isFinite(it.marketCapTao) && it.marketCapTao >= TOP_MOVER_MIN_TAO;
+
 /**
  * The subnet heatmap's Gainers and Losers lists' members, in order (TAO hub B4, Dec 15, 2026): the subnets of
  * TOP_MOVER_MIN_TAO market cap or more, sorted by the window's change as the screener sorts that column
@@ -782,7 +786,7 @@ export function subnetMoverLists(
 ): { up: number[]; down: number[] } {
   if (gone.includes(win)) return { up: [], down: [] };
   const key = windowKey(win);
-  const pool = items.filter((it) => typeof it.marketCapTao === "number" && Number.isFinite(it.marketCapTao) && it.marketCapTao >= TOP_MOVER_MIN_TAO);
+  const pool = items.filter(aboveFloor);
   const side = (dir: "up" | "down") =>
     sortItems(pool, key, dir === "up" ? "desc" : "asc")
       .filter((it) => numOrNull(it[key]) !== null && direction(numOrNull(it[key]), 2) === dir)
@@ -793,8 +797,10 @@ export function subnetMoverLists(
 
 /**
  * One subnet list's rows at the live prices (`items`, lib/hub/live.ts), in the fixed order of its members: each still
- * on its side at 2 decimals (a gainer whose live change reads 0.00% or turns down leaves its row until the next
- * refresh, as the crypto lists' moverRows), with its window change and its market cap in TAO (compact, live).
+ * on its side at 2 decimals and still at TOP_MOVER_MIN_TAO market cap or more (a gainer whose live change reads 0.00% or
+ * turns down, or whose live cap falls under the list's "10K τ+ cap", leaves its row until the next refresh, as the
+ * crypto lists' moverRows; Dec 15, 2026 review: SN118 at 10,623 τ read 9.77K under the head at a 0.92x tick while the
+ * Top mover tile had already dropped it), with its window change and its market cap in TAO (compact, live).
  */
 export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netuid" | "name" | "marketCapTao" | "h1" | "d1" | "w1">[], win: SubnetWindow, dir: "up" | "down"): MoverRow[] {
   const key = windowKey(win);
@@ -803,7 +809,7 @@ export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netu
   for (const netuid of order) {
     const it = by.get(netuid);
     const x = it ? numOrNull(it[key]) : null;
-    if (!it || x === null || direction(x, 2) !== dir) continue;
+    if (!it || x === null || direction(x, 2) !== dir || !aboveFloor(it)) continue;
     out.push({ coin: `SN${netuid}`, name: it.name, change: signedPct(x, 2), dir, vol: compact(it.marketCapTao) });
   }
   return out;

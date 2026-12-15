@@ -28,6 +28,7 @@ import {
   subnetMoverRows,
 } from "../lib/hub/charts/heatmap.ts";
 import { sortItems } from "../lib/hub/bittensorScreener.ts";
+import { compact, signedPct } from "../lib/hub/format.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const read = (name) => marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"))).coins);
@@ -235,6 +236,23 @@ test("subnet lists: the screener sorted by the window with the Top mover's floor
   assert.deepEqual(rows("1d", "up"), ["SN92 +14.03% 14.2K", "SN58 +7.06% 11.4K", "SN74 +4.79% 27.0K", "SN25 +4.10% 26.8K", "SN114 +3.04% 55.4K"]);
   assert.deepEqual(rows("1d", "down"), ["SN28 -14.18% 144K", "SN117 -13.07% 16.9K", "SN21 -8.14% 15.2K", "SN41 -7.84% 43.4K", "SN80 -7.09% 37.7K"]);
   assert.deepEqual(subnetMoverRows([92], SN, "1d", "up")[0], { coin: "SN92", name: "REAX", change: "+14.03%", dir: "up", vol: "14.2K" });
+  // 1H and 1W print their own window's change, never 1D's (Dec 15 review: a key fixed to d1 passed every test)
+  assert.deepEqual(rows("1h", "up"), ["SN31 +1.53% 11.6K", "SN117 +1.18% 16.9K", "SN53 +0.54% 189K", "SN28 +0.51% 144K", "SN114 +0.37% 55.4K"]);
+  assert.deepEqual(rows("1h", "down"), ["SN92 -0.92% 14.2K", "SN50 -0.71% 31.1K", "SN94 -0.63% 10.8K", "SN65 -0.50% 12.3K", "SN8 -0.43% 251K"]);
+  assert.deepEqual(rows("1w", "up"), ["SN74 +50.61% 27.0K", "SN114 +34.37% 55.4K", "SN42 +17.22% 14.5K", "SN39 +15.77% 51.6K", "SN11 +12.60% 47.9K"]);
+  assert.deepEqual(rows("1w", "down"), ["SN65 -25.99% 12.3K", "SN28 -23.65% 144K", "SN41 -21.22% 43.4K", "SN46 -15.76% 13.4K", "SN117 -15.39% 16.9K"]);
+  // and every row of every window is the screener's own cell for that subnet and window
+  for (const win of ["1h", "1d", "1w"]) {
+    for (const dir of ["up", "down"]) {
+      const got = subnetMoverRows(subnetMoverLists(SN, win)[dir], SN, win, dir);
+      assert.equal(got.length, 5, `${win} ${dir}`);
+      for (const r of got) {
+        const it = SN.find((x) => `SN${x.netuid}` === r.coin);
+        assert.equal(r.change, signedPct(it[KEY[win]], 2), `${win} ${r.coin}`);
+        assert.equal(r.vol, compact(it.marketCapTao), `${win} ${r.coin}`);
+      }
+    }
+  }
 });
 
 test("subnet lists: the floor keeps out what nobody can trade (SN131 +115.98% on a 317 τ cap)", () => {
@@ -291,6 +309,24 @@ test("subnet lists at live prices: the numbers move, the order is the refresh's,
   assert.deepEqual(subnetMoverLists(live, "1d"), { up: [25, 92, 74, 114, 10], down: [117, 21, 41, 80, 105] });
 });
 
+test("subnet lists at live prices: a member whose live cap falls under the 10K τ floor leaves its row (Dec 15 review)", () => {
+  // the review's case: SN118 at 10,623 τ, a 1D gainer, read "9.77K" under the head "10K τ+ cap" at a 0.92x tick while
+  // the Top mover tile (the live caps) had already dropped it. Here SN92 (14.2K at the read) and SN117 (16.9K)
+  const order = subnetMoverLists(SN, "1d");
+  assert.equal(order.up[0], 92);
+  assert.ok(order.down.includes(117));
+  const at = (netuid, cap) => SN.map((it) => (it.netuid === netuid ? { ...it, marketCapTao: cap } : it));
+  // under the floor by a fraction: gone from its row, the others keep their order
+  assert.deepEqual(subnetMoverRows(order.up, at(92, 9_999.99), "1d", "up").map((r) => r.coin), ["SN58", "SN74", "SN25", "SN114"]);
+  assert.deepEqual(subnetMoverRows(order.down, at(117, 9_770), "1d", "down").map((r) => r.coin), ["SN28", "SN21", "SN41", "SN80"]);
+  // at the floor it stays, and no row ever shows a cap under it
+  assert.equal(subnetMoverRows(order.up, at(92, 10_000), "1d", "up")[0].vol, "10.0K");
+  for (const cap of [null, Number.NaN, 0]) assert.ok(!subnetMoverRows(order.up, at(92, cap), "1d", "up").some((r) => r.coin === "SN92"), String(cap));
+  // the members come back with the next refresh only when it is over the floor again
+  assert.ok(!subnetMoverLists(at(92, 9_999.99), "1d").up.includes(92));
+  assert.equal(subnetMoverLists(at(92, 10_500), "1d").up[0], 92);
+});
+
 test("subnet lists in the panel: under the treemap, the crypto lists' component, members from the server's rows", () => {
   const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx", import.meta.url), "utf8");
   // the crypto heatmap's lists exactly as before (no floor or heads of their own)
@@ -302,7 +338,11 @@ test("subnet lists in the panel: under the treemap, the crypto lists' component,
   assert.ok(src.includes("floor={`${SUBNET_MOVER_FLOOR}+ cap`}"));
   assert.ok(src.includes('heads={["Subnet", `${win.label} %`, "MCap τ"]}'));
   const at = src.indexOf('<div className="mv mv-sn">');
-  assert.ok(at > src.indexOf('id="hm-sn-f"') && at < src.indexOf("{openItem ? ("), "under the treemap, above the open subnet");
+  // under the treemap and after the open subnet's detail: a tapped tile's detail opens right under the treemap, not
+  // under the lists (Dec 15 review: 478 px below it on a 390 px phone, the treemap scrolled off screen)
+  const open = src.indexOf("{openItem ? (", src.indexOf('id="hm-sn-f"'));
+  assert.ok(open > src.indexOf('id="hm-sn-f"') && at > src.indexOf('className="hm-d"', open), "the detail first, then the lists");
+  assert.ok(at < src.indexOf("<ChartMore", open), "the lists before How to read this");
   const pair = src.slice(at - 80, at);
   assert.ok(pair.includes("lists.up.length || lists.down.length ?") && !/(gainers|losers)\.length/.test(pair), "the pair hangs on the refresh's members");
   // phones stacked, each across the body with its three columns; side by side from 600 px (the crypto lists' rule)
