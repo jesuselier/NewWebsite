@@ -2600,3 +2600,36 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+## Dec 15, 2026: sections centered on wide screens
+
+Jesus: "can u make all the sections more centered on the site?" Above 1920 px the main column stopped at 1672 px
+(1560 of content) pinned next to the sidebar, and all the extra width piled up on the right. From 1280 px the hub is
+now three columns, the sidebar, the main column and an empty spacer at most as wide as the sidebar, capped at 2168 px
+and centred (hub.css, `--side` and `--main-max` are the one source for the widths). The main column's width (hubmain)
+is the same at every width, so no panel changes size; the guard is tests/hub-center.test.mjs.
+
+Measured on the build (gaps are sidebar's rule to content / content to the right edge; offset is the content's centre
+against the screen's):
+
+| Width | Before | After |
+| --- | --- | --- |
+| 1,920 | 56 / 56, offset +124 | the same (nothing moves at 1,920 and below) |
+| 2,560 | 56 / 696, offset -196 | 56 / 500, offset 0, 196 px of ground left of the sidebar |
+| 3,440 | 56 / 1,576, offset -636 | 56 / 940, offset 0, 636 px of ground left of the sidebar |
+
+From 1,920 to 2,168 the spacer grows from 0 to 248 px and the page renders as before (offset +124 shrinking to 0,
++60 at 2,048); from 2,168 up the content sits exactly on the screen's centre. Why this option:
+
+- **D (chosen):** the only one that puts the sections themselves on the screen's centre, with the nav staying 56 px
+  from them; no 100vw, so it centres on the visible width with a classic scrollbar too.
+- **C (sidebar and content centred as one block, like X):** looks finished but leaves the sections 124 px right of
+  centre at every wide width.
+- **A (content centred in the area right of the sidebar):** also 124 px right of centre, and the nav drifts 445 px
+  (2,560) to 1,085 px (3,840) away from the sections.
+- **Current:** the reported problem, 696 px of empty ground on the right at 2,560 and 1,576 at 3,440.
+
+Left as they are: at 1,920 px and below every option renders exactly as before, so on a 1080p monitor, a MacBook or a
+1440p screen at 125% (2,048 CSS px) the change is small or none; if Jesus still sees it off centre there, it is the
+sidebar's +124 px or a panel's own content, a separate decision. The skip link (swarm.css, keyboard only) stays at the
+screen's top left corner, on empty ground at wide widths rather than over the logo. The sidebar keeps only its right
+rule, as X's nav does.
