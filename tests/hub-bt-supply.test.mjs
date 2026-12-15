@@ -670,10 +670,12 @@ const {
   supplyUsdHow,
   supplyUsdTable,
   supplyUsdTiles,
+  supplySnap,
   supplyView,
   taoCloses,
   usdSchedule,
 } = await import("../lib/hub/charts/supply.ts");
+const { pickHit } = await import("../lib/hub/viz/model.ts");
 const { stakingHow } = await import("../lib/hub/charts/staking.ts");
 
 /** The page's BtNet at the probe's head: every P2 entry. */
@@ -774,17 +776,23 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // review, Dec 15, 2026: a threshold's label that would reach Today (and the now point under it) takes its short
     // form; at 324 px "Halving 1 at 10.5M" and its halo covered the now point and cut the Today rule
     for (const r of refs) assert.ok((texts.includes(r.label) || (W < 360 && texts.includes(r.short))) && texts.includes(r.tick), `${W}: ${r.label}`);
+    // review, Dec 15, 2026: the thresholds read alike, every one short when any full one would reach Today
+    assert.ok(refs.every((r) => texts.includes(r.label)) || refs.every((r) => texts.includes(r.short)), `${W}: ${texts}`);
     if (W === 324) assert.ok(texts.includes("Halving 2") && !texts.includes("Halving 2 at 15.75M"), `${W}: ${texts}`);
     assert.equal(texts.includes("Halving 3 at 18.375M"), wide);
     // each label clear of its own line: the baseline 8 px over it (6 put the halo of "g" across the line), and clear of
     // Today (6 px before its rule, with the 4 px halo)
     const refLines = m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref" && n.y1 === n.y2);
     const todayRule = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref" && n.x1 === n.x2);
+    const anyShort = refs.some((r) => {
+      const label = m.nodes.find((n) => n.t === "text" && (n.s === r.label || n.s === r.short));
+      return label.x + textWidth(r.label, 11, "body") + 4 > todayRule.x1 - 6;
+    });
     for (const r of refs) {
       const label = m.nodes.find((n) => n.t === "text" && (n.s === r.label || n.s === r.short));
       assert.ok(refLines.some((l) => Math.abs(l.y1 - 8 - label.y) < 0.11), `${W}: ${label.s} 8 px over its line`);
       assert.ok(label.x + textWidth(label.s, 11, "body") + 4 <= todayRule.x1 - 6 + 0.11, `${W}: ${label.s} clear of Today`);
-      assert.equal(label.s, label.x + textWidth(r.label, 11, "body") + 4 > todayRule.x1 - 6 ? r.short : r.label, `${W}: the full label where it fits`);
+      assert.equal(label.s, anyShort ? r.short : r.label, `${W}: the full labels where they all fit`);
     }
     assert.equal(m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref").length, refs.length + 1, `${W}: the refs and Today`);
     assert.ok(texts.includes("Today") && texts.includes("0"));
@@ -794,17 +802,19 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // the steps: a ring each at every width, labelled from 600 px (the first from 480)
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 3);
     // Jesus, Dec 15, 2026 ("a small explanation on why it dipped"): the Apr 2024 drop says why at every width, under
-    // its ring on the wash: one line from 760 px, two from 540, two shorter under that
+    // its ring on the wash: one line from 760 px, two from 480 (540 before the 2 px search), two shorter under that
     const STEP_TEXT = /^(Recount|Root mint|Recount, no TAO burned|no TAO burned|no burn)$/;
     const words = texts.filter((t) => STEP_TEXT.test(t));
-    const dropWords = W >= 760 ? ["Recount, no TAO burned"] : W >= 540 ? ["Recount", "no TAO burned"] : ["Recount", "no burn"];
+    const dropWords = W >= 760 ? ["Recount, no TAO burned"] : W >= 480 ? ["Recount", "no TAO burned"] : ["Recount", "no burn"];
     assert.deepEqual(words, W >= 600 ? [...dropWords, "Recount", "Root mint"] : dropWords, `${W}: ${words}`);
     // review, Dec 15, 2026: no step label on a threshold line (at 1440 px the Jul 2025 "Recount" sat on Halving 1's
     // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
     for (const n of m.nodes.filter((n) => n.t === "text" && STEP_TEXT.test(n.s))) {
       for (const l of refLines) assert.ok(l.y1 <= n.y - 8 - 4 - 1 || l.y1 >= n.y + 4 + 1, `${W}: ${n.s} at ${n.x},${n.y} on the line at ${l.y1}`);
-      // a word under its ring sits on the wash alone: no halo (it drew a dark box there)
-      if (n.a !== "middle") assert.equal(n.c, "t-tick", `${W}: ${n.s}`);
+      // a word under its ring sits on the wash alone: no halo (it drew a dark box there), a shade lighter than a tick
+      // (review, Dec 15, 2026: the tick colour read 4.34:1 on the wash)
+      if (n.a !== "middle") assert.equal(n.c, "t-tick bt-sup-why", `${W}: ${n.s}`);
+      else assert.equal(n.c, "t-tick bt-sup-why halo", `${W}: ${n.s}`);
     }
     if (W >= 600) assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "Recount" && n.a !== "middle"), `${W}: Jul 2025's word under its ring`);
     // the time axis: years, to Jan 1, 2034 (Jan 1, 2031 under 480 px)
@@ -815,10 +825,11 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     assert.equal(m.hitMode, "x");
     assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
     assert.equal(m.hits[0].tip.name, "Mar 20, 2023, Finney genesis");
-    const step = m.hits.find((h) => h.tip.name === "Apr 29, 2024, recount");
-    assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["supply counted again, no TAO moved", "block 2,848,979", "runtime 145 to 146"]]);
-    const mint = m.hits.find((h) => h.tip.name === "Sep 15, 2026, root mint");
-    assert.equal(mint.tip.rows[0].a, "TAO minted into root's pool");
+    // the why first, in the name under the size (review, Dec 15, 2026: it was the third line)
+    const step = m.hits.find((h) => h.tip.name === "Apr 29, 2024, recount, no TAO moved");
+    assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["block 2,848,979", "runtime 145 to 146"]]);
+    const mint = m.hits.find((h) => h.tip.name === "Sep 15, 2026, root mint, TAO minted into root's pool");
+    assert.equal(mint.tip.rows[0].a, "block 9,075,799");
     assert.equal(m.hits.at(-1).tip.name, wide ? "Dec 4, 2033, Halving 3" : "Dec 7, 2029, Halving 2");
     assert.ok(!JSON.stringify(m).includes("gold") && !/[–—]/.test(JSON.stringify(m)));
   }
@@ -827,7 +838,9 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
 
 test("supply chart, τ: the drop's words clear of every other label, every threshold, the Today rule and the line, at every width", () => {
   const v = supplyView(btNet(), NOW, 0.5);
-  for (let W = 272; W <= 1400; W += 8) {
+  // from 240 px, the narrowest chart (review, Dec 15, 2026: a 320 px phone draws it 254 px wide, and the drop had no
+  // words there; the sweep started at 272)
+  for (const W of [...Array.from({ length: 146 }, (_, k) => 240 + k * 8), 254]) {
     const m = layoutSupply(v, W);
     const texts = m.nodes.filter((n) => n.t === "text");
     const box = (n) => {
@@ -866,6 +879,34 @@ test("supply chart, τ: the drop's words clear of every other label, every thres
         }
       }
     }
+  }
+});
+
+test("supply chart, τ: a finger reaches every step, Today and each halving, at every width", () => {
+  // review, Dec 15, 2026: at 390 px the root mint sat 0.05 px from the Sep 15, 2026 monthly point, which won every tap
+  // and hover (nearest x, the first on a tie), and the other steps' tap zones were 1 to 2 px wide
+  const v = supplyView(btNet(), NOW, 0.5);
+  for (const W of [240, 254, 294, 322, 362, 479, 480, 600, 760, 1000, 1304]) {
+    const m = layoutSupply(v, W);
+    const snap = supplySnap(W);
+    assert.equal(snap, W < 480 ? 8 : 5);
+    const marked = m.hits.map((h, i) => ({ h, i })).filter(({ h }) => h.snap);
+    // three steps, Today, and the schedule's halvings inside the axis
+    assert.equal(marked.length, 3 + 1 + (W >= 480 ? 2 : 1), `${W}`);
+    for (const { h, i } of marked) {
+      // the nearest marked hit wins up to `snap` px either side; every other marked hit is further than that
+      const others = marked.filter((o) => o.i !== i).map((o) => o.h.cx);
+      for (let dx = 0.5 - snap; dx <= snap - 0.5; dx += 0.5) {
+        const x = h.cx + dx;
+        if (others.some((ox) => Math.abs(ox - x) <= Math.abs(dx))) continue;
+        assert.equal(pickHit(m, x, m.h / 2), i, `${W}: ${h.tip.name} at ${dx} px`);
+      }
+    }
+    const mint = m.hits.findIndex((h) => h.tip.name.startsWith("Sep 15, 2026, root mint"));
+    assert.equal(pickHit(m, m.hits[mint].cx, m.h / 2), mint, `${W}: the root mint at its own x`);
+    // away from every marked hit, the nearest point as before
+    const far = m.hits.findIndex((h) => h.tip.name.startsWith("Mar 20, 2023"));
+    assert.equal(pickHit(m, m.hits[far].cx, m.h / 2), far);
   }
 });
 

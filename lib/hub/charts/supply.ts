@@ -54,14 +54,17 @@ export const STEP_LABELS_ALL = 600;
 export const SUPPLY_END = { wide: Date.UTC(2034, 0, 1), narrow: Date.UTC(2031, 0, 1) } as const;
 const STEP_WORD: Record<SupplyStepAt["kind"], string> = { recount: "Recount", "root mint": "Root mint" };
 /**
+ * Why the counter stepped, after the date in the step's tooltip name, so the reason is read first under the size
+ * (lib/hub/supply.ts SUPPLY_STEPS, HUB-NOTES Dec 15, 2026; review: it was the third line).
+ */
+export const STEP_WHY: Record<SupplyStepAt["kind"], string> = { recount: "recount, no TAO moved", "root mint": "root mint, TAO minted into root's pool" };
+/**
  * The drop's own words (Jesus, Dec 15, 2026: "if the dip is real I'd like a small explanation on why it dipped so people
  * can see it quickly"): the Apr 29, 2024 recount took 943,052 τ off the counter with no TAO burned or moved
- * (lib/hub/supply.ts SUPPLY_STEPS). From SUPPLY_WIDE over the step, the first of `wide` that clears every other label,
- * the thresholds, the line and the Today rule ("Recount" alone where none does); on phones two short lines under the
- * step's end, on the wash ("Recount" alone where the second does not fit before Today).
+ * (lib/hub/supply.ts SUPPLY_STEPS). The first set that clears every other label, the thresholds, the line and the Today
+ * rule, under the step's end or over it (layoutSupply): from SUPPLY_WIDE one line, then two, then two shorter
+ * ("Recount" alone where none does); on phones two short lines, then "Recount" alone.
  */
-/** A step's tooltip line: why the counter stepped (lib/hub/supply.ts SUPPLY_STEPS, HUB-NOTES Dec 15, 2026). */
-export const STEP_WHY: Record<SupplyStepAt["kind"], string> = { recount: "supply counted again, no TAO moved", "root mint": "TAO minted into root's pool" };
 export const DROP_WORDS = {
   /** From SUPPLY_WIDE, the first of these that fits over the step: one line, then two, then two shorter. */
   wide: [["Recount, no TAO burned"], ["Recount", "no TAO burned"], ["Recount", "no burn"]],
@@ -512,12 +515,23 @@ function frame(width: number, rightLabels: string[], nowTs: number, t0: number) 
 }
 
 /** One hit per x, each from halfway to its neighbours. */
-function hitsAt(items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[], m: { l: number; r: number; t: number; b: number }, W: number, H: number): Hit[] {
+type HitItem = { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"]; snap?: number };
+function hitsAt(items: HitItem[], m: { l: number; r: number; t: number; b: number }, W: number, H: number): Hit[] {
   return items.map((it, i) => {
     const left = i > 0 ? (items[i - 1].x + it.x) / 2 : m.l;
     const right = i < items.length - 1 ? (it.x + items[i + 1].x) / 2 : W - m.r;
-    return { key: `p${i}`, x: r1(left), y: m.t, w: r1(Math.max(1, right - left)), h: H - m.b - m.t, cx: r1(it.x), cy: r1(it.y), dots: it.dots, tip: it.tip };
+    const hit: Hit = { key: `p${i}`, x: r1(left), y: m.t, w: r1(Math.max(1, right - left)), h: H - m.b - m.t, cx: r1(it.x), cy: r1(it.y), dots: it.dots, tip: it.tip };
+    if (it.snap) hit.snap = it.snap;
+    return hit;
   });
+}
+/**
+ * How far a marked hit (a step, Today, a halving) pulls the pointer, in px (model.ts Hit.snap): a finger on a phone
+ * (review, Dec 15, 2026: at 390 px the root mint sat 0.05 px from the Sep 15, 2026 monthly point, which won every tap,
+ * and the other steps' tap zones were 1 to 2 px wide), less from SUPPLY_WIDE where the points are 9 px apart.
+ */
+export function supplySnap(width: number): number {
+  return Math.round(width) < SUPPLY_WIDE ? 8 : 5;
 }
 
 /**
@@ -542,13 +556,14 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
   const lines: SvgNode[] = [];
   ticks.forEach((tk) => labels.push({ t: "text", x: W - m.r + 8, y: r1(Y(tk.v) + 4), s: tk.s, c: "t-tick" }));
   const todayX = X(v.now.ts);
+  // every threshold's short label when any full one and its halo would reach 6 px before the Today rule, so they read
+  // alike (review, Dec 15, 2026: "Halving 1 at 10.5M" over a plain "Halving 2" at 390 px)
+  const short = refs.some((ref) => m.l + 2 + textWidth(ref.label, 11, "body") + HALO > todayX - 6);
   for (const ref of refs) {
     const ry = r1(Y(ref.v));
     lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
-    // 8 px over its line, so the halo under "g" never cuts it (review: at 6 px it notched each threshold line); the
-    // short label when the full one and its halo would reach 6 px before the Today rule
-    const s = m.l + 2 + textWidth(ref.label, 11, "body") + HALO > todayX - 6 ? ref.short : ref.label;
-    labels.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s, c: "t-tick halo" });
+    // 8 px over its line, so the halo under "g" never cuts it (review: at 6 px it notched each threshold line)
+    labels.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s: short ? ref.short : ref.label, c: "t-tick halo" });
   }
   const base = r1(Y(0));
   lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: base, y2: base, c: "viz-axis" });
@@ -575,21 +590,28 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     return { l: l - HALO, r: l + w + HALO, t: n.y - 8 - HALO, b: n.y + 3 + HALO };
   };
   const hit = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  // true when a label clears every other label (but `skip`), every threshold line and the history line itself (each
+  // segment sampled 24 times: at 1344 and 760 px the line ran through the end of "burned" centred)
+  const clear = (node: { x: number; y: number; s: string; a?: string }, skip?: SvgNode) => {
+    const box = boxOf(node);
+    const inBox = (px: number, py: number) => px > box.l && px < box.r && py > box.t && py < box.b;
+    const onLine = hist.some(([x0, y0], k) => {
+      if (k === 0) return false;
+      const [x1, y1] = hist[k - 1];
+      for (let j = 0; j <= 24; j++) if (inBox(x1 + ((x0 - x1) * j) / 24, y1 + ((y0 - y1) * j) / 24)) return true;
+      return false;
+    });
+    return !onRef(node.y) && !onLine && !labels.some((n) => n.t === "text" && n !== skip && hit(box, boxOf(n)));
+  };
+  // a step's words are a shade lighter than the ticks: under a step they sit on the wash, where the ticks' colour reads
+  // 4.34:1 (review, Dec 15, 2026); --viz-tick-wash reads 5.44:1 there
+  const WHY = "t-tick bt-sup-why";
   const placed: { i: number; node: SvgNode & { t: "text" } }[] = [];
   v.steps.forEach((s, i) => {
     const [x, y] = xy(s.after.ts, s.after.issuedTao);
     nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 3, c: "bt-sup-step" });
-    // phones: only the drop, as two short lines under its end and to its right, on the wash (the line runs from that end
-    // up and to the right); "Recount" alone where "no burn" would reach the Today rule
-    if (W < SUPPLY_WIDE) {
-      if (s.deltaTao >= 0) return;
-      const [w1, w2] = DROP_WORDS.phone;
-      const right = (word: string) => x + 8 + textWidth(word, 11, "body") + HALO <= todayX - 6;
-      if (!right(w1)) return;
-      labels.push({ t: "text", x: r1(x + 8), y: r1(y + 14), s: w1, c: "t-tick" });
-      if (right(w2)) labels.push({ t: "text", x: r1(x + 8), y: r1(y + 27), s: w2, c: "t-tick" });
-      return;
-    }
+    // phones: only the drop, placed after every step's ring (below)
+    if (W < SUPPLY_WIDE) return;
     if (W < STEP_LABELS_ALL && i > 0) return;
     const word = STEP_WORD[s.kind];
     const w = textWidth(word, 11, "body");
@@ -600,65 +622,56 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     // (a halo drew a dark box on the wash at 1440 px)
     const under = y + 14;
     if (onRef(top - 9) && !onRef(under) && x + 8 + w + HALO <= todayX - 6) {
-      const node = { t: "text" as const, x: r1(x + 8), y: r1(under), s: word, c: "t-tick" };
+      const node = { t: "text" as const, x: r1(x + 8), y: r1(under), s: word, c: WHY };
       labels.push(node);
       placed.push({ i, node });
       return;
     }
     // clear of the Today rule: right-aligned before it when centred would reach it
     const cx = x + w / 2 + 6 > todayX ? todayX - 6 - w / 2 : x;
-    const node = { t: "text" as const, x: r1(cx), y: r1(top - 9), s: word, c: "t-tick halo", a: "middle" as const };
+    const node = { t: "text" as const, x: r1(cx), y: r1(top - 9), s: word, c: `${WHY} halo`, a: "middle" as const };
     labels.push(node);
     placed.push({ i, node });
   });
-  // the drop's longer words over the step: centred on it, else ending just past it (the line left of the drop is
-  // lower, the line after it climbs back up to the word's height), each at 9 then 13 px over the step's higher end;
-  // the first place inside the plot and before the Today rule that clears every other label (the other steps', the
-  // thresholds', Today's), every threshold line and the line itself (at 1344 and 760 px the line ran through the end of
-  // "burned" centred, where the word's halo would draw a dark box on the wash)
+  // the drop's own words: the first place inside the plot and before the Today rule that clears every other label (the
+  // other steps', the thresholds', Today's), every threshold line and the line itself. In order: under the step's end on
+  // the wash (no halo there, it drew a dark box on the wash), from 8 px right of the ring leftward in 2 px steps to
+  // centred under it (review, Dec 15, 2026: at a 320 px phone the 254 px chart had no room 8 px right of the ring, so
+  // the drop had no words); else over the step, centred on it or ending just past it (the line left of the drop is
+  // lower), the last line 9 then 13 px over its higher end, with a halo; each set's lines 13 px apart
   const dropAt = v.steps.findIndex((s) => s.deltaTao < 0);
-  const drop = placed.find((p) => p.i === dropAt);
-  if (drop) {
+  if (dropAt >= 0) {
     const s = v.steps[dropAt];
     const x = X(s.after.ts);
+    const y = Y(s.after.issuedTao);
     const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
-    const others = labels.filter((n): n is SvgNode & { t: "text" } => n.t === "text" && n !== drop.node).map((n) => boxOf(n));
-    const clear = (node: { x: number; y: number; s: string; a?: string }) => {
-      const box = boxOf(node);
-      const inBox = (px: number, py: number) => px > box.l && px < box.r && py > box.t && py < box.b;
-      const onLine = hist.some(([x0, y0], k) => {
-        if (k === 0) return false;
-        const [x1, y1] = hist[k - 1];
-        for (let j = 0; j <= 24; j++) if (inBox(x1 + ((x0 - x1) * j) / 24, y1 + ((y0 - y1) * j) / 24)) return true;
-        return false;
-      });
-      return !onRef(node.y) && !onLine && !others.some((o) => hit(box, o));
-    };
-    // where a set goes, in order: under the step's end and to its right, on the wash (the line runs from that end up
-    // and to the right; no halo there, it drew a dark box on the wash), the phones' place too; else over the step,
-    // centred on it or ending just past it (the line left of the drop is lower), the last line 9 then 13 px over its
-    // higher end, with a halo; each set's lines 13 px apart
+    const drop = placed.find((p) => p.i === dropAt);
     const fit = (words: readonly string[]) => {
       const w = Math.max(...words.map((t) => textWidth(t, 11, "body")));
-      const y = Y(s.after.issuedTao);
-      const under = words.map((t, k) => ({ t: "text" as const, x: r1(x + 8), y: r1(y + 14 + k * 13), s: t, c: "t-tick" }));
-      if (x + 8 + w + HALO <= todayX - 6 && under.every(clear)) return under;
+      for (let dx = 8; dx >= -Math.ceil(w / 2); dx -= 2) {
+        const l = x + dx;
+        if (l - HALO < m.l || l + w + HALO > todayX - 6) continue;
+        const under = words.map((t, k) => ({ t: "text" as const, x: r1(l), y: r1(y + 14 + k * 13), s: t, c: WHY }));
+        if (under.every((n) => clear(n, drop?.node))) return under;
+      }
       const lo = m.l + 2 + HALO + w / 2;
       const hi = todayX - 6 - HALO - w / 2;
       if (lo > hi) return null;
       for (const up of [9, 13]) {
         for (const c of [x, x + 24 - w / 2]) {
           const cx = Math.min(Math.max(c, lo), hi);
-          const nodes = words.map((t, k) => ({ t: "text" as const, x: r1(cx), y: r1(top - up - (words.length - 1 - k) * 13), s: t, c: "t-tick halo", a: "middle" as const }));
-          if (nodes.every(clear)) return nodes;
+          const over = words.map((t, k) => ({ t: "text" as const, x: r1(cx), y: r1(top - up - (words.length - 1 - k) * 13), s: t, c: `${WHY} halo`, a: "middle" as const }));
+          if (over.every((n) => clear(n, drop?.node))) return over;
         }
       }
       return null;
     };
-    for (const words of DROP_WORDS.wide) {
-      const nodes = fit(words);
-      if (!nodes) continue;
-      labels.splice(labels.indexOf(drop.node), 1, ...nodes);
+    const sets = W < SUPPLY_WIDE ? [DROP_WORDS.phone, DROP_WORDS.phone.slice(0, 1)] : DROP_WORDS.wide;
+    for (const words of sets) {
+      const got = fit(words);
+      if (!got) continue;
+      if (drop) labels.splice(labels.indexOf(drop.node), 1, ...got);
+      else labels.push(...got);
       break;
     }
   }
@@ -666,7 +679,8 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
   // hits: every point (a step's two blocks as one), then the schedule's halvings inside the axis
   const stepAfter = new Map(v.steps.map((s) => [s.after.block, s]));
   const stepBefore = new Set(v.steps.map((s) => s.before.block));
-  const items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[] = [];
+  const items: HitItem[] = [];
+  const snap = supplySnap(W);
   let start = 0;
   for (const p of pts) {
     if (stepBefore.has(p.block)) continue;
@@ -677,16 +691,16 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
       items.push({
         x,
         y,
+        snap,
         dots: [
           { x: r1(bx), y: r1(by) },
           { x: r1(x), y: r1(y) },
         ],
         tip: {
           value: `${s.deltaTao < 0 ? "-" : "+"}${num(Math.abs(s.deltaTao))} τ`,
-          name: `${fullDate(s.after.ts)}, ${s.kind}`,
           // why, first (Jesus, Dec 15, 2026: "a small explanation on why it dipped"), then where
+          name: `${fullDate(s.after.ts)}, ${STEP_WHY[s.kind]}`,
           rows: [
-            { a: STEP_WHY[s.kind] },
             { a: `block ${num(s.after.block)}` },
             { a: s.before.spec !== null && s.after.spec !== null ? `runtime ${s.before.spec} to ${s.after.spec}` : "a runtime upgrade" },
           ],
@@ -698,6 +712,7 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     items.push({
       x,
       y,
+      ...(p.now ? { snap } : {}),
       dots: [{ x: r1(x), y: r1(y) }],
       tip: {
         value: `${num(p.issuedTao)} τ`,
@@ -712,6 +727,7 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     items.push({
       x,
       y,
+      snap,
       dots: [{ x: r1(x), y: r1(y) }],
       tip: { value: `${num(s.issuedTao)} τ`, name: `${fullDate(s.ts)}, Halving ${s.halving}`, rows: [{ a: "schedule, 12 s a block" }, { a: `${rate(s.rateAfter)} τ a block after` }] },
     });

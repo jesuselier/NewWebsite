@@ -2551,3 +2551,30 @@ Then the drop's words, which the tracks had as "Recount" from 480 px and nothing
 - Tests: the step words per width, and every width from 272 to 1400 px in 8 px steps: the drop is labelled, says no
   burn, overlaps no other label, sits before Today and off every threshold and off the line.
 Gates on the merged tree: lint, build (/swarm/hub static, 1m), tsc, 609 of 609 tests.
+
+## Dec 15, 2026: the release check's findings, fixed (hub-v6)
+
+The integration check (workflow wa79fofep, two agents) recomputed every number in the changed panels from the archive,
+MEXC and Hyperliquid and found none wrong. It found two phone blockers and a few smaller things in the Supply chart:
+
+- **Root mint tooltip out of reach on phones.** The Sep 15, 2026 step sits 12.7 hours after the 9,072,000 monthly
+  point, about 0.05 px on a phone chart, and the pointer picks the nearest x (the monthly point won ties). The other
+  steps' tap zones were 1 to 2 px wide. Now a hit can carry `snap` (lib/hub/viz/model.ts): inside that many px of its
+  x it wins over every hit without one, the nearest snapping hit first. The steps, Today and the schedule's halvings
+  snap 8 px under 480 px and 5 px from there (supplySnap). Tested at 11 widths from 240 to 1,304 px.
+- **No words on the drop at a 320 px phone.** The chart is 254 px wide there and "Recount" 8 px right of the ring
+  reached the Today rule. The drop's words now search from 8 px right of the ring leftward in 2 px steps to centred
+  under it, then over the step; each place must clear every label, threshold line, the line itself and Today. The
+  sweep test now starts at 240 px and includes 254. A side effect: from 480 px the two lines read "no TAO burned".
+- **The why first.** A step's tooltip name is now its date and reason ("Apr 29, 2024, recount, no TAO moved";
+  "Sep 15, 2026, root mint, TAO minted into root's pool"), the block and runtime under it.
+- **Contrast.** Under a step the words sit on the 10% wash, where the tick colour reads 4.34:1. They use a new
+  `--viz-tick-wash` (#A09C92, 5.44:1 on the wash, 6.88:1 on the panel).
+- **Thresholds read alike.** Every threshold takes its short label when any full one would reach Today (at 390 px it
+  was "Halving 1 at 10.5M" over a plain "Halving 2").
+- **Recount definition.** The Apr 29, 2024 recount summed balances, stake and subnet locks (exact to the rao), so the
+  definition says so (237 characters).
+
+Left as they are: the $ view's "Minted" is schedule emission (the How says so); the $ table scrolls sideways inside
+its own box on phones (the page never does); at 320 px only, TAO DCA's ALL range is 17 px taller than 1Y because
+"$28,739" pushes its chip under it. The range is the reader's own choice, not a live change.

@@ -525,6 +525,8 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .c-svg .bt-sup-wash { fill: var(--viz-price); fill-opacity: var(--viz-wash); stroke: none; }
 .c-svg .bt-sup-proj { fill: none; stroke: var(--viz-price); stroke-width: 1px; stroke-opacity: .55; stroke-linejoin: round; stroke-linecap: round; }
 .c-svg .bt-sup-step { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* a step's words (Recount, Root mint, the drop's why): on the wash under the line, so a shade lighter than a tick */
+.c-svg .t-tick.bt-sup-why { fill: var(--viz-tick-wash); }
 .bt-supply .c-top > .tiles { max-width: none; }
 /* review, Dec 15, 2026: both units' keys in one grid cell, the other unit's hidden, so the key row keeps one height and
    the τ or $ switch never moves the chart (at 390 px the $ key wrapped to two lines, the τ key took one) */
