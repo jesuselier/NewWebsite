@@ -7,26 +7,45 @@
 // Before Hyperliquid's first TAO candle (Feb 19, 2024) the ratio is the committed seed's (lib/hub/taoEarly.ts: MEXC
 // spot TAO/USDT over BTC/USDT, one exchange and one UTC day, from Mar 4, 2023; Jesus, Dec 15, 2026: "same for TAO
 // BTC"), put in front by the server (taoBtcSeries' `early`); the 200D average and every stat run on the joined days.
+// The ranges, their default, the averages' ranges, the source line and the key row are the TAO price panel's (Jesus,
+// Dec 15, 2026: "tao price & tao vs btc should be the same"): 30D, 90D, 1Y and ALL, opening on 1Y, the 200D drawn on
+// 90D, 1Y and ALL.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
-import { DAY_MS, movingAverage } from "../candles.ts";
+import { DAY_MS, RANGE_DAYS, TAO_DEFAULT_RANGE, TAO_RANGES, movingAverage, type TaoRange } from "../candles.ts";
 import { num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
 import { AGE_NOTE_AFTER } from "../freshness.ts";
 import { pairRatio, type PairNow } from "../live.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
-import { AVG_NEW, priceTicks, utcDate } from "./taoPrice.ts";
+import { AVG_NEW, AVG_RANGES, SOURCE_EARLY, priceTicks, utcDate } from "./taoPrice.ts";
 import type { BtcDay } from "../fng";
 import type { Candle } from "../types";
 
-export type TaoBtcRange = "90D" | "1Y" | "ALL";
-export const TAO_BTC_RANGES: TaoBtcRange[] = ["90D", "1Y", "ALL"];
-export const TAO_BTC_DEFAULT: TaoBtcRange = "1Y";
+/** The TAO price panel's own ranges and default (lib/hub/candles.ts), so the two panels cannot drift apart. */
+export type TaoBtcRange = TaoRange;
+export const TAO_BTC_RANGES: readonly TaoBtcRange[] = TAO_RANGES;
+export const TAO_BTC_DEFAULT: TaoBtcRange = TAO_DEFAULT_RANGE;
 /** Days in each range, counted back from today (today, live, is day 1), as the TAO price panel counts. */
-export const TAO_BTC_DAYS: Record<TaoBtcRange, number> = { "90D": 90, "1Y": 365, ALL: Infinity };
+export const TAO_BTC_DAYS: Record<TaoBtcRange, number> = RANGE_DAYS;
 /** What each range is called in the table's caption and the svg's summary (ALL with the seed's days: rangeSpan). */
-const RANGE_SPAN: Record<TaoBtcRange, string> = { "90D": "the last 90 days", "1Y": "the past year", ALL: "since TAO listed on Hyperliquid" };
+const RANGE_SPAN: Record<TaoBtcRange, string> = { "30D": "the last 30 days", "90D": "the last 90 days", "1Y": "the past year", ALL: "since TAO listed on Hyperliquid" };
+
+/** The key row's source line when every day in the range is Hyperliquid's (at most 5 words, as TAO DCA's). */
+export const TAO_BTC_SOURCE = "Hyperliquid TAO and BTC perps";
+
+/** The key row's source line for a range's points: "MEXC spot, then Hyperliquid perp" (TAO DCA's and TAO price's words)
+ * when the range starts on the seed's days, else Hyperliquid's. */
+export function taoBtcSource(points: RatioDay[]): string {
+  return points.length && points[0].early ? SOURCE_EARLY : TAO_BTC_SOURCE;
+}
+
+/** The ranges that draw the 200D average (its line, key, crosshair row and table column): TAO price's (90D, 1Y and ALL;
+ * on 30D a 200 day line can sit far off a month of days and squash them). The vs 200D avg tile shows on every range. */
+export function avgDrawn(range: TaoBtcRange): boolean {
+  return AVG_RANGES.includes(range);
+}
 
 /** A range's span words for its points: ALL from the seed's first day is "since Mar 4, 2023", not Hyperliquid's listing. */
 function rangeSpan(points: RatioDay[], range: TaoBtcRange): string {
@@ -270,29 +289,44 @@ export function rangePoints(days: RatioDay[], s: TaoBtcStats, range: TaoBtcRange
   return out;
 }
 
-/** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers. */
+/** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers, the 200D average only
+ * on the ranges that draw it (avgDrawn: not on 30D, review fixes, Dec 15, 2026). */
 export function taoBtcAnswer(points: RatioDay[], s: TaoBtcStats, range: TaoBtcRange): string {
   if (!points.length) return "No TAO/BTC days in this range.";
   const a = points[0];
   const b = points[points.length - 1];
   const ch = b.r / a.r - 1;
   const dir = ch >= 0 ? "up" : "down";
-  const avg = s.avg !== null ? `; 200D average ${ratioText(s.avg)}` : "";
+  const avg = s.avg !== null && avgDrawn(range) ? `; 200D average ${ratioText(s.avg)}` : "";
   const src = a.early ? " (MEXC spot)" : "";
   return `TAO/BTC ${rangeSpan(points, range)}: ${ratioText(b.r)} on ${utcDate(b.day * DAY_MS)}, ${dir} ${signedPct(Math.abs(ch), 1).replace(/^\+/, "")} from ${ratioText(a.r)} on ${utcDate(a.day * DAY_MS)}${src}${avg}.`;
 }
 
-/** The table view: one row a day, newest first (day, TAO close, BTC close, ratio, 200D average); today's at the mids. */
+/** The table view: one row a day, newest first (day, TAO close, BTC close, ratio, and the 200D average on the ranges
+ * that draw it); today's at the mids. */
 export function taoBtcTable(points: RatioDay[], range: TaoBtcRange): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
-  const young = points.some((p) => p.avg === null);
+  const avg = avgDrawn(range);
+  const young = avg && points.some((p) => p.avg === null);
   // the range's seed days: MEXC spot closes to the last of them, Hyperliquid's from its first day after
   const split = sourceSplit(points);
   const early = split ? `; MEXC spot closes to ${utcDate(split.mexcTo * DAY_MS)}${split.hlFrom !== null ? `, Hyperliquid's from ${utcDate(split.hlFrom * DAY_MS)}` : ""}` : "";
   return {
-    caption: `TAO and BTC daily closes in US dollars, TAO in BTC and its 200 day average, ${rangeSpan(points, range)}, newest first; today at the live mids${young ? `; ${AVG_NEW} before 200 days of ratios` : ""}${early}`,
-    columns: [{ label: "Day (UTC)" }, { label: "TAO", numeric: true }, { label: "BTC", numeric: true }, { label: "TAO/BTC", numeric: true }, { label: TAO_BTC_KEYS.avg, numeric: true }],
+    caption: `TAO and BTC daily closes in US dollars, ${avg ? "TAO in BTC and its 200 day average" : "and TAO in BTC"}, ${rangeSpan(points, range)}, newest first; today at the live mids${young ? `; ${AVG_NEW} before 200 days of ratios` : ""}${early}`,
+    columns: [
+      { label: "Day (UTC)" },
+      { label: "TAO", numeric: true },
+      { label: "BTC", numeric: true },
+      { label: "TAO/BTC", numeric: true },
+      ...(avg ? [{ label: TAO_BTC_KEYS.avg, numeric: true }] : []),
+    ],
     rows: points
-      .map((p) => [`${utcDate(p.day * DAY_MS)}${p.live ? ", live" : ""}`, usdPrice(p.tao), usdPrice(p.btc), ratioText(p.r), p.avg === null ? AVG_NEW : ratioText(p.avg)])
+      .map((p) => [
+        `${utcDate(p.day * DAY_MS)}${p.live ? ", live" : ""}`,
+        usdPrice(p.tao),
+        usdPrice(p.btc),
+        ratioText(p.r),
+        ...(avg ? [p.avg === null ? AVG_NEW : ratioText(p.avg)] : []),
+      ])
       .reverse(),
   };
 }
@@ -359,10 +393,11 @@ export const TAO_BTC_PHONE_W = 600;
 
 /**
  * The chart at a width (320 px tall, 240 under a 600 px plot): a right axis of round ratios (BTC), date ticks under the
- * plot, the 200D average as a 1 px reference line (--viz-ref, TAO price's own .tao-a200), the ratio as a 1.5 px cream
- * line with an end dot (the last point live). Solid lines that differ by colour and weight, never dashes. One crosshair hit a day: the ratio, its sats, the two prices and the 200D average.
+ * plot, the 200D average as a 1 px reference line (--viz-ref, TAO price's own .tao-a200) when `avg` (avgDrawn: 90D, 1Y
+ * and ALL), the ratio as a 1.5 px cream line with an end dot (the last point live). Solid lines that differ by colour
+ * and weight, never dashes. One crosshair hit a day: the ratio, its sats, the two prices and the 200D average.
  */
-export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
+export function layoutTaoBtc(points: RatioDay[], width: number, avgLine = true): ChartModel {
   const W = Math.max(240, Math.round(width));
   const H = W < TAO_BTC_PHONE_W ? 240 : 320;
   const n = points.length;
@@ -370,7 +405,7 @@ export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
   let lo = Infinity;
   let hi = -Infinity;
   for (const p of points) {
-    for (const v of [p.r, p.avg]) {
+    for (const v of [p.r, avgLine ? p.avg : null]) {
       if (v === null || !Number.isFinite(v)) continue;
       lo = Math.min(lo, v);
       hi = Math.max(hi, v);
@@ -408,7 +443,7 @@ export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
     lastRight = tx + half;
     nodes.push({ t: "text", x: r1(tx), y: H - 7, s: tk.label, c: "t-tick", a: "middle" });
   }
-  const avg = linePath(points.map((p) => (p.avg === null ? null : [X(p.day), Y(p.avg)])));
+  const avg = avgLine ? linePath(points.map((p) => (p.avg === null ? null : [X(p.day), Y(p.avg)]))) : null;
   if (avg) nodes.push({ t: "path", d: avg, c: "tao-a200" });
   nodes.push({ t: "path", d: linePath(points.map((p) => [X(p.day), Y(p.r)])), c: "viz-price", k: "ratio" });
   const end = points[n - 1];
@@ -435,7 +470,7 @@ export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
           ...(prev ? [{ a: signedPct(p.r / prev.r - 1, 2), b: "vs previous day" }] : []),
           { a: usdPrice(p.tao), b: "TAO" },
           { a: usdPrice(p.btc), b: "BTC" },
-          ...(p.avg !== null ? [{ key: "ref" as const, a: ratioText(p.avg), b: TAO_BTC_KEYS.avg }] : []),
+          ...(avgLine && p.avg !== null ? [{ key: "ref" as const, a: ratioText(p.avg), b: TAO_BTC_KEYS.avg }] : []),
         ],
       },
     };

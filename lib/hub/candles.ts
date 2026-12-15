@@ -4,6 +4,8 @@
 // - parseCandles: runs INSIDE the cached reads (hub-hl-tao-1d-v1, hub-hl-btc-1d-v3). Built by the foundation stage;
 //   its output shape (Candle in lib/hub/types.ts) is what the cache holds.
 // - Ranges, stats, the candle-or-line rule and the halving lookup: render time, owned by the Bittensor section.
+// - withEarlyCandles: server time (BittensorSection.tsx TaoPanel), MEXC's daily candles from the committed seed
+//   (lib/hub/taoEarly.ts, passed in, never imported here) put in front of Hyperliquid's, so ALL starts on Mar 4, 2023.
 import type { Candle } from "./types";
 
 class BadData extends Error {
@@ -46,9 +48,11 @@ export function parseCandles(raw: unknown): Candle[] {
 // ------------------------------------------------------------------------------------------------------------------
 // Render time (Bittensor section): ranges, stats, the candle-or-line rule and the halving lookup. Pure, no DOM.
 
+/** The TAO price and TAO vs BTC panels' ranges and their default: one set for both (Jesus, Dec 15, 2026: "tao price & tao
+ * vs btc should be the same"; lib/hub/charts/taoBtc.ts takes these). 1Y as TAO DCA and Bitcoin sentiment open on. */
 export type TaoRange = "30D" | "90D" | "1Y" | "ALL";
 export const TAO_RANGES: TaoRange[] = ["30D", "90D", "1Y", "ALL"];
-export const TAO_DEFAULT_RANGE: TaoRange = "90D";
+export const TAO_DEFAULT_RANGE: TaoRange = "1Y";
 
 export const DAY_MS = 86_400_000;
 /** Days in each range, counted back from the latest candle (today's, in progress, is day 1). */
@@ -195,4 +199,42 @@ export function lastCross(fast: (number | null)[], slow: (number | null)[], upTo
     }
   }
   return under === null ? null : { i: start, under };
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Server time (TAO price, Dec 15, 2026): the seed's MEXC candles in front of Hyperliquid's, so ALL starts on Mar 4, 2023.
+
+/**
+ * TAO's daily candles from before Hyperliquid listed it, one a UTC day from `d0` (whole days since Jan 1, 1970), as
+ * parallel arrays: lib/hub/taoEarly.ts, MEXC spot TAO/USDT with USDT as $1, passed in by the server so the seed never
+ * ships in the browser's script.
+ */
+export type EarlyCandles = {
+  d0: number;
+  o: readonly number[];
+  h: readonly number[];
+  l: readonly number[];
+  c: readonly number[];
+  v: readonly number[];
+};
+
+/**
+ * Hyperliquid's daily candles with earlier ones put in front (the TAO price panel's ALL, as TAO DCA's withEarly and TAO
+ * vs BTC's taoBtcSeries do for closes; Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"): every day of
+ * `early` before Hyperliquid's first candle that is a whole candle by parseCandles' rules (a day that is not is left
+ * out, never guessed), then Hyperliquid's own candles, unchanged. Hyperliquid wins on any overlap: an early day on or
+ * after its first candle is never used. Each day once, oldest first. `h0`: the open time (ms) of Hyperliquid's first
+ * candle when an early candle was put in front, else null (and the candles as they are).
+ */
+export function withEarlyCandles(candles: Candle[], early: EarlyCandles): { candles: Candle[]; h0: number | null } {
+  if (!candles.length || !Number.isInteger(early.d0)) return { candles, h0: null };
+  const first = candles[0][0];
+  const pre: Candle[] = [];
+  for (let i = 0; i < early.c.length && (early.d0 + i) * DAY_MS < first; i++) {
+    const [o, h, l, c, v] = [early.o[i], early.h[i], early.l[i], early.c[i], early.v[i]];
+    if (![o, h, l, c, v].every((x) => typeof x === "number" && Number.isFinite(x))) continue;
+    if (o <= 0 || c <= 0 || l <= 0 || v < 0 || h < Math.max(o, c) || l > Math.min(o, c)) continue;
+    pre.push([(early.d0 + i) * DAY_MS, o, h, l, c, v]);
+  }
+  return pre.length ? { candles: [...pre, ...candles], h0: first } : { candles, h0: null };
 }

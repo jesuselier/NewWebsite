@@ -1,13 +1,13 @@
 import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
 import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
-import { DAY_MS } from "@/lib/hub/candles";
+import { DAY_MS, withEarlyCandles } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
 import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
-import { EARLY_D0, EARLY_TAO } from "@/lib/hub/taoEarly";
+import { EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
@@ -166,9 +166,17 @@ export default function BittensorSection(props: {
   );
 }
 
-/** 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change). */
+/**
+ * 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change). Before Hyperliquid's first
+ * TAO candle (Feb 19, 2024) the candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on),
+ * put in front here on the server as TAO DCA's and TAO vs BTC's closes are (Jesus, Dec 15, 2026: "tao price & tao vs
+ * btc should be the same"); the browser gets one series and `h0`, Hyperliquid's first day.
+ */
 function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
-  const candles: Candle[] | null = tao.ok ? tao.data.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
+  const joined = tao.ok
+    ? withEarlyCandles(tao.data.candles, { d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL })
+    : null;
+  const candles: Candle[] | null = joined ? joined.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
@@ -190,6 +198,7 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
         <TaoPrice
           t0={candles[0][0]}
           days={candles.map(([t, o, h, l, c, v]): TaoDay => [(t - candles[0][0]) / DAY_MS, o, h, l, c, v])}
+          h0={joined && joined.h0 !== null ? (joined.h0 - candles[0][0]) / DAY_MS : undefined}
           partial={last[0] + DAY_MS > (tao.ok ? tao.asOf : 0)}
           asOf={tao.ok ? tao.asOf : 0}
           halving={{ ts: FIRST_HALVING.ts, block: FIRST_HALVING.block }}

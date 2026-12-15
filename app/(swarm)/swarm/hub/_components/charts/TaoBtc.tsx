@@ -5,6 +5,8 @@ import {
   TAO_BTC_DEFAULT,
   TAO_BTC_KEYS,
   TAO_BTC_RANGES,
+  TAO_BTC_SOURCE,
+  avgDrawn,
   coef,
   layoutTaoBtc,
   rangePoints,
@@ -13,12 +15,14 @@ import {
   satsText,
   taoBtcAnswer,
   taoBtcHow,
+  taoBtcSource,
   taoBtcStats,
   taoBtcTable,
   volText,
   type TaoBtcRange,
   type TaoBtcSeries,
 } from "@/lib/hub/charts/taoBtc";
+import { SOURCE_EARLY } from "@/lib/hub/charts/taoPrice";
 import { direction, signedPct } from "@/lib/hub/format";
 import { liveTaoBtc, type PairNow } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
@@ -26,6 +30,7 @@ import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
+import SourceLine from "./SourceLine";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
@@ -56,9 +61,10 @@ function room(text: string): string {
 /**
  * TAO vs BTC (Dec 14, 2026), dashboard style: five stat tiles (TAO/BTC now with its sats and 24H chip; the ratio's
  * change since the UTC close 7 and 30 days before today and since Dec 31; the ratio against its 200D average; the 30D
- * correlation of daily log returns with its beta; the 30D volatility of TAO, with BTC's under it), then the key with the range toggle at
- * the right of its row (on phones under the chart), then the figure: the daily ratio and its 200D average, today's
- * point at the live mids. The tiles that read the price now (TAO/BTC, the changes, vs 200D avg) follow Hyperliquid's
+ * correlation of daily log returns with its beta; the 30D volatility of TAO, with BTC's under it), then the key, the
+ * source line and the range toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one row (on phones the toggle sits under the
+ * chart), then the figure: the daily ratio and its 200D average (90D, 1Y and ALL), today's point at the live mids. The
+ * TAO price panel's rhythm, ranges and default (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"). The tiles that read the price now (TAO/BTC, the changes, vs 200D avg) follow Hyperliquid's
  * live mids every few seconds; correlation, beta and volatility are of completed days only and never move between
  * refreshes. Never gold.
  */
@@ -71,7 +77,9 @@ export default function TaoBtc(props: TaoBtcProps) {
   const served = useMemo(() => taoBtcStats(days, props.now), [days, props.now]);
   const [range, setRange] = useState<TaoBtcRange>(TAO_BTC_DEFAULT);
   const points = useMemo(() => rangePoints(days, stats, range), [days, stats, range]);
-  const layout = useCallback((w: number) => layoutTaoBtc(points, w), [points]);
+  // the 200D average's line, key, crosshair row and table column on 90D, 1Y and ALL, as TAO price's averages
+  const avg = avgDrawn(range);
+  const layout = useCallback((w: number) => layoutTaoBtc(points, w, avg), [points, avg]);
   const answer = useMemo(() => taoBtcAnswer(points, stats, range), [points, stats, range]);
   const table = useMemo(() => taoBtcTable(points, range), [points, range]);
   const how = useMemo(() => taoBtcHow(days, stats), [days, stats]);
@@ -126,8 +134,11 @@ export default function TaoBtc(props: TaoBtcProps) {
           ]}
         />
       </div>
-      {/* the key and, from a 600 px panel, the range toggle at the right of the same row */}
-      <div className="c-bar tb-bar">
+      {/* one row, as TAO price's: the key, the source line (TAO DCA's words and place: "MEXC spot, then Hyperliquid perp"
+          when the range starts on the seed's days) and, from a 600 px panel, the range toggle at its right. The row keeps
+          its size at every range: on 30D, where the 200D is not drawn, its key keeps its place unseen (data-avg,
+          charts-bittensor.css), and the source line is as wide as its longer words */}
+      <div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>
         <Legend
           label="Key"
           items={[
@@ -135,7 +146,10 @@ export default function TaoBtc(props: TaoBtcProps) {
             { label: TAO_BTC_KEYS.avg, key: "ref", shape: "line" },
           ]}
         />
-        <div className="ctrls tb-ctl-top">{seg}</div>
+        <div className="tao-end">
+          <SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />
+          <div className="ctrls tb-ctl-top">{seg}</div>
+        </div>
       </div>
       <ChartFigure id="tb-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
       {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two shows, by the panel's

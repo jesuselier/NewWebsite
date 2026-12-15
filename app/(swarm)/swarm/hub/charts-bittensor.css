@@ -25,10 +25,19 @@
   .tao-p .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tao-p .tile-ks { display: inline; }
 }
-/* the key's row keeps one height at every range: the toggle holds it from 600 px, the key's line under it (30D draws
-   no average, so its key is empty) */
-.tao-bar .tao-ctl-top { margin-left: auto; }
-@container (max-width: 599px) { .tao-p .tao-bar { min-height: 16px; } }
+/* the key's row, TAO vs BTC's too (Dec 15, 2026: "tao price & tao vs btc should be the same"): the key at its left, then
+   at its right the source line (TAO DCA's .c-src words) with the range toggle after it from a 600 px panel (under the
+   chart below that). When the row is too narrow for both the right group takes the next line, still at the right. Its
+   size never changes with the range: on 30D, where no average is drawn, the key (TAO price's) or the 200D's key (TAO vs
+   BTC's) keeps its place unseen, and the source line's box is as wide as its longer words (SourceLine.tsx: both words
+   drawn unseen from its data attributes in the same grid cell, never read and not in the page's text), so a range
+   never rewraps the row or moves the toggle */
+.tao-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-left: auto; }
+.tao-src { display: grid; text-align: right; }
+.tao-src > span, .tao-src::before, .tao-src::after { grid-area: 1 / 1; }
+.tao-src::before { content: attr(data-w0); visibility: hidden; }
+.tao-src::after { content: attr(data-w1); visibility: hidden; }
+.tao-bar[data-avg="off"] .legend, .tb-bar[data-avg="off"] .legend li:nth-child(2) { visibility: hidden; }
 /* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
    the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D
    was the context grey, 2.04:1, under the 3:1 a line needs); their keys as thick as the lines, in whole pixels (a
@@ -466,8 +475,8 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 /* phones: Volatility 30D reads "Vol 30D", "90%", "BTC 84%", three lines as its row's split tile; the unit "TAO" (22 px
    beside a 42 px value in a 61 px tile at 390 px) is kept for screen readers only (final review fixes, Dec 15, 2026) */
 @container (max-width: 439px) { .tb-p .tile-v .tile-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
-.tb-bar .tb-ctl-top { margin-left: auto; }
+/* the key's row: TAO price's (.tao-end, .tao-src above); the toggle at its right from a 600 px panel body, under the
+   chart below that */
 .tb-ctl-under { display: none; }
 @container (max-width: 599px) {
   .tb-ctl-top { display: none; }

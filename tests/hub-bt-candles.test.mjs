@@ -38,9 +38,9 @@ test("candles: the TAO series parses (1,018 days from Feb 19, 2024) and bad cand
   assert.throws(() => parseCandles([{ t: 1, o: "10", h: "9", l: "8", c: "9.5", v: "1" }]), /high or low/);
 });
 
-test("ranges: the last N days by time, ending with today; 90D is the default", () => {
+test("ranges: the last N days by time, ending with today; 1Y is the default (TAO vs BTC's, Dec 15, 2026)", () => {
   assert.deepEqual(TAO_RANGES, ["30D", "90D", "1Y", "ALL"]);
-  assert.equal(TAO_DEFAULT_RANGE, "90D");
+  assert.equal(TAO_DEFAULT_RANGE, "1Y");
   const n = { "30D": 30, "90D": 90, "1Y": 365, ALL: 1018 };
   for (const r of TAO_RANGES) {
     const s = sliceRange(candles, r);
@@ -194,12 +194,13 @@ test("stat tiles: the range's change and highest trade, the same numbers the old
   // the tiles' high is the range's highest wick, range by range
   for (const r of TAO_RANGES) assert.equal(taoTiles(candles, r).high, taoRange(candles, r).stats.high, r);
   assert.equal(taoTiles([], "90D"), null, "no candles: the tiles show n/a");
-  // labels: "90D change", "90D high"; ALL reads "Since listing", "High since listing"
+  // labels: "90D change", "90D high"; ALL reads "All change", "All high" at every width (Dec 15, 2026: with MEXC's
+  // candles in front ALL starts before TAO listed on Hyperliquid, so "Since listing" would be wrong)
   assert.deepEqual(TAO_RANGES.map((r) => [RANGE_WORDS[r].change, RANGE_WORDS[r].high]), [
     ["30D change", "30D high"],
     ["90D change", "90D high"],
     ["1Y change", "1Y high"],
-    ["Since listing", "High since listing"],
+    ["All change", "All high"],
   ]);
   for (const r of TAO_RANGES) for (const l of [RANGE_WORDS[r].change, RANGE_WORDS[r].high]) assert.ok(l.split(" ").length <= 4 && !/:$/.test(l), l);
   // Now and its 24h chip are the marks' (hub-marks-v3): Dec 2, $184.31, -0.64%
@@ -360,7 +361,11 @@ test("B2 review: every table row's 50D and 200D cells are that day's own average
   assert.equal(all.filter((r) => r[5] === "new").length, 49);
   assert.equal(all.filter((r) => r[6] === "new").length, 199);
   assert.equal(taoPriceMod.AVG_NEW, "new");
-  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx"), /newest first\$\{lines && range === "ALL" \? `; \$\{AVG_NEW\} before 50 or 200 closes` : ""\}/);
+  // the caption says so on ALL, only where the average columns are (taoTableCaption, the panel's own caption)
+  assert.match(taoPriceMod.taoTableCaption(candles, "ALL", true), /newest first; new before 50 or 200 closes$/);
+  assert.ok(!/new before/.test(taoPriceMod.taoTableCaption(candles, "1Y", true)));
+  assert.ok(!/new before/.test(taoPriceMod.taoTableCaption(candles, "30D", false)));
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx"), /caption=\{taoTableCaption\(candles, range, lines, h0\)\}/);
 });
 
 test("B2 review: the price axis stretches to hold the average lines when the price falls far under them", () => {
@@ -413,11 +418,13 @@ test("B2 review: TAO price keeps one row of five tiles from a 640 px panel body,
   assert.match(css, /\.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}\n@container \(max-width: 639px\) \{\n  \.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   const narrow = css.slice(css.indexOf("@container (max-width: 879px) {\n  .tao-p .tile-kl"));
   assert.match(narrow, /^@container \(max-width: 879px\) \{\n  \.tao-p \.tile-kl:has\(\+ \.tile-ks\) \{ position: absolute;[^}]+\}\n  \.tao-p \.tile-ks \{ display: inline; \}\n\}/);
-  // ALL's two long labels have short ones as the other ranges' read; the panel passes them
-  assert.deepEqual(TAO_RANGES.map((r) => RANGE_WORDS[r].short ?? null), [null, null, null, { change: "All change", high: "All high" }]);
+  // every range's two labels are short ones ("All change" and "All high" on ALL since Dec 15, 2026), so none needs a
+  // shorter form under 880 px; From record close still has one ("From record")
+  for (const r of TAO_RANGES) for (const l of [RANGE_WORDS[r].change, RANGE_WORDS[r].high]) assert.ok(l.length <= 10, l);
   const tsx = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
-  assert.match(tsx, /\{ label: words\.change, short: words\.short\?\.change, /);
-  assert.match(tsx, /\{ label: words\.high, short: words\.short\?\.high, /);
+  assert.match(tsx, /\{ label: words\.change, value: /);
+  assert.match(tsx, /\{ label: words\.high, value: /);
+  assert.match(tsx, /label: "From record close",\n\s+short: "From record",/);
   // the record tile says its basis at every width: "close $731.62, Mar 7, 2024"
   assert.match(tsx, /sub: record \? `close \$\{usdPrice\(record\.close\)\}, \$\{utcDate\(record\.t\)\.replace\(\/ \/g, "\\u00a0"\)\}` : undefined,/);
   // How never says n/a for the 50D: the line is left out until there is one
