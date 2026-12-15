@@ -3,8 +3,8 @@
 // dollars instead of in TAO; design-lab/landing/HUB-NOTES.md has his words): the panel's view of the
 // snapshot (TAO issued, the runtime's block emission, the block time), the supply line (the committed seed and the
 // archive's day blocks, lib/hub/supply.ts supplyLine) and the halving schedule, in TAO or in US dollars:
-//   τ: TAO issued from Finney genesis (Mar 20, 2023) as a cumulative area, the three one-block steps that are not
-//      emission marked where they happened, then the schedule (block emission halving at 15.75M and 18.375M, 12 s a
+//   τ: TAO issued from Finney genesis (Mar 20, 2023) as a cumulative area, the three large one-block steps that are
+//      not emission marked where they happened (smaller recounts at other upgrades are not), then the schedule (block emission halving at 15.75M and 18.375M, 12 s a
 //      block) as a fainter line to Jan 1, 2034 (Jan 1, 2031 on phones), the thresholds and 21M as reference lines.
 //   $: the TAO minted by block emission (1 τ a block to the first halving, 0.5 after) valued at each day's close
 //      (MEXC TAO/USDT before Feb 19, 2024, lib/hub/taoEarly.ts; Hyperliquid's TAO daily closes from then), summed from
@@ -379,6 +379,8 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
   items.push({ term: "Points", text: `every 216,000 blocks, ${num(v.pointsIn)} of ${num(v.pointsWant)}` });
   items.push({ term: "Schedule", text: "halves at 10.5M, 15.75M, 18.375M, toward 21M" });
   for (const s of supplySteps(v.line)) items.push(s);
+  // review, Dec 15, 2026: the marked steps are not the only recounts (lib/hub/supply.ts SUPPLY_STEPS)
+  if (v.steps.length) items.push({ term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" });
   if (v.steps.some((s) => s.after.block === SUPPLY_STEPS[0].after)) items.push({ term: `Before ${fullDate(v.steps[0].after.ts)}`, text: "staking and unstaking moved the count" });
   return items;
 }

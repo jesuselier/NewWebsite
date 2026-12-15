@@ -47,7 +47,10 @@ export const GENESIS_BLOCK = 1;
  * the last block of the old runtime and the first of the new, both in the seed: Apr 29, 2024, runtime 146 reset the
  * counter to balances plus stake plus subnet locks (migration5_total_issuance: before it, staking and unstaking moved
  * the counter); Jul 7, 2025, runtime 290 counted it again (migrate_init_total_issuance); Sep 15, 2026, runtime 459
- * minted TAO into root's pool (migrate_fix_root_pot_shortfall).
+ * minted TAO into root's pool (migrate_fix_root_pot_shortfall). Not the only steps (review, Dec 15, 2026): from mid 2024
+ * into 2026 the runtime ran migrate_init_total_issuance at every upgrade (subtensor's runtime Migrations: "so every
+ * runtime upgrade tiny rounding errors ... are cleaned up"), so each upgrade recounted TotalIssuance; the archive shows
+ * about +27,700 τ at runtime 297 to 298 and +58,400 τ at 298 to 301 (Aug 2025). Those are not marked (How says so).
  */
 export const SUPPLY_STEPS: readonly { before: number; after: number; kind: "recount" | "root mint" }[] = [
   { before: 2_848_978, after: 2_848_979, kind: "recount" },

@@ -147,7 +147,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
   },
   {
     term: "Recount",
-    text: "A one-block step in TotalIssuance with no TAO moved: on Apr 29, 2024 and Jul 7, 2025 runtime upgrades counted the supply again from balances and stake. Before Apr 29, 2024, staking and unstaking moved the count.",
+    text: "A one-block step in TotalIssuance, no TAO moved: a runtime upgrade counting the supply again from balances and stake. Marked: Apr 29, 2024 and Jul 7, 2025. Upgrades from mid 2024 into 2026 did it too, unmarked (Aug 2025: +27.7K, +58.4K τ).",
   },
   { term: "Root mint", text: "Sep 15, 2026, runtime 459: TAO minted into root's pool to match root's stakes, a one-block step in TotalIssuance." },
   {

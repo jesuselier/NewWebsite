@@ -729,10 +729,13 @@ test("supply panel: five tiles at most, from the snapshot and the 30D day block 
   assert.equal(how.find((h) => h.term === "Line from").text, "Finney genesis, Mar 20, 2023, 4,181,330 τ");
   assert.equal(how.find((h) => h.term === "Points").text, "every 216,000 blocks, 46 of 46");
   assert.equal(how.find((h) => h.term === "Schedule").text, "halves at 10.5M, 15.75M, 18.375M, toward 21M");
-  assert.deepEqual(how.slice(-4), [
+  // review, Dec 15, 2026: the two marked recounts are not the only ones (every runtime upgrade from mid 2024 into 2026
+  // ran migrate_init_total_issuance; archive, Aug 2025: +27,724.3 τ at runtime 297 to 298, +58,403.3 at 298 to 301)
+  assert.deepEqual(how.slice(-5), [
     { term: "Apr 29, 2024", text: "-943,052.4 τ, block 2,848,979, runtime 146 recount" },
     { term: "Jul 7, 2025", text: "+387,347.6 τ, block 5,947,549, runtime 290 recount" },
     { term: "Sep 15, 2026", text: "+172,001.9 τ, block 9,075,799, runtime 459 root mint" },
+    { term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" },
     { term: "Before Apr 29, 2024", text: "staking and unstaking moved the count" },
   ]);
   for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80 && !/\bn\/a\b/.test(h.text), h.term);
