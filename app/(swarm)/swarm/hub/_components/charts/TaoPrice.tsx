@@ -175,7 +175,14 @@ export default function TaoPrice(props: TaoPriceProps) {
             },
             { label: words.change, short: words.short?.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, short: words.short?.high, value: tiles ? usdPrice(tiles.high) : null },
-            { label: "This month", value: month !== null ? signedPct(month, 1) : null, tone: monthDir === "flat" ? undefined : monthDir },
+            // the open it is measured from under it, as the Bitcoin sentiment panel's This month (final review fixes, Dec
+            // 15, 2026: the open was only in How to read this)
+            {
+              label: "This month",
+              value: month !== null ? signedPct(month, 1) : null,
+              tone: monthDir === "flat" ? undefined : monthDir,
+              sub: month !== null && open ? `open ${usdPrice(open[1])}` : undefined,
+            },
             {
               label: "From record close",
               short: "From record",

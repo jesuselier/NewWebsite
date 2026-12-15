@@ -543,10 +543,8 @@ export function SubnetHeatmapBody({
     { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
-    {
-      term: "Gainers",
-      text: `the ${MOVER_ROWS} largest ${win.label} rises of those subnets, Losers the ${MOVER_ROWS} largest falls: the screener sorted by ${win.label}, ordered at each minute's refresh, prices live`,
-    },
+    // a label and number line (final review fixes, Dec 15, 2026); the footer's Subnet gainers, losers says the rest
+    { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
     { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 5 min" },
@@ -573,7 +571,9 @@ export function SubnetHeatmapBody({
               label: `Up ${win.label}`,
               value: stats.known ? (
                 <>
-                  {num(stats.up)} <TileUnit>of {num(stats.known)}</TileUnit>
+                  {/* "of 138" never splits (final review fixes, Dec 15, 2026: at 320 px a three digit count left "138"
+                      alone on a line) */}
+                  {num(stats.up)} <TileUnit>{`of\u00a0${num(stats.known)}`}</TileUnit>
                 </>
               ) : null,
             },

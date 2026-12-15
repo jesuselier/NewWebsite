@@ -403,6 +403,11 @@ html:not([data-js]) .dca-fix { display: block; }
    state is the server's: a panel never turns unavailable, or back, while the page is open (PanelShell), so nothing
    moves. */
 #bittensor .panel[data-state="unavailable"] > .p-body { display: none; }
+/* without JavaScript a switch cannot change anything (final review fixes, Dec 15, 2026: the range and window switches
+   showed every option and did nothing): each shows its selected option only, as a state label, the way TAO DCA shows
+   its defaults as text. html[data-js] is set before the first paint, so with JavaScript nothing moves. */
+html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }
+html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: default; }
 @media (max-width: 1023px) { #bittensor .panel, #bittensor details.tv { scroll-margin-top: 112px; } }
 
 /* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the

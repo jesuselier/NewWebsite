@@ -53,10 +53,11 @@ test("the CSS: sticky at the top from 1,024 px and under the 56 px bar below, un
   assert.match(b1, /#bittensor \.panel, #bittensor details\.tv \{ scroll-margin-top: 56px; \}/);
   assert.match(b1, /@media \(max-width: 1023px\) \{ #bittensor \.panel, #bittensor details\.tv \{ scroll-margin-top: 112px; \} \}/);
   assert.match(b1, /a\[aria-current="true"\] \{ color: var\(--swarm-text\); border-bottom-color: var\(--swarm-text\); \}/);
-  // every selector in the block is the section's or a bt- class
+  // every selector in the block is the section's or a bt- class (the no-JS rules, final review fixes, Dec 15, 2026, are
+  // the section's under html:not([data-js]))
   const code = b1.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const [, sel] of code.matchAll(/(?:^|\})\s*([^{}@]+?)\s*\{/g)) {
-    for (const one of sel.split(",")) assert.ok(/^\s*(#bittensor\b|\.bt-)/.test(one), `"${one.trim()}" is not scoped`);
+    for (const one of sel.split(",")) assert.ok(/^\s*(html:not\(\[data-js\]\) )?(#bittensor\b|\.bt-)/.test(one), `"${one.trim()}" is not scoped`);
   }
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(code), "no gold");
   assert.ok(!/scroll-margin/.test(read(`${HUB}hub.css`).split("\n").filter((l) => /bittensor|bt-/.test(l)).join("\n")), "hub.css is untouched");
