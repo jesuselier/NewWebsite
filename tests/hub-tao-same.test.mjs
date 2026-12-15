@@ -40,6 +40,7 @@ import {
   taoBtcSeries,
   taoBtcSource,
   taoBtcStats,
+  taoBtcHow,
   taoBtcTable,
 } from "../lib/hub/charts/taoBtc.ts";
 import { DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
@@ -286,6 +287,18 @@ test("TAO vs BTC: 30D draws no 200D (no line, no crosshair row, no table column)
   // without the seed ALL is all Hyperliquid's
   assert.equal(taoBtcSource(rangePoints(ratioDays(taoBtcSeries(candles, asOf, btc, btcAsOf)), stats, "ALL")), TAO_BTC_SOURCE);
   assert.equal(taoBtcSource([]), TAO_BTC_SOURCE);
+});
+
+test("How's Days: the same count in both panels, completed days since Mar 4, 2023 (today's open candle is TAO price's last one open)", () => {
+  // the browser review of rel7 (Dec 15, 2026) read 1,383 on TAO price against 1,382 on TAO vs BTC for the same span
+  const ratioHow = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
+  assert.equal(all.length - 1, days.length, "every completed TAO candle has its ratio day on the fixture");
+  assert.equal(ratioHow.Days, `${(all.length - 1).toLocaleString("en-US")} since Mar 4, 2023`);
+  const price = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
+  assert.match(price, /const done = candles\.length - \(partial \? 1 : 0\);/);
+  assert.match(price, /\.\.\.\(done > 0\n\s+\? \[\n\s+\{\n\s+term: "Days",/);
+  assert.match(price, /<span className="num">\{num\(done\)\}<\/span> since \{utcDate\(candles\[0\]\[0\]\)\}/);
+  assert.match(price, /\{ term: "Range", text: `\$\{num\(n\)\} days\$\{partial \? ", last one open" : ""\}` \}/);
 });
 
 test("the two panels' markup: tiles, then the key row (key, source line, range toggle), chart, phone toggle, How and table", () => {

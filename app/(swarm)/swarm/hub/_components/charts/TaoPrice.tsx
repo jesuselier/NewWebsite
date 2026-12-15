@@ -114,15 +114,17 @@ export default function TaoPrice(props: TaoPriceProps) {
   const recordDir = record ? direction(record.change, 1) : "flat";
   const avgNow = useMemo(() => averagesNow(served, avgs, partial, live ? live.px : null), [served, avgs, partial, live]);
   const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
-  // How to read this: Days and the price lines (Hyperliquid's, MEXC spot's before it) over every candle, as TAO vs BTC's
+  // How to read this: Days and the price lines (Hyperliquid's, MEXC spot's before it) over every candle, as TAO vs BTC's;
+  // Days counts completed days, as TAO vs BTC's does (today's open candle is Range's "last one open")
+  const done = candles.length - (partial ? 1 : 0);
   const how: HowItem[] = [
-    ...(candles.length
+    ...(done > 0
       ? [
           {
             term: "Days",
             text: (
               <>
-                <span className="num">{num(candles.length)}</span> since {utcDate(candles[0][0])}
+                <span className="num">{num(done)}</span> since {utcDate(candles[0][0])}
               </>
             ),
           },

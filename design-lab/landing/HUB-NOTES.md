@@ -2171,7 +2171,7 @@ allow showing them is track P's open question.
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
-| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
+| Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `candleSnapshot`, `allMids`; until Dec 15, 2026 also ~~`vaultDetails`, `clearinghouseState`, `fundingHistory`~~ and ~~the leaderboard file on `stats-data.hyperliquid.xyz`~~, removed in rel7) | **Since Dec 15, 2026 (rel7):** the TAO price chart, TAO vs BTC, the page's TAO/USD price, the live mids and the Crypto heatmap; the Whale tracker and the TAO perp panel are gone with their reads. Before that: Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
 | The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read; since the subnets track's B4, Dec 15, 2026, the screener detail's Cost 100τ from the same snapshot's pools (SubnetAlphaIn, SubnetTAO, the alpha price and `Swap.FeeRate`), and the subnet heatmap's Gainers and Losers and Sum of subnet prices' Subnet vol 24h from the screener's rows, no new read; since Dec 15, 2026, track S, the supply line's points that never change, read once from `archive` by `scripts/build-supply-seed.mjs` into the committed seed `lib/hub/supplySeed.ts`) | Public blockchain data read directly; no third-party licence involved. |
 | MEXC's public spot klines (TAOUSDT, 1d, `api.mexc.com`, no key), read once on Dec 15, 2026 by `scripts/build-tao-early.mjs` into the committed seed `lib/hub/taoEarly.ts` (track P); nothing is read at run time and the hub names no MEXC host | Supply and halving's $ view (since Dec 15, 2026, track S): TAO's daily closes from Mar 4, 2023 to Feb 18, 2024, before Hyperliquid's first TAO candle; named in its How to read this ("MEXC TAO/USDT before") and its footer line | No terms about showing its market data were found: the same position as Hyperliquid (low but not zero risk). |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
@@ -2195,11 +2195,11 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 | Cache key | Data | Cached for | Age note after (Dec 7, 2026) | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v4` | every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
-| `hub-whale-candidates-v3` | the 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
-| `hub-whales-v6` | per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins; v6, Dec 14, 2026, market track B5: also each coin's largest single account's notional per side, whole dollars, no address, for the TAO perp panel's guard only, about 41 KB) | 60 s | 10 min | weight 300 |
-| `hub-hl-tao-funding-v1` | TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5; once a day since the B5 review, merged by hour with the 7 day entry below) | 1 day | 3 h (the 7 day entry's time) | 5 requests, about 208 weight |
-| `hub-hl-tao-funding-7d-v1` | TAO's hourly funding over the last 7 days as [hour, rate] (`fundingHistory`, 1 page, 168 rows, about 4.5 KB; tag `hub-tao-funding`; a read whose newest row is over 2 hours old fails; Dec 14, 2026, B5 review) | 1 h | 3 h | 1 request, about 28 weight |
+| `hub-marks-v4` | (since Dec 15, 2026, rel7, no `taoPerp`: the field went with the TAO perp panel, the key stays v4, `lib/hub/sources.ts`) every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
+| ~~`hub-whale-candidates-v3`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** The 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
+| ~~`hub-whales-v6`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** Per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins; v6, Dec 14, 2026, market track B5: also each coin's largest single account's notional per side, whole dollars, no address, for the TAO perp panel's guard only, about 41 KB) | 60 s | 10 min | weight 300 |
+| ~~`hub-hl-tao-funding-v1`~~ | **Not read since Dec 15, 2026 (TAO perp panel removed).** TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5; once a day since the B5 review, merged by hour with the 7 day entry below) | 1 day | 3 h (the 7 day entry's time) | 5 requests, about 208 weight |
+| ~~`hub-hl-tao-funding-7d-v1`~~ | **Not read since Dec 15, 2026 (TAO perp panel removed).** TAO's hourly funding over the last 7 days as [hour, rate] (`fundingHistory`, 1 page, 168 rows, about 4.5 KB; tag `hub-tao-funding`; a read whose newest row is over 2 hours old fails; Dec 14, 2026, B5 review) | 1 h | 3 h | 1 request, about 28 weight |
 | `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
 | `hub-bittensor-v3` | Bittensor snapshot (3 POSTs pinned to one finalized block; v3, Dec 14, 2026, chain track B1: POST 2 is 23 calls instead of 12 and POST 3 nine per-subnet maps instead of three, 1,251 keys for 139 netuids; the eleven new items are soft, null on their own when missing; about 52 KB at 138 subnets) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
@@ -2231,6 +2231,8 @@ render from `hub-bittensor-v3` (the snapshot's pools, every 5 minutes), Subnet v
 from `hub-bt-recent-v4` (every 5 minutes; its $ live with the TAO mid), and the subnet heatmap's Gainers and Losers
 take their members at each minute's page refresh and their numbers from `hub-live-alpha-v1` (live).
 
+Since Dec 15, 2026 (rel7), with the struck rows gone: about 52 weight a minute in steady state and about 140 the minute
+after a deploy (the rel7 section below, measured; `lib/hub/sources.ts` keeps the current table). Before that:
 Hyperliquid in steady state: about 353 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 0.6, the last for
 TAO's funding history since the B5 review of Dec 14, 2026, 28 an hour and 208 a day, 3.5 before it, and 24 for the live
 mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
@@ -2455,25 +2457,28 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   `hub-bt-blank` that a subnet's detail has at most five tiles (four split tiles and one flow tile), the screener's 15
   column widths plus Subnet fit its 1,073 px (and that fits the 1,078 px body of a 1,440 px window), no change column is
   under 60 px, and every footer definition is at most 244 characters;
-  `hub-whale-longshort` that a side of 1 or 2 positions has no entry or uPnL (n/a) and 3 keep theirs.
+  `hub-whale-longshort` that a side of 1 or 2 positions has no entry or uPnL (n/a) and 3 keep theirs. (Since Dec 15,
+  2026, rel7: `hub-whale-longshort` and the whale tests of `hub-loaders` and `hub-hyperliquid` are gone with the Whale
+  tracker; `hub-no-whale-tracker` keeps it gone.)
   Also Dec 14: `hub-dca` checks the TAO DCA method on the Dec 2 TAO candles against an independent count (weekly and
   monthly schedules, month-end clamping, a range longer than the history, today's buy at the live price, a missing
   candle, rounding and tiles that add up, empty or invalid amounts), the table, the chart's date labels and the wiring;
   since the review fixes also the 1Y window against TAO price's `sliceRange`, N monthly buys in N months at month ends,
   decimal commas, the bounds before rounding, the Lump sum chip, a past row's Value, a month's Avg price, one
   precision per τ column, the box's width and blur rule, and the phone tile grid.
-- `HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel) renders the Unavailable states
+- `HUB_FAIL=marks,tao,bittensor,bthist,sentiment npx next start` (ignored on Vercel; `whales` left with the Whale
+  tracker on Dec 15, 2026, and `btroot` and `btnet` also work) renders the Unavailable states
   (a forced failure skips the last good answer).
 - Launch Chrome with `--no-proxy-server` as well as the host mapping below; through this environment's proxy a mapped
   https URL can still reach the live site. Check redirects that leave the host (martinezaccess.com/swarm) with curl.
 - Browser checks must block the Whop Pixel: the review scripts use `scratchpad/hub/test/lib.mjs`, which maps
   www.joinswarm.ai to 127.0.0.1:3476 and blocks t.whop.tw. Never open the live joinswarm.ai or whop.com from a test.
-- Data checks (v1; v2 extends them per BUILD-SPEC section 10): `scratchpad/hub/b1/compare.mjs` (whales against a direct read) and
+- Data checks (v1; v2 extends them per BUILD-SPEC section 10): `scratchpad/hub/b1/compare.mjs` (whales against a direct read; retired with the Whale tracker, Dec 15, 2026) and
   `scratchpad/hub/fixer/compare-bt.mjs` (every Bittensor number against an independent chain read pinned to the page's
   block).
 - On production after deploy: `curl -sI https://www.joinswarm.ai/` shows `x-vercel-cache` / `x-nextjs-cache` and
   `s-maxage=60`; `curl -s -H "RSC: 1" https://www.joinswarm.ai/` answers `text/x-component`; the hourly leaderboard
-  download (about 140 MB of memory) fits the function.
+  download (about 140 MB of memory) fits the function (until Dec 15, 2026: rel7 removed that download).
 
 ## At launch (Fri Dec 4) and at the end of the Year End Sale (Fri Jan 1, 2027, 12:00 AM ET)
 
@@ -3214,7 +3219,8 @@ section's last line ("A link to `/#taoperp` now opens the page at its top").
 
 **Dead code** (1b3981c). colPath in `lib/hub/viz/marks.ts` (only the funding chart drew columns) with its two asserts
 in hub-viz-geometry, and `.t-coin` in `hub.css` (only the long vs short chart's coin names) with its name in the SVG
-vocabulary comment; a grep of app/ and lib/ found no other reader of either. Checked and kept: `.m-long`, `.m-short`
+vocabulary comment; a grep of app/ and lib/ found no other reader of either (`.t-coin` is back since the review fixes
+below: hub-fng's Perps view draws its coin names with it). Checked and kept: `.m-long`, `.m-short`
 and the short hatch (Stake flow), `.k-*` and `.w-*` (Legend, ChartTip and Stake flow build them from keys), `.t-pos`
 and `.t-neg` (Stake flow), StatTiles' `dot` prop and `.tile-dot` (hub-fng may use them), placeLabels and stepDecimals
 (already unused before these branches). hlInfo's `budget` argument has no caller passing one now, but hub-fng's new
@@ -3248,3 +3254,33 @@ order, the condition and the cancel. This supersedes "the address becomes `#taob
 
 hub-fng has since moved to 26eaa4d (its review fixes); what is said above for it still holds there (its ETH candles
 still call `hlInfo(body, undefined, 15_000)`, and perpRates still sits right before hlpExclusions).
+
+### Review fixes, rel7 (Dec 15, 2026)
+
+The code and browser reviews of bc33f54 found no blocker, one major and five minors.
+- **`.t-coin` is back** in `hub.css` (the rule as it was at 4001436, and its name in the SVG vocabulary comment).
+  Reproduced first: `git merge-tree --write-tree HEAD hub-fng` gives a tree where `lib/hub/charts/perps.ts` (the Perps
+  view) still draws every coin name with `c: "t-coin"` and no hub stylesheet has a rule for it. hub-fng never touches
+  `hub.css`, so that merge would have gone through cleanly with the names unstyled: black, 16 px, on the dark panel.
+  hub-viz-geometry now fails when a class named in a `c: "..."` literal under `lib/hub/charts/` or `lib/hub/viz/`
+  has no rule in the hub's CSS. With hub-fng's perps.ts copied in, it failed on bc33f54's `hub.css` ("t-coin
+  (lib/hub/charts/perps.ts)") and passes with the rule back. No chart on this branch draws `.t-coin` yet.
+- **TAO price's Days counts completed days**, as TAO vs BTC's does, so both panels read "Days: 1,382 since Mar 4,
+  2023". TAO price had read 1,383, because it counted today's open candle, which its Range line already names ("last
+  one open"). hub-tao-same pins the count (1,369 on both panels on the Dec 2 fixture) and the source.
+- **Stale reference rows** above, annotated rather than rewritten. Sources and licences: the Hyperliquid row's reads.
+  Refresh cadence: the whale and funding rows are struck through, the marks row has no `taoPerp`, and the steady
+  state line points to this section's figures. How to run the checks: HUB_FAIL without `whales`, and the whale tests
+  and data check marked as gone. README's hub paragraph now names MEXC spot before Feb 19, 2024, The Attention Cycle
+  and Exchanges I use.
+- **Not changed.** From 1,920 px wide, the one layout shift at load also names `#crypto-heatmap` besides the macro
+  table (0.0131 at 1,920 and 0.0178 at 2,560 in the browser review). rel7 touches neither, and the shift stays within
+  the base range recorded for `#sentiment-btc`, so it is part of the base. The Bittensor announcements panel and its
+  News chip still need one look where DISCORD_BOT_TOKEN is set (a Vercel preview): without the token there is no
+  panel to check here.
+- **Checked** on the fixed tree, with no server of ours running: lint clean, build with `/swarm/hub` static at 1m,
+  tsc 0 errors, 620 of 620 tests. In Chrome against `next start` (at 1,440 and 390 with JS, and at 390 without): both
+  panels read "Days: 1,382 since Mar 4, 2023" on 1Y and on ALL. TAO price's Range reads 365 days, then 1,383 days,
+  last one open. A `.t-coin` text placed in TAO price's svg computes to rgb(238, 235, 228), 13 px, weight 600, and the
+  served CSS carries `.c-svg .t-coin`. Sections, horizontal scroll (0), the console, dashes and banned words are
+  unchanged.
