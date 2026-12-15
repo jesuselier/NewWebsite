@@ -29,12 +29,14 @@
    at its right the source line (TAO DCA's .c-src words) with the range toggle after it from a 600 px panel (under the
    chart below that). When the row is too narrow for both the right group takes the next line, still at the right. Its
    size never changes with the range: on 30D, where no average is drawn, the key (TAO price's) or the 200D's key (TAO vs
-   BTC's) keeps its place unseen, and the source line's box is as wide as its longer words (SourceLine.tsx: the other
-   words sit in the same grid cell, unseen and never read), so a range never rewraps the row or moves the toggle */
+   BTC's) keeps its place unseen, and the source line's box is as wide as its longer words (SourceLine.tsx: both words
+   drawn unseen from its data attributes in the same grid cell, never read and not in the page's text), so a range
+   never rewraps the row or moves the toggle */
 .tao-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-left: auto; }
 .tao-src { display: grid; text-align: right; }
-.tao-src > span { grid-area: 1 / 1; }
-.tao-src > span + span { visibility: hidden; }
+.tao-src > span, .tao-src::before, .tao-src::after { grid-area: 1 / 1; }
+.tao-src::before { content: attr(data-w0); visibility: hidden; }
+.tao-src::after { content: attr(data-w1); visibility: hidden; }
 .tao-bar[data-avg="off"] .legend, .tb-bar[data-avg="off"] .legend li:nth-child(2) { visibility: hidden; }
 /* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
    the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D

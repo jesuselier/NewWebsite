@@ -222,6 +222,16 @@ test("chart: the daily ratio and its 200D average, today's point at the mids; 30
 test("words: the svg summary, the table and How to read this, from the panel's own numbers, no dashes", () => {
   const pts = rangePoints(days, stats, "1Y");
   assert.equal(taoBtcAnswer(pts, stats, "1Y"), "TAO/BTC the past year: 0.0031290 on Dec 2, 2026, down 0.9% from 0.0031586 on Dec 3, 2025; 200D average 0.0032408.");
+  // the 200D average only on the ranges that draw it: 30D draws no 200D line, key, crosshair row or column, so its
+  // summary names none (review fixes, Dec 15, 2026); 90D keeps it
+  const m30 = taoBtcAnswer(rangePoints(days, stats, "30D"), stats, "30D");
+  assert.ok(!/200D/.test(m30), m30);
+  // by hand: Nov 3, 2026 TAO close $225.93 over BTC close $77,435 is 0.0029177; now 0.0031290 is up 7.2% on it
+  assert.equal(m30, "TAO/BTC the last 30 days: 0.0031290 on Dec 2, 2026, up 7.2% from 0.0029177 on Nov 3, 2026.");
+  assert.equal(ratioText(taoBy.get(day("2026-11-03")) / btcBy.get(day("2026-11-03"))), "0.0029177");
+  assert.equal(taoBy.get(day("2026-11-03")), 225.93);
+  assert.equal(btcBy.get(day("2026-11-03")), 77435);
+  assert.match(taoBtcAnswer(rangePoints(days, stats, "90D"), stats, "90D"), /; 200D average 0\.0032408\.$/);
   const t = taoBtcTable(pts, "1Y");
   assert.deepEqual(t.columns.map((c) => c.label), ["Day (UTC)", "TAO", "BTC", "TAO/BTC", "200D avg"]);
   assert.equal(t.rows.length, 365);

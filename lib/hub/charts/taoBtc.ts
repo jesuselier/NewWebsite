@@ -289,14 +289,15 @@ export function rangePoints(days: RatioDay[], s: TaoBtcStats, range: TaoBtcRange
   return out;
 }
 
-/** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers. */
+/** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers, the 200D average only
+ * on the ranges that draw it (avgDrawn: not on 30D, review fixes, Dec 15, 2026). */
 export function taoBtcAnswer(points: RatioDay[], s: TaoBtcStats, range: TaoBtcRange): string {
   if (!points.length) return "No TAO/BTC days in this range.";
   const a = points[0];
   const b = points[points.length - 1];
   const ch = b.r / a.r - 1;
   const dir = ch >= 0 ? "up" : "down";
-  const avg = s.avg !== null ? `; 200D average ${ratioText(s.avg)}` : "";
+  const avg = s.avg !== null && avgDrawn(range) ? `; 200D average ${ratioText(s.avg)}` : "";
   const src = a.early ? " (MEXC spot)" : "";
   return `TAO/BTC ${rangeSpan(points, range)}: ${ratioText(b.r)} on ${utcDate(b.day * DAY_MS)}, ${dir} ${signedPct(Math.abs(ch), 1).replace(/^\+/, "")} from ${ratioText(a.r)} on ${utcDate(a.day * DAY_MS)}${src}${avg}.`;
 }

@@ -301,13 +301,18 @@ test("the two panels' markup: tiles, then the key row (key, source line, range t
   assert.match(price, /useState<TaoRange>\(TAO_DEFAULT_RANGE\)/);
   assert.match(ratio, /useState<TaoBtcRange>\(TAO_BTC_DEFAULT\)/);
   assert.match(ratio, /layoutTaoBtc\(points, w, avg\)/);
-  // the source line keeps its box as wide as its longest words, the others unseen and unread
+  // the source line keeps its box as wide as its longer words: both drawn unseen from data attributes by ::before and
+  // ::after, so the page's text holds only the selected range's words (review fixes, Dec 15, 2026: without styles the
+  // two ran together, "Hyperliquid TAO perp daily candlesMEXC spot, then Hyperliquid perp")
   const line = read("app/(swarm)/swarm/hub/_components/charts/SourceLine.tsx");
-  assert.match(line, /<p className="c-src tao-src">/);
-  assert.match(line, /<span key=\{w\} aria-hidden="true">/);
+  assert.match(line, /<p className="c-src tao-src" data-w0=\{words\[0\]\} data-w1=\{words\[1\]\}>\s*<span>\{text\}<\/span>\s*<\/p>/);
+  assert.match(line, /words: readonly \[string, string\]/);
+  assert.ok(!/\.map\(|aria-hidden/.test(line), "no other words in the markup");
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
   assert.match(css, /\.tao-end \{ display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-left: auto; \}/);
-  assert.match(css, /\.tao-src > span \+ span \{ visibility: hidden; \}/);
+  assert.match(css, /\.tao-src > span, \.tao-src::before, \.tao-src::after \{ grid-area: 1 \/ 1; \}/);
+  assert.match(css, /\.tao-src::before \{ content: attr\(data-w0\); visibility: hidden; \}/);
+  assert.match(css, /\.tao-src::after \{ content: attr\(data-w1\); visibility: hidden; \}/);
   assert.match(css, /\.tao-bar\[data-avg="off"\] \.legend,\s*\.tb-bar\[data-avg="off"\] \.legend li:nth-child\(2\) \{ visibility: hidden; \}/);
   assert.ok(!/\.tao-bar \.tao-ctl-top \{ margin-left: auto; \}|\.tb-bar \.tb-ctl-top \{ margin-left: auto; \}/.test(css), "the toggle sits in .tao-end now");
   for (const src of [price, ratio, line]) assert.ok(!/[–—]|#F5C542|gold/i.test(src.replace(/\/\/.*|\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}/g, "")));
