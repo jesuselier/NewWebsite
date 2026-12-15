@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { pageTaoMark } from "@/lib/hub/freshness";
@@ -13,6 +14,7 @@ import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
+import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
@@ -26,6 +28,7 @@ import "./charts-bittensor.css";
 import "./charts-sentiment.css";
 import "./charts-heatmap.css";
 import "./charts-attention.css";
+import "./charts-exchanges.css";
 import "./stat-tiles.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
@@ -137,6 +140,8 @@ export default async function HubPage() {
     { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
     { title: SECTIONS[2].label, items: bittensorDefinitions() },
     { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },
+    // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
+    { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
   ];
   return (
     <>
@@ -157,6 +162,8 @@ export default async function HubPage() {
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} renderedAt={renderedAt} />
           <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
+          {/* after the CTA: the referral links never stand between the hub's last content and Swarm's own ask */}
+          <ExchangesSection />
           <Footer links={links} method={method} />
         </main>
       </div>

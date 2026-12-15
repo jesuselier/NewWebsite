@@ -2600,3 +2600,69 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+
+## Dec 15, 2026: Exchanges I use
+
+Jesus asked for an exchanges section at the bottom of the hub ("copytrade me" on BTCC, no KYC; Kalshi, trade $25 get
+$55; Kraken for offramping and his main spot holdings), "not a hard shill", modelled on another site's table (Rank,
+Exchange with a small outward arrow, Compliance chips, Exclusive Deal). Branch hub-xch.
+
+What changed:
+- **One panel, the hub's last section** (`_components/ExchangesSection.tsx`, `charts-exchanges.css`, the copy and
+  links in `lib/hub/exchanges.ts`). Its header is the section's head, as in his model: "Exchanges I use", then "I may
+  earn from these links" on its own line, then one table: Exchange (the name is the link, with a small muted arrow),
+  Used for, KYC, Offer. Rows in his order: BTCC, "Copy trading, copy my trades", No KYC; Kalshi, "Prediction markets",
+  KYC, "Trade $25, get $55"; Kraken, "Offramping, main spot holdings", KYC. Empty offer cells stay empty.
+- **Left out on purpose:** a rank (nothing ranks them), logos, buttons, red and green chips (teal and coral mean up
+  and down, long and short across the hub, so the chips are neutral and the word carries the meaning), "#1 crypto
+  exchange in the US" (nothing confirms it), "exclusive", and the "20% bonus up to $30,000" on his BTCC Key page (he did
+  not ask for it, and btcc.com could not be checked from here).
+- **Links** exactly as he gave them, `target="_blank"`, `rel="sponsored noopener noreferrer"` (Google's label for paid
+  and referral links; each referral code is in its URL, so no Referer is needed for the credit). A screen reader hears
+  "BTCC (referral link, opens in a new tab)". No `data-join`, so HubClient never adds campaign parameters to them.
+- **Disclosure.** The FTC Endorsement Guides (16 CFR 255.0(f), revised 2023) want a material connection clear,
+  "difficult to miss" and close to the links; the FTC's FAQ says "affiliate link" may not be understood and a plain
+  sentence works. So a first-person line in text colour at 14 px under the title, before the table, never hidden at any
+  width, and the table is `aria-describedby` it. "May", because each payout depends on the exchange's own conditions.
+- **After the Join Swarm CTA, before the footer.** The CTA stays right after the hub's last content, so no off-site
+  link stands between the content and Swarm's own ask, and the referral links read as a quiet appendix by the footer
+  ("on the bottom" in his words). Nothing in the section is a `.cta-btn`, `a[data-join]` or gold, so the gold hand-off
+  is unchanged: the browser check saw exactly one gold button at the CTA and one at the page's end at every width.
+- **Nav.** Appended to `SECTIONS` (the sidebar, the phone menu, the scrollspy). HubClient's scrollspy gets one rule:
+  at the page's end the last section on screen is the current one. Without it the new entry could never be current:
+  at the page's end the section's top stays at 178 px (390x844), 463 (768x1024), 351 (1440x900) and 891 (2560x1440),
+  under the 140 px line.
+- **Sources and method** gets a fifth group, "Exchanges I use": Referral links, KYC, Offer (his line, dated, Kalshi's
+  terms and US eligibility), BTCC link (it opens his page on Key first). The group's title comes from the section's own
+  constant, not an index into `SECTIONS`, so removing the Whale tracker (hub-nowh) cannot rename it.
+- **Layout.** Under a 600 px panel body each row is a card in the same table (name and chip, the use, the offer), the
+  header row visually hidden but kept, with explicit table roles so it stays a table for screen readers; nothing
+  scrolls sideways at 320 px. The title has no 44 px icon row here (there are no icons). From a 1,200 px panel body
+  (1,920 px screens) the first columns keep fixed widths, so a chip is never a screen away from its name.
+- **Guards.** `tests/hub-guards.test.mjs`: a REFERRAL_HOSTS set (keychain.club, kalshi.com, invite.kraken.com: links,
+  never read, named in `lib/hub/exchanges.ts` only) and "exchanges" in PURE. `tests/hub-exchanges.test.mjs` (10 tests)
+  pins the rows and links, the copy rules, the disclosure, the link attributes, the colours, the phone layout, the
+  placement, the hand-off and the spy rule. No data host, no Hyperliquid weight; the page stays static ISR (1m).
+
+Sources:
+- Jesus's message, Dec 15, 2026: the three links, BTCC for copy trading with no KYC, Kalshi's offer, Kraken's uses.
+- Kalshi KYC: help.kalshi.com, "Signing up as an individual" (identity verification under US law and CFTC rules).
+  Kalshi's referral FAQ (Oct 9, 2026): referral offers only for eligible US users; rewards may be trading credits.
+- Kraken KYC: support.kraken.com, quick start for US clients (Dec 14, 2026): "create your account and get verified";
+  no service in New York or Maine. His invite resolves to Kraken's sign-up with his code filled in and names no bonus,
+  so the row shows none.
+- BTCC link: a Key Inc. page, "JM Crypto x BTCC", that asks for an email and a birthday, then hands off to a BTCC
+  campaign page (name=JMCRYPTO).
+
+Not verified here: kalshi.com/p/jm and btcc.com refuse this container (bot checks). The Kalshi offer rests on Jesus;
+it matches the "Trade $25, get $55" new-user promo on many third-party pages (paid as trading credit). BTCC's no KYC
+rests on Jesus, BTCC academy search excerpts and third-party reviews (trading without KYC, a lower daily withdrawal
+limit until you verify). Whether BTCC serves US residents conflicts across sources, so nothing claims it.
+
+Checked in the browser (next start, www.joinswarm.ai mapped to it, other hosts and Whop blocked, the live poll
+replayed): at 320, 390, 768, 1,440 and 2,560 px, no sideways scroll and no box past the panel; the three links read
+back exactly (href, target, rel, name); the disclosure in text colour before the table; no gold in the section; one
+gold button at the CTA and at the page's end; a click on the nav entry (the sidebar, or the phone menu, which closes)
+makes it current; Tab goes CTA button, BTCC, Kalshi, Kraken, Sources and method, with a 2 px ring; the Sources and
+method group is last with its four lines. Without JavaScript at 390 the section is whole, as cards; in forced colours
+the chips keep a 1 px border. Gates: lint, build (/swarm/hub static, 1m), tsc, 620 of 620 tests.

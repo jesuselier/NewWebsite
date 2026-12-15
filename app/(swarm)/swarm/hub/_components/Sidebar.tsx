@@ -1,3 +1,4 @@
+import { EXCHANGES_SECTION } from "@/lib/hub/exchanges";
 import { SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
@@ -8,6 +9,7 @@ export const SECTIONS = [
   { id: "whales", label: "Whale tracker" },
   { id: "bittensor", label: "Bittensor" },
   { id: "attention", label: "The Attention Cycle" },
+  EXCHANGES_SECTION,
 ] as const;
 
 function SectionLinks() {
