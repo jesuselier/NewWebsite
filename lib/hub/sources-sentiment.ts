@@ -20,12 +20,12 @@ import type { SourceResult } from "./types";
 //                        2026, the Fear & Greed panel's ETH/BTC view; one entry per UTC day, as BTC's)
 //
 // The index is published once a day (00:00 UTC); an hourly read picks it up within the hour. Hyperliquid answers up to
-// 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. ETH's read starts at Feb 26,
-// 2023 (1,389 candles on Dec 15, 2026): weight 20 plus 1 per 60 candles, about 44 an hour, under 1 a minute. Its BTC series starts Aug 19,
+// 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC series starts Aug 19,
 // 2020, but the candles before Feb 26, 2023 have no volume (filled in, source unnamed), so btcDays keeps traded days
-// only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry (its asOf; the panel
-// shows it, with an age note once it is clearly old), with no entry the loader falls back to this instance's last good
-// answer, and with neither it answers { ok: false }.
+// only (1,377 on Dec 3, 2026). ETH's read starts at Feb 26, 2023 (1,389 candles on Dec 15, 2026): weight 20 plus 1 per
+// 60 candles, about 43 an hour (44 if Hyperliquid rounds up), under 1 a minute. Failure: as in sources.ts, a failed
+// refresh keeps the last good entry (its asOf; the panel shows it, with an age note once it is clearly old), with no
+// entry the loader falls back to this instance's last good answer, and with neither it answers { ok: false }.
 
 const fngCached = cached(
   async (): Promise<{ data: FngData; asOf: number }> => {

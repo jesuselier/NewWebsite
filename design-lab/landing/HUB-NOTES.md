@@ -2195,7 +2195,7 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 
 | Cache key | Data | Cached for | Age note after (Dec 7, 2026) | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v4` | (since Dec 15, 2026, rel7, no `taoPerp`: the field went with the TAO perp panel, the key stays v4, `lib/hub/sources.ts`) every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
+| `hub-marks-v4` | (since Dec 15, 2026, rel7, no `taoPerp`: the field went with the TAO perp panel, the key stays v4, `lib/hub/sources.ts`; since the Fear & Greed tabs merged into rel7 the same day, also `perps`, each listed perp's funding rate for the Perps view, 25,482 bytes in all on the Dec 14 fixture, 3,624 of them the rates) every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
 | ~~`hub-whale-candidates-v3`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** The 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
 | ~~`hub-whales-v6`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** Per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins; v6, Dec 14, 2026, market track B5: also each coin's largest single account's notional per side, whole dollars, no address, for the TAO perp panel's guard only, about 41 KB) | 60 s | 10 min | weight 300 |
 | ~~`hub-hl-tao-funding-v1`~~ | **Not read since Dec 15, 2026 (TAO perp panel removed).** TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5; once a day since the B5 review, merged by hour with the 7 day entry below) | 1 day | 3 h (the 7 day entry's time) | 5 requests, about 208 weight |
@@ -2232,7 +2232,9 @@ from `hub-bt-recent-v4` (every 5 minutes; its $ live with the TAO mid), and the 
 take their members at each minute's page refresh and their numbers from `hub-live-alpha-v1` (live).
 
 Since Dec 15, 2026 (rel7), with the struck rows gone: about 52 weight a minute in steady state and about 140 the minute
-after a deploy (the rel7 section below, measured; `lib/hub/sources.ts` keeps the current table). Before that:
+after a deploy (the rel7 section below, measured; `lib/hub/sources.ts` keeps the current table). With the Fear & Greed
+tabs merged into rel7 (the hourly ETH daily candles, `hub-hl-eth-1d-v1`, about 43 an hour): about 53 and about 183
+(the section "release candidate rel7 plus Fear & Greed tabs" below). Before that:
 Hyperliquid in steady state: about 353 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 0.6, the last for
 TAO's funding history since the B5 review of Dec 14, 2026, 28 an hour and 208 a day, 3.5 before it, and 24 for the live
 mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
@@ -3387,3 +3389,83 @@ Review fixes (the same day, on top of e22c58c):
   host-resolver-rules do not apply to it. Replaying /swarm/api/hub/live that way must name the local server
   (`r.fetch({ url: "http://127.0.0.1:<port>/swarm/api/hub/live", headers: { host: "www.joinswarm.ai" }, maxRedirects:
   0 })`), or the one read goes to the live site.
+
+## Dec 15, 2026: release candidate rel7 plus Fear & Greed tabs
+
+Branch hub-rel7. hub-fng (the Fear & Greed panel's tabs: Fear & Greed, Perps, ETH/BTC; the section above) is merged
+into the release candidate. Nothing here is pushed or live; it waits for Jesus. The 10 minute re-save change is not in
+this branch (it is being built on main and is ported later): `revalidate = 60` and every cache window are as before.
+
+**Merge.** `git merge --no-ff hub-fng` at 26eaa4d (9bb25cb, e22c58c, 26eaa4d, from 4abf9e0) onto a54d96f: 946c4b8.
+Right after it, before these notes: tsc 0 errors, 636 of 636 tests (rel7's 620 and hub-fng's 16 new), eslint clean on
+lib/hub, the hub's app folder and tests.
+
+**Conflicts, and how each was resolved**
+- `lib/hub/hyperliquid.ts`. rel7 had deleted the whale parsers (hlpExclusions to oldestStateTime) and hub-noperp the
+  funding ones (parseFunding, readFundingPages, mergeFunding); hub-fng's side still held both, from 4abf9e0, and added
+  `PerpRate` and `perpRates` right before hlpExclusions. Kept `PerpRate` and `perpRates` only, after parseAllMids; no
+  whale or funding code came back.
+- `lib/hub/sources.ts`. rel7 had deleted the whale list and positions reads (candidatesCached, whalesCached); hub-fng
+  added `MarksEntry`, `marksEntry`, `PerpRates` and `getPerpRates` after marksCached, between the same lines. Kept
+  hub-fng's block and none of the whale code. hub-fng's separate `import { perpRates, type PerpRate }` joins rel7's
+  `./hyperliquid` import (INFO_URL, parseMarks). marksCached already returns `perps` (merged without a conflict), and
+  getMarks reads through `marksEntry`, so the marks and the Perps view share one read per render. The marks comment now
+  names the Perps view among the entry's readers.
+- The weight table in `lib/hub/sources.ts`, rewritten for the merged code: `hub-marks-v4` is 25 KB (on the Dec 14
+  fixture 21,858 bytes without the rates and 25,482 with them, 3,624 for 179 rates); the steady state paragraph counts
+  the BTC and ETH daily candles (about 59 and 43 an hour), says the Perps view's rates come with the marks, and gives
+  about 53 a minute (4.4%) and about 183 the minute after a deploy (20 + 37 + 59 + 43 + 24, 15%). The "Gone" lines
+  (funding history, then the whale read) stay. `lib/hub/sources-sentiment.ts`: ETH's weight reads about 43 an hour (44
+  if Hyperliquid rounds up), as measured below, and the sentence about BTC's series no longer follows ETH's (its "Its"
+  had come to mean ETH).
+- These notes: both sides kept, hub-fng's section after rel7's.
+
+**Checked for clashes that merged without a text conflict**
+- `.t-coin` (rel7's review fix put it back in hub.css): `lib/hub/charts/perps.ts` draws every coin name with it.
+  hub-viz-geometry's class guard passes; in the browser the names compute to the label colour (below).
+- Definitions. hub-fng's three lines (Funding, Perps totals, ETH/BTC) are in `SENTIMENT_DEFINITIONS`
+  (`lib/hub/fng.ts`), which page.tsx puts in the Market sentiment group (`SECTIONS[0]`): that group goes from 15 lines
+  to 18 (6 sentiment, 4 cycle, 3 macro, 5 market). `lib/hub/definitions.ts` is rel7's alone (no PERP or WHALE lines),
+  so Bittensor stays 48 lines (49 with the announcements line) and the counts in rel7's notes stand. The Funding line
+  that left with PERP_DEFINITIONS was TAO's perp; hub-fng's is every perp's, in Market sentiment only.
+- SourceId and AGE_NOTE_AFTER: no new source and no whales. The Perps view settles as `marks` (age note after 10
+  min, the panel's own note follows the Fear & Greed reads as hub-fng's notes say), ETH's candles as `sentiment` (3 h).
+- HUB_FAIL: the same names as rel7 (`marks,tao,bittensor,bthist,sentiment`); `marks` now also takes the Perps view to
+  Unavailable, and `sentiment` the ETH/BTC view.
+- Sidebar SECTIONS and the section order (Market sentiment, Bittensor, The Attention Cycle, Exchanges I use, then the
+  CTA and the footer), the title, the description, the share card and its image: hub-fng changes none of them.
+- The Hyperliquid request types the hub sends stay exactly allMids, candleSnapshot and metaAndAssetCtxs
+  (hub-no-whale-tracker's eighth test, hub-bt-perp-gone); no `fundingHistory`, `clearinghouseState` or `vaultDetails`.
+  No data host added.
+- Tests that count lines, panels or sections (hub-shell, hub-attention, hub-freshness, hub-exchanges,
+  hub-no-whale-tracker, hub-bt-perp-gone) pass unchanged.
+- README's hub paragraph now names the panel's Perps and ETH/BTC tabs.
+
+**Hyperliquid weight**, measured with the helpers' fetch counter (a `fetch` wrapper preloaded into `next build` and
+`next start`; Hyperliquid's docs: candleSnapshot 20 plus 1 per 60 candles answered, allMids 2, other info requests 20).
+- `next build` on 946c4b8: 3 requests, metaAndAssetCtxs (20), candleSnapshot TAO 1d of 1,031 candles (37) and
+  candleSnapshot ETH 1d of 1,389 candles (43), weight 100. rel7 alone: 57, the first two. Neither build read BTC's
+  daily candles: the day's entry was already in the local Data Cache both times (a cold build adds about 59).
+- `next start` for 274 s, the page asked for every 34 s on 127.0.0.1 and the live route every 5 s (rel7's driver): 3
+  regenerations, each 1 metaAndAssetCtxs (20), as on rel7; 49 allMids (98). No candle read (TAO's 5 minute entry and
+  ETH's hourly one were not yet due). A regeneration is 20, as on rel7.
+- So the merge adds one read, ETH's daily candles once an hour: about 43 weight an hour, 0.7 a minute. The Perps view
+  costs no request (the marks answer already held the rates). Steady state about 53 a minute (4.4% of the container's
+  1,200); the minute after a deploy, when every entry is read at once, about 183 (15%).
+- Page: the prerendered hub is 1,876,281 bytes; the Fear & Greed panel (from `#sentiment-btc` to `#crypto-heatmap`)
+  is 170,589 of them.
+
+**Left open**
+- StatTiles' `dot` prop and `.tile-dot` (stat-tiles.css) were kept for hub-fng; it does not use them, so they have no
+  caller now. Not removed here.
+- hlInfo's `budget` argument: every caller (marks, TAO, BTC and ETH candles, live mids) passes none. It can go with
+  the `undefined` at four call sites; not done here.
+- hub-fng's own questions for Jesus (its section above): the title following the view or fixed, TAO left out of
+  Perps, a fourth view, trade.xyz builder perps, new hosts for dominance or ETF flows. Its known costs stay: empty space
+  under the shorter views, no age note of the Perps view's own, the panel's weight.
+- The page title and description name neither new tab (BTC Sentiment, Crypto Heatmap, Bittensor); a copy call for
+  Jesus.
+
+**Superseded above, edited in place**: Refresh cadence's `hub-marks-v4` row (now names `perps`) and its "Since Dec 15,
+2026 (rel7)" line (now points here). hub-fng's "about 44 an hour" reads about 43 here (44 rounded up). The gates and the
+browser check on this branch's last commit are in the release report.
