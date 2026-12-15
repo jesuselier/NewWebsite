@@ -2618,25 +2618,47 @@ What changed:
 - **Share card.** The "Hyperliquid whales" line is gone from hub-og/share-og.html; the pill, headline and two lines
   moved 20 px down so the copy block stays centred on the mark as before (mid y 310, the mark 315). Re-rendered with
   hub-og/render.mjs: public/brand/swarm/social/swarm-hub-og-1200x630.png, 1200 by 630, 139,793 bytes.
-- **TAO perp definitions** no longer point at the tracker: "TAO perp source" and "Whales net" are 237 characters
-  each (the limit is 244).
+- **TAO perp definitions** no longer point at the tracker, nor lean on words only its lines defined (review fix: the
+  footer's Notional and Source lines left with it). "TAO perp source" ends "whales: the 150 largest accounts active in
+  30 days" (244 characters, the limit), and "Whales net" says "none with half of that side's total or more" (236).
 - **Comments** in hyperliquid.ts, sources.ts, types.ts, hub.css and charts-bittensor.css that named the tracker.
-- **Tests.** hub-whale-longshort.test.mjs left with the chart. hub-no-whale-tracker.test.mjs (6 tests) guards the
-  removal: the files, the nav, the page and its definitions, ids and CSS, the metadata and share card, and the Swarm
-  pages and structured data. It fails on 4abf9e0 (tests 1 to 5) and passes here. hub-hyperliquid still pins the v6
-  whale read to bc9a5d7's output; hub-shell, hub-attention and hub-freshness (7 hub stylesheets now) follow the
-  three sections.
+- **Tests.** hub-whale-longshort.test.mjs left with the chart. hub-no-whale-tracker.test.mjs (7 tests) guards the
+  removal: the files, the nav, the page and its definitions, ids and CSS, the metadata and share card, the Swarm
+  pages and structured data, and that the page loads nothing it does not use (Follow-up, below). Tests 1 to 5 fail on
+  4abf9e0; all pass here. hub-hyperliquid still pins the v6 whale read to bc9a5d7's output; hub-shell, hub-attention
+  and hub-freshness (7 hub stylesheets now) follow the three sections. hub-shell's source line test reads every
+  one-line .c-src, whatever its classes, as its text or, for {floor} and {dcaSource(r)}, as each value they take
+  ("$10M+ vol", "10K τ+ cap" and TAO DCA's two lines): 6 real lines held to 5 words (review fix: the widened pattern
+  had read "floor}" and "dcaSource(r)}" as one word each).
 
-Kept because the TAO perp panel's Whales net tile reads TAO's row of the same whale read:
+Kept because the TAO perp panel reads the same whale read (lib/hub/charts/funding.ts whaleNet: TAO's longUsd,
+shortUsd, longN, shortN and accounts, and the largest account per side; TaoPerpPanel: accountsAnswered and asOf):
 
 - sources.ts getWhales, whalesCached, candidatesCached; hyperliquid.ts LEADERBOARD_URL, HLP_VAULT, WHALE_ACCOUNTS,
-  ADDRESS, hlpExclusions, monthVolume, pickWhaleCandidates, sideSum, sideEntry, sidePnl, parseWhales,
-  oldestStateTime; types.ts SourceId "whales", CoinSplit, WhaleCandidate, WhalesData, CoinLargest; freshness.ts
-  AGE_NOTE_AFTER.whales; stats-data.hyperliquid.xyz in DATA_HOSTS; the 7 whale fixtures and the hub-loaders whale tests.
-- StatTiles' dot prop and .tile-dot in stat-tiles.css (no caller now, a generic tile feature) and the viz-tokens
-  long and short colours (other charts use them).
+  ADDRESS, hlpExclusions, monthVolume, pickWhaleCandidates, sideSum, parseWhales, oldestStateTime; types.ts SourceId
+  "whales", CoinSplit, WhaleCandidate, WhalesData, CoinLargest; freshness.ts AGE_NOTE_AFTER.whales;
+  stats-data.hyperliquid.xyz in DATA_HOSTS (tests/hub-guards); the 7 whale fixtures and the hub-loaders whale tests.
+- StatTiles' dot prop and .tile-dot in stat-tiles.css (no caller now) and the viz-tokens long and short colours
+  (other charts use them). StatTiles is every panel's, and hub-fng (tiles on the Fear & Greed panel) has not landed.
 
-Once this branch and hub-noperp are both in, that list can go in one follow-up.
+Still computed and cached though nothing reads them since the tracker left (corrected: the first version of this
+note counted them as Whales net's): each side's average entry and uPnL, CoinSplit longEntry, shortEntry, longPnl and
+shortPnl, from SideSum's size, cost, pnl, noEntry and noPnl through sideEntry and sidePnl (hyperliquid.ts), and the
+hub-loaders asserts on them. They cost no weight, only bytes in the hub-whales-v6 entry; taking them out alone needs a
+v7 key and a new pinned hash, so they go with the read.
+
+Follow-up, for the integration once this branch and hub-noperp are both in: delete the whale read and both lists
+above, page.tsx's getWhales import, call and maxDuration note on the whale path, hub-hyperliquid's v6 pins, and
+hub-bt-perp-gone's `<WhaleSection whales={whales}` assert (noperp's; it fails on the merge too). Nothing does this on
+its own: in a scratch merge of the two branches (both readers of `whales` taken out, as each side has it), page.tsx
+still calls getWhales() in Promise.all, and lint only warns that `whales` is unused (exit 0). So
+hub-no-whale-tracker's last test parses page.tsx with the TypeScript compiler and fails while a name the page
+declares goes unused, while a loader's answer is thrown away (a bare call, or a hole in the Promise.all binding; the
+screener's preload aside), or while getWhales() is called and no component prop takes `whales`. On that scratch merge
+it fails ("page.tsx loads whales (getWhales) at every regeneration and nothing reads it"); here, and on scratch
+merges with hub-feed and hub-xch resolved as intended, it passes. The saving once the read goes: 150
+clearinghouseState, 300 weight a regeneration (about 25% of the container's 1,200 a minute), and the hourly
+candidate list (vaultDetails 20 and the leaderboard file).
 
 Hyperliquid weight. Source: Hyperliquid API docs, Rate limits and user limits (1,200 a minute per IP;
 clearinghouseState, allMids, l2Book 2; candleSnapshot 20 plus 1 per 60 items; every other info request 20; the
@@ -2663,4 +2685,23 @@ A harness slip, fixed: the first run answered /swarm/api/hub/live with Playwrigh
 outside Chrome's host mapping, so one GET reached the live www.joinswarm.ai/swarm/api/hub/live (19:43:56 UTC, a
 Vercel cache miss). No page was loaded there and no Hyperliquid weight was spent from this container. The harness now
 lets the first live request through the browser (mapped to localhost), replays that answer, and stops if an answer
-carries Vercel headers.
+carries Vercel headers. Checked without touching any real host: with a made-up name (probe-nowh.invalid) mapped to a
+local server in Chrome only, route.fetch failed with "getaddrinfo ENOTFOUND probe-nowh.invalid" (Node's own DNS),
+while the same request let through Chrome reached the local server. So any harness that answers a mapped host with
+route.fetch reaches the real host; for www.joinswarm.ai that is production.
+
+Merge notes. With the base, each pairing conflicts only in text: hub-noperp in page.tsx, definitions.ts (take
+noperp's deletion of PERP_DEFINITIONS) and these notes; hub-feed and hub-xch in page.tsx and these notes; hub-v6's
+centring in these notes only. One is semantic: hub-feed's method line has SECTIONS[2] for Bittensor, which here is
+The Attention Cycle; Bittensor is SECTIONS[1]. Taken as written it puts Bittensor's lines under The Attention Cycle;
+hub-shell's "page and sections" test fails on that (checked on a scratch merge). hub-xch's group uses
+EXCHANGES_SECTION.label, not an index.
+
+Review fixes verified: lint, build (/swarm/hub static, revalidate 1m), tsc and npm test (608 of 608). Against the
+previous build, every client chunk and stylesheet is byte for byte the same; one server chunk changed, the one with
+the two reworded lines. In Chrome against next start (www.joinswarm.ai mapped to it) at 1,440 and 390 px: three
+sections, nav, menu and method groups as before, the two lines as above with no Notional line needed, Whales net
+still shown, no sideways scroll, no console errors; /swarm/api/hub/live answered by the local server once and
+replayed 11 times, no answer from Vercel. One regeneration in the run read 150 clearinghouseState and 1
+metaAndAssetCtxs, 320 weight, as before. /#attention at 1,440 still lands 434 px past its head (pre-existing, the
+same on 4abf9e0; HashLanding corrects anchors inside #bittensor only); 68 px against a 72 px margin at 390.

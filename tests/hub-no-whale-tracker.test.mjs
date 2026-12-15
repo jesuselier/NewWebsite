@@ -1,13 +1,14 @@
 // The Whale tracker is gone from the hub (Jesus, Dec 15, 2026: "take off whale tracker"): its section and its one
 // panel (Long vs short), the nav and menu entry, its Sources and method group, its CSS, its chart layout and the page
-// title, description and share card that named it. The whale read itself (getWhales, hub-whales-v6) is not checked
-// here: the TAO perp panel's Whales net still reads TAO's row of it, and it goes when that panel does.
+// title, description and share card that named it. The whale read itself (getWhales, hub-whales-v6) stays while the
+// TAO perp panel's Whales net reads TAO's row of it; the last test here makes it go with its last reader.
 // Like the hub's other guards these read the sources.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import * as definitions from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
@@ -92,4 +93,115 @@ test("no Swarm page promises the tracker: /join and the legal pages, their struc
   ];
   assert.ok(files.includes("public/swarm-site/index.html"), "the pitch at /join is checked");
   for (const f of files) assert.doesNotMatch(read(f), /whale/i, f);
+});
+
+/**
+ * What the page loads and who reads it, from page.tsx parsed with the TypeScript compiler: every name its default export
+ * declares (with the loader that fills it, for a call imported from lib/hub/sources or sources-*), how often the rest
+ * of the file uses it and how often inside a JSX attribute (a component's prop); loader calls whose answer is thrown
+ * away (a bare call, or a hole in a Promise.all binding); and the calls per loader.
+ */
+function pageReads(src) {
+  const sf = ts.createSourceFile("page.tsx", src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const loaders = new Set();
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !/^@\/lib\/hub\/sources(-[a-z]+)?$/.test(st.moduleSpecifier.text)) continue;
+    const named = st.importClause?.namedBindings;
+    if (named && ts.isNamedImports(named)) for (const el of named.elements) loaders.add(el.name.text);
+  }
+  const page = sf.statements.find(
+    (st) => ts.isFunctionDeclaration(st) && st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) && st.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword),
+  );
+  assert.ok(page?.body, "found the page's default export");
+  const loaderOf = (e) => (e && ts.isCallExpression(e) && ts.isIdentifier(e.expression) && loaders.has(e.expression.text) ? e.expression.text : null);
+  const unwrap = (e) => (e && ts.isAwaitExpression(e) ? e.expression : e);
+  const declared = [];
+  const dropped = [];
+  const calls = {};
+  const visit = (node) => {
+    const loader = loaderOf(node);
+    if (loader) {
+      calls[loader] = (calls[loader] ?? 0) + 1;
+      if (ts.isExpressionStatement(node.parent) || ts.isVoidExpression(node.parent)) dropped.push(`${loader}()`);
+    }
+    if (ts.isVariableDeclaration(node)) {
+      const init = unwrap(node.initializer);
+      if (ts.isIdentifier(node.name)) declared.push({ name: node.name.text, decl: node.name, loader: loaderOf(init) });
+      else if (ts.isArrayBindingPattern(node.name)) {
+        // const [a, b] = await Promise.all([getA(), getB()]): each name with the loader at its place
+        const all = init && ts.isCallExpression(init) && init.expression.getText(sf) === "Promise.all" && ts.isArrayLiteralExpression(init.arguments[0]) ? init.arguments[0].elements : [];
+        all.forEach((e, i) => {
+          const el = node.name.elements[i];
+          if (loaderOf(e) && (!el || ts.isOmittedExpression(el))) dropped.push(`${loaderOf(e)}()`);
+        });
+        node.name.elements.forEach((el, i) => {
+          if (ts.isBindingElement(el) && ts.isIdentifier(el.name)) declared.push({ name: el.name.text, decl: el.name, loader: loaderOf(all[i]) });
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(page.body);
+  // a use: the name as a value, not a property's or a JSX attribute's own name and not the declaration itself
+  const uses = new Map();
+  const inJsxAttribute = (n) => {
+    for (let p = n.parent; p; p = p.parent) if (ts.isJsxAttribute(p) || ts.isJsxSpreadAttribute(p)) return true;
+    return false;
+  };
+  const count = (node) => {
+    if (ts.isIdentifier(node)) {
+      const p = node.parent;
+      const isName =
+        (ts.isPropertyAccessExpression(p) && p.name === node) ||
+        ((ts.isPropertyAssignment(p) || ts.isJsxAttribute(p) || ts.isBindingElement(p) || ts.isVariableDeclaration(p) || ts.isParameter(p)) && p.name === node) ||
+        ts.isImportSpecifier(p);
+      if (!isName) {
+        const u = uses.get(node.text) ?? { all: 0, jsx: 0 };
+        u.all++;
+        if (inJsxAttribute(node)) u.jsx++;
+        uses.set(node.text, u);
+      }
+    }
+    ts.forEachChild(node, count);
+  };
+  count(page.body);
+  return { declared: declared.map((d) => ({ name: d.name, loader: d.loader, ...(uses.get(d.name) ?? { all: 0, jsx: 0 }) })), dropped, calls };
+}
+
+test("the page loads nothing it does not show: every read is used, and the whale read goes with its last reader", () => {
+  // The check itself, on the shape a merge of this branch with hub-noperp leaves (both readers of `whales` gone, the
+  // read still in Promise.all: 150 clearinghouseState, 300 Hyperliquid weight a regeneration for nothing; lint only
+  // warns): it is caught, and so are a hole in the binding and a bare call.
+  const merged = pageReads(`import { getMarks, getWhales } from "@/lib/hub/sources";
+    export default async function HubPage() {
+      const [marks, whales] = await Promise.all([getMarks(), getWhales()]);
+      return <SentimentSection marks={marks} />;
+    }`);
+  assert.deepEqual(merged.declared, [
+    { name: "marks", loader: "getMarks", all: 1, jsx: 1 },
+    { name: "whales", loader: "getWhales", all: 0, jsx: 0 },
+  ]);
+  const holes = pageReads(`import { getMarks, getWhales } from "@/lib/hub/sources";
+    export default async function HubPage() {
+      getWhales();
+      const [marks, ] = await Promise.all([getMarks(), getWhales()]);
+      return <SentimentSection marks={marks} />;
+    }`);
+  assert.deepEqual(holes.dropped, ["getWhales()", "getWhales()"]);
+
+  // the page: every name it declares is used (a read nobody uses still runs at every regeneration), and no loader's
+  // answer is thrown away but the screener's preload (Screener.tsx awaits what it starts)
+  const { declared, dropped, calls } = pageReads(read(`${HUB}page.tsx`));
+  assert.ok(declared.some((d) => d.loader === "getMarks") && declared.some((d) => d.name === "renderedAt"), "the parser found the page's reads");
+  for (const d of declared) {
+    assert.ok(d.all > 0, `page.tsx loads ${d.name}${d.loader ? ` (${d.loader})` : ""} at every regeneration and nothing reads it: delete the read and what only it used`);
+  }
+  assert.deepEqual(dropped.filter((c) => !/^preload[A-Z]/.test(c)), [], "a loader's answer is thrown away");
+  // the whale read, while it is loaded, reaches a component (TAO perp's Whales net, perp={{ whales, funding }}); once
+  // TAO perp is gone too, this fails until getWhales and the code only it uses are deleted (HUB-NOTES, Dec 15, 2026:
+  // Whale tracker removed, "Follow-up")
+  if (calls.getWhales) {
+    const w = declared.find((d) => d.loader === "getWhales");
+    assert.ok(w && w.jsx > 0, "getWhales() is called but no component takes the whales: delete the whale read (HUB-NOTES, Whale tracker removed, Follow-up)");
+  }
 });

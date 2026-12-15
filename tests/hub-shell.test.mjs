@@ -9,6 +9,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { DCA_SOURCE, DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
+import { MOVER_FLOOR, SUBNET_MOVER_FLOOR } from "../lib/hub/charts/heatmap.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -186,11 +188,30 @@ test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, h
 });
 
 test("source lines (.c-src): a name and a count, at most 5 words, never a sentence", () => {
+  // every one-line source line, whatever classes it adds to c-src (Dec 15, 2026: Long vs short's line in parts left with
+  // the Whale tracker; the panels' own lines, such as TAO perp's and the movers' floor, are held to the rule instead):
+  // its text, a quoted string, or every value of a known expression ("{floor}" and "{dcaSource(r)}" had been read as
+  // the one words "floor}" and "dcaSource(r)}"; review fix, Dec 15, 2026)
+  const EXPRESSIONS = new Map([
+    ["dcaSource(r)", [DCA_SOURCE, DCA_SOURCE_EARLY]],
+    ["floor", [`${MOVER_FLOOR}+ vol`, `${SUBNET_MOVER_FLOOR}+ cap`]],
+  ]);
   const lines = [];
-  // every source line, whatever classes it adds to c-src (Dec 15, 2026: Long vs short's line in parts left with the
-  // Whale tracker; the panels' own source lines, such as TAO perp's and the movers' floor, are held to the rule instead)
-  for (const f of COMPONENTS) for (const [, t] of read(f).matchAll(/<p className="c-src[^"]*">\{?[`"]?([^`"<{]*)[`"]?\}?<\/p>/g)) lines.push(t);
-  assert.ok(lines.length >= 3, `${lines.length} source lines`);
+  for (const f of COMPONENTS) {
+    for (const [, body] of read(f).matchAll(/<p className="c-src[^"]*">([^<]*)<\/p>/g)) {
+      const t = body.trim();
+      const quoted = /^\{\s*([`"])([^`"]*)\1\s*\}$/.exec(t);
+      const expr = /^\{([^}]*)\}$/.exec(t);
+      if (quoted) lines.push(quoted[2]);
+      else if (expr) {
+        const values = EXPRESSIONS.get(expr[1].trim());
+        assert.ok(values, `${basename(f)}: a source line from {${expr[1]}}; add its values to this test`);
+        lines.push(...values);
+      } else lines.push(t);
+    }
+  }
+  // a text line (Sum of subnet prices') and both expression lines (TAO DCA's, the movers' floor) are read
+  assert.ok(lines.includes("Bittensor chain") && lines.includes(DCA_SOURCE) && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
   for (const t of lines) {
     const w = t.replace(/\$\{[^}]*\}/g, "N");
     assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);

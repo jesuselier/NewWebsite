@@ -166,7 +166,7 @@ export const FLOW_DEFINITIONS: Definition[] = [
 export const PERP_DEFINITIONS: Definition[] = [
   {
     term: "TAO perp source",
-    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; the hourly funding of the last 7 days every hour and of the last 90 days once a day; whales: the 150 largest active accounts.",
+    text: "Hyperliquid public API: TAO's perpetual on the main market. Funding now, open interest and volume every minute; hourly funding of the last 7 days every hour and of the last 90 days once a day; whales: the 150 largest accounts active in 30 days.",
   },
   {
     term: "Funding",
@@ -180,7 +180,7 @@ export const PERP_DEFINITIONS: Definition[] = [
   { term: "TAO open interest", text: "TAO perp contracts open on Hyperliquid, one side counted, times the mark price, in USD (Hyperliquid's own convention). Vol/OI is the 24h volume over it." },
   {
     term: "Whales net",
-    text: "The whales' TAO longs less their shorts, HLP excluded, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
+    text: "The whales' TAO longs less their shorts, HLP excluded, in USD. Shown only when each side holding TAO has 3 or more accounts, none with half of that side's total or more; How to read this then adds each side's total. No account is named.",
   },
 ];
 
