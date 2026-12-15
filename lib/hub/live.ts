@@ -2,8 +2,8 @@
 // market"). The page is the ISR copy, refreshed about once a minute (HubClient.tsx); between those refreshes the
 // browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live) every LIVE_POLL_MS while the tab is
 // visible, for the fast numbers only: Hyperliquid's mid of every perp and every subnet's alpha price at the chain's
-// newest finalized block. Everything else (volume, open interest, whales, the archive's anchors and flows, Fear &
-// Greed) keeps coming from the minute refresh.
+// newest finalized block. Everything else (volume, open interest, the archive's anchors and flows, Fear & Greed) keeps
+// coming from the minute refresh.
 //
 // This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
 // the server uses (change24h, priceChange, sumOfPrices, sumChange), so a live tile and a server-rendered tile can never

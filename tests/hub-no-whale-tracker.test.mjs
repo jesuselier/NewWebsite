@@ -1,7 +1,8 @@
 // The Whale tracker is gone from the hub (Jesus, Dec 15, 2026: "take off whale tracker"): its section and its one
 // panel (Long vs short), the nav and menu entry, its Sources and method group, its CSS, its chart layout and the page
-// title, description and share card that named it. The whale read itself (getWhales, hub-whales-v6) stays while the
-// TAO perp panel's Whales net reads TAO's row of it; the last test here makes it go with its last reader.
+// title, description and share card that named it. The whale read itself (getWhales, hub-whales-v6) stayed while the
+// TAO perp panel's Whales net read TAO's row of it; with that panel gone too (hub-noperp), the release candidate rel7
+// deleted the read and everything only it used, and the last two tests here keep it that way.
 // Like the hub's other guards these read the sources.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +11,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import * as definitions from "../lib/hub/definitions.ts";
+import * as hyperliquid from "../lib/hub/hyperliquid.ts";
+import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -197,11 +200,45 @@ test("the page loads nothing it does not show: every read is used, and the whale
     assert.ok(d.all > 0, `page.tsx loads ${d.name}${d.loader ? ` (${d.loader})` : ""} at every regeneration and nothing reads it: delete the read and what only it used`);
   }
   assert.deepEqual(dropped.filter((c) => !/^preload[A-Z]/.test(c)), [], "a loader's answer is thrown away");
-  // the whale read, while it is loaded, reaches a component (TAO perp's Whales net, perp={{ whales, funding }}); once
-  // TAO perp is gone too, this fails until getWhales and the code only it uses are deleted (HUB-NOTES, Dec 15, 2026:
-  // Whale tracker removed, "Follow-up")
+  // the whale read, were it loaded again, must reach a component; it is deleted (release candidate rel7, Dec 15, 2026),
+  // so the page calls no getWhales at all (the next test)
+  assert.ok(!calls.getWhales, "page.tsx calls getWhales()");
   if (calls.getWhales) {
     const w = declared.find((d) => d.loader === "getWhales");
     assert.ok(w && w.jsx > 0, "getWhales() is called but no component takes the whales: delete the whale read (HUB-NOTES, Whale tracker removed, Follow-up)");
+  }
+});
+
+test("the whale read is deleted with its last reader: its loader, cache keys, parsers, types, source id, host and fixtures", () => {
+  // the parsers and their constants (lib/hub/hyperliquid.ts); parseMarks and parseAllMids stay
+  for (const gone of ["parseWhales", "pickWhaleCandidates", "hlpExclusions", "oldestStateTime", "LEADERBOARD_URL", "HLP_VAULT", "WHALE_ACCOUNTS"]) {
+    assert.ok(!(gone in hyperliquid), `${gone} is gone`);
+  }
+  assert.equal(typeof hyperliquid.parseMarks, "function");
+  assert.equal(typeof hyperliquid.parseAllMids, "function");
+  // the source id and its age window
+  assert.ok(!("whales" in AGE_NOTE_AFTER));
+  assert.doesNotMatch(read("lib/hub/types.ts"), /SourceId = [^;]*"whales"/);
+  // nothing in the app or lib/hub names the loader, its cache entries, its types, its requests or its host (comments
+  // aside: the notes in sources.ts say what went and what it cost)
+  const code = [...walk("app/"), ...walk("lib/")].filter((f) => /\.(tsx?|mjs|css)$/.test(f));
+  assert.ok(code.includes("lib/hub/sources.ts") && code.includes(`${HUB}page.tsx`));
+  for (const f of code) {
+    assert.doesNotMatch(
+      noComments(read(f)),
+      /\bgetWhales\b|whalesCached|candidatesCached|hub-whales-v|hub-whale-candidates-v|\bWhalesData\b|\bCoinSplit\b|\bWhaleCandidate\b|\bCoinLargest\b|clearinghouseState|vaultDetails|stats-data\.hyperliquid\.xyz/,
+      f,
+    );
+  }
+  // the info requests the hub sends now (hlInfo, in the Hyperliquid module and the loaders): the marks, the daily
+  // candles and the live mids (weight 20, 20 plus 1 per 60 candles, and 2)
+  const types = new Set();
+  const hlFiles = code.filter((x) => /^lib\/hub\/(hyperliquid|sources[-a-z]*)\.ts$/.test(x));
+  assert.ok(hlFiles.includes("lib/hub/sources-live.ts") && hlFiles.includes("lib/hub/sources-sentiment.ts"));
+  for (const f of hlFiles) for (const [, t] of read(f).matchAll(/\{ type: "([A-Za-z]+)"/g)) types.add(t);
+  assert.deepEqual([...types].sort(), ["allMids", "candleSnapshot", "metaAndAssetCtxs"]);
+  // its fixtures
+  for (const f of ["hl-hlp-exclusions-2026-12-02.json", "hl-leaderboard-2026-12-02.json.gz", "hl-leaderboard.json", "hl-states-2026-12-02.json.gz", "hl-states.json", "hl-vault-details.json", "hl-whale-states-2026-12-14.json.gz"]) {
+    assert.ok(!existsSync(new URL(`tests/fixtures/hub/${f}`, root)), `${f} is gone`);
   }
 });

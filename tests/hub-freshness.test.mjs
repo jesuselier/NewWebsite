@@ -36,12 +36,13 @@ const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 
 test("one age-note threshold per cached source, several times its cache window", () => {
-  // TAO's funding history (funding, Dec 14, 2026) went with the TAO perp panel on Dec 15, 2026
-  assert.deepEqual(Object.keys(AGE_NOTE_AFTER).sort(), ["bittensor", "bthist", "btnet", "btroot", "marks", "sentiment", "tao", "whales"]);
-  assert.deepEqual(AGE_NOTE_AFTER, { marks: 10 * MIN, whales: 10 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR });
-  // marks and whales are read every minute, tao and the chain every 5 minutes, the archive, sentiment and the root
-  // metagraph every hour
-  for (const [id, window] of Object.entries({ marks: MIN, whales: MIN, tao: 5 * MIN, bittensor: 5 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR })) {
+  // TAO's funding history (funding, Dec 14, 2026) went with the TAO perp panel on Dec 15, 2026, and the whale read
+  // (whales) once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7)
+  assert.deepEqual(Object.keys(AGE_NOTE_AFTER).sort(), ["bittensor", "bthist", "btnet", "btroot", "marks", "sentiment", "tao"]);
+  assert.deepEqual(AGE_NOTE_AFTER, { marks: 10 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR });
+  // the marks are read every minute, tao and the chain every 5 minutes, the archive, sentiment and the root metagraph
+  // every hour
+  for (const [id, window] of Object.entries({ marks: MIN, tao: 5 * MIN, bittensor: 5 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR })) {
     assert.ok(AGE_NOTE_AFTER[id] >= 3 * window, `${id}: the note waits for at least three missed reads`);
   }
 });

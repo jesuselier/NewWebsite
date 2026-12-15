@@ -8,7 +8,7 @@ import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
 import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
-import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles, getWhales } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
 import { getAnnouncements } from "@/lib/hub/sources-discord";
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
@@ -35,11 +35,10 @@ import "./announce.css";
 // ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
 // in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 export const revalidate = 60;
-// Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The whale path refreshes
-// the hourly whale list when it is due (vaultDetails 10 s and then the leaderboard file 30 s at most) and then reads the
-// 150 whale accounts (20 s at most): 60 s only if all three time out. The Bittensor chain read has a 35 s budget (about
-// 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12 to 25 s normally; block
-// reads left running after it end by 55 s).
+// Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
+// has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
+// to 25 s normally; block reads left running after it end by 55 s). (The whale path, up to 60 s when the hourly whale
+// list was due, went with the whale read on Dec 15, 2026.)
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
@@ -114,9 +113,8 @@ export default async function HubPage() {
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
   // Bittensor announcements (Discord, every minute; none without the bot token or when Discord fails), alongside the others
   const announceRead = getAnnouncements();
-  const [marks, whales, tao, bittensor, bthist, fng, btc] = await Promise.all([
+  const [marks, tao, bittensor, bthist, fng, btc] = await Promise.all([
     getMarks(),
-    getWhales(),
     getTaoCandles(),
     bittensorRead,
     getBtHistory(),

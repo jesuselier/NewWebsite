@@ -1,9 +1,10 @@
 // The TAO perp panel is gone (Dec 15, 2026: Jesus, "tao perp isn't useful"): the panel, its chart, its pure module,
 // its CSS, its footer lines, its funding history reads and their cache entries, its age window, TAO's perp context in
-// the marks entry, and its tests and fixture. What it shared stays: the whale read (the Whale tracker's, with its
-// `largest` field until that read is settled at integration), the marks read (TAO's row is the TAO price's Now), the
-// chart parts and the viz helpers. "TAO perp" itself stays in TAO DCA's source line: those closes are Hyperliquid's
-// TAO perp daily candles (lib/hub/charts/dca.ts DCA_SOURCE), so the phrase is not banned here.
+// the marks entry, and its tests and fixture. What it shared stays: the marks read (TAO's row is the TAO price's Now),
+// the chart parts and the viz helpers. The whale read it shared with the Whale tracker went once both were gone
+// (release candidate rel7, Dec 15, 2026; tests/hub-no-whale-tracker.test.mjs). "TAO perp" itself stays in TAO DCA's
+// source line: those closes are Hyperliquid's TAO perp daily candles (lib/hub/charts/dca.ts DCA_SOURCE), so the phrase
+// is not banned here.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -91,14 +92,15 @@ test("the Hyperliquid module: no funding parser, no TAO perp context, and every 
   const m = hyperliquid.parseMarks(raw);
   assert.deepEqual(Object.keys(m).sort(), ["coins", "listed"]);
   assert.ok(m.coins.some((c) => c.coin === "TAO"));
-  // the info request types the hub sends (weight 20, or 2 for clearinghouseState and allMids; candleSnapshot adds 1
-  // per 60 candles): fundingHistory (20 plus 1 per 20 rows) is no longer one of them
+  // the info request types the hub sends (weight 20, or 2 for allMids; candleSnapshot adds 1 per 60 candles):
+  // fundingHistory (20 plus 1 per 20 rows) is no longer one of them, nor, since the whale read went, vaultDetails and
+  // clearinghouseState
   const types = new Set();
   const hlFiles = CODE.filter((x) => /^lib\/hub\/(hyperliquid|sources[-a-z]*)\.ts$/.test(x));
   assert.ok(hlFiles.includes("lib/hub/hyperliquid.ts") && hlFiles.includes("lib/hub/sources.ts"));
   for (const f of hlFiles) for (const [, t] of read(f).matchAll(/\{ type: "([A-Za-z]+)"/g)) types.add(t);
   assert.ok(types.has("metaAndAssetCtxs") && types.has("candleSnapshot") && types.has("allMids"), [...types].join(", "));
-  for (const t of types) assert.ok(["metaAndAssetCtxs", "vaultDetails", "clearinghouseState", "candleSnapshot", "allMids"].includes(t), `${t}: a read this test does not know`);
+  for (const t of types) assert.ok(["metaAndAssetCtxs", "candleSnapshot", "allMids"].includes(t), `${t}: a read this test does not know`);
 });
 
 test("the age windows and the footer: no funding source, none of the panel's six lines", () => {

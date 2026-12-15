@@ -43,7 +43,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
 // Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
 const DATA_HOSTS = new Set([
   "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
-  "stats-data.hyperliquid.xyz", // the leaderboard
+  // stats-data.hyperliquid.xyz (the leaderboard file, the whale list) went with the whale read (Dec 15, 2026)
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
