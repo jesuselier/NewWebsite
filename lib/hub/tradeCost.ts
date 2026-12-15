@@ -12,7 +12,10 @@
 //   cost      = 1 - p x alpha out / S
 // written below with expm1 and log1p, so a small buy on a deep pool keeps its precision. Checked against the chain's
 // own simulator (SwapRuntimeApi_sim_swap_tao_for_alpha) on 6 subnets x 3 sizes at block 9,721,897 (probe-trader
-// slip.mjs; tests/hub-bt-tradecost.test.mjs): largest relative gap 3.3e-7, the chain rounding its answer down to the rao.
+// slip.mjs; tests/hub-bt-tradecost.test.mjs): largest relative gap in alpha out 3.3e-7, the chain rounding its answer
+// down to the rao. The cost is good to about 5e-7 absolute (the test holds it to 1e-6), not 1e-6 relative: the price
+// is read in rao, so the exponent y / (p x) is a hair off and a small cost on a deep pool can sit 1e-4 off in relative
+// terms (Dec 15 review: SN88 at 10 TAO 0.00238125 against the chain's 0.00238145); the detail shows 0.01% steps (1e-4).
 // With every pool at weights of 0.5 (all 138 read 0.4999996 to 0.5000001 that day) the exponent is 1 and this is the
 // constant product x S' / (y + S'); a sell of alpha worth S at spot costs the same while the weights are 0.5.
 //

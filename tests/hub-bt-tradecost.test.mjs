@@ -175,3 +175,21 @@ test("the screener's items carry the three costs from the snapshot's own pool, a
   assert.equal(sizeWords(100), "100 τ");
   assert.equal(sizeWords(1_000), "1,000 τ");
 });
+
+test("the screener's How line for Cost 100τ fits one line from a 390 px phone, its block number never alone (Dec 15 review)", () => {
+  // the dd holds about 50 characters on a phone of 390 px or wider and 37 at 320 px; the old text, "a 100 τ buy against
+  // spot, swap fee in, pool at block 9,724,349" (62), left "9,724,349" alone on its second line at 390 and 1,440 px
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/Screener.tsx", import.meta.url), "utf8");
+  const m = src.match(/term: `Cost \$\{COST_SIZE\}τ`, text: `([^`]+)`/);
+  assert.ok(m, "the Cost line");
+  const text = m[1]
+    .replace("${sizeWords(COST_SIZE)}", sizeWords(COST_SIZE))
+    .replace(/\\u00a0/g, "\u00a0")
+    .replace("${num(block)}", "10,000,000");
+  assert.ok(!text.includes("${"), text);
+  assert.ok(text.length <= 48, `${text.length} characters: ${text}`);
+  // the number is bound to "block" by a no-break space: at 320 px the second line is "block 10,000,000"
+  const words = text.split(" ");
+  assert.equal(words.at(-1), "block\u00a010,000,000");
+  assert.equal(text, "100 τ buy against spot, fee in, block\u00a010,000,000");
+});
