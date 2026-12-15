@@ -53,6 +53,20 @@ export const SUPPLY_WIDE = 480;
 export const STEP_LABELS_ALL = 600;
 export const SUPPLY_END = { wide: Date.UTC(2034, 0, 1), narrow: Date.UTC(2031, 0, 1) } as const;
 const STEP_WORD: Record<SupplyStepAt["kind"], string> = { recount: "Recount", "root mint": "Root mint" };
+/**
+ * The drop's own words (Jesus, Dec 15, 2026: "if the dip is real I'd like a small explanation on why it dipped so people
+ * can see it quickly"): the Apr 29, 2024 recount took 943,052 τ off the counter with no TAO burned or moved
+ * (lib/hub/supply.ts SUPPLY_STEPS). From SUPPLY_WIDE over the step, the first of `wide` that clears every other label,
+ * the thresholds, the line and the Today rule ("Recount" alone where none does); on phones two short lines under the
+ * step's end, on the wash ("Recount" alone where the second does not fit before Today).
+ */
+/** A step's tooltip line: why the counter stepped (lib/hub/supply.ts SUPPLY_STEPS, HUB-NOTES Dec 15, 2026). */
+export const STEP_WHY: Record<SupplyStepAt["kind"], string> = { recount: "supply counted again, no TAO moved", "root mint": "TAO minted into root's pool" };
+export const DROP_WORDS = {
+  /** From SUPPLY_WIDE, the first of these that fits over the step: one line, then two, then two shorter. */
+  wide: [["Recount, no TAO burned"], ["Recount", "no TAO burned"], ["Recount", "no burn"]],
+  phone: ["Recount", "no burn"],
+} as const;
 
 /** The time axis's end at a chart width. */
 export function supplyEnd(width: number): number {
@@ -553,10 +567,30 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
   // the steps: a 3 px ring at the end of each, its word over the higher end (all from 600 px, the first from 480)
   // a word's band over its baseline (11 px caps, about 8 px) and its halo: true when a threshold line runs through it
   const onRef = (baseline: number) => refYs.some((ry) => ry > baseline - 8 - HALO - 1 && ry < baseline + HALO + 1);
+  // a label's box (its halo included): `middle` labels centred on x, the others starting at x
+  type Box = { l: number; r: number; t: number; b: number };
+  const boxOf = (n: { x: number; y: number; s: string; a?: string }): Box => {
+    const w = textWidth(n.s, 11, "body");
+    const l = n.a === "middle" ? n.x - w / 2 : n.a === "end" ? n.x - w : n.x;
+    return { l: l - HALO, r: l + w + HALO, t: n.y - 8 - HALO, b: n.y + 3 + HALO };
+  };
+  const hit = (a: Box, b: Box) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  const placed: { i: number; node: SvgNode & { t: "text" } }[] = [];
   v.steps.forEach((s, i) => {
     const [x, y] = xy(s.after.ts, s.after.issuedTao);
     nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 3, c: "bt-sup-step" });
-    if (W < SUPPLY_WIDE || (W < STEP_LABELS_ALL && i > 0)) return;
+    // phones: only the drop, as two short lines under its end and to its right, on the wash (the line runs from that end
+    // up and to the right); "Recount" alone where "no burn" would reach the Today rule
+    if (W < SUPPLY_WIDE) {
+      if (s.deltaTao >= 0) return;
+      const [w1, w2] = DROP_WORDS.phone;
+      const right = (word: string) => x + 8 + textWidth(word, 11, "body") + HALO <= todayX - 6;
+      if (!right(w1)) return;
+      labels.push({ t: "text", x: r1(x + 8), y: r1(y + 14), s: w1, c: "t-tick" });
+      if (right(w2)) labels.push({ t: "text", x: r1(x + 8), y: r1(y + 27), s: w2, c: "t-tick" });
+      return;
+    }
+    if (W < STEP_LABELS_ALL && i > 0) return;
     const word = STEP_WORD[s.kind];
     const w = textWidth(word, 11, "body");
     const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
@@ -566,13 +600,68 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     // (a halo drew a dark box on the wash at 1440 px)
     const under = y + 14;
     if (onRef(top - 9) && !onRef(under) && x + 8 + w + HALO <= todayX - 6) {
-      labels.push({ t: "text", x: r1(x + 8), y: r1(under), s: word, c: "t-tick" });
+      const node = { t: "text" as const, x: r1(x + 8), y: r1(under), s: word, c: "t-tick" };
+      labels.push(node);
+      placed.push({ i, node });
       return;
     }
     // clear of the Today rule: right-aligned before it when centred would reach it
     const cx = x + w / 2 + 6 > todayX ? todayX - 6 - w / 2 : x;
-    labels.push({ t: "text", x: r1(cx), y: r1(top - 9), s: word, c: "t-tick halo", a: "middle" });
+    const node = { t: "text" as const, x: r1(cx), y: r1(top - 9), s: word, c: "t-tick halo", a: "middle" as const };
+    labels.push(node);
+    placed.push({ i, node });
   });
+  // the drop's longer words over the step: centred on it, else ending just past it (the line left of the drop is
+  // lower, the line after it climbs back up to the word's height), each at 9 then 13 px over the step's higher end;
+  // the first place inside the plot and before the Today rule that clears every other label (the other steps', the
+  // thresholds', Today's), every threshold line and the line itself (at 1344 and 760 px the line ran through the end of
+  // "burned" centred, where the word's halo would draw a dark box on the wash)
+  const dropAt = v.steps.findIndex((s) => s.deltaTao < 0);
+  const drop = placed.find((p) => p.i === dropAt);
+  if (drop) {
+    const s = v.steps[dropAt];
+    const x = X(s.after.ts);
+    const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
+    const others = labels.filter((n): n is SvgNode & { t: "text" } => n.t === "text" && n !== drop.node).map((n) => boxOf(n));
+    const clear = (node: { x: number; y: number; s: string; a?: string }) => {
+      const box = boxOf(node);
+      const inBox = (px: number, py: number) => px > box.l && px < box.r && py > box.t && py < box.b;
+      const onLine = hist.some(([x0, y0], k) => {
+        if (k === 0) return false;
+        const [x1, y1] = hist[k - 1];
+        for (let j = 0; j <= 24; j++) if (inBox(x1 + ((x0 - x1) * j) / 24, y1 + ((y0 - y1) * j) / 24)) return true;
+        return false;
+      });
+      return !onRef(node.y) && !onLine && !others.some((o) => hit(box, o));
+    };
+    // where a set goes, in order: under the step's end and to its right, on the wash (the line runs from that end up
+    // and to the right; no halo there, it drew a dark box on the wash), the phones' place too; else over the step,
+    // centred on it or ending just past it (the line left of the drop is lower), the last line 9 then 13 px over its
+    // higher end, with a halo; each set's lines 13 px apart
+    const fit = (words: readonly string[]) => {
+      const w = Math.max(...words.map((t) => textWidth(t, 11, "body")));
+      const y = Y(s.after.issuedTao);
+      const under = words.map((t, k) => ({ t: "text" as const, x: r1(x + 8), y: r1(y + 14 + k * 13), s: t, c: "t-tick" }));
+      if (x + 8 + w + HALO <= todayX - 6 && under.every(clear)) return under;
+      const lo = m.l + 2 + HALO + w / 2;
+      const hi = todayX - 6 - HALO - w / 2;
+      if (lo > hi) return null;
+      for (const up of [9, 13]) {
+        for (const c of [x, x + 24 - w / 2]) {
+          const cx = Math.min(Math.max(c, lo), hi);
+          const nodes = words.map((t, k) => ({ t: "text" as const, x: r1(cx), y: r1(top - up - (words.length - 1 - k) * 13), s: t, c: "t-tick halo", a: "middle" as const }));
+          if (nodes.every(clear)) return nodes;
+        }
+      }
+      return null;
+    };
+    for (const words of DROP_WORDS.wide) {
+      const nodes = fit(words);
+      if (!nodes) continue;
+      labels.splice(labels.indexOf(drop.node), 1, ...nodes);
+      break;
+    }
+  }
   nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.issuedTao)), r: 4, c: "m-price ring2", k: "s" });
   // hits: every point (a step's two blocks as one), then the schedule's halvings inside the axis
   const stepAfter = new Map(v.steps.map((s) => [s.after.block, s]));
@@ -595,7 +684,12 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
         tip: {
           value: `${s.deltaTao < 0 ? "-" : "+"}${num(Math.abs(s.deltaTao))} τ`,
           name: `${fullDate(s.after.ts)}, ${s.kind}`,
-          rows: [{ a: `block ${num(s.after.block)}` }, { a: s.before.spec !== null && s.after.spec !== null ? `runtime ${s.before.spec} to ${s.after.spec}` : "a runtime upgrade" }],
+          // why, first (Jesus, Dec 15, 2026: "a small explanation on why it dipped"), then where
+          rows: [
+            { a: STEP_WHY[s.kind] },
+            { a: `block ${num(s.after.block)}` },
+            { a: s.before.spec !== null && s.after.spec !== null ? `runtime ${s.before.spec} to ${s.after.spec}` : "a runtime upgrade" },
+          ],
         },
       });
       continue;

@@ -2530,3 +2530,24 @@ link from the pitch page back to the hub.
   Measured: the copy block's ink centre y 315.0 and the mark's 314.5 on a 630 px card; copy margins 117 and 116 px.
   /join keeps the pitch's card. Tests: tests/hub-og.test.mjs. To make X show it right away, post the link with a
   harmless query (https://www.joinswarm.ai/?hub): X caches a card per URL.
+
+## Dec 15, 2026: the drop says why (integration, hub-v6)
+
+Jesus, looking at the live line: "on the supply and halving chart what's this bump down?", then "if the dip is real I'd
+like a small explanation on why it dipped so people can see it quickly". It is real: block 2,848,979 (Apr 29, 2024,
+16:08 UTC, the first block of runtime 146) reset TotalIssuance from 7,638,610.898 τ to 6,695,558.493 τ (-943,052.4 τ),
+a recount of balances plus stake plus subnet locks (subtensor migration5_total_issuance, PR 254); no TAO moved (track
+S's research, re-read by its review).
+
+Merged into hub-v6 after track P (e146dc1) and track S (8429fb3); the only conflict was this file (both sides kept).
+Then the drop's words, which the tracks had as "Recount" from 480 px and nothing on phones:
+- Every width labels the drop, under its ring on the wash (no halo), the first that fits of "Recount, no TAO burned"
+  (one line, from 760 px with the fixture), "Recount" over "no TAO burned" (540 to 759 px), "Recount" over "no burn"
+  (under 540 px, and every phone); over the step with a halo only where under does not fit. A place counts only when it
+  clears every other label, every threshold line, the Today rule and the line itself (centred over the step at 1344
+  and 760 px, the line climbing back after the drop ran through "burned"). `DROP_WORDS` in lib/hub/charts/supply.ts.
+- The tooltip of each step leads with why: "supply counted again, no TAO moved" (recounts), "TAO minted into root's
+  pool" (Sep 2026), then the block and the runtimes (`STEP_WHY`).
+- Tests: the step words per width, and every width from 272 to 1400 px in 8 px steps: the drop is labelled, says no
+  burn, overlaps no other label, sits before Today and off every threshold and off the line.
+Gates on the merged tree: lint, build (/swarm/hub static, 1m), tsc, 609 of 609 tests.

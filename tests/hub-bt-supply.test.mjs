@@ -793,11 +793,15 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-ring").length, wide ? 3 : 2);
     // the steps: a ring each at every width, labelled from 600 px (the first from 480)
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 3);
-    const words = texts.filter((t) => t === "Recount" || t === "Root mint");
-    assert.deepEqual(words, W >= 600 ? ["Recount", "Recount", "Root mint"] : W >= 480 ? ["Recount"] : []);
+    // Jesus, Dec 15, 2026 ("a small explanation on why it dipped"): the Apr 2024 drop says why at every width, under
+    // its ring on the wash: one line from 760 px, two from 540, two shorter under that
+    const STEP_TEXT = /^(Recount|Root mint|Recount, no TAO burned|no TAO burned|no burn)$/;
+    const words = texts.filter((t) => STEP_TEXT.test(t));
+    const dropWords = W >= 760 ? ["Recount, no TAO burned"] : W >= 540 ? ["Recount", "no TAO burned"] : ["Recount", "no burn"];
+    assert.deepEqual(words, W >= 600 ? [...dropWords, "Recount", "Root mint"] : dropWords, `${W}: ${words}`);
     // review, Dec 15, 2026: no step label on a threshold line (at 1440 px the Jul 2025 "Recount" sat on Halving 1's
     // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
-    for (const n of m.nodes.filter((n) => n.t === "text" && (n.s === "Recount" || n.s === "Root mint"))) {
+    for (const n of m.nodes.filter((n) => n.t === "text" && STEP_TEXT.test(n.s))) {
       for (const l of refLines) assert.ok(l.y1 <= n.y - 8 - 4 - 1 || l.y1 >= n.y + 4 + 1, `${W}: ${n.s} at ${n.x},${n.y} on the line at ${l.y1}`);
       // a word under its ring sits on the wash alone: no halo (it drew a dark box there)
       if (n.a !== "middle") assert.equal(n.c, "t-tick", `${W}: ${n.s}`);
@@ -812,11 +816,57 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
     assert.equal(m.hits[0].tip.name, "Mar 20, 2023, Finney genesis");
     const step = m.hits.find((h) => h.tip.name === "Apr 29, 2024, recount");
-    assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["block 2,848,979", "runtime 145 to 146"]]);
+    assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["supply counted again, no TAO moved", "block 2,848,979", "runtime 145 to 146"]]);
+    const mint = m.hits.find((h) => h.tip.name === "Sep 15, 2026, root mint");
+    assert.equal(mint.tip.rows[0].a, "TAO minted into root's pool");
     assert.equal(m.hits.at(-1).tip.name, wide ? "Dec 4, 2033, Halving 3" : "Dec 7, 2029, Halving 2");
     assert.ok(!JSON.stringify(m).includes("gold") && !/[–—]/.test(JSON.stringify(m)));
   }
   assert.equal(layoutSupply({ ...v, line: [] }, 320).nodes[0].s, "No readings");
+});
+
+test("supply chart, τ: the drop's words clear of every other label, every threshold, the Today rule and the line, at every width", () => {
+  const v = supplyView(btNet(), NOW, 0.5);
+  for (let W = 272; W <= 1400; W += 8) {
+    const m = layoutSupply(v, W);
+    const texts = m.nodes.filter((n) => n.t === "text");
+    const box = (n) => {
+      const w = textWidth(n.s, 11, "body");
+      const l = n.a === "middle" ? n.x - w / 2 : n.a === "end" ? n.x - w : n.x;
+      return { l, r: l + w, t: n.y - 8, b: n.y + 3 };
+    };
+    const drop = texts.filter((n) => /^(Recount|Recount, no TAO burned|no TAO burned|no burn)$/.test(n.s) && n.y > 0).slice(0, 2);
+    assert.ok(drop.length >= 1 && drop[0].s.startsWith("Recount"), `${W}: the drop is labelled`);
+    assert.ok(drop.some((n) => /burn/.test(n.s)), `${W}: the drop says no burn`);
+    // the drop's words never overlap another label (each text box, without halos)
+    for (const d of drop) {
+      const a = box(d);
+      for (const n of texts) {
+        if (n === d) continue;
+        const b = box(n);
+        assert.ok(!(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b), `${W}: "${d.s}" on "${n.s}"`);
+      }
+    }
+    // clear of the thresholds, the Today rule and the line
+    const today = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref" && n.x1 === n.x2);
+    const refs = m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref" && n.y1 === n.y2);
+    const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
+    const pts = line.d.replace(/^M/, "").split("L").map((p) => p.split(",").map(Number));
+    for (const d of drop) {
+      const a = box(d);
+      assert.ok(a.r + 4 <= today.x1 - 6 + 0.11, `${W}: "${d.s}" before Today`);
+      for (const r of refs) assert.ok(r.y1 < a.t - 1 || r.y1 > a.b + 1, `${W}: "${d.s}" on a threshold`);
+      for (let k = 1; k < pts.length; k++) {
+        const [x0, y0] = pts[k - 1];
+        const [x1, y1] = pts[k];
+        for (let j = 0; j <= 24; j++) {
+          const px = x0 + ((x1 - x0) * j) / 24;
+          const py = y0 + ((y1 - y0) * j) / 24;
+          assert.ok(!(px > a.l && px < a.r && py > a.t && py < a.b), `${W}: the line through "${d.s}"`);
+        }
+      }
+    }
+  }
 });
 
 test("supply panel: a cold cache shows the whole seeded line; Net issued 30D left out until its day block is in, never n/a", () => {
