@@ -161,9 +161,11 @@ export default async function HubPage() {
           <WhaleSection whales={whales} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} renderedAt={renderedAt} />
           <AttentionSection />
-          <SaleCta renderedAt={renderedAt} join={links.join} />
-          {/* after the CTA: the referral links never stand between the hub's last content and Swarm's own ask */}
+          {/* before the CTA, so the CTA stays the page's close right above the footer: after it, the CTA's button sat
+              in the top 56 px at the page's end on desktop, where the gold hand-off counts it as off screen and the
+              sidebar's Join Swarm turned gold beside it (HUB-NOTES, Dec 15, 2026: Exchanges I use) */}
           <ExchangesSection />
+          <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>
       </div>

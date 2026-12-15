@@ -188,8 +188,8 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= 140) current = id;
       }
-      // At the page's end the last sections can never reach that line (Exchanges I use sits under the CTA, near the
-      // footer): there the last section on screen is the one being read.
+      // At the page's end the last sections can never reach that line on tall screens (only the CTA and the footer sit
+      // under Exchanges I use): there the last section on screen is the one being read.
       if (Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
         for (const id of spyIds) {
           const el = document.getElementById(id);

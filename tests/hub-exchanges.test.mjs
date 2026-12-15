@@ -1,4 +1,4 @@
-// Exchanges I use (Jesus, Dec 15, 2026): the hub's last section, after the Join Swarm CTA. Three of his referral links
+// Exchanges I use (Jesus, Dec 15, 2026): the hub's last section, before the Join Swarm CTA. Three of his referral links
 // as given, in his order; what he uses each for, a KYC chip and the one offer he gave, as labels; a plain referral
 // disclosure under the title, before the table; no gold, no buttons, nothing that touches the CTA's gold hand-off.
 // Like the hub's other guards these read the sources (the TSX cannot be loaded by Node's type stripping).
@@ -39,16 +39,19 @@ test("three rows in Jesus's order, each link exactly as he gave it", () => {
   assert.deepEqual(
     EXCHANGES.map((x) => [x.name, x.use, x.kyc]),
     [
-      ["BTCC", "Copy trading, copy my trades", "No KYC"],
+      ["BTCC", "Copy trading", "No KYC"],
       ["Kalshi", "Prediction markets", "KYC"],
       ["Kraken", "Offramping, main spot holdings", "KYC"],
     ],
   );
-  // one offer only, Kalshi's, in Jesus's words; the others are empty cells, never n/a or a dash
+  // one offer only, Kalshi's, in Jesus's words with who it is for; the others are empty cells, never n/a or a dash
   assert.deepEqual(
     EXCHANGES.filter((x) => x.offer !== null).map((x) => [x.name, x.offer]),
-    [["Kalshi", "Trade $25, get $55"]],
+    [["Kalshi", "New users: trade $25, get $55"]],
   );
+  // his BTCC link opens a sign-up (Key, then a BTCC deposit-bonus page), not a lead-trader profile: no row promises
+  // that you can copy his trades until he sends that profile
+  for (const x of EXCHANGES) assert.ok(!/\b(?:my|his|jesus'?s?) trades\b|copy (?:me|my|him)\b/i.test(x.use), `${x.name}: "${x.use}"`);
   assert.deepEqual([...EXCHANGE_COLUMNS], ["Exchange", "Used for", "KYC", "Offer"], "no rank column");
   assert.deepEqual({ ...EXCHANGES_SECTION }, { id: "exchanges", label: "Exchanges I use" });
 });
@@ -141,10 +144,13 @@ test("phones: each row a card in the same table, the header row visually hidden 
   assert.match(css, /@container \(min-width: 1200px\) \{\s*\.xch-tb thead th:nth-child\(1\) \{ width: 240px; \}\s*\.xch-tb thead th:nth-child\(2\) \{ width: 420px; \}/);
 });
 
-test("placement: after the CTA and before the footer, in the nav and the phone menu, its own Sources and method group", () => {
+test("placement: after The Attention Cycle and before the CTA, in the nav and the phone menu, its own Sources and method group", () => {
   const page = read(`${HUB}page.tsx`);
   const at = (s) => page.indexOf(s);
-  assert.ok(at("<AttentionSection />") < at("<SaleCta ") && at("<SaleCta ") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<Footer "), "Attention, CTA, Exchanges, footer");
+  assert.ok(at("<AttentionSection />") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<SaleCta ") && at("<SaleCta ") < at("<Footer "), "Attention, Exchanges, CTA, footer");
+  // the CTA stays right above the footer: with a section between them its button sat in the top 56 px at the page's
+  // end on desktop, which the gold hand-off's observer ignores (the phones' top bar), and two gold buttons showed
+  assert.match(page, /<ExchangesSection \/>\s*<SaleCta [^>]*\/>\s*<Footer /);
   assert.ok(at('import "./hub.css"') < at('import "./charts-exchanges.css"') && at('import "./charts-attention.css"') < at('import "./charts-exchanges.css"'));
   assert.match(page, /\{ title: EXCHANGES_SECTION\.label, items: EXCHANGE_DEFINITIONS \}/);
   // the section's anchor is the nav's id
@@ -182,6 +188,9 @@ test("Sources and method: what each label means, the offer dated and its source 
   assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["Referral links", "KYC", "Offer", "BTCC link"]);
   const def = Object.fromEntries(EXCHANGE_DEFINITIONS.map((d) => [d.term, d.text]));
   assert.match(def.KYC, /^Know your customer/);
+  // BTCC's No KYC rests on Jesus's word; BTCC's own pages conflict on withdrawals, so nothing here states its limits
+  assert.match(def.KYC, /BTCC's No KYC is as Jesus Martinez gave it on Dec 15, 2026/);
+  assert.ok(!/withdraw|limit/i.test(def.KYC), def.KYC);
   assert.match(def.Offer, /as Jesus Martinez gave it on Dec 15, 2026: trade \$25, get \$55\. Kalshi's terms apply/);
   assert.match(def["BTCC link"], /Key \(keychain\.club\)/);
   for (const d of EXCHANGE_DEFINITIONS) assert.ok(!/https?:\/\//.test(d.text), `${d.term}: no URL in the text`);

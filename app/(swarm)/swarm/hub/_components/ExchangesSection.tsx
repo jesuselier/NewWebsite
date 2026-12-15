@@ -10,11 +10,12 @@ function OutIcon() {
 }
 
 /**
- * Exchanges I use: the hub's last section, after the Join Swarm CTA and before the footer (lib/hub/exchanges.ts). One
- * panel whose header is the section's head, as in the table Jesus sent as the model: the title, then the referral
- * disclosure on its own line, then one table (the exchange's name as its link with a small outward arrow, what he uses
- * it for, a KYC chip, the offer). Plain links in text, no buttons, no rank, no logos, no gold; nothing here is a
- * .cta-btn or a[data-join], so the gold hand-off between the sidebar's Join Swarm and the CTA's button is untouched.
+ * Exchanges I use: the hub's last section, after The Attention Cycle and before the Join Swarm CTA, so the CTA keeps
+ * its place right above the footer (lib/hub/exchanges.ts). One panel whose header is the section's head, as in the
+ * table Jesus sent as the model: the title, then the referral disclosure on its own line, then one table (the
+ * exchange's name as its link with a small outward arrow, what he uses it for, a KYC chip, the offer). Plain links in
+ * text, no buttons, no rank, no logos, no gold; nothing here is a .cta-btn or a[data-join], so the gold hand-off
+ * between the sidebar's Join Swarm and the CTA's button is untouched.
  * The explicit table roles keep the rows a table for assistive technology where phones show each row as a card
  * (charts-exchanges.css changes the rows' display there). Server component, static.
  */

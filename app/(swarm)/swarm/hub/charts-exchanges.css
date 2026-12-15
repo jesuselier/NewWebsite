@@ -1,4 +1,4 @@
-/* Exchanges I use (_components/ExchangesSection.tsx), prefix xch-. The hub's last section, after the Join Swarm CTA:
+/* Exchanges I use (_components/ExchangesSection.tsx), prefix xch-. The hub's last section, before the Join Swarm CTA:
    one panel whose header is the section's head (the title, then the referral disclosure on its own line, before the
    table), then one table edge to edge in the panel, like the table Jesus sent as the model: a header band, three rows,
    each exchange's name a link with a small outward arrow, what he uses it for, a KYC chip, the offer.
