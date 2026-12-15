@@ -410,6 +410,20 @@ function EmissionPanel({
  * formula when that equals it to the rao), the subnets registered in 30 days under Open slots, and the registration
  * window and the cost's decay in How to read this.
  */
+/**
+ * The Next out tile's value: the subnet's name in full, then its number as the muted unit ("Ralph SN40"; Jesus, Dec 15,
+ * 2026). A subnet without a name on chain is named SN<n> already (lib/hub/bittensor.ts), so it shows its number once.
+ */
+function NextOut({ netuid, name }: { netuid: number; name: string }) {
+  const sn = `SN${netuid}`;
+  if (!name || name === sn) return <>{sn}</>;
+  return (
+    <span className="dr-next">
+      {name} <span className="tile-u">{sn}</span>
+    </span>
+  );
+}
+
 function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null; asOf: number | null; mismatch: boolean; renderedAt: number }) {
   const n = d ? d.network : null;
   const dr = d && !mismatch ? deregRows(d, DEREG_WATCH) : null;
@@ -455,7 +469,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
           <StatTiles
             items={[
               { label: "Open slots", value: num(tiles.free), sub: reg ? reg.freshSub : undefined },
-              { label: tiles.full ? "Next out" : "Next out if full", value: `SN${tiles.next.netuid}` },
+              { label: tiles.full ? "Next out" : "Next out if full", value: <NextOut netuid={tiles.next.netuid} name={tiles.next.name} /> },
               { label: "#2 margin", value: tiles.margin === null ? null : signedPct(tiles.margin, 1) },
               { label: "Registration cost", short: "Reg. cost", value: reg ? reg.cost : null, sub: reg ? reg.floorSub : undefined },
             ]}

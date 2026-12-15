@@ -2179,3 +2179,23 @@ or coin logos (the Crypto heatmap shows Hyperliquid perps by name only).
 
 Other: one page per subnet; calculators; a members area behind Whop sign-in (`research/gating.md`); a "Free data hub"
 link from the pitch page back to the hub.
+
+## Dec 15, 2026: Next out by name, and the hub's own share card
+
+- Deregistration watch's Next out tile (Jesus: "for next out in full you should put the subnets name & its subnet
+  number after"): the value is the subnet's name in full, then SN<n> as the muted unit ("Ralph SN40"; BittensorSection
+  `NextOut`). A subnet without a chain name is already named SN<n> (lib/hub/bittensor.ts), so it shows its number once.
+  A long name wraps at its spaces (or anywhere, for one word wider than the tile) and the number stays on one line
+  (`.bt-dereg .dr-next`): checked at 320, 390 and 1440 px with "True Performance Network" and a 34 letter word, no
+  overflow. Tests: tests/hub-bt-nextout.test.mjs.
+- Share card (Jesus, with a screenshot of X's composer showing the small card with an empty image and the old pitch
+  title: "can u fix the little icon that its supposed to pop up with / Swarm Data Hub would be good"). The live page's
+  tags were already right (summary_large_image, the hub's title, the image answering 200 to Twitterbot): X had kept the
+  card it fetched before Dec 3, when / was the pre-launch pitch. Now / has its own card,
+  public/brand/swarm/social/swarm-hub-og-1200x630.png (143 KB, the old one 814 KB), at a new file name so caches fetch it
+  fresh: "Swarm Data Hub" in Unbounded 600 96 px, a "Free crypto charts" pill, three mono lines (BTC sentiment and
+  heatmap, Hyperliquid whales, TAO and Bittensor subnets), the Hive Core mark on the honeycomb (its core the only gold).
+  Source design-lab/landing/hub-og/share-og.html, rendered by its render.mjs in Chrome at 1200x630 (no image model).
+  Measured: the copy block's ink centre y 315.0 and the mark's 314.5 on a 630 px card; copy margins 117 and 116 px.
+  /join keeps the pitch's card. Tests: tests/hub-og.test.mjs. To make X show it right away, post the link with a
+  harmless query (https://www.joinswarm.ai/?hub): X caches a card per URL.

@@ -42,12 +42,15 @@ export const maxDuration = 60;
 const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
 const DESCRIPTION =
   "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whale longs and shorts, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+// The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
+// design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
+// other platforms that cache a card by its image URL fetch this one fresh.
 const OG_IMAGE = {
-  url: "/brand/swarm/social/swarm-og-1200x630.png",
+  url: "/brand/swarm/social/swarm-hub-og-1200x630.png",
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "The Swarm wordmark and the words AI crypto trading beside one glowing gold hexagon in a dark honeycomb",
+  alt: "Swarm Data Hub: BTC sentiment and heatmap, Hyperliquid whales, TAO and Bittensor subnets, beside the glowing Swarm hexagon in a dark honeycomb",
 };
 
 export const metadata: Metadata = {

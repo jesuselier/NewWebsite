@@ -429,6 +429,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 /* Deregistration watch: four tiles in one row, two by two below 600 px */
 .bt-dereg .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 599px) { .bt-dereg .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Next out: the name in full then its number ("Ralph SN40"); a long name wraps at its spaces, or anywhere if one word is
+   wider than the tile, and the number stays on one line */
+.bt-dereg .dr-next { white-space: normal; overflow-wrap: anywhere; }
+.bt-dereg .dr-next .tile-u { white-space: nowrap; }
 
 /* ---------- TAO vs BTC (tb- classes, Dec 14, 2026) ----------
    Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
