@@ -2578,3 +2578,46 @@ MEXC and Hyperliquid and found none wrong. It found two phone blockers and a few
 Left as they are: the $ view's "Minted" is schedule emission (the How says so); the $ table scrolls sideways inside
 its own box on phones (the page never does); at 320 px only, TAO DCA's ALL range is 17 px taller than 1Y because
 "$28,739" pushes its chip under it. The range is the reader's own choice, not a live change.
+
+## Dec 15, 2026: Bittensor announcements from #announce
+
+**What.** A "Bittensor announcements" panel in the Bittensor section, right after TAO price and before TAO DCA, with
+"Bittensor Discord, #announce" as its source line. The newest post shows its date and time in UTC, its author when the
+post is signed with a mention (Release 505 ends "Blue Skies, @consτ"), its first line that is not a greeting as a bold
+headline, then the text clamped to 4 lines on phones and 5 from a 720 px panel, a native "Show all" and "Open in
+Discord". Up to 4 earlier posts sit under it as one row each (date, headline) that open in place. Native details only,
+so it is the same with JavaScript off and nothing moves after load. The jump bar gets a "News" chip after Price, only
+while the panel is on the page; from 369 px down its chips tighten so the five stay on one row at 320 px. A footer line
+"Bittensor announcements" is added only with the panel.
+
+**How it reads Discord.** Bittensor's #announce is an announcement channel in their server. A private channel in a
+server our bot is in follows it (Discord's Follow), so each announcement arrives there as a
+crosspost or as a forward. The loader (lib/hub/sources-discord.ts, server only) reads that channel once per minute:
+one GET /channels/{id}/messages?limit=50 with `Authorization: Bot <DISCORD_BOT_TOKEN>`, kept in the Data Cache for 60 s
+(key hub-discord-announce-v1). A signature mention is looked up with GET /users/{id}, kept a day (hub-discord-user-v1),
+at most 8 a read. The pure parts (lib/hub/discord.ts and lib/hub/discordText.ts) pick the posts and turn Discord's
+markdown into a safe subset of React nodes: paragraphs and line breaks, bold, italic, underline, strike, code,
+bullets, headings as bold lines, http(s) links only (new tab, rel "noopener noreferrer nofollow ugc"). User mentions
+become "@name" ("@someone" when unknown), role and channel mentions and custom emoji plain text, and dashes follow the
+site's rule (between words a comma, between numbers "to"). Nothing is set as HTML.
+
+**What is filtered.** Only a crosspost from Bittensor's #announce (the follow's webhook, flagged as a crosspost, its
+reference to that channel in that server) or a forward of a message from that channel is shown. Follow notices,
+replies, anything from another channel or server, and anything typed in the private channel never show. Posts are
+deduplicated by the original message id, sorted by its time, newest first, 5 at most.
+
+**Failure.** No token: nothing is read and the panel is not rendered (the page is otherwise identical, checked with
+the token unset: same panels, same chips, no footer line). A Discord error, a 429, bad JSON or an 8 s timeout: the
+cached read keeps its last good entry; with none, no posts and no panel. It never breaks the page or the build.
+/swarm/hub stays static ISR (revalidate 60).
+
+**Production needs.** `DISCORD_BOT_TOKEN` in Vercel (Production; Preview too if previews should show it), then a
+redeploy. It is a server variable, never a public one; it is not in the client bundle, the RSC payload or any cache
+entry (checked). The bot stays in the server that holds the following channel with View Channel and Read Message
+History there. The read on Dec 15 returned the full text; if text ever comes back empty, the bot's Message Content
+intent in the developer portal is the first thing to check. Local runs in this container: set
+`DISCORD_BOT_TOKEN=proxy-injected` and `NODE_USE_ENV_PROXY=1` (Node's fetch ignores the proxy without it, and the
+proxy is what puts the real token in).
+
+Tests: tests/hub-discord.test.mjs (selection on the Dec 15 read and synthetic crossposts, the Release 505 view,
+markdown and link safety, mentions, dashes, every failure path, the token kept server side, the rendered panel).
