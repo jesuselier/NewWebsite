@@ -36,7 +36,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
  */
 export function bittensorDefinitions(): Definition[] {
   return [
-    { term: "Source", text: "The Bittensor chain via Opentensor's public node every 10 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
+    { term: "Source", text: "The Bittensor chain through Opentensor's public node every 10 min; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     {
       term: "Live",

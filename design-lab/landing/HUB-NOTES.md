@@ -1889,7 +1889,7 @@ the shortest one (see the Dec 15, 2026 section at the end).
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` (the BTC daily
 read is `hub-hl-btc-1d-v3` since Dec 14, 2026: the closes and each month's open, 46 opens, about 0.7 KB more; since
 the review fixes of that day the entry is keyed by the UTC month, "2026-12", so a new month starts with a fresh read;
-since the B2 review by the UTC day, "2026-12-14", so TAO vs BTC has yesterday's BTC close within a minute of 00:00 UTC,
+since the B2 review by the UTC day, "2026-12-14", so TAO vs BTC has yesterday's BTC close within about 10 minutes of 00:00 UTC (a minute until Dec 15, 2026),
 falling back to yesterday's entry when the day's first read fails: one more read a day, same shape, no key bump) and
 `sources-subnets.ts` (the screener's archive read, every 5 minutes then and every 10 since Dec 15, 2026, is
 `hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
@@ -2287,3 +2287,35 @@ when `DISCORD_BOT_TOKEN` is set) is at 60 s on its branch: it must be 600 too, o
 while a local build without the token still reads `10m`. `tests/hub-cadence.test.mjs` fails on any `lib/hub` entry
 under 600 s (it reads numeric literals, so write `600`). Older comments that say "5-minute snapshot" were left as they
 were.
+
+**Review fixes (Dec 15, 2026).** Two reviews (code and browser) found no blocker or major. Fixed:
+- `lib/hub/definitions.ts`: the Bittensor Source line keeps "through" and says "every 10 min" (241 characters, under
+  the 244 limit); the first cut had changed "through" to "via" only to fit, a copy change the cadence did not need.
+- `lib/hub/freshness.ts`: the `AGE_NOTE_AFTER` comment said every marks and chain panel is kept current by the live
+  endpoint. Six panels pass `liveAge={false}` (Supply and halving, Staking, Emission share, Deregistration watch, Stake
+  flow, TAO perp) and age from the server's reads only, about 21 minutes at worst in normal running, under 30. Comment
+  only; the thresholds are unchanged.
+- `_components/capped.ts`: comment only. A capped read that finishes after the render still refreshes the instance's
+  last good answer, but with every entry at 600 s the Data Cache entry it stores is past its window at the next
+  regeneration, which reads it again in the foreground (before, 4 of 5 regenerations found it warm).
+- `README.md` says the page is at 600 s "to cut Vercel ISR writes" (not "to stay inside"), and the day-keyed BTC
+  entry above now reads "within about 10 minutes of 00:00 UTC".
+
+Not changed, and why:
+- Whether 10 minutes keeps the team under 200,000 depends on how Vercel counts and on traffic. The live answer's
+  312 KB on the wire matches brotli at quality 3 to 4; at that size HTML and RSC are about 53 units a regeneration,
+  so with the hub open around the clock (144 a day at most) it is about 229,000 per 30 days, over the cap; at the
+  traffic the emails imply (about 111 a day) it is about 176,000. The brotli-11 figure above (164,300) is the
+  optimistic reading. Check the Usage dashboard's hourly ISR Writes the day after deploy; 15 minutes is the fallback.
+- The capped `hub-bt-recent-v4` read is now in the foreground at every regeneration, so a slow archive read leaves
+  1H, 4H, 1D and the 1D and 7D flows on the last good answer (n/a without one) for a whole 10 minute copy, not one
+  minute. Reads were 2 to 11 s cold against a budget of about 12 s or more; watch Vercel logs for screener n/a. An
+  entry under 600 s would lower the page's revalidate again.
+- After each UTC month turn (next: Jan 1, 2027 00:00 UTC) the BTC and TAO "This month" tiles read n/a until a copy
+  rendered after midnight arrives: up to about 10.5 minutes now, about 1.25 before. Out of scope here.
+- `LAPSE_AHEAD_MS` stays 15 min (20 was suggested): it only matters when the archive anchors are already near 75
+  minutes old.
+- A browser clock behind the server's can delay the first ask by up to one 10 minute cycle (the client learns the skew
+  from its first HEAD); data stays under the 30 minute note and the live prices keep moving.
+- `RECENT_COPY_MS` stays 10 min + 60 s: 12 min would cut catch-up asks after 40 s renders, 11 min does better on a
+  stuck copy; both are safe, and catch-up asks are HEADs that cause no write.
