@@ -408,6 +408,15 @@ test("supply line: the seed whole on a cold cache, the archive's newer months ad
   // a month after the seed: wanted from the archive, left out until read (the line runs on), then in
   const later = { block: 9_940_000, ts: NOW.ts + (9_940_000 - NOW.block) * 12_000, issuedTao: NOW.issuedTao + 108_977 };
   assert.deepEqual(lineBlocks(later.block).monthly.slice(-2), [9_720_000, 9_936_000]);
+  // review, Dec 15, 2026: a monthly block is wanted from NET_MARGIN (20) blocks after it, as netPlan reads it; before,
+  // the 20 blocks after each showed "46 of 47" with nothing to read
+  assert.deepEqual(lineBlocks(9_936_000).monthly.slice(-1), [9_936_000]);
+  const early = { block: 9_936_019, ts: later.ts - 3_981 * 12_000, issuedTao: NOW.issuedTao + 107_000 };
+  assert.deepEqual([supplyLine([], early).have, supplyLine([], early).want], [46, 46]);
+  assert.ok(netPlan(early.block).order.every((b) => b !== 9_936_000));
+  const due = { ...early, block: 9_936_020 };
+  assert.deepEqual([supplyLine([], due).have, supplyLine([], due).want], [46, 47]);
+  assert.ok(netPlan(due.block).order.includes(9_936_000));
   const waiting = supplyLine([], later);
   assert.deepEqual([waiting.points.length, waiting.have, waiting.want], [53, 46, 47]);
   const read = supplyLine([{ block: 9_936_000, ts: later.ts - 4_000 * 12_000, issued: "11937000000000000", stake: null, root: null, beta: null, spec: 510 }], later);

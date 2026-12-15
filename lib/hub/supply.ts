@@ -362,26 +362,30 @@ export function seedPoints(): SupplyPoint[] {
   return SUPPLY_SEED.map(([block, ts, issued, spec]) => ({ block, ts, issuedTao: tao(issued), spec }));
 }
 
-/** The blocks the line wants below `top`: genesis, every multiple of 216,000 from MONTHLY_FROM, and every step's two. */
+/**
+ * The blocks the line wants up to `top` (the newest block the plan reads, head - NET_MARGIN, as netPlan): genesis,
+ * every multiple of 216,000 from MONTHLY_FROM, and every step's two (review, Dec 15, 2026: with "below the head" How
+ * read "46 of 47" for the 20 blocks after each new month, a block the plan does not read yet).
+ */
 export function lineBlocks(top: number): { monthly: number[]; steps: number[] } {
   const monthly = [GENESIS_BLOCK];
-  for (let b = MONTHLY_FROM; b < top; b += MONTH_BLOCKS) monthly.push(b);
-  const steps = SUPPLY_STEPS.flatMap((s) => [s.before, s.after]).filter((b) => b < top);
+  for (let b = MONTHLY_FROM; b <= top; b += MONTH_BLOCKS) monthly.push(b);
+  const steps = SUPPLY_STEPS.flatMap((s) => [s.before, s.after]).filter((b) => b <= top);
   return { monthly, steps };
 }
 
 /**
- * The supply line, oldest first: genesis, every monthly block and every step's two blocks below the snapshot, each
- * from the archive's entries when this instance has it, else from the seed (the same block's values either way), then
- * the snapshot. A monthly block in neither (one after the seed not read yet) is left out and counted in `want` only:
- * the line runs from the point before it to the point after it, so it is never cut (Jesus, Dec 15, 2026).
+ * The supply line, oldest first: genesis, every monthly block and every step's two blocks up to NET_MARGIN before the
+ * snapshot, each from the archive's entries when this instance has it, else from the seed (the same block's values
+ * either way), then the snapshot. A monthly block in neither (one after the seed not read yet) is left out and counted
+ * in `want` only: the line runs from the point before it to the point after it, so it is never cut (Jesus, Dec 15,
+ * 2026).
  */
 export function supplyLine(days: NetDay[], now: SupplyNow | null): { points: SupplyPoint[]; have: number; want: number } {
   const by = new Map<number, SupplyPoint>();
   for (const p of seedPoints()) by.set(p.block, p);
   for (const d of days) by.set(d.block, { block: d.block, ts: d.ts, issuedTao: tao(d.issued), spec: d.spec });
-  const top = now ? now.block : Infinity;
-  const { monthly, steps } = lineBlocks(top === Infinity ? SEED_LAST_MONTHLY + 1 : top);
+  const { monthly, steps } = lineBlocks(now ? now.block - NET_MARGIN : SEED_LAST_MONTHLY);
   const points: SupplyPoint[] = [];
   let have = 0;
   for (const b of monthly) {
