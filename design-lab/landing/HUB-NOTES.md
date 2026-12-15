@@ -1844,6 +1844,65 @@ Open: SN35 (Emission "0% off") shows Root Prop 76.55%. The flow reads take a sub
 emission block, subtoken and registration flags, while the Emission cell follows EmissionEnabled; whether that stored
 value is current was not checked.
 
+## Dec 15, 2026: TAO and BTC daily closes before Hyperliquid (seed, track P)
+
+Jesus: "for TAO DCA can we go further back, 2022 for the ALL", then "same for TAO BTC". This adds the data only: no
+panel reads it yet, and nothing on the page changes.
+
+2022: no. No real traded TAO price that can be fetched exists for 2022. Bittensor ran on Nakamoto from Nov 2021 and
+Finney from Mar 20, 2023. The first exchange listing with an announcement is MEXC's: TAO/USDT trading from Mar 3, 2023,
+14:00 UTC (announced Mar 2, 2023). CoinMarketCap's TAO history starts on Mar 5, 2023 (that day's $0.126 is a
+placeholder; Mar 6 closes at $87.78). Messari's asset page lists a "first trade" on Aug 16, 2022 on BitMart: no BitMart
+announcement was found and BitMart's API is not reachable from this container, so it is unverified and not used.
+Earliest daily candles that can be fetched: MEXC Mar 3, 2023 (the listing day, 10 hours of trading), Bitget Mar 30, 2023,
+Gate Sep 5, 2023; BingX listed Nov 7, 2023; LBank's history starts Aug 2024; KuCoin and OKX had nothing before Nov 2023,
+Kraken starts Dec 2024. So ALL can start on Mar 4, 2023, MEXC's first full trading day: 352 more days than Hyperliquid.
+
+The seed: `lib/hub/taoEarly.ts` (`EARLY_SOURCE`, `EARLY_FETCHED` "2026-12-15", `EARLY_D0` 19420 = Mar 4, 2023,
+`EARLY_TAO`, `EARLY_BTC`), written by `scripts/build-tao-early.mjs` from MEXC's public spot klines (TAOUSDT and
+BTCUSDT, 1d, no key) and checked against Gate's before it writes. 352 closes each, Mar 4, 2023 to Feb 18, 2024 (the day
+before Hyperliquid's first TAO candle), no gaps; index i is UTC day `EARLY_D0 + i`. TAO: 101 on the first day, low 33.88
+(May 15, 2023), high 670.1 (Feb 15, 2024), 637.31 on the last. BTC: 22,346.70 to 52,136.55. USDT is taken as $1.
+`tests/hub-tao-early.test.mjs` checks the shape, no gaps, the seam with the TAO fixture (`EARLY_D0 + 352` is its first
+day), spot closes, and MEXC's BTC against Hyperliquid's BTC fixture.
+
+Why MEXC: most history, most volume before Feb 19, 2024 (base volume times close, roughly: MEXC $830M, Gate $234M from
+Sep 2023, Bitget $186M), and the best agreement:
+
+| Daily closes compared | Days | Median | p95 | Largest |
+|---|---|---|---|---|
+| TAO, MEXC vs Gate (from Gate's first full day) | 166, Sep 6, 2023 to Feb 18, 2024 | 0.23% | 0.97% | 2.99% (Nov 18, 2023) |
+| TAO, MEXC vs Bitget | 326, Mar 30, 2023 to Feb 18, 2024 | 0.29% | 1.75% | 10.57% (Jun 14, 2023) |
+| TAO, Bitget vs Gate | 167 | 0.25% | 1.46% | 7.19% (Jan 10, 2024) |
+| TAO, MEXC vs CoinMarketCap's average | 350, Mar 6, 2023 to Feb 18, 2024 | 0.29% | 2.05% | 7.22% (Jun 13, 2023) |
+| BTC, MEXC vs Gate / Bitget | 352 | 0.006% / 0.003% | 0.02% / 0.01% | 0.21% / 0.03% |
+| BTC, MEXC vs Hyperliquid (the seed's days) | 352 | 0.045% | 0.13% | 0.23% |
+| TAO, MEXC vs Hyperliquid, Feb 19, 2024 to Dec 14, 2026 | 1,030 | 0.070% | 0.34% | 1.90% (Feb 22, 2024) |
+| TAO, Bitget / Gate vs Hyperliquid, same days | 1,030 | 0.076% / 0.069% | 0.29% / 0.25% | 1.89% / 8.12% (Mar 21, 2024) |
+| TAO/BTC, MEXC vs Hyperliquid, same days | 1,030 | 0.064% | 0.31% | 1.89% |
+
+The mid 2023 gaps are a thin, split market, not a bad feed: on Jun 14, 2023 MEXC closed at 59.81, Bitget 54.09 and
+CoinMarketCap's average 56.84. On Jan 10, 2024 Bitget alone was off (222.83 against MEXC 238.77 and Gate 240.10). The
+seam: MEXC Feb 18, 2024 637.31, MEXC Feb 19 639.32, Hyperliquid Feb 19 641.11 (TAO); BTC 52,136.55 against
+Hyperliquid's 52,193 on Feb 18. USDT: Coinbase's USDT-USD daily closes over the seed's days were 0.03% from $1 at the
+median, at most 0.78% (Mar 12, 2023, the USDC depeg weekend; range 0.9985 to 1.0078).
+
+Day labels: MEXC, Gate, Hyperliquid, CoinMarketCap and Coinbase all label a daily candle by its 00:00 UTC open (MEXC's
+close time is the next 00:00, Hyperliquid's `T` is 1 ms before it, CoinMarketCap's `timeClose` 23:59:59.999). Bitget's
+`1day` candles are UTC+8 days (they open at 16:00 UTC the day before); only its `1Dutc` candles are UTC days, which is
+what the checks used. Gate marks finished candles with `closed`.
+
+Licence: neither MEXC's nor Gate's public terms that could be found say anything about showing their market data: the
+same position as Hyperliquid (nothing found, low but not zero risk). The Sources table gets a row when a panel shows it.
+The module names no host and no excluded source (`hub-guards`).
+
+Not changed: the TAO price panel. Extending its ALL is not clean with this seed: it draws daily candles (open, high,
+low, close) and a volume pane, so it would need MEXC's full candles (the script could write them) and a choice for the
+volume pane (MEXC spot volume before Feb 19, 2024 against Hyperliquid perp volume after is a step at the seam, not a
+market change). Its 50D and 200D lines would gain 352 earlier closes; its record close stays Hyperliquid's 731.62 (Mar 7,
+2024; the seed's high is 670.1). Hyperliquid's own BTC daily candles reach back to Feb 26, 2023 with trades, but the seed
+keeps MEXC's BTC so that TAO/BTC before the seam is one exchange's two closes on one day.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
