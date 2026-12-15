@@ -1,0 +1,89 @@
+/* ---------- Bittensor announcements (Announcements.tsx, Dec 15, 2026): the posts of Bittensor's #announce on Discord,
+   the hub's one panel with prose, by Jesus's request, so compact and quiet: the newest post's date and signature in
+   muted 13 px, its headline in text colour 18 px, its text in muted 15 px at a reading measure (72ch), clamped to four
+   lines (five from a 720 px panel) with a native "Show all"; earlier posts one row each (date, headline) that open in
+   place. Native details only, so it reads the same without JavaScript, and nothing moves after load. No tiles, no
+   chart, no gold; links in text colour, underlined. */
+.an-b { padding: 0 20px 18px; }
+@media (max-width: 640px) { .an-b { padding: 0 16px 14px; } }
+
+.an-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font: 500 13px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.an-hl { margin: 4px 0 0; max-width: 72ch; font: 600 18px/1.35 var(--swarm-font-body); color: var(--swarm-text); text-wrap: pretty; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .an-hl { font-size: 17px; } }
+
+/* the text: muted, bold and links in text colour */
+.an-text { max-width: 72ch; margin-top: 8px; font: 400 15px/1.6 var(--swarm-font-body); color: var(--swarm-text-muted); overflow-wrap: anywhere; }
+.an-text > * { margin: 0; }
+.an-text > * + * { margin-top: 10px; }
+.an-text strong { font-weight: 600; color: var(--swarm-text); }
+.an-text .an-hd strong { font-size: 16px; }
+.an-text a { color: var(--swarm-text); text-decoration: underline; text-decoration-color: var(--swarm-text-muted); text-underline-offset: 3px; }
+.an-text a:hover { text-decoration-color: currentColor; }
+.an-text code { padding: 1px 5px; border: 1px solid var(--swarm-line); border-radius: 6px; background: var(--swarm-ground); color: var(--swarm-text); font-size: .93em; }
+.an-text .an-ul { padding-left: 20px; list-style: disc; }
+.an-text .an-ul li + li { margin-top: 2px; }
+.an-text .an-q { padding-left: 12px; border-left: 2px solid var(--swarm-line); }
+.an-text .an-pre { padding: 10px 12px; border: 1px solid var(--swarm-line); border-radius: 10px; background: var(--swarm-ground); white-space: pre-wrap; font: inherit; font-size: 14px; }
+.an-text .an-pre code { padding: 0; border: 0; background: none; font-size: inherit; }
+
+/* the newest post's clamp: four lines, five from a 720 px panel; "m" posts (a few short lines) are whole there and
+   have no "Show all"; "Show all" open shows the whole text. The clamped preview (.an-clamp, its links out of the Tab
+   order) and the whole text (.an-full) are two copies, one shown at a time, so focus never lands in clamped-away text;
+   overflow: clip, not hidden, so nothing (focus, find in page) can scroll the clamped box and stack its lines. Without
+   :has() the whole text shows and the button is gone. */
+.an-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: clip; }
+.an-full { display: none; }
+@container (min-width: 720px) {
+  .an-clamp { -webkit-line-clamp: 5; line-clamp: 5; }
+  .an-top[data-size="m"] .an-clamp { display: none; }
+  .an-top[data-size="m"] .an-full { display: block; }
+  .an-top[data-size="m"] .an-all { display: none; }
+}
+.an-top:has(.an-all[open]) .an-clamp { display: none; }
+.an-top:has(.an-all[open]) .an-full { display: block; }
+@supports not selector(:has(*)) {
+  .an-clamp { display: none; }
+  .an-full { display: block; }
+  .an-all { display: none; }
+}
+
+/* Show all and Open in Discord: 44 px targets on one row */
+.an-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-top: 2px; }
+.an-all summary,
+.an-row summary { cursor: pointer; list-style: none; }
+.an-all summary::-webkit-details-marker,
+.an-row summary::-webkit-details-marker { display: none; }
+.an-all summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text); border-radius: 10px; }
+.an-all summary::after,
+.an-row summary::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.an-all[open] summary::after,
+.an-row[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+.an-all[open] .an-more,
+.an-all:not([open]) .an-less { display: none; }
+.an-open { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: underline; text-decoration-color: var(--swarm-line); text-underline-offset: 4px; border-radius: 6px; }
+.an-open:hover { color: var(--swarm-text); text-decoration-color: currentColor; }
+.an-all summary:hover { color: var(--swarm-text); }
+.an-all summary:focus-visible,
+.an-row summary:focus-visible,
+.an-open:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+
+/* earlier posts: one row each, the date then the headline on one line (two on narrow panels), opening in place */
+.an-earlier { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
+.an-eh { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.an-list { margin-top: 2px; }
+.an-list > li + li { border-top: 1px solid var(--swarm-line); }
+.an-row summary { display: flex; align-items: center; gap: 2px 16px; min-height: 44px; padding: 8px 0; border-radius: 6px; }
+.an-day { flex: none; width: 96px; font: 500 13px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.an-rh { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 15px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
+.an-row summary:hover .an-rh { text-decoration: underline; text-decoration-color: var(--swarm-text-muted); text-underline-offset: 3px; }
+.an-row[open] .an-rh { white-space: normal; overflow-wrap: anywhere; }
+.an-row summary::after { color: var(--swarm-text-muted); }
+.an-rb { padding: 0 0 10px; }
+.an-rb .an-text { margin-top: 6px; }
+@container (max-width: 599px) {
+  .an-row summary { flex-wrap: wrap; align-items: baseline; }
+  .an-day { width: auto; }
+  .an-rh { flex-basis: calc(100% - 24px); order: 3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
+  .an-row summary::after { margin-left: auto; }
+  .an-row[open] .an-rh { display: block; }
+}

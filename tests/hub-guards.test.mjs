@@ -48,6 +48,9 @@ const DATA_HOSTS = new Set([
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
   "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
+  // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
+  // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
+  "discord.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -118,6 +121,8 @@ const PURE = [
   "supplySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
+  // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
+  "discord", "discordText",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

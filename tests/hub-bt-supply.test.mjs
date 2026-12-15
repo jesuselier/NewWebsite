@@ -1107,7 +1107,7 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.equal(sec.match(/<SupplyPanel /g).length, 1);
   assert.ok(sec.indexOf("<HashLanding />") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
-  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\} \/>/);
+  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\}[ />]/);
   // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
   assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} \/>/);
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");

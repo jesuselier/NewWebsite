@@ -34,7 +34,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
  * the Subnet heatmap, the screener's alpha price, liquidity, volume, flow, the τ or $ switch and root proportion,
  * Emission share and EMA, the Deregistration watch's registration cost).
  */
-export function bittensorDefinitions(): Definition[] {
+export function bittensorDefinitions(opts: { announcements?: boolean } = {}): Definition[] {
   return [
     { term: "Source", text: "The Bittensor chain through Opentensor's public node every 5 minutes; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
@@ -46,6 +46,8 @@ export function bittensorDefinitions(): Definition[] {
     { term: "TAO this month", text: "TAO now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
     { term: "TAO record close", text: "TAO's highest UTC daily close on Hyperliquid since it listed there, completed days only; From record close is TAO now against it." },
     { term: "50D and 200D avg", text: "The mean of TAO's last 50 or 200 completed UTC daily closes on Hyperliquid, drawn on 90D, 1Y and ALL; today's open day is not counted." },
+    // Bittensor announcements, after TAO price, only while the panel is on the page
+    ...(opts.announcements ? ANNOUNCE_DEFINITIONS : []),
     // TAO DCA
     {
       term: "TAO DCA",
@@ -100,6 +102,14 @@ export function bittensorDefinitions(): Definition[] {
     ...REGISTRATION_DEFINITIONS,
   ];
 }
+
+/** The Bittensor announcements panel's line (Announcements.tsx), in the Bittensor list after TAO price's when it shows. */
+export const ANNOUNCE_DEFINITIONS: Definition[] = [
+  {
+    term: "Bittensor announcements",
+    text: "Posts from Bittensor's #announce channel on Discord, read every minute through a private channel that follows it: the newest 5, newest first, times in UTC. Their words, not Swarm's: the greeting is left out, dashes read as commas or \"to\".",
+  },
+];
 
 /** The Attention Cycle section's lines: the thesis's source, the boom's and the proof's figures, the multiple. */
 export const ATTENTION_DEFINITIONS: Definition[] = [

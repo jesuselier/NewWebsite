@@ -392,6 +392,11 @@ html:not([data-js]) .dca-fix { display: block; }
 #bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
 @media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
 @media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
+/* With the News chip (only while the announcements panel is on the page) the five chips are 333 px wide at 12 px padding:
+   9 px from 369 px down and 7 px with a 2 px gap from 349 px down keep them on one row at 320 px (282 of 288 px), each
+   chip still 44 px or wider. Without :has() support the bar scrolls sideways as before. */
+@media (max-width: 369px) { #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 9px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
+@media (max-width: 349px) { #bittensor .bt-jump:has(a[data-bt-single]) { gap: 2px; } #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 7px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
 @media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
 /* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
    56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared

@@ -20,12 +20,21 @@ test("the bar: a nav named Bittensor, four one-word chips to the groups' first p
   const groups = [...jump.matchAll(/\{ id: "([a-z0-9-]+)", label: "([A-Za-z]+)" \}/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(groups, [["tao", "Price"], ["supply", "Supply"], ["staking", "Staking"], ["sumprices", "Subnets"]]);
   assert.match(jump, /BT_GROUPS\.filter\(\(g\) => present\.includes\(g\.id\)\)/);
+  // one single-panel chip (Dec 15, 2026): News, after Price, only when the announcements panel is on the page
+  assert.match(jump, /export const BT_SINGLES = \[\{ id: "announcements", label: "News", after: "tao" \}\] as const;/);
+  assert.match(jump, /BT_SINGLES\.filter\(\(s\) => s\.after === g\.id && singles\.includes\(s\.id\)\)/);
+  assert.match(section, /<BtJump present=\{\[[^\]]*\]\} singles=\{props\.announcements\.length \? \["announcements"\] : \[\]\} \/>/);
+  // with News the five chips stay on one row at 320 px (measured: 282 of 288 px at 7 px padding and a 2 px gap)
+  assert.match(b1, /@media \(max-width: 369px\) \{ #bittensor \.bt-jump:has\(a\[data-bt-single\]\) a \{ padding: 0 9px; \}/);
+  assert.match(b1, /@media \(max-width: 349px\) \{ #bittensor \.bt-jump:has\(a\[data-bt-single\]\) \{ gap: 2px; \} #bittensor \.bt-jump:has\(a\[data-bt-single\]\) a \{ padding: 0 7px; \}/);
   // the section passes the panels it renders; each has that id
-  const present = JSON.parse(/<BtJump present=\{(\[[^\]]*\])\} \/>/.exec(section)[1]);
+  const present = JSON.parse(/<BtJump present=\{(\[[^\]]*\])\}/.exec(section)[1]);
   assert.deepEqual(present, ["tao", "supply", "staking", "sumprices"]);
   const ids = new Set();
-  for (const f of ["BittensorSection.tsx", "StakingPanel.tsx", "SupplyPanel.tsx"]) for (const [, id] of read(`${HUB}_components/${f}`).matchAll(/\bid="([a-z0-9-]+)"/g)) ids.add(id);
-  for (const id of present) assert.ok(ids.has(id), `#${id} is a panel on the page`);
+  for (const f of ["BittensorSection.tsx", "StakingPanel.tsx", "SupplyPanel.tsx", "Announcements.tsx"]) for (const [, id] of read(`${HUB}_components/${f}`).matchAll(/\bid="([a-z0-9-]+)"/g)) ids.add(id);
+  for (const id of [...present, "announcements"]) assert.ok(ids.has(id), `#${id} is a panel on the page`);
+  // News sits right after TAO price, inside the Price group, before TAO DCA
+  assert.ok(section.indexOf("<TaoPanel ") < section.indexOf("<Announcements ") && section.indexOf("<Announcements ") < section.indexOf("<DcaPanel "));
   // Supply's chip shows with its panel (chain track B3, Dec 14, 2026), the panel before Staking's
   assert.ok(section.indexOf("<SupplyPanel ") < section.indexOf("<StakingPanel "), "Supply's chip lands on its panel");
   // the first child of the section's grid, before every panel
@@ -35,9 +44,14 @@ test("the bar: a nav named Bittensor, four one-word chips to the groups' first p
 
 test("the spy: its own attribute and rule (the last group at or above 140 px), aria-current, never data-spy", () => {
   assert.ok(!/data-spy/.test(jump), "HubClient reads every [data-spy]: the Sidebar's highlight is not the bar's");
-  assert.match(jump, /data-bt-jump=\{g\.id\}/);
+  assert.match(jump, /data-bt-jump=\{c\.id\}/);
   assert.match(jump, /const SPY_TOP = 140;/);
-  assert.match(jump, /getBoundingClientRect\(\)\.top <= SPY_TOP/);
+  assert.match(jump, /const r = el\.getBoundingClientRect\(\);/);
+  assert.match(jump, /if \(r\.top <= SPY_TOP\) current = a\.dataset\.btJump/);
+  // a single panel's chip is current only while its panel is across the line; then its group's again
+  assert.match(jump, /data-bt-single=\{c\.single \? "" : undefined\}/);
+  assert.match(jump, /else if \(r\.top <= SPY_TOP && r\.bottom > SPY_TOP\) single = a\.dataset\.btJump/);
+  assert.match(jump, /if \(single\) current = single;/);
   assert.match(jump, /a\.setAttribute\("aria-current", "true"\)/);
   assert.match(jump, /addEventListener\("scroll", onScroll, \{ passive: true \}\)/);
   assert.match(jump, /^"use client";/);

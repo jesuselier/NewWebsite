@@ -20,8 +20,10 @@ const walk = (dir) =>
 
 const HUB = "app/(swarm)/swarm/hub/";
 const COMPONENTS = walk(`${HUB}_components/`).filter((f) => f.endsWith(".tsx"));
-/** Where sentences may stay: the sale CTA, the sidebar and the footer. */
-const PROSE_OK = new Set(["SaleCta.tsx", "Sidebar.tsx", "Footer.tsx"]);
+/** Where sentences may stay: the sale CTA, the sidebar, the footer, and a Bittensor announcement's own text
+ * (DiscordText.tsx, the one panel with prose, by Jesus's request, Dec 15, 2026; its panel, Announcements.tsx, keeps
+ * every rule here). */
+const PROSE_OK = new Set(["SaleCta.tsx", "Sidebar.tsx", "Footer.tsx", "DiscordText.tsx"]);
 const PANEL_FILES = [`${HUB}page.tsx`, ...COMPONENTS.filter((f) => !PROSE_OK.has(basename(f)))];
 const LIB = walk("lib/hub/").filter((f) => f.endsWith(".ts"));
 

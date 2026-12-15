@@ -14,6 +14,8 @@ import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/fng";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import type { BtNet } from "@/lib/hub/supply";
+import type { Announcement } from "@/lib/hub/discord";
+import Announcements from "./Announcements";
 import BtJump from "./BtJump";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
@@ -65,7 +67,8 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA, TAO vs BTC, TAO perp), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
+ * price, then Bittensor announcements with its own News chip when there are posts (Announcements.tsx, Dec 15, 2026),
+ * TAO DCA, TAO vs BTC, TAO perp), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
  * flow, StakeFlowPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
@@ -92,6 +95,8 @@ export default function BittensorSection(props: {
   perp: PerpSources;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
+  /** Bittensor's #announce posts (lib/hub/sources-discord.ts), newest first; [] leaves the panel and its chip out. */
+  announcements: Announcement[];
   renderedAt: number;
 }) {
   const { bittensor, renderedAt } = props;
@@ -123,9 +128,11 @@ export default function BittensorSection(props: {
     // Updated: the chain's snapshot, else TAO's candles, else the marks (final review fixes, Dec 15, 2026: with the chain
     // and the candles down the section had no Updated line over a TAO perp panel showing the marks)
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : props.marks.ok ? props.marks.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
-      {/* the jump bar: one chip per group whose first panel is on the page */}
-      <BtJump present={["tao", "supply", "staking", "sumprices"]} />
+      {/* the jump bar: one chip per group whose first panel is on the page, and News when the announcements are */}
+      <BtJump present={["tao", "supply", "staking", "sumprices"]} singles={props.announcements.length ? ["announcements"] : []} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      {/* the news right after the price, the section's overview (Dec 15, 2026): absent without posts */}
+      <Announcements posts={props.announcements} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
       <TaoPerpPanel marks={props.marks} perp={props.perp} renderedAt={renderedAt} />
