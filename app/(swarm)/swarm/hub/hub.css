@@ -247,6 +247,8 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .lk-line.k-price { border-top-width: 1.5px; }
 /* reference lines (the mark, the halving, next out) are 1px, so their key is thinner than the price line's */
 .lk-line.k-ref { border-top-width: 1px; }
+/* a fainter line (Supply and halving's schedule, .bt-sup-proj): 1 px at the same opacity */
+.lk-line.lk-faint { border-top-width: 1px; opacity: .55; }
 .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
 .lk-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--k); }
 /* a stepped line (TAO DCA's amount invested): low on the left, a riser, high on the right, 1.5 px like its line */

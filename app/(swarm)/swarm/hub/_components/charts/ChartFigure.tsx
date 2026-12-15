@@ -226,7 +226,8 @@ export default function ChartFigure(props: ChartFigureProps) {
               if (e.target !== e.currentTarget || index !== null) return;
               if (!e.currentTarget.matches(":focus-visible")) return;
               setTouchSel(false);
-              set(props.focusStart === "last" || model!.hitMode === "x" ? count - 1 : 0, "key");
+              const start = model!.start;
+              set(start !== undefined && start >= 0 && start < count ? start : props.focusStart === "last" || model!.hitMode === "x" ? count - 1 : 0, "key");
             }
           : undefined
       }

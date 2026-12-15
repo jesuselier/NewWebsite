@@ -129,7 +129,7 @@ export default function BittensorSection(props: {
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
       <TaoPerpPanel marks={props.marks} perp={props.perp} renderedAt={renderedAt} />
       <HashLanding />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />

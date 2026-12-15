@@ -512,8 +512,16 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vs { display: inline; }
 }
-/* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
+/* the halvings where the line meets each threshold: a 1.5 px ring in the reference lines' colour on the surface */
 .c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* Dec 15, 2026 (Jesus: "a full steady line", a supply growth chart, a τ or $ toggle): the line's
+   10% wash down to 0 (a cumulative area), the schedule as a fainter 1 px line of the same token (the hub draws no
+   dashes; its key is .lk-faint, hub.css), and a step's 3 px ring. The τ or $ switch sits at the right of the tiles' row, the
+   tiles taking the rest of it (under 440 px of body the switch goes under them, stat-tiles.css). Never gold. */
+.c-svg .bt-sup-wash { fill: var(--viz-price); fill-opacity: var(--viz-wash); stroke: none; }
+.c-svg .bt-sup-proj { fill: none; stroke: var(--viz-price); stroke-width: 1px; stroke-opacity: .55; stroke-linejoin: round; stroke-linecap: round; }
+.c-svg .bt-sup-step { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+.bt-supply .c-top > .tiles { max-width: none; }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }

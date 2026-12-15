@@ -71,6 +71,8 @@ export type ChartModel = {
   reach?: number;
   /** The crosshair's vertical extent for "x" mode (default: the whole height). */
   crosshair?: { y0: number; y1: number };
+  /** The hit keyboard focus starts on (default: ChartFigure's focusStart), e.g. Today on a line that runs past it. */
+  start?: number;
 };
 
 /** The words a screen reader hears for a tooltip (the aria-live region repeats them). */

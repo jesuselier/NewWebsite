@@ -7,8 +7,14 @@
 // multiples of 7,200 strictly after the anchor (Net issued 30D, the Basket index 30D and root's share 30 days back count
 // from the first); Stake flow's 30D and 90D are the 30 and 90 day pairs (31 and 91 day blocks) ending at the newest day
 // block (fix round, Dec 14, 2026: the day blocks after the anchor are 29 or 30 pairs, so "30D" summed 29 days); plus
-// every multiple of 216,000 from Sep 17, 2023 (block 1,296,000) for the supply line, and one block for a How line
-// (STEP_BLOCKS).
+// the supply line's monthly blocks (every multiple of 216,000) that the committed seed does not hold.
+//
+// The supply line (Dec 15, 2026, Jesus: "supply and halving is cut off, I'd like it to be a full steady line"): its
+// points that never change are a committed seed (lib/hub/supplySeed.ts, scripts/build-supply-seed.mjs): Finney
+// genesis (block 1, Mar 20, 2023), every multiple of 216,000 to SEED_LAST_MONTHLY, and the three single-block steps in
+// TotalIssuance that are not emission (SUPPLY_STEPS), so the line is whole from the first render after any deploy or
+// cache eviction and a cold fill reads only the moving day blocks. A monthly block after the seed is read from the
+// archive like a day block (one new a month); a runtime entry wins over the seed on the same block.
 //
 // The day pairs (two consecutive day blocks) give the daily stake flow: a netuid 1 to 160 counts in a pair only when
 // NetworkRegisteredAt has a value at both blocks and it is the same value, and its pool must agree with the two
@@ -25,14 +31,29 @@
 import { FIRST_HALVING, SUPPLY_CAP } from "./bittensor.ts";
 import { BLOCKS_30D, BLOCKS_PER_DAY } from "./btHistory.ts";
 import { FLOW_CHECK_RAO, flowBetween } from "./subnetFlows.ts";
+import { SEED_LAST_MONTHLY, SUPPLY_SEED } from "./supplySeed.ts";
 import type { RawNetAt } from "./bittensorReader";
 
 /** Stake flow's windows: this many day pairs, ending at the newest day block (31 and 91 day blocks). */
 export const FLOW_PAIRS = { "30D": 30, "90D": 90 } as const;
 /** The supply line's step: one point every 216,000 blocks (30 days at 12 s), from MONTHLY_FROM. */
 export const MONTH_BLOCKS = BLOCKS_30D;
-/** The first monthly block, Sep 17, 2023 (5 x 216,000 = 1,080,000 is in Aug 2023). */
-export const MONTHLY_FROM = 1_296_000;
+/** The first monthly block, Apr 19, 2023 (the line starts at Finney genesis, GENESIS_BLOCK, a month before). */
+export const MONTHLY_FROM = MONTH_BLOCKS;
+/** The line's first point: Finney's block 1, Mar 20, 2023 (block 0 has no block time; its TotalIssuance is block 1's). */
+export const GENESIS_BLOCK = 1;
+/**
+ * The single-block steps in TotalIssuance that are not emission (design-lab/landing/HUB-NOTES.md, Dec 15, 2026), each
+ * the last block of the old runtime and the first of the new, both in the seed: Apr 29, 2024, runtime 146 reset the
+ * counter to balances plus stake plus subnet locks (migration5_total_issuance: before it, staking and unstaking moved
+ * the counter); Jul 7, 2025, runtime 290 counted it again (migrate_init_total_issuance); Sep 15, 2026, runtime 459
+ * minted TAO into root's pool (migrate_fix_root_pot_shortfall).
+ */
+export const SUPPLY_STEPS: readonly { before: number; after: number; kind: "recount" | "root mint" }[] = [
+  { before: 2_848_978, after: 2_848_979, kind: "recount" },
+  { before: 5_947_548, after: 5_947_549, kind: "recount" },
+  { before: 9_075_798, after: 9_075_799, kind: "root mint" },
+];
 /** The newest block asked for is at least this far behind H (lib/hub/chain.ts HEAD_MARGIN: the archive may lag the tip). */
 export const NET_MARGIN = 20;
 /** The netuids whose per-subnet keys a day block reads (probe P3: 0 to 160, 649 keys in one call). */
@@ -48,8 +69,6 @@ export const FLOW_FROM_BLOCK = 9_072_000;
 export const FLOWS_FROM_TS = Date.UTC(2026, 5, 30);
 /** Root's unbooked growth over a day pair above this (TAO) makes that day a gap on root's line (addendum, From P3). */
 export const ROOT_GAP_TAO = 10_000;
-/** A block outside the plan read once for a How line: the day block after the Sep 2026 step, for its runtime. */
-export const STEP_BLOCKS = [9_079_200] as const;
 export const BLOCK_MS = 12_000;
 const DAY_MS = 86_400_000;
 
@@ -195,11 +214,15 @@ export function windowBefore(blocks: number[]): number[] {
 
 /**
  * The blocks for snapshot block `head`: the 30D anchor's day blocks, Stake flow's 30D and 90D windows (oldest first),
- * the monthly blocks since Sep 2023, and `order`, every block once in the order a cold fill reads them: the first 30D
- * day block first (Net issued 30D, the Basket index 30D and root's share 30 days back count from it), then the 30D
- * window newest first, the monthly blocks newest first (the supply line), the step block, the rest of the 90D window
- * newest first, and last the day block before the 90D window (its window one day earlier, kept while the newest day
- * block waits for the archive; from FLOW_FROM_BLOCK on, so it was read the day before).
+ * the supply line's monthly blocks (every multiple of 216,000 from MONTHLY_FROM), and `order`, every block to read
+ * once in the order a cold fill reads them: the first 30D day block first (Net issued 30D, the Basket index 30D and
+ * root's share 30 days back count from it), then the 30D window newest first, the monthly blocks the seed does not hold
+ * newest first (one new a month), the rest of the 90D window newest first, and last the day block before the 90D
+ * window (its window one day earlier, kept while the newest day block waits for the archive; from FLOW_FROM_BLOCK on,
+ * so it was read the day before). A seeded monthly block is never read again unless a day window needs it (its
+ * per-subnet keys), as the 30D and 90D windows' multiples of 216,000 are (Dec 15, 2026: the 37 monthly blocks a cold
+ * fill read before the 90D window held the line back for about 22 minutes after a deploy, and a -32004 pause left it
+ * cut before Jul 2024).
  */
 export function netPlan(head: number): { head: number; d30: number[]; f30: number[]; f90: number[]; monthly: number[]; order: number[] } {
   const top = head - NET_MARGIN;
@@ -218,8 +241,7 @@ export function netPlan(head: number): { head: number; d30: number[]; f30: numbe
   };
   if (d30.length) add(d30[0]);
   [...f30].reverse().forEach(add);
-  [...monthly].reverse().forEach(add);
-  STEP_BLOCKS.forEach(add);
+  [...monthly].reverse().filter((b) => b > SEED_LAST_MONTHLY).forEach(add);
   [...f90].reverse().forEach(add);
   const before = windowBefore(f90)[0];
   if (before >= FLOW_FROM_BLOCK) add(before);
@@ -279,6 +301,37 @@ export function nextHalving(issuedTao: number, blockEmissionTao: number, ts: num
   return { threshold, toGoTao, blocks, at, days: daysBetween(ts, at) };
 }
 
+/** A point of the halving schedule: where block emission halves (`halving`, its number: 2 at 15.75M), or the end. */
+export type SchedulePoint = { block: number; ts: number; issuedTao: number; halving?: number; rateAfter: number };
+
+/**
+ * The schedule from the snapshot to `until` (ms): the runtime's block emission at 12 s a block, halving each time TAO
+ * issued reaches 21M x (1 - 2^-n) (the same count as nextHalving, so its first point is the Next halving tile's date),
+ * then the point at `until`. Emission only: what is recycled or burned is not in it.
+ */
+export function supplySchedule(now: SupplyNow, emissionTao: number, until: number): SchedulePoint[] {
+  const out: SchedulePoint[] = [];
+  if (!(now.issuedTao > 0) || !(emissionTao > 0) || !(until > now.ts)) return out;
+  let { block, ts, issuedTao } = now;
+  let rate = emissionTao;
+  for (let i = 0; i < 64; i++) {
+    const { k, threshold } = nextThreshold(issuedTao);
+    const blocks = Math.ceil((threshold - issuedTao) / rate);
+    const at = ts + blocks * BLOCK_MS;
+    if (at > until || threshold >= SUPPLY_CAP) {
+      const n = Math.max(0, Math.floor((until - ts) / BLOCK_MS));
+      out.push({ block: block + n, ts: until, issuedTao: issuedTao + n * rate, rateAfter: rate });
+      break;
+    }
+    block += blocks;
+    ts = at;
+    issuedTao = threshold;
+    rate /= 2;
+    out.push({ block, ts, issuedTao, halving: k + 1, rateAfter: rate });
+  }
+  return out;
+}
+
 /** The snapshot's point (hub-bittensor-v3): its block, block time and TotalIssuance in TAO. */
 export type SupplyNow = { block: number; ts: number; issuedTao: number };
 
@@ -301,62 +354,85 @@ export function mintedBetween(from: number, to: number): number {
   return h - from + (to - h) * 0.5;
 }
 
-/** A point of the supply line: a monthly entry, or the snapshot (last). */
-export type SupplyPoint = { block: number; ts: number; issuedTao: number; now?: true };
+/** A point of the supply line: genesis, a monthly block, a step's block, or the snapshot (`now`, last). */
+export type SupplyPoint = { block: number; ts: number; issuedTao: number; spec: number | null; now?: true };
 
-/** The supply line: every monthly entry filled so far, oldest first, then the snapshot. */
-export function supplyPoints(days: NetDay[], monthly: number[], now: SupplyNow | null): SupplyPoint[] {
-  const want = new Set(monthly);
-  const out: SupplyPoint[] = days.filter((d) => want.has(d.block)).map((d) => ({ block: d.block, ts: d.ts, issuedTao: tao(d.issued) }));
-  out.sort((a, b) => a.block - b.block);
-  if (now && (!out.length || now.block > out[out.length - 1].block)) out.push({ block: now.block, ts: now.ts, issuedTao: now.issuedTao, now: true });
+/** The seed's entries as points (lib/hub/supplySeed.ts), block ascending. */
+export function seedPoints(): SupplyPoint[] {
+  return SUPPLY_SEED.map(([block, ts, issued, spec]) => ({ block, ts, issuedTao: tao(issued), spec }));
+}
+
+/** The blocks the line wants below `top`: genesis, every multiple of 216,000 from MONTHLY_FROM, and every step's two. */
+export function lineBlocks(top: number): { monthly: number[]; steps: number[] } {
+  const monthly = [GENESIS_BLOCK];
+  for (let b = MONTHLY_FROM; b < top; b += MONTH_BLOCKS) monthly.push(b);
+  const steps = SUPPLY_STEPS.flatMap((s) => [s.before, s.after]).filter((b) => b < top);
+  return { monthly, steps };
+}
+
+/**
+ * The supply line, oldest first: genesis, every monthly block and every step's two blocks below the snapshot, each
+ * from the archive's entries when this instance has it, else from the seed (the same block's values either way), then
+ * the snapshot. A monthly block in neither (one after the seed not read yet) is left out and counted in `want` only:
+ * the line runs from the point before it to the point after it, so it is never cut (Jesus, Dec 15, 2026).
+ */
+export function supplyLine(days: NetDay[], now: SupplyNow | null): { points: SupplyPoint[]; have: number; want: number } {
+  const by = new Map<number, SupplyPoint>();
+  for (const p of seedPoints()) by.set(p.block, p);
+  for (const d of days) by.set(d.block, { block: d.block, ts: d.ts, issuedTao: tao(d.issued), spec: d.spec });
+  const top = now ? now.block : Infinity;
+  const { monthly, steps } = lineBlocks(top === Infinity ? SEED_LAST_MONTHLY + 1 : top);
+  const points: SupplyPoint[] = [];
+  let have = 0;
+  for (const b of monthly) {
+    const p = by.get(b);
+    if (!p) continue;
+    have++;
+    points.push(p);
+  }
+  for (const b of steps) {
+    const p = by.get(b);
+    if (p) points.push(p);
+  }
+  points.sort((a, b) => a.block - b.block);
+  if (now && (!points.length || now.block > points[points.length - 1].block)) points.push({ block: now.block, ts: now.ts, issuedTao: now.issuedTao, spec: null, now: true });
+  return { points, have, want: monthly.length };
+}
+
+/** A step in TotalIssuance that is not emission, from its two blocks (the last of the old runtime, the first of the new). */
+export type SupplyStepAt = {
+  kind: "recount" | "root mint";
+  before: SupplyPoint;
+  after: SupplyPoint;
+  /** TotalIssuance's change across the one block, TAO. */
+  deltaTao: number;
+};
+
+/** The steps whose two blocks are on the line (all three with the seed). */
+export function supplyStepsAt(points: SupplyPoint[]): SupplyStepAt[] {
+  const by = new Map(points.map((p) => [p.block, p]));
+  const out: SupplyStepAt[] = [];
+  for (const s of SUPPLY_STEPS) {
+    const before = by.get(s.before);
+    const after = by.get(s.after);
+    if (before && after) out.push({ kind: s.kind, before, after, deltaTao: after.issuedTao - before.issuedTao });
+  }
   return out;
 }
 
-/** A step in TotalIssuance that is not emission (How to read this), recomputed from the entries. */
+/** A How line: a step in TotalIssuance that is not emission. */
 export type SupplyStep = { term: string; text: string };
 
 /**
- * The four steps of the supply line that are not emission (probe P2), each recomputed from the monthly entries: the
- * largest monthly excess over emission in late 2023 (1,296,000 to 2,160,000), the May 2024 drop (2,808,000 to
- * 3,024,000, its change in TotalIssuance), the Jul 2025 rise (5,832,000 to 6,048,000) and the Sep 2026 rise (9,072,000
- * to 9,288,000), with the runtime versions at their ends (Sep 2026's from the day block after the step, 9,079,200). A
- * step whose blocks are not in yet is left out.
+ * The steps as How lines, to the tenth of a TAO: "Apr 29, 2024": "-943,052.4 τ, block 2,848,979, runtime 146
+ * recount" (they replace the month-span lines of Dec 14: "May 2024: -743,400.7 τ, runtime 144 to 150" spanned the two
+ * monthly points around the reset, a month of emission included).
  */
-export function supplySteps(days: NetDay[]): SupplyStep[] {
-  const by = new Map(days.map((d) => [d.block, d]));
-  const delta = (a: number, b: number): number | null => {
-    const x = by.get(a);
-    const y = by.get(b);
-    return x && y ? tao(y.issued) - tao(x.issued) : null;
-  };
-  const excess = (a: number, b: number): number | null => {
-    const d = delta(a, b);
-    return d === null ? null : d - mintedBetween(a, b);
-  };
-  const specs = (a: number, b: number): string | null => {
-    const x = by.get(a)?.spec;
-    const y = by.get(b)?.spec;
-    return typeof x === "number" && typeof y === "number" ? `runtime ${x} to ${y}` : null;
-  };
-  const signed = (x: number, decimals: number) => `${x < 0 ? "-" : "+"}${fmt(Math.abs(x), decimals)} τ`;
-  const out: SupplyStep[] = [];
-  const late: number[] = [];
-  for (let b = 1_296_000; b < 2_160_000; b += MONTH_BLOCKS) {
-    const e = excess(b, b + MONTH_BLOCKS);
-    if (e !== null) late.push(e);
-  }
-  if (late.length === 4) out.push({ term: "Late 2023", text: `up to ${signed(Math.max(...late), 0)} a month above emission` });
-  const may = delta(2_808_000, 3_024_000);
-  const maySpec = specs(2_808_000, 3_024_000);
-  if (may !== null) out.push({ term: "May 2024", text: `${signed(may, 1)}${maySpec ? `, ${maySpec}` : ""}` });
-  const jul = excess(5_832_000, 6_048_000);
-  const julSpec = specs(5_832_000, 6_048_000);
-  if (jul !== null) out.push({ term: "Jul 2025", text: `${signed(jul, 0)} above emission${julSpec ? `, ${julSpec}` : ""}` });
-  const sep = excess(9_072_000, 9_288_000);
-  const sepSpec = specs(9_072_000, STEP_BLOCKS[0]);
-  if (sep !== null) out.push({ term: "Sep 2026", text: `${signed(sep, 1)} above emission${sepSpec ? `, ${sepSpec}` : ""}` });
-  return out;
+export function supplySteps(points: SupplyPoint[]): SupplyStep[] {
+  return supplyStepsAt(points).map((s) => ({
+    term: fullDate(s.after.ts),
+    text: `${s.deltaTao < 0 ? "-" : "+"}${fmt(Math.abs(s.deltaTao), 1)} τ, block ${fmt(s.after.block, 0)}, ${s.after.spec !== null ? `runtime ${s.after.spec} ` : ""}${s.kind}`,
+  }));
 }
 
 /** 1,234,567.8 with `decimals` (no Intl: the server and the browser format alike). */

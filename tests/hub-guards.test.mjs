@@ -114,6 +114,8 @@ const PURE = [
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
   "supply",
+  // Supply and halving's seed (Dec 15, 2026): generated data, no import
+  "supplySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),

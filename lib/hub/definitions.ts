@@ -135,15 +135,28 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
     term: "Next halving",
     text: "Block emission halves each time TAO issued passes 21M x (1 - 2^-n): 10.5M, then 15.75M. The date is the TAO to go at the runtime's block emission, 12 s a block, from the snapshot's block time.",
   },
-  { term: "Yearly inflation", text: "Block emission times 7,200 blocks a day times 365, over TAO issued." },
+  { term: "Yearly inflation", text: "Block emission times 7,200 blocks a day times 365, over TAO issued; in $, that TAO at the live TAO price." },
   {
     term: "Net issued 30D",
-    text: "TAO issued now less TAO issued at the first day block of the last 30 days (a multiple of 7,200 after the block 216,000 back, so 29 to 30 days); a day is that over the days between their block times.",
+    text: "TAO issued now less TAO issued at the first day block of the last 30 days (a multiple of 7,200 after the block 216,000 back, so 29 to 30 days); a day is that over the days between their block times. In $, at the window's average daily close.",
   },
   { term: "Market cap", text: "TAO issued times the page's TAO price, live with Hyperliquid's TAO mid; FDV is 21,000,000 times it. Not a circulating supply figure." },
   {
     term: "Supply line",
-    text: "TAO issued every 216,000 blocks (30 days at 12 s) from Sep 17, 2023, each read once from the archive node and kept, then the snapshot. A point not read yet is a break, never filled in.",
+    text: "TAO issued from Finney genesis, Mar 20, 2023, every 216,000 blocks (30 days at 12 s) and at each step, then the snapshot: points to Dec 2026 are a committed seed read once from the archive node, newer ones read from it.",
+  },
+  {
+    term: "Recount",
+    text: "A one-block step in TotalIssuance with no TAO moved: on Apr 29, 2024 and Jul 7, 2025 runtime upgrades counted the supply again from balances and stake. Before Apr 29, 2024, staking and unstaking moved the count.",
+  },
+  { term: "Root mint", text: "Sep 15, 2026, runtime 459: TAO minted into root's pool to match root's stakes, a one-block step in TotalIssuance." },
+  {
+    term: "Schedule",
+    text: "From the snapshot: the runtime's block emission at 12 s a block, halving at 15.75M and 18.375M toward 21M. Emission only, so it runs ahead of the net pace. In $, at the live TAO price.",
+  },
+  {
+    term: "Minted value",
+    text: "The $ view: TAO minted by block emission (1 TAO a block to the first halving, 0.5 after) at each day's close, MEXC TAO/USDT to Feb 18, 2024, Hyperliquid after, summed from genesis. Steps are not in it.",
   },
 ];
 /** The Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Staking's. */
