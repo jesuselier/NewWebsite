@@ -1987,6 +1987,70 @@ period's average close to the cent; the snapshot's part period $144.28 on the pa
 few minutes later (today's candle moves). No page scroll at 320, 390 or 1440 px, no console error but the two blocked
 requests, no "n/a", no dash.
 
+## Dec 15, 2026: Supply and halving review (track S)
+
+An adversarial review of `hub-supply` (93a6f31..7c7edf9) in the same worktree, with every number the panel shows
+recomputed apart from the hub's code. Seven fix commits on the branch after 7c7edf9; nothing pushed, nothing live.
+
+**The bump down, read again from the archive** (21 block reads in all, 14 s apart, one `state_queryStorageAt` each for
+Timestamp.Now, SubtensorModule.TotalIssuance and System.LastRuntimeUpgrade, storage keys hashed here by our own
+twox128): block 2,848,977 7,638,610.718 τ (runtime 145), 2,848,978 7,638,610.898 τ (145), 2,848,979 6,695,558.493 τ
+(146, Apr 29, 2024 16:08:00 UTC), 2,848,980 6,695,563.370 τ (146). The drop is one block, -943,052.406 τ, at the first
+block of runtime 146, as track S found. The seed is equal to the archive for blocks 1, 2,808,000, 2,848,978, 2,848,979,
+3,024,000, 5,947,548, 5,947,549, 9,075,798, 9,075,799 and 9,720,000 (time, TotalIssuance, runtime and hash).
+
+**Not the only recounts (fixed in the copy).** Subtensor's runtime kept `migrate_init_total_issuance` in its
+Migrations from about Aug 2024 ("Leave this migration in the runtime, so every runtime upgrade tiny rounding errors
+... are cleaned up") until its body was turned off in Apr 2026, so every upgrade in that time counted TotalIssuance
+again. Seven archive reads 27,000 blocks apart (blocks 6,075,000 to 6,237,000, Jul and Aug 2025, 1 τ a block then)
+show the issuance over block emission near 0 inside one runtime (-127.1 τ) and steps across upgrades: runtime 292 to
+297 +2,604.9 τ, 297 to 298 +27,724.3 τ, 298 to 301 +58,403.3 τ, 301 to 302 -4,459.3 τ. The panel and footer said there
+were two recounts. The chart still marks the two large ones and the root mint; How adds "Other recounts: each runtime
+upgrade, mid 2024 into 2026, not marked" and the footer's Recount says "Marked: Apr 29, 2024 and Jul 7, 2025. Upgrades
+from mid 2024 into 2026 did it too, unmarked (Aug 2025: +27.7K, +58.4K τ)" (239 characters).
+
+**Numbers checked apart from the code.** Public node and archive: block 9,729,289 (17:30:00 UTC) 11,833,606.978 τ
+(56.351%, 11.104% a year at 3,600 τ a day), block 9,518,400 11,731,458.045 τ, so +102,148.933 τ over 29.2969 days,
+3,486.68 τ a day, the page's numbers at its own block. $: MEXC's TAO/USDT daily klines (352 days, Mar 4, 2023 to Feb
+18, 2024) equal `EARLY_TAO` for every day; Hyperliquid's TAO daily candles read once; an hourly count of block
+emission at each UTC day's close gave $2,522,132,349 and 8,416,631 τ through 17:30 UTC, 0 days without a close, every
+whole period's average close and total to the cent (Mar 19, 2024 $646.93 $139.736M; Apr 22, 2024 $551.46; Dec 14,
+2026 $172.95 $18.679M), the 30D window's time-weighted close $170.4421 (page $170.45; the snapshot's part period
+$144.06 against $144.19 on the page, today's candle moving). No new data host and no new Hyperliquid request (the $
+view uses the hub's existing TAO 1d candles); the archive reads stay in `netPlan` at 6 a minute.
+
+**Fixed** (each its own commit, tests in `tests/hub-bt-supply` and `tests/hub-bt-final`):
+- Threshold labels: at 320 px "Halving 1 at 10.5M" and its halo covered the now point, the schedule's start and the
+  Today rule, and "Halving 2 at 15.75M" cut the rule. A label that would reach 6 px before Today (halo included) is
+  now "Halving 1", "Halving 2"; the value stays at the right. At 6 px over its line the halo under "g" notched each
+  threshold line; labels now sit 8 px over it.
+- Step words: at 1440 px the Jul 2025 "Recount" sat on the 10.5M line (its step ends 13 px under it). A word that
+  would sit on a threshold line goes under its ring, to the right, on the wash, with no halo.
+- The key row: at 390 px the $ key took two lines and the τ key one, so τ to $ grew the panel from 568 to 589 px and
+  moved the chart 21 px (a shift on the click, so not counted as CLS, but the chart jumped). Both keys now share one
+  grid cell, the other hidden (`.bt-sup-keys`); the panel is the same height in both units at 320, 360, 375, 390,
+  430, 480, 600, 760, 1000 and 1440 px.
+- n/a: Next halving with no runtime emission and Market cap with no TAO price were passed as a null value, which
+  StatTiles prints as n/a; they are now left out.
+- "Peak 30 days" and "Latest 30 days" in the $ How: a period is 216,000 blocks (the latest whole one 31.6 days, its
+  tooltip "in 32 days"); now "Peak period" and "Latest period".
+- "46 of 47": the line wanted every monthly block below the head, `netPlan` reads to head minus 20, so for the 20
+  blocks after each new monthly block How counted a block that could not be read yet. `lineBlocks` now takes the
+  plan's own top.
+
+**Seen on the local production server after the fixes** (port 3691, block 9,729,352, Dec 15, 17:42 UTC, TAO $144.00
+live). τ: 11,833,638 τ (56.35% of 21M), Dec 7, 2029 (1,088 days, 3,916,362 τ and 7,832,724 blocks to go, Jan 11,
+2030 at the 30D net pace), 11.10%, Net issued 30D +102,180 τ (29.31 days, 3,487 τ a day, 105,476 τ minted), Market
+cap $1.70B (FDV $3.02B), 46 of 46 points, the table 55 rows. $: $2.52B minted (8,416,663 τ), $189M a year ($518K a
+day), +$17.4M at $170.44, Peak period $140M (Feb 16 to Mar 19, 2024), Latest period $18.7M (108,000 τ at $172.95),
+To Halving 2 +$564M. No page scroll, no svg text over text, a line, a ring or the Today rule at any of the ten widths;
+no console error but the two blocked requests; without JavaScript τ only, the $ button hidden. The only layout shift
+on load is the existing one in `#sentiment-btc` (0.0005 to 0.02), not this panel.
+
+**Left as is.** The τ or $ choice is shared with the screener (one store, by design). Root's Sep 2026 mint is not in
+the $ line (How says "recounts and root mint not in $"). MEXC's klines are a public endpoint; whether their terms
+allow showing them is track P's open question.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
