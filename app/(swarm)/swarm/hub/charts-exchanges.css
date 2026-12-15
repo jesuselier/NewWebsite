@@ -1,19 +1,15 @@
 /* Exchanges I use (_components/ExchangesSection.tsx), prefix xch-. The hub's last section, before the Join Swarm CTA:
-   one panel whose header is the section's head (the title, then the referral disclosure on its own line, before the
-   table), then one table edge to edge in the panel, like the table Jesus sent as the model: a header band, three rows,
-   each exchange's name a link with a small outward arrow, what he uses it for, a KYC chip, the offer.
+   one panel whose header is the section's head (its title only: the disclosure line came off, Jesus, Dec 15, 2026),
+   then one table edge to edge in the panel, like the table Jesus sent as the model: a header band, three rows, each
+   exchange's name a link with a small outward arrow, what he uses it for, a KYC chip, the offer.
    Quiet on purpose: no rank, no logos, no buttons, no gold (the CTA's button and its price are the view's gold). The
    chips are neutral, never teal or coral: across the hub those mean up and down, long and short, so the chip's word
-   carries the meaning. The disclosure is in text colour at 14 px, so it reads next to the muted labels and is never
-   hidden at any width.
+   carries the meaning.
    Phones (the panel body under 600 px): each row is a card in the same table (name and chip on its first line, the use,
    then the offer); the header row is visually hidden, never removed, so nothing scrolls sideways at 320 px. */
 
-.xch > .p-head { padding-bottom: 14px; }
-/* no info or table icon here, so the title keeps no icon-height row on phones and touch screens: the disclosure sits
-   right under it */
+/* no info or table icon here, so the title keeps no icon-height row on phones and touch screens */
 .xch > .p-head > .p-title { min-height: 0; }
-.xch-dis { flex-basis: 100%; margin: 0; font: 500 14px/1.35 var(--swarm-font-body); color: var(--swarm-text); }
 .xch > .p-body { padding-bottom: 6px; }
 
 .xch-tb { width: 100%; table-layout: fixed; border-collapse: collapse; font: 400 14px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; }

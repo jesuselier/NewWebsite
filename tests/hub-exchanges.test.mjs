@@ -1,7 +1,9 @@
 // Exchanges I use (Jesus, Dec 15, 2026): the hub's last section, before the Join Swarm CTA. Three of his referral links
-// as given, in his order; what he uses each for, a KYC chip and the one offer he gave, as labels; a plain referral
-// disclosure under the title, before the table; no gold, no buttons, nothing that touches the CTA's gold hand-off.
-// Like the hub's other guards these read the sources (the TSX cannot be loaded by Node's type stripping).
+// as given, in his order; what he uses each for, a KYC chip and the offers he gave, as labels, in his words (at the
+// release candidate: take off "referral links", "just trust what im saying", "btcc 20% deposit bonus"; from his first
+// ask, "copytrade me" on BTCC with no KYC and Kalshi's "trade $25 get $55"). No disclosure line and no "Referral
+// links" footer line; rel="sponsored" stays on every link, unseen. No gold, no buttons, nothing that touches the CTA's
+// gold hand-off. Like the hub's other guards these read the sources (the TSX cannot be loaded by Node's type stripping).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,9 +12,9 @@ import {
   EXCHANGES_SECTION,
   EXCHANGE_COLUMNS,
   EXCHANGE_DEFINITIONS,
-  EXCHANGE_DISCLOSURE,
   EXCHANGE_LINK_NOTE,
 } from "../lib/hub/exchanges.ts";
+import * as exchanges from "../lib/hub/exchanges.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const HUB = "app/(swarm)/swarm/hub/";
@@ -39,19 +41,24 @@ test("three rows in Jesus's order, each link exactly as he gave it", () => {
   assert.deepEqual(
     EXCHANGES.map((x) => [x.name, x.use, x.kyc]),
     [
-      ["BTCC", "Copy trading", "No KYC"],
+      // his "copytrade me" on BTCC, in his first person, as the section's title is ("Exchanges I use")
+      ["BTCC", "Copy my trades", "No KYC"],
       ["Kalshi", "Prediction markets", "KYC"],
       ["Kraken", "Offramping, main spot holdings", "KYC"],
     ],
   );
-  // one offer only, Kalshi's, in Jesus's words with who it is for; the others are empty cells, never n/a or a dash
+  // the two offers he gave, in his words (BTCC's "20% deposit bonus", Kalshi's "trade $25 get $55" with its comma);
+  // Kraken has none, an empty cell, never n/a or a dash
   assert.deepEqual(
-    EXCHANGES.filter((x) => x.offer !== null).map((x) => [x.name, x.offer]),
-    [["Kalshi", "New users: trade $25, get $55"]],
+    EXCHANGES.map((x) => [x.name, x.offer]),
+    [
+      ["BTCC", "20% deposit bonus"],
+      ["Kalshi", "Trade $25, get $55"],
+      ["Kraken", null],
+    ],
   );
-  // his BTCC link opens a sign-up (Key, then a BTCC deposit-bonus page), not a lead-trader profile: no row promises
-  // that you can copy his trades until he sends that profile
-  for (const x of EXCHANGES) assert.ok(!/\b(?:my|his|jesus'?s?) trades\b|copy (?:me|my|him)\b/i.test(x.use), `${x.name}: "${x.use}"`);
+  // only BTCC says copying: the other rows are what he uses them for
+  for (const x of EXCHANGES.filter((e) => e.name !== "BTCC")) assert.ok(!/\bcop(?:y|ies|ying)\b|\btrades\b/i.test(x.use), `${x.name}: "${x.use}"`);
   assert.deepEqual([...EXCHANGE_COLUMNS], ["Exchange", "Used for", "KYC", "Offer"], "no rank column");
   assert.deepEqual({ ...EXCHANGES_SECTION }, { id: "exchanges", label: "Exchanges I use" });
 });
@@ -59,7 +66,6 @@ test("three rows in Jesus's order, each link exactly as he gave it", () => {
 test("copy: labels of at most 6 words, no dashes, no superlatives or hype, nothing the site rules forbid", () => {
   const shown = [
     EXCHANGES_SECTION.label,
-    EXCHANGE_DISCLOSURE,
     ...EXCHANGE_COLUMNS,
     ...EXCHANGES.flatMap((x) => [x.name, x.use, x.kyc, x.offer ?? ""]),
   ].filter(Boolean);
@@ -76,26 +82,26 @@ test("copy: labels of at most 6 words, no dashes, no superlatives or hype, nothi
   }
 });
 
-test("the disclosure: plain words that say he may earn, right under the title, before the table, never hidden", () => {
-  assert.match(EXCHANGE_DISCLOSURE, /\bearn\b/i);
-  assert.ok(!/^(?:referral|affiliate) links?$/i.test(EXCHANGE_DISCLOSURE), "a bare 'referral links' label is not plain enough");
+test("no disclosure line (Jesus: take off \"referral links\"): the header is the title, then the table; rel=sponsored stays unseen", () => {
+  assert.ok(!("EXCHANGE_DISCLOSURE" in exchanges), "no disclosure constant");
   const tsx = read(SECTION);
-  const at = (s) => tsx.indexOf(s);
-  assert.match(tsx, /<h2 className="p-title" id=\{`\$\{id\}-h`\}>\s*\{label\}\s*<\/h2>\s*<p className="p-meta xch-dis" id=\{`\$\{id\}-dis`\}>\s*\{EXCHANGE_DISCLOSURE\}\s*<\/p>/);
-  assert.ok(at("{EXCHANGE_DISCLOSURE}") > 0 && at("{EXCHANGE_DISCLOSURE}") < at("<table"), "the disclosure comes before the table");
-  assert.ok(!/<details|<summary/.test(tsx), "nothing behind a toggle");
-  assert.match(tsx, /<table className="xch-tb"[^>]*aria-describedby=\{`\$\{id\}-dis`\}/);
-  const css = stripCss(read(CSS));
-  for (const [rule] of css.matchAll(/[^{}]*\.xch-dis[^{}]*\{[^}]*\}/g)) {
-    assert.ok(!/display:\s*none|visibility:\s*hidden|clip:|opacity:\s*0|font-size:\s*(?:[0-9]|1[01])px/.test(rule), rule.trim());
-  }
-  // in text colour at 14 px, so it reads next to the muted labels
-  assert.match(css, /\.xch-dis \{[^}]*font: 500 14px\/1\.35 var\(--swarm-font-body\); color: var\(--swarm-text\);/);
-  // every link's accessible name says it is a referral link
-  assert.equal(EXCHANGE_LINK_NOTE, " (referral link, opens in a new tab)");
-  // and Sources and method says so in full
-  const ref = EXCHANGE_DEFINITIONS.find((d) => d.term === "Referral links");
-  assert.ok(ref && /may earn/.test(ref.text) && /BTCC, Kalshi and Kraken/.test(ref.text));
+  // the panel's header holds the title alone, and the table is labelled by it (no aria-describedby on a line now gone)
+  assert.match(tsx, /<div className="p-head">\s*<h2 className="p-title" id=\{`\$\{id\}-h`\}>\s*\{label\}\s*<\/h2>\s*<\/div>\s*<div className="p-body">\s*<table className="xch-tb" role="table" aria-labelledby=\{`\$\{id\}-h`\}>/);
+  assert.ok(!/xch-dis|aria-describedby|-dis`/.test(code(SECTION)), "no disclosure element or reference");
+  assert.ok(!/\.xch-dis\b/.test(stripCss(read(CSS))), "no disclosure style left");
+  // nothing a visitor reads says referral, affiliate or earning: not the rows, the columns, the title, the footer lines
+  // or what a screen reader hears after each name
+  const seen = [
+    EXCHANGES_SECTION.label,
+    ...EXCHANGE_COLUMNS,
+    ...EXCHANGES.flatMap((x) => [x.name, x.use, x.kyc, x.offer ?? ""]),
+    ...EXCHANGE_DEFINITIONS.flatMap((d) => [d.term, d.text]),
+    EXCHANGE_LINK_NOTE,
+  ];
+  for (const t of seen) assert.ok(!/referral|affiliate|\bearn|commission|sponsored/i.test(t), `"${t}"`);
+  assert.equal(EXCHANGE_LINK_NOTE, " (opens in a new tab)");
+  // the paid-link label stays on every link, where no visitor sees it (next test: rel="sponsored noopener noreferrer")
+  assert.match(code(SECTION), /<a className="xch-a" href=\{x\.href\} target="_blank" rel="sponsored noopener noreferrer">/);
 });
 
 test("links: the name is the row's one link, new tab, sponsored, no Referer, and nothing of the Join Swarm buttons", () => {
@@ -138,7 +144,7 @@ test("phones: each row a card in the same table, the header row visually hidden 
   assert.match(body, /\.xch-off:empty \{ display: none; \}/);
   // touch: a 44 px target
   assert.match(css, /@media \(max-width: 640px\), \(pointer: coarse\) \{\s*\.xch-a \{ min-height: 44px; \}/);
-  // no icon buttons in this header: the title keeps no 44 px row, so the disclosure sits right under it
+  // no icon buttons in this header: the title keeps no 44 px row
   assert.match(css, /\.xch > \.p-head > \.p-title \{ min-height: 0; \}/);
   // wide panels: the first columns keep their width, so a chip is never a screen away from its name
   assert.match(css, /@container \(min-width: 1200px\) \{\s*\.xch-tb thead th:nth-child\(1\) \{ width: 240px; \}\s*\.xch-tb thead th:nth-child\(2\) \{ width: 420px; \}/);
@@ -184,14 +190,17 @@ test("scrollspy: at the page's end the last section on screen is current, so the
   );
 });
 
-test("Sources and method: what each label means, the offer dated and its source named", () => {
-  assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["Referral links", "KYC", "Offer", "BTCC link"]);
+test("Sources and method: what each label means, the offers dated and their source named, nothing more claimed", () => {
+  // no "Referral links" line (Jesus, Dec 15, 2026: take off "referral links")
+  assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["KYC", "Offer", "BTCC link"]);
   const def = Object.fromEntries(EXCHANGE_DEFINITIONS.map((d) => [d.term, d.text]));
   assert.match(def.KYC, /^Know your customer/);
   // BTCC's No KYC rests on Jesus's word; BTCC's own pages conflict on withdrawals, so nothing here states its limits
   assert.match(def.KYC, /BTCC's No KYC is as Jesus Martinez gave it on Dec 15, 2026/);
   assert.ok(!/withdraw|limit/i.test(def.KYC), def.KYC);
-  assert.match(def.Offer, /as Jesus Martinez gave it on Dec 15, 2026: trade \$25, get \$55\. Kalshi's terms apply/);
+  // both offers as he gave them, dated, each exchange's own terms; no eligibility, payout or amount he did not give
+  assert.equal(def.Offer, "As Jesus Martinez gave them on Dec 15, 2026: BTCC, a 20% deposit bonus; Kalshi, trade $25, get $55. Each exchange's own terms apply.");
+  for (const x of EXCHANGES.filter((e) => e.offer)) assert.ok(def.Offer.toLowerCase().includes(x.offer.toLowerCase()), `${x.name}'s offer is the cell's words`);
   assert.match(def["BTCC link"], /Key \(keychain\.club\)/);
   for (const d of EXCHANGE_DEFINITIONS) assert.ok(!/https?:\/\//.test(d.text), `${d.term}: no URL in the text`);
 });
