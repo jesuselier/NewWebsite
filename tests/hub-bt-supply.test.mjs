@@ -820,15 +820,21 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // the time axis: years, to Jan 1, 2034 (Jan 1, 2031 under 480 px)
     const years = texts.filter((t) => /^\d{4}$/.test(t));
     assert.deepEqual([years[0], years.at(-1)], ["2024", W >= 760 ? "2033" : wide ? "2032" : "2030"], `${W}: ${years}`);
-    // hits: the 53 points with each step's two blocks as one, then the schedule's halvings; the keyboard starts on now
-    assert.equal(m.hits.length, 53 - 3 + (wide ? 2 : 1));
+    // hits: the 53 points with each step's two blocks as one and Halving 1's ring, then the schedule's halvings; the
+    // keyboard starts on now
+    assert.equal(m.hits.length, 53 - 3 + 1 + (wide ? 2 : 1));
+    const ring1 = m.hits.findIndex((h) => h.tip.name === "Dec 15, 2025, Halving 1");
+    assert.deepEqual([m.hits[ring1].tip.value, m.hits[ring1].tip.rows.map((r) => r.a)], ["10,500,000 τ", ["block 7,103,975", "0.5 τ a block after"]]);
+    assert.ok(m.hits[ring1 - 1].cx < m.hits[ring1].cx && m.hits[ring1].cx < m.hits[ring1 + 1].cx, `${W}: in order`);
+    const ringNode = m.nodes.filter((n) => n.c === "bt-sup-ring")[0];
+    assert.deepEqual([m.hits[ring1].cx, m.hits[ring1].cy], [ringNode.cx, ringNode.cy], `${W}: on its ring`);
     assert.equal(m.hitMode, "x");
     assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
     assert.equal(m.hits[0].tip.name, "Mar 20, 2023, Finney genesis");
     // the why first, in the name under the size (review, Dec 15, 2026: it was the third line)
     const step = m.hits.find((h) => h.tip.name === "Apr 29, 2024, recount, no TAO moved");
     assert.deepEqual([step.tip.value, step.dots.length, step.tip.rows.map((r) => r.a)], ["-943,052 τ", 2, ["block 2,848,979", "runtime 145 to 146"]]);
-    const mint = m.hits.find((h) => h.tip.name === "Sep 15, 2026, root mint, TAO minted into root's pool");
+    const mint = m.hits.find((h) => h.tip.name === "Sep 15, 2026, TAO minted into root's pool");
     assert.equal(mint.tip.rows[0].a, "block 9,075,799");
     assert.equal(m.hits.at(-1).tip.name, wide ? "Dec 4, 2033, Halving 3" : "Dec 7, 2029, Halving 2");
     assert.ok(!JSON.stringify(m).includes("gold") && !/[–—]/.test(JSON.stringify(m)));
@@ -882,7 +888,7 @@ test("supply chart, τ: the drop's words clear of every other label, every thres
   }
 });
 
-test("supply chart, τ: a finger reaches every step, Today and each halving, at every width", () => {
+test("supply chart, τ: a finger reaches every step, Today and each halving (Halving 1 on the history too), at every width", () => {
   // review, Dec 15, 2026: at 390 px the root mint sat 0.05 px from the Sep 15, 2026 monthly point, which won every tap
   // and hover (nearest x, the first on a tie), and the other steps' tap zones were 1 to 2 px wide
   const v = supplyView(btNet(), NOW, 0.5);
@@ -891,8 +897,9 @@ test("supply chart, τ: a finger reaches every step, Today and each halving, at 
     const snap = supplySnap(W);
     assert.equal(snap, W < 480 ? 8 : 5);
     const marked = m.hits.map((h, i) => ({ h, i })).filter(({ h }) => h.snap);
-    // three steps, Today, and the schedule's halvings inside the axis
-    assert.equal(marked.length, 3 + 1 + (W >= 480 ? 2 : 1), `${W}`);
+    // three steps, Today, Halving 1 on the history and the schedule's halvings inside the axis
+    assert.equal(marked.length, 3 + 1 + 1 + (W >= 480 ? 2 : 1), `${W}`);
+    assert.ok(marked.some(({ h }) => h.tip.name === "Dec 15, 2025, Halving 1"), `${W}`);
     for (const { h, i } of marked) {
       // the nearest marked hit wins up to `snap` px either side; every other marked hit is further than that
       const others = marked.filter((o) => o.i !== i).map((o) => o.h.cx);
@@ -902,7 +909,7 @@ test("supply chart, τ: a finger reaches every step, Today and each halving, at 
         assert.equal(pickHit(m, x, m.h / 2), i, `${W}: ${h.tip.name} at ${dx} px`);
       }
     }
-    const mint = m.hits.findIndex((h) => h.tip.name.startsWith("Sep 15, 2026, root mint"));
+    const mint = m.hits.findIndex((h) => h.tip.name === "Sep 15, 2026, TAO minted into root's pool");
     assert.equal(pickHit(m, m.hits[mint].cx, m.h / 2), mint, `${W}: the root mint at its own x`);
     // away from every marked hit, the nearest point as before
     const far = m.hits.findIndex((h) => h.tip.name.startsWith("Mar 20, 2023"));
@@ -1076,6 +1083,11 @@ test("supply in $: the toggle's tiles, How, table and chart, at $184.25 (the Dec
     assert.ok(!m.nodes.some((n) => n.t === "text" && /Halving \d at/.test(n.s)), "no TAO thresholds in $");
     assert.equal(m.hits.length, 47 + (W >= 480 ? 2 : 1));
     assert.equal(m.hits[m.start].tip.name, `${fullDate(NOW.ts)}, now`);
+    // Today and the halvings pull the pointer as in τ (review, Dec 15, 2026: 2 px left of Today read the month before)
+    const marked = m.hits.map((h, i) => ({ h, i })).filter(({ h }) => h.snap);
+    assert.deepEqual(marked.map(({ i }) => i), [m.start, ...m.hits.slice(m.start + 1).map((_, k) => m.start + 1 + k)], `${W}`);
+    const snap = supplySnap(W);
+    for (const { h, i } of marked) for (const dx of [-snap + 0.5, -2, 0, 2]) assert.equal(pickHit(m, h.cx + dx, m.h / 2), i, `${W}: ${h.tip.name} at ${dx}`);
     assert.ok(!JSON.stringify(m).includes("gold"));
   }
   // the keys, per unit

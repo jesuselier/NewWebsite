@@ -55,9 +55,11 @@ export const SUPPLY_END = { wide: Date.UTC(2034, 0, 1), narrow: Date.UTC(2031, 0
 const STEP_WORD: Record<SupplyStepAt["kind"], string> = { recount: "Recount", "root mint": "Root mint" };
 /**
  * Why the counter stepped, after the date in the step's tooltip name, so the reason is read first under the size
- * (lib/hub/supply.ts SUPPLY_STEPS, HUB-NOTES Dec 15, 2026; review: it was the third line).
+ * (lib/hub/supply.ts SUPPLY_STEPS, HUB-NOTES Dec 15, 2026; review: it was the third line). Short enough for one line
+ * of a phone's card (the root mint's "root mint, TAO minted into root's pool" took three and pushed the card past the
+ * panel at 390 px).
  */
-export const STEP_WHY: Record<SupplyStepAt["kind"], string> = { recount: "recount, no TAO moved", "root mint": "root mint, TAO minted into root's pool" };
+export const STEP_WHY: Record<SupplyStepAt["kind"], string> = { recount: "recount, no TAO moved", "root mint": "TAO minted into root's pool" };
 /**
  * The drop's own words (Jesus, Dec 15, 2026: "if the dip is real I'd like a small explanation on why it dipped so people
  * can see it quickly"): the Apr 29, 2024 recount took 943,052 τ off the counter with no TAO burned or moved
@@ -676,14 +678,30 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
     }
   }
   nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.issuedTao)), r: 4, c: "m-price ring2", k: "s" });
-  // hits: every point (a step's two blocks as one), then the schedule's halvings inside the axis
+  // hits: every point (a step's two blocks as one) with Halving 1's ring in its place, then the schedule's halvings
+  // inside the axis
   const stepAfter = new Map(v.steps.map((s) => [s.after.block, s]));
   const stepBefore = new Set(v.steps.map((s) => s.before.block));
   const items: HitItem[] = [];
   const snap = supplySnap(W);
   let start = 0;
+  // the ring on the history (review, Dec 15, 2026: it had no hit, so a tap on it read the next monthly point, or at
+  // 320 px the Jul 2025 recount's snap), at the threshold it is drawn on, before the first point after it
+  let ring1 = FIRST_HALVING.ts >= pts[0].ts && FIRST_HALVING.ts <= now.ts;
+  const pushRing1 = () => {
+    const [x, y] = xy(FIRST_HALVING.ts, SUPPLY_CAP / 2);
+    items.push({
+      x,
+      y,
+      snap,
+      dots: [{ x: r1(x), y: r1(y) }],
+      tip: { value: `${num(SUPPLY_CAP / 2)} τ`, name: `${fullDate(FIRST_HALVING.ts)}, Halving 1`, rows: [{ a: `block ${num(FIRST_HALVING.block)}` }, { a: `${rate(0.5)} τ a block after` }] },
+    });
+    ring1 = false;
+  };
   for (const p of pts) {
     if (stepBefore.has(p.block)) continue;
+    if (ring1 && p.ts > FIRST_HALVING.ts) pushRing1();
     const [x, y] = xy(p.ts, p.issuedTao);
     const s = stepAfter.get(p.block);
     if (s) {
@@ -721,6 +739,7 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
       },
     });
   }
+  if (ring1) pushRing1();
   for (const s of sched) {
     if (s.halving === undefined) continue;
     const [x, y] = xy(s.ts, s.issuedTao);
@@ -768,12 +787,15 @@ export function layoutSupplyUsd(v: SupplyView, usd: SupplyUsd, px: number, width
   if (sched.length) nodes.push({ t: "path", d: linePath([xy(now.ts, now.totalUsd), ...sched.map((s) => xy(s.ts, s.usd))]), c: "bt-sup-proj", k: "s" });
   for (const s of sched) if (s.halving !== undefined) nodes.push({ t: "circle", cx: r1(X(s.ts)), cy: r1(Y(s.usd)), r: 4, c: "bt-sup-ring" });
   nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.totalUsd)), r: 4, c: "m-price ring2", k: "s" });
-  const items: { x: number; y: number; dots: { x: number; y: number }[]; tip: Hit["tip"] }[] = pts.map((p) => {
+  // Today and the halvings pull the pointer as in τ (review, Dec 15, 2026: a tap 2 px left of Today read the month before)
+  const snap = supplySnap(W);
+  const items: HitItem[] = pts.map((p) => {
     const [x, y] = xy(p.ts, p.totalUsd);
     const days = p.from ? Math.round((p.ts - p.from.ts) / DAY_MS) : 0;
     return {
       x,
       y,
+      ...(p.now ? { snap } : {}),
       dots: [{ x: r1(x), y: r1(y) }],
       tip: p.from
         ? {
@@ -791,6 +813,7 @@ export function layoutSupplyUsd(v: SupplyView, usd: SupplyUsd, px: number, width
     items.push({
       x,
       y,
+      snap,
       dots: [{ x: r1(x), y: r1(y) }],
       tip: { value: compactUsd(s.usd), name: `${fullDate(s.ts)}, Halving ${s.halving}`, rows: [{ a: `schedule at ${usdPrice(px)}` }, { a: `+${compactUsd(s.usd - now.totalUsd)} from now` }] },
     });

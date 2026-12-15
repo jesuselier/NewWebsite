@@ -2578,3 +2578,25 @@ MEXC and Hyperliquid and found none wrong. It found two phone blockers and a few
 Left as they are: the $ view's "Minted" is schedule emission (the How says so); the $ table scrolls sideways inside
 its own box on phones (the page never does); at 320 px only, TAO DCA's ALL range is 17 px taller than 1Y because
 "$28,739" pushes its chip under it. The range is the reader's own choice, not a live change.
+
+## Dec 15, 2026: the browser re-check of those fixes (hub-v6)
+
+A browser check of d2f9334 at 320, 360, 390, 430, 768, 1,024 and 1,440 px matched pickHit on every tap, hover and
+sweep (508 to 1,620 positions a width), the drop's words at 301 widths, the contrast and the thresholds. Fixed after it:
+
+- **The root mint card ran past its panel on phones.** Neither side of the ring has room there and above needs 41 px
+  over the plot, so the card went under and its three-line name took it 7 to 8 px past the panel, which clips. The
+  reason is now "TAO minted into root's pool" ("Sep 15, 2026, TAO minted into root's pool"), and ChartTip, when
+  neither above nor below fits, takes the side that spills less and holds the card inside the plot.
+- **Halving 1's ring had no tooltip.** Only the schedule's halvings had hits; a tap on the ring on the history read
+  the next monthly point, and at 320 px its left half read the Jul 2025 recount (9.8 px away, snap 8). It now has a
+  hit with snap: "Dec 15, 2025, Halving 1", 10,500,000 τ, block 7,103,975, 0.5 τ a block after.
+- **The $ view's Today and halvings** snap as in τ (2 px left of Today read the month before).
+
+Known and left: on phones a marked hit's snap covers the monthly points within 8 px of it (17 of 46 at 390 px); the
+keyboard, the table and every other point still reach them, and the step or Today a finger lands on there is the
+reading it was aiming at. From 760 px the drop reads one line, "Recount, no TAO burned", and two lines only between
+about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone chart's 480). At a few widths between
+the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
+panel by 16 to 23 px; it depends on the live numbers and predates these changes.
+

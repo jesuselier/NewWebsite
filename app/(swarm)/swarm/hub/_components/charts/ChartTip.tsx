@@ -8,7 +8,8 @@ import type { Tip } from "@/lib/hub/viz/model";
  * --viz-label), the name second (--viz-tick), then rows keyed by a short line (never a box). Placed in px inside the
  * plot: with `prefer` "side", right of the anchor (x, y), or left of it when `allowLeft` (time series: the crosshair is
  * the mark) and the right has no room; otherwise, and always with "vertical" (touch, narrow plots), above the hit's box
- * (`box`, top and bottom in px), or below it when there is no room above, so the card never covers what was tapped.
+ * (`box`, top and bottom in px), or below it when there is no room above, so the card never covers what was tapped;
+ * when neither has room, the side that spills less, held inside the plot.
  * Text only, as React text nodes. Not focusable and not announced itself (the figure's aria-live region says the same
  * words).
  */
@@ -50,7 +51,11 @@ export default function ChartTip({
     } else {
       left = Math.max(0, Math.min(plotW - tw, x - tw / 2));
       const above = box.top - th - 8;
-      top = above >= -12 ? above : box.bottom + 8;
+      const below = box.bottom + 8;
+      const last = plotH - th + 8;
+      // above, else below; when neither fits, the side that spills less, held inside the plot (Dec 15, 2026: a card
+      // under the Supply chart's root mint ring at 390 px ran 7 px past the panel, which clips it)
+      top = above >= -12 ? above : below <= last ? below : Math.max(-12, Math.min(last, -12 - above < below - last ? above : below));
     }
     setPos({ left: Math.round(left), top: Math.round(top) });
   }, [tip, x, y, plotW, plotH, box.top, box.bottom, prefer, allowLeft]);
