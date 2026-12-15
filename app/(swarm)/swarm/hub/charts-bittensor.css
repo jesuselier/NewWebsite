@@ -468,8 +468,9 @@ html:not([data-js]) .dca-fix { display: block; }
 
 /* Supply and halving: five tiles in one row from an 880 px panel body; under it, phones included, TAO issued and Next
    halving over Inflation, Net 30D and Market cap (two rows, as Staking; fix round: under 600 px it took three). On
-   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"): the full one
-   stays for screen readers (charts/SupplyLive.tsx). Four tiles (Net 30D waits for its day block) in one row, two by
+   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"); under a 440 px
+   body Inflation's sub reads "3,600 τ a day" for "3,600 τ minted a day", one line at 320 to 430 px (integration
+   fixes, Dec 15, 2026): the full ones stay for screen readers (charts/SupplyLive.tsx). Four tiles (Net 30D waits for its day block) in one row, two by
    two under 600 px */
 .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @container (max-width: 879px) {

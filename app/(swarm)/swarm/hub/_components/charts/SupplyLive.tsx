@@ -18,21 +18,26 @@ function room(text: string): string {
 }
 
 /**
- * A tile's value: the full text, and on phones (a panel body under `compact.under` px, charts-bittensor.css) its
- * compact form instead ("+103K"), the full one kept for screen readers; then the unit.
+ * A text with its phone form: the full text, and under `compact.under` px of panel body (charts-bittensor.css) the
+ * compact one instead ("+103K", "3,600 τ a day"), the full one kept for screen readers.
  */
-function tileValue(t: SupplyTile) {
-  if (t.value === null) return null;
-  const v = t.compact ? (
-    <span className={`bt-v bt-v${t.compact.under}`}>
-      <span className="bt-vf">{t.value}</span>
+function phoneText(full: string, compact: { text: string; under: 440 | 300 } | undefined) {
+  return compact ? (
+    <span className={`bt-v bt-v${compact.under}`}>
+      <span className="bt-vf">{full}</span>
       <span className="bt-vs" aria-hidden="true">
-        {t.compact.text}
+        {compact.text}
       </span>
     </span>
   ) : (
-    t.value
+    full
   );
+}
+
+/** A tile's value: the full text, or on phones its compact form (phoneText); then the unit. */
+function tileValue(t: SupplyTile) {
+  if (t.value === null) return null;
+  const v = phoneText(t.value, t.compact);
   return t.unit ? (
     <>
       {v} <TileUnit>{t.unit}</TileUnit>
@@ -51,7 +56,7 @@ export function SupplyTiles({ tiles, issuedTao, taoUsd }: { tiles: SupplyTile[];
   return (
     <StatTiles
       items={[
-        ...tiles.map((t) => ({ label: t.label, short: t.short, value: tileValue(t), sub: t.sub })),
+        ...tiles.map((t) => ({ label: t.label, short: t.short, value: tileValue(t), sub: t.sub === undefined ? undefined : phoneText(t.sub, t.subCompact) })),
         { label: "Market cap", short: "Mkt cap", value: cap ? cap.cap : null, room: cap && served ? [room(served.cap)] : undefined, sub: cap ? `FDV ${cap.fdv}` : undefined },
       ]}
     />

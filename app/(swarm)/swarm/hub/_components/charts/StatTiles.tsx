@@ -43,8 +43,9 @@ export type StatTile = {
   dot?: "long" | "short";
   /** The value in a side's or a direction's colour (a signed amount, a side's share). */
   tone?: StatTone;
-  /** A short muted second line under the value, at most 6 words ("$52 IPO price to $210.00"). */
-  sub?: string;
+  /** A short muted second line under the value, at most 6 words ("$52 IPO price to $210.00"); text, or text with its
+   * phone form (Supply and halving's subs, charts/SupplyLive.tsx). */
+  sub?: ReactNode;
   /** A shorter label for phones (a panel body under 440 px), at most 2 words: "From record" for "From record close".
    * Screen readers always get the full label. */
   short?: string;

@@ -53,6 +53,8 @@ const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 const BANNED = /locked in|forever|for life|lifetime|coming soon|[\u2013\u2014]/i;
 
 const FUND = gz("hl-tao-funding-2026-12-14.json.gz");
+/** When the fixture's read was made (Dec 14, 2026, 21:13:01 UTC): its UTC day is the one "so far". */
+const READ_AT = FUND.readAt;
 const RAW_ROWS = FUND.pages.flat();
 const ROWS = parseFunding(FUND.pages);
 const META = gz("hl-meta-ctxs-2026-12-14.json.gz");
@@ -249,7 +251,7 @@ test("7D, 30D and 90D means: the hourly rows paid in the last 168, 720 and 2,160
 });
 
 test("the browser's series: 168 hourly slots and 90 UTC days' mean rates, today so far, about 3.4 KB", () => {
-  const s = fundingSeries(ROWS);
+  const s = fundingSeries(ROWS, READ_AT);
   assert.equal(s.hourly.length, 168);
   assert.equal(s.h0, ROWS.at(-1)[0] - 167 * H);
   assert.deepEqual(s.hourly, ROWS.slice(-168).map((r) => r[1]));
@@ -274,16 +276,16 @@ test("the browser's series: 168 hourly slots and 90 UTC days' mean rates, today 
   assert.equal(s.hours.slice(0, -1).every((h) => h === 24), true);
   const bytes = JSON.stringify(s).length;
   assert.ok(bytes < 4_000, `${bytes} bytes`);
-  assert.equal(fundingSeries([]), null);
+  assert.equal(fundingSeries([], READ_AT), null);
   // a gap: an hour without a row is null in the hourly slots and counts no hour in its day
   const gap = ROWS.filter((r) => r[0] !== ROWS.at(-5)[0]);
-  const g = fundingSeries(gap);
+  const g = fundingSeries(gap, READ_AT);
   assert.equal(g.hourly[163], null);
   assert.equal(g.hours.at(-1), 21);
 });
 
 test("the chart's points: 7D 168 hours, 30D and 90D one column a UTC day, the last marked today", () => {
-  const s = fundingSeries(ROWS);
+  const s = fundingSeries(ROWS, READ_AT);
   assert.equal(FUNDING_DEFAULT, "7D");
   assert.deepEqual(FUNDING_RANGES, ["7D", "30D", "90D"]);
   const h = fundingPoints(s, "7D");
@@ -453,7 +455,7 @@ test("the age note follows whichever read turns old first, each at its own sourc
 // ---------- the chart
 
 test("chart: columns around zero in the long and short tokens, a thin neutral line at the resting rate, a hit a column", () => {
-  const s = fundingSeries(ROWS);
+  const s = fundingSeries(ROWS, READ_AT);
   for (const [range, n] of [
     ["7D", 168],
     ["30D", 30],
@@ -509,7 +511,7 @@ function colGeom(d) {
 }
 
 test("chart geometry: each column's length is its rate a year to scale, from the zero line; a gap has no column and no hit", () => {
-  const s = fundingSeries(ROWS);
+  const s = fundingSeries(ROWS, READ_AT);
   for (const range of ["7D", "30D", "90D"]) {
     const pts = fundingPoints(s, range);
     for (const w of [390, 1000]) {
@@ -553,24 +555,24 @@ test("chart geometry: each column's length is its rate a year to scale, from the
   }
   // one hour missing (review N4, F40): 167 columns and 167 hits, the gap's slot empty
   const gap = ROWS.filter((r) => r[0] !== ROWS.at(-10)[0]);
-  const gm = layoutFunding(fundingPoints(fundingSeries(gap), "7D"), 1000);
+  const gm = layoutFunding(fundingPoints(fundingSeries(gap, READ_AT), "7D"), 1000);
   assert.equal(gm.hits.length, 167);
   assert.equal(gm.nodes.filter((x) => x.t === "path").length, 167);
   assert.ok(!gm.hits.some((h) => h.key === "f158"));
   // a week at the resting rate only (review N4, F41): the zero line stays inside the plot, under the columns
   const flat = ROWS.slice(-168).map(([t]) => [t, RESTING_RATE]);
-  const fm = layoutFunding(fundingPoints(fundingSeries(flat), "7D"), 1000);
+  const fm = layoutFunding(fundingPoints(fundingSeries(flat, READ_AT), "7D"), 1000);
   const fz = fm.nodes.find((x) => x.t === "line" && x.c === "viz-axis").y1;
   assert.ok(fz > 10 && fz <= fm.h - 26 + 0.1, `zero at ${fz}`);
   assert.ok(fm.nodes.filter((x) => x.t === "path").every((c) => colGeom(c.d).up));
   // an all negative week: zero at the top, every column down
   const down = ROWS.slice(-168).map(([t], i) => [t, -0.00001 - i * 1e-8]);
-  const dm = layoutFunding(fundingPoints(fundingSeries(down), "7D"), 1000);
+  const dm = layoutFunding(fundingPoints(fundingSeries(down, READ_AT), "7D"), 1000);
   assert.ok(dm.nodes.filter((x) => x.t === "path").every((c) => !colGeom(c.d).up));
 });
 
 test("table and summary: time, rate an hour and % a year, newest first; the summary from the range's own numbers", () => {
-  const s = fundingSeries(ROWS);
+  const s = fundingSeries(ROWS, READ_AT);
   const t = fundingTable(fundingPoints(s, "7D"), "7D");
   assert.deepEqual(t.columns.map((c) => c.label), ["Time (UTC)", "Rate an hour", "% a year"]);
   assert.equal(t.rows.length, 168);
@@ -645,7 +647,7 @@ test("the browser's props: small, text and rates only, nothing address-like", ()
   const p = perpNow(TAO_ROW, MARKS.taoPerp, MARKS_AT);
   const means = { m7: windowMean(ROWS, 168), m30: windowMean(ROWS, 720), m90: windowMean(ROWS, 2160) };
   const w = whaleNet(WHALES.byCoin.find((c) => c.coin === "TAO"), WHALES.largest.find((c) => c.coin === "TAO"));
-  const props = { tiles: perpTiles(p, means.m7, means.m30, w), how: perpHow(p, means, w, WHALES.accountsAnswered), series: fundingSeries(ROWS), title: "Funding, % a year" };
+  const props = { tiles: perpTiles(p, means.m7, means.m30, w), how: perpHow(p, means, w, WHALES.accountsAnswered), series: fundingSeries(ROWS, READ_AT), title: "Funding, % a year" };
   const json = JSON.stringify(props);
   assert.ok(json.length < 6_500, `${json.length} bytes`);
   assert.ok(!/0x[0-9a-fA-F]{40}/.test(json));

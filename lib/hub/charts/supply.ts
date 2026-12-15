@@ -96,8 +96,18 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
 /**
  * A tile as text (null: n/a); `unit` is drawn small after the value; `compact` is the value on phones (a panel body
  * under `under` px: "+103K" for "+103,073"), so five tiles keep two rows there; the full value stays for screen readers.
+ * `subCompact` is the same for the sub line ("3,600 τ a day" for "3,600 τ minted a day"), so every sub keeps one line
+ * in a three tile row on a phone (integration fixes, Dec 15, 2026: "day" wrapped alone at 390 px).
  */
-export type SupplyTile = { label: string; short?: string; value: string | null; unit?: string; sub?: string; compact?: { text: string; under: 440 | 300 } };
+export type SupplyTile = {
+  label: string;
+  short?: string;
+  value: string | null;
+  unit?: string;
+  sub?: string;
+  compact?: { text: string; under: 440 | 300 };
+  subCompact?: { text: string; under: 440 | 300 };
+};
 
 /** "+103K", "11.8M": a value's phone form (three significant digits). */
 export function compactTao(x: number, signed = false): string {
@@ -124,7 +134,13 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
   const tiles: SupplyTile[] = [
     { label: "TAO issued", value: num(v.now.issuedTao), unit: "τ", sub: `${share(v.now.issuedTao / SUPPLY_CAP, 2)} of 21M`, compact: { text: compactTao(v.now.issuedTao), under: 300 } },
     { label: "Next halving", value: v.halving ? fullDate(v.halving.at) : null, sub: v.halving ? `in ${num(v.halving.days)} days` : undefined },
-    { label: "Yearly inflation", short: "Inflation", value: inflation === null ? null : share(inflation, 2), sub: v.emissionTao > 0 ? `${num(perDay)} τ minted a day` : undefined },
+    {
+      label: "Yearly inflation",
+      short: "Inflation",
+      value: inflation === null ? null : share(inflation, 2),
+      sub: v.emissionTao > 0 ? `${num(perDay)} τ minted a day` : undefined,
+      subCompact: v.emissionTao > 0 ? { text: `${num(perDay)} τ a day`, under: 440 } : undefined,
+    },
   ];
   if (v.net30) {
     tiles.push({

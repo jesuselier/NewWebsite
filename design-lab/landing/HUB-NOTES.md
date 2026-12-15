@@ -1473,6 +1473,92 @@ rate moving within the hour); Funding 7D avg +4.73% (168 of 168 hours, Dec 8, 00
 +0.24% (720 hours), 90D +9.57% (2,160 hours), the same direct; Open interest $13.7M (94,955 TAO on the page, 94,936 x
 $144.08 = $13.68M direct); Volume 24h $12.8M, Vol/OI 0.94 on both; Whales net Guarded, 15 accounts of 150 tracked.
 
+## Dec 15, 2026: TAO hub integration fixes (I1 to I6)
+
+Built on branch `taohub-mkt` only (not pushed, no pull request, nothing live until Jesus approves the screenshots).
+Integration batch on the merged round 2 (a6a06ba): Stake flow, Supply, TAO perp and the footer's Bittensor
+definitions. No new read, no new cache key, no new source: Refresh cadence and Sources and licences do not change.
+
+- **I1, Stake flow's Root TAO left out the root gap days only on its line.** The 90D tile read +363,102 τ, root's
+  SubnetTAO from the first block to the last, while the line leaves out a day whose unbooked growth passes 10,000 τ.
+  `flowWindow` (`lib/hub/supply.ts`) now takes each root gap day's change out of the window total, so the tile is the
+  line's days added up. The 90D window of Dec 14 (block 9,072,000 to 9,720,000, Sep 15, 08:59 UTC to Dec 14, 10:31
+  UTC): root held 5,302,686.45 τ, 5,470,706.46 τ a day later and 5,665,788.04 τ at the end; Sep 16's day, +168,020.01 τ,
+  is the one gap; the tile reads +195,082 τ (363,101.59 less 168,020.01, the sum of the line's 89 daily changes).
+  How to read this names each day left out with its τ: "Root gaps: 1 day over 10,000 τ unbooked, left out: Sep 16
+  +168,020 τ" (30D: "0 days over 10,000 τ unbooked", its tile +159,326 τ as before). A gap day's tooltip reads its
+  change as "+168,020 τ, Root gap, left out" (no Root TAO row and no n/a); all 90 day tooltips of the 90D window were
+  stepped through with the arrow keys, none reads n/a. The footer's Root TAO line says it (229 characters). At day
+  block 9,727,200 (about Dec 15, 10:31 UTC) the window moves to 9,079,200 to 9,727,200 and Sep 16 leaves it: the test
+  runs that day on the fixture with a made up day block (no gap, the window's Root TAO its first to last block), the
+  day block not read yet ("Newest day block 9,727,200, not read yet"), two gap days and a window with a hole (Root TAO
+  null, as before).
+- **I2, TAO perp 7D showed one date on a phone.** With at most 3 ticks under a 600 px plot, a 7 day axis holding 4
+  even days (the read at 00:0x UTC, whose newest hour is 00:00) made `timeTicks` fall to one tick a week: "Dec 10"
+  alone at 390 px. Phones now take up to 4 (`FUNDING_PHONE_TICKS`), and `fundingTicks` (`lib/hub/charts/funding.ts`)
+  keeps the most ticks whose labels all fit 8 px apart inside the plot; only an end label pushed in from the plot's
+  edge may be left out (the browser check found "Dec 10" alone again at 320 px before that rule: Dec 15 at the right
+  edge touched Dec 13), any other misfit takes a wider step, never a hole in the run (the TAO DCA's `dateMarks`
+  rule). Read of Dec 15, 00:06 UTC (newest hour Dec 15, 00:00): 7D at 320 px "Dec 9, Dec 11, Dec 13", at 360, 390 and
+  430 px "Dec 9, Dec 11, Dec 13, Dec 15", at 768 to 1,440 px the 7 days Dec 9 to Dec 15 as before; 30D "Nov 19, Nov
+  26, Dec 3, Dec 10" at every width; 90D "Oct 2026, Nov, Dec" on phones and "Sep 24" to "Dec 3" every two weeks from
+  768 px. The test ends the 168 hours at each of 48 hours (both parities of the 2 day step) at the 254, 294, 324 and
+  364 px plots of 320, 360, 390 and 430 px phones: at least 3 dates, 2 days apart, 8 px or more between labels,
+  inside the plot; 7 dates at 760 and 1,000 px.
+- **I3, "so far" on a day that was over.** At 00:02 UTC the newest day, Dec 14 with all 24 hours paid, read "Dec 14,
+  24 h so far". The series now carries the read's time (`FundingSeries.at`): only the read's own UTC day with fewer
+  than 24 hours paid reads "so far"; a day that is over reads its plain date, in the table, the tooltip and the answer.
+  On the page at 00:32 UTC: 90D table "Dec 15, 1 h so far -0.00208% -18.25%", "Dec 14 +0.00108% +9.49%", "Dec 13
+  +0.00118% +10.35%"; tooltips "Dec 15, 1 h so far ... Mean of 1 hour" and "Dec 14 ... Mean of 24 hours".
+- **I4, Supply subs in two lines on phones.** Inflation's sub "3,600 τ minted a day" reads "3,600 τ a day" under a 440
+  px panel body (`subCompact` in `lib/hub/charts/supply.ts`), the full sub kept for screen readers as the compact
+  values are (`phoneText` in `charts/SupplyLive.tsx`; a tile's `sub` may now be a node, `charts/StatTiles.tsx`). Every
+  Supply sub is one line at 320, 360, 390 and 430 px (small tiles 81, 93, 103 and 116 px wide) and at 768, 1,024 and
+  1,440 px with the full text: "56.34% of 21M", "in 1,088 days", "3,600 τ a day", "3,436 τ a day", "FDV $3.03B".
+- **I5, the footer's Bittensor definitions in page order.** TAO price, TAO DCA, TAO vs BTC, TAO perp, Supply and
+  halving, Staking, Stake flow, then the subnet panels: Source to 50D and 200D avg, TAO DCA to Lump sum, TAO/BTC to
+  Volatility 30D, TAO perp source to Whales net, TAO issued to Supply line, Root yield to Emission by role, Stake flow
+  to Root TAO, Sum of prices, Subnet heatmap, the screener's Alpha price to EMA, Registration cost last (47 lines,
+  texts unchanged but Root TAO's). `SUPPLY_FLOW_DEFINITIONS` is split into `SUPPLY_DEFINITIONS` and
+  `FLOW_DEFINITIONS`, and Registration cost moves from `STAKING_DEFINITIONS` to `REGISTRATION_DEFINITIONS`.
+- **I6, page weight (measured, nothing changed).** The prerendered page is 1,734,439 bytes (327,683 gzip), not the
+  1.39 MB of round 1: the Bittensor section's markup is 952,848 bytes (142,680 gzip) and the RSC payload in the page's
+  scripts 496,475 bytes (139,464 gzip, 560,915 bytes as script tags). Per panel, HTML raw and gzip, then its share of
+  the RSC payload raw and gzip: tao 74,164 and 13,705, 40,805 and 17,862; dca 61,688 and 14,792, 7,544 and 3,549;
+  taobtc 88,776 and 19,224, 14,008 and 6,672; taoperp 79,139 and 11,904, 5,108 and 1,509; supply 15,425 and 3,580,
+  16,490 and 3,460; staking 10,122 and 2,412, 8,257 and 1,876; flows 32,157 and 6,326, 54,674 and 14,564; sumprices
+  11,910 and 2,561, 3,269 and 1,030; subnet heatmap 140,055 and 17,026, 115,057 and 44,346 (its `items`, shared with
+  the screener); screener 279,471 and 33,986, 3,965 and 1,213; subnets30d 95,736 and 10,194, 34,441 and 5,492;
+  emission 25,491 and 4,351, 7,678 and 2,964; dereg 38,252 and 6,515, 50,199 and 6,121. The biggest parts: the
+  server's chart svgs at the three design widths, 346,024 bytes (63,032 gzip; TAO price 25,518 at 1,000 px against
+  12,066 at 760 and 11,538 at 324, TAO perp about 19,000 at each width, the heatmap 20,681, 29,850 and 33,889, the
+  largest subnets' 30 small multiples about 78,000); the tables, 464,653 bytes (59,966 gzip; the screener's 139 rows
+  276,141, TAO vs BTC's 366 rows 55,039); client props (the heatmap's 138 items 113,646, Stake flow's views 54,129, TAO
+  price's 1,031 days 40,194); server rendered tables inside a client panel go twice, as markup and again in the RSC
+  payload (dereg's 117 rows about 43,000 there). Trims that change nothing on screen: numbers in the RSC payload to 8
+  significant digits (the heatmap's items carry full doubles such as -6.3646773137415735e-06), 13,910 bytes (6,694
+  gzip; heatmap 8,516, Stake flow 2,784); the screener's `<data value>` to 8 significant digits, 8,731 bytes (5,019
+  gzip; 6 digits 11,120 and 6,231), the sort order the same; Stake flow's days without `from`, `fromTs` and `net`
+  (the day before's `to` and `ts`, inflow plus outflow), 7,159 bytes (30D 1,794, 90D 5,365); `class="num"` on the
+  1,916 `<data>` tags styled through the tag, 23,196 bytes but 749 gzip. Chart paths already use one decimal.
+
+Each new test fails on the code before it (checked on a scratch copy, one fix put back at a time):
+`tests/hub-bt-integration.test.mjs` (new, 10 tests) with the fixture `bt-flow-90d-root-2026-12-14.json.gz` (the 91 day
+blocks 9,072,000 to 9,720,000 of the Dec 14 90D window as the hub read them from Opentensor's archive node, the network
+keys and the rows of root and netuids 1 to 3, 13,256 bytes); `hub-bt-supply`, `hub-bt-perp` and `hub-bt-staking` follow
+the new rules (the window total, the read time, the split definitions).
+
+Browser check on the final build (port 3671, Dec 15, 2026, 00:32 UTC render, live mids fed through
+`/swarm/api/hub/live` with TAO at $144.515): 320, 360, 390, 430, 768, 1,024 and 1,440 px with and without
+JavaScript; no page errors, no horizontal scroll, no text cut or overlapping in Supply, TAO perp or Stake flow, every
+screenshot under 7,500 px. The sections above Bittensor sit where they did (Sentiment at 121 px, 1,676 px tall, and
+Whales at 1,852 px, 601 tall, at 1,440 px; 127 and 1,848, 2,016 and 638 at 390 px). Supply at the render: TAO issued
+11,831,054 τ (56.34% of 21M), next halving Dec 7, 2029 (in 1,088 days), inflation 11.11%, Net 30D +103K τ, market cap
+$1.71B (FDV $3.03B). Stake flow 90D: Net flow -399,209 τ (-$57.7M), Stake in +29.0K τ (41 subnets), Stake out -428K τ
+(114 subnets), Chain flow +287,094 τ (Pools -112,116 τ), Root TAO +195,082 τ (75.2% of stake); 30D: -166,220 τ, Chain
+flow +96,346 τ, Root TAO +159,326 τ. TAO perp: Funding now -18.71% a year, Funding 7D avg +4.55%, OI $13.6M, Vol 24h
+$13.0M, Whales net Guarded.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -1664,6 +1750,15 @@ Market track, B5 (Dec 14, 2026): `lib/hub/charts/funding.ts` (new, pure, in PURE
 `PERP_DEFINITIONS` (six footer lines) in `lib/hub/definitions.ts`; `tests/hub-bt-perp.test.mjs` (new) and the fixture
 `hl-tao-funding-2026-12-14.json.gz` (the 90 day `fundingHistory` read in its 5 pages as they came, Dec 14, 2026, 21:13
 UTC); the tests `hub-hyperliquid`, `hub-heatmap-market`, `hub-loaders` and `hub-freshness`.
+
+Integration fixes (Dec 15, 2026): the root gap rule of `flowWindow` and `FlowDay.rootGap` in `lib/hub/supply.ts`;
+the Root gaps line and the gap day's tooltip row in `lib/hub/charts/stakeFlow.ts`; `FundingSeries.at`, the "so far"
+rule, `FUNDING_PHONE_TICKS` and `fundingTicks` in `lib/hub/charts/funding.ts` (the read time passed in
+`_components/TaoPerpPanel.tsx`); `subCompact` in `lib/hub/charts/supply.ts`, `phoneText` in
+`_components/charts/SupplyLive.tsx`, a node `sub` in `_components/charts/StatTiles.tsx` and the Supply comment in
+`charts-bittensor.css`; `bittensorDefinitions` in page order with `SUPPLY_DEFINITIONS`, `FLOW_DEFINITIONS` and
+`REGISTRATION_DEFINITIONS` in `lib/hub/definitions.ts`; `tests/hub-bt-integration.test.mjs` and the fixture
+`bt-flow-90d-root-2026-12-14.json.gz` (new); the tests `hub-bt-supply`, `hub-bt-perp` and `hub-bt-staking`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,

@@ -22,7 +22,8 @@ export default function TaoPerpPanel({ marks, perp, renderedAt }: { marks: Sourc
   const row = marks.ok ? marks.data.coins.find((c) => c.coin === TAO_PERP) : undefined;
   const now = marks.ok ? perpNow(row, marks.data.taoPerp, marks.asOf) : null;
   const rows = perp.funding.ok ? perp.funding.data.rows : [];
-  const series = fundingSeries(rows);
+  // the hourly read's time: its UTC day is the one that reads "so far" while it has fewer than 24 hours paid
+  const series = perp.funding.ok ? fundingSeries(rows, perp.funding.asOf) : null;
   const means = rows.length ? { m7: windowMean(rows, WINDOW_HOURS["7D"]), m30: windowMean(rows, WINDOW_HOURS["30D"]), m90: windowMean(rows, WINDOW_HOURS["90D"]) } : null;
   const w = perp.whales.ok
     ? whaleNet(

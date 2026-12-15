@@ -200,8 +200,12 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
     how.push({ term: "Subnets compared", text: comparedText(w.subnets.map((x) => x.tao)) });
     how.push({ term: "New in window", text: `${num(w.newSubnets)}, counted from their registration` });
     if (w.replaced) how.push({ term: "Replaced in window", text: `${num(w.replaced)} ${w.replaced === 1 ? "netuid" : "netuids"}, old and new subnet apart` });
+    // each root gap day with root's change that day, left out of the Root TAO tile as it is off root's line
     const gaps = w.rootGapDays.map((g) => `${utcDay(g.ts)} ${signedTao(g.tao)} τ`).join(", ");
-    how.push({ term: "Root gaps", text: w.rootGaps ? `${num(w.rootGaps)} ${w.rootGaps === 1 ? "day" : "days"} over ${num(ROOT_GAP_TAO)} τ unbooked, ${gaps}` : `0 days over ${num(ROOT_GAP_TAO)} τ unbooked` });
+    how.push({
+      term: "Root gaps",
+      text: w.rootGaps ? `${num(w.rootGaps)} ${w.rootGaps === 1 ? "day" : "days"} over ${num(ROOT_GAP_TAO)} τ unbooked, left out: ${gaps}` : `0 days over ${num(ROOT_GAP_TAO)} τ unbooked`,
+    });
   }
   how.push(...rootLines(net, root));
   const pools = ok && w.net !== null && w.proto !== null ? w.net + w.proto : null;
@@ -389,7 +393,7 @@ export function layoutFlowBars(bars: FlowBar[], width: number): ChartModel {
 /**
  * 30D and 90D: one column a day pair, its net subnet flow (long token above zero, short below), and root's daily
  * change as a line in the first categorical token. A missing or failed day is a muted band, never filled in; a root
- * gap breaks the line. One hit per day ("x" mode).
+ * gap breaks the line, and its tooltip names root's change that day as left out. One hit per day ("x" mode).
  */
 export function layoutFlowDays(days: FlowDay[], width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
@@ -463,9 +467,15 @@ export function layoutFlowDays(days: FlowDay[], width: number): ChartModel {
         ? {
             value: `${signedTao(d.net as number)} τ`,
             name: `${utcDay(d.fromTs)} to ${utcDay(d.ts)}, ${num(d.compared)} subnets`,
+            // root: its change on the line; on a root gap day its change, named as left out (no key: no line there);
+            // no root row when root's pool was not read (never n/a)
             rows: [
               { key: (d.net as number) >= 0 ? "long" : "short", a: "net subnet flow" },
-              { key: "cat1", a: d.root === null ? "n/a" : `${signedTao(d.root)} τ`, b: "Root TAO" },
+              ...(d.root !== null
+                ? [{ key: "cat1" as const, a: `${signedTao(d.root)} τ`, b: "Root TAO" }]
+                : d.rootGap !== undefined
+                  ? [{ a: `${signedTao(d.rootGap)} τ`, b: "Root gap, left out" }]
+                  : []),
             ],
           }
         : { value: "No data", name: `block ${num(d.from)} to ${num(d.to)}` },
