@@ -1726,6 +1726,124 @@ flow 90D: Net flow -399,209 τ (-$57.0M), Root TAO +195,082 τ, Root gaps "1 day
 phones; 90D table "Dec 15, 2 h so far -0.00248% -21.77%", "Dec 14 +0.00108% +9.49%". Supply: "3,600 τ a day" under a
 520 px body, "3,600 τ minted a day" from 768 px.
 
+## Dec 15, 2026: final review fixes
+
+Built on branch `taohub-mkt` only (not pushed, no pull request, nothing live until Jesus approves the screenshots).
+Fixes from the final full page review of the merged tree (5b17239): its market, chain and visitor lenses. No new read,
+no new cache key, no new source: Refresh cadence and Sources and licences do not change. Each fixed defect is guarded
+in `tests/hub-bt-final.test.mjs` (13 tests; all 13 fail on 5b17239's code, run in a copy of that tree with the file
+added). Checked on a local build (port 3691, render of Dec 15, 03:00 UTC, block 9,724,937, live answers fed from a
+local JSON).
+
+- **V1, TAO perp without its funding history.** With the funding read down the panel showed Funding 7D avg as n/a and
+  an empty plot under its key, its desc "No TAO funding in this range", which reads as a zero rate. `perpTiles`
+  (`lib/hub/charts/funding.ts`) now leaves out a tile whose read is missing, never n/a: four tiles then, one row from a
+  600 px body and two a row under it (`.tp-p .tiles[data-n="4"]` in `charts-bittensor.css`); without the marks,
+  Funding 7D avg and Whales net side by side. The key and the chart give way to one line, `FUNDING_DOWN`:
+  "Unavailable. Hyperliquid's funding history did not answer, so no funding chart is shown." (`TaoPerp.tsx`, `down`
+  from `TaoPerpPanel.tsx`). "No TAO funding in this range" stays for a read that answers with no rows. At 1,440 px:
+  Funding now -14.44% a year, Open interest $13.3M (93,170 τ), Volume 24h $13.6M, Whales net Guarded, then the line;
+  the panel is 345 px tall at 390 px.
+- **MKT-1, the funding desc's average had the opposite sign.** The svg's hidden summary took the plain mean of the 30D
+  and 90D columns, so 2 hours of the open UTC day weighed as much as a full day: 30D read -0.45% a year beside the
+  tile's 30D avg +0.29%. `fundingAnswer` now weights each column by its hours and names them: "the 699 hours shown
+  average +0.24% a year" (30D, the 30 UTC days to 03:00 UTC), "the 2,139 hours shown average +9.51% a year" (90D; How's
+  90D avg +9.53% over 2,160 hours), "the 168 hours shown average +4.11% a year" (7D, as the tile).
+- **V2, TAO vs BTC's Volatility tile on phones.** At 390 px "Volatility 30D" took two lines and "TAO" a line of its
+  own, so the second row was 114 px beside 100. The tile has a phone label, "Vol 30D", and under a 440 px panel its
+  unit is for screen readers only (`.tb-p .tile-v .tile-u`): "Vol 30D", "90%", "BTC 84%", both tiles of the row 77 px.
+- **V6 (part), the 200D avg's digits.** Its sub takes the ratio tile's 4 significant digits, 0.003217 BTC (was
+  0.0032172). Left as they are: Ratio change's 1 dp (2 dp does not fit its 48 px columns at 320 px), the heatmap lists'
+  2 dp (the screener's), Stake flow's formats.
+- **V3, unavailable panels.** When Hyperliquid's TAO candles failed, TAO price, TAO DCA and TAO vs BTC kept their chart
+  heights empty (about 1,900 px at 390 px) under "Hyperliquid did not answer", while TAO perp below showed Hyperliquid's
+  marks. An unavailable panel is now its title and its one line (`#bittensor .panel[data-state="unavailable"] > .p-body`
+  is not displayed; the state is the server's and never changes on the page, so nothing moves), and the lines name the
+  read: "Unavailable. Hyperliquid's TAO candles did not answer, so no TAO price is shown." (TAO DCA: "so no DCA is
+  shown"); TAO vs BTC's (`taoBtcDown` in `lib/hub/charts/taoBtc.ts`) names TAO's, BTC's or both candles. The fixed
+  `minHeight` frames behind TAO vs BTC and TAO perp are gone. The section's Updated line falls back to the marks when
+  the chain and the candles are both down (it was missing). With HUB_FAIL=bittensor,bthist,btroot,btnet,funding,tao: 12
+  panels unavailable, 157 px each at 390 px, TAO perp 345 px with its four tiles and its line; the section 2,519 px at
+  390, 2,801 at 320 and 2,100 at 1,440; no n/a, no overflow, no horizontal scroll and no page errors at 320, 390, 768
+  and 1,440 px with and without JavaScript; "Updated 03:09 UTC".
+- **V4 and chain-2, Supply's 30 day window.** Net issued 30D's tile scaled the window to 30 days (+103,092 τ beside the
+  window line's measured TAO), and How's "Minted over the same 30 days" was scaled too, so the two lines' difference
+  overstated what was not issued. The window is 29 to 30 days (the first day block after the block 216,000 back). The
+  tile is now the window's own TAO, the window line's number, with the pace a day under it, and How's "Minted in
+  window" is the same blocks at 0.5 τ (`supplyView`, `supplyTiles`, `supplyHow` in `lib/hub/charts/supply.ts`); the
+  footer line no longer says "times 30". Block 9,724,937: tile +102,037 τ, "block 9,511,200 to 9,724,937, 29.69 days,
+  +102,037 τ", "Minted in window 106,869 τ", 3,436 τ a day.
+- **MKT-2 and chain-3, the footer.** Funding averages adds "90D in the last 2,160"; Correlation 30D and Volatility 30D
+  add "How to read this adds 90D and 1Y (90 and 365 returns)."; Emission by role uses the panel's names (owners, miners,
+  subnet stakers: validators and their stakers, root stakers, burned alpha, recycled alpha, gamma). Every Bittensor
+  footer line stays at 244 characters or fewer.
+- **chain-5 and V16, Root Prop's n/a, the section's only one.** The three subnets not started (SN138, SN134, SN109) read
+  n/a. `rootPropCell` (`lib/hub/screener.ts`) leaves the cell blank for a subnet not started or switched off whose value
+  is not read; n/a only for a subnet the chain emits to whose value is missing. The detail leaves Root Prop out then.
+  The footer: "Blank, never n/a, for a subnet not started or switched off whose value is not read; its Emission cell
+  says which."
+- **V5 (part), τ after TAO amounts in the new panels.** "Cost 100 τ" with its space (the detail's key, with a no-break
+  space, the screener's How and the footer), TAO perp's Open interest sub "93,304 τ" and How "93,304.232 τ x mark
+  $141.62, $13.2M" and "$13.6M, 89,626 τ, rolling 24 hours", Sum of prices' tooltip "1.1359 τ", the detail's emission
+  sub "τ a day". Left as on live: the Emission, Dereg and multiples tooltips and TAO price's volume axis and tooltip
+  ("300K TAO"), a sweep of panels that were live before this build.
+- **V10, switches without JavaScript.** The range and window switches (TAO price, TAO DCA, TAO vs BTC, TAO perp, Stake
+  flow, the subnet heatmap, the screener's τ or $) showed every option and did nothing. Under `html:not([data-js])`
+  each shows its selected option only and takes no pointer (11 switches, 390 and 1,440 px), the way TAO DCA shows its
+  defaults. `html[data-js]` is set before the first paint, so with JavaScript nothing moves.
+- **V15, TAO price's This month.** Its sub is the open it is measured from, "open $183.30", as Bitcoin sentiment's This
+  month. Tile rows at 390 px 83, 83, 83 and 77, 77 px; 104 px each at 1,440 px.
+- **V16, "of 138" at 320 px.** Once 100 or more subnets are up, "138" wrapped alone. The unit is "of" and the count
+  joined by a no-break space: with live prices 8% up (122 of 138) the tile reads "122" over "of 138", 92 px as with 40
+  up; the old plain space put back in the page splits the unit over 2 lines.
+- **V14 (part), the subnet heatmap's lists line.** How's Gainers line is now "Gainers, Losers: 5 each by 1D, 10.0K τ
+  market cap or more" (the footer's Subnet gainers, losers says the rest). Left: the Open, Phones and Sum Source lines
+  and the Unavailable notices, which keep the wording every section above uses; TAO vs BTC's Method line is MKT-3, a
+  decision.
+
+Not changed: V11 (with Cost on, the detail's range switch sits on its own row from 1,040 px) is shippable per the
+review, and moving it onto the unit row would change the detail at every width; the screener's names truncate at
+1,440 px ("Green Com...") as they always have, the full name in the row's title.
+
+Decisions for Jesus (not built):
+- MKT-3: TAO vs BTC's How keeps Ratio, Method and Prices and TAO DCA's How keeps Buy price and Fees, lines with no
+  number (the TAO perp review took the same kind out); the footer already holds them. Drop them, or count them as labels.
+- chain-1: Root yield 6.49% a year sits beside How's Basket index 30D +0.0147% (the chain's BetaIndexSnapshot, about
+  0.18% a year) and no footer line defines the index; root dividends are accruing as deferred entitlements
+  (DeferredBasketRates, PendingBasketDeposits), and "why did my root rewards stop" is the loudest staker question.
+- chain-4 and V12: Next halving Dec 7, 2029 assumes no recycling; at the 30D net pace (3,436 τ a day against 3,600
+  minted, TotalIssuance at two blocks) it is Jan 28, 2030, shown only in How. Keep the gross date with "earliest", or
+  lead with the net date.
+- V7: Staking, Stake flow and Dereg tiles a phone visitor cannot read without the info icon ("Root gate Open", "Hold
+  half of root 3 of 64", "Chain flow", "#2 margin", "Gamma"); the review proposes trader words.
+- V8: two or three rows of tiles above a chart on phones (TAO price 3 and 2, TAO perp 2, 2 and 1, Supply 2 and 3); a
+  hub wide call (accept, at most 4 tiles on phones, or a tile scroller).
+- V9: Gainers and Losers rows do not open the subnet detail, though its tiles do (Jesus, Dec 3: "i shld be able to see
+  their chart on clicking them"); a new control.
+- V13: the Root stakers bar and the Root TAO line are blue, the accent Emission share and Dereg already use; keep it as
+  the hub's one neutral highlight or switch to grey.
+- M1: a subnet's owner, miner and burned split in its detail, from the chain reads Staking already sums.
+- M2: a subnet's chain buys over 30 days in its detail, from the archive reads Stake flow already makes.
+- M3: Cost at a chosen size (10, 100 or 1,000 τ), from the pool reserves the sim_swap figure already uses.
+- M4: recycled TAO in the window as a Net 30D sub (106,869 τ minted against +102,037 τ net, about 4,832 τ), from
+  TotalIssuance at two blocks, already read.
+- M5: the stake weighted validator take, as an aggregate, in place of the fixed 18% under Root yield, from the
+  Delegates take on the public node.
+
+Tests: `tests/hub-bt-final.test.mjs` is new; `hub-bt-perp`, `hub-bt-supply`, `hub-bt-sum`, `hub-bt-blank`,
+`hub-bt-integration` and `hub-bt-tradecost` take the new texts; `hub-bt-jump` allows the section's no-JS selectors
+(`html:not([data-js]) #bittensor`) and `hub-shell` allows `tp-msg` as an Unavailable line.
+
+Harness (`check.mjs` against the baseline, port 3691): 5 FAILS, all known: tap targets under 32 px at 320, 375 and 390
+px (the 3 inline Fed calendar links and TAO DCA's "Amount per buy" label, the same 4 in every run since Dec 14), and
+live moves in the market heatmap's tile and lists and TAO vs BTC's live digits. Nothing above the Bittensor section
+changed: every file touched is the section's (the subnet heatmap's body in `Heatmap.tsx` only, the market heatmap
+untouched) and every new CSS selector is under `#bittensor`, `.tp-p`, `.tb-p` or `.tp-msg`.
+
+Open: SN35 (Emission "0% off") shows Root Prop 76.55%. The flow reads take a subnet the chain emits to by its first
+emission block, subtoken and registration flags, while the Emission cell follows EmissionEnabled; whether that stored
+value is current was not checked.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
@@ -1946,7 +2064,15 @@ rule, `FUNDING_PHONE_TICKS` and `fundingTicks` in `lib/hub/charts/funding.ts` (t
 `bt-flow-90d-root-2026-12-14.json.gz` (new); the tests `hub-bt-supply`, `hub-bt-perp` and `hub-bt-staking`. Fix round:
 `FUNDING_PHONE_TICKS` 5 and the open day of `fundingPoints` in `lib/hub/charts/funding.ts`; `subCompact.under` 520 in
 `lib/hub/charts/supply.ts` and `charts/SupplyLive.tsx`, the `.bt-v520` rules in `charts-bittensor.css`; the R1 to R5
-cases in `tests/hub-bt-integration.test.mjs` (12 tests).
+cases in `tests/hub-bt-integration.test.mjs` (12 tests). Final review fixes (Dec 15, 2026): `perpTiles`,
+`fundingAnswer` and `FUNDING_DOWN` in `lib/hub/charts/funding.ts`, `taoBtcDown` in `lib/hub/charts/taoBtc.ts`, the
+window's own Net issued and minted TAO in `lib/hub/charts/supply.ts`, `rootPropCell` in `lib/hub/screener.ts`, the
+tooltip unit in `lib/hub/charts/sumPrices.ts`, five footer lines in `lib/hub/definitions.ts`; `_components/`
+`BittensorSection.tsx`, `TaoBtcPanel.tsx`, `TaoPerpPanel.tsx`, `ScreenerTable.tsx`, `SubnetDetail.tsx`, `Screener.tsx`,
+`charts/TaoPerp.tsx`, `charts/TaoBtc.tsx`, `charts/TaoPrice.tsx` and the subnet heatmap's body in `charts/Heatmap.tsx`;
+the unavailable, no-JS, `.tb-p` and `.tp-p` rules in `charts-bittensor.css`; `tests/hub-bt-final.test.mjs` (new) and
+the tests `hub-bt-perp`, `hub-bt-supply`, `hub-bt-sum`, `hub-bt-blank`, `hub-bt-integration`, `hub-bt-tradecost`,
+`hub-bt-jump` and `hub-shell`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
