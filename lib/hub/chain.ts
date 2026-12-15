@@ -9,12 +9,18 @@
 // Requests per refresh (one consistent snapshot, every read pinned to one finalized block hash):
 //   POST 1  chain_getFinalizedHead + state_getRuntimeVersion
 //   (POST   Metadata_metadata_at_version, only when the runtime spec version changes; about 454 KB)
-//   POST 2  header, runtime version at that block, 4 runtime API calls, 8 storage items (one JSON-RPC batch)
-//   POST 3  one state_queryStorageAt for three per-subnet maps
+//   POST 2  header, runtime version at that block, 5 runtime API calls, 16 storage items (one JSON-RPC batch, 23 calls)
+//   POST 3  one state_queryStorageAt for nine per-subnet maps
 // The public node allows roughly one request a second per IP, so POSTs are spaced at least gapMs apart.
+// Since Dec 14, 2026 (hub-bittensor-v3, the Staking panel and the registration cost) POST 2 carries 11 more calls and
+// POST 3 six more maps. Those new items are soft: when the metadata lacks one, the node answers it with an error or its
+// bytes do not decode, it reads null and is named in `soft`, and the snapshot (and every panel it fed before) still
+// stands. Storage that is simply absent decodes to the metadata's own default, as every item always has.
+// readRootMetagraph is a separate hourly read (hub-bt-root-v1): head and version, then the header and the root
+// metagraph, reduced to the stakes and a count of validator permits (no hotkey or coldkey leaves it).
 import { decAnyMetadata, unifyMetadata } from "@polkadot-api/substrate-bindings";
 import { getDynamicBuilder, getLookupFn } from "@polkadot-api/metadata-builders";
-import type { RawChainSnapshot, RawSubnetMaps } from "./bittensor";
+import type { RawChainSnapshot, RawRootMetagraph, RawSubnetMaps, RawSubnetRow } from "./bittensor";
 
 export const BT_RPC = "https://entrypoint-finney.opentensor.ai:443";
 /** Same chain and runtime; used once when the entrypoint fails (429, 5xx, timeout). */
@@ -35,6 +41,36 @@ export class ChainError extends Error {
     super(message);
     this.name = "ChainError";
   }
+}
+
+/** JSON-RPC error code of the archive node's per-client historical-work budget ("Historical work rate limit exceeded"). */
+export const HISTORICAL_BUDGET_CODE = -32004;
+
+/**
+ * The archive node refused a call with -32004 (Dec 14, 2026, probe P2): its per-client budget of historical blocks is
+ * spent for now (about 21 blocks in a burst, then about 6 a minute, shared by every archive read of this instance).
+ * Not retried: the caller waits (lib/hub/sources.ts pauses every new day-block read for NET_PAUSE_MS).
+ */
+export class HistoricalBudget extends ChainError {
+  constructor(message: string) {
+    super(message);
+    this.name = "HistoricalBudget";
+  }
+}
+
+/** Whether a JSON-RPC error (the error object, or its JSON as batchSettled returns it) is the historical-work refusal. */
+export function isHistoricalBudget(error: unknown): boolean {
+  if (typeof error === "string") return /"code":\s*-32004\b/.test(error);
+  return !!error && typeof error === "object" && (error as { code?: unknown }).code === HISTORICAL_BUDGET_CODE;
+}
+
+// When this instance last saw a -32004 from any archive read (the screener's, the history's, the day blocks'): 0 when
+// never. lib/hub/sources.ts holds new day-block reads back for a while after it, so the screener keeps priority.
+let budgetRefusedAt = 0;
+
+/** When this server instance last saw the archive's historical-work refusal (ms since the epoch; 0: never). */
+export function historicalBudgetAt(): number {
+  return budgetRefusedAt;
 }
 
 /** The node is busy or unreachable (429, 5xx, timeout, network): worth one try on the fallback node. */
@@ -140,6 +176,7 @@ export function createRpc(opts: {
     if (!Array.isArray(parsed)) throw new ChainError("bittensor: the node did not answer the batch with a list");
     const byId = new Map<unknown, { result?: unknown; error?: unknown }>();
     for (const item of parsed) if (item && typeof item === "object") byId.set((item as { id?: unknown }).id, item);
+    if ([...byId.values()].some((item) => isHistoricalBudget(item.error))) budgetRefusedAt = now();
     return body.map((b) => {
       const item = byId.get(b.id);
       if (!item) throw new ChainError(`bittensor ${b.method}: no answer`);
@@ -149,6 +186,7 @@ export function createRpc(opts: {
 
   async function batch(calls: RpcCall[]): Promise<unknown[]> {
     return (await send(calls)).map(({ method, item }) => {
+      if (item.error && isHistoricalBudget(item.error)) throw new HistoricalBudget(`bittensor ${method}: ${JSON.stringify(item.error).slice(0, 200)}`);
       if (item.error) throw new ChainError(`bittensor ${method}: ${JSON.stringify(item.error).slice(0, 200)}`);
       return item.result;
     });
@@ -299,30 +337,64 @@ export function limitedPost(parallel: number, gapMs: number, post: Post = fetchP
   };
 }
 
-const PER_SUBNET_MAPS = ["SubnetExcessTao", "FirstEmissionBlockNumber", "SubnetEmissionEnabled"] as const;
+/**
+ * The per-subnet maps of POST 3: [pallet, item, the field it fills], read for every netuid in get_all_dynamic_info's
+ * order, map after map (the recorded fixtures replay this order). The first three are the hub's original maps; from
+ * SOFT_MAPS_FROM on they are soft (Dec 14, 2026).
+ */
+export const PER_SUBNET_MAPS = [
+  ["SubtensorModule", "SubnetExcessTao", "excessTao"],
+  ["SubtensorModule", "FirstEmissionBlockNumber", "firstEmissionBlock"],
+  ["SubtensorModule", "SubnetEmissionEnabled", "emissionEnabled"],
+  ["SubtensorModule", "SubnetEmissionWeights", "emissionWeights"],
+  ["Swap", "BalancerAlphaReservoir", "alphaReservoir"],
+  ["SubtensorModule", "SubnetGammaEmission", "gamma"],
+  ["SubtensorModule", "SubtokenEnabled", "subtokenEnabled"],
+  ["SubtensorModule", "NetworkRegistrationAllowed", "registrationAllowed"],
+  ["Swap", "FeeRate", "feeRate"],
+] as const;
+export const SOFT_MAPS_FROM = 3;
+
+/** POST 2's items added on Dec 14, 2026 (soft: null and a warning when they cannot be read). */
+export const SOFT_ITEMS = ["totalStake", "taoWeight", "maxTake", "minTake", "betaIndex", "regCost", "lastLock", "minLock", "lockInterval", "rateLimit", "lastReg"] as const;
+
+type Field = (typeof PER_SUBNET_MAPS)[number][2];
+type Plan = [RpcCall, (raw: unknown) => unknown];
+
+/** The finalized head and the runtime's spec version (POST 1 of every read). */
+async function headAndSpec(rpc: Rpc): Promise<{ head: string; spec: number }> {
+  const [head, version] = (await rpc.batch([
+    ["chain_getFinalizedHead", []],
+    ["state_getRuntimeVersion", []],
+  ])) as [string, { specVersion?: number } | null];
+  if (typeof head !== "string" || !/^0x[0-9a-f]{64}$/i.test(head)) throw new ChainError("bittensor: bad finalized head");
+  const spec = Number(version?.specVersion);
+  if (!Number.isInteger(spec)) throw new ChainError("bittensor: no runtime spec version");
+  return { head, spec };
+}
+
+/** A block header's number, or NaN. */
+function headerBlock(header: unknown): number {
+  const n = (header as { number?: unknown } | null)?.number;
+  return typeof n === "string" ? parseInt(n, 16) : NaN;
+}
 
 /**
  * Reads one consistent snapshot of everything the hub shows, pinned to the latest finalized block. Returns the decoded
  * values as the chain gives them (bigints, byte arrays); lib/hub/bittensor.ts checks and converts them.
  */
 export async function readSnapshot(rpc: Rpc): Promise<RawChainSnapshot> {
-  const [head, version] = (await rpc.batch([
-    ["chain_getFinalizedHead", []],
-    ["state_getRuntimeVersion", []],
-  ])) as [string, { specVersion?: number } | null];
-  if (typeof head !== "string" || !/^0x[0-9a-f]{64}$/i.test(head)) throw new ChainError("bittensor: bad finalized head");
-  const specGuess = Number(version?.specVersion);
-  if (!Number.isInteger(specGuess)) throw new ChainError("bittensor: no runtime spec version");
+  const { head, spec: specGuess } = await headAndSpec(rpc);
   const b = await builderFor(rpc, specGuess, head);
+  const soft: string[] = [];
 
-  type Plan = [RpcCall, (raw: unknown) => unknown];
   const call = (api: string, method: string): Plan => {
     const c = b.buildRuntimeCall(api, method);
     return [["state_call", [`${api}_${method}`, bytesToHex(c.args.enc([])), head]], (raw) => c.value.dec(raw as string)];
   };
-  const storage = (pallet: string, item: string): Plan => {
+  const storage = (pallet: string, item: string, ...keys: unknown[]): Plan => {
     const s = b.buildStorage(pallet, item);
-    return [["state_getStorage", [s.keys.enc(), head]], (raw) => (raw == null ? s.fallback : s.value.dec(raw as string))];
+    return [["state_getStorage", [s.keys.enc(...keys), head]], (raw) => (raw == null ? s.fallback : s.value.dec(raw as string))];
   };
   const plan = {
     header: [["chain_getHeader", [head]], (raw: unknown) => raw] as Plan,
@@ -338,37 +410,88 @@ export async function readSnapshot(rpc: Rpc): Promise<RawChainSnapshot> {
     cleanupQueue: storage("SubtensorModule", "DissolveCleanupQueue"),
     taoUsd: storage("SubtensorModule", "TaoUsdPrice"),
   };
+  // The soft items: one whose codec the metadata cannot build (a runtime without it) is not asked for at all.
+  const softPlan: Partial<Record<(typeof SOFT_ITEMS)[number], Plan>> = {};
+  const softBuild: Record<(typeof SOFT_ITEMS)[number], () => Plan> = {
+    totalStake: () => storage("SubtensorModule", "TotalStake"),
+    taoWeight: () => storage("SubtensorModule", "TaoWeight"),
+    maxTake: () => storage("SubtensorModule", "MaxDelegateTake"),
+    minTake: () => storage("SubtensorModule", "MinDelegateTake"),
+    betaIndex: () => storage("SubtensorModule", "BetaIndexSnapshot"),
+    regCost: () => call("SubnetRegistrationRuntimeApi", "get_network_registration_cost"),
+    lastLock: () => storage("SubtensorModule", "NetworkLastLockCost"),
+    minLock: () => storage("SubtensorModule", "NetworkMinLockCost"),
+    lockInterval: () => storage("SubtensorModule", "NetworkLockReductionInterval"),
+    rateLimit: () => storage("SubtensorModule", "NetworkRateLimit"),
+    lastReg: () => storage("SubtensorModule", "LastRateLimitedBlock", { type: "NetworkLastRegistered", value: undefined }),
+  };
+  for (const n of SOFT_ITEMS) {
+    try {
+      softPlan[n] = softBuild[n]();
+    } catch (error) {
+      soft.push(n);
+      console.warn(`[hub] bittensor: ${n} is not in the spec ${specGuess} metadata: ${(error as Error)?.message}`);
+    }
+  }
   const names = Object.keys(plan) as (keyof typeof plan)[];
-  const answers = await rpc.batch(names.map((n) => plan[n][0]));
+  const softNames = SOFT_ITEMS.filter((n) => softPlan[n]);
+  const answers = await rpc.batchSettled([...names.map((n) => plan[n][0]), ...softNames.map((n) => softPlan[n]![0])]);
   const v = {} as Record<keyof typeof plan, unknown>;
   names.forEach((n, i) => {
+    const a = answers[i];
+    if (!a.ok) throw new ChainError(`bittensor ${plan[n][0][0]}: ${a.error}`);
     try {
-      v[n] = plan[n][1](answers[i]);
+      v[n] = plan[n][1](a.result);
     } catch (error) {
       throw new ChainError(`bittensor: cannot decode ${n} (spec ${specGuess}): ${(error as Error)?.message}`);
+    }
+  });
+  const sv = Object.fromEntries(SOFT_ITEMS.map((n) => [n, null])) as Record<(typeof SOFT_ITEMS)[number], unknown>;
+  softNames.forEach((n, i) => {
+    const a = answers[names.length + i];
+    try {
+      if (!a.ok) throw new Error(a.error);
+      sv[n] = softPlan[n]![1](a.result);
+    } catch (error) {
+      soft.push(n);
+      console.warn(`[hub] bittensor: ${n} unread (spec ${specGuess}): ${(error as Error)?.message}`);
     }
   });
   const spec = Number((v.version as { specVersion?: number } | null)?.specVersion);
   // The runtime was upgraded between the two reads: the codecs may not fit this block. The next refresh will.
   if (spec !== specGuess) throw new ChainError(`bittensor: runtime changed from spec ${specGuess} to ${spec} during the read`);
-  const header = v.header as { number?: string } | null;
-  const block = typeof header?.number === "string" ? parseInt(header.number, 16) : NaN;
+  const block = headerBlock(v.header);
 
-  // Three per-subnet maps for every registered netuid, in one state_queryStorageAt call.
+  // Nine per-subnet maps for every registered netuid, in one state_queryStorageAt call.
   const netuids = Array.isArray(v.dynamicInfo)
     ? (v.dynamicInfo as ({ netuid?: unknown } | undefined)[]).filter((d) => d && typeof d.netuid === "number").map((d) => d!.netuid as number)
     : [];
-  const codecs = PER_SUBNET_MAPS.map((m) => b.buildStorage("SubtensorModule", m));
+  type Codec = ReturnType<Builder["buildStorage"]>;
+  const codecs: (Codec | null)[] = PER_SUBNET_MAPS.map(([pallet, item], m) => {
+    try {
+      return b.buildStorage(pallet, item);
+    } catch (error) {
+      if (m < SOFT_MAPS_FROM) throw new ChainError(`bittensor: no ${pallet}.${item} in spec ${specGuess}: ${(error as Error)?.message}`);
+      soft.push(item);
+      console.warn(`[hub] bittensor: ${pallet}.${item} is not in the spec ${specGuess} metadata`);
+      return null;
+    }
+  });
   const keys: string[] = [];
   const keyTo = new Map<string, [number, number]>();
-  codecs.forEach((c, m) =>
+  codecs.forEach((c, m) => {
+    if (!c) return;
     netuids.forEach((n) => {
       const k = c.keys.enc(n);
       keys.push(k);
       keyTo.set(k.toLowerCase(), [m, n]);
-    }),
+    });
+  });
+  // every key's value starts as its item's default (an absent key is that default); a map the metadata lacks is null
+  const maps: RawSubnetMaps = new Map(
+    netuids.map((n) => [n, Object.fromEntries(PER_SUBNET_MAPS.map(([, , f], m) => [f, codecs[m] ? codecs[m]!.fallback : null])) as RawSubnetRow]),
   );
-  const maps: RawSubnetMaps = new Map(netuids.map((n) => [n, { excessTao: codecs[0].fallback, firstEmissionBlock: codecs[1].fallback, emissionEnabled: codecs[2].fallback }]));
+  const badMaps = new Set<string>();
   if (keys.length) {
     const [changeSets] = (await rpc.batch([["state_queryStorageAt", [keys, head]]])) as [{ changes?: [string, string | null][] }[]];
     const changes = Array.isArray(changeSets) && changeSets[0] && Array.isArray(changeSets[0].changes) ? changeSets[0].changes : null;
@@ -377,18 +500,21 @@ export async function readSnapshot(rpc: Rpc): Promise<RawChainSnapshot> {
       const hit = keyTo.get(String(k).toLowerCase());
       if (!hit) continue;
       const [m, n] = hit;
+      const c = codecs[m]!;
+      const [, item, field] = PER_SUBNET_MAPS[m];
       let value: unknown;
       try {
-        value = raw == null ? codecs[m].fallback : codecs[m].value.dec(raw);
+        value = raw == null ? c.fallback : c.value.dec(raw);
       } catch (error) {
-        throw new ChainError(`bittensor: cannot decode ${PER_SUBNET_MAPS[m]}[${n}]: ${(error as Error)?.message}`);
+        if (m < SOFT_MAPS_FROM) throw new ChainError(`bittensor: cannot decode ${item}[${n}]: ${(error as Error)?.message}`);
+        if (!badMaps.has(item)) console.warn(`[hub] bittensor: cannot decode ${item}[${n}] (spec ${specGuess}): ${(error as Error)?.message}`);
+        badMaps.add(item);
+        value = null;
       }
-      const row = maps.get(n)!;
-      if (m === 0) row.excessTao = value;
-      else if (m === 1) row.firstEmissionBlock = value;
-      else row.emissionEnabled = value;
+      (maps.get(n) as Record<Field, unknown>)[field] = value;
     }
   }
+  for (const item of badMaps) soft.push(item);
 
   return {
     block,
@@ -403,8 +529,39 @@ export async function readSnapshot(rpc: Rpc): Promise<RawChainSnapshot> {
     subnetLimit: v.subnetLimit,
     cleanupQueue: v.cleanupQueue,
     taoUsd: v.taoUsd,
+    ...sv,
     perSubnet: maps,
+    soft,
   };
+}
+
+/**
+ * The root metagraph (netuid 0, get_metagraph) at the finalized head, for the Staking panel's concentration (hub-bt-root-v1):
+ * POST 1 head and version, POST 2 the header, the call and Timestamp.Now (plus the metadata POST once per spec). The
+ * answer (about 20 KB) carries every root UID's keys, names and stakes; only the tao_stake list (rao, UID order) and the
+ * number of validator permits are kept, so no hotkey or coldkey ever reaches the cache.
+ */
+export async function readRootMetagraph(rpc: Rpc): Promise<RawRootMetagraph> {
+  const { head, spec } = await headAndSpec(rpc);
+  const b = await builderFor(rpc, spec, head);
+  const c = b.buildRuntimeCall("SubnetInfoRuntimeApi", "get_metagraph");
+  const ts = b.buildStorage("Timestamp", "Now");
+  const [header, raw, now] = await rpc.batch([
+    ["chain_getHeader", [head]],
+    ["state_call", ["SubnetInfoRuntimeApi_get_metagraph", bytesToHex(c.args.enc([0])), head]],
+    ["state_getStorage", [ts.keys.enc(), head]],
+  ]);
+  let m: { netuid?: unknown; tao_stake?: unknown; validator_permit?: unknown } | null | undefined;
+  let timestamp: unknown;
+  try {
+    m = c.value.dec(raw as string) as typeof m;
+    timestamp = now == null ? ts.fallback : ts.value.dec(now as string);
+  } catch (error) {
+    throw new ChainError(`bittensor: cannot decode the root metagraph (spec ${spec}): ${(error as Error)?.message}`);
+  }
+  if (!m || m.netuid !== 0 || !Array.isArray(m.tao_stake)) throw new ChainError("bittensor: the root metagraph has no stakes");
+  const permits = Array.isArray(m.validator_permit) ? m.validator_permit.filter((p) => p === true).length : null;
+  return { block: headerBlock(header), specVersion: spec, timestamp, taoStake: m.tao_stake.slice(), permits };
 }
 
 /** Blocks behind the archive's finalized tip that the history's head sits (20 blocks, 4 minutes). */

@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { liveSumSeries } from "@/lib/hub/live";
+import { liveSumSeries, liveTaoUsd } from "@/lib/hub/live";
 import { SUM_UNIT, sumAnswer, sumTable, sumText, type SumSeries } from "@/lib/hub/charts/sumPrices";
-import { direction, num, signedPct, utcTime } from "@/lib/hub/format";
-import { useLiveChain } from "../liveData";
+import { compactUsd, direction, num, signedPct, utcTime } from "@/lib/hub/format";
+import { useLiveChain, useLiveMids } from "../liveData";
+import type { TaoUsd } from "../SubnetDetail";
 import HowTo from "./HowTo";
 import StatTiles, { TileUnit } from "./StatTiles";
 import SumPrices from "./SumPrices";
@@ -14,6 +15,11 @@ import TableView from "./TableView";
 // prices added up as the last point, the 1D and 30D changes measured from the same archive readings with the server's
 // formula). The server section (BittensorSection.tsx SumPanel) renders each part with the server's series; the browser
 // moves them together, so the tiles, the line, the table and How to read this always show the same "Now".
+// B4 (Dec 15, 2026): a fourth tile, Subnet vol 24h, the subnet screener's Vol 24h column added up (the server's,
+// fixed until the next refresh: the live prices never move a volume), its $ under it at the page's TAO price, live.
+
+/** Subnet vol 24h: the column's sum in TAO, the subnets it adds, and the archive blocks of its 24 hours. */
+export type SumVolume = { tao: number; n: number; from: number; head: number };
 
 /** The series with the live block as its last point once it is newer (the server's series until then). */
 function useLiveSum(s: SumSeries): SumSeries {
@@ -26,9 +32,10 @@ function tone(x: number): "up" | "down" | undefined {
   return d === "flat" ? undefined : d;
 }
 
-export function SumTiles({ s: served }: { s: SumSeries }) {
+export function SumTiles({ s: served, vol = null, taoUsd = null }: { s: SumSeries; vol?: SumVolume | null; taoUsd?: TaoUsd | null }) {
   const s = useLiveSum(served);
   const now = s.now.sum;
+  const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());
   return (
     <StatTiles
       items={[
@@ -43,6 +50,19 @@ export function SumTiles({ s: served }: { s: SumSeries }) {
         },
         { label: "1D change", value: s.ch1 === null ? null : signedPct(s.ch1, 2), tone: s.ch1 === null ? undefined : tone(s.ch1) },
         { label: "30D change", value: s.ch30 === null ? null : signedPct(s.ch30, 2), tone: s.ch30 === null ? undefined : tone(s.ch30) },
+        ...(vol
+          ? [
+              {
+                label: "Subnet vol 24h",
+                value: (
+                  <>
+                    {num(vol.tao, 0)} <TileUnit>τ</TileUnit>
+                  </>
+                ),
+                sub: usd !== null && usd > 0 ? compactUsd(vol.tao * usd) : undefined,
+              },
+            ]
+          : []),
       ]}
     />
   );
@@ -68,7 +88,7 @@ export function SumTable({ s: served, since }: { s: SumSeries; since: string }) 
   );
 }
 
-export function SumHow({ s: served }: { s: SumSeries }) {
+export function SumHow({ s: served, vol = null }: { s: SumSeries; vol?: SumVolume | null }) {
   const s = useLiveSum(served);
   const readings = s.points.length - s.missing;
   const from = (p: { t: number } | null) => (p ? utcTime(p.t) : "n/a");
@@ -89,6 +109,9 @@ export function SumHow({ s: served }: { s: SumSeries }) {
         },
         { term: "1D vs", text: from(s.from1) },
         { term: "30D vs", text: from(s.from30) },
+        ...(vol
+          ? [{ term: "Subnet vol 24h", text: `the screener's Vol 24h added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }]
+          : []),
       ]}
     />
   );

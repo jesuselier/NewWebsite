@@ -263,14 +263,107 @@ test("layoutSumPrices: right axis, one hit per point, the newest last with its t
   }
   const m = layoutSumPrices(s.points, 1000);
   assert.deepEqual(m.hits.at(-1).tip, {
-    value: "1.1359 TAO",
+    value: "1.1359 τ",
     name: "Dec 4, 03:37 UTC, live",
     rows: [{ a: "132 subnets" }, { key: "down", a: "-8.77%", b: "since start" }],
   });
-  assert.deepEqual(m.hits[0].tip.value, "1.2450 TAO");
+  assert.deepEqual(m.hits[0].tip.value, "1.2450 τ");
   const ticks = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((n) => n.s);
   assert.deepEqual(ticks, ["1.10", "1.15", "1.20", "1.25", "Nov 5", "Nov 12", "Nov 19", "Nov 26", "Dec 3"]);
   assert.equal(m.nodes.filter((n) => n.t === "circle" && n.r === 3.5).length, 1, "one end dot, no halo");
   assert.ok(!m.nodes.some((n) => n.t === "circle" && /ring2/.test(n.c)), "the line runs into the end dot");
   assert.deepEqual(layoutSumPrices([{ block: 1, t: 1, sum: null, n: null, missing: true }], 600).nodes[0].s, "No readings");
+});
+
+// ---------- TAO hub B4 (Dec 15, 2026): Subnet vol 24h, the screener's Vol 24h column added up
+
+/** A u128 storage value as hex (little-endian) to a BigInt. */
+const u128 = (hex) => {
+  const h = hex.slice(2);
+  let v = 0n;
+  for (let i = h.length - 2; i >= 0; i -= 2) v = (v << 8n) | BigInt(parseInt(h.slice(i, i + 2), 16));
+  return v;
+};
+
+test("Subnet vol 24h: the tile is the screener's Vol 24h column added up, a subnet newer than the 1D block left out", async () => {
+  const { subnetVolume } = await import("../lib/hub/charts/sumPrices.ts");
+  const { screenerItems } = await import("../lib/hub/bittensorScreener.ts");
+  const { num } = await import("../lib/hub/format.ts");
+  // the archive read of Dec 4, 2026 (bt-flows-2026-12-04.json.gz): SubnetVolume at the head and at the 1D block, read
+  // with plain JSON-RPC for the 10 largest subnets; SN133 registered after the 1D block (its volume reads "new")
+  const FL = gz("bt-flows-2026-12-04.json.gz");
+  const v = FL.verified;
+  const vols = new Map(v.subnets.map((s) => [s.netuid, Number(u128(s.volumeAtHead) - u128(s.volumeAtFrom)) / 1e9]));
+  assert.equal(vols.size, 10);
+  const reg = new Map(FL.snapshot.subnets.map((s) => [s.netuid, s.registeredAt]));
+  assert.ok(reg.get(133) > v.from.block);
+  const flows = {
+    head: v.head.block,
+    from: { block: v.from.block, ts: 0 },
+    week: null,
+    flowOk: { d1: false, w1: false },
+    // SN133's swaps since it registered: counted by the chain, never in a 24 hour column (the cell reads "new")
+    rows: [...[...vols].map(([n, x]) => [n, x, null, null, null]), [133, 1234.5, null, null, null]].sort((a, b) => a[0] - b[0]),
+  };
+  const rows = FL.snapshot.subnets
+    .filter((s) => vols.has(s.netuid) || s.netuid === 133)
+    .map((s) => ({ netuid: s.netuid, name: s.name, priceTao: 0.01, marketCapTao: s.marketCapTao, poolTao: 1_000, emissionShare: null, emissionOn: true, started: true }));
+  const items = screenerItems({ rows, registeredAt: reg, recent: { anchors: [], flows }, ids: null, month: null });
+  const column = items.map((it) => it.vol24h);
+  assert.equal(items.find((it) => it.netuid === 133).vol24h, null, "SN133: new, not counted");
+  const vol = subnetVolume(items);
+  // the column's own numbers (six significant digits, as the cells print them), added up
+  const sum = column.filter((x) => typeof x === "number").reduce((a, b) => a + b, 0);
+  assert.equal(vol.n, 10);
+  assert.equal(vol.tao, sum);
+  // within the column's rounding of the chain's own counters
+  const chain = [...vols.values()].reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(vol.tao - chain) < 1e-5 * chain, `${vol.tao} vs ${chain}`);
+  assert.equal(num(vol.tao, 0), num(chain, 0));
+  // no row with a volume: no tile (never n/a)
+  assert.equal(subnetVolume(items.map((it) => ({ ...it, vol24h: null }))), null);
+  assert.equal(subnetVolume([]), null);
+  assert.deepEqual(subnetVolume([{ vol24h: 2 }, { vol24h: Number.NaN }, { vol24h: 3.5 }]), { tao: 5.5, n: 2 });
+});
+
+test("Subnet vol 24h in the panel: the screener's own rows, a fourth tile, $ live at the page's TAO price, How lines", () => {
+  const read = (p) => readFileSync(new URL(`../app/(swarm)/swarm/hub/_components/${p}`, import.meta.url), "utf8");
+  const section = read("BittensorSection.tsx");
+  assert.ok(section.includes("<SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />"));
+  // the same cached computation as the screener's rows (screenerData.ts), so the tile and the column agree
+  assert.ok(section.includes("const scr = rows ? await screenerData(rows, histAsOf) : null;"));
+  assert.ok(section.includes("const sum = scr ? subnetVolume(scr.items) : null;"));
+  assert.ok(section.includes("<SumTiles s={ok} vol={vol} taoUsd={taoUsd} />"));
+  const live = read("charts/SumLive.tsx");
+  assert.ok(live.includes('label: "Subnet vol 24h",'));
+  assert.ok(live.includes("{num(vol.tao, 0)} <TileUnit>τ</TileUnit>"));
+  assert.ok(live.includes("sub: usd !== null && usd > 0 ? compactUsd(vol.tao * usd) : undefined,"));
+  assert.ok(live.includes("const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());"));
+  // at most five tiles: Now, 1D change, 30D change and this one; four in a row on a desktop, two by two on phones
+  const tiles = live.slice(live.indexOf("export function SumTiles("), live.indexOf("export function SumLegend("));
+  assert.ok(live.includes('{ term: "Subnet vol 24h", text: `the screener\'s Vol 24h added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }'));
+  assert.deepEqual([...tiles.matchAll(/\blabel: "([^"]+)"/g)].map((m) => m[1]), ["Now", "1D change", "30D change", "Subnet vol 24h"]);
+  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
+  assert.ok(css.includes('.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }'));
+  assert.ok(css.includes('@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }'));
+});
+
+test("the subnet extras' footer lines: each in the Bittensor list once, with its panel", async () => {
+  const { SUBNET_EXTRA_DEFINITIONS, bittensorDefinitions } = await import("../lib/hub/definitions.ts");
+  const terms = bittensorDefinitions().map((d) => d.term);
+  assert.deepEqual(
+    SUBNET_EXTRA_DEFINITIONS.map((d) => d.term),
+    ["Cost 100 τ", "Subnet vol 24h", "Subnet gainers, losers"],
+  );
+  for (const d of SUBNET_EXTRA_DEFINITIONS) assert.equal(terms.filter((t) => t === d.term).length, 1, d.term);
+  // page order (Dec 15, 2026 merge with the integration track): each line right after its panel's own line
+  for (const [before, term] of [
+    ["Sum of prices", "Subnet vol 24h"],
+    ["Subnet heatmap", "Subnet gainers, losers"],
+    ["Root Prop", "Cost 100 τ"],
+  ]) {
+    const at = terms.indexOf(before);
+    assert.ok(at > 0, before);
+    assert.equal(terms[at + 1], term, `${term} after ${before}`);
+  }
 });

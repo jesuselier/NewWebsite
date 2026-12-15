@@ -25,7 +25,10 @@ import {
   moverRows,
   TOP_MOVER_MIN_TAO,
   weightedLabel,
+  SUBNET_MOVER_FLOOR,
   subnetAnswer,
+  subnetMoverLists,
+  subnetMoverRows,
   subnetOtherWords,
   subnetStats,
   subnetTable,
@@ -217,14 +220,31 @@ export type MarketHeatmapProps = {
 
 /**
  * One of the Gainers and Losers 24H lists under the treemap: a head (its name, the floor) and a three-column table,
- * Coin, 24H %, Vol 24H $ (phones: Coin and 24H %). Its rows are the list's members still on its side at their live
+ * Coin, 24H %, Vol 24H $ (phones: Coin and 24H %); the subnet heatmap's lists pass their own floor and heads (Subnet,
+ * the window's %, MCap τ) and a name after each SN. Its rows are the list's members still on its side at their live
  * prices (moverRows); its box keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css
  * .mv), so a live change, or a row that leaves, never moves anything. Whether the list shows is decided by its members,
  * fixed at the refresh (`members`), never by the live rows: when every member crosses zero between refreshes the head
  * and the empty box stay (Dec 14, 2026: the whole list left, moving the page up by 231 px on a phone). A list with no
  * member at the refresh is left out.
  */
-function MoverList({ id, title, rows, members }: { id: string; title: string; rows: MoverRow[]; members: number }) {
+function MoverList({
+  id,
+  title,
+  rows,
+  members,
+  floor = `${MOVER_FLOOR}+ vol`,
+  heads = ["Coin", "24H %", "Vol 24H $"],
+}: {
+  id: string;
+  title: string;
+  rows: MoverRow[];
+  members: number;
+  /** The floor's words in the head (the subnet lists: "10K τ+ cap"). */
+  floor?: string;
+  /** The three column heads (the subnet lists: Subnet, the window's %, MCap τ). */
+  heads?: [string, string, string];
+}) {
   if (!members) return null;
   return (
     <div className="mv-l">
@@ -232,7 +252,7 @@ function MoverList({ id, title, rows, members }: { id: string; title: string; ro
         <h4 className="mv-t" id={id}>
           {title}
         </h4>
-        <p className="c-src mv-f">{MOVER_FLOOR}+ vol</p>
+        <p className="c-src mv-f">{floor}</p>
       </div>
       <div className="mv-box">
         <table className="mv-tb" aria-labelledby={id}>
@@ -243,20 +263,21 @@ function MoverList({ id, title, rows, members }: { id: string; title: string; ro
           </colgroup>
           <thead>
             <tr>
-              <th scope="col">Coin</th>
+              <th scope="col">{heads[0]}</th>
               <th scope="col" className="n">
-                24H %
+                {heads[1]}
               </th>
               <th scope="col" className="n">
-                Vol 24H $
+                {heads[2]}
               </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.coin}>
-                <th scope="row" title={r.coin}>
+                <th scope="row" title={r.name ? `${r.coin} ${r.name}` : r.coin}>
                   {r.coin}
+                  {r.name ? <span className="mv-n">{` ${r.name}`}</span> : null}
                 </th>
                 <td className="n">
                   <span className={`chg ${r.dir}`}>{r.change}</span>
@@ -413,7 +434,10 @@ export type SubnetHeatmapProps = {
  * window toggle; each window has its own shade edges). A click, a tap or Enter on a tile opens that subnet's detail (the
  * screener's SubnetDetail) under the heatmap, one at a time; its Close button or Escape closes it and focus returns to
  * the plot; it opens on the heatmap's window (1H opens 1D). Three tiles: subnets up over the window, the change
- * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more.
+ * weighted by market cap, the largest move of a subnet of TOP_MOVER_MIN_TAO or more. Under the treemap (B4, Dec 15,
+ * 2026), after the open subnet's detail, the window's Gainers and Losers lists, the crypto heatmap's MoverList on the
+ * same floor as the Top mover: the screener sorted by that window, its first five rows each way (lib/hub/charts/
+ * heatmap.ts subnetMoverLists).
  */
 export function SubnetHeatmapBody({
   items: served,
@@ -465,6 +489,12 @@ export function SubnetHeatmapBody({
     [tiles, shown, win.label, openItem],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
+  // the Gainers and Losers lists (B4, Dec 15, 2026): members and order from the server's rows, as the screener sorts
+  // them by the window (the page's last refresh), the numbers live; a member whose live change leaves its side leaves
+  // its row until the refresh
+  const lists = useMemo(() => subnetMoverLists(served, shown, gone), [served, shown, gone]);
+  const gainers = useMemo(() => subnetMoverRows(lists.up, items, shown, "up"), [lists, items, shown]);
+  const losers = useMemo(() => subnetMoverRows(lists.down, items, shown, "down"), [lists, items, shown]);
   // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
   const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
   const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
@@ -513,6 +543,8 @@ export function SubnetHeatmapBody({
     { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
     { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
+    // a label and number line (final review fixes, Dec 15, 2026); the footer's Subnet gainers, losers says the rest
+    { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
     { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 5 min" },
@@ -539,7 +571,9 @@ export function SubnetHeatmapBody({
               label: `Up ${win.label}`,
               value: stats.known ? (
                 <>
-                  {num(stats.up)} <TileUnit>of {num(stats.known)}</TileUnit>
+                  {/* "of 138" never splits (final review fixes, Dec 15, 2026: at 320 px a three digit count left "138"
+                      alone on a line) */}
+                  {num(stats.up)} <TileUnit>{`of\u00a0${num(stats.known)}`}</TileUnit>
                 </>
               ) : null,
             },
@@ -595,6 +629,28 @@ export function SubnetHeatmapBody({
             daily={daily}
             taoUsd={taoUsd}
             flowOn={flowOn}
+          />
+        </div>
+      ) : null}
+      {/* the lists under the open subnet's detail, so a tapped tile's detail opens right under the treemap (Dec 15, 2026
+          review: under the lists it opened 478 px below the treemap on a 390 px phone) */}
+      {lists.up.length || lists.down.length ? (
+        <div className="mv mv-sn">
+          <MoverList
+            id="mv-sn-up-t"
+            title={`Gainers ${win.label}`}
+            rows={gainers}
+            members={lists.up.length}
+            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
+            heads={["Subnet", `${win.label} %`, "MCap τ"]}
+          />
+          <MoverList
+            id="mv-sn-down-t"
+            title={`Losers ${win.label}`}
+            rows={losers}
+            members={lists.down.length}
+            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
+            heads={["Subnet", `${win.label} %`, "MCap τ"]}
           />
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 // The crypto heatmap's data on a real read of Hyperliquid's info API: POST /info {"type":"metaAndAssetCtxs"}, the main
 // dex, sent Dec 4, 2026 at 05:28:01.788 UTC (tests/fixtures/hub/hl-meta-ctxs-2026-12-04.json.gz, the answer as it
-// came, 72,827 bytes). The cache transform of hub-marks-v3 (lib/hub/hyperliquid.ts parseMarks) and the heatmap's rule
+// came, 72,827 bytes). The cache transform of hub-marks-v4 (lib/hub/hyperliquid.ts parseMarks) and the heatmap's rule
 // (lib/hub/market.ts marketCoins).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -49,11 +49,13 @@ test("the read: 235 perps in the universe, 56 delisted, every one of the 179 lis
   assert.ok(!MARKS.coins.some((c) => delisted.has(c.coin)));
 });
 
-test("hub-marks-v3 stays small: every listed perp in about 22 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
+test("hub-marks-v4 stays small: every listed perp in about 22 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
   const bytes = JSON.stringify({ data: MARKS, asOf: READ_AT }).length;
-  // 19,328 before the mids (Dec 7, 2026: the heatmap and TAO show the mid, as the browser's live mids are)
-  assert.equal(bytes, 22_239);
-  assert.deepEqual(Object.keys(MARKS).sort(), ["coins", "listed"]);
+  // 19,328 before the mids (Dec 7, 2026: the heatmap and TAO show the mid, as the browser's live mids are); 22,239 in
+  // v3, before TAO's small perp context (v4, Dec 14, 2026: the TAO perp panel, 113 bytes)
+  assert.equal(bytes, 22_352);
+  assert.deepEqual(Object.keys(MARKS).sort(), ["coins", "listed", "taoPerp"]);
+  assert.deepEqual(Object.keys(MARKS.taoPerp).sort(), ["dayBaseVlm", "funding", "maxLeverage", "oraclePx", "premium"]);
   assert.ok(bytes < 50_000);
   assert.deepEqual(Object.keys(MARKS.coins[0]).sort(), ["coin", "dayNtlVlm", "markPx", "midPx", "openInterest", "prevDayPx"]);
   assert.ok(MARKS.coins.every((c) => c.midPx > 0), "every listed perp had a mid on Dec 4");

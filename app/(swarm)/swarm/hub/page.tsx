@@ -7,7 +7,7 @@ import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
 import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
-import { getBittensor, getBtHistory, getMarks, getTaoCandles, getWhales } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles, getTaoFunding, getWhales } from "@/lib/hub/sources";
 import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
@@ -101,15 +101,25 @@ export default async function HubPage() {
   const links = hubLinks(process.env.VERCEL_ENV);
   // the screener's 1H to 1D and logos start now; Screener.tsx awaits them (at most 8 s more) once the page's sources are in
   preloadScreener();
+  // the Staking panel's root concentration (hourly), read alongside the others
+  const btrootRead = getRootConcentration();
+  // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
+  const bittensorRead = getBittensor();
+  const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
+  // the TAO perp panel's hourly funding history (read hourly), alongside the others
+  const fundingRead = getTaoFunding();
   const [marks, whales, tao, bittensor, bthist, fng, btc] = await Promise.all([
     getMarks(),
     getWhales(),
     getTaoCandles(),
-    getBittensor(),
+    bittensorRead,
     getBtHistory(),
     getFearGreed(),
     getBtcDaily(),
   ]);
+  const btroot = await btrootRead;
+  const btnet = await btnetRead;
+  const funding = await fundingRead;
   // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v3: its mid, as the live mids, else its mark;
   // lib/hub/market.ts shownPx), the TAO chart's "Now" (the last one, at any age) and every USD figure in the Bittensor
   // section. The USD figures take the mark while it is under 3 minutes
@@ -141,7 +151,7 @@ export default async function HubPage() {
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <WhaleSection whales={whales} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} taoMark={taoMark} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} renderedAt={renderedAt} />
           <AttentionSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />

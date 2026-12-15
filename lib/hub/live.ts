@@ -179,6 +179,33 @@ export function livePrice(coin: string, server: { px: number; at: number } | nul
   return { px, at: hl.t };
 }
 
+/**
+ * TAO vs BTC's "now" (Dec 14, 2026): both mids from one read and its time, and the marks 24 hours ago the 24H chip is
+ * measured from (null when the server has none). The ratio is tao / btc.
+ */
+export type PairNow = { tao: number; btc: number; at: number; taoPrev: number | null; btcPrev: number | null };
+
+/**
+ * TAO vs BTC at the live mids: both from the same live read, once it was read after the server's (`server.at`); the
+ * marks 24 hours ago stay the server's. A live read without both mids leaves the server's. The server's own object
+ * when nothing is newer.
+ */
+export function liveTaoBtc(server: PairNow | null, hl: LiveMids | null): PairNow | null {
+  const tao = hl ? hl.mids.get("TAO") : undefined;
+  const btc = hl ? hl.mids.get("BTC") : undefined;
+  if (!hl || tao === undefined || btc === undefined || !(tao > 0) || !(btc > 0) || (server && !(hl.t > server.at))) return server;
+  if (server && tao === server.tao && btc === server.btc) return server;
+  return { tao, btc, at: hl.t, taoPrev: server ? server.taoPrev : null, btcPrev: server ? server.btcPrev : null };
+}
+
+/** TAO in BTC from a pair, and its 24H change: (TAO / its mark 24 hours ago) over (BTC / its mark 24 hours ago), less 1
+ * (null without both marks). */
+export function pairRatio(p: PairNow): { r: number; ch24: number | null } {
+  const { taoPrev, btcPrev } = p;
+  const ch24 = taoPrev !== null && btcPrev !== null && taoPrev > 0 && btcPrev > 0 ? p.tao / taoPrev / (p.btc / btcPrev) - 1 : null;
+  return { r: p.tao / p.btc, ch24 };
+}
+
 /** Six significant digits: the TAO price the Emission share panel multiplies by (charts/emission.ts compactEmission). */
 const s6 = (x: number) => Number(x.toPrecision(6));
 

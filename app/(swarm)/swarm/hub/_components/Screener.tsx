@@ -1,7 +1,8 @@
 import { RECENT_SPANS } from "@/lib/hub/bittensorRecent";
 import { num, utcTime } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
-import HowTo from "./charts/HowTo";
+import { COST_SIZE, sizeWords } from "@/lib/hub/tradeCost";
+import ScreenerHowLive from "./ScreenerHowLive";
 import { screenerData } from "./screenerData";
 import ScreenerTable, { type RecentInfo } from "./ScreenerTable";
 import type { Daily, TaoUsd } from "./SubnetDetail";
@@ -72,13 +73,14 @@ export default async function Screener({
 
 /**
  * "How to read this" for the screener (the info icon, under the table): data lines only. The rows' shared data
- * (screenerData.ts, the same cached computation as the table's) gives the archive blocks behind Vol 24h and Root Prop.
+ * (screenerData.ts, the same cached computation as the table's) gives the archive blocks behind Vol 24h and Root Prop;
+ * `block` is the snapshot's (the pool behind Cost 100τ). The open row's costs join them in the browser (ScreenerHowLive).
  */
-export async function ScreenerHow({ rows, histAsOf }: { rows: ScreenerRow[]; histAsOf: number | null }) {
-  const { recent, flowOn } = await screenerData(rows, histAsOf);
+export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow[]; histAsOf: number | null; block: number }) {
+  const { items: subnets, recent, flowOn } = await screenerData(rows, histAsOf);
   const flows = recent && recent.data.flows ? recent.data.flows : null;
   return (
-    <HowTo
+    <ScreenerHowLive
       items={[
         { term: "Subnets", text: num(rows.length) },
         { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
@@ -95,6 +97,10 @@ export async function ScreenerHow({ rows, histAsOf }: { rows: ScreenerRow[]; his
         { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },
         { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },
         { term: "Logo", text: "the subnet's on-chain identity" },
+        // B4 (Dec 15, 2026): the detail's Cost 100τ; the open row's 10, 100 and 1,000 τ follow (ScreenerHowLive). One
+        // line from a 390 px phone, two at 320 px with the block number never alone on the second (Dec 15 review: "pool
+        // at block" then "9,724,349" alone at 390 and 1,440 px)
+        ...(subnets.some((s) => s.tc) ? [{ term: `Cost ${COST_SIZE} τ`, text: `${sizeWords(COST_SIZE)} buy against spot, fee in, block\u00a0${num(block)}` }] : []),
       ]}
     />
   );

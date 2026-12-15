@@ -31,12 +31,14 @@ import {
   livePrice,
   liveScreenerItems,
   liveSumSeries,
+  liveTaoBtc,
   liveTaoDays,
   liveTaoMark,
   liveTaoUsd,
   liveWire,
   mergeLive,
   nextPollIn,
+  pairRatio,
   parseLiveWire,
 } from "../lib/hub/live.ts";
 import { change24h, marketCoins } from "../lib/hub/market.ts";
@@ -232,6 +234,36 @@ test("BTC cycle tiles: BTC now is the live mid with its read time once newer; th
   // the same price read later still moves the time (it picks the day and the month)
   const later = decoded({ t: MIDS_AT + 5_000, mids: { BTC: 47911.5 } }, null).hl;
   assert.deepEqual(livePrice("BTC", server, later), { px: 47911.5, at: MIDS_AT + 5_000 });
+});
+
+test("TAO/BTC (Dec 14, 2026): TAO mid over BTC mid once newer than the marks, its 24H change from the marks a day before", () => {
+  const tao = MARKS.coins.find((c) => c.coin === "TAO");
+  const btc = MARKS.coins.find((c) => c.coin === "BTC");
+  const server = { tao: tao.markPx, btc: btc.markPx, at: MARKS_AT, taoPrev: tao.prevDayPx, btcPrev: btc.prevDayPx };
+  // the served tile, by hand: the ratio, and (TAO / TAO a day before) / (BTC / BTC a day before) - 1
+  assert.deepEqual(pairRatio(server), { r: tao.markPx / btc.markPx, ch24: tao.markPx / tao.prevDayPx / (btc.markPx / btc.prevDayPx) - 1 });
+  // the server's own prices, read later: the server's pair, the same object
+  assert.equal(liveTaoBtc(server, decoded({ t: MARKS_AT + 5_000, mids: { TAO: tao.markPx, BTC: btc.markPx } }, null).hl), server);
+  // the Dec 7 mids: TAO 155.31, BTC 47,901.5, against the same prices a day before
+  const hl = decoded({ t: MIDS_AT, mids: parseAllMids(ALL_MIDS) }, null).hl;
+  const live = liveTaoBtc(server, hl);
+  assert.deepEqual(live, { tao: 155.31, btc: 47901.5, at: MIDS_AT, taoPrev: tao.prevDayPx, btcPrev: btc.prevDayPx });
+  const { r, ch24 } = pairRatio(live);
+  assert.equal(r, 155.31 / 47901.5);
+  assert.equal(r.toPrecision(4), "0.003242");
+  assert.ok(Math.abs(ch24 - (155.31 / tao.prevDayPx / (47901.5 / btc.prevDayPx) - 1)) < 1e-15);
+  // older than the marks, or missing either coin: the server's
+  assert.equal(liveTaoBtc(server, decoded({ t: MARKS_AT - 1, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "older: kept");
+  // read at the marks' own time (B2 review): the server's, the same object, so nothing re-renders for it
+  assert.equal(liveTaoBtc(server, decoded({ t: MARKS_AT, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "same time: kept");
+  assert.notEqual(liveTaoBtc(server, decoded({ t: MARKS_AT + 1, mids: { TAO: 1, BTC: 2 } }, null).hl), server, "a millisecond later: the mids");
+  assert.equal(liveTaoBtc(server, decoded({ t: MIDS_AT, mids: { TAO: 155.31 } }, null).hl), server, "no BTC mid");
+  assert.equal(liveTaoBtc(server, null), server, "no live answer yet");
+  // no marks on the server: the mids, with no chip (no price a day before), never a guess
+  const bare = liveTaoBtc(null, hl);
+  assert.deepEqual(bare, { tao: 155.31, btc: 47901.5, at: MIDS_AT, taoPrev: null, btcPrev: null });
+  assert.equal(pairRatio(bare).ch24, null);
+  assert.equal(liveTaoBtc(null, null), null);
 });
 
 // ---------- the chain: screener, heatmap, sum, emission
@@ -451,13 +483,18 @@ test("Emission share: the USD column multiplies the same TAO a day by the same r
 
 const REC = gz("bt-rpc.json.gz");
 const answers = new Map(REC.entries.map(([method, params, result]) => [`${method} ${JSON.stringify(params)}`, result]));
+// hub-bittensor-v3's snapshot asks nine per-subnet maps where this recording holds three: answered by key, the six it
+// never read as absent (tests/hub-bittensor.test.mjs replay)
+const STORED = new Map(REC.entries.filter(([m]) => m === "state_queryStorageAt").flatMap(([, , r]) => r[0].changes.map(([k, v]) => [k.toLowerCase(), v])));
 function replay(log) {
   return async (url, body) => {
     const calls = JSON.parse(body);
     log.push(calls.map((c) => c.method));
     const out = calls.map((c) => {
       const key = `${c.method} ${JSON.stringify(c.params)}`;
-      return answers.has(key) ? { jsonrpc: "2.0", id: c.id, result: answers.get(key) } : { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 60)}` } };
+      if (answers.has(key)) return { jsonrpc: "2.0", id: c.id, result: answers.get(key) };
+      if (c.method === "state_queryStorageAt") return { jsonrpc: "2.0", id: c.id, result: [{ block: c.params[1], changes: c.params[0].map((k) => [k, STORED.get(k.toLowerCase()) ?? null]) }] };
+      return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: `not recorded: ${key.slice(0, 60)}` } };
     });
     return { status: 200, text: JSON.stringify(out) };
   };
@@ -525,6 +562,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
   const uses = {
     "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(served, block, bt, recentAnchors\)/,
     "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
+    "charts/TaoBtc.tsx": /liveTaoBtc\(props\.now, hl\)/,
     "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/SentimentChart.tsx": /livePrice\("BTC", cycle\.now, hl\)[\s\S]*liveBtcDays\(served, partial, btcAsOf, hl\)/,
@@ -557,7 +595,8 @@ test("first paint and live poll on one price: the mid on the server too; the TAO
   assert.match(tiles, /\.tile-d:has\(\.tile-du\) \{ flex-direction: column; align-items: flex-start; \}/);
   // the heatmap and sentiment headers: on desktop the age note sits over the chart's top edge, beside the source
   // line, so its arrival moves nothing below it
-  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"]]) {
+  // TAO vs BTC too (Dec 14, 2026): a live panel whose header has no source line, so its note takes the line's place
+  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"], ["charts-bittensor.css", "tb-p"]]) {
     const css = read(`app/(swarm)/swarm/hub/${f}`);
     assert.match(css, new RegExp(`\\.panel\\.${cls}\\[data-age="old"\\] > \\.p-head > \\.p-meta \\{ position: absolute;`), f);
   }

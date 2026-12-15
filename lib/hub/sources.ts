@@ -4,13 +4,17 @@ import { buildBittensor } from "./bittensor";
 import { after } from "next/server";
 import { cache } from "react";
 import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
-import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
+import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead, readNetAt } from "./bittensorReader";
 import { parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readSnapshot } from "./chain";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
 import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import { TAO_PERP, mergeFunding, readFundingPages } from "./hyperliquid";
+import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
+import type { FundingData } from "./types";
+import { rootConcentration } from "./staking";
+import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetRead, type BtNet, type NetDay } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -18,18 +22,25 @@ import type { AlphaSample, BittensorData, BtHistory, MarksData, SourceId, Source
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v3                metaAndAssetCtxs: every listed perp (19 KB)     60 s     20
+//   hub-marks-v4                metaAndAssetCtxs: every listed perp (22 KB)     60 s     20
 //   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
-//   hub-whales-v5               clearinghouseState x 150                        60 s     300
+//   hub-whales-v6               clearinghouseState x 150                        60 s     300
+//   hub-hl-tao-funding-v1       fundingHistory TAO, 90 days, 5 pages            1 day    about 208
+//   hub-hl-tao-funding-7d-v1    fundingHistory TAO, 7 days, 1 page              1 h      about 28
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37
-//   hub-bittensor-v2            chain snapshot (entrypoint, lite fallback)      5 min    0
+//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      5 min    0
+//   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
 //   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
 //   hub-bt-anchor-v1            an anchor the hourly read missed (by block)     2 days   0
+//   hub-bt-net-day-v1           one day block's supply, stake and flow counters never    0
+//                               (archive node; Supply and Stake flow, Dec 14, 2026)
 //
-// Hyperliquid per IP, steady state: 20 + 300 + 7.4 + 0.3 = about 328 weight a minute, 27% of the 1,200 limit (kept
+// Hyperliquid per IP, steady state: 20 + 300 + 7.4 + 0.3 + 0.6 = about 328 weight a minute, 27% of the 1,200 limit (kept
 // under 50% because Vercel egress IPs are shared). The other modules add the BTC daily candles (sources-sentiment.ts,
-// hourly, about 1 a minute). A 429 is never retried inside a refresh.
+// hourly, about 1 a minute). A 429 is never retried inside a refresh. Peaks: the hourly entries (the whale list, the
+// BTC candles, the 7 day funding) refresh in the same minute after a deploy, about 463 that minute (39%); once a day the
+// 90 day funding read adds about 208 to one minute (the Dec 14 review measured 643 when it was hourly).
 // A fetch inside unstable_cache is never cached on its own and never turns the page dynamic; only these small
 // normalised results are stored (the 39 MB leaderboard file never is: the Data Cache refuses items over 2 MB, and
 // every entry here is checked against 1.8 MB before it is returned).
@@ -80,13 +91,15 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 // itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap
 // (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
+// v4 (Dec 14, 2026, the TAO perp panel): the same answer also keeps TAO's funding, premium, oracle price, 24 hour volume
+// in TAO and maximum leverage (MarksData.taoPerp, about 110 bytes): no new request. A v3 entry has none, so it is never read.
 const marksCached = cached(
   async (): Promise<{ data: MarksData; asOf: number }> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
     return sized("marks", { data: parseMarks(raw), asOf });
   },
-  ["hub-marks-v3"],
+  ["hub-marks-v4"],
   { revalidate: 60, tags: ["hub-marks"] },
 );
 
@@ -129,6 +142,9 @@ const candidatesCached = cached(
 // v5 (Dec 14, 2026): each coin's side also keeps its size weighted average entry and its unrealized PnL (CoinSplit), from
 // the same answers: no new request, no new weight. About 34 KB on the Dec 14 read (176 coins; v4 was about 16 KB). A v4
 // entry has neither, so it is never read.
+// v6 (Dec 14, 2026, the TAO perp panel): each coin also keeps its largest single account's notional per side
+// (WhalesData.largest: numbers, never an address), for the Whales net tile's concentration guard; byCoin is unchanged.
+// About 8 KB more. A v5 entry has none, so it is never read.
 const WHALE_BUDGET_MS = 20_000;
 let whaleList: string[] = [];
 const whalesCached = cached(
@@ -163,7 +179,7 @@ const whalesCached = cached(
     const data = parseWhales(answers, { queried: addresses.length, whales: addresses });
     return sized("whales", { data, asOf: oldestStateTime(answers, started) });
   },
-  ["hub-whales-v5"],
+  ["hub-whales-v6"],
   { revalidate: 60, tags: ["hub-whales"] },
 );
 
@@ -180,7 +196,7 @@ const taoCached = cached(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment,btroot,btnet,funding makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -259,6 +275,50 @@ export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached(), "tao");
 }
 
+// ---------- TAO funding history (Dec 14, 2026, market track B5: the TAO perp panel's Funding 7D avg, its 30D and 90D
+// lines and its chart), in two entries (N2 review fix, Dec 14, 2026: one hourly 90 day read put 208 weight into one
+// minute, 643 in all with the other hourly reads):
+//   hub-hl-tao-funding-v1     the last 90 days, once a day: Hyperliquid answers at most 500 hourly rows a request, so
+//                             the 2,160 hours come in 5 pages (each from 1 ms after the last row before it), weight 20
+//                             plus 1 per 20 rows, about 208 a day; about 58 KB as [hour, rate] rows
+//   hub-hl-tao-funding-7d-v1  the last 7 days, once an hour: 1 page of 168 rows, weight about 28; about 4.5 KB
+// The panel merges them by hour, the hourly read winning (lib/hub/hyperliquid.ts mergeFunding), so its newest hours are
+// never more than an hour old while older hours, which never change, are read once a day. Paging and the check that a
+// read reaches the newest hour are lib/hub/hyperliquid.ts readFundingPages (tested on the 5 page fixture). 20 s for a
+// whole read; a page that fails, or a read that stops short of the newest hour, fails the read (the last good entry
+// stays). The page sends the browser 168 hourly rows and 90 daily means (lib/hub/charts/funding.ts).
+export const FUNDING_DAYS = 90;
+export const FUNDING_RECENT_DAYS = 7;
+const FUNDING_BUDGET_MS = 20_000;
+/** Pages at most: 90 days are 2,160 rows (5 pages of 500). */
+const FUNDING_MAX_PAGES = 8;
+function readFunding(days: number): Promise<{ data: FundingData; asOf: number }> {
+  const asOf = Date.now();
+  const budget = AbortSignal.timeout(FUNDING_BUDGET_MS);
+  return readFundingPages((body) => hlInfo(body, budget), asOf - days * DAY, asOf, { coin: TAO_PERP, maxPages: FUNDING_MAX_PAGES }).then((rows) =>
+    sized("funding", { data: { rows }, asOf }),
+  );
+}
+const fundingHistoryCached = cached(() => readFunding(FUNDING_DAYS), ["hub-hl-tao-funding-v1"], { revalidate: 86_400, tags: ["hub-tao-funding"] });
+const fundingRecentCached = cached(() => readFunding(FUNDING_RECENT_DAYS), ["hub-hl-tao-funding-7d-v1"], { revalidate: 3600, tags: ["hub-tao-funding"] });
+
+/**
+ * TAO's hourly funding on Hyperliquid over the last 90 days (the TAO perp panel): the daily 90 day read and the hourly
+ * 7 day read merged by hour. Its time is the hourly read's (the newest hours'); either read failing with no entry to
+ * fall back on fails the whole read, so a 30D or 90D figure is never a mean over the last 7 days alone.
+ */
+export function getTaoFunding(): Promise<SourceResult<FundingData>> {
+  return settle(
+    "funding",
+    "Hyperliquid",
+    async () => {
+      const [history, recent] = await Promise.all([fundingHistoryCached(), fundingRecentCached()]);
+      return { data: { rows: mergeFunding(history.data.rows, recent.data.rows) }, asOf: recent.asOf };
+    },
+    "funding",
+  );
+}
+
 // ---------- Bittensor: one snapshot of the chain every 5 minutes (3 POSTs to the public node, at least 1 s apart, plus
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
 // the lite node; after that the last good snapshot stays (shown as it is), and a layout we cannot decode is
@@ -268,6 +328,8 @@ const bittensorCached = cached(
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 35_000 });
     const out = buildBittensor(await readSnapshot(rpc));
     const n = out.data.network;
+    const reg = out.data.staking?.registration;
+    if (reg && !reg.formulaMatches) console.warn(`[hub] bittensor: our registration cost formula does not match the chain's ${reg.costTao} TAO at block ${n.block}`);
     if (Math.abs(n.paidToSubnetsPerBlockTao - n.blockEmissionTao) > 0.05 * n.blockEmissionTao) {
       console.warn(`[hub] bittensor: subnets were paid ${n.paidToSubnetsPerBlockTao} TAO in block ${n.block}, emission is ${n.blockEmissionTao}`);
     }
@@ -276,9 +338,35 @@ const bittensorCached = cached(
     }
     return sized("bittensor", out);
   },
-  ["hub-bittensor-v2"],
+  ["hub-bittensor-v3"],
   { revalidate: 300, tags: ["hub-bittensor"] },
 );
+
+// ---------- Root concentration (Dec 14, 2026, the Staking panel's "Hold half of root"): the root metagraph once an hour,
+// off the 5-minute snapshot so a change in its layout can never take the snapshot down. 2 POSTs (head and version,
+// then the header, get_metagraph(0) at about 20 KB, and Timestamp.Now), its own 20 s deadline. Only counts and shares
+// are kept: chain.ts drops every key before the answer reaches this loader, and nothing here stores one.
+const btRootCached = cached(
+  async (): Promise<{ data: BtRoot; asOf: number }> => {
+    const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 20_000 });
+    const raw = await readRootMetagraph(rpc);
+    const stakes = raw.taoStake.map((x) => {
+      if (typeof x !== "bigint" || x < BigInt(0)) throw Object.assign(new Error("bittensor: a root stake is not an amount"), { name: "BadData" });
+      return x;
+    });
+    if (!stakes.length) throw Object.assign(new Error("bittensor: the root metagraph lists no UIDs"), { name: "BadData" });
+    const asOf = typeof raw.timestamp === "bigint" ? Number(raw.timestamp) : NaN;
+    if (!(asOf > 1.6e12 && asOf < 4.1e12) || !(raw.block > 0)) throw Object.assign(new Error("bittensor: the root read has no block time"), { name: "BadData" });
+    return sized("btroot", { data: { block: raw.block, permits: raw.permits, ...rootConcentration(stakes) }, asOf });
+  },
+  ["hub-bt-root-v1"],
+  { revalidate: 3600, tags: ["hub-bt-root"] },
+);
+
+/** How concentrated root stake is (the root metagraph, hourly). */
+export function getRootConcentration(): Promise<SourceResult<BtRoot>> {
+  return settle("btroot", "Bittensor chain", () => btRootCached(), "btroot");
+}
 
 // ---------- Alpha price history, 30 days (BUILD-SPEC 7.6), from the archive node, in two kinds of entries:
 //   hub-bt-history-v2  hourly: the archive head (20 blocks behind its finalized tip) and the blocks that move with it,
@@ -438,4 +526,144 @@ export const getBtHistory = cache(
       }
       return lastHistory;
     }, "bthist"),
+);
+
+// ---------- Supply and Stake flow's day blocks (Dec 14, 2026, chain track B3 and B6; lib/hub/supply.ts): one entry per
+// block, read once from the archive node and kept for good (a finalized block never changes), about 8.2 KB with the
+// per-subnet counters (from FLOW_FROM_BLOCK) and about 300 B without:
+//   hub-bt-net-day-v1  Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot and the runtime version,
+//                      plus SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt for netuids 0 to 160:
+//                      2 POSTs (the hash, then one state_queryStorageAt of about 650 keys, one historical block)
+// The blocks (supply.ts netPlan, from the snapshot's block): the 30D anchor's day blocks (the hub's day-block
+// convention), Stake flow's 30 and 90 day pairs, every multiple of 216,000 since Sep 2023, and one step block: about
+// 130 when cold, then one new a day. The archive's historical-work budget is per client and shared by every archive
+// read of this instance (probe P2: a -32004 refusal after about 21 blocks in a burst, then about 6 blocks a minute),
+// so new blocks are read one at a time, at most 6 in any minute, and none for 15 minutes after this instance last saw
+// a -32004 from any archive read (lib/hub/chain.ts historicalBudgetAt; supply.ts takeNetRead, NET_PASS_BLOCKS,
+// NET_PASS_MS, NET_PAUSE_MS): the screener keeps priority. A block held back that way throws inside its cached function
+// (Deferred), so it is never cached and is asked again on a later render; a block that fails (a missing TotalIssuance
+// or block time, a node that does not answer) is a gap, asked again after DAY_RETRY_MS. The entries are looked up at
+// render, outside any other cached function (the nested unstable_cache bypass above), a render waits DAY_WAIT_MS at
+// most and the reads go on in after(). A cold fill takes about 25 minutes of renders; until then the page gets the
+// plan and the entries in so far (none at first), and the panels show what they can.
+/** Cache lookups in flight at once in a render (the reads themselves go one at a time). */
+const NET_LOOKUPS = 8;
+
+class Deferred extends Error {
+  constructor(block: number) {
+    super(`bt net: block ${block} waits for a later pass (archive budget)`);
+    this.name = "Deferred";
+  }
+}
+
+// when this instance started its last new day-block reads, and the one read at a time
+const netStarts: number[] = [];
+let netTurn: Promise<unknown> = Promise.resolve();
+
+const btNetDayCached = cached(
+  (block: number): Promise<NetDay> => {
+    // runs only on a cache miss: one read at a time, each taking a place in the pass, or held back (never cached)
+    const run = netTurn.then(async (): Promise<NetDay> => {
+      if (!takeNetRead(netStarts, Date.now(), historicalBudgetAt())) throw new Deferred(block);
+      const rpc = histRpc(DAY_BUDGET_MS);
+      const known = latestBuilder();
+      const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
+      // readNetAt throws when the hash, the time or TotalIssuance is missing, so nothing partial is ever cached
+      const raw = await readNetAt(rpc, b, block, block >= FLOW_FROM_BLOCK ? NET_NETUIDS : null);
+      return sized("btnet", netDayOf(raw));
+    });
+    netTurn = run.catch(() => undefined);
+    return run;
+  },
+  ["hub-bt-net-day-v1"],
+  { revalidate: false, tags: ["hub-bt-net-day"] },
+);
+
+// The entries this instance has (a page render needs up to about 130 and they never change), reads in flight, and
+// when a block that failed may be asked again.
+const netMemo = new Map<number, NetDay>();
+const netReads = new Map<number, Promise<NetDay | null>>();
+const netRetryAt = new Map<number, number>();
+
+/** One block's entry: this instance's copy, else the Data Cache, else a read; null when it is not in (yet). */
+function netBlock(block: number): Promise<NetDay | null> {
+  const hit = netMemo.get(block);
+  if (hit) return Promise.resolve(hit);
+  const pending = netReads.get(block);
+  if (pending) return pending;
+  if (netRetryAt.has(block)) return Promise.resolve(null);
+  const p = btNetDayCached(block)
+    .then(
+      (d) => {
+        netMemo.set(block, d);
+        return d;
+      },
+      (error) => {
+        const e = error as Error;
+        if (e?.name === "HistoricalBudget") console.warn(`[hub] btnet: the archive refused block ${block} (-32004); new day-block reads pause ${NET_PAUSE_MS / MIN} min`);
+        else if (e?.name !== "Deferred") {
+          netRetryAt.set(block, Date.now() + DAY_RETRY_MS);
+          console.warn(`[hub] btnet: block ${block} not read: ${e?.message}`);
+        }
+        return null;
+      },
+    )
+    .finally(() => netReads.delete(block));
+  netReads.set(block, p);
+  return p;
+}
+
+/**
+ * The entries of `order` that are in, or can be read within `waitMs`: the cache lookups NET_LOOKUPS at a time in the
+ * plan's order (so the new reads, one at a time, go to the first blocks missing), the rest after the response.
+ */
+async function loadNet(order: number[], waitMs: number): Promise<NetDay[]> {
+  const now = Date.now();
+  for (const [b, at] of netRetryAt) if (now >= at) netRetryAt.delete(b);
+  const got = new Map<number, NetDay>();
+  let next = 0;
+  async function worker() {
+    while (next < order.length) {
+      const block = order[next++];
+      const d = await netBlock(block);
+      if (d) got.set(block, d);
+    }
+  }
+  const all = Promise.all(Array.from({ length: NET_LOOKUPS }, worker));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((r) => {
+    timer = setTimeout(() => r("late"), waitMs);
+  });
+  const done = await Promise.race([all, late]);
+  clearTimeout(timer);
+  if (done === "late") {
+    try {
+      after(() => all);
+    } catch {
+      // outside a request (a script): the reads finish on their own
+    }
+  }
+  return [...got.values()].sort((a, b) => a.block - b.block);
+}
+
+/**
+ * Supply and Stake flow's day blocks for the snapshot block `head` (null: no snapshot, this instance's last good answer
+ * if any): the plan and every entry of it filled so far, none on a cold cache (the panels then show the plan's counts,
+ * never a check that did not run). asOf is the newest entry's block time (a new day block a day), 0 with none.
+ */
+export const getBtNet = cache(
+  (head: number | null): Promise<SourceResult<BtNet>> =>
+    settle(
+      "btnet",
+      "Bittensor archive node",
+      async () => {
+        if (head === null || !(head > 0)) throw new Error("bt net: no snapshot block to count back from");
+        const plan = netPlan(head);
+        const days = await loadNet(plan.order, DAY_WAIT_MS);
+        if (!days.length) console.warn(`[hub] btnet: none of the ${plan.order.length} day blocks is in yet`);
+        const asOf = days.reduce((m, d) => Math.max(m, d.ts), 0);
+        return { data: { head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days }, asOf };
+      },
+      "btnet",
+    ),
 );

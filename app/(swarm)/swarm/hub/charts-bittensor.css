@@ -1,17 +1,43 @@
 /* 02 Bittensor section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
-   Every class here starts with bt-, tao-, sm-, sum- or scr- (the screener's new columns), so the whale section's file can
-   never clash with it. */
+   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so the whale section's
+   file can never clash with it. */
 
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks */
 .c-plot.bt-ts.is-hover .m:not(.on) { opacity: 1; }
 
 /* ---------- TAO price (BUILD-SPEC 7.5) ----------
-   The stat tiles (Now with its 24h chip, the range's change, the range's high, This month: stat-tiles.css) with the
-   range toggle on their row. Now is text colour, never gold, and never muted for its age (its chip keeps its
-   direction's colour). Four tiles in one row, two by two below 600 px. */
-.tao-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@container (max-width: 599px) { .tao-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+   The stat tiles (Now with its 24h chip, the range's change, the range's high, This month, From record close:
+   stat-tiles.css), then the key of the 50D and 200D lines with the range toggle at the right of its row. Now is text
+   colour, never gold, and never muted for its age (its chip keeps its direction's colour). Five tiles in one row from
+   a 640 px panel body, three over two under it, phones included (Dec 14, 2026; it was four, two by two on phones; the
+   B2 review moved one row down from 880 px, so tablets keep the one row the four tiles had). */
+.tao-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 639px) {
+  .tao-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tao-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .tao-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+/* under an 880 px body the tiles show their short labels ("From record", on ALL "All change" and "All high";
+   StatTile.short, the full label kept for screen readers), as stat-tiles.css does under 440 px for every panel: so a
+   label fits its fifth of the row, and no label takes a second line on one range only */
+@container (max-width: 879px) {
+  .tao-p .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tao-p .tile-ks { display: inline; }
+}
+/* the key's row keeps one height at every range: the toggle holds it from 600 px, the key's line under it (30D draws
+   no average, so its key is empty) */
+.tao-bar .tao-ctl-top { margin-left: auto; }
+@container (max-width: 599px) { .tao-p .tao-bar { min-height: 16px; } }
+/* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
+   the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D
+   was the context grey, 2.04:1, under the 3:1 a line needs); their keys as thick as the lines, in whole pixels (a
+   border's width rounds down to one: 2.5 px drew 2) */
+.c-svg .tao-a50, .c-svg .tao-a200 { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.c-svg .tao-a50 { stroke: var(--viz-tick); stroke-width: 2px; }
+.c-svg .tao-a200 { stroke: var(--viz-ref); stroke-width: 1px; }
+.tao-p .lk-line.k-tick { border-top-width: 2px; }
+.tao-p .lk-line.k-ref, .tb-p .lk-line.k-ref { border-top-width: 1px; }
 /* phones (Dec 14, 2026): the range toggle sits under the chart at the right, so the plot starts one row sooner; one
    of the two toggles TaoPrice renders shows, by the panel's width */
 .tao-ctl-under { display: none; }
@@ -287,3 +313,300 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 @container (max-width: 439px) { .em-p .tv thead th.n { white-space: normal; } }
 /* Other is a muted text row with no bar (Dec 14, 2026): its name and share in tick colour, like the rest of its label */
 .em-p .c-svg .t-oth { fill: var(--viz-tick); }
+
+/* ---------- TAO DCA (dca- classes, Dec 14, 2026) ----------
+   The inputs' row first (Amount per buy, Every, Over: a label over each control), then five tiles, the key and source,
+   the plot. Without JavaScript the controls are hidden and each label sits over its default as plain text (.dca-fix:
+   $100, Week, 1Y), so the row keeps its place. Phones and touch screens: the amount box and the buttons are 44 px or
+   more, the box asks for the decimal keypad (inputmode), its text 16 px or more so iOS does not zoom, and it is wide
+   enough for any 10 characters it takes ("999,999.99", maxLength 10). Tiles: five in a row from an 880 px panel body,
+   three over two under it, phones included (Invested, TAO held, Value now; then Profit and Lump sum with their chips
+   beside them), so two rows of tiles sit above the chart, never three. */
+.dca-in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 16px; }
+.dca-f { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.dca-k { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.dca-bad { color: var(--viz-div-neg-3); }
+.dca-amt { display: inline-flex; align-items: center; height: 38px; padding-left: 12px; border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-ground); }
+.dca-amt > span { font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.dca-amt input {
+  width: 11ch; height: 100%; margin: 0; padding: 0 4px; border: 0; border-radius: 0 12px 12px 0; background: transparent;
+  font: 600 16px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); outline: none;
+}
+.dca-amt:hover { border-color: var(--swarm-hive); }
+.dca-amt:focus-within { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.dca-amt:has(input[aria-invalid="true"]) { border-color: var(--viz-div-neg-3); }
+.dca-fix { display: none; font: 700 16px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+html:not([data-js]) .dca-ctl { display: none; }
+html:not([data-js]) .dca-fix { display: block; }
+@media (max-width: 640px), (pointer: coarse) {
+  .dca-amt { height: 52px; border-radius: 15px; }
+  .dca-amt input { border-radius: 0 14px 14px 0; font-size: 17px; }
+}
+@container (max-width: 439px) {
+  .dca-in { gap: 10px 16px; margin-bottom: 14px; }
+  .dca-in .seg button { min-width: 44px; padding: 0 9px; }
+}
+.dca-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .dca-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dca-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .dca-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+/* a live figure's chip stays beside it below 600 px when it fits (stat-tiles.css puts it under): Profit and Lump sum
+   keep the room of their widest text for value and chip alike (StatTile.room), so whether the chip fits is the same on
+   every tick and a tick never moves it under the value */
+@container (max-width: 599px) { .dca-p .tile-v > .tile-nr { flex-basis: auto; } }
+@container (max-width: 439px) { .dca-p .tiles { gap: 6px; } }
+/* a body under 320 px (phones under 354 px): 18 px values and 8 px sides, as stat-tiles.css under 300 px, so "$99,918"
+   and "$999.99" fit a third of the row */
+@container (max-width: 319px) {
+  .dca-p .tile { padding: 8px 8px 9px; }
+  .dca-p .tile-v { font-size: 18px; }
+}
+/* the plot: the value a 2 px cream line (its key as thick), the amount invested a 1.5 px step line in tick colour */
+.c-svg .dca-inv { fill: none; stroke: var(--viz-tick); stroke-width: 1.5px; stroke-linejoin: miter; stroke-linecap: square; }
+.c-over .viz-dot.dca-dot { fill: var(--viz-tick); }
+.dca-p .lk-line.k-price { border-top-width: 2px; }
+
+/* ---------- Chain track, B1 (Dec 14, 2026): the jump bar, Staking, the Deregistration watch's fourth tile ----------
+   Every rule here is scoped to #bittensor or a bt- class, so the sections above keep their layout. */
+
+/* the jump bar (BtJump.tsx, PLAN 6.2): the first full-width row of the section's grid, sticky while the section is in
+   view (a grid item sticks within its grid container, checked in Chrome), at the top from 1,024 px and under the 56 px
+   phone top bar below that, under it in the stacking order (.side is 20, its menu a popover). 44 px tall, its chips
+   44 px touch targets, one row that scrolls sideways when it does not fit. The current group: text colour and a 2 px
+   underline in text colour, never gold. */
+#bittensor .bt-jump {
+  grid-column: 1 / -1; position: sticky; top: 0; z-index: 15; display: flex; align-items: stretch; gap: 4px;
+  height: 44px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  background: var(--swarm-ground); box-shadow: inset 0 -1px var(--swarm-line);
+}
+#bittensor .bt-jump::-webkit-scrollbar { display: none; }
+#bittensor .bt-jump a {
+  display: inline-flex; flex: none; align-items: center; height: 44px; min-width: 44px; padding: 0 12px; border-bottom: 2px solid transparent;
+  font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap;
+}
+#bittensor .bt-jump a:first-child { padding-left: 2px; }
+#bittensor .bt-jump a:hover { color: var(--swarm-text); }
+#bittensor .bt-jump a[aria-current="true"] { color: var(--swarm-text); border-bottom-color: var(--swarm-text); }
+#bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
+@media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
+@media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
+@media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
+/* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
+   56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared
+   link's first landing is redone by HashLanding once the page has loaded (smooth scrolling ran during hydration). Every
+   chip is at least 44 px wide (Price was 43 px at 320 px) */
+#bittensor .panel, #bittensor details.tv { scroll-margin-top: 56px; }
+/* a panel the server had no data for (final review fixes, Dec 15, 2026): its title and its one Unavailable line, the
+   body's reserved chart height left out (the TAO candles failing left about 1,900 px of empty frames at 390 px). The
+   state is the server's: a panel never turns unavailable, or back, while the page is open (PanelShell), so nothing
+   moves. */
+#bittensor .panel[data-state="unavailable"] > .p-body { display: none; }
+/* without JavaScript a switch cannot change anything (final review fixes, Dec 15, 2026: the range and window switches
+   showed every option and did nothing): each shows its selected option only, as a state label, the way TAO DCA shows
+   its defaults as text. html[data-js] is set before the first paint, so with JavaScript nothing moves. */
+html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }
+html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: default; }
+@media (max-width: 1023px) { #bittensor .panel, #bittensor details.tv { scroll-margin-top: 112px; } }
+
+/* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the
+   first row and the gate, Staked and Hold half of root the second (a six-column grid, as the Fear & Greed panel) */
+.bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bt-stake .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .bt-stake .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
+}
+@container (max-width: 439px) { .bt-stake .tiles { gap: 6px; } }
+/* without the hourly root read Hold half of root is left out: four tiles in a row, two by two below 880 px */
+.bt-stake .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 879px) { .bt-stake .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* every sub at the foot of its tile's value row, so the split tile's (its values are smaller) lines up with the
+   others' instead of sitting 3 to 7 px higher (Dec 14, 2026 review) */
+.bt-stake .tile-v { align-self: stretch; align-content: space-between; }
+
+/* Deregistration watch: four tiles in one row, two by two below 600 px */
+.bt-dereg .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .bt-dereg .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* ---------- TAO vs BTC (tb- classes, Dec 14, 2026) ----------
+   Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
+   with its beta, Volatility 30D of TAO with BTC's under it), then the key with the range toggle at the right of its row (on
+   phones under the chart), then the daily ratio and its 200D average. In one row from an 880 px panel body, Ratio
+   change wider for its three values; from 440 px TAO/BTC and Ratio change over the other three; under 440 px (phones)
+   two rows as well: TAO/BTC, vs 200D avg and Correlation, then Ratio change across two columns beside Volatility
+   (the B2 review: it was three rows, the plot 372 px down the panel at 390). */
+.tb-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .tb-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tb-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: span 4; }
+}
+/* phones: three columns, the first widest for TAO/BTC's 8 characters ("0.003169"), the third narrowest (Correlation's
+   "0.78"; Volatility's "104% TAO" wraps at its space there, as a tile value may); Ratio change takes the first two in
+   the second row, so its three values fit at 320 px. Measured on Dec 14, 2026 at 320 to 430 px: nothing past its tile */
+@container (max-width: 439px) {
+  .tb-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1fr); grid-auto-flow: row; }
+  .tb-p .tiles[data-n="5"] > .tile { grid-column: auto; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(2) { grid-column: 1 / span 2; grid-row: 3 / span 2; }
+  .tb-p .tiles[data-n="5"] > .tile:nth-child(5) { grid-column: 3; grid-row: 3 / span 2; }
+}
+/* the narrowest phones (a body under 320 px): Ratio change's three values at 16 px, as stat-tiles.css sets under 300 */
+@container (max-width: 319px) { .tb-p .tile-cv { font-size: 16px; } }
+/* phones: Volatility 30D reads "Vol 30D", "90%", "BTC 84%", three lines as its row's split tile; the unit "TAO" (22 px
+   beside a 42 px value in a 61 px tile at 390 px) is kept for screen readers only (final review fixes, Dec 15, 2026) */
+@container (max-width: 439px) { .tb-p .tile-v .tile-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+/* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
+.tb-bar .tb-ctl-top { margin-left: auto; }
+.tb-ctl-under { display: none; }
+@container (max-width: 599px) {
+  .tb-ctl-top { display: none; }
+  .tb-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
+}
+@container (max-width: 439px) { .tb-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
+/* the plot: the ratio a 1.5 px cream line, its 200D average a 1 px reference line (.tao-a200, the TAO price's own);
+   solid lines, never dashes, told apart by colour and weight */
+/* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
+   info and table icons, over nothing, so its arrival moves nothing below it */
+@container hubmain (min-width: 602px) {
+  .panel.tb-p[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 20px; right: 108px; }
+}
+@media (pointer: coarse) {
+  .panel.tb-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
+}
+
+/* ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving (bt-supply), Stake flow (bt-flow) ----------
+   Every rule here is scoped to a bt- class, so the sections above keep their layout. */
+
+/* Supply and halving: five tiles in one row from an 880 px panel body; under it, phones included, TAO issued and Next
+   halving over Inflation, Net 30D and Market cap (two rows, as Staking; fix round: under 600 px it took three). On
+   phones Net 30D shows its compact value ("+103K") and, under a 300 px body, TAO issued too ("11.8M"); under a 520 px
+   body Inflation's sub reads "3,600 τ a day" for "3,600 τ minted a day", one line at 320 to 430 px (integration
+   fixes, Dec 15, 2026; 520, not 440, in the fix round: a three tile row's tile needs about 140 px for the full sub, so
+   it wrapped from 440 to 460 px of body): the full ones stay for screen readers (charts/SupplyLive.tsx). Four tiles
+   (Net 30D waits for its day block) in one row, two by two under 600 px; in one row the short sub from 600 to 679 px,
+   the same tile widths */
+.bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .bt-supply .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bt-supply .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .bt-supply .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
+}
+.bt-supply .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .bt-supply .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bt-supply .bt-vs { display: none; }
+@container (max-width: 439px) {
+  .bt-supply .bt-v440 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v440 > .bt-vs { display: inline; }
+}
+@container (max-width: 299px) {
+  .bt-supply .bt-v300 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v300 > .bt-vs { display: inline; }
+}
+@container (max-width: 519px) {
+  .bt-supply .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .bt-v520 > .bt-vs { display: inline; }
+}
+@container (min-width: 600px) and (max-width: 679px) {
+  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vs { display: inline; }
+}
+/* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
+.c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
+   two under it; the window toggle at the right of the tiles' row, under them on phones */
+.bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+.bt-flow .c-top > .tiles { max-width: none; }
+@container (max-width: 599px) { .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* the narrowest phones (a panel body under 300 px): Net flow and In and out each across the row (its two subnet counts
+   need the width), Chain flow and Root TAO side by side under them */
+@container (max-width: 299px) { .bt-flow .tiles[data-n="4"] > .tile:nth-child(-n + 2) { grid-column: 1 / -1; } }
+.bt-flow .tile-v { align-self: stretch; align-content: space-between; }
+@container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
+/* the table's subnet names on one line (as .em-p, .hm and .ls-p): on a narrow phone the table scrolls in its own box,
+   the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
+.bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+
+/* ---------- TAO perp (tp- classes, Dec 14, 2026, market track B5) ----------
+   Five tiles (Funding now, Funding 7D avg, Open interest, Volume 24h, Whales net), then the unit, the key and the
+   source with the range toggle at the right of their row (on phones under the chart), then TAO's funding as % a year:
+   columns from a zero line, the long token when longs pay, the short token when shorts pay, the resting rate a 1 px
+   reference line (.viz-ref). In one row from an 880 px panel body; under it three over two, the last two wider; on
+   phones two a row, the last across both. Never gold. */
+.tp-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .tp-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tp-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .tp-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+}
+/* phones (a panel body under 440 px): two tiles a row, Whales net across both, so each funding value keeps its
+   "a year" and each sub one line on a 390 px phone (review fix, Dec 14, 2026: three to a row left "hour" and
+   "Hyperliquid" alone on a line) */
+@container (max-width: 439px) {
+  .tp-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tp-p .tiles[data-n="5"] > .tile, .tp-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 1; }
+  .tp-p .tiles[data-n="5"] > .tile:nth-child(5) { grid-column: span 2; }
+}
+/* a read missing (final review fixes, Dec 15, 2026): its tiles are left out, never n/a. Without the funding history,
+   four tiles in one row, two a row under a 600 px body; without the marks, Funding 7D avg and Whales net side by side.
+   The funding history's Unavailable line takes the key's and the chart's place (.tp-msg, the panel cover's type). */
+.tp-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 599px) { .tp-p .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.tp-p .tiles[data-n="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tp-msg { margin: 16px 0 0; padding: 20px 8px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* the key's row: the unit and the keys at its left, the source and, from a 600 px panel body, the toggle at its right;
+   under 600 px the toggle sits under the chart, the unit and the source share the first line, the keys the second */
+.tp-bar { justify-content: flex-start; }
+.tp-bar .tp-src { margin-left: auto; }
+.tp-ctl-under { display: none; }
+@container (max-width: 599px) {
+  .tp-bar .tp-src { order: 1; }
+  .tp-bar .legend { order: 2; flex-basis: 100%; }
+}
+/* the two column keys draw their direction, a column above or below a line, as the chart does, so they read apart
+   without colour (review fix, Dec 14, 2026); where short marks are hatched, the short key's column is too */
+.tp-bar .lk-rect.k-long, .tp-bar .lk-rect.k-short {
+  width: 10px; height: 13px; border-radius: 0;
+  background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, linear-gradient(var(--k), var(--k)) 0 0 / 100% 6px no-repeat;
+}
+.tp-bar .lk-rect.k-short { background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, linear-gradient(var(--k), var(--k)) 0 7px / 100% 6px no-repeat; }
+@media (prefers-contrast: more) {
+  .tp-bar .lk-rect.k-short { background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, repeating-linear-gradient(45deg, var(--k) 0 2px, var(--viz-surface) 2px 4px) 0 7px / 100% 6px no-repeat; }
+}
+@media (forced-colors: active) {
+  .tp-bar .lk-rect.k-long { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) 0 6px / 100% 1px no-repeat, linear-gradient(CanvasText, CanvasText) 0 0 / 100% 6px no-repeat; }
+  .tp-bar .lk-rect.k-short { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) 0 6px / 100% 1px no-repeat, repeating-linear-gradient(45deg, #111114 0 2px, #C25E53 2px 6px) 0 7px / 100% 6px no-repeat; }
+}
+@container (max-width: 599px) {
+  .tp-ctl-top { display: none; }
+  .tp-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
+}
+@container (max-width: 439px) { .tp-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
+/* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
+   info and table icons, over nothing, so its arrival moves nothing below it */
+@container hubmain (min-width: 602px) {
+  .panel.tp-p[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 20px; right: 108px; }
+}
+@media (pointer: coarse) {
+  .panel.tp-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
+}
+
+/* ---------- Subnets track, B4 (Dec 15, 2026): the screener detail's Cost 100τ (scr-d3) ----------
+   a third column in the second tile (Market cap and liquidity) for a pool that can be priced (SubnetDetail.tsx). That
+   tile gets the room: from a 1,040 px panel body the five tiles take the whole row (the range switch goes under them)
+   and the second is half again as wide as the others; 600 to 1,039 px the first two share the top row, the second
+   twice as wide, and the other three share the next; on phones the first two take a row each. A detail without the
+   column keeps the layout above */
+@container scr (min-width: 1040px) {
+  .scr-d.scr-d3 .c-top > .tiles[data-n="5"] { flex-basis: 100%; }
+  .scr-d.scr-d3 .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+}
+@container scr (min-width: 600px) and (max-width: 1039px) {
+  .scr-d.scr-d3 .tiles > .tile:nth-child(1) { grid-column: span 2; }
+  .scr-d.scr-d3 .tiles > .tile:nth-child(2) { grid-column: span 4; }
+  .scr-d.scr-d3 .tiles[data-n="5"] > .tile:nth-child(n + 3) { grid-column: span 2; }
+}
+@container scr (max-width: 599px) {
+  .scr-d.scr-d3 .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }
+}

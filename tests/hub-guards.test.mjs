@@ -109,7 +109,13 @@ const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
   "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
-  "cycle", "macro",
+  "cycle", "macro", "dca",
+  // chain track, B1 (Dec 14, 2026)
+  "staking",
+  // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
+  "supply",
+  // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
+  "tradeCost",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
