@@ -237,6 +237,17 @@ test("TAO/BTC joined: the seed's MEXC TAO over MEXC BTC before Feb 19, 2024, Hyp
   assert.deepEqual(over.tao.slice(0, 3), [1, 2, candles[0][4]]);
   assert.deepEqual(over.btc.slice(0, 3), [10, 20, btcBy.get(HL0)]);
   assert.equal(over.h0, HL0);
+  // ... and a Hyperliquid day without both closes inside that overlap stays without them: the seed never fills a
+  // Hyperliquid gap (review, Dec 15, 2026: dropping the cut at Hyperliquid's first day passed every test before this)
+  const gapDay = HL0 + 1;
+  const gap = taoBtcSeries(candles, asOf, btc.filter(([d]) => d !== gapDay), btcAsOf, { d0: HL0 - 2, tao: [1, 2, 3, 4, 5], btc: [10, 20, 30, 40, 50] });
+  assert.equal(gap.d0, HL0 - 2);
+  assert.deepEqual(gap.tao.slice(0, 2), [1, 2]);
+  assert.equal(gap.tao[gapDay - gap.d0], null);
+  assert.equal(gap.btc[gapDay - gap.d0], null);
+  assert.equal(gap.tao[HL0 - gap.d0], candles[0][4]);
+  assert.equal(gap.tao[HL0 + 2 - gap.d0], hlOnly.tao[2]);
+  assert.ok(!ratioDays(gap).some((d) => d.day === gapDay));
   // without the seed, the series is as before (no h0)
   assert.equal(hlOnly.h0, undefined);
   assert.equal(iso(hlOnly.d0), "2024-02-19");
