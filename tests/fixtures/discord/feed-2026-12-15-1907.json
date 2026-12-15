@@ -1,0 +1,142 @@
+[
+  {
+    "type": 0,
+    "content": "Hello @everyone,\n\nShorting is now live on Bittensor mainnet. As of block 9729691, anyone can open a short on a subnet's alpha. The starting limits are deliberately low: shorts can borrow at most 1% of each subnet pool, each short lasts at most 7 days (50,400 blocks), and you need collateral worth 400% of the position. Interest is 18% a year and the minimum position is 10 TAO. Longing stays off for now. Expect these values to gradually increase over the next few days\n\nTo get started, upgrade to the latest Bittensor package, which includes btcli: `pip install -U bittensor` (version 11.3.12). Then use `btcli lending short open` to open a short and `btcli lending short close` to close one. \n\nRelease notes are on [Runtime 506](https://github.com/RaoFoundation/subtensor/releases/tag/v506). The docs cover [opening a short](https://www.bittensor.com/docs/tx/open-short), [quoting a short before you open it](https://www.bittensor.com/docs/query/quote-open-short), [closing a short](https://www.bittensor.com/docs/tx/close-short) and the full [lending spec](https://www.bittensor.com/docs/lending/SPEC-v2.3).\n\nWe'll raise these limits over the coming weeks as the market matures. Bring questions and feedback to the Rao channel.\n\nBest,\n@consτ [τ, τ]",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T19:03:09.117000+00:00",
+    "edited_timestamp": "2026-12-15T19:04:13.557000+00:00",
+    "flags": 6,
+    "components": [],
+    "id": "1582473104817397954",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "1582461525984280698",
+      "username": "Bittensor #📣・announce",
+      "avatar": "08944def910701289fa480e067338c7c",
+      "discriminator": "0000",
+      "public_flags": 0,
+      "flags": 0,
+      "bot": true,
+      "global_name": null,
+      "clan": null,
+      "primary_guild": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "webhook_id": "1582461525984280698",
+    "message_reference": {
+      "type": 0,
+      "channel_id": "830075335084474390",
+      "message_id": "1582471435857825935",
+      "guild_id": "799672011265015819"
+    }
+  },
+  {
+    "type": 0,
+    "content": "",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:20:24.602000+00:00",
+    "edited_timestamp": null,
+    "flags": 16384,
+    "components": [],
+    "id": "1582462348462006495",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 1,
+      "channel_id": "830075335084474390",
+      "message_id": "1582195676295729284",
+      "guild_id": "799672011265015819"
+    },
+    "message_snapshots": [
+      {
+        "message": {
+          "type": 0,
+          "content": "Hello @everyone\n\nRelease 505 goes live tomorrow, and with it a new era in Bittensor.\n\nWith 505, we begin the process of rolling out **lending**. This will happen slowly at first, with low caps on how much can be borrowed and for how long, but in the following weeks we will expand risk as the market matures.\n\nBlue Skies,\n<@389189199514959893>",
+          "mentions": [],
+          "mention_roles": [],
+          "attachments": [],
+          "embeds": [],
+          "timestamp": "2026-12-15T00:40:45.003000+00:00",
+          "edited_timestamp": "2026-12-15T01:25:05.392000+00:00",
+          "flags": 1,
+          "components": []
+        }
+      }
+    ]
+  },
+  {
+    "type": 12,
+    "content": "Bittensor #📣・announce",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:17:55.936000+00:00",
+    "edited_timestamp": null,
+    "flags": 0,
+    "components": [],
+    "id": "1582461724911603756",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 0,
+      "channel_id": "830075335084474390",
+      "guild_id": "799672011265015819"
+    }
+  },
+  {
+    "type": 12,
+    "content": "Bittensor #📣・announce",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:05:50.860000+00:00",
+    "edited_timestamp": null,
+    "flags": 0,
+    "components": [],
+    "id": "1582458683722440832",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 0,
+      "channel_id": "830075335084474390",
+      "guild_id": "799672011265015819"
+    }
+  }
+]

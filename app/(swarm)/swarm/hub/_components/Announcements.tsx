@@ -27,11 +27,15 @@ function OpenInDiscord({ url }: { url: string }) {
  * earlier posts as one row each (date, headline) that open in place. Native details only: the same with JavaScript off,
  * and nothing moves after load (the text is the server's; opening is the reader's own action). No tiles, no chart, no
  * accent colour. Without posts (no token, Discord down with nothing cached) the panel is not rendered at all.
+ *
+ * A text that can be clamped comes twice: the clamped preview (an-clamp), its links out of the Tab order, and the whole
+ * text (an-full), shown instead of it by "Show all" (announce.css). So Tab never reaches a link the clamp hides, and
+ * nothing can scroll the clamped box (overflow: clip).
  */
 export default function Announcements({ posts }: { posts: Announcement[] }) {
   if (!posts.length) return null;
   const [top, ...rest] = posts;
-  // "Show all" only where the text can be longer than its clamp (charts-announce.css: "m" only on narrow panels)
+  // "Show all" only where the text can be longer than its clamp (announce.css: "m" only on narrow panels)
   const more = top.body.length > 0 && top.size !== "s";
   return (
     <section className="panel full an-p" id="announcements" aria-labelledby="announcements-t">
@@ -48,8 +52,17 @@ export default function Announcements({ posts }: { posts: Announcement[] }) {
             <h4 className="an-hl" id="an-top-h">
               {top.headline}
             </h4>
-            {top.body.length ? (
-              <div className="an-text an-clamp">
+            {more ? (
+              <>
+                <div className="an-text an-clamp">
+                  <DiscordText blocks={top.body} preview />
+                </div>
+                <div className="an-text an-full">
+                  <DiscordText blocks={top.body} />
+                </div>
+              </>
+            ) : top.body.length ? (
+              <div className="an-text">
                 <DiscordText blocks={top.body} />
               </div>
             ) : null}

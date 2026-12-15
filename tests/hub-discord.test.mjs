@@ -1,8 +1,9 @@
 // Bittensor announcements (Dec 15, 2026): the posts of Bittensor's #announce, read by the bot from #bittensor-feed in
 // Jesus's server (lib/hub/discord.ts, lib/hub/sources-discord.ts), their text as a safe subset of Discord's markdown
-// (lib/hub/discordText.ts, DiscordText.tsx), and the panel (Announcements.tsx). The fixture is the channel as the bot
-// read it on Dec 15, 2026 (a forward of const's Release 505 post, then two follow notices), its authors replaced and
-// the post cut to an excerpt; the other messages here are built in the shapes Discord documents for crossposts.
+// (lib/hub/discordText.ts, DiscordText.tsx), and the panel (Announcements.tsx). The fixtures are the channel as the bot
+// read it on Dec 15, 2026: at 18:33 (a forward of const's Release 505 post, then two follow notices, its authors
+// replaced and the post cut to an excerpt) and at 19:07 (the same, under the first real crosspost from the follow's
+// webhook, "Shorting is now live", kept whole); the other messages here are built in the shapes Discord documents.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,6 +30,8 @@ import { ANNOUNCE_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitio
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 const FEED = JSON.parse(read("tests/fixtures/discord/feed-2026-12-15.json"));
+const FEED_1907 = JSON.parse(read("tests/fixtures/discord/feed-2026-12-15-1907.json"));
+const SHORTS = "1582471435857825935";
 const CONST_ID = "389189199514959893";
 const CONST = { id: CONST_ID, username: "consttt", global_name: "consτ" };
 const R505 = "1582195676295729284";
@@ -71,6 +74,24 @@ test("the Dec 15 read: only the forwarded Release 505 post, with its own time fr
   assert.equal(notices.length, 2);
   for (const m of notices) assert.equal(m.message_reference.channel_id, ANNOUNCE_CHANNEL);
   assert.deepEqual(selectAnnouncements([...notices, { ...notices[0], content: "" }]), []);
+});
+
+test("the 19:07 read: the real crosspost (reference type 0, flags 6 with SUPPRESS_EMBEDS) over the Release 505 forward", () => {
+  const [m] = FEED_1907;
+  assert.equal(m.type, 0);
+  assert.equal(m.message_reference.type, 0, "Discord sends the crosspost's reference with type 0, not without a type");
+  assert.equal(m.flags, 6);
+  assert.ok(m.webhook_id);
+  const posts = selectAnnouncements(FEED_1907);
+  assert.deepEqual(posts.map((p) => p.id), [SHORTS, R505]);
+  assert.equal(posts[0].ts, snowflakeTime(SHORTS));
+  assert.ok(posts[0].text.startsWith("Hello @everyone,\n\nShorting is now live on Bittensor mainnet. As of block 9729691"));
+  // the shape Discord documents (no reference type) is the same post
+  const untyped = { ...m.message_reference };
+  delete untyped.type;
+  assert.deepEqual(selectAnnouncements([{ ...m, message_reference: untyped }]).map((p) => p.id), [SHORTS]);
+  // a reply (type 19) or a forward-typed reference from the webhook is not a crosspost
+  assert.deepEqual(selectAnnouncements([{ ...m, type: 19 }]), []);
 });
 
 test("crossposts and forwards from #announce only, one per original post, newest first, five at most", () => {
@@ -131,18 +152,64 @@ test("Release 505 as the panel shows it: the headline past the greeting, the UTC
   assert.ok(blocksText(b.body).endsWith("Blue Skies, @someone"));
 });
 
-test("headlines: greetings skipped, markers dropped, a long first line cut to its first sentence and kept in the body", () => {
+test("headlines: greetings skipped, markers dropped, a long first line cut after its first sentence, the rest opening the body", () => {
   for (const g of ["Hello @everyone", "gm", "GM Bittensor!", "Hey all \u{1F44B}", "@everyone", "Good morning, everyone", "<@&123456789012>", "hi there"]) assert.ok(isGreeting(g), g);
   for (const g of ["Release 505", "Hello everyone, today we ship lending", "gm, the halving is here"]) assert.ok(!isGreeting(g), g);
   assert.equal(splitPost("gm\n\n# **Subnet** news\nbody", names).headline, "Subnet news");
   assert.equal(splitPost("@everyone\n- first point\n- second", names).headline, "first point");
-  const long = `${"Lending opens to every subnet pool this week. ".repeat(2)}${"x ".repeat(120)}`;
+  const long = `Lending opens to every subnet pool this week. Caps start low and rise as the market matures. ${"x ".repeat(120)}`;
   const s = splitPost(`Hello @everyone\n${long}\nnext`, names);
   assert.equal(s.headline, "Lending opens to every subnet pool this week.");
-  assert.ok(blocksText(s.body).startsWith("Lending opens to every subnet pool this week. Lending opens"), "the whole line stays in the body");
+  assert.ok(blocksText(s.body).startsWith("Caps start low and rise as the market matures. x x"), "the rest of the line opens the body");
+  assert.ok(!blocksText(s.body).includes("Lending opens"), "the headline is not said twice");
+  assert.ok(blocksText(s.body).endsWith("x next"));
+  // the cut is made in the markdown, never inside bold, a link or code; a sentence ends after its closing markers
+  const tail = "y ".repeat(110);
+  const bold = splitPost(`gm\n**Shorting is now live on Bittensor mainnet.** As of block 9729691, anyone can open a short. ${tail}`);
+  assert.equal(bold.headline, "Shorting is now live on Bittensor mainnet.");
+  assert.ok(blocksText(bold.body).startsWith("As of block 9729691, anyone can open a short. y y"));
+  const link = splitPost(`gm\nSee [the release notes. All of them](https://ok.example/a) for details on lending and shorting now. ${tail}`);
+  assert.equal(link.headline, "See the release notes. All of them for details on lending and shorting now.");
+  assert.ok(blocksText(link.body).startsWith("y y"));
+  // "e.g." and "vs." do not end a sentence
+  assert.equal(splitPost(`gm\nRelease 506 brings several things, e.g. lending, shorting and more. ${tail}`).headline, "Release 506 brings several things, e.g. lending, shorting and more.");
+  assert.equal(splitPost(`gm\nRoot vs. alpha stake: the weights change with this release today. ${tail}`).headline, "Root vs. alpha stake: the weights change with this release today.");
+  // no sentence ends within 200 characters: the first words and "...", and the body goes on from "..."
+  const words = splitPost(`gm\nA long first line with no sentence end at all but plenty of words to read through ${"w ".repeat(100)}`);
+  assert.ok(words.headline.startsWith("A long first line") && words.headline.endsWith("w...") && words.headline.length <= 200, words.headline);
+  assert.ok(blocksText(words.body).startsWith("...w w") && !blocksText(words.body).includes("A long first line"));
+  // a quoted first line: the rest stays in the quote
+  const quoted = splitPost(`gm\n> Shorting is now live on Bittensor mainnet today. ${"q ".repeat(110)}\n> second`);
+  assert.equal(quoted.headline, "Shorting is now live on Bittensor mainnet today.");
+  assert.equal(quoted.body[0].t, "quote");
+  assert.ok(blocksText(quoted.body).startsWith("q q") && blocksText(quoted.body).endsWith("q second"));
+  // no clean place to cut (one bold run): the line stays whole under its first words
+  const run = splitPost(`gm\n**${"bold ".repeat(60)}**`);
+  assert.ok(run.headline.endsWith("...") && run.headline.length <= 200);
+  assert.equal(blocksText(run.body), "bold ".repeat(60).trim());
   // only greetings: the first line is the headline
   assert.equal(splitPost("gm\n\ngm", names).headline, "gm");
   assert.equal(splitPost("one line", names).body.length, 0);
+});
+
+test("the 19:07 crosspost as the panel shows it: its first sentence, then the rest with nothing said twice, @consτ from the plain signature", () => {
+  const [raw] = selectAnnouncements(FEED_1907);
+  assert.deepEqual(idsToLookUp([raw]), [], "no mention to look up");
+  const a = toAnnouncement(raw, {});
+  assert.equal(a.headline, "Shorting is now live on Bittensor mainnet.");
+  assert.equal(a.when, "Dec 15, 2026, 18:56 UTC");
+  assert.equal(a.url, postUrl(SHORTS));
+  const text = blocksText(a.body);
+  assert.ok(text.startsWith("As of block 9729691, anyone can open a short on a subnet's alpha."), text.slice(0, 80));
+  assert.ok(!text.includes("Shorting is now live"), "the headline is not repeated in the text");
+  assert.ok(text.includes("`pip install -U bittensor`") || nodes(a.body).some((n) => n.t === "code" && n.v === "pip install -U bittensor"));
+  assert.equal(nodes(a.body).filter((n) => n.t === "a").length, 5);
+  assert.ok(text.endsWith("Best, @consτ [τ, τ]"));
+  // signed in plain text under a sign-off line: the name as written; not after a line that is not a sign-off
+  assert.equal(a.author, "@consτ");
+  assert.equal(splitPost("News today\n\nWe ship it\n@consτ").author, null);
+  assert.equal(splitPost("News today\n\nCheers,\n@everyone").author, null);
+  assert.equal(a.size, "l");
 });
 
 // ---------- the markdown subset
@@ -231,6 +298,14 @@ test("markdown: http(s) links only; scripts, raw HTML and javascript: links stay
     { t: "a", href: "https://ok.example/e", c: [{ t: "text", v: "https://ok.example/e" }] },
     { t: "text", v: " f)" },
   ]);
+  // a masked link whose text reads as a web address on another host shows where it really goes; its own host, as written
+  assert.deepEqual(parseInline("[https://docs.bittensor.com](https://evil.example/x)"), [{ t: "a", href: "https://evil.example/x", c: [{ t: "text", v: "https://evil.example/x" }] }]);
+  assert.deepEqual(parseInline("[www.bittensor.com/docs](https://evil.example/)")[0].c, [{ t: "text", v: "https://evil.example/" }]);
+  assert.deepEqual(parseInline("[docs.bittensor.com](https://docs.bittensor.com/x)")[0].c, [{ t: "text", v: "docs.bittensor.com" }]);
+  assert.deepEqual(parseInline("[Node.js](https://nodejs.org)")[0].c, [{ t: "text", v: "Node.js" }]);
+  assert.deepEqual(parseInline("[lending spec](https://www.bittensor.com/docs/lending/SPEC-v2.3)")[0].c, [{ t: "text", v: "lending spec" }]);
+  // bidi controls are left out, so text reads in the order it is stored
+  assert.equal(plainText(parseInline("[\u202Emoc.elgoog](https://evil.example) a\u2066b\u2069")), "moc.elgoog ab");
   assert.equal(safeHref("javascript:alert(1)"), null);
   assert.equal(safeHref("JAVASCRIPT:alert(1)"), null);
   assert.equal(safeHref("https://ok.example/\u0000"), null);
@@ -271,6 +346,26 @@ test("dashes: em between words a comma, en between digits 'to', any other a comm
   assert.ok(!/[–—]/.test(blocksText(blocks)));
   assert.equal(nodes(blocks).find((n) => n.t === "a").href, "https://ok.example/a%E2%80%94b");
   assert.equal(splitPost("gm\nRelease 505 — lending is here").headline, "Release 505, lending is here");
+  // across bold, italic and links: a dash's neighbours are read in the whole line, so words are never glued together
+  const p = splitPost("Hello @everyone\n\n**Subnet 64** — Chutes now routes inference for every validator.\n\nNew in this release — **dTAO v2**, see https://x.example/a — then more");
+  assert.equal(p.headline, "Subnet 64, Chutes now routes inference for every validator.");
+  assert.equal(blocksText(p.body), "New in this release, dTAO v2, see https://x.example/a, then more");
+  assert.deepEqual(parseInline("**a**—*b*"), [{ t: "b", c: [{ t: "text", v: "a" }] }, { t: "text", v: ", " }, { t: "i", c: [{ t: "text", v: "b" }] }]);
+  assert.deepEqual(parseInline("**Subnet 64 **— Chutes"), [{ t: "b", c: [{ t: "text", v: "Subnet 64" }] }, { t: "text", v: ", Chutes" }]);
+  assert.equal(plainText(parseInline("**10**–**20**% and *TAO*—\nnext")), "10 to 20% and TAO next");
+  assert.equal(plainText(parseInline("x **—** y")), "x, y");
+  assert.deepEqual(parseInline("**—** x"), [{ t: "text", v: "x" }], "a dash alone in bold leaves no empty bold");
+  // the other dash characters: figure dash, two- and three-em dashes, small em dash; a run of dashes is one
+  assert.equal(normalizeDashes("a \u2012 b \u2E3A c \u2E3B d \uFE58 e, 10\u201220, a\u2014\u2014b"), "a, b, c, d, e, 10 to 20, a, b");
+  // a web address shown as a link keeps its dash, percent-encoded: the same address, no dash character
+  for (const src of ["Read https://en.wikipedia.org/wiki/1990–91_season now", "Read <https://en.wikipedia.org/wiki/1990–91_season> now"]) {
+    const [, a] = parseInline(src);
+    assert.equal(a.href, "https://en.wikipedia.org/wiki/1990%E2%80%9391_season");
+    assert.deepEqual(a.c, [{ t: "text", v: "https://en.wikipedia.org/wiki/1990%E2%80%9391_season" }]);
+  }
+  assert.equal(splitPost("gm\nhttps://ok.example/a—b").headline, "https://ok.example/a%E2%80%94b");
+  // an author's name too
+  assert.equal(splitPost("x\n\nBlue Skies,\n<@389189199514959893>", { user: () => "const — dev", channel: () => null }).author, "@const, dev");
 });
 
 // ---------- the reads: token, failures
@@ -447,9 +542,10 @@ test("the panel: Release 505's date, author, headline, clamped text, native Show
   assert.match(html, /<time dateTime="2026-12-15T00:40:45.003Z">Dec 15, 2026, 00:40 UTC<\/time><span class="an-by">@consτ<\/span>/);
   assert.match(html, /<h4 class="an-hl" id="an-top-h">Release 505 goes live tomorrow, and with it a new era in Bittensor.<\/h4>/);
   assert.match(html, /<div class="an-text an-clamp"><p>With 505, we begin the process of rolling out <strong>lending<\/strong>\./);
+  assert.match(html, /<\/div><div class="an-text an-full"><p>With 505, we begin the process of rolling out <strong>lending<\/strong>\./);
   assert.match(html, /<details class="an-all"><summary><span class="an-more">Show all<\/span><span class="an-less">Show less<\/span><\/summary><\/details>/);
   assert.match(html, /<a class="an-open" href="https:\/\/discord\.com\/channels\/799672011265015819\/830075335084474390\/1582195676295729284" target="_blank" rel="noopener noreferrer">Open in Discord<span class="sr-only"> \(opens in a new tab\)<\/span><\/a>/);
-  assert.match(html, /<p>Blue Skies,<br\/>@consτ<\/p>/);
+  assert.equal((html.match(/<p>Blue Skies,<br\/>@consτ<\/p>/g) || []).length, 2, "the preview and the whole text");
   assert.ok(!/an-earlier|Hello @everyone/.test(html), "one post: no Earlier list; the greeting left out");
   assert.ok(!/[–—]|n\/a|gold/i.test(html));
   // five posts: the newest in full, four rows that open in place; a hostile post renders as text
@@ -463,4 +559,37 @@ test("the panel: Release 505's date, author, headline, clamped text, native Show
   assert.ok(!/<script|javascript:alert\(1\)"|href="javascript/i.test(five), "no script element, no javascript: href");
   assert.match(five, /<a href="https:\/\/ok\.example\/2" target="_blank" rel="noopener noreferrer nofollow ugc">ok<\/a>/);
   assert.ok(five.includes("[x](javascript:alert(1))"), "the javascript: link is shown as the text it was");
+});
+
+test("the clamped text: its links out of the Tab order (the whole text has them), and nothing can scroll the clamp", () => {
+  const render = panel();
+  const [shorts, r505] = selectAnnouncements(FEED_1907).map((r) => toAnnouncement(r, { [CONST_ID]: "consτ" }));
+  const html = render([shorts, r505]);
+  assert.match(html, /<span class="an-by">@consτ<\/span><\/div><h4 class="an-hl" id="an-top-h">Shorting is now live on Bittensor mainnet\.<\/h4>/);
+  const m = /<div class="an-text an-clamp">([\s\S]*?)<\/div><div class="an-text an-full">([\s\S]*?)<\/div>/.exec(html);
+  assert.ok(m, "a clamped preview, then the whole text");
+  const [, preview, full] = m;
+  assert.ok(preview.startsWith("<p>As of block 9729691, anyone can open a short"), "the text starts after the headline");
+  const links = (s) => s.match(/<a [^>]*>/g) || [];
+  assert.equal(links(preview).length, 5);
+  assert.equal(links(full).length, 5);
+  for (const a of links(preview)) assert.match(a, /tabindex="-1"/i, a);
+  for (const a of links(full)) assert.ok(!/tabindex/i.test(a), a);
+  assert.equal(preview.replace(/ tabindex="-1"/gi, ""), full, "the same text twice");
+  // the earlier rows keep their text inside their closed details (not focusable until opened)
+  assert.match(html, /<details class="an-row"><summary><time class="an-day" dateTime="2026-12-15T00:40:45.003Z">Dec 15, 2026<\/time><span class="an-rh">Release 505 goes live tomorrow, and with it a new era in Bittensor\.<\/span><\/summary><div class="an-rb">/);
+  // a short post has one copy and no clamp
+  const short = toAnnouncement(selectAnnouncements([crosspost(R505, "gm\nShort news\nOne line more")])[0], {});
+  assert.equal(short.size, "s");
+  const one = render([short]);
+  assert.ok(!/an-clamp|an-full|an-all/.test(one));
+  assert.match(one, /<div class="an-text"><p>One line more<\/p><\/div>/);
+  // the CSS: one copy shown at a time; overflow clip (not a scroll container), so focus or find in page cannot scroll it
+  const css = read("app/(swarm)/swarm/hub/announce.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.an-clamp \{[^}]*-webkit-line-clamp: 4;[^}]*overflow: clip; \}/);
+  assert.ok(!/\.an-clamp \{[^}]*overflow: hidden/.test(css));
+  assert.match(css, /\.an-full \{ display: none; \}/);
+  assert.match(css, /\.an-top:has\(\.an-all\[open\]\) \.an-clamp \{ display: none; \}\s*\.an-top:has\(\.an-all\[open\]\) \.an-full \{ display: block; \}/);
+  assert.match(css, /@supports not selector\(:has\(\*\)\) \{\s*\.an-clamp \{ display: none; \}\s*\.an-full \{ display: block; \}\s*\.an-all \{ display: none; \}/);
+  assert.ok(!/[–—]/.test(html));
 });

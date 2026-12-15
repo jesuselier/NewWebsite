@@ -5,8 +5,10 @@
 // [text](url) with an http(s) url). Mentions become plain text: <@id> is "@" and the user's global name (else username, else
 // "@someone"), roles "@role", channels "#name" when the message names them (else "#channel"), custom emoji ":name:",
 // Discord timestamps the hub's UTC date; @everyone and @here stay as written. Anything else (raw HTML, a script tag, a
-// javascript: link) stays text, which React escapes. En and em dashes in the text become words or commas
-// (normalizeDashes) so the page keeps its no-dash rule; nothing else in the wording changes.
+// javascript: link) stays text, which React escapes. En and em dashes (and the other dash characters) in the text
+// become words or commas, read across formatting and links (cleanTree), so the page keeps its no-dash rule; a web
+// address shown as a link's text keeps its dash percent-encoded, as the address it is. A masked link whose text reads
+// as an address on another host shows its real target. Nothing else in the wording changes.
 // Pure: no run-time imports but other pure hub modules (the tests load it with Node's type stripping).
 import { utcClock, utcDay } from "./format.ts";
 
@@ -29,29 +31,43 @@ export type Names = { user(id: string): string | null; channel(id: string): stri
 
 export const NO_NAMES: Names = { user: () => null, channel: () => null };
 
-const DASH = /[ \t]*[\u2013\u2014\u2015][ \t]*/g;
+// The dashes the site's no-dash rule covers: en and em dashes, and the characters that read as one (figure dash,
+// horizontal bar, two- and three-em dashes, the small and vertical forms). Hyphens and minus signs are not dashes here.
+const DASH_CHARS = "\u2012\u2013\u2014\u2015\u2E3A\u2E3B\uFE31\uFE32\uFE58";
+const HAS_DASH = new RegExp(`[${DASH_CHARS}]`);
+const DASH_ONE = new RegExp(`[${DASH_CHARS}]`, "g");
+const DASH = new RegExp(`[ \\t]*[${DASH_CHARS}]+[ \\t]*`, "g");
+// controls that reorder text (bidi embeddings, overrides and isolates): left out, so text reads as it is stored
+const BIDI = /[\u202A-\u202E\u2066-\u2069]/g;
 const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
 
 /**
- * En and em dashes out of quoted text, wording kept: an en dash between digits reads " to " ("10\u201320" is "10 to
- * 20"), an em dash between words ", ", and any other en or em dash (or horizontal bar) ", " too, except that one
- * starting or ending a line is left out, one before closing punctuation is left out and one after a comma or colon
- * leaves a space. Hyphens and minus signs are not touched.
+ * What a run of dashes (and the spaces around it) becomes, from the characters on either side of it (undefined at the
+ * start or end of the text): an en or figure dash between digits " to " ("10\u201320" is "10 to 20"), nothing at a
+ * line's start or end or before closing punctuation, a space after a comma or colon, nothing after an opening bracket
+ * or quote, else ", ".
+ */
+function dashFor(run: string, before: string | undefined, after: string | undefined): string {
+  if ((run === "\u2013" || run === "\u2012") && isDigit(before) && isDigit(after)) return " to ";
+  if (before === undefined || before === "\n" || after === undefined || after === "\n" || after === "\r") return "";
+  if (/[.,;:!?)\]}"'\u201D\u2019]/.test(after)) return "";
+  if (/[,;:]/.test(before)) return " ";
+  if (/[([{"'\u201C\u2018]/.test(before)) return "";
+  return ", ";
+}
+
+/**
+ * Dashes out of a text, wording kept (dashFor): "Lending \u2014 slowly" is "Lending, slowly", "10\u201320" is "10 to 20".
+ * For one string with nothing around it (a code block); inline text goes through cleanTree, which reads a dash's
+ * neighbours across formatting and links.
  */
 export function normalizeDashes(s: string): string {
-  if (!/[\u2013\u2014\u2015]/.test(s)) return s;
-  return s.replace(DASH, (m: string, at: number, all: string) => {
-    const dash = m.trim();
-    const before = all[at - 1];
-    const after = all[at + m.length];
-    if (dash === "\u2013" && isDigit(before) && isDigit(after)) return " to ";
-    if (before === undefined || before === "\n" || after === undefined || after === "\n" || after === "\r") return "";
-    if (/[.,;:!?)\]}"'\u201D\u2019]/.test(after)) return "";
-    if (/[,;:]/.test(before)) return " ";
-    if (/[([{"'\u201C\u2018]/.test(before)) return "";
-    return ", ";
-  });
+  if (!HAS_DASH.test(s)) return s;
+  return s.replace(DASH, (m: string, at: number, all: string) => dashFor(m.trim(), all[at - 1], all[at + m.length]));
 }
+
+/** A web address's dashes percent-encoded (the same address, no dash character shown). */
+const encodeDashes = (s: string) => s.replace(DASH_ONE, (c) => encodeURIComponent(c));
 
 /** "Dec 15, 2026, 00:40 UTC": the hub's UTC date and time with the year. */
 export function utcDateTime(ms: number): string {
@@ -135,8 +151,15 @@ function closeAt(src: string, from: number, delim: string): number {
 
 const WRAP: Record<string, "b" | "u" | "s" | "i" | "spoiler"> = { "**": "b", __: "u", "~~": "s", "||": "spoiler", "*": "i", _: "i" };
 
-/** Inline nodes of one paragraph or line (the text may hold "\n", a line break). */
-export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inLink = false): Inline[] {
+/**
+ * Inline nodes of one paragraph or line (the text may hold "\n", a line break), dashes and bidi controls out of its
+ * text (cleanTree, over the whole line at once).
+ */
+export function parseInline(src: string, names: Names = NO_NAMES): Inline[] {
+  return cleanTree(inlineNodes(src, names, 0, false));
+}
+
+function inlineNodes(src: string, names: Names, depth: number, inLink: boolean): Inline[] {
   const out: Inline[] = [];
   let buf = "";
   const text = (v: string) => {
@@ -184,7 +207,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
       let m: RegExpExecArray | null;
       if ((m = at(/<(https?:\/\/[^\s<>]+)>/iy, i))) {
         const href = inLink ? null : safeHref(m[1]);
-        if (href) node({ t: "a", href, c: [{ t: "text", v: m[1] }] });
+        if (href) node({ t: "a", href, c: [{ t: "text", v: encodeDashes(m[1]) }] });
         else text(m[1]);
       } else if ((m = at(/<@!?(\d{5,22})>/y, i))) {
         text(`@${names.user(m[1]) ?? "someone"}`);
@@ -211,7 +234,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
       const m = at(/\[((?:\\.|[^[\]\\\n]){1,256})\]\(\s*<?([^\s()<>]{1,2048})>?\s*\)/y, i);
       if (m) {
         const href = safeHref(m[2]);
-        if (href && depth < MAX_DEPTH) node({ t: "a", href, c: parseInline(m[1], names, depth + 1, true) });
+        if (href && depth < MAX_DEPTH) node({ t: "a", href, c: maskedLabel(inlineNodes(m[1], names, depth + 1, true), href) });
         else text(m[0]);
         i += m[0].length;
         continue;
@@ -221,7 +244,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
       const url = bareUrl(src, i);
       if (url) {
         const href = inLink ? null : safeHref(url);
-        if (href) node({ t: "a", href, c: [{ t: "text", v: url }] });
+        if (href) node({ t: "a", href, c: [{ t: "text", v: encodeDashes(url) }] });
         else text(url);
         i += url.length;
         continue;
@@ -232,7 +255,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
       if (src.startsWith("***", i) && !src.startsWith("****", i)) {
         const end = closeAt(src, i + 3, "***");
         if (end > 0) {
-          node({ t: "b", c: [{ t: "i", c: parseInline(src.slice(i + 3, end), names, depth + 2, inLink) }] });
+          node({ t: "b", c: [{ t: "i", c: inlineNodes(src.slice(i + 3, end), names, depth + 2, inLink) }] });
           i = end + 3;
           continue;
         }
@@ -247,7 +270,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
         if (d.length === 1 && (/\s/.test(src[i + 1] ?? " ") || (d === "_" && i > 0 && /[\p{L}\p{N}]/u.test(src[i - 1])))) continue;
         const end = closeAt(src, i + d.length, d);
         if (end < 0) continue;
-        const inner = parseInline(src.slice(i + d.length, end), names, depth + 1, inLink);
+        const inner = inlineNodes(src.slice(i + d.length, end), names, depth + 1, inLink);
         const kind = WRAP[d];
         node(kind === "spoiler" ? inner : { t: kind, c: inner });
         i = end + d.length;
@@ -266,7 +289,7 @@ export function parseInline(src: string, names: Names = NO_NAMES, depth = 0, inL
   return tidy(out);
 }
 
-/** Adjacent text nodes merged, dashes normalised in text and code (never in a link's href). */
+/** Adjacent text nodes merged, empty ones left out. */
 function tidy(nodes: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const n of nodes) {
@@ -274,8 +297,86 @@ function tidy(nodes: Inline[]): Inline[] {
     if (n.t === "text" && last && last.t === "text") last.v += n.v;
     else out.push(n.t === "text" || n.t === "code" ? { ...n } : n);
   }
-  for (const n of out) if (n.t === "text" || n.t === "code") n.v = normalizeDashes(n.v);
   return out.filter((n) => !(n.t === "text" && n.v === ""));
+}
+
+/** Every text and code node of these nodes, in reading order (link text included). */
+function leaves(nodes: Inline[], out: { v: string }[] = []): { v: string }[] {
+  for (const n of nodes) {
+    if (n.t === "text" || n.t === "code") out.push(n);
+    else leaves(n.c, out);
+  }
+  return out;
+}
+
+/**
+ * The dash rule (dashFor) over a whole line or paragraph at once, so a dash's neighbours are read across formatting and
+ * links: "**Subnet 64** \u2014 Chutes" is "Subnet 64, Chutes" and "release \u2014 **dTAO**" is "release, dTAO", never
+ * "Subnet 64Chutes". The spaces a dash takes with it may sit in the node before or after it; its replacement goes where
+ * the dash was. Bidi controls are left out first. The nodes are the parser's own (fresh objects), changed in place.
+ */
+function cleanTree(nodes: Inline[]): Inline[] {
+  const ls = leaves(nodes);
+  for (const l of ls) l.v = l.v.replace(BIDI, "");
+  const all = ls.map((l) => l.v).join("");
+  if (HAS_DASH.test(all)) {
+    // what each UTF-16 unit of `all` becomes: itself, nothing (a dash's spaces), or a dash run's replacement
+    const put = all.split("");
+    for (const m of all.matchAll(DASH)) {
+      const at = m.index;
+      const end = at + m[0].length;
+      for (let k = at; k < end; k++) put[k] = "";
+      put[at + m[0].search(HAS_DASH)] = dashFor(m[0].trim(), all[at - 1], all[end]);
+    }
+    let o = 0;
+    for (const l of ls) {
+      const len = l.v.length;
+      l.v = put.slice(o, o + len).join("");
+      o += len;
+    }
+  }
+  return prune(nodes);
+}
+
+/** Nodes left empty by cleanTree left out (a link keeps its target as its text), adjacent text merged again. */
+function prune(nodes: Inline[]): Inline[] {
+  const out: Inline[] = [];
+  for (const n of nodes) {
+    if (n.t === "text" || n.t === "code") {
+      if (n.v) out.push(n);
+      continue;
+    }
+    const c = prune(n.c);
+    if (n.t === "a") out.push({ ...n, c: c.length ? c : [{ t: "text", v: n.href }] });
+    else if (c.length) out.push({ ...n, c });
+  }
+  return tidy(out);
+}
+
+// A text that reads as a web address: with http(s):// or www., or a bare domain on a common top-level domain.
+const ADDRESS = /^(?:https?:\/\/|www\.)\S+$|^(?:[\p{L}\p{N}-]+\.)+(?:com|org|net|io|ai|xyz|app|dev|co|gg|me|so|sh|info|finance|network|exchange|foundation)(?:[/:?#]\S*)?$/iu;
+
+/** The host a text names when it reads as a web address ("" when it reads as one but does not parse), else null. */
+function addressHost(text: string): string | null {
+  const t = text.trim();
+  if (!ADDRESS.test(t)) return null;
+  try {
+    return new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * A masked link's text, unless it reads as a web address: then the address itself (its dashes encoded) when it is on
+ * the link's own host, else the link's real target, so a link never shows one address and opens another (Discord asks
+ * before following a masked link; the panel shows where it goes instead).
+ */
+function maskedLabel(label: Inline[], href: string): Inline[] {
+  const shown = plainText(label).replace(BIDI, "");
+  const host = addressHost(shown);
+  if (host === null) return label;
+  return [{ t: "text", v: host && host === new URL(href).hostname.replace(/^www\./, "") ? encodeDashes(shown) : href }];
 }
 
 /** The text a reader sees in these nodes, line breaks as spaces, runs of space as one. */
@@ -393,13 +494,51 @@ function bare(line: string): string {
   return line.replace(/^(?:#{1,3} +|-# +|>>> ?|> |\s*[-*] +)/, "");
 }
 
-/** A headline over this many characters is cut to its first sentence (the line stays whole in the body). */
+/** A headline over this many characters (as read) is cut after its first sentence; the rest of its line opens the body. */
 export const HEADLINE_MAX = 200;
+/** A sentence shorter than this is not cut off as a headline on its own. */
+const HEADLINE_MIN = 20;
 
-/** The first sentence of a long line, within HEADLINE_MAX characters, else its first words and "...". */
-function firstSentence(s: string): string {
-  const m = /^.{20,}?[.!?](?=\s)/.exec(s.slice(0, HEADLINE_MAX));
-  if (m) return m[0];
+// a sentence's end: its punctuation, any closing markers, quotes or brackets after it, then a space
+const SENTENCE_END = /[.!?]+/g;
+const CLOSERS = /[*_~|"')\]\u201D\u2019]/;
+// a "." that ends an abbreviation, not a sentence: "e.g.", "i.e.", "U.S.", an initial, "vs.", "approx.", "No."
+const ABBREV = /(?:^|[^\p{L}])(?:\p{L}\.)+$|\b(?:vs|etc|approx|incl|excl|est|no|nos|mr|mrs|ms|dr|st|jr|sr|inc|ltd|cf|fig|vol|ver|min|max)\.$/iu;
+// a sign-off line before a signature: "Best,", "Blue Skies,", "Cheers,"
+const SIGN_OFF = /^\s*\p{L}[\p{L} ']{1,30},\s*$/u;
+
+/**
+ * A long line cut in two in its own markdown, never inside bold, a link, code or a mention: after its first sentence
+ * when one ends within HEADLINE_MAX characters (as read), else after its last whole word within them. A place is taken
+ * only where the two halves read exactly as the whole line does. Null when there is none.
+ */
+function cutLine(src: string, names: Names): { head: string; rest: string; sentence: boolean } | null {
+  const whole = plainText(parseInline(src, names));
+  const cutAt = (end: number) => {
+    const head = plainText(parseInline(src.slice(0, end), names));
+    const rest = src.slice(end).trim();
+    return { head, rest, fits: rest !== "" && `${head} ${plainText(parseInline(rest, names))}` === whole };
+  };
+  for (const m of src.matchAll(SENTENCE_END)) {
+    const stop = m.index + m[0].length;
+    let end = stop;
+    while (end < src.length && CLOSERS.test(src[end])) end++;
+    if (end >= src.length || !/\s/.test(src[end]) || ABBREV.test(src.slice(0, stop))) continue;
+    const cut = cutAt(end);
+    if (cut.head.length > HEADLINE_MAX) break;
+    if (cut.head.length >= HEADLINE_MIN && cut.fits) return { head: cut.head, rest: cut.rest, sentence: true };
+  }
+  let words: { head: string; rest: string } | null = null;
+  for (const m of src.matchAll(/\s+/g)) {
+    const cut = cutAt(m.index);
+    if (cut.head.length > HEADLINE_MAX - 3) break;
+    if (cut.head.length > 40 && cut.fits) words = cut;
+  }
+  return words && { head: words.head, rest: words.rest, sentence: false };
+}
+
+/** A long text's first words within HEADLINE_MAX characters and "...". */
+function clipWords(s: string): string {
   const cut = s.slice(0, HEADLINE_MAX - 3);
   const sp = cut.lastIndexOf(" ");
   return `${(sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,;:]+$/, "")}...`;
@@ -410,9 +549,11 @@ export type PostText = { headline: string; body: Block[]; author: string | null 
 
 /**
  * The headline is the first line that is not just a greeting ("Hello @everyone", "gm"), as plain text; the body is the
- * text after it (the greeting before it is left out). A first line over HEADLINE_MAX characters gives its first
- * sentence as the headline and stays whole in the body. The author is the signature's name when the last line is a
- * user mention alone ("<@389189199514959893>", read "@consτ"), else null.
+ * text after it (the greeting before it is left out), so nothing is said twice. A first line over HEADLINE_MAX
+ * characters gives its first sentence as the headline and the rest of the line opens the body (no sentence within
+ * reach: its first words and "...", and the body goes on from "..."). The author is the signature's name: a user
+ * mention alone on the last line ("<@389189199514959893>", read "@consτ"), or a name written "@consτ" at the start of
+ * the last line under a sign-off line ("Best,"); else null.
  */
 export function splitPost(text: string, names: Names = NO_NAMES): PostText {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -428,17 +569,35 @@ export function splitPost(text: string, names: Names = NO_NAMES): PostText {
     break;
   }
   if (at < 0) at = first;
-  let headline = at >= 0 ? plainText(parseInline(bare(lines[at]), names)) : "";
-  let from = at + 1;
-  if (headline.length > HEADLINE_MAX) {
-    headline = firstSentence(headline);
-    from = at;
+  let headline = "";
+  let bodyLines = lines;
+  if (at >= 0) {
+    const line = bare(lines[at]);
+    headline = plainText(parseInline(line, names));
+    bodyLines = lines.slice(at + 1);
+    if (headline.length > HEADLINE_MAX) {
+      const cut = cutLine(line, names);
+      if (cut) {
+        // the rest of the line opens the body, still in its quote when the line was one
+        const quote = /^(?:>>> ?|> )/.exec(lines[at])?.[0] ?? "";
+        headline = cut.sentence ? cut.head : `${cut.head.replace(/[\s,;:]+$/, "")}...`;
+        bodyLines = [`${quote}${cut.sentence ? "" : "..."}${cut.rest}`, ...bodyLines];
+      } else {
+        // no clean place to cut (one long run of bold, say): the line stays whole in the body
+        headline = clipWords(headline);
+        bodyLines = lines.slice(at);
+      }
+    }
   }
-  const body = parseBlocks(lines.slice(Math.max(0, from)).join("\n"), names);
-  const last = [...lines].reverse().find((l) => l.trim());
+  const body = parseBlocks(bodyLines.join("\n"), names);
+  const signed = lines.filter((l) => l.trim());
+  const last = signed[signed.length - 1];
   const sig = last ? /^\s*<@!?(\d{5,22})>\s*$/.exec(last) : null;
-  const name = sig ? names.user(sig[1]) : null;
-  return { headline, body, author: name ? `@${name}` : null };
+  let name = sig ? names.user(sig[1]) : null;
+  const plain = !sig && signed.length > 2 && SIGN_OFF.test(signed[signed.length - 2]) ? /^\s*@([^\s@<>()[\]]{2,32})/u.exec(last) : null;
+  if (plain && !/^(?:everyone|here)$/i.test(plain[1])) name = plain[1].replace(/[.,;:!?]+$/, "");
+  const shown = name ? normalizeDashes(name).replace(BIDI, "").trim() : "";
+  return { headline, body, author: shown ? `@${shown}` : null };
 }
 
 /** The user ids a text mentions (<@id> and <@!id>), each once, in order. */

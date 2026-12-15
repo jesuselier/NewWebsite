@@ -107,7 +107,7 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
 export const ANNOUNCE_DEFINITIONS: Definition[] = [
   {
     term: "Bittensor announcements",
-    text: "Posts from Bittensor's #announce channel on Discord, read every minute through a private channel that follows it: the newest 5, newest first, as written (dashes as commas), times in UTC. Swarm does not write or edit them.",
+    text: "Posts from Bittensor's #announce channel on Discord, read every minute through a private channel that follows it: the newest 5, newest first, times in UTC. Their words, not Swarm's: the greeting is left out, dashes read as commas or \"to\".",
   },
 ];
 

@@ -16,7 +16,7 @@ function withBreaks(v: string, key: string): ReactNode {
   ));
 }
 
-function inline(nodes: Inline[], key: string): ReactNode[] {
+function inline(nodes: Inline[], key: string, preview: boolean): ReactNode[] {
   return nodes.map((n, k) => {
     const id = `${key}.${k}`;
     switch (n.t) {
@@ -25,17 +25,17 @@ function inline(nodes: Inline[], key: string): ReactNode[] {
       case "code":
         return <code key={id}>{n.v}</code>;
       case "b":
-        return <strong key={id}>{inline(n.c, id)}</strong>;
+        return <strong key={id}>{inline(n.c, id, preview)}</strong>;
       case "i":
-        return <em key={id}>{inline(n.c, id)}</em>;
+        return <em key={id}>{inline(n.c, id, preview)}</em>;
       case "u":
-        return <u key={id}>{inline(n.c, id)}</u>;
+        return <u key={id}>{inline(n.c, id, preview)}</u>;
       case "s":
-        return <s key={id}>{inline(n.c, id)}</s>;
+        return <s key={id}>{inline(n.c, id, preview)}</s>;
       case "a":
         return (
-          <a key={id} href={n.href} target="_blank" rel={POST_LINK_REL}>
-            {inline(n.c, id)}
+          <a key={id} href={n.href} target="_blank" rel={POST_LINK_REL} tabIndex={preview ? -1 : undefined}>
+            {inline(n.c, id, preview)}
           </a>
         );
     }
@@ -47,33 +47,36 @@ function inline(nodes: Inline[], key: string): ReactNode[] {
  * blocks of lib/hub/discordText.ts: React elements only, never HTML from the message. Paragraphs, bold heading lines,
  * bullet lists, quotes and code blocks; inside them bold, italic, underline, strike, code, line breaks and http(s)
  * links. A server component: nothing here reaches the browser but the rendered text.
+ *
+ * `preview`: the clamped copy of the newest post (Announcements.tsx), whose links stay clickable but are out of the Tab
+ * order, so keyboard focus never lands on a link the clamp hides; the full copy, shown by "Show all", has them in it.
  */
-export default function DiscordText({ blocks }: { blocks: Block[] }) {
+export default function DiscordText({ blocks, preview = false }: { blocks: Block[]; preview?: boolean }) {
   return (
     <>
       {blocks.map((b, k) => {
         const id = `b${k}`;
         switch (b.t) {
           case "p":
-            return <p key={id}>{inline(b.c, id)}</p>;
+            return <p key={id}>{inline(b.c, id, preview)}</p>;
           case "h":
             return (
               <p key={id} className="an-hd">
-                <strong>{inline(b.c, id)}</strong>
+                <strong>{inline(b.c, id, preview)}</strong>
               </p>
             );
           case "ul":
             return (
               <ul key={id} className="an-ul">
                 {b.items.map((it, j) => (
-                  <li key={j}>{inline(it, `${id}.${j}`)}</li>
+                  <li key={j}>{inline(it, `${id}.${j}`, preview)}</li>
                 ))}
               </ul>
             );
           case "quote":
             return (
               <blockquote key={id} className="an-q">
-                <p>{inline(b.c, id)}</p>
+                <p>{inline(b.c, id, preview)}</p>
               </blockquote>
             );
           case "pre":

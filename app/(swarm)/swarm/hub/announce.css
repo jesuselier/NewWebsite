@@ -27,17 +27,23 @@
 .an-text .an-pre code { padding: 0; border: 0; background: none; font-size: inherit; }
 
 /* the newest post's clamp: four lines, five from a 720 px panel; "m" posts (a few short lines) are whole there and
-   have no "Show all"; "Show all" open shows the whole text. Without :has() the text is whole and the button gone. */
-.an-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+   have no "Show all"; "Show all" open shows the whole text. The clamped preview (.an-clamp, its links out of the Tab
+   order) and the whole text (.an-full) are two copies, one shown at a time, so focus never lands in clamped-away text;
+   overflow: clip, not hidden, so nothing (focus, find in page) can scroll the clamped box and stack its lines. Without
+   :has() the whole text shows and the button is gone. */
+.an-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: clip; }
+.an-full { display: none; }
 @container (min-width: 720px) {
   .an-clamp { -webkit-line-clamp: 5; line-clamp: 5; }
-  .an-top[data-size="m"] .an-clamp { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
+  .an-top[data-size="m"] .an-clamp { display: none; }
+  .an-top[data-size="m"] .an-full { display: block; }
   .an-top[data-size="m"] .an-all { display: none; }
 }
-.an-top[data-size="s"] .an-clamp,
-.an-top:has(.an-all[open]) .an-clamp { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
+.an-top:has(.an-all[open]) .an-clamp { display: none; }
+.an-top:has(.an-all[open]) .an-full { display: block; }
 @supports not selector(:has(*)) {
-  .an-clamp { display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible; }
+  .an-clamp { display: none; }
+  .an-full { display: block; }
   .an-all { display: none; }
 }
 

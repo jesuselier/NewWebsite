@@ -2583,8 +2583,10 @@ its own box on phones (the page never does); at 320 px only, TAO DCA's ALL range
 
 **What.** A "Bittensor announcements" panel in the Bittensor section, right after TAO price and before TAO DCA, with
 "Bittensor Discord, #announce" as its source line. The newest post shows its date and time in UTC, its author when the
-post is signed with a mention (Release 505 ends "Blue Skies, @consτ"), its first line that is not a greeting as a bold
-headline, then the text clamped to 4 lines on phones and 5 from a 720 px panel, a native "Show all" and "Open in
+post is signed (with a mention, as Release 505 ends "Blue Skies, <@const>", or as plain "@consτ" under a sign-off line,
+as the shorting post ends "Best, @consτ [τ, τ]"), its first line that is not a greeting as a bold headline (a first
+line over 200 characters gives its first sentence, and the rest of that line opens the text, so nothing is said
+twice), then the text clamped to 4 lines on phones and 5 from a 720 px panel, a native "Show all" and "Open in
 Discord". Up to 4 earlier posts sit under it as one row each (date, headline) that open in place. Native details only,
 so it is the same with JavaScript off and nothing moves after load. The jump bar gets a "News" chip after Price, only
 while the panel is on the page; from 369 px down its chips tighten so the five stay on one row at 320 px. A footer line
@@ -2599,7 +2601,9 @@ at most 8 a read. The pure parts (lib/hub/discord.ts and lib/hub/discordText.ts)
 markdown into a safe subset of React nodes: paragraphs and line breaks, bold, italic, underline, strike, code,
 bullets, headings as bold lines, http(s) links only (new tab, rel "noopener noreferrer nofollow ugc"). User mentions
 become "@name" ("@someone" when unknown), role and channel mentions and custom emoji plain text, and dashes follow the
-site's rule (between words a comma, between numbers "to"). Nothing is set as HTML.
+site's rule (between words a comma, between numbers "to"), read across bold, italic and links so words are never glued
+together. A web address shown as a link keeps its dash percent-encoded; a masked link whose text reads as an address on
+another host shows its real target; bidi override characters are dropped. Nothing is set as HTML.
 
 **What is filtered.** Only a crosspost from Bittensor's #announce (the follow's webhook, flagged as a crosspost, its
 reference to that channel in that server) or a forward of a message from that channel is shown. Follow notices,
@@ -2619,5 +2623,31 @@ intent in the developer portal is the first thing to check. Local runs in this c
 `DISCORD_BOT_TOKEN=proxy-injected` and `NODE_USE_ENV_PROXY=1` (Node's fetch ignores the proxy without it, and the
 proxy is what puts the real token in).
 
-Tests: tests/hub-discord.test.mjs (selection on the Dec 15 read and synthetic crossposts, the Release 505 view,
-markdown and link safety, mentions, dashes, every failure path, the token kept server side, the rendered panel).
+Tests: tests/hub-discord.test.mjs (selection on the Dec 15 reads and synthetic crossposts, the Release 505 and
+shorting views, markdown and link safety, mentions, dashes, every failure path, the token kept server side, the
+rendered panel).
+
+**Review fixes (Dec 15, after the first real crosspost at 18:56 UTC).**
+- Headline said twice: a first line over 200 characters was cut to its first sentence for the headline but kept whole
+  in the text, so the shorting post's preview began with "Shorting is now live on Bittensor mainnet." again. Now the
+  cut is made in the line's own markdown (never inside bold, a link, code or a mention, checked by reading both halves
+  against the whole line) and the rest of the line opens the text. "e.g.", "vs.", initials and the like do not end a
+  sentence. With no sentence end within 200 characters the headline is the first words and "...", and the text goes on
+  from "...". Only a line with no clean place to cut at all (one long bold run) stays whole under its first words.
+- Keyboard focus in the clamped text: Tab reached links the clamp hid, and Chrome scrolled the clamped box to them,
+  which stacked the clamped paragraphs on top of each other until "Show all" was toggled. Now a text that can be
+  clamped is rendered twice: the clamped preview, its links clickable but out of the Tab order (tabindex -1), and the
+  whole text (.an-full), shown instead of it by "Show all". The clamp uses overflow: clip, so nothing (focus, find in
+  page, a screen reader) can scroll it. Without :has() the whole text shows and the button is gone, as before. Checked
+  at 390 and 1440, with JavaScript on and off: Tab goes Show all, Open in Discord, Earlier; opened, Tab goes through the
+  5 links of the whole text; scrollTop stays 0.
+- Dashes at formatting edges: the dash rule ran per text node, so "**Subnet 64**", an em dash, then "Chutes" read
+  "Subnet 64Chutes" (and a dash before **bold** the same). It now runs over the whole line or paragraph at once
+  (cleanTree in lib/hub/discordText.ts). The figure dash, two- and three-em dashes and the small and vertical dash
+  forms are covered too, and a signature's name follows the rule.
+- The real crosspost's shape (reference type 0, flags 6) is now a fixture (tests/fixtures/discord/feed-2026-12-15-1907.json,
+  the 19:07 read), so dropping the type 0 branch fails a test.
+- The footer line now says what changes: "Their words, not Swarm's: the greeting is left out, dashes read as commas or
+  "to"." (238 characters).
+- Left as is: role and channel mentions the message does not name read "@role" and "#channel" (Bittensor's role and
+  channel names are not readable by the bot), and a user the lookup cannot name reads "@someone".
