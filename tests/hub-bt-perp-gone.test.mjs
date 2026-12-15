@@ -122,12 +122,21 @@ test("a shared link to the retired panel's anchor opens TAO vs BTC, the panel it
   // the TAO perp panel was live before this release, so links to its anchor may be out there (release candidate rel7)
   const land = read(`${HUB}_components/HashLanding.tsx`);
   assert.match(land, /^export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map\(\[\["taoperp", "taobtc"\]\]\);$/m);
-  // looked up after the fragment is decoded, only when the new panel is on the page; the address then names it, and
-  // the same landing (inside #bittensor, instant, before the reader moves) runs on the new target
+  // looked up after the fragment is decoded, only when the new panel is on the page; the same landing (inside
+  // #bittensor, instant, before the reader moves) runs on the new target
   assert.match(
     land,
-    /const moved = MOVED_ANCHORS\.get\(id\);\s*if \(moved && document\.getElementById\(moved\)\) \{\s*id = moved;[\s\S]*?history\.replaceState\(null, "", `#\$\{moved\}`\);\s*\}\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
+    /const moved = MOVED_ANCHORS\.get\(id\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
   );
+  // the address then names it, only while the page still lands, and a task later: the effect runs before the app
+  // router's own (children first), which is what makes a native replaceState part of Next's router; called at once,
+  // the router's next update (HubClient's first refresh of an old copy) wrote the old anchor back (rel7 smoke check)
+  assert.match(
+    land,
+    /let rename = 0;\s*if \(id === moved && performance\.now\(\) <= LAND_MS\) rename = window\.setTimeout\(\(\) => history\.replaceState\(null, "", `#\$\{id\}`\), 0\);/,
+  );
+  assert.equal(land.match(/history\.replaceState\(/g).length, 1, "never called at once");
+  assert.match(land, /return \(\) => \{\s*live = false;\s*clearTimeout\(rename\);/, "cancelled with the effect");
   // the target is a panel of the section: TAO vs BTC's own id
   assert.match(read(`${HUB}_components/TaoBtcPanel.tsx`), /<ChartPanel\s+id="taobtc"/);
   // nothing renders the old id again (a hidden anchor would put the retired panel's id back in the HTML)

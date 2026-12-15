@@ -34,14 +34,15 @@ export default function HashLanding() {
       return;
     }
     const moved = MOVED_ANCHORS.get(id);
-    if (moved && document.getElementById(moved)) {
-      id = moved;
-      // the address names the panel shown, so a reload or a copied link lands on it too (Next's router keeps its state
-      // through a native replaceState)
-      history.replaceState(null, "", `#${moved}`);
-    }
+    if (moved && document.getElementById(moved)) id = moved;
     const el = id ? document.getElementById(id) : null;
     if (!el || !el.closest("#bittensor")) return;
+    // A retired anchor: the address names the panel shown, so a reload or a copied link lands on it too, and only while
+    // the page still lands (it never names a panel it did not open). A task later, not now: this effect runs before the
+    // app router's own (children first), which is what makes a native replaceState part of Next's router; called now,
+    // the router's next update (HubClient's first refresh of an old copy, about 2.5 s in) wrote the old anchor back.
+    let rename = 0;
+    if (id === moved && performance.now() <= LAND_MS) rename = window.setTimeout(() => history.replaceState(null, "", `#${id}`), 0);
     let touched = false;
     const stop = () => {
       touched = true;
@@ -69,6 +70,7 @@ export default function HashLanding() {
     else addEventListener("load", afterLoad, { once: true });
     return () => {
       live = false;
+      clearTimeout(rename);
       cancelAnimationFrame(raf);
       removeEventListener("load", afterLoad);
       for (const e of events) removeEventListener(e, stop);
