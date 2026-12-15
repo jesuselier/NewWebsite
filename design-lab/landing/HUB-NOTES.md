@@ -2737,7 +2737,7 @@ everything only it used. The Price group now ends at TAO vs BTC, and Supply and 
   `lib/hub/hyperliquid.ts`; `TaoPerpCtx`, `FundingRow`, `FundingData`, the `funding` source and `MarksData.taoPerp` in
   `lib/hub/types.ts`; `funding` in `lib/hub/freshness.ts`.
 - `PERP_DEFINITIONS`, the six footer lines (TAO perp source, Funding, Funding averages, Resting rate, TAO open interest,
-  Whales net). The Bittensor footer goes from 51 lines to 45; "TAO issued" now follows "Volatility 30D".
+  Whales net). The Bittensor footer goes from 54 lines to 48; "TAO issued" now follows "Volatility 30D".
 - `tests/hub-bt-perp.test.mjs` and its fixture `hl-tao-funding-2026-12-14.json.gz`; the perp tests in
   `hub-bt-final` (V1, MKT-1) and `hub-bt-integration` (I2, I3, R3, R4, R5), and the perp lines of `hub-hyperliquid`,
   `hub-heatmap-market`, `hub-freshness` and `hub-shell` (its Unavailable line allow list loses `tp-msg`).
@@ -3115,3 +3115,122 @@ phone menu, which closes), which makes it current; Tab goes BTCC, Kalshi, Kraken
 method, with a 2 px ring; the Sources and method group is last with its four lines, the KYC line without a withdrawal
 claim. Without JavaScript at 390 the section is whole, as cards; in forced colours the chips keep a 1 px border. Gates:
 lint, build (/swarm/hub static, 1m), tsc, 620 of 620 tests.
+
+## Dec 15, 2026: release candidate rel7 (perp, whales, TAO price, exchanges)
+
+Branch hub-rel7, from hub-v6 at 4001436 (sections centered, Bittensor announcements). Nothing here is pushed or live;
+it waits for Jesus.
+
+**Merges**, each `git merge --no-ff`, in this order, with tsc and the touched files' tests after each:
+1. hub-noperp at 18e11b7 (TAO perp panel removed): beaaf8d.
+2. hub-nowh at 8170947 (Whale tracker removed): ecdffb2.
+3. hub-taopx at 2bedf28 (TAO price made the same as TAO vs BTC): 1ab10ed.
+4. hub-xch at b07b0ef (Exchanges I use): 6d37f36.
+
+Then 2de333f (the whale read deleted), 31f9eb2 (the Exchanges wording), d5a1061 (`/#taoperp` opens TAO vs BTC),
+1b3981c (dead code) and these notes. The nowh merge alone fails one test, by design: hub-no-whale-tracker's seventh
+("page loads whales ... nothing reads it") is the guard that asks for the whale read to go once both branches are in,
+and 2de333f makes it pass. Every other commit passes the whole suite.
+
+**Conflicts, and how each was resolved**
+- noperp, `BittensorSection.tsx`. The doc comment takes both sides (TAO price, then the Bittensor announcements with
+  their own News chip, TAO DCA, TAO vs BTC). The section's Updated line takes noperp's (the chain's snapshot, else TAO's
+  candles, no marks fallback). The jump bar keeps hub-v6's announcements chip (`singles`). No TaoPerpPanel; the
+  announcements stay right after TAO price.
+- noperp, `page.tsx`. The import without getTaoFunding and with getAnnouncements; the announcements read stays and the
+  funding read goes; BittensorSection gets no `perp` prop and keeps `announcements`.
+- nowh, `page.tsx`. Sources and method's groups are Market sentiment (`SECTIONS[0]`), Bittensor (`SECTIONS[1]`, with
+  hub-v6's `bittensorDefinitions({ announcements })`) and The Attention Cycle (`SECTIONS[2]`); the Whale tracker group
+  and `<WhaleSection>` go. hub-shell pins the Bittensor group to `SECTIONS[1]` and the sidebar's order, so the index
+  cannot drift.
+- nowh, `definitions.ts`. PERP_DEFINITIONS deleted (nowh had reworded two of its lines; noperp deletes it).
+- nowh, `tests/hub-bt-perp-gone.test.mjs`. No text conflict, a meaning one: it asserted `<WhaleSection whales={whales}`
+  on the page. It now asserts that no WhaleSection is rendered.
+- taopx, `definitions.ts`. taopx's two TAO price lines (TAO record close; 50D and 200D avg, both naming MEXC spot before
+  Feb 19, 2024), then hub-v6's announcements line under its option; hub-v6's `bittensorDefinitions(opts)` signature.
+- xch, `page.tsx`. The definitions import without WHALE_DEFINITIONS, plus the exchanges import; the Exchanges I use
+  group last, titled from EXCHANGES_SECTION; `<ExchangesSection />` right before the Join Swarm CTA; both
+  `charts-exchanges.css` and `announce.css` imported.
+- xch, `tests/hub-guards.test.mjs`. PURE keeps hub-v6's "discord" and "discordText" and xch's "exchanges".
+- These notes, at every merge: both sides kept, hub-v6's sections first, so they read sections centered,
+  announcements, TAO perp removed, Whale tracker removed, TAO price made the same, Exchanges I use, then this one.
+- Merged on their own and checked: Sidebar's SECTIONS (Market sentiment, Bittensor, The Attention Cycle, Exchanges I
+  use), HubClient's scrollspy rule for the page's end, hub-shell without `tp-msg`, and BittensorSection's TAO price seed
+  (`withEarlyCandles`, `h0`).
+
+**The whale read, deleted** (2de333f). With the Whale tracker gone nothing used `getWhales()`. Before deleting, a grep
+under app/, lib/ and tests/ for getWhales, whalesCached, candidatesCached, hub-whales-v6, hub-whale-candidates,
+parseWhales, pickWhaleCandidates, hlpExclusions, monthVolume, oldestStateTime, sideSum, SideSum, sideEntry, sidePnl,
+LEADERBOARD_URL, HLP_VAULT, WHALE_ACCOUNTS, CoinSplit, WhaleCandidate, WhalesData, CoinLargest and stats-data found
+page.tsx's call and import, the definitions themselves (sources.ts, hyperliquid.ts, types.ts) and tests only
+(hub-loaders, hub-hyperliquid, hub-guards' host list; hub-no-whale-tracker names them in strings).
+- `lib/hub/hyperliquid.ts`: LEADERBOARD_URL, HLP_VAULT, WHALE_ACCOUNTS, the address pattern, hlpExclusions,
+  monthVolume, pickWhaleCandidates, SideSum, sideSum, sideEntry, sidePnl, dec, parseWhales and oldestStateTime. Kept:
+  INFO_URL, parseMarks and parseAllMids, with what they use.
+- `lib/hub/sources.ts`: candidatesCached with its leaderboard memo, whalesCached, the whale time budget, whaleList and
+  getWhales; HOUR and DAY (only the whale read used them). HUB_FAIL and the README lose `whales`; the 39 MB leaderboard
+  file leaves the cache comment; the weight table keeps `hub-marks-v4` and `hub-hl-tao-1d-v1`.
+- `lib/hub/types.ts`: CoinSplit, WhaleCandidate, WhalesData and CoinLargest; SourceId loses "whales".
+  `lib/hub/freshness.ts`: the whales window (10 min). `page.tsx`: the call; maxDuration stays 60.
+- Tests: the whale tests of hub-hyperliquid and hub-loaders; stats-data.hyperliquid.xyz leaves hub-guards' DATA_HOSTS
+  (a host may leave, never join); the seven whale fixtures (hl-hlp-exclusions-2026-12-02.json,
+  hl-leaderboard-2026-12-02.json.gz, hl-leaderboard.json, hl-states-2026-12-02.json.gz, hl-states.json,
+  hl-vault-details.json, hl-whale-states-2026-12-14.json.gz). hub-no-whale-tracker gets an eighth test that keeps it
+  gone: those exports, whales in AGE_NOTE_AFTER or SourceId, any code under app/ or lib/ naming the read, its keys, its
+  types, clearinghouseState, vaultDetails or stats-data, and the fixtures; the hub's Hyperliquid request types are
+  exactly allMids, candleSnapshot and metaAndAssetCtxs. hub-bt-perp-gone's list of request types matches.
+- Cache keys no longer read: `hub-whales-v6` and `hub-whale-candidates-v3` (tag `hub-whales`).
+
+**Hyperliquid weight** (its API docs, Rate limits and user limits: 1,200 a minute per IP for the whole container;
+clearinghouseState and allMids 2; candleSnapshot 20 plus 1 per 60 candles answered; other info requests 20).
+- Before, hub-v6 at 4001436 (the helpers' fetch counter). `next build`: 152 requests, 150 clearinghouseState, 1
+  metaAndAssetCtxs and 1 candleSnapshot of 1,031 candles, weight 357. `next start`: each regeneration sent 150
+  clearinghouseState and 1 metaAndAssetCtxs, 320 weight, plus the hourly vaultDetails (20) and leaderboard file.
+  Steady state about 353 a minute (29%); the minute after a deploy about 435 (36%).
+- After, measured on 1b3981c with the same counter (a `fetch` wrapper preloaded into `next build` and `next start`).
+  `next build`: 2 requests, 1 metaAndAssetCtxs (20) and 1 candleSnapshot of 1,031 TAO candles (37), weight 57.
+  `next start` for 268 s, the page asked for every 30 s on 127.0.0.1 and the live route every 5 s: 4 regenerations,
+  each 1 metaAndAssetCtxs (20), and 49 allMids (2 each, the live mids), 178 weight in all, about 40 a minute. No
+  clearinghouseState, vaultDetails, leaderboard file or fundingHistory request in either run.
+- So: steady state about 52 a minute (20 marks, 7.4 TAO candles, about 1 BTC candles, 24 live mids per instance
+  refreshing them), 4.4% of the limit; the minute after a deploy about 140 (20, 37, 59 for BTC's candles, 24), 12%.
+
+**Exchanges wording** (31f9eb2). Jesus, at the release candidate: take off "referral links", "just trust what im
+saying", "btcc 20% deposit bonus"; from his first ask, "copytrade me" on BTCC with no KYC and Kalshi's "trade $25 get
+$55". So the section's head is its title alone (no line under it, the table not `aria-describedby`), Sources and
+method has no Referral links line, and the screen reader note after each name is "(opens in a new tab)". Rows: BTCC,
+Copy my trades, No KYC, 20% deposit bonus; Kalshi, Prediction markets, KYC, Trade $25, get $55; Kraken, Offramping,
+main spot holdings, KYC, no offer. Sources and method's group is KYC, Offer (both offers as he gave them, dated, with
+each exchange's own terms) and BTCC link. The links, `target="_blank"` and `rel="sponsored noopener noreferrer"` are
+unchanged. This supersedes the Exchanges I use section's Disclosure bullet, "Copy trading", "New users:" and its
+Sources and method list; its notes on the FTC guidance and on BTCC's link (a Key sign-up, not a lead trader profile)
+stay as the open questions they were.
+
+**A shared `/#taoperp` link** (d5a1061). HashLanding maps the retired panel's anchor to TAO vs BTC (`MOVED_ANCHORS`,
+taoperp to taobtc): with JavaScript the link lands TAO vs BTC under the jump bar and the address becomes `#taobtc`
+(`history.replaceState`, which Next's router keeps), so a reload or a copied link lands there too. Without JavaScript
+it opens at the top: no element carries `id="taoperp"` (hub-bt-perp-gone forbids one). This supersedes the TAO perp
+section's last line ("A link to `/#taoperp` now opens the page at its top").
+
+**Dead code** (1b3981c). colPath in `lib/hub/viz/marks.ts` (only the funding chart drew columns) with its two asserts
+in hub-viz-geometry, and `.t-coin` in `hub.css` (only the long vs short chart's coin names) with its name in the SVG
+vocabulary comment; a grep of app/ and lib/ found no other reader of either. Checked and kept: `.m-long`, `.m-short`
+and the short hatch (Stake flow), `.k-*` and `.w-*` (Legend, ChartTip and Stake flow build them from keys), `.t-pos`
+and `.t-neg` (Stake flow), StatTiles' `dot` prop and `.tile-dot` (hub-fng may use them), placeLabels and stepDecimals
+(already unused before these branches). hlInfo's `budget` argument has no caller passing one now, but hub-fng's new
+ETH candles read calls `hlInfo(body, undefined, 15_000)`, so it stays until hub-fng is in. This supersedes the TAO perp
+section's "colPath ... no caller left, a tested primitive".
+
+**Corrected above.** The TAO perp section's footer count read "51 lines to 45"; it is 54 to 48
+(`bittensorDefinitions()` at 4001436 and at 18e11b7; 55 and 49 with the announcements line, as production shows once
+DISCORD_BOT_TOKEN is set). Edited in place, the only edit above this section.
+
+**Left for hub-fng** (from 4abf9e0, at e22c58c). It adds perpRates to `hyperliquid.ts` right before hlpExclusions,
+and to `sources.ts` the MarksEntry with `perps`, getPerpRates and getMarks through marksEntry, next to the whale list
+block deleted here: both files will conflict in text; keep its additions and none of the whale code (the eighth
+hub-no-whale-tracker test fails on any of it). Its ETH daily candles (a candleSnapshot from ETH_FROM) add Hyperliquid
+weight to count at that merge. These notes conflict as usual: keep both. StatTiles' `dot` and `.tile-dot` wait for it.
+
+**Checked before this commit**, on 1b3981c: tsc 0 errors, 618 of 618 tests, eslint clean on lib/hub, the hub's app
+folder and tests; the counted `next build` showed `/swarm/hub` static with revalidate 1m. The gates and the browser
+check on this branch's last commit are in the release report.
