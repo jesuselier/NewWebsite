@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { pageTaoMark } from "@/lib/hub/freshness";
@@ -14,6 +15,7 @@ import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
+import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
@@ -25,6 +27,7 @@ import "./charts-bittensor.css";
 import "./charts-sentiment.css";
 import "./charts-heatmap.css";
 import "./charts-attention.css";
+import "./charts-exchanges.css";
 import "./stat-tiles.css";
 import "./announce.css";
 
@@ -136,6 +139,8 @@ export default async function HubPage() {
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
     { title: SECTIONS[1].label, items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
     { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
+    // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
+    { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
   ];
   return (
     <>
@@ -154,6 +159,10 @@ export default async function HubPage() {
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />
           <AttentionSection />
+          {/* before the CTA, so the CTA stays the page's close right above the footer: after it, the CTA's button sat
+              in the top 56 px at the page's end on desktop, where the gold hand-off counts it as off screen and the
+              sidebar's Join Swarm turned gold beside it (HUB-NOTES, Dec 15, 2026: Exchanges I use) */}
+          <ExchangesSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>

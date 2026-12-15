@@ -58,6 +58,8 @@ const LINK_HOSTS = new Set([
   "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
   "www.federalreserve.gov", "www.bls.gov", // the macro calendar's official schedules (lib/hub/macro.ts), linked; never read
 ]);
+// Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
+const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
@@ -65,11 +67,13 @@ test("every host a Swarm source names is an allowed data host or link host; data
     for (const [, host] of read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
       seen.add(h);
-      assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
+      assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h) || REFERRAL_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
       if (DATA_HOSTS.has(h)) assert.ok(/^lib\/hub\/[^/]+\.ts$/.test(f.replace(/\\/g, "/")), `${f} names the data host ${h} outside lib/hub`);
+      if (REFERRAL_HOSTS.has(h)) assert.equal(f.replace(/\\/g, "/"), "lib/hub/exchanges.ts", `${f} names the referral host ${h}`);
     }
   }
   for (const h of DATA_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer read: drop it from DATA_HOSTS`);
+  for (const h of REFERRAL_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer linked: drop it from REFERRAL_HOSTS`);
   // alternative.me's readings come only through the server-only sentiment loader
   assert.ok(read("lib/hub/sources-sentiment.ts").startsWith('import "server-only";'));
   for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x))) {
@@ -123,6 +127,8 @@ const PURE = [
   "tradeCost",
   // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
   "discord", "discordText",
+  // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines
+  "exchanges",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
