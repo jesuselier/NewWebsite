@@ -1975,6 +1975,50 @@ decision on volume (MEXC spot before Feb 19, 2024 against Hyperliquid perp after
 not a market move). Its footer lines (record close, 50D and 200D averages) are defined on Hyperliquid's closes and would
 change meaning; its record close would stay Hyperliquid's 731.62 (Mar 7, 2024). Jesus decides.
 
+## Dec 15, 2026: review of track P (TAO DCA and TAO vs BTC before Hyperliquid)
+
+Adversarial review of `hub-pxhist` (98a8391 and afb7a40) against main 93a6f31. No code on the page changed in the
+review; one test was strengthened and this section added.
+
+- **Seed.** `node scripts/build-tao-early.mjs` run again on Dec 15, 2026 rewrote `lib/hub/taoEarly.ts` byte for byte (Gate
+  check: TAO 166 days, median 0.234%, largest 2.99% on Nov 18, 2023; BTC 352 days, median 0.006%). A separate fetch of
+  MEXC's 1d klines matched all 352 TAO and 352 BTC closes exactly. MEXC's 60m klines confirm the first TAO/USDT hour is
+  Mar 3, 2023 14:00 UTC (open 80, high 119); Bitget's first `1day` candle is Mar 30, 2023; LBank's TAO history starts
+  Aug 2024; XT and Poloniex return nothing before Apr 2023; CoinPaprika's first TAO data is Nov 3, 2023; BitMart's API
+  is still not reachable from this container (proxy 502).
+- **2022, one addition.** On chain, wrapped TAO traded before MEXC: GeckoTerminal lists a wTAO/WETH 1% Uniswap v3 pool
+  (`0x433a...1bbc`) created Jan 31, 2023 01:07 UTC, wTAO/USDC 1% on Feb 7, 2023 and wTAO/WETH 0.3% on Feb 9, 2023. No
+  2022 pool is listed. Its daily history older than 180 days is paid only on GeckoTerminal, and the public Ethereum
+  node that answered wants a token for archive logs, so those trades were not checked and are not used. The answer to
+  Jesus stands (no 2022), with one nuance: a wrapped TAO pool on Uniswap existed about a month before MEXC, a DEX
+  price in ETH, not a fetchable exchange candle.
+- **Numbers, recounted** from raw Hyperliquid `candleSnapshot` TAO and BTC 1d (fetched 17:31 UTC) and raw MEXC klines,
+  not the seed or the hub's code, at the page's own prices (rendered 17:30:40 UTC: TAO $143.825, BTC $44,904.50). Every
+  figure on the page matched at 320, 390 and 1,440 px:
+  - DCA $100 a week on ALL: 198 buys, $19,800, 116.77 TAO (avg $169.57), $16,794, -$3,006 (-15.2%), lump sum $28,195
+    (+42.4%), last buy Dec 12, 2026 at $147.72.
+  - $100 a month: 46 buys, $4,600, 27.81 TAO (avg $165.38), $4,000, -$600 (-13.0%), lump sum $6,550.
+  - $100 a day: 1,383 buys, $138K, 814.29 TAO (avg $169.84), $117K ($117,115), -$21.2K (-15.3%), lump sum $197K
+    ($196,941).
+  - TAO vs BTC on ALL: now 0.0032029 (320,291 sats), down 29.1% from 0.0045197 on Mar 4, 2023; 1,382 completed days,
+    the last Dec 14, 2026 at 0.0031601; switch 0.012224 (Feb 18, 2024, MEXC) then 0.012372 (Feb 19, Hyperliquid),
+    200D average 0.0048397 then 0.0048901; 200D average now 0.0032172 (-0.44%), first on Sep 19, 2023; High 0.012916
+    (Feb 15, 2024, MEXC), Low 0.0012473 (May 15, 2023, MEXC).
+- **Page.** No page errors, no horizontal scroll, no overlap of the key and the source line at 320, 390 and 1,440 px;
+  no-JS renders 1Y as before. The seed's closes are in the page's data only, not in `.next/static`. At 320 px the
+  TAO DCA panel grows 17 px (781 to 798) going from 1Y to ALL on Week: the Profit and Lump sum tiles take a second line
+  for five digit values ($28,195). This is the panel's existing behaviour for any choice with longer numbers (Day on 1Y
+  is 819 px at 320 on the same code as main), after a click, so it is not counted as layout shift; at 360 px and wider
+  ALL Week keeps 1Y's height. A reader whose stored choice is ALL sees that 17 px change once on load at 320 px, as one
+  whose stored choice is Day sees 38 px today. Not changed.
+- **Tests.** Mutations of the new code (Hyperliquid's first day off by one, Hyperliquid's BTC beside MEXC's TAO, the
+  seed winning on overlap in the DCA join, the labels, the MEXC end date, the DCA source on every range) each fail a
+  test, except one: dropping the cut at Hyperliquid's first day in `taoBtcSeries` passed, because Hyperliquid's rows
+  overwrite the seed on days both have. `tests/hub-pxhist.test.mjs` now drops a Hyperliquid BTC day inside an
+  overlapping seed and checks that day stays empty (f818bff).
+- **Hyperliquid and archive use in the review:** 2 `candleSnapshot` calls plus two short `next start` sessions on port
+  3692 with the chain, whale and funding reads off and the browser's live updates blocked; no archive reads.
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
