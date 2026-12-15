@@ -398,6 +398,11 @@ html:not([data-js]) .dca-fix { display: block; }
    link's first landing is redone by HashLanding once the page has loaded (smooth scrolling ran during hydration). Every
    chip is at least 44 px wide (Price was 43 px at 320 px) */
 #bittensor .panel, #bittensor details.tv { scroll-margin-top: 56px; }
+/* a panel the server had no data for (final review fixes, Dec 15, 2026): its title and its one Unavailable line, the
+   body's reserved chart height left out (the TAO candles failing left about 1,900 px of empty frames at 390 px). The
+   state is the server's: a panel never turns unavailable, or back, while the page is open (PanelShell), so nothing
+   moves. */
+#bittensor .panel[data-state="unavailable"] > .p-body { display: none; }
 @media (max-width: 1023px) { #bittensor .panel, #bittensor details.tv { scroll-margin-top: 112px; } }
 
 /* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the

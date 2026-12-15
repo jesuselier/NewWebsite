@@ -38,7 +38,10 @@ import SupplyPanel from "./SupplyPanel";
 import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
-const HL_DOWN = "Unavailable. Hyperliquid did not answer, so no TAO price is shown.";
+// the TAO price and TAO DCA panels stand on Hyperliquid's TAO daily candles alone: their line names that read (final
+// review fixes, Dec 15, 2026: "Hyperliquid did not answer" sat over a TAO perp panel showing Hyperliquid's marks)
+const HL_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no TAO price is shown.";
+const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no DCA is shown.";
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
 const NO_SUBNET_LIST = "Unavailable. The Bittensor chain did not answer, so the ten largest subnets cannot be picked.";
 
@@ -53,7 +56,8 @@ function tone(x: number, decimals = 1): "up" | "down" | undefined {
   return d === "flat" ? undefined : d;
 }
 
-/** An empty frame at a chart's height: the body behind an Unavailable cover (no layout shift, no words). */
+/** An empty frame at a chart's height: the body behind an Unavailable cover, no words (the section's CSS leaves an
+ * unavailable panel's body out, so the panel is its title and its Unavailable line). */
 function Empty({ height }: { height: number }) {
   return <div className="bt-empty" aria-hidden="true" style={{ minHeight: `${height}px` }} />;
 }
@@ -115,7 +119,9 @@ export default function BittensorSection(props: {
   const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
   return (
-    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+    // Updated: the chain's snapshot, else TAO's candles, else the marks (final review fixes, Dec 15, 2026: with the chain
+    // and the candles down the section had no Updated line over a TAO perp panel showing the marks)
+    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : props.marks.ok ? props.marks.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       {/* the jump bar: one chip per group whose first panel is on the page */}
       <BtJump present={["tao", "supply", "staking", "sumprices"]} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
@@ -211,7 +217,7 @@ function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       source="tao"
       asOf={tao.ok && now ? tao.asOf : null}
       renderedAt={renderedAt}
-      unavailableText={HL_DOWN}
+      unavailableText={DCA_DOWN}
       width="full"
       className="dca-p"
     >

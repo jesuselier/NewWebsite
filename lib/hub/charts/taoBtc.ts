@@ -382,3 +382,12 @@ export function layoutTaoBtc(points: RatioDay[], width: number): ChartModel {
   });
   return { w: W, h: H, nodes, hits, hitMode: "x", crosshair: { y0: m.t, y1: H - m.b } };
 }
+
+/**
+ * The panel's Unavailable line, naming the read that failed (final review fixes, Dec 15, 2026: "Hyperliquid did not
+ * answer" sat over a TAO perp panel showing Hyperliquid's marks): TAO's daily candles, BTC's, or both.
+ */
+export function taoBtcDown(taoOk: boolean, btcOk: boolean): string {
+  const which = !taoOk && !btcOk ? "TAO and BTC" : !taoOk ? "TAO" : !btcOk ? "BTC" : "daily";
+  return `Unavailable. Hyperliquid's ${which} candles did not answer, so no TAO/BTC ratio is shown.`;
+}

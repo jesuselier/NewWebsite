@@ -1,4 +1,4 @@
-import { taoBtcAge, taoBtcSeries } from "@/lib/hub/charts/taoBtc";
+import { taoBtcAge, taoBtcDown, taoBtcSeries } from "@/lib/hub/charts/taoBtc";
 import type { BtcDaily } from "@/lib/hub/fng";
 import type { PairNow } from "@/lib/hub/live";
 import { shownPx } from "@/lib/hub/market";
@@ -6,7 +6,6 @@ import type { MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import TaoBtc from "./charts/TaoBtc";
 
-const DOWN = "Unavailable. Hyperliquid did not answer, so no TAO/BTC ratio is shown.";
 
 /**
  * TAO vs BTC (PLAN 3.2, Dec 14, 2026), from the TAO price panel's own daily candles (hub-hl-tao-1d-v1), the Bitcoin
@@ -44,11 +43,11 @@ export default function TaoBtcPanel({
       source={age ? age.source : "tao"}
       asOf={age ? age.asOf : null}
       renderedAt={renderedAt}
-      unavailableText={DOWN}
+      unavailableText={taoBtcDown(tao.ok, btc.ok)}
       width="full"
       className="tb-p"
     >
-      {series ? <TaoBtc series={series} now={now} title="TAO vs BTC" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "470px" }} />}
+      {series ? <TaoBtc series={series} now={now} title="TAO vs BTC" /> : <div className="bt-empty" aria-hidden="true" />}
     </ChartPanel>
   );
 }
