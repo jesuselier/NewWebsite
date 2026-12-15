@@ -943,6 +943,9 @@ test("supply in $: the toggle's tiles, How, table and chart, at $184.25 (the Dec
   assert.equal(term("To Halving 2"), `+${compactUsd(v.halving.toGoTao * PX)}, Dec 7, 2029`);
   assert.equal(term("Steps"), "recounts and root mint not in $");
   assert.equal(term("Days without a close"), "12, at the close before");
+  // review, Dec 15, 2026: a period is 216,000 blocks (about 30 days, 31.6 for the latest whole one), so not "30 days"
+  assert.ok(how.some((h) => h.term === "Peak period") && how.some((h) => h.term === "Latest period"));
+  assert.ok(!how.some((h) => /30 days/.test(h.term)));
   for (const h of how) assert.ok(!/[–—]/.test(h.term + h.text) && h.text.length <= 80 && !/\bn\/a\b/.test(h.text), h.term);
   const tbl = supplyUsdTable(v, usd, PX);
   assert.deepEqual(tbl.columns.map((c) => c.label), ["Period end (UTC)", "Minted τ", "Avg close", "Minted $", "Total $"]);

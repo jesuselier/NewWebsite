@@ -400,9 +400,11 @@ export function supplyUsdHow(v: SupplyView, usd: SupplyUsd, px: number): { term:
   const now = usd.points[usd.points.length - 1];
   const tao = usd.points.reduce((s, p) => s + p.mintedTao, 0);
   items.push({ term: "Since genesis", text: `${num(tao)} τ, ${compactUsd(now.totalUsd)}` });
-  if (usd.peak && usd.peak.from) items.push({ term: "Peak 30 days", text: `${compactUsd(usd.peak.mintedUsd)}, ${span(usd.peak.from.ts, usd.peak.ts)}` });
+  // a period is 216,000 blocks, 30 days only at 12 s a block (review, Dec 15, 2026: the peak, Feb 16 to Mar 19, 2024,
+  // is 31.6 days, its tooltip "in 32 days", so "Peak 30 days" was wrong)
+  if (usd.peak && usd.peak.from) items.push({ term: "Peak period", text: `${compactUsd(usd.peak.mintedUsd)}, ${span(usd.peak.from.ts, usd.peak.ts)}` });
   const last = [...usd.points].reverse().find((p) => p.from && !p.now);
-  if (last && last.from) items.push({ term: "Latest 30 days", text: `${compactUsd(last.mintedUsd)}, ${num(last.mintedTao)} τ at ${usdPrice(last.avgClose)}` });
+  if (last && last.from) items.push({ term: "Latest period", text: `${compactUsd(last.mintedUsd)}, ${num(last.mintedTao)} τ at ${usdPrice(last.avgClose)}` });
   if (usd.net30) items.push({ term: "Net issued 30D", text: `${signedTao(v.net30 ? v.net30.deltaTao : 0)} τ at ${usdPrice(usd.net30.avgClose)}` });
   items.push({ term: "Schedule", text: `at ${usdPrice(px)}, live` });
   if (v.halving) {
