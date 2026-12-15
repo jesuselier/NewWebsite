@@ -84,6 +84,7 @@ export function bittensorDefinitions(): Definition[] {
     },
     { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure." },
     ...PERP_DEFINITIONS,
+    ...SUBNET_EXTRA_DEFINITIONS,
   ];
 }
 
@@ -153,5 +154,23 @@ export const PERP_DEFINITIONS: Definition[] = [
   {
     term: "Whales net",
     text: "The Whale tracker's accounts' TAO longs less their shorts, in USD. Shown only when each side holding TAO has 3 or more accounts, none at half of that side's notional or more; How to read this then adds each side's total. No account is named.",
+  },
+];
+
+// ---------- Subnets track, B4 (Dec 15, 2026): the subnet heatmap's lists, the screener detail's Cost 100τ, Sum of
+// subnet prices' Subnet vol 24h.
+/** The subnet extras' lines, in the Bittensor list after the TAO perp's. */
+export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
+  {
+    term: "Subnet gainers, losers",
+    text: "The subnet heatmap's lists: the 5 largest rises and falls over its window (1H, 1D or 1W) of subnets with 10,000 TAO market cap or more, the screener sorted by that window; ordered at each refresh, prices live.",
+  },
+  {
+    term: "Cost 100τ",
+    text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the 5 minute snapshot. A sell of that size costs the same while pool weights are 0.5.",
+  },
+  {
+    term: "Subnet vol 24h",
+    text: "The screener's Vol 24h column added up: TAO swapped through every subnet's pool in the 24 hours to the archive block, subnets younger than that left out; $ at the page's TAO price, live.",
   },
 ];

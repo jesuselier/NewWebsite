@@ -1473,12 +1473,79 @@ rate moving within the hour); Funding 7D avg +4.73% (168 of 168 hours, Dec 8, 00
 +0.24% (720 hours), 90D +9.57% (2,160 hours), the same direct; Open interest $13.7M (94,955 TAO on the page, 94,936 x
 $144.08 = $13.68M direct); Volume 24h $12.8M, Vol/OI 0.94 on both; Whales net Guarded, 15 accounts of 150 tracked.
 
+## Dec 15, 2026: subnet extras (subnets track B4)
+
+Built on branch `taohub-chain` only (not pushed, no pull request, nothing live until Jesus approves the screenshots).
+Batch B4 of the TAO hub plan, the subnets track: three additions to the subnet panels, every figure from reads the
+page already makes (0 new reads, no cache key bump: `hub-bittensor-v3` holds each pool's alpha, TAO, price and
+`Swap.FeeRate` since the chain track's B1, and `hub-bt-recent-v4` the screener's Vol 24h).
+
+- **Subnet heatmap: Gainers and Losers.** Under the treemap, two lists of 5 rows, "Gainers 1D" and "Losers 1D", their
+  window following the heatmap's 1H, 1D and 1W switch: the window's largest rises and falls among subnets of 10,000 τ
+  market cap or more (`TOP_MOVER_MIN_TAO`, the Top mover tile's floor; "10K τ+ cap" in each list's head). Columns:
+  Subnet (the SN, then its name, muted, cut with an ellipsis when narrow and whole in the row's title), the window's
+  % and MCap τ. Each list is the screener sorted by that window with the same floor, its first 5 rows
+  (`subnetMoverLists` sorts with the screener's own `sortItems`, ties by netuid, low first); a 0.00% change is on
+  neither list, "new" and n/a on none, and a window whose source is gone has no lists. The members are set at each
+  minute's refresh from the server's rows; the numbers move with the live alpha prices, the members and their order do
+  not (the crypto lists' rule: a row whose live change crosses zero leaves until the next refresh, and the box keeps
+  its 5 row height). It is the crypto heatmap's `MoverList` with two new props, `floor` and `heads`, whose defaults
+  keep the crypto lists as they were (rendered with the base commit's and the new component on the Dec 4 and Dec 14
+  fixtures: 8 of 8 identical). Side by side from a 600 px heatmap body, stacked under it, three columns at 320 px.
+- **Screener detail: Cost 100τ.** The split tile "Market cap and liquidity" gains a third column, Cost 100τ: what a
+  100 τ buy loses against the spot price, the swap fee included, from the snapshot's own pool. `lib/hub/tradeCost.ts`
+  (new, pure, in PURE) is the chain's balancer swap: with x the pool's alpha, y its TAO, p the spot price and f =
+  `Swap.FeeRate` / 65,535 (33 on every subnet, 0.0504%), a buy of S τ gives alpha out = x (1 - (y / (y + S (1 -
+  f)))^(y / (p x))), and the cost is 1 - p x alpha out / S, written with expm1 and log1p so a deep pool keeps its
+  digits. Shown at 2 decimals ("0.11%"). The detail keeps five tiles and the split tile three columns (at most 4). A
+  pool that cannot be priced (root, no alpha in or fee read, a zero price) leaves the column out, never n/a, and the
+  detail then keeps its old layout. With the column (`scr-d3`): five across from a 1,040 px screener body, the split
+  tile 1.5 times as wide and the range switch under the tiles; from 600 px a six column grid, the price tile 2 wide,
+  the split tile 4, the other three 2 each; under 600 px the first two tiles take the whole row; one column at 320 px.
+  The heatmap's own detail follows the same rules. How to read this under the screener adds "Cost 100τ: a 100 τ buy
+  against spot, swap fee in, pool at block 9,724,194" and, while a row is open, that subnet's 10, 100 and 1,000 τ
+  costs ("SN51 cost 1,000 τ: 0.63%"), from a small store (`costStore.ts`) the table sets when a row opens and clears
+  when it closes.
+- **Sum of subnet prices: Subnet vol 24h.** A fourth tile: the screener's Vol 24h column added up (`subnetVolume` in
+  `lib/hub/charts/sumPrices.ts`, over the same cached screener computation, `screenerData`, so the tile always equals
+  the column's sum; a subnet younger than the 1D block reads "new" there and is not counted), "120,679 τ" with its $
+  under it at the page's TAO price ("$17.4M"), live with the TAO mid. Left out, never n/a, when no row has a volume.
+  Two and two on phones, four across from 768 px. How to read this adds "Subnet vol 24h: the screener's Vol 24h added
+  up, 138 subnets, archive blocks 9,716,975 to 9,724,174; $ at the TAO price, live".
+- **Footer definitions** (`SUBNET_EXTRA_DEFINITIONS`, after the TAO perp's): Subnet gainers, losers; Cost 100τ; Subnet
+  vol 24h (186 to 233 characters, under the 244 limit).
+
+Checked Dec 15, 2026, 00:38 UTC against the chain's own simulator (`SwapRuntimeApi_sim_swap_tao_for_alpha`, one
+historical block on the archive node, 2 POSTs) at the page's snapshot block 9,724,194 (00:30:48 UTC, spec 502): the
+page's costs are SN51 at 10, 100 and 1,000 τ 0.0562%, 0.1085% and 0.6283%, SN64 0.1039%, SN4 0.1246%, SN90 1.9148%,
+SN138 35.4009% and SN16 46.6430% at 100 τ; every one equals the chain's within 2.3e-7 (absolute), the same at the 2
+decimals shown. The fixture's 6 pools at block 9,721,897 give the chain's 18 buys within 1e-6 relative and its 6
+sells equal the buys to 4 decimals. The Subnet vol 24h tile on the same render: 138 subnets, 120,679.4334 τ, the sum
+of the 138 rows' Vol 24h in the page's data, $17.4M at the page's TAO price. The lists equal the screener's 138 rows
+sorted by 1H, 1D and 1W with the 10K τ floor on all 6 sides (the edge: SN69 at 10.0K in, SN31 at 9.95K out). 1D:
+Gainers SN118 HeyDitto +12.33%, SN74 Gittensor +8.32%, SN10 Pareton +7.39%, SN61 RedTeam +7.30%, SN120 Affine +4.57%;
+Losers SN50 Synth -12.68%, SN95 Actual -12.12%, SN90 KubeTEE -11.06%, SN110 Green Compute -10.83%, SN51 lium.io
+-9.71%. SN51's detail: MCap 626K τ ($90.4M), Liquidity 172K τ ($24.8M), Cost 100τ 0.11%.
+
+**Browser checks** (local `next start` on port 3661, Chrome blocking every other host): 320, 390, 768, 1,024 and 1,440
+px with and without JavaScript, live mids fed through `/swarm/api/hub/live` from a saved read (TAO $144.565 at 00:32
+UTC, alpha prices at block 9,724,077), then TAO x 1.06: the vol tile's $ went from $17.4M to $18.5M and nothing on the
+page moved (0 px at every width). The lists, the 1H, 1D and 1W switch, the screener detail (SN51) and its How lines
+(gone when the row closes), and the heatmap's detail. No page errors (only the two blocked requests), no element past
+its tile, no page wider than the window, and no gold token in any added line. Without JavaScript the lists and the fourth tile render; the
+screener detail opens only with JavaScript, as before.
+
+**Design calls.** The column shows a buy; a sell of alpha worth the same costs the same while every pool's weights
+are 0.5 (they all were on Dec 14), so one number. The cost is the snapshot's (5 min), not the live price's: the
+pool's depth does not move with a price tick. The lists' floor reads the server's market cap, the screener's column
+the live one, so a subnet near 10,000 τ can sit on either side of the floor between refreshes (SN69 at 10.0K).
+
 ## Sources and licences
 
 | Source | Used for | Licence position (checked Nov 21, Dec 2 and Dec 4, 2026) |
 |---|---|---|
 | Hyperliquid public API: `api.hyperliquid.xyz/info` (`metaAndAssetCtxs`, `vaultDetails`, `clearinghouseState`, `candleSnapshot`, `fundingHistory`) and the leaderboard file on `stats-data.hyperliquid.xyz` | Whale tracker (per coin and side: notional, accounts and positions; since Dec 14, 2026 also the size weighted average entry and the unrealized PnL, from the same `clearinghouseState` answers, shown only for a side of 3 or more positions), TAO price chart, the page's TAO/USD price, the Crypto heatmap (every listed perp on the main market with 24h volume, from one `metaAndAssetCtxs` a minute, by Hyperliquid's own names; k perps such as kPEPE are 1,000 units; since Dec 14, 2026 its Top mover tile and Gainers and Losers 24H lists count only perps with $10M or more of 24h volume, from the same read; since Dec 14, 2026 also TAO price's 50D and 200D averages and record close and the TAO vs BTC panel, from the TAO and BTC daily candles and the marks and live mids already read; since Dec 14, 2026, market track B5, the TAO perp panel: TAO's funding, open interest and volume from the same marks read, its hourly `fundingHistory` (since the B5 review the last 7 days once an hour and the last 90 days once a day), and the whales' TAO net behind a concentration guard (per side since the B5 review), from the same `clearinghouseState` answers, no address kept) | Public on-chain data; no licence or restriction on API data was found (its legal pages did not load, so low but not zero risk). Shown with the name only, no Hyperliquid logo; the heatmap shows no coin logos. |
-| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read) | Public blockchain data read directly; no third-party licence involved. |
+| The Bittensor chain, read ourselves over JSON-RPC from Opentensor's public nodes (`entrypoint-finney`, fallback `lite`, `archive` for the 30-day alpha price history and the screener's 1H to 1D changes, Vol 24h (`SubnetVolume`), Root Prop (`RootProp`) and, since Dec 14, 2026, Flow 1D and 7D (`SubnetTaoFlow`, checked against `SubnetProtocolFlow` and `SubnetTAO`)) | Bittensor hub (Emission share's TAO a day on each bar since Dec 14, 2026: the subnet's share of the block's subnet emission times 7,200 blocks, from the same snapshot; since the chain track's B1, Dec 14, 2026, also the Staking panel and the registration cost, from the same snapshot, and the root metagraph's stake shares, from the public node hourly (`entrypoint-finney`, fallback `lite`), counts and shares only, no hotkey or coldkey kept; since the chain track's B3 and B6, Dec 14, 2026, the Supply and halving panel and Stake flow's 30D and 90D, from one archive entry per day block (`archive`: Timestamp.Now, TotalIssuance, TotalStake, root's SubnetTAO, BetaIndexSnapshot, the runtime version and, from block 9,072,000, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt), and Stake flow's 1D and 7D from the screener's archive read; since the subnets track's B4, Dec 15, 2026, the screener detail's Cost 100τ from the same snapshot's pools (SubnetAlphaIn, SubnetTAO, the alpha price and `Swap.FeeRate`), and the subnet heatmap's Gainers and Losers and Sum of subnet prices' Subnet vol 24h from the screener's rows, no new read) | Public blockchain data read directly; no third-party licence involved. |
 | alternative.me Crypto Fear & Greed Index: `api.alternative.me/fng` (every reading, hourly; `lib/hub/fng.ts`, `sources-sentiment.ts`) | Bitcoin sentiment (back since v3) | Its terms allow use "as long as the attribution is given right next to the display of the data": the panel's header names alternative.me and the info disclosure links its index page. |
 | Jesus Martinez, THE ATTENTION CYCLE (his pinned X Article, Aug 7, 2026): the figures from the canon data vault's PERMANENT section (verified Aug 7, 2026), and Newzoo's global games market forecasts as the thesis reports them | The Attention Cycle (all four panels; fixed facts in `lib/hub/attention.ts`, nothing read at run time) | Jesus's own published work. Newzoo is named as the source of the forecast figures the thesis quotes; no Newzoo report or feed is read or reproduced. The vault is an internal file and is never named on the page. |
 | The Federal Reserve's FOMC meeting calendar (`www.federalreserve.gov/monetarypolicy/fomccalendars.htm`) and the BLS CPI release schedule (`www.bls.gov/schedule/news_release/cpi.htm`), read Dec 14, 2026 | The macro calendar under the Fear & Greed chart (fixed dates and times in `lib/hub/macro.ts`; nothing is read at run time; both pages linked in its head, in `LINK_HOSTS`) | US government schedules, public; the page shows the dates and times only (no forecasts, no previous values) and links the sources. |
@@ -1529,7 +1596,11 @@ out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before). TAO pr
 TAO vs BTC panel (Dec 14, 2026) add no read and no cache key: they are worked out at render and in the browser from
 `hub-hl-tao-1d-v1`, `hub-hl-btc-1d-v3`, `hub-marks-v3` and `hub-live-mids-v1`, which the page already reads. The TAO
 perp panel (Dec 14, 2026, market track B5) bumps `hub-marks-v4` and `hub-whales-v6` (same reads, a few more fields)
-and adds `hub-hl-tao-funding-v1` (daily since the B5 review) and `hub-hl-tao-funding-7d-v1` (hourly, B5 review).
+and adds `hub-hl-tao-funding-v1` (daily since the B5 review) and `hub-hl-tao-funding-7d-v1` (hourly, B5 review). The
+subnets track's B4 (Dec 15, 2026) adds no read and no cache key: the screener detail's Cost 100τ is worked out at
+render from `hub-bittensor-v3` (the snapshot's pools, every 5 minutes), Subnet vol 24h adds up the screener's Vol 24h
+from `hub-bt-recent-v4` (every 5 minutes; its $ live with the TAO mid), and the subnet heatmap's Gainers and Losers
+take their members at each minute's page refresh and their numbers from `hub-live-alpha-v1` (live).
 
 Hyperliquid in steady state: about 353 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 0.6, the last for
 TAO's funding history since the B5 review of Dec 14, 2026, 28 an hour and 208 a day, 3.5 before it, and 24 for the live
@@ -1664,6 +1735,18 @@ Market track, B5 (Dec 14, 2026): `lib/hub/charts/funding.ts` (new, pure, in PURE
 `PERP_DEFINITIONS` (six footer lines) in `lib/hub/definitions.ts`; `tests/hub-bt-perp.test.mjs` (new) and the fixture
 `hl-tao-funding-2026-12-14.json.gz` (the 90 day `fundingHistory` read in its 5 pages as they came, Dec 14, 2026, 21:13
 UTC); the tests `hub-hyperliquid`, `hub-heatmap-market`, `hub-loaders` and `hub-freshness`.
+
+Subnets track, B4 (Dec 15, 2026): `lib/hub/tradeCost.ts` (new, pure, in PURE), `_components/costStore.ts` (the open
+row's costs) and `_components/ScreenerHowLive.tsx` (new); `tc` on `ScreenerItem` and the pool fields of its rows in
+`lib/hub/bittensorScreener.ts`, and `screenerRow` in `lib/hub/btHistory.ts`; the third column in `SubnetDetail.tsx`;
+the open row in `ScreenerTable.tsx`; the Cost line in `Screener.tsx` (`ScreenerHow`); `SUBNET_MOVER_FLOOR`,
+`subnetMoverLists` and `subnetMoverRows` in `lib/hub/charts/heatmap.ts`; `MoverList`'s `floor` and `heads` and the
+subnet lists in `charts/Heatmap.tsx`; `subnetVolume` in `lib/hub/charts/sumPrices.ts`; the fourth tile and its How line
+in `charts/SumLive.tsx`; `SumPanel` (the screener's rows) and `ScreenerHow`'s block in `BittensorSection.tsx`; a B4
+block at the end of `charts-bittensor.css` and of `charts-heatmap.css`; `SUBNET_EXTRA_DEFINITIONS` (three footer
+lines) in `lib/hub/definitions.ts`; `tests/hub-bt-tradecost.test.mjs` (new) and the fixture `bt-slip-2026-12-14.json`
+(6 pools at block 9,721,897 with the chain's own `sim_swap_tao_for_alpha` and `sim_swap_alpha_for_tao` answers, no
+keys); the tests `hub-heatmap-movers`, `hub-bt-blank`, `hub-bt-sum` and `hub-guards`.
 
 v2 (Dec 2, 2026): `Pulse.tsx`, `FreshStrip.tsx`, `lib/hub/fng.ts` and its test and fixture are deleted. New: the chart
 layer `lib/hub/viz/` (`scale.ts`, `marks.ts`, `model.ts`) and `_components/charts/` (`ChartPanel`, `ChartFigure`,
