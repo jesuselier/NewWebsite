@@ -33,13 +33,20 @@ export const SUPPLY_KEYS = {
   usdLine: "Minted, $ at each day's close",
   usdSchedule: "Schedule at the live price",
 } as const;
-/** The reference lines of the τ chart: the halving thresholds and the cap, each labelled at the left; `wide` only from SUPPLY_WIDE. */
-export const SUPPLY_REFS: readonly { v: number; label: string; tick: string; wide?: true }[] = [
-  { v: SUPPLY_CAP / 2, label: "Halving 1 at 10.5M", tick: "10.5M" },
-  { v: SUPPLY_CAP * 0.75, label: "Halving 2 at 15.75M", tick: "15.75M" },
-  { v: SUPPLY_CAP * 0.875, label: "Halving 3 at 18.375M", tick: "18.4M", wide: true },
-  { v: SUPPLY_CAP, label: "Max 21M", tick: "21M" },
+/**
+ * The reference lines of the τ chart: the halving thresholds and the cap, each labelled at the left; `wide` only from
+ * SUPPLY_WIDE. `short` is the label when the full one would reach the Today rule (review, Dec 15, 2026: at 320 px
+ * "Halving 1 at 10.5M" and its halo covered the now point and the schedule's start, and "Halving 2 at 15.75M" cut the
+ * Today rule); the value stays at the right.
+ */
+export const SUPPLY_REFS: readonly { v: number; label: string; short: string; tick: string; wide?: true }[] = [
+  { v: SUPPLY_CAP / 2, label: "Halving 1 at 10.5M", short: "Halving 1", tick: "10.5M" },
+  { v: SUPPLY_CAP * 0.75, label: "Halving 2 at 15.75M", short: "Halving 2", tick: "15.75M" },
+  { v: SUPPLY_CAP * 0.875, label: "Halving 3 at 18.375M", short: "Halving 3", tick: "18.4M", wide: true },
+  { v: SUPPLY_CAP, label: "Max 21M", short: "Max 21M", tick: "21M" },
 ];
+/** An svg label's halo (.c-svg .halo: an 8 px stroke) reaches this far round its glyphs. */
+const HALO = 4;
 /** From this chart width the time axis runs to Jan 1, 2034 (Halving 3 inside) and Halving 3 is drawn; under it to 2031. */
 export const SUPPLY_WIDE = 480;
 /** From this chart width every step is labelled; from SUPPLY_WIDE only the first (Apr 2024); under it rings only. */
@@ -515,13 +522,18 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
   const wash = areaPath(hist, H - m.b);
   const lines: SvgNode[] = [];
   ticks.forEach((tk) => labels.push({ t: "text", x: W - m.r + 8, y: r1(Y(tk.v) + 4), s: tk.s, c: "t-tick" }));
+  const todayX = X(v.now.ts);
   for (const ref of refs) {
     const ry = r1(Y(ref.v));
     lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: ry, y2: ry, c: "viz-ref" });
-    labels.push({ t: "text", x: m.l + 2, y: r1(ry - 6), s: ref.label, c: "t-tick halo" });
+    // 8 px over its line, so the halo under "g" never cuts it (review: at 6 px it notched each threshold line); the
+    // short label when the full one and its halo would reach 6 px before the Today rule
+    const s = m.l + 2 + textWidth(ref.label, 11, "body") + HALO > todayX - 6 ? ref.short : ref.label;
+    labels.push({ t: "text", x: m.l + 2, y: r1(ry - 8), s, c: "t-tick halo" });
   }
   const base = r1(Y(0));
   lines.push({ t: "line", x1: m.l, x2: W - m.r, y1: base, y2: base, c: "viz-axis" });
+  const refYs = refs.map((r) => Y(r.v));
   if (wash) nodes.unshift({ t: "path", d: wash, c: "bt-sup-wash", k: "s" });
   nodes.unshift(...lines);
   nodes.push({ t: "path", d: linePath(hist), c: "viz-price", k: "s" });
@@ -534,16 +546,25 @@ export function layoutSupply(v: SupplyView, width: number): ChartModel {
   for (const s of sched) if (s.halving !== undefined) rings.push(xy(s.ts, s.issuedTao));
   for (const [x, y] of rings) nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 4, c: "bt-sup-ring" });
   // the steps: a 3 px ring at the end of each, its word over the higher end (all from 600 px, the first from 480)
-  const todayX = X(now.ts);
+  // a word's band over its baseline (11 px caps, about 8 px) and its halo: true when a threshold line runs through it
+  const onRef = (baseline: number) => refYs.some((ry) => ry > baseline - 8 - HALO - 1 && ry < baseline + HALO + 1);
   v.steps.forEach((s, i) => {
     const [x, y] = xy(s.after.ts, s.after.issuedTao);
     nodes.push({ t: "circle", cx: r1(x), cy: r1(y), r: 3, c: "bt-sup-step" });
     if (W < SUPPLY_WIDE || (W < STEP_LABELS_ALL && i > 0)) return;
     const word = STEP_WORD[s.kind];
-    const half = textWidth(word, 11, "body") / 2;
+    const w = textWidth(word, 11, "body");
     const top = Y(Math.max(s.before.issuedTao, s.after.issuedTao));
+    // under the step's end, to its right (only the wash is there: the line runs from that end up and to the right),
+    // when a threshold line runs where the word would sit over the step (review, Dec 15, 2026: Jul 2025's recount ends
+    // 13 px under the 10.5M line, so its word sat on that line from 600 px)
+    const under = y + 14;
+    if (onRef(top - 9) && !onRef(under) && x + 8 + w + HALO <= todayX - 6) {
+      labels.push({ t: "text", x: r1(x + 8), y: r1(under), s: word, c: "t-tick halo" });
+      return;
+    }
     // clear of the Today rule: right-aligned before it when centred would reach it
-    const cx = x + half + 6 > todayX ? todayX - 6 - half : x;
+    const cx = x + w / 2 + 6 > todayX ? todayX - 6 - w / 2 : x;
     labels.push({ t: "text", x: r1(cx), y: r1(top - 9), s: word, c: "t-tick halo", a: "middle" });
   });
   nodes.push({ t: "circle", cx: r1(X(now.ts)), cy: r1(Y(now.issuedTao)), r: 4, c: "m-price ring2", k: "s" });

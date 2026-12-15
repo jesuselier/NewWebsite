@@ -52,6 +52,7 @@ import { FLOW_CHECK_RAO } from "../lib/hub/subnetFlows.ts";
 import { SEED_FETCHED, SEED_LAST_MONTHLY, SEED_SOURCE, SUPPLY_SEED } from "../lib/hub/supplySeed.ts";
 import { EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
+import { textWidth } from "../lib/hub/viz/marks.ts";
 import { compactUsd, signedCompactUsd, usdPrice, utcDay, utcTime } from "../lib/hub/format.ts";
 import { SNAP_V3, taoDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -758,8 +759,21 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // the thresholds (Halving 3 from 480 px) and 21M, labelled at the left; their values at the right; no gridlines
     const texts = m.nodes.filter((n) => n.t === "text").map((n) => n.s);
     const refs = wide ? SUPPLY_REFS : SUPPLY_REFS.filter((r) => !r.wide);
-    for (const r of refs) assert.ok(texts.includes(r.label) && texts.includes(r.tick), `${W}: ${r.label}`);
+    // review, Dec 15, 2026: a threshold's label that would reach Today (and the now point under it) takes its short
+    // form; at 324 px "Halving 1 at 10.5M" and its halo covered the now point and cut the Today rule
+    for (const r of refs) assert.ok((texts.includes(r.label) || (W < 360 && texts.includes(r.short))) && texts.includes(r.tick), `${W}: ${r.label}`);
+    if (W === 324) assert.ok(texts.includes("Halving 2") && !texts.includes("Halving 2 at 15.75M"), `${W}: ${texts}`);
     assert.equal(texts.includes("Halving 3 at 18.375M"), wide);
+    // each label clear of its own line: the baseline 8 px over it (6 put the halo of "g" across the line), and clear of
+    // Today (6 px before its rule, with the 4 px halo)
+    const refLines = m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref" && n.y1 === n.y2);
+    const todayRule = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref" && n.x1 === n.x2);
+    for (const r of refs) {
+      const label = m.nodes.find((n) => n.t === "text" && (n.s === r.label || n.s === r.short));
+      assert.ok(refLines.some((l) => Math.abs(l.y1 - 8 - label.y) < 0.11), `${W}: ${label.s} 8 px over its line`);
+      assert.ok(label.x + textWidth(label.s, 11, "body") + 4 <= todayRule.x1 - 6 + 0.11, `${W}: ${label.s} clear of Today`);
+      assert.equal(label.s, label.x + textWidth(r.label, 11, "body") + 4 > todayRule.x1 - 6 ? r.short : r.label, `${W}: the full label where it fits`);
+    }
     assert.equal(m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref").length, refs.length + 1, `${W}: the refs and Today`);
     assert.ok(texts.includes("Today") && texts.includes("0"));
     assert.equal(m.nodes.filter((n) => n.c === "viz-grid").length, 0);
@@ -769,6 +783,11 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 3);
     const words = texts.filter((t) => t === "Recount" || t === "Root mint");
     assert.deepEqual(words, W >= 600 ? ["Recount", "Recount", "Root mint"] : W >= 480 ? ["Recount"] : []);
+    // review, Dec 15, 2026: no step label on a threshold line (at 1440 px the Jul 2025 "Recount" sat on Halving 1's
+    // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
+    for (const n of m.nodes.filter((n) => n.t === "text" && (n.s === "Recount" || n.s === "Root mint"))) {
+      for (const l of refLines) assert.ok(l.y1 <= n.y - 8 - 4 - 1 || l.y1 >= n.y + 4 + 1, `${W}: ${n.s} at ${n.x},${n.y} on the line at ${l.y1}`);
+    }
     // the time axis: years, to Jan 1, 2034 (Jan 1, 2031 under 480 px)
     const years = texts.filter((t) => /^\d{4}$/.test(t));
     assert.deepEqual([years[0], years.at(-1)], ["2024", W >= 760 ? "2033" : wide ? "2032" : "2030"], `${W}: ${years}`);
