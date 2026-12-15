@@ -163,9 +163,7 @@ test("no sentence above or below a plot: nothing over 6 words renders outside th
 });
 
 test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line or a section's time", () => {
-  // tp-msg: the TAO perp chart's own Unavailable line when only its funding history failed (final review fixes, Dec 15,
-  // 2026; lib/hub/charts/funding.ts FUNDING_DOWN, worded as the panels' covers)
-  const ok = new Set(["p-meta", "p-msg", "tp-msg", "sr-only", "sec-upd", "c-unit", "c-src"]);
+  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src"]);
   const bad = [];
   for (const f of PANEL_FILES) {
     const sf = parse(f);

@@ -25,7 +25,6 @@ import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLi
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
 import TaoBtcPanel from "./TaoBtcPanel";
-import TaoPerpPanel, { type PerpSources } from "./TaoPerpPanel";
 import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
@@ -40,7 +39,7 @@ import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 // the TAO price and TAO DCA panels stand on Hyperliquid's TAO daily candles alone: their line names that read (final
-// review fixes, Dec 15, 2026: "Hyperliquid did not answer" sat over a TAO perp panel showing Hyperliquid's marks)
+// review fixes, Dec 15, 2026: "Hyperliquid did not answer" while another of its reads, the marks, still answered)
 const HL_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no TAO price is shown.";
 const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no DCA is shown.";
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
@@ -65,7 +64,7 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA, TAO vs BTC, TAO perp), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
+ * price, TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
  * flow, StakeFlowPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
@@ -88,8 +87,6 @@ export default function BittensorSection(props: {
   btnet: SourceResult<BtNet>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
   btc: SourceResult<BtcDaily>;
-  /** The whale read and TAO's hourly funding history, for the TAO perp panel. */
-  perp: PerpSources;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
   renderedAt: number;
@@ -120,15 +117,14 @@ export default function BittensorSection(props: {
   const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
   return (
-    // Updated: the chain's snapshot, else TAO's candles, else the marks (final review fixes, Dec 15, 2026: with the chain
-    // and the candles down the section had no Updated line over a TAO perp panel showing the marks)
-    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : props.marks.ok ? props.marks.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+    // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
+    // shows them (the TAO perp panel did until it was removed, Dec 15, 2026)
+    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       {/* the jump bar: one chip per group whose first panel is on the page */}
       <BtJump present={["tao", "supply", "staking", "sumprices"]} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
-      <TaoPerpPanel marks={props.marks} perp={props.perp} renderedAt={renderedAt} />
       <HashLanding />
       <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />

@@ -2600,3 +2600,73 @@ about 548 and 732 px viewports (the earlier note's "from 480 px" was the phone c
 the checked ones (336 to 340, 948, 1,212 px) a τ tile's sub wraps where the $ one does not, so the switch moves the
 panel by 16 to 23 px; it depends on the live numbers and predates these changes.
 
+## Dec 15, 2026: TAO perp panel removed
+
+Jesus: "tao perp isn't useful". The TAO perp panel (`#taoperp`, market track B5, Dec 14, 2026) is gone, with
+everything only it used. The Price group now ends at TAO vs BTC, and Supply and halving follows it.
+
+**What went**
+- `_components/TaoPerpPanel.tsx`, `_components/charts/TaoPerp.tsx` and `lib/hub/charts/funding.ts`; the `perp` prop
+  (`PerpSources`) of `BittensorSection.tsx` and `page.tsx`'s `getTaoFunding` read; the `.tp-` block in
+  `charts-bittensor.css` (64 lines, used nowhere else).
+- The funding read: `getTaoFunding`, `readFunding` and both of its entries in `lib/hub/sources.ts`; `parseFunding`,
+  `readFundingPages`, `mergeFunding`, `FUNDING_PAGE_ROWS`, `FUNDING_FRESH_MS`, `TAO_PERP` and `taoPerpCtx` in
+  `lib/hub/hyperliquid.ts`; `TaoPerpCtx`, `FundingRow`, `FundingData`, the `funding` source and `MarksData.taoPerp` in
+  `lib/hub/types.ts`; `funding` in `lib/hub/freshness.ts`.
+- `PERP_DEFINITIONS`, the six footer lines (TAO perp source, Funding, Funding averages, Resting rate, TAO open interest,
+  Whales net). The Bittensor footer goes from 51 lines to 45; "TAO issued" now follows "Volatility 30D".
+- `tests/hub-bt-perp.test.mjs` and its fixture `hl-tao-funding-2026-12-14.json.gz`; the perp tests in
+  `hub-bt-final` (V1, MKT-1) and `hub-bt-integration` (I2, I3, R3, R4, R5), and the perp lines of `hub-hyperliquid`,
+  `hub-heatmap-market`, `hub-freshness` and `hub-shell` (its Unavailable line allow list loses `tp-msg`).
+- `tests/hub-bt-perp-gone.test.mjs` (new, 7 tests) checks that it stays gone: the files, every name above in `app/`
+  and `lib/`, the CSS, the prop, the jump bar, the hub's Hyperliquid request types (`metaAndAssetCtxs`,
+  `vaultDetails`, `clearinghouseState`, `candleSnapshot` and `allMids` only, no `fundingHistory`), the freshness
+  windows and the footer. 6 of the 7 fail on the tree before this change; the seventh pins TAO DCA's source line,
+  "Hyperliquid TAO perp daily closes", which stays.
+
+**The jump bar.** `BtJump.tsx` never had a perp chip; it keeps four (Price, Supply, Staking, Subnets), one row, 44 px
+high. Price stays current to the end of TAO vs BTC and Supply takes over when its panel reaches 140 px, as before.
+
+**Updated line.** With the chain and TAO's candles both down, the section's Updated line fell back to the marks' time
+(added for the perp panel by the V3 fix). No panel shows the marks then, so that branch went: the line is the chain's
+snapshot, else TAO's candles, else none, as before the TAO hub.
+
+**Cache keys.** No longer read: `hub-hl-tao-funding-v1`, `hub-hl-tao-funding-7d-v1` (tag `hub-tao-funding`).
+`hub-marks-v4` stays: an entry that still holds `taoPerp` reads the same (nothing reads that field), and a new key
+would start cold, with no stale entry to serve if its first read failed. The heatmap's derived hashes are unchanged
+(`tests/hub-hyperliquid.test.mjs`).
+
+**Hyperliquid weight** (docs: 1,200 a minute per IP; `fundingHistory` 20 plus 1 per 20 items returned).
+- The funding read, measured by running the old `readFundingPages` against the Dec 14 fixture with no network: the 90
+  day read was 5 requests (500, 500, 500, 500 and 160 rows), weight 208, once a day; the 7 day read 1 request of 168
+  rows, weight 28 (29 if Hyperliquid rounds up), once an hour. 29 requests and 880 weight a day (904 rounded up), 0.61
+  a minute.
+- Steady state: about 353.3 a minute before, about 352.7 after (20 marks, 300 whales, 7.4 TAO candles, 0.3
+  `vaultDetails`, about 1 BTC candles, 24 live mids per instance), 29% of the limit either way.
+- Peaks: the deploy minute goes from about 463 (39%, the B5 review's request log) to about 435 (36%); the daily 208
+  minute is gone, and so is a failing funding read asked again at each render, up to about 236 a minute.
+- Measured after, with a fetch spy in `next build`: 152 Hyperliquid requests, 150 `clearinghouseState`, 1
+  `metaAndAssetCtxs`, 1 `candleSnapshot` (1,031 candles), weight 357, no `fundingHistory`. The `next start` runs for the
+  browser check (whale read off) sent only `metaAndAssetCtxs` and `candleSnapshot`.
+
+**Left in place, shared or not perp only.** `getWhales` and the whale read, with `largest` (`CoinLargest`,
+`WhalesData.largest`) in `parseWhales` and their comments that name the perp guard: the Whale tracker uses the read,
+and the hub-nowh branch removes that section; once both land, nothing reads `largest` and the whale read itself
+(about 300 a minute) has no consumer. `colPath` in `lib/hub/viz/marks.ts` (no caller left, a tested primitive), the
+history comment in `lib/hub/charts/taoBtc.ts` and TAO DCA's source label in `lib/hub/charts/dca.ts`.
+
+**Superseded above, not edited** (this section is appended only): the Hyperliquid row of Sources and licences (its
+`fundingHistory` and TAO perp panel parts), the Refresh cadence rows `hub-marks-v4` (`taoPerp`), `hub-whales-v6`
+(the guard's largest notional) and both funding rows, the paragraph that starts "The TAO perp panel (Dec 14, 2026,
+market track B5) bumps", and the steady state paragraph's 0.6 for TAO's funding history. The dated sections above stay
+as history.
+
+**Checked.** Gates with no server running: lint, build (`/swarm/hub` static, revalidate 1m), tsc, 586 of 586 tests. A
+`next start` on port 3715 in Chrome at 320, 390, 768, 1,440 and 2,560 px with JavaScript and 390 px without (every
+other host aborted, the live endpoint read once and replayed): no `#taoperp` and none of its words in the HTML or the
+RSC payload; panels in order TAO price, TAO DCA, TAO vs BTC, Supply and halving, then the rest, 16 px apart; the four
+chips on one row, every target present; the current chip switches at each group's 140 px line at every width; a click
+on each chip lands its group under the bar; no horizontal scroll. Without JavaScript the Supply chip still lands Supply
+under the bar. With the chain and the candles off (`HUB_FAIL=whales,bittensor,tao`) the section has no Updated line
+and no $ figure; Stake flow's tiles read n/a in that state, as before this change. A link to `/#taoperp` now opens the
+page at its top (no element has that id).
