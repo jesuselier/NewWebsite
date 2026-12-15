@@ -234,8 +234,9 @@ export function usdSchedule(v: SupplyView, usd: SupplyUsd, px: number, until: nu
 // ---------- tiles
 
 /**
- * A tile as text (null: n/a); `unit` is drawn small after the value; `compact` is the value on phones (a panel body
- * under `under` px: "+103K" for "+103,073"), so five tiles keep two rows there; the full value stays for screen readers.
+ * A tile as text (a null value: the tile is left out, never n/a; review, Dec 15, 2026); `unit` is drawn small after
+ * the value; `compact` is the value on phones (a panel body under `under` px: "+103K" for "+103,073"), so five tiles
+ * keep two rows there; the full value stays for screen readers.
  * `subCompact` is the same for the sub line ("3,600 τ a day" for "3,600 τ minted a day"), so every sub keeps one line
  * in a three tile row on a phone (integration fixes, Dec 15, 2026: "day" wrapped alone at 390 px). Its body is 520 px,
  * not 440: a tile of a three tile row needs about 140 px for the full sub, a body of 462 (fix round: it wrapped at 474 to
@@ -303,7 +304,7 @@ export function supplyTiles(v: SupplyView): SupplyTile[] {
       compact: { text: compactTao(v.net30.deltaTao, true), under: 440 },
     });
   }
-  return tiles;
+  return tiles.filter((t) => t.value !== null);
 }
 
 /**
@@ -331,7 +332,7 @@ export function supplyUsdTiles(v: SupplyView, usd: SupplyUsd, px: number): Suppl
     const avg = usdPrice(usd.net30.avgClose);
     tiles.push({ label: "Net issued 30D", short: "Net 30D", value: signedCompactUsd(usd.net30.usd), sub: `${avg} avg close`, subCompact: { text: `at ${avg}`, under: 520 } });
   }
-  return tiles;
+  return tiles.filter((t) => t.value !== null);
 }
 
 /** Market cap and FDV at a TAO price: TAO issued and 21M times it (null without a price). */

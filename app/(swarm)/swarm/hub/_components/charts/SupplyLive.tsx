@@ -114,7 +114,8 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
                 sub: t.sub === undefined ? undefined : phoneText(t.sub, t.subCompact),
               };
             }),
-            { label: "Market cap", short: "Mkt cap", value: cap ? cap.cap : null, room: cap && servedCap ? [room(servedCap.cap)] : undefined, sub: cap ? `FDV ${cap.fdv}` : undefined },
+            // without a TAO price the tile is left out, never n/a
+            ...(cap ? [{ label: "Market cap", short: "Mkt cap", value: cap.cap, room: servedCap ? [room(servedCap.cap)] : undefined, sub: `FDV ${cap.fdv}` }] : []),
           ]}
         />
         <div className="ctrls" title={dollars ? `1 τ = ${usdPrice(dollars.px)}` : undefined}>

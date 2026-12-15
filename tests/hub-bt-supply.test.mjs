@@ -828,7 +828,9 @@ test("supply panel: a cold cache shows the whole seeded line; Net issued 30D lef
   assert.equal(supplyTiles(no30).length, 3);
   // no runtime emission: no halving date, no schedule, no halving rings on it
   const still = supplyView(null, NOW, 0);
-  assert.equal(supplyTiles(still)[1].value, null);
+  // review, Dec 15, 2026: the tile is left out, never n/a (StatTiles shows n/a for a null value)
+  assert.deepEqual(supplyTiles(still).map((t) => t.label), ["TAO issued", "Yearly inflation"]);
+  assert.ok(supplyTiles(still).every((t) => t.value !== null));
   const m0 = layoutSupply(still, 1000);
   assert.equal(m0.nodes.filter((n) => n.c === "bt-sup-proj").length, 0);
   assert.equal(m0.nodes.filter((n) => n.c === "bt-sup-ring").length, 1);
@@ -994,7 +996,8 @@ test("supply panel wiring: one line in BittensorSection between the Price group 
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   for (const src of [panel, live]) assert.ok(!/(?<!Never )gold|[–—]|locked in|forever|for life|lifetime|coming soon/i.test(src));
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
-  assert.match(live, /room: cap && servedCap \? \[room\(servedCap\.cap\)\]/);
+  // Market cap only with a TAO price, left out without one, never n/a (review, Dec 15, 2026)
+  assert.match(live, /\.\.\.\(cap \? \[\{ label: "Market cap", short: "Mkt cap", value: cap\.cap, room: servedCap \? \[room\(servedCap\.cap\)\] : undefined, sub: `FDV \$\{cap\.fdv\}` \}\] : \[\]\)/);
   // the τ or $ switch: the section's one choice (the screener's store), $ only with a price and the dollar history;
   // without JavaScript τ only (the $ button hidden, charts-bittensor.css)
   assert.match(live, /import \{ setUnit, useUnit \} from "\.\.\/unitStore";/);
