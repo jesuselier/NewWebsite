@@ -5146,3 +5146,110 @@ the same order (lib/hub/definitions.ts: Stake flow's, the shorts', Supply's, Sta
 jump chips (News, Price, Subnets, Supply, DCA) are still in page order, and #supply, #flows, #shorts and #staking land
 where they did. Tests: hub-bt-order, hub-bt-jump, hub-bt-integration I5, hub-bt-supply (stake flow wiring) and
 hub-bt-shorts 11 pin the new order.
+
+## Dec 16, 2026: Shorter wallets
+
+**Asked.** Jesus, Dec 16: "for the shorting tab it would be nice if we could click on the wallet that's shorting (the
+big ones) & have a breakdown of their PNL the past 30 days, what they're currently holding". Built from the design
+stage's `DESIGN.md` (shorters/design in the session's scratchpad) with its default decisions: chain only, the 10
+largest shorters open, the route reads 12, the full address with Copy and no name, label or explorer link, the route's
+JSON not indexed, no other data source.
+
+**What it does.** In Subnet shorts, the owner of every row that belongs to one of the 10 coldkeys with the most open
+short value (at the panel's own read) becomes a button once the page runs; without JavaScript the owners stay the
+plain text they were, and the server HTML of the owner cells is unchanged. A button opens one detail under its row,
+pinned to the table box's visible width: "Wallet", the full address, Copy, Close; up to 5 tiles (Value on the day
+block and now with dollars at each block's own TAO price, Change 30D, Price move, Amount change, Shorts P&L if closed);
+Holdings with a Now or 30D switch (a composition bar with its shares as text, then the holdings table, folded after 8);
+the wallet's Open shorts (folded after 5); a closed "How to read this wallet". A wallet empty on the day block shows 3
+tiles (Value with 0 then, Change 30D "New", Shorts P&L) and its 30D option is disabled. Escape or Close shuts it and
+puts focus back on the owner. The panel's How to read this has the new Owner text.
+
+**Sources.** Only the chain, through the hub's existing hosts (`entrypoint-finney`, `lite` as fallback, `archive`);
+`DATA_HOSTS` is unchanged. The page render reads nothing new: the clickable set comes from the shorts read the panel
+already makes, which now keeps its finalized hash (`hub-bt-shorts-v2`, still 600 s, tag `hub-bt-shorts`).
+
+**The route.** `GET /swarm/api/hub/shorters` (`app/(swarm)/swarm/api/hub/shorters/route.ts`, nodejs, force-dynamic,
+maxDuration 60), no parameters (a query string is ignored; POST answers 405). The browser fetches it once per page
+copy, on the first open; the answer holds the 12 wallets, every subnet name and price it needs, and the blocks.
+- Headers: complete `public, s-maxage=600, stale-while-revalidate=1200`; partial (30D part missing) `public,
+  s-maxage=10`; 503 `public, s-maxage=30`; always `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`.
+- It waits at most 9 s for the 30D part, then answers `complete: false` and lets the reads finish in `after()`. The
+  client retries a failed fetch after 12 s and 30 s, and asks once more 30 s after a partial answer. An instance keeps
+  its last good answer for a read that fails.
+- Now side: one POST to the public node pinned to the shorts read's hash, 3 + 2Q calls (`System.Account` x 12 and
+  `TaoUsdPrice` in one `state_queryStorageAt`, `get_stake_info_for_coldkeys`, `current_alpha_price_all`, and a
+  `position` view plus a `quote_close_short` for each of the wallets' shorts the panel's read did not quote), memoized
+  per instance by hash.
+- 30D side: the day block is the hub's day block convention (`dayBlockFor`: the first multiple of 7,200 after head
+  minus 216,000; 9,525,600 for today's reads, Nov 17 10:22 UTC). Its prices are the hub's own day sample
+  (`hub-bt-day-v1`, no read). New Data Cache entries, both `revalidate: false`, tag `hub-bt-shorters`:
+  `hub-bt-blockhash-v1` (the day block's hash, 1 archive call) and `hub-bt-shorter-30d-v1` (one wallet at one day
+  block: free and reserved TAO, the TAO price, alpha per subnet; keyed by day block, coldkey and hash). Missing wallets
+  are read together (a small batch loader): one archive POST of 2 calls for up to 12 wallets, through the hub's archive
+  limiter (`histPost`), none while the instance is backing off after a -32004, at most one group every 2 minutes per
+  instance. A group is decoded with the newest codecs only when they consume every byte and every row's coldkey is one
+  asked for; otherwise with the block's own runtime. Today's day block runs spec 491 and decodes exactly with spec
+  507's codecs.
+- Deregistered subnets (registered again after the day block, from the snapshot's `registeredAt`) count under Amount
+  change; Root is valued at 1; holdings under 0.01 τ are one row.
+
+**Shorts at the day block (Jan 14, 2027).** Shorting launched at block 9,729,691, so no day block holds a short until
+the day block reaches 9,734,400, which happens from head 9,943,200 (about Jan 14, 2027). From then the 30D group also
+reads the wallets' `Lending.HolderPositions` and `Positions` at the day block and their close quotes (one more archive
+POST per group), and Shorts P&L becomes the change in open shorts' P&L since then. The branch is behind
+`dayBlock >= LENDING_LAUNCH_BLOCK` and is tested with synthetic answers only; it has never run against the chain.
+
+**Reads, measured** (`next start` on this branch, a logging preload counting every request to the chain hosts):
+- First ask on a cold instance: 6.3 s, complete. The route's own reads: 1 head POST (25 calls, 11 shorts outside the
+  panel's quotes) and 2 archive POSTs (the block hash, 0.4 s; the group of 12 wallets, 2 calls, 1.6 s). Shared with the
+  page: the runtime metadata once per instance, and, because this instance's shorts and snapshot entries were older than
+  10 minutes, their usual refresh.
+- Ask after the shorts read changed: 0.7 s, 1 head POST (25 calls), no archive call (the 12 entries hit).
+- Same read again: no chain call (6 ms). Opening 10 wallets in the browser: one fetch, no chain call.
+- Per day: head, at most one POST per new shorts read per instance and only when a wallet is opened after the CDN copy
+  expired; archive, 2 POSTs (3 calls) per day block plus 2 calls for each group of newcomers.
+- Data Cache: 13 entries for today's day block (1 hash, 12 wallets), 183 to 533 bytes each, 3.5 KB in all.
+
+**Checked against the chain.** An independent reader (positions_of and its own close quotes instead of the Positions
+storage and the position view, its own prices at both blocks instead of the day sample, the day block decoded with
+spec 491's own metadata, NetworkRegisteredAt for deregistration) read the largest shorter, 5GuRL…RiuaC, at the route's
+block 9,737,110 and the day block 9,525,600. Every tile matched at its displayed precision: Nov 17 24.8K τ ($4.75M),
+now 21.3K τ ($3.21M), Change 30D -3.43K τ (-13.9%), Price move -3.91K τ, Amount change +471 τ, Shorts P&L if closed
++3.72 τ, 32 open; the totals agree to 1e-11 τ. 5 of the 12 wallets were empty on Nov 17.
+
+**Measured bytes.** Before is a build of `31f099b` and after a build of this branch, both from the same Data Cache a
+minute apart (gzip 9, brotli 11 and 4; units are 8 KB per object, rounded up):
+
+| object | raw | gzip | brotli 11 | brotli 4 | units br11 / br4 |
+|---|---:|---:|---:|---:|---|
+| HTML before | 1,905,917 | 372,784 | 233,723 | 320,620 | 29 / 40 |
+| HTML after | 1,911,329 | 373,752 | 234,333 | 321,624 | 29 / 40 |
+| RSC before | 579,232 | 165,643 | 116,253 | 146,876 | 15 / 18 |
+| RSC after | 583,930 | 166,625 | 116,587 | 147,230 | 15 / 18 |
+
+No object gains a unit at brotli 11 or 4. The growth (HTML +0.61 KB and RSC +0.33 KB at brotli 11) is the row
+wrappers and owner buttons as client references (all 25 rows belong to the 10 largest shorters today), the 10 addresses
+once and the Owner text. Not ISR objects: the route answer is 10,217 bytes (5,091 gzip, 4,378 brotli 11) for 12 wallets;
+the breakdown is a lazy chunk of 15,734 bytes (4,579 gzip, 4,166 brotli 11) loaded on the first open; the page's eager
+JS grows by 8.3 KB raw, 2.9 KB brotli 11 (the frame, the open wallet store and the fetch); the stylesheet by 8.6 KB raw,
+1.8 KB gzip.
+
+**Browser.** Chrome against `next start`, 440 x 956 at 3x with touch and 1440 x 900: the largest shorter Now and 30D
+with How open, a new wallet, Escape and Close returning focus, Enter opening from the keyboard and Tab entering the
+detail; 0 px page overflow; the detail inside the table box (372 px on the phone, 1,036 px on desktop); no table inside
+it scrolls sideways; no "n/a", no dash, no gold; 44 px targets on the phone (the whole pinned owner cell, Copy, Close,
+the switch, the folds); no console errors; without JavaScript, no button and the plain owners.
+
+**Files.** New: `lib/hub/shorters.ts` (pure: day block, calls, decoders, answer, wallet view, the route's reader),
+`lib/hub/sources-shorters.ts`, the route, `_components/charts/ShortWallet.tsx` (client: store, fetch, frame, owner
+button, row), `_components/charts/ShortWalletDetail.tsx` (client, lazy), `tests/hub-bt-shorters.test.mjs` (15 tests)
+and two fixtures (the probe's answers at 9,736,490 and the real group read at 9,525,600). Changed: `lib/hub/shorts.ts`
+(hash, `topShorters`, `SHORTERS_TOP` 10, `SHORTERS_READ` 12), `sources-subnets.ts` (v2), `sources.ts` (exports
+`histPost`, `historicalBudgetAt`, `daySample`), `lib/hub/charts/shorts.ts` (wallet tiles and rows, Owner text),
+`ShortsTable.tsx`, `ShortsPanel.tsx`, `charts-bittensor.css`, and the guards, cadence and shorts tests.
+
+**Caveats.** Amount change is one lump (trades, transfers, rewards, collateral) valued at today's prices; only the total
+change is exact. Shorts P&L leaves out interest charged earlier. The detail and the table can be up to about 10 minutes
+apart (separate copies); the detail's How names its own blocks. The full holdings of 10 public addresses are one click
+away, shown without names.
