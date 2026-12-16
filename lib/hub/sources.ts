@@ -3,7 +3,7 @@ import { cached } from "./cached";
 import { buildBittensor } from "./bittensor";
 import { after } from "next/server";
 import { cache } from "react";
-import { BLOCKS_PER_DAY, assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
+import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead, readNetAt } from "./bittensorReader";
 import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
@@ -12,9 +12,7 @@ export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, crea
 import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
-import { FLOW_FROM_BLOCK, NET_FALLBACK_DAYS, NET_NETUIDS, NET_PASS_BLOCKS, NET_PAUSE_MS, netDayOf, netPlan, parseNetDaySeed, takeNetRead, type BtNet, type NetDay } from "./supply";
-import { SHORTS_FROM_BLOCK } from "./subnetFlows";
-import { NET_DAY_SEED, NET_DAY_SEED_META } from "./netDaySeed";
+import { NET_NETUIDS, NET_PASS_BLOCKS, NET_PAUSE_MS, fallbackBlocks, netDayOf, netLookupOrder, netPlan, netReadOf, parseNetDaySeed, takeNetRead, type BtNet, type NetDay } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -465,7 +463,9 @@ export const getBtHistory = cache(
 // (lib/hub/netDaySeed.ts, scripts/build-netday-seed.mjs: the archive's own entries, with each block's hash), looked up
 // before the Data Cache: the build, and every cold instance, has every seeded block without a lookup or a read, and
 // reads only the day blocks newer than the seed (one a day), the oldest of them first so the windows a day or more
-// earlier are whole while the newest wait (supply.ts latestFlowWindow, NET_FALLBACK_DAYS).
+// earlier are whole while the newest wait (supply.ts netLookupOrder, latestFlowWindow, NET_FALLBACK_DAYS). The seed is
+// loaded with a dynamic import on getBtNet's first call, so it is a server chunk of its own: the API routes that share
+// this module (live, logo, subnet history) never load it (fix round, Dec 16, 2026).
 //   hub-bt-net-day-v2 (Dec 16, 2026): from SHORTS_FROM_BLOCK on an entry also holds the Lending books
 // (bittensorReader.ts NET_LENDING_ITEMS, in the same state_queryStorageAt: still one historical block), so a day pair
 // counts a shorted subnet by the 1D and 7D rule (supply.ts dayPair). Only those blocks moved to the new key: the
@@ -494,7 +494,8 @@ function readNetDay(block: number): Promise<NetDay> {
     const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
     // readNetAt throws when the hash, the time or TotalIssuance is missing (or, with the books asked, a Lending item),
     // and netDayOf when the entry does not check, so nothing partial is ever cached
-    const raw = await readNetAt(rpc, b, block, block >= FLOW_FROM_BLOCK ? NET_NETUIDS : null, { lending: block >= SHORTS_FROM_BLOCK });
+    const how = netReadOf(block);
+    const raw = await readNetAt(rpc, b, block, how.subnets ? NET_NETUIDS : null, { lending: how.lending });
     return sized("btnet", netDayOf(raw));
   });
   netTurn = run.catch(() => undefined);
@@ -521,20 +522,34 @@ const netMemo = new Map<number, NetDay>();
 const netReads = new Map<number, Promise<NetDay | null>>();
 const netRetryAt = new Map<number, number>();
 
-/** The committed seed's entries by block, parsed and checked once per instance (an entry that does not check is read). */
-let seedMemo: Map<number, NetDay> | null = null;
-function seedDays(): Map<number, NetDay> {
-  if (!seedMemo) {
-    const { days, dropped } = parseNetDaySeed(NET_DAY_SEED);
-    if (dropped) console.warn(`[hub] btnet: ${dropped} of ${NET_DAY_SEED.length} seeded day blocks do not check; they are read from the archive`);
-    seedMemo = new Map(days.map((d) => [d.block, d]));
-  }
-  return seedMemo;
+/**
+ * The committed seed's entries by block (lib/hub/netDaySeed.ts), parsed and checked once per instance (an entry that
+ * does not check is read instead), and the seed's head. Loaded on getBtNet's first call with a dynamic import, a chunk
+ * of its own that no other route of this module loads; until then, and if it cannot load, empty (every block then comes
+ * from the Data Cache or a read, as before the seed).
+ */
+let seedMemo: Map<number, NetDay> = new Map();
+let seedHead = 0;
+let seedLoad: Promise<void> | null = null;
+function loadSeed(): Promise<void> {
+  seedLoad ??= import("./netDaySeed").then(
+    ({ NET_DAY_SEED, NET_DAY_SEED_META }) => {
+      const { days, dropped } = parseNetDaySeed(NET_DAY_SEED);
+      if (dropped) console.warn(`[hub] btnet: ${dropped} of ${NET_DAY_SEED.length} seeded day blocks do not check; they are read from the archive`);
+      seedMemo = new Map(days.map((d) => [d.block, d]));
+      seedHead = NET_DAY_SEED_META.head;
+    },
+    (error) => console.error(`[hub] btnet: the day-block seed did not load (${(error as Error)?.message}); every day block comes from the Data Cache or the archive`),
+  );
+  return seedLoad;
 }
+
+/** The two cache entries a day block may live in (supply.ts netReadOf decides which, by the block alone). */
+const NET_DAY_CACHED = { v1: btNetDayCached, v2: btNetDayV2Cached } as const;
 
 /** One block's entry: this instance's copy, else the seed, else the Data Cache, else a read; null when it is not in (yet). */
 function netBlock(block: number): Promise<NetDay | null> {
-  const hit = netMemo.get(block) ?? seedDays().get(block);
+  const hit = netMemo.get(block) ?? seedMemo.get(block);
   if (hit) {
     netMemo.set(block, hit);
     return Promise.resolve(hit);
@@ -542,7 +557,7 @@ function netBlock(block: number): Promise<NetDay | null> {
   const pending = netReads.get(block);
   if (pending) return pending;
   if (netRetryAt.has(block)) return Promise.resolve(null);
-  const p = (block >= SHORTS_FROM_BLOCK ? btNetDayV2Cached(block) : btNetDayCached(block))
+  const p = NET_DAY_CACHED[netReadOf(block).key](block)
     .then(
       (d) => {
         netMemo.set(block, d);
@@ -599,22 +614,19 @@ async function loadNet(order: number[], waitMs: number): Promise<NetDay[]> {
 let seedWarnedFor = 0;
 
 /**
- * The plan's blocks in the order to look them up: the plan's own (netPlan), except that the blocks newer than the seed's
- * newest come first, oldest first, so a pass that cannot read them all (NET_PASS_BLOCKS, the build's prerender) leaves
- * the newest ones out and the windows a few days earlier whole (supply.ts latestFlowWindow). Warns, once per newest
- * block, when there are more of them than one pass reads: the seed wants refreshing (scripts/build-netday-seed.mjs).
+ * The plan's blocks in the order to look them up (supply.ts netLookupOrder: the day blocks newer than the seed first,
+ * oldest first). Logs an error, once per newest block, when there are more of them than one pass reads: a build now
+ * ships 30D and 90D some days old (or, past NET_FALLBACK_DAYS, off) until the first regeneration; the seed wants
+ * refreshing (scripts/build-netday-seed.mjs, then npm test).
  */
 function netOrder(order: number[]): number[] {
-  const seed = seedDays();
-  const newest = Math.max(0, ...[...seed.keys()].filter((b) => order.includes(b)));
-  if (!newest) return order;
-  const after = order.filter((b) => b > newest).sort((a, b) => a - b);
+  const { order: out, newest, behind } = netLookupOrder(order, seedMemo);
   const top = Math.max(...order);
-  if (after.length > NET_PASS_BLOCKS && seedWarnedFor !== top) {
+  if (behind > NET_PASS_BLOCKS && seedWarnedFor !== top) {
     seedWarnedFor = top;
-    console.warn(`[hub] btnet: the seed (head ${NET_DAY_SEED_META.head}) ends at block ${newest}, ${after.length} day blocks behind the plan; run scripts/build-netday-seed.mjs`);
+    console.error(`[hub] btnet: the day-block seed (head ${seedHead}) ends at block ${newest}, ${behind} day blocks behind the plan, more than one pass reads (${NET_PASS_BLOCKS}): refresh it with node scripts/build-netday-seed.mjs`);
   }
-  return [...after, ...order.filter((b) => b <= newest)];
+  return out;
 }
 
 /**
@@ -630,15 +642,18 @@ export const getBtNet = cache(
       async () => {
         if (head === null || !(head > 0)) throw new Error("bt net: no snapshot block to count back from");
         const plan = netPlan(head);
+        await loadSeed();
         const days = await loadNet(netOrder(plan.order), DAY_WAIT_MS);
         if (!days.length) console.warn(`[hub] btnet: none of the ${plan.order.length} day blocks is in yet`);
-        // the day blocks before the 90D window that a window up to NET_FALLBACK_DAYS earlier needs, only when this
-        // instance has them (the seed's, or read before): never a lookup or a read for them
-        const before = plan.f90.length ? plan.f90[0] : 0;
-        for (let k = 2; k <= NET_FALLBACK_DAYS && before > 0; k++) {
-          const d = netMemo.get(before - k * BLOCKS_PER_DAY) ?? seedDays().get(before - k * BLOCKS_PER_DAY);
-          if (d) days.unshift(d);
+        // while the newest day block is not in, the day blocks before the 90D window that a window up to
+        // NET_FALLBACK_DAYS earlier needs, only when this instance has them (the seed's, or read before): never a lookup
+        // or a read for them, never one twice, block ascending
+        const have = new Set(days.map((d) => d.block));
+        for (const b of fallbackBlocks(plan.f90, have)) {
+          const d = netMemo.get(b) ?? seedMemo.get(b);
+          if (d) days.push(d);
         }
+        days.sort((a, b) => a.block - b.block);
         const asOf = days.reduce((m, d) => Math.max(m, d.ts), 0);
         return { data: { head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days }, asOf };
       },

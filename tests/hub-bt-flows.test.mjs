@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
-import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, SHORT_BOOK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
@@ -301,8 +301,10 @@ test("flows: the pool check guards the counters; a miss with a short on the book
   assert.equal(offCounts(2_000_000_000n, 200_000_000_000n), true, "1% of the flow above the floor");
   assert.equal(offCounts(2_000_000_001n, -200_000_000_000n), false);
   // the Lending books ride in the same maps: no new POST, read at every window end
-  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.ShortLiftTotal", "Lending.ShortProceedsTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
   assert.ok(LENDING_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i)));
+  // and the open shorts' lift and proceeds (hub-bt-recent-v8): a shorted subnet whose miss they explain votes in the guard
+  assert.ok(SHORT_BOOK_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i) && FLOW_WEEK_ITEMS.includes(i)));
   // older entries (v5) have no lists: none, never a throw
   const v5 = { ...ok, off: undefined, lending: undefined };
   assert.deepEqual([offOf(v5, "d1"), lendingOf(v5, "w1"), leftOutOf(v5, "d1")], [[], [], []]);
@@ -496,6 +498,8 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
   assert.deepEqual([...FLOW_HEAD_ITEMS].sort(), [
     "FirstEmissionBlockNumber",
     "Lending.LongLiftTotal",
+    "Lending.ShortLiftTotal",
+    "Lending.ShortProceedsTotal",
     "Lending.SyntheticOutstanding",
     "NetworkRegisteredAt",
     "NetworkRegistrationAllowed",

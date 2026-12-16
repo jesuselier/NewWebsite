@@ -91,9 +91,11 @@ export const NET_PAUSE_MS = 15 * 60_000;
 /**
  * While the newest day blocks are not in (newer than the committed seed and not read yet: the build's prerender reads
  * NET_PASS_BLOCKS at most), 30D and 90D show the newest whole window up to this many day blocks earlier
- * (latestFlowWindow), never a window with a hole.
+ * (latestFlowWindow), never a window with a hole. Fix round, Dec 16, 2026: 14, not 7, so a seed up to 20 day blocks
+ * behind still gives the first page after a deploy whole (older) windows; tests/hub-bt-netday-seed.test.mjs fails once
+ * the committed seed is more than NET_PASS_BLOCKS behind today, so it is refreshed long before that.
  */
-export const NET_FALLBACK_DAYS = 7;
+export const NET_FALLBACK_DAYS = 14;
 
 /**
  * Whether a new day-block read may start at `now`, and if so takes its place in the pass: `starts` (when this instance
@@ -106,6 +108,57 @@ export function takeNetRead(starts: number[], now: number, refusedAt: number): b
   if (starts.length >= NET_PASS_BLOCKS) return false;
   starts.push(now);
   return true;
+}
+
+/**
+ * Which cache entry holds a day block and what its read takes, decided by the block alone (lib/hub/sources.ts): the
+ * per-subnet keys from FLOW_FROM_BLOCK on, and from SHORTS_FROM_BLOCK on the Lending books too, under
+ * hub-bt-net-day-v2 (Dec 16, 2026); the blocks before keep hub-bt-net-day-v1, never read again.
+ */
+export function netReadOf(block: number): { key: "v1" | "v2"; subnets: boolean; lending: boolean } {
+  const lending = block >= SHORTS_FROM_BLOCK;
+  return { key: lending ? "v2" : "v1", subnets: block >= FLOW_FROM_BLOCK, lending };
+}
+
+/**
+ * The plan's blocks in the order a render looks them up (lib/hub/sources.ts getBtNet), given the blocks the committed
+ * seed holds (`seeded`): the plan's own order (netPlan: newest first), except that the blocks newer than the seed's
+ * newest come first, oldest first, so a pass that cannot read them all (NET_PASS_BLOCKS, the build's prerender) leaves
+ * only the newest out and the windows a few days earlier whole (latestFlowWindow). `behind`: how many of them there are
+ * (0 with no seeded block in the plan: the plan's own order).
+ */
+export function netLookupOrder(order: readonly number[], seeded: { has(block: number): boolean }): { order: number[]; newest: number; behind: number } {
+  const newest = Math.max(0, ...order.filter((b) => seeded.has(b)));
+  if (!newest) return { order: [...order], newest: 0, behind: 0 };
+  const after = order.filter((b) => b > newest).sort((a, b) => a - b);
+  return { order: [...after, ...order.filter((b) => b <= newest)], newest, behind: after.length };
+}
+
+/**
+ * The day blocks before the 90D window (`f90`) that a window up to NET_FALLBACK_DAYS day blocks earlier needs
+ * (latestFlowWindow), only while the window's newest day block is not in `have`: f90[0] less 2 to NET_FALLBACK_DAYS day
+ * blocks (f90[0] less one is in the plan), oldest first, leaving out those already in `have`. lib/hub/sources.ts adds
+ * the ones this instance has (the seed's, or read before), never a lookup or a read for them.
+ */
+export function fallbackBlocks(f90: readonly number[], have: { has(block: number): boolean }): number[] {
+  if (f90.length < 2 || have.has(f90[f90.length - 1])) return [];
+  const out: number[] = [];
+  for (let k = NET_FALLBACK_DAYS; k >= 2; k--) {
+    const b = f90[0] - k * BLOCKS_PER_DAY;
+    if (b > 0 && !have.has(b)) out.push(b);
+  }
+  return out;
+}
+
+/**
+ * How many of the plan's day blocks are newer than the seed's newest (`newest`, its block and block time) at `now`
+ * (ms): the plan at the head estimated at BLOCK_MS a block (blocks run a little slower than that, so the estimate errs
+ * high, never low). A build at `now` reads at most NET_PASS_BLOCKS of them in its one pass; tests/hub-bt-netday-seed
+ * fails beyond that, so the seed is refreshed (scripts/build-netday-seed.mjs) before a deploy can ship older windows.
+ */
+export function seedBehindAt(newest: { block: number; ts: number }, now: number): number {
+  const head = newest.block + Math.max(0, Math.floor((now - newest.ts) / BLOCK_MS));
+  return netPlan(head).order.filter((b) => b > newest.block).length;
 }
 const RAO = BigInt(1_000_000_000);
 const B0 = BigInt(0);

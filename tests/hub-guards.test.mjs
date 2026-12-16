@@ -161,8 +161,13 @@ test("the day-block seed is server only: lib/hub/sources.ts alone imports it, so
   const seed = read("lib/hub/netDaySeed.ts");
   assert.ok(!/^import\b/m.test(seed), "pure data");
   assert.match(seed, /^export const NET_DAY_SEED: readonly string\[\] = \[$/m);
-  const importers = files.filter((f) => /from "[^"]*netDaySeed(\.ts)?"/.test(read(f)));
+  const importers = files.filter((f) => /(from |import\()"[^"]*netDaySeed(\.ts)?"/.test(read(f)));
   assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["lib/hub/sources.ts"]);
+  // and only with a dynamic import, on getBtNet's first call: a server chunk of its own, never loaded by the API routes
+  // that share lib/hub/sources.ts (fix round, Dec 16, 2026: it had been bundled into /swarm/api/hub/live and two more)
+  const src = read("lib/hub/sources.ts");
+  assert.ok(!/^import .*netDaySeed/m.test(src), "no static import of the seed");
+  assert.equal(src.match(/import\("\.\/netDaySeed"\)/g)?.length, 1);
   // the panel gets views (lib/hub/charts/stakeFlow.ts), never the day entries: no client file names the seed or the days
   for (const f of files.filter((x) => x.endsWith(".tsx"))) {
     const text = read(f);

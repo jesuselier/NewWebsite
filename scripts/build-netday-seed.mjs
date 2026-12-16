@@ -17,20 +17,26 @@
 // 90 day pairs, the day block before the 90 (92 blocks on Dec 16, 2026, 9,079,200 to 9,734,400), and any monthly block
 // after the supply seed. Entries already in the committed module for a block still in the plan are kept (they never
 // change: finalized blocks) when they pass checkNetDay; the rest are read. A refresh therefore reads one block per new
-// day. Run it when you deploy, at least every 6 days: the build reads at most 6 day blocks a pass (NET_PASS_BLOCKS), so
-// a seed older than that leaves the newest days to the first regeneration (the hub logs "the seed ends at block ...").
+// day (about 20 s each). Run it before a deploy, then npm test (the tests derive the seed's checks from its own head,
+// and fail when it is more than NET_PASS_BLOCKS day blocks behind today, tests/hub-bt-netday-seed.test.mjs): the build
+// reads at most 6 day blocks a pass, so an older seed leaves the newest days to the first regeneration (the hub logs
+// "the day-block seed ... behind the plan" and shows the newest whole windows up to NET_FALLBACK_DAYS earlier).
 //
 // Pacing: the archive's historical-work budget is per client IP and shared by everything in this container (about 21
-// blocks in a burst is refused with -32004; about 6 a minute is safe, shared with any hub server running here). One
-// block every 20 s (3 a minute); the first error stops the run, never retried in a burst. A cold run (92 blocks) takes
-// about 31 minutes; with --cache every answer is kept and a rerun reads only what is missing.
+// blocks in a burst is refused with -32004; about 6 a minute is safe, shared with any hub server running here). Every
+// POST to the archive waits until GAP_MS after the one before (a block's hash and its storage are two POSTs, 20 s
+// apart, so at most 3 a minute); the first error stops the run, never retried in a burst. A cold run (92 blocks) takes
+// about an hour; with --cache every answer is kept and a rerun reads only what is missing.
 //
 // Checks before writing (nothing is written when one fails): every plan block is in; each entry passes checkNetDay
 // (Lending books present exactly from SHORTS_FROM_BLOCK on); block times increase; every adjacent day pair is ok
-// (lib/hub/supply.ts dayPair), and every pair before shorting balances every subnet within FLOW_CHECK_RAO; and the
-// output holds no quote, backslash, en or em dash.
+// (lib/hub/supply.ts dayPair), and every pair before shorting stands and balances every subnet within FLOW_CHECK_RAO;
+// a pair from shorting on that is a gap (the guard on the counters fails, as the hub's own read would find) is printed,
+// not refused: the seed holds what the archive holds; and the output holds no quote, backslash, en or em dash.
 //
-// Usage: node scripts/build-netday-seed.mjs [--head N] [--cache DIR]   read, check, write lib/hub/netDaySeed.ts
+// Usage: node scripts/build-netday-seed.mjs [--head N] [--cache DIR]   read, check, write lib/hub/netDaySeed.ts (with
+//                                                                        --head, the plan at block N; its hash is
+//                                                                        read from the head node)
 //        node scripts/build-netday-seed.mjs --fetch-only --cache DIR     read into DIR only, write nothing
 //        node scripts/build-netday-seed.mjs --check [--sample N]         re-read N entries (default 2) from the archive
 //                                                                        and compare them with the committed module
@@ -78,6 +84,23 @@ async function post(url, calls) {
   });
 }
 
+let lastArchive = 0;
+/** One POST to the archive, GAP_MS after the one before it (the hash and the storage alike): 3 a minute at most. */
+async function archivePost(calls) {
+  const wait = lastArchive + GAP_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastArchive = Date.now();
+  return post(BT_ARCHIVE, calls);
+}
+
+/** A finalized block's hash from the head node (it keeps every block's hash; no historical work for the archive). */
+async function hashOf(block) {
+  const [hashes] = await post(BT_RPC, [["chain_getBlockHash", [[block]]]]);
+  const h = Array.isArray(hashes) ? hashes[0] : null;
+  if (!/^0x[0-9a-f]{64}$/.test(h ?? "")) throw new Error(`block ${block}: the head node gave no hash`);
+  return h;
+}
+
 /** The finalized head of the public node: number, hash, runtime spec version. */
 async function readHeadNow() {
   const [hash, version] = await post(BT_RPC, [
@@ -101,7 +124,6 @@ async function codecs(head) {
   return builder;
 }
 
-let lastStart = 0;
 /**
  * readNetAt's RPC for one block, on the archive: answers come from --cache when there, else from one paced read (the
  * block's hash, then its storage), each kept in --cache with its host and read time.
@@ -115,10 +137,7 @@ function archiveRpc(block, fresh) {
     const [[method, params]] = calls;
     if (method === "chain_getBlockHash") {
       if (kept.hash) return [[kept.hash]];
-      const wait = lastStart + GAP_MS - Date.now();
-      if (wait > 0) await sleep(wait);
-      lastStart = Date.now();
-      const [hashes] = await post(BT_ARCHIVE, calls);
+      const [hashes] = await archivePost(calls);
       kept.hash = hashes[0];
       save();
       return [hashes];
@@ -126,7 +145,7 @@ function archiveRpc(block, fresh) {
     if (method === "state_queryStorageAt") {
       if (params[1] !== kept.hash) throw new Error(`block ${block}: storage asked at another hash`);
       if (kept.storage && kept.keys === params[0].length) return [kept.storage];
-      const [answer] = await post(BT_ARCHIVE, calls);
+      const [answer] = await archivePost(calls);
       kept.storage = answer;
       kept.keys = params[0].length;
       kept.read = new Date().toISOString();
@@ -162,7 +181,7 @@ async function committed() {
   };
 }
 
-function check(entries, plan) {
+function check(entries, plan, notes = []) {
   const fail = [];
   const by = new Map(entries.map((e) => [e.day.block, e]));
   for (const b of plan.order) if (!by.has(b)) fail.push(`block ${b} is not in`);
@@ -178,9 +197,15 @@ function check(entries, plan) {
     if (!(b.ts > a.ts)) fail.push(`times do not increase at ${a.block} to ${b.block}`);
     if (b.block - a.block !== 7200) continue;
     const p = dayPair(a, b);
-    if (!p) continue;
-    if (!p.ok) fail.push(`pair ${a.block} to ${b.block} is a gap`);
-    if (b.block < SHORTS_FROM_BLOCK && p.maxMiss > FLOW_CHECK_RAO) fail.push(`pair ${a.block} to ${b.block}: a subnet misses by ${p.maxMiss} rao before shorting`);
+    if (!p) {
+      if (b.block >= SHORTS_FROM_BLOCK) fail.push(`pair ${a.block} to ${b.block} cannot be paired`);
+      continue;
+    }
+    if (b.block < SHORTS_FROM_BLOCK) {
+      if (!p.ok) fail.push(`pair ${a.block} to ${b.block} is a gap before shorting`);
+      if (p.maxMiss > FLOW_CHECK_RAO) fail.push(`pair ${a.block} to ${b.block}: a subnet misses by ${p.maxMiss} rao before shorting`);
+    } else if (!p.ok) notes.push(`pair ${a.block} to ${b.block} is a gap (the guard on the counters fails): the hub shows that day as one`);
+    else if (p.failed.length) notes.push(`pair ${a.block} to ${b.block}: SN${p.failed.join(", SN")} left out of the day (pool off over 1 TAO and 1% of the flow, no position open at either block)`);
   }
   return fail;
 }
@@ -211,7 +236,7 @@ export const NET_DAY_SEED: readonly string[] = [
 ${lines.join("\n")}
 ];
 `;
-  const bad = /['\\–—]/.test(lines.map((l) => l.slice(3, -2)).join(""));
+  const bad = /['\\\u2013\u2014]/.test(lines.map((l) => l.slice(3, -2)).join(""));
   if (bad) throw new Error("an entry holds a quote, a backslash or a dash");
   return text;
 }
@@ -251,13 +276,16 @@ async function main() {
     console.log(`fetched ${entries.length} blocks; nothing written (--fetch-only)`);
     return;
   }
-  const fail = check(entries, plan);
+  const notes = [];
+  const fail = check(entries, plan, notes);
+  for (const n of notes) console.log(`note: ${n}`);
   if (fail.length) {
     console.error(`FAILED, nothing written:\n${fail.join("\n")}`);
     process.exit(1);
   }
   const reads = entries.map((e) => e.read).sort();
-  const text = moduleText(entries, { source: host(BT_ARCHIVE), head: at, headHash: at === head.number ? head.hash : "", codecRuntime: head.spec, firstRead: reads[0], lastRead: reads.at(-1) });
+  const headHash = at === head.number ? head.hash : await hashOf(at);
+  const text = moduleText(entries, { source: host(BT_ARCHIVE), head: at, headHash, codecRuntime: head.spec, firstRead: reads[0], lastRead: reads.at(-1) });
   writeFileSync(OUT, text);
   console.log(`wrote ${OUT}: ${entries.length} entries, ${text.length} bytes`);
 }

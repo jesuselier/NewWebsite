@@ -1,0 +1,14 @@
+// Module hooks for a test that loads lib/hub/sources.ts itself in Node (tests/hub-bt-netday-loader.test.mjs): the app
+// imports its hub modules without an extension and uses Next's server modules, which only run inside Next. Here a
+// relative import from lib/hub/ without an extension resolves to its .ts file (Node strips the types, as for the pure
+// modules), "server-only" to an empty module, and "next/cache" and "next/server" to tests/hub-node-stubs.mjs. Not a
+// test file (tests/*.test.mjs only); registered with module.register by the test that needs it.
+const STUBS = new URL("./hub-node-stubs.mjs", import.meta.url).href;
+
+export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "server-only") return { url: "data:text/javascript,export%20%7B%7D%3B", shortCircuit: true };
+  if (specifier === "next/cache" || specifier === "next/server") return { url: STUBS, shortCircuit: true };
+  const fromHub = typeof context.parentURL === "string" && context.parentURL.includes("/lib/hub/");
+  if (fromHub && /^\.\.?\//.test(specifier) && !/\.[cm]?[jt]sx?$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
+  return nextResolve(specifier, context);
+}

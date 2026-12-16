@@ -10,7 +10,9 @@
 // is left out on its own. Shorts are never added to a flow. Third round (same day): a miss of 1 τ or less always
 // counts (SN74 flipped in and out on 0.18 τ), and a day block from shorting on holds the Lending books
 // (hub-bt-net-day-v2), so 30D and 90D's day pairs count a shorted subnet by the same rule: the 8 subnets they left out
-// of the newest day (-1,206.73 τ) are counted, and SN14's first short (-7,209.29 τ of flow over the next day) will be.
+// of the newest day (-1,206.73 τ) are counted, and SN14's first short (-7,209.29 τ of flow to 9,735,332) is counted in
+// the day pair that holds it while a position is still open at either day block (else by the 1 τ or 1% rule alone). A
+// short opened and closed between two day blocks leaves no books at either: its subnet's day counts only by that rule.
 //
 // Fixture: bt-flows-shorts-2026-12-16.json.gz, read from Opentensor's nodes (archive, or entrypoint-finney near its
 // head), netuids 0 to 160: SubtensorModule SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO,
@@ -24,7 +26,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { FLOW_CHECK_RAO, FLOW_OFF_FLOOR_RAO, SHORTS_FROM_BLOCK, buildFlows, classifyMiss, flowBetween, flowCells, flowsOn, leftOutOf, shortsExplain } from "../lib/hub/subnetFlows.ts";
+import { FLOW_CHECK_RAO, FLOW_OFF_FLOOR_RAO, SHORTS_FROM_BLOCK, buildFlows, classifyMiss, flowBetween, flowCells, flowGuard, flowsOn, leftOutOf, shortsExplain } from "../lib/hub/subnetFlows.ts";
 import { firstFlowWindow, layoutFlowBars, recentView, signedTao, stakeFlowTiles, stakeFlowViews, windowView } from "../lib/hub/charts/stakeFlow.ts";
 import { checkNetDay, dayPair } from "../lib/hub/supply.ts";
 import { screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
@@ -45,16 +47,22 @@ const sn = (list) => list.map((n) => `SN${n}`).join(", ");
 
 /**
  * The three counters at a block as the reader's maps (bigints, as the codecs give them), with Lending's
- * SyntheticOutstanding (`books`: false, a read without the Lending books); the head's with the other items.
+ * SyntheticOutstanding, ShortLiftTotal and ShortProceedsTotal (`books`: false, a read without the Lending books;
+ * "positions": SyntheticOutstanding alone, as hub-bt-recent-v7 read them); the head's with the other items.
  */
 function maps(block, head = false, books = true) {
   const m = { SubnetTaoFlow: [], SubnetProtocolFlow: [], SubnetTAO: [] };
   if (books) m["Lending.SyntheticOutstanding"] = [];
+  if (books === true) for (const k of ["Lending.ShortLiftTotal", "Lending.ShortProceedsTotal"]) m[k] = [];
   for (const r of at(block).rows) {
     m.SubnetTaoFlow.push([r[0], BigInt(r[2])]);
     m.SubnetProtocolFlow.push([r[0], BigInt(r[3])]);
     m.SubnetTAO.push([r[0], BigInt(r[4])]);
     if (books) m["Lending.SyntheticOutstanding"].push([r[0], BigInt(r[7])]);
+    if (books === true) {
+      m["Lending.ShortLiftTotal"].push([r[0], BigInt(r[5])]);
+      m["Lending.ShortProceedsTotal"].push([r[0], BigInt(r[6])]);
+    }
   }
   if (head) {
     m.NetworkRegisteredAt = at(block).rows.filter((r) => r[1] !== null).map((r) => [r[0], BigInt(r[1])]);
@@ -359,12 +367,15 @@ function netDay(block, books = true) {
   return d;
 }
 
-/** The 13 subnets whose pool missed in the newest day pair (9,727,200 to 9,734,400). */
+/**
+ * The 13 subnets whose pool missed in the newest day pair (9,727,200 to 9,734,400): the 12 with a position open at
+ * 9,734,400 (none at 9,727,200, before shorting), and SN74 with none, whose 0.18 τ miss is 0.09% of its +207.46 τ day.
+ */
 const DAY_OFF = [28, 35, 50, 51, 66, 74, 77, 83, 92, 95, 107, 132, 135];
 /** The 8 of them PR 22 left out (a day block then had no books): -1,206.73 τ of the day's flow. */
 const DAY_OUT = [28, 35, 77, 83, 92, 95, 132, 135];
 
-test("shorts: 30D and 90D's newest day pair (9,727,200 to 9,734,400) holds the Lending books: all 13 subnets whose pool a short moved are counted, none left out", () => {
+test("shorts: 30D and 90D's newest day pair (9,727,200 to 9,734,400) holds the Lending books: the 12 subnets with a position open and SN74 (none, 0.09% of its flow) are counted, none left out", () => {
   const a = netDay(9_727_200);
   const b = netDay(9_734_400);
   assert.ok(checkNetDay(a) && checkNetDay(b));
@@ -374,10 +385,14 @@ test("shorts: 30D and 90D's newest day pair (9,727,200 to 9,734,400) holds the L
   assert.equal(p.ok, true);
   assert.deepEqual(p.off, DAY_OFF);
   assert.deepEqual(p.failed, []);
-  // the 1D and 7D rule: books at either end, counted (SN74: none at either end, its miss 0.18 τ, under the floor)
+  // the 1D and 7D rule: books at either end, counted; SN74 has none at either end and counts by the 1% rule (its
+  // 0.18 τ miss is 0.086% of its +207.46 τ day; it is under the 1 τ floor as well)
   assert.deepEqual(p.lending, DAY_OFF.filter((n) => n !== 74));
   assert.deepEqual([p.within, p.compared, p.flows.length], [125, 138, 138]);
   assert.equal(residual(9_727_200, 9_734_400, 74), -177_450_008n);
+  const flow74 = BigInt(rowOf(9_734_400, 74)[2]) - BigInt(rowOf(9_727_200, 74)[2]);
+  assert.equal(flow74, 207_458_505_291n);
+  assert.ok(177_450_008n * 100n <= flow74, "within 1% of its flow, floor or no floor");
   // each counted flow is SubnetTaoFlow's change; the 8 PR 22 left out sum -1,206.73 τ, now in the day's net
   let out = 0n;
   let all = 0n;
@@ -487,6 +502,71 @@ test("shorts: the guard survives a day when most compared subnets are shorted, b
   }
   assert.equal(shove(68).ok, false, "57 + 11 for, 69 against: the counters are off");
   assert.equal(shove(125).ok, false);
+  // the guard's own rule: as many in as out holds (a tie keeps the window), one more out fails, none in fails
+  assert.equal(flowGuard(68, 68), true);
+  assert.equal(flowGuard(68, 69), false);
+  assert.equal(flowGuard(1, 0), true);
+  assert.equal(flowGuard(0, 0), false);
+});
+
+test("shorts: 1D and 7D's guard survives most subnets with no position off, by the shorted subnets whose miss their short books explain (hub-bt-recent-v8)", () => {
+  // today's 1D (9,727,606 to 9,734,805): k of the subnets with no position open and within 0.05 τ shoved 2 τ off at
+  // the head (a counter reset on most of them); the guard holds while those still within, plus the shorted subnets
+  // whose miss their books explain, are at least the ones off with no position open
+  const shoveHead = (k, books) => {
+    const f0 = flowsAt(9_734_805, 9_727_606, 9_684_405, [], books);
+    const head = maps(9_734_805, true, books);
+    const clean = at(9_734_805).rows.filter((r) => r[0] !== 0 && r[1] !== null && r[1] <= 9_727_606 && !f0.lending.d1.includes(r[0]) && !TODAY.includes(r[0])).map((r) => r[0]);
+    const hit = new Set(clean.slice(0, k));
+    head.SubnetTAO = head.SubnetTAO.map(([n, v]) => [n, hit.has(n) ? v + 2_000_000_000n : v]);
+    const netuids = at(9_734_805).rows.filter((r) => r[0] === 0 || r[1] !== null).map((r) => r[0]);
+    const raw = { netuids, head, anchor: maps(9_727_606, false, books), week: null };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      return { f: buildFlows(raw, 9_734_805, { block: 9_727_606, ts: at(9_727_606).ts }, null), clean: clean.length, booked: f0.lending.d1 };
+    } finally {
+      console.warn = warn;
+    }
+  };
+  const base = shoveHead(0, true);
+  assert.deepEqual(base.booked, [28, 35, 50, 53, 61, 64, 66, 77, 83, 95, 107, 132, 135]);
+  // the booked subnets whose 1D miss their short books explain (within 1% of the books' change, 0.05 τ at least)
+  const dShort = (n) => BigInt(rowOf(9_734_805, n)[5]) + BigInt(rowOf(9_734_805, n)[6]) - BigInt(rowOf(9_727_606, n)[5]) - BigInt(rowOf(9_727_606, n)[6]);
+  const explained = base.booked.filter((n) => shortsExplain(residual(9_727_606, 9_734_805, n), dShort(n), false));
+  const offClean = TODAY.filter((n) => !base.booked.includes(n));
+  const inClean = base.clean;
+  // with k shoved: for = inClean - k (+ explained), against = offClean + k
+  const kWithout = Math.floor((inClean - offClean.length) / 2) + 1;
+  const k = kWithout;
+  assert.ok(inClean - k < offClean.length + k && inClean - k + explained.length >= offClean.length + k, `k ${k}: ${inClean - k} + ${explained.length} for, ${offClean.length + k} against`);
+  assert.equal(flowsOn(shoveHead(k, true).f, "d1"), true, "the books explain enough shorted subnets: the window shows");
+  assert.equal(flowsOn(shoveHead(k, "positions").f, "d1"), false, "read as v7 did (positions only, no short books): hidden");
+  assert.equal(flowsOn(shoveHead(inClean, true).f, "d1"), false, "the counters off on every subnet with no position: hidden");
+  // 124 within with no position, SN74 off with none, 11 of the 13 shorted subnets explained by their books (SN53 and
+  // SN66 not): at k = 62, 62 + 11 for and 63 against
+  assert.deepEqual({ inClean, off: offClean, explained, k }, { inClean: 124, off: [74], explained: [28, 35, 50, 61, 64, 77, 83, 95, 107, 132, 135], k: 62 });
+});
+
+test("shorts: a subnet with only a long open (LongLiftTotal, no synthetic) counts as a position: its day is counted, it never votes in the guard", () => {
+  // longs are off on mainnet (every LongLiftTotal 0 in both fixtures), so the case is made: a clean subnet's pool shoved
+  // 2 τ off (over 1 τ and over 1% of its day's flow) is left out with no position, and counted with a long open
+  const a = netDay(9_727_200);
+  const b = netDay(9_734_400);
+  const flowOf = (n) => BigInt(rowOf(9_734_400, n)[2]) - BigInt(rowOf(9_727_200, n)[2]);
+  const n = b.subnets.find((r) => r[0] !== 0 && r[1] <= 9_727_200 && !DAY_OFF.includes(r[0]) && flowOf(r[0]) !== 0n && (flowOf(r[0]) < 0n ? -flowOf(r[0]) : flowOf(r[0])) < 150_000_000_000n)[0];
+  const shoved = { ...b, subnets: b.subnets.map((r) => (r[0] === n ? [r[0], r[1], r[2], r[3], (BigInt(r[4]) + 2_000_000_000n).toString()] : r)) };
+  const without = dayPair(a, shoved);
+  assert.ok(without.failed.includes(n), `SN${n}: no position, 2 τ off: left out`);
+  const lending = [...shoved.lending, [n, "0", "1000000000", "0", "0"]].sort((x, y) => x[0] - y[0]);
+  assert.ok(checkNetDay({ ...shoved, lending }));
+  const withLong = dayPair(a, { ...shoved, lending });
+  assert.ok(withLong.off.includes(n) && withLong.lending.includes(n) && !withLong.failed.includes(n), `SN${n}: a long open, counted`);
+  assert.equal(withLong.flows.find((f) => f.netuid === n).rao, flowOf(n));
+  // with a long open the books never explain a miss: it neither balances nor misses for the guard
+  assert.equal(shortsExplain(-2_000_000_000n, 0n, true), false);
+  assert.deepEqual(classifyMiss(2_000_000_000n, flowOf(n), true, false), { within: false, counts: true, guard: null });
+  assert.equal(withLong.within, without.within);
 });
 
 test("shorts: the footer's Stake flow line says shorts are not counted and their subnet's stake flow is", () => {

@@ -60,7 +60,9 @@
 //     blocks hold the Lending books since then (hub-bt-net-day-v2, lib/hub/supply.ts dayPair). There a subnet with a
 //     short on the books joins the guard's count when its miss is the short books' own change (shortsExplain: the
 //     pool's unbooked change is minus the change in ShortLiftTotal plus ShortProceedsTotal, 19 of 21 booked cases on
-//     Dec 16, 2026 within 0.1 TAO), so the guard still has subnets to judge by when most subnets carry shorts.
+//     Dec 16, 2026 within 0.1 TAO), so the guard still has subnets to judge by when most subnets carry shorts. The fix
+//     round after it (same day, hub-bt-recent-v8) reads ShortLiftTotal and ShortProceedsTotal at 1D and 7D's ends too
+//     (SHORT_BOOK_ITEMS, in the same calls), and windowFlows applies the same vote.
 
 /** The three counters behind the flows and their check, read at the head and at the start of each window. */
 const TAO_FLOW_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO"] as const;
@@ -71,6 +73,12 @@ const TAO_FLOW_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO"] as c
  * alike; LongLiftTotal the TAO its open longs lifted.
  */
 export const LENDING_ITEMS = ["Lending.SyntheticOutstanding", "Lending.LongLiftTotal"] as const;
+/**
+ * The open shorts' lift and sale proceeds per subnet (fix round, Dec 16, 2026; hub-bt-recent-v8): read in the same
+ * calls at every window end, so a shorted subnet whose pool miss is its shorts' own change (shortsExplain) votes in the
+ * guard, as in the 30D and 90D day pairs, and 1D and 7D still have subnets to judge by when most carry shorts.
+ */
+export const SHORT_BOOK_ITEMS = ["Lending.ShortLiftTotal", "Lending.ShortProceedsTotal"] as const;
 
 /** The per-subnet storage items read at the archive head (one state_queryStorageAt with the 1H, 4H and 1D price calls). */
 export const FLOW_HEAD_ITEMS = [
@@ -82,11 +90,12 @@ export const FLOW_HEAD_ITEMS = [
   "NetworkRegisteredAt",
   ...TAO_FLOW_ITEMS,
   ...LENDING_ITEMS,
+  ...SHORT_BOOK_ITEMS,
 ] as const;
 /** The items read at the 1D anchor. */
-export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS, ...LENDING_ITEMS] as const;
+export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS] as const;
 /** The items read at the 7-day window's start (the detail's Flow 7D; no price is read there). */
-export const FLOW_WEEK_ITEMS = [...TAO_FLOW_ITEMS, ...LENDING_ITEMS] as const;
+export const FLOW_WEEK_ITEMS = [...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS] as const;
 
 export type FlowHeadItem = (typeof FLOW_HEAD_ITEMS)[number];
 
@@ -113,7 +122,7 @@ export type FlowWindow = "d1" | "w1";
 export type FlowValue = number | "new" | "out" | null;
 
 /**
- * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v7): the block the values are read at (the
+ * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v8): the block the values are read at (the
  * archive head, the same as the 1H, 4H and 1D prices), the 24-hour window's start (the 1D anchor; null when it did not
  * load or its time is off), the 7-day window's start (the same rules), whether each window has flows to show (its
  * pool check's guard held; false: that window's flows are all null and the screener hides them), and per subnet
@@ -284,6 +293,29 @@ export function shortsExplain(resid: bigint, dShort: bigint, longOpen: boolean):
   return abs(resid + dShort) <= (tol > FLOW_CHECK_RAO ? tol : FLOW_CHECK_RAO);
 }
 
+/**
+ * A subnet's open shorts' ShortLiftTotal plus ShortProceedsTotal in these maps (SHORT_BOOK_ITEMS), rao; null when the
+ * maps do not hold both (an older entry, a runtime without them).
+ */
+function shortBooks(maps: RawMaps | null | undefined, n: number): bigint | null {
+  let sum = BigInt(0);
+  for (const item of SHORT_BOOK_ITEMS) {
+    const m = byNetuid(maps, item);
+    if (!m) return null;
+    const v = m.has(n) ? big(m.get(n)) : BigInt(0);
+    if (v === null) return null;
+    sum += v;
+  }
+  return sum;
+}
+
+/** A long open on the subnet in these maps (LongLiftTotal above 0). */
+function longOpen(maps: RawMaps | null | undefined, n: number): boolean {
+  const m = byNetuid(maps, "Lending.LongLiftTotal");
+  const v = m ? big(m.get(n)) : null;
+  return v !== null && v > BigInt(0);
+}
+
 /** Lending positions on a subnet's books in these maps (LENDING_ITEMS); false when the maps do not hold them. */
 function hasPosition(maps: RawMaps | null | undefined, n: number): boolean {
   for (const item of LENDING_ITEMS) {
@@ -306,8 +338,9 @@ export type WindowCheck = { flows: Map<number, number>; off: number[]; leftOut: 
  * at either end). Every subnet registered at or before the window's start (by the head's NetworkRegisteredAt) and read
  * at both ends is compared (see the header): within FLOW_CHECK_RAO it counts; with a Lending position on the books at
  * either end, or a miss at most FLOW_OFF_PCT of its flow, it counts and is `off`; else it is left out. The window
- * shows (`ok`) when, among the compared subnets with no position on the books, at least one and at least as many are
- * within FLOW_CHECK_RAO as are not. A subnet registered after the start, or with a missing reading, is in neither (the
+ * shows (`ok`) when, among the compared subnets with no position on the books (and those with one whose miss their
+ * short books explain, shortsExplain; fix round, Dec 16, 2026), at least one and at least as many are within
+ * FLOW_CHECK_RAO, or explained, as are not. A subnet registered after the start, or with a missing reading, is in neither (the
  * screener shows "new" or n/a). One log line names every miss.
  */
 export function windowFlows(
@@ -344,7 +377,15 @@ export function windowFlows(
     compared++;
     const books = hasPosition(then, n) || hasPosition(head, n);
     if (books) lending.push(n);
-    const c = classifyMiss(got.miss, got.rao, books);
+    // with a position open: its pool's unbooked change (signed) against its open shorts' own change, for the guard only
+    let explained = false;
+    if (books) {
+      const s0 = shortBooks(then, n);
+      const s1 = shortBooks(head, n);
+      const resid = (signedBig(t1.get(n)) ?? BigInt(0)) - (signedBig(t0.get(n)) ?? BigInt(0)) - got.rao - ((signedBig(p1.get(n)) ?? BigInt(0)) - (signedBig(p0.get(n)) ?? BigInt(0)));
+      explained = s0 !== null && s1 !== null && shortsExplain(resid, s1 - s0, longOpen(then, n) || longOpen(head, n));
+    }
+    const c = classifyMiss(got.miss, got.rao, books, explained);
     if (c.guard === "in") cleanIn++;
     else if (c.guard === "out") cleanOut++;
     if (c.within) {

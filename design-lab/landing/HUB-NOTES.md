@@ -5228,7 +5228,8 @@ times a day apart, books exactly from shorting on, every pair standing; the seed
 same blocks (hashes, network values, every subnet's counters); 30D and 90D rendered from the seed alone (no Data Cache)
 whole, 91 of 91, equal to every subnet's flow; a seed 1 to 7 day blocks behind shows the window that many days
 earlier, 8 behind is not whole; the loader's order. `tests/hub-bt-flows-shorts.test.mjs`: the newest day pair with
-the books (all 13 shorted subnets counted, none left out, -6,402.74 τ to the rao), SN14 counted in the pair that holds
+the books (the 12 subnets with a position open counted, and SN74, with none, by the 1% rule: its 0.18 τ miss is 0.09% of
+its +207.46 τ day; none left out, -6,402.74 τ to the rao), SN14 counted in the pair that holds
 its short (`tests/fixtures/hub/bt-flows-sn14-2026-12-16.json`, block 9,735,332), the guard with 63 to 67 of the 125
 clean subnets shoved off (holds by the 11 shorted subnets the books explain; fails at 68). `tests/hub-bt-flows.test.mjs`:
 the floor to the rao. `tests/hub-guards.test.mjs`: the seed is pure data and only `lib/hub/sources.ts` imports it.
@@ -5247,3 +5248,50 @@ the floor to the rao. `tests/hub-guards.test.mjs`: the seed is pure data and onl
 - Bytes: HTML 1,905,503 and RSC 585,044. Live `3087ea7` at 15:06 UTC, a regeneration: 1,926,737 and 596,611 (its
   build's own page, with 30D and 90D off: 1,900,782). The four Stake flow windows in the RSC: 55,726 bytes, 55,753 live.
   The seed is in no client chunk and not in the HTML or RSC (searched for its oldest block hash and its raw values).
+
+### Fix round (same day): the seed kept current, loaded only by the page, and the review's findings
+
+Two reviews of `fec3719` (one against the chain, one of the code) found no blocker. What they found, and what changed:
+
+- **A refresh of the seed broke `npm test`.** The tests pinned today's seed (92 blocks, 9,079,200 to 9,734,400, the
+  30D and 90D nets). Now every rule on `lib/hub/netDaySeed.ts` is derived from its own head (`netPlan(META.head)`):
+  the blocks, the grid, hashes and read times, the books exactly from shorting on, every pair before shorting standing
+  within 0.05 τ. Today's exact numbers moved to a frozen copy, `tests/fixtures/hub/bt-net-day-seed-2026-12-16.json.gz`,
+  and a block the module shares with it must be the same line. `--head` now records that block's real hash (from
+  entrypoint-finney; it had written an empty one). Proof: in a scratch copy the script rewrote the seed at head
+  9,728,539 (9,072,000 to 9,727,200, one new archive read, hash `0x48ff3842...28ccd`) and the whole suite passed on it.
+  **To refresh:** `node scripts/build-netday-seed.mjs`, then `npm test`. Nothing else.
+- **Nothing forced a refresh.** `npm test` now fails once the seed is more than 6 day blocks (`NET_PASS_BLOCKS`) behind
+  today's plan, with the command to run (`supply.ts seedBehindAt`, estimated from the newest seeded block's time at 12 s
+  a block, so it errs early). A build with an older seed logs an error naming the script. And `NET_FALLBACK_DAYS` is 14
+  (was 7): with the seed up to 20 day blocks behind, the first page after a deploy still shows whole 30D and 90D
+  windows, older, named in How ("Newest day blocks: K up to X, not read yet"), until the first regeneration reads the
+  newest from the Data Cache. The seed was 0 day blocks behind at this commit; the next day block, 9,741,600, falls
+  due about 10:32 UTC on Dec 17, so the test fails from about Dec 23 (a seventh newer day block) unless the seed is
+  refreshed first.
+- **The 765 KB seed was bundled into three API routes** (live, logo, subnet history) that share `lib/hub/sources.ts`.
+  It is now loaded with a dynamic `import()` on `getBtNet`'s first call: a server chunk of its own that only the page's
+  render loads. `tests/hub-guards.test.mjs` allows only that one import.
+- **The loader was tested only by source text.** `tests/hub-bt-netday-loader.test.mjs` now runs `lib/hub/sources.ts`
+  in Node (module hooks in `tests/hub-node-hooks.mjs` stand in for Next's `unstable_cache` and `after`, and a stand-in
+  archive answers the recorded block 9,734,400): the seed answers every block with no Data Cache lookup and no read; a
+  newer block that misses is looked up under `hub-bt-net-day-v2` and read with the books in one storage call (1,293
+  keys); the newer blocks are looked up oldest first; a cold instance 9 day blocks behind gets its back blocks from the
+  seed, none twice. The pure parts moved to `supply.ts` (`netReadOf`, `netLookupOrder`, `fallbackBlocks`). All 10 loader
+  mutants tried fail a behavioural test, as do the two that had survived (the guard's tie, a long-only position).
+- **The script's pacing** applied only to the hash call. Every archive POST now waits 20 s after the one before.
+- **1D and 7D's guard** judged only by subnets with no position. `hub-bt-recent-v8` reads `ShortLiftTotal` and
+  `ShortProceedsTotal` at each window end in the same calls, and a shorted subnet whose miss its short books explain
+  votes in the guard, as in the day pairs. On today's 1D (9,727,606 to 9,734,805) 11 of the 13 shorted subnets are
+  explained; with 62 of the 124 clean subnets shoved off the window still shows (62 and 11 for, 63 against), where v7
+  hid it.
+- **Back blocks** were added even when the newest day block was in, and could repeat a monthly block (from about Apr
+  2027). Now only while the newest waits, never one twice, block ascending.
+- **Text.** The newest day pair has 12 subnets with a position open, and SN74 (none) counts by the 1% rule. SN14's
+  -7,209 τ counts in the pair that holds its short while a position is open at either day block, or if its miss stays
+  within 1 τ or 1% of the day's flow. **A short opened and closed between two day blocks** leaves no books at either:
+  that subnet's day then counts only by the 1 τ or 1% rule and can be left out ("Left out" in How names it, never a
+  wrong number). The script prints such a day, and a gap day after shorting, instead of refusing to write.
+- **Not done:** the day pair 9,734,400 to 9,741,600 can only be checked once 9,741,600 is final (after about 10:32 UTC,
+  Dec 17): five subnets (SN5, 41, 60, 68, 116) opened positions after 9,734,400, so one closing before 9,741,600 at a
+  profit or loss over 1 τ and 1% of its day would be left out of that day.

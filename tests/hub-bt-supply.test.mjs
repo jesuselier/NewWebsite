@@ -192,10 +192,12 @@ test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time
   // before keep v1 (unchanged, never read again)
   assert.match(src, /\["hub-bt-net-day-v2"\],\s*\{ revalidate: false, tags: \["hub-bt-net-day"\] \}/);
   assert.match(src, /hub-bt-net-day-v2 {11}the same with the Lending books, for the day {6}never/);
-  assert.match(src, /\(block >= SHORTS_FROM_BLOCK \? btNetDayV2Cached\(block\) : btNetDayCached\(block\)\)/);
-  // the committed seed first (no lookup, no read), then this instance's copy, the Data Cache, a read
-  assert.match(src, /const hit = netMemo\.get\(block\) \?\? seedDays\(\)\.get\(block\);/);
-  assert.match(src, /import \{ NET_DAY_SEED, NET_DAY_SEED_META \} from "\.\/netDaySeed";/);
+  // which of the two a block takes is supply.ts netReadOf's (tested in hub-bt-netday-seed); the loader's behaviour,
+  // the seed first (no lookup, no read), then this instance's copy, the Data Cache, a read, is run in
+  // tests/hub-bt-netday-loader.test.mjs
+  assert.match(src, /const NET_DAY_CACHED = \{ v1: btNetDayCached, v2: btNetDayV2Cached \} as const;/);
+  assert.match(src, /const p = NET_DAY_CACHED\[netReadOf\(block\)\.key\]\(block\)/);
+  assert.match(src, /seedLoad \?\?= import\("\.\/netDaySeed"\)\.then\(/);
   assert.match(src, /parseNetDaySeed\(NET_DAY_SEED\)/);
   // the pause follows any -32004 this instance saw (chain.ts), the pass cap the reads started in the last minute: the
   // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time
@@ -207,8 +209,8 @@ test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time
   assert.match(src, /netTurn = run\.catch\(\(\) => undefined\);/);
   // the per-subnet keys from FLOW_FROM_BLOCK on, decided by the block alone; looked up at render (getBtNet), with
   // DAY_WAIT_MS at most and after() for the rest; SourceId btnet
-  assert.match(src, /readNetAt\(rpc, b, block, block >= FLOW_FROM_BLOCK \? NET_NETUIDS : null, \{ lending: block >= SHORTS_FROM_BLOCK \}\)/);
-  assert.match(src, /const days = await loadNet\(netOrder\(plan\.order\), DAY_WAIT_MS\);/);
+  assert.match(src, /const how = netReadOf\(block\);\n\s*const raw = await readNetAt\(rpc, b, block, how\.subnets \? NET_NETUIDS : null, \{ lending: how\.lending \}\);/);
+  assert.match(src, /await loadSeed\(\);\n\s*const days = await loadNet\(netOrder\(plan\.order\), DAY_WAIT_MS\);/);
   assert.match(src, /after\(\(\) => all\)/);
   assert.match(src, /settle\(\n\s*"btnet",\n\s*"Bittensor archive node",/);
   // a held-back block is not a failure: it is asked again on the next render; a failed one after DAY_RETRY_MS

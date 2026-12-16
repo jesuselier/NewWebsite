@@ -142,7 +142,7 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   // v5 since Dec 16, 2026 (each window's subnets left out by the pool check, one by one); v6 the same day (the pool
   // check a guard on the counters: each window's counts, the subnets counted although their pool missed, and those
   // with a Lending position on the books); v7 the same day (a miss up to 1 TAO counts: no v6 entry's lists shown)
-  assert.match(src, /\["hub-bt-recent-v7"\]/);
+  assert.match(src, /\["hub-bt-recent-v8"\]/);
   assert.ok(!/hub-bt-recent-v[23456]"\]/.test(src));
 });
 

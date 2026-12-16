@@ -1,5 +1,5 @@
 // Stake flow (Dec 14, 2026, PLAN 3.7, addendum "From P3"): is staked TAO moving into subnets, out of them, or onto root?
-// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v7, lib/hub/subnetFlows.ts: each subnet's
+// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v8, lib/hub/subnetFlows.ts: each subnet's
 // SubnetTaoFlow over the window, the pool check a guard on the counters, a subnet whose pool a short moved counted and
 // named, plus the window's chain flow and root change); 30D and 90D
 // from the archive's day blocks (hub-bt-net-day-v1, v2 with the Lending books from shorting on; the committed seed
