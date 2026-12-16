@@ -4725,21 +4725,29 @@ Without JavaScript every row shows in the default order, as before.
 
 **Search.** A field in the screener's tools row (`lib/hub/bittensorScreener.ts` `parseFind`, `findMatch`,
 `findItems`, `findWords`; `ScreenerTable.tsx`; `hub.css`).
-- Matching: trimmed, spaces collapsed, case aside. "64", "SN64", "sn 64" and "#64" match SN64 exactly (never SN164).
+- Matching: trimmed, spaces collapsed, case aside, accents and full-width forms made plain, τ read as t ("hotfloat"
+  finds hoτfloaτ, SN29). "64", "SN64", "sn 64", "sn-64", "#64" and "subnet 64" match SN64 exactly (never SN164).
   Other text matches part of a name; a bare number also matches names that contain it ("4" finds SN4, 404-GEN and
-  rec4ll; "1" finds SN1, Tag101 and Layer 1). "SN17", "sn 17" and "#17" name a number only.
-- While it has text, every matching subnet shows, from all of them, in the current order; the Show all button hides.
+  rec4ll; "1" finds SN1, Tag101 and Layer 1). "SN17", "sn 17" and "#17" name a number only. "SN", "#" or "subnet"
+  alone is no search yet (the top 10 stay), so typing "SN64" never flashes an empty table.
+- While it has text, every matching subnet shows, from all of them, in the current order; the Show all button hides
+  and the screener keeps 20 px under the last row (the button's margin), so it never meets the panel's rounded edge.
+  The other rows are hidden with a class, never removed, so an open detail keeps its range and a logo its state.
   No match: one muted line (a label, not a paragraph), "No subnet matches". Clearing it (its clear button, Escape, or deleting the text) brings
   back the top 10, or all rows if the fold was open. An open detail shows only with its row (it comes back with the row).
 - A label ("Search subnets", visually hidden), `type="search"`, `enterKeyHint="search"`, autocomplete, autocorrect and
-  capitalisation off; Enter closes the phone keyboard. A polite live region gives the count ("3 subnets match").
+  capitalisation off; Enter closes the keyboard on touch screens (on a desktop the focus stays). The clear button
+  shows for text, not for spaces, and keeps the focus in the field. A polite live region gives the count ("3 subnets
+  match"), and the table's caption names it too.
 - The look of the TAO DCA amount box: the ground colour, a line border, the hive on hover, an outline on focus, a
   magnifier, and a clear button once it has text (the browser's own clear icon hidden). Text 16 px at every width, so
-  iOS Safari does not zoom in on focus. Under 1,024 px it has its own full-width line under Sort by and the τ or $
-  switch (44 px, the select's height); under a 350 px screener (a 360 px phone) it shares the second line with the
-  switch, so the tools take two lines, not three. From 1,024 px it sits left of the switch in the panel's header (220
-  x 38 px); the header keeps 416 px for both (428 on touch).
-- Hidden without JavaScript, like the fold's button. The server and hydration render it empty.
+  iOS Safari does not zoom in on focus. It comes after the switch in the markup and on screen alike, so Tab follows
+  what the eye sees. Under 1,024 px it has its own full-width line under Sort by and the τ or $ switch (44 px, the
+  select's height); under a 350 px screener (a 360 px phone) it shares the second line with the switch, right of it
+  and as tall (52 px), so the tools take two lines, not three. From 1,024 px it sits right of the switch in the
+  panel's header (220 x 38 px); the header keeps 416 px for both (428 on touch).
+- Hidden without JavaScript, like the fold's button. The server and hydration render it empty; text typed before
+  hydration ends is taken up once it does.
 
 Checks (local `next start`, Chrome with the hub's resolver rules): 440 x 956 at DSF 3 with touch, 360 x 780, 1,024 and
 1,440 with JavaScript, 440 without. 218 checks passed: 10 rows by default (market cap); Show all shows 139 and Show top
@@ -4761,3 +4769,32 @@ Bytes (prerendered `/swarm/hub`; the two builds carry different live data, so th
 From this change alone: HTML +654 B (the field's markup, 354 B, and `class="r-more"` on 20 more rows, 300 B); RSC
 +0 B (the table's props are unchanged; the field is drawn by the client component). Still static ISR: `○ /swarm/hub
 10m 1y`, `initialRevalidateSeconds` 600.
+
+**Review fixes (dced149).** Two reviews passed the build with minor findings; these were fixed:
+- Rows a search sets aside are hidden with a class (`r-out`), not unmounted (`screenerFold` in
+  `lib/hub/bittensorScreener.ts`). Before, clearing a search remounted the rows, so an open detail lost its range and
+  fetched its history again, and logos faded in again. Each row is now a memoized component, and the filter runs on a
+  deferred copy of the text, so a key press redraws only the rows whose class changes.
+- The matcher folds τ, accents, full-width digits and zero-width characters (`findFold`); a lone "SN", "#" or
+  "subnet" is no search; "subnet 64", "sn-64" and "sn.64" name a number.
+- Focus order follows the screen (the search is after the switch in the markup); the 360 px line has the switch and
+  the search at the same 52 px height; 20 px under the rows while searching; the clear button only for text and
+  without a blur; Enter blurs on touch screens only; early typed text applied; How to read this lists a detail's
+  costs only while its row is on screen (`rowOnScreen`).
+- Tests: `screenerFold`, `rowOnScreen`, `findFold`, the prefixes, the caption, a server render of the table (10 rows
+  on screen, the rest behind Show all, the field empty, no clear button, a quiet status, the switch before the
+  search) and a 16 px scan of every rule that can reach the input.
+
+Checked on the build of dced149 (local `next start`, the hub's resolver rules): at 440 x 956 (DSF 3, touch), 360,
+1,440, 440 with the page's scripts held while "64" was typed, and 440 without JavaScript, every check passed. A
+detail opened on SN51 with 1W picked, then "zqxw" and the clear button: the same row, detail and logo nodes, 1W kept,
+no new history request, its 3 cost lines gone during the search and back after. Typing S, N, 6, 4 never showed "No
+subnet matches" ("SN" kept the top 10). "subnet 64", "sn-64" and "#064" gave SN64; "HOTFLOAT" gave hoτfloaτ. Tab went
+from Sort by to the switch to the search at 440 and 360, and from the switch to the search at 1,440. The last row sat 21 px above the panel's edge at 440 and
+1,440. The clear button kept the focus with a tap and a click. No console errors or hydration warnings.
+
+Bytes: the fixes add 0 B to the page. On the same data the server's markup of f19b49d and dced149 is the same length
+(157,592 B for the 132-subnet fixture table): only the switch and the search swap places, and no search class is on
+the server. The build of dced149 (its own live data): HTML 1,933,111 B (gzip 385,591), RSC 545,501 B (gzip 159,284);
+the tools row 1,452 B (1,450 in f19b49d's build; its text moves with the data: the TAO price in the switch's title
+and the Sort by options), `class="r-more"` on 129 rows. Against 3d77218 the change is still +654 B of HTML and +0 B of RSC.
