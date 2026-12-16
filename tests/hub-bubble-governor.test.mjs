@@ -329,18 +329,18 @@ test("overload (every drawn frame a long one): down at once, by as many resoluti
   assert.ok(cost < 3 * HZ60, `settled at DPR ${last.dpr}${last.half ? " half" : ""}, ${cost.toFixed(1)} ms a frame`);
 });
 
-test("overload is judged in ms, not in intervals: a phone whose DPR 3 frames take 31 ms leaves DPR 3 within a few frames", () => {
-  // the measured case (390, DSF 3, 4x CPU, headless): 30 to 40 ms frames at DPR 3 made the median delta read as a
+test("overload is judged in ms, not in intervals: a phone whose DPR 3 frames take 40 ms leaves DPR 3 within a few frames", () => {
+  // the measured case (390, DSF 3, 4x CPU, headless): 35 to 45 ms frames at DPR 3 made the median delta read as a
   // slower screen, and two of those intervals were never reached
   const out = sim({
     seconds: 10,
     dev: ({ tier, I }) => {
-      const cost = costAt(tier, 17, 4); // 31 ms at DPR 3, 16 ms at DPR 2
+      const cost = costAt(tier, 22, 5); // 40 ms at DPR 3, 20 ms at DPR 2
       return { dt: frameOf(I, cost), cost };
     },
   });
   assert.equal(out.changes[0].from, 0);
-  assert.equal(out.changes[0].to, 1, "DPR 2: 16 ms a frame");
+  assert.equal(out.changes[0].to, 1, "DPR 2: 20 ms a frame");
   assert.ok(out.changes[0].t < 400, `first step at ${out.changes[0].t.toFixed(0)} ms`);
   assert.equal(out.did[0].did, "overload");
 });

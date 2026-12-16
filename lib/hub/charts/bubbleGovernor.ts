@@ -159,15 +159,17 @@ export const UP_WAIT_MS = 8000;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
 /**
- * Overload: when three of the last OVERLOAD_N drawn frames cost over OVERLOAD_MS (a frame and a half at 60 Hz, whatever
- * the display: the field is far from drawing every frame, and near the 30 a second floor), it steps down at once, even
- * in the quiet time, by as many resolution tiers as that cost needs (at most 2), without waiting for windows. The cost
- * judged is the second cheapest of the last four drawn frames, so three of them must be long: a slow phone that starts
- * at full resolution leaves it within a few frames, and two stalls in a row (a live update) are not an overload. A
- * fast phone's frames cost 1 to 3 ms.
+ * Overload: when three of the last OVERLOAD_N drawn frames cost over OVERLOAD_MS (the field cannot draw even 30 times a
+ * second, whatever the display), it steps down at once, even in the quiet time, by as many resolution tiers as that
+ * cost needs (at most 2, aiming at OVERLOAD_GOAL_MS), without waiting for windows. The cost judged is the second
+ * cheapest of the last four drawn frames, so three of them must be long: a slow phone that starts at full resolution
+ * leaves it within a few frames, and two stalls in a row (a live update) are not an overload. A fast phone's frames
+ * cost 1 to 3 ms.
  */
 export const OVERLOAD_N = 4;
-export const OVERLOAD_MS = 25;
+export const OVERLOAD_MS = 1000 / 30;
+/** An overloaded field's next tier aims at a frame and a half at 60 Hz (or 1.5 intervals when faster). */
+export const OVERLOAD_GOAL_MS = 25;
 
 const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
 
@@ -214,12 +216,12 @@ export function upCost(tiers: readonly GovTier[], tier: number): number {
 
 /**
  * The tier an overloaded field goes to: the first below `tier` (at most 2 below) whose resolution would bring a drawn
- * frame's `cost` under 1.5 display intervals (at most OVERLOAD_MS), the canvas's pixels scaling it (a half-rate tier
- * does not make one frame cheaper); the lowest of those 2 when none would.
+ * frame's `cost` under 1.5 display intervals (at most OVERLOAD_GOAL_MS), the canvas's pixels scaling it (a half-rate
+ * tier does not make one frame cheaper); the lowest of those 2 when none would.
  */
 export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number, max: number, cost: number, I: number): number {
   const last = Math.min(max, tier + 2);
-  const goal = Math.min(1.5 * I, OVERLOAD_MS);
+  const goal = Math.min(1.5 * I, OVERLOAD_GOAL_MS);
   for (let j = tier + 1; j <= last; j++) {
     const px = tiers && tiers[j] && tiers[tier] ? (tiers[j].dpr / tiers[tier].dpr) ** 2 : 1 / 2.25 ** (j - tier);
     if (cost * px <= goal) return j;
