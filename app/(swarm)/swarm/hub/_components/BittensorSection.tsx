@@ -5,12 +5,12 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
-import { taoBtcAge, taoBtcSeries } from "@/lib/hub/charts/taoBtc";
+import { taoBtcAge, taoBtcSeries, type TaoBtcSeries } from "@/lib/hub/charts/taoBtc";
 import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
-import type { PairNow } from "@/lib/hub/live";
+import { pairNow } from "@/lib/hub/live";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/fng";
@@ -131,6 +131,13 @@ export default function BittensorSection(props: {
   // digits (the browser's live TAO mid replaces it once newer)
   const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
+  // TAO price's BTC view (TaoPanel): the days TAO's candles and BTC's closes both have, the seed's MEXC closes in
+  // front. Without them the view is not offered, and an old TAO vs BTC or TAO perp link opens TAO price in USD
+  // (HashLanding)
+  const taoBtc =
+    props.tao.ok && props.btc.ok
+      ? taoBtcSeries(props.tao.data.candles, props.tao.asOf, props.btc.data.days, props.btc.asOf, { d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC })
+      : null;
   return (
     // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
     // shows them (the TAO perp panel did until it was removed, Dec 15, 2026)
@@ -139,8 +146,8 @@ export default function BittensorSection(props: {
       <BtJump present={props.announcements.length ? ["announcements", ...BT_CHIPS] : BT_CHIPS} />
       {/* the news first, the section's overview (Dec 16, 2026): absent without posts */}
       <Announcements posts={props.announcements} />
-      <TaoPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
-      <HashLanding />
+      <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} marks={props.marks} renderedAt={renderedAt} />
+      <HashLanding btc={taoBtc !== null} />
       {/* the subnets under the price (Jesus, Dec 16, 2026): the heatmap, the screener's rows under it, then their prices added up */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
       <PanelShell
@@ -186,20 +193,24 @@ export default function BittensorSection(props: {
  * server as TAO DCA's closes are (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"); the browser gets
  * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the Bitcoin sentiment
  * panel's BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: reads the page already makes,
- * no new request. The days both have go to the browser as two close columns (lib/hub/charts/taoBtc.ts taoBtcSeries),
- * the seed's MEXC TAO/USDT and BTC/USDT closes in front (Jesus, Dec 15, 2026: "same for TAO BTC"), so ALL reaches back
- * and the 200D average and every stat run on the joined days. Without BTC's closes the BTC view is not offered (its
+ * no new request. The days both have go to the browser as two close columns (`series`, lib/hub/charts/taoBtc.ts
+ * taoBtcSeries, made by the section, which also tells HashLanding whether the view is offered), the seed's MEXC
+ * TAO/USDT and BTC/USDT closes in front (Jesus, Dec 15, 2026: "same for TAO BTC"), so ALL reaches back and the 200D
+ * average and every stat run on the joined days. Without BTC's closes the BTC view is not offered (its
  * switch disabled); without TAO's candles the panel is Unavailable. The age note follows TAO's candles, and in the BTC
  * view whichever of them and BTC's closes turns clearly old first (TaoShell, taoBtcAge).
  */
 function TaoPanel({
   tao,
   btc,
+  series,
   marks,
   renderedAt,
 }: {
   tao: SourceResult<TaoCandles>;
   btc: SourceResult<BtcDaily>;
+  /** The BTC view's days (BittensorSection's taoBtc), or null when that view is not offered. */
+  series: TaoBtcSeries | null;
   marks: SourceResult<MarksData>;
   renderedAt: number;
 }) {
@@ -212,14 +223,9 @@ function TaoPanel({
   // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
   const px = coin ? shownPx(coin) : null;
   const mark = coin && marks.ok && px !== null ? { px, change24h: change24h(px, coin.prevDayPx), prev: coin.prevDayPx, asOf: marks.asOf } : null;
-  // the BTC view: the days TAO's candles and BTC's closes both have, and TAO and BTC now (the mids the live mids keep
-  // current, with each one's mark 24 hours ago for the 24H chip)
-  const series = tao.ok && btc.ok ? taoBtcSeries(tao.data.candles, tao.asOf, btc.data.days, btc.asOf, { d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC }) : null;
-  const b = marks.ok ? marks.data.coins.find((c) => c.coin === "BTC") : undefined;
-  const pair: PairNow | null =
-    coin && b && marks.ok && shownPx(coin) > 0 && shownPx(b) > 0
-      ? { tao: shownPx(coin), btc: shownPx(b), at: marks.asOf, taoPrev: coin.prevDayPx > 0 ? coin.prevDayPx : null, btcPrev: b.prevDayPx > 0 ? b.prevDayPx : null }
-      : null;
+  // the BTC view: TAO and BTC now (the mids the live mids keep current, with each one's mark 24 hours ago for the 24H
+  // chip: lib/hub/live.ts pairNow)
+  const pair = marks.ok ? pairNow(marks.data.coins, marks.asOf) : null;
   // the BTC view's age note: the read that turns clearly old first, TAO's candles or BTC's closes, at its own time
   const btcAge = series && tao.ok && btc.ok ? taoBtcAge(tao.asOf, btc.asOf) : null;
   // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice and TaoBtc render them

@@ -335,7 +335,7 @@ test("wiring: the server puts the seed in front; the browser's modules never imp
   assert.match(bt, /const series = tao\.ok \? withEarly\(dcaSeries\(tao\.data\.candles\), \{ d0: EARLY_D0, c: EARLY_TAO \}\) : null;/);
   // TAO price's BTC view (TAO vs BTC's panel until Dec 16, 2026): its series made in the same server component
   assert.ok(!/^"use client"/.test(bt));
-  assert.match(bt, /taoBtcSeries\(tao\.data\.candles, tao\.asOf, btc\.data\.days, btc\.asOf, \{ d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC \}\)/);
+  assert.match(bt, /taoBtcSeries\(props\.tao\.data\.candles, props\.tao\.asOf, props\.btc\.data\.days, props\.btc\.asOf, \{ d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC \}\)/);
   for (const f of [
     "app/(swarm)/swarm/hub/_components/charts/TaoView.tsx",
     "app/(swarm)/swarm/hub/_components/taoViewStore.ts",

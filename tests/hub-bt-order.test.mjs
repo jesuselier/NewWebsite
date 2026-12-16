@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 import * as candles from "../lib/hub/candles.ts";
 import * as taoBtc from "../lib/hub/charts/taoBtc.ts";
+import * as freshness from "../lib/hub/freshness.ts";
 import { ANNOUNCE_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -50,10 +51,12 @@ test("the order: announcements, TAO price, heatmap, screener, Sum of prices, the
   assert.ok(section.indexOf("<BtJump ") < section.indexOf("<Announcements "));
 });
 
-test("no TAO vs BTC section left: no component, no id, no panel title", () => {
+test("no TAO vs BTC section left: no component, no panel of that id, no panel title", () => {
   assert.ok(!existsSync(new URL(`../${C}TaoBtcPanel.tsx`, import.meta.url)));
   assert.ok(!/TaoBtcPanel|id="taobtc"|title="TAO vs BTC"/.test(section));
   assert.ok(!/"taobtc"/.test(read(`${C}BtJump.tsx`)), "no chip for it");
+  // its id lives on only as TAO price's alias (an empty box at the panel's top, below), never as a panel
+  assert.ok(!ORDER.some(([id]) => id === "taobtc"));
 });
 
 test("the chips: five at most, in page order, each landing on what it says", () => {
@@ -83,6 +86,17 @@ test("the switch's place: in TAO price's header, only with the chart, BTC disabl
   const css = read(`${HUB}charts-bittensor.css`);
   assert.match(css, /\.tao-v \{ display: contents; \}/);
   assert.match(css, /#bittensor \.bt-tao > \.p-head/);
+  // on phones the header keeps the info and table icons' room (two 44 px icons and their gaps), so the switch never
+  // runs under them; the title's own margin, which kept it before, goes
+  assert.match(css, /@media \(max-width: 640px\) \{\s*#bittensor \.bt-tao > \.p-head \{ padding-right: 112px; \}\s*#bittensor \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
+  // under 380 px the switch's buttons narrow (44 px still, the touch size) and the gap after the title too, so it keeps
+  // the title's row at 360 px
+  assert.match(css, /@media \(max-width: 379px\) \{\s*#bittensor \.bt-tao > \.p-head \{ column-gap: 10px; \}\s*#bittensor \.bt-tao \.tao-sw \.seg button \{ min-width: 44px; padding: 0 9px; \}\s*\}/);
+  // the BTC chart sits in TAO price's wrapper, which an open table hides (the view's box is between the figure and the
+  // panel's body, so a child rule could not reach it)
+  assert.match(read(`${C}charts/TaoBtc.tsx`), /<div className="tao-wrap">\s*<ChartFigure id="tb-f" /);
+  assert.match(read(`${HUB}hub.css`), /\.c-body:has\(details\.tv\[open\]\) :is\(\.sm, \.tao-wrap, \.c-bar\),/);
+  assert.match(read(`${C}charts/TaoPrice.tsx`), /<div className="tao-wrap">/);
   // without JavaScript a switch shows its selected option alone (USD): the section's rule
   assert.match(css, /html:not\(\[data-js\]\) #bittensor \.seg button\[aria-checked="false"\] \{ display: none; \}/);
 });
@@ -93,12 +107,14 @@ const require = createRequire(import.meta.url);
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 
-function load(file, deps) {
+/** A module of the hub, transpiled, its imports from `deps` (else Node's), and `globals` in place of the browser's. */
+function load(file, deps, globals = {}) {
   const { outputText } = ts.transpileModule(read(`${C}${file}`), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
   const mod = { exports: {} };
-  new Function("require", "module", "exports", outputText)((s) => (s in deps ? deps[s] : require(s)), mod, mod.exports);
+  const names = Object.keys(globals);
+  new Function("require", "module", "exports", ...names, outputText)((s) => (s in deps ? deps[s] : require(s)), mod, mod.exports, ...names.map((n) => globals[n]));
   return mod.exports;
 }
 
@@ -119,7 +135,7 @@ const propsOf = (html, name) => {
 function views({ view, range }) {
   function setRange() {}
   const react = { ...React, useState: (init) => [range ?? init, setRange] };
-  const store = { pickTaoView: function pickTaoView() {}, useTaoView: () => view };
+  const store = { BTC_ANCHORS: ["taobtc", "taoperp"], pickTaoView: function pickTaoView() {}, useTaoView: () => view };
   return load("charts/TaoView.tsx", {
     react,
     "@/lib/hub/candles": candles,
@@ -149,9 +165,13 @@ test("the views: USD by default with TAO's candles; BTC with the TAO/BTC series 
   assert.deepEqual(b.series, BTC.series);
   assert.deepEqual(b.now, BTC.now);
   assert.equal(b.title, "TAO price in BTC");
-  // without BTC's closes the BTC view cannot show: USD stays
+  assert.equal(p.btcDown, undefined, "no note while the BTC view can show");
+  // without BTC's closes the BTC view cannot show: USD stays, and its How to read this says why (the disabled BTC
+  // option's reason, which is otherwise only the switch's title, a pointer's)
   const none = renderToStaticMarkup(React.createElement(views({ view: "btc" }).default, { usd: USD, btc: null }));
   assert.ok(propsOf(none, "TaoPrice") && !propsOf(none, "TaoBtc"));
+  assert.equal(propsOf(none, "TaoPrice").btcDown, taoBtc.taoBtcDown(true, false));
+  assert.match(read(`${C}charts/TaoPrice.tsx`), /\.\.\.\(props\.btcDown \? \[\{ term: "BTC view", text: props\.btcDown \}\] : \[\]\),\n {2}\];/);
 });
 
 test("the range carries across the switch: one range, the same setter, for both views", () => {
@@ -195,6 +215,33 @@ test("the age note follows the view: TAO's candles in USD, the older of TAO's ca
   assert.deepEqual([at("usd").source, at("usd").asOf], ["tao", 7]);
   assert.deepEqual([at("btc").source, at("btc").asOf], ["btc", 42]);
   assert.equal(at("btc").btcAge, undefined, "not passed on to the panel");
+  // in either view the panel keeps TAO vs BTC's and TAO perp's old anchors at its top (PanelShell aliases)
+  assert.deepEqual(at("usd").aliases, ["taobtc", "taoperp"]);
+  assert.deepEqual(at("btc").aliases, ["taobtc", "taoperp"]);
+});
+
+test("the old anchors are on the page as TAO price's aliases: empty hidden boxes at its top, landed as the panel", () => {
+  const shell = load("PanelShell.tsx", {
+    "./clock": { pageLoadedAt: () => 0, useNow: () => null },
+    "./liveStore": { useLiveAsOf: () => null },
+    "@/lib/hub/freshness": freshness,
+  });
+  const base = { id: "tao", title: "TAO price", source: "tao", asOf: 1, renderedAt: 1, unavailableText: "Unavailable.", children: "body" };
+  const html = renderToStaticMarkup(React.createElement(shell.default, { ...base, aliases: ["taobtc", "taoperp"] }));
+  assert.match(
+    html,
+    /^<section class="panel" id="tao" data-state="ok" aria-labelledby="tao-t"><span id="taobtc" class="p-alias" aria-hidden="true"><\/span><span id="taoperp" class="p-alias" aria-hidden="true"><\/span><div class="p-head">/,
+  );
+  // a panel without them has none
+  assert.ok(!/p-alias/.test(renderToStaticMarkup(React.createElement(shell.default, base))));
+  // with no data the aliases stay, so an old link still lands on TAO price's Unavailable line
+  assert.match(renderToStaticMarkup(React.createElement(shell.default, { ...base, asOf: null, aliases: ["taobtc"] })), /<span id="taobtc" class="p-alias"/);
+  // the box: at the panel's top edge, no size, and the panel's own scroll margin under the jump bar
+  assert.match(read(`${HUB}hub.css`), /^\.p-alias \{ position: absolute; top: 0; left: 0; width: 0; height: 0; \}$/m);
+  assert.match(read(`${HUB}hub.css`), /^\.panel \{ position: relative;/m);
+  const css = read(`${HUB}charts-bittensor.css`);
+  assert.match(css, /#bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 56px; \}/);
+  assert.match(css, /@media \(max-width: 1023px\) \{ #bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 112px; \} \}/);
 });
 
 test("the store: USD on the server; a pick tells every reader; USD again names #tao when the address named the BTC view", () => {
@@ -231,14 +278,88 @@ test("the store: USD on the server; a pick tells every reader; USD again names #
   assert.match(src, /^"use client";/);
 });
 
-test("old anchors: #taobtc and #taoperp land on #tao with the BTC view (HashLanding.tsx)", () => {
+/**
+ * HashLanding run once, as a browser would run it: the fragment, the time since navigation (ms), the TAO price panel's
+ * top in the window when the effect runs (the browser's own landing put it there, or not), the window's height and
+ * whether the panel offers its BTC view. Returns the views set, the addresses written, the scrolls made.
+ */
+function landing({ hash, now, top, offered = true, height = 956 }) {
+  const out = { views: [], addresses: [], scrolls: 0 };
+  const el = {
+    closest: (sel) => (sel === "#bittensor" ? {} : null),
+    getBoundingClientRect: () => ({ top }),
+    scrollIntoView: () => {
+      out.scrolls++;
+      top = 112;
+    },
+  };
+  // TAO price and its two aliases; anything else is not on the page
+  const ids = new Map([
+    ["tao", el],
+    ["taobtc", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
+    ["taoperp", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
+  ]);
+  let effect = null;
+  const timers = [];
+  const store = load("taoViewStore.ts", { react: { useSyncExternalStore: () => "usd" } });
+  const mod = load(
+    "HashLanding.tsx",
+    {
+      react: { useEffect: (fn) => (effect = fn), useState: (init) => [init, () => {}] },
+      "./taoViewStore": { BTC_ANCHOR: store.BTC_ANCHOR, BTC_ANCHORS: store.BTC_ANCHORS, setTaoView: (v) => out.views.push(v) },
+    },
+    {
+      location: { hash },
+      document: { getElementById: (id) => ids.get(id) ?? null, fonts: { ready: new Promise(() => {}) }, readyState: "loading" },
+      performance: { now: () => now },
+      innerHeight: height,
+      window: { setTimeout: (fn) => timers.push(fn) },
+      history: { replaceState: (_s, _t, url) => out.addresses.push(url) },
+      getComputedStyle: () => ({ scrollMarginTop: "112px" }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+      clearTimeout: () => {},
+    },
+  );
+  assert.equal(mod.default({ btc: offered }), null);
+  const cleanup = effect();
+  for (const t of timers) t();
+  if (cleanup) cleanup();
+  return out;
+}
+
+test("old anchors: #taobtc and #taoperp land on #tao with the BTC view, on a slow phone too (HashLanding.tsx)", () => {
   const land = read(`${C}HashLanding.tsx`);
   assert.match(land, /\["taobtc", "tao"\],\s*\["taoperp", "tao"\],/);
   assert.match(land, /import \{ BTC_ANCHOR, BTC_ANCHORS, setTaoView \} from "\.\/taoViewStore";/);
-  assert.match(land, /if \(btc\) setTaoView\("btc"\);/);
-  // one HashLanding, after TAO price, inside the section
-  assert.equal(section.split("<HashLanding />").length, 2);
-  assert.ok(section.indexOf("<TaoPanel ") < section.indexOf("<HashLanding />"));
+  // one HashLanding, after TAO price, inside the section, told whether TAO price offers its BTC view
+  assert.equal(section.split("<HashLanding ").length, 2);
+  assert.ok(section.indexOf("<TaoPanel ") < section.indexOf("<HashLanding "));
+  assert.match(section, /<HashLanding btc=\{taoBtc !== null\} \/>/);
+  assert.match(section, /<TaoPanel tao=\{props\.tao\} btc=\{props\.btc\} series=\{taoBtc\} /);
+  // the page runs in time (1 s): the BTC view, the landing, and the address names the view
+  assert.deepEqual(landing({ hash: "#taobtc", now: 1_000, top: 2_498 }), { views: ["btc"], addresses: [], scrolls: 1 });
+  assert.deepEqual(landing({ hash: "#taoperp", now: 1_000, top: 2_498 }), { views: ["btc"], addresses: ["#taobtc"], scrolls: 1 });
+  // a slow phone (the fix review of Dec 16, 2026: ready at about 7 s at 6x CPU throttling): the browser has landed
+  // the link on the alias itself, the panel's head at its margin; the view and the address follow, nothing scrolls
+  assert.deepEqual(landing({ hash: "#taobtc", now: 7_000, top: 112 }), { views: ["btc"], addresses: [], scrolls: 0 });
+  assert.deepEqual(landing({ hash: "#taoperp", now: 7_000, top: 112 }), { views: ["btc"], addresses: ["#taobtc"], scrolls: 0 });
+  assert.deepEqual(landing({ hash: "#taobtc", now: 7_000, top: 0 }), { views: ["btc"], addresses: [], scrolls: 0 }, "the top edge counts");
+  // late and the reader has moved on (above or below the panel): nothing changes, the page never moves
+  for (const top of [-400, 956, 2_498]) {
+    assert.deepEqual(landing({ hash: "#taoperp", now: 7_000, top }), { views: [], addresses: [], scrolls: 0 }, `top ${top}`);
+  }
+  // no BTC view (BTC's closes missing, the switch's BTC option disabled): TAO price in USD, and the address names it
+  assert.deepEqual(landing({ hash: "#taobtc", now: 1_000, top: 2_498, offered: false }), { views: [], addresses: ["#tao"], scrolls: 1 });
+  assert.deepEqual(landing({ hash: "#taoperp", now: 7_000, top: 112, offered: false }), { views: [], addresses: ["#tao"], scrolls: 0 });
+  // TAO price's own anchor: USD, landed in time, untouched late
+  assert.deepEqual(landing({ hash: "#tao", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 1 });
+  assert.deepEqual(landing({ hash: "#tao", now: 7_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
+  // an anchor not on the page, or none
+  assert.deepEqual(landing({ hash: "#whales", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
+  assert.deepEqual(landing({ hash: "", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
 });
 
 test("the definitions: in page order, both views' lines under TAO price, none twice, DCA's last", () => {

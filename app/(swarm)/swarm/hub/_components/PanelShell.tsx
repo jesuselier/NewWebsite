@@ -29,6 +29,10 @@ type Props = {
   /** A control that belongs to the title, right after it in the header (the TAO price panel's USD or BTC switch,
    * charts/TaoView.tsx TaoSwitch). */
   head?: ReactNode;
+  /** Anchors of panels that became this one (the TAO price panel keeps TAO vs BTC's taobtc and TAO perp's taoperp,
+   * Dec 16, 2026): an empty box each at the panel's top edge (hub.css .p-alias), so the browser lands a shared link to
+   * one on this panel by itself, before the page runs and without JavaScript. Hidden from screen readers. */
+  aliases?: readonly string[];
   className?: string;
   children: ReactNode;
 };
@@ -63,6 +67,9 @@ export default function PanelShell(props: Props) {
       data-age={old ? "old" : undefined}
       aria-labelledby={titleId}
     >
+      {props.aliases?.map((a) => (
+        <span key={a} id={a} className="p-alias" aria-hidden="true" />
+      ))}
       <div className="p-head">
         <h3 className="p-title" id={titleId}>
           {props.title}

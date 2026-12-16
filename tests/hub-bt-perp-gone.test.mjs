@@ -70,12 +70,13 @@ test("the section and the page: no perp prop or read, and TAO price is followed 
   const sec = read(`${HUB}_components/BittensorSection.tsx`);
   assert.ok(!/\bperp[=:?]/.test(sec), "no perp prop on the section");
   // TAO vs BTC is TAO price's BTC view since Dec 16, 2026, and the heatmap follows TAO price (Jesus, Dec 16, 2026):
-  // between them only the section's HashLanding, so nothing took the perp's place
+  // between them only the section's HashLanding (told whether TAO price offers its BTC view), so nothing took the
+  // perp's place
   const from = sec.indexOf("<TaoPanel ");
   const to = sec.indexOf("<SubnetHeatmap ");
   assert.ok(from > 0 && to > from);
   const between = sec.slice(sec.indexOf("\n", from) + 1, to).replace(/\{\/\*[^]*?\*\/\}/g, "").trim();
-  assert.equal(between, "<HashLanding />");
+  assert.equal(between, "<HashLanding btc={taoBtc !== null} />");
   const page = read(`${HUB}page.tsx`);
   assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
   // the Whale tracker, the whale read's other reader, left too (hub-nowh, merged in the release candidate rel7)
@@ -130,24 +131,36 @@ test("a shared link to the retired panel's anchor opens TAO price's BTC view, wh
     land,
     /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
   );
-  // the BTC view is set before the landing measures the panel
-  assert.match(land, /const btc = id !== asked && BTC_ANCHORS\.includes\(asked\);\s*if \(btc\) setTaoView\("btc"\);/);
+  // still landing: the first LAND_MS, or later (a slow phone) with the panel's top on screen, where the browser put it
+  assert.match(land, /const top = el\.getBoundingClientRect\(\)\.top;\s*const here = performance\.now\(\) <= LAND_MS \|\| \(top >= 0 && top < innerHeight\);/);
+  // the BTC view is set before the landing measures the panel, only when the panel offers it (BTC's closes in)
+  assert.match(land, /const btc = here && offered && id !== asked && BTC_ANCHORS\.includes\(asked\);\s*if \(btc\) setTaoView\("btc"\);/);
+  // the page as served: the flag is read once, so a later refresh of the data never lands the page again
+  assert.match(land, /^export default function HashLanding\(\{ btc \}: \{ btc: boolean \}\) \{\n.*\n {2}const \[offered\] = useState\(btc\);\n {2}useEffect\(\(\) => \{$/m);
+  assert.match(land, /\n {2}\}, \[offered\]\);\n {2}return null;\n\}\n$/);
   // the address then names what is shown (#taobtc for the BTC view), only while the page still lands, and a task later:
   // the effect runs before the app router's own (children first), which is what makes a native replaceState part of
   // Next's router; called at once, the router's next update (HubClient's first refresh of an old copy) wrote the old
   // anchor back (rel7 smoke check)
   assert.match(
     land,
-    /const address = btc \? BTC_ANCHOR : id;\s*let rename = 0;\s*if \(address !== asked && performance\.now\(\) <= LAND_MS\) rename = window\.setTimeout\(\(\) => history\.replaceState\(null, "", `#\$\{address\}`\), 0\);/,
+    /const address = btc \? BTC_ANCHOR : id;\s*let rename = 0;\s*if \(address !== asked && here\) rename = window\.setTimeout\(\(\) => history\.replaceState\(null, "", `#\$\{address\}`\), 0\);/,
   );
   assert.equal(land.match(/history\.replaceState\(/g).length, 1, "never called at once");
   assert.match(land, /return \(\) => \{\s*live = false;\s*clearTimeout\(rename\);/, "cancelled with the effect");
   const store = read(`${HUB}_components/taoViewStore.ts`);
   assert.match(store, /^export const BTC_ANCHORS: readonly string\[\] = \["taobtc", "taoperp"\];$/m);
   assert.match(store, /^export const BTC_ANCHOR = "taobtc";$/m);
-  // the target is a panel of the section: TAO price's own id, and nothing renders TAO vs BTC's old id
+  // the target is a panel of the section: TAO price's own id
   assert.match(read(`${HUB}_components/BittensorSection.tsx`), /<TaoShell\s+id="tao"/);
+  // Both old ids are on the page again since the fix review of Dec 16, 2026, as TAO price's aliases only: empty,
+  // hidden boxes at the panel's top (PanelShell `aliases`, hub.css .p-alias), so the browser lands a shared link
+  // itself, before the page runs (a slow phone hydrated after LAND_MS and stayed at the top) and without JavaScript
+  // (this supersedes the rel7 rule that no element carry id="taoperp"). Nothing else renders either id, and no element
+  // names or links to the TAO perp panel (the scan above).
+  assert.match(read(`${HUB}_components/charts/TaoView.tsx`), /<ChartPanel \{\.\.\.props\} aliases=\{BTC_ANCHORS\} /);
+  assert.match(read(`${HUB}_components/PanelShell.tsx`), /\{props\.aliases\?\.map\(\(a\) => \(\s*<span key=\{a\} id=\{a\} className="p-alias" aria-hidden="true" \/>\s*\)\)\}/);
   for (const f of CODE) assert.ok(!/id="taobtc"|id=\{?["'`]taobtc/.test(read(f)), f);
-  // nothing renders the old id again (a hidden anchor would put the retired panel's id back in the HTML)
   for (const f of CODE) assert.ok(!/id="taoperp"|id=\{?["'`]taoperp/.test(read(f)), f);
+  assert.equal(CODE.filter((f) => /aliases=\{/.test(read(f))).length, 2, "TaoShell sets them, ChartPanel passes them on");
 });

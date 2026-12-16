@@ -12,14 +12,14 @@
 // page never moves a number back. Sizes and orders (heatmap areas, the screener's rows) stay the server's until the
 // next refresh, so nothing on the page jumps between refreshes; only numbers and colours follow the feed.
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
-import { change24h, type MarketCoin } from "./market.ts";
+import { change24h, shownPx, type MarketCoin } from "./market.ts";
 import { RECENT_SPANS, priceChange, spanFits, type PriceList, type RecentKey } from "./bittensorRecent.ts";
 import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
 import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
 import type { EmissionInput } from "./charts/emission";
 import type { SentimentDay } from "./fng";
-import type { SourceId } from "./types";
+import type { CoinMark, SourceId } from "./types";
 
 /** The live endpoint, on our own origin (served at joinswarm.ai only: on the other site's host next.config.ts sends
  * /swarm/api/* back to joinswarm.ai). */
@@ -184,6 +184,19 @@ export function livePrice(coin: string, server: { px: number; at: number } | nul
  * measured from (null when the server has none). The ratio is tao / btc.
  */
 export type PairNow = { tao: number; btc: number; at: number; taoPrev: number | null; btcPrev: number | null };
+
+/**
+ * The server's TAO and BTC now, for TAO price's BTC view (charts/TaoBtc.tsx), from the marks read (hub-marks-v5): each
+ * one's mid, the price the live mids keep current (market.ts shownPx), at the read's time, with each one's mark 24 hours
+ * ago for the 24H chip (null when the read has none). Null without both prices. The pair the TAO vs BTC panel was served
+ * until it became that view (Dec 16, 2026), one function so the page and its tests read the same one.
+ */
+export function pairNow(coins: readonly CoinMark[], at: number): PairNow | null {
+  const t = coins.find((c) => c.coin === "TAO");
+  const b = coins.find((c) => c.coin === "BTC");
+  if (!t || !b || !(shownPx(t) > 0) || !(shownPx(b) > 0)) return null;
+  return { tao: shownPx(t), btc: shownPx(b), at, taoPrev: t.prevDayPx > 0 ? t.prevDayPx : null, btcPrev: b.prevDayPx > 0 ? b.prevDayPx : null };
+}
 
 /**
  * TAO vs BTC at the live mids: both from the same live read, once it was read after the server's (`server.at`); the

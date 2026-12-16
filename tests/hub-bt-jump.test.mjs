@@ -62,8 +62,9 @@ test("the CSS: sticky at the top from 1,024 px and under the 56 px bar below, un
   assert.match(b1, /height: 44px;/);
   assert.match(b1, /#bittensor \.bt-jump a \{[^}]*height: 44px;/);
   assert.match(b1, /@media \(max-width: 1023px\) \{ #bittensor \.bt-jump \{ top: 56px; \} \}/);
-  assert.match(b1, /#bittensor \.panel, #bittensor details\.tv \{ scroll-margin-top: 56px; \}/);
-  assert.match(b1, /@media \(max-width: 1023px\) \{ #bittensor \.panel, #bittensor details\.tv \{ scroll-margin-top: 112px; \} \}/);
+  // an old anchor kept at a panel's top (.p-alias: TAO price's taobtc and taoperp, Dec 16, 2026) lands as the panel
+  assert.match(b1, /#bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 56px; \}/);
+  assert.match(b1, /@media \(max-width: 1023px\) \{ #bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 112px; \} \}/);
   assert.match(b1, /a\[aria-current="true"\] \{ color: var\(--swarm-text\); border-bottom-color: var\(--swarm-text\); \}/);
   // every selector in the block is the section's or a bt- class (the no-JS rules, final review fixes, Dec 15, 2026, are
   // the section's under html:not([data-js]))
