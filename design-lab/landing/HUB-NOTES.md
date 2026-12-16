@@ -5162,7 +5162,7 @@ root today. Revisit them once Search Console shows how "/" ranks.
   flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed." (153 characters). Every item is a
   panel on the page; no word about how often the page refreshes.
 - h1: "Swarm data hub: Bittensor analytics" (was "Swarm data hub"). It has `text-wrap: balance` (hub.css `.intro h1`),
-  so where it takes two lines it breaks after "Swarm data hub:"; without it, 768 to 1,024 px left "analytics" alone on
+  so where it takes two lines it breaks after "Swarm data hub:"; without it, 440 to 1,024 px left "analytics" alone on
   the second line. The same two lines and height either way.
 - The Bittensor section's h2: "Bittensor subnet analytics". The sidebar, the phone menu, the jump bar's label and
   SECTIONS keep "Bittensor".
@@ -5263,6 +5263,15 @@ build stage's shots folder):
 Nothing overlaps (the h2 and the stamp, the head and the jump bar, the h1 and the sidebar or the next section), no
 horizontal scroll, no console errors; without JavaScript at 390 the same.
 
+Re-checked after the review's fixes, from disk (Chromium with the hub's resolver rules; every request answered from
+the final build's files or aborted, no server, no data read) at 320, 360, 390, 440, 768, 1,024, 1,280 and 1,440 px:
+the h1 reads "Swarm data hub:" then "Bittensor analytics" up to 1,024 px and is one line at 1,280 and 1,440, at the same
+height as without the balance rule, so the table above holds. For each Fear & Greed view the h3's box and the shown
+title's box are identical with and without the spaces, and the shown title is "Fear & Greed", "Perps" or "ETH/BTC".
+One h1, the new title, no horizontal scroll, no page errors (the only failed loads were the two the harness aborts
+without a server: the page's HEAD freshness check and /swarm-analytics.js); without JavaScript at 390 and 1,440 the
+same.
+
 **Tests.** tests/hub-seo.test.mjs (new): the exact title, description, keywords, h1, h2 and Covers line, their lengths
 and the site's rules (no dashes, no banned words, a strict no cadence list), og and twitter carrying the layout's
 fields, the 512 px icon, the footer group, the JSON-LD in page.tsx (jsonLd() writes into nothing it imports from the
@@ -5309,4 +5318,4 @@ paste the JSON-LD into validator.schema.org.
 Commits: da065fc (title, description, og and twitter, icon), 61ad45d (h1, h2, footer group, Covers), 9edc338
 (JSON-LD), ba8b3cf (the Discord headline), 55b5c04 (a test fix: the footer group's markup), then the review's fixes:
 0f08979 (the Fear & Greed h3's spaces, the h1's balance, definitions.ts comments, hub-seo without the /join pin) and the
-notes commit after it.
+notes commits after it.
