@@ -96,7 +96,7 @@ export default function BittensorSection(props: {
   bthist: SourceResult<BtHistory>;
   /** The root metagraph's concentration (hourly), for the Staking panel. */
   btroot: SourceResult<BtRoot>;
-  /** The archive's day blocks (hub-bt-net-day-v1), for Supply, Stake flow and Staking's Basket index 30D. */
+  /** The archive's day blocks (hub-bt-net-day-v1 and v2, the committed seed first), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
   btc: SourceResult<BtcDaily>;
@@ -171,9 +171,12 @@ export default function BittensorSection(props: {
         )}
       </PanelShell>
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
+      {/* Stake flow (and Subnet shorts, the pool moves it counts) under Sum of subnet prices; Staking under Supply and
+          halving (Jesus, Dec 16, 2026: "stakeflow should be under sum of subnets", "staking should be under supply and
+          halving") */}
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <ShortsPanel d={d} renderedAt={renderedAt} />
+      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />

@@ -13,8 +13,8 @@ const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so
 
 /**
  * Stake flow (Dec 14, 2026, PLAN 3.7, addendum "From P3"), primary the screener's 5-minute archive read (`bthist`,
- * hub-bt-recent-v6: 1D and 7D, each subnet's stake in minus stake out checked against its pool, plus the window's
- * chain flow and root change; 0 new requests), secondary the archive's day blocks (`btnet`, hub-bt-net-day-v1: 30D
+ * hub-bt-recent-v8: 1D and 7D, each subnet's stake in minus stake out checked against its pool, plus the window's
+ * chain flow and root change; 0 new requests), secondary the archive's day blocks (`btnet`, hub-bt-net-day-v1 and v2: 30D
  * and 90D, Root TAO 30D and root's share 30 days back). The read gets at most WAIT_MS more than the page's own sources
  * (capped.ts), else this instance's last good answer, as the screener. Tiles, the window toggle, the chart, the table
  * and How to read this are the client part (charts/StakeFlow.tsx); only the Net flow's dollars move live.

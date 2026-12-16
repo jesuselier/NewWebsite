@@ -102,12 +102,12 @@ test("review fixes in the CSS: 44 px wide chips, the Staking subs on one line, f
   assert.match(panel, /<StatTiles items=\{t\.items\} \/>/, "the tiles come from stakingTiles (tested there)");
 });
 
-test("the order (Jesus, Dec 16, 2026): announcements, TAO price, the subnets, the chain's panels, Staking lower, TAO DCA last", () => {
+test("the order (Jesus, Dec 16, 2026): announcements, TAO price, the subnets, Stake flow under Sum of prices, Staking under Supply, TAO DCA last", () => {
   const at = (s) => {
     const i = section.indexOf(s);
     assert.ok(i > 0, s);
     return i;
   };
-  const order = ["<BtJump ", "<Announcements ", "<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<SupplyPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<StakingPanel ", "<SubnetsPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "].map(at);
+  const order = ["<BtJump ", "<Announcements ", "<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SupplyPanel ", "<StakingPanel ", "<SubnetsPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "].map(at);
   for (let i = 1; i < order.length; i++) assert.ok(order[i - 1] < order[i], `order at ${i}`);
 });

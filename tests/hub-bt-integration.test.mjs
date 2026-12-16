@@ -161,9 +161,9 @@ test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a
 
 test("I5 the footer's Bittensor lines follow the panels top to bottom, each panel's lines together", () => {
   const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  // Jesus's order (Dec 16, 2026): TAO vs BTC is TAO price's BTC view, the subnets under the price, Staking after Subnet
-  // shorts, TAO DCA last
-  const tags = ["<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<SupplyPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<StakingPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "];
+  // Jesus's order (Dec 16, 2026): TAO vs BTC is TAO price's BTC view, the subnets under the price, Stake flow and
+  // Subnet shorts under Sum of subnet prices, Staking under Supply and halving, TAO DCA last
+  const tags = ["<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SupplyPanel ", "<StakingPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "];
   const at = tags.map((t) => sec.indexOf(t));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "the page's panel order");
   // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
@@ -177,9 +177,9 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     ["Subnet heatmap", "Subnet gainers, losers"],
     ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100 τ"],
     ["Sum of prices", "Subnet vol 24h"],
-    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
     ["Stake flow", "Chain flow", "Root TAO"],
     ["Subnet shorts", "Shorted value"],
+    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
     ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
     ["Emission share", "EMA"],
     ["Registration cost"],

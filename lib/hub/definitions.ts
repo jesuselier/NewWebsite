@@ -75,10 +75,10 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
     subnetExtra("Cost 100 τ"),
     { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
     subnetExtra("Subnet vol 24h"),
-    // Supply and halving, Stake flow, Subnet shorts, Staking
-    ...SUPPLY_DEFINITIONS,
+    // Stake flow, Subnet shorts, Supply and halving, Staking
     ...FLOW_DEFINITIONS,
     ...SHORTS_DEFINITIONS,
+    ...SUPPLY_DEFINITIONS,
     ...STAKING_DEFINITIONS,
     // Emission share, the Deregistration watch
     { term: "Emission share", text: "Share of the TAO the chain paid to all subnets in the latest block." },
@@ -129,7 +129,7 @@ export const REGISTRATION_DEFINITIONS: Definition[] = [
 ];
 
 // ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow.
-/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after Sum of subnet prices'. */
+/** The Supply and halving panel's lines (lib/hub/supply.ts), in the Bittensor list after Subnet shorts'. */
 export const SUPPLY_DEFINITIONS: Definition[] = [
   { term: "TAO issued", text: "The chain's TotalIssuance at the snapshot block, in TAO: what has been minted, less what was burned or recycled. The cap is 21,000,000." },
   {
@@ -160,7 +160,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
     text: "The $ view: TAO minted by block emission (1 TAO a block to the first halving, 0.5 after) at each day's close, MEXC TAO/USDT to Feb 18, 2024, Hyperliquid after, summed from genesis. Steps are not in it.",
   },
 ];
-/** The Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Supply and halving's. */
+/** The Stake flow panel's lines (lib/hub/supply.ts), in the Bittensor list after Sum of subnet prices'. */
 export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
