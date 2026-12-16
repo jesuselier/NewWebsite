@@ -5311,3 +5311,130 @@ Two reviews of `fec3719` (one against the chain, one of the code) found no block
 - **Not done:** the day pair 9,734,400 to 9,741,600 can only be checked once 9,741,600 is final (after about 10:32 UTC,
   Dec 17): five subnets (SN5, 41, 60, 68, 116) opened positions after 9,734,400, so one closing before 9,741,600 at a
   profit or loss over 1 τ and 1% of its day would be left out of that day.
+
+## Dec 16, 2026: Quick subnet search
+
+Jesus, with a reference screenshot of a subnet list's search field and its "/" key hint: "is there a way we can like
+how a tab on the top so i can just search subnets really fast if I need to or on the side that takes me to the subnet
+screener"
+
+**What it is.** One search, reachable from anywhere on the page without scrolling, that takes you to a subnet's row in
+the Subnet screener with its detail open (`QuickFind.tsx`, a client component in the sidebar's header element right
+after the logo; `quickFindStore.ts`; `ScreenerTable.tsx`; `quick-find.css`). No new route, request, host or stored
+value, and nothing in the page's metadata, H1, footer or other panels changed.
+
+**From 1,024 px.** A field in the sticky sidebar under the logo: 40 px tall (44 on touch screens), "Search subnets" as
+its hidden label and its placeholder, and a "/" key hint at its right end (hidden while focused or filled). Its results
+drop down under it, 360 px wide and fixed to the window, so the sidebar's own scroll box never clips them; they follow
+the field on a resize or a sidebar scroll. Focus opens it with "Open the screener" highlighted, Escape clears and
+closes it, and a click elsewhere closes it.
+
+**Under 1,024 px.** A 44 x 44 search button in the top bar, before Join Swarm and Menu; the bar stays one 56 px row.
+Under 400 px the logo is 108 px wide (120 above), so at 390 px all four fit: logo 16 to 124, button 149 to 193, Join
+Swarm 201 to 305, Menu 313 to 374. A tap opens a sheet over the top of the screen (an auto popover over a dimmed page)
+and focuses its field in the same tap, so the iPhone keyboard opens at once. The results are under the field and fit
+above the keyboard (the visual viewport's height). Escape, a tap outside, the close button (44 x 44) and a choice
+close it; the focus goes back to the button, unless a subnet was chosen (its row takes the focus). The field is 16 px,
+so iOS Safari does not zoom in.
+
+**"/" anywhere.** It focuses the sidebar field, or opens the sheet under 1,024 px. It is ignored while typing in a
+field (input, textarea, select, contenteditable), with Ctrl, Alt or Meta, during an IME composition, and when the page
+already handled the key (`isSlashKey`).
+
+**Matching** (`parseQuick`, `quickMatches`). The text is folded like the screener's own search (`findFold`: case,
+accents, full width forms, τ read as t), then spaces and punctuation are dropped. A number in any form ("64", "sn64",
+"SN 64", "sn-64", "#64", "subnet 64") puts that subnet first; a bare number also matches names that contain it. Then
+names that start with the text, then names that contain it, each group by market cap rank. At most 8, then "Open the
+screener", always last. Nothing typed: only "Open the screener". No match: "No subnet matches" over it. Each row has
+the screener's logo (`ScreenerLogo`, the same logo route), the name, SN and the number, the price in τ and the 1D
+change in the screener's formats and colours (`moneyText`, `changeCell`). Labels and numbers only, and no gold.
+
+**How it finds the rows.** There is no second list. The screener publishes its own live rows to the store
+(`publishQuickRows(items)`, the same array, never copied), and the search reads them only while it is open
+(`useQuickRows(live)`); the server render has no subnet in it. A choice goes back through the store (`quickGo`), and
+the screener (`onQuickGo` in `ScreenerTable.tsx`):
+1. shows the row (behind Show all or set aside by a search, it sets its own search to `SN64` style text);
+2. opens its detail;
+3. waits for its deferred search to catch up;
+4. scrolls the row 44 px under the sticky top bar, which leaves room for the Bittensor tabs (`landOn`);
+5. focuses the row's subnet button;
+6. marks the row for 1.6 s (`data-hit`: a fade, or a plain tint under reduced motion).
+"Open the screener" sets the screener's search to the text, if any, and brings the panel into view. The URL never
+changes. Typing in the quick search redraws only `QuickFind`; the screener redraws only on a choice.
+
+**Accessibility.** The ARIA combobox pattern: the field is a combobox (`aria-expanded`, `aria-controls`,
+`aria-activedescendant`) and the results a listbox of options. The first row is highlighted by default, the arrow keys
+move it (wrapping) and Enter takes it; pressing a row never takes the focus from the field. A polite live region gives
+the count ("1 subnet matches", "8 subnets match", "No subnet matches"). Once the page runs the button says it opens a
+dialog. The field, the button and the close button show focus rings.
+
+**Without JavaScript.** The sidebar shows a link, "Search subnets", to #screener in place of the field, and the top
+bar's button is a link to #screener, so neither is a dead control. `html[data-js]` (set before paint) swaps them, so
+nothing shifts.
+
+**Tests.** `tests/hub-qsearch.test.mjs` has 11:
+1. number forms;
+2. names and ranking;
+3. the limit of 8 and empty queries;
+4. the "/" rules;
+5. the store: choices reach the screener only while it listens, and rows are handed over, never copied;
+6. the screener's wiring;
+7. the component's source: nothing fetched or stored, and the combobox;
+8. the server markup: no subnet, links without JavaScript, under 1,400 B;
+9. the sidebar order;
+10. the styles: no gold, 16 px fields, 44 px targets, reduced motion;
+11. on a built page: no subnet list added to the HTML or the RSC payload, and `initialRevalidateSeconds` 600.
+`tests/hub-bt-screener-find.test.mjs` maps the new import for its server render of the table.
+
+**Checks.** These ran on a local `next start` of this branch, in Chrome with the hub's resolver rules (nothing else
+reached). 93 passed at 440 x 956 (DSF 3, touch), 390 x 844 (DSF 3, touch), 1,023, 1,024 and 1,440 x 900 (DSF 2),
+without JavaScript at 440 and 1,440, and under reduced motion.
+
+At 440:
+1. Tapping the button, typing "chu" and tapping Chutes SN64 opens the row at 100 px. The bar ends at 56, the Bittensor
+   tabs sit under it, and the row is not covered. It is marked and focused, the sheet is closed and the URL is
+   unchanged.
+2. Hippius SN75, outside the top 10, lands the same way, with the screener's search set to SN75.
+3. Escape, the close button and a tap outside each close the sheet and give the focus back to the button.
+4. "zqxw" gives "No subnet matches".
+5. "64", "sn64", "SN 64", "sn-64" and "#64" all give Chutes first.
+6. Open the screener with "chu" sets the screener's search; with nothing typed it just goes to the panel.
+7. ArrowDown then Enter takes the second row.
+
+The same passed at 390.
+
+At 1,023 the button shows and the field does not. "/" opens the sheet, and "64" then Enter lands on SN64.
+
+At 1,024 and 1,440 the field shows and the button does not, and "/" focuses the field. At 1,440:
+1. "ta" gives Targon, TAOstatus, Tag101, Vanta, iota, Data Universe, AdTAO and Instant, then Open the screener, with
+   "8 subnets match".
+2. The arrows move the active descendant and wrap.
+3. Escape clears and closes, and a click outside closes.
+4. "/", "64" then Enter lands on SN64 at 44 px.
+5. "/" typed in the screener's search stays there, and Ctrl+/ does nothing.
+
+At every width:
+1. No computed colour of the search is gold.
+2. Nothing overflows sideways (scrollWidth equals innerWidth).
+3. There are no console errors.
+4. CLS is 0.0063 at 440 and 0.0001 at 1,440, the same with nothing stored and with $ and both heatmaps' Bubbles view
+   stored. None of it comes from the search or the top bar: the only shift source is `.snt-mac` in Market sentiment.
+
+Under reduced motion the row is marked with no animation and unmarked after 1.6 s.
+
+**Bytes.** Prerendered `/swarm/hub`; the two builds carry different live data, so the totals move with the data. Gzip
+is level 9.
+
+| | main (2341047) | this branch |
+|---|---:|---:|
+| HTML | 1,930,267 B (gzip 382,611) | 1,930,922 B (gzip 383,111) |
+| RSC | 599,967 B (gzip 175,022) | 599,613 B (gzip 175,165) |
+
+From this change alone:
+- HTML: +1,184 B (+307 gzip), the sidebar's header element going from 3,378 to 4,562 B. That covers the field, its
+  label, the key hint, the link for no JavaScript, the button and the closed sheet.
+- RSC: +165 B, one client reference row (144 B) and its element (`["$","$L16",null,{}]`, 21 B).
+- Subnet names appear as often in both builds (Chutes 12 times in each RSC, Targon 13), so no list was added.
+- The hub's stylesheet grows by 7,600 B (1,766 gzip), with no new stylesheet link.
+
+Still static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.

@@ -43,6 +43,7 @@ import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
+import { landOn, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
 import { setUnit, useUnit } from "./unitStore";
 
 /**
@@ -94,6 +95,12 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * only with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
  * without JavaScript, like the fold's button; the server and hydration render it empty, and text typed before
  * hydration is taken up once it ends.
+ * Dec 16, 2026 (Jesus: "a tab on the top so i can just search subnets really fast"): the quick search in the sidebar
+ * and the top bar (QuickFind.tsx) has no list of its own: this table hands it its live rows (quickFindStore.ts, the
+ * same array, nothing copied into the page) and takes its choices. A subnet: its row is shown (this search is set to
+ * the subnet when the row is not on screen, so a row past the top 10 shows too), its detail opened, the row scrolled
+ * under the top bar, focused and marked for a moment. "Open the screener": the panel, this search set to the text
+ * typed there, if any. The address never changes.
  */
 /** No hidden columns (one array, so the columns and the memoized rows keep their identity between renders). */
 const NO_HIDE: ColKey[] = [];
@@ -141,6 +148,9 @@ export default function ScreenerTable({
     return out;
   }, [recent]);
   const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
+  // the quick search reads these rows (no copy) while its results are open; none once the table goes
+  useEffect(() => publishQuickRows(items), [items]);
+  useEffect(() => () => publishQuickRows([]), []);
   // a column reads n/a only when its read is missing altogether
   const recentGone = recent === null;
   const monthGone = histAsOf === null;
@@ -206,6 +216,51 @@ export default function ScreenerTable({
     setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
   }, [openId, openSeen, served]);
   useEffect(() => () => setOpenCost(null), []);
+  // A quick search choice (quickFindStore.ts quickGo), taken outside React's render with the table as last drawn: the
+  // subnet's row is opened and, when it is not on screen, this search set to it; once the (deferred) search has
+  // caught up the effect below lands on the row, or on the panel
+  const drawn = useRef({ sorted, fold, all });
+  useEffect(() => {
+    drawn.current = { sorted, fold, all };
+  });
+  const going = useRef<QuickGo | null>(null);
+  const [goTick, setGoTick] = useState(0);
+  useEffect(
+    () =>
+      onQuickGo((go) => {
+        const now = drawn.current;
+        if (go.netuid === null) {
+          if (go.text) setFind(go.text.slice(0, 40));
+        } else {
+          if (!rowOnScreen(now.sorted, now.fold, go.netuid, now.all)) setFind(`SN${go.netuid}`);
+          setOpenId(go.netuid);
+        }
+        going.current = go;
+        setGoTick((t) => t + 1);
+      }),
+    [],
+  );
+  useEffect(() => {
+    const go = going.current;
+    const table = tableRef.current;
+    if (!go || !table || query !== find) return;
+    going.current = null;
+    const btn =
+      go.netuid !== null && openId === go.netuid && rowOnScreen(sorted, fold, go.netuid, all)
+        ? table.querySelector<HTMLButtonElement>(`button.scr-sub[aria-controls="scr-d-${go.netuid}"]`)
+        : null;
+    const tr = btn ? btn.closest("tr") : null;
+    if (btn && tr) {
+      landOn(tr);
+      btn.focus({ preventScroll: true });
+      markRow(tr);
+      return;
+    }
+    // "Open the screener" (or a subnet no longer listed): the panel, at its scroll margin under the top bar; with a
+    // mouse or trackpad the focus goes to this search (on a touch screen it stays on the search button: no keyboard)
+    (table.closest(".panel") ?? table).scrollIntoView({ behavior: "instant", block: "start" });
+    if (window.matchMedia("(pointer: fine)").matches) findRef.current?.focus({ preventScroll: true });
+  }, [goTick, query, find, openId, sorted, fold, all]);
   // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;

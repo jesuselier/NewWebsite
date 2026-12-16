@@ -285,6 +285,8 @@ function table() {
     "./ScreenerLogo": load("ScreenerLogo.tsx", {}),
     "./SubnetDetail": { default: () => null },
     "./costStore": { setOpenCost: () => {} },
+    // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server
+    "./quickFindStore": load("quickFindStore.ts", {}),
     "./unitStore": load("unitStore.ts", {}),
   }).default;
   const items = fx.items.map((it) => ({
