@@ -94,8 +94,8 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         { term: "Vol 24h", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
         ...(flows && flows.from && flowOn.d1 ? [{ term: "Flow 1D", text: `stake in minus stake out, archive blocks ${num(flows.from.block)} to ${num(flows.head)}` }] : []),
         ...(flows && flows.week && flowOn.w1 ? [{ term: "Flow 7D", text: `in a subnet's detail, archive blocks ${num(flows.week.block)} to ${num(flows.head)}` }] : []),
-        // the subnets a window's pool check left out (their Flow cell empty): a short opened or closed in the window
-        // moves the pool on neither counter (lib/hub/subnetFlows.ts)
+        // the subnets a window's pool check left out (their Flow cell empty): a pool off by over 1% of the flow with no
+        // short on the books (lib/hub/subnetFlows.ts); a subnet whose pool a short moved keeps its flow
         ...(flows && flowOn.d1 && leftOutOf(flows, "d1").length ? [{ term: "Flow 1D left out", text: leftOutOf(flows, "d1").map((n) => `SN${n}`).join(", ") }] : []),
         ...(flows && flowOn.w1 && leftOutOf(flows, "w1").length ? [{ term: "Flow 7D left out", text: leftOutOf(flows, "w1").map((n) => `SN${n}`).join(", ") }] : []),
         { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },

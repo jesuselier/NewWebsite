@@ -545,17 +545,28 @@ test("the two edges: root unbooked 10,000 τ is no gap, 10,000 τ and 1 rao is; 
   const exact = BigInt(r0[4]) + (BigInt(r1[2]) - BigInt(r0[2])) + (BigInt(r1[3]) - BigInt(r0[3]));
   const sn4At = (missRao) => dayPair(days[0], { ...days[1], subnets: days[1].subnets.map((r) => (r[0] === 4 ? [4, r[1], r[2], r[3], (exact + missRao).toString()] : r)) });
   assert.equal(FLOW_CHECK_RAO, BigInt(50_000_000));
-  for (const [miss, left] of [
-    [FLOW_CHECK_RAO, false],
-    [-FLOW_CHECK_RAO, false],
-    [FLOW_CHECK_RAO + BigInt(1), true],
-    [-FLOW_CHECK_RAO - BigInt(1), true],
+  // past 0.05 τ a miss still counts up to 1% of the subnet's flow that day (a short opened and closed inside it,
+  // Dec 16, 2026), named as off; 1 rao more is left out of the day
+  const flow4 = BigInt(r1[2]) - BigInt(r0[2]);
+  const pct = (flow4 < 0n ? -flow4 : flow4) / 100n;
+  assert.ok(pct > FLOW_CHECK_RAO + 1n, `SN4's day flow ${flow4} rao is over 5 τ`);
+  for (const [miss, state] of [
+    [FLOW_CHECK_RAO, "within"],
+    [-FLOW_CHECK_RAO, "within"],
+    [FLOW_CHECK_RAO + 1n, "off"],
+    [-FLOW_CHECK_RAO - 1n, "off"],
+    [pct, "off"],
+    [-pct, "off"],
+    [pct + 1n, "out"],
+    [-pct - 1n, "out"],
   ]) {
     const q = sn4At(miss);
-    assert.equal(q.failed.includes(4), left, `${miss} rao off`);
-    assert.equal(q.flows.some((f) => f.netuid === 4), !left);
-    assert.equal(q.compared, base.compared - (left ? 1 : 0));
-    assert.equal(q.ok, true, "one subnet off is left out of the day; the day stays");
+    assert.equal(q.failed.includes(4), state === "out", `${miss} rao off`);
+    assert.equal(q.off.includes(4), state === "off", `${miss} rao off`);
+    assert.equal(q.flows.some((f) => f.netuid === 4), state !== "out");
+    assert.equal(q.within, base.within - (state === "within" ? 0 : 1));
+    assert.equal(q.compared, base.compared - (state === "out" ? 1 : 0));
+    assert.equal(q.ok, true, "one subnet off is counted or left out of the day; the day stays");
   }
 });
 
@@ -593,8 +604,9 @@ test("30D window: totals only when every day block is in and every pair passed; 
   for (const k of ["net", "inflow", "outflow", "inCount", "outCount", "proto", "root"]) assert.equal(g[k], null, k);
   assert.equal(g.days.filter((d) => d.net === null).length, 2);
   assert.equal(g.days.length, 30, "the gaps keep their place");
-  // one subnet off its counters at one day block: left out of its two days (counted), every other number stays
-  const off4 = (d) => ({ ...d, subnets: d.subnets.map((r) => (r[0] === 4 ? [4, r[1], r[2], r[3], (BigInt(r[4]) + BigInt(1e9)).toString()] : r)) });
+  // one subnet far off its counters at one day block (100,000 τ, over 1% of any day's flow): left out of its two
+  // days (counted), every other number stays
+  const off4 = (d, by = BigInt(1e14)) => ({ ...d, subnets: d.subnets.map((r) => (r[0] === 4 ? [4, r[1], r[2], r[3], (BigInt(r[4]) + by).toString()] : r)) });
   const bad = days.map((d) => (d.block === 9_612_000 ? off4(d) : d));
   const f = flowWindow(blocks, bad);
   assert.equal(f.complete, true);
@@ -607,6 +619,13 @@ test("30D window: totals only when every day block is in and every pair passed; 
   const pairs4 = [dayPair(days[14], days[15]), dayPair(days[15], days[16])].map((q) => q.flows.find((x) => x.netuid === 4).rao);
   assert.ok(Math.abs(f.net - (w.net - tao(pairs4[0] + pairs4[1]))) < 1e-6, "the window's net leaves SN4's two days out");
   assert.equal(f.inCount + f.outCount, f.subnets.length);
+  assert.deepEqual(f.offBy, []);
+  // 0.06 τ off: past 0.05 τ but under 1% of both days' flow, so counted on both days and named; the totals stand
+  const near = flowWindow(blocks, days.map((d) => (d.block === 9_612_000 ? off4(d, BigInt(60_000_000)) : d)));
+  assert.equal(near.leftOut, 0);
+  assert.deepEqual(near.offBy, [{ netuid: 4, days: 2 }]);
+  assert.equal(near.net, w.net);
+  assert.ok(Math.abs(near.pools - w.pools) < 1e-9, "the pools over both days: 0.06 τ in, 0.06 τ out");
   // most subnets off at one day block (a runtime change): those two days are gaps, the totals wait
   const sys = days.map((d) => (d.block === 9_612_000 ? { ...d, subnets: d.subnets.map((r) => (r[0] > 0 && r[1] !== null ? [r[0], r[1], r[2], r[3], (BigInt(r[4]) + BigInt(1e9)).toString()] : r)) } : d));
   const x = flowWindow(blocks, sys);
@@ -1250,15 +1269,22 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   assert.equal(l.net.toFixed(1), "-166220.0");
   assert.equal(l.how.find((h) => h.term === "Newest day block").text, "9,727,200, not read yet");
   assert.equal(l.how.find((h) => h.term === "Window").text, "block 9,504,000 to 9,720,000, 30 days");
-  // one subnet off its counters at one day block: left out of its two days, counted in How, the window stays whole
-  const off = days.map((d) => (d.block === 9_612_000 ? { ...d, subnets: d.subnets.map((r) => (r[0] === 4 ? [4, r[1], r[2], r[3], (BigInt(r[4]) + BigInt(1e9)).toString()] : r)) } : d));
-  const o = windowView("30D", { ...net, days: off }, null, null);
+  // one subnet far off its counters at one day block (100,000 τ): left out of its two days, counted in How, the
+  // window stays whole
+  const offAt = (by) => days.map((d) => (d.block === 9_612_000 ? { ...d, subnets: d.subnets.map((r) => (r[0] === 4 ? [4, r[1], r[2], r[3], (BigInt(r[4]) + by).toString()] : r)) } : d));
+  const o = windowView("30D", { ...net, days: offAt(BigInt(1e14)) }, null, null);
   assert.equal(o.ok, true);
-  assert.equal(o.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ, left out");
-  // each left-out subnet named with its days (Dec 16, 2026), and why a subnet misses since shorting
-  assert.equal(o.how.find((h) => h.term === "Left out").text, "SN4 2 days");
-  assert.ok(o.how.some((h) => h.term === "Shorts"));
-  assert.ok(!v.how.some((h) => h.term === "Left out" || h.term === "Shorts"), "nothing left out: no such line");
+  assert.equal(o.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ");
+  // each left-out subnet named with its days (Dec 16, 2026), and why; no Shorts line for a window before shorting
+  assert.equal(o.how.find((h) => h.term === "Left out").text, "SN4 2 days: pool off by over 1% of the day's flow");
+  assert.ok(!o.how.some((h) => h.term === "Shorts" || h.term.startsWith("Pool off")), "the window ends before shorting went live");
+  // 0.06 τ off: counted on both days, named
+  const o2 = windowView("30D", { ...net, days: offAt(BigInt(60_000_000)) }, null, null);
+  assert.equal(o2.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ");
+  assert.equal(o2.how.find((h) => h.term === "Pool off, under 1% of flow").text, "SN4 2 days; counted");
+  assert.ok(!o2.how.some((h) => h.term === "Left out"));
+  assert.equal(o2.net, v.net);
+  assert.ok(!v.how.some((h) => h.term === "Left out" || h.term === "Shorts" || h.term.startsWith("Pool off")), "nothing left out: no such line");
   // the Sep 15 to 16, 2026 reconciliation as a root gap: named with its day and size
   const extra = BigInt("168020000000000");
   const gapDays = days.map((d, i) => (i < 10 ? d : { ...d, root: (BigInt(d.root) + extra).toString(), subnets: d.subnets.map((r) => (r[0] === 0 ? [0, null, r[2], r[3], (BigInt(r[4]) + extra).toString()] : r)) }));

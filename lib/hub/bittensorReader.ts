@@ -116,10 +116,26 @@ export async function subnetNetuids(rpc: ReaderRpc, b: Builder, hash: string): P
 }
 
 /**
- * SubtensorModule per-subnet maps at one or more hashes, one POST: one state_queryStorageAt per hash (a JSON-RPC batch
- * when there are several), each item's decoded value per netuid. A key the node answers with no value holds the item's
- * default (as the runtime reads it); a key it leaves out of its answer is left out here too (never filled in, so a
- * missing reading cannot pass for a zero). Each hash's answer stands alone: one that fails or does not decode is null.
+ * A per-subnet storage item's codecs: "Item" is SubtensorModule's, "Pallet.Item" another pallet's (the Lending books,
+ * lib/hub/subnetFlows.ts LENDING_ITEMS). Null for another pallet's item the runtime's metadata does not have, so a
+ * runtime without it reads the rest as before; SubtensorModule's own items must exist (an error, as always).
+ */
+function subnetStorage(b: Builder, item: string): ReturnType<Builder["buildStorage"]> | null {
+  const dot = item.indexOf(".");
+  if (dot < 0) return b.buildStorage("SubtensorModule", item);
+  try {
+    return b.buildStorage(item.slice(0, dot), item.slice(dot + 1));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Per-subnet maps at one or more hashes, one POST: one state_queryStorageAt per hash (a JSON-RPC batch when there are
+ * several), each item's decoded value per netuid. A key the node answers with no value holds the item's default (as
+ * the runtime reads it; a Lending item at a block before the pallet existed reads its default, 0); a key it leaves out
+ * of its answer is left out here too (never filled in, so a missing reading cannot pass for a zero). Each hash's
+ * answer stands alone: one that fails or does not decode is null. An item the metadata lacks (subnetStorage) is absent.
  */
 export async function readSubnetMapsAt(
   rpc: ReaderRpc,
@@ -127,8 +143,10 @@ export async function readSubnetMapsAt(
   reads: { hash: string; items: readonly string[] }[],
   netuids: number[],
 ): Promise<(RawMaps | null)[]> {
-  const plans = reads.map(({ hash, items }) => {
-    const codecs = items.map((item) => b.buildStorage("SubtensorModule", item));
+  const plans = reads.map(({ hash, items: wanted }) => {
+    const built = wanted.map((item) => [item, subnetStorage(b, item)] as const).filter((x) => x[1] !== null);
+    const items = built.map((x) => x[0]);
+    const codecs = built.map((x) => x[1] as NonNullable<(typeof x)[1]>);
     const keys: string[] = [];
     const keyTo = new Map<string, [number, number]>();
     codecs.forEach((c, i) =>

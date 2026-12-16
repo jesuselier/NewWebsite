@@ -556,6 +556,9 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
    need the width), Chain flow and Root TAO side by side under them */
 @container (max-width: 299px) { .bt-flow .tiles[data-n="4"] > .tile:nth-child(-n + 2) { grid-column: 1 / -1; } }
 .bt-flow .tile-v { align-self: stretch; align-content: space-between; }
+/* review, Dec 16, 2026: at 360 px In and out's two values ran together ("+9.86K τ-9.18K τ", 64 px in a 59 px column):
+   under a 340 px panel body they take 16 px, as under 300 px */
+@container (max-width: 339px) { .bt-flow .tile-cv { font-size: 16px; } }
 @container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
 /* the table's subnet names on one line (as .em-p and .hm): on a narrow phone the table scrolls in its own box,
    the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */

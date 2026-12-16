@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
-import { FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
@@ -173,53 +173,104 @@ test("flows: Flow 1D and 7D are SubnetTaoFlow's change, to the rao, and every po
   assert.equal(row(f, 0), undefined);
 });
 
-test("flows: a subnet whose pool does not balance is left out of that window on its own; every other subnet stands", async () => {
+test("flows: the pool check guards the counters; a miss with a short on the books or within 1% of the flow counts, any other is left out on its own", async () => {
   const { raw } = await readRecorded();
   const from = { block: FROM, ts: 1 };
   const week = { block: WEEK, ts: 1 };
   const ok = buildFlows(raw.flows, HEAD, from, week);
   assert.ok(flowsOn(ok, "d1") && flowsOn(ok, "w1"));
   assert.deepEqual(ok.leftOut, { d1: [], w1: [] });
-  // SN9's pool 0.06 TAO more at the 1D anchor than its counters say: SN9's Flow 1D is left out, every other subnet's
-  // stands (until Dec 16, 2026 one miss hid Flow 1D for every subnet), and Flow 7D is untouched
+  assert.deepEqual(ok.off, { d1: [], w1: [] });
+  assert.deepEqual(ok.lending, { d1: [], w1: [] }, "spec 497 has no Lending pallet: no books, never a guess");
+  assert.deepEqual(ok.check, { d1: { compared: 11, within: 11 }, w1: { compared: 11, within: 11 } });
   const bump = (maps, item, n, by) => ({ ...maps, [item]: maps[item].map(([k, x]) => [k, k === n ? x + by : x]) });
   const warn = console.warn;
   const warned = [];
   console.warn = (m) => warned.push(m);
   try {
+    // SN9's pool 0.06 TAO more at the 1D anchor than its counters say, on a 1D flow of -572.07 TAO (0.01%): its flow
+    // counts and it is named (a short opened and closed inside the window leaves such a miss); every flow stands
+    assert.equal(row(ok, 9)[3], -572.071391365);
     const off = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 60_000_000n) }, HEAD, from, week);
-    assert.equal(flowsOn(off, "d1"), true);
-    assert.equal(flowsOn(off, "w1"), true);
-    assert.deepEqual(off.leftOut, { d1: [9], w1: [] });
-    assert.equal(row(off, 9)[3], null);
-    for (const r of off.rows) if (r[0] !== 9) assert.equal(r[3], row(ok, r[0])[3], `SN${r[0]} keeps its 1D flow`);
-    assert.equal(row(off, 9)[4], row(ok, 9)[4], "SN9's 7D flow stands: its 7-day pool balances");
-    assert.equal(row(off, 51)[1], row(ok, 51)[1], "Vol 24h does not need the check");
-    assert.deepEqual(flowCells(off, 9, 1000, 1).flow1d, "out", "the screener's cell: left out, never n/a");
-    assert.equal(flowCells(off, 9, 1000, 1).flow7d, row(ok, 9)[4]);
-    assert.equal(flowCells(off, 51, 1000, 1).flow1d, row(ok, 51)[3]);
+    assert.deepEqual([flowsOn(off, "d1"), flowsOn(off, "w1")], [true, true]);
+    assert.deepEqual(off.leftOut, { d1: [], w1: [] });
+    assert.deepEqual(off.off, { d1: [9], w1: [] });
+    assert.deepEqual(off.check.d1, { compared: 11, within: 10 });
+    for (const r of off.rows) assert.deepEqual(r, row(ok, r[0]), `SN${r[0]} keeps its flows`);
     assert.equal(warned.length, 1);
-    assert.match(warned[0], /1 of \d+ subnets missed their pools by more than 0\.05 TAO over 1D, each left out of that window: SN9 0\.06\d* TAO$/);
-    // within 0.05 TAO it stands (rounding: a subnet drifts by at most 0.011 TAO over 30 days)
-    const near = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 40_000_000n) }, HEAD, from, week);
-    assert.equal(flowsOn(near, "d1"), true);
-    assert.deepEqual(near.leftOut.d1, []);
-    assert.equal(row(near, 9)[3], row(ok, 9)[3]);
-    // the 7-day block's protocol counter off by 1 TAO for SN51: SN51's Flow 7D is left out, Flow 1D whole
+    assert.match(warned[0], /^\[hub\] bt flows: 1D pool check: 10 of 11 subnets within 0\.05 TAO; the rest \(TAO\): SN9 0\.06\d*$/);
+    // 1% of the flow, to the rao (SN51's 1D pool balances to the rao; its flow is 750.776652772 TAO): 7.507766527 TAO
+    // counts, 1 rao more is left out on its own (its cell empty, every other subnet's flow standing, Flow 7D untouched)
+    assert.equal(row(ok, 51)[3], 750.776652772);
+    const edge = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 51, -7_507_766_527n) }, HEAD, from, week);
+    assert.deepEqual([edge.off.d1, edge.leftOut.d1], [[51], []]);
+    const out = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 51, 7_507_766_528n) }, HEAD, from, week);
+    assert.equal(flowsOn(out, "d1"), true);
+    assert.deepEqual(out.leftOut, { d1: [51], w1: [] });
+    assert.deepEqual(out.off, { d1: [], w1: [] });
+    assert.equal(row(out, 51)[3], null);
+    for (const r of out.rows) if (r[0] !== 51) assert.equal(r[3], row(ok, r[0])[3], `SN${r[0]} keeps its 1D flow`);
+    assert.equal(row(out, 51)[4], row(ok, 51)[4], "SN51's 7D flow stands: the 7-day check is its own");
+    assert.equal(row(out, 51)[1], row(ok, 51)[1], "Vol 24h does not need the check");
+    assert.equal(flowCells(out, 51, 1000, 1).flow1d, "out", "the screener's cell: left out, never n/a");
+    assert.equal(flowCells(out, 51, 1000, 1).flow7d, row(ok, 51)[4]);
+    assert.equal(flowCells(out, 9, 1000, 1).flow1d, row(ok, 9)[3]);
+    assert.match(warned.at(-1), /SN51 7\.507766528 \(left out\)$/);
+    // the same miss with a short on the books at the window's start (Lending.SyntheticOutstanding) or a long at the
+    // head (Lending.LongLiftTotal): counted, named, and listed as on the books; a subnet on the books whose pool
+    // balances is listed, not named; 0 is no position
+    const books = (maps, item, list) => ({ ...maps, [item]: list });
+    for (const [at, item] of [["anchor", "Lending.SyntheticOutstanding"], ["head", "Lending.LongLiftTotal"]]) {
+      const lent = { ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 51, 7_507_766_528n) };
+      lent[at] = books(lent[at], item, [[51, 1n], [4, 7_000_000_000n], [53, 0n]]);
+      const b = buildFlows(lent, HEAD, from, week);
+      assert.deepEqual([b.leftOut.d1, b.off.d1, b.lending.d1], [[], [51], [4, 51]], at);
+      assert.equal(row(b, 51)[3], row(ok, 51)[3]);
+      assert.deepEqual(b.check.d1, { compared: 11, within: 10 });
+      assert.match(warned.at(-1), /SN51 7\.507766528 \(lending\)$/);
+    }
+    // within 0.05 TAO, to the rao, it is not named at all (rounding moves a subnet by at most 0.011 TAO over 30 days)
+    const near = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_CHECK_RAO) }, HEAD, from, week);
+    assert.deepEqual([near.off.d1, near.leftOut.d1, near.check.d1.within], [[], [], 11]);
+    // SN109's flow is 0.0037 TAO: 1 rao past 0.05 TAO is past 1% of it, so it is left out
+    const tiny = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_CHECK_RAO + 1n) }, HEAD, from, week);
+    assert.deepEqual([tiny.off.d1, tiny.leftOut.d1], [[], [109]]);
+    assert.equal(row(tiny, 109)[3], null);
+    // the 7-day block's protocol counter off by 1 TAO for SN51 (flow -8,882.88 TAO): counted and named; by 100 TAO,
+    // left out; Flow 1D whole either way
     const wk = buildFlows({ ...raw.flows, week: bump(raw.flows.week, "SubnetProtocolFlow", 51, 1_000_000_000n) }, HEAD, from, week);
     assert.deepEqual([flowsOn(wk, "d1"), flowsOn(wk, "w1")], [true, true]);
-    assert.deepEqual(wk.leftOut, { d1: [], w1: [51] });
-    assert.equal(wk.week.block, WEEK);
-    assert.equal(row(wk, 51)[4], null);
-    assert.equal(row(wk, 51)[3], row(ok, 51)[3]);
-    // every subnet off at the anchor (a runtime that resets a counter): no subnet passes, the window has no flows,
-    // and each is named
+    assert.deepEqual([wk.off, wk.leftOut], [{ d1: [], w1: [51] }, { d1: [], w1: [] }]);
+    assert.equal(row(wk, 51)[4], row(ok, 51)[4]);
+    const wk100 = buildFlows({ ...raw.flows, week: bump(raw.flows.week, "SubnetProtocolFlow", 51, 100_000_000_000n) }, HEAD, from, week);
+    assert.deepEqual(wk100.leftOut, { d1: [], w1: [51] });
+    assert.equal(wk100.week.block, WEEK);
+    assert.equal(row(wk100, 51)[4], null);
+    assert.equal(row(wk100, 51)[3], row(ok, 51)[3]);
+    // the guard: every subnet's pool 1 TAO off at the anchor (a runtime that resets a counter). Most of those misses
+    // are under 1% of their flow, but none is within 0.05 TAO and none has books: the counters are off, so the window
+    // shows no flow at all, names no subnet as left out, and still counts what it compared; 7D stands
     const all = { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, x + 1_000_000_000n]) };
     const sys = buildFlows({ ...raw.flows, anchor: all }, HEAD, from, week);
     assert.equal(flowsOn(sys, "d1"), false);
     assert.ok(sys.rows.every((r) => r[3] === null));
-    assert.deepEqual(sys.leftOut.d1, ok.rows.filter((r) => typeof r[3] === "number").map((r) => r[0]));
+    assert.deepEqual([sys.leftOut.d1, sys.off.d1], [[], []]);
+    assert.deepEqual(sys.check.d1, { compared: 11, within: 0 });
+    assert.match(warned.at(-1), /1D pool check: 0 of 11 subnets within 0\.05 TAO, counters off, no flows shown;/);
     assert.equal(flowsOn(sys, "w1"), true);
+    assert.equal(flowCells(sys, 51, 1000, 1).flow1d, null, "a hidden window: no cell, not an empty one");
+    // half of them off: the guard still holds when as many balance as miss, and fails with one more miss
+    const order = ok.rows.filter((r) => typeof r[3] === "number").map((r) => r[0]);
+    const offBy = (list) => ({ ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, list.includes(k) ? x + 1_000_000_000n : x]) });
+    const half = buildFlows({ ...raw.flows, anchor: offBy(order.slice(0, 5)) }, HEAD, from, week);
+    assert.equal(flowsOn(half, "d1"), true);
+    assert.deepEqual(half.check.d1, { compared: 11, within: 6 });
+    const most = buildFlows({ ...raw.flows, anchor: offBy(order.slice(0, 6)) }, HEAD, from, week);
+    assert.equal(flowsOn(most, "d1"), false);
+    // subnets with books do not vote: with the 6 off on the books, the 5 that balance carry the window
+    const lentMost = buildFlows({ ...raw.flows, anchor: books(offBy(order.slice(0, 6)), "Lending.SyntheticOutstanding", order.slice(0, 6).map((n) => [n, 1n])) }, HEAD, from, week);
+    assert.equal(flowsOn(lentMost, "d1"), true);
+    assert.deepEqual(lentMost.off.d1, order.slice(0, 6));
   } finally {
     console.warn = warn;
   }
@@ -230,9 +281,20 @@ test("flows: a subnet whose pool does not balance is left out of that window on 
   assert.equal(flowsOn(null, "d1"), false);
   assert.equal(flowsOn({ ...ok, flowOk: undefined }, "d1"), false, "an entry made before the flows");
   // the counters' rules: signed bigints, and a missing reading is no flow
-  assert.deepEqual(flowBetween({ flow: -5_000_000_000n, proto: 0n, tao: 10n }, { flow: 1_000_000_000n, proto: 2n, tao: 6_000_000_012n }), { tao: 6, miss: 0n });
+  assert.deepEqual(flowBetween({ flow: -5_000_000_000n, proto: 0n, tao: 10n }, { flow: 1_000_000_000n, proto: 2n, tao: 6_000_000_012n }), { tao: 6, rao: 6_000_000_000n, miss: 0n });
   assert.equal(flowBetween({ flow: undefined, proto: 0n, tao: 0n }, { flow: 1n, proto: 0n, tao: 1n }), null);
-  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+  // the miss rule in integers, either sign of flow
+  assert.equal(FLOW_OFF_PCT, 1);
+  assert.equal(offCounts(FLOW_CHECK_RAO, 0n), true);
+  assert.equal(offCounts(FLOW_CHECK_RAO + 1n, 0n), false);
+  assert.equal(offCounts(1_000_000_000n, -100_000_000_000n), true);
+  assert.equal(offCounts(1_000_000_001n, -100_000_000_000n), false);
+  // the Lending books ride in the same maps: no new POST, read at every window end
+  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+  assert.ok(LENDING_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i)));
+  // older entries (v5) have no lists: none, never a throw
+  const v5 = { ...ok, off: undefined, lending: undefined };
+  assert.deepEqual([offOf(v5, "d1"), lendingOf(v5, "w1"), leftOutOf(v5, "d1")], [[], [], []]);
 });
 
 test("flows: a subnet the chain does not emit to has no Root Prop; one registered after the anchor has no volume", async () => {
@@ -422,6 +484,8 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
   assert.equal(row(buildFlows(cut, HEAD, from), 51)[1], null);
   assert.deepEqual([...FLOW_HEAD_ITEMS].sort(), [
     "FirstEmissionBlockNumber",
+    "Lending.LongLiftTotal",
+    "Lending.SyntheticOutstanding",
     "NetworkRegisteredAt",
     "NetworkRegistrationAllowed",
     "RootProp",
@@ -431,10 +495,13 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
     "SubnetVolume",
     "SubtokenEnabled",
   ]);
-  // the entry stays small: under 80 bytes a subnet with both flows, plus the two windows' sums (v4, about 120 bytes)
+  // the entry stays small: under 80 bytes a subnet with both flows, plus the two windows' sums (v4, about 120 bytes;
+  // v6 adds the pools, about 180) and the v6 lists and counts (about 100 bytes with none named; 4 bytes a netuid named)
   const built = buildFlows(raw.flows, HEAD, from, { block: WEEK, ts: 1 });
-  assert.ok(JSON.stringify(built).length - JSON.stringify(built.sums).length < 80 * raw.flows.netuids.length);
-  assert.ok(JSON.stringify(built.sums).length < 160);
+  const len = (x) => JSON.stringify(x).length;
+  assert.ok(len(built) - len(built.sums) - len(built.off) - len(built.lending) - len(built.check) < 80 * raw.flows.netuids.length);
+  assert.ok(len(built.sums) < 240);
+  assert.ok(len(built.off) + len(built.lending) + len(built.check) < 120);
 });
 
 test("flows: the netuid list is NetworksAdded's keys at the head, sorted", async () => {
@@ -537,17 +604,33 @@ test("stake flow: root's SubnetTAO is in the reader's key list; each window's ro
   }
   // still 15 POSTs: the sums come from the maps already read
   assert.equal(log.length, 15);
-  // a subnet left out by its pool check is out of the chain flow too; root's change does not need the subnets' check
+  // the pools: SubnetTAO's change over the same subnets (v6), here equal to flow plus chain flow within the base misses
+  for (const [win, at] of [["d1", "anchor"], ["w1", "week"]]) {
+    let pool = 0n;
+    for (const r of f.rows) if (r[win === "d1" ? 3 : 4] !== null) pool += map(raw.flows.head, "SubnetTAO").get(r[0]) - map(raw.flows[at], "SubnetTAO").get(r[0]);
+    assert.equal(f.sums[win].poolTao, Number(pool) / 1e9, `${win} pools`);
+  }
+  // a subnet left out by its pool check is out of the chain flow and the pools too; root's change does not need the
+  // subnets' check
   const from = { block: FROM, ts: 1 };
   const week = { block: WEEK, ts: 1 };
   const warn = console.warn;
   console.warn = () => {};
   try {
-    const off = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000n : x]) } }, HEAD, from, week);
+    // SN9 60 TAO off on a 572 TAO flow: left out
+    const off = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000_000n : x]) } }, HEAD, from, week);
+    assert.deepEqual(off.leftOut.d1, [9]);
     const p9 = map(raw.flows.head, "SubnetProtocolFlow").get(9) - map(raw.flows.anchor, "SubnetProtocolFlow").get(9);
     assert.ok(Math.abs(off.sums.d1.protoTao - (f.sums.d1.protoTao - Number(p9) / 1e9)) < 1e-6);
+    const t9 = map(raw.flows.head, "SubnetTAO").get(9) - map(raw.flows.anchor, "SubnetTAO").get(9);
+    assert.ok(Math.abs(off.sums.d1.poolTao - (f.sums.d1.poolTao - Number(t9) / 1e9)) < 1e-6);
     assert.equal(off.sums.d1.rootDeltaTao, f.sums.d1.rootDeltaTao);
     assert.deepEqual(off.sums.w1, f.sums.w1);
+    // one counted although its pool missed (0.06 TAO) stays in every sum, its pool as the chain has it
+    const near = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000n : x]) } }, HEAD, from, week);
+    assert.deepEqual(near.off.d1, [9]);
+    assert.equal(near.sums.d1.protoTao, f.sums.d1.protoTao);
+    assert.ok(Math.abs(near.sums.d1.poolTao - (f.sums.d1.poolTao - 0.06)) < 1e-6);
     // no window start: no sums for that window
     assert.equal(buildFlows(raw.flows, HEAD, null, week).sums.d1, null);
   } finally {
@@ -571,7 +654,11 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
     assert.equal(v.inCount + v.outCount, vals.filter((x) => x !== 0).length);
     assert.equal(v.proto, sums.protoTao);
     assert.equal(v.root, sums.rootDeltaTao);
-    assert.ok(Math.abs(v.pools - (v.net + v.proto)) < 1e-9, "pools = net + chain flow");
+    assert.equal(v.pools, sums.poolTao, "pools: the pools' own change");
+    assert.ok(Math.abs(v.pools - (v.net + v.proto)) < 0.01, "here every pool balances: net plus chain flow, within 0.01 τ");
+    // an entry made before v6 (no poolTao): net plus chain flow
+    const v5 = recentView(win, { ...f, sums: { d1: { ...f.sums.d1, poolTao: undefined }, w1: { ...f.sums.w1, poolTao: undefined } } }, built.data.headTs, subnets, root, null);
+    assert.ok(Math.abs(v5.pools - (v5.net + v5.proto)) < 1e-9);
     // the bars: the largest inflows then the largest outflows, at most 8 each
     const ins = v.bars.filter((b) => b.tao > 0);
     const outs = v.bars.filter((b) => b.tao < 0);
@@ -601,15 +688,27 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   assert.equal(bars.length, 16);
   assert.deepEqual(bars.slice(0, 3).map((b) => b.tao), [29, 27, 25]);
   assert.deepEqual(bars.slice(8, 11).map((b) => b.tao), [-28, -26, -24]);
-  // a window with no subnet past its pool check (flowOk false): no flow tile and no bars, never an n/a tile; root's
-  // change stays (it does not need the subnets' check); the other window stays
-  const off = { ...f, flowOk: { d1: false, w1: true } };
+  // a window whose guard did not hold (every pool 1 TAO off at the anchor: the counters are off): no flow tile and no
+  // bars, never an n/a tile, no subnet named; root's change stays (it does not need the subnets' check); the other
+  // window stays
+  const { raw } = await readRecorded();
+  const warn = console.warn;
+  console.warn = () => {};
+  let off;
+  try {
+    off = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k ? x + 1_000_000_000n : x]) } }, HEAD, f.from, f.week);
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(off.flowOk, { d1: false, w1: true });
   const v1 = recentView("1D", off, built.data.headTs, subnets, root, null);
   const t1 = stakeFlowTiles(v1, 300, 0.8);
   assert.equal(v1.bars, null);
   assert.deepEqual(t1.map((t) => t.label), ["Root TAO 1D"]);
   assert.equal(t1[0].value, signedTao(f.sums.d1.rootDeltaTao));
-  assert.equal(v1.how.find((h) => h.term === "Pool check").text, "no subnet within 0.05 τ, no flows shown");
+  assert.equal(v1.how.find((h) => h.term === "Pool check").text, "0 of 11 within 0.05 τ, counters off, no flows shown");
+  assert.ok(!v1.how.some((h) => ["Left out", "Pool off, position open", "Pool off, under 1% of flow", "Shorts", "Subnets compared"].includes(h.term)), "a hidden window names no subnet");
+  assert.equal(recentView("1D", { ...off, check: { d1: { compared: 0, within: 0 }, w1: null } }, built.data.headTs, subnets, root, null).how.find((h) => h.term === "Pool check").text, "no subnet to compare, no flows shown");
   assert.equal(recentView("7D", off, built.data.headTs, subnets, root, null).ok, true);
   assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
   // no read at all: no tile, How says the check did not run
@@ -645,9 +744,30 @@ test("stake flow panel fix round: 1D's tiles and How to the letter, the other wi
   const zv = recentView("1D", zeroed, built.data.headTs, subnets, null, null);
   assert.equal(Object.fromEntries(zv.how.map((h) => [h.term, h.text]))["Subnets compared"], `${zv.inCount + zv.outCount + 1}, 1 with no flow`);
   assert.equal(v.inCount + v.outCount + vals.filter((x) => x === 0).length, vals.length);
-  assert.equal(how["New, left out"], "0 registered after the start");
+  assert.equal(how["New subnets"], "0 registered after the start, not compared");
   const later = subnets.map((s, i) => (i < 2 ? { ...s, registeredAt: f.from.block + 1 } : s));
-  assert.equal(Object.fromEntries(recentView("1D", f, built.data.headTs, later, null, null).how.map((h) => [h.term, h.text]))["New, left out"], "2 registered after the start");
+  assert.equal(Object.fromEntries(recentView("1D", f, built.data.headTs, later, null, null).how.map((h) => [h.term, h.text]))["New subnets"], "2 registered after the start, not compared");
+  assert.equal(how["Pool check"], "every compared subnet within 0.05 τ");
+  assert.ok(!Object.keys(how).some((t) => /^(Left out|Pool off|Shorts)/.test(t)));
+  // SN9 0.06 TAO off (counted), SN51 1 rao past 1% of its flow (left out): both named, the count says so; no Shorts
+  // line for a window before shorting went live (block 9,729,691)
+  const { raw } = await readRecorded();
+  const warn = console.warn;
+  console.warn = () => {};
+  let mixed;
+  try {
+    const anchor = { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000n : k === 51 ? x + 7_507_766_528n : x]) };
+    mixed = buildFlows({ ...raw.flows, anchor }, HEAD, f.from, f.week);
+  } finally {
+    console.warn = warn;
+  }
+  const mh = Object.fromEntries(recentView("1D", mixed, built.data.headTs, subnets, null, null).how.map((h) => [h.term, h.text]));
+  assert.equal(mh["Pool check"], "9 of 11 within 0.05 τ");
+  assert.equal(mh["Pool off, under 1% of flow"], "SN9; counted");
+  assert.equal(mh["Left out"], "SN51: pool off by over 1% of the flow, no position open");
+  assert.ok(!("Pool off, position open" in mh));
+  assert.equal(mh["Subnets compared"], "10");
+  assert.ok(!("Shorts" in mh), "the fixture's head is before shorting");
   // the table: both windows' columns while both passed; a subnet registered after the 7D start reads "new" there,
   // a value the read did not have an empty cell, never n/a
   assert.deepEqual(v.table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Flow 7D τ", "Pool τ"]);

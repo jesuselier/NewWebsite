@@ -30,21 +30,38 @@
 // buybacks, root claims and basket swaps) is booked on SubnetProtocolFlow instead. So over any window the pool's TAO
 // (SubnetTAO, u64) changes by exactly the two: dSubnetTAO = dSubnetTaoFlow + dSubnetProtocolFlow. Checked on the
 // archive node, Dec 14, 2026 (head 9,716,984, spec 502): over 1D every one of 137 subnets to the rao, over 7D all 134
-// within 0.00003 TAO. Each read checks it again for every subnet older than the window (FLOW_CHECK_RAO), subnet by
-// subnet (Dec 16, 2026): a subnet whose pool misses is left out of that window on its own (listed in `leftOut`, named in
-// Stake flow's and the screener's How to read this, its cells empty), and every other subnet's flow stands. Until Dec
-// 16 one miss hid the window for every subnet; since shorting went live (block 9,729,691, runtime 506 and 507) every
-// subnet with a short opened, closed or expired in the window misses, because the Lending pallet swaps through the pool
-// and books neither counter (subtensor v507 staking/lending.rs and pallets/lending: no record_* call), so 1D and 7D read
-// n/a everywhere (14 subnets on Dec 16, 2026, SN28 by 64.83 TAO). Shorts are not stake (the lift is a loan of pool
-// liquidity), so they are never added to a flow; and no storage item holds their pool effect exactly (author fees,
-// squeeze burns and round trips inside a window leave no trace in Lending's books), so a shorted subnet is left out,
-// never adjusted. A counter the runtime starts to reset (get_ema_flow calls reset_tao_outflow every block; unused today)
-// makes every subnet miss, so no flow is ever wrong. Root is left out (its pool grows by root claims booked on neither
-// counter). Not an emission input: the chain pays emission by EMA price, not by flow.
+// within 0.00003 TAO. Root is left out (its pool grows by root claims booked on neither counter). Not an emission
+// input: the chain pays emission by EMA price, not by flow.
+//
+// Shorts (Dec 16, 2026, second fix round): shorting went live at block 9,729,691 (runtime 506, then 507). The Lending
+// pallet's lift and sale (and a close's buy back, the lift's return, a squeeze gain's burn) move SubnetTAO through
+// swap_alpha_for_tao, swap_tao_for_alpha and the reserve helpers, and book neither counter (subtensor v507
+// staking/lending.rs, pallets/lending; record_tao_* are called only from stake_into_subnet and
+// unstake_from_subnet_with_flush_work, the same call sites as v502). So a subnet with a short in the window misses the
+// identity while its SubnetTaoFlow is still exactly its stake in minus stake out. The check is therefore a guard on the
+// counters, not a filter on stake:
+//   - a window shows (flowOk) when, among the compared subnets with no Lending position on the books at either end, at
+//     least one and at least as many balance within FLOW_CHECK_RAO as miss (the 30D and 90D day pair's rule): a counter
+//     the runtime starts to reset, or a new path that books it wrongly, makes most of them miss and hides the window;
+//   - in a window that shows, a subnet's flow counts when its pool balances (within FLOW_CHECK_RAO), when it had a
+//     Lending position on the books at the window's start or end (Lending.SyntheticOutstanding, every short's sold
+//     alpha, or Lending.LongLiftTotal, every long's lift: the chain's own test for a subnet with positions, interest.rs
+//     DebtIndexes), or when its miss is at most FLOW_OFF_PCT of its own flow (a short opened and closed inside the
+//     window leaves no books at either end and a miss of its fees and gain, SN53 0.40 TAO on -2,209 TAO on Dec 16,
+//     2026; were the counter the cause, the flow would be off by that much at most). Those that miss are named
+//     (`off`);
+//   - any other subnet is left out of that window on its own (`leftOut`: its cells empty, in no sum).
+// Shorts are not stake (the lift is a loan of pool liquidity), so their pool moves are never added to a flow.
 
 /** The three counters behind the flows and their check, read at the head and at the start of each window. */
 const TAO_FLOW_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO"] as const;
+/**
+ * A subnet's Lending books (pallet.item; u64, rao, ValueQuery: 0 before the pallet existed), read with the counters in
+ * the same state_queryStorageAt calls (no new POST): positions open on it when either is above 0 (interest.rs removes
+ * DebtIndexes on exactly that test). SyntheticOutstanding is the alpha its open shorts sold, minted and lift-funded
+ * alike; LongLiftTotal the TAO its open longs lifted.
+ */
+export const LENDING_ITEMS = ["Lending.SyntheticOutstanding", "Lending.LongLiftTotal"] as const;
 
 /** The per-subnet storage items read at the archive head (one state_queryStorageAt with the 1H, 4H and 1D price calls). */
 export const FLOW_HEAD_ITEMS = [
@@ -55,15 +72,20 @@ export const FLOW_HEAD_ITEMS = [
   "NetworkRegistrationAllowed",
   "NetworkRegisteredAt",
   ...TAO_FLOW_ITEMS,
+  ...LENDING_ITEMS,
 ] as const;
 /** The items read at the 1D anchor. */
-export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS] as const;
+export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS, ...LENDING_ITEMS] as const;
 /** The items read at the 7-day window's start (the detail's Flow 7D; no price is read there). */
-export const FLOW_WEEK_ITEMS = TAO_FLOW_ITEMS;
+export const FLOW_WEEK_ITEMS = [...TAO_FLOW_ITEMS, ...LENDING_ITEMS] as const;
 
 export type FlowHeadItem = (typeof FLOW_HEAD_ITEMS)[number];
 
-/** Decoded storage per item and netuid, as the reader returns it (an absent key holds the item's default). */
+/**
+ * Decoded storage per item and netuid, as the reader returns it (an absent key holds the item's default). A
+ * SubtensorModule item by its name, another pallet's as "Pallet.Item" (LENDING_ITEMS); an item the runtime's metadata
+ * does not have is absent.
+ */
 export type RawMaps = Record<string, [netuid: number, value: unknown][]>;
 
 /**
@@ -76,19 +98,20 @@ export type RawFlows = { netuids: number[] | null; head: RawMaps | null; anchor:
 export type FlowWindow = "d1" | "w1";
 /**
  * One flow: TAO, signed (stake in minus stake out); "new" when the subnet registered after the window started; "out"
- * when its pool missed its counters by more than FLOW_CHECK_RAO over the window (left out of that window: an empty
- * cell, never n/a); null when there is no reading.
+ * when the window's pool check left it out (its pool missed for no Lending position and by more than FLOW_OFF_PCT of
+ * its flow: an empty cell, never n/a); null when there is no reading.
  */
 export type FlowValue = number | "new" | "out" | null;
 
 /**
- * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v5): the block the values are read at (the
+ * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v6): the block the values are read at (the
  * archive head, the same as the 1H, 4H and 1D prices), the 24-hour window's start (the 1D anchor; null when it did not
- * load or its time is off), the 7-day window's start (the same rules), whether each window has flows to show (at least
- * one subnet read at both ends passed the pool check; false: that window's flows are all null and the screener hides
- * them), and per subnet (netuid ascending, root left out) the TAO swapped in 24 hours, the root proportion, and the TAO
- * flow over 1D and 7D, each null for n/a or a subnet left out, (v4, Dec 14, 2026) each window's chain flow and root
- * change (sums) and (v5, Dec 16, 2026) each window's subnets left out by the pool check. About 8 KB.
+ * load or its time is off), the 7-day window's start (the same rules), whether each window has flows to show (its
+ * pool check's guard held; false: that window's flows are all null and the screener hides them), and per subnet
+ * (netuid ascending, root left out) the TAO swapped in 24 hours, the root proportion, and the TAO flow over 1D and 7D,
+ * each null for n/a or a subnet left out, (v4, Dec 14, 2026) each window's chain flow and root change (sums), (v5) each
+ * window's subnets left out, and (v6, Dec 16, 2026) each window's pool check counts, the subnets counted although
+ * their pool missed, and the subnets with a Lending position on the books. About 9 KB.
  */
 export type SubnetFlows = {
   head: number;
@@ -96,22 +119,28 @@ export type SubnetFlows = {
   week: { block: number; ts: number } | null;
   flowOk: Record<FlowWindow, boolean>;
   rows: [netuid: number, vol24hTao: number | null, rootProp: number | null, flow1d: number | null, flow7d: number | null][];
-  /** Per window that was checked (Stake flow): chain flow over the subnets that passed and root's pool change. */
+  /** Per window that was checked (Stake flow): chain flow over the subnets counted and root's pool change. */
   sums?: Record<FlowWindow, WindowSums | null>;
   /**
-   * Per window (v5): the netuids whose pool missed their counters by more than FLOW_CHECK_RAO, ascending. Each is left
-   * out of that window on its own (its flow null, out of every sum); empty when every subnet passed or the window was
-   * not checked.
+   * Per window: the netuids left out (their pool missed by more than FLOW_CHECK_RAO with no Lending position at
+   * either end and by more than FLOW_OFF_PCT of their flow), ascending; empty when none, or the window did not show.
    */
   leftOut: Record<FlowWindow, number[]>;
+  /** (v6) Per window that shows: the netuids counted although their pool missed by more than FLOW_CHECK_RAO, ascending. */
+  off?: Record<FlowWindow, number[]>;
+  /** (v6) Per window: the netuids with a Lending position on the books at its start or at the head, ascending. */
+  lending?: Record<FlowWindow, number[]>;
+  /** (v6) Per window that was checked: the subnets compared (counted and left out) and those within FLOW_CHECK_RAO. */
+  check?: Record<FlowWindow, { compared: number; within: number } | null>;
 };
 
 /**
- * A window's two network sums for Stake flow (Dec 14, 2026, PLAN 3.7), from the counters the read already has (no new
- * POST): the chain's own flow, SubnetProtocolFlow's change summed over the same subnets as the window's flows, and
- * root's pool, SubnetTAO[0] at the head minus at the window's start (null when either reading is missing). TAO.
+ * A window's network sums for Stake flow (Dec 14, 2026, PLAN 3.7), from the counters the read already has (no new
+ * POST): the chain's own flow, SubnetProtocolFlow's change summed over the same subnets as the window's flows; (v6)
+ * those subnets' pools, SubnetTAO's change summed (stake flow plus chain flow plus what shorts moved); and root's pool,
+ * SubnetTAO[0] at the head minus at the window's start (null when either reading is missing). TAO.
  */
-export type WindowSums = { protoTao: number; rootDeltaTao: number | null };
+export type WindowSums = { protoTao: number; poolTao?: number; rootDeltaTao: number | null };
 
 /** One subnet's cells: TAO, a fraction, a fraction, and the two flows; null reads n/a. */
 export type FlowCells = { vol24hTao: number | null; volCap: number | null; rootProp: number | null; flow1d: FlowValue; flow7d: FlowValue };
@@ -121,6 +150,13 @@ const FRAC_32 = 2 ** 32;
 const NONE: FlowCells = { vol24hTao: null, volCap: null, rootProp: null, flow1d: null, flow7d: null };
 /** The pool check's tolerance: 0.05 TAO (rounding moves a subnet by at most 0.011 TAO over 30 days). */
 export const FLOW_CHECK_RAO = BigInt(50_000_000);
+/**
+ * A pool miss with no Lending position on the books still counts when it is at most this percent of the subnet's own
+ * flow over the window (a short opened and closed inside it): the flow is then off by that much at most.
+ */
+export const FLOW_OFF_PCT = 1;
+/** Shorting went live on mainnet at this block (Dec 15, 2026, runtime 506): a window or day ending before it has none. */
+export const SHORTS_FROM_BLOCK = 9_729_691;
 
 class BadData extends Error {
   constructor(message: string) {
@@ -180,7 +216,7 @@ export function volumeBetween(then: unknown, now: unknown, registeredAt: number 
  * i64; SubnetTAO, u64; rao). `miss` is the pool's change minus the two counters' changes, in rao, absolute (0 when the
  * books balance). Null when a reading is missing.
  */
-export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown }, now: { flow: unknown; proto: unknown; tao: unknown }): { tao: number; miss: bigint } | null {
+export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown }, now: { flow: unknown; proto: unknown; tao: unknown }): { tao: number; rao: bigint; miss: bigint } | null {
   const f0 = signedBig(then.flow);
   const f1 = signedBig(now.flow);
   const p0 = signedBig(then.proto);
@@ -190,19 +226,44 @@ export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown 
   if (f0 === null || f1 === null || p0 === null || p1 === null || t0 === null || t1 === null) return null;
   const flow = f1 - f0;
   const gap = t1 - t0 - (flow + (p1 - p0));
-  return { tao: Number(flow) / RAO, miss: gap < BigInt(0) ? -gap : gap };
+  return { tao: Number(flow) / RAO, rao: flow, miss: gap < BigInt(0) ? -gap : gap };
 }
 
-/** One window after the pool check: the flows of the subnets that passed, by netuid, and the netuids left out. */
-export type WindowCheck = { flows: Map<number, number>; leftOut: number[] };
+/**
+ * A pool miss (rao, absolute) that still lets the flow count without Lending books: at most FLOW_OFF_PCT of the flow
+ * (rao, signed), in integers. A miss within FLOW_CHECK_RAO always does.
+ */
+export function offCounts(miss: bigint, flowRao: bigint): boolean {
+  if (miss <= FLOW_CHECK_RAO) return true;
+  const f = flowRao < BigInt(0) ? -flowRao : flowRao;
+  return miss * BigInt(100) <= f * BigInt(FLOW_OFF_PCT);
+}
+
+/** Lending positions on a subnet's books in these maps (LENDING_ITEMS); false when the maps do not hold them. */
+function hasPosition(maps: RawMaps | null | undefined, n: number): boolean {
+  for (const item of LENDING_ITEMS) {
+    const m = byNetuid(maps, item);
+    const v = m ? big(m.get(n)) : null;
+    if (v !== null && v > BigInt(0)) return true;
+  }
+  return false;
+}
 
 /**
- * One window's pool check, subnet by subnet, or null when the window cannot be checked at all (no start block, or a
- * map missing at either end). Every subnet registered at or before the window's start (by the head's
- * NetworkRegisteredAt) and read at both ends is checked: its pool must agree with its two counters within
- * FLOW_CHECK_RAO. One that does is in `flows`; one that does not is left out on its own (`leftOut`, logged with its
- * miss), and the others stand. A subnet registered after the start, or with a missing reading, is in neither (the
- * screener shows "new" or n/a).
+ * One window after the pool check: the flows counted, by netuid; the netuids counted although their pool missed
+ * (`off`), left out (`leftOut`), and with a Lending position on the books at either end (`lending`); the subnets
+ * compared and those within FLOW_CHECK_RAO; and whether the window shows (`ok`, the guard on the counters).
+ */
+export type WindowCheck = { flows: Map<number, number>; off: number[]; leftOut: number[]; lending: number[]; compared: number; within: number; ok: boolean };
+
+/**
+ * One window's pool check, or null when the window cannot be checked at all (no start block, or a counter map missing
+ * at either end). Every subnet registered at or before the window's start (by the head's NetworkRegisteredAt) and read
+ * at both ends is compared (see the header): within FLOW_CHECK_RAO it counts; with a Lending position on the books at
+ * either end, or a miss at most FLOW_OFF_PCT of its flow, it counts and is `off`; else it is left out. The window
+ * shows (`ok`) when, among the compared subnets with no position on the books, at least one and at least as many are
+ * within FLOW_CHECK_RAO as are not. A subnet registered after the start, or with a missing reading, is in neither (the
+ * screener shows "new" or n/a). One log line names every miss.
  */
 export function windowFlows(
   label: string,
@@ -219,7 +280,14 @@ export function windowFlows(
   const [f0, p0, t0] = at(then);
   if (!f1 || !p1 || !t1 || !f0 || !p0 || !t0) return null;
   const flows = new Map<number, number>();
+  const off: number[] = [];
   const leftOut: number[] = [];
+  const lending: number[] = [];
+  let compared = 0;
+  let within = 0;
+  // the guard's count: compared subnets with no position on the books, within FLOW_CHECK_RAO and not
+  let cleanIn = 0;
+  let cleanOut = 0;
   const missed: string[] = [];
   for (const n of [...netuids].sort((a, b) => a - b)) {
     if (n === 0) continue;
@@ -228,30 +296,47 @@ export function windowFlows(
     if (![f0, p0, t0, f1, p1, t1].every((m) => m.has(n))) continue;
     const got = flowBetween({ flow: f0.get(n), proto: p0.get(n), tao: t0.get(n) }, { flow: f1.get(n), proto: p1.get(n), tao: t1.get(n) });
     if (!got) continue;
-    if (got.miss > FLOW_CHECK_RAO) {
-      leftOut.push(n);
-      missed.push(`SN${n} ${Number(got.miss) / RAO}`);
+    compared++;
+    const books = hasPosition(then, n) || hasPosition(head, n);
+    if (books) lending.push(n);
+    if (got.miss <= FLOW_CHECK_RAO) {
+      within++;
+      if (!books) cleanIn++;
+      flows.set(n, got.tao);
       continue;
     }
-    flows.set(n, got.tao);
+    if (!books) cleanOut++;
+    if (books || offCounts(got.miss, got.rao)) {
+      off.push(n);
+      flows.set(n, got.tao);
+      missed.push(`SN${n} ${Number(got.miss) / RAO}${books ? " (lending)" : ""}`);
+      continue;
+    }
+    leftOut.push(n);
+    missed.push(`SN${n} ${Number(got.miss) / RAO} (left out)`);
   }
-  if (missed.length) console.warn(`[hub] bt flows: ${missed.length} of ${missed.length + flows.size} subnets missed their pools by more than 0.05 TAO over ${label}, each left out of that window: ${missed.join(", ")} TAO`);
-  return { flows, leftOut };
+  const ok = cleanIn > 0 && cleanOut <= cleanIn;
+  if (missed.length) console.warn(`[hub] bt flows: ${label} pool check: ${within} of ${compared} subnets within 0.05 TAO${ok ? "" : ", counters off, no flows shown"}; the rest (TAO): ${missed.join(", ")}`);
+  return { flows, off, leftOut, lending, compared, within, ok };
 }
 
-/** A window's chain flow over the subnets that have a flow in it, and root's pool change (WindowSums). */
+/** A window's chain flow over the subnets counted in it, and root's pool change (WindowSums). */
 export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>): WindowSums {
   const [p1, t1] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(head, item));
   const [p0, t0] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(then, item));
   let proto = BigInt(0);
+  let pool = BigInt(0);
   for (const n of flows.keys()) {
     const a = p0 ? signedBig(p0.get(n)) : null;
     const b = p1 ? signedBig(p1.get(n)) : null;
     if (a !== null && b !== null) proto += b - a;
+    const x = t0 ? big(t0.get(n)) : null;
+    const y = t1 ? big(t1.get(n)) : null;
+    if (x !== null && y !== null) pool += y - x;
   }
   const r0 = t0 ? big(t0.get(0)) : null;
   const r1 = t1 ? big(t1.get(0)) : null;
-  return { protoTao: Number(proto) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
+  return { protoTao: Number(proto) / RAO, poolTao: Number(pool) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
 }
 
 /**
@@ -283,6 +368,8 @@ export function buildFlows(
   }
   const d1 = windowFlows("1D", raw.head, raw.anchor, from, raw.netuids, reg, head);
   const w1 = windowFlows("7D", raw.head, raw.week, week, raw.netuids, reg, head);
+  // a window whose guard did not hold has no flows at all (flowOk false), never some of them
+  const got = (c: WindowCheck | null, n: number): number | null => (c && c.ok ? (c.flows.get(n) ?? null) : null);
   const rows: SubnetFlows["rows"] = [];
   for (const n of raw.netuids) {
     if (n === 0) continue;
@@ -290,25 +377,28 @@ export function buildFlows(
     const registeredAt = r !== null && r <= BigInt(head) ? Number(r) : null;
     const v24 = then && from && then.has(n) ? volumeBetween(then.get(n), vol.get(n), registeredAt, from.block) : null;
     const rp = registeredAt !== null && emitsTo(first.get(n), subtoken.get(n), allowed.get(n)) ? rootPropOf(prop.get(n)) : null;
-    rows.push([n, v24, rp, d1 ? (d1.flows.get(n) ?? null) : null, w1 ? (w1.flows.get(n) ?? null) : null]);
+    rows.push([n, v24, rp, got(d1, n), got(w1, n)]);
   }
   if (!rows.length) throw new BadData("no subnets");
   rows.sort((a, b) => a[0] - b[0]);
-  // a window with flows to show: at least one subnet passed (the others are left out one by one); Root TAO and the
-  // chain flow come with every window that was checked
+  // Root TAO and the chain flow come with every window that was checked (the chain flow shows only with its flows)
   const sums = { d1: d1 ? windowSums(raw.head, raw.anchor, d1.flows) : null, w1: w1 ? windowSums(raw.head, raw.week, w1.flows) : null };
+  const shown = (c: WindowCheck | null, list: (c: WindowCheck) => number[]): number[] => (c && c.ok ? list(c) : []);
   return {
     head,
     from,
     week: w1 ? week : null,
-    flowOk: { d1: !!d1 && d1.flows.size > 0, w1: !!w1 && w1.flows.size > 0 },
+    flowOk: { d1: !!d1 && d1.ok, w1: !!w1 && w1.ok },
     rows,
     sums,
-    leftOut: { d1: d1 ? d1.leftOut : [], w1: w1 ? w1.leftOut : [] },
+    leftOut: { d1: shown(d1, (c) => c.leftOut), w1: shown(w1, (c) => c.leftOut) },
+    off: { d1: shown(d1, (c) => c.off), w1: shown(w1, (c) => c.off) },
+    lending: { d1: d1 ? d1.lending : [], w1: w1 ? w1.lending : [] },
+    check: { d1: d1 ? { compared: d1.compared, within: d1.within } : null, w1: w1 ? { compared: w1.compared, within: w1.within } : null },
   };
 }
 
-/** Whether a window's flows can be shown: read, at least one subnet's pool check passed, with a start block. */
+/** Whether a window's flows can be shown: read, its pool check's guard held, with a start block. */
 export function flowsOn(flows: SubnetFlows | null | undefined, win: FlowWindow): boolean {
   if (!flows || !flows.flowOk || !flows.flowOk[win]) return false;
   return win === "d1" ? !!flows.from : !!flows.week;
@@ -317,6 +407,18 @@ export function flowsOn(flows: SubnetFlows | null | undefined, win: FlowWindow):
 /** The netuids a window left out by the pool check (ascending; none for an entry without the list). */
 export function leftOutOf(flows: SubnetFlows | null | undefined, win: FlowWindow): number[] {
   const list = flows && flows.leftOut ? flows.leftOut[win] : undefined;
+  return Array.isArray(list) ? list : [];
+}
+
+/** The netuids a window counted although their pool missed (ascending; none for an entry without the list). */
+export function offOf(flows: SubnetFlows | null | undefined, win: FlowWindow): number[] {
+  const list = flows && flows.off ? flows.off[win] : undefined;
+  return Array.isArray(list) ? list : [];
+}
+
+/** The netuids with a Lending position on the books at a window's start or end (none for an entry without the list). */
+export function lendingOf(flows: SubnetFlows | null | undefined, win: FlowWindow): number[] {
+  const list = flows && flows.lending ? flows.lending[win] : undefined;
   return Array.isArray(list) ? list : [];
 }
 

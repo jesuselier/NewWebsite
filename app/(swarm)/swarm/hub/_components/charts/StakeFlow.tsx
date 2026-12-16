@@ -53,38 +53,41 @@ export default function StakeFlow({ views, taoUsd, rootShare, title }: StakeFlow
   return (
     <>
       <div className="c-top">
-        <StatTiles
-          items={tiles.map((t) => ({
-            label: t.label,
-            short: t.short,
-            value:
-              t.value === null ? null : t.unit ? (
-                <>
-                  {t.value} <TileUnit>{t.unit}</TileUnit>
-                </>
-              ) : (
-                t.value
-              ),
-            tone: t.tone,
-            sub: t.sub,
-            cols: t.cols
-              ? t.cols.map((c) => ({
-                  key: c.key,
-                  short: c.short,
-                  value:
-                    c.value !== null && c.unit ? (
-                      <>
-                        {c.value} <TileUnit>{c.unit}</TileUnit>
-                      </>
-                    ) : (
-                      c.value
-                    ),
-                  tone: c.tone,
-                  sub: c.sub,
-                }))
-              : undefined,
-          }))}
-        />
+        {/* a window with no tile (its read failed and no other window is whole) leaves no empty tile row */}
+        {tiles.length > 0 && (
+          <StatTiles
+            items={tiles.map((t) => ({
+              label: t.label,
+              short: t.short,
+              value:
+                t.value === null ? null : t.unit ? (
+                  <>
+                    {t.value} <TileUnit>{t.unit}</TileUnit>
+                  </>
+                ) : (
+                  t.value
+                ),
+              tone: t.tone,
+              sub: t.sub,
+              cols: t.cols
+                ? t.cols.map((c) => ({
+                    key: c.key,
+                    short: c.short,
+                    value:
+                      c.value !== null && c.unit ? (
+                        <>
+                          {c.value} <TileUnit>{c.unit}</TileUnit>
+                        </>
+                      ) : (
+                        c.value
+                      ),
+                    tone: c.tone,
+                    sub: c.sub,
+                  }))
+                : undefined,
+            }))}
+          />
+        )}
         <div className="ctrls">
           <Seg label="Window" options={options} value={win} onChange={setWin} />
         </div>

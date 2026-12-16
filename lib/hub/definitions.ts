@@ -162,9 +162,9 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
 export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
-    text: "TAO staked into a subnet's pool less TAO unstaked; not price. A subnet whose pool misses the two counters, as shorts make it, is left out on its own. 1D and 7D as of the page's last refresh; 30D and 90D day by day block.",
+    text: "TAO staked into a subnet's pool less TAO unstaked; not price. Shorts move a pool on neither counter and are not counted; their subnet's stake flow is. 1D and 7D as of the page's last refresh; 30D and 90D day by day block.",
   },
-  { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
+  { term: "Chain flow", text: "The chain's own TAO in and out of the same pools over the window, net: emission, buybacks, root claims. Pools is the same pools' change: net flow, chain flow and shorts." },
   {
     term: "Root TAO",
     text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root. 30D and 90D leave out a day whose unbooked growth passes 10,000 τ (a root gap).",
