@@ -17,7 +17,7 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
  * largest take, after inflation, the root gate, staked, hold half of root; lib/hub/charts/staking.ts stakingTiles),
  * the roles as bars in TAO a day, the table and How to read this. The snapshot's numbers only: the live prices do not
  * move it. Dec 14, 2026 (B3): How to read this adds the basket index's change over 30 days, from the archive's first 30D
- * day block (`btnet`, hub-bt-net-day-v1; n/a until that entry is in).
+ * day block (`btnet`, hub-bt-net-day-v1 and v2, the committed seed first; n/a until that entry is in).
  */
 export default function StakingPanel({
   d,
