@@ -35,7 +35,7 @@ export type Exchange = {
  * main spot holdings, has no offer.
  */
 export const EXCHANGES: readonly Exchange[] = [
-  { name: "BTCC", href: "https://keychain.club/jesusmartinez/JMCryptoxBTCC", use: "Copy my trades", kyc: "No KYC", offer: "20% deposit bonus" },
+  { name: "BTCC", href: "https://keychain.club/jesusmartinez/JMCryptoxBTCC", use: "Copy my trades", kyc: "No KYC", offer: "20% deposit bonus up to $30,000" },
   { name: "Kalshi", href: "https://kalshi.com/p/jm", use: "Prediction markets", kyc: "KYC", offer: "Trade $25, get $55" },
   { name: "Kraken", href: "https://invite.kraken.com/JDNW/ambhlzdo", use: "Offramping, main spot holdings", kyc: "KYC", offer: null },
 ];
@@ -51,7 +51,7 @@ export const EXCHANGE_DEFINITIONS: Definition[] = [
   },
   {
     term: "Offer",
-    text: "As Jesus Martinez gave them on Dec 15, 2026: BTCC, a 20% deposit bonus; Kalshi, trade $25, get $55. Each exchange's own terms apply.",
+    text: "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi, trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply.",
   },
   { term: "BTCC link", text: "Opens Jesus Martinez's BTCC sign-up page on Key (keychain.club), which asks for an email and a birthday, then leads to BTCC." },
 ];

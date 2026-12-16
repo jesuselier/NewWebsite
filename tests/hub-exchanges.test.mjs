@@ -47,12 +47,13 @@ test("three rows in Jesus's order, each link exactly as he gave it", () => {
       ["Kraken", "Offramping, main spot holdings", "KYC"],
     ],
   );
-  // the two offers he gave, in his words (BTCC's "20% deposit bonus", Kalshi's "trade $25 get $55" with its comma);
+  // the two offers he gave, in his words (BTCC's "20% deposit bonus up to $30,000", Jesus's "Yes, match them" on Dec 16,
+  // 2026; Kalshi's "trade $25 get $55" with its comma);
   // Kraken has none, an empty cell, never n/a or a dash
   assert.deepEqual(
     EXCHANGES.map((x) => [x.name, x.offer]),
     [
-      ["BTCC", "20% deposit bonus"],
+      ["BTCC", "20% deposit bonus up to $30,000"],
       ["Kalshi", "Trade $25, get $55"],
       ["Kraken", null],
     ],
@@ -199,7 +200,7 @@ test("Sources and method: what each label means, the offers dated and their sour
   assert.match(def.KYC, /BTCC's No KYC is as Jesus Martinez gave it on Dec 15, 2026/);
   assert.ok(!/withdraw|limit/i.test(def.KYC), def.KYC);
   // both offers as he gave them, dated, each exchange's own terms; no eligibility, payout or amount he did not give
-  assert.equal(def.Offer, "As Jesus Martinez gave them on Dec 15, 2026: BTCC, a 20% deposit bonus; Kalshi, trade $25, get $55. Each exchange's own terms apply.");
+  assert.equal(def.Offer, "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi, trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply.");
   for (const x of EXCHANGES.filter((e) => e.offer)) assert.ok(def.Offer.toLowerCase().includes(x.offer.toLowerCase()), `${x.name}'s offer is the cell's words`);
   assert.match(def["BTCC link"], /Key \(keychain\.club\)/);
   for (const d of EXCHANGE_DEFINITIONS) assert.ok(!/https?:\/\//.test(d.text), `${d.term}: no URL in the text`);

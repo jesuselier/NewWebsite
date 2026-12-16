@@ -4051,3 +4051,97 @@ with JS. The table scrolls 318 px at 390 and 348 px at 360 with the Subnet colum
 50) matched every number shown at 1440, 390 and 390 without JS and in the approval screenshots: 384 checks each, 0
 failures, 0 name mismatches. That block shows 17 shorts on 12 subnets by 12 holders, 109.56 τ shorted, sold for
 112.31 τ, 362.18 τ of collateral, P&L if closed +2.55 τ, and Layer 1 SN135 the fullest cap at 99.2%.
+
+### Footnote: Subnet limits (Dec 16, 2026)
+
+Jesus: "can u have a little footnote on the shorting panel I can click and it explains the subnet limits etc."
+
+**What it is.** A closed `details` under the table (`#shorts-limits`, class `sh-lim`), inside the panel and before
+How to read this. Closed, it is one muted line of labels and numbers from the live parameters: "Subnet limits: 1% of
+pool TAO, 0.25 τ minimum, about 7 days". A click (or Enter or Space) opens the explanation in place under it, and a
+second click closes it. It is a native `details`/`summary`, so it works without JS, by keyboard and with a screen
+reader. Open, it lists 8 items, each with its live number: Cap, Fullest cap (a worked example), Minimum, One per
+subnet, Collateral, Length, Interest and Opening.
+- Code: `shortsLimits(data, names)` in `lib/hub/charts/shorts.ts` (pure); `ShortsPanel.tsx` renders it with the hub's
+  `InfoIcon`. No read, no footnote. With no open shorts it shows without the Fullest cap example (7 items).
+- No new RPC call. Everything comes from the read the panel already makes: `ShortParamsStore` (cover, share, length),
+  `LendingParamsStore` (min_notional, apr, rate cap, charge interval), `IsShortingEnabled`, `ShortFunding`, the
+  per-subnet counters, pool TAO and `market_v2` cap_room.
+- The worked example names the subnet the Fullest cap tile names and uses the table view's formats: Pool as in Pool
+  τ, the share as in Cap used (`capUsed`), the room as in Room τ ("under 0.01 τ" when Room shows <0.01, "so no new
+  short fits there now" at a full cap).
+- Left out: `MaxPositionsPerHolder` (32 positions a coldkey, `runtime/src/lib.rs`), a runtime constant the read does
+  not have.
+
+**How to read this, no repeats.** The rule sentences moved into the footnote. How keeps what each tile and column
+means: Collateral "TAO the holder posted, less the interest charged from it so far."; Rate "The yearly rate the chain
+charges the short now; in the table view, the subnet's base rate."; Cap used and Room "Cap used is what a subnet's
+shorts count, over its cap. Room is how much new short, in TAO, still fits."; Ends "The UTC day the short's end window
+opens; Ending inside the window; Overdue once the chain's close has failed."; Limits "See Subnet limits, just above
+this list." Short, Value, P&L, Entry and Price, Owner, Times and Rows are unchanged.
+
+**Source (subtensor v507, `pallets/lending/src`).**
+- Cap: `positions.rs` 677 `within_share(counted, pool_tao_after, short.max_short_share_bps),` else
+  `ShortInterestCapExceeded`; the open runs in `with_storage_layer`, so a refused open leaves nothing behind (never
+  partly filled). `lib.rs` 705: "each short's lifted TAO plus its proceeds".
+- Minimum: `positions.rs` 661 `let notional = value_floor(q, pool.spot);` else `BelowMinNotional` (`lib.rs` 702: "a
+  short's size at the spot price of the start of the block").
+- One per subnet: `positions.rs` 714 `Error::<T>::PositionExists`, `lib.rs` 689 "The caller already has a position of
+  this side on this subnet." Positions are keyed (netuid, coldkey); there is no call that adds to a short.
+- Collateral: `math.rs` 100 `short_cover`: `value_floor(q, spot).max(proceeds)` times `cover_bps`, checked against
+  collateral plus proceeds at open, with the higher of the start-of-block spot and `ShortSlowPrice`.
+- Default: `interest.rs` 302 `if pos.collateral == 0 && pos.accrual.due > 0 { Self::default_short(...) }`.
+- Length and Overdue: `expiry.rs` 177 `expire_short`: `retry_close`, else `mark_overdue`.
+- Interest: `math.rs` 226 `apr_bps.max(yield_bps).min(cap_bps)`; `types.rs` 242 "`min(cap, base * max(1, u))` with
+  `u = q * price / (C + P)`. `price` is the slow cover price ... An overdue position is at the cap."
+
+**Style.** 12 px body font in the muted text colour, the label at 600, tabular figures, the 14 px info icon and a small
+chevron; a 2 px focus ring in `--swarm-text`; 32 px tall (44 px on phones and touch). Open, two columns from a 640 px
+panel body and one under it, terms 12 px muted, text 13 px. Scroll margins as the panels (56 px, 112 px under 1,023
+px). No gold, no colour outside the hub tokens.
+
+**Tests** (`tests/hub-bt-shorts.test.mjs`). Test 9 now checks that the footnote states the read's parameters (synthetic
+params flow through; Mint, shorting off, 1 day and half-hour windows), that How keeps the meanings and no longer has
+the moved rules, and that the recording satisfies the cover rule with unique (netuid, coldkey) pairs. Test 10 adds the
+footnote texts to the dash, banned word, gold and cadence checks. Test 14 (new) checks the worked example against
+`fullestCap` and the table view (another fullest subnet, a full cap, room under 0.01, no name), 5 to 8 items, no
+example at zero shorts, the panel source (a closed `details` in the data branch only) and the CSS (font, colour, focus
+ring, 44 px, no gold or literal colours).
+
+**Fixed during the gates.** `tests/hub-dca.test.mjs` reads `charts-bittensor.css` from the DCA heading to the end
+and forbids `repeat(2, minmax(0, 1fr))` there, so the footnote's two columns are written `minmax(0, 1fr) minmax(0,
+1fr)`, as `.bt-shorts .tiles[data-n="4"]` already is.
+
+**Checked.** Gates in order: lint exit 0; build exit 0 (`○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600); tsc
+exit 0; npm test 663 of 663. In Chrome against `next start` (the usual request rules, no Vercel answer) at 1920, 1440,
+1024, 390, 360 and 390 without JS: the footnote is closed by default, Tab reaches it with a visible ring, Enter opens,
+Space closes, click opens and closes; open, it grows the panel (308 px at 1920, 402 at 1440, 534 at 1024, 871 at 390,
+927 at 360) and pushes the next panel down by the same amount, with nothing overlapping and no page or list overflow;
+no gold in the open panel, no console errors, no cadence text, no dashes. The closed line is one line from 1024 up
+and wraps once at 390 and 360, between phrases ("... 0.25 τ minimum," over "about 7 days"). `/#shorts-limits` lands
+with the closed line at the scroll margin (56 px, 112 px on phones) and clear of the header; without JS it lands at
+147 px (`/#shorts` lands at 118 px without JS, as before). A fresh independent read of block 9,733,023
+(`foot/read.mjs`, unchanged from `build/fix/read.mjs`; `foot/compare.mjs` now checks the footnote) matched every number
+at every width and in the screenshots: 474 checks each, 0 failures. Six mutations of the page data (share, pool, room,
+cover, a rule back in How, Off) each fail the compare. That block: 18 shorts on 13 subnets by 13 holders, rates 26.1%
+to 180.1% (inside 18% to 200%), Layer 1 SN135 the fullest cap: pool 892 τ, cap 8.92 τ, counted 8.79 τ, 98.6%, room
+about 0.06 τ (cap_room 0.0635 τ).
+
+**Bytes** (prerendered `/swarm/hub`, `foot/measure.mjs`, 8 KB units a regeneration, each file rounded up). The two
+builds read different blocks (9,732,961 before, 9,733,023 after), so the deltas include data changes elsewhere on the
+page. The footnote's `details` is 2,708 bytes of HTML (1,196 gzip).
+
+| | raw | gzip | brotli 11 | brotli 4 |
+| --- | --- | --- | --- | --- |
+| HTML + RSC bytes, before 761ab18 | 2,464,783 | 543,124 | 350,909 | 471,881 |
+| HTML + RSC bytes, after | 2,475,927 | 546,960 | 353,570 | 474,969 |
+| HTML + RSC units, before / after | 302 / 303 | 68 / 68 | 43 / 45 | 59 / 59 |
+| All files units, before / after | 440 / 441 | 113 / 114 | 77 / 80 | 101 / 101 |
+
+### BTCC offer wording (Dec 16, 2026)
+
+Jesus: "Yes, match them". In `lib/hub/exchanges.ts` the BTCC offer is now "20% deposit bonus up to $30,000", and the
+Offer definition reads "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi,
+trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply." Only those two strings changed (another branch
+adds a BTCC ad near them). `tests/hub-exchanges.test.mjs` pins both. In Chrome the offer is one line at 1920, 1440,
+390 and 360 and wraps once in its 180 px column at 1024; no overflow, the offer style unchanged (400 14 px, muted).
