@@ -488,7 +488,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
           kind: "mkt",
           tiles,
           steps: MARKET_STEPS,
-          caption: "24H change, area by move",
+          caption: "24H change, size by move",
           many: "perps",
           by: by === "vol" ? "24H volume" : "open interest",
           win: "24H",
@@ -714,7 +714,7 @@ export function SubnetHeatmapBody({
         </div>
       </div>
       <div className="c-bar">
-        {view === "bubbles" ? <p className="c-unit">{`Area: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
+        {view === "bubbles" ? <p className="c-unit">{`Size: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
       </div>
       <HeatFigure
         id="hm-sn-f"

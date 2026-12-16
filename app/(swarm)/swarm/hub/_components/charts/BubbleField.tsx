@@ -52,7 +52,7 @@ export type BubbleFieldProps = {
 
 /**
  * The Bubbles view (Jesus, Dec 16, 2026): the heatmap's tiles as circles on a dark field, each dark inside with a rim
- * in its tile's colour, area by the size of its move (lib/hub/charts/bubbles.ts), drifting, colliding, and dragged or
+ * in its tile's colour, sized by its move (lib/hub/charts/bubbles.ts sizeRule), drifting, colliding, and dragged or
  * flung with a mouse, a pen or a finger. Loaded only when a reader picks Bubbles (React.lazy in Heatmap.tsx), never
  * rendered on the server. The plot is one tab stop like the tiles' (arrows step through the bubbles, largest first,
  * with the tooltip and an aria-live line; Enter opens a subnet; Escape lets go), then the ad link (crypto only). On
@@ -153,9 +153,14 @@ export default function BubbleField(props: BubbleFieldProps) {
   useLayoutEffect(() => {
     if (engine.current) engine.current.setSize(W, th);
   }, [W, th]);
+  // the engine holds its scale across a live price only under the same key (keepScale): the key names the rule too, so
+  // a rule that changes (a live price past the hold, or a new width) is solved afresh for its weights, never kept at a
+  // scale solved for the old ones (Dec 16, 2026 review: one bubble grew 1.66 times in a tick, and after a resize the
+  // field filled 0.54 to 0.69 of itself instead of 0.6)
+  const sizeKey = `${scaleKey}|${rule.p}|${rule.floor}`;
   useLayoutEffect(() => {
-    if (engine.current) engine.current.setItems(items, steps, scaleKey);
-  }, [items, steps, scaleKey]);
+    if (engine.current) engine.current.setItems(items, steps, sizeKey);
+  }, [items, steps, sizeKey]);
   useLayoutEffect(() => {
     if (engine.current) engine.current.setSelected(selected);
   }, [selected]);

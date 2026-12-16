@@ -784,11 +784,11 @@ test("no request-time API and no data read in the new files", () => {
 test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   assert.equal(
     bubbleHow("mkt"),
-    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
+    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
   );
   assert.equal(
     bubbleHow("sn", "1D"),
-    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 100 in all (45 on tablets, 30 on phones); size by the 1D move, a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
+    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 100 in all (45 on tablets, 30 on phones); size by the 1D move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
   );
   assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
   const CADENCE = [
@@ -805,6 +805,9 @@ test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   }
   // the panel's labels: the size switch's phone labels, the field's caption
   const hm = read(`${C}Heatmap.tsx`);
-  assert.ok(hm.includes('caption: "24H change, area by move",'));
+  assert.ok(hm.includes('caption: "24H change, size by move",'));
+  // the subnet field's unit line: size, not area (the size rule squeezes the moves, area is not proportional to them)
+  assert.ok(hm.includes('<p className="c-unit">{`Size: ${win.label} move`}</p>'));
+  assert.ok(!/area by move|Area: \$\{win\.label\} move/.test(hm));
   assert.ok(hm.includes('<Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />'));
 });

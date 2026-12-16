@@ -74,12 +74,12 @@ const [DESK, TAB, PHONE] = BUBBLE_TIERS;
  * The Bubbles line of each heatmap's How to read this, shown while the Bubbles view is (the subnet one names its window,
  * "1D"). The field holds the panel's Top mover and its Gainers and Losers, then the largest (in Bubbles the crypto
  * heatmap's size switch picks by 24H volume or by open interest). A bigger move is never a smaller bubble; when one or
- * two moves dwarf the rest, the small ones are scaled up (bubbles.ts sizeRule) so the field stays full and readable, and
- * the largest alone may be held at the cap.
+ * two moves dwarf the rest, or area by the move would leave most bubbles at the floor, the small ones are scaled up
+ * (bubbles.ts sizeRule) so the field stays full and readable, and the largest alone may be held at the cap.
  */
 export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
   const counts = `${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones)`;
-  const rest = `size by the ${winLabel} move, a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable; a floor, and only the largest ever at the cap; rim in the tiles' colour`;
+  const rest = `size by the ${winLabel} move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour`;
   return kind === "mkt"
     ? `the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, ${counts}; ${rest}; perps without a ${winLabel} reading are left out; drag or fling them, they float back`
     : `the Top mover, the Gainers and Losers, then the largest subnets by market cap, ${counts}; ${rest}; subnets without a ${winLabel} reading are left out; drag or fling them, they float back; a tap opens one`;

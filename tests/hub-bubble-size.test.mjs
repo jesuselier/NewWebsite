@@ -24,6 +24,7 @@ import {
   bubbleRadius,
   bubbleSet,
   capScale,
+  fillTarget,
   isSettled,
   keepRule,
   keepScale,
@@ -66,7 +67,7 @@ function field(c, W, held = null) {
   const k = solveScale(ws, tier, W, H, adArea);
   const rs = ws.map((w) => bubbleRadius(w, k, tier));
   const fill = (rs.reduce((s, r) => s + Math.PI * r * r, 0) + adArea) / (W * H);
-  return { tier, H, set, moves, rule, ws, k, rs, adArea, fill };
+  return { tier, W, H, set, moves, rule, ws, k, rs, adArea, fill };
 }
 
 /** The size rule's promises on one field. */
@@ -93,8 +94,29 @@ function promises(f, id) {
   if (atCap(desc[0]) && desc.length > 1) assert.ok(desc[0] >= CAP_LEAD * desc[1] - 1e-6, `${id}: capped ${desc[0]} vs ${desc[1]}`);
   const top = moves.indexOf(Math.max(...moves));
   assert.equal(rs[top], desc[0], `${id}: the largest move is not the largest bubble`);
-  // at most FLOOR_SHARE at the floor, unless even the most squeezed power leaves more there
-  if (rule.p > SIZE_P[0]) assert.ok(rs.filter(atFloor).length <= Math.floor(FLOOR_SHARE * rs.length), `${id}: ${rs.filter(atFloor).length} of ${rs.length} at the floor`);
+  // at most FLOOR_SHARE at the floor, or, when no power that fills keeps that share (most moves 0.0%), as few as any
+  // power that fills leaves there
+  if (rule.floor === 0) {
+    const floored = rs.filter(atFloor).length;
+    const share = Math.floor(FLOOR_SHARE * rs.length);
+    if (floored > share) assert.equal(floored, fewestFloored(f), `${id}: ${floored} of ${rs.length} at the floor`);
+  }
+}
+
+/** The fewest bubbles at the floor any power on the grid leaves while it fills the field (Infinity if none fills). */
+function fewestFloored(f) {
+  const { tier, moves, H } = f;
+  const W = f.W;
+  let fewest = Infinity;
+  for (let i = Math.round(SIZE_P[1] * 100); i >= Math.round(SIZE_P[0] * 100); i--) {
+    const ws = moves.map((m) => (m > 0 ? m ** (i / 100) : 0));
+    const k = solveScale(ws, tier, W, H, f.adArea);
+    const rs = ws.map((w) => bubbleRadius(w, k, tier));
+    const area = rs.reduce((s, r) => s + Math.PI * r * r, 0);
+    if (area < (tier.fill * W * H - f.adArea) * 0.999) continue;
+    fewest = Math.min(fewest, rs.filter((r) => r <= tier.rMin + 1e-6).length);
+  }
+  return fewest;
 }
 
 function firstPacking(f, c, W) {
@@ -195,13 +217,70 @@ test("synthetic outliers: the floor rises when squeezing cannot fill; one outlie
   }
   // no moves at all (new subnets, flat): area by the move, every bubble at the floor
   assert.deepEqual(sizeRule([0, 0, 0], bubbleTier(1518), 1518, 640), AREA_RULE);
-  // most moves 0.0%: they stay at the floor whatever p, so the most squeezed power, still monotone
+  // most moves 0.0%: they stay at the floor whatever p, so the largest power with as few at the floor as any, monotone
   const f = field(synth([0.08, -0.05, 0.03, ...Array.from({ length: 80 }, () => 0.0001), ...small(20)]), 1518);
-  assert.equal(f.rule.p, SIZE_P[0]);
+  assert.equal(f.rs.filter((r) => r <= 20 + 1e-6).length, fewestFloored(f));
   promises(f, "mostly flat");
   // pure: the same moves give the same rule
   const c = synth([5, 4, ...small(140)]);
   assert.deepEqual(field(c, 1038).rule, field(c, 1038).rule);
+});
+
+test("the 0.0% moves: past half of the field, the rule keeps the power it had just under half (no fall to 0.25)", () => {
+  // Dec 16, 2026 review: over 1H about 45 of 100 subnets read 0.0%, and once they passed half no power kept the floor
+  // share, so the rule fell to p 0.25 although area by the move filled (the leader 2.6 times the smallest mover's radius,
+  // not 5.9). The 16:14 1D read with its smallest movers set to 0.0%, 45% to 60% of the field
+  const c = LIVE.find((x) => x.name === "16:14 sn 1d");
+  for (const W of [1518, 1038, 880]) {
+    const tier = bubbleTier(W);
+    const set = bubbleSet(c.tiles, tier.n, c.must);
+    const base = set.map((t) => (t.text ? 0 : shownMove(t.change)));
+    const order = base.map((m, i) => [m, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const at = (z) => {
+      const moves = [...base];
+      for (let j = 0; j < Math.round(z * moves.length); j++) moves[order[j]] = 0;
+      return { moves, rule: sizeRule(moves, tier, W, tier.h) };
+    };
+    const ref = at(0.49).rule;
+    let prev = ref.p;
+    for (const z of [0.5, 0.51, 0.52, 0.53, 0.54, 0.55, 0.6]) {
+      const { moves, rule } = at(z);
+      assert.equal(rule.floor, 0, `@${W} ${z}`);
+      assert.ok(Math.abs(rule.p - ref.p) <= 0.05, `@${W} ${z} zeros: p ${rule.p} against ${ref.p} at 0.49`);
+      assert.ok(Math.abs(rule.p - prev) <= 0.03, `@${W} ${z} zeros: p ${rule.p} after ${prev}`);
+      prev = rule.p;
+      // where area by the move fills with no mover at the floor (the 0.0% ones only), it is kept
+      const ws = moves.map((m) => (m > 0 ? Math.sqrt(m) : 0));
+      const k = solveScale(ws, tier, W, tier.h, 0);
+      const rs = ws.map((w) => bubbleRadius(w, k, tier));
+      const fills = rs.reduce((s, r) => s + Math.PI * r * r, 0) >= fillTarget(tier, W, tier.h) * 0.999;
+      if (fills && rs.filter((r) => r <= 20 + 1e-6).length === moves.filter((m) => !(m > 0)).length) assert.equal(rule.p, 0.5, `@${W} ${z}`);
+      promises({ ...field(c, W), moves, rule, ...radiiOf(moves, rule, tier, W) }, `@${W} ${z} zeros`);
+    }
+  }
+});
+
+/** The radii and fill of shown moves under a rule (BubbleField's weights, the engine's scale). */
+function radiiOf(moves, rule, tier, W) {
+  const ws = moves.map((m) => (m > 0 ? Math.max(m ** rule.p, rule.floor) : 0));
+  const k = solveScale(ws, tier, W, tier.h, 0);
+  const rs = ws.map((w) => bubbleRadius(w, k, tier));
+  return { ws, k, rs, fill: rs.reduce((s, r) => s + Math.PI * r * r, 0) / (W * tier.h) };
+}
+
+test("a field the bubbles cannot fill (a handful in a wide field): no rising floor, the moves keep their order in size", () => {
+  // Dec 16, 2026 review: five moves at 1,518 px drew the leader and four equal bubbles (the floor raised to the second
+  // largest weight) for no fill gained
+  for (const W of [1518, 1038]) {
+    for (const ch of [[0.08, -0.05, 0.02, 0.01, -0.003], [0.3, 0.1], [0.04, 0.03, -0.02, 0.01, 0.005, 0.002]]) {
+      const c = synth(ch);
+      const f = field(c, W);
+      assert.deepEqual(f.rule, { p: SIZE_P[0], floor: 0 }, `${ch} @${W}`);
+      assert.ok(f.fill < f.tier.fill, `${ch} @${W}: it fills`);
+      const rs = [...f.rs].sort((a, b) => b - a);
+      for (let i = 1; i < rs.length; i++) assert.ok(rs[i] < rs[i - 1] - 0.5 || rs[i] <= 20 + 1e-6, `${ch} @${W}: ${rs.map((r) => r.toFixed(1))}`);
+    }
+  }
 });
 
 test("a live price: the field keeps its rule while it nearly fills, so it re-scales about as often as with area by the move", () => {
@@ -225,6 +304,8 @@ test("a live price: the field keeps its rule while it nearly fills, so it re-sca
     while (!v) v = g();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   };
+  // The engine's own decision (bubbleDraw.ts setItems): a new scale when the key BubbleField hands it changes (the key
+  // names the rule) or keepScale lets go; else the held scale. A rule change counts as a re-scale
   const runs = { rule: { ticks: 0, rescale: 0, dp: 0 }, area: { ticks: 0, rescale: 0, dp: 0 } };
   for (const c of LIVE) {
     for (const W of [1518, 1038, 760, 374]) {
@@ -233,20 +314,26 @@ test("a live price: the field keeps its rule while it nearly fills, so it re-sca
       for (const mode of ["rule", "area"]) {
         let set = bubbleSet(c.tiles, t.n, c.must).map((x) => ({ ...x }));
         let heldK = null;
+        let heldKey = null;
         let heldRule = null;
         for (let i = 0; i < 30; i++) {
           if (i) set = set.map((x) => (typeof x.change === "number" ? { ...x, change: x.change + 0.001 * gauss() } : x));
           const rule = mode === "rule" ? sizeRule(set.map((x) => (x.text ? 0 : shownMove(x.change))), t, W, t.h, adArea, heldRule) : AREA_RULE;
+          const key = sizeKeyOf(`${c.mkt ? "mkt" : "sn"}|x`, rule);
           const ws = set.map((x) => (x.text ? 0 : ruleWeight(x.change, rule)));
           const k = solveScale(ws, t, W, t.h, adArea);
           const r = runs[mode];
+          let scaled = true;
           if (heldK !== null) {
             r.ticks++;
             if (rule !== heldRule) r.dp++;
-            if (keepScale(heldK, k, ws, t)) continue;
-            r.rescale++;
+            scaled = key !== heldKey || !keepScale(heldK, k, ws, t);
+            if (scaled) r.rescale++;
+            // a held scale only ever serves the weights it was solved for: the same rule
+            else assert.equal(rule, heldRule);
           }
-          heldK = k;
+          if (scaled) heldK = k;
+          heldKey = key;
           heldRule = rule;
         }
       }
@@ -257,10 +344,47 @@ test("a live price: the field keeps its rule while it nearly fills, so it re-sca
   assert.ok(runs.rule.rescale <= runs.area.rescale + 0.01 * runs.rule.ticks, `re-scaled ${runs.rule.rescale} vs ${runs.area.rescale} of ${runs.rule.ticks}`);
 });
 
+/** BubbleField's key for the engine's scale: the heatmap's own key (window, size switch), then the rule. */
+const sizeKeyOf = (scaleKey, rule) => `${scaleKey}|${rule.p}|${rule.floor}`;
+
+test("a new rule or width reaches the engine under a new key, so its scale is solved for the new weights", () => {
+  // Dec 16, 2026 review: the key was the heatmap's alone ("sn|1h"), so a rule that changed with a live price or a
+  // resize could keep a scale solved for the old rule's weights (a bubble grew 1.66 times in one tick; after a resize the
+  // field filled 0.54 to 0.69 of itself, not 0.6). The page's side: BubbleField hands the engine the rule in its key,
+  // and the engine re-solves on a new key
+  const bf = read(`${C}BubbleField.tsx`);
+  assert.ok(bf.includes("const sizeKey = `${scaleKey}|${rule.p}|${rule.floor}`;"));
+  assert.ok(bf.includes("engine.current.setItems(items, steps, sizeKey);"));
+  assert.ok(!bf.includes("setItems(items, steps, scaleKey)"));
+  assert.ok(/const scaled = held === null \|\| sk !== scaleKey \|\|/.test(read(`${C}bubbleDraw.ts`)));
+  // a resize: the engine's setSize solves the scale for the items it holds (the old width's rule) at the new size, then
+  // setItems hands it the new rule's items under its key. Every field ends at its fill
+  for (const c of LIVE) {
+    for (const [W0, W1] of [[1518, 1174], [1174, 1518], [1174, 1038], [1038, 1174], [1038, 888], [888, 1038], [1038, 964], [1518, 1038]]) {
+      const t0 = bubbleTier(W0);
+      const t1 = bubbleTier(W1);
+      const ad0 = c.mkt ? Math.PI * t0.adR ** 2 : 0;
+      const ad1 = c.mkt ? Math.PI * t1.adR ** 2 : 0;
+      const set = bubbleSet(c.tiles, t1.n, c.must);
+      const moves = set.map((x) => (x.text ? 0 : shownMove(x.change)));
+      const r0 = sizeRule(moves, t0, W0, t0.h, ad0);
+      const r1 = sizeRule(moves, t1, W1, t1.h, ad1);
+      const wOld = set.map((x) => (x.text ? 0 : ruleWeight(x.change, r0)));
+      const wNew = set.map((x) => (x.text ? 0 : ruleWeight(x.change, r1)));
+      const held = solveScale(wOld, t1, W1, t1.h, ad1);
+      const solved = solveScale(wNew, t1, W1, t1.h, ad1);
+      const scaled = sizeKeyOf("k", r0) !== sizeKeyOf("k", r1) || !keepScale(held, solved, wNew, t1);
+      const k = scaled ? solved : held;
+      const fill = (wNew.reduce((s, w) => s + Math.PI * bubbleRadius(w, k, t1) ** 2, 0) + ad1) / (W1 * t1.h);
+      assert.ok(Math.abs(fill - t1.fill) < 0.002, `${c.name} ${W0} to ${W1}: rule ${r0.p} to ${r1.p}, fill ${fill.toFixed(3)}`);
+    }
+  }
+});
+
 test("How to read this: 100 on desktop, the size rule told as it is", () => {
   for (const s of [bubbleHow("mkt"), bubbleHow("sn", "1D")]) {
     assert.ok(s.includes("100 in all (45 on tablets, 30 on phones)"), s);
-    assert.ok(s.includes("a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable"), s);
+    assert.ok(s.includes("a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable"), s);
     assert.ok(s.includes("a floor, and only the largest ever at the cap"), s);
     assert.ok(!/area by the size/.test(s), "area is not proportional to the move any more");
   }

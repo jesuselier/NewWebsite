@@ -166,10 +166,12 @@ export function keepScale(held: number, solved: number, weights: number[], tier:
  * +101.2% and SN14 at -49.5% held the subnet field at 25% of the 1,520 by 380 field, 42 of its 60 bubbles at the floor.
  * `p` is the power of the move a bubble's weight takes (moveWeight): the largest on a 0.01 grid from SIZE_P's 0.5 down
  * to 0.25 whose field reaches the tier's fill with at most FLOOR_SHARE of the bubbles at the floor, so a field that
- * already fills with area by the move keeps it (the crypto heatmap by volume, most days). When even 0.25 cannot fill
- * (a synthetic +500% and +400% over moves of 1%), the floor rises instead: `floor` is the least weight a bubble with a
- * move takes, the smallest that fills. Either way a bigger move never draws a smaller bubble (ties only at the floor
- * or the cap), the capped leader stays CAP_LEAD times the next, and the rule is pure: the same moves give the same p.
+ * already fills with area by the move keeps it (the crypto heatmap by volume, most days). When more than that share
+ * read 0.0% (they sit at the floor whatever p), the largest power that fills with as few at the floor as any power
+ * leaves (freshRule). When even 0.25 cannot fill (a synthetic +500% and +400% over moves of 1%), the floor rises
+ * instead: `floor` is the least weight a bubble with a move takes, the smallest that fills. Either way a bigger move
+ * never draws a smaller bubble (ties only at the floor or the cap), the capped leader stays CAP_LEAD times the next,
+ * and the rule is pure: the same moves give the same p.
  * A live price keeps the field's rule while it still nearly fills (keepRule), so p does not step at every tick and the
  * engine's keepScale holds the scale as it did with area by the move.
  */
@@ -222,9 +224,11 @@ export function sizeRule(
  * Whether a live price keeps the held rule (the field's, solved for the same window, size switch and width): the same
  * as the new one; or, both powers with no rising floor, the new one at most RULE_HOLD.p above it (a field that needs
  * much less squeezing takes it) while the held one still fills RULE_HOLD.fill of the target with at most
- * RULE_HOLD.floor more of the bubbles at the floor; or both a rising floor at the same power within RULE_HOLD.floorW of
+ * RULE_HOLD.floor more of the bubbles at the floor than the share freshRule allows (FLOOR_SHARE, or the fewest any
+ * power leaves there when most moves read 0.0%); or both a rising floor at the same power within RULE_HOLD.floorW of
  * each other. On the live reads with every move nudged by 0.1 of a point a tick, the field then re-scales about as
- * often as with area by the move (HUB-NOTES, Dec 16, 2026).
+ * often as with area by the move (HUB-NOTES, Dec 16, 2026). A rule that changes reaches the engine under a new scale
+ * key (BubbleField.tsx), so the engine solves its scale afresh for the new weights.
  */
 export const RULE_HOLD = { p: 0.1, fill: 0.97, floor: 0.05, floorW: 0.1 } as const;
 export function keepRule(
@@ -242,28 +246,47 @@ export function keepRule(
   }
   if (fresh.p - held.p > RULE_HOLD.p + 1e-9) return false;
   const f = fieldOf(weightsOf(moves, held.p, 0), tier, W, H, adArea);
-  const most = Math.floor(FLOOR_SHARE * moves.length) + Math.ceil(RULE_HOLD.floor * moves.length);
-  return f.area >= RULE_HOLD.fill * fillTarget(tier, W, H, adArea) && f.floored <= most;
+  if (f.area < RULE_HOLD.fill * fillTarget(tier, W, H, adArea)) return false;
+  const share = Math.floor(FLOOR_SHARE * moves.length);
+  const allowed = f.floored <= share ? share : Math.max(share, fieldOf(weightsOf(moves, fresh.p, 0), tier, W, H, adArea).floored);
+  return f.floored <= allowed + Math.ceil(RULE_HOLD.floor * moves.length);
 }
 
+/**
+ * The rule solved afresh. A bubble whose move reads 0.0% (or a new subnet) sits at the floor whatever p, so when more
+ * than FLOOR_SHARE of them do, no power keeps the share: then the largest power that fills with as few at the floor as
+ * any power that fills leaves there (Dec 16, 2026 review: the share alone fell to p 0.25 the moment the 0.0% moves
+ * passed half, over 1H about 45 of 100 most hours, though area by the move filled). When no power fills, the floor
+ * rises; when even a floor at the second largest weight cannot fill (a handful of bubbles in a wide field), the most
+ * squeezed power with no floor, so the moves keep their order in the bubbles' sizes rather than all but the leader
+ * flattened to one size for no fill gained.
+ */
 function freshRule(moves: number[], tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">, W: number, H: number, adArea: number): SizeRule {
   if (!moves.some((m) => m > 0)) return AREA_RULE;
   const target = fillTarget(tier, W, H, adArea) * 0.999;
-  const most = Math.floor(FLOOR_SHARE * moves.length);
+  const share = Math.floor(FLOOR_SHARE * moves.length);
   const hi = Math.round(SIZE_P[1] * 100);
   const lo = Math.round(SIZE_P[0] * 100);
+  // the powers that fill but leave more than the share at the floor, largest power first
+  const over: { p: number; floored: number }[] = [];
   for (let i = hi; i >= lo; i--) {
     const f = fieldOf(weightsOf(moves, i / 100, 0), tier, W, H, adArea);
-    if (f.area >= target && f.floored <= most) return { p: i / 100, floor: 0 };
+    if (f.area < target) continue;
+    if (f.floored <= share) return { p: i / 100, floor: 0 };
+    over.push({ p: i / 100, floored: f.floored });
   }
-  // the most squeezed power: it fills (more than FLOOR_SHARE at the floor, say most moves 0.0%), or the floor rises
+  if (over.length) {
+    let fewest = over[0].floored;
+    for (const x of over) fewest = Math.min(fewest, x.floored);
+    for (const x of over) if (x.floored === fewest) return { p: x.p, floor: 0 };
+  }
+  // no power fills: the floor rises at the most squeezed power, as little as fills
   const p = SIZE_P[0];
   const base = weightsOf(moves, p, 0);
-  if (fieldOf(base, tier, W, H, adArea).area >= target) return { p, floor: 0 };
   const desc = [...base].sort((a, b) => b - a);
   let a = 0;
   let b = desc[1] > 0 ? desc[1] : desc[0];
-  if (fieldOf(weightsOf(moves, p, b), tier, W, H, adArea).area < target) return { p, floor: b };
+  if (fieldOf(weightsOf(moves, p, b), tier, W, H, adArea).area < target) return { p, floor: 0 };
   for (let it = 0; it < 40; it++) {
     const m = (a + b) / 2;
     if (fieldOf(weightsOf(moves, p, m), tier, W, H, adArea).area >= target) b = m;
@@ -454,12 +477,12 @@ export function makeBody(key: string, x: number, y: number, r: number, ad = fals
   return b;
 }
 
-/** Where a body's wander puts its home now, and how fast that point moves (px, px/s). */
 /**
- * A body's home now: its packed place plus its wander. The wander's amplitude follows the field's short side below 384
- * px (phones) and stops there: in the taller desktop field (560 to 640 px, Dec 16, 2026) it grew to 17 to 20 px, and
- * with 100 packed bubbles neighbours drifting into each other overlapped by more than 1 px in 9.6% of moments (up to
- * 4.6 px); held at the 384 px field's 12 px, 2.2% (at most 1.9 px), main's 60 at 384 px 0.4% (at most 1.7).
+ * A body's home now (its packed place plus its wander) and how fast that point moves (px, px/s). The wander's
+ * amplitude follows the field's short side below 384 px (phones) and stops there: in the taller desktop field (560 to
+ * 640 px, Dec 16, 2026) it grew to 17 to 20 px, and with 100 packed bubbles neighbours drifting into each other
+ * overlapped by more than 1 px in 9.6% of moments (up to 4.6 px); held at the 384 px field's 12 px, 2.2% (at most 1.9
+ * px), main's 60 at 384 px 0.4% (at most 1.7).
  */
 export function homeAt(w: Pick<World, "W" | "H" | "t">, b: Body): { x: number; y: number; vx: number; vy: number } {
   const A = P.wander * Math.min(1, Math.min(w.W, w.H) / 384);
