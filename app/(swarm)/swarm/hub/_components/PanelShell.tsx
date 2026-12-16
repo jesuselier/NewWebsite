@@ -26,6 +26,9 @@ type Props = {
   liveAge?: boolean;
   /** A short source label shown in the header in every state ("Thesis, SEC, Hyperliquid"), at most 5 words. */
   src?: string;
+  /** A control that belongs to the title, right after it in the header (the TAO price panel's USD or BTC switch,
+   * charts/TaoView.tsx TaoSwitch). */
+  head?: ReactNode;
   className?: string;
   children: ReactNode;
 };
@@ -64,6 +67,7 @@ export default function PanelShell(props: Props) {
         <h3 className="p-title" id={titleId}>
           {props.title}
         </h3>
+        {props.head}
         {props.src ? <p className="p-meta p-src">{props.src}</p> : null}
         {old && asOf !== null ? (
           <p className="p-meta">

@@ -595,9 +595,11 @@ test("first paint and live poll on one price: the mid on the server too; the TAO
   assert.match(tiles, /\.tile-d:has\(\.tile-du\) \{ flex-direction: column; align-items: flex-start; \}/);
   // the heatmap and sentiment headers: on desktop the age note sits over the chart's top edge, beside the source
   // line, so its arrival moves nothing below it
-  // TAO vs BTC too (Dec 14, 2026): a live panel whose header has no source line, so its note takes the line's place
-  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"], ["charts-bittensor.css", "tb-p"]]) {
+  // (TAO vs BTC's own corner rule went with its panel, Dec 16, 2026: it is TAO price's BTC view, whose header holds the
+  // USD or BTC switch, the note at the header's right end; tests/hub-bt-order.test.mjs)
+  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"]]) {
     const css = read(`app/(swarm)/swarm/hub/${f}`);
     assert.match(css, new RegExp(`\\.panel\\.${cls}\\[data-age="old"\\] > \\.p-head > \\.p-meta \\{ position: absolute;`), f);
   }
+  assert.ok(!/\.panel\.tb-p\b/.test(read("app/(swarm)/swarm/hub/charts-bittensor.css")), "no panel has the tb-p class now");
 });

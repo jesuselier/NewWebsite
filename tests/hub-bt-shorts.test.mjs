@@ -715,19 +715,21 @@ test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cade
   }
   const terms = bittensorDefinitions().map((d) => d.term);
   assert.equal(terms.indexOf("Subnet shorts"), terms.indexOf("Root TAO") + 1, "after Stake flow's lines");
-  assert.equal(terms.indexOf("Sum of prices"), terms.indexOf("Shorted value") + 1, "before Sum of subnet prices' lines");
+  // Jesus's order (Dec 16, 2026): Staking moved under Subnet shorts
+  assert.equal(terms.indexOf("Root yield"), terms.indexOf("Shorted value") + 1, "before Staking's lines");
 });
 
 // ---------- 11. Placement
 
-test("11 after Stake flow, before Sum of subnet prices; no new jump chip", () => {
+test("11 after Stake flow, before Staking (Jesus's order, Dec 16, 2026); no jump chip of its own", () => {
   const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   const flow = sec.indexOf("<StakeFlowPanel ");
   const shorts = sec.indexOf("<ShortsPanel ");
-  const sum = sec.indexOf("<SumPanel ");
-  assert.ok(flow > 0 && shorts > flow && sum > shorts, "Stake flow, Subnet shorts, Sum of subnet prices");
+  const staking = sec.indexOf("<StakingPanel ");
+  assert.ok(flow > 0 && shorts > flow && staking > shorts, "Stake flow, Subnet shorts, Staking");
   assert.match(sec, /<ShortsPanel d=\{d\} renderedAt=\{renderedAt\} \/>/);
-  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\}/);
+  assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
+  assert.ok(!read("app/(swarm)/swarm/hub/_components/BtJump.tsx").includes('"shorts"'), "no Subnet shorts chip");
   const panel = read(FILES.panel);
   assert.match(panel, /id="shorts"/);
   assert.match(panel, /title="Subnet shorts"/);

@@ -58,6 +58,20 @@
 @container (max-width: 439px) { .c-top .seg button, .tao-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
 /* the hovered day's volume bar lights up in tick colour */
 .c-svg .tao-vol.on { fill: var(--viz-tick); }
+/* the USD or BTC switch (Dec 16, 2026: TAO vs BTC became TAO price's BTC view, charts/TaoView.tsx): in the header right
+   after the title at every width, the hub's segmented control; where the header is too narrow for both (the smallest
+   phones) it wraps under the title. The header keeps the info and table icons' room with its padding at every width,
+   phones too (there the title's own margin keeps it, which would push the switch past the icons), and an age note goes
+   to the header's right end. Each view's box (.tao-v: .tao-p for USD, .tb-p for BTC, the two panels' classes before the
+   merge) adds no box of its own, so the figure lays out as the panel's. */
+.tao-sw { display: flex; }
+.tao-v { display: contents; }
+#bittensor .bt-tao > .p-head { justify-content: flex-start; }
+#bittensor .bt-tao > .p-head > .p-meta { margin-left: auto; }
+@media (max-width: 640px) {
+  #bittensor .bt-tao > .p-head { padding-right: 112px; }
+  #bittensor .bt-tao > .p-head > .p-title { margin-right: 0; }
+}
 
 /* ---------- Largest subnets, 30 days: ten small multiples (BUILD-SPEC 7.6) ----------
    5 x 2 when the panel body is 880 px or wider (the server's widest variant), 2 x 5 below: ten panels never leave an
@@ -401,11 +415,11 @@ html:not([data-js]) .dca-fix { display: block; }
 #bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
 @media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
 @media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
-/* With the News chip (only while the announcements panel is on the page) the five chips are 333 px wide at 12 px padding:
-   9 px from 369 px down and 7 px with a 2 px gap from 349 px down keep them on one row at 320 px (282 of 288 px), each
-   chip still 44 px or wider. Without :has() support the bar scrolls sideways as before. */
-@media (max-width: 369px) { #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 9px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
-@media (max-width: 349px) { #bittensor .bt-jump:has(a[data-bt-single]) { gap: 2px; } #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 7px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
+/* With all five chips (News only while the announcements panel is on the page) the bar is wider than a 320 px phone's
+   body at 12 px padding: 9 px from 369 px down and 7 px with a 2 px gap from 349 px down keep them on one row, each chip
+   still 44 px or wider. Without :has() support the bar scrolls sideways as before. */
+@media (max-width: 369px) { #bittensor .bt-jump:has(a:nth-child(5)) a { padding: 0 9px; } #bittensor .bt-jump:has(a:nth-child(5)) a:first-child { padding-left: 2px; } }
+@media (max-width: 349px) { #bittensor .bt-jump:has(a:nth-child(5)) { gap: 2px; } #bittensor .bt-jump:has(a:nth-child(5)) a { padding: 0 7px; } #bittensor .bt-jump:has(a:nth-child(5)) a:first-child { padding-left: 2px; } }
 @media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
 /* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
    56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared
@@ -448,7 +462,7 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .bt-dereg .dr-next { white-space: normal; overflow-wrap: anywhere; }
 .bt-dereg .dr-next .tile-u { white-space: nowrap; }
 
-/* ---------- TAO vs BTC (tb- classes, Dec 14, 2026) ----------
+/* ---------- TAO vs BTC (tb- classes, Dec 14, 2026), TAO price's BTC view since Dec 16, 2026 (.tb-p: the view's box) ----------
    Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
    with its beta, Volatility 30D of TAO with BTC's under it), then the key with the range toggle at the right of its row (on
    phones under the chart), then the daily ratio and its 200D average. In one row from an 880 px panel body, Ratio
@@ -485,14 +499,6 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container (max-width: 439px) { .tb-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
 /* the plot: the ratio a 1.5 px cream line, its 200D average a 1 px reference line (.tao-a200, the TAO price's own);
    solid lines, never dashes, told apart by colour and weight */
-/* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
-   info and table icons, over nothing, so its arrival moves nothing below it */
-@container hubmain (min-width: 602px) {
-  .panel.tb-p[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 20px; right: 108px; }
-}
-@media (pointer: coarse) {
-  .panel.tb-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
-}
 
 /* ---------- Chain track, B3 and B6 (Dec 14, 2026): Supply and halving (bt-supply), Stake flow (bt-flow) ----------
    Every rule here is scoped to a bt- class, so the sections above keep their layout. */

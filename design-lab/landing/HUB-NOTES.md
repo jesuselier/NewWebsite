@@ -4711,3 +4711,94 @@ repeats (SN5, SN62) are the test's own: Playwright's request routing turns the H
 Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
 each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
 fling, then the subnet field.
+
+## Dec 16, 2026: TAO price toggle and Bittensor order
+
+Branch `hub-layout` (from `3d77218`). Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026, in order:
+
+1. "Tao vs btc on mobile and desktop should be a toggle in Tao price section instead of having its own section."
+2. "Tao DCA should be lower"
+3. "Subnet heat map should be under Tao price section"
+4. "Subnet screener should be under subnet heatmap"
+5. "Staking should be lower"
+6. "Bittensor announcements at top of Bittensor section imo"
+7. "Sum of subnets under subnet screener"
+8. "Tao DCA should be last"
+
+### The new order
+
+Section ids, top to bottom (`BittensorSection.tsx`, pinned by `tests/hub-bt-order.test.mjs`):
+
+`announcements`, `tao`, `subnet-heatmap`, `screener`, `sumprices`, `supply`, `flows`, `shorts`, `staking`,
+`subnets30d`, `emission`, `dereg`, `dca`.
+
+What moved:
+
+- Bittensor announcements: from after TAO price to the section's first panel (ask 6).
+- TAO vs BTC: no longer a panel. It is TAO price's BTC view (ask 1); `TaoBtcPanel.tsx` is gone and no element has the
+  id `taobtc`.
+- Subnet heatmap and Subnet screener: from the subnet group lower down to right under TAO price, heatmap first (asks 3
+  and 4).
+- Sum of subnet prices: from the top of the subnet group to right under the screener (ask 7).
+- Staking: from right under TAO DCA to after Supply, Stake flow and Subnet shorts (ask 5).
+- TAO DCA: from right under TAO price to the section's last panel, after Deregistration watch (asks 2 and 8).
+- Supply, Stake flow, Subnet shorts, Largest subnets 30 days, Emission share and Deregistration watch keep their order
+  among themselves.
+
+The footer's Sources and method lines follow the page (`bittensorDefinitions`): the section's sources, the
+announcements line, TAO price's USD lines then its BTC lines, the heatmap, the screener's columns, Sum of prices,
+Supply, the flows, the shorts, Staking, the emission and registration lines, and TAO DCA's three last. No line twice.
+
+### The jump chips
+
+News (`#announcements`), Price (`#tao`), Subnets (`#subnet-heatmap`), Supply (`#supply`), DCA (`#dca`): five, in page
+order, one per block, each on its block's first panel. News shows only with the announcements panel. Why this set:
+Subnets now lands on the heatmap, the first of the three subnet panels Jesus put under the price; Staking lost its chip
+because it moved down among the chain's panels, where Supply's chip already lands on the block's first; DCA took the
+fifth place because the calculator is now at the end of a long section and the hardest panel to scroll to. The single
+panel chip (News after Price) is gone: every chip is a group, and the bar marks the last group whose first panel has
+reached 140 px. Five chips stay on one row at 320 px (the tighter padding now keys on a fifth chip).
+
+### The toggle
+
+- In TAO price's header, right after the title (`TaoSwitch`, a new `head` slot on PanelShell and ChartPanel): the
+  hub's Seg, labelled "Price in", options USD and BTC, USD by default, the same on phones and desktops. On the
+  narrowest phones (360) it wraps under the title; from 440 it sits beside it.
+- USD is TAO price as before (`TaoPrice.tsx`). BTC is what TAO vs BTC showed (`TaoBtc.tsx`, unchanged apart from its
+  range coming from the panel): five tiles (TAO/BTC, Ratio change, vs 200D avg, Correlation 30D, Volatility 30D), the
+  key, the chart with the 200D line, 30D to ALL, Show as table, How to read this, and Hyperliquid's live mids.
+- One range for both views (`charts/TaoView.tsx`): 90D picked in USD is 90D in BTC and back.
+- Only the view shown is rendered, so the page keeps one figure, one table and one How to read this, and the server
+  HTML holds the USD view alone. Without JavaScript the switch shows USD alone, as every switch in the section does,
+  and the USD view works as before.
+- BTC is disabled when BTC's closes are missing, with the reason as the switch's title. In the BTC view the age note
+  follows the older of TAO's candles and BTC's closes, as TAO vs BTC's did (`TaoShell`, `taoBtcAge`).
+- The choice is not remembered: a reload opens on USD, like the Fear and Greed tabs (`taoViewStore.ts`).
+- Old links: `#taobtc` and `#taoperp` land on `#tao` with the BTC view shown, and the address then reads `#taobtc`
+  (`HashLanding.tsx`). Picking USD on that address renames it `#tao`, so a copied link opens what is shown.
+
+### Bytes (prerendered /swarm/hub, local builds with the same announcements fixture)
+
+| | before (`3d77218`) | after | change |
+|---|---:|---:|---:|
+| HTML raw | 1,901,164 | 1,811,214 | -89,950 |
+| HTML gzip | 378,549 | 362,633 | -15,916 |
+| RSC raw | 542,207 | 542,291 | +84 |
+| RSC gzip | 157,705 | 160,746 | +3,041 |
+
+The HTML is smaller because the BTC chart is no longer drawn on the server; its data was already in the RSC payload
+and still is, once (the RSC gzip change is the payload's new order, not new data). The route stays static: "○
+/swarm/hub 10m 1y", prerender manifest `initialRevalidateSeconds` 600.
+
+### Checks (local `next start`, Dec 16, 2026)
+
+Chrome at 1440, 1024, 440 (DSF 3) and 360 with JavaScript, and 440 without: the section order and the chips (each chip
+lands on its panel at the scroll margin and is marked current), the switch both ways with 90D and ALL carried, the
+tiles following the live endpoint's mids in both views, the table and How to read this in both views, `#taobtc` and
+`#taoperp` landing on TAO price's BTC view at 1440 and 440, the heatmap's Tiles and Bubbles, screener sorting and a
+subnet's detail, the DCA calculator following a new amount, no horizontal overflow, no console errors. Without
+JavaScript: the order, five chips, the USD view with its tiles and chart, the switch showing USD alone.

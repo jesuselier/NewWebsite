@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
+import { useCallback, useMemo } from "react";
+import { DAY_MS, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
 import {
   AVG_LABELS,
   AVG_RANGES,
@@ -57,12 +57,15 @@ export type TaoPriceProps = {
   mark: TaoMark | null;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
+  /** The range shown, and the toggle's setter: the panel's one range, kept across its USD and BTC views (TaoView.tsx). */
+  range: TaoRange;
+  onRange: (range: TaoRange) => void;
 };
 
 const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
 
 /**
- * TAO price (BUILD-SPEC 7.5), dashboard style: five stat tiles (Now with its 24h chip, the range's change in its
+ * TAO price (BUILD-SPEC 7.5), the USD view of the TAO price panel (its BTC view is TaoBtc.tsx, Dec 16, 2026), dashboard style: five stat tiles (Now with its 24h chip, the range's change in its
  * direction's colour, the range's highest trade, This month: Now against the open of this UTC month's first daily
  * candle, lib/hub/cycle.ts, and From record close: Now against the highest completed daily close, with that close
  * under it, Dec 14, 2026), then the key of the 50D and 200D lines (90D, 1Y and ALL), the source line and the range
@@ -90,7 +93,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   // moves today's open candle, which neither counts)
   const served = useMemo<Candle[]>(() => props.days.map(([d, o, h, l, c, v]) => [t0 + d * DAY_MS, o, h, l, c, v]), [t0, props.days]);
   const avgs = useMemo(() => taoAverages(served, partial), [served, partial]);
-  const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
+  const { range, onRange } = props;
   const slice = useMemo(() => sliceRange(candles, range), [candles, range]);
   const answer = useMemo(() => taoAnswer(candles, range, h0), [candles, range, h0]);
   const tiles = useMemo(() => taoTiles(candles, range), [candles, range]);
@@ -113,7 +116,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   const recordServed = props.mark ? recordTile(served, partial, props.mark.px) : null;
   const recordDir = record ? direction(record.change, 1) : "flat";
   const avgNow = useMemo(() => averagesNow(served, avgs, partial, live ? live.px : null), [served, avgs, partial, live]);
-  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
+  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={onRange} />;
   // How to read this: Days and the price lines (Hyperliquid's, MEXC spot's before it) over every candle, as TAO vs BTC's;
   // Days counts completed days, as TAO vs BTC's does (today's open candle is Range's "last one open")
   const done = candles.length - (partial ? 1 : 0);

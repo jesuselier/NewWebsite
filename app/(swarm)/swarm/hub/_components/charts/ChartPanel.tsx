@@ -18,6 +18,8 @@ export type ChartPanelProps = {
   /** Full width, or half (two side by side when the content column is 1,000 px or wider). */
   width: "full" | "half";
   className?: string;
+  /** A control that belongs to the title, right after it in the header (PanelShell's `head`: TAO price's USD or BTC). */
+  head?: ReactNode;
   /** The stat tiles (<StatTiles items={...} />), right under the header: 2 or 3 key numbers computed from the data. */
   tiles?: ReactNode;
   /** Only the unit or key the chart truly needs, 1 to 3 words ("Price in TAO"), right over the plot. */
@@ -51,6 +53,7 @@ export default function ChartPanel(props: ChartPanelProps) {
       renderedAt={props.renderedAt}
       unavailableText={props.unavailableText}
       liveAge={props.liveAge}
+      head={props.head}
       className={`c-chart ${props.width}${props.className ? ` ${props.className}` : ""}`}
     >
       <figure className="c-body" aria-labelledby={`${props.id}-t`}>

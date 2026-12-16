@@ -500,7 +500,7 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
   assert.match(page, /items: bittensorDefinitions\(\{ announcements: announcements\.length > 0 \}\)/);
 });
 
-test("the footer line: after TAO price's, only with the panel, 244 characters at most, no dash", () => {
+test("the footer line: first after the section's sources (its panel is the section's first, Dec 16, 2026), only with the panel, 244 characters at most, no dash", () => {
   const [d] = ANNOUNCE_DEFINITIONS;
   assert.equal(d.term, "Bittensor announcements");
   assert.ok(d.text.length <= 244 && !/[–—]/.test(d.text) && !/forever|locked in|for life|lifetime|coming soon/i.test(d.text), d.text);
@@ -508,7 +508,8 @@ test("the footer line: after TAO price's, only with the panel, 244 characters at
   const on = bittensorDefinitions({ announcements: true }).map((x) => x.term);
   assert.ok(!off.includes(d.term));
   assert.equal(on.length, off.length + 1);
-  assert.equal(on[on.indexOf("50D and 200D avg") + 1], d.term);
+  assert.equal(on[on.indexOf("Live") + 1], d.term);
+  assert.equal(on[on.indexOf(d.term) + 1], "TAO this month", "then TAO price's");
 });
 
 // ---------- the panel, rendered on the server

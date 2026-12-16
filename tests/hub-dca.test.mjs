@@ -450,9 +450,11 @@ test("chart: value against invested, a step per buy, a wash split where they cro
   assert.deepEqual(profitRuns([{ day: 0, invested: 100, value: null }, { day: 1, invested: 100, value: 150 }]), []);
 });
 
-test("panel wiring: after the TAO price panel, on its candles; live mids by the TAO price's basis; storage in try/catch", () => {
+test("panel wiring: the section's last panel (Jesus, Dec 16, 2026: \"Tao DCA should be last\"), on TAO price's candles; live mids by the TAO price's basis; storage in try/catch", () => {
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  assert.ok(bt.indexOf("<TaoPanel ") < bt.indexOf("<DcaPanel ") && bt.indexOf("<DcaPanel ") < bt.indexOf("<SumPanel "));
+  // after every other panel of the section, right before the section closes
+  for (const tag of ["<TaoPanel ", "<SumPanel ", "<StakingPanel ", "<DeregPanel "]) assert.ok(bt.indexOf(tag) < bt.indexOf("<DcaPanel "), tag);
+  assert.match(bt, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
   assert.match(bt, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>/);
   // with the seed's MEXC closes before Hyperliquid's first candle put in front (Dec 15, 2026; tests/hub-pxhist.test.mjs)
   assert.match(bt, /const series = tao\.ok \? withEarly\(dcaSeries\(tao\.data\.candles\), \{ d0: EARLY_D0, c: EARLY_TAO \}\) : null;/);

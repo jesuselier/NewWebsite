@@ -3,7 +3,7 @@
 // number is checked against one worked out here by hand from the raw closes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
 import { btcDays } from "../lib/hub/fng.ts";
@@ -250,20 +250,21 @@ test("words: the svg summary, the table and How to read this, from the panel's o
   for (const x of taoBtcHow(days, stats)) assert.ok(x.term.split(" ").length <= 3, x.term);
 });
 
-test("panel: right after TAO DCA, the page's own reads (no new request), its own component and CSS block", () => {
+test("panel: TAO price's BTC view since Dec 16, 2026, the page's own reads (no new request), its own component and CSS block", () => {
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  assert.match(bt, /^ {6}<TaoBtcPanel tao=\{props\.tao\} btc=\{props\.btc\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>$/m);
-  assert.ok(bt.indexOf("<DcaPanel ") < bt.indexOf("<TaoBtcPanel ") && bt.indexOf("<TaoBtcPanel ") < bt.indexOf("<SumPanel "));
+  // no panel of its own: the TAO price panel's BTC view ("Tao vs btc ... should be a toggle in Tao price section")
+  assert.ok(!/<TaoBtcPanel|id="taobtc"|title="TAO vs BTC"/.test(bt));
+  assert.ok(!existsSync(new URL("../app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx", import.meta.url)));
+  assert.match(bt, /^ {6}<TaoPanel tao=\{props\.tao\} btc=\{props\.btc\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>$/m);
+  assert.match(bt, /btc=\{series \? \{ series, now: pair, title: "TAO price in BTC" \} : null\}/);
   assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /<BittensorSection bittensor=\{bittensor\} tao=\{tao\} marks=\{marks\} bthist=\{bthist\}[^>]* btc=\{btc\} /);
-  const panel = read("app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx");
-  assert.match(panel, /id="taobtc"/);
-  assert.match(panel, /title="TAO vs BTC"/);
-  // the age note follows the read that turns old first, TAO's candles or BTC's closes (taoBtcAge, the B2 review)
-  assert.match(panel, /const age = series && tao\.ok && btc\.ok \? taoBtcAge\(tao\.asOf, btc\.asOf\) : null;/);
-  assert.match(panel, /source=\{age \? age\.source : "tao"\}/);
-  assert.match(panel, /asOf=\{age \? age\.asOf : null\}/);
+  // the age note follows the read that turns old first, TAO's candles or BTC's closes (taoBtcAge, the B2 review), in the BTC view
+  assert.match(bt, /const btcAge = series && tao\.ok && btc\.ok \? taoBtcAge\(tao\.asOf, btc\.asOf\) : null;/);
+  const view = read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx");
+  assert.match(view, /const age = view === "btc" && btcAge \? btcAge : null;/);
+  assert.match(view, /source=\{age \? age\.source : props\.source\} asOf=\{age \? age\.asOf : props\.asOf\}/);
   // the cached TAO candles, the cached BTC closes and the marks: nothing new is fetched
-  for (const f of ["lib/hub/charts/taoBtc.ts", "app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx", "app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx"]) {
+  for (const f of ["lib/hub/charts/taoBtc.ts", "app/(swarm)/swarm/hub/_components/charts/TaoView.tsx", "app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx"]) {
     assert.ok(!/cached\(|hlInfo|fetch\(|unstable_cache/.test(read(f)), f);
   }
   const client = read("app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx");

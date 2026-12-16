@@ -66,14 +66,15 @@ test("its CSS is gone: no tp- selector and no TAO perp block in the hub's styles
   }
 });
 
-test("the section and the page: no perp prop or read, and the Price group ends at TAO vs BTC", () => {
+test("the section and the page: no perp prop or read, and TAO price is followed by the section's HashLanding alone", () => {
   const sec = read(`${HUB}_components/BittensorSection.tsx`);
   assert.ok(!/\bperp[=:?]/.test(sec), "no perp prop on the section");
-  // after TAO vs BTC comes Supply, with only the section's HashLanding between: nothing took the perp's place
-  const from = sec.indexOf("<TaoBtcPanel ");
-  const to = sec.indexOf("<SupplyPanel ");
+  // TAO vs BTC is TAO price's BTC view since Dec 16, 2026, and the heatmap follows TAO price (Jesus, Dec 16, 2026):
+  // between them only the section's HashLanding, so nothing took the perp's place
+  const from = sec.indexOf("<TaoPanel ");
+  const to = sec.indexOf("<SubnetHeatmap ");
   assert.ok(from > 0 && to > from);
-  const between = sec.slice(sec.indexOf("\n", from) + 1, to).trim();
+  const between = sec.slice(sec.indexOf("\n", from) + 1, to).replace(/\{\/\*[^]*?\*\/\}/g, "").trim();
   assert.equal(between, "<HashLanding />");
   const page = read(`${HUB}page.tsx`);
   assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
@@ -110,35 +111,43 @@ test("the age windows and the footer: no funding source, none of the panel's six
   for (const t of ["TAO perp source", "Funding", "Funding averages", "Resting rate", "TAO open interest", "Whales net"]) {
     assert.ok(!terms.includes(t), `${t} is gone from the footer`);
   }
-  // TAO vs BTC's last line is followed by Supply and halving's first
-  assert.equal(terms[terms.indexOf("Volatility 30D") + 1], "TAO issued");
+  // TAO price's BTC view's last line is followed by the subnet heatmap's first (the page's order since Dec 16, 2026)
+  assert.equal(terms[terms.indexOf("Volatility 30D") + 1], "Subnet heatmap");
 });
 
 test("TAO DCA keeps naming its data: Hyperliquid's TAO perp daily closes", () => {
   assert.equal(DCA_SOURCE, "Hyperliquid TAO perp daily closes");
 });
 
-test("a shared link to the retired panel's anchor opens TAO vs BTC, the panel it followed (HashLanding.tsx)", () => {
-  // the TAO perp panel was live before this release, so links to its anchor may be out there (release candidate rel7)
+test("a shared link to the retired panel's anchor opens TAO price's BTC view, where TAO vs BTC went (HashLanding.tsx)", () => {
+  // the TAO perp panel was live before this release, so links to its anchor may be out there (release candidate rel7);
+  // its links opened TAO vs BTC, which became TAO price's BTC view on Dec 16, 2026: both anchors open that view
   const land = read(`${HUB}_components/HashLanding.tsx`);
-  assert.match(land, /^export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map\(\[\["taoperp", "taobtc"\]\]\);$/m);
+  assert.match(land, /^export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map\(\[\n {2}\["taobtc", "tao"\],\n {2}\["taoperp", "tao"\],\n\]\);$/m);
   // looked up after the fragment is decoded, only when the new panel is on the page; the same landing (inside
   // #bittensor, instant, before the reader moves) runs on the new target
   assert.match(
     land,
-    /const moved = MOVED_ANCHORS\.get\(id\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
+    /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor"\)\) return;/,
   );
-  // the address then names it, only while the page still lands, and a task later: the effect runs before the app
-  // router's own (children first), which is what makes a native replaceState part of Next's router; called at once,
-  // the router's next update (HubClient's first refresh of an old copy) wrote the old anchor back (rel7 smoke check)
+  // the BTC view is set before the landing measures the panel
+  assert.match(land, /const btc = id !== asked && BTC_ANCHORS\.includes\(asked\);\s*if \(btc\) setTaoView\("btc"\);/);
+  // the address then names what is shown (#taobtc for the BTC view), only while the page still lands, and a task later:
+  // the effect runs before the app router's own (children first), which is what makes a native replaceState part of
+  // Next's router; called at once, the router's next update (HubClient's first refresh of an old copy) wrote the old
+  // anchor back (rel7 smoke check)
   assert.match(
     land,
-    /let rename = 0;\s*if \(id === moved && performance\.now\(\) <= LAND_MS\) rename = window\.setTimeout\(\(\) => history\.replaceState\(null, "", `#\$\{id\}`\), 0\);/,
+    /const address = btc \? BTC_ANCHOR : id;\s*let rename = 0;\s*if \(address !== asked && performance\.now\(\) <= LAND_MS\) rename = window\.setTimeout\(\(\) => history\.replaceState\(null, "", `#\$\{address\}`\), 0\);/,
   );
   assert.equal(land.match(/history\.replaceState\(/g).length, 1, "never called at once");
   assert.match(land, /return \(\) => \{\s*live = false;\s*clearTimeout\(rename\);/, "cancelled with the effect");
-  // the target is a panel of the section: TAO vs BTC's own id
-  assert.match(read(`${HUB}_components/TaoBtcPanel.tsx`), /<ChartPanel\s+id="taobtc"/);
+  const store = read(`${HUB}_components/taoViewStore.ts`);
+  assert.match(store, /^export const BTC_ANCHORS: readonly string\[\] = \["taobtc", "taoperp"\];$/m);
+  assert.match(store, /^export const BTC_ANCHOR = "taobtc";$/m);
+  // the target is a panel of the section: TAO price's own id, and nothing renders TAO vs BTC's old id
+  assert.match(read(`${HUB}_components/BittensorSection.tsx`), /<TaoShell\s+id="tao"/);
+  for (const f of CODE) assert.ok(!/id="taobtc"|id=\{?["'`]taobtc/.test(read(f)), f);
   // nothing renders the old id again (a hidden anchor would put the retired panel's id back in the HTML)
   for (const f of CODE) assert.ok(!/id="taoperp"|id=\{?["'`]taoperp/.test(read(f)), f);
 });

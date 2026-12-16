@@ -329,14 +329,16 @@ test("TAO/BTC words: ALL's span, How's two price lines, High and Low marked MEXC
 
 test("wiring: the server puts the seed in front; the browser's modules never import it (one copy, in the page's data)", () => {
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  assert.match(bt, /import \{ EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL \} from "@\/lib\/hub\/taoEarly";/);
+  assert.match(bt, /import \{ EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL \} from "@\/lib\/hub\/taoEarly";/);
   // TAO price (Dec 15, 2026): MEXC's candles in front of Hyperliquid's, on the server too
   assert.match(bt, /withEarlyCandles\(tao\.data\.candles, \{ d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL \}\)/);
   assert.match(bt, /const series = tao\.ok \? withEarly\(dcaSeries\(tao\.data\.candles\), \{ d0: EARLY_D0, c: EARLY_TAO \}\) : null;/);
-  const panel = read("app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx");
-  assert.ok(!/^"use client"/.test(panel) && !/^"use client"/.test(bt));
-  assert.match(panel, /taoBtcSeries\(tao\.data\.candles, tao\.asOf, btc\.data\.days, btc\.asOf, \{ d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC \}\)/);
+  // TAO price's BTC view (TAO vs BTC's panel until Dec 16, 2026): its series made in the same server component
+  assert.ok(!/^"use client"/.test(bt));
+  assert.match(bt, /taoBtcSeries\(tao\.data\.candles, tao\.asOf, btc\.data\.days, btc\.asOf, \{ d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC \}\)/);
   for (const f of [
+    "app/(swarm)/swarm/hub/_components/charts/TaoView.tsx",
+    "app/(swarm)/swarm/hub/_components/taoViewStore.ts",
     "app/(swarm)/swarm/hub/_components/charts/TaoDca.tsx",
     "app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx",
     "lib/hub/dca.ts",
