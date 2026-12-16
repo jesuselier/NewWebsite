@@ -246,15 +246,20 @@ html:not([data-js]) .hm .hm-view { display: none; }
 .hm .bb-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .hm .bb-plot > .tip { z-index: 5; }
 /* the ad: a real link that drifts and drags with the bubbles (its place set by the engine), a neutral grey inside, a
-   cream rim; AD, the name, and the offer in Jesus's words, the amount the larger line. Hidden until the engine places it */
+   cream rim; AD, the name, and the offer in Jesus's words, the amount the larger line. Hidden until the engine places it.
+   The engine draws this look in the canvas, where it glides with the bubbles (Dec 16, 2026: a link moved by whole
+   pixels stepped, and each move cost the page a layerize); the link stays over it, an empty circle (is-cv) that keeps
+   its name, focus ring and click, moved only when it is a few px off. In forced colours the link is the ad itself */
 .hm .bb-ad {
   position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; opacity: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   border-radius: 50%; color: var(--viz-label); text-decoration: none; text-align: center; -webkit-user-drag: none;
   background: radial-gradient(circle closest-side, #18181B 55%, rgba(238, 235, 228, .05) 78%, rgba(238, 235, 228, .16) 90%, rgba(238, 235, 228, .42) 100%);
   box-shadow: inset 0 0 0 1.5px rgba(238, 235, 228, .9), 0 0 8px rgba(238, 235, 228, .22);
-  will-change: transform; cursor: pointer;
+  cursor: pointer;
 }
+.hm .bb-ad.is-cv { background: none; box-shadow: none; }
+.hm .bb-ad.is-cv > span { visibility: hidden; }
 .hm .bb-ad:focus { outline: none; }
 .hm .bb-ad:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
 .hm .bb-ad > span { display: block; white-space: nowrap; pointer-events: none; }
