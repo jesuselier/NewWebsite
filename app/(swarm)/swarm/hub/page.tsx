@@ -156,7 +156,8 @@ export default async function HubPage() {
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
-    { title: SECTIONS[1].label, items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
+    // the section's heading, not its sidebar label (the sidebar and menu keep "Bittensor")
+    { title: "Bittensor subnet analytics", items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
     { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
     // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
     { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
@@ -171,9 +172,9 @@ export default async function HubPage() {
       <div className="hub" id="top">
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
-          {/* the title only: the disclaimer is in the footer and the sidebar */}
+          {/* the title only: the disclaimer is in the footer and the sidebar. "Bittensor analytics" for search (Dec 16, 2026) */}
           <div className="intro">
-            <h1>Swarm data hub</h1>
+            <h1>Swarm data hub: Bittensor analytics</h1>
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />

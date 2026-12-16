@@ -8,6 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { COVERS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -17,6 +18,10 @@ const page = read(`${HUB}page.tsx`);
 const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
   "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed.";
+const H1 = "Swarm data hub: Bittensor analytics";
+const H2 = "Bittensor subnet analytics";
+const COVERS_TEXT =
+  "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA.";
 
 // the site's rules for anything a crawler or a share card reads: no dashes, none of the banned words, no claims, no
 // cadence (a strict list: none of these words at all), never the main site
@@ -37,7 +42,7 @@ test("title and description: the exact copy, the two phrases, within Google's le
   assert.ok(TITLE.startsWith("Bittensor Subnet Analytics"), "the phrase first");
   assert.ok(TITLE.endsWith("| Swarm Data Hub"), "the brand last");
   assert.ok(DESCRIPTION.startsWith("Free Bittensor analytics: "));
-  for (const [t, what] of [[TITLE, "title"], [DESCRIPTION, "description"]]) rules(t, what);
+  for (const [t, what] of [[TITLE, "title"], [DESCRIPTION, "description"], [H1, "h1"], [H2, "h2"], [COVERS_TEXT, "Covers"]]) rules(t, what);
 });
 
 test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep the layout's site name, locale, type, card and creator", () => {
@@ -60,4 +65,28 @@ test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep th
   const png = readFileSync(new URL("public/brand/swarm/icons/app-icon-512.png", root));
   assert.equal(png.readUInt32BE(16), 512);
   assert.equal(png.readUInt32BE(20), 512);
+});
+
+test("headings: the h1 and the Bittensor h2 name the phrases; the sidebar, the menu and the jump bar keep Bittensor", () => {
+  assert.equal([...page.matchAll(/<h1>([^<]*)<\/h1>/g)].map((m) => m[1]).join("|"), H1);
+  const bt = read(`${HUB}_components/BittensorSection.tsx`);
+  assert.match(bt, new RegExp(`<Section id="bittensor" title="${H2}" updated=`));
+  assert.match(read(`${HUB}_components/Sidebar.tsx`), /\{ id: "bittensor", label: "Bittensor" \}/);
+  assert.match(read(`${HUB}_components/BtJump.tsx`), /<nav className="bt-jump" aria-label="Bittensor" /);
+});
+
+test("the footer's Bittensor group: titled as the section, Covers first, naming only panels that are on the page", () => {
+  assert.match(page, new RegExp(`\\{ title: "${H2}", items: bittensorDefinitions\\(\\{ announcements: announcements\\.length > 0 \\}\\) \\}`));
+  assert.deepEqual(COVERS, { term: "Covers", text: COVERS_TEXT });
+  for (const on of [false, true]) assert.deepEqual(bittensorDefinitions({ announcements: on })[0], COVERS, `first line, announcements ${on}`);
+  assert.ok(COVERS_TEXT.length <= 244, "a line, not a block (tests/hub-bt-blank.test.mjs)");
+  // every panel it names is a panel title in the section, in the page's order
+  const named = ["TAO price", "Subnet heatmap", "Subnet screener", "Sum of subnet prices", "Stake flow", "Subnet shorts", "Supply and halving", "Staking", "Emission share", "Deregistration watch", "TAO DCA"];
+  const at = named.map((n) => COVERS_TEXT.indexOf(n));
+  assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), "named in the page's order");
+  const titles = new Set();
+  for (const f of ["BittensorSection.tsx", "SubnetHeatmap.tsx", "StakeFlowPanel.tsx", "ShortsPanel.tsx", "SupplyPanel.tsx", "StakingPanel.tsx"]) {
+    for (const [, t] of read(`${HUB}_components/${f}`).matchAll(/^\s*title="([^"]+)"$/gm)) titles.add(t);
+  }
+  for (const n of named) assert.ok(titles.has(n), `${n} is a panel title`);
 });

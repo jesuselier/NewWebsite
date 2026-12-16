@@ -17,15 +17,25 @@ export const MARKET_DEFINITIONS: Definition[] = [
 ];
 
 /**
- * The Bittensor section's lines in the panels' order, top to bottom (Jesus's order, Dec 16, 2026): the chain and archive
- * sources, then Bittensor announcements (only while its panel is on the page), TAO price (its USD view's lines, then its
- * BTC view's, TAO vs BTC's until then), the Subnet heatmap, the Subnet screener (alpha price, liquidity, volume, flow,
- * the τ or $ switch, root proportion, the detail's Cost 100 τ), Sum of subnet prices, Supply and halving, Stake flow,
- * Subnet shorts, Staking, Emission share and EMA, the Deregistration watch's registration cost, then TAO DCA, the
- * section's last panel.
+ * The Bittensor group's first line (Dec 16, 2026: "Bittensor subnet analytics" for search): the section's panels by
+ * their titles, in the page's order. Bittensor announcements are left out (the panel shows only with posts).
+ */
+export const COVERS: Definition = {
+  term: "Covers",
+  text: "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA.",
+};
+
+/**
+ * The Bittensor section's lines in the panels' order, top to bottom (Jesus's order, Dec 16, 2026): what the section
+ * covers (COVERS), the chain and archive sources, then Bittensor announcements (only while its panel is on the page),
+ * TAO price (its USD view's lines, then its BTC view's, TAO vs BTC's until then), the Subnet heatmap, the Subnet
+ * screener (alpha price, liquidity, volume, flow, the τ or $ switch, root proportion, the detail's Cost 100 τ), Sum of
+ * subnet prices, Supply and halving, Stake flow, Subnet shorts, Staking, Emission share and EMA, the Deregistration
+ * watch's registration cost, then TAO DCA, the section's last panel.
  */
 export function bittensorDefinitions(opts: { announcements?: boolean } = {}): Definition[] {
   return [
+    COVERS,
     { term: "Source", text: "The Bittensor chain through Opentensor's public node; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     {
