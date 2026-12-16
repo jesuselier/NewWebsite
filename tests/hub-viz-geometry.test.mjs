@@ -153,6 +153,9 @@ test("every class a chart layout names has a rule in the hub's CSS (an unstyled 
   // Each `c: "..."` literal under lib/hub/charts and lib/hub/viz is an SvgNode's class list (lib/hub/viz/model.ts).
   // rel7 deleted .t-coin with the long vs short chart while hub-fng's Perps view still names it: the merge would have
   // drawn its coin names black (Dec 15, 2026 review). Classes built from a key at run time (m-${k}) are not literals.
+  // A conditional's branches count too (`c: v > 0 ? "m-long" : "m-short"`, the Perps bars; the merge review, Dec 15,
+  // 2026): every quoted literal that starts the value or follows its `?` or `:`, never a compared value ("up" in
+  // `dir === "up" ? ...`), up to the node's next field.
   const root = new URL("../", import.meta.url);
   const tsIn = (dir) => readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".ts")).map((f) => `${dir}${f}`);
   const hub = "app/(swarm)/swarm/hub/";
@@ -162,11 +165,17 @@ test("every class a chart layout names has a rule in the hub's CSS (an unstyled 
     .join("\n");
   const named = new Map();
   for (const f of [...tsIn("lib/hub/charts/"), ...tsIn("lib/hub/viz/")]) {
-    for (const m of readFileSync(new URL(f, root), "utf8").matchAll(/\bc: "([^"]+)"/g)) {
-      for (const cls of m[1].split(" ").filter(Boolean)) if (!named.has(cls)) named.set(cls, f);
+    for (const m of readFileSync(new URL(f, root), "utf8").matchAll(/\bc: ([^\n]*)/g)) {
+      const value = m[1].split(/, [a-z]{1,2}: | \}|;/)[0];
+      for (const q of value.matchAll(/(?:^|[?:] )"([^"]+)"/g)) {
+        for (const cls of q[1].split(" ").filter(Boolean)) if (!named.has(cls)) named.set(cls, f);
+      }
     }
   }
-  assert.ok(named.size >= 30 && named.has("t-tick") && named.has("t-empty"), `only ${named.size} classes found: the scan is broken`);
+  assert.ok(named.size >= 50 && named.has("t-tick") && named.has("t-empty"), `only ${named.size} classes found: the scan is broken`);
+  // the branches of a conditional are read (the Perps bars, Stake flow's bars and values, the candle wicks)
+  for (const cls of ["m-long", "m-short", "t-pos", "t-neg", "m-wick-up", "m-wick-down"]) assert.ok(named.has(cls), `${cls} not read`);
+  assert.ok(!named.has("up") && !named.has("start"), "a compared value or a type is not a class");
   const missing = [...named].filter(([cls]) => !new RegExp(`\\.${cls.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(css));
   assert.deepEqual(missing.map(([cls, f]) => `${cls} (${f})`), []);
   assert.match(css, /\.c-svg \.t-coin \{ font-size: 13px; font-weight: 600; fill: var\(--viz-label\); \}/);

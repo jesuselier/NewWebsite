@@ -10,7 +10,7 @@ import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
 import { getAnnouncements } from "@/lib/hub/sources-discord";
-import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
+import { getBtcDaily, getFearGreed, preloadEthDaily } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import AttentionSection from "./_components/AttentionSection";
@@ -37,8 +37,10 @@ import "./announce.css";
 export const revalidate = 60;
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
-// to 25 s normally; block reads left running after it end by 55 s). (The whale path, up to 60 s when the hourly whale
-// list was due, went with the whale read on Dec 15, 2026.)
+// to 25 s normally; block reads left running after it end by 55 s). The Fear & Greed panel's ETH/BTC view reads ETH's
+// daily closes (hourly, 15 s at most, 30 with yesterday's key) alongside them too: started below, awaited in
+// SentimentSection. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
+// 2026.)
 export const maxDuration = 60;
 
 const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
@@ -113,6 +115,9 @@ export default async function HubPage() {
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
   // Bittensor announcements (Discord, every minute; none without the bot token or when Discord fails), alongside the others
   const announceRead = getAnnouncements();
+  // the ETH/BTC view's daily closes (hourly) start now; SentimentSection awaits the same read (React cache) once the
+  // page's sources are in, so it never starts only then
+  preloadEthDaily();
   const [marks, tao, bittensor, bthist, fng, btc] = await Promise.all([
     getMarks(),
     getTaoCandles(),

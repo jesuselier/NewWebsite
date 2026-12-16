@@ -96,4 +96,3 @@ export default function PerpsView({ rows, asOf, title }: PerpsViewProps) {
     </>
   );
 }
-

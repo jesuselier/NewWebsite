@@ -155,6 +155,9 @@ test("CSS: one rule set per view id, in step with SNT_VIEWS, :has() only inside 
   assert.match(code, /html:not\(\[data-js\]\) \.snt \.seg button \{ pointer-events: none; cursor: default; \}/);
   // the inert rule went with the macro calendar's move out of the figure
   assert.ok(!/\.c-body:has\(details\.tv\[open\]\) \.mac/.test(code));
+  // a perp's name never breaks inside the word in the Perps table (review, Dec 15, 2026: "HYP" over "E" on phones, the
+  // table view's text cells may break anywhere), as the crypto heatmap's table keeps its names whole
+  assert.match(code, /\.snt-v\[data-v="perps"\] \.tv tbody th \{ white-space: nowrap; overflow-wrap: normal; \}/);
 });
 
 // ---------- Perps
@@ -369,11 +372,23 @@ test("the marks entry carries the funding rates at no new request, key unchanged
   assert.match(src, /if \(!e\.perps\.length\) throw new Error\(/);
   assert.match(src, /e && e\.name === "NotBuilt" \? "not-built"/);
   assert.equal((src.match(/type: "metaAndAssetCtxs"/g) || []).length, 1, "still one metaAndAssetCtxs request");
+  // the entry as stored on the Dec 14 answer: 21,858 bytes for the marks, 25,482 with the rates (the weight table's
+  // 25 KB); a 13 digit read time as every real one
+  const at = Date.UTC(2026, 11, 14, 12);
+  assert.equal(JSON.stringify({ data: parseMarks(META), asOf: at }).length, 21_858);
+  assert.equal(JSON.stringify({ data: parseMarks(META), asOf: at, perps: perpRates(META) }).length, 25_482);
   const snt = read("lib/hub/sources-sentiment.ts");
   assert.match(snt, /hlInfo\(\{ type: "candleSnapshot", req: \{ coin: "ETH", interval: "1d", startTime: ETH_FROM, endTime: now \} \}, undefined, 15_000\)/);
   assert.match(snt, /\["hub-hl-eth-1d-v1"\],\n  \{ revalidate: 3600, tags: \["hub-sentiment"\] \},/);
   assert.match(snt, /return ethCached\(day\)\.catch\(\(\) => ethCached\(prev\)\);/);
   assert.equal(ETH_FROM, Date.UTC(2023, 1, 26));
+  // ETH's read starts with the page's own sources and the view awaits the same read (React cache), so its hourly
+  // refresh runs beside them, never after them (review, Dec 15, 2026: up to 30 s more past the 45 s history budget)
+  assert.match(snt, /export const getEthDaily = cache\(/);
+  assert.match(snt, /export function preloadEthDaily\(\): void \{\n  void getEthDaily\(\);\n\}/);
+  const page = read(`${HUB}page.tsx`);
+  const pre = page.indexOf("  preloadEthDaily();\n");
+  assert.ok(pre > 0 && pre < page.indexOf("await Promise.all(["), "started before the page awaits its sources");
 });
 
 // ---------- ETH/BTC

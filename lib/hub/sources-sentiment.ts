@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cached } from "./cached";
 import { parseCandles } from "./candles";
 import { monthOpens } from "./cycle";
@@ -94,17 +95,28 @@ const ethCached = cached(
   { revalidate: 3600, tags: ["hub-sentiment"] },
 );
 
-/** Hyperliquid's ETH perpetual daily closes from Feb 26, 2023 (traded days). */
-export function getEthDaily(): Promise<SourceResult<EthDaily>> {
-  return settle(
-    "sentiment",
-    "Hyperliquid",
-    () => {
-      const now = new Date();
-      const day = now.toISOString().slice(0, 10);
-      const prev = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-      return ethCached(day).catch(() => ethCached(prev));
-    },
-    "eth-1d",
-  );
+/**
+ * Hyperliquid's ETH perpetual daily closes from Feb 26, 2023 (traded days). One read per page render (React cache): the
+ * page starts it alongside its own sources (page.tsx) and the Fear & Greed panel's ETH/BTC view (SentimentSection.tsx)
+ * awaits the same read, so its hourly refresh runs beside the page's other reads instead of after them (review, Dec 15,
+ * 2026: it started only once they were in, up to 15 s, 30 s with yesterday's key, past the 45 s history budget).
+ */
+export const getEthDaily = cache(
+  (): Promise<SourceResult<EthDaily>> =>
+    settle(
+      "sentiment",
+      "Hyperliquid",
+      () => {
+        const now = new Date();
+        const day = now.toISOString().slice(0, 10);
+        const prev = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+        return ethCached(day).catch(() => ethCached(prev));
+      },
+      "eth-1d",
+    ),
+);
+
+/** Starts the ETH/BTC view's read at the top of the page render, so it runs alongside the page's own sources. */
+export function preloadEthDaily(): void {
+  void getEthDaily();
 }

@@ -88,8 +88,9 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 }
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
-// name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps, 19,315 bytes on Dec 4, 2026; the answer
-// itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
+// name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps; with their funding rates the entry is 25,755
+// bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the answer itself is about 73 KB): the TAO "Now"
+// and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
 // and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one entry, at no extra
 // weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).

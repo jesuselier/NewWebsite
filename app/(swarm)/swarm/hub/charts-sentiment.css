@@ -238,6 +238,11 @@ html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
 /* ETH/BTC's 200D average: a 1 px reference line under the ratio (TAO vs BTC's own look) */
 .c-svg .snt-a200 { fill: none; stroke: var(--viz-ref); stroke-width: 1px; stroke-linejoin: round; stroke-linecap: round; }
 
+/* the Perps table: a perp's name never breaks inside the word (the table view's text cells may break anywhere, hub.css
+   .tv; on a phone "HYPE" read "HYP" over "E"). The table scrolls in its own .tv-wrap, as the crypto heatmap's does
+   (charts-heatmap.css .hm, the same rule; review, Dec 15, 2026) */
+.snt-v[data-v="perps"] .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+
 /* forced colours: the class colours are the encoding, so the dots and keys keep them (the table view says the same) */
 @media (forced-colors: active) {
   .c-svg .snt-dots, .snt-legend .lk-dot, .c-over .viz-dot[class*="snt-h"], .snt-cls::before { forced-color-adjust: none; }

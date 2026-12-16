@@ -2,9 +2,10 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap), tao (TAO daily candles), bittensor (the
- * 5-minute chain snapshot), bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and
- * BTC daily closes, lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake
+ * marks (Hyperliquid's perp marks: the TAO "Now", the crypto heatmap and, with each perp's funding rate, the Fear & Greed
+ * panel's Perps view), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices
+ * from the archive node), sentiment (Fear & Greed readings and the BTC and ETH daily closes, the ETH/BTC view's,
+ * lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake
  * is), btnet (the archive's day blocks for Supply and Stake flow, lib/hub/supply.ts: a new one a day). The whale read
  * ("whales") went with its last reader, the TAO perp panel (Dec 15, 2026).
  */

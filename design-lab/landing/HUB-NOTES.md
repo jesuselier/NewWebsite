@@ -3446,9 +3446,11 @@ lib/hub, the hub's app folder and tests.
 - `next build` on 946c4b8: 3 requests, metaAndAssetCtxs (20), candleSnapshot TAO 1d of 1,031 candles (37) and
   candleSnapshot ETH 1d of 1,389 candles (43), weight 100. rel7 alone: 57, the first two. Neither build read BTC's
   daily candles: the day's entry was already in the local Data Cache both times (a cold build adds about 59).
-- `next start` for 274 s, the page asked for every 34 s on 127.0.0.1 and the live route every 5 s (rel7's driver): 3
-  regenerations, each 1 metaAndAssetCtxs (20), as on rel7; 49 allMids (98). No candle read (TAO's 5 minute entry and
-  ETH's hourly one were not yet due). A regeneration is 20, as on rel7.
+- `next start` for 274 s, the page asked for every 34 s on 127.0.0.1 and the live route every 5 s (rel7's driver): 4
+  regenerations (the page came back stale at 70, 139, 206 and 274 s), each 1 metaAndAssetCtxs (20, 80 in all), as on
+  rel7; the last one also read TAO's daily candles (1,031 candles, 37), its 5 minute entry coming due; 49 allMids (98).
+  ETH's hourly entry was not yet due. A regeneration is 20, 57 when TAO's candles are due, as on rel7. (Corrected in
+  the review fixes below: this line first said 3 regenerations and no candle read.)
 - So the merge adds one read, ETH's daily candles once an hour: about 43 weight an hour, 0.7 a minute. The Perps view
   costs no request (the marks answer already held the rates). Steady state about 53 a minute (4.4% of the container's
   1,200); the minute after a deploy, when every entry is read at once, about 183 (15%).
@@ -3469,3 +3471,58 @@ lib/hub, the hub's app folder and tests.
 **Superseded above, edited in place**: Refresh cadence's `hub-marks-v4` row (now names `perps`) and its "Since Dec 15,
 2026 (rel7)" line (now points here). hub-fng's "about 44 an hour" reads about 43 here (44 rounded up). The gates and the
 browser check on this branch's last commit are in the release report.
+
+### Review fixes, rel7 plus Fear & Greed tabs (Dec 15, 2026)
+
+The code and browser reviews of 77ff1a8 found no blocker, one major and nine minors.
+- **Perps table: a perp's name stays whole on phones** (the major). Reproduced first in Chrome against `next start` on
+  77ff1a8: at 320, 360, 390 and 412 px with JavaScript, and at 390 without, 85 of the 178 names broke inside the word
+  ("HYP" over "E", "NEA" over "R", "PUM" over "P"); none at 768 px and wider. The table view's text cells may break
+  anywhere (hub.css `.tv`); the crypto heatmap's, Stake flow's and Emission share's tables keep their names whole with
+  a rule of their own, and the Perps table had none. charts-sentiment.css now has `.snt-v[data-v="perps"] .tv tbody th
+  { white-space: nowrap; overflow-wrap: normal; }`, pinned by hub-sentiment-views. After: 0 of 178 broken at every
+  width, the name column 74 px on phones, the table scrolling inside its own box (424 px of table in a 252 to 344 px
+  box) with no sideways page scroll, and the panel as tall as before in every view (836 px at 320, 801 at 360 to 412,
+  939 at 768 and 1,024, 864 at 1,440).
+- **ETH's hourly read starts with the page's own reads.** It started inside SentimentSection, so only once the page's
+  sources were in (5,366 ms after them in the merge's build). A regeneration whose 30-day history took its whole 45 s
+  could then pass maxDuration (60 s) when ETH's entry was due (15 s, 30 with yesterday's key). `getEthDaily` is now a
+  React `cache` read and page.tsx starts it with `preloadEthDaily()` before it awaits its sources, as it does the
+  screener's; SentimentSection awaits the same read. (A bare `void getEthDaily()` fails hub-no-whale-tracker's "a
+  loader's answer is thrown away": only `preload*` calls may drop an answer.) Checked with the fetch counter, ETH's
+  entry made due by setting its cache file's time back two hours: in `next build` the ETH candles started 11 ms before
+  metaAndAssetCtxs, and in a `next start` regeneration 2 ms before it, one ETH read each time. page.tsx's maxDuration
+  comment names the read; hub-sentiment-views pins the preload and its place.
+- **The `next start` weight line** in the section above said 3 regenerations and no candle read. drive.log and
+  hl-start.jsonl show 4 (stale at 70, 139, 206 and 274 s) and TAO's daily candles read with the last (37). Corrected in
+  place; the figures that follow from it (20 a regeneration, about 53 a minute) stand.
+- **Doc comments**: SourceId (lib/hub/types.ts) names the Perps view under marks and the ETH closes under sentiment;
+  parseMarks (lib/hub/hyperliquid.ts) names the Perps view among its readers; the marks comment in lib/hub/sources.ts
+  gives the stored entry with the rates (25,755 bytes on Dec 4, 25,482 on Dec 14) for the old 19,315; README's hub
+  paragraph says every perp but TAO's and gives the hourly cadence of the Fear & Greed readings and the BTC and ETH
+  daily candles.
+- **Tests**: hub-heatmap-market pins the entry as marksCached stores it (`{ data, asOf, perps }`, 25,755 bytes on the
+  Dec 4 answer, under 50 KB; retitled "about 26 KB"), hub-sentiment-views the same on the Dec 14 answer (21,858 and
+  25,482). hub-viz-geometry's class guard now also reads a conditional's branches (`c: v > 0 ? "m-long" : "m-short"`):
+  the Perps bars, Stake flow's bars and values and the candle wicks are checked too (53 classes, from 44); with
+  `.m-long` taken out of the CSS it fails on perps.ts.
+- PerpsView.tsx no longer ends in a blank line (`git diff --check`).
+
+Not changed:
+- At 360 px the Fear & Greed "Earlier readings" tile clips "1W ago" to "1W agc" (and "1M ago"). Reproduced, but the
+  tile, its rules (stat-tiles.css, shared by every split tile) and the panel's width are as on main since PR 14; not
+  from this merge. A fix belongs in a change of its own that checks every split tile.
+- For a while after 00:00 UTC the Fear & Greed table and plot mark the closed day "in progress" until alternative.me's
+  new reading is read, and TAO vs BTC skips that day for up to 5 minutes: unchanged code, out of scope.
+- With a view's table open, switching tabs changes the panel's height by about 20 px (after a click only, not counted
+  as layout shift): accepted in the review.
+- The ETH/BTC 3M and 1Y lines have one point more than Fear & Greed's (today's live point, as TAO vs BTC): cosmetic.
+- Not checkable here: whether a Vercel preview shares production's Data Cache. If it does, production's minutely
+  hub-marks-v4 writes (no `perps`) would keep sending a preview's Perps view to "Unavailable until the next Hyperliquid
+  read." Worth a look on the preview before Jesus reviews it.
+
+Checked on the fixed tree, with no server of ours running: lint clean, build with `/swarm/hub` static at 1m, tsc 0
+errors, 636 of 636 tests. In Chrome against `next start` at 320, 360, 390, 412, 768, 1,024 and 1,440 px with
+JavaScript and at 390 without: the Perps figures above, 5 tiles in every view, no view Unavailable, no dashes, no
+console errors besides the blocked third-party loads; the live route read once through Chrome and replayed 13 times,
+no Vercel header.
