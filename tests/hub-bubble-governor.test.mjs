@@ -127,18 +127,23 @@ function rnd(seed) {
  * Runs the governor for `seconds` on a device: `dev({ t, tier, s, n })` returns the frame's delta (ms), the cost of the
  * drawn frame (ms or null), and whether it drew and a gesture was on. Returns the end state and each tier change.
  */
-function sim({ seconds, I = HZ60, dpr = 3, dev, start }) {
+function sim({ seconds, I = HZ60, dpr = 3, dev, start, measured = false }) {
   const tiers = govTiers(dpr);
   let s = start ? start(tiers) : govStart(tiers.length, 0);
   let t = 0;
   let n = 0;
   const changes = [];
   const did = [];
+  // `measured`: the governor gets the interval the engine reads from the frame gaps (frameInterval), not the display's
+  const gaps = [];
   while (t < seconds * 1000) {
     const f = dev({ t, tier: tiers[s.tier], s, n, I });
     t += f.dt;
+    gaps.push(f.dt);
+    if (gaps.length > 16) gaps.shift();
+    const gI = measured ? frameInterval(gaps) : I;
     const was = s.tier;
-    s = govFrame(s, { t, dt: f.dt, I, cost: f.cost === undefined ? null : f.cost, drawn: f.drawn !== false, gesture: !!f.gesture }, tiers);
+    s = govFrame(s, { t, dt: f.dt, I: gI, cost: f.cost === undefined ? null : f.cost, drawn: f.drawn !== false, gesture: !!f.gesture }, tiers);
     if (s.did) did.push({ t, did: s.did });
     if (s.tier !== was) changes.push({ t, from: was, to: s.tier });
     n++;
@@ -334,6 +339,7 @@ test("overload is judged in ms, not in intervals: a phone whose DPR 3 frames tak
   // slower screen, and two of those intervals were never reached
   const out = sim({
     seconds: 10,
+    measured: true,
     dev: ({ tier, I }) => {
       const cost = costAt(tier, 22, 5); // 40 ms at DPR 3, 20 ms at DPR 2
       return { dt: frameOf(I, cost), cost };
