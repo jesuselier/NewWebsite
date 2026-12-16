@@ -4103,3 +4103,185 @@ panels or How to read this, no gold in the crypto canvas, no horizontal overflow
 Approval material retaken at 2x on the fix build: 1440 element shots of both panels in Bubbles (and one with a tooltip),
 390 phone shots of both, and two videos (1440, 12.5 s; 390 phone, 9.8 s) of the switch pressed, the drift with the ad
 bubble, and a bubble dragged and flung.
+
+### Logos, Dec 16, 2026
+
+Commit `52b5567` on `hub-bubbles` (from `6b681b8`). Not pushed, not merged.
+
+Jesus, Dec 16, 2026: "It would need to grab the logos of all the other subnets from Taostats" and "make sure you get
+actual logos of the regular cryptocurrencies too". Taostats has no subnet logos of its own: for all 139 subnets it
+shows the URL each owner put on chain (the one the hub already reads) and a generic placeholder elsewhere, so it is not
+used anywhere (`tests/hub-guards.test.mjs` keeps it in the excluded sources).
+
+**Sources**
+
+- Subnets: the existing route `/swarm/api/hub/logo/[netuid]`, extended. First the logo URL in the subnet's on-chain
+  identity, as before, with the size cap raised from 1 MB to 4 MB. If there is none or it fails, the icon the subnet's
+  on-chain website names in its page head (`siteIcon`): one GET of the page, read only up to `</head>` or 512 KB, then
+  at most 2 image GETs (`apple-touch-icon` first, then the largest declared size, an SVG counted as 512, then
+  `/apple-touch-icon.png`); no `.ico`, no `data:`, no mask icon. Same guards as the logo: https only, public addresses
+  only, at most 3 checked redirects, a website that lands on a code host (GitHub and the like) is refused, nothing in
+  the page is run. One 12 s budget for the whole chain. An SVG is cleaned (`svgClean`: no entity, no DOCTYPE but the
+  plain SVG 1.1 line, no `@import`, only `#` and `data:image/` references, `<a>` becomes `<g>`) and rasterised at its
+  own density (256 px on its long side). Every logo becomes a 96 x 96 WebP. A light logo that covers little of its
+  square gets a dark square behind it, baked into the WebP (`logoBacking`): SN27, SN30, SN34, SN77, SN88.
+- Coins: `scripts/refresh-coin-logos.mjs`, run once by hand at about 2.5 requests a second. One POST to
+  `api.hyperliquid.xyz/info` for the perps the crypto heatmap lists (the hub's own `parseMarks` and `marketCoins`),
+  then each perp's icon from Hyperliquid's web app, `app.hyperliquid.xyz/coins/<BASE>.svg` (a k perp uses its base:
+  kPEPE uses PEPE, as the app does). Same SVG cleaning and raster. Written to `public/swarm/coins/v1/<NAME>.webp` with
+  `lib/hub/coinLogos.ts` (the directory and the names with a file): 178 files, 399,980 B, each 96 x 96 and under 12 KB.
+
+**Where they show**
+
+- Both Bubbles fields. A bubble with room draws its logo above the ticker at about a third of its diameter, shrunk
+  (to 14 px at least) until the ticker and change fit; a bubble too small for ticker and change shows the logo alone,
+  filling its middle. Each logo sits on the light disc (#EEEBE4) inside the hub's 1 px light ring, drawn with high
+  quality smoothing at device pixels into the bubble's cached sprite, within the same per frame sprite budget. No
+  logo, an error or a 1 px answer: the monogram or ticker text as before. The BTCC ad bubble is unchanged. Names,
+  tooltips and the keyboard walk still name every bubble.
+- The five mid-size subnets without logos in Bubbles (SN51, SN28, SN107, SN9, SN74) now show theirs: the field drew
+  a logo only on bubbles of radius 44 px and up; every bubble with a logo now loads and draws it.
+- The subnet tiles and the screener use the same route and gain the same logos. The crypto Tiles keep no logos.
+- The image URL carries `?v=`, an 8 hex FNV-1a of the logo and website URLs on chain (`logoVersion`, `logoSrc` in
+  `lib/hub/bittensorScreener.ts`), so a new logo on chain is a new URL; the route never reads it. A row's logo field is
+  that version, or null when the chain names neither.
+
+**Coverage** (local `next start`, Dec 16, 2026)
+
+- Subnets: the screener lists 139 (SN1 to SN139). 122 show a real logo (107 before): 108 from the chain logo and 14
+  from the website icon (SN12, 22, 32, 50, 60, 61, 66, 79, 83, 104, 116, 125, 129, 134). The other 17 show the monogram:
+  - nothing usable on chain, so no request is made (10): SN16 bitads, SN29 hoτfloaτ (http website only), SN33, SN43
+    Graphite, SN52 Dojo, SN59 agent-arena, SN101 Tag101 (http website only), SN109 armeni, SN138 glagolitic_dobro,
+    SN139 Tisney;
+  - the owner's URL fails, so the route answers "no logo" (7): SN5 Hone (website icon 404), SN57 Roa (the logo URL
+    answers an HTML page, the website 403), SN62 Ridges (503), SN72 coldev (the website redirects to GitHub, refused),
+    SN73 Elenost (timeout), SN111 Claims (a Dropbox `dl=0` link, which answers HTML), SN123 MANTIS (404).
+- Coins: 178 of the 179 perps have a file. PEOPLE has no icon on Hyperliquid's app and shows its monogram. Sixteen
+  have the dark square: HYPE, PAXG, PONS, XPL, WLFI, JUP, S, kLUNC, SAGA, RUNE, ACE, STABLE, SOPH, IO, GAS, APEX.
+
+**Hosts**
+
+The browser loads logos only from our own origin (`/swarm/api/hub/logo/<netuid>?v=`, `/swarm/coins/v1/<NAME>.webp`).
+At run time only the logo route fetches, and only the hosts the subnets' own identities name on chain, under the guards
+above; `DATA_HOSTS` is unchanged. `api.hyperliquid.xyz` and `app.hyperliquid.xyz` appear only in the script; a test pins
+that (not in `app/`, `lib/`, `next.config.ts` or the `package.json` scripts). No coin icon is fetched at run time.
+
+**Cache**
+
+- Route: a found logo `public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800` (a day in the browser
+  too; before, without `max-age`, a browser asked again on each view); "no logo" `public, s-maxage=3600` (was 600),
+  never kept by the browser. Data Cache key `hub-bt-logo-v2`, a day per netuid and URLs. A failure is not stored, and
+  an instance does not try the same URLs again for 10 minutes.
+- The page's caching is untouched: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+- Coin files: `next.config.ts` `headers()` gives `/swarm/coins/:v/:file` on joinswarm.ai `public, max-age=31536000,
+  immutable` (checked: 200, `image/webp`, BTC 2,226 B; a missing file is a 404). On martinezaccess.com
+  `/swarm/coins/:path*` redirects (307) to `https://www.joinswarm.ai/` like the other hub paths, and so does the logo
+  route; `/`, `/swarm`, `/swarm/hub`, `/tier-list`, `/favicon.ico` and `/robots.txt` answer as before.
+
+**Bytes**
+
+Prerendered `/swarm/hub`, `52b5567` against `6b681b8`, built back to back on the same Data Cache (the HTML differs only
+in logo fields and URLs, chunk names and the render time). gzip at level 6, brotli at 11 and 4, units of 8 KB rounded
+up per object:
+
+| object | before | after | raw | gzip | brotli 11 | brotli 4 |
+|---|---:|---:|---:|---:|---:|---:|
+| HTML | 1,884,253 | 1,892,379 | +8,126 | +4,064 | +2,058 | +2,380 |
+| RSC | 525,506 | 526,262 | +756 | +1,081 | +822 | +860 |
+| HTML + RSC | 2,409,759 | 2,418,641 | +8,882 | +5,145 | +2,880 | +3,240 |
+| all 10 objects | 3,455,789 | 3,466,183 | +10,394 | +7,307 | +4,577 | +5,081 |
+| units, HTML + RSC | 296, 67, 43, 58 | 297, 67, 44, 59 | +1 | 0 | +1 | +1 |
+| units, all 10 objects | 430, 112, 77, 100 | 431, 112, 78, 101 | +1 | 0 | +1 | +1 |
+
+The growth is the versions: 8 hex characters in place of true or false in every copy of a row, and `?v=` on 438 image
+URLs (407 before; the 31 more are the website icon subnets' tiles, rows and preloads). Random hex compresses poorly,
+so gzip grows by half the raw. At brotli 11 a regeneration is 44 units against 43: with the hub open around the clock
+(about 140 a day) that is 184,800 in 30 days against 180,600, still under 200,000. Initial JS: +58 B raw (+30 gzip
+level 9, `logoSrc`). The lazy Bubbles chunk: 27,648 to 30,881 raw, 11,401 to 12,783 gzip level 9, 10,286 to 11,404
+brotli 11 (the coin name list and the logo layout), loaded only on the switch.
+
+What one fresh visitor loads for logos (Chrome, page load, a scroll to the end, then Bubbles on both heatmaps; bytes on
+the wire with headers, bodies in brackets):
+
+| | 1440, DSF 2 | 390, DSF 3 |
+|---|---:|---:|
+| subnet logos (tiles, screener, Bubbles) | 105 requests, 183,077 B (138,416) | 102, 179,232 B (135,820) |
+| of those at page load, before any scroll | 101 | 99 |
+| coin files (only after Bubbles on Crypto) | 60, 145,339 B (127,464) | 30, 75,156 B (66,216) |
+| all logos | 165, 328,416 B | 132, 254,388 B |
+
+The subnet requests are mostly the tiles and screener, which loaded the route before this change too; new are the 14
+website icons and the browser's day of cache, so a second view that day asks for none of the found logos.
+
+**Cost on Vercel Hobby, a day** (quotas: 1,000,000 CDN requests, 1,000,000 function invocations, 200,000 ISR writes,
+4 CPU hours of Active CPU, 100 GB Fast Data Transfer, each a month):
+
+- Function invocations: the route runs when a region's CDN copy is due: about 122 found logos once a day plus 7 failing
+  ones each hour, about 290 a region; for 5 regions about 1,450 a day, about 44,000 in 30 days (4.4%).
+- Data Cache (ISR) writes for logos: about 122 a day (one per found logo, the Data Cache is global), about 3,700 in 30
+  days (under 2%); 1 unit each, 2 for SN12 and SN91 (their stored base64 passes 8 KB). The page's own writes grow by 1
+  unit a regeneration (above).
+- Active CPU: sharp once a day per logo; estimated 30 to 40 s a day (the plan's estimate, not measured on Vercel).
+- CDN requests: one per logo a visitor sees on the first view of a day (about 100 subnet logos), plus 30 or 60 coin
+  files on the first Bubbles view while the browser keeps them. Coin files are static: no function, no ISR write.
+- Fast Data Transfer: about 180 KB of subnet logos per visitor a day and 75 to 145 KB of coin files once.
+
+**Refresh**
+
+- Subnets keep themselves current: a changed logo or website on chain gives a new `?v=` at the page's next re-save and
+  a new Data Cache entry; an unchanged one is fetched again after a day. To refetch all at once, bump `hub-bt-logo-v2`.
+- Coins by hand, never at build time: `node scripts/refresh-coin-logos.mjs` adds new perps and removes delisted ones
+  in `v1`. If an existing file's bytes would change it stops; `node scripts/refresh-coin-logos.mjs --version v2` then
+  writes a full new directory, removes `v1` and rewrites `lib/hub/coinLogos.ts`. Run the tests and commit both.
+
+**Performance** (headless Chrome, software raster, 390, DSF 3, 4x CPU, after every logo loaded; main thread ms/s, p95
+frame, frames over 33 ms; two runs with logos, one with them blocked):
+
+| | logos, run 1 | logos, run 2 | logos blocked |
+|---|---:|---:|---:|
+| Crypto Bubbles idle | 614, 16.8, 1 | 554, 16.8, 3 | 553, 16.8, 2 |
+| a finger dragging a bubble | 876, 33.3, 1 | 857, 16.8, 1 | 792, 16.7, 0 |
+| Subnet Bubbles idle | 738, 16.7, 1 | 593, 16.7, 1 | 704, 16.8, 1 |
+| page scrolled by touch, both fields on | 656, 16.8, 1 | 863, 16.8, 3 | 711, 16.8, 0 |
+
+The drag in run 1 held 54.7 fps (p95 33.3 ms); run 2 held 58.0. Engine work with logos peaked at 7.5 and 10.7 ms a
+frame. The idle long tasks (161 to 287 ms, once in 8 s) are there with logos blocked too. From the first press until
+every sprite is built:
+
+| | logos, cold | logos blocked | logos in the browser cache |
+|---|---:|---:|---:|
+| 1440, DSF 2 | 694 ms, longest frame of work 8.8 ms | 585, 6.4 | 187, 6.8 |
+| 390, DSF 3, 4x CPU | 1,373 ms, 25.4 ms | 1,265, 13.7 | 1,624, 12.6 |
+
+The one 25.4 ms frame on a cold phone is when the logos arrive together; most likely the first draw of a fresh image,
+which decodes it.
+
+**Tests and checks**
+
+New `tests/hub-logos.test.mjs` (17): the SVG rules, size and density; the backing; the website icon choice and its
+refusals; the body caps; the route's answers; `?v=`; the coin files against the manifest (96 x 96 WebP, one version,
+under 600 KB in all); the perp names against the Dec 14 fixture (only PEOPLE missing); the script's two hosts pinned;
+`coinMark`; the bubble logo layouts. Additions in `hub-bt-screener-logo`, `hub-bt-screener`, `hub-cadence`,
+`hub-routing`, `hub-bubble-engine` (a logo is drawn smooth with its ring; a 1 px answer or an error gives the
+monogram) and `hub-guards`. Gates on `52b5567`: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y`,
+`ƒ /swarm/api/hub/logo/[netuid]` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 708 of 708.
+
+Chrome against `next start` (www.joinswarm.ai mapped to the local server, everything else aborted) at 1440, 1024, 390
+and 360 with JavaScript and 390 without: Crypto Bubbles 60, 45, 30 and 30 logos (1440: 27 with text, 33 alone);
+Subnet Bubbles 55, 41, 28 and 28 with 5, 4, 2 and 2 monograms; every bubble named by the keyboard walk; the tooltip on
+a logo only bubble; crypto Tiles without logos; no gold outside logos, no cadence words, dashes or banned words, no
+horizontal overflow, no console errors. Without JavaScript: no switch, no canvas, no coin logos.
+
+Approval material at 2x: contact sheets of every logo in both fields, 1440 and 390 shots of both fields in Bubbles, a
+1440 close-up of each field, the screener's first rows, and two videos (1440, 11.9 s; 390 phone, 11.0 s) of the switch,
+the drift, a drag and fling, then the subnet field.
+
+**Open**
+
+- SN101 Tag101 names an http website; trying it over https would likely add its icon (not done: https only, as asked).
+- SN111 Claims would show with its Dropbox link rewritten to `raw=1` (needs `www.dropbox.com` and a redirect to
+  Dropbox's content host); left out, as decided.
+- SN62 and SN73 fail on the owner's side and come back by themselves (the "no logo" answer is kept an hour at the CDN).
+- Some marks carry their own yellow or gold (BNB, DOGE, SN28); the canvas adds none.
+- The 25.4 ms frame at the cold phone fill in: decoding each image before its first draw (`img.decode()`) should take
+  it off the frame. Not done in this pass.
