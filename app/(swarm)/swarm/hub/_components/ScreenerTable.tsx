@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
@@ -10,10 +10,13 @@ import {
   SCR_FIRST,
   changeCell,
   colLabel,
+  findItems,
+  findWords,
   firstSort,
   flowDir,
   hiddenCols,
   moneyText,
+  moreWords,
   nextSort,
   phoneColumn,
   sortItems,
@@ -63,7 +66,8 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * column pinned and the box's right edge faded until the end is reached.
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
- * always on screen. 30 rows first, the rest with "Show all"; without JavaScript every row shows in the default order.
+ * always on screen. The top 10 by the chosen sort and direction first, at every width, the rest with "Show all" (Dec 16,
+ * 2026; 30 before); without JavaScript every row shows in the default order.
  * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
  * and Last 7 days only without the 30-day history: an old read still shows its numbers (the age of data never hides a
  * column). The change headers' hover titles name their comparison block and its time.
@@ -77,6 +81,12 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * TAO price (Hyperliquid's live mid once newer than the server's), the change headers say τ, the column widths stay
  * (fixed widths, the same cells), and the choice is kept in this browser (unitStore.ts). $ is disabled without a TAO
  * price.
+ * Dec 16, 2026 (Jesus: "Maybe a little search bar if they wanna lookup a specific subnet"): a search field in the tools
+ * row (its own full-width line under 1,024 px, beside the τ or $ switch in the panel's header from 1,024 px). While it
+ * has text, every subnet that matches (its number, or part of its name: bittensorScreener.ts findItems) shows in the
+ * current order, the fold and its button set aside; one line says when none does, and a polite live region gives the
+ * count. An open detail shows only with its row. Clearing it (its clear button, Escape or deleting the text) brings
+ * back the fold as it was. Hidden without JavaScript, like the fold's button; the server and hydration render it empty.
  */
 export default function ScreenerTable({
   items: served,
@@ -135,7 +145,11 @@ export default function ScreenerTable({
   // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)
   const sort = hidden.includes(picked.key) ? SCR_DEFAULT_SORT : picked;
   const [all, setAll] = useState(false);
-  // "Show top 30" at the foot of all the rows: once they fold away the button would sit far above the window (in the
+  // the search field's text (empty on the server and at hydration); while it has any, the matches replace the fold
+  const [find, setFind] = useState("");
+  const findRef = useRef<HTMLInputElement>(null);
+  const findId = useId();
+  // "Show top 10" at the foot of all the rows: once they fold away the button would sit far above the window (in the
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
   const toggleAll = (btn: HTMLButtonElement) => {
     setAll(!all);
@@ -169,6 +183,9 @@ export default function ScreenerTable({
   // the order is the server's numbers' (the last refresh), the values the live ones
   const order = useMemo(() => sortItems(served, sort.key, sort.dir, gone), [served, sort, gone]);
   const sorted = useMemo(() => inServerOrder(order, items), [order, items]);
+  // the rows on screen: every match of a search (in the current order), else all of them under the fold
+  const shown = useMemo(() => findItems(sorted, find), [sorted, find]);
+  const searching = shown !== sorted;
   // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
@@ -205,6 +222,45 @@ export default function ScreenerTable({
           <span className="sr-only">Sort direction: </span>
           {sortWords(sort.dir)}
         </button>
+        <div className="scr-find" role="search">
+          <label className="sr-only" htmlFor={findId}>
+            Search subnets
+          </label>
+          <input
+            ref={findRef}
+            id={findId}
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={40}
+            placeholder="Search name or SN"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && find) {
+                e.preventDefault();
+                setFind("");
+              } else if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />
+          {find ? (
+            <button
+              type="button"
+              className="scr-clear"
+              aria-label="Clear search"
+              onClick={() => {
+                setFind("");
+                findRef.current?.focus();
+              }}
+            />
+          ) : null}
+          <span className="sr-only" role="status">
+            {searching ? findWords(shown.length) : ""}
+          </span>
+        </div>
         <div className="scr-unit" title={hasUsd ? `1 τ = ${usdPrice(usd)}` : undefined}>
           <Seg
             label="Amounts in"
@@ -241,9 +297,9 @@ export default function ScreenerTable({
             </tr>
           </thead>
           <tbody>
-            {sorted.map((r, i) => {
+            {shown.map((r, i) => {
               const open = openId === r.netuid;
-              const more = i >= SCR_FIRST ? "r-more" : "";
+              const more = !searching && i >= SCR_FIRST ? "r-more" : "";
               return (
                 <Fragment key={r.netuid}>
                   <tr className={`${more}${open ? " scr-on" : ""}` || undefined}>
@@ -297,9 +353,10 @@ export default function ScreenerTable({
           </tbody>
         </table>
       </div>
-      {items.length > SCR_FIRST ? (
+      {searching && shown.length === 0 ? <div className="scr-none">{findWords(0)}</div> : null}
+      {!searching && items.length > SCR_FIRST ? (
         <button type="button" className="btn-out more-btn" aria-expanded={all} onClick={(e) => toggleAll(e.currentTarget)}>
-          {all ? `Show top ${SCR_FIRST}` : `Show all ${items.length} subnets`}
+          {moreWords(all, items.length)}
         </button>
       ) : null}
     </div>

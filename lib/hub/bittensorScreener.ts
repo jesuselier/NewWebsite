@@ -142,8 +142,49 @@ export const LIVE_CHANGE_KEYS = ["h1", "h4", "d1", "w1", "m1"] as const;
 export function phoneColumn(key: ColKey, hidden: readonly ColKey[] = []): ColKey {
   return key === "rank" || key === "netuid" || key === "priceTao" || key === "marketCapTao" || hidden.includes(key) ? "d1" : key;
 }
-/** Rows shown before "Show all". */
-export const SCR_FIRST = 30;
+/** Rows shown before "Show all": the top 10 by the chosen sort and direction, at every width (Jesus, Dec 16, 2026:
+ * "condense it to the top performing on the metric they want to track and then a show more button for the rest"). */
+export const SCR_FIRST = 10;
+
+/** The fold button's words: "Show all 139 subnets" while folded, "Show top 10" while open. */
+export function moreWords(open: boolean, count: number): string {
+  return open ? `Show top ${SCR_FIRST}` : `Show all ${count} subnets`;
+}
+
+/**
+ * The screener's search (Dec 16, 2026: "a little search bar if they wanna lookup a specific subnet"), read once per
+ * query: null for an empty one (no search: the fold as before), else the text trimmed, its spaces collapsed and in
+ * lower case; the subnet number it names ("64", "SN64", "sn 64", "#64"), or null; and whether it is also looked for
+ * in the names (any text but "SN64", "sn 64" or "#64", which name a number only; a bare "64" is looked for in both).
+ */
+export type FindQuery = { text: string; netuid: number | null; inName: boolean };
+export function parseFind(raw: string): FindQuery | null {
+  const text = raw.trim().replace(/\s+/g, " ").toLowerCase();
+  if (!text) return null;
+  const m = /^(sn ?|# ?)?(\d{1,5})$/.exec(text);
+  return { text, netuid: m ? Number(m[2]) : null, inName: !m || !m[1] };
+}
+
+/**
+ * Whether a subnet matches a search: a number ("64", "SN64", "sn 64", "#64") matches that netuid exactly (never SN164);
+ * other text matches part of the name, case aside (no locale rules: the same in every browser); and a bare number also
+ * matches the names that contain those digits ("4" finds SN4, 404-GEN and rec4ll).
+ */
+export function findMatch(item: { netuid: number; name: string }, q: FindQuery): boolean {
+  if (q.netuid !== null && item.netuid === q.netuid) return true;
+  return q.inName && item.name.replace(/\s+/g, " ").toLowerCase().includes(q.text);
+}
+
+/** The rows a search keeps, in their given (sorted) order; every row for an empty query. */
+export function findItems<T extends { netuid: number; name: string }>(rows: T[], raw: string): T[] {
+  const q = parseFind(raw);
+  return q ? rows.filter((r) => findMatch(r, q)) : rows;
+}
+
+/** The search's count for screen readers (a polite live region) and its one visible line when nothing matches. */
+export function findWords(count: number): string {
+  return count === 0 ? "No subnet matches" : count === 1 ? "1 subnet matches" : `${count} subnets match`;
+}
 
 /**
  * E1 (Dec 14, 2026): the short change columns that are hidden, with their heatmap window, rather than show n/a on every

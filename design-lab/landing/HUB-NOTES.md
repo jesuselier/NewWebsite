@@ -4711,3 +4711,53 @@ repeats (SN5, SN62) are the test's own: Playwright's request routing turns the H
 Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
 each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
 fling, then the subnet field.
+
+## Dec 16, 2026: Screener top 10 and search
+
+Jesus: "Subnet screener is a really long scroll to get to the bottom on mobile. We might need a way to condense it to
+the top performing on the metric they want to track and then a show more button for the rest? Maybe a little search
+bar if they wanna lookup a specific subnet"
+
+**Top 10.** `SCR_FIRST` is 10 (was 30), at every width. The ten rows follow the Sort by choice and its direction (or a
+header press at 1,024 px and up); a new sort keeps the fold as it is and shows the new top 10. The button reads "Show
+all 139 subnets" and, open, "Show top 10" (`moreWords`), and still brings itself back into view when the rows fold.
+Without JavaScript every row shows in the default order, as before.
+
+**Search.** A field in the screener's tools row (`lib/hub/bittensorScreener.ts` `parseFind`, `findMatch`,
+`findItems`, `findWords`; `ScreenerTable.tsx`; `hub.css`).
+- Matching: trimmed, spaces collapsed, case aside. "64", "SN64", "sn 64" and "#64" match SN64 exactly (never SN164).
+  Other text matches part of a name; a bare number also matches names that contain it ("4" finds SN4, 404-GEN and
+  rec4ll; "1" finds SN1, Tag101 and Layer 1). "SN17", "sn 17" and "#17" name a number only.
+- While it has text, every matching subnet shows, from all of them, in the current order; the Show all button hides.
+  No match: one muted line (a label, not a paragraph), "No subnet matches". Clearing it (its clear button, Escape, or deleting the text) brings
+  back the top 10, or all rows if the fold was open. An open detail shows only with its row (it comes back with the row).
+- A label ("Search subnets", visually hidden), `type="search"`, `enterKeyHint="search"`, autocomplete, autocorrect and
+  capitalisation off; Enter closes the phone keyboard. A polite live region gives the count ("3 subnets match").
+- The look of the TAO DCA amount box: the ground colour, a line border, the hive on hover, an outline on focus, a
+  magnifier, and a clear button once it has text (the browser's own clear icon hidden). Text 16 px at every width, so
+  iOS Safari does not zoom in on focus. Under 1,024 px it has its own full-width line under Sort by and the τ or $
+  switch (44 px, the select's height); under a 350 px screener (a 360 px phone) it shares the second line with the
+  switch, so the tools take two lines, not three. From 1,024 px it sits left of the switch in the panel's header (220
+  x 38 px); the header keeps 416 px for both (428 on touch).
+- Hidden without JavaScript, like the fold's button. The server and hydration render it empty.
+
+Checks (local `next start`, Chrome with the hub's resolver rules): 440 x 956 at DSF 3 with touch, 360 x 780, 1,024 and
+1,440 with JavaScript, 440 without. 218 checks passed: 10 rows by default (market cap); Show all shows 139 and Show top
+10 folds back with the button in view; 1D high to low and low to high give the expected top 10; "64", "SN64", "sn 64"
+and "#64" give SN64 alone; a name ranked 41st, part of a name in upper case, and "1" give the expected rows with their
+logos loaded (none left waiting); "zqxw" gives the line and the count; the clear button (focus stays in the field),
+Escape and deleting the text restore the fold, open or not; an open detail hides with its row and comes back with it; $
+with a search shows dollars and τ keeps the search; a tap on the field at 440 keeps the scale at 1 (16 px); no
+sideways overflow of the tools row or the page at any width; no console errors or hydration warnings. Without
+JavaScript: no field, no button, all 139 rows.
+
+Bytes (prerendered `/swarm/hub`; the two builds carry different live data, so the totals move with the data):
+
+| | before (3d77218) | after |
+|---|---:|---:|
+| HTML | 1,946,385 B (gzip 388,234) | 1,888,449 B (gzip 375,247) |
+| RSC | 556,983 B (gzip 163,389) | 535,402 B (gzip 155,054) |
+
+From this change alone: HTML +654 B (the field's markup, 354 B, and `class="r-more"` on 20 more rows, 300 B); RSC
++0 B (the table's props are unchanged; the field is drawn by the client component). Still static ISR: `○ /swarm/hub
+10m 1y`, `initialRevalidateSeconds` 600.
