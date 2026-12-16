@@ -444,7 +444,7 @@ test("How to read this: label and number lines, no dashes, no sentence over the 
 test("the age note follows whichever read turns old first, each at its own source's age", () => {
   const t = 1_797_282_781_155;
   assert.deepEqual(perpAge({ marks: t, funding: t, whales: t }), { source: "marks", asOf: t });
-  // the funding history read 3 hours ago turns old before marks read now (3 h vs 10 min)
+  // the funding history read 3 hours ago turns old before marks read now (3 h vs 30 min)
   assert.deepEqual(perpAge({ marks: t, funding: t - 2 * H - 55 * 60_000 }), { source: "funding", asOf: t - 2 * H - 55 * 60_000 });
   assert.deepEqual(perpAge({ marks: t, funding: t - H, whales: t - 6 * 60_000 }), { source: "whales", asOf: t - 6 * 60_000 });
   assert.deepEqual(perpAge({ marks: null, funding: t }), { source: "funding", asOf: t });

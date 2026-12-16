@@ -149,9 +149,11 @@ export const BLANK_HIDES: readonly ("h1" | "h4")[] = ["h1", "h4"];
 /**
  * How far ahead the server looks when it renders: a 1H or 4H anchor that will no longer fit its label within this time
  * (the archive read has failed for a while) hides its column now, so the browser's live prices, measured later than the
- * page's snapshot, never turn a whole column n/a before the next refresh hides it.
+ * page's snapshot, never turn a whole column n/a before the next refresh hides it. 15 minutes since Dec 15, 2026 (10
+ * before): the next refresh now comes about 11 minutes after the render (the page's 10 minute revalidate), and a fresh
+ * read's 1H anchor is about 65 minutes before the snapshot, so a column still shows until it is 75 minutes back.
  */
-export const LAPSE_AHEAD_MS = 10 * 60_000;
+export const LAPSE_AHEAD_MS = 15 * 60_000;
 
 /**
  * The columns to hide: each of BLANK_HIDES whose every row has no number (n/a or "new"), or, given the anchors' times
