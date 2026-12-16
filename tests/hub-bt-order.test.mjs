@@ -366,7 +366,8 @@ test("old anchors: #taobtc and #taoperp land on #tao with the BTC view, on a slo
 test("the definitions: in page order, both views' lines under TAO price, none twice, DCA's last", () => {
   const on = bittensorDefinitions({ announcements: true }).map((d) => d.term);
   assert.equal(new Set(on).size, on.length, "no line twice");
-  const first = ["Source", "History", "Live", ANNOUNCE_DEFINITIONS[0].term, "TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D", "Subnet heatmap"];
+  // Covers first (Dec 16, 2026: the section's panels by name, for "Bittensor subnet analytics"), then the sources
+  const first = ["Covers", "Source", "History", "Live", ANNOUNCE_DEFINITIONS[0].term, "TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D", "Subnet heatmap"];
   assert.deepEqual(on.slice(0, first.length), first);
   // then the screener's columns, Sum of prices, the flows, the shorts, Supply, Staking, the emission and registration
   const marks = ["Subnet heatmap", "Alpha price", "Sum of prices", "Stake flow", "Subnet shorts", "TAO issued", "Root yield", "Emission share", "Registration cost", "TAO DCA"];

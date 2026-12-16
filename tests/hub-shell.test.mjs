@@ -343,7 +343,9 @@ test("info and table: native details whose summaries are labelled icon buttons i
 
 test("page and sections: the h1 only, index and title only, every definition in the footer's Sources and method", () => {
   const page = read(`${HUB}page.tsx`);
-  assert.match(page, /<div className="intro">\s*<h1>Swarm data hub<\/h1>\s*<\/div>/);
+  // the name, then the search phrase (Dec 16, 2026: "Bittensor analytics"), one h1
+  assert.match(page, /<div className="intro">\s*<h1>Swarm data hub: Bittensor analytics<\/h1>\s*<\/div>/);
+  assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
   assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
@@ -355,8 +357,9 @@ test("page and sections: the h1 only, index and title only, every definition in 
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
   // (Dec 14, 2026: the Fear & Greed panel's BTC cycle tiles and macro calendar have their lines next to Fear & Greed's)
   assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.SENTIMENT_DEFINITIONS, \.\.\.CYCLE_DEFINITIONS, \.\.\.MACRO_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
-  // the Whale tracker's group left with it (Dec 15, 2026): Bittensor is the second group
-  assert.match(page, /title: SECTIONS\[1\]\.label,\s*items: bittensorDefinitions\(/);
+  // the Whale tracker's group left with it (Dec 15, 2026): Bittensor is the second group, titled as its section's
+  // heading (Dec 16, 2026: "Bittensor subnet analytics"), while the sidebar keeps "Bittensor" (below)
+  assert.match(page, /\{ title: "Bittensor subnet analytics", items: bittensorDefinitions\(/);
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);
   assert.match(sidebar, /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
   assert.match(page, /<Footer links=\{links\} method=\{method\} \/>/);

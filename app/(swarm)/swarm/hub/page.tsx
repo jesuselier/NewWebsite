@@ -52,9 +52,14 @@ export const revalidate = 600;
 // 2026.)
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
+// Search (Jesus, Dec 16, 2026: "Bittensor Analytics" or "Bittensor Subnet Analytics"): the phrase first, the brand last
+// (HUB-NOTES, "Dec 16, 2026: SEO for Bittensor analytics"). One constant each, so the title tag, og, twitter and the
+// JSON-LD WebPage always say the same thing; no cadence in either (tests/hub-seo.test.mjs)
+const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+  "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed.";
+// the JSON-LD WebPage's keywords (panel names and the two phrases only)
+const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
 // The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
 // design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
@@ -71,13 +76,22 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, "max-image-preview": "large" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
-  twitter: { title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
+  // Next merges metadata shallowly (node_modules/next/dist/docs/01-app/03-api-reference/04-functions/generate-metadata.md,
+  // "Merging"): these two objects replace the layout's whole, so its site name, locale, type, card and creator are
+  // repeated here (they were missing from the hub's head until Dec 16, 2026)
+  openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-/** Site name and organisation from the pitch's own structured data (one source), plus this page. */
-function jsonLd(): string {
-  const keep = structuredData["@graph"].filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person");
+/**
+ * Site name, organisation and founder from the pitch's own structured data (one source), plus this page. The hub's copy
+ * of the WebSite node adds "Swarm Data Hub" to its alternate names; the file itself, and so /join, stays as it is. The
+ * page is about Bittensor (Dec 16, 2026), published by the organisation; dateModified is this render's time.
+ */
+function jsonLd(renderedAt: number): string {
+  const keep = structuredData["@graph"]
+    .filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person")
+    .map((n) => (n["@type"] === "WebSite" ? { ...n, alternateName: [...(n.alternateName ?? []), "Swarm Data Hub"] } : n));
   const page = {
     "@type": "WebPage",
     "@id": `${SWARM_ORIGIN}/#webpage`,
@@ -86,7 +100,16 @@ function jsonLd(): string {
     description: DESCRIPTION,
     inLanguage: "en",
     isPartOf: { "@id": `${SWARM_ORIGIN}/#website` },
-    about: { "@id": `${SWARM_ORIGIN}/#organization` },
+    publisher: { "@id": `${SWARM_ORIGIN}/#organization` },
+    // Bittensor's identity for search engines: its official site, named here only (never read, never a link)
+    about: [{ "@type": "Thing", name: "Bittensor", sameAs: "https://www.bittensor.com/" }],
+    mentions: [
+      { "@type": "Thing", name: "TAO" },
+      { "@type": "Thing", name: "Bittensor subnets" },
+      { "@type": "Thing", name: "Bitcoin" },
+    ],
+    keywords: KEYWORDS,
+    dateModified: new Date(renderedAt).toISOString(),
   };
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [...keep, page] }).replaceAll("<", "\\u003c");
 }
@@ -151,14 +174,15 @@ export default async function HubPage() {
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
-    { title: SECTIONS[1].label, items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
+    // the section's heading, not its sidebar label (the sidebar and menu keep "Bittensor")
+    { title: "Bittensor subnet analytics", items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
     { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
     // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
     { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
   ];
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(renderedAt) }} />
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -166,9 +190,9 @@ export default async function HubPage() {
       <div className="hub" id="top">
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
-          {/* the title only: the disclaimer is in the footer and the sidebar */}
+          {/* the title only: the disclaimer is in the footer and the sidebar. "Bittensor analytics" for search (Dec 16, 2026) */}
           <div className="intro">
-            <h1>Swarm data hub</h1>
+            <h1>Swarm data hub: Bittensor analytics</h1>
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />

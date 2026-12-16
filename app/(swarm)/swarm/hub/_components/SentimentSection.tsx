@@ -110,12 +110,15 @@ export default async function SentimentSection({
     <Section id="sentiment" title="Market sentiment" updated={asOf}>
       <PanelShell
         id={PANEL_ID}
-        // one span per view, the checked view's shown (charts-sentiment.css); each view's figure is labelled by its own
-        title={SNT_VIEWS.map((v) => (
+        // one span per view, the checked view's shown (charts-sentiment.css); each view's figure is labelled by its own.
+        // A space between the spans (Dec 16, 2026) so the h3's text reads "Fear & Greed Perps ETH/BTC", not one run
+        // together word; it is never drawn (collapsed at a line's start and end, and dropped in the phones' flex row)
+        title={SNT_VIEWS.flatMap((v, i) => [
+          i > 0 ? " " : null,
           <span key={v.id} className="snt-t" data-v={v.id} id={`${PANEL_ID}-t-${v.id}`}>
             {v.label}
-          </span>
-        ))}
+          </span>,
+        ])}
         source="sentiment"
         asOf={asOf}
         renderedAt={renderedAt}

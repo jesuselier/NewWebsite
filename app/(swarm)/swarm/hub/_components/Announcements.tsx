@@ -50,9 +50,12 @@ export default function Announcements({ posts }: { posts: Announcement[] }) {
         <div className="an-b">
           <article className="an-top" data-size={top.size} aria-labelledby="an-top-h">
             <Meta p={top} />
-            <h4 className="an-hl" id="an-top-h">
+            {/* the post's own first line, styled as a headline but not a heading (Dec 16, 2026): the page's outline keeps
+                to its sections and panels, not Discord's wording; it still names the article. A div, not a p: the
+                panels' paragraphs are their meta, source and status lines only (tests/hub-shell.test.mjs) */}
+            <div className="an-hl" id="an-top-h">
               {top.headline}
-            </h4>
+            </div>
             {more ? (
               <>
                 <div className="an-text an-clamp">
