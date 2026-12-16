@@ -168,6 +168,8 @@ export const BOUNCE_MS = 20000;
  */
 export const OVERLOAD_N = 4;
 export const OVERLOAD_MS = 1000 / 30;
+/** Frames this soon after a start or a change are not overload evidence: the canvas was resized, sprites rebuilt. */
+export const OVERLOAD_SETTLE_MS = 500;
 /** An overloaded field's next tier aims at a frame and a half at 60 Hz (or 1.5 intervals when faster). */
 export const OVERLOAD_GOAL_MS = 25;
 
@@ -231,8 +233,8 @@ export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number
 
 /**
  * One rAF frame into the governor: returns the new state (the same object when nothing was decided and the window goes
- * on; never mutated). Overload first (three of the last OVERLOAD_N drawn frames cost over OVERLOAD_MS: down at once,
- * overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
+ * on; never mutated). Overload first (three of the last OVERLOAD_N drawn frames, from OVERLOAD_SETTLE_MS after the start
+ * or the last change, cost over OVERLOAD_MS: down at once, overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
  * or had a gesture:
  * - duty: the median drawn frame's cost times the draws, over the window's time; late: deltas over LATE_FACTOR × I;
  * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
@@ -256,7 +258,8 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
   };
   const max = s.tiers - 1;
   // overload: every drawn frame a long one; down at once (never during a gesture or a probe)
-  const recent = f.gesture ? [] : has ? [...s.recent, f.cost as number].slice(-OVERLOAD_N) : s.recent;
+  const settled = f.t - s.lastChange >= OVERLOAD_SETTLE_MS;
+  const recent = f.gesture ? [] : has && settled ? [...s.recent, f.cost as number].slice(-OVERLOAD_N) : s.recent;
   if (recent.length >= OVERLOAD_N && s.probing === 0 && s.tier < max) {
     // the second cheapest of the four: three long frames, so two stalls in a row (a live update) are not an overload
     const c = [...recent].sort((a, b) => a - b)[1];

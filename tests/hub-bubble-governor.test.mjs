@@ -322,7 +322,7 @@ test("overload (every drawn frame a long one): down at once, by as many resoluti
     },
   });
   assert.equal(out.changes[0].from, 0);
-  assert.ok(out.changes[0].t < 600, `first step at ${out.changes[0].t.toFixed(0)} ms: four frames of about 100 ms`);
+  assert.ok(out.changes[0].t < 1200, `first step at ${out.changes[0].t.toFixed(0)} ms: half a second, then four frames of about 100 ms`);
   assert.ok(out.did.some((d) => d.did === "overload"));
   const last = out.tiers[out.s.tier];
   const cost = costAt(last, 60, 8);
@@ -341,8 +341,28 @@ test("overload is judged in ms, not in intervals: a phone whose DPR 3 frames tak
   });
   assert.equal(out.changes[0].from, 0);
   assert.equal(out.changes[0].to, 1, "DPR 2: 20 ms a frame");
-  assert.ok(out.changes[0].t < 400, `first step at ${out.changes[0].t.toFixed(0)} ms`);
+  assert.ok(out.changes[0].t < 800, `first step at ${out.changes[0].t.toFixed(0)} ms`);
   assert.equal(out.did[0].did, "overload");
+});
+
+test("overload waits half a second after a change: the frames that resize the canvas and rebuild sprites are not evidence", () => {
+  // 50 ms frames at DPR 3, then at DPR 2 four 45 ms frames (the rebuild) before it settles at 12 ms
+  let since = 0;
+  let was = 0;
+  const out = sim({
+    seconds: 12,
+    dev: ({ tier, s, I }) => {
+      if (s.tier !== was) {
+        was = s.tier;
+        since = 0;
+      }
+      since++;
+      const cost = tier.dpr === 3 ? 50 : since <= 4 ? 45 : 12 * (tier.dpr / 2) ** 2;
+      return { dt: frameOf(I, cost), cost };
+    },
+  });
+  assert.equal(out.changes[0].to, 1, "DPR 2 from DPR 3: 50 ms is 22 ms at DPR 2");
+  assert.ok(out.tiers[out.s.tier].dpr === 2, `settled at DPR ${out.tiers[out.s.tier].dpr}, not lower`);
 });
 
 test("overload is never a stall or two: a 300 ms frame (a React update of the hub), or two long frames in a row, change nothing", () => {
