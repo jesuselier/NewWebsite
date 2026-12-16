@@ -1251,11 +1251,14 @@ export function createBubbleEngine(o: {
       dirty = true;
     }
     const scrolling = performance.now() - scrollAt < SCROLL_EASE_MS;
+    const short = gov.tier > 0 || (gov.last !== null && gov.last.late >= LATE_SHARE);
     // while the page scrolls, a field at a half-rate tier (a phone short of time) holds a calm drift still: no steps and
     // no draws, so the scroll gets every frame, and the drift goes on from where it was once the scroll ends (no jump).
-    // Anything moving fast, easing or new still draws. (Dec 16, 2026 review: with 4x CPU the scroll's janky frames went
-    // from 7 to 28 when the field kept drawing a calm drift through it.)
-    if (scrolling && tier.half && !gesture && !dirty && !pending && stillNow()) {
+    // So does a field short of time where half rate would not drop a draw (30 Hz, Low Power Mode). Anything moving
+    // fast, easing or new still draws. (Dec 16, 2026 review: with 4x CPU the scroll's janky frames went from 7 to 28
+    // when the field kept drawing a calm drift through it.)
+    const holdable = tier.half || (short && drawEvery({ dpr, half: true }, I, true) <= 1);
+    if (scrolling && holdable && !gesture && !dirty && !pending && stillNow()) {
       scrollEase = true;
       stats.frames++;
       stats.held++;
@@ -1291,7 +1294,7 @@ export function createBubbleEngine(o: {
     const need = dirty || pending || easing || moved || !!gesture;
     // while the page scrolls, a field at a full tier below its best (or with late frames) draws a calm drift at half
     // rate: the scroll's frames come first on a phone that is short of time; a fast phone keeps every frame
-    scrollEase = scrolling && (gov.tier > 0 || (gov.last !== null && gov.last.late >= LATE_SHARE));
+    scrollEase = scrolling && short;
     const half = gov.probing === 1 || scrollEase;
     every = drawEvery(half ? { dpr, half: true } : tier, I, calm && !easing && !dirty && !pending);
     sinceDraw = Math.min(sinceDraw + 1, 16);

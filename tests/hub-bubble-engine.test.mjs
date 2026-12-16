@@ -1036,7 +1036,7 @@ test("while the page scrolls, a field below its best tier draws a calm drift at 
   }
 });
 
-test("while the page scrolls, a field at a half-rate tier holds a calm drift still (no steps, no draws) and goes on from there; a fling still draws", () => {
+test("while the page scrolls, a field at a half-rate tier (or at 30 Hz below its best) holds a calm drift still (no steps, no draws) and goes on from there; a fling still draws", () => {
   const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = 2) });
   advance(2000);
   const s0 = f.plot.bubbleStats();
@@ -1088,6 +1088,24 @@ test("while the page scrolls, a field at a half-rate tier holds a calm drift sti
   assert.ok(f.plot.bubbleStats().draws - d2 >= 9, "a flung bubble draws while the page scrolls");
   f.e.destroy();
   delete window.__swarmBubbleTier;
+  // at 30 Hz half rate drops no draw, so a full tier below the best holds still too; the best tier draws every frame
+  for (const [tier, want] of [[1, 0], [0, 30]]) {
+    const g = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = tier) });
+    frames60(60, 1000 / 30);
+    const d = g.plot.bubbleStats().draws;
+    for (let i = 0; i < 30; i++) {
+      g.win.dispatchEvent(new Event("scroll"));
+      frames60(1, 1000 / 30);
+    }
+    const n = g.plot.bubbleStats().draws - d;
+    assert.ok(Math.abs(n - want) <= 1, `30 Hz, tier ${tier}: ${n} draws in a second of scrolling`);
+    frames60(10, 1000 / 30);
+    const d3 = g.plot.bubbleStats().draws;
+    frames60(30, 1000 / 30);
+    assert.equal(g.plot.bubbleStats().draws - d3, 30, `30 Hz, tier ${tier}: every frame after the scroll`);
+    g.e.destroy();
+    delete window.__swarmBubbleTier;
+  }
 });
 
 test("120 Hz: a calm drift draws every second frame (60 a second), a drag every frame", () => {
