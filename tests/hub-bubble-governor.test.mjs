@@ -321,14 +321,14 @@ test("overload (every drawn frame a long one): down at once, by as many resoluti
     },
   });
   assert.equal(out.changes[0].from, 0);
-  assert.ok(out.changes[0].t < 1500, `first step at ${out.changes[0].t.toFixed(0)} ms`);
+  assert.ok(out.changes[0].t < 600, `first step at ${out.changes[0].t.toFixed(0)} ms: four frames of about 100 ms`);
   assert.ok(out.did.some((d) => d.did === "overload"));
   const last = out.tiers[out.s.tier];
   const cost = costAt(last, 60, 8);
   assert.ok(cost < 3 * HZ60, `settled at DPR ${last.dpr}${last.half ? " half" : ""}, ${cost.toFixed(1)} ms a frame`);
 });
 
-test("overload is never one stall: a single 300 ms frame (a React update of the hub) changes nothing", () => {
+test("overload is never a stall or two: a 300 ms frame (a React update of the hub), or two long frames in a row, change nothing", () => {
   let n = 0;
   const out = sim({
     seconds: 30,
@@ -339,6 +339,18 @@ test("overload is never one stall: a single 300 ms frame (a React update of the 
     },
   });
   assert.deepEqual(out.changes, []);
+  // two long frames in a row every 5 s at 120 Hz (a live update's render, then its paint): still not three of four
+  let k = 0;
+  const two = sim({
+    seconds: 60,
+    I: HZ120,
+    dev: ({ I }) => {
+      k++;
+      const stall = k % 600 === 0 || k % 600 === 1;
+      return { dt: stall ? 120 : I, cost: stall ? 120 : 2 };
+    },
+  });
+  assert.deepEqual(two.changes, [], "two stalls in a row at 120 Hz");
   const g = sim({
     seconds: 10,
     dev: ({ tier, I }) => {

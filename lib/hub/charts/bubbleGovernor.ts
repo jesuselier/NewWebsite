@@ -158,12 +158,14 @@ export const UP_WAIT_MS = 8000;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
 /**
- * Overload: when the median cost of the last OVERLOAD_N drawn frames is over OVERLOAD_FACTOR display intervals (the
+ * Overload: when three of the last OVERLOAD_N drawn frames cost over OVERLOAD_FACTOR display intervals (the
  * field cannot draw even 30 times a second: 33 ms at 60 Hz, 67 ms at 30 Hz), it steps down at once, even in the quiet
- * time, by as many resolution tiers as that cost needs (at most 2), without waiting for windows. A fast phone's frames
- * cost 1 to 3 ms.
+ * time, by as many resolution tiers as that cost needs (at most 2), without waiting for windows. The cost judged is the
+ * second cheapest of the last four drawn frames, so three of them must be long: a slow phone that starts at full
+ * resolution spends under half a second per step, and two stalls in a row (a live update) are not an overload. A
+ * fast phone's frames cost 1 to 3 ms.
  */
-export const OVERLOAD_N = 8;
+export const OVERLOAD_N = 4;
 export const OVERLOAD_FACTOR = 2;
 
 const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
@@ -225,8 +227,8 @@ export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number
 
 /**
  * One rAF frame into the governor: returns the new state (the same object when nothing was decided and the window goes
- * on; never mutated). Overload first (OVERLOAD_N frames whose median cost is over OVERLOAD_FACTOR intervals: down at
- * once, overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
+ * on; never mutated). Overload first (three of the last OVERLOAD_N drawn frames cost over OVERLOAD_FACTOR intervals:
+ * down at once, overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
  * or had a gesture:
  * - duty: the median drawn frame's cost times the draws, over the window's time; late: deltas over LATE_FACTOR × I;
  * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
@@ -252,7 +254,8 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
   // overload: every drawn frame a long one; down at once (never during a gesture or a probe)
   const recent = f.gesture ? [] : has ? [...s.recent, f.cost as number].slice(-OVERLOAD_N) : s.recent;
   if (recent.length >= OVERLOAD_N && s.probing === 0 && s.tier < max) {
-    const c = median(recent);
+    // the second cheapest of the four: three long frames, so two stalls in a row (a live update) are not an overload
+    const c = [...recent].sort((a, b) => a - b)[1];
     if (c > OVERLOAD_FACTOR * f.I) {
       const bounced = f.t - s.lastUp < BOUNCE_MS;
       const bounces = s.bounces + (bounced ? 1 : 0);
