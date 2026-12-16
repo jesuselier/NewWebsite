@@ -4715,7 +4715,8 @@ fling, then the subnet field.
 ## Dec 16, 2026: Bubbles smoothness on phones
 
 Branch `hub-smooth` (from `3d77218`, the same tree as live main), commits `667d0e6`, `14c0258`, `55efc68`, `82bef79`,
-`b439d88`, `b24621b`, `3757c33`, `f93116c` and this note. Not pushed, not merged.
+`b439d88`, `b24621b`, `3757c33`, `f93116c`, the first note `5e13d6c`, then the review fixes `f1180b8`, `31f5bc1`,
+`c86e658` and this update. Not pushed, not merged.
 
 ### What was asked
 
@@ -4749,26 +4750,40 @@ Mode). A phone that fast must never be stepped down in quality.
 - **A quality governor** (`bubbleGovernor.ts`, pure and unit tested). It measures the field's own cost each drawn
   frame: the engine's work (sprite builds left out) plus the browser's render of that frame, up to a MessageChannel
   ping. Tiers on a DPR 3 screen: DPR 3 every frame, DPR 2 every frame, DPR 2 half rate, DPR 1.5 half rate, DPR 1 half
-  rate. Resolution goes first, then cadence, and half rate is still at least about 30 draws a second (every 2nd frame
-  at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz); anything moving faster than 40 px/s, held, easing or new is
-  drawn every frame at any tier.
+  rate. Resolution goes first, then cadence. A calm drift at a full tier draws at most about 60 times a second (every
+  frame at 60 Hz, every 2nd at 120 Hz, so a 120 Hz screen is judged as a 60 Hz one), and half rate is still at least
+  about 30 draws a second (every 2nd frame at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz); anything moving
+  faster than 40 px/s, held, easing or new is drawn every frame at any tier.
   - Down a tier when the field's frames take more than 75% of the time, or more than 45% while 10% of frames are late.
   - Late frames with a small cost (the page busy elsewhere) start a probe: it steps down only if halving the calm
     cadence halved the lateness and restoring it brought it back. No probe at 30 Hz.
   - Overload: when three of the last four drawn frames cost more than 1000/30 ms (the field cannot draw 30 times a
     second, whatever the display), it steps down at once, up to two resolution tiers aiming at 25 ms a frame, even in
-    the 1.5 s after a start. Frames in the 500 ms after a start or a change are not evidence (the canvas was resized
-    and every sprite rebuilt: 45 ms at DPR 2 against 19 ms once settled, at 390 with 4x CPU). A slow phone leaves
-    DPR 3 within about a second of the switch.
-  - Up a tier after four calm windows and 8 s; a step down within 20 s of a step up doubles that wait; three such
-    bounces end the steps up. Nothing is judged in the 1.5 s after a start, a resize or a change, or during a drag.
-  - The tier it learns is shared by the two heatmaps' fields for the page's life.
+    the 1.5 s after a start. A start's first frames count; frames in the 500 ms after a tier change do not (the canvas
+    was resized and every sprite rebuilt: 45 ms at DPR 2 against 19 ms once settled, at 390 with 4x CPU).
+  - Up when the better tier would stay under the 75% bar even if every ms of the field's cost grew with its pixels
+    and its draws (2.25 times from DPR 2 to 3, 2 times from half rate to full at 60 or 120 Hz), up to two tiers at
+    once, after four calm windows with under 3% late frames and at least 8 s after the last step down. A step down
+    within 20 s of a step up doubles that wait; three such bounces end the steps up. Nothing is judged in the 1.5 s
+    after a start, a resize or a change, during a drag, or while the page scrolls below the best tier.
+  - A new field (the other heatmap, or the same one switched again) starts at the tier the last field ran at, one
+    tier better for each 30 s since it ran.
+  - Each field's cost leaves out the other field's draw in the same animation frame (the ping's wait is measured from
+    the end of that frame's loop).
 - **No freeze on scroll.** The field keeps drawing while the page scrolls; a scroll only forgets the field's cached box,
-  which is read again at the next press. No layout is read in a frame.
-- **The ad is drawn in the canvas.** Its sprite is the ad bubble as before. The real link (`<a>`, same href, name,
-  target and rel) stays over it as the tap and focus target, transparent (`.bb-ad.is-cv`). Its transform is written only
-  when the drawn ad is more than 4 px from it, when the ad comes to rest, or at the end of a drag, never during its own
-  drag: 0.1 to 0.5 writes a second, against 2.1 to 5.8 before. Nothing else in the DOM is written per frame.
+  which is read again at the next press. No layout is read in a frame. While the page scrolls (and 150 ms after), a
+  field at a full tier below its best, or one with 10% late frames, draws a calm drift at half rate and leaves its ad
+  link where it is; a field at a half-rate tier (a phone short of time) holds a calm drift still, with no physics step
+  and no draw, and it goes on from where it was when the scroll ends (no jump). Anything moving fast, easing or new
+  still draws. On the fast phone (DPR 3, every frame) nothing changes: every frame is drawn through a scroll.
+- **The ad is drawn in the canvas.** Its sprite is the ad bubble as before, built from the link's laid-out lines (the
+  AD chip, BTCC, the offer); while the link has no layout (the figure hidden by Show as table) no sprite is built and
+  it is tried again on the next frame. The real link (`<a>`, same href, name, target and rel) stays over it as the
+  focus target and the tap target, transparent (`.bb-ad.is-cv`). Its transform is written only when the drawn ad is
+  more than 4 px from it, when the ad comes to rest, or at the end of a drag, never during its own drag: 0.1 to 0.5
+  writes a second, against 2.1 to 5.8 before. A tap counts where the ad is drawn: a still tap on the drawn ad's edge
+  that misses the link opens it through the link, and a tap on the link up to 4 px off the drawn ad does not. Nothing
+  else in the DOM is written per frame.
 - **The switch.** React's commit creates the engine; the first draw is in the next animation frame (no layout read,
   no sprite build in the commit). The figure follows the View switch through `useDeferredValue`, so the switch itself
   answers first. The Show as table elements are memoized so a figure change does not rebuild them. The Bubbles chunk
@@ -4879,6 +4894,111 @@ second in each run and starts at the tier the Crypto field learned. At `82bef79`
 the same Crypto switch with live updates blocked had 17 [11..17] long tasks and 19 frames a second; the 820 ms task in
 one 6x run is a live update landing in the window.
 
+### Review fixes (`f1180b8`, `31f5bc1`, `c86e658`)
+
+Two reviews of `f93116c` (the code, and the smoothness) found one blocker, four majors and some minors. Each blocker
+and major was reproduced first (a test that fails on the reviewed code, or the reviewer's browser script), then fixed
+with a test.
+
+- **Blocker: the BTCC ad drawn garbled.** Bubbles picked while Show as table was open (the figure hidden) built the
+  ad's sprite from a link with no layout: every line's box was 0, so the lines piled up in the middle with no AD chip,
+  and that sprite was kept. Now the sprite is built only once the link is laid out, and tried again each frame until
+  then. In the browser (440, DSF 3, the reviewer's script: table open, Bubbles, table closed) the ad reads AD, BTCC,
+  20% deposit bonus up to, $30,000 as on the normal path, at DPR 3 pinned and governed, and after scrolling away and
+  back.
+- **Major: a short slowdown left the field at half rate.** A step up needed the better tier's projected duty under
+  36%, which a phone that stepped down under a short load rarely met. Now a step up needs the better tier to stay
+  under the 75% bar that steps down even if all of its cost grew with the pixels and the draws, up to two tiers at
+  once, at least 8 s after the last step down. In the browser (iPhone profile: 6 s at 1x, 8 s at 6x CPU, then 1x;
+  three runs) the field went to DPR 1 at half rate under 6x, was at DPR 2 again 3 to 4 s after the load ended and at
+  DPR 3 every frame 9 to 10 s after it (26 s after in the run on `f1180b8`, which had stepped to DPR 2 at its start),
+  and stayed there to the end of each run. The reviewed build stayed at a half-rate tier (the reviewer's timeline).
+  The tier a field learned now starts the next field one tier better for each 30 s since.
+- **Major: a 120 Hz screen stepped the field down at small costs.** A calm field drew 120 times a second there, so a
+  4 ms frame read as half the time. Now a calm drift at a full tier draws at most about 60 times a second (every 2nd
+  frame at 120 Hz), so a 120 Hz screen is judged as a 60 Hz one; a drag, a fling, easing and fading still draw every
+  frame. Simulated at 120 Hz with costs of 2 to 6 ms and the page's own late frames, the field keeps DPR 3 every
+  frame; a 40 ms field still steps down. Headless Chrome does not run at 120 Hz, so this is checked only in the
+  simulation and the engine test.
+- **Major: scrolling under load.** With 4x CPU the compositor's janky scroll frames went from 8 to 30 (440) and 5 to
+  36 (390) when the field kept drawing its drift through a scroll. Now a field at a half-rate tier, or one short of
+  time at 30 Hz (where half rate drops no draw), holds a calm drift still while the page scrolls and 150 ms after (no
+  step, no draw; it goes on from where it was), and a full tier below the best draws it at half rate. A field at DPR 3
+  every frame (with under 10% late frames) still draws every frame through a scroll.
+- **Major: the switch on slow phones** drew at DPR 3 for a second or more, and overload waited 500 ms after a start.
+  Now a start's first frames count for overload, and a new field starts at the tier the last one ran at, one better
+  for each 30 s since. Better than the reviewed build, still more long tasks than before (below and Open).
+- **Minor: each field's cost included the other field's draw** in the same animation frame (the ping waited behind
+  it). The wait is now measured from the end of that frame's loop.
+- **Minor: the ad's link could be up to 4 px off the drawn ad**, so a tap on the drawn rim could miss it and a tap just
+  outside it opened the sponsor. A tap now counts where the ad is drawn.
+
+The A/B for these fixes, in a third session with the same method (3 repeats, interleaved, medians with
+[lowest..highest], Crypto field): before is the live build, after is `31f5bc1`, and `c86e658` where marked (it changes
+only the 30 Hz rule; its 390 rows are a second set of three).
+
+A swipe that starts on the field (4 swipes of 280 px):
+
+| profile | janky scroll frames (compositor) | scroll frames a second | longest gap without a draw | jump after it |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 4 [4..9] to 4 [4..7] | 57.1 to 56.9 | 867 to 79 ms | 4.9 to 0.2 px |
+| 440, DSF 3, 4x CPU | 7 [4..12] to 10 [6..10] | 56.3 to 56.1 | 868 to 917 ms, held | 5.6 to 0.1 px |
+| 390, DSF 3, 4x CPU | 10 [3..19] to 23 [8..25] | 56.5 to 51.1 | 867 to 847 ms, held | 6.0 to 0.1 px |
+| 390, DSF 3, 4x CPU (`c86e658`) | 4 [4..5] to 13 [12..18] | 56.8 to 56.6 | 884 to 823 ms, held | 4.2 to 0.1 px |
+| 440, DSF 3, 30 Hz (`c86e658`) | 5 [4..5] to 7 [6..21] | 28.5 to 28.4 | 900 to 74 ms | 6.3 to 0.3 px |
+| 440, DSF 3, 30 Hz, 4x CPU | 6 [4..8] to 27 [7..46] | 28.2 to 28.1 | 901 to 866 [259..973] ms | 4.7 to 0.3 px |
+| 440, DSF 3, 30 Hz, 4x CPU (`c86e658`) | 4 [4..5] to 10 [9..15] | 28.5 to 27.9 | 900 to 861 ms, held | 5.1 to 0.2 px |
+
+"Held" is the drift held still through the scroll: before froze it too, then jumped 4 to 6 px; now it goes on from the
+same place. The scroll's frame rate is the same as before; its janky frames are a third of the reviewed build's and
+still 2 to 3 times before's with 4x CPU, though the field draws nothing during those scrolls (see Open). At `31f5bc1`
+one 30 Hz run in three had the field at DPR 2 every frame, where half rate dropped nothing (46 janky frames);
+`c86e658` holds it still there too. On the iPhone profile at 1x the field draws through the scroll with no more
+janky frames than before.
+
+The switch to Bubbles (as in the switch table above):
+
+| profile | first draw | long tasks | longest | frames over 33 ms in 3 s |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 425 [410..461] to 136 [128..138] ms | 1 [0..2] to 0 | 50 to 0 ms | 0 [0..2] to 2 [1..2] |
+| 440, DSF 3, 4x CPU | 602 [583..621] to 289 [251..303] ms | 3 [2..4] to 7 [4..9] | 197 to 126 ms | 6 to 10 |
+| 390, DSF 3, 4x CPU | 590 [534..666] to 249 [247..250] ms | 3 [2..3] to 7 [5..9] | 180 to 131 ms | 3 to 9 |
+| 440, DSF 3, 30 Hz, 4x CPU | 587 [556..590] to 299 [259..364] ms | 2 [2..3] to 8 [7..11] | 214 to 175 ms | 4 to 11 |
+
+The reviewed build had 10 long tasks at 440 and 8 [4..12] at 390 with 4x CPU (the first sessions). With 4x CPU the
+field ends the 3 s after the tap at DPR 2 (DPR 1.5 in one run) after one step down; the first frames at DPR 3 and that
+step (every sprite built again) fall in the window.
+
+Idle, moves a second (the drawn place changing): 6.7 to 58.9 at 440, DSF 3, 1x (DPR 2 or 3 in headless); 6.1 to 29.8
+at 30 Hz (DPR 3); 6.8 to 28.5 at 440 with 4x CPU and 6.3 to 29.1 at 390 with 4x CPU (DPR 1 to 2, half rate). A drag
+after a 500 ms hold draws 59.8 times a second at 440 with 4x CPU (51.2 before) and 59.7 at 390 (46.2 before), 57.4
+[52..59.7] at 1x (59.7 before), and 29.9 at 30 Hz as before. Every drag grabbed and the page never scrolled during
+one.
+
+Not fixed, and why:
+
+- **The switch with 4x CPU** still has 7 to 8 long tasks against 2 to 3 before (each shorter, the first draw twice
+  as soon). See Open.
+- **Scroll jank with 4x CPU in headless** is still 2 to 3 times before's while the field draws nothing during the
+  scroll. Most likely the software raster of the sub-pixel draws between the swipes (headless only, as above); to be
+  checked on a device.
+- **Queued tasks before the ping** (a timer, an input event, React's own MessageChannel work) still count in a field's
+  cost: the ping is the only signal of the render's end without a layout read, and the bars (75% of the time, or 3 of
+  4 frames over 33 ms) keep a few such tasks from tipping it.
+- **DPR 1.5 and DPR 1 under heavy load** are softer than the live build's DPR 2. They come only after DPR 2 at half
+  rate is still too heavy, and they move 0.2 to 0.3 screen px a draw where the live build moved 1.5.
+- **A field that costs 16 to 33 ms a draw at 60 Hz** reads its own frames as a 30 to 40 Hz screen (`frameInterval`),
+  so its share of the time reads low; the overload rule catches it above 33 ms. Not changed.
+- **The learned tier is not kept across page loads**: each load starts at DPR 3, and a slow phone leaves it in about
+  a second.
+- **Pre-existing, not changed:** the live update's re-render of the whole hub (both views), and the few ms the
+  touchmove listener adds to a swipe that starts on the field (that listener is what lets a hold or a sideways start
+  grab a bubble).
+- **Not testable here:** Safari's own scrolling, a GPU canvas, a 120 Hz rAF.
+- **Measuring:** a CDP `Page.captureScreenshot` with `clip.scale` sets the page's devicePixelRatio to 1 while it
+  captures. The ad screenshots here used Playwright's `page.screenshot` with a clip, and the field read DPR 3 before
+  each shot.
+
 ### Tests and checks
 
 - `tests/hub-bubble-governor.test.mjs` (new, 19): the frame interval (never slower than 30 Hz), the step plan, the
@@ -4889,17 +5009,26 @@ one 6x run is a live update landing in the window.
   (100 ms frames) steps down within 1.2 s; overload is judged in ms (40 ms frames leave DPR 3 within 0.8 s); the frames
   just after a change are not overload evidence (the field stays at DPR 2); a 300 ms stall or two long frames in a row
   at 120 Hz change nothing; the state is never mutated. The overload simulations can feed the governor the interval
-  the engine reads from the frame gaps; with each later rule reverted in turn, its test fails.
+  the engine reads from the frame gaps; with each later rule reverted in turn, its test fails. The review fixes add 5
+  (24): 120 Hz judged as 60 Hz (the field keeps DPR 3 every frame with costs of 2 to 6 ms and late frames), recovery
+  to DPR 3 within about 20 s of a short slowdown, a step up that projects every ms of the cost, the learned start and
+  its decay, and overload judged from a start's first frames. On the reviewed governor 7 of the 24 fail.
 - `tests/hub-bubble-engine.test.mjs` (21, 3 rewritten on purpose): the first draw in the next frame, not in the commit;
   scrolling never stops the drawing (at most 0.5 px a frame) and the box is read again at the press; the ad drawn in
   the canvas, its link written at most once per 20 draws, within 4.5 px, never during its drag, exact at its end; every
   frame drawn at 60 Hz (120 draws, 240 steps in 2 s) and at 30 Hz (60 draws, 240 steps); sub-pixel copies, the hovered
   bubble at whole pixels; a DPR 3 canvas at 3 canvas px per CSS px; a dragged bubble drawn at the pointer in the next
   frame; the listener setup; no DOM writes per frame; late frames never lower quality; a pinned half rate tier draws 29
-  to 31 times a second and every frame during a drag.
-- Gates on this note's commit (the code is `f93116c`'s), with no local server running: `npm run lint` clean; `npm run
-  build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 757 of
-  757 (`tests/hub-guards` and `tests/hub-cadence` among them).
+  to 31 times a second and every frame during a drag. The review fixes add 7 (28): the ad's sprite waits for a
+  laid-out link, then has its chip and its lines 22 and 32 px apart; the ad hit where it is drawn; the learned start,
+  its decay and a pinned tier over it; each field's own cost with two fields; a full tier below the best draws half
+  rate while the page scrolls and leaves the ad link; a half-rate tier (or 30 Hz below the best) holds still through a
+  scroll, takes no step, goes on with no jump and still draws a fling; 60 calm draws a second at 120 Hz and every
+  frame in a drag. Each fails on the code before its fix.
+- Gates on the first note's commit (the code was `f93116c`'s), with no local server running: `npm run lint` clean; `npm
+  run build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 757
+  of 757 (`tests/hub-guards` and `tests/hub-cadence` among them). On this update's commit (the code is `c86e658`'s),
+  the same: lint clean, the same build row and 600, tsc clean, `npm test` 769 of 769.
 
 ### Open
 
@@ -4908,7 +5037,8 @@ one 6x run is a live update landing in the window.
   field's plot element gets `bubbleStats()`, which shows the tier and the canvas's DPR. Worth a look on his phone and on
   a mid range Android.
 - **The switch with 4x or 6x CPU still has long tasks over 50 ms** (the brief asked for none at 390, DSF 3, 4x):
-  8 [4..12] on the Crypto field, the longest 168 ms, against 2 and 151 ms before. What is left: the tap frame's paint (about 77
+  8 [4..12] on the Crypto field, the longest 168 ms, against 2 and 151 ms before; after the review fixes 7 [5..9],
+  the longest 131 ms, against 3 [2..3] and 180 ms in the same session. What is left: the tap frame's paint (about 77
   ms), the commit that packs the field (about 55 ms: relaxPack 19, seedPack 5, createEngine 6), the first frame (about
   118 ms: the page's style, layout and paint about 40, the harness's own instrumentation 29, drawing and the first
   sprites about 26), and the frames at DPR 3 in the second or so before the governor steps down. Rejected for now: an
@@ -4918,6 +5048,8 @@ one 6x run is a live update landing in the window.
   of the sub-pixel copies; at 6x it is the same (586 to 581 ms/s) with the field at DPR 1. On a phone whose canvas
   falls back to the CPU, a whole pixel bottom tier would help, at the cost of the stepped look this change removes; not
   done.
-- **Compositor scroll jank with 4x or 6x CPU in headless** (the scroll table): to be checked on a device.
+- **Compositor scroll jank with 4x or 6x CPU in headless** (the scroll tables): a third of the reviewed build's since
+  the field holds still through a scroll at a half-rate tier, still 2 to 3 times the live build's; to be checked on a
+  device.
 - **The live update's re-render of the whole hub** (54 to 166 ms in headless at 1x) is unchanged; it shows in both
   views and is a separate fix.
