@@ -40,6 +40,14 @@ export const BLOCK_MS = 12_000;
  * probed Dec 16, 2026), the archive's limit too (chain.ts ARCHIVE_BATCH_MAX).
  */
 export const MAX_CALLS = 50;
+/**
+ * Shorter wallets (Dec 16, 2026, Jesus: "click on the wallet that's shorting (the big ones) & have a breakdown of their
+ * PNL the past 30 days, what they're currently holding"): the owners of the SHORTERS_TOP largest open short values open
+ * a breakdown; the breakdown's route reads SHORTERS_READ, so a wallet the page offered is almost always in its answer
+ * when the ranks near the cut change between the two reads (lib/hub/shorters.ts).
+ */
+export const SHORTERS_TOP = 10;
+export const SHORTERS_READ = 12;
 const PAGE = 1000;
 const Q64 = BigInt(2) ** BigInt(64);
 const RAO = 1e9;
@@ -79,6 +87,8 @@ export type RawView = { notional: bigint; rateBps: number; endsFrom: number; end
 export type RawQuote = { ok: true; interest: bigint; cost: bigint; refund: bigint } | { ok: false };
 export type RawShorts = {
   block: number;
+  /** The finalized hash every call was pinned to (the shorter wallets' head read is pinned to it too). */
+  hash: string;
   spec: number;
   /** Timestamp.Now at the block, ms. */
   ts: number;
@@ -257,7 +267,7 @@ export async function readShortsRaw(rpc: ReaderRpc, builderFor: (specVersion: nu
   }
   const short = { coverBps: int(sp.cover_bps, "cover_bps"), shareBps: int(sp.max_short_share_bps, "max_short_share_bps"), durationBlocks: int(sp.max_short_duration_blocks, "max_short_duration_blocks") };
   const lending = { minNotional: big(lp.min_notional, "min_notional"), aprBps: int(lp.apr_bps, "apr_bps"), rateCapBps: int(lp.rate_cap_bps, "rate_cap_bps"), chargeBlocks: int(lp.charge_interval_blocks, "charge_interval_blocks") };
-  const base = { block, spec, ts, enabled, funding, short, lending };
+  const base = { block, hash, spec, ts, enabled, funding, short, lending };
   if (!keys.length) return { ...base, positions: [], books: {}, markets: {}, views: [], quotes: [] };
 
   const owners = keys.map((k) => {
@@ -381,6 +391,8 @@ export type BtShortSubnet = {
 
 export type BtShorts = {
   block: number;
+  /** The finalized hash of the read (key hub-bt-shorts-v2 since it was added). */
+  hash: string;
   ts: number;
   spec: number;
   enabled: boolean;
@@ -401,6 +413,7 @@ const tao = (x: bigint) => Number(x) / RAO;
 /** The cached entry from one read: every amount in TAO or alpha, the shorts by value now, the subnets by netuid. */
 export function buildShorts(raw: RawShorts): BtShorts {
   if (!(raw.block > 0)) throw new BadData("no block");
+  if (typeof raw.hash !== "string" || !HASH.test(raw.hash)) throw new BadData(`block ${raw.block} has no hash`);
   if (!(raw.ts > 1.6e12 && raw.ts < 4.1e12)) throw new BadData(`block ${raw.block} has no block time`);
   const { short, lending } = raw;
   if (!(short.durationBlocks > 0) || !(short.shareBps > 0) || !(lending.chargeBlocks > 0)) throw new BadData(`block ${raw.block}: the short parameters are not usable`);
@@ -452,6 +465,7 @@ export function buildShorts(raw: RawShorts): BtShorts {
   }
   return {
     block: raw.block,
+    hash: raw.hash,
     ts: raw.ts,
     spec: raw.spec,
     enabled: raw.enabled,
@@ -470,6 +484,21 @@ export function buildShorts(raw: RawShorts): BtShorts {
     shorts: rows.map((r) => r.s),
     subnets,
   };
+}
+
+/**
+ * The `n` coldkeys with the most open short value at the read, largest first: each owner's shorts' value now summed
+ * (every short, not only the table's rows), ties by address. The panel's owner buttons and the shorters route.
+ */
+export function topShorters(data: Pick<BtShorts, "shorts">, n: number): { owner: string; valueTao: number; shorts: number }[] {
+  const by = new Map<string, { owner: string; valueTao: number; shorts: number }>();
+  for (const s of data.shorts) {
+    const o = by.get(s.owner) ?? { owner: s.owner, valueTao: 0, shorts: 0 };
+    o.valueTao += s.valueTao;
+    o.shorts += 1;
+    by.set(s.owner, o);
+  }
+  return [...by.values()].sort((a, b) => b.valueTao - a.valueTao || (a.owner < b.owner ? -1 : a.owner > b.owner ? 1 : 0)).slice(0, Math.max(0, n));
 }
 
 /** An owner as the panel shows it: the SS58's first and last 5 characters ("5CrWP…fXjYg"). */

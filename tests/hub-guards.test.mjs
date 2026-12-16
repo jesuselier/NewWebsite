@@ -127,6 +127,8 @@ const PURE = [
   "tradeCost",
   // shorts track (Dec 16, 2026): the Lending pallet read (its layout, charts/shorts, is listed below with every chart's)
   "shorts",
+  // shorter wallets (Dec 16, 2026): the route's reads and numbers, the breakdown a large shorter's owner opens
+  "shorters",
   // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
   "discord", "discordText",
   // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines

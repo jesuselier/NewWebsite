@@ -27,10 +27,12 @@ import type { SourceResult } from "./types";
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
 //                            1,800, finalized, so the answer never changes)
-//   hub-bt-shorts-v1         every open short on the Lending pallet (Subnet shorts, Dec  10 min   about 5 KB
+//   hub-bt-shorts-v2         every open short on the Lending pallet (Subnet shorts, Dec  10 min   about 5 KB
 //                            16, 2026, lib/hub/shorts.ts): 3 POSTs to the public node
 //                            (lite fallback) at its finalized head, 6 + S + 2N calls,
-//                            50 a POST at most (the nodes' limit), so more POSTs later
+//                            50 a POST at most (the nodes' limit), so more POSTs later;
+//                            v2 (Dec 16, 2026) keeps the finalized hash of the read, so
+//                            the shorter wallets' route reads the same block
 //
 // The archive answers several POSTs at once but works through a batch one call at a time (Dec 3, 2026: five cold
 // blocks took 47 s as one batch and 11 s as five POSTs; ten took 11 s as ten POSTs, all 200), so price calls go one
@@ -137,7 +139,7 @@ const shortsCached = cached(
     const data = buildShorts(raw);
     return sized("btshorts", { data, asOf: data.ts });
   },
-  ["hub-bt-shorts-v1"],
+  ["hub-bt-shorts-v2"],
   { revalidate: 600, tags: ["hub-bt-shorts"] },
 );
 

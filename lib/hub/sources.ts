@@ -8,7 +8,7 @@ import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead, readNetA
 import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
-export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
+export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, historicalBudgetAt, latestBuilder, limitedPost, type Builder } from "./chain";
 import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
@@ -311,8 +311,9 @@ const DAY_RETRY_MS = 5 * MIN;
 const ANCHOR_RETRY_MS = MIN;
 
 // one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart,
-// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds
-const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
+// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds; the
+// shorter wallets' archive reads (sources-shorters.ts) queue in the same limiter
+export const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
 
 function histRpc(budgetMs: number): ReturnType<typeof createRpc> {
   // a call may take what is left of the read's budget (a cold month-old price call can take over 20 s), its wait for a
@@ -352,6 +353,14 @@ const btDayCached = cached((block: number): Promise<AlphaSample> => readOneBlock
   revalidate: false,
   tags: ["hub-bt-day"],
 });
+
+/**
+ * One day block's prices (the hub's day sample, hub-bt-day-v1: read once, kept for good), for the shorter wallets' 30D
+ * part (sources-shorters.ts). Called at the top of the route, never inside another cached function.
+ */
+export function daySample(block: number): Promise<AlphaSample> {
+  return btDayCached(block);
+}
 
 const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBlock(block, "anchor"), ["hub-bt-anchor-v1"], {
   revalidate: 2 * 86_400,
