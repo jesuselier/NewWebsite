@@ -40,6 +40,23 @@ export const EXCHANGES: readonly Exchange[] = [
   { name: "Kraken", href: "https://invite.kraken.com/JDNW/ambhlzdo", use: "Offramping, main spot holdings", kyc: "KYC", offer: null },
 ];
 
+const BTCC_ROW = EXCHANGES.find((x) => x.name === "BTCC") as Exchange;
+
+/**
+ * The hub's one ad: a bubble among the perps in the Crypto heatmap's Bubbles view (Jesus, Dec 16, 2026: "You can also
+ * have an Ad bubble for BTCC", "20% deposit bonus up to $30,000"), his words on three lines under a small AD tag and
+ * the name. Its link is the BTCC row's (no second copy of it). Never a perp: no number, tile, table or stat counts it,
+ * and it is never sized as a move.
+ */
+export const BTCC_AD = {
+  name: BTCC_ROW.name,
+  href: BTCC_ROW.href,
+  chip: "AD",
+  lines: ["20% deposit", "bonus up to", "$30,000"],
+  /** the link's accessible name, before EXCHANGE_LINK_NOTE: the words it shows, in order */
+  label: "Ad: BTCC, 20% deposit bonus up to $30,000",
+} as const;
+
 /** What a screen reader hears after each exchange's name (the link's accessible name). */
 export const EXCHANGE_LINK_NOTE = " (opens in a new tab)";
 
@@ -52,6 +69,10 @@ export const EXCHANGE_DEFINITIONS: Definition[] = [
   {
     term: "Offer",
     text: "As Jesus Martinez gave them on Dec 15, 2026: BTCC, a 20% deposit bonus; Kalshi, trade $25, get $55. Each exchange's own terms apply.",
+  },
+  {
+    term: "BTCC ad",
+    text: "In the Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000. Each exchange's own terms apply.",
   },
   { term: "BTCC link", text: "Opens Jesus Martinez's BTCC sign-up page on Key (keychain.club), which asks for an email and a birthday, then leads to BTCC." },
 ];

@@ -247,6 +247,12 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .seg button[aria-checked="true"] { background: var(--swarm-text); color: var(--swarm-ground); }
 .seg button:disabled { color: var(--swarm-text-muted); opacity: .5; cursor: not-allowed; }
 .seg button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+/* an option's shorter label (SegOption.short: "Vol" for Volume) on narrow panels; screen readers keep the full one */
+.seg-s { display: none; }
+@container (max-width: 439px) {
+  .seg .seg-l:has(+ .seg-s) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .seg .seg-s { display: inline; }
+}
 /* phones and touch screens: the range buttons are 44 px targets as drawn, not only by their hit area */
 @media (max-width: 640px), (pointer: coarse) {
   .seg { border-radius: 15px; }

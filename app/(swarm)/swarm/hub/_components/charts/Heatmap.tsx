@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
+import { BUBBLE_AD_HOW, HEAT_VIEWS, bubbleHow, type HeatView } from "@/lib/hub/charts/bubbleView";
 import {
   MARKET_SIZES,
   MARKET_STEPS,
@@ -34,6 +35,7 @@ import {
   subnetTable,
   subnetTiles,
   type HeatModel,
+  type HeatTile,
   type MarketSize,
   type MoverRow,
   type SubnetWindow,
@@ -43,6 +45,7 @@ import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useLiveChain, useLiveMids } from "../liveData";
+import { setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
@@ -50,6 +53,7 @@ import Seg from "./Seg";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 import { useChartWidth } from "./useChartWidth";
+import type { BubbleFieldProps } from "./BubbleField";
 
 /** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
 type Mark = { src: string | null; letter: string; slot: number };
@@ -58,6 +62,29 @@ type Mark = { src: string | null; letter: string; slot: number };
 const PHONE_W = 600;
 
 const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
+
+/**
+ * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, fetched only when a reader picks
+ * Bubbles (or has it stored): `warm` starts the fetch when the pointer or focus reaches the switch, so it is usually
+ * there before the click. Never rendered on the server (the server's view is Tiles), so nothing is preloaded.
+ */
+const loadField = () => import("./BubbleField");
+const BubbleField = lazy(loadField);
+const warm = () => {
+  void loadField();
+};
+
+/** A tile that can be a bubble: a size and a reading (or a "new" subnet's text). */
+const bubbleable = (t: HeatTile) => Number.isFinite(t.size) && t.size > 0 && (!!t.text || (typeof t.change === "number" && Number.isFinite(t.change)));
+
+/** The View switch (Tiles | Bubbles), first in a heatmap's controls; hidden without JavaScript (charts-heatmap.css). */
+function ViewSwitch({ view, onChange }: { view: HeatView; onChange: (v: HeatView) => void }) {
+  return (
+    <div className="hm-view" onPointerEnter={warm} onFocus={warm}>
+      <Seg label="View" options={HEAT_VIEWS} value={view} onChange={onChange} />
+    </div>
+  );
+}
 
 /**
  * A tile's logo: our own route's 64 px WebP on a light backing, which fades in once loaded. Nothing shows while it
@@ -134,6 +161,8 @@ function HeatFigure({
   layout,
   marks,
   onActivate,
+  view = "tiles",
+  bubbles,
 }: {
   id: string;
   title: string;
@@ -142,8 +171,12 @@ function HeatFigure({
   layout: (width: number) => HeatModel;
   marks?: Map<string, Mark>;
   onActivate?: (key: string) => void;
+  /** Tiles (the treemap) or Bubbles (the same tiles as a field of bubbles, once the plot's width is known) */
+  view?: HeatView;
+  bubbles?: Omit<BubbleFieldProps, "width" | "title" | "marks" | "onActivate">;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>();
+  const asBubbles = view === "bubbles" && width !== null && !!bubbles && bubbles.tiles.some(bubbleable);
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const index = model && activeKey !== null ? model.keys.indexOf(activeKey) : -1;
@@ -154,7 +187,7 @@ function HeatFigure({
     if (key !== undefined) onActivate(key);
   };
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (!model || !onActivate) return;
+    if (asBubbles || !model || !onActivate) return;
     const svg = e.currentTarget.querySelector<SVGSVGElement>(".c-plot > svg");
     if (!svg) return;
     const r = svg.getBoundingClientRect();
@@ -162,15 +195,14 @@ function HeatFigure({
     activate(pickHit(model, ((e.clientX - r.left) * model.w) / r.width, ((e.clientY - r.top) * model.h) / r.height));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.key !== "Enter" && e.key !== " ") || !onActivate || active === null) return;
+    if (asBubbles || (e.key !== "Enter" && e.key !== " ") || !onActivate || active === null) return;
     if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("c-plot")) return;
     e.preventDefault();
     activate(active);
   };
   const layers = !marks ? [] : model ? [{ m: model, cls: "" }] : DESIGN.full.map((w, i) => ({ m: layout(w), cls: ` cv-${i + 1}` }));
-  return (
-    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
-    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
+  const tilesFigure = (
+    <>
       <ChartFigure
         id={id}
         question={title}
@@ -185,6 +217,19 @@ function HeatFigure({
       {marks
         ? layers.map((l) => <LogoLayer key={l.cls || "x"} model={l.m} marks={marks} active={l.cls ? null : activeKey} className={l.cls} />)
         : null}
+    </>
+  );
+  return (
+    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
+    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
+      {asBubbles && bubbles && width !== null ? (
+        // the tiles stay while the Bubbles chunk loads (the same height, so nothing moves when it swaps in)
+        <Suspense fallback={tilesFigure}>
+          <BubbleField {...bubbles} width={width} title={title} marks={marks} onActivate={onActivate} />
+        </Suspense>
+      ) : (
+        tilesFigure
+      )}
     </div>
   );
 }
@@ -307,6 +352,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const hl = useLiveMids();
   const coins = useMemo(() => liveMarketCoins(served, asOf, hl), [served, asOf, hl]);
   const readAt = hl && hl.t > asOf ? hl.t : asOf;
+  const view = useMarketView();
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
@@ -350,6 +396,8 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     },
     { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
+    // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was)
+    ...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("mkt") }, { term: "Ad", text: BUBBLE_AD_HOW }] : []),
   ];
   return (
     <div className="hm-body" ref={wrap}>
@@ -380,10 +428,31 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
           ]}
         />
         <div className="ctrls">
-          <Seg label="Tile size" options={MARKET_SIZES} value={by} onChange={setBy} />
+          <ViewSwitch view={view} onChange={(v) => setHeatView("mkt", v)} />
+          {/* in Bubbles the size picks which perps are shown (the largest by volume or open interest) */}
+          <Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />
         </div>
       </div>
-      <HeatFigure id="hm-mkt-f" title={title} answer={answer} label={`${title}, ${num(coins.length)} perps.`} layout={layout} onActivate={onActivate} />
+      <HeatFigure
+        id="hm-mkt-f"
+        title={title}
+        answer={answer}
+        label={`${title}, ${num(coins.length)} perps.`}
+        layout={layout}
+        onActivate={onActivate}
+        view={view}
+        bubbles={{
+          kind: "mkt",
+          tiles,
+          steps: MARKET_STEPS,
+          caption: "24H change, area by move",
+          many: "perps",
+          by: by === "vol" ? "24H volume" : "open interest",
+          win: "24H",
+          scaleKey: `mkt|${by}`,
+          ad: true,
+        }}
+      />
       {lists.order.up.length || lists.order.down.length ? (
         <div className="mv">
           <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />
@@ -467,6 +536,7 @@ export function SubnetHeatmapBody({
   const hidden = useMemo<SubnetWindow[]>(() => (h1Off ? ["1h"] : []), [h1Off]);
   const windows = useMemo(() => SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)), [hidden]);
   const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
+  const view = useSubnetView();
   // a window whose source is gone falls back to one that is not (its button is disabled); a hidden one to the default
   const want: SubnetWindow = hidden.includes(picked) ? SUBNET_DEFAULT_WINDOW : picked;
   const shown: SubnetWindow = gone.includes(want) ? (windows.find((w) => !gone.includes(w.value))?.value ?? want) : want;
@@ -551,6 +621,7 @@ export function SubnetHeatmapBody({
     { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
+    ...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("sn", win.label) }] : []),
   ];
   return (
     // Escape (when the plot's tooltip is already closed) closes the detail and returns focus to the plot
@@ -586,6 +657,7 @@ export function SubnetHeatmapBody({
           ]}
         />
         <div className="ctrls">
+          <ViewSwitch view={view} onChange={(v) => setHeatView("sn", v)} />
           <Seg
             label="Change window"
             options={windows.map((w) => ({ value: w.value, label: w.label, disabled: gone.includes(w.value) }))}
@@ -595,7 +667,7 @@ export function SubnetHeatmapBody({
         </div>
       </div>
       <div className="c-bar">
-        <p className="c-unit">Area: market cap</p>
+        {view === "bubbles" ? <p className="c-unit">{`Area: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
       </div>
       <HeatFigure
         id="hm-sn-f"
@@ -605,6 +677,18 @@ export function SubnetHeatmapBody({
         layout={layout}
         marks={marks}
         onActivate={onActivate}
+        view={view}
+        bubbles={{
+          kind: "sn",
+          tiles,
+          steps: SUBNET_STEPS[shown],
+          caption: `${win.label} change`,
+          many: "subnets",
+          by: "market cap",
+          win: win.label,
+          scaleKey: `sn|${shown}`,
+          selected: openItem ? `sn${openItem.netuid}` : null,
+        }}
       />
       <p className="sr-only" aria-live="polite">
         {live}

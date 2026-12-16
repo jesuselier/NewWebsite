@@ -210,3 +210,65 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
   .hm .mv-sn .mv-cv { display: table-column; width: 70px; }
   .hm .mv-sn .mv-tb :is(th, td):nth-child(3) { display: table-cell; padding-right: 8px; }
 }
+
+/* ---------- the Bubbles view (Jesus, Dec 16, 2026: "make it into one of those bubblemaps with the bubbles moving, you
+   can move them around"; charts/BubbleField.tsx, drawn by charts/bubbleDraw.ts)
+   The View switch is first in each heatmap's controls; without JavaScript there are no bubbles, so it is not there. */
+html:not([data-js]) .hm .hm-view { display: none; }
+/* the rims: the tiles' seven steps (heatStep), coral for a fall, grey for 0.0%, teal for a rise, lighter for a bigger
+   move (OKLab L .52, .62, .72 each side, the middle grey .52), every one at least 3.3 to 1 on the bubble's dark core;
+   coral h28 to 29, teal h185, so none is near gold (h88). The ad's rim is the cream of the hub's labels, never a
+   direction colour. The core is the page ground; the field a shade under it, so the dark bubbles stand on black like
+   the reference's */
+.hm {
+  --bb-s0: #EB8376; /* fall, largest step */
+  --bb-s1: #C86459;
+  --bb-s2: #A7463C; /* fall, smallest step */
+  --bb-s3: #68686D; /* flat: reads 0.0% */
+  --bb-s4: #087970; /* rise, smallest step */
+  --bb-s5: #179A8E;
+  --bb-s6: #46BAAD; /* rise, largest step */
+  --bb-ad: #EEEBE4;
+  --bb-core: #0B0B0D;
+  --bb-field: #09090B;
+}
+.hm .bb-k.bb-s0 { fill: var(--bb-s0); } .hm .bb-k.bb-s1 { fill: var(--bb-s1); } .hm .bb-k.bb-s2 { fill: var(--bb-s2); }
+.hm .bb-k.bb-s3 { fill: var(--bb-s3); }
+.hm .bb-k.bb-s4 { fill: var(--bb-s4); } .hm .bb-k.bb-s5 { fill: var(--bb-s5); } .hm .bb-k.bb-s6 { fill: var(--bb-s6); }
+/* the field: the tiles' height (an aspect ratio of the same model size), so switching views moves nothing. A vertical
+   swipe scrolls the page and a pinch zooms it; a drag that starts sideways (or after a 220 ms hold) moves a bubble */
+.hm .bb-plot {
+  position: relative; overflow: hidden; background: var(--bb-field); border-radius: 10px;
+  touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; cursor: grab;
+}
+.hm .bb-plot.is-drag { cursor: grabbing; }
+.hm .bb-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hm .bb-plot > .tip { z-index: 5; }
+/* the ad: a real link that drifts and drags with the bubbles (its place set by the engine), a neutral grey inside, a
+   cream rim; AD, the name, and the offer in Jesus's words, the amount the larger line. Hidden until the engine places it */
+.hm .bb-ad {
+  position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; opacity: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 50%; color: var(--viz-label); text-decoration: none; text-align: center; -webkit-user-drag: none;
+  background: radial-gradient(circle closest-side, #18181B 55%, rgba(238, 235, 228, .05) 78%, rgba(238, 235, 228, .16) 90%, rgba(238, 235, 228, .42) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(238, 235, 228, .9), 0 0 8px rgba(238, 235, 228, .22);
+  will-change: transform; cursor: pointer;
+}
+.hm .bb-ad:focus { outline: none; }
+.hm .bb-ad:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
+.hm .bb-ad > span { display: block; white-space: nowrap; pointer-events: none; }
+.hm .bb-ad-chip {
+  margin-bottom: 3px; padding: 2px 4px; border: 1px solid rgba(238, 235, 228, .6); border-radius: 4px;
+  font: 700 9px/1 var(--swarm-font-body); letter-spacing: .08em;
+}
+.hm .bb-ad-n { font: 700 13px/1.1 var(--swarm-font-body); }
+.hm .bb-ad-l { font: 500 11px/1.15 var(--swarm-font-body); color: var(--viz-tick); }
+.hm .bb-ad-big { font: 700 17px/1.15 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+@container (max-width: 599px) {
+  .hm .bb-ad-n { font-size: 12px; } .hm .bb-ad-l { font-size: 10px; } .hm .bb-ad-big { font-size: 14px; }
+}
+.hm .bb-leg { margin-top: 0; }
+@media (forced-colors: active) {
+  .hm .bb-ad { forced-color-adjust: auto; border: 2px solid CanvasText; background: Canvas; box-shadow: none; }
+}

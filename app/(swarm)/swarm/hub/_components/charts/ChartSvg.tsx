@@ -37,6 +37,9 @@ function Node({ n, ids, active }: { n: SvgNode; ids: string; active: string | nu
   }
 }
 
+/** One model node as SVG, for a figure that draws part of a model outside ChartSvg (the Bubbles view's legend). */
+export const SvgNodeView = Node;
+
 export type ChartSvgProps = {
   model: ChartModel;
   /** Unique per rendered figure: prefixes the title, desc and clip ids. */

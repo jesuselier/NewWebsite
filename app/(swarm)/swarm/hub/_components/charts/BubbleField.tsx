@@ -1,0 +1,235 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { bubbleTier, type HeatKind } from "@/lib/hub/charts/bubbleView";
+import { bubbleAnswer, bubbleSet, bubbleStep, moveWeight } from "@/lib/hub/charts/bubbles";
+import { heatHeights, heatLegendNodes, type HeatSteps, type HeatTile } from "@/lib/hub/charts/heatmap";
+import { BTCC_AD, EXCHANGE_LINK_NOTE } from "@/lib/hub/exchanges";
+import { stepHit, tipText } from "@/lib/hub/viz/model";
+import { createBubbleEngine, type BubbleEngine, type BubbleItem, type TipAt } from "./bubbleDraw";
+import { SvgNodeView } from "./ChartSvg";
+import ChartTip from "./ChartTip";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const subscribeReduced = (cb: () => void) => {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const m = window.matchMedia(REDUCED);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+const readReduced = () => typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
+
+export type BubbleFieldProps = {
+  kind: HeatKind;
+  /** the plot's width (CSS px), as the tiles are laid out at */
+  width: number;
+  title: string;
+  /** the treemap's own tiles (the same data, window and order) */
+  tiles: HeatTile[];
+  steps: HeatSteps;
+  /** the legend's caption */
+  caption: string;
+  /** what the tiles are and what picks the largest ("perps", "24H volume"; "subnets", "market cap") and the window ("24H") */
+  many: string;
+  by: string;
+  win: string;
+  /** the scale is solved again when this changes (the size switch, the window) */
+  scaleKey: string;
+  /** the open subnet (a ring) */
+  selected?: string | null;
+  /** the crypto heatmap's BTCC ad bubble */
+  ad?: boolean;
+  marks?: Map<string, { src: string | null; letter: string }>;
+  onActivate?: (key: string) => void;
+};
+
+/**
+ * The Bubbles view (Jesus, Dec 16, 2026): the heatmap's tiles as circles on a dark field, each dark inside with a rim
+ * in its tile's colour, area by the size of its move (lib/hub/charts/bubbles.ts), drifting, colliding, and dragged or
+ * flung with a mouse, a pen or a finger. Loaded only when a reader picks Bubbles (React.lazy in Heatmap.tsx), never
+ * rendered on the server. The plot is one tab stop like the tiles' (arrows step through the bubbles, largest first,
+ * with the tooltip and an aria-live line; Enter opens a subnet; Escape lets go), then the ad link (crypto only). The
+ * field and its legend have the tiles' height, so switching views moves nothing below. The canvas is drawn by the
+ * engine (charts/bubbleDraw.ts), never by a React render.
+ */
+export default function BubbleField(props: BubbleFieldProps) {
+  const { kind, width, title, tiles, steps, caption, many, by, win, scaleKey, selected = null, ad = false, marks } = props;
+  const W = Math.max(240, Math.round(width));
+  const { tiles: th, legend: lh } = heatHeights(W);
+  const tier = bubbleTier(W);
+  const set = useMemo(() => bubbleSet(tiles, tier.n), [tiles, tier.n]);
+  const items = useMemo<BubbleItem[]>(
+    () =>
+      set.map((t) => {
+        const m = marks ? marks.get(t.key) : undefined;
+        return {
+          key: t.key,
+          label: t.label,
+          name: t.name,
+          change: t.change,
+          text: t.text,
+          weight: t.text ? 0 : moveWeight(t.change),
+          step: bubbleStep(t.change, steps),
+          logo: !!m,
+          src: m ? m.src : null,
+          letter: m ? m.letter : "",
+        };
+      }),
+    [set, steps, marks],
+  );
+  const answer = useMemo(() => bubbleAnswer(set, { many, by, win }), [set, many, by, win]);
+  const legend = useMemo(() => heatLegendNodes({ w: W, th, lh, caption, steps, anyNa: false, swatch: (i) => `hm-k bb-k bb-s${i}` }), [W, th, lh, caption, steps]);
+  const reduced = useSyncExternalStore(subscribeReduced, readReduced, () => false);
+
+  const plotRef = useRef<HTMLDivElement>(null);
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const adRef = useRef<HTMLAnchorElement>(null);
+  const engine = useRef<BubbleEngine | null>(null);
+  const act = useRef(props.onActivate);
+  const [tip, setTip] = useState<TipAt | null>(null);
+  const [live, setLive] = useState("");
+
+  useEffect(() => {
+    act.current = props.onActivate;
+  });
+
+  // one engine per mounted field (its loop, its listeners); the effects below hand it the data
+  useEffect(() => {
+    const plot = plotRef.current;
+    const canvas = cvRef.current;
+    if (!plot || !canvas) return;
+    const e = createBubbleEngine({
+      kind,
+      plot,
+      canvas,
+      ad: adRef.current,
+      onTip: (t) => setTip(t),
+      onActivate: (key) => {
+        if (act.current) act.current(key);
+      },
+    });
+    engine.current = e;
+    return () => {
+      e.destroy();
+      engine.current = null;
+    };
+  }, [kind]);
+  useEffect(() => {
+    if (engine.current) engine.current.setReduced(reduced);
+  }, [reduced]);
+  useEffect(() => {
+    if (engine.current) engine.current.setSize(W, th);
+  }, [W, th]);
+  useEffect(() => {
+    if (engine.current) engine.current.setItems(items, steps, scaleKey);
+  }, [items, steps, scaleKey]);
+  useEffect(() => {
+    if (engine.current) engine.current.setSelected(selected);
+  }, [selected]);
+
+  // the tooltip's numbers are the bubble's current ones (a live price updates them in place; the bubble is held still)
+  const tipTile = tip ? set.find((t) => t.key === tip.key) : undefined;
+
+  const keyTo = (i: number) => {
+    const e = engine.current;
+    const t = set[i];
+    if (!e || !t) return;
+    const at = e.focusKey(t.key);
+    setTip(at);
+    if (at) setLive(tipText(t.tip));
+  };
+  const index = tip && tip.via === "key" ? set.findIndex((t) => t.key === tip.key) : -1;
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || !set.length) return;
+    if (e.key === "Escape") {
+      if (tip) {
+        e.preventDefault();
+        if (engine.current) engine.current.release();
+        setTip(null);
+      }
+      return;
+    }
+    if ((e.key === "Enter" || e.key === " ") && index >= 0) {
+      e.preventDefault();
+      if (act.current) act.current(set[index].key);
+      return;
+    }
+    const next = stepHit(index >= 0 ? index : null, e.key, set.length);
+    if (next === null) return;
+    e.preventDefault();
+    keyTo(next);
+  };
+  const onFocus = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || tip || !e.currentTarget.matches(":focus-visible")) return;
+    keyTo(0);
+  };
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || !tip || tip.via !== "key") return;
+    if (engine.current) engine.current.focusKey(null);
+    setTip(null);
+  };
+  const onAdClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    // a drag that started on the ad never opens it; a tap or a click does
+    if (engine.current && engine.current.adDragged()) e.preventDefault();
+  };
+
+  const groupLabel =
+    kind === "sn"
+      ? `${title} as bubbles, ${set.length} subnets. Use the arrow keys to read each value, Enter opens a subnet.`
+      : `${title} as bubbles, ${set.length} perps. Use the arrow keys to read each value.`;
+  const adSide = 2 * tier.adR;
+  return (
+    <>
+      <div
+        ref={plotRef}
+        className="c-plot bb-plot"
+        role="group"
+        tabIndex={0}
+        aria-label={groupLabel}
+        style={{ aspectRatio: `${W} / ${th}` }}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+        onBlur={onBlur}
+      >
+        <canvas ref={cvRef} className="bb-cv" role="img" aria-label={answer} />
+        {ad ? (
+          <a
+            ref={adRef}
+            className="bb-ad"
+            href={BTCC_AD.href}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            aria-label={`${BTCC_AD.label}${EXCHANGE_LINK_NOTE}`}
+            draggable={false}
+            onClick={onAdClick}
+            style={{ width: `${adSide}px`, height: `${adSide}px` }}
+          >
+            <span className="bb-ad-chip" aria-hidden="true">
+              {BTCC_AD.chip}
+            </span>
+            <span className="bb-ad-n" aria-hidden="true">
+              {BTCC_AD.name}
+            </span>
+            {BTCC_AD.lines.map((l, i) => (
+              <span key={l} className={i === BTCC_AD.lines.length - 1 ? "bb-ad-big" : "bb-ad-l"} aria-hidden="true">
+                {l}
+              </span>
+            ))}
+          </a>
+        ) : null}
+        {tip && tipTile ? (
+          <ChartTip tip={tipTile.tip} x={tip.x} y={tip.y} plotW={W} plotH={th} box={{ top: tip.y - tip.r, bottom: tip.y + tip.r }} prefer="vertical" allowLeft={false} />
+        ) : null}
+        <p className="sr-only" aria-live="polite">
+          {live}
+        </p>
+      </div>
+      <svg className="c-svg bb-leg" viewBox={`0 ${th} ${W} ${lh}`} width="100%" aria-hidden="true" focusable="false">
+        {legend.map((n, i) => (
+          <SvgNodeView key={i} n={n} ids="bb" active={null} />
+        ))}
+      </svg>
+    </>
+  );
+}

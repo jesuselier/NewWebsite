@@ -1,0 +1,628 @@
+// The heatmaps' Bubbles view (Jesus, Dec 16, 2026: "A good idea could be having a toggle on the heat map & when you
+// press it make it into one of those bubblemaps with the bubbles moving, you can move them around", "Like this one"
+// (banterbubbles.com), "You can also have an Ad bubble for BTCC", "20% deposit bonus up to $30,000"). The pure part
+// (lib/hub/charts/bubbles.ts and bubbleView.ts) on real data: Hyperliquid's perps of Dec 4 and Dec 14, 2026 and the 132
+// subnets of block 9,645,845, at the hub's plot widths. Which tiles become bubbles and how big, the first packing, the
+// physics (drift, fling, walls, collisions, drag, reduced motion), the labels that fit a circle, the ad bubble, the rim
+// colours, the View switch and its stored choice, and the guards on the new files (no dependency, no request-time API,
+// the Bubbles code in its own lazy chunk). The TSX cannot be loaded by Node's type stripping, so those are read.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { parseMarks } from "../lib/hub/hyperliquid.ts";
+import { marketCoins } from "../lib/hub/market.ts";
+import {
+  MARKET_STEPS,
+  SUBNET_STEPS,
+  heatHeights,
+  heatLegend,
+  heatStep,
+  labelWidth,
+  layoutHeatmap,
+  marketTiles,
+  subnetTiles,
+} from "../lib/hub/charts/heatmap.ts";
+import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import {
+  H_STEP,
+  K_MAX,
+  bubbleAnswer,
+  bubbleArea,
+  bubbleLines,
+  bubbleRadius,
+  bubbleSet,
+  chordAt,
+  emptiestPoint,
+  fillTarget,
+  flingVelocity,
+  innerRadius,
+  isSettled,
+  makeBody,
+  moveWeight,
+  pickBubble,
+  seedPack,
+  solveScale,
+  step,
+  worstOverlap,
+} from "../lib/hub/charts/bubbles.ts";
+import { BTCC_AD, EXCHANGES, EXCHANGE_LINK_NOTE } from "../lib/hub/exchanges.ts";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const fx = (f) => new URL(`./fixtures/hub/${f}`, import.meta.url);
+const HUB = "app/(swarm)/swarm/hub/";
+const C = `${HUB}_components/charts/`;
+const NEW_FILES = [
+  "lib/hub/charts/bubbles.ts",
+  "lib/hub/charts/bubbleView.ts",
+  `${C}BubbleField.tsx`,
+  `${C}bubbleDraw.ts`,
+  `${HUB}_components/viewStore.ts`,
+];
+/** A source without its comments: the doc comments may say what the code never does. */
+const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+const COINS = (f) => marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx(f))).toString("utf8"))).coins);
+const ITEMS = JSON.parse(readFileSync(fx("bt-heatmap-items-2026-12-04.json"), "utf8")).items;
+const CASES = [
+  ...["hl-meta-ctxs-2026-12-04.json.gz", "hl-meta-ctxs-2026-12-14.json.gz"].flatMap((f) =>
+    ["vol", "oi"].map((by) => ({ name: `${f.slice(13, 23)} ${by}`, tiles: marketTiles(COINS(f), by), steps: MARKET_STEPS, mkt: true })),
+  ),
+  ...["1h", "1d", "1w"].map((w) => ({ name: `sn ${w}`, tiles: subnetTiles(ITEMS, w), steps: SUBNET_STEPS[w], mkt: false })),
+];
+const WIDTHS = [1000, 760, 324, 286];
+
+/** The field the view lays out at a plot width: the set, the weights, the scale and the radii (the ad's last). */
+function field(c, W) {
+  const tier = bubbleTier(W);
+  const H = tier.h;
+  const set = bubbleSet(c.tiles, tier.n);
+  const ws = set.map((t) => (t.text ? 0 : moveWeight(t.change)));
+  const adArea = c.mkt ? Math.PI * tier.adR ** 2 : 0;
+  const k = solveScale(ws, tier, W, H, adArea);
+  const rs = ws.map((w) => bubbleRadius(w, k, tier));
+  const keys = set.map((t) => t.key);
+  const radii = c.mkt ? [...rs, tier.adR] : rs;
+  const allKeys = c.mkt ? [...keys, "ad"] : keys;
+  return { tier, H, set, ws, adArea, k, rs, keys, radii, allKeys };
+}
+
+function packedWorld(c, W) {
+  const f = field(c, W);
+  const pos = seedPack(f.radii, f.allKeys, W, f.H, c.mkt ? "mkt" : "sn");
+  const bodies = pos.map((p, i) => makeBody(f.allKeys[i], p.x, p.y, f.radii[i], f.allKeys[i] === "ad"));
+  return { W, H: f.H, t: 0, bodies, reduced: false };
+}
+
+const inside = (w, b, eps = 1e-6) => b.x >= b.r - eps && b.x <= w.W - b.r + eps && b.y >= b.r - eps && b.y <= w.H - b.r + eps;
+
+test("tiers: 60 bubbles from 880 px, 45 from 600, 30 under; a 20 px floor, a cap of a quarter of the short side", () => {
+  const at = (w) => bubbleTier(w);
+  assert.deepEqual([599, 600, 879, 880].map((w) => at(w).n), [30, 45, 45, 60]);
+  assert.deepEqual([599, 600, 879, 880].map((w) => at(w).fill), [0.56, 0.6, 0.6, 0.6]);
+  assert.deepEqual([599, 600, 879, 880].map((w) => at(w).adR), [52, 56, 56, 60]);
+  for (const w of [240, 286, 324, 599, 600, 760, 879, 880, 1000]) {
+    const t = at(w);
+    assert.equal(t.rMin, 20);
+    assert.equal(t.h, heatHeights(w).tiles, "the field is the tiles' height, so the switch moves nothing");
+    assert.equal(t.rMax, Math.round(0.24 * Math.min(w, t.h)), `${w}`);
+  }
+});
+
+test("moveWeight: the square root of the move in percent at its one shown decimal; 0 for none", () => {
+  assert.equal(moveWeight(0.0123), Math.sqrt(1.2));
+  for (const x of [0, null, undefined, NaN, 0.00004, Infinity]) assert.equal(moveWeight(x), 0, String(x));
+  for (const x of [0.0123, 0.5, 0.0004, 0.12345]) assert.equal(moveWeight(x), moveWeight(-x));
+});
+
+test("solveScale: the circles fill the tier's share (less the ad), every radius in its bounds, area by the move", () => {
+  for (const c of CASES) {
+    for (const W of WIDTHS) {
+      const f = field(c, W);
+      const id = `${c.name} @${W}`;
+      const target = fillTarget(f.tier, W, f.H, f.adArea);
+      const area = bubbleArea(f.ws, f.k, f.tier);
+      if (f.k > 0 && f.k < K_MAX) assert.ok(Math.abs(area / target - 1) < 0.01, `${id}: ${area} vs ${target}`);
+      for (const r of f.rs) assert.ok(r >= f.tier.rMin - 1e-9 && r <= f.tier.rMax + 1e-9, `${id}: r ${r}`);
+      // monotone in the move
+      const byW = f.ws.map((w, i) => [w, f.rs[i]]).sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < byW.length; i++) assert.ok(byW[i][1] >= byW[i - 1][1] - 1e-9, `${id}: radius falls as the move grows`);
+      // two bubbles off the floor and cap: their areas in the ratio of their shown moves
+      const free = f.set.map((t, i) => ({ t, r: f.rs[i] })).filter((x) => x.r > f.tier.rMin + 1e-6 && x.r < f.tier.rMax - 1e-6);
+      if (free.length >= 2) {
+        const [a, b] = [free[0], free[free.length - 1]];
+        const mv = (t) => Number((Math.abs(t.change) * 100).toFixed(1));
+        const ratio = (a.r * a.r) / (b.r * b.r) / (mv(a.t) / mv(b.t));
+        assert.ok(Math.abs(ratio - 1) < 0.01, `${id}: area ratio ${ratio}`);
+      }
+    }
+  }
+});
+
+test("bubbleSet: the n largest by the tiles' size, ties in input order; no reading out, a new subnet in, never the ad", () => {
+  const T = (key, size, change, text) => ({ key, label: key, size, change, text });
+  const tiles = [T("a", 5, 0.01), T("b", 9, null), T("c", 5, -0.02), T("d", 7, null, "new"), T("e", 0, 0.1), T("f", 8, NaN), T("g", 3, 0)];
+  assert.deepEqual(bubbleSet(tiles, 10).map((t) => t.key), ["d", "a", "c", "g"]);
+  assert.deepEqual(bubbleSet(tiles, 2).map((t) => t.key), ["d", "a"]);
+  assert.deepEqual(bubbleSet(tiles, 0), []);
+  for (const c of CASES) {
+    const set = bubbleSet(c.tiles, 60);
+    assert.ok(set.length > 0 && set.length <= 60, c.name);
+    assert.ok(!set.some((t) => t.key === "ad" || /btcc/i.test(t.label)), `${c.name}: the ad is never a tile`);
+    for (let i = 1; i < set.length; i++) assert.ok(set[i].size <= set[i - 1].size, c.name);
+  }
+});
+
+test("seedPack: deterministic, inside the walls, no overlap (the ad's circle included), quick, by width", () => {
+  for (const c of CASES) {
+    for (const W of WIDTHS) {
+      const f = field(c, W);
+      const id = `${c.name} @${W}`;
+      const t0 = performance.now();
+      const a = seedPack(f.radii, f.allKeys, W, f.H, c.mkt ? "mkt" : "sn");
+      const ms = performance.now() - t0;
+      // generous (Node on a busy runner): the prototype's worst was 29 ms
+      assert.ok(ms < 250, `${id}: ${ms.toFixed(1)} ms`);
+      assert.deepEqual(seedPack(f.radii, f.allKeys, W, f.H, c.mkt ? "mkt" : "sn"), a, `${id}: same input, same field`);
+      const bodies = a.map((p, i) => makeBody(f.allKeys[i], p.x, p.y, f.radii[i]));
+      for (const b of bodies) assert.ok(inside({ W, H: f.H }, b), `${id}: ${b.key} outside`);
+      assert.ok(worstOverlap(bodies) <= 1, `${id}: overlap ${worstOverlap(bodies)}`);
+    }
+  }
+  const c = CASES[0];
+  const f = field(c, 1000);
+  const g = field(c, 760);
+  assert.notDeepEqual(seedPack(f.radii, f.allKeys, 1000, f.H, "mkt"), seedPack(g.radii, g.allKeys, 760, g.H, "mkt"));
+});
+
+test("drift: a lone bubble wanders at 3 to 5 px/s on a 384 px field, scaled by the field's short side", () => {
+  for (const [W, H] of [
+    [1000, 384],
+    [324, 472],
+  ]) {
+    const w = { W, H, t: 0, bodies: [makeBody("BTC", W / 2, H / 2, 20)], reduced: false };
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < 120 * 30; i++) {
+      step(w);
+      if (i >= 120 * 5) {
+        sum += Math.hypot(w.bodies[0].vx, w.bodies[0].vy);
+        n++;
+      }
+    }
+    const mean = sum / n / (Math.min(W, H) / 384);
+    assert.ok(mean >= 3 && mean <= 5, `${W}x${H}: ${mean.toFixed(2)} px/s`);
+    assert.ok(inside(w, w.bodies[0]));
+  }
+});
+
+test("fling: 900 px/s glides 150 to 220 px and is under 20 px/s within a second", () => {
+  const b = makeBody("ETH", 100, 192, 20);
+  b.vx = 900;
+  b.ph = 0; // drift along the fling, the farthest it can go
+  const w = { W: 1000, H: 384, t: 0, bodies: [b], reduced: false };
+  for (let i = 0; i < 120; i++) step(w);
+  const d = b.x - 100;
+  assert.ok(d >= 150 && d <= 220, `travelled ${d.toFixed(1)} px`);
+  assert.ok(Math.hypot(b.vx, b.vy) < 20, `${Math.hypot(b.vx, b.vy)} px/s`);
+});
+
+test("a packed field and a hard fling: no bubble ever leaves the field, the overlaps settle", () => {
+  for (const [c, W] of [
+    [CASES[0], 1000],
+    [CASES[4], 1000],
+    [CASES[0], 324],
+    [CASES[5], 286],
+  ]) {
+    const w = packedWorld(c, W);
+    w.bodies[0].vx = 1000;
+    w.bodies[0].vy = -600;
+    w.bodies[1].vx = -900;
+    for (let i = 0; i < 120 * 5; i++) {
+      step(w);
+      for (const b of w.bodies) assert.ok(inside(w, b), `${c.name} @${W}: ${b.key} out at step ${i}`);
+    }
+    assert.ok(worstOverlap(w.bodies) <= 0.5, `${c.name} @${W}: ${worstOverlap(w.bodies)}`);
+  }
+});
+
+test("a radius change eases: at most 0.5 px a step, there within 3 s", () => {
+  const b = makeBody("SOL", 500, 192, 20);
+  b.rT = 45;
+  const w = { W: 1000, H: 384, t: 0, bodies: [b], reduced: false };
+  let prev = b.r;
+  for (let i = 0; i < 360; i++) {
+    step(w);
+    assert.ok(Math.abs(b.r - prev) <= 0.5, `step ${i}: ${b.r - prev}`);
+    prev = b.r;
+  }
+  assert.ok(Math.abs(b.r - b.rT) <= 0.5, `${b.r}`);
+});
+
+test("drag: a dragged bubble sits on its target, held inside the walls; its neighbours give way, it does not", () => {
+  const a = makeBody("A", 300, 192, 40);
+  const n = makeBody("B", 380, 192, 40);
+  const w = { W: 1000, H: 384, t: 0, bodies: [a, n], reduced: false };
+  a.hold = 2;
+  a.tx = 340;
+  a.ty = 200;
+  step(w);
+  assert.deepEqual([a.x, a.y], [340, 200]);
+  assert.ok(n.x > 380, "the neighbour was pushed");
+  a.tx = -50;
+  a.ty = 9999;
+  step(w);
+  assert.deepEqual([a.x, a.y], [40, 384 - 40], "clamped to the walls");
+});
+
+test("reduced motion: a packed field is still within a second, no drift", () => {
+  const w = packedWorld(CASES[0], 1000);
+  w.reduced = true;
+  const before = w.bodies.map((b) => [b.x, b.y]);
+  for (let i = 0; i < 120; i++) step(w);
+  assert.ok(isSettled(w));
+  const moved = Math.max(...w.bodies.map((b, i) => Math.hypot(b.x - before[i][0], b.y - before[i][1])));
+  assert.ok(moved < 1, `moved ${moved} px`);
+  // no drift: nothing gains speed; what moves is the last of the packing's 2 px gaps easing out, under a pixel in all
+  const mid = w.bodies.map((b) => [b.x, b.y]);
+  for (let i = 0; i < 600; i++) {
+    step(w);
+    for (const b of w.bodies) assert.equal(Math.hypot(b.vx, b.vy), 0, b.key);
+  }
+  const after = Math.max(...w.bodies.map((b, i) => Math.hypot(b.x - mid[i][0], b.y - mid[i][1])));
+  assert.ok(after < moved && after < 1, `then ${after} px`);
+});
+
+test("determinism and repair: the same world twice is the same after 5 s; a NaN place is put back in the field", () => {
+  const a = packedWorld(CASES[0], 760);
+  const b = packedWorld(CASES[0], 760);
+  a.bodies[3].vx = 700;
+  b.bodies[3].vx = 700;
+  for (let i = 0; i < 600; i++) {
+    step(a);
+    step(b);
+  }
+  assert.deepEqual(a, b);
+  a.bodies[5].x = NaN;
+  a.bodies[6].vy = Infinity;
+  step(a);
+  for (const x of [a.bodies[5], a.bodies[6]]) {
+    assert.ok(Number.isFinite(x.x) && Number.isFinite(x.y) && Number.isFinite(x.vx) && Number.isFinite(x.vy), x.key);
+    assert.ok(inside(a, x), x.key);
+  }
+  assert.equal(H_STEP, 1 / 120);
+});
+
+test("pickBubble: the largest under the point; never the ad, never one fading out", () => {
+  const big = makeBody("big", 100, 100, 50);
+  const small = makeBody("small", 120, 100, 20);
+  const ad = makeBody("ad", 300, 100, 60, true);
+  const gone = makeBody("gone", 500, 100, 30);
+  gone.aT = 0;
+  const w = { bodies: [small, big, ad, gone] };
+  assert.equal(pickBubble(w, 120, 100), big);
+  assert.equal(pickBubble(w, 300, 100), null);
+  assert.equal(pickBubble(w, 500, 100), null);
+  assert.equal(pickBubble(w, 900, 100), null);
+});
+
+test("flingVelocity: the mean over the last 80 ms, none after a 60 ms pause, at most 1,000 px/s", () => {
+  const s = [
+    { t: 0, x: 0, y: 0 },
+    { t: 100, x: 10, y: 0 },
+    { t: 140, x: 30, y: 0 },
+    { t: 180, x: 50, y: 10 },
+  ];
+  assert.deepEqual(flingVelocity(s, 180), { vx: 500, vy: 125 });
+  assert.deepEqual(flingVelocity(s, 241), { vx: 0, vy: 0 });
+  assert.deepEqual(flingVelocity(s.slice(0, 1), 0), { vx: 0, vy: 0 });
+  const fast = flingVelocity(
+    [
+      { t: 0, x: 0, y: 0 },
+      { t: 10, x: 100, y: 0 },
+    ],
+    10,
+  );
+  assert.ok(Math.abs(Math.hypot(fast.vx, fast.vy) - 1000) < 1e-9 && fast.vx > 0);
+});
+
+test("emptiestPoint: a new bubble's place is inside the field and clear of every bubble when there is room", () => {
+  for (const [c, W] of [
+    [CASES[0], 1000],
+    [CASES[4], 760],
+    [CASES[0], 324],
+  ]) {
+    const w = packedWorld(c, W);
+    w.bodies.splice(0, 6); // room for one
+    const r = 20;
+    const p = emptiestPoint(w, r);
+    assert.ok(p.x >= r && p.x <= w.W - r && p.y >= r && p.y <= w.H - r, `${c.name} @${W}`);
+    for (const b of w.bodies) assert.ok(Math.hypot(b.x - p.x, b.y - p.y) >= b.r + r - 1e-6, `${c.name} @${W}: on ${b.key}`);
+  }
+});
+
+test("labels: every line fits the circle at its top and bottom, never n/a; the change names the tile's shade", () => {
+  let shown = 0;
+  let all = 0;
+  for (const c of CASES) {
+    for (const W of WIDTHS) {
+      const f = field(c, W);
+      f.set.forEach((t, i) => {
+        const r = f.rs[i];
+        const L = bubbleLines(t, r, c.steps, !c.mkt);
+        const ri = innerRadius(r);
+        const id = `${c.name} @${W} ${t.key} r${r.toFixed(1)}`;
+        const fits = (s, size, top) => labelWidth(s, size) <= Math.min(chordAt(ri, top), chordAt(ri, top + size)) + 1e-9;
+        all++;
+        if (L.label) {
+          shown++;
+          assert.ok(fits(L.label, L.f, L.y.label), `${id}: label "${L.label}"`);
+        }
+        if (L.name) assert.ok(fits(L.name, L.fn, L.y.name), `${id}: name "${L.name}"`);
+        if (L.logo) assert.ok(chordAt(ri, L.y.logo) >= L.logo && chordAt(ri, L.y.logo + L.logo) >= L.logo, `${id}: logo`);
+        for (const s of [L.label, L.name, L.change]) assert.ok(!/\bn\/a\b/i.test(s), `${id}: "${s}"`);
+        if (L.change) {
+          assert.ok(fits(L.change, L.fc, L.y.change), `${id}: change "${L.change}"`);
+          if (!t.text) {
+            const back = Number(L.change.replace(/[%,+]/g, "").replace("−", "-")) / 100;
+            assert.equal(heatStep(back, c.steps), heatStep(t.change, c.steps), `${id}: "${L.change}" names another shade`);
+          }
+        }
+      });
+    }
+  }
+  // the prototype: every bubble at its solved radius shows at least its label
+  assert.equal(shown, all);
+});
+
+test("the ad: AD, BTCC and the offer fit its circle (60 px, 52 on phones) at the sizes the CSS gives them", () => {
+  const css = read(`${HUB}charts-heatmap.css`);
+  assert.match(css, /\.hm \.bb-ad-chip \{[^}]*font: 700 9px\/1 /);
+  assert.match(css, /\.hm \.bb-ad-n \{ font: 700 13px\/1\.1 /);
+  assert.match(css, /\.hm \.bb-ad-l \{ font: 500 11px\/1\.15 /);
+  assert.match(css, /\.hm \.bb-ad-big \{ font: 700 17px\/1\.15 /);
+  assert.match(css, /\.hm \.bb-ad-n \{ font-size: 12px; \} \.hm \.bb-ad-l \{ font-size: 10px; \} \.hm \.bb-ad-big \{ font-size: 14px; \}/);
+  for (const [r, sizes] of [
+    [bubbleTier(1000).adR, [9, 13, 11, 11, 17]],
+    [bubbleTier(324).adR, [9, 12, 10, 10, 14]],
+  ]) {
+    // the chip: 2 px padding and a 1 px border each side, 3 px under it; 1 px between the lines (the flex gap)
+    const rows = [
+      [BTCC_AD.chip, sizes[0], sizes[0] + 6 + 3, 8],
+      [BTCC_AD.name, sizes[1], sizes[1] * 1.1, 0],
+      [BTCC_AD.lines[0], sizes[2], sizes[2] * 1.15, 0],
+      [BTCC_AD.lines[1], sizes[3], sizes[3] * 1.15, 0],
+      [BTCC_AD.lines[2], sizes[4], sizes[4] * 1.15, 0],
+    ];
+    let y = -(rows.reduce((s, x) => s + x[2], 0) + rows.length - 1) / 2;
+    const ri = innerRadius(r);
+    for (const [s, size, h, pad] of rows) {
+      assert.ok(labelWidth(s, size) + pad <= Math.min(chordAt(ri, y), chordAt(ri, y + h)), `r${r}: "${s}" at ${size} px`);
+      y += h + 1;
+    }
+  }
+});
+
+test("the ad bubble: BTCC's own link, in a new tab, sponsored; one link, only in the crypto heatmap's Bubbles", () => {
+  assert.equal(BTCC_AD.href, EXCHANGES.find((x) => x.name === "BTCC").href);
+  assert.equal(BTCC_AD.name, "BTCC");
+  assert.equal(BTCC_AD.chip, "AD");
+  assert.equal(`${BTCC_AD.label}${EXCHANGE_LINK_NOTE}`, "Ad: BTCC, 20% deposit bonus up to $30,000 (opens in a new tab)");
+  const field = code(`${C}BubbleField.tsx`);
+  assert.equal(field.match(/<a\b/g)?.length, 1, "one link");
+  const a = field.slice(field.indexOf("<a"), field.indexOf("</a>"));
+  for (const s of ["href={BTCC_AD.href}", 'target="_blank"', 'rel="sponsored noopener noreferrer"', "aria-label={`${BTCC_AD.label}${EXCHANGE_LINK_NOTE}`}"]) {
+    assert.ok(a.includes(s), s);
+  }
+  assert.ok(!/close|dismiss/i.test(a), "no close button");
+  // no URL literal in any new file: the ad's link is the BTCC row's
+  for (const f of NEW_FILES) assert.ok(!/https?:\/\//.test(code(f)), `${f}: a URL literal`);
+  // `ad: true` only in the crypto heatmap
+  const hm = read(`${C}Heatmap.tsx`);
+  const mkt = hm.slice(hm.indexOf("export function MarketHeatmapBody"), hm.indexOf("export function SubnetHeatmapBody"));
+  assert.equal(hm.match(/\bad: true\b/g)?.length, 1);
+  assert.ok(mkt.includes("ad: true"));
+  // never counted: the answer counts only the set's tiles, and the set never holds it
+  const set = bubbleSet(CASES[0].tiles, 60);
+  assert.match(bubbleAnswer(set, { many: "perps", by: "24H volume", win: "24H" }), new RegExp(`^Bubbles for the ${set.length} largest perps by 24H volume\\. Largest 24H move: \\S+ [+−-][\\d.,]+%\\. (?:\\d+ of ${set.length}|None of ${set.length}) rose\\.$`));
+});
+
+test("bubbleAnswer: how many, by what, the largest move, how many rose", () => {
+  const set = [
+    { label: "BTC", change: 0.012 },
+    { label: "ETH", change: -0.034 },
+    { label: "SOL", change: 0.00004 },
+  ];
+  assert.equal(bubbleAnswer(set, { many: "perps", by: "24H volume", win: "24H" }), "Bubbles for the 3 largest perps by 24H volume. Largest 24H move: ETH -3.4%. 1 of 3 rose.");
+  assert.equal(bubbleAnswer([{ label: "X", change: -0.01 }], { many: "subnets", by: "market cap", win: "1D" }), "Bubbles for the 1 largest subnets by market cap. Largest 1D move: X -1.0%. None of 1 rose.");
+});
+
+test("the legend: layoutHeatmap's legend is the old code's, node for node (heatLegendNodes, shared with the bubbles)", () => {
+  // the legend as it was before the Bubbles view (847765b), copied: the refactor must not move a pixel
+  const NA_GAP = 6;
+  const NA_W = 24;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const oldLegend = (w, th, lh, caption, steps, anyNa) => {
+    const nodes = [];
+    const ly = th + (lh === 48 ? 22 : 10);
+    let x0 = 0;
+    if (lh === 48) {
+      nodes.push({ t: "text", x: 0, y: th + 15, s: caption, c: "t-cap" });
+    } else {
+      nodes.push({ t: "text", x: 0, y: ly + 9, s: caption, c: "t-cap" });
+      x0 = Math.ceil(labelWidth(caption, 12)) + 16;
+    }
+    const sw = Math.max(30, Math.min(56, Math.floor((w - x0 - (anyNa ? NA_GAP + NA_W : 0)) / 7)));
+    for (let i = 0; i < 7; i++) nodes.push({ t: "rect", x: x0 + i * sw, y: ly, w: sw - 2, h: 10, rx: 2, c: `hm-k hm-s${i}` });
+    for (const l of heatLegend(steps)) nodes.push({ t: "text", x: r1(x0 + l.at * sw - 1), y: ly + 24, s: l.s, c: "t-tick", a: "middle" });
+    if (anyNa) {
+      const x = x0 + 7 * sw + NA_GAP;
+      nodes.push({ t: "rect", x, y: ly, w: NA_W - 2, h: 10, rx: 2, c: "hm-k hm-na" });
+      nodes.push({ t: "text", x: r1(x + (NA_W - 2) / 2), y: ly + 24, s: "n/a", c: "t-tick", a: "middle" });
+    }
+    return nodes;
+  };
+  for (const c of CASES) {
+    for (const W of [1000, 760, 324]) {
+      const m = layoutHeatmap(c.tiles, W, { steps: c.steps, caption: "24H change", merge: W < 600, logos: !c.mkt });
+      const { tiles: th, legend: lh } = heatHeights(W);
+      const anyNa = m.nodes.some((n) => n.c === "hm-k hm-na");
+      const legend = oldLegend(W, th, lh, "24H change", c.steps, anyNa);
+      assert.deepEqual(m.nodes.slice(-legend.length), legend, `${c.name} @${W}`);
+      assert.equal(m.h, th + lh);
+    }
+  }
+});
+
+// sRGB hex to OKLab (Björn Ottosson's matrices)
+function oklab(hex) {
+  const v = hex.match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16) / 255);
+  const [r, g, b] = v.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+function contrast(a, b) {
+  const lum = (hex) => {
+    const [r, g, bl] = hex.match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+test("rims: coral for a fall, teal for a rise, lighter for a bigger move, a grey flat; at least 3:1; nothing gold-like", () => {
+  const css = read(`${HUB}charts-heatmap.css`);
+  const tok = Object.fromEntries([...css.matchAll(/--(bb-[a-z0-9]+): (#[0-9A-F]{6});/gi)].map((m) => [m[1], m[2]]));
+  const s = [0, 1, 2, 3, 4, 5, 6].map((i) => oklab(tok[`bb-s${i}`]));
+  assert.ok(s[0].L > s[1].L && s[1].L > s[2].L, "coral: lighter for a bigger fall");
+  assert.ok(s[4].L < s[5].L && s[5].L < s[6].L, "teal: lighter for a bigger rise");
+  for (const i of [0, 1, 2]) assert.ok(s[i].h >= 15 && s[i].h <= 45, `s${i} hue ${s[i].h}`);
+  for (const i of [4, 5, 6]) assert.ok(s[i].h >= 170 && s[i].h <= 200, `s${i} hue ${s[i].h}`);
+  assert.ok(s[3].C < 0.03, "flat is grey");
+  assert.ok(oklab(tok["bb-ad"]).C < 0.03, "the ad's rim is neutral");
+  for (const [k, hex] of Object.entries(tok)) {
+    const o = oklab(hex);
+    assert.ok(!(o.h >= 60 && o.h <= 115 && o.C > 0.06), `${k} ${hex} is gold-like`);
+    assert.ok(!/F5C542|D99A1E/i.test(hex), k);
+    if (k !== "bb-core" && k !== "bb-field") assert.ok(contrast(hex, tok["bb-core"]) >= 3, `${k} on the core: ${contrast(hex, tok["bb-core"]).toFixed(2)}`);
+  }
+  // the legend's swatches are the rims
+  for (let i = 0; i < 7; i++) assert.ok(css.includes(`.hm .bb-k.bb-s${i} { fill: var(--bb-s${i}); }`), `bb-s${i}`);
+});
+
+test("the View switch: Tiles first and the default; only exactly \"bubbles\" stored reads as Bubbles", () => {
+  assert.deepEqual(HEAT_VIEWS.map((v) => [v.value, v.label]), [
+    ["tiles", "Tiles"],
+    ["bubbles", "Bubbles"],
+  ]);
+  for (const s of [null, "", "Bubbles", "x", "tiles"]) assert.equal(parseHeatView(s), "tiles", String(s));
+  assert.equal(parseHeatView("bubbles"), "bubbles");
+  assert.deepEqual({ ...HEAT_VIEW_KEYS }, { mkt: "swarm-hub-view-mkt-v1", sn: "swarm-hub-view-sn-v1" });
+  const store = code(`${HUB}_components/viewStore.ts`);
+  assert.equal(store.match(/useSyncExternalStore\(subscribe\w*, read\w*, \(\) => "tiles"\)/g)?.length, 2, "the server and hydration render Tiles");
+  // every localStorage access inside a try block
+  const lines = store.split("\n");
+  lines.forEach((l, i) => {
+    if (!/localStorage/.test(l)) return;
+    const before = lines.slice(Math.max(0, i - 3), i).join("\n");
+    assert.match(before, /try \{\s*$/, `line ${i + 1}: ${l.trim()}`);
+  });
+  // a real radio group (Seg), first in each heatmap's controls
+  const hm = read(`${C}Heatmap.tsx`);
+  assert.ok(hm.includes('<Seg label="View" options={HEAT_VIEWS} value={view} onChange={onChange} />'));
+  assert.equal(hm.match(/<ViewSwitch view=\{view\} onChange=\{\(v\) => setHeatView\("(mkt|sn)", v\)\} \/>/g)?.length, 2);
+  assert.match(read(`${C}Seg.tsx`), /role="radiogroup"/);
+});
+
+test("no JavaScript: no switch, the tiles as they were", () => {
+  const css = read(`${HUB}charts-heatmap.css`);
+  assert.ok(css.includes("html:not([data-js]) .hm .hm-view { display: none; }"));
+  // the How to read this lines and the c-unit for Bubbles only while it is shown; the server renders Tiles
+  const hm = read(`${C}Heatmap.tsx`);
+  assert.ok(hm.includes('...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("mkt") }, { term: "Ad", text: BUBBLE_AD_HOW }] : []),'));
+  assert.ok(hm.includes('...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("sn", win.label) }] : []),'));
+  assert.ok(hm.includes('<p className="c-unit">Area: market cap</p>'));
+});
+
+test("the Bubbles code is its own chunk, loaded only when chosen; client files say so", () => {
+  const hm = read(`${C}Heatmap.tsx`);
+  assert.ok(hm.includes('const loadField = () => import("./BubbleField");'));
+  assert.ok(hm.includes("const BubbleField = lazy(loadField);"));
+  assert.ok(hm.includes('import type { BubbleFieldProps } from "./BubbleField";'));
+  const statics = /^import\s+(?!type\b)[^;]*from\s+"[^"]*(?:BubbleField|bubbleDraw)"/m;
+  for (const f of [`${C}Heatmap.tsx`, `${HUB}_components/MarketHeatmap.tsx`, `${HUB}_components/SubnetHeatmap.tsx`, `${HUB}_components/viewStore.ts`, "lib/hub/charts/bubbleView.ts"]) {
+    assert.ok(!statics.test(read(f)), `${f} imports the Bubbles code statically`);
+  }
+  assert.ok(read(`${C}BubbleField.tsx`).startsWith('"use client";'));
+  assert.ok(read(`${HUB}_components/viewStore.ts`).startsWith('"use client";'));
+});
+
+test("no new dependency; the new files import only React, the hub's own modules and their neighbours", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.deepEqual(Object.keys(pkg.dependencies), [
+    "@polkadot-api/metadata-builders",
+    "@polkadot-api/substrate-bindings",
+    "@vercel/analytics",
+    "next",
+    "react",
+    "react-dom",
+  ]);
+  assert.deepEqual(Object.keys(pkg.devDependencies), [
+    "@tailwindcss/postcss",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "eslint",
+    "eslint-config-next",
+    "tailwindcss",
+    "typescript",
+  ]);
+  for (const f of NEW_FILES) {
+    for (const m of code(f).matchAll(/from\s+"([^"]+)"/g)) {
+      assert.ok(/^(?:react|@\/lib\/hub\/.+|\.\.?\/.+)$/.test(m[1]), `${f}: ${m[1]}`);
+      assert.ok(!/d3|matter/.test(m[1]), `${f}: ${m[1]}`);
+    }
+  }
+});
+
+test("no request-time API and no data read in the new files", () => {
+  for (const f of NEW_FILES) {
+    const src = code(f);
+    for (const re of [/\bfetch\(/, /\bheaders\(/, /\bcookies\(/, /\bconnection\(/, /\bdraftMode\(/, /\bsearchParams\b/, /no-store/, /unstable_cache/]) {
+      assert.ok(!re.test(src), `${f}: ${re}`);
+    }
+  }
+});
+
+test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
+  assert.equal(
+    bubbleHow("mkt"),
+    "the 60 largest perps by the size switch's volume or open interest (45 on tablets, 30 on phones); area by the size of the 24H move, with a floor; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them",
+  );
+  assert.equal(
+    bubbleHow("sn", "1D"),
+    "the 60 largest subnets by market cap (45 on tablets, 30 on phones); area by the size of the 1D move, with a floor; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, a tap opens one",
+  );
+  assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
+  const CADENCE = [
+    /\b(?:10|ten)[\s-]*min(?:ute)?s?\b/i,
+    /\bevery\s+(?:\d+\s+|few\s+|couple\s+(?:of\s+)?|other\s+|several\s+)?min(?:ute)?s?\b/i,
+    /\b(?:each|once a|per|about a|roughly a|around a)\s+minute\b/i,
+    /\b\d+[\s-]*min(?:ute)?s?\s+(?:[a-z]+\s+)?(?:snapshot|read|refresh|update|re-save)s?\b/i,
+    /\b600\s*s(?:ec(?:ond)?s?)?\b/i,
+  ];
+  for (const s of [bubbleHow("mkt"), bubbleHow("sn", "1H"), bubbleHow("sn", "1W"), BUBBLE_AD_HOW, BTCC_AD.label, ...BTCC_AD.lines]) {
+    assert.ok(!/[–—]/.test(s), s);
+    assert.ok(!CADENCE.some((re) => re.test(s)), s);
+    assert.ok(!/locked in|forever|for life|lifetime|coming soon|\bn\/a\b/i.test(s), s);
+  }
+  // the panel's labels: the size switch's phone labels, the field's caption
+  const hm = read(`${C}Heatmap.tsx`);
+  assert.ok(hm.includes('caption: "24H change, area by move",'));
+  assert.ok(hm.includes('<Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />'));
+});
