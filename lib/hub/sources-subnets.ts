@@ -23,7 +23,8 @@ import type { SourceResult } from "./types";
 //                            1,800, finalized, so the answer never changes)
 //   hub-bt-shorts-v1         every open short on the Lending pallet (Subnet shorts, Dec  10 min   about 5 KB
 //                            16, 2026, lib/hub/shorts.ts): 3 POSTs to the public node
-//                            (lite fallback) at its finalized head, 6 + S + 2N calls
+//                            (lite fallback) at its finalized head, 6 + S + 2N calls,
+//                            50 a POST at most (the nodes' limit), so more POSTs later
 //
 // The archive answers several POSTs at once but works through a batch one call at a time (Dec 3, 2026: five cold
 // blocks took 47 s as one batch and 11 s as five POSTs; ten took 11 s as ten POSTs, all 200), so price calls go one
@@ -117,7 +118,8 @@ export const getSubnetIdentities = cache((): Promise<SourceResult<Identities>> =
 // revalidate to the shortest entry its render reads, so this one may not be shorter), from the public node with the
 // lite fallback, head state only: 3 POSTs (the head and runtime version; the header, the plain Lending items and the
 // Positions keys; the Positions values, the cap counters, market_v2 per subnet, position and quote per short), 37 calls
-// and about 20 KB of answers on Dec 16, 2026 (lib/hub/shorts.ts readShortsRaw). The codecs are the snapshot's
+// and about 20 KB of answers on Dec 16, 2026 (lib/hub/shorts.ts readShortsRaw). Both public nodes refuse a batch of
+// more than 50 calls, so the last part goes as 2 POSTs once it passes 50 calls (19 shorts on 12 subnets), 3 past 100. The codecs are the snapshot's
 // (builderFor, one per spec on this instance), so a warm instance asks for no metadata. A throw anywhere (a node down,
 // 429 on both, a spec without the Lending pallet, an answer that does not decode) keeps the last good entry, else
 // settle() falls back to this instance's last good read ("bt-shorts"), else the panel reads Unavailable; the chain

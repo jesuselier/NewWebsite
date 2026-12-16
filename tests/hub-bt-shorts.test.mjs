@@ -8,9 +8,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
-import { BLOCK_MS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
-import { fullestCap, nameSn, nameSnText, shortsHow, shortsRows, shortsSubnetRows, shortsTiles, signedTao } from "../lib/hub/charts/shorts.ts";
+import { AccountId } from "@polkadot-api/substrate-bindings";
+import { ARCHIVE_BATCH_MAX, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
+import { BLOCK_MS, MAX_CALLS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
+import { capUsed, fullestCap, nameSn, nameSnText, shortsHow, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
 import { SHORTS_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
@@ -27,14 +28,23 @@ const FILES = {
   table: "app/(swarm)/swarm/hub/_components/charts/ShortsTable.tsx",
 };
 
-/** A node that answers from the recording (by method and params); `edit(call, result)` may change an answer. */
-function recorded({ edit, fail } = {}) {
+/** What both public nodes answer a batch of more than 50 calls (probed Dec 16, 2026): one error object, not a list. */
+const TOO_LARGE = { jsonrpc: "2.0", error: { code: -32010, message: "The batch request was too large", data: "Exceeded max limit of 50" }, id: null };
+
+/**
+ * A node that answers from the recording (by method and params); `edit(call, result)` may change an answer, `extra(call)`
+ * may answer a call the recording does not hold. Like the public nodes, it refuses any batch of more than 50 calls.
+ */
+function recorded({ edit, fail, extra } = {}) {
   const answers = new Map(FX.entries.map(([m, p, r]) => [`${m} ${JSON.stringify(p)}`, r]));
   const log = [];
   const post = async (url, body) => {
     const calls = JSON.parse(body);
     log.push(calls.map((c) => (c.method === "state_call" ? `state_call:${c.params[0]}` : c.method)));
+    if (calls.length > 50) return { status: 200, text: JSON.stringify(TOO_LARGE) };
     const out = calls.map((c) => {
+      const x = extra ? extra(c) : undefined;
+      if (x !== undefined) return { jsonrpc: "2.0", id: c.id, result: x };
       const k = `${c.method} ${JSON.stringify(c.params)}`;
       if (fail && fail(c)) return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: "Client error: Execution failed" } };
       if (!answers.has(k)) return { jsonrpc: "2.0", id: c.id, error: { code: 4001, message: `not recorded: ${k.slice(0, 80)}` } };
@@ -85,6 +95,7 @@ test("2 reader: 3 POSTs, 6 + S + 2N calls, and the chain's own views agree with 
   assert.equal(node.log.length, 3, "three POSTs");
   assert.equal(node.log.flat().length, 6 + S + 2 * N);
   assert.equal(node.log.flat().length, 35);
+  assert.ok(node.log.every((p) => p.length <= MAX_CALLS));
   assert.deepEqual(node.log[0], ["chain_getFinalizedHead", "state_getRuntimeVersion"]);
   assert.deepEqual(node.log[1], ["chain_getHeader", "state_queryStorageAt", "state_getKeysPaged"]);
   // head state only: every call after the first is pinned to the finalized hash, and nothing asks for an older block
@@ -130,6 +141,18 @@ test("2 reader: 3 POSTs, 6 + S + 2N calls, and the chain's own views agree with 
     const num = share * m.poolTao - 10000n * counted;
     assert.equal(num < 0n ? 0n : num / (legs * (10000n + share)), m.capRoom, `SN${n} cap room`);
   }
+  // what the cap counts: principal, lift and shorts closed this block, over share x pool TAO; the Fullest cap tile and
+  // the table view's Cap used both follow from it
+  for (const s of data.subnets) {
+    const b = raw.books[s.netuid];
+    assert.equal(s.countedTao, Number(b.principal + b.lift + b.closed) / 1e9, `SN${s.netuid} counted`);
+    assert.equal(s.capTao, (raw.short.shareBps * (Number(raw.markets[s.netuid].poolTao) / 1e9)) / 10000);
+  }
+  assert.ok(Object.values(raw.books).some((b) => b.lift > 0n && b.principal > 0n), "a subnet counts both legs");
+  const top = data.subnets.map((s) => ({ n: s.netuid, used: s.countedTao / s.capTao })).sort((a, b) => b.used - a.used)[0];
+  assert.deepEqual(fullestCap(data), { netuid: top.n, used: top.used });
+  assert.equal(shortsTiles(data, new Map()).at(-1).sub, `${capUsed(top.used)} of cap used`);
+  assert.equal(shortsSubnetRows(data, new Map())[0][5], capUsed(top.used));
   // the order: value now, largest first
   for (let i = 1; i < data.shorts.length; i++) assert.ok(data.shorts[i - 1].valueTao >= data.shorts[i].valueTao);
   assert.equal(data.subnets.length, 9);
@@ -175,6 +198,125 @@ test("2b reader: a refused close quote is kept as such; a failed call or a store
     },
   });
   await assert.rejects(readShortsRaw(rpcOf(noView), at507), /no position view/);
+});
+
+// ---------- 2c. The node's batch limit, more shorts, pagination, none
+
+/**
+ * The recording with `extra` more shorts in its Positions map: owners from fixed bytes, spread over the recorded subnets
+ * (so every market_v2 answer is recorded), each a recorded short with its alpha scaled (so values differ), its view and
+ * quote a recorded short's on the same subnet. Keys go `count` a page, after the start key, as the node pages them.
+ * `closed` puts an amount in ShortClosedCountedThisBlock for a subnet; `keys: []` empties the map.
+ */
+function grown(extra, { closed, empty } = {}) {
+  const P = B507.buildStorage("Lending", "Positions");
+  const viewCall = B507.buildRuntimeCall("LendingRuntimeApi", "position");
+  const hex = (u8) => `0x${Buffer.from(u8).toString("hex")}`;
+  const stored = new Map();
+  for (const [m, , r] of FX.entries) if (m === "state_queryStorageAt") for (const set of r) for (const [k, v] of set.changes) stored.set(k, v);
+  const recKeys = FX.entries.find(([m]) => m === "state_getKeysPaged")[2];
+  const rec = recKeys.map((k) => ({ netuid: P.keys.dec(k)[0], v: P.value.dec(stored.get(k)) }));
+  const keys = empty ? [] : [...recKeys];
+  for (let i = 0; i < extra; i++) {
+    const src = rec[i % rec.length];
+    const bytes = new Uint8Array(32);
+    bytes.set([0xee, i >> 8, i & 255]);
+    const k = P.keys.enc(src.netuid, AccountId(42).dec(bytes));
+    stored.set(k, hex(P.value.enc({ ...src.v, q: (src.v.q * BigInt(997 - (i % 991))) / 1000n })));
+    keys.push(k);
+  }
+  for (const [n, rao] of Object.entries(closed ?? {})) {
+    const c = B507.buildStorage("Lending", "ShortClosedCountedThisBlock");
+    stored.set(c.keys.enc(Number(n)), hex(c.value.enc(rao)));
+  }
+  // a recorded view and quote per subnet, for the added owners
+  const byNetuid = new Map();
+  for (const [m, p, r] of FX.entries) {
+    if (m !== "state_call" || !/_(position|quote_close_short)$/.test(p[0])) continue;
+    const [, netuid] = viewCall.args.dec(p[1]);
+    if (!byNetuid.has(`${p[0]} ${netuid}`)) byNetuid.set(`${p[0]} ${netuid}`, r);
+  }
+  return recorded({
+    extra: (c) => {
+      if (c.method === "state_getKeysPaged") {
+        const [, count, start] = c.params;
+        const from = start === null ? 0 : keys.indexOf(start) + 1;
+        return keys.slice(from, from + count);
+      }
+      if (c.method === "state_queryStorageAt") return [{ block: c.params[1], changes: c.params[0].map((k) => [k, stored.get(k) ?? null]) }];
+      if (c.method === "state_call" && /_(position|quote_close_short)$/.test(c.params[0])) {
+        const [, netuid] = viewCall.args.dec(c.params[1]);
+        return byNetuid.get(`${c.params[0]} ${netuid}`);
+      }
+      return undefined;
+    },
+  });
+}
+
+test("2c reader: no POST over the nodes' 50 calls; more shorts, the VIEW_MAX largest viewed, a second key page, none", async () => {
+  // both public nodes refuse 51 calls or more: the reader never sends more than MAX_CALLS, the archive's limit too
+  assert.ok(MAX_CALLS <= 50);
+  assert.equal(MAX_CALLS, ARCHIVE_BATCH_MAX);
+  // the refusal a bigger batch gets is not a list, so the read throws (what MAX_CALLS = 120 did at about 20 shorts)
+  const refused = recorded();
+  await assert.rejects(rpcOf(refused).batch(Array.from({ length: 51 }, () => ["chain_getFinalizedHead", []])), /did not answer the batch with a list/);
+
+  // 30 shorts on 9 subnets: POST C is 1 + 9 + 60 = 70 calls, so 2 POSTs; all viewed and quoted; a short closed this
+  // block on SN28 counts toward its cap
+  const n30 = grown(20, { closed: { 28: 2_000_000_000n } });
+  const raw30 = await readShortsRaw(rpcOf(n30), at507);
+  assert.equal(raw30.positions.length, 30);
+  assert.ok(n30.log.every((p) => p.length <= MAX_CALLS), `POST sizes ${n30.log.map((p) => p.length)}`);
+  assert.deepEqual(n30.log.map((p) => p.length), [2, 3, 50, 20]);
+  assert.equal(n30.log.flat().length, 6 + 9 + 2 * 30);
+  assert.ok(raw30.views.every(Boolean) && raw30.quotes.every((q) => q && q.ok));
+  assert.equal(raw30.books[28].closed, 2_000_000_000n);
+  const d30 = buildShorts(raw30);
+  assert.equal(d30.total, 30);
+  assert.equal(d30.quotedAll, true);
+  const sn28 = d30.subnets.find((s) => s.netuid === 28);
+  const b28 = raw30.books[28];
+  assert.equal(sn28.countedTao, Number(b28.principal + b28.lift + b28.closed) / 1e9);
+  assert.ok(b28.lift > 0n && b28.principal > 0n);
+  const full = fullestCap(d30);
+  assert.equal(full.used, Math.max(...d30.subnets.map((s) => s.countedTao / s.capTao)));
+
+  // 70 shorts, above VIEW_MAX: POST C asks no view (1 + 9 calls), POST D the VIEW_MAX largest by value in 2 POSTs
+  const n70 = grown(60);
+  const raw70 = await readShortsRaw(rpcOf(n70), at507);
+  assert.equal(raw70.positions.length, 70);
+  assert.ok(n70.log.every((p) => p.length <= MAX_CALLS), `POST sizes ${n70.log.map((p) => p.length)}`);
+  assert.deepEqual(n70.log.map((p) => p.length), [2, 3, 10, 50, 50]);
+  assert.ok(n70.log.slice(3).flat().every((m) => /_(position|quote_close_short)$/.test(m)));
+  const viewed = raw70.views.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+  assert.equal(viewed.length, VIEW_MAX);
+  const val = (i) => valueRao(raw70.positions[i].p.q, raw70.markets[raw70.positions[i].netuid].spotBits);
+  const least = viewed.reduce((m, i) => (val(i) < m ? val(i) : m), val(viewed[0]));
+  raw70.views.forEach((v, i) => v || assert.ok(val(i) <= least, "an unviewed short is no larger than a viewed one"));
+  const d70 = buildShorts(raw70);
+  assert.equal(d70.quotedAll, false);
+  assert.ok(!shortsTiles(d70, new Map()).some((t) => t.label === "P&L if closed"));
+  const rows70 = shortsRows(d70, new Map());
+  assert.equal(rows70.length, SHORTS_ROWS);
+  assert.ok(d70.shorts.slice(0, SHORTS_ROWS).every((s) => s.rateBps !== null && s.pnlTao !== null), "every row shown was viewed and quoted");
+
+  // 1,005 shorts: a full first page of 1,000 keys, then a second page from its last key
+  const n1005 = grown(995);
+  const raw1005 = await readShortsRaw(rpcOf(n1005), at507);
+  assert.equal(raw1005.positions.length, 1005);
+  assert.ok(n1005.log.every((p) => p.length <= MAX_CALLS));
+  assert.deepEqual(n1005.log.map((p) => p.length), [2, 3, 1, 10, 50, 50]);
+  assert.deepEqual(n1005.log[2], ["state_getKeysPaged"]);
+  assert.equal(raw1005.views.filter(Boolean).length, VIEW_MAX);
+
+  // no shorts: 2 POSTs, no market or view asked, three tiles
+  const none = grown(0, { empty: true });
+  const raw0 = await readShortsRaw(rpcOf(none), at507);
+  assert.equal(none.log.length, 2);
+  assert.deepEqual(raw0.positions, []);
+  const d0 = buildShorts(raw0);
+  assert.equal(d0.total, 0);
+  assert.deepEqual(shortsTiles(d0, new Map()).map((t) => t.label), ["Open shorts", "Shorted value", "Collateral"]);
 });
 
 // ---------- 3. Values pinned from VERIFY (block 9,731,928)
@@ -275,11 +417,11 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   assert.deepEqual(
     tiles.map((t) => [t.label, t.value, t.unit, t.sub, t.tone]),
     [
-      ["Open shorts", "11", undefined, "9 subnets, 9 holders", undefined],
-      ["Shorted value", "82.45", "τ", "Sold for 84.00 τ", undefined],
+      ["Open shorts", "11", undefined, "9\u00a0subnets, 9\u00a0holders", undefined],
+      ["Shorted value", "82.45", "τ", "Sold for 84.00\u00a0τ", undefined],
       ["Collateral", "270.81", "τ", undefined, undefined],
       ["P&L if closed", "+1.39", "τ", undefined, "up"],
-      ["Fullest cap", "kitani SN132", undefined, "81% of cap used", undefined],
+      ["Fullest cap", "kitani SN132", undefined, "81.3% of cap used", undefined],
     ],
   );
   assert.deepEqual(tiles[4].subnet, { name: "kitani", sn: "SN132" });
@@ -290,6 +432,20 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   assert.equal(sub.length, 9);
   assert.deepEqual(sub[0], ["kitani SN132", "1", "179", "1.18", "294", "81.3%", "0.27", "175.3%"]);
   assert.ok(sub.every((row) => row.every((c) => typeof c === "string" && c.length > 0)));
+  // the tile and the table view show the same cap share; never 100% while the count is under the cap
+  assert.equal(capUsed(0.995), "99.5%");
+  assert.equal(capUsed(0.99962), "99.9%");
+  assert.equal(capUsed(1), "100.0%");
+  assert.equal(capUsed(1.0213), "102.1%");
+  const nearly = v928({ subnets: v928().subnets.map((s) => (s.netuid === 132 ? { ...s, countedTao: s.capTao * 0.99962 } : s)) });
+  assert.equal(shortsTiles(nearly, V928_NAMES).at(-1).sub, "99.9% of cap used");
+  assert.equal(shortsSubnetRows(nearly, V928_NAMES)[0][5], "99.9%");
+  // a τ amount in a tile: no decimals from 1,000 τ, so it keeps to one line in a phone's tile
+  assert.equal(taoTile(91.44), "91.44");
+  assert.equal(taoTile(999.99), "999.99");
+  assert.equal(taoTile(1234.56), "1,235");
+  const bigger = v928({ shorts: v928().shorts.map((s, i) => (i === 0 ? { ...s, collateralTao: 2105.476527567, proceedsTao: 1032.376818278 } : s)) });
+  assert.deepEqual(shortsTiles(bigger, V928_NAMES).slice(1, 3).map((t) => [t.value, t.sub]), [["82.45", "Sold for 1,084\u00a0τ"], ["2,271", undefined]]);
 
   // the VIEW_MAX rule: 60 shorts, the P&L tile left out, 25 rows, and How to read this says so
   const big = many(60);
@@ -393,7 +549,7 @@ test("8 subnets read name then number, the number alone without a name", () => {
 
 // ---------- 9. Every limit from the read's own parameters
 
-test("9 How to read this states the read's parameters, never the launch's figures", () => {
+test("9 How to read this states the read's parameters, never the launch's figures", async () => {
   const synth = v928({ params: { coverBps: 30000, shareBps: 200, durationBlocks: 36000, minNotionalTao: 1, aprBps: 2000, rateCapBps: 15000, chargeBlocks: 900 } });
   const text = shortsHow(synth).map((h) => h.text).join("\n");
   for (const want of ["300%", "2%", "36,000 blocks", "about 5 days", "1 τ", "20%", "150%", "900-block"]) assert.ok(text.includes(want), want);
@@ -402,6 +558,26 @@ test("9 How to read this states the read's parameters, never the launch's figure
   const live = shortsHow(v928()).map((h) => h.text).join("\n");
   for (const want of ["400%", "1%", "50,400 blocks", "about 7 days", "0.25 τ", "18%", "200%", "1,800-block", "Opening is on", "12 s a block", "block 9,731,928"]) {
     assert.ok(live.includes(want), want);
+  }
+  // Collateral states the chain's cover rule: collateral plus proceeds against the larger of proceeds and the alpha's
+  // worth at the cover price (math.rs short_cover), never collateral alone against the value
+  const coll = shortsHow(v928()).find((h) => h.term === "Collateral").text;
+  assert.ok(
+    coll.startsWith(
+      "TAO the holder posted. At open, collateral plus the TAO from the sale had to be at least 400% of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price.",
+    ),
+    coll,
+  );
+  assert.ok(!/at least 400% of the short's value/.test(coll));
+  const rate = shortsHow(v928()).find((h) => h.term === "Rate").text;
+  assert.match(rate, /higher in proportion when the alpha shorted, at its slow average price, is worth more than the collateral and the TAO from the sale together/);
+  assert.match(shortsHow(v928()).find((h) => h.term === "Cap").text, /Room is how much new short, in TAO, still fits\./);
+  // and the recording agrees: every short has C + P of at least the cover times P, while its collateral alone is under
+  // the cover times its value (what the old wording claimed)
+  const rawRec = await readShortsRaw(rpcOf(recorded()), at507);
+  for (const [i, x] of rawRec.positions.entries()) {
+    assert.ok(x.p.collateral + x.p.proceeds >= (BigInt(rawRec.short.coverBps) * x.p.proceeds) / 10000n, `SN${x.netuid} C + P`);
+    assert.ok(x.p.collateral < (BigInt(rawRec.short.coverBps) * rawRec.views[i].notional) / 10000n, `SN${x.netuid} C alone`);
   }
   assert.ok(shortsHow(v928({ enabled: false })).some((h) => h.text.includes("Opening is off")));
   assert.ok(shortsHow(v928({ funding: "Mint" }))[0].text.includes("Mint, the alpha minted"));
@@ -445,6 +621,13 @@ test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cade
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
   const mine = css.slice(css.indexOf("/* ---------- Subnet shorts (Dec 16, 2026)"));
   assert.ok(mine.length > 200 && !/--swarm-gold|#F5C542|#D99A1E|var\(--[a-z-]*gold/i.test(mine));
+  // review fixes: the table view's names on one line; the Owner column under the name below an 800 px body (1,024 px
+  // windows then fit every column); a long name wraps by words within 150 px; the pinned edge rule while it scrolls
+  assert.ok(mine.includes(".bt-shorts .tv tbody th { white-space: nowrap; overflow-wrap: normal; }"));
+  assert.match(mine, /@container \(max-width: 799px\) \{\n  \.sh-x \.sh-o \{ display: none; \}/);
+  assert.ok(mine.includes(".sh-x tbody .sh-nm { display: block; max-width: 150px; white-space: normal; overflow-wrap: normal; }"));
+  assert.ok(mine.includes("animation-timeline: scroll(self inline), scroll(self inline);"));
+  assert.ok(!/max-width: 640px\) \{\n  \.sh-x \.sh-o/.test(mine));
   // the footer's two lines: no numbers, each short enough for its line
   for (const d of SHORTS_DEFINITIONS) {
     assert.ok(!/\d/.test(d.text), d.term);
@@ -471,6 +654,9 @@ test("11 after Stake flow, before Sum of subnet prices; no new jump chip", () =>
   assert.match(panel, /source="bittensor"/);
   assert.match(panel, /className="bt-shorts"/);
   assert.match(panel, /<HowTo items=\{shortsHow\(data\)\} \/>/);
+  // a slow or failed read shows this instance's last good one, as Stake flow
+  assert.match(panel, /const read = await capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastGood<BtShorts>\("bt-shorts"\)\);/);
+  assert.match(panel, /const ok = read && read\.ok \? read : null;/);
   assert.match(read(FILES.table), /<div className="scr-wrap sh-wrap" role="region" aria-label="Subnet shorts, scrolls sideways" tabIndex=\{0\}>/);
   assert.ok(!/"use client"/.test(read(FILES.panel)) && !/"use client"/.test(read(FILES.table)), "server components");
 });
@@ -500,7 +686,11 @@ test("13 isolation: a spec without the Lending pallet rejects; its own memo; no 
       calls.map(([m]) => (m === "chain_getFinalizedHead" ? `0x${"ab".repeat(32)}` : m === "state_getRuntimeVersion" ? { specVersion: 497 } : null)),
     batchSettled: async () => [],
   };
-  await assert.rejects(readShortsRaw(rpc, async () => B497), /no Lending pallet on spec 497/);
+  await assert.rejects(readShortsRaw(rpc, async () => B497), /spec 497 has no Lending\.IsShortingEnabled/);
+  // a later runtime that drops or renames one call says which
+  const rpc508 = { ...rpc, batch: async (calls) => (await rpc.batch(calls)).map((x, i) => (calls[i][0] === "state_getRuntimeVersion" ? { specVersion: 508 } : x)) };
+  const renamed = { ...B507, buildRuntimeCall: (api, m) => (m === "market_v2" ? B507.buildRuntimeCall(api, "market_v3") : B507.buildRuntimeCall(api, m)) };
+  await assert.rejects(readShortsRaw(rpc508, async () => renamed), /spec 508 has no LendingRuntimeApi\.market_v2/);
   const src = read("lib/hub/sources-subnets.ts");
   const block = src.slice(src.indexOf("const shortsCached"), src.indexOf("export function preloadShorts"));
   assert.ok(block.length > 100);

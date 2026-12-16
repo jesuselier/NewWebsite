@@ -3891,7 +3891,8 @@ Head-state reads only, no archive reads.
 - POST B: `chain_getHeader`, `state_queryStorageAt` for the plain items, `state_getKeysPaged` (1,000 keys a page).
 - POST C: the Positions values and 3 counters per subnet, then `market_v2` per subnet, `position` and
   `quote_close_short` per short, while there are 50 shorts or fewer (a fourth POST above that, and P&L if closed is
-  left out). POSTs are split at 120 calls.
+  left out). No POST carries more than 50 calls, the public nodes' limit (this said 120 before the review; see Review
+  fixes).
 - **Per regeneration: 3 POSTs, 6 + S + 2N calls** (S shorted subnets, N shorts): 35 calls at block 9,732,052 (10
   shorts, 9 subnets), 37 at 9,732,098, 40 at 9,732,351 (12 shorts, 10 subnets). Every other read on the page is
   unchanged.
@@ -3917,8 +3918,8 @@ shorts, alpha, valueTao, poolTao, price, capTao, countedTao, roomTao, baseRateBp
 - Table, the 25 largest shorts by value: Subnet (name, then the number muted), Owner (first 5 and last 5 of the
   coldkey with "…", no link; under the name on narrow panels), Value, P&L ("No quote" when the runtime refuses the
   quote), Collateral, Rate, Entry, Price, Opened, Ends (the UTC day of the end window's first block, "Ending" inside
-  it, "Overdue" in coral). It scrolls sideways inside its box below 640 px of panel width, with the Subnet column
-  pinned.
+  it, "Overdue" in coral). It scrolls sideways inside its box where it does not fit, with the Subnet column pinned;
+  below 800 px of panel width the Owner goes under the name (640 px before the review; see Review fixes).
 - Table view (per subnet, fullest cap first): Subnet, Shorts, Alpha shorted, Value τ, Pool τ, Cap used, Room τ, Rate.
 - How to read this (11 items, plus Rows above 25 shorts): Short (with the funding mode in words), Value, P&L,
   Collateral (no liquidation price: cover is checked only at open, and a short whose collateral runs out with interest
@@ -3991,3 +3992,62 @@ except the new `shorts`; the footer's definitions gain only the two new terms.
 - Subnet names follow the snapshot; a subnet renamed between the two reads shows its old name until the next one.
 - The page is about 1 brotli 11 unit a regeneration larger: the panel adds about 17 KB raw (its HTML plus its RSC line)
   at 12 rows, about 1.4 KB a row, so about 35 KB at the 25-row limit.
+
+### Review fixes (Dec 16, 2026)
+
+Two reviews of `63f1a07` (code and browser) found one blocker, two majors and several minors. Each blocker and major
+was reproduced before it was fixed.
+
+**Blocker: the read broke above 50 calls a POST.** Reproduced live: a 51-call batch to `entrypoint-finney` and to
+`lite` both come back HTTP 200 with one error object, not a list (`-32010 "The batch request was too large"`,
+`"Exceeded max limit of 50"`), while 50 calls are answered. The app's own `readShortsRaw`, with the Positions page
+doubled (81 calls in POST C), threw `the node did not answer the batch with a list`. POST C is 1 + S + 2N calls (47 at
+17 shorts on 12 subnets), so the panel would have frozen at about 19 shorts.
+- Fix: `MAX_CALLS` is 50 (`lib/hub/shorts.ts`, the same limit as `chain.ts` `ARCHIVE_BATCH_MAX`). POST C goes as 2
+  POSTs above 50 calls and 3 above 100; POST D (above 50 shorts) as 2. Still 3 POSTs and 6 + S + 2N calls today.
+- Tests: the recorded node now refuses more than 50 calls the way the real node does. A new reader test grows the
+  recorded Positions map: 30 shorts (POSTs of 2, 3, 50, 20 calls), 70 shorts (POST D, the 50 largest by value viewed,
+  2 POSTs of 50), 1,005 shorts (a full 1,000-key page, then a second page from its last key) and none (2 POSTs).
+
+**Major: How to read this misstated the cover rule.** It said collateral alone was at least 400% of the value at
+open. On chain the rule is collateral plus proceeds against the larger of proceeds and the alpha at the cover price
+(`math.rs` short_cover). At block 9,732,731 every one of the 17 shorts contradicted the old sentence (collateral over
+value 2.81 to 3.61), and every one has (C + P) / P of 4.03 to 4.51.
+- Fix: "TAO the holder posted. At open, collateral plus the TAO from the sale had to be at least {cover} of the larger
+  of that TAO and the alpha's worth at the higher of the pool's price and its slow average price." The limit is still
+  the live `cover_bps`. A test pins the wording and checks the rule on the recording.
+
+**Major: the table view broke names mid-word on phones** ("Liquidit / y SN77"). Fix: `.bt-shorts .tv tbody th` is
+nowrap, as in every other Bittensor table view. At 390 and 360 all 12 names are now on one line.
+
+**Minor fixes.**
+- Fullest cap shows one decimal, the same figure as the table view's Cap used (`capUsed`), and never reads 100.0%
+  while the count is under the cap ("99.2% of cap used" at 9,732,731).
+- Tile subs keep each phrase whole ("12 subnets," over "12 holders" on a phone, "Sold for" over "112.31 τ"), and tile τ
+  amounts drop decimals from 1,000 τ. In a DOM stress test "12,346 τ" fits a 94 px tile at 360.
+- The narrow layout starts below an 800 px panel body (was 640), so at 1024 the table fits its 652 px box with no
+  sideways scroll. The pinned column's edge rule is drawn whenever the box scrolls, at any width, through the same
+  scroll timeline as the fade; with nothing to scroll there is no rule.
+- On phones a long subnet name wraps between words within 150 px. "True Performance Network" left the pinned column
+  134 px wide (it was 208 px).
+- The Cap sentence now reads "Room is how much new short, in TAO, still fits."
+- Rate now covers the chain's stretched branch: higher in proportion when the alpha shorted, at its slow average
+  price, is worth more than the collateral and the proceeds together.
+- A spec that drops or renames one item names it ("spec 508 has no LendingRuntimeApi.market_v2") instead of "no
+  Lending pallet".
+- Tests now pin `countedTao` (principal + lift + closed this block, with a synthetic closed amount), the Fullest cap
+  share that follows from it, and the panel's `lastGood` fallback. Of 38 mutations (the review's 29 plus 9 for these
+  fixes), all 38 fail a test.
+
+**Not changed.** The Price figures still sit close to the pinned column's rule when the phone table is scrolled to its
+end; the digits are not cut, and this was an observation rather than a finding. The jump bar chip question stays open.
+
+**Checked after the fixes.** Gates in order on the final code: lint exit 0; build exit 0 (`○ /swarm/hub 10m 1y`,
+`initialRevalidateSeconds` 600); tsc exit 0; npm test 662 of 662. In Chrome against `next start` (the usual request
+rules, no Vercel answer) at 1920, 1440, 1024, 390, 360 and 390 without JS: 5 tiles, 17 rows, no n/a, no empty cell,
+no gold in the panel, no page overflow, no cadence text, no dashes, no console errors. One gold Join button is visible
+with JS. The table scrolls 318 px at 390 and 348 px at 360 with the Subnet column pinned, and fits at 1024, 1440 and
+1920. A fresh independent read of block 9,732,731 (`build/fix/read.mjs`, its POST of per-short calls now in parts of
+50) matched every number shown at 1440, 390 and 390 without JS and in the approval screenshots: 384 checks each, 0
+failures, 0 name mismatches. That block shows 17 shorts on 12 subnets by 12 holders, 109.56 τ shorted, sold for
+112.31 τ, 362.18 τ of collateral, P&L if closed +2.55 τ, and Layer 1 SN135 the fullest cap at 99.2%.

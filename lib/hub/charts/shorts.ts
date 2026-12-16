@@ -47,6 +47,21 @@ export function signedTao(x: number): string {
 
 const toneOf = (x: number): "up" | "down" | undefined => (x > 0 ? "up" : x < 0 ? "down" : undefined);
 const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
+/** Spaces that may not break: a tile's sub on a phone wraps between its phrases ("12 subnets," over "9 holders"),
+ * never inside one, and a τ stays with its number. */
+const keep = (s: string) => s.replace(/ /g, "\u00a0");
+
+/** A tile's τ amount: two decimals, none from 1,000 τ ("1,235"), so it keeps to one line in a phone's tile. */
+export function taoTile(x: number): string {
+  return num(x, x >= 1000 ? 0 : 2);
+}
+
+/** A cap's share used, one decimal, the same in the Fullest cap tile and the table view's Cap used; never "100.0%"
+ * while the count is under the cap. */
+export function capUsed(used: number): string {
+  const s = share(used, 1);
+  return used < 1 && s === "100.0%" ? "99.9%" : s;
+}
 
 /** The subnet whose shorts use the largest share of its cap, with that share (null: no subnet has a market). */
 export function fullestCap(data: BtShorts): { netuid: number; used: number } | null {
@@ -72,16 +87,16 @@ export function shortsTiles(data: BtShorts, names: SubnetNames): ShortsTile[] {
   const subnets = new Set(data.shorts.map((s) => s.netuid)).size;
   const holders = new Set(data.shorts.map((s) => s.owner)).size;
   const tiles: ShortsTile[] = [
-    { label: "Open shorts", value: num(n), sub: !data.enabled ? "Opening off" : n ? `${plural(subnets, "subnet", "subnets")}, ${plural(holders, "holder", "holders")}` : undefined },
-    { label: "Shorted value", value: n ? num(value, 2) : "0", unit: "τ", sub: n ? `Sold for ${num(proceeds, 2)} τ` : undefined },
-    { label: "Collateral", value: n ? num(collateral, 2) : "0", unit: "τ" },
+    { label: "Open shorts", value: num(n), sub: !data.enabled ? "Opening off" : n ? `${keep(plural(subnets, "subnet", "subnets"))}, ${keep(plural(holders, "holder", "holders"))}` : undefined },
+    { label: "Shorted value", value: n ? taoTile(value) : "0", unit: "τ", sub: n ? `Sold for ${keep(`${taoTile(proceeds)} τ`)}` : undefined },
+    { label: "Collateral", value: n ? taoTile(collateral) : "0", unit: "τ" },
   ];
   if (n > 0 && data.quotedAll && data.shorts.every((s) => s.pnlTao !== null)) {
     const pnl = data.shorts.reduce((a, s) => a + (s.pnlTao as number), 0);
     tiles.push({ label: "P&L if closed", short: "P&L", value: signedTao(pnl), unit: "τ", tone: toneOf(pnl) });
   }
   const full = n > 0 ? fullestCap(data) : null;
-  if (full) tiles.push({ label: "Fullest cap", value: nameSnText(nameSn(full.netuid, names)), subnet: nameSn(full.netuid, names), sub: `${share(full.used, 0)} of cap used` });
+  if (full) tiles.push({ label: "Fullest cap", value: nameSnText(nameSn(full.netuid, names)), subnet: nameSn(full.netuid, names), sub: `${capUsed(full.used)} of cap used` });
   return tiles;
 }
 
@@ -160,7 +175,7 @@ export function shortsSubnetRows(data: BtShorts, names: SubnetNames): string[][]
       compact(s.alpha),
       compactAmount(s.valueTao),
       compact(s.poolTao),
-      share(used, 1),
+      capUsed(used),
       compactAmount(s.roomTao),
       share(s.baseRateBps / 10_000, 1),
     ]);
@@ -198,15 +213,15 @@ export function shortsHow(data: BtShorts): ShortsHowItem[] {
     },
     {
       term: "Collateral",
-      text: `TAO the holder posted, at least ${bpsPct(p.coverBps)} of the short's value at open. Interest is taken from it. Cover is checked only at open, so there is no liquidation price; a short whose collateral runs out at a charge with interest still owed is closed as a default.`,
+      text: `TAO the holder posted. At open, collateral plus the TAO from the sale had to be at least ${bpsPct(p.coverBps)} of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price. Interest is taken from the collateral. Cover is checked only at open, so there is no liquidation price; a short whose collateral runs out at a charge with interest still owed is closed as a default.`,
     },
     {
       term: "Rate",
-      text: `Yearly interest: the subnet's short staker yield, which follows its root proportion, at least ${bpsPct(p.aprBps)} and at most ${bpsPct(p.rateCapBps)}, and ${bpsPct(p.rateCapBps)} once a short is overdue. Charged once in each ${num(p.chargeBlocks)}-block window.`,
+      text: `Yearly interest: the subnet's short staker yield, which follows its root proportion, at least ${bpsPct(p.aprBps)}; higher in proportion when the alpha shorted, at its slow average price, is worth more than the collateral and the TAO from the sale together; at most ${bpsPct(p.rateCapBps)}, and ${bpsPct(p.rateCapBps)} once a short is overdue. Charged once in each ${num(p.chargeBlocks)}-block window.`,
     },
     {
       term: "Cap",
-      text: `All shorts on one subnet may count up to ${bpsPct(p.shareBps)} of its pool's TAO; a lifted short counts its principal and the TAO lifted. Cap used is that count over the limit; Room is the TAO of new short that still fits.`,
+      text: `All shorts on one subnet may count up to ${bpsPct(p.shareBps)} of its pool's TAO; a lifted short counts its principal and the TAO lifted. Cap used is that count over the limit; Room is how much new short, in TAO, still fits.`,
     },
     {
       term: "Ends",

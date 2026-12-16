@@ -17,9 +17,10 @@
 //   POST C  state_queryStorageAt for every Positions value and each shorted subnet's three cap counters, market_v2 per
 //           shorted subnet and, while there are VIEW_MAX shorts or fewer, position and quote_close_short per short
 //   (POST D only above VIEW_MAX shorts: position and quote for the VIEW_MAX largest by value)
-// 6 + S + 2N calls in 3 POSTs (S subnets, N shorts; 35 at block 9,732,052), at most MAX_CALLS calls a POST. Any
-// JSON-RPC error throws (the cached entry keeps its last good read); a close quote the runtime refuses (its Result is
-// an Err) is kept as such, not thrown.
+// 6 + S + 2N calls (S subnets, N shorts; 35 at block 9,732,052). No POST carries more than MAX_CALLS calls: both public
+// nodes refuse a bigger batch outright, so C (1 + S + 2N calls) goes as 2 POSTs above 50 calls (19 shorts on 12
+// subnets), 3 above 100, and D as 2. Any JSON-RPC error throws (the cached entry keeps its last good read); a close
+// quote the runtime refuses (its Result is an Err) is kept as such, not thrown.
 //
 // Pure: run-time imports from pure hub modules only (by .ts path), so the tests load it with Node's type stripping.
 import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
@@ -33,8 +34,12 @@ export const SHORTS_ROWS = 25;
 export const VIEW_MAX = 50;
 /** A block's time, the chain's target: block numbers to UTC estimates (Opened, Ends). */
 export const BLOCK_MS = 12_000;
-/** Calls in one POST at most. */
-export const MAX_CALLS = 120;
+/**
+ * Calls in one POST at most. Both public nodes (entrypoint-finney and lite) answer a JSON-RPC batch of 51 calls or
+ * more with one error object instead of a list (-32010 "The batch request was too large", "Exceeded max limit of 50",
+ * probed Dec 16, 2026), the archive's limit too (chain.ts ARCHIVE_BATCH_MAX).
+ */
+export const MAX_CALLS = 50;
 const PAGE = 1000;
 const Q64 = BigInt(2) ** BigInt(64);
 const RAO = 1e9;
@@ -188,26 +193,31 @@ export async function readShortsRaw(rpc: ReaderRpc, builderFor: (specVersion: nu
   const spec = Number(version?.specVersion);
   if (!Number.isInteger(spec)) throw new ReadError("no runtime spec version");
   const b = await builderFor(spec, hash);
-  let c;
-  try {
-    const L = (item: string) => b.buildStorage("Lending", item);
-    c = {
-      now: b.buildStorage("Timestamp", "Now"),
-      enabled: L("IsShortingEnabled"),
-      funding: L("ShortFunding"),
-      shortParams: L("ShortParamsStore"),
-      lendingParams: L("LendingParamsStore"),
-      positions: L("Positions"),
-      principal: L("ShortCapPrincipalTotal"),
-      lift: L("ShortLiftTotal"),
-      closed: L("ShortClosedCountedThisBlock"),
-      market: b.buildRuntimeCall("LendingRuntimeApi", "market_v2"),
-      view: b.buildRuntimeCall("LendingRuntimeApi", "position"),
-      quote: b.buildRuntimeCall("LendingRuntimeApi", "quote_close_short"),
-    };
-  } catch {
-    throw new ReadError(`no Lending pallet on spec ${spec}`);
-  }
+  // each codec on its own, so a runtime that drops or renames one item says which ("spec 508 has no
+  // LendingRuntimeApi.market_v2"); a spec without the pallet names its first item
+  const build = <T>(name: string, f: () => T): T => {
+    try {
+      return f();
+    } catch {
+      throw new ReadError(`spec ${spec} has no ${name}`);
+    }
+  };
+  const S = (pallet: string, item: string) => build(`${pallet}.${item}`, () => b.buildStorage(pallet, item));
+  const R = (method: string) => build(`LendingRuntimeApi.${method}`, () => b.buildRuntimeCall("LendingRuntimeApi", method));
+  const c = {
+    now: S("Timestamp", "Now"),
+    enabled: S("Lending", "IsShortingEnabled"),
+    funding: S("Lending", "ShortFunding"),
+    shortParams: S("Lending", "ShortParamsStore"),
+    lendingParams: S("Lending", "LendingParamsStore"),
+    positions: S("Lending", "Positions"),
+    principal: S("Lending", "ShortCapPrincipalTotal"),
+    lift: S("Lending", "ShortLiftTotal"),
+    closed: S("Lending", "ShortClosedCountedThisBlock"),
+    market: R("market_v2"),
+    view: R("position"),
+    quote: R("quote_close_short"),
+  };
   const plain = [c.now, c.enabled, c.funding, c.shortParams, c.lendingParams];
   const plainKeys = plain.map((s) => s.keys.enc() as string);
   const prefix = c.positions.keys.enc() as string;

@@ -619,18 +619,35 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .sh-none { margin: 14px 0 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* the box's right edge fades over 28 px while there is more to the right (where an animation can follow the scroll it
    goes at the end; a box with nothing to scroll has no fade). The screener's fade (--scr-fade, scr-fade, above) is
-   only for its own container, so this box takes the same property and keyframes outside it */
+   only for its own container, so this box takes the same property and keyframes outside it. The same scroll timeline
+   draws the pinned column's edge rule (--sh-edge) whenever the box scrolls, at any width: a box with nothing to scroll
+   has no active timeline, so no rule */
+@property --sh-edge { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@keyframes sh-edge { from, to { --sh-edge: var(--swarm-line); } }
 .sh-wrap { mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }
+.sh-x .sh-s { border-right: 1px solid var(--sh-edge); }
 @supports (animation-timeline: scroll()) {
-  .sh-wrap { animation: scr-fade linear both; animation-timeline: scroll(self inline); }
+  .sh-wrap { animation: scr-fade linear both, sh-edge linear both; animation-timeline: scroll(self inline), scroll(self inline); }
 }
-/* phones (a panel body of 640 px or less): the Owner column goes under the subnet's name, muted; the table keeps its
-   640 px and scrolls, so the first screen shows Subnet, Value, P&L and part of Collateral */
-@container (max-width: 640px) {
-  .sh-wrap { --scr-fade: 28px; }
+/* the table view's subnet names on one line (as .em-p, .bt-flow and .hm): on a phone it scrolls in its own box
+   (review: "Liquidit / y SN77") */
+.bt-shorts .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+/* under an 800 px panel body (phones, and 1,024 px windows beside the side nav, where every column then fits): the
+   Owner column goes under the subnet's name, muted; the table keeps at least 640 px and scrolls on phones, so the first
+   screen shows Subnet, Value, P&L and part of Collateral. A long name wraps between its words within 150 px, its SN
+   number kept whole, so the pinned column leaves room for the numbers */
+@container (max-width: 799px) {
   .sh-x .sh-o { display: none; }
   .sh-own { display: block; margin-top: 2px; font: 500 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
   .sh-x tbody th, .sh-x tbody td { height: 44px; }
   .sh-x th, .sh-x td { padding: 0 8px; }
-  .sh-x .sh-s { padding-left: 10px; border-right: 1px solid var(--swarm-line); }
+  .sh-x .sh-s { padding-left: 10px; }
+  .sh-x tbody .sh-nm { display: block; max-width: 150px; white-space: normal; overflow-wrap: normal; }
+  .sh-x tbody .sh-sn { white-space: nowrap; }
+}
+/* a panel body of 640 px or less always scrolls the table, so it has the fade and the pinned column's rule even where
+   no animation follows the scroll (with one, the animation sets the fade) */
+@container (max-width: 640px) {
+  .sh-wrap { --scr-fade: 28px; }
+  .sh-x .sh-s { border-right: 1px solid var(--swarm-line); }
 }

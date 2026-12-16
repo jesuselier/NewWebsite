@@ -1,21 +1,23 @@
 import type { NameSn, ShortRow } from "@/lib/hub/charts/shorts";
 
-/** A subnet: its name, then its number muted ("SayGM SN28"); without a name the number alone. */
+/** A subnet: its name, then its number muted ("SayGM SN28"); without a name the number alone. On phones a long name
+ * wraps between its words inside the pinned column's limit (sh-nm), its number kept whole. */
 function Subnet({ s }: { s: NameSn }) {
   if (!s.name) return <>{s.sn}</>;
   return (
-    <>
+    <span className="sh-nm">
       {s.name} <span className="sh-sn">{s.sn}</span>
-    </>
+    </span>
   );
 }
 
 /**
  * Subnet shorts' table (Dec 16, 2026): every open short shown (the SHORTS_ROWS largest by value now), one row each,
  * plain text (owners shortened, never linked). A server component; the rows come from lib/hub/charts/shorts.ts
- * shortsRows. P&L in the hub's up and down tones, Overdue in the down tone; no other colour. On phones (a panel body
- * of 640 px or less) the Owner column goes under the subnet's name, the Subnet column stays pinned and the table
- * scrolls sideways inside its own box (charts-bittensor.css, sh- classes).
+ * shortsRows. P&L in the hub's up and down tones, Overdue in the down tone; no other colour. Under a panel body of
+ * 800 px (phones, and 1,024 px windows with the side nav) the Owner column goes under the subnet's name; the Subnet
+ * column stays pinned and the table scrolls sideways inside its own box where it does not fit (charts-bittensor.css,
+ * sh- classes).
  */
 export default function ShortsTable({ rows, caption }: { rows: ShortRow[]; caption: string }) {
   return (
