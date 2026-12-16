@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
-import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, SHORT_BOOK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
@@ -173,7 +173,7 @@ test("flows: Flow 1D and 7D are SubnetTaoFlow's change, to the rao, and every po
   assert.equal(row(f, 0), undefined);
 });
 
-test("flows: the pool check guards the counters; a miss with a short on the books or within 1% of the flow counts, any other is left out on its own", async () => {
+test("flows: the pool check guards the counters; a miss with a short on the books, under 1 τ or within 1% of the flow counts, any other is left out on its own", async () => {
   const { raw } = await readRecorded();
   const from = { block: FROM, ts: 1 };
   const week = { block: WEEK, ts: 1 };
@@ -232,10 +232,16 @@ test("flows: the pool check guards the counters; a miss with a short on the book
     // within 0.05 TAO, to the rao, it is not named at all (rounding moves a subnet by at most 0.011 TAO over 30 days)
     const near = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_CHECK_RAO) }, HEAD, from, week);
     assert.deepEqual([near.off.d1, near.leftOut.d1, near.check.d1.within], [[], [], 11]);
-    // SN109's flow is 0.0037 TAO: 1 rao past 0.05 TAO is past 1% of it, so it is left out
+    // SN109's flow is 0.0037 TAO: 1 rao past 0.05 TAO is past 1% of it, but under the 1 TAO floor, so it counts
+    // (Dec 16, 2026: SN74 flipped in and out of the table on a 0.18 TAO miss); 1 rao past 1 TAO is left out
     const tiny = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_CHECK_RAO + 1n) }, HEAD, from, week);
-    assert.deepEqual([tiny.off.d1, tiny.leftOut.d1], [[], [109]]);
-    assert.equal(row(tiny, 109)[3], null);
+    assert.deepEqual([tiny.off.d1, tiny.leftOut.d1], [[109], []]);
+    assert.equal(row(tiny, 109)[3], row(ok, 109)[3]);
+    const floor = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_OFF_FLOOR_RAO) }, HEAD, from, week);
+    assert.deepEqual([floor.off.d1, floor.leftOut.d1], [[109], []]);
+    const past = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 109, FLOW_OFF_FLOOR_RAO + 1n) }, HEAD, from, week);
+    assert.deepEqual([past.off.d1, past.leftOut.d1], [[], [109]]);
+    assert.equal(row(past, 109)[3], null);
     // the 7-day block's protocol counter off by 1 TAO for SN51 (flow -8,882.88 TAO): counted and named; by 100 TAO,
     // left out; Flow 1D whole either way
     const wk = buildFlows({ ...raw.flows, week: bump(raw.flows.week, "SubnetProtocolFlow", 51, 1_000_000_000n) }, HEAD, from, week);
@@ -285,13 +291,20 @@ test("flows: the pool check guards the counters; a miss with a short on the book
   assert.equal(flowBetween({ flow: undefined, proto: 0n, tao: 0n }, { flow: 1n, proto: 0n, tao: 1n }), null);
   // the miss rule in integers, either sign of flow
   assert.equal(FLOW_OFF_PCT, 1);
+  assert.equal(FLOW_OFF_FLOOR_RAO, 1_000_000_000n);
   assert.equal(offCounts(FLOW_CHECK_RAO, 0n), true);
-  assert.equal(offCounts(FLOW_CHECK_RAO + 1n, 0n), false);
+  assert.equal(offCounts(FLOW_CHECK_RAO + 1n, 0n), true, "under the 1 TAO floor");
+  assert.equal(offCounts(FLOW_OFF_FLOOR_RAO, 0n), true);
+  assert.equal(offCounts(FLOW_OFF_FLOOR_RAO + 1n, 0n), false);
   assert.equal(offCounts(1_000_000_000n, -100_000_000_000n), true);
   assert.equal(offCounts(1_000_000_001n, -100_000_000_000n), false);
+  assert.equal(offCounts(2_000_000_000n, 200_000_000_000n), true, "1% of the flow above the floor");
+  assert.equal(offCounts(2_000_000_001n, -200_000_000_000n), false);
   // the Lending books ride in the same maps: no new POST, read at every window end
-  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.ShortLiftTotal", "Lending.ShortProceedsTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
   assert.ok(LENDING_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i)));
+  // and the open shorts' lift and proceeds (hub-bt-recent-v8): a shorted subnet whose miss they explain votes in the guard
+  assert.ok(SHORT_BOOK_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i) && FLOW_WEEK_ITEMS.includes(i)));
   // older entries (v5) have no lists: none, never a throw
   const v5 = { ...ok, off: undefined, lending: undefined };
   assert.deepEqual([offOf(v5, "d1"), lendingOf(v5, "w1"), leftOutOf(v5, "d1")], [[], [], []]);
@@ -485,6 +498,8 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
   assert.deepEqual([...FLOW_HEAD_ITEMS].sort(), [
     "FirstEmissionBlockNumber",
     "Lending.LongLiftTotal",
+    "Lending.ShortLiftTotal",
+    "Lending.ShortProceedsTotal",
     "Lending.SyntheticOutstanding",
     "NetworkRegisteredAt",
     "NetworkRegistrationAllowed",
@@ -707,7 +722,7 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   assert.deepEqual(t1.map((t) => t.label), ["Root TAO 1D"]);
   assert.equal(t1[0].value, signedTao(f.sums.d1.rootDeltaTao));
   assert.equal(v1.how.find((h) => h.term === "Pool check").text, "0 of 11 within 0.05 τ, counters off, no flows shown");
-  assert.ok(!v1.how.some((h) => ["Left out", "Pool off, position open", "Pool off, under 1% of flow", "Shorts", "Subnets compared"].includes(h.term)), "a hidden window names no subnet");
+  assert.ok(!v1.how.some((h) => ["Left out", "Pool off, position open", "Pool off, under 1 τ or 1% of flow", "Shorts", "Subnets compared"].includes(h.term)), "a hidden window names no subnet");
   assert.equal(recentView("1D", { ...off, check: { d1: { compared: 0, within: 0 }, w1: null } }, built.data.headTs, subnets, root, null).how.find((h) => h.term === "Pool check").text, "no subnet to compare, no flows shown");
   assert.equal(recentView("7D", off, built.data.headTs, subnets, root, null).ok, true);
   assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
@@ -763,8 +778,8 @@ test("stake flow panel fix round: 1D's tiles and How to the letter, the other wi
   }
   const mh = Object.fromEntries(recentView("1D", mixed, built.data.headTs, subnets, null, null).how.map((h) => [h.term, h.text]));
   assert.equal(mh["Pool check"], "9 of 11 within 0.05 τ");
-  assert.equal(mh["Pool off, under 1% of flow"], "SN9; counted");
-  assert.equal(mh["Left out"], "SN51: pool off by over 1% of the flow, no position open");
+  assert.equal(mh["Pool off, under 1 τ or 1% of flow"], "SN9; counted");
+  assert.equal(mh["Left out"], "SN51: pool off by over 1 τ and 1% of the flow, no position open");
   assert.ok(!("Pool off, position open" in mh));
   assert.equal(mh["Subnets compared"], "10");
   assert.ok(!("Shorts" in mh), "the fixture's head is before shorting");

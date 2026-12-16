@@ -367,6 +367,14 @@ export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number): P
 
 /** The per-subnet items a day block reads for each netuid (Stake flow's 30D and 90D, lib/hub/supply.ts dayPairs). */
 export const NET_SUBNET_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO", "NetworkRegisteredAt"] as const;
+/**
+ * A day block's Lending books per netuid (Dec 16, 2026: from SHORTS_FROM_BLOCK on, lib/hub/supply.ts hub-bt-net-day-v2),
+ * in the same state_queryStorageAt (no new POST, still one historical block): SyntheticOutstanding and LongLiftTotal,
+ * positions open on the subnet (lib/hub/subnetFlows.ts LENDING_ITEMS), and ShortLiftTotal and ShortProceedsTotal, the
+ * open shorts' lift and sale proceeds (what moved the pool on neither counter). Each a u64 ValueQuery map (rao): no value
+ * reads its default, 0.
+ */
+export const NET_LENDING_ITEMS = ["Lending.SyntheticOutstanding", "Lending.LongLiftTotal", "Lending.ShortLiftTotal", "Lending.ShortProceedsTotal"] as const;
 
 /**
  * One day block as the node answered it, decoded: Timestamp.Now and TotalIssuance (required), TotalStake, SubnetTAO[0]
@@ -385,16 +393,20 @@ export type RawNetAt = {
   /** System.LastRuntimeUpgrade (spec_version and spec_name), null when it does not decode. */
   spec: unknown;
   subnets: [netuid: number, registeredAt: unknown, taoFlow: unknown, protocolFlow: unknown, subnetTao: unknown][] | null;
+  /** With `lending` asked: per netuid [netuid, SyntheticOutstanding, LongLiftTotal, ShortLiftTotal, ShortProceedsTotal]. */
+  lending?: [netuid: number, synthetic: unknown, longLift: unknown, shortLift: unknown, proceeds: unknown][] | null;
 };
 
 /**
  * One block's network keys and, for `netuids`, its per-subnet keys: the block's hash (one POST), then every key in one
  * state_queryStorageAt (one POST, one historical block for the archive's budget however many keys: probe P3, 649 keys,
- * about 60 KB). Throws when the hash, the time or TotalIssuance is missing, when the node leaves a key out of its answer
- * or when a required or per-subnet value does not decode, so nothing partial is ever cached; a -32004 refusal throws
- * lib/hub/chain.ts's HistoricalBudget (rpc.batch).
+ * about 60 KB; with `lending`, NET_LENDING_ITEMS for the same netuids too, 1,293 keys at 161 netuids, about 150 KB).
+ * Throws when the hash, the time or TotalIssuance is missing, when the node leaves a key out of its answer, when a
+ * required, per-subnet or Lending value does not decode, or when `lending` is asked and the runtime's metadata has no
+ * Lending item, so nothing partial is ever cached; a -32004 refusal throws lib/hub/chain.ts's HistoricalBudget
+ * (rpc.batch).
  */
-export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netuids: readonly number[] | null): Promise<RawNetAt> {
+export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netuids: readonly number[] | null, opts: { lending?: boolean } = {}): Promise<RawNetAt> {
   const [hash] = await blockHashes(rpc, [block]);
   if (!hash) throw new ReadError(`no hash for block ${block}`);
   const now = b.buildStorage("Timestamp", "Now");
@@ -406,7 +418,11 @@ export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netui
   const net = [now.keys.enc(), issued.keys.enc(), stake.keys.enc(), tao.keys.enc(0), beta.keys.enc(), upgrade.keys.enc()];
   const per = netuids ? NET_SUBNET_ITEMS.map((item) => b.buildStorage("SubtensorModule", item)) : [];
   const perKeys = (netuids ?? []).map((n) => per.map((c) => c.keys.enc(n)));
-  const keys = [...new Set([...net, ...perKeys.flat()].map((k) => k.toLowerCase()))];
+  const books = opts.lending && netuids ? NET_LENDING_ITEMS.map((item) => subnetStorage(b, item)) : [];
+  if (books.some((c) => c === null)) throw new ReadError(`block ${block}: the runtime's metadata has no Lending books`);
+  const lend = books as NonNullable<(typeof books)[number]>[];
+  const lendKeys = opts.lending && netuids ? netuids.map((n) => lend.map((c) => c.keys.enc(n))) : [];
+  const keys = [...new Set([...net, ...perKeys.flat(), ...lendKeys.flat()].map((k) => k.toLowerCase()))];
   const [sets] = (await rpc.batch([["state_queryStorageAt", [keys, hash]]])) as [{ changes?: [string, string | null][] }[] | null];
   const changes = Array.isArray(sets) && sets[0] && Array.isArray(sets[0].changes) ? sets[0].changes : null;
   if (!changes) throw new ReadError(`block ${block}: state_queryStorageAt gave no changes`);
@@ -450,6 +466,21 @@ export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netui
       return [n, reg, flow, proto, pool];
     });
   }
+  let lending: RawNetAt["lending"] = null;
+  if (opts.lending && netuids) {
+    lending = netuids.map((n, i) => {
+      const [synthetic, longLift, shortLift, proceeds] = lendKeys[i].map((k, j) => {
+        const v = raw(k);
+        if (v === null) return lend[j].fallback;
+        try {
+          return lend[j].value.dec(v);
+        } catch {
+          throw new ReadError(`block ${block}: ${NET_LENDING_ITEMS[j]}[${n}] did not decode`);
+        }
+      });
+      return [n, synthetic, longLift, shortLift, proceeds];
+    });
+  }
   return {
     block,
     ts: need(now, net[0], "Timestamp.Now"),
@@ -459,6 +490,7 @@ export async function readNetAt(rpc: ReaderRpc, b: Builder, block: number, netui
     beta: soft(beta, net[4]),
     spec: soft(upgrade, net[5]),
     subnets,
+    ...(opts.lending && netuids ? { lending } : {}),
   };
 }
 

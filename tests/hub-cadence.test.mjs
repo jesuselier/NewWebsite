@@ -36,7 +36,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const files = readdirSync(new URL("lib/hub/", root), { recursive: true })
     .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
     .map((f) => `lib/hub/${f}`);
-  const must = ["lib/hub/sources.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts"];
+  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
@@ -54,7 +54,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   for (const key of ["hub-marks-v5", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
     assert.match(sources, new RegExp(`\\["${key}"\\],\\s*(?://[^\\n]*\\n\\s*)?\\{ revalidate: 600,`), `${key} at 600`);
   }
-  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v6"\],\s*\{ revalidate: 600,/);
+  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v8"\],\s*\{ revalidate: 600,/);
   // Subnet shorts (Dec 16, 2026): every open short, read at the head; exactly 600, as the page
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600,/);
   // Shorter wallets (Dec 16, 2026): read by GET /swarm/api/hub/shorters only, never by the page; a block's hash and a

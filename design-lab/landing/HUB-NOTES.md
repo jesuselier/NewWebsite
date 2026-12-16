@@ -5291,3 +5291,341 @@ table are separate copies and can be about 30 minutes apart, more when a regener
 10 minutes; the route's copy is fresh for 10 minutes and served stale for up to 20 more); the detail's How names its
 own blocks. The full holdings of 10 public addresses are one click
 away, shown without names.
+
+## Dec 16, 2026: SEO for Bittensor analytics
+
+Jesus: "can we have the website properly SEO for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The plan
+(options A and C: the home page named for the two phrases, plus the cheap technical fixes) is built here. A separate
+/bittensor page (B) and a page per subnet (D) are not: B would cost about 35 ISR units a regeneration (brotli 11) at
+the hub's window, which the 200,000 a month cap has no room for, and both would split the links that all point at the
+root today. Revisit them once Search Console shows how "/" ranks.
+
+**What changed on the hub (joinswarm.ai/).**
+- Title (the title tag, og:title, twitter:title, the JSON-LD WebPage name): "Bittensor Subnet Analytics and TAO Price |
+  Swarm Data Hub" (57 characters). Was "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor".
+- Description (meta, og, twitter, JSON-LD): "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake
+  flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed." (153 characters). Every item is a
+  panel on the page; no word about how often the page refreshes.
+- h1: "Swarm data hub: Bittensor analytics" (was "Swarm data hub"). It has `text-wrap: balance` (hub.css `.intro h1`),
+  so where it takes two lines it breaks after "Swarm data hub:"; without it, 440 to 1,024 px left "analytics" alone on
+  the second line. The same two lines and height either way.
+- The Bittensor section's h2: "Bittensor subnet analytics". The sidebar, the phone menu, the jump bar's label and
+  SECTIONS keep "Bittensor".
+- Footer, Sources and method: the Bittensor group is titled "Bittensor subnet analytics" and opens with a Covers line:
+  "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of
+  subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA."
+  (`COVERS` in lib/hub/definitions.ts, the plan's exact copy; every name is a panel title, in the page's order). Two
+  panels are not named: Bittensor announcements (it shows only with posts) and Largest subnets, 30 days (between
+  Staking and Emission share). Adding "Largest subnets, 30 days; " would make the line 259 characters, past the 244
+  that tests/hub-bt-blank.test.mjs allows a footer line, so naming it means shortening the line elsewhere: Jesus's call.
+- JSON-LD (page.tsx `jsonLd(renderedAt)`): the WebPage is about Bittensor (`{"@type": "Thing", "name": "Bittensor",
+  "sameAs": "https://www.bittensor.com/"}`), mentions TAO, Bittensor subnets and Bitcoin, is published by the Swarm
+  organisation, carries the keywords "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener,
+  subnet heatmap, subnet shorts" and `dateModified`, the render's own time (the same `renderedAt` as
+  `data-rendered-at`, a timestamp, no words). The hub's copy of the WebSite node has `alternateName` ["joinswarm.ai",
+  "Swarm Data Hub"]; design-lab/landing/swarm-site/structured-data.json is unchanged, so /join keeps ["joinswarm.ai"].
+  www.bittensor.com is named only, never read and never a link; tests/hub-guards.test.mjs lists it with that note.
+- og and twitter: Next merges metadata shallowly (node_modules/next/dist/docs/01-app/03-api-reference/04-functions/
+  generate-metadata.md, "Merging"), so the page's openGraph and twitter objects had replaced the layout's and the hub's
+  head had no og:site_name, og:locale, og:type or twitter:creator. The page now repeats them: Swarm, en_US, website,
+  summary_large_image, @JesusMartinez.
+- The (swarm) layout also declares /brand/swarm/icons/app-icon-512.png (512 x 512, an existing file) as an icon, for
+  search results' favicon (Google wants one larger than 48 px). If no favicon shows in results a few weeks after
+  indexing, add a 192 x 192 copy.
+- The newest Discord announcement's first line was an h4, so the page's outline carried Discord's wording. It is now a
+  `div` with the same class (`an-hl`): the same computed style and size (checked side by side in Chromium at 390 and
+  1,440), still the article's label. A div, not a p, because tests/hub-shell.test.mjs keeps a panel's paragraphs to
+  its meta, source and status lines.
+- The Fear & Greed panel's h3 holds one title per view (the checked view's shown) and read "Fear & GreedPerpsETH/BTC"
+  to a crawler. A space now sits between the three spans (SentimentSection.tsx), so it reads "Fear & Greed Perps
+  ETH/BTC". The space is never drawn: in the h3's line it falls at the line's start or end, where it collapses, and on
+  phones the h3 is a flex row, where a space between items is dropped. Checked in Chromium for each view at 320 to
+  1,440 px: the h3's box and the shown title's box are the same with and without the spaces.
+
+**What did not change.** Every section, panel and their order; the sidebar and menu labels; the share card and its
+alt text; /join (public/swarm-site/index.html has no diff on this branch, sha256 6dbcbbdb..., and a local `next start`
+served it with those bytes; the optional "Free Bittensor analytics" footer link on /join is not added, Jesus has not
+decided). No test pins /join's bytes: the Year End Sale's end (Jan 1, 2027, ship-ended.mjs then build-swarm-site.mjs)
+and that footer link will rebuild it. tests/hub-seo.test.mjs checks instead that the hub adds "Swarm Data Hub" in its
+own copy of the graph and writes nothing into the shared structured data; martinezaccess.com (app/robots.ts,
+app/sitemap.ts, app/(site), components and next.config.ts have no diff). This branch's final build against a build of
+the start (31f099b): of the server and static output files, 458 are byte-identical and 102 differ only by the build id
+that every build writes (the (site) pages, robots and sitemap of both hosts, the Swarm 404, the og image among them).
+The rest are the hub's own: its HTML, RSC and segments, its two server chunks, its client manifest, and the new CSS
+chunk with the h1's balance rule, which only the hub links. `next start` with Host www.martinezaccess.com: `/`
+200, `/robots.txt` and `/sitemap.xml` 200 with the built bodies (sha256 7974da4e... and 08b48a45...), `/swarm` and
+`/swarm/hub` 307 to https://www.joinswarm.ai/. With Host www.joinswarm.ai: `/` 200 with the new title, `/tao` 307 to
+/#bittensor, `/join` 200 with the same bytes as the file, `/sitemap.xml` 5 URLs, an unknown path 404 with
+`x-robots-tag: noindex`.
+
+**Left out, and why.**
+- The plan's own fix for the Fear & Greed h3 (the other two labels out of the h3, or `hidden`): `.swarm [hidden]` is
+  `display: none !important` in swarm.css, so `hidden` would keep the Perps and ETH/BTC titles from showing, and
+  moving them out of the h3 changes the head's layout. The space between the spans (above) fixes the text instead.
+- Lazy heatmap logos: not done. HeatLogo is shared with the Crypto heatmap in the first view, and its comment records
+  that the logos load at once on purpose (they are the panel).
+
+**Bytes and ISR units** (the prerendered `/swarm/hub`, 8 KB units per object rounded up, HTML plus RSC; the plan's
+sizes.mjs). Two separate builds never hold quite the same data: the review built the start and this branch back to
+back on one shared cache and the start came out larger (Stake flow's archive day count had moved between them). So the
+change is measured inside one build: this branch's final build (19:42 UTC), against the same two files with the
+start's copy put back by a script (the start's head tags and JSON-LD, h1, h2, footer group title, no Covers line, and
+the Fear & Greed h3 without its spaces). Same data on both sides, so the difference is this change alone:
+
+| | the start's copy | this branch | added |
+|---|---:|---:|---:|
+| HTML raw | 1,907,390 | 1,909,629 | +2,239 |
+| HTML brotli 11 | 233,701 (29 units) | 234,893 (29) | +1,192 |
+| HTML brotli 4 | 320,940 (40 units) | 321,676 (40) | +736 |
+| RSC raw | 581,113 | 582,246 | +1,133 |
+| RSC brotli 11 | 116,694 (15 units) | 116,774 (15) | +80 |
+| RSC brotli 4 | 147,812 (19 units) | 147,879 (19) | +67 |
+| **units a regeneration, brotli 11** | **44** | **44** | 0 |
+| **units a regeneration, brotli 4 (wire)** | **59** | **59** | 0 |
+| gzip 6, units | 68 | 68 | 0 |
+
+ISR writes a month: unchanged by this change. Brotli at quality 11 moves by a few hundred bytes with where strings
+land: the review measured the same way on its own build (before the Fear & Greed spaces) and got +747 B at brotli 11 and
++220 B at brotli 4; the units were the same. The wire reading is now 59 with or without this change, because the data
+grew: the RSC at brotli 4 passed its 18 unit line (147,456 B) on its own (147,812 B without the change). The plan's 57
+and this stage's first 58 were earlier data. Room left before the next unit, after the change: brotli 11 HTML 2,675 B,
+RSC 6,106 B; brotli 4 HTML 6,004 B, RSC 7,769 B.
+
+Still static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600; tests/hub-guards and tests/hub-cadence pass.
+
+**How the heads wrap** (local `next start`, Chromium, the hub's resolver rules, the API aborted; screenshots in the
+build stage's shots folder):
+
+| width | h1 lines | page head added | h2 lines | Bittensor head added |
+|---:|---:|---:|---:|---:|
+| 320 | 2 | +25 px | 2 | +47 px (the Updated stamp under the title) |
+| 390 | 2 | +25 px | 1 | +21 px (the stamp under the title) |
+| 440 | 2 | +25 px | 1 | +21 px (the stamp under the title) |
+| 768 | 2 | +37 px | 1 | 0 |
+| 1,024 | 2 | +37 px | 1 | 0 |
+| 1,440 | 1 | 0 | 1 | 0 |
+
+Nothing overlaps (the h2 and the stamp, the head and the jump bar, the h1 and the sidebar or the next section), no
+horizontal scroll, no console errors; without JavaScript at 390 the same.
+
+Re-checked after the review's fixes, from disk (Chromium with the hub's resolver rules; every request answered from
+the final build's files or aborted, no server, no data read) at 320, 360, 390, 440, 768, 1,024, 1,280 and 1,440 px:
+the h1 reads "Swarm data hub:" then "Bittensor analytics" up to 1,024 px and is one line at 1,280 and 1,440, at the same
+height as without the balance rule, so the table above holds. For each Fear & Greed view the h3's box and the shown
+title's box are identical with and without the spaces, and the shown title is "Fear & Greed", "Perps" or "ETH/BTC".
+One h1, the new title, no horizontal scroll, no page errors (the only failed loads were the two the harness aborts
+without a server: the page's HEAD freshness check and /swarm-analytics.js); without JavaScript at 390 and 1,440 the
+same.
+
+**Tests.** tests/hub-seo.test.mjs (new): the exact title, description, keywords, h1, h2 and Covers line, their lengths
+and the site's rules (no dashes, no banned words, a strict no cadence list), og and twitter carrying the layout's
+fields, the 512 px icon, the footer group, the JSON-LD in page.tsx (jsonLd() writes into nothing it imports from the
+shared structured data), the Fear & Greed h3's spaces and the h1's balance rule, and on a build: one title, h1,
+canonical and JSON-LD that parses, every `@id` resolving, no rating, review, product, dataset or app types,
+`dateModified` equal to the render time, the hub's WebSite equal to the shared file's plus "Swarm Data Hub" once,
+Organization and Person as the shared file has them, and the Fear & Greed h3 reading "Fear & Greed Perps ETH/BTC".
+Updated: hub-no-whale-tracker (the title ends "| Swarm Data Hub"), hub-shell (h1, the footer group's title),
+hub-bt-order and hub-bt-integration I5 (Covers first, 48 lines), hub-guards (www.bittensor.com), hub-discord (the
+headline's div).
+
+**What only Jesus can do** (from the plan; if the October Search Console steps were done, skip to step 2 and tell us
+what Search Console's Pages report says):
+1. Google Search Console, Domain property (15 minutes): search.google.com/search-console, then Add property, then
+   Domain, then `joinswarm.ai`. In October the DNS was at Cloudflare: use "Start verification" through Cloudflare, or
+   add the `google-site-verification=` TXT record at `@` in Cloudflare DNS, then click Verify. Never delete that record.
+2. After we say the change is live (5 minutes):
+   - Sitemaps: submit `https://www.joinswarm.ai/sitemap.xml` (it should read Success, 5 URLs).
+   - URL Inspection: `https://www.joinswarm.ai/`, then Test live URL, then Request indexing. Do the same for
+     `https://www.joinswarm.ai/join`.
+3. Bing Webmaster Tools (5 minutes): bing.com/webmasters, then Import from Google Search Console, then tick
+   joinswarm.ai. Submit the same sitemap and URL. Bing also feeds DuckDuckGo and other search tools.
+4. Links (the part that moves rankings over months):
+   - X: put `https://www.joinswarm.ai/` in the profile's website field, or this line in the bio: `Free Bittensor
+     analytics: joinswarm.ai`. Pin a post about the hub. X links are nofollow, but they bring discovery and brand
+     searches.
+   - YouTube, both channels: add a channel link titled "Free Bittensor analytics" to `https://www.joinswarm.ai/`. On
+     every Bittensor video, put this as the first line of the description: `Free Bittensor subnet analytics:
+     https://www.joinswarm.ai/`. A video walking through the hub (subnet screener, heatmap, shorts) can show up in
+     Google's video results.
+   - Use the root URL wherever search engines read it. `/tao` is a temporary redirect to a fragment, which is fine to
+     say out loud but passes nothing.
+   - Discord: announce it; Discord is behind a login, so it has no search value.
+   - Ecosystem directories that already show up in these results (for example bittensor.co.in/ecosystem): ask for an
+     honest free listing as "Swarm Data Hub, free Bittensor subnet analytics". Podcast and guest show notes count too.
+   - Do not buy links, use paid "best tools" placements, or post member counts or claims.
+5. Report back after 2 weeks and again after 6: Pages (indexed or not, and the reason), and Performance filtered to
+   queries containing "bittensor" (impressions, average position).
+
+After the deploy, one curl of `https://www.joinswarm.ai/` should show the new title, description, og:site_name,
+twitter:creator, one JSON-LD that parses, the h1 and the h2, with the `age` header climbing past 300 (ISR intact);
+paste the JSON-LD into validator.schema.org.
+
+Commits: da065fc (title, description, og and twitter, icon), 61ad45d (h1, h2, footer group, Covers), 9edc338
+(JSON-LD), ba8b3cf (the Discord headline), 55b5c04 (a test fix: the footer group's markup), then the review's fixes:
+0f08979 (the Fear & Greed h3's spaces, the h1's balance, definitions.ts comments, hub-seo without the /join pin) and the
+notes commits after it.
+
+## Dec 16, 2026: Stake flow 30D and 90D after deploys
+
+Branch `hub-flowdays` (from `3087ea7`, main with PR 22). Not pushed, not merged.
+
+**Asked.** Jesus, Dec 16, 2026: "Stake flow is broken. No data". PR 22 brought 1D and 7D back. Two things were left
+in 30D and 90D.
+
+**Cause A: after every deploy, 30D and 90D were dark for 10 minutes or more.** `/swarm/hub` is static ISR (600 s), so
+the first page a deploy serves is the one its build prerendered. That prerender does not see the Data Cache (Vercel's
+docs: the cache "is not updated at build time"; the build's own page shows it), so it read the 6 day blocks one pass
+allows (`NET_PASS_BLOCKS`) and shipped "6 of 91 day blocks in" with 30D and 90D off. Vercel served that page until the
+first regeneration. From the diagnosis's curls of www.joinswarm.ai (build `iKVVZt3m-vbRCR7Lrqu7m`, `3087ea7`):
+
+| Fetched (UTC) | Cache, age | Page made | etag | Bytes | 30D and 90D |
+|---|---|---|---|---:|---|
+| 14:02:15 | HIT, 206 s | 13:58:49, the build | `eab4f3029f1f52eee6b868916695544b` | 1,900,782 | 6 of 91 day blocks in, both off |
+| 14:12:23 | HIT, 185 s | 14:09:18, a regeneration | `2589ue2znf158d3` | 1,924,299 | 91 of 91, both whole |
+| 14:22:40 | HIT, 186 s | a regeneration | `24zxx0k460158h9` | 1,924,449 | 91 of 91, both whole |
+
+The first regeneration, one pass of at most 6 new reads, had all 91: the runtime Data Cache kept every
+`hub-bt-net-day-v1` entry across the deploy (the key is stable, `lib/hub/cached.ts` pins it). Only the build could not
+see them.
+
+**Cause B: shorted subnet days were left out.** Day blocks held no Lending books, so a day pair counted a pool miss only
+up to 1% of that day's flow. On the newest day (block 9,727,200 to 9,734,400) that left out 8 shorted subnets, SN28,
+35, 77, 83, 92, 95, 132 and 135: -1,206.73 τ of the day's -6,402.74 τ. SN28's -799.97 τ day had a 64.83 τ miss, and
+Lending's `ShortLiftTotal` plus `ShortProceedsTotal` moved 64.81 τ: its shorts' lift and sale. SN14 was next: its first
+short opened between 9,734,805 and 9,735,332, and to 9,735,332 its flow was -7,209.29 τ with an 88.08 τ miss (1.22%),
+so the next day pair would have left it out.
+
+**The diagnosis, checked.** Both causes reproduce, on the chain and in the live captures. Where it was wrong or short:
+- The Lending books do not always explain the whole miss. The pool's unbooked change equals minus the change of
+  `ShortLiftTotal` plus `ShortProceedsTotal` within 0.1 τ for 11 of the 12 subnets with books on the newest day, but
+  SN66 is 0.48 τ off, and SN14's partial day 48.10 τ off (its books moved 39.98 τ of the 88.08 τ). So the books decide
+  whether a subnet counts (a position open at either day block, the 1D and 7D rule); matching the books only lets a
+  shorted subnet vote in the guard, never decides its flow.
+- The 1 τ floor changes 1D and 7D too (the same check), so it is not optional there: `hub-bt-recent` moves to v7, and no
+  v6 entry's lists (made under the old rule) are shown after a deploy. The live 1D at 14:22 (9,728,313 to 9,735,512)
+  had SN74 under "Left out" on a 0.18 τ miss.
+
+**What changed.**
+- **The seed** (`lib/hub/netDaySeed.ts`, written by the new `scripts/build-netday-seed.mjs`): the 92 day blocks of
+  `netPlan` at head 9,735,739 (9,079,200 to 9,734,400: 30D's anchor day, the 30 and 90 day pairs, the day block before
+  them), each exactly the entry the hub's own read keeps (the same `readNetAt` keys and codecs, `netDayOf`), with its
+  block hash and read time. Read from archive.chain.opentensor.ai from 14:30:12 to 15:00:33 UTC, one block every 20 s
+  (3 a minute, no -32004), decoded with runtime 507's metadata from the head (entrypoint-finney, head hash
+  `0xe81348103c134e0e04b2cf01dd7e0c87b6cf54dbb0b565bc10243f08a49ab06e`). Before writing, the script checks every plan
+  block is in, every entry passes `checkNetDay`, block times increase, every day pair stands, and before shorting every
+  subnet's pool balances within 0.05 τ on every day. 764,606 bytes, server only: `lib/hub/sources.ts` alone imports it (since moved to `lib/hub/sources-net.ts`, fix round below).
+- **The loader** (`lib/hub/sources.ts`): each day block is looked up in the seed first (parsed and checked once per
+  instance; an entry that does not check is read from the archive instead, never mended), then this instance's copy,
+  the Data Cache, a read. The build's prerender and every cold instance have all 91 day blocks without a lookup or a
+  read. Day blocks newer than the seed are read first, oldest first, so a pass that cannot read them all leaves only
+  the newest out; 30D and 90D then show the newest whole window up to 7 day blocks earlier (14 since the fix round below; `NET_FALLBACK_DAYS`, How:
+  "Newest day blocks: 3 up to 9,756,000, not read yet"), never a window with a hole. The server log warns when the seed
+  is more than 6 day blocks behind the plan. Refresh it with `node scripts/build-netday-seed.mjs` (about 20 s a new day
+  block) before a deploy, at least every 6 days: a build reads 6 newer day blocks at most.
+- **`hub-bt-net-day-v2`** (never expires, tag `hub-bt-net-day`): from shorting on (block 9,729,691), a day block's read
+  also takes `Lending.SyntheticOutstanding`, `LongLiftTotal`, `ShortLiftTotal` and `ShortProceedsTotal` for netuids 0 to
+  160 in the same `state_queryStorageAt` (1,293 keys, still one historical block). The blocks before shorting keep
+  `hub-bt-net-day-v1` (unchanged, never read again). A v1 entry of a block from shorting on is never paired.
+- **A day pair uses the 1D and 7D rule** (`lib/hub/subnetFlows.ts` `classifyMiss`, `flowGuard`; `lib/hub/supply.ts`
+  `dayPair`): a subnet with a position open at either day block counts whatever its miss; one without counts when its
+  miss is at most 1 τ or 1% of the day's flow, else it is left out of that day. The day stands when the subnets with no
+  position, plus those whose miss their short books explain (`shortsExplain`, within 1% of the books' change, 0.05 τ at
+  least, no long open), mostly balance: the guard still has subnets to judge by when most carry shorts.
+- **1 τ floor** (`FLOW_OFF_FLOOR_RAO`) on every window. How to read this: "Pool off, position open: SN28 1 day, ...;
+  counted", "Pool off, under 1 τ or 1% of flow: SN74 1 day; counted", and "Left out: ...: pool off by over 1 τ and 1% of
+  the day's flow, no position open" only when there is one. A 1D or 7D window where every compared subnet has a
+  position open is logged.
+- `/swarm/hub` stays `○ 10m 1y`, `initialRevalidateSeconds` 600; every cached entry the render reads is at 600 s or
+  more (`hub-bt-net-day-v2` never expires).
+
+**Numbers** (the windows ending at day block 9,734,400):
+
+| | PR 22, live at 14:22 UTC | Now |
+|---|---:|---:|
+| Newest day, left out | 8 subnets, -1,206.73 τ | none |
+| 30D net flow, 9,518,400 to 9,734,400 | -170,581.27 τ | -171,788.00 τ |
+| 30D stake in, stake out | +19,693.71 τ, -190,274.98 τ | +19,699.64 τ, -191,487.65 τ |
+| 90D net flow, 9,086,400 to 9,734,400 | -409,948.56 τ | -411,155.29 τ |
+
+The new 30D and 90D equal every subnet's `SubnetTaoFlow` change summed day by day, decoded by hand from the archive's
+answers (a separate script with its own keys and decoding), to the rao: -171,788.001991307 τ and -411,155.292388952 τ.
+Both are the live numbers plus exactly the 8 subnets' -1,206.728053389 τ. Every one of the 91 day pairs stands.
+
+**Tests.** `tests/hub-bt-netday-seed.test.mjs` (new): v2's keys and decoding against the seed script's own archive
+answer for 9,734,400 (`tests/fixtures/hub/bt-net-day-9734400.json.gz`) and the shorts fixture's read of the same block;
+a runtime without Lending refused; the seed's blocks equal the plan at its head, hashes and read times present, block
+times a day apart, books exactly from shorting on, every pair standing; the seed equals the other recorded reads of the
+same blocks (hashes, network values, every subnet's counters); 30D and 90D rendered from the seed alone (no Data Cache)
+whole, 91 of 91, equal to every subnet's flow; a seed 1 to 7 day blocks behind shows the window that many days
+earlier, 8 behind is not whole; the loader's order. `tests/hub-bt-flows-shorts.test.mjs`: the newest day pair with
+the books (the 12 subnets with a position open counted, and SN74, with none, by the 1% rule: its 0.18 τ miss is 0.09% of
+its +207.46 τ day; none left out, -6,402.74 τ to the rao), SN14 counted in the pair that holds
+its short (`tests/fixtures/hub/bt-flows-sn14-2026-12-16.json`, block 9,735,332), the guard with 63 to 67 of the 125
+clean subnets shoved off (holds by the 11 shorted subnets the books explain; fails at 68). `tests/hub-bt-flows.test.mjs`:
+the floor to the rao. `tests/hub-guards.test.mjs`: the seed is pure data and only `lib/hub/sources.ts` imports it.
+`tests/hub-bt-supply.test.mjs`, `tests/hub-cadence.test.mjs`, `tests/hub-bt-blank.test.mjs`: the keys.
+
+**Checked** (local, the build of `fec3719` at 15:07 UTC, head 9,735,744):
+- Build: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600. A build from no `.next` at all and a second one whose
+  cache held no `hub-bt-net-day` entry both prerendered "Day blocks in 31 of 31" and "91 of 91", 30D -171,788.001991307
+  τ and 90D -411,155.292388952 τ. No -32004.
+- Deploy: a fresh `next start` with the Data Cache emptied first. Its first answer was the build's prerender
+  (`x-nextjs-cache: HIT`, byte for byte), 30D and 90D whole, 91 of 91. Nothing wrote a `hub-bt-net-day` entry while it
+  ran.
+- Chrome at 1440 and at 440 by 956 (3x), every window: 1D -7,629 τ (9,728,545 to 9,735,744), 7D -45,757 τ, 30D
+  -171,788 τ, 90D -411,155 τ, the last two equal to the hand sum. No n/a, no dash, nothing wider than the page (the
+  closed table scrolls inside its own box), no console errors.
+- Bytes: HTML 1,905,503 and RSC 585,044. Live `3087ea7` at 15:06 UTC, a regeneration: 1,926,737 and 596,611 (its
+  build's own page, with 30D and 90D off: 1,900,782). The four Stake flow windows in the RSC: 55,726 bytes, 55,753 live.
+  The seed is in no client chunk and not in the HTML or RSC (searched for its oldest block hash and its raw values).
+
+### Fix round (same day): the seed kept current, loaded only by the page, and the review's findings
+
+Two reviews of `fec3719` (one against the chain, one of the code) found no blocker. What they found, and what changed:
+
+- **A refresh of the seed broke `npm test`.** The tests pinned today's seed (92 blocks, 9,079,200 to 9,734,400, the
+  30D and 90D nets). Now every rule on `lib/hub/netDaySeed.ts` is derived from its own head (`netPlan(META.head)`):
+  the blocks, the grid, hashes and read times, the books exactly from shorting on, every pair before shorting standing
+  within 0.05 τ. Today's exact numbers moved to a frozen copy, `tests/fixtures/hub/bt-net-day-seed-2026-12-16.json.gz`,
+  and a block the module shares with it must be the same line. `--head` now records that block's real hash (from
+  entrypoint-finney; it had written an empty one). Proof: in a scratch copy the script rewrote the seed at head
+  9,728,539 (9,072,000 to 9,727,200, one new archive read, hash `0x48ff3842...28ccd`) and the whole suite passed on it.
+  **To refresh:** `node scripts/build-netday-seed.mjs`, then `npm test`. Nothing else.
+- **Nothing forced a refresh.** `npm test` now fails once the seed is more than 6 day blocks (`NET_PASS_BLOCKS`) behind
+  today's plan, with the command to run (`supply.ts seedBehindAt`, estimated from the newest seeded block's time at 12 s
+  a block, so it errs early). A build with an older seed logs an error naming the script. And `NET_FALLBACK_DAYS` is 14
+  (was 7): with the seed up to 14 day blocks behind (up to 20 when the build's own 6 newer reads succeed), the first page after a deploy still shows whole 30D and 90D
+  windows, older, named in How ("Newest day blocks: K up to X, not read yet"), until the first regeneration reads the
+  newest from the Data Cache. The seed was 0 day blocks behind at this commit; the next day block, 9,741,600, falls
+  due about 10:32 UTC on Dec 17, so the test fails from about Dec 23 (a seventh newer day block) unless the seed is
+  refreshed first.
+- **The 765 KB seed was bundled into three API routes** (live, logo, subnet history) that share `lib/hub/sources.ts`.
+  The day-block loader (`getBtNet` and its cache entries, unchanged keys) moved to `lib/hub/sources-net.ts`, which only
+  the hub page imports, and loads the seed with a dynamic `import()` on `getBtNet`'s first call. Measured on the build:
+  the seed is one server chunk (763,489 B) in the page's file trace only; the traces of the live, logo and subnet
+  history routes no longer hold it, and neither `.next/static`, `hub.html`, `hub.rsc` nor the segments name it.
+  `tests/hub-guards.test.mjs` allows only that one import, only the page as the loader's importer, and none of the
+  loader in `lib/hub/sources.ts`.
+- **The loader was tested only by source text.** `tests/hub-bt-netday-loader.test.mjs` now runs `lib/hub/sources-net.ts`
+  in Node (module hooks in `tests/hub-node-hooks.mjs` stand in for Next's `unstable_cache` and `after`, and a stand-in
+  archive answers the recorded block 9,734,400): the seed answers every block with no Data Cache lookup and no read; a
+  newer block that misses is looked up under `hub-bt-net-day-v2` and read with the books in one storage call (1,293
+  keys); the newer blocks are looked up oldest first; a cold instance 9 day blocks behind gets its back blocks from the
+  seed, none twice. The pure parts moved to `supply.ts` (`netReadOf`, `netLookupOrder`, `fallbackBlocks`). All 10 loader
+  mutants tried fail a behavioural test, as do the two that had survived (the guard's tie, a long-only position).
+- **The script's pacing** applied only to the hash call. Every archive POST now waits 20 s after the one before.
+- **1D and 7D's guard** judged only by subnets with no position. `hub-bt-recent-v8` reads `ShortLiftTotal` and
+  `ShortProceedsTotal` at each window end in the same calls, and a shorted subnet whose miss its short books explain
+  votes in the guard, as in the day pairs. On today's 1D (9,727,606 to 9,734,805) 11 of the 13 shorted subnets are
+  explained; with 62 of the 124 clean subnets shoved off the window still shows (62 and 11 for, 63 against), where v7
+  hid it.
+- **Back blocks** were added even when the newest day block was in, and could repeat a monthly block (from about Apr
+  2027). Now only while the newest waits, never one twice, block ascending.
+- **Text.** The newest day pair has 12 subnets with a position open, and SN74 (none) counts by the 1% rule. SN14's
+  -7,209 τ counts in the pair that holds its short while a position is open at either day block, or if its miss stays
+  within 1 τ or 1% of the day's flow. **A short opened and closed between two day blocks** leaves no books at either:
+  that subnet's day then counts only by the 1 τ or 1% rule and can be left out ("Left out" in How names it, never a
+  wrong number). The script prints such a day, and a gap day after shorting, instead of refusing to write.
+- **Not done:** the day pair 9,734,400 to 9,741,600 can only be checked once 9,741,600 is final (after about 10:32 UTC,
+  Dec 17): five subnets (SN5, 41, 60, 68, 116) opened positions after 9,734,400, so one closing before 9,741,600 at a
+  profit or loss over 1 τ and 1% of its day would be left out of that day.
