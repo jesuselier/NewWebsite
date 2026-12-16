@@ -150,7 +150,19 @@ export function createBubbleEngine(o: {
   let colorGen = 0;
   let colors: Colors = readColors();
   const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0 };
-  Object.defineProperty(plot, "bubbleStats", { value: () => ({ ...stats, bodies: world.bodies.length, running }), configurable: true });
+  // for measuring and checking in a browser (not enumerable, nothing reads it): the loop's counters, and with `true`
+  // each body's place, radius and velocity in the field's model units (W by H)
+  Object.defineProperty(plot, "bubbleStats", {
+    value: (all = false) => ({
+      ...stats,
+      bodies: world.bodies.length,
+      running,
+      W: world.W,
+      H: world.H,
+      ...(all ? { at: world.bodies.map((b) => ({ key: b.key, x: b.x, y: b.y, r: b.r, vx: b.vx, vy: b.vy, hold: b.hold, ad: !!b.ad })) } : {}),
+    }),
+    configurable: true,
+  });
 
   function readColors(): Colors {
     const cs = getComputedStyle(plot);
@@ -601,6 +613,7 @@ export function createBubbleEngine(o: {
     const d = dragged();
     const focus = !d && (hover || pin || keyBody) ? (hover || pin || keyBody) : null;
     const order = world.bodies.filter((b) => !b.ad).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
+    let built = 0;
     for (const b of order) {
       const st = items.get(b.key);
       if (!st) continue;
@@ -614,14 +627,29 @@ export function createBubbleEngine(o: {
       const lines = st.lines;
       if (lines.logo && !st.img && st.imgState !== "none") loadLogo(st);
       const key = spriteKeyOf(st, lines, r);
+      // at most the frame's budget of new sprites (at least one, so the field always fills in): the first view's 60
+      // are built over a few frames, never in one long one
       if (st.spriteKey !== key) {
-        if (!st.sprite || performance.now() < budgetEnd) buildSprite(st, r, lines, key);
-        else pending = true;
+        if (built === 0 || performance.now() < budgetEnd) {
+          buildSprite(st, r, lines, key);
+          built++;
+        } else pending = true;
       }
-      if (!st.sprite || b.r <= 0.5 || b.a <= 0.003) continue;
+      if (b.r <= 0.5 || b.a <= 0.003) continue;
+      ctx.globalAlpha = Math.max(0, Math.min(1, b.a * (focus && b !== focus ? 0.55 : 1)));
+      if (!st.sprite) {
+        // not built yet: its core and rim until it is (a frame or two)
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, Math.max(0.5, b.r - 0.75), 0, TWO_PI);
+        ctx.fillStyle = colors.core;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = colors.rim[Math.max(0, Math.min(6, it.step))];
+        ctx.stroke();
+        continue;
+      }
       const q = b.r / st.spriteR;
       const half = (st.spriteR + PAD) * q;
-      ctx.globalAlpha = Math.max(0, Math.min(1, b.a * (focus && b !== focus ? 0.55 : 1)));
       ctx.drawImage(st.sprite, b.x - half, b.y - half, 2 * half, 2 * half);
     }
     // rings: the hovered, pinned, keyboard, dragged and open (selected) bubbles
@@ -669,12 +697,17 @@ export function createBubbleEngine(o: {
       if (b.hold || Math.hypot(b.vx, b.vy) > 20) fast = true;
       if (Math.abs(b.r - b.rT) > 0.3 || Math.abs(b.a - b.aT) > 0.01) easing = true;
     }
-    // a calm drift draws every other frame (about 30 a second); the physics still runs the whole time
-    if (fast || easing || dirty || pending || frameNo % 2 === 0) draw(t0 + 6);
+    // a calm drift (3 to 5 px a second) draws every third frame, about 20 a second, each a quarter pixel on: smooth, and
+    // a third of the canvas work; the physics still runs the whole time
+    if (fast || easing || dirty || pending || frameNo % 3 === 0) draw(t0 + 6);
     const work = performance.now() - t0;
     stats.workMs += work;
     if (work > stats.maxWorkMs) stats.maxWorkMs = work;
     if (world.reduced && !gesture && !dirty && !pending && isSettled(world)) {
+      for (const b of world.bodies) {
+        b.vx = 0;
+        b.vy = 0;
+      }
       draw(t0 + 6);
       running = false;
       last = 0;

@@ -306,7 +306,7 @@ test("pickBubble: the largest under the point; never the ad, never one fading ou
   assert.equal(pickBubble(w, 900, 100), null);
 });
 
-test("flingVelocity: the mean over the last 80 ms, none after a 60 ms pause, at most 1,000 px/s", () => {
+test("flingVelocity: the mean over the last 80 ms (or from the sample before), none after a 60 ms pause, at most 1,000 px/s", () => {
   const s = [
     { t: 0, x: 0, y: 0 },
     { t: 100, x: 10, y: 0 },
@@ -316,6 +316,14 @@ test("flingVelocity: the mean over the last 80 ms, none after a 60 ms pause, at 
   assert.deepEqual(flingVelocity(s, 180), { vx: 500, vy: 125 });
   assert.deepEqual(flingVelocity(s, 241), { vx: 0, vy: 0 });
   assert.deepEqual(flingVelocity(s.slice(0, 1), 0), { vx: 0, vy: 0 });
+  // a pointer that reports every 50 ms (a slow screen): measured from the sample before the window, if under 150 ms old
+  const slow = [
+    { t: 0, x: 0, y: 0 },
+    { t: 50, x: 10, y: 0 },
+    { t: 100, x: 20, y: 0 },
+  ];
+  assert.deepEqual(flingVelocity(slow, 150), { vx: 200, vy: 0 });
+  assert.deepEqual(flingVelocity([{ t: 0, x: 0, y: 0 }, { t: 160, x: 50, y: 0 }], 200), { vx: 0, vy: 0 });
   const fast = flingVelocity(
     [
       { t: 0, x: 0, y: 0 },

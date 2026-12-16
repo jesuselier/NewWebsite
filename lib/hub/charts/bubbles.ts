@@ -257,8 +257,8 @@ export function emptiestPoint(w: Pick<World, "W" | "H" | "bodies">, r: number): 
 /**
  * One step of H_STEP: drift (a slow turning push from each body's phases; none with reduced motion or while held),
  * damping, the radius and alpha easing, soft collisions (two rounds, a 2 px gap, mass r², held and dragged bodies never
- * pushed), soft walls with a hard clamp (no body ever leaves the field), a dragged body on its target. Returns the
- * worst overlap seen, px.
+ * pushed; with reduced motion no bounce, only the push apart), soft walls with a hard clamp (no body ever leaves the
+ * field), a dragged body on its target. Returns the worst overlap seen, px.
  */
 export function step(w: World): number {
   const h = H_STEP;
@@ -327,7 +327,8 @@ export function step(w: World): number {
         a.y -= ny * pa;
         c.x += nx * pc;
         c.y += ny * pc;
-        const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+        // with reduced motion a bubble is only pushed out of the way, never sent sliding
+        const vn = w.reduced ? 0 : (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
         if (vn < 0) {
           const jj = (-(1 + P.e) * vn) / sum;
           if (!a.hold) {
@@ -410,15 +411,18 @@ export function pickBubble(w: Pick<World, "bodies">, x: number, y: number): Body
 }
 
 /** The fling: the pointer's mean velocity over its last 80 ms (px/s), none when it stopped 60 ms or more before the
- * release, at most 1,000 px/s. */
+ * release, at most 1,000 px/s. A pointer that reports less often than that (a slow touch screen, coalesced events) is
+ * measured from the one sample before the window, when that is under 150 ms old. */
 export function flingVelocity(samples: { t: number; x: number; y: number }[], now: number): { vx: number; vy: number } {
   const none = { vx: 0, vy: 0 };
   if (samples.length < 2) return none;
   const last = samples[samples.length - 1];
   if (now - last.t > 60) return none;
-  const recent = samples.filter((s) => s.t >= now - 80);
-  if (recent.length < 2) return none;
-  const first = recent[0];
+  let i = samples.length - 1;
+  while (i > 0 && samples[i - 1].t >= now - 80) i--;
+  if (i === samples.length - 1 && samples[i - 1].t >= now - 150) i--;
+  const first = samples[i];
+  if (first === last) return none;
   const dt = (last.t - first.t) / 1000;
   if (!(dt > 0)) return none;
   let vx = (last.x - first.x) / dt;
