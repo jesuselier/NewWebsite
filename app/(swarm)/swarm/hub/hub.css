@@ -491,13 +491,13 @@ html:not([data-js]) .scr-find { display: none; }
   .scr-clear { width: 26px; height: 26px; margin-right: 5px; }
 }
 @media (min-width: 1024px) and (pointer: coarse) {
-  .scr-find { flex-basis: 232px; height: 44px; border-radius: 15px; }
+  .scr-find { flex-basis: 232px; height: 52px; border-radius: 15px; }
 }
-/* a search that matches nothing: one muted line under the table's header */
-.scr-none { margin: 0; padding: 14px 20px 6px; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* a search that matches nothing: one muted line under the table's header (the panel's 20 px below it, .scr.finding) */
+.scr-none { margin: 0; padding: 14px 20px 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* a row a search sets aside: hidden, never unmounted (an open detail keeps its range, a logo its state); and while a
-   search shows rows, the space the hidden Show all button gave under them (its 20 px bottom margin), so the last row
-   never meets the panel's rounded edge */
+   search is on, the space the hidden Show all button gave under the rows (its 20 px bottom margin), so neither the last
+   row nor the no-match line meets the panel's rounded edge */
 .scr .r-out { display: none; }
 .scr.finding { padding-bottom: 20px; }
 /* the screener's container: a wide panel shows the table whole (charts-bittensor.css @container scr) */
@@ -526,7 +526,7 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
   .scr-sort select { max-width: 156px; padding: 0 30px 0 12px; background-position: right 12px center; }
   .scr-unit .seg button { min-width: 44px; padding: 0 9px; }
   .scr-more { padding: 0 16px; }
-  .scr-none { padding: 14px 16px 6px; }
+  .scr-none { padding: 14px 16px 0; }
 }
 /* the narrowest phones (a screener under 350 px, a 360 px phone's 326: the switch no longer fits beside the select):
    Sort by on the first line, the switch and the search on the second (in the markup's order), so the row takes two

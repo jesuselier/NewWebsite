@@ -229,7 +229,7 @@ export default function ScreenerTable({
   const flowOn = useMemo(() => ({ d1: flowD1, w1: flowW1 }), [flowD1, flowW1]);
   const detail = useMemo(() => ({ monthT, recentGone, monthGone, daily, taoUsd, flowOn }), [monthT, recentGone, monthGone, daily, taoUsd, flowOn]);
   return (
-    <div className={`scr more${all ? " open" : ""}${searching && count ? " finding" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
+    <div className={`scr more${all ? " open" : ""}${searching ? " finding" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
       <div className="scr-tools">
         <label className="scr-sort">
           <span>Sort by</span>

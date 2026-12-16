@@ -243,6 +243,11 @@ test("the field's CSS: hidden without JavaScript like the fold's button, 16 px t
   // a row a search sets aside is hidden; the rows a search shows keep the space under them
   assert.ok(css.includes(".scr .r-out { display: none; }"));
   assert.ok(css.includes(".scr.finding { padding-bottom: 20px; }"));
+  // the same 20 px under the no-match line (finding is on for any search, rows or none; the line adds none below it)
+  assert.match(read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx"), /\$\{searching \? " finding" : ""\}/);
+  for (const [, body] of css.matchAll(/\.scr-none \{([^}]*)\}/g)) assert.match(body, /padding: 14px (?:20|16)px 0;/);
+  // touch screens from 1,024 px: the search as tall as the switch beside it (52 px)
+  assert.match(css, /@media \(min-width: 1024px\) and \(pointer: coarse\) \{\s*\.scr-find \{ flex-basis: 232px; height: 52px;/);
   // the browser's own clear icon is hidden: one clear button
   assert.match(css, /\.scr-find input::-webkit-search-cancel-button/);
   // never the brand gold in the control

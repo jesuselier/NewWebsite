@@ -4798,3 +4798,11 @@ Bytes: the fixes add 0 B to the page. On the same data the server's markup of f1
 the server. The build of dced149 (its own live data): HTML 1,933,111 B (gzip 385,591), RSC 545,501 B (gzip 159,284);
 the tools row 1,452 B (1,450 in f19b49d's build; its text moves with the data: the TAO price in the switch's title
 and the Sort by options), `class="r-more"` on 129 rows. Against 3d77218 the change is still +654 B of HTML and +0 B of RSC.
+
+**Verify nits fixed.** The verify pass found two spacing nits, both fixed in CSS: the "No subnet matches" line now
+has the same 20 px under it as search results (`finding` is on for any search, and the line has no bottom padding of
+its own), 23 px from the text to the panel's edge at 440 and 1,440 (9 px before); and on touch screens from 1,024 px
+the search is 52 px tall, like the τ / $ switch beside it (same top, same height, checked at 1,024 with a coarse
+pointer). Left as they are: on phones the direction can't be flipped for Market cap or Market cap rank (already so
+before; the direction button doesn't fit the phone's tools row), and iOS-specific behaviour was checked in Chromium's
+iPhone emulation only.
