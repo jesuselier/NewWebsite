@@ -158,12 +158,13 @@ export const UP_WAIT_MS = 8000;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
 /**
- * Overload: when the median cost of the last OVERLOAD_N drawn frames is over OVERLOAD_FACTOR display intervals (every
- * frame the field draws is itself a long one, 50 ms at 60 Hz), it steps down at once, even in the quiet time, by as many
- * resolution tiers as that cost needs (at most 2), without waiting for windows. A fast phone's frames cost 1 to 3 ms.
+ * Overload: when the median cost of the last OVERLOAD_N drawn frames is over OVERLOAD_FACTOR display intervals (the
+ * field cannot draw even 30 times a second: 33 ms at 60 Hz, 67 ms at 30 Hz), it steps down at once, even in the quiet
+ * time, by as many resolution tiers as that cost needs (at most 2), without waiting for windows. A fast phone's frames
+ * cost 1 to 3 ms.
  */
 export const OVERLOAD_N = 8;
-export const OVERLOAD_FACTOR = 3;
+export const OVERLOAD_FACTOR = 2;
 
 const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
 

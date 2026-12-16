@@ -141,8 +141,12 @@ const AD_DRAG_CLICK_MS = 600;
 export const AD_LINK_SLOP = 4;
 /** New sprites a frame may build (ms), at least one, the largest bubbles first; the rest draw as core and rim. */
 const SPRITE_MS = 4;
-/** A body is calm (a half-rate tier may skip its frames) under this speed, px/s. */
-const CALM_SPEED = 6;
+/**
+ * A field is calm (a half-rate tier may skip its frames) while every body is under this speed, px/s: at 30 draws a
+ * second a step of at most 1.3 px (the drift is 3 to 5 px/s, a bubble on its way home up to about 30; a fling is
+ * hundreds and always draws every frame).
+ */
+const CALM_SPEED = 40;
 const TWO_PI = Math.PI * 2;
 
 /** "#RRGGBB" (or "#RGB", or an rgb() string) as "r, g, b". */
