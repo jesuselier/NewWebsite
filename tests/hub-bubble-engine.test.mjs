@@ -412,3 +412,80 @@ test("the debug stats exist only when the page opted in", () => {
   assert.equal(plot.bubbleStats, undefined);
   e.destroy();
 });
+
+test("logos: every bubble loads its image; a 1 px answer or an error shows the monogram; a logo is drawn smooth with its ring", () => {
+  const env = install();
+  // a context that records what each sprite draws
+  const log = [];
+  const rec = new Proxy(
+    {},
+    {
+      get: (t, k) => {
+        if (k === "createRadialGradient") return () => ({ addColorStop: noop });
+        if (k in t) return t[k];
+        return (...a) => log.push({ op: k, a, strokeStyle: t.strokeStyle, lineWidth: t.lineWidth, smooth: t.imageSmoothingQuality });
+      },
+      set: (t, k, v) => {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+  const made0 = env.doc.createElement;
+  env.doc.createElement = (tag) => {
+    const el = made0(tag);
+    el.getContext = () => rec;
+    return el;
+  };
+  const images = [];
+  globalThis.Image = class {
+    constructor() {
+      this.naturalWidth = 0;
+      this.onload = null;
+      this.onerror = null;
+      images.push(this);
+    }
+  };
+  const plot = new FakeEl("plot", { w: 1000, h: 384 });
+  const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+  canvas.getContext = () => ctx2d;
+  const e = createBubbleEngine({ kind: "sn", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+  e.setReduced(false);
+  e.setSize(1000, 384);
+  const mk = (key, change, letter, src) => ({ ...item(key, change), logo: true, src, letter });
+  e.setItems([mk("SN1", 0.05, "A", "/l/1?v=1"), mk("SN2", -0.05, "B", "/l/2?v=1"), mk("SN3", 0.04, "C", "/l/3?v=1"), mk("SN4", 0.03, "D", null)], STEPS, "sn");
+  observers[0].fire(true);
+  advance(100);
+  // the three with a logo load it, whatever their size; the fourth has none to load
+  assert.deepEqual(images.map((i) => i.src).sort(), ["/l/1?v=1", "/l/2?v=1", "/l/3?v=1"]);
+  assert.ok(images.every((i) => i.decoding === "async"));
+  const at = (key) => plot.bubbleStats(true).at.find((b) => b.key === key);
+  assert.equal(at("SN1").mark, "wait");
+  assert.equal(at("SN4").mark, "mono");
+  const img = (src) => images.find((i) => i.src === src);
+  img("/l/1?v=1").naturalWidth = 96;
+  img("/l/1?v=1").onload();
+  img("/l/2?v=1").naturalWidth = 1;
+  img("/l/2?v=1").onload();
+  img("/l/3?v=1").onerror();
+  log.length = 0;
+  advance(200);
+  assert.deepEqual(["SN1", "SN2", "SN3", "SN4"].map((k) => at(k).mark), ["img", "mono", "mono", "mono"]);
+  assert.ok(at("SN1").logo > 0, "the image has its slot");
+  const draws = log.filter((l) => l.op === "drawImage");
+  assert.ok(draws.some((l) => l.a[0] === img("/l/1?v=1") && l.smooth === "high"), "drawn with the best resampling");
+  assert.ok(!draws.some((l) => l.a[0] === img("/l/2?v=1") || l.a[0] === img("/l/3?v=1")), "a 1 px or failed image is never drawn");
+  assert.ok(log.some((l) => l.op === "stroke" && l.strokeStyle === "rgba(238, 235, 228, 0.55)" && l.lineWidth === 1), "the 1 px light ring");
+  // the monogram's letter on the bubbles big enough for it (r 44 and up), else their text (SN4's was drawn before)
+  for (const [key, letter] of [["SN2", "B"], ["SN3", "C"]]) {
+    if (at(key).logo) assert.ok(log.some((l) => l.op === "fillText" && l.a[0] === letter), `${key}: ${letter}`);
+    else assert.equal(at(key).label, key);
+  }
+  // a new version of a logo loads afresh
+  e.setItems([mk("SN1", 0.05, "A", "/l/1?v=2"), mk("SN2", -0.05, "B", "/l/2?v=1"), mk("SN3", 0.04, "C", "/l/3?v=1"), mk("SN4", 0.03, "D", null)], STEPS, "sn");
+  advance(50);
+  assert.ok(images.some((i) => i.src === "/l/1?v=2"));
+  assert.equal(at("SN1").mark, "wait");
+  e.destroy();
+  delete globalThis.Image;
+});

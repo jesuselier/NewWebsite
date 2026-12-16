@@ -2,7 +2,7 @@
 
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
-import { hiddenCols, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import { hiddenCols, logoSrc, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
 import { BUBBLE_AD_HOW, HEAT_VIEWS, bubbleHow, type HeatView } from "@/lib/hub/charts/bubbleView";
 import {
@@ -616,7 +616,7 @@ export function SubnetHeatmapBody({
   const marks = useMemo(
     () =>
       new Map<string, Mark>(
-        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? `/swarm/api/hub/logo/${it.netuid}` : null, letter: monogram(it.name), slot: monogramSlot(it.netuid) }]),
+        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? logoSrc(it.netuid, it.logo) : null, letter: monogram(it.name), slot: monogramSlot(it.netuid) }]),
       ),
     [items],
   );

@@ -28,6 +28,8 @@ import {
   SCR_DEFAULT_SORT,
   changeCell,
   firstSort,
+  logoSrc,
+  logoVersion,
   monogram,
   monogramSlot,
   monthPrices,
@@ -175,7 +177,10 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   const r51 = by.get(51);
   assert.equal(r51.rank, 1);
   assert.equal(r51.priceTao, 0.109367616, "the snapshot's price, exactly as read");
-  assert.equal(r51.logo, true);
+  // the logo is a version of its on-chain URL (the page's ?v=: a new logo on chain is a new image URL)
+  assert.equal(r51.logo, logoVersion("https://lium.io/web-app-manifest-512x512.png"));
+  assert.match(r51.logo, /^[0-9a-f]{8}$/);
+  assert.equal(logoSrc(51, r51.logo), `/swarm/api/hub/logo/51?v=${r51.logo}`);
   assert.equal(r51.web, "https://lium.io/");
   assert.equal(r51.gh, "https://github.com/Datura-ai/lium-io");
   assert.deepEqual(r51.m, [110_000_000, null, 109_400_000], "rao per alpha, whole numbers");
@@ -187,7 +192,9 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.notEqual(pct(r51.d1), pct(fx.verified.head.prices[51] / fx.verified.d1.prices[51] - 1), "not the archive head's price");
   assert.equal(r51.w1, 0.01);
   assert.equal(r51.m1, -0.2);
-  assert.equal(by.get(4).logo, false);
+  // a website and no logo on chain: the route tries the website's icon (Dec 16, 2026), versioned by the website
+  assert.equal(by.get(4).logo, logoVersion("https://targon.com/"));
+  assert.notEqual(by.get(4).logo, r51.logo);
   assert.equal(by.get(4).gh, undefined);
   assert.equal(by.get(132).m1, "new");
   assert.equal(by.get(8).m, undefined);
@@ -200,7 +207,7 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, month: null });
   for (const r of bare) {
     assert.deepEqual([r.h1, r.h4, r.d1, r.w1, r.m1], [null, null, null, null, null]);
-    assert.equal(r.logo, false);
+    assert.equal(r.logo, null);
     assert.equal(r.web, undefined);
   }
   assert.equal(bare.find((r) => r.netuid === 51).marketCapTao, 715799.8742884719);

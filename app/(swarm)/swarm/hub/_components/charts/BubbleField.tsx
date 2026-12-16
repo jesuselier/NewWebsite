@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { bubbleTier, type HeatKind } from "@/lib/hub/charts/bubbleView";
-import { bubbleAnswer, bubbleSet, bubbleStep, moveWeight } from "@/lib/hub/charts/bubbles";
+import { bubbleAnswer, bubbleSet, bubbleStep, coinMark, moveWeight } from "@/lib/hub/charts/bubbles";
 import { heatHeights, heatLegendNodes, type HeatSteps, type HeatTile } from "@/lib/hub/charts/heatmap";
 import { BTCC_AD, EXCHANGE_LINK_NOTE } from "@/lib/hub/exchanges";
 import { stepHit, tipText } from "@/lib/hub/viz/model";
@@ -42,6 +42,10 @@ export type BubbleFieldProps = {
   selected?: string | null;
   /** the crypto heatmap's BTCC ad bubble */
   ad?: boolean;
+  /**
+   * the subnets' marks (their logo route, else the monogram); without them the crypto field's perps take their logo
+   * files (coinMark: the tiles keep none), and a perp with no file shows its name only
+   */
   marks?: Map<string, { src: string | null; letter: string }>;
   onActivate?: (key: string) => void;
 };
@@ -64,7 +68,8 @@ export default function BubbleField(props: BubbleFieldProps) {
   const items = useMemo<BubbleItem[]>(
     () =>
       set.map((t) => {
-        const m = marks ? marks.get(t.key) : undefined;
+        const coin = !marks && kind === "mkt" ? coinMark(t.key) : null;
+        const m = marks ? marks.get(t.key) : coin && coin.src ? coin : undefined;
         return {
           key: t.key,
           label: t.label,
@@ -78,7 +83,7 @@ export default function BubbleField(props: BubbleFieldProps) {
           letter: m ? m.letter : "",
         };
       }),
-    [set, steps, marks],
+    [set, steps, marks, kind],
   );
   const answer = useMemo(() => bubbleAnswer(set, { many, by, win, movers: must.length > 0 }), [set, many, by, win, must]);
   const legend = useMemo(() => heatLegendNodes({ w: W, th, lh, caption, steps, anyNa: false, swatch: (i) => `hm-k bb-k bb-s${i}` }), [W, th, lh, caption, steps]);

@@ -129,6 +129,8 @@ const PURE = [
   "discord", "discordText",
   // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines
   "exchanges",
+  // the perps' logo files (Dec 16, 2026): the manifest scripts/refresh-coin-logos.mjs writes, data only
+  "coinLogos",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

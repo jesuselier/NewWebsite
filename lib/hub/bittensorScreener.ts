@@ -55,8 +55,12 @@ export type ScreenerItem = {
    * check (lib/hub/subnetFlows.ts). */
   flow1d: FlowValue;
   flow7d: FlowValue;
-  /** The chain names a logo that passed the checks (the logo route then serves it; else the monogram). */
-  logo: boolean;
+  /**
+   * The chain names a logo or a website that passed the checks (the logo route then serves the logo, else the website's
+   * icon; else the page shows the monogram): the version of the image's URL (logoVersion, 8 hex digits: a new URL on
+   * chain is a new image URL, logoSrc), or null.
+   */
+  logo: string | null;
   /**
    * The one-way cost of a buy of 10, 100 and 1,000 TAO against the spot price, fee included (fractions, six significant
    * digits), from the 5-minute snapshot's own price, pool and fee rate (lib/hub/tradeCost.ts; TAO hub B4, Dec 15, 2026):
@@ -287,7 +291,7 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       rootProp: sig6(fl.rootProp),
       flow1d: typeof fl.flow1d === "number" ? sig6(fl.flow1d) : fl.flow1d,
       flow7d: typeof fl.flow7d === "number" ? sig6(fl.flow7d) : fl.flow7d,
-      logo: !!(id && id.logo),
+      logo: id && (id.logo || id.web) ? logoVersion((id.logo || id.web) as string) : null,
     };
     // the anchor prices of the changes that are numbers (the same readings the server measured them from)
     const refs: (number | null)[] = [
@@ -433,6 +437,18 @@ export function changeCell(x: HistoryChange | undefined): { text: string; dir: "
   if (x === "new") return { text: "new", dir: "new" };
   if (x === null || x === undefined || !Number.isFinite(x)) return { text: "n/a", dir: "na" };
   return { text: signedPct(x, 2), dir: direction(x, 2) };
+}
+
+/** FNV-1a, 32 bit, as 8 hex digits: a logo URL's version in the page's image URL (a new logo is a new URL). */
+export function logoVersion(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/** A subnet's logo on our own route (app/(swarm)/swarm/api/hub/logo/[netuid]), versioned by its URL on chain. */
+export function logoSrc(netuid: number, version: string): string {
+  return `/swarm/api/hub/logo/${netuid}?v=${version}`;
 }
 
 /** A logo's stand-in (no logo on chain, or the logo route answered 404): the first letter or digit of the name, upper

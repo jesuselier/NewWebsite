@@ -1,9 +1,12 @@
-// The subnet logo route's answers (logo/[netuid]/route.ts). Never sniffed, never scripted; a found logo is cached a
-// day at the CDN, a "no logo" or a 404 ten minutes. Not a route itself (only route.ts files are).
+// The subnet logo route's answers (logo/[netuid]/route.ts). Never sniffed, never scripted. A found logo is cached a day
+// at the CDN and, since Dec 16, 2026, a day in the browser too (Vercel's CDN keeps s-maxage and stale-while-revalidate
+// to itself, so without max-age a browser asked again on every view; the page's ?v= changes with the logo URL). A "no
+// logo" or a 404 is cached an hour at the CDN (the identities are read hourly), never in the browser. Not a route
+// itself (only route.ts files are).
 
 const HEADERS = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" };
-const FOUND = "public, s-maxage=86400, stale-while-revalidate=604800";
-const MISSING = "public, s-maxage=600";
+const FOUND = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800";
+const MISSING = "public, s-maxage=3600";
 /** A 1 x 1 transparent PNG: "no logo" (the screener and the subnet heatmap show the monogram for an image 1 px wide). */
 const NO_LOGO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 /** A logo that failed is not fetched again by this instance for 10 minutes. */

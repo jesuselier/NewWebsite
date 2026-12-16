@@ -8,6 +8,7 @@
 // Prototyped on the fixtures in the design (DESIGN.md sections 5 to 7); tests/hub-heatmap-bubbles.test.mjs pins it.
 import { GAP, SMALL, changeTexts, fitLabel, heatStep, labelWidth, type HeatSteps, type HeatTile } from "./heatmap.ts";
 import { direction, signedPct } from "../format.ts";
+import { COIN_LOGO_DIR, COIN_LOGOS } from "../coinLogos.ts";
 import type { BubbleTier } from "./bubbleView.ts";
 
 // ---------- seeds
@@ -583,7 +584,8 @@ export const BUBBLE_SMALL: Record<number, number> = { 40: 18, 34: 16, ...SMALL }
 
 /**
  * What a bubble of radius r shows, each line's size and top (y from the centre, px); "" and 0 are none. `logo` is the
- * logo's side (subnets with a logo or monogram, on a big bubble).
+ * side of the logo or monogram disc: above the label, or alone in the middle (no label: a logo too small a bubble
+ * cannot hold with its ticker and change).
  */
 export type BubbleLines = {
   f: number;
@@ -606,14 +608,84 @@ export function chordAt(ri: number, y: number): number {
 }
 
 /**
- * The label lines that fit a bubble of radius r, the first that fits: (1) a subnet with a logo, r 44 and up: logo,
- * "SN51", its name (when at least 4 characters of it fit, else left out) and the change; (2) the label and the change,
- * the largest size up to 0.46 r; (3) the label alone, 15 px down to 10; (4) the label shortened at 10 px (two
- * characters and an ellipsis at least); (5) nothing (the tip, the keyboard and the table name it). A line fits when it
- * is no wider than the circle at its top and its bottom. The change line is the tiles' (changeTexts: one decimal, or a
- * whole number that names the same shade); never n/a, as a bubble always has a reading.
+ * A bubble's mark, as its logo stands: "none" (no mark: text only), "mono" (the monogram: a perp or subnet without a
+ * logo image, or one whose image failed), "img" (its logo image has loaded), "wait" (the image is loading). `true`
+ * reads as "mono", `false` as "none".
  */
-export function bubbleLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps, logo = false): BubbleLines {
+export type BubbleMark = "none" | "mono" | "img" | "wait";
+
+/** A logo above the label: about a third of the bubble's diameter at most, 14 px at least (LOGO_MIN). */
+export const LOGO_MIN = 14;
+export const logoTarget = (r: number) => Math.round((2 * r) / 3);
+/** A logo alone in a bubble too small for it and its text: 1.3 r across (the reference's small bubbles). */
+export const logoAlone = (r: number) => Math.round(1.3 * r);
+/** The label beside a logo is at least this share of r (and 11 px): the logo never takes the text down to a speck. */
+const LOGO_TEXT_MIN = 0.26;
+
+/**
+ * The label lines that fit a bubble of radius r, the first that fits. With a logo image (`mark` "img", Dec 16, 2026,
+ * like the reference: banterbubbles.com): (I) the logo above the label and the change, the logo as large as fits from
+ * a third of the diameter (logoTarget) down to LOGO_MIN, the label from 0.46 r down to 0.26 r (11 px at least), the
+ * subnet's name under the label only when it fits beside the full-size logo; (II) else the logo alone in the middle,
+ * logoAlone(r) across, no text. With the monogram (`mark` "mono"): (1) r 44 and up: monogram, "SN51", the name (when
+ * at least 4 characters of it fit, else left out) and the change. Then, and with no mark: (2) the label and the change,
+ * the largest size up to 0.46 r; (3) the label alone, 15 px down to 10; (4) the label shortened at 10 px (two characters
+ * and an ellipsis at least); (5) nothing (the tip, the keyboard and the table name it). While the image loads ("wait"):
+ * (I) when it fits (its slot stays empty until the image comes), else the monogram's lines. A line fits when it is no
+ * wider than the circle at its top and its bottom. The change line is the tiles' (changeTexts: one decimal, or a whole
+ * number that names the same shade); never n/a, as a bubble always has a reading.
+ */
+export function bubbleLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps, mark: boolean | BubbleMark = false): BubbleLines {
+  const m: BubbleMark = mark === true ? "mono" : mark === false ? "none" : mark;
+  if (m === "img" || m === "wait") {
+    const withLogo = logoLines(t, r, steps);
+    if (withLogo) return withLogo;
+    if (m === "img") {
+      const L = logoAlone(r);
+      return { f: 0, fc: 0, fn: 0, logo: L, label: "", name: "", change: "", y: { logo: -L / 2, label: 0, name: 0, change: 0 } };
+    }
+  }
+  return textLines(t, r, steps, m !== "none");
+}
+
+/** (I): a logo image above the label (and the name) and the change, or null when they do not fit together. */
+function logoLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps): BubbleLines | null {
+  const ri = innerRadius(r);
+  const fit = (s: string, size: number, top: number) => labelWidth(s, size) <= Math.min(chordAt(ri, top), chordAt(ri, top + size));
+  const changes = t.text ? [t.text] : typeof t.change === "number" && Number.isFinite(t.change) ? changeTexts(t.change, steps) : [];
+  if (!changes.length) return null;
+  const L0 = logoTarget(r);
+  const fMin = Math.max(11, LOGO_TEXT_MIN * r);
+  for (let L = L0; L >= LOGO_MIN; L--) {
+    for (const f of BUBBLE_FONTS) {
+      if (f > 0.46 * r || f < fMin) continue;
+      const fc = BUBBLE_SMALL[f];
+      for (const withName of t.name && L === L0 ? [true, false] : [false]) {
+        const block = L + GAP + f + (withName ? GAP + fc : 0) + GAP + fc;
+        const top = -block / 2;
+        if (chordAt(ri, top) < L || chordAt(ri, top + L) < L) continue;
+        const ly = top + L + GAP;
+        if (!fit(t.label, f, ly)) continue;
+        let name = "";
+        let cy = ly + f + GAP;
+        if (withName) {
+          const max = Math.min(chordAt(ri, cy), chordAt(ri, cy + fc));
+          const fitted = fitLabel(t.name as string, max, fc);
+          if (!fitted || Array.from(fitted).length < Math.min(4, Array.from(t.name as string).length)) continue;
+          name = fitted;
+          cy += fc + GAP;
+        }
+        const change = changes.find((c) => fit(c, fc, cy));
+        if (!change) continue;
+        return { f, fc, fn: name ? fc : 0, logo: L, label: t.label, name, change, y: { logo: top, label: ly, name: name ? ly + f + GAP : 0, change: cy } };
+      }
+    }
+  }
+  return null;
+}
+
+/** The monogram's and the text's lines: (1) to (5). */
+function textLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps, logo: boolean): BubbleLines {
   const ri = innerRadius(r);
   const fit = (s: string, size: number, top: number) => labelWidth(s, size) <= Math.min(chordAt(ri, top), chordAt(ri, top + size));
   const changes = t.text ? [t.text] : typeof t.change === "number" && Number.isFinite(t.change) ? changeTexts(t.change, steps) : [];
@@ -709,6 +781,17 @@ export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { man
   const n = set.length;
   const what = o.movers ? `${n} ${o.many}: the Top mover, the Gainers and Losers and the largest by ${o.by}` : `the ${n} largest ${o.many} by ${o.by}`;
   return `Bubbles for ${what}.${top ? ` Largest ${o.win} move: ${top.label} ${signedPct(top.change, 1)}.` : ""} ${up ? `${up} of ${n}` : `None of ${n}`} rose.`;
+}
+
+/**
+ * A perp's mark in the crypto Bubbles view (Dec 16, 2026): its logo file when the refresh script made one
+ * (lib/hub/coinLogos.ts: Hyperliquid's own app icon, a static WebP of ours), else none; the monogram is the name's
+ * first letter or digit, the one after the k of a k perp (kPEPE: P), as the subnets' is.
+ */
+export function coinMark(coin: string): { src: string | null; letter: string } {
+  const base = /^k[A-Z0-9]/.test(coin) ? coin.slice(1) : coin;
+  const ch = /[\p{L}\p{N}]/u.exec(base);
+  return { src: COIN_LOGOS.has(coin) ? `${COIN_LOGO_DIR}/${coin}.webp` : null, letter: ch ? ch[0].toUpperCase() : "" };
 }
 
 /** A bubble's rim: the tiles' own step (heatStep, 0 largest fall, 3 flat, 6 largest rise); a "new" subnet is flat. */

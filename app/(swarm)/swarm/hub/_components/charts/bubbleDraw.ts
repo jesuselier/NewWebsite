@@ -31,6 +31,7 @@ import {
   step,
   type Body,
   type BubbleLines,
+  type BubbleMark,
   type World,
 } from "@/lib/hub/charts/bubbles";
 import type { HeatSteps } from "@/lib/hub/charts/heatmap";
@@ -46,7 +47,10 @@ export type BubbleItem = {
   weight: number;
   /** the tiles' colour step, 0 to 6 */
   step: number;
-  /** subnets: a logo slot on big bubbles (our own logo route, else the monogram) */
+  /**
+   * a mark: the logo image (subnets: our own logo route; perps: our static file), else the monogram; false: text only
+   * (a perp with no logo file)
+   */
   logo: boolean;
   src: string | null;
   letter: string;
@@ -168,7 +172,7 @@ export function createBubbleEngine(o: {
   const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0 };
   // for measuring and checking in a browser, only when the page opted in before the field mounted (a test harness sets
   // window.__swarmBubbleStats; nothing on the site does): the loop's counters, and with `true` each body's place,
-  // radius, velocity and home in the field's model units (W by H)
+  // radius, velocity and home in the field's model units (W by H), its mark and the lines last drawn (logo side, label)
   if ((window as { __swarmBubbleStats?: unknown }).__swarmBubbleStats === true) {
     Object.defineProperty(plot, "bubbleStats", {
       value: (all = false) => ({
@@ -177,7 +181,18 @@ export function createBubbleEngine(o: {
         running,
         W: world.W,
         H: world.H,
-        ...(all ? { at: world.bodies.map((b) => ({ key: b.key, x: b.x, y: b.y, r: b.r, vx: b.vx, vy: b.vy, hx: b.hx, hy: b.hy, hold: b.hold, ad: !!b.ad })) } : {}),
+        ...(all
+          ? {
+              at: world.bodies.map((b) => {
+                const st = items.get(b.key);
+                const ln = st ? st.lines : null;
+                return {
+                  key: b.key, x: b.x, y: b.y, r: b.r, vx: b.vx, vy: b.vy, hx: b.hx, hy: b.hy, hold: b.hold, ad: !!b.ad,
+                  mark: st ? markOf(st) : null, logo: ln ? ln.logo : 0, label: ln ? ln.label : "", change: ln ? ln.change : "",
+                };
+              }),
+            }
+          : {}),
       }),
       configurable: true,
     });
@@ -548,6 +563,13 @@ export function createBubbleEngine(o: {
     return `${it.step}|${lines.label}|${lines.change}|${lines.name}|${lines.logo ? s.imgState : "-"}|${r}|${colorGen}|${fontGen}|${dpr}`;
   }
 
+  /** What the bubble's mark is now (bubbleLines' layouts): none, the monogram, the image, or the image loading. */
+  function markOf(s: ItemState): BubbleMark {
+    if (!s.item.logo) return "none";
+    if (!s.item.src || s.imgState === "none") return "mono";
+    return s.imgState === "on" ? "img" : "wait";
+  }
+
   function loadLogo(s: ItemState) {
     if (s.img || !s.item.src) {
       if (!s.item.src) s.imgState = "none";
@@ -617,14 +639,29 @@ export function createBubbleEngine(o: {
       const lx = cx - L / 2;
       const ly = cx + lines.y.logo;
       if (s.imgState === "on" && s.img) {
+        // the image is 96 px with its backing baked in (transparent on the light disc, or flattened on the dark one);
+        // drawn at the sprite's device pixels with the best resampling, clipped to the disc, then the hub's 1 px ring
         g.save();
         g.beginPath();
         g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
         g.fillStyle = "#EEEBE4";
         g.fill();
         g.clip();
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
         g.drawImage(s.img, lx, ly, L, L);
         g.restore();
+        g.beginPath();
+        g.arc(cx, ly + L / 2, L / 2 + 0.5, 0, TWO_PI);
+        g.lineWidth = 1;
+        g.strokeStyle = colors.forced ? colors.label : "rgba(238, 235, 228, 0.55)";
+        g.stroke();
+      } else if (s.imgState === "wait") {
+        // its slot while the image loads: the monogram's faint disc, no letter
+        g.beginPath();
+        g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
+        g.fillStyle = colors.forced ? colors.core : "rgba(238, 235, 228, 0.08)";
+        g.fill();
       } else if (s.imgState === "none") {
         g.beginPath();
         g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
@@ -689,13 +726,15 @@ export function createBubbleEngine(o: {
       if (!st) continue;
       const r = Math.max(BUBBLE_R_MIN / 2, Math.round(b.rT));
       const it = st.item;
-      const lk = `${r}|${it.label}|${it.change}|${it.text ?? ""}|${it.name ?? ""}|${steps[0]}|${steps[1]}`;
+      // every bubble with a logo loads it, whatever its size (a small one shows it alone): its mark picks the layout
+      if (it.logo && it.src && !st.img && st.imgState !== "none") loadLogo(st);
+      const mark = markOf(st);
+      const lk = `${mark}|${r}|${it.label}|${it.change}|${it.text ?? ""}|${it.name ?? ""}|${steps[0]}|${steps[1]}`;
       if (!st.lines || st.linesKey !== lk) {
-        st.lines = bubbleLines(it, r, steps, it.logo);
+        st.lines = bubbleLines(it, r, steps, mark);
         st.linesKey = lk;
       }
       const lines = st.lines;
-      if (lines.logo && !st.img && st.imgState !== "none") loadLogo(st);
       const key = spriteKeyOf(st, lines, r);
       // at most the frame's budget of new sprites (at least one, so the field always fills in): the first view's 60
       // are built over a few frames, never in one long one
@@ -880,8 +919,18 @@ export function createBubbleEngine(o: {
     const same = cur.length === list.length && cur.every((b) => keys.has(b.key));
     for (const it of list) {
       const s = items.get(it.key);
-      if (s) s.item = it;
-      else items.set(it.key, { item: it, sprite: null, spriteKey: "", spriteR: 0, img: null, imgState: it.src ? "wait" : "none", lines: null, linesKey: "" });
+      if (s) {
+        // a new logo (its version changed): load it afresh
+        if (s.item.src !== it.src) {
+          if (s.img) {
+            s.img.onload = null;
+            s.img.onerror = null;
+          }
+          s.img = null;
+          s.imgState = it.src ? "wait" : "none";
+        }
+        s.item = it;
+      } else items.set(it.key, { item: it, sprite: null, spriteKey: "", spriteR: 0, img: null, imgState: it.src ? "wait" : "none", lines: null, linesKey: "" });
     }
     const tier = tierNow();
     // a live price keeps the scale while the newly solved one is close (keepScale), so the field does not breathe

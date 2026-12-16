@@ -9,6 +9,18 @@ const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.
 const nextConfig: NextConfig = {
   // The Swarm 404 route reads the built page; keep it in that route's server bundle.
   outputFileTracingIncludes: { "/swarm/page-not-found": ["./public/swarm-site/404.html"] },
+  async headers() {
+    return [
+      // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp): a file never changes under its version (the
+      // refresh script writes a new version instead), so browsers and the CDN keep it a year. Next serves public files
+      // with max-age=0 otherwise. Never on martinezaccess.com, which redirects these paths to joinswarm.ai.
+      {
+        source: "/swarm/coins/:v/:file",
+        missing: SITE_HOST,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   async redirects() {
     return [
       // Swarm has its own domain.
@@ -23,6 +35,8 @@ const nextConfig: NextConfig = {
       { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs).
+      { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the hub lives at /, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },

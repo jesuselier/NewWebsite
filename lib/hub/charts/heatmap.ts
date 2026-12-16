@@ -558,7 +558,7 @@ const sizeOf = (c: MarketCoin, by: MarketSize) => (by === "vol" ? c.vol : c.oi);
 
 /**
  * The perps as tiles, largest volume first (the hits' and the table's order in both sizes): area the 24h volume or the
- * open interest in USD, fill the 24h change. Names only: no logos. A k perp's tooltip says its price is per 1,000 of
+ * open interest in USD, fill the 24h change. Names only: no logos (the Bubbles view adds them: bubbles.ts coinMark). A k perp's tooltip says its price is per 1,000 of
  * the token ("Per 1,000 PEPE").
  */
 export function marketTiles(coins: MarketCoin[], by: MarketSize): HeatTile[] {
@@ -729,7 +729,7 @@ export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
       size: Math.max(0, capOf(it, area)),
       change: numOrNull(raw),
       text: c.dir === "new" ? "new" : undefined,
-      logo: it.logo,
+      logo: !!it.logo,
       tip: {
         value: `SN${it.netuid}`,
         name: it.name,
