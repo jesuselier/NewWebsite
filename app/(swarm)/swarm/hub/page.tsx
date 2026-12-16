@@ -51,9 +51,12 @@ export const revalidate = 600;
 // 2026.)
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
+// Search (Jesus, Dec 16, 2026: "Bittensor Analytics" or "Bittensor Subnet Analytics"): the phrase first, the brand last
+// (HUB-NOTES, "Dec 16, 2026: SEO for Bittensor analytics"). One constant each, so the title tag, og, twitter and the
+// JSON-LD WebPage always say the same thing; no cadence in either (tests/hub-seo.test.mjs)
+const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+  "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed.";
 // The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
 // design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
@@ -70,8 +73,11 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, "max-image-preview": "large" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
-  twitter: { title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
+  // Next merges metadata shallowly (node_modules/next/dist/docs/01-app/03-api-reference/04-functions/generate-metadata.md,
+  // "Merging"): these two objects replace the layout's whole, so its site name, locale, type, card and creator are
+  // repeated here (they were missing from the hub's head until Dec 16, 2026)
+  openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
 /** Site name and organisation from the pitch's own structured data (one source), plus this page. */

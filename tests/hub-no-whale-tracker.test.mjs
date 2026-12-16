@@ -80,7 +80,8 @@ test("the title, description, share card alt and share card copy no longer name 
     assert.doesNotMatch(t, /whale/i);
     assert.doesNotMatch(t, /[\u2013\u2014]/, "no dashes");
   }
-  assert.match(title, /^Swarm Data Hub: /);
+  // the search phrase first, the brand last (Dec 16, 2026: "Bittensor Subnet Analytics"); was "Swarm Data Hub: " first
+  assert.match(title, / \| Swarm Data Hub$/);
   assert.match(alt, /^Swarm Data Hub/);
   // the card's own text (its source; the PNG is rendered from it by render.mjs), comments aside
   const card = noComments(read("design-lab/landing/hub-og/share-og.html")).replace(/<script>[\s\S]*?<\/script>/g, "");

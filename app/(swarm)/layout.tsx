@@ -15,7 +15,11 @@ export const viewport: Viewport = { themeColor: "#0B0B0D", colorScheme: "dark", 
 export const metadata: Metadata = {
   metadataBase: new URL(SWARM_ORIGIN),
   icons: {
-    icon: [{ url: "/brand/swarm/icons/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    // the 512 px icon too (Dec 16, 2026): search results draw a site's favicon from one larger than 48 px
+    icon: [
+      { url: "/brand/swarm/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/swarm/icons/app-icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
     apple: [{ url: "/brand/swarm/icons/apple-touch-icon-180.png", sizes: "180x180" }],
   },
   openGraph: { siteName: "Swarm", locale: "en_US", type: "website" },
