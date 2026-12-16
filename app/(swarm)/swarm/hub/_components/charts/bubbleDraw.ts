@@ -1,8 +1,18 @@
 // The Bubbles view's engine (charts/BubbleField.tsx creates one per mounted field, in an effect): one canvas, one
-// requestAnimationFrame loop that runs the pure physics (lib/hub/charts/bubbles.ts step, fixed 1/120 s steps) and
-// draws each bubble from its own pre-rendered sprite, and the pointer handling (hover, tap, drag and fling with mouse,
-// pen and touch). React never re-renders per frame: the loop writes the canvas and the ad's transform directly, and
-// tells the field only when a tooltip should show or go, or a bubble was activated.
+// requestAnimationFrame loop that runs the pure physics (lib/hub/charts/bubbles.ts step: each frame's time, snapped to
+// whole display frames, in equal steps of at most 1/120 s, lib/hub/charts/bubbleGovernor.ts stepPlan) and draws each
+// bubble from its own pre-rendered sprite, and the pointer handling (hover, tap, drag and fling with mouse, pen and
+// touch). React never re-renders per frame: the loop writes the canvas directly, and tells the field only when a
+// tooltip should show or go, or a bubble was activated.
+// Smoothness on phones (Dec 16, 2026, Jesus on an iPhone 17 Pro Max: "The bubbles are quite laggy on mobile"): while
+// anything moves every rAF frame draws (60 a second in Safari, 30 in Low Power Mode, 120 on ProMotion with Safari's
+// flag off), each bubble at its exact place (sub-pixel; a calm drift of 3 to 5 px a second used to move in whole
+// canvas pixels, 1.5 screen px about 7 times a second), on a canvas at the screen's own resolution (devicePixelRatio,
+// at most 3; it was held at 2 and stretched 1.5 times on the phone). The page scrolling no longer stops the drawing
+// (it froze the field for the whole scroll, then every bubble jumped). The quality governor (bubbleGovernor.ts) lowers
+// the resolution, then a calm field's cadence (never under about 30 draws a second), only when this field's own cost on
+// the device makes frames late; a fast phone never leaves the top tier. The BTCC ad is drawn in the canvas with the
+// bubbles (it glides with them); its link stays, an empty circle over it, moved only when it is more than a few px off.
 // The loop stops while the field is off screen (IntersectionObserver), while the tab is hidden, while the table view
 // hides the figure (display: none reads as not intersecting), and with reduced motion once the field is still.
 // Touch: the field is touch-action pan-y pinch-zoom, so a swipe that starts up or down scrolls the page (the browser
@@ -15,7 +25,6 @@
 // that comes back with no button held, ends the gesture (the review's stuck drag).
 import { BUBBLE_R_MIN, bubbleTier } from "@/lib/hub/charts/bubbleView";
 import {
-  H_STEP,
   bubbleLines,
   bubbleRadius,
   emptiestPoint,
@@ -34,6 +43,7 @@ import {
   type BubbleMark,
   type World,
 } from "@/lib/hub/charts/bubbles";
+import { drawEvery, frameInterval, govFrame, govQuiet, govStart, govTiers, stepPlan, type GovState, type GovTier } from "@/lib/hub/charts/bubbleGovernor";
 import type { HeatSteps } from "@/lib/hub/charts/heatmap";
 
 /** One bubble's data, as the field hands it over (the same tile as the treemap's). */
@@ -78,11 +88,21 @@ type ItemState = {
   sprite: HTMLCanvasElement | null;
   spriteKey: string;
   spriteR: number;
+  /** the canvas resolution the sprite was built at (a governor change draws it scaled until it is built again) */
+  spriteDpr: number;
   img: HTMLImageElement | null;
   imgState: "wait" | "on" | "none";
   /** the label lines at the radius they were fitted for (bubbleLines is not run per frame) */
   lines: BubbleLines | null;
   linesKey: string;
+  /** the sprite this bubble needs (its key and radius), worked out again only when what it is made of changes */
+  wantKey: string;
+  wantR: number;
+  sigItem: BubbleItem | null;
+  sigR: number;
+  sigImg: string;
+  sigGen: number;
+  sigSteps: HeatSteps | null;
 };
 
 type Gesture = {
@@ -101,6 +121,9 @@ type Gesture = {
   timer: number;
 };
 
+/** One line of the ad's text as its link lays it out (CSS px from the link's centre), for its sprite. */
+type AdLine = { text: string; font: string; color: string; dx: number; dy: number; w: number; h: number; chip: boolean; spacing: number; border: string; radius: number };
+
 const PAD = 8;
 /** A touch or pen press held this long (ms) within HOLD_SLOP px grabs a bubble: the platforms' long press. */
 export const HOLD_MS = 500;
@@ -110,6 +133,16 @@ const SLOP = { mouse: 3, touch: 8 };
 const slopOf = (type: string) => (type === "mouse" ? SLOP.mouse : SLOP.touch);
 /** A click on the ad this soon (ms) after a drag of it ended is the drag's own, not a tap. */
 const AD_DRAG_CLICK_MS = 600;
+/**
+ * The ad's link (an empty circle over the ad the canvas draws) is moved when the ad is more than this far (CSS px)
+ * from it, and at rest exactly: about one write a second while it drifts, none during a drag (Dec 16, 2026 review: each
+ * write of its transform cost the page a layerize, about 10 ms on a throttled phone).
+ */
+export const AD_LINK_SLOP = 4;
+/** New sprites a frame may build (ms), at least one, the largest bubbles first; the rest draw as core and rim. */
+const SPRITE_MS = 4;
+/** A body is calm (a half-rate tier may skip its frames) under this speed, px/s. */
+const CALM_SPEED = 6;
 const TWO_PI = Math.PI * 2;
 
 /** "#RRGGBB" (or "#RGB", or an rgb() string) as "r, g, b". */
@@ -123,7 +156,17 @@ function rgbOf(c: string): string {
   return m ? `${m[1]}, ${m[2]}, ${m[3]}` : "238, 235, 228";
 }
 
-type Colors = { rim: string[]; core: string; label: string; tick: string; forced: boolean };
+/** `top` at alpha `a` over the opaque `under` ("r, g, b" each), as an opaque rgb(): the ad's gradient on the field. */
+function over(top: string, a: number, under: string): string {
+  const t = top.split(",").map(Number);
+  const u = under.split(",").map(Number);
+  return `rgb(${t.map((v, i) => Math.round(v * a + (u[i] || 0) * (1 - a))).join(", ")})`;
+}
+
+type Colors = { rim: string[]; core: string; label: string; tick: string; field: string; ad: string; forced: boolean };
+
+/** The tier the last field settled on, so the next one (the other heatmap) starts there; the governor still recovers. */
+let learnedTier = 0;
 
 export function createBubbleEngine(o: {
   kind: "mkt" | "sn";
@@ -138,10 +181,10 @@ export function createBubbleEngine(o: {
   const world: World = { W: 0, H: 0, t: 0, bodies: [], reduced: false };
   const items = new Map<string, ItemState>();
   const forcedMq = typeof window.matchMedia === "function" ? window.matchMedia("(forced-colors: active)") : null;
+  const opted = window as { __swarmBubbleStats?: unknown; __swarmBubbleTier?: unknown; MessageChannel?: typeof MessageChannel };
   let steps: HeatSteps = [0.03, 0.08];
   let scaleKey = "";
   let k: number | null = null;
-  let dpr = 1;
   let cssW = 0;
   let selected: string | null = null;
   let hover: Body | null = null;
@@ -152,30 +195,68 @@ export function createBubbleEngine(o: {
   let tipOwner: "hover" | "pin" | "key" | null = null;
   let gesture: Gesture | null = null;
   let adDragEnd = -Infinity;
-  /** what the ad link's style was last given (a write only when it changes) */
-  let adTr = "";
+  /** where the ad link was last put (CSS px) and its opacity: written only when they change */
+  let adX = NaN;
+  let adY = NaN;
   let adOp = "";
+  let adSyncDue = true;
+  let adSprite: HTMLCanvasElement | null = null;
+  let adKey = "";
+  let adSpriteR = 0;
+  let adSpriteDpr = 0;
   let noHoverUntil = 0;
   let running = false;
   let raf = 0;
+  let bootRaf = 0;
   let last = 0;
-  let acc = 0;
-  let frameNo = 0;
   let inView = false;
   let dirty = true;
   // logos to start loading on the next draw (set by setItems)
   let loadsDue = true;
   let pending = false;
   let font = "sans-serif";
-  let fontGen = 0;
   let builtEarly = false;
-  let colorGen = 0;
-  let colors: Colors = readColors();
-  const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0 };
+  /** bumped whenever every sprite must be built again: the colours, the font, the canvas resolution */
+  let gen = 0;
+  // the colours and the plot's size are read at the first draw (in the first animation frame, not in React's commit:
+  // a forced style and layout of the whole page in the switch's task)
+  let booted = false;
+  let colors: Colors = { rim: Array.from({ length: 7 }, () => "#68686D"), core: "#0B0B0D", label: "#EEEBE4", tick: "#8E8A80", field: "#09090B", ad: "#EEEBE4", forced: false };
+  // the canvas's resolution: the governor's tier of the screen's devicePixelRatio
+  let deviceDpr = window.devicePixelRatio || 1;
+  let tiers: GovTier[] = govTiers(deviceDpr);
+  let gov: GovState = { ...govStart(tiers.length, performance.now()), tier: Math.min(learnedTier, tiers.length - 1) };
+  const pinned = typeof opted.__swarmBubbleTier === "number" && opted.__swarmBubbleStats === true ? Math.max(0, Math.min(tiers.length - 1, Math.round(opted.__swarmBubbleTier))) : null;
+  if (pinned !== null) gov = { ...gov, tier: pinned };
+  let dpr = tiers[gov.tier].dpr;
+  // the display's interval, from the last rAF deltas
+  const deltas: number[] = [];
+  let I = 1000 / 60;
+  let sinceDraw = 0;
+  let every = 1;
+  // the cost of a drawn frame: its work, then the rendering after it up to the next task (a message posted at the end of
+  // the frame arrives once the browser has rendered it)
+  const MC = typeof opted.MessageChannel === "function" ? opted.MessageChannel : null;
+  const chan = MC ? new MC() : null;
+  let pingWork = 0;
+  let pingAt = 0;
+  let costReady: number | null = null;
+  if (chan) {
+    chan.port1.onmessage = () => {
+      if (!pingAt) return;
+      costReady = pingWork + (performance.now() - pingAt);
+      pingAt = 0;
+    };
+  }
+  /** the plot's box, read at a press and kept for the gesture (a scroll or a resize reads it again) */
+  let rect: DOMRect | null = null;
+  let rectAt = 0;
+  const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0, adWrites: 0, tierDowns: 0, tierUps: 0 };
   // for measuring and checking in a browser, only when the page opted in before the field mounted (a test harness sets
-  // window.__swarmBubbleStats; nothing on the site does): the loop's counters, and with `true` each body's place,
-  // radius, velocity and home in the field's model units (W by H), its mark and the lines last drawn (logo side, label)
-  if ((window as { __swarmBubbleStats?: unknown }).__swarmBubbleStats === true) {
+  // window.__swarmBubbleStats; nothing on the site does): the loop's counters and the governor's state, and with `true`
+  // each body's place, radius, velocity and home in the field's model units (W by H), its mark and the lines last drawn
+  // (logo side, label). A harness may also pin the tier (window.__swarmBubbleTier, with the stats on).
+  if (opted.__swarmBubbleStats === true) {
     Object.defineProperty(plot, "bubbleStats", {
       value: (all = false) => ({
         ...stats,
@@ -183,6 +264,12 @@ export function createBubbleEngine(o: {
         running,
         W: world.W,
         H: world.H,
+        tier: gov.tier,
+        dpr,
+        interval: I,
+        every,
+        probing: gov.probing,
+        gov: gov.last,
         ...(all
           ? {
               at: world.bodies.map((b) => {
@@ -212,7 +299,7 @@ export function createBubbleEngine(o: {
       const ink = ps.color;
       const bg = ps.backgroundColor;
       probe.remove();
-      return { rim: Array.from({ length: 7 }, () => ink), core: bg, label: ink, tick: ink, forced };
+      return { rim: Array.from({ length: 7 }, () => ink), core: bg, label: ink, tick: ink, field: bg, ad: ink, forced };
     }
     const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
     return {
@@ -220,8 +307,27 @@ export function createBubbleEngine(o: {
       core: v("--bb-core", "#0B0B0D"),
       label: v("--viz-label", "#EEEBE4"),
       tick: v("--viz-tick", "#8E8A80"),
+      field: v("--bb-field", "#09090B"),
+      ad: v("--bb-ad", "#EEEBE4"),
       forced,
     };
+  }
+
+  /** The ad link shows its own look (forced colours) or is the empty circle over the canvas's ad. */
+  function adLook() {
+    if (!ad || !ad.classList) return;
+    if (colors.forced) ad.classList.remove("is-cv");
+    else ad.classList.add("is-cv");
+  }
+
+  /** What the first draw needs from the page: the colours, the font, the plot's width. */
+  function boot() {
+    if (booted) return;
+    booted = true;
+    colors = readColors();
+    gen++;
+    measure();
+    adLook();
   }
 
   // ---------- holds and tips
@@ -271,8 +377,16 @@ export function createBubbleEngine(o: {
 
   // ---------- pointer
 
+  /** The canvas's box: read at a press and kept while the gesture lasts, else kept half a second (hover). */
+  function boxOf(t: number): DOMRect {
+    if (!rect || (!gesture && t - rectAt > 500)) {
+      rect = canvas.getBoundingClientRect();
+      rectAt = t;
+    }
+    return rect;
+  }
   function toModel(e: PointerEvent): { x: number; y: number } {
-    const r = canvas.getBoundingClientRect();
+    const r = boxOf(e.timeStamp);
     const s = r.width > 0 ? world.W / r.width : 1;
     return { x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * (r.height > 0 ? world.H / r.height : 1) };
   }
@@ -327,6 +441,8 @@ export function createBubbleEngine(o: {
       b.vy = b.fy;
       // only a drag that moved the ad keeps its click from opening it (a press that never moved is a tap)
       if (b.ad && g.moved > slopOf(g.type)) adDragEnd = performance.now();
+      // the ad's link goes back over it at the drag's end
+      if (b.ad) adSyncDue = true;
     }
     applyHolds();
   }
@@ -355,6 +471,7 @@ export function createBubbleEngine(o: {
       if (other) return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    rect = null;
     const p = toModel(e);
     const isAd = onAd(e);
     const body = isAd ? adBody() : pickBubble(world, p.x, p.y);
@@ -480,6 +597,8 @@ export function createBubbleEngine(o: {
     applyHolds();
   }
 
+  // the listeners: pointer events never block a scroll; the one touch listener that can (touchmove, to keep a held
+  // bubble's drag from scrolling the page) cancels only during a drag and is answered at once
   plot.addEventListener("pointerdown", onDown);
   plot.addEventListener("pointermove", onMove);
   plot.addEventListener("pointerup", onUp);
@@ -518,15 +637,20 @@ export function createBubbleEngine(o: {
   else inView = true;
   const onVis = () => (document.hidden ? stop() : kick());
   document.addEventListener("visibilitychange", onVis);
-  let scrollQuiet = 0;
+  // a scroll moves the plot on the screen: the box a pointer is measured against is read again. The field keeps
+  // drawing while the page scrolls (Dec 16, 2026: a pause during every scroll froze it, then every bubble jumped)
   const onScroll = () => {
-    scrollQuiet = performance.now() + 150;
+    rect = null;
   };
   window.addEventListener("scroll", onScroll, { passive: true });
   const onForced = () => {
-    colors = readColors();
-    colorGen++;
+    if (booted) {
+      colors = readColors();
+      gen++;
+      adLook();
+    }
     dirty = true;
+    adSyncDue = true;
     kick();
   };
   if (forcedMq) forcedMq.addEventListener("change", onForced);
@@ -535,7 +659,7 @@ export function createBubbleEngine(o: {
     document.fonts.ready.then(() => {
       if (!fontsAlive || !builtEarly) return;
       font = getComputedStyle(plot).fontFamily || font;
-      fontGen++;
+      gen++;
       dirty = true;
       kick();
     });
@@ -548,7 +672,8 @@ export function createBubbleEngine(o: {
     if (running || !canRun()) return;
     running = true;
     last = 0;
-    acc = 0;
+    sinceDraw = 0;
+    if (pinned === null) gov = govQuiet(gov, performance.now());
     raf = requestAnimationFrame(frame);
   }
   function stop() {
@@ -562,7 +687,7 @@ export function createBubbleEngine(o: {
 
   function spriteKeyOf(s: ItemState, lines: BubbleLines, r: number) {
     const it = s.item;
-    return `${it.step}|${lines.label}|${lines.change}|${lines.name}|${lines.logo ? s.imgState : "-"}|${r}|${colorGen}|${fontGen}|${dpr}`;
+    return `${it.step}|${lines.label}|${lines.change}|${lines.name}|${lines.logo ? s.imgState : "-"}|${r}|${gen}|${dpr}`;
   }
 
   /** What the bubble's mark is now (bubbleLines' layouts): none, the monogram, the image, or the image loading. */
@@ -570,6 +695,31 @@ export function createBubbleEngine(o: {
     if (!s.item.logo) return "none";
     if (!s.item.src || s.imgState === "none") return "mono";
     return s.imgState === "on" ? "img" : "wait";
+  }
+
+  /**
+   * Whether the bubble's sprite is the one it needs. Its lines and key are worked out again only when what they are
+   * made of changed (its data, its radius, its logo, the colours, font or resolution): no strings made per frame.
+   */
+  function fresh(st: ItemState, b: Body): boolean {
+    const r = Math.max(BUBBLE_R_MIN / 2, Math.round(b.rT));
+    const it = st.item;
+    if (st.sigItem !== it || st.sigR !== r || st.sigImg !== st.imgState || st.sigGen !== gen + dpr * 1e6 || st.sigSteps !== steps) {
+      st.sigItem = it;
+      st.sigR = r;
+      st.sigImg = st.imgState;
+      st.sigGen = gen + dpr * 1e6;
+      st.sigSteps = steps;
+      const mark = markOf(st);
+      const lk = `${mark}|${r}|${it.label}|${it.change}|${it.text ?? ""}|${it.name ?? ""}|${steps[0]}|${steps[1]}`;
+      if (!st.lines || st.linesKey !== lk) {
+        st.lines = bubbleLines(it, r, steps, mark);
+        st.linesKey = lk;
+      }
+      st.wantKey = spriteKeyOf(st, st.lines, r);
+      st.wantR = r;
+    }
+    return st.spriteKey === st.wantKey;
   }
 
   function loadLogo(s: ItemState) {
@@ -702,30 +852,198 @@ export function createBubbleEngine(o: {
     s.sprite = c;
     s.spriteKey = key;
     s.spriteR = r;
+    s.spriteDpr = dpr;
     stats.builds++;
     if (document.fonts && document.fonts.status !== "loaded") builtEarly = true;
   }
 
-  function draw(budgetEnd: number) {
-    if (!ctx) return;
+  /** The ad's lines as its link lays them out (the chip, the name, the offer), read from the page once per sprite. */
+  function adLines(): AdLine[] {
+    if (!ad) return [];
+    const box = ad.getBoundingClientRect();
+    const out: AdLine[] = [];
+    for (const el of Array.from(ad.children || [])) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      out.push({
+        text: el.textContent || "",
+        font: `${cs.fontWeight || "400"} ${cs.fontSize || "11px"} ${cs.fontFamily || font}`,
+        color: cs.color || colors.label,
+        dx: r.left + r.width / 2 - (box.left + box.width / 2),
+        dy: r.top + r.height / 2 - (box.top + box.height / 2),
+        w: r.width,
+        h: r.height,
+        chip: !!(el.classList && el.classList.contains("bb-ad-chip")),
+        spacing: parseFloat(cs.letterSpacing) || 0,
+        border: cs.borderTopColor || colors.label,
+        radius: parseFloat(cs.borderTopLeftRadius) || 0,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * The ad bubble's sprite: the look its link had (charts-heatmap.css .bb-ad: a dark grey core, a cream glow rising to
+   * the rim, a 1.5 px cream ring, a faint outer glow; the AD chip, the name and the offer in the link's own fonts and
+   * places), so it glides with the bubbles. Its gradient is laid on the field's colour (the link's was see-through).
+   */
+  function buildAdSprite(R: number, key: string) {
+    const side = Math.max(2, Math.ceil(2 * (R + PAD) * dpr));
+    const c = adSprite || document.createElement("canvas");
+    if (c.width !== side || c.height !== side) {
+      c.width = side;
+      c.height = side;
+    }
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, side, side);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cx = R + PAD;
+    const cream = rgbOf(colors.ad);
+    const field = rgbOf(colors.field);
+    const og = g.createRadialGradient(cx, cx, R, cx, cx, R + PAD);
+    og.addColorStop(0, `rgba(${cream}, 0.12)`);
+    og.addColorStop(0.4, `rgba(${cream}, 0.05)`);
+    og.addColorStop(1, `rgba(${cream}, 0)`);
+    g.beginPath();
+    g.arc(cx, cx, R + PAD, 0, TWO_PI);
+    g.arc(cx, cx, R, 0, TWO_PI, true);
+    g.fillStyle = og;
+    g.fill();
+    const bg = g.createRadialGradient(cx, cx, 0, cx, cx, R);
+    for (const [at, col] of [[0, "#18181B"], [0.55, "#18181B"], [0.78, over(cream, 0.05, field)], [0.9, over(cream, 0.16, field)], [1, over(cream, 0.42, field)]] as const) bg.addColorStop(at, col);
+    g.beginPath();
+    g.arc(cx, cx, R, 0, TWO_PI);
+    g.fillStyle = bg;
+    g.fill();
+    g.beginPath();
+    g.arc(cx, cx, Math.max(0.5, R - 0.75), 0, TWO_PI);
+    g.lineWidth = 1.5;
+    g.strokeStyle = `rgba(${cream}, 0.9)`;
+    g.stroke();
+    g.textAlign = "left";
+    g.textBaseline = "alphabetic";
+    for (const l of adLines()) {
+      const x = cx + l.dx;
+      const y = cx + l.dy;
+      if (l.chip && l.w > 0 && l.h > 0) {
+        const x0 = x - l.w / 2 + 0.5;
+        const y0 = y - l.h / 2 + 0.5;
+        const w = l.w - 1;
+        const h = l.h - 1;
+        const rr = Math.min(l.radius, w / 2, h / 2);
+        g.beginPath();
+        g.moveTo(x0 + rr, y0);
+        g.arcTo(x0 + w, y0, x0 + w, y0 + h, rr);
+        g.arcTo(x0 + w, y0 + h, x0, y0 + h, rr);
+        g.arcTo(x0, y0 + h, x0, y0, rr);
+        g.arcTo(x0, y0, x0 + w, y0, rr);
+        g.closePath();
+        g.lineWidth = 1;
+        g.strokeStyle = l.border;
+        g.stroke();
+      }
+      if (!l.text) continue;
+      g.font = l.font;
+      g.fillStyle = l.color;
+      // the line box's centre is where CSS puts the middle of the font's ascent and descent
+      const m = g.measureText(l.text);
+      const asc = m.fontBoundingBoxAscent;
+      const desc = m.fontBoundingBoxDescent;
+      const base = Number.isFinite(asc) && Number.isFinite(desc) ? y + (asc - desc) / 2 : y + 0.35 * parseFloat(l.font.split(" ")[1] || "11");
+      // letter spacing as CSS adds it (after each letter), one letter at a time
+      let wd = 0;
+      const ws = Array.from(l.text, (ch) => {
+        const cw = g.measureText(ch).width + l.spacing;
+        wd += cw;
+        return cw;
+      });
+      let lx = x - (l.spacing ? wd : m.width) / 2;
+      if (!l.spacing) g.fillText(l.text, lx, base);
+      else
+        Array.from(l.text).forEach((ch, i) => {
+          g.fillText(ch, lx, base);
+          lx += ws[i];
+        });
+    }
+    adSprite = c;
+    adKey = key;
+    adSpriteR = R;
+    adSpriteDpr = dpr;
+    stats.builds++;
+    if (document.fonts && document.fonts.status !== "loaded") builtEarly = true;
+  }
+
+  /**
+   * The ad's link over the ad the canvas draws: moved when the ad is more than AD_LINK_SLOP px from it, never while it
+   * is being dragged (a touch or pen keeps its capture, a mouse drag is the field's), and exactly when it rests (held
+   * under the pointer or the keyboard's focus) or a drag of it ends. In forced colours the link is the ad itself, and
+   * follows it at the canvas's pixels.
+   */
+  function syncAd(a: Body, sc: number) {
+    if (!ad) return;
+    const x = (a.x - a.r) * sc;
+    const y = (a.y - a.r) * sc;
+    const off = Math.hypot(x - adX, y - adY);
+    const isDragged = !!gesture && gesture.mode === "drag" && gesture.body === a;
+    let tx = x;
+    let ty = y;
+    let move: boolean;
+    if (colors.forced) {
+      tx = Math.round(x * dpr) / dpr;
+      ty = Math.round(y * dpr) / dpr;
+      move = tx !== adX || ty !== adY;
+    } else move = !isDragged && (adSyncDue || !(off <= AD_LINK_SLOP) || (a.hold === 1 && off > 0.25));
+    if (move) {
+      adSyncDue = false;
+      adX = tx;
+      adY = ty;
+      ad.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px)`;
+      stats.adWrites++;
+    }
+    const op = a.a >= 0.5 ? "1" : "0";
+    if (op !== adOp) {
+      adOp = op;
+      ad.style.opacity = op;
+    }
+  }
+
+  /** The bubbles in drawing order, small first (the largest on top): one array, sorted again each draw. */
+  const order: Body[] = [];
+  const bySize = (a: Body, b: Body) => a.r - b.r || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+  /** Draws the field; returns whether it built a sprite or sized the canvas (that frame's cost is not the governor's). */
+  function draw(budgetEnd: number): boolean {
+    if (!ctx) return false;
+    if (!booted) boot();
     dirty = false;
     pending = false;
     stats.draws++;
+    let heavy = false;
     const pw = Math.max(1, Math.round(cssW * dpr));
     const ph = Math.max(1, Math.round(((cssW * world.H) / Math.max(1, world.W)) * dpr));
     if (canvas.width !== pw || canvas.height !== ph) {
       canvas.width = pw;
       canvas.height = ph;
+      // the canvas's box a whole number of its own pixels: the compositor shows it 1:1 (no resampling)
+      canvas.style.width = `${pw / dpr}px`;
+      canvas.style.height = `${ph / dpr}px`;
+      heavy = true;
+      adSyncDue = true;
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, pw, ph);
-    // the bubbles in device pixels (model px times s); a sprite at its own size is copied to a whole pixel, the cheap
-    // copy (no resampling), unless its radius is still easing or the canvas is not at the sprites' ratio
+    // the bubbles in device pixels (model px times s), each at its exact place: a fractional copy glides (whole pixels
+    // made a slow drift step 1.5 screen px a few times a second); a still bubble under the pointer, a pinned tip or the
+    // keyboard, and a still field with reduced motion, are copied to whole pixels (crisp text)
     const s = pw / Math.max(1, world.W);
     const atRatio = Math.abs(s / dpr - 1) < 0.02;
     const d = dragged();
     const focus = !d && (hover || pin || keyBody) ? (hover || pin || keyBody) : null;
-    const order = world.bodies.filter((b) => !b.ad).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
+    order.length = 0;
+    for (const b of world.bodies) if (!b.ad) order.push(b);
+    order.sort(bySize);
     // every bubble with a logo loads it, whatever its size (a small one shows it alone), the largest first: on a slow
     // network the big bubbles' logos come before the small ones'
     if (loadsDue) {
@@ -735,29 +1053,22 @@ export function createBubbleEngine(o: {
         if (st && st.item.logo && st.item.src && !st.img && st.imgState !== "none") loadLogo(st);
       }
     }
+    // new sprites, the largest first, at most the frame's budget (at least one, so the field always fills in): the
+    // first view's are built over a few frames, never in one long one
     let built = 0;
+    for (let i = order.length - 1; i >= 0; i--) {
+      const b = order[i];
+      const st = items.get(b.key);
+      if (!st || fresh(st, b)) continue;
+      if (built === 0 || performance.now() < budgetEnd) {
+        buildSprite(st, st.wantR, st.lines as BubbleLines, st.wantKey);
+        built++;
+      } else pending = true;
+    }
+    if (built) heavy = true;
     for (const b of order) {
       const st = items.get(b.key);
       if (!st) continue;
-      const r = Math.max(BUBBLE_R_MIN / 2, Math.round(b.rT));
-      const it = st.item;
-      // its mark picks the layout (a loading logo holds the image's layout, its slot empty)
-      const mark = markOf(st);
-      const lk = `${mark}|${r}|${it.label}|${it.change}|${it.text ?? ""}|${it.name ?? ""}|${steps[0]}|${steps[1]}`;
-      if (!st.lines || st.linesKey !== lk) {
-        st.lines = bubbleLines(it, r, steps, mark);
-        st.linesKey = lk;
-      }
-      const lines = st.lines;
-      const key = spriteKeyOf(st, lines, r);
-      // at most the frame's budget of new sprites (at least one, so the field always fills in): the first view's 60
-      // are built over a few frames, never in one long one
-      if (st.spriteKey !== key) {
-        if (built === 0 || performance.now() < budgetEnd) {
-          buildSprite(st, r, lines, key);
-          built++;
-        } else pending = true;
-      }
       if (b.r <= 0.5 || b.a <= 0.003) continue;
       ctx.globalAlpha = Math.max(0, Math.min(1, b.a * (focus && b !== focus ? 0.55 : 1)));
       if (!st.sprite) {
@@ -767,17 +1078,25 @@ export function createBubbleEngine(o: {
         ctx.fillStyle = colors.core;
         ctx.fill();
         ctx.lineWidth = 1.5 * s;
-        ctx.strokeStyle = colors.rim[Math.max(0, Math.min(6, it.step))];
+        ctx.strokeStyle = colors.rim[Math.max(0, Math.min(6, st.item.step))];
         ctx.stroke();
         continue;
       }
-      if (atRatio && Math.abs(b.r - st.spriteR) < 0.6) {
+      if (atRatio && st.spriteDpr === dpr && Math.abs(b.r - st.spriteR) < 0.6) {
         const c = (st.spriteR + PAD) * dpr;
-        ctx.drawImage(st.sprite, Math.round(b.x * s - c), Math.round(b.y * s - c));
+        let x = b.x * s - c;
+        let y = b.y * s - c;
+        if (b.hold === 1 || world.reduced) {
+          x = Math.round(x);
+          y = Math.round(y);
+        }
+        ctx.drawImage(st.sprite, x, y);
       } else {
+        // easing to a new radius, or built at another resolution: scaled, its centre kept exact
         const q = b.r / st.spriteR;
-        const half = (st.spriteR + PAD) * q * s;
-        ctx.drawImage(st.sprite, b.x * s - half, b.y * s - half, 2 * half, 2 * half);
+        const kk = (q * s) / st.spriteDpr;
+        const c = (st.spriteR + PAD) * q * s;
+        ctx.drawImage(st.sprite, b.x * s - c, b.y * s - c, st.sprite.width * kk, st.sprite.height * kk);
       }
     }
     // rings: the hovered, pinned, keyboard, dragged and open (selected) bubbles
@@ -792,26 +1111,41 @@ export function createBubbleEngine(o: {
       ctx.arc(b.x, b.y, (b.r + 2) * grow, 0, TWO_PI);
       ctx.stroke();
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     const a = adBody();
     if (ad && a) {
-      // the link moves in whole canvas pixels, as the bubbles' copies do, and is written only when that changes: every
-      // write of its transform costs the whole page a layerize, about 10 ms on a phone (Dec 16, 2026 review: half the
-      // field's main-thread time at 4x CPU went there)
-      const sc = cssW / Math.max(1, world.W);
-      const px = (v: number) => (Math.round(v * sc * dpr) / dpr).toFixed(2);
-      const tr = `translate3d(${px(a.x - a.r)}px, ${px(a.y - a.r)}px, 0)`;
-      if (tr !== adTr) {
-        adTr = tr;
-        ad.style.transform = tr;
+      // the ad, on top as its link was: drawn here so it glides with the bubbles (the link's look in forced colours)
+      if (!colors.forced && a.r > 0.5 && a.a > 0.003) {
+        const R = Math.max(BUBBLE_R_MIN / 2, Math.round(a.rT));
+        const key = `${R}|${gen}|${dpr}`;
+        if (adKey !== key) {
+          buildAdSprite(R, key);
+          heavy = true;
+        }
+        if (adSprite) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, a.a));
+          if (atRatio && adSpriteDpr === dpr && Math.abs(a.r - adSpriteR) < 0.6) {
+            const c = (adSpriteR + PAD) * dpr;
+            let x = a.x * s - c;
+            let y = a.y * s - c;
+            if (a.hold === 1 || world.reduced) {
+              x = Math.round(x);
+              y = Math.round(y);
+            }
+            ctx.drawImage(adSprite, x, y);
+          } else {
+            const q = a.r / adSpriteR;
+            const kk = (q * s) / adSpriteDpr;
+            const c = (adSpriteR + PAD) * q * s;
+            ctx.drawImage(adSprite, a.x * s - c, a.y * s - c, adSprite.width * kk, adSprite.height * kk);
+          }
+          ctx.globalAlpha = 1;
+        }
       }
-      const op = String(Math.round(a.a * 1000) / 1000);
-      if (op !== adOp) {
-        adOp = op;
-        ad.style.opacity = op;
-      }
+      syncAd(a, pw / dpr / Math.max(1, world.W));
     }
+    return heavy;
   }
-
   function frame(ts: number) {
     raf = 0;
     if (!canRun()) {
@@ -819,45 +1153,94 @@ export function createBubbleEngine(o: {
       return;
     }
     const t0 = performance.now();
-    const dt = last ? Math.min(1 / 15, (ts - last) / 1000) : 1 / 60;
-    last = ts;
-    acc += dt;
-    let n = 0;
-    while (acc >= H_STEP && n < 8) {
-      step(world);
-      acc -= H_STEP;
-      n++;
+    // the device's resolution can change (a window moved to another screen): the tiers with it
+    const dd = window.devicePixelRatio || 1;
+    if (dd !== deviceDpr) {
+      deviceDpr = dd;
+      tiers = govTiers(dd);
+      gov = { ...govStart(tiers.length, ts), tier: pinned === null ? 0 : Math.min(pinned, tiers.length - 1) };
     }
-    if (n === 8) acc = 0;
-    stats.steps += n;
+    const dtMs = last ? ts - last : 0;
+    last = ts;
+    if (dtMs > 0) {
+      deltas.push(dtMs);
+      if (deltas.length > 16) deltas.shift();
+      I = frameInterval(deltas);
+    }
+    // the frame's time in equal steps (a 60 Hz frame is two steps of 1/120 s, every frame the same)
+    const plan = stepPlan(dtMs, I);
+    for (let i = 0; i < plan.n; i++) step(world, plan.h);
+    stats.steps += plan.n;
     stats.frames++;
-    frameNo++;
-    let fast = false;
+    // what moves: anything fast, held on the pointer, easing or fading draws every frame; a calm drift may skip
+    // frames at a half-rate tier (never under about 30 draws a second)
+    let calm = !gesture;
     let easing = false;
+    let v2max = 0;
     for (const b of world.bodies) {
-      if (b.hold || Math.hypot(b.vx, b.vy) > 20) fast = true;
+      const v2 = b.vx * b.vx + b.vy * b.vy;
+      if (v2 > v2max) v2max = v2;
+      if (b.hold === 2 || v2 > CALM_SPEED * CALM_SPEED) calm = false;
       if (Math.abs(b.r - b.rT) > 0.3 || Math.abs(b.a - b.aT) > 0.01) easing = true;
     }
-    // a calm drift (3 to 5 px a second) draws every third frame, about 20 a second, each a quarter pixel on: smooth, and
-    // a third of the canvas work; the physics still runs the whole time. While the page scrolls (and 150 ms after) no
-    // drawing at all unless a bubble is on the pointer: the scroll gets the main thread (Dec 16, 2026 review: on a
-    // throttled phone the bubbles cost the page's scroll frames)
-    const scrolling = !gesture && t0 < scrollQuiet;
-    if (!scrolling && (fast || easing || dirty || pending || frameNo % 3 === 0)) draw(t0 + 6);
+    // the tier (a resolution change waits for the gesture's end: its sprites are built again)
+    const tier = tiers[Math.min(gov.tier, tiers.length - 1)];
+    if (tier.dpr !== dpr && !gesture) {
+      dpr = tier.dpr;
+      gen++;
+      dirty = true;
+    }
+    const moved = Math.sqrt(v2max) * plan.dt * dpr >= 0.02;
+    const need = dirty || pending || easing || moved || !!gesture;
+    every = gov.probing === 1 ? drawEvery({ dpr, half: true }, I, calm && !easing && !dirty && !pending) : drawEvery(tier, I, calm && !easing && !dirty && !pending);
+    sinceDraw = Math.min(sinceDraw + 1, 16);
+    let drew = false;
+    let heavy = false;
+    if (need && sinceDraw >= every) {
+      heavy = draw(t0 + SPRITE_MS);
+      drew = true;
+      sinceDraw = 0;
+    }
     const work = performance.now() - t0;
     stats.workMs += work;
     if (work > stats.maxWorkMs) stats.maxWorkMs = work;
+    if (pinned === null) {
+      // the governor: this frame, and the cost of the last drawn frame once its rendering is done
+      if (drew && !heavy) {
+        if (chan) {
+          if (!pingAt) {
+            pingWork = work;
+            pingAt = performance.now();
+            chan.port2.postMessage(0);
+          }
+        } else costReady = work;
+      }
+      const was = gov.tier;
+      gov = govFrame(gov, { t: ts, dt: dtMs, I, cost: costReady, drawn: drew, gesture: !!gesture }, tiers);
+      costReady = null;
+      if (gov.tier !== was) {
+        if (gov.tier > was) stats.tierDowns++;
+        else stats.tierUps++;
+        learnedTier = gov.tier;
+      }
+    }
     if (world.reduced && !gesture && !dirty && !pending && isSettled(world)) {
       for (const b of world.bodies) {
         b.vx = 0;
         b.vy = 0;
       }
-      draw(t0 + 6);
+      draw(t0 + SPRITE_MS);
       running = false;
       last = 0;
       return;
     }
     raf = requestAnimationFrame(frame);
+  }
+
+  /** The first draw of a new field, in the next animation frame (in view or not: it is there when it is shown). */
+  function bootFrame() {
+    bootRaf = 0;
+    if (!stats.draws && world.bodies.length && world.W > 0) draw(performance.now() + SPRITE_MS);
   }
 
   // ---------- data
@@ -886,11 +1269,14 @@ export function createBubbleEngine(o: {
   function measure() {
     const r = plot.getBoundingClientRect();
     cssW = r.width || world.W;
-    dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    rect = null;
   }
 
   function setSize(W: number, H: number) {
-    measure();
+    // before the first draw the plot is measured there (no forced layout in React's commit)
+    if (booted) measure();
+    adSyncDue = true;
+    if (pinned === null) gov = govQuiet(gov, performance.now());
     if (W === world.W && H === world.H) {
       dirty = true;
       kick();
@@ -900,6 +1286,7 @@ export function createBubbleEngine(o: {
     const oldH = world.H;
     world.W = W;
     world.H = H;
+    if (!booted) cssW = W;
     if (oldW > 0 && world.bodies.length) {
       for (const b of world.bodies) {
         b.x = (b.x * W) / oldW;
@@ -944,7 +1331,25 @@ export function createBubbleEngine(o: {
           s.imgState = it.src ? "wait" : "none";
         }
         s.item = it;
-      } else items.set(it.key, { item: it, sprite: null, spriteKey: "", spriteR: 0, img: null, imgState: it.src ? "wait" : "none", lines: null, linesKey: "" });
+      } else
+        items.set(it.key, {
+          item: it,
+          sprite: null,
+          spriteKey: "",
+          spriteR: 0,
+          spriteDpr: 0,
+          img: null,
+          imgState: it.src ? "wait" : "none",
+          lines: null,
+          linesKey: "",
+          wantKey: "",
+          wantR: 0,
+          sigItem: null,
+          sigR: 0,
+          sigImg: "",
+          sigGen: -1,
+          sigSteps: null,
+        });
     }
     loadsDue = true;
     const tier = tierNow();
@@ -956,18 +1361,18 @@ export function createBubbleEngine(o: {
     scaleKey = sk;
     const rs = radii(list);
     if (!world.bodies.length) {
-      // the first field: packed at its final sizes, fading in (at once with reduced motion)
+      // the first field: packed at its final sizes, shown at once (no fade from black: the tiles were there the frame
+      // before), drawn in the next animation frame, the one that first paints it
       const ks = list.map((i) => i.key);
       const all = [...rs];
       if (ad) {
         ks.push("ad");
         all.push(tier.adR);
       }
-      // shown at once (no fade from black: the tiles were there the frame before)
       const pos = seedPack(all, ks, world.W, world.H, kind);
       world.bodies = pos.map((p, i) => makeBody(ks[i], p.x, p.y, all[i], ks[i] === "ad"));
+      if (!bootRaf && !stats.draws) bootRaf = requestAnimationFrame(bootFrame);
       applyHolds();
-      draw(performance.now() + 6);
       return;
     } else {
       list.forEach((it, i) => {
@@ -1016,12 +1421,13 @@ export function createBubbleEngine(o: {
     },
     setReduced(on) {
       world.reduced = on;
-      if (on) for (const b of world.bodies) {
-        b.vx = 0;
-        b.vy = 0;
-        b.fx = 0;
-        b.fy = 0;
-      }
+      if (on)
+        for (const b of world.bodies) {
+          b.vx = 0;
+          b.vy = 0;
+          b.fx = 0;
+          b.fy = 0;
+        }
       dirty = true;
       kick();
     },
@@ -1047,8 +1453,15 @@ export function createBubbleEngine(o: {
     destroy() {
       fontsAlive = false;
       stop();
+      if (bootRaf) cancelAnimationFrame(bootRaf);
+      bootRaf = 0;
       endGesture();
       if (io) io.disconnect();
+      if (chan) {
+        chan.port1.onmessage = null;
+        chan.port1.close();
+        chan.port2.close();
+      }
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("pointerdown", onDocDown);
@@ -1074,6 +1487,10 @@ export function createBubbleEngine(o: {
           s.sprite.width = 0;
           s.sprite.height = 0;
         }
+      }
+      if (adSprite) {
+        adSprite.width = 0;
+        adSprite.height = 0;
       }
       items.clear();
       world.bodies = [];

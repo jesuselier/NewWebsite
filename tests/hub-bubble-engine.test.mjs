@@ -3,7 +3,9 @@
 // clock. What the Dec 16, 2026 review found untested (its mutations of the engine passed CI): one loop that stops off
 // screen, in a hidden tab and on destroy, every listener removed, the time step clamped, touchmove cancelled only while
 // a bubble is held; and its gesture findings: a mouse released outside the field, a slow finger tap on the ad, a resting
-// finger before a swipe (the long press is 500 ms), the ad's Enter after a drag, a swipe that is not a tap.
+// finger before a swipe (the long press is 500 ms), the ad's Enter after a drag, a swipe that is not a tap. And the
+// smoothness pass for phones (Dec 16, 2026): every frame drawn at sub-pixel places, two equal steps per 60 Hz frame,
+// the screen's own resolution, no pause while the page scrolls, the ad drawn in the canvas with its link moved rarely.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -38,13 +40,13 @@ class FakeEl extends EventTarget {
     this.children = [];
     this.captured = [];
     this.classList = { set: new Set(), add: (c) => this.classList.set.add(c), remove: (c) => this.classList.set.delete(c) };
-    /** the listeners it holds now: type, capture and the function, as the DOM tells them apart */
+    /** the listeners it holds now: type, capture and the function, as the DOM tells them apart, and whether passive */
     this.ls = [];
     made.push(this);
   }
   addEventListener(t, f, o) {
     const cap = typeof o === "boolean" ? o : !!(o && o.capture);
-    if (!this.ls.some((l) => l.t === t && l.f === f && l.cap === cap)) this.ls.push({ t, f, cap });
+    if (!this.ls.some((l) => l.t === t && l.f === f && l.cap === cap)) this.ls.push({ t, f, cap, passive: !!(o && typeof o === "object" && o.passive) });
     super.addEventListener(t, f, o);
   }
   removeEventListener(t, f, o) {
@@ -53,6 +55,7 @@ class FakeEl extends EventTarget {
     super.removeEventListener(t, f, o);
   }
   getBoundingClientRect() {
+    this.reads = (this.reads || 0) + 1;
     return { left: 0, top: 0, x: 0, y: 0, width: this.box.w, height: this.box.h, right: this.box.w, bottom: this.box.h };
   }
   contains(n) {
@@ -80,7 +83,7 @@ const ctx2d = new Proxy(
   },
 );
 
-function install() {
+function install({ dpr = 1 } = {}) {
   clock = 1000;
   timers = [];
   frames = new Map();
@@ -88,7 +91,7 @@ function install() {
   made = [];
   const win = new FakeWin("window", { w: 1440, h: 900 });
   Object.assign(win, {
-    devicePixelRatio: 1,
+    devicePixelRatio: dpr,
     __swarmBubbleStats: true,
     matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
     setTimeout: (f, ms) => {
@@ -137,12 +140,33 @@ function install() {
   return { win, doc };
 }
 
-/** Runs the queued animation frames once, at the clock. */
-function frame() {
+/** Runs the queued animation frames once, at the clock (or at `ts`, a browser's frame time). */
+function frame(ts = clock) {
   const due = [...frames.entries()];
   frames.clear();
-  for (const [, f] of due) f(clock);
+  for (const [, f] of due) f(ts);
   return due.length;
+}
+/** A 2D context that records what is drawn on it: each clearRect (a draw of the field) and drawImage. */
+function recCtx() {
+  const log = [];
+  const ctx = new Proxy(
+    {},
+    {
+      get: (t, k) => {
+        if (k === "createRadialGradient") return () => ({ addColorStop: noop });
+        if (k === "measureText") return () => ({ width: 10 });
+        if (k in t) return t[k];
+        if (k === "clearRect" || k === "drawImage") return (...a) => log.push({ op: k, a, alpha: t.globalAlpha });
+        return noop;
+      },
+      set: (t, k, v) => {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+  return { ctx, log };
 }
 /** Moves the clock on, firing due timers and one animation frame per 16 ms. */
 function advance(ms) {
@@ -178,11 +202,12 @@ const item = (key, change) => ({ key, label: key, change, weight: Math.sqrt(Math
 const ITEMS = [item("BTC", 0.02), item("ETH", -0.05), item("SOL", 0.09), item("HYPE", -0.12), item("DOGE", 0.01), item("XRP", -0.03)];
 
 /** A field 1000 by 384 at (0, 0), with or without the ad, in view, its bodies known by key. */
-function setup({ ad = true, inView = true } = {}) {
-  const env = install();
+function setup({ ad = true, inView = true, dpr = 1, ctx = ctx2d, before = noop } = {}) {
+  const env = install({ dpr });
+  before(env.win);
   const plot = new FakeEl("plot", { w: 1000, h: 384 });
   const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
-  canvas.getContext = () => ctx2d;
+  canvas.getContext = () => ctx;
   const link = ad ? new FakeEl("ad", { w: 120, h: 120 }) : null;
   plot.children = [canvas, ...(link ? [link] : [])];
   const tips = [];
@@ -196,9 +221,14 @@ function setup({ ad = true, inView = true } = {}) {
   return { ...env, e, plot, canvas, link, tips, acts, at };
 }
 
-test("the first field is drawn at once (no empty frame), then one loop runs only while in view and the tab is shown", () => {
+test("the first field is drawn in the next animation frame (not in React's commit), then one loop runs only while in view and the tab is shown", () => {
   const f = setup({ inView: false });
-  assert.ok(f.plot.bubbleStats().draws >= 1, "drawn when the items arrive");
+  assert.equal(f.plot.bubbleStats().draws, 0, "nothing drawn when the items arrive (React's commit)");
+  assert.equal(f.canvas.reads || 0, 0, "and no layout read there");
+  assert.equal(frames.size, 1, "its first draw is queued");
+  clock += 16;
+  frame();
+  assert.equal(f.plot.bubbleStats().draws, 1, "drawn in the next frame, in view or not (it is there when it is shown)");
   assert.equal(frames.size, 0, "no loop before the field is in view");
   observers[0].fire(true);
   assert.equal(frames.size, 1);
@@ -365,23 +395,37 @@ test("mouse: a drag takes pointer capture (from its start, not the press), and a
   assert.ok(Math.hypot(home.x - home.hx, home.y - home.hy) < 25, "home again within 5 s");
 });
 
-test("scrolling the page pauses the drawing (the physics runs on), unless a bubble is on the pointer", () => {
+test("scrolling the page never stops the drawing (no freeze, then no jump); the plot's box is read again at the next press", () => {
   const f = setup();
   advance(200);
   const d0 = f.plot.bubbleStats().draws;
-  const s0 = f.plot.bubbleStats().steps;
-  for (let i = 0; i < 10; i++) {
+  const prev = new Map(f.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+  let jump = 0;
+  const reads0 = f.canvas.reads || 0;
+  for (let i = 0; i < 30; i++) {
     f.win.dispatchEvent(new Event("scroll"));
-    advance(32);
+    advance(16);
+    for (const b of f.plot.bubbleStats(true).at) {
+      const p = prev.get(b.key);
+      jump = Math.max(jump, Math.hypot(b.x - p.x, b.y - p.y));
+      prev.set(b.key, b);
+    }
   }
-  assert.equal(f.plot.bubbleStats().draws, d0, "no draw while the page scrolls");
-  assert.ok(f.plot.bubbleStats().steps > s0, "the physics went on");
-  advance(400);
-  assert.ok(f.plot.bubbleStats().draws > d0, "drawing again once the scroll stops");
+  assert.equal(f.plot.bubbleStats().draws - d0, 30, "a draw in every frame of the scroll");
+  assert.ok(jump < 0.5, `at most ${jump.toFixed(2)} px a frame`);
+  assert.equal(f.canvas.reads || 0, reads0, "a scroll reads no layout");
+  const b = f.at("HYPE");
+  ptr(f.plot, "pointerdown", { x: b.x, y: b.y });
+  assert.equal(f.canvas.reads, reads0 + 1, "the press reads the box once");
+  ptr(f.plot, "pointermove", { x: b.x + 1, y: b.y });
+  ptr(f.plot, "pointermove", { x: b.x + 2, y: b.y });
+  assert.equal(f.canvas.reads, reads0 + 1, "and keeps it for the gesture");
+  ptr(f.plot, "pointerup", { x: b.x + 2, y: b.y });
 });
 
-test("the ad link is moved in whole canvas pixels and only when that changes (each write costs the page a layerize)", () => {
-  const f = setup();
+test("the ad is drawn in the canvas; its link moves only when 4 px off or at rest, never during its drag (each write costs a layerize)", () => {
+  const { ctx, log } = recCtx();
+  const f = setup({ ctx });
   const writes = [];
   const st = {};
   f.link.style = new Proxy(st, {
@@ -394,12 +438,214 @@ test("the ad link is moved in whole canvas pixels and only when that changes (ea
   const d0 = f.plot.bubbleStats().draws;
   advance(3000);
   const draws = f.plot.bubbleStats().draws - d0;
-  const tr = writes.filter(([k]) => k === "transform");
-  assert.ok(draws > 40, `${draws} draws`);
-  assert.ok(tr.length > 0 && tr.length < draws / 2, `${tr.length} transform writes in ${draws} draws`);
-  for (const [, v] of tr) assert.match(v, /^translate3d\(-?\d+\.00px, -?\d+\.00px, 0\)$/);
-  for (let i = 1; i < tr.length; i++) assert.notEqual(tr[i][1], tr[i - 1][1], "never the same value twice");
+  const tr = () => writes.filter(([k]) => k === "transform").map(([, v]) => v);
+  assert.ok(draws > 150, `${draws} draws`);
+  assert.ok(tr().length <= draws / 20, `${tr().length} transform writes in ${draws} draws`);
+  for (const v of tr()) assert.match(v, /^translate\(-?\d+\.\d\dpx, -?\d+\.\d\dpx\)$/);
+  assert.equal(f.plot.bubbleStats().adWrites, tr().length);
+  assert.ok(f.link.classList.set.has("is-cv"), "the link is the empty circle over the canvas's ad");
+  // the canvas draws the ad (its sprite is the last image of each draw: on top)
+  const lastDraw = log.map((l) => l.op).lastIndexOf("clearRect");
+  const imgs = log.slice(lastDraw).filter((l) => l.op === "drawImage");
+  assert.ok(imgs.length >= ITEMS.length + 1, "every bubble and the ad");
+  // the link is within the slop of the ad the canvas drew
+  const xy = (v) => v.match(/-?\d+\.\d+/g).map(Number);
+  const a = f.at("ad");
+  const [lx, ly] = xy(tr().at(-1));
+  assert.ok(Math.hypot(lx - (a.x - a.r), ly - (a.y - a.r)) <= 4.5, "the link's box stays over the ad");
+  // dragged: never written; let go: put exactly over it
+  const n0 = tr().length;
+  ptr(f.plot, "pointerdown", { type: "mouse", x: a.x, y: a.y, target: f.link });
+  for (let i = 1; i <= 20; i++) {
+    ptr(f.plot, "pointermove", { type: "mouse", x: a.x + 3 * i, y: a.y, target: f.link });
+    advance(16);
+  }
+  assert.equal(tr().length, n0, "no write while it is dragged");
+  ptr(f.plot, "pointerup", { type: "mouse", x: a.x + 60, y: a.y, target: f.link });
+  advance(16);
+  assert.equal(tr().length, n0 + 1, "one write at the drag's end");
+  const e = f.at("ad");
+  const [ex, ey] = xy(tr().at(-1));
+  assert.ok(Math.abs(ex - (e.x - e.r)) < 0.6 && Math.abs(ey - (e.y - e.r)) < 0.6, "exactly over it");
   assert.ok(writes.filter(([k]) => k === "opacity").length <= 1, "opacity written once (it is shown at once)");
+});
+
+/** Runs `n` frames at a display interval of `ms`, as WebKit stamps them (floored to 1 ms, with up to ±`jit` ms of jitter). */
+function frames60(n, ms = 1000 / 60, jit = 0) {
+  const t0 = clock;
+  for (let i = 1; i <= n; i++) {
+    const j = jit ? ((i * 7919) % 5) / 2 - 1 : 0;
+    const ts = Math.floor(t0 + i * ms + j * jit);
+    clock = ts;
+    for (const t of timers.filter((x) => x.at <= clock)) {
+      timers = timers.filter((x) => x !== t);
+      t.f();
+    }
+    frame(ts);
+  }
+}
+
+test("every frame draws while the field moves, at 60 Hz and at 30 Hz (Low Power Mode), each 60 Hz frame two equal steps", () => {
+  const f = setup();
+  advance(500);
+  let d0 = f.plot.bubbleStats().draws;
+  let s0 = f.plot.bubbleStats().steps;
+  frames60(120, 1000 / 60, 1);
+  assert.equal(f.plot.bubbleStats().draws - d0, 120, "a draw in each of 120 frames (no frame skipped while it drifts)");
+  assert.equal(f.plot.bubbleStats().steps - s0, 240, "two steps in each, with floored and jittered timestamps");
+  assert.equal(Math.round(f.plot.bubbleStats().interval * 100) / 100, 16.67);
+  d0 = f.plot.bubbleStats().draws;
+  s0 = f.plot.bubbleStats().steps;
+  frames60(60, 1000 / 30, 3);
+  assert.equal(f.plot.bubbleStats().draws - d0, 60, "a draw in each 30 Hz frame");
+  assert.equal(f.plot.bubbleStats().steps - s0, 240, "four steps in each");
+  assert.equal(f.plot.bubbleStats().tier, 0, "no quality lost to a 30 Hz screen");
+});
+
+test("bubbles are drawn at their exact (sub-pixel) places; a bubble under the mouse at whole pixels (crisp text)", () => {
+  const { ctx, log } = recCtx();
+  const f = setup({ ctx });
+  advance(500);
+  log.length = 0;
+  frames60(10);
+  const plain = log.filter((l) => l.op === "drawImage" && l.a.length === 3);
+  assert.ok(plain.length >= 60, `${plain.length} copies`);
+  const frac = plain.filter((l) => l.a[1] % 1 !== 0 || l.a[2] % 1 !== 0).length;
+  assert.ok(frac > plain.length * 0.8, `${frac} of ${plain.length} at fractional places`);
+  // one frame's copy of a bubble: the drawImage whose centre is its centre
+  const copyOf = (b, from) => {
+    let best = null;
+    for (const l of log.slice(from)) {
+      if (l.op !== "drawImage" || l.a.length !== 3) continue;
+      const d = Math.hypot(l.a[1] + l.a[0].width / 2 - b.x, l.a[2] + l.a[0].height / 2 - b.y);
+      if (!best || d < best.d) best = { l, d };
+    }
+    return best;
+  };
+  const b = f.at("HYPE");
+  ptr(f.plot, "pointermove", { x: b.x, y: b.y, buttons: 0 });
+  frames60(1);
+  const from = log.map((l) => l.op).lastIndexOf("clearRect");
+  const h = copyOf(f.at("HYPE"), from);
+  assert.ok(h && h.d < 1, "found its copy");
+  assert.ok(Number.isInteger(h.l.a[1]) && Number.isInteger(h.l.a[2]), "hovered: whole pixels");
+  assert.ok(h.l.alpha === 1, "and the others dimmed, not it");
+});
+
+test("the canvas is drawn at the screen's own resolution: 3 canvas pixels per CSS px on a DPR 3 phone", () => {
+  const f = setup({ dpr: 3 });
+  advance(100);
+  assert.equal(f.canvas.width, 3000);
+  assert.equal(f.canvas.height, 1152);
+  assert.equal(f.canvas.style.width, "1000px");
+  assert.equal(f.canvas.style.height, "384px");
+  assert.equal(f.plot.bubbleStats().dpr, 3);
+  assert.equal(f.plot.bubbleStats().tier, 0);
+});
+
+test("a dragged bubble is drawn where the pointer is in the frame after the move (at most one frame behind)", () => {
+  const { ctx, log } = recCtx();
+  const f = setup({ ctx });
+  advance(300);
+  const b = f.at("ETH");
+  const dir = b.x < 500 ? 1 : -1;
+  ptr(f.plot, "pointerdown", { x: b.x, y: b.y });
+  for (let i = 1; i <= 8; i++) {
+    const px = b.x + dir * 7 * i;
+    const py = b.y + 0.5 * i;
+    ptr(f.plot, "pointermove", { x: px, y: py });
+    log.length = 0;
+    frames60(1);
+    const now = f.at("ETH");
+    assert.ok(Math.abs(now.x - px) < 1e-6 && Math.abs(now.y - py) < 1e-6, `move ${i}: on the pointer`);
+    const copies = log.filter((l) => l.op === "drawImage");
+    const at = copies.map((l) => Math.hypot(l.a[1] + (l.a.length === 5 ? l.a[3] : l.a[0].width) / 2 - px, l.a[2] + (l.a.length === 5 ? l.a[4] : l.a[0].height) / 2 - py));
+    assert.ok(Math.min(...at) < 0.6, `move ${i}: drawn there in that frame`);
+  }
+  ptr(f.plot, "pointerup", { x: b.x + dir * 56, y: b.y + 4 });
+});
+
+test("listeners: only touchmove can hold up a scroll (cancelled only during a drag); no touchstart or wheel; the window's scroll is passive", () => {
+  const f = setup();
+  const all = made.flatMap((el) => el.ls.map((l) => ({ el: el.name, ...l })));
+  assert.deepEqual(all.filter((l) => /^(touchstart|touchend|wheel|mousewheel)$/.test(l.t)), []);
+  const blocking = all.filter((l) => l.t.startsWith("touch") && !l.passive);
+  assert.deepEqual(blocking.map((l) => `${l.el}:${l.t}`), ["plot:touchmove"]);
+  const scroll = all.filter((l) => l.t === "scroll");
+  assert.deepEqual(scroll.map((l) => `${l.el}:${l.passive}`), ["window:true"]);
+  assert.equal(touchmove(f.plot), false, "nothing held: the page scrolls");
+});
+
+test("no DOM writes per frame: the canvas's size once, the ad link's place rarely, nothing else", () => {
+  const f = setup();
+  advance(200);
+  const writes = [];
+  const spy = (el) => {
+    const st = el.style;
+    el.style = new Proxy(st, {
+      set(t, k, v) {
+        writes.push(`${el.name}.style.${String(k)}`);
+        t[k] = v;
+        return true;
+      },
+    });
+    for (const k of ["width", "height"]) {
+      let v = el[k];
+      Object.defineProperty(el, k, {
+        get: () => v,
+        set: (x) => {
+          writes.push(`${el.name}.${k}`);
+          v = x;
+        },
+        configurable: true,
+      });
+    }
+  };
+  spy(f.canvas);
+  spy(f.plot);
+  const cls = [];
+  for (const el of [f.plot, f.link]) {
+    const { add, remove } = el.classList;
+    el.classList.add = (c) => (cls.push(c), add(c));
+    el.classList.remove = (c) => (cls.push(c), remove(c));
+  }
+  const d0 = f.plot.bubbleStats().draws;
+  const w0 = f.plot.bubbleStats().adWrites;
+  frames60(240);
+  assert.equal(f.plot.bubbleStats().draws - d0, 240);
+  assert.deepEqual(writes, [], "the canvas and the plot untouched");
+  assert.deepEqual(cls, [], "no class changes");
+  assert.ok(f.plot.bubbleStats().adWrites - w0 <= 6, `${f.plot.bubbleStats().adWrites - w0} ad link moves in 4 s`);
+});
+
+test("a page busy elsewhere (late frames) never lowers the quality while the field's own cost is small", () => {
+  const f = setup({ dpr: 3 });
+  advance(500);
+  // 10 s with every third frame a long one (another script's work, not the field's)
+  for (let i = 0; i < 600; i++) frames60(1, i % 3 === 2 ? 40 : 1000 / 60);
+  assert.equal(f.plot.bubbleStats().tier, 0);
+  assert.equal(f.plot.bubbleStats().tierDowns, 0);
+  assert.equal(f.canvas.width, 3000);
+});
+
+test("a harness can pin the tier (with the stats on): a half-rate tier still draws a calm drift 30 times a second", () => {
+  const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = 2) });
+  advance(2000);
+  assert.equal(f.plot.bubbleStats().tier, 2);
+  assert.equal(f.plot.bubbleStats().dpr, 2);
+  assert.equal(f.canvas.width, 2000);
+  const d0 = f.plot.bubbleStats().draws;
+  frames60(60);
+  const n = f.plot.bubbleStats().draws - d0;
+  assert.ok(n >= 29 && n <= 31, `${n} draws in a second`);
+  // a fling draws every frame again
+  const b = f.at("SOL");
+  ptr(f.plot, "pointerdown", { x: b.x, y: b.y });
+  ptr(f.plot, "pointermove", { x: b.x + 20, y: b.y });
+  const d1 = f.plot.bubbleStats().draws;
+  frames60(10);
+  assert.equal(f.plot.bubbleStats().draws - d1, 10, "a drag: every frame");
+  ptr(f.plot, "pointerup", { x: b.x + 20, y: b.y });
 });
 
 test("the debug stats exist only when the page opted in", () => {

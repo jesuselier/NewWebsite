@@ -1,0 +1,273 @@
+// The Bubbles loop's timing and its quality governor (Dec 16, 2026, Jesus on an iPhone 17 Pro Max: "The bubbles are
+// quite laggy on mobile"). Pure: no DOM, no clock; the engine (charts/bubbleDraw.ts) measures on the device and hands
+// the numbers in. Three parts:
+// - frameInterval: the display's frame interval from the last rAF deltas (60 Hz in Safari by default, 30 Hz in Low
+//   Power Mode, 120 Hz on a ProMotion screen with Safari's flag off), snapped when close.
+// - stepPlan: one frame's physics time, the rAF delta snapped to a whole number of display frames (WebKit's rAF
+//   timestamps are floored to 1 ms and jitter; fixed 1/120 s steps with a carried remainder gave a 60 Hz frame 1 or 3
+//   steps instead of 2 on 1% to 41% of frames, a fling moving 5 or 15 px instead of 10), split into equal steps no
+//   longer than H_STEP.
+// - the governor: the quality tier the field draws at. Every frame is drawn at the screen's own resolution (devicePixelRatio,
+//   at most 3) while anything moves; a tier lower trades resolution first, then the calm drift's cadence (never under
+//   about 30 draws a second), only when the field's own cost on this device is what makes frames late. It never steps
+//   down on the frame rate alone (Safari's 60 Hz, Low Power Mode's 30 Hz, the rest of the page's work): the cost it
+//   reads is the loop's own work plus the rendering that follows its draw, and lateness with a small cost is tested
+//   (the cadence halved for a second, then restored: the lateness must go and come back) before it is blamed.
+import { H_STEP } from "./bubbles.ts";
+
+/** The display intervals the estimate snaps to (ms): 120, 60 and 30 Hz. */
+export const DISPLAY_MS = [1000 / 120, 1000 / 60, 1000 / 30] as const;
+/** The longest physics time one frame may run (s): a frame after a stall catches up at most this much. */
+export const MAX_FRAME_S = 1 / 15;
+/** Visible motion is never drawn less often than this (ms between draws): about 30 a second. */
+export const MIN_DRAW_GAP_MS = 1000 / 30 + 0.5;
+
+const median = (a: readonly number[]): number => {
+  if (!a.length) return NaN;
+  const s = [...a].sort((x, y) => x - y);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/**
+ * The display's frame interval (ms): the median of the recent rAF deltas (a stall or a 0 left out), snapped to 120, 60
+ * or 30 Hz when within 10% of one; `fallback` (60 Hz) until there are 4.
+ */
+export function frameInterval(deltas: readonly number[], fallback = 1000 / 60): number {
+  const d = deltas.filter((x) => x >= 2 && x <= 250);
+  if (d.length < 4) return fallback;
+  const m = median(d);
+  for (const I of DISPLAY_MS) if (Math.abs(m - I) <= 0.1 * I) return I;
+  return m;
+}
+
+/**
+ * One frame's physics: the rAF delta (ms) snapped to the nearest whole number of display frames `I` when within 30% of
+ * one (a 15.2 or 18.1 ms delta at 60 Hz is one frame, 16.67 ms; a 50 ms stall is three), at most MAX_FRAME_S, then
+ * `n` equal steps of `h` s, none longer than `hMax`. Every frame moves the field (n is at least 1), by the same amount
+ * for the same display time.
+ */
+export function stepPlan(dtMs: number, I: number, hMax: number = H_STEP): { dt: number; n: number; h: number } {
+  let d = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : I;
+  const k = Math.round(d / I);
+  if (k >= 1 && Math.abs(d - k * I) < 0.3 * I) d = k * I;
+  const dt = Math.min(d / 1000, MAX_FRAME_S);
+  const n = Math.max(1, Math.ceil(dt / hMax - 1e-6));
+  return { dt, n, h: dt / n };
+}
+
+/** A quality tier: the canvas's pixels per CSS px, and whether a calm field draws at half the display rate. */
+export type GovTier = { dpr: number; half: boolean };
+
+/**
+ * The tiers for a screen, best first: its own devicePixelRatio (at most 3), then 2, then a calm field at half rate
+ * (a drag, a fling, a bump, easing and fading always draw every frame), then 1.5 and 1. A tier that would be the same as
+ * the one before it (a DPR 2 screen has no "2 after 3") is left out.
+ */
+export function govTiers(deviceDpr: number): GovTier[] {
+  const top = Math.min(3, Math.max(1, Number.isFinite(deviceDpr) && deviceDpr > 0 ? deviceDpr : 1));
+  const all: GovTier[] = [
+    { dpr: top, half: false },
+    { dpr: Math.min(top, 2), half: false },
+    { dpr: Math.min(top, 2), half: true },
+    { dpr: Math.min(top, 1.5), half: true },
+    { dpr: 1, half: true },
+  ];
+  return all.filter((t, i) => i === 0 || t.dpr !== all[i - 1].dpr || t.half !== all[i - 1].half);
+}
+
+/**
+ * How often a frame draws at a tier (every `n`th rAF frame): 1 while anything is fast, held, easing or new, or at a
+ * full-rate tier; at a half tier a calm field skips frames, but never below about 30 draws a second (MIN_DRAW_GAP_MS):
+ * every 2nd at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz.
+ */
+export function drawEvery(tier: GovTier, I: number, calm: boolean): number {
+  if (!calm || !tier.half) return 1;
+  return Math.max(1, Math.floor(MIN_DRAW_GAP_MS / I));
+}
+
+/** What one rAF frame tells the governor. */
+export type GovSample = {
+  /** the frame's timestamp, ms */
+  t: number;
+  /** ms since the frame before (0 for the first after a start) */
+  dt: number;
+  /** the display interval now (frameInterval), ms */
+  I: number;
+  /**
+   * the cost of the last drawn frame whose cost is known, ms: the loop's own work (physics and draw) plus the rendering
+   * that followed it, up to the next task; null when there is none new (a frame that built sprites or sized the canvas
+   * is not counted)
+   */
+  cost: number | null;
+  /** whether this frame drew */
+  drawn: boolean;
+  /** a finger or the mouse is on a bubble: no tier change while it is */
+  gesture: boolean;
+};
+
+type Win = { t0: number; n: number; late: number; drawn: number; costs: number[]; gesture: boolean };
+
+export type GovState = {
+  /** the tier index (0 the best) and how many there are */
+  tier: number;
+  tiers: number;
+  /** the probe: 0 off, 1 the test second (a calm field drawn at half rate), 2 the second after (restored) */
+  probing: 0 | 1 | 2;
+  probeLate: number;
+  probeTestLate: number;
+  nextProbe: number;
+  probeWait: number;
+  /** windows before this time are not judged (after a start, a resize, a tier change) */
+  quietUntil: number;
+  lastChange: number;
+  lastUp: number;
+  /** how long a tier is kept before a step up is tried (doubles on each bounce) */
+  upWait: number;
+  bounces: number;
+  /** three bounces: no more steps up this session */
+  locked: boolean;
+  okWins: number;
+  lateWins: number;
+  win: Win;
+  /** the last judged window: its duty (the share of time the field's frames cost), late share and median cost */
+  last: { duty: number; late: number; cost: number } | null;
+  /** what the last window decided (for the stats readout) */
+  did: "" | "down" | "up" | "probe" | "probe-no";
+};
+
+/** Windows are judged every second (and at least 20 frames). */
+export const GOV_WINDOW_MS = 1000;
+/** A start, a resize or a tier change is not judged for this long (ms): sprites rebuild, caches warm. */
+export const GOV_QUIET_MS = 1500;
+/** Step down when the field's frames take more than this share of the time... */
+export const DOWN_DUTY = 0.75;
+/** ...or more than this share while 10% or more of the frames are late. */
+export const DOWN_DUTY_LATE = 0.45;
+export const LATE_SHARE = 0.1;
+/** A frame is late when its delta is over 1.5 display intervals. */
+export const LATE_FACTOR = 1.5;
+/** A probe starts after two windows in a row with this share late and a small cost. */
+export const PROBE_LATE = 0.15;
+/** A step up: four calm windows in a row (at most 3% late) whose duty at the better tier would be under 0.8 of the down threshold. */
+export const UP_WINDOWS = 4;
+export const UP_LATE = 0.03;
+export const UP_WAIT_MS = 8000;
+/** A step down within this long after a step up is a bounce. */
+export const BOUNCE_MS = 20000;
+
+const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
+
+export function govStart(tiers: number, t = 0): GovState {
+  return {
+    tier: 0,
+    tiers: Math.max(1, tiers),
+    probing: 0,
+    probeLate: 0,
+    probeTestLate: 0,
+    nextProbe: t,
+    probeWait: 10000,
+    quietUntil: t + GOV_QUIET_MS,
+    lastChange: t,
+    lastUp: -Infinity,
+    upWait: UP_WAIT_MS,
+    bounces: 0,
+    locked: false,
+    okWins: 0,
+    lateWins: 0,
+    win: newWin(t),
+    last: null,
+    did: "",
+  };
+}
+
+/** The loop started again (in view, the tab shown, a resize): the next GOV_QUIET_MS are not judged, a probe ends. */
+export function govQuiet(s: GovState, t: number): GovState {
+  return { ...s, quietUntil: Math.max(s.quietUntil, t + GOV_QUIET_MS), win: newWin(t), probing: 0, okWins: 0, lateWins: 0, did: "" };
+}
+
+/**
+ * The cost ratio of moving one tier up from `tier`: the canvas's pixels by the square of the resolution change, or 2
+ * when a calm field goes back to full rate.
+ */
+export function upCost(tiers: readonly GovTier[], tier: number): number {
+  const a = tiers[tier];
+  const b = tiers[tier - 1];
+  if (!a || !b) return Infinity;
+  const px = (b.dpr / a.dpr) ** 2;
+  return a.half && !b.half ? 2 * px : px;
+}
+
+/**
+ * One rAF frame into the governor: returns the new state (the same object when nothing was decided and the window goes
+ * on; never mutated). A window closes after GOV_WINDOW_MS and 20 frames, and is judged unless it is in the quiet time
+ * or had a gesture:
+ * - duty: the median drawn frame's cost times the draws, over the window's time; late: deltas over LATE_FACTOR × I;
+ * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
+ * - lateness with a small duty (two windows of PROBE_LATE or more): the probe; a step down only when halving the calm
+ *   cadence halved the lateness and restoring it brought it back. Not at 30 Hz or under, where halving would draw
+ *   under 30 a second;
+ * - up a tier after UP_WINDOWS calm windows whose duty times upCost stays under 0.8 of DOWN_DUTY_LATE, and upWait since
+ *   the last change; a step down within BOUNCE_MS of a step up doubles upWait; three bounces end the steps up.
+ */
+export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[]): GovState {
+  const w = s.win;
+  const late = f.dt > 0 && f.dt > LATE_FACTOR * f.I ? 1 : 0;
+  const win: Win = {
+    t0: w.t0,
+    n: w.n + (f.dt > 0 ? 1 : 0),
+    late: w.late + late,
+    drawn: w.drawn + (f.drawn ? 1 : 0),
+    costs: f.cost !== null && Number.isFinite(f.cost) && f.cost >= 0 ? [...w.costs, f.cost] : w.costs,
+    gesture: w.gesture || f.gesture,
+  };
+  const span = f.t - win.t0;
+  if (span < GOV_WINDOW_MS || win.n < 20) return { ...s, win, did: "" };
+  const next = { ...s, win: newWin(f.t), did: "" as GovState["did"] };
+  if (f.t < s.quietUntil) return next;
+  if (win.gesture || f.gesture) return { ...next, probing: 0, okWins: 0 };
+  const cost = win.costs.length >= 10 ? median(win.costs) : 0;
+  const duty = (cost * win.drawn) / span;
+  const lateShare = win.late / Math.max(1, win.n);
+  next.last = { duty, late: lateShare, cost };
+  const max = s.tiers - 1;
+  const down = (st: GovState): GovState => {
+    const bounced = f.t - st.lastUp < BOUNCE_MS;
+    const bounces = st.bounces + (bounced ? 1 : 0);
+    return {
+      ...st,
+      tier: Math.min(max, st.tier + 1),
+      quietUntil: f.t + GOV_QUIET_MS,
+      lastChange: f.t,
+      okWins: 0,
+      lateWins: 0,
+      probing: 0,
+      upWait: bounced ? Math.min(64000, st.upWait * 2) : st.upWait,
+      bounces,
+      locked: st.locked || bounces >= 3,
+      did: "down",
+    };
+  };
+  // the probe's two seconds
+  if (s.probing === 1) return { ...next, probing: 2, probeTestLate: lateShare };
+  if (s.probing === 2) {
+    const went = s.probeTestLate <= 0.5 * s.probeLate;
+    const back = lateShare >= 0.6 * s.probeLate;
+    if (went && back && s.tier < max) return down({ ...next, probeWait: 10000 });
+    const wait = Math.min(120000, s.probeWait * 2);
+    return { ...next, probing: 0, lateWins: 0, probeWait: wait, nextProbe: f.t + wait, did: "probe-no" };
+  }
+  if (s.tier < max && (duty > DOWN_DUTY || (duty > DOWN_DUTY_LATE && lateShare >= LATE_SHARE))) return down(next);
+  if (s.tier < max && lateShare >= PROBE_LATE && f.I < 25) {
+    const lateWins = s.lateWins + 1;
+    if (lateWins >= 2 && f.t >= s.nextProbe) return { ...next, lateWins: 0, okWins: 0, probing: 1, probeLate: lateShare, did: "probe" };
+    return { ...next, lateWins, okWins: 0 };
+  }
+  const ratio = tierList ? upCost(tierList, s.tier) : 2.25;
+  const ok = s.tier > 0 && !s.locked && lateShare <= UP_LATE && duty * ratio < 0.8 * DOWN_DUTY_LATE;
+  const okWins = ok ? s.okWins + 1 : 0;
+  if (ok && okWins >= UP_WINDOWS && f.t - s.lastChange >= s.upWait) {
+    return { ...next, tier: s.tier - 1, quietUntil: f.t + GOV_QUIET_MS, lastChange: f.t, lastUp: f.t, okWins: 0, lateWins: 0, did: "up" };
+  }
+  return { ...next, okWins, lateWins: 0 };
+}

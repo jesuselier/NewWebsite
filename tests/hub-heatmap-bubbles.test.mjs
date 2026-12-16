@@ -62,6 +62,7 @@ const C = `${HUB}_components/charts/`;
 const NEW_FILES = [
   "lib/hub/charts/bubbles.ts",
   "lib/hub/charts/bubbleView.ts",
+  "lib/hub/charts/bubbleGovernor.ts",
   `${C}BubbleField.tsx`,
   `${C}bubbleDraw.ts`,
   `${HUB}_components/viewStore.ts`,

@@ -264,7 +264,10 @@ export type Body = {
 
 export type World = { W: number; H: number; t: number; bodies: Body[]; reduced: boolean };
 
-/** The physics step, s (fixed: the loop runs as many as the elapsed time holds). */
+/**
+ * The physics step, s: the longest one step may be. The loop splits each frame's time into equal steps no longer than
+ * this (lib/hub/charts/bubbleGovernor.ts stepPlan: two at 60 Hz, four at 30 Hz, one at 120 Hz).
+ */
 export const H_STEP = 1 / 120;
 /**
  * The motion, px and s at a 384 px field (wander and the way home scaled by the field's short side): each bubble
@@ -369,14 +372,14 @@ export function emptiestPoint(w: Pick<World, "W" | "H" | "bodies">, r: number): 
 }
 
 /**
- * One step of H_STEP: each free body's velocity is the way to its home (homeAt: its wander's point now, plus that
+ * One step of `h` s (H_STEP unless the loop splits a frame otherwise): each free body's velocity is the way to its home (homeAt: its wander's point now, plus that
  * point's own motion; none with reduced motion) plus its free velocity, which slows by itself; the radius and alpha
  * easing; soft collisions (two rounds, a 2 px gap, mass r², held and dragged bodies never pushed; a bump changes the
  * free velocity; with reduced motion no bounce, only the push apart), soft walls with a hard clamp (no body ever leaves
  * the field), a dragged body on its target. Returns the worst overlap seen, px.
  */
-export function step(w: World): number {
-  const h = H_STEP;
+export function step(w: World, dt: number = H_STEP): number {
+  const h = Number.isFinite(dt) && dt > 0 ? Math.min(dt, H_STEP) : H_STEP;
   const s = Math.min(w.W, w.H) / 384;
   const kR = w.reduced ? 1 : 1 - Math.exp(-h / P.tauR);
   const kA = w.reduced ? 1 : 1 - Math.exp(-h / P.tauA);
