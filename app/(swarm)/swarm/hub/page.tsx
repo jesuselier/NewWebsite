@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
+import { heatViewScript } from "@/lib/hub/charts/bubbleView";
 import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
@@ -158,6 +159,9 @@ export default async function HubPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
+      {/* before the panels: marks html[data-hv] with the heatmaps whose stored view is Bubbles, so the taller desktop
+          field's height is held from the first paint (lib/hub/charts/bubbleView.ts heatViewScript) */}
+      <script dangerouslySetInnerHTML={{ __html: heatViewScript() }} />
       <a className="skip" href="#main">
         Skip to content
       </a>

@@ -255,11 +255,13 @@ function HeatFigure({
     </>
   );
   return (
-    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
-    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
+    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter.
+    // data-hk names the heatmap for charts-heatmap.css: while html[data-hv] says its stored view is Bubbles (the page's
+    // inline script, then viewStore.ts), a desktop-wide figure holds the taller field's height from the first paint
+    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles ? bubbles.kind : undefined}>
       {asBubbles && bubbles && width !== null ? (
-        // the tiles stay while the Bubbles chunk loads (the same height, so nothing moves when it swaps in), and come
-        // back if it fails
+        // the tiles stay while the Bubbles chunk loads (in the height the field will take, so nothing moves when it
+        // swaps in), and come back if it fails
         <FieldBoundary fallback={tilesFigure} onFail={() => dropHeatView(bubbles.kind)}>
           <Suspense fallback={tilesFigure}>
             <field.View {...bubbles} width={width} title={title} marks={marks} onActivate={onActivate} />

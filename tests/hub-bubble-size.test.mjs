@@ -265,3 +265,66 @@ test("How to read this: 100 on desktop, the size rule told as it is", () => {
     assert.ok(!/area by the size/.test(s), "area is not proportional to the move any more");
   }
 });
+
+/** Runs the page's inline script against a fake storage and <html>. */
+function runScript(store, throws = false) {
+  const attrs = new Map();
+  const calls = [];
+  const ctx = {
+    localStorage: {
+      getItem: (k) => {
+        if (throws) throw new Error("blocked");
+        return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+      },
+    },
+    document: {
+      documentElement: {
+        setAttribute: (k, v) => {
+          calls.push(k);
+          attrs.set(k, v);
+        },
+      },
+    },
+  };
+  vm.runInNewContext(heatViewScript(), ctx);
+  return { hv: attrs.get("data-hv") ?? null, calls };
+}
+
+test("the stored view marks <html> before the first paint, and the CSS holds the desktop field's height", () => {
+  const { mkt, sn } = HEAT_VIEW_KEYS;
+  assert.equal(runScript({ [mkt]: "bubbles", [sn]: "bubbles" }).hv, "mkt sn");
+  assert.equal(runScript({ [sn]: "bubbles", [mkt]: "tiles" }).hv, "sn");
+  assert.equal(runScript({ [mkt]: "bubbles" }).hv, "mkt");
+  const none = runScript({ [mkt]: "Bubbles", [sn]: "x" });
+  assert.equal(none.hv, null);
+  assert.deepEqual(none.calls, [], "nothing written without a stored Bubbles");
+  assert.equal(runScript({}, true).hv, null, "a blocked storage marks nothing and throws nothing");
+  assert.ok(runScript({ [mkt]: "bubbles" }).calls.every((k) => k === "data-hv"), "it writes nothing but data-hv");
+  assert.ok(!/[–—]/.test(heatViewScript()));
+  // in the page before the panels (an inline script runs before what follows it is parsed and painted)
+  const page = read(`${HUB}page.tsx`);
+  const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: heatViewScript() }} />");
+  assert.ok(at > 0 && at < page.indexOf('<div className="hub" id="top">'));
+  // the switch keeps the mark in step (and a failed Bubbles chunk drops it)
+  const store = read(`${HUB}_components/viewStore.ts`);
+  assert.equal(store.match(/markViews\(\);/g)?.length, 3, "setHeatView, dropHeatView and the storage event");
+  assert.ok(store.includes('root.setAttribute("data-hv", on.join(" "))') && store.includes('root.removeAttribute("data-hv")'));
+  assert.ok(read(`${C}Heatmap.tsx`).includes('<div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles ? bubbles.kind : undefined}>'));
+  // the reservation: bubbleHeight's clamp in the plot's container (40 px wider than the plot), plus the legend
+  const css = read(`${HUB}charts-heatmap.css`);
+  const [lo, hi] = BUBBLE_DESK_H;
+  const legend = heatHeights(1000).legend;
+  assert.ok(
+    css.includes(
+      `@container (min-width: ${BUBBLE_TIERS[0].from + 40}px) {\n  html[data-hv~="mkt"] .hm .hm-fig[data-hk="mkt"], html[data-hv~="sn"] .hm .hm-fig[data-hk="sn"] { min-height: calc(clamp(${lo}px, 50cqw - 20px, ${hi}px) + ${legend}px); }\n}`,
+    ),
+  );
+  for (const plot of [880, 1038, 1174, 1518, 1880]) {
+    const cqw = (plot + 40) / 100;
+    const reserved = Math.min(hi, Math.max(lo, 50 * cqw - 20)) + legend;
+    assert.ok(Math.abs(reserved - (bubbleHeight(plot) + legend)) <= 0.5, `${plot}: ${reserved} vs ${bubbleHeight(plot) + legend}`);
+  }
+  // the field takes the tier's height, its legend under it
+  const bf = read(`${C}BubbleField.tsx`);
+  for (const s of ["const th = tier.h;", "engine.current.setSize(W, th);", "style={{ aspectRatio: `${W} / ${th}` }}", "weight: t.text ? 0 : ruleWeight(t.change, rule),"]) assert.ok(bf.includes(s), s);
+});
