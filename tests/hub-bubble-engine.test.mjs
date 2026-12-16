@@ -8,7 +8,7 @@
 // the screen's own resolution, no pause while the page scrolls, the ad drawn in the canvas with its link moved rarely.
 // And that pass's review: the ad's sprite built only from a laid-out link, the ad hit where it is drawn, a new field
 // starting at the tier the last one ran at (better with time), each field's cost without the other's draw, a calm
-// drift eased while a slow phone scrolls, and 60 calm draws a second at 120 Hz.
+// drift eased while a slow phone scrolls (held still at a half-rate tier), and 60 calm draws a second at 120 Hz.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -1034,6 +1034,60 @@ test("while the page scrolls, a field below its best tier draws a calm drift at 
     f.e.destroy();
     delete window.__swarmBubbleTier;
   }
+});
+
+test("while the page scrolls, a field at a half-rate tier holds a calm drift still (no steps, no draws) and goes on from there; a fling still draws", () => {
+  const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = 2) });
+  advance(2000);
+  const s0 = f.plot.bubbleStats();
+  const p0 = new Map(f.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+  // a second of scrolling: a scroll event every frame
+  for (let i = 0; i < 60; i++) {
+    f.win.dispatchEvent(new Event("scroll"));
+    frames60(1);
+  }
+  const s1 = f.plot.bubbleStats();
+  assert.equal(s1.draws - s0.draws, 0, "no draw while the page scrolls");
+  assert.equal(s1.steps - s0.steps, 0, "and no physics step: the drift holds still");
+  assert.ok(s1.held - s0.held >= 59, `${s1.held - s0.held} frames held`);
+  for (const b of f.plot.bubbleStats(true).at) {
+    const p = p0.get(b.key);
+    assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < 1e-9, `${b.key} did not move`);
+  }
+  // the scroll ends (150 ms after its last event): the drift goes on from where it was (no jump), at the tier's half
+  // rate
+  let prev = new Map(f.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+  let jump = 0;
+  let d1 = 0;
+  for (let i = 0; i < 72; i++) {
+    if (i === 12) d1 = f.plot.bubbleStats().draws;
+    frames60(1);
+    for (const b of f.plot.bubbleStats(true).at) {
+      const p = prev.get(b.key);
+      jump = Math.max(jump, Math.hypot(b.x - p.x, b.y - p.y));
+    }
+    prev = new Map(f.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+  }
+  const n = f.plot.bubbleStats().draws - d1;
+  assert.ok(n >= 29 && n <= 31, `${n} draws in the second after the scroll`);
+  assert.ok(jump < 0.5, `at most ${jump.toFixed(2)} px a frame after the scroll`);
+  // a fling (anything faster than a calm drift) draws through a scroll
+  const b = f.at("SOL");
+  ptr(f.plot, "pointerdown", { x: b.x, y: b.y });
+  for (let i = 1; i <= 6; i++) {
+    clock += 10;
+    ptr(f.plot, "pointermove", { x: b.x + 15 * i, y: b.y });
+    frame();
+  }
+  ptr(f.plot, "pointerup", { x: b.x + 90, y: b.y });
+  const d2 = f.plot.bubbleStats().draws;
+  for (let i = 0; i < 10; i++) {
+    f.win.dispatchEvent(new Event("scroll"));
+    frames60(1);
+  }
+  assert.ok(f.plot.bubbleStats().draws - d2 >= 9, "a flung bubble draws while the page scrolls");
+  f.e.destroy();
+  delete window.__swarmBubbleTier;
 });
 
 test("120 Hz: a calm drift draws every second frame (60 a second), a drag every frame", () => {

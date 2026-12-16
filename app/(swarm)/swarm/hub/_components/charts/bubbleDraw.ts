@@ -9,8 +9,9 @@
 // flag off, where a calm drift draws every second frame), each bubble at its exact place (sub-pixel; a calm drift of 3
 // to 5 px a second used to move in whole canvas pixels, 1.5 screen px about 7 times a second), on a canvas at the
 // screen's own resolution (devicePixelRatio, at most 3; it was held at 2 and stretched 1.5 times on the phone). The page
-// scrolling no longer stops the drawing (it froze the field for the whole scroll, then every bubble jumped); a field
-// below its best tier draws a calm drift at half rate while the page scrolls. The quality governor (bubbleGovernor.ts)
+// scrolling no longer stops the drawing (it froze the field for the whole scroll, then every bubble jumped); while the
+// page scrolls, a field at a full tier below its best draws a calm drift at half rate, and one at a half-rate tier holds
+// it still (no steps, no draws, no jump after). The quality governor (bubbleGovernor.ts)
 // lowers the resolution, then a calm field's cadence (never under about 30 draws a second), only when this field's own
 // cost on the device makes frames late, and comes back up when the better tier fits; a fast phone never leaves the top
 // tier. A new field starts at the tier the last one ran at, better with time. The BTCC ad is drawn in the canvas with
@@ -282,7 +283,7 @@ export function createBubbleEngine(o: {
   /** the plot's box, read at a press and kept for the gesture (a scroll or a resize reads it again) */
   let rect: DOMRect | null = null;
   let rectAt = 0;
-  const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0, adWrites: 0, tierDowns: 0, tierUps: 0 };
+  const stats = { frames: 0, draws: 0, steps: 0, held: 0, workMs: 0, maxWorkMs: 0, builds: 0, adWrites: 0, tierDowns: 0, tierUps: 0 };
   // for measuring and checking in a browser, only when the page opted in before the field mounted (a test harness sets
   // window.__swarmBubbleStats; nothing on the site does): the loop's counters and the governor's state, and with `true`
   // each body's place, radius, velocity and home in the field's model units (W by H), its mark and the lines last drawn
@@ -715,6 +716,14 @@ export function createBubbleEngine(o: {
 
   function canRun() {
     return inView && !document.hidden && world.W > 0 && world.bodies.length > 0;
+  }
+  /** nothing moves fast, is dragged, eases or fades: a calm drift (what a scroll may hold still) */
+  function stillNow() {
+    for (const b of world.bodies) {
+      if (b.hold === 2 || b.vx * b.vx + b.vy * b.vy > CALM_SPEED * CALM_SPEED) return false;
+      if (Math.abs(b.r - b.rT) > 0.3 || Math.abs(b.a - b.aT) > 0.01) return false;
+    }
+    return true;
   }
   function kick() {
     if (running || !canRun()) return;
@@ -1234,6 +1243,34 @@ export function createBubbleEngine(o: {
       if (deltas.length > 16) deltas.shift();
       I = frameInterval(deltas);
     }
+    // the tier (a resolution change waits for the gesture's end: its sprites are built again)
+    const tier = tiers[Math.min(gov.tier, tiers.length - 1)];
+    if (tier.dpr !== dpr && !gesture) {
+      dpr = tier.dpr;
+      gen++;
+      dirty = true;
+    }
+    const scrolling = performance.now() - scrollAt < SCROLL_EASE_MS;
+    // while the page scrolls, a field at a half-rate tier (a phone short of time) holds a calm drift still: no steps and
+    // no draws, so the scroll gets every frame, and the drift goes on from where it was once the scroll ends (no jump).
+    // Anything moving fast, easing or new still draws. (Dec 16, 2026 review: with 4x CPU the scroll's janky frames went
+    // from 7 to 28 when the field kept drawing a calm drift through it.)
+    if (scrolling && tier.half && !gesture && !dirty && !pending && stillNow()) {
+      scrollEase = true;
+      stats.frames++;
+      stats.held++;
+      sinceDraw = 16;
+      if (pinned === null) {
+        gov = govFrame(gov, { t: ts, dt: dtMs, I, cost: costReady, drawn: false, gesture: true }, tiers);
+        costReady = null;
+        learnedTier = gov.tier;
+        learnedAt = performance.now();
+      }
+      lastLoop.ts = ts;
+      lastLoop.end = performance.now();
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     // the frame's time in equal steps (a 60 Hz frame is two steps of 1/120 s, every frame the same)
     const plan = stepPlan(dtMs, I);
     for (let i = 0; i < plan.n; i++) step(world, plan.h);
@@ -1250,18 +1287,10 @@ export function createBubbleEngine(o: {
       if (b.hold === 2 || v2 > CALM_SPEED * CALM_SPEED) calm = false;
       if (Math.abs(b.r - b.rT) > 0.3 || Math.abs(b.a - b.aT) > 0.01) easing = true;
     }
-    // the tier (a resolution change waits for the gesture's end: its sprites are built again)
-    const tier = tiers[Math.min(gov.tier, tiers.length - 1)];
-    if (tier.dpr !== dpr && !gesture) {
-      dpr = tier.dpr;
-      gen++;
-      dirty = true;
-    }
     const moved = Math.sqrt(v2max) * plan.dt * dpr >= 0.02;
     const need = dirty || pending || easing || moved || !!gesture;
-    // while the page scrolls, a field below its best tier (or with late frames) draws a calm drift at half rate: the
-    // scroll's frames come first on a phone that is short of time (Dec 16, 2026 review); a fast phone keeps every frame
-    const scrolling = performance.now() - scrollAt < SCROLL_EASE_MS;
+    // while the page scrolls, a field at a full tier below its best (or with late frames) draws a calm drift at half
+    // rate: the scroll's frames come first on a phone that is short of time; a fast phone keeps every frame
     scrollEase = scrolling && (gov.tier > 0 || (gov.last !== null && gov.last.late >= LATE_SHARE));
     const half = gov.probing === 1 || scrollEase;
     every = drawEvery(half ? { dpr, half: true } : tier, I, calm && !easing && !dirty && !pending);
