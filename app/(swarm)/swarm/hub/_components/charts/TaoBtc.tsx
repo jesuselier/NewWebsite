@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
-  TAO_BTC_DEFAULT,
   TAO_BTC_KEYS,
   TAO_BTC_RANGES,
   TAO_BTC_SOURCE,
@@ -42,6 +41,9 @@ export type TaoBtcProps = {
   now: PairNow | null;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
+  /** The range shown, and the toggle's setter: the panel's one range, kept across its USD and BTC views (TaoView.tsx). */
+  range: TaoBtcRange;
+  onRange: (range: TaoBtcRange) => void;
 };
 
 const RANGE_OPTIONS = TAO_BTC_RANGES.map((r) => ({ value: r, label: r }));
@@ -59,7 +61,8 @@ function room(text: string): string {
 }
 
 /**
- * TAO vs BTC (Dec 14, 2026), dashboard style: five stat tiles (TAO/BTC now with its sats and 24H chip; the ratio's
+ * TAO vs BTC (Dec 14, 2026), the BTC view of the TAO price panel since Dec 16, 2026 (a panel of its own before; its USD
+ * view is TaoPrice.tsx), dashboard style: five stat tiles (TAO/BTC now with its sats and 24H chip; the ratio's
  * change since the UTC close 7 and 30 days before today and since Dec 31; the ratio against its 200D average; the 30D
  * correlation of daily log returns with its beta; the 30D volatility of TAO, with BTC's under it), then the key, the
  * source line and the range toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one row (on phones the toggle sits under the
@@ -75,7 +78,7 @@ export default function TaoBtc(props: TaoBtcProps) {
   const stats = useMemo(() => taoBtcStats(days, pair), [days, pair]);
   // the server's own numbers: the room every live value keeps, so a tick never widens a tile or moves its chip
   const served = useMemo(() => taoBtcStats(days, props.now), [days, props.now]);
-  const [range, setRange] = useState<TaoBtcRange>(TAO_BTC_DEFAULT);
+  const { range, onRange } = props;
   const points = useMemo(() => rangePoints(days, stats, range), [days, stats, range]);
   // the 200D average's line, key, crosshair row and table column on 90D, 1Y and ALL, as TAO price's averages
   const avg = avgDrawn(range);
@@ -88,7 +91,7 @@ export default function TaoBtc(props: TaoBtcProps) {
   const w30 = stats.windows[30];
   const ratioRoom = served.now ? room(ratioText(served.now.r, 4)) : null;
   const vsRoom = served.vsAvg !== null ? room(signedPct(served.vsAvg, 2)) : null;
-  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
+  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={onRange} />;
   return (
     <>
       <div className="c-top">
@@ -151,7 +154,11 @@ export default function TaoBtc(props: TaoBtcProps) {
           <div className="ctrls tb-ctl-top">{seg}</div>
         </div>
       </div>
-      <ChartFigure id="tb-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
+      {/* in TAO price's wrapper, which the open table view hides (hub.css): the view's own box (TaoView.tsx) is between
+          the figure and the panel's body */}
+      <div className="tao-wrap">
+        <ChartFigure id="tb-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
+      </div>
       {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two shows, by the panel's
           width: charts-bittensor.css) */}
       <div className="ctrls tb-ctl-under">{seg}</div>

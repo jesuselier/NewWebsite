@@ -1103,11 +1103,11 @@ test("Staking How: Basket index 30D from the archive's first 30D day block; unti
   assert.equal(at(null), undefined, "no archive: no line");
 });
 
-test("supply panel wiring: one line in BittensorSection between the Price group and Staking, its chip, no gold", () => {
+test("supply panel wiring: one line in BittensorSection after the subnets (Sum of subnet prices) and before Staking, its chip, no gold", () => {
   const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.equal(sec.match(/<SupplyPanel /g).length, 1);
-  assert.ok(sec.indexOf("<HashLanding />") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
-  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\}[ />]/);
+  assert.ok(sec.indexOf("<SumPanel ") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
+  assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
   // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
   assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} \/>/);
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");
@@ -1286,10 +1286,10 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   assert.equal(layoutFlowDays(empty.days, 320).nodes[0].s, "No days in yet");
 });
 
-test("stake flow wiring: one line after Staking, ids flows and supply, four windows, default 1D, never before Jun 30", () => {
+test("stake flow wiring: one line after Supply, before Staking (Jesus's order, Dec 16, 2026), ids flows and supply, four windows, default 1D, never before Jun 30", () => {
   const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.equal(sec.match(/<StakeFlowPanel /g).length, 1);
-  assert.ok(sec.indexOf("<StakingPanel ") < sec.indexOf("<StakeFlowPanel ") && sec.indexOf("<StakeFlowPanel ") < sec.indexOf("<SumPanel "));
+  assert.ok(sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakeFlowPanel ") && sec.indexOf("<StakeFlowPanel ") < sec.indexOf("<StakingPanel "));
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/StakeFlowPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /id="flows"/);
   assert.match(panel, /capped\(getSubnetRecent\(\), WAIT_MS\)/);

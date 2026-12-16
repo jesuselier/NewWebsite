@@ -5,10 +5,12 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
+import { taoBtcAge, taoBtcSeries, type TaoBtcSeries } from "@/lib/hub/charts/taoBtc";
 import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
-import { EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
+import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
+import { pairNow } from "@/lib/hub/live";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/fng";
@@ -26,9 +28,9 @@ import SubnetMultiples from "./charts/SubnetMultiples";
 import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLive";
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
-import TaoBtcPanel from "./TaoBtcPanel";
 import HashLanding from "./HashLanding";
-import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
+import type { TaoDay } from "./charts/TaoPrice";
+import TaoView, { TaoShell, TaoSwitch } from "./charts/TaoView";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
 import { screenerData } from "./screenerData";
@@ -48,6 +50,9 @@ const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no D
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
 const NO_SUBNET_LIST = "Unavailable. The Bittensor chain did not answer, so the ten largest subnets cannot be picked.";
 
+/** The jump bar's chips' panels, in page order (BtJump.tsx BT_GROUPS); News's, #announcements, goes first when it shows. */
+const BT_CHIPS = ["tao", "subnet-heatmap", "supply", "dca"];
+
 /** A change chip for a tile: the signed percent at one decimal, teal up, coral down (as signedPct rounds it). */
 function chip(x: number): StatDelta {
   return { text: signedPct(x, 1), dir: direction(x, 1) };
@@ -66,12 +71,16 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, then Bittensor announcements with its own News chip when there are posts (Announcements.tsx, Dec 15, 2026),
- * TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
- * flow, StakeFlowPanel.tsx; Subnet shorts, ShortsPanel.tsx, Dec 16, 2026: every open short on the chain), Subnets (Sum of subnet prices, the Subnet heatmap, the
- * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
- * shared link to any of them lands through HashLanding.tsx. Dashboard style,
+ * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in Jesus's order (Dec 16, 2026: "Bittensor announcements at top of
+ * Bittensor section", "Tao vs btc ... should be a toggle in Tao price section", "Subnet heat map should be under Tao
+ * price section", "Subnet screener should be under subnet heatmap", "Sum of subnets under subnet screener", "Staking
+ * should be lower", "Tao DCA should be last"), in groups the jump bar names (BtJump.tsx): News (Bittensor
+ * announcements, Announcements.tsx, when there are posts), Price (TAO price, its USD or BTC view, charts/TaoView.tsx),
+ * Subnets (the Subnet heatmap, the Subnet screener, Sum of subnet prices), Supply (Supply and halving, SupplyPanel.tsx;
+ * Stake flow, StakeFlowPanel.tsx; Subnet shorts, ShortsPanel.tsx: every open short on the chain; Staking,
+ * StakingPanel.tsx; Largest subnets, 30 days; Emission share (top 5); Deregistration watch), then DCA (TAO DCA, the
+ * section's last panel). Every panel full width. A shared link to any of them lands through HashLanding.tsx, an old
+ * TAO vs BTC or TAO perp link on TAO price's BTC view. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
  * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
  * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
@@ -89,7 +98,7 @@ export default function BittensorSection(props: {
   btroot: SourceResult<BtRoot>;
   /** The archive's day blocks (hub-bt-net-day-v1), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
-  /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
+  /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
   btc: SourceResult<BtcDaily>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
@@ -122,24 +131,24 @@ export default function BittensorSection(props: {
   // digits (the browser's live TAO mid replaces it once newer)
   const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
+  // TAO price's BTC view (TaoPanel): the days TAO's candles and BTC's closes both have, the seed's MEXC closes in
+  // front. Without them the view is not offered, and an old TAO vs BTC or TAO perp link opens TAO price in USD
+  // (HashLanding)
+  const taoBtc =
+    props.tao.ok && props.btc.ok
+      ? taoBtcSeries(props.tao.data.candles, props.tao.asOf, props.btc.data.days, props.btc.asOf, { d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC })
+      : null;
   return (
     // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
     // shows them (the TAO perp panel did until it was removed, Dec 15, 2026)
     <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
-      {/* the jump bar: one chip per group whose first panel is on the page, and News when the announcements are */}
-      <BtJump present={["tao", "supply", "staking", "sumprices"]} singles={props.announcements.length ? ["announcements"] : []} />
-      <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
-      {/* the news right after the price, the section's overview (Dec 15, 2026): absent without posts */}
+      {/* the jump bar: one chip per group whose first panel is on the page (News only with the announcements) */}
+      <BtJump present={props.announcements.length ? ["announcements", ...BT_CHIPS] : BT_CHIPS} />
+      {/* the news first, the section's overview (Dec 16, 2026): absent without posts */}
       <Announcements posts={props.announcements} />
-      <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
-      <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
-      <HashLanding />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
-      <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <ShortsPanel d={d} renderedAt={renderedAt} />
-      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
-      {/* the overview before the detail: the heatmap, then the screener's rows */}
+      <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} marks={props.marks} renderedAt={renderedAt} />
+      <HashLanding btc={taoBtc !== null} />
+      {/* the subnets under the price (Jesus, Dec 16, 2026): the heatmap, the screener's rows under it, then their prices added up */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
       <PanelShell
         id="screener"
@@ -161,20 +170,50 @@ export default function BittensorSection(props: {
           <div className="scr-empty" />
         )}
       </PanelShell>
+      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <ShortsPanel d={d} renderedAt={renderedAt} />
+      <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />
       <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
+      {/* the calculator last (Jesus, Dec 16, 2026: "Tao DCA should be last") */}
+      <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
     </Section>
   );
 }
 
 /**
- * 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change). Before Hyperliquid's first
- * TAO candle (Feb 19, 2024) the candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on),
- * put in front here on the server as TAO DCA's and TAO vs BTC's closes are (Jesus, Dec 15, 2026: "tao price & tao vs
- * btc should be the same"); the browser gets one series and `h0`, Hyperliquid's first day.
+ * 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change), in two views (Jesus, Dec 16,
+ * 2026: "Tao vs btc on mobile and desktop should be a toggle in Tao price section instead of having its own section"):
+ * USD (charts/TaoPrice.tsx) and BTC (charts/TaoBtc.tsx, the TAO vs BTC panel until then), switched by the USD or BTC
+ * control in the header (charts/TaoView.tsx), USD first. Before Hyperliquid's first TAO candle (Feb 19, 2024) the
+ * candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on), put in front here on the
+ * server as TAO DCA's closes are (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"); the browser gets
+ * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the Bitcoin sentiment
+ * panel's BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: reads the page already makes,
+ * no new request. The days both have go to the browser as two close columns (`series`, lib/hub/charts/taoBtc.ts
+ * taoBtcSeries, made by the section, which also tells HashLanding whether the view is offered), the seed's MEXC
+ * TAO/USDT and BTC/USDT closes in front (Jesus, Dec 15, 2026: "same for TAO BTC"), so ALL reaches back and the 200D
+ * average and every stat run on the joined days. Without BTC's closes the BTC view is not offered (its
+ * switch disabled); without TAO's candles the panel is Unavailable. The age note follows TAO's candles, and in the BTC
+ * view whichever of them and BTC's closes turns clearly old first (TaoShell, taoBtcAge).
  */
-function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
+function TaoPanel({
+  tao,
+  btc,
+  series,
+  marks,
+  renderedAt,
+}: {
+  tao: SourceResult<TaoCandles>;
+  btc: SourceResult<BtcDaily>;
+  /** The BTC view's days (BittensorSection's taoBtc), or null when that view is not offered. */
+  series: TaoBtcSeries | null;
+  marks: SourceResult<MarksData>;
+  renderedAt: number;
+}) {
   const joined = tao.ok
     ? withEarlyCandles(tao.data.candles, { d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL })
     : null;
@@ -184,9 +223,14 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
   // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
   const px = coin ? shownPx(coin) : null;
   const mark = coin && marks.ok && px !== null ? { px, change24h: change24h(px, coin.prevDayPx), prev: coin.prevDayPx, asOf: marks.asOf } : null;
-  // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice renders them
+  // the BTC view: TAO and BTC now (the mids the live mids keep current, with each one's mark 24 hours ago for the 24H
+  // chip: lib/hub/live.ts pairNow)
+  const pair = marks.ok ? pairNow(marks.data.coins, marks.asOf) : null;
+  // the BTC view's age note: the read that turns clearly old first, TAO's candles or BTC's closes, at its own time
+  const btcAge = series && tao.ok && btc.ok ? taoBtcAge(tao.asOf, btc.asOf) : null;
+  // the tiles and the notes follow the range (the halving line only where it is drawn): TaoPrice and TaoBtc render them
   return (
-    <ChartPanel
+    <TaoShell
       id="tao"
       title="TAO price"
       source="tao"
@@ -194,23 +238,28 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       renderedAt={renderedAt}
       unavailableText={HL_DOWN}
       width="full"
-      className="tao-p"
+      className="bt-tao"
+      head={candles && last ? <TaoSwitch btc={series !== null} /> : undefined}
+      btcAge={btcAge}
     >
       {candles && last ? (
-        <TaoPrice
-          t0={candles[0][0]}
-          days={candles.map(([t, o, h, l, c, v]): TaoDay => [(t - candles[0][0]) / DAY_MS, o, h, l, c, v])}
-          h0={joined && joined.h0 !== null ? (joined.h0 - candles[0][0]) / DAY_MS : undefined}
-          partial={last[0] + DAY_MS > (tao.ok ? tao.asOf : 0)}
-          asOf={tao.ok ? tao.asOf : 0}
-          halving={{ ts: FIRST_HALVING.ts, block: FIRST_HALVING.block }}
-          mark={mark}
-          title="TAO price"
+        <TaoView
+          usd={{
+            t0: candles[0][0],
+            days: candles.map(([t, o, h, l, c, v]): TaoDay => [(t - candles[0][0]) / DAY_MS, o, h, l, c, v]),
+            h0: joined && joined.h0 !== null ? (joined.h0 - candles[0][0]) / DAY_MS : undefined,
+            partial: last[0] + DAY_MS > (tao.ok ? tao.asOf : 0),
+            asOf: tao.ok ? tao.asOf : 0,
+            halving: { ts: FIRST_HALVING.ts, block: FIRST_HALVING.block },
+            mark,
+            title: "TAO price",
+          }}
+          btc={series ? { series, now: pair, title: "TAO price in BTC" } : null}
         />
       ) : (
         <Empty height={560} />
       )}
-    </ChartPanel>
+    </TaoShell>
   );
 }
 

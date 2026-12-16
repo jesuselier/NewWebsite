@@ -59,8 +59,9 @@ test("V3: an unavailable panel is its title and its line (no empty body), and th
   // the Updated line: the chain's snapshot, else TAO's candles. Not the marks since the TAO perp panel went (Dec 15,
   // 2026): with the chain and the candles down no panel shows them, so no time is claimed for them
   assert.match(sec, /updated=\{asOf \?\? \(props\.tao\.ok \? props\.tao\.asOf : null\)\}/);
-  // no fixed empty frame left behind the Unavailable cover
-  assert.ok(!/bt-empty[^>]*minHeight/.test(read(`${HUB}/_components/TaoBtcPanel.tsx`)), "TaoBtcPanel.tsx");
+  // no fixed empty frame left behind the Unavailable cover (TAO vs BTC's panel, TaoBtcPanel.tsx, became TAO price's BTC
+  // view on Dec 16, 2026: without BTC's closes the view is not offered, so it has no empty frame at all)
+  assert.ok(!/bt-empty[^>]*minHeight/.test(read(`${HUB}/_components/charts/TaoView.tsx`)), "TaoView.tsx");
 });
 
 // ---------- V4, chain-2: Supply's Net issued 30D is the measured window

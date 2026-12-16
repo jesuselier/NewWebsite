@@ -60,7 +60,7 @@ test("joinswarm.ai/tao lands with the Bittensor section's top at its scroll marg
   assert.match(land, /\n  return null;\n\}\n$/);
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(bt, /^import HashLanding from "\.\/HashLanding";$/m);
-  assert.match(bt, /^ {6}<HashLanding \/>$/m);
+  assert.match(bt, /^ {6}<HashLanding btc=\{taoBtc !== null\} \/>$/m);
 });
 
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {

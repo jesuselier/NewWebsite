@@ -4712,6 +4712,177 @@ Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 
 each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
 fling, then the subnet field.
 
+## Dec 16, 2026: TAO price toggle and Bittensor order
+
+Branch `hub-layout` (from `3d77218`). Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026, in order:
+
+1. "Tao vs btc on mobile and desktop should be a toggle in Tao price section instead of having its own section."
+2. "Tao DCA should be lower"
+3. "Subnet heat map should be under Tao price section"
+4. "Subnet screener should be under subnet heatmap"
+5. "Staking should be lower"
+6. "Bittensor announcements at top of Bittensor section imo"
+7. "Sum of subnets under subnet screener"
+8. "Tao DCA should be last"
+
+### The new order
+
+Section ids, top to bottom (`BittensorSection.tsx`, pinned by `tests/hub-bt-order.test.mjs`):
+
+`announcements`, `tao`, `subnet-heatmap`, `screener`, `sumprices`, `supply`, `flows`, `shorts`, `staking`,
+`subnets30d`, `emission`, `dereg`, `dca`.
+
+What moved:
+
+- Bittensor announcements: from after TAO price to the section's first panel (ask 6).
+- TAO vs BTC: no longer a panel. It is TAO price's BTC view (ask 1); `TaoBtcPanel.tsx` is gone and no element has the
+  id `taobtc`.
+- Subnet heatmap and Subnet screener: from the subnet group lower down to right under TAO price, heatmap first (asks 3
+  and 4).
+- Sum of subnet prices: from the top of the subnet group to right under the screener (ask 7).
+- Staking: from right under TAO DCA to after Supply, Stake flow and Subnet shorts (ask 5).
+- TAO DCA: from right under TAO price to the section's last panel, after Deregistration watch (asks 2 and 8).
+- Supply, Stake flow, Subnet shorts, Largest subnets 30 days, Emission share and Deregistration watch keep their order
+  among themselves.
+
+The footer's Sources and method lines follow the page (`bittensorDefinitions`): the section's sources, the
+announcements line, TAO price's USD lines then its BTC lines, the heatmap, the screener's columns, Sum of prices,
+Supply, the flows, the shorts, Staking, the emission and registration lines, and TAO DCA's three last. No line twice.
+
+### The jump chips
+
+News (`#announcements`), Price (`#tao`), Subnets (`#subnet-heatmap`), Supply (`#supply`), DCA (`#dca`): five, in page
+order, one per block, each on its block's first panel. News shows only with the announcements panel. Why this set:
+Subnets now lands on the heatmap, the first of the three subnet panels Jesus put under the price; Staking lost its chip
+because it moved down among the chain's panels, where Supply's chip already lands on the block's first; DCA took the
+fifth place because the calculator is now at the end of a long section and the hardest panel to scroll to. The single
+panel chip (News after Price) is gone: every chip is a group, and the bar marks the last group whose first panel has
+reached 140 px. Five chips stay on one row at 320 px (the tighter padding now keys on a fifth chip).
+
+### The toggle
+
+- In TAO price's header, right after the title (`TaoSwitch`, a new `head` slot on PanelShell and ChartPanel): the
+  hub's Seg, labelled "Price in", options USD and BTC, USD by default, the same on phones and desktops. On the
+  narrowest phones (360) it wraps under the title; from 440 it sits beside it.
+- USD is TAO price as before (`TaoPrice.tsx`). BTC is what TAO vs BTC showed (`TaoBtc.tsx`, unchanged apart from its
+  range coming from the panel): five tiles (TAO/BTC, Ratio change, vs 200D avg, Correlation 30D, Volatility 30D), the
+  key, the chart with the 200D line, 30D to ALL, Show as table, How to read this, and Hyperliquid's live mids.
+- One range for both views (`charts/TaoView.tsx`): 90D picked in USD is 90D in BTC and back.
+- Only the view shown is rendered, so the page keeps one figure, one table and one How to read this, and the server
+  HTML holds the USD view alone. Without JavaScript the switch shows USD alone, as every switch in the section does,
+  and the USD view works as before.
+- BTC is disabled when BTC's closes are missing, with the reason as the switch's title. In the BTC view the age note
+  follows the older of TAO's candles and BTC's closes, as TAO vs BTC's did (`TaoShell`, `taoBtcAge`).
+- The choice is not remembered: a reload opens on USD, like the Fear and Greed tabs (`taoViewStore.ts`).
+- Old links: `#taobtc` and `#taoperp` land on `#tao` with the BTC view shown, and the address then reads `#taobtc`
+  (`HashLanding.tsx`). Picking USD on that address renames it `#tao`, so a copied link opens what is shown.
+
+### Bytes (prerendered /swarm/hub, local builds with the same announcements fixture)
+
+| | before (`3d77218`) | after | change |
+|---|---:|---:|---:|
+| HTML raw | 1,901,164 | 1,811,214 | -89,950 |
+| HTML gzip | 378,549 | 362,633 | -15,916 |
+| RSC raw | 542,207 | 542,291 | +84 |
+| RSC gzip | 157,705 | 160,746 | +3,041 |
+
+The HTML is smaller because the BTC chart is no longer drawn on the server; its data was already in the RSC payload
+and still is, once (the RSC gzip change is the payload's new order, not new data). The route stays static: "○
+/swarm/hub 10m 1y", prerender manifest `initialRevalidateSeconds` 600.
+
+### Checks (local `next start`, Dec 16, 2026)
+
+Chrome at 1440, 1024, 440 (DSF 3) and 360 with JavaScript, and 440 without: the section order and the chips (each chip
+lands on its panel at the scroll margin and is marked current), the switch both ways with 90D and ALL carried, the
+tiles following the live endpoint's mids in both views, the table and How to read this in both views, `#taobtc` and
+`#taoperp` landing on TAO price's BTC view at 1440 and 440, the heatmap's Tiles and Bubbles, screener sorting and a
+subnet's detail, the DCA calculator following a new amount, no horizontal overflow, no console errors. Without
+JavaScript: the order, five chips, the USD view with its tiles and chart, the switch showing USD alone.
+
+### Review fixes, Dec 16, 2026 (toggle and order)
+
+Commit `4f80932` on `hub-layout`, after the code review and the look review of `bf20809`. ORDER.txt was read again
+before each commit and had not changed, so the order above stands.
+
+**Old TAO vs BTC links on a slow phone and without JavaScript** (the code review's one major, the look review's first
+minor). Reproduced: with the page's scripts held back 7 s (the page running at about 14.5 s) or switched off,
+`/#taobtc` and `/#taoperp` opened the page at its top, because no element had either id and HashLanding stops landing
+after 5 s (`LAND_MS`); a late page still switched TAO price to BTC where nobody could see it. Fixed:
+
+- TAO price keeps both ids as empty boxes at its top: `<span id="taobtc" class="p-alias" aria-hidden="true">` and the
+  same for `taoperp`, the panel's first children (PanelShell's new `aliases`, passed on by ChartPanel; only TaoShell
+  sets them). `.p-alias` sits at the panel's top, 0 by 0, with the panel's scroll margin (56 px, 112 px under
+  1024 px), so the browser lands such a link on TAO price by itself, before or without JavaScript. This supersedes
+  "no element has the id `taobtc`" in The toggle's notes above, and the Dec 15 note that a `/#taoperp` link opens at
+  the top without JavaScript; hub-bt-perp-gone now allows the ids only as TAO price's aliases.
+- HashLanding: the BTC view and the `#taobtc` address follow an old link only while the page still lands, in its first
+  5 s or later with the panel's top on screen (where the browser put it). A late page never moves the reader; a
+  reader who has already scrolled away keeps the USD view and the old address.
+- Without JavaScript an old link lands on TAO price in USD, the only view the server sends.
+
+**BTC not offered** (code review minor). HashLanding gets `btc` from the section (`taoBtc !== null`, read once, so a
+later refresh of the page's data never lands it again). Without BTC's closes an old link opens TAO price in USD, the
+address names `#tao`, and the store is not set to BTC. The reason BTC is disabled is now also a line, "BTC view", in
+the USD view's How to read this (code review minor: the switch's title alone reached no screen reader or touch user).
+
+**Mutations that slipped through** (code review minor). The TAO and BTC pair is now `lib/hub/live.ts` `pairNow`,
+tested against the marks fixture, so swapping TAO and BTC or dropping the previous day's marks fails. Tests pin the
+112 px phone header padding, `.tao-wrap` in TaoBtc and TaoPrice with the hub.css open-table rule, the aliases, and
+HashLanding's behaviour (a harness runs its effect at 1 s and 7 s, panel on and off screen, BTC offered or not, `#tao`,
+`#whales`, no fragment). 13 mutations of the fix on a scratch copy: all caught.
+
+**The switch at 360** (look review minor). Under 380 px the switch's buttons are 44 px wide with 9 px padding and the
+gap after the title is 10 px: at 360 and 375 the switch sits on the title's row (header 70 px, 116 px before), clear
+of the icons; at 320 and 340 it still wraps under the title. This supersedes "On the narrowest phones (360) it wraps
+under the title" in The toggle's notes.
+
+**Leftovers** (code review minor). `carried()` in TaoView (an identity, as TAO_BTC_RANGES is TAO_RANGES) is gone;
+ChartPanel's docstring says a client module may render it too (TaoShell); TaoPrice's long docstring line is reflowed.
+
+**Not changed, with the reason:**
+
+- The Supply chip is marked current from Supply down to Deregistration watch, so it says Supply while Stake flow,
+  Subnet shorts, Staking, Largest subnets 30 days, Emission share or Deregistration watch is read. The subnet panels
+  are no longer together in the new order, so no five chips can name every panel; a broader label is Jesus's call.
+- The BTC view is not in the server's HTML, so readers without JavaScript and crawlers get the USD view alone. This is
+  the spec (the hub's Seg switch, USD without JavaScript); serving both views, as the Fear and Greed tabs do, would add
+  about 90 KB of HTML.
+- Switching views closes an open table or How to read this: each view has its own, like the Fear and Greed tabs.
+  Keeping them open would need TaoView to hold both disclosures' state for both views.
+- TAO price changes height with the view (1440: USD 720 px, BTC 598 px), so the panels below move. Each view shows
+  its own content, and the switch is at the panel's top, so nothing under the reader's finger moves.
+- After a `#taobtc` landing the Price chip writes `#tao` while the BTC view stays: the address still names the panel
+  shown, and a reload opens USD, the default.
+- The build notes' reason for the RSC gzip growth (the payload's new order) was not measured; the data's own change
+  between builds is larger than it (see the bytes).
+
+**Bytes** (prerendered /swarm/hub, local builds with the same announcements fixture):
+
+| | before (`3d77218`) | build (`bf20809`) | fixes (`4f80932`) |
+|---|---:|---:|---:|
+| HTML raw | 1,901,164 | 1,812,678 | 1,860,844 |
+| HTML gzip | 378,549 | 363,200 | 374,165 |
+| RSC raw | 542,207 | 543,104 | 554,618 |
+| RSC gzip | 157,705 | 161,231 | 165,688 |
+
+The fixes add 121 B of HTML (the two empty spans) and about 10 B of RSC (HashLanding's `btc`); the rest is the data
+moving between builds (an earlier build of the same markup, an hour before, was 1,820,367 B of HTML and 547,132 B of
+RSC). The route stays static: "○ /swarm/hub 10m 1y", prerender manifest `initialRevalidateSeconds` 600.
+
+**Checks** (local `next start` of `4f80932`): lint, build, `tsc --noEmit` and `npm test` (743 of 743) pass. Chrome at
+1440, 1024, 440 (DSF 3) and 360: the order, both aliases inside TAO price (0 by 0, hidden, the panel's scroll
+margin), the five chips on one row (360: 328 of 328 px) each landing at the margin and marked current, USD by
+default, 90D and ALL carried both ways, five tiles per view, live tiles following the live endpoint, the table and How
+to read this in both views, Tiles and Bubbles, screener sorting and a subnet's detail, TAO DCA last and following a new
+amount, no overflow, no console errors. Old links: `#taobtc` and `#taoperp` with JavaScript (1440, 440, and at 6x CPU
+throttling) land at the margin on the BTC view with the address `#taobtc`; with the scripts held back 7 s they land
+before the page runs, and the view and address follow once it runs without moving the page; a reader who scrolled to
+the top first stays there on USD; without JavaScript they land on TAO price in USD at 1440 and 440.
+
 ## Dec 16, 2026: Screener top 10 and search
 
 Jesus: "Subnet screener is a really long scroll to get to the bottom on mobile. We might need a way to condense it to

@@ -150,6 +150,9 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 
 /* ---------- panels ---------- */
 .panel { position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; overflow: hidden; }
+/* an old anchor kept on the panel that took its place (PanelShell `aliases`): an empty box at the panel's top edge, so
+   the browser lands a link to it as one to the panel (its scroll margin is the panel's) */
+.p-alias { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .p-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; min-height: 56px; padding: 12px 20px 10px; }
 /* the panel's name in a big bold sans, sentence case (whaletrades' "Total Liquidations") */
 .p-title { font: 700 22px/1.25 var(--swarm-font-body); letter-spacing: -.01em; color: var(--swarm-text); }
