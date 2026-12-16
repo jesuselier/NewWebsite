@@ -247,12 +247,14 @@ html:not([data-js]) .hm .hm-view { display: none; }
 .hm .bb-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .hm .bb-plot > .tip { z-index: 5; }
 /* the ad: a real link that drifts and drags with the bubbles (its place set by the engine), a neutral grey inside, a
-   cream rim; AD, the name, and the offer in Jesus's words, the amount the larger line. Hidden until the engine places it.
-   The engine draws this look in the canvas, where it glides with the bubbles (Dec 16, 2026: a link moved by whole
+   cream rim; AD, BTCC's logo, and the offer in Jesus's words, the amount the larger line. Hidden until the engine places
+   it. The engine draws this look in the canvas, where it glides with the bubbles (Dec 16, 2026: a link moved by whole
    pixels stepped, and each move cost the page a layerize); the link stays over it, an empty circle (is-cv) that keeps
-   its name, focus ring and click, moved only when it is a few px off. In forced colours the link is the ad itself */
+   its name, focus ring and click, moved only when it is a few px off. In forced colours the link is the ad itself. The
+   stack sits 3 px above the centre (6 px under it): the circle is widest there, and the amount, the widest line, is
+   last */
 .hm .bb-ad {
-  position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; opacity: 0;
+  position: absolute; left: 0; top: 0; z-index: 1; box-sizing: border-box; opacity: 0; padding: 0 0 6px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   border-radius: 50%; color: var(--viz-label); text-decoration: none; text-align: center; -webkit-user-drag: none;
   background: radial-gradient(circle closest-side, #18181B 55%, rgba(238, 235, 228, .05) 78%, rgba(238, 235, 228, .16) 90%, rgba(238, 235, 228, .42) 100%);
@@ -260,10 +262,16 @@ html:not([data-js]) .hm .hm-view { display: none; }
   cursor: pointer;
 }
 .hm .bb-ad.is-cv { background: none; box-shadow: none; }
-.hm .bb-ad.is-cv > span { visibility: hidden; }
+.hm .bb-ad.is-cv > span, .hm .bb-ad.is-cv > img { visibility: hidden; }
 .hm .bb-ad:focus { outline: none; }
 .hm .bb-ad:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
-.hm .bb-ad > span { display: block; white-space: nowrap; pointer-events: none; }
+.hm .bb-ad > span, .hm .bb-ad > img { display: block; white-space: nowrap; pointer-events: none; }
+/* the name: BTCC's own white logo (lib/hub/charts/bubbleAd.ts, public/swarm/ads/v1), 0.55 of the circle's width, the
+   file the screen's resolution picks (its own proportions: height auto), never tinted. The word stays, visually hidden,
+   for screen readers and forced colours, where a white image would not follow the system's colours and the word shows
+   in its place */
+.hm .bb-ad-logo { flex: none; margin: 1px 0; max-width: none; height: auto; -webkit-user-drag: none; }
+.hm .bb-ad > .bb-ad-n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hm .bb-ad-chip {
   margin-bottom: 3px; padding: 2px 4px; border: 1px solid rgba(238, 235, 228, .6); border-radius: 4px;
   font: 700 9px/1 var(--swarm-font-body); letter-spacing: .08em;
@@ -283,4 +291,6 @@ html:not([data-js]) .hm .hm-view { display: none; }
 }
 @media (forced-colors: active) {
   .hm .bb-ad { forced-color-adjust: auto; border: 2px solid CanvasText; background: Canvas; box-shadow: none; }
+  .hm .bb-ad > .bb-ad-logo { display: none; }
+  .hm .bb-ad > .bb-ad-n { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { adLogo } from "@/lib/hub/charts/bubbleAd";
 import { bubbleTier, type HeatKind } from "@/lib/hub/charts/bubbleView";
 import { bubbleAnswer, bubbleSet, bubbleStep, coinMark, ruleWeight, shownMove, sizeRule, type SizeRule } from "@/lib/hub/charts/bubbles";
 import { heatHeights, heatLegendNodes, type HeatSteps, type HeatTile } from "@/lib/hub/charts/heatmap";
@@ -218,6 +219,8 @@ export default function BubbleField(props: BubbleFieldProps) {
       ? `${title} as bubbles, ${set.length} subnets. Use the arrow keys to read each value, Enter opens a subnet.`
       : `${title} as bubbles, ${set.length} perps. Use the arrow keys to read each value.`;
   const adSide = 2 * tier.adR;
+  // BTCC's own logo in place of the typed name (lib/hub/charts/bubbleAd.ts): its 1x, 2x and 3x files for this radius
+  const logo = adLogo(tier.adR);
   return (
     <>
       <div
@@ -247,9 +250,10 @@ export default function BubbleField(props: BubbleFieldProps) {
             <span className="bb-ad-chip" aria-hidden="true">
               {BTCC_AD.chip}
             </span>
-            <span className="bb-ad-n" aria-hidden="true">
-              {BTCC_AD.name}
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- our own small static files in a srcset; next/image adds nothing here */}
+            <img className="bb-ad-logo" src={logo.files[0].src} srcSet={logo.srcSet} width={logo.w} height={logo.h} alt="" decoding="async" draggable={false} />
+            {/* the name as a word: visually hidden, for screen readers and forced colours (where it shows in the logo's place) */}
+            <span className="bb-ad-n">{BTCC_AD.name}</span>
             {BTCC_AD.lines.map((l, i) => (
               <span key={l} className={i === BTCC_AD.lines.length - 1 ? "bb-ad-big" : "bb-ad-l"} aria-hidden="true">
                 {l}

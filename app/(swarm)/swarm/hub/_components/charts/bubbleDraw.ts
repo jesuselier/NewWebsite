@@ -10,13 +10,14 @@
 // to 5 px a second used to move in whole canvas pixels, 1.5 screen px about 7 times a second), on a canvas at the
 // screen's own resolution (devicePixelRatio, at most 3; it was held at 2 and stretched 1.5 times on the phone). The page
 // scrolling no longer stops the drawing (it froze the field for the whole scroll, then every bubble jumped); while the
-// page scrolls, a field at a full tier below its best draws a calm drift at half rate, and one at a half-rate tier holds
-// it still (no steps, no draws, no jump after). The quality governor (bubbleGovernor.ts)
-// lowers the resolution, then a calm field's cadence (never under about 30 draws a second), only when this field's own
-// cost on the device makes frames late, and comes back up when the better tier fits; a fast phone never leaves the top
-// tier. A new field starts at the tier the last one ran at, better with time. The BTCC ad is drawn in the canvas with
-// the bubbles (it glides with them), from its link's layout once the link has one; its link stays, an empty circle over
-// it, moved only when it is more than a few px off, and the ad is hit where it is drawn.
+// page scrolls, a field at a full tier below its best draws a calm drift at half rate, and one at a half-rate tier, or
+// any field at 30 Hz (Low Power Mode), holds it still (no steps, no draws, no jump after). The quality governor
+// (bubbleGovernor.ts) lowers the resolution, then a calm field's cadence (never under about 30 draws a second), only
+// when this field's own cost on the device makes frames late, and comes back up when the better tier fits; a fast phone
+// never leaves the top tier. A new field starts at the tier the last one ran at, better with time. The BTCC ad is drawn
+// in the canvas with the bubbles (it glides with them), from its link's layout once the link has one, with BTCC's own
+// logo (lib/hub/charts/bubbleAd.ts) from the file its resolution needs; its link stays, an empty circle over it, moved
+// only when it is more than a few px off, and the ad is hit where it is drawn.
 // The loop stops while the field is off screen (IntersectionObserver), while the tab is hidden, while the table view
 // hides the figure (display: none reads as not intersecting), and with reduced motion once the field is still.
 // Touch: the field is touch-action pan-y pinch-zoom, so a swipe that starts up or down scrolls the page (the browser
@@ -27,6 +28,7 @@
 // it of any length is the link's own (its native click), a sideways drag moves it.
 // Mouse: a press on a bubble drags it past 3 px (pointer capture from then on); a release outside the field, or a move
 // that comes back with no button held, ends the gesture (the review's stuck drag).
+import { adLogo, adLogoFile, type AdLogo, type AdLogoFile } from "@/lib/hub/charts/bubbleAd";
 import { BUBBLE_R_MIN, bubbleTier } from "@/lib/hub/charts/bubbleView";
 import {
   bubbleLines,
@@ -47,7 +49,7 @@ import {
   type BubbleMark,
   type World,
 } from "@/lib/hub/charts/bubbles";
-import { LATE_SHARE, drawEvery, frameInterval, govFrame, govQuiet, govStart, govTiers, learnedStart, stepPlan, type GovState, type GovTier } from "@/lib/hub/charts/bubbleGovernor";
+import { LATE_SHARE, drawEvery, frameInterval, govFrame, govQuiet, govStart, govTiers, learnedStart, pingCost, stepPlan, type GovState, type GovTier } from "@/lib/hub/charts/bubbleGovernor";
 import type { HeatSteps } from "@/lib/hub/charts/heatmap";
 
 /** One bubble's data, as the field hands it over (the same tile as the treemap's). */
@@ -130,8 +132,13 @@ type Gesture = {
   link: boolean;
 };
 
-/** One line of the ad's text as its link lays it out (CSS px from the link's centre), for its sprite. */
-type AdLine = { text: string; font: string; color: string; dx: number; dy: number; w: number; h: number; chip: boolean; spacing: number; border: string; radius: number };
+/**
+ * One line of the ad as its link lays it out (CSS px from the link's centre), for its sprite: the AD chip, BTCC's logo
+ * (its box; its text and font the hidden name's, drawn in its place only until the image has decoded), the offer.
+ */
+type AdLine = { text: string; font: string; color: string; dx: number; dy: number; w: number; h: number; chip: boolean; logo: boolean; spacing: number; border: string; radius: number };
+/** One of the logo's files as an image: loading, decoded, or failed. */
+type AdImg = { file: AdLogoFile; img: HTMLImageElement; state: "wait" | "on" | "none" };
 
 const PAD = 8;
 /** A touch or pen press held this long (ms) within HOLD_SLOP px grabs a bubble: the platforms' long press. */
@@ -229,6 +236,14 @@ export function createBubbleEngine(o: {
   let adKey = "";
   let adSpriteR = 0;
   let adSpriteDpr = 0;
+  /** what the ad's sprite drew for the logo: its file's path, "word" (the name in its place), or "" (no sprite yet) */
+  let adSpriteLogo = "";
+  /** the logo's files as images, by path: the one the sprite's resolution needs, loaded when it is first needed */
+  const adImgs = new Map<string, AdImg>();
+  /** the logo for the ad's radius and the file the canvas's resolution needs (worked out again when either changes) */
+  let adLogoAt: { R: number; dpr: number; logo: AdLogo; want: AdLogoFile } | null = null;
+  /** the needed file is still loading (adLogoPick) */
+  let adLogoWait = false;
   let noHoverUntil = 0;
   let running = false;
   let raf = 0;
@@ -263,7 +278,8 @@ export function createBubbleEngine(o: {
   /** a scroll is easing the calm cadence (and the ad link stays where it is until it ends) */
   let scrollEase = false;
   // the cost of a drawn frame: its work, then the rendering after it up to the next task (a message posted at the end of
-  // the frame arrives once the browser has rendered it)
+  // the frame arrives once the browser has rendered it; one that arrives after the next frame's loop counts the work
+  // only, bubbleGovernor.ts pingCost)
   const MC = typeof opted.MessageChannel === "function" ? opted.MessageChannel : null;
   const chan = MC ? new MC() : null;
   let pingWork = 0;
@@ -275,8 +291,7 @@ export function createBubbleEngine(o: {
     chan.port1.onmessage = () => {
       if (!pingAt) return;
       // the rendering after the frame's last loop callback (the other field's, when it ran after this one's)
-      const from = lastLoop.ts === pingTs ? Math.max(pingAt, lastLoop.end) : pingAt;
-      costReady = pingWork + Math.max(0, performance.now() - from);
+      costReady = pingCost(pingWork, pingAt, pingTs, performance.now(), lastLoop);
       pingAt = 0;
     };
   }
@@ -303,6 +318,7 @@ export function createBubbleEngine(o: {
         probing: gov.probing,
         gov: gov.last,
         cost: lastCost,
+        adLogo: adSpriteLogo,
         ...(all
           ? {
               at: world.bodies.map((b) => {
@@ -915,43 +931,108 @@ export function createBubbleEngine(o: {
   }
 
   /**
-   * The ad's lines as its link lays them out (the chip, the name, the offer), read from the page once per sprite; null
+   * The ad's lines as its link lays them out (the chip, the logo, the offer), read from the page once per sprite; null
    * while the link is not laid out (the table view hides the figure, display: none: every box is 0, and a sprite built
-   * then piled every line in the middle and kept it, Dec 16, 2026 review).
+   * then piled every line in the middle and kept it, Dec 16, 2026 review). The hidden name is no line of its own: its
+   * word and font are the logo's stand-in until the logo's image has decoded.
    */
   function adLines(): AdLine[] | null {
     if (!ad) return [];
     const box = ad.getBoundingClientRect();
     if (!(box.width > 0 && box.height > 0)) return null;
     const out: AdLine[] = [];
+    let name: Element | null = null;
+    const fontOf = (cs: CSSStyleDeclaration) => `${cs.fontWeight || "400"} ${cs.fontSize || "11px"} ${cs.fontFamily || font}`;
     for (const el of Array.from(ad.children || [])) {
+      const cl = el.classList;
+      if (cl && cl.contains("bb-ad-n")) {
+        name = el;
+        continue;
+      }
+      const logo = !!(cl && cl.contains("bb-ad-logo"));
       const r = el.getBoundingClientRect();
-      if ((el.textContent || "") && !(r.width > 0 && r.height > 0)) return null;
+      if ((logo || el.textContent || "") && !(r.width > 0 && r.height > 0)) return null;
       const cs = getComputedStyle(el);
       out.push({
-        text: el.textContent || "",
-        font: `${cs.fontWeight || "400"} ${cs.fontSize || "11px"} ${cs.fontFamily || font}`,
+        text: logo ? "" : el.textContent || "",
+        font: fontOf(cs),
         color: cs.color || colors.label,
         dx: r.left + r.width / 2 - (box.left + box.width / 2),
         dy: r.top + r.height / 2 - (box.top + box.height / 2),
         w: r.width,
         h: r.height,
-        chip: !!(el.classList && el.classList.contains("bb-ad-chip")),
+        chip: !!(cl && cl.contains("bb-ad-chip")),
+        logo,
         spacing: parseFloat(cs.letterSpacing) || 0,
         border: cs.borderTopColor || colors.label,
         radius: parseFloat(cs.borderTopLeftRadius) || 0,
       });
     }
+    const L = out.find((l) => l.logo);
+    if (L && name) {
+      const cs = getComputedStyle(name);
+      L.text = name.textContent || "";
+      L.font = fontOf(cs);
+      L.color = cs.color || colors.label;
+    }
     return out;
+  }
+
+  /** Starts loading one of the logo's files (once; none where there is no Image, as in a test without one). */
+  function adImgLoad(file: AdLogoFile) {
+    if (adImgs.has(file.src) || typeof Image !== "function") return;
+    const img = new Image();
+    img.decoding = "async";
+    const e: AdImg = { file, img, state: "wait" };
+    adImgs.set(file.src, e);
+    const settle = (on: boolean) => {
+      if (adImgs.get(file.src) !== e) return; // the engine is gone
+      e.state = on && img.naturalWidth > 1 ? "on" : "none";
+      dirty = true;
+      kick();
+    };
+    img.onload = () => {
+      // decoded off the frame before the sprite draws it (as the bubbles' logos are)
+      if (typeof img.decode === "function") img.decode().then(() => settle(true), () => settle(true));
+      else settle(true);
+    };
+    img.onerror = () => settle(false);
+    img.src = file.src;
+  }
+
+  /**
+   * The logo's image for an ad sprite of radius R at the canvas's resolution now: the file that resolution needs
+   * (bubbleAd.ts adLogoFile: never drawn larger than its own pixels), else a larger one already decoded (drawn smaller),
+   * else none (adLogoWait while the needed file still loads). Starts the needed file's load.
+   */
+  function adLogoPick(R: number): AdImg | null {
+    if (!adLogoAt || adLogoAt.R !== R || adLogoAt.dpr !== dpr) {
+      const logo = adLogo(R);
+      adLogoAt = { R, dpr, logo, want: adLogoFile(logo, dpr) };
+    }
+    const { logo, want } = adLogoAt;
+    adImgLoad(want);
+    const w = adImgs.get(want.src);
+    adLogoWait = false;
+    if (w && w.state === "on") return w;
+    for (const f of logo.files) {
+      if (f.w < want.w) continue;
+      const e = adImgs.get(f.src);
+      if (e && e.state === "on") return e;
+    }
+    adLogoWait = !!w && w.state === "wait";
+    return null;
   }
 
   /**
    * The ad bubble's sprite: the look its link had (charts-heatmap.css .bb-ad: a dark grey core, a cream glow rising to
-   * the rim, a 1.5 px cream ring, a faint outer glow; the AD chip, the name and the offer in the link's own fonts and
-   * places), so it glides with the bubbles. Its gradient is laid on the field's colour (the link's was see-through).
-   * Returns false, building nothing, while the link is not laid out: the next draw tries again.
+   * the rim, a 1.5 px cream ring, a faint outer glow; the AD chip, BTCC's logo and the offer in the link's own fonts and
+   * places), so it glides with the bubbles. Its gradient is laid on the field's colour (the link's was see-through). The
+   * logo is `logo`'s image, pure white, its own proportions at the logo's width, on whole device pixels (at its own
+   * resolution a copy of its pixels); without one, the name as a word in its place. Returns false, building nothing,
+   * while the link is not laid out: the next draw tries again.
    */
-  function buildAdSprite(R: number, key: string): boolean {
+  function buildAdSprite(R: number, key: string, logo: AdImg | null): boolean {
     const lines = adLines();
     if (!lines) return false;
     const side = Math.max(2, Math.ceil(2 * (R + PAD) * dpr));
@@ -990,9 +1071,23 @@ export function createBubbleEngine(o: {
     g.stroke();
     g.textAlign = "left";
     g.textBaseline = "alphabetic";
+    let drew = "";
     for (const l of lines) {
       const x = cx + l.dx;
       const y = cx + l.dy;
+      if (l.logo && logo && l.w > 0) {
+        const w = l.w;
+        const h = (w * logo.file.h) / logo.file.w;
+        g.save();
+        g.globalAlpha = 1;
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        g.drawImage(logo.img, Math.round((x - w / 2) * dpr) / dpr, Math.round((y - h / 2) * dpr) / dpr, w, h);
+        g.restore();
+        drew = logo.file.src;
+        continue;
+      }
+      if (l.logo && l.text) drew = "word";
       if (l.chip && l.w > 0 && l.h > 0) {
         const x0 = x - l.w / 2 + 0.5;
         const y0 = y - l.h / 2 + 0.5;
@@ -1037,6 +1132,7 @@ export function createBubbleEngine(o: {
     adKey = key;
     adSpriteR = R;
     adSpriteDpr = dpr;
+    adSpriteLogo = drew;
     stats.builds++;
     if (document.fonts && document.fonts.status !== "loaded") builtEarly = true;
     return true;
@@ -1191,11 +1287,16 @@ export function createBubbleEngine(o: {
       // the ad, on top as its link was: drawn here so it glides with the bubbles (the link's look in forced colours)
       if (!colors.forced && a.r > 0.5 && a.a > 0.003) {
         const R = Math.max(BUBBLE_R_MIN / 2, Math.round(a.rT));
-        const key = `${R}|${gen}|${dpr}`;
-        if (adKey !== key) {
+        const use = adLogoPick(R);
+        const key = `${R}|${gen}|${dpr}|${use ? use.file.src : "word"}`;
+        // the logo's file for a new resolution or size still loading, while the sprite shows a logo: that sprite stays
+        // (drawn scaled) until the file has decoded, then it is built again once. The word stands in for the logo only
+        // before any of its files has decoded (no flash of the word once the logo has shown)
+        const hold = !use && adLogoWait && !!adSprite && adSpriteLogo !== "" && adSpriteLogo !== "word";
+        if (adKey !== key && !hold) {
           const tb = performance.now();
           // not laid out yet (the field drawn while the table hides it): drawn once it is
-          if (!buildAdSprite(R, key)) pending = true;
+          if (!buildAdSprite(R, key, use)) pending = true;
           buildMs += performance.now() - tb;
         }
         if (adSprite) {
@@ -1254,10 +1355,12 @@ export function createBubbleEngine(o: {
     const short = gov.tier > 0 || (gov.last !== null && gov.last.late >= LATE_SHARE);
     // while the page scrolls, a field at a half-rate tier (a phone short of time) holds a calm drift still: no steps and
     // no draws, so the scroll gets every frame, and the drift goes on from where it was once the scroll ends (no jump).
-    // So does a field short of time where half rate would not drop a draw (30 Hz, Low Power Mode). Anything moving
-    // fast, easing or new still draws. (Dec 16, 2026 review: with 4x CPU the scroll's janky frames went from 7 to 28
-    // when the field kept drawing a calm drift through it.)
-    const holdable = tier.half || (short && drawEvery({ dpr, half: true }, I, true) <= 1);
+    // So does any field where half rate would not drop a draw (30 Hz, Low Power Mode), at any tier: there a calm drift
+    // at the best tier drew a DPR 3 canvas every frame of the scroll. Anything moving fast, easing or new still draws.
+    // (Dec 16, 2026 review: with 4x CPU the scroll's janky frames went from 7 to 28 when the field kept drawing a calm
+    // drift through it; the verify that followed: at 30 Hz and the best tier the compositor's janky frames rose 3 to 7
+    // times.)
+    const holdable = tier.half || drawEvery({ dpr, half: true }, I, true) <= 1;
     if (scrolling && holdable && !gesture && !dirty && !pending && stillNow()) {
       scrollEase = true;
       stats.frames++;
@@ -1482,6 +1585,8 @@ export function createBubbleEngine(o: {
       }
       const pos = seedPack(all, ks, world.W, world.H, kind);
       world.bodies = pos.map((p, i) => makeBody(ks[i], p.x, p.y, all[i], ks[i] === "ad"));
+      // the ad's logo starts loading now, a frame before its sprite is first built
+      if (ad) adLogoPick(Math.round(tier.adR));
       if (!bootRaf && !stats.draws) bootRaf = requestAnimationFrame(bootFrame);
       applyHolds();
       return;
@@ -1603,6 +1708,11 @@ export function createBubbleEngine(o: {
         adSprite.width = 0;
         adSprite.height = 0;
       }
+      for (const e of adImgs.values()) {
+        e.img.onload = null;
+        e.img.onerror = null;
+      }
+      adImgs.clear();
       items.clear();
       world.bodies = [];
     },

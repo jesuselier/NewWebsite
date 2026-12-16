@@ -14,8 +14,12 @@
 //   the frame rate alone (Safari's 60 Hz, Low Power Mode's 30 Hz, ProMotion's 120 Hz, the rest of the page's work): the
 //   cost it reads is the loop's own work plus the rendering that follows its draw, and lateness with a small cost is
 //   tested (the cadence halved for a second, then restored: the lateness must go and come back) before it is blamed.
-//   It comes back up as soon as the better tier would stay under the bar that steps down, even if all of its cost grew
-//   with the pixels and the draws (Dec 16, 2026 review: a short slowdown left a phone at half rate for good).
+//   After a slowdown it comes back to full rate, and to the best tier when the device can hold it: a step up, 8 s or
+//   more after the last step down and four calm windows later, goes to the better tier only when that tier would stay
+//   under the bar that steps down even if all of its cost grew with the pixels and the draws (Dec 16, 2026 review: a
+//   short slowdown left a phone at half rate for good). A window is judged as if drawn at most 60 times a second, so a
+//   120 Hz screen is judged as a 60 Hz one whatever moves; and a cost sample whose MessageChannel ping came after the
+//   next frame's loop counts the loop's own work only (pingCost).
 import { H_STEP } from "./bubbles.ts";
 
 /** The display intervals the estimate snaps to (ms): 120, 60 and 30 Hz. */
@@ -189,6 +193,13 @@ export const PROBE_LATE = 0.15;
 export const UP_WINDOWS = 4;
 export const UP_LATE = 0.03;
 export const UP_WAIT_MS = 8000;
+/**
+ * A window is judged as if the field drew at most this many times a second: its duty is the cost of that many draws
+ * (Dec 16, 2026 verify: at 120 Hz a fling, or the easing after a live update or a switch, draws every frame, 120 a
+ * second, and a mid-range 120 Hz phone stepped to DPR 2 on its first fling and stayed; a calm drift draws at most 60).
+ * At 60 and 30 Hz no window draws more, so nothing changes there. A frame that is late is still late.
+ */
+export const JUDGE_DRAWS = 60;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
 /**
@@ -236,6 +247,21 @@ export function govStart(tiers: number, t = 0, tier = 0): GovState {
   };
 }
 
+/**
+ * A drawn frame's cost from its MessageChannel ping, posted at the end of the frame's loop (the message arrives once the
+ * browser has rendered the frame): the loop's own `work` (ms), plus the time from the end of the frame's last loop
+ * callback (the other field's, when it ran after this one's) to the message at `now`. A message that arrives after the
+ * next frame's loop has run (`lastLoop.ts` is no longer the ping's frame `pingTs`) also timed the wait for that frame, a
+ * frame interval or more that is not this frame's rendering: the cost is then the loop's own work only, as where there
+ * is no MessageChannel (Dec 16, 2026 verify: a browser that delivered every ping late would read each frame as a frame
+ * or more, a duty near 1, and a fast iPhone would step down).
+ */
+export function pingCost(work: number, pingAt: number, pingTs: number, now: number, lastLoop: { ts: number; end: number }): number {
+  const own = Math.max(0, work);
+  if (lastLoop.ts !== pingTs) return own;
+  return own + Math.max(0, now - Math.max(pingAt, lastLoop.end));
+}
+
 /** The loop started again (in view, the tab shown, a resize): the next GOV_QUIET_MS are not judged, a probe ends. */
 export function govQuiet(s: GovState, t: number): GovState {
   return { ...s, quietUntil: Math.max(s.quietUntil, t + GOV_QUIET_MS), win: newWin(t), recent: [], probing: 0, okWins: 0, lateWins: 0, did: "" };
@@ -274,7 +300,8 @@ export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number
  * on; never mutated). Overload first (three of the last OVERLOAD_N drawn frames, from OVERLOAD_SETTLE_MS after the start
  * or the last change, cost over OVERLOAD_MS: down at once, overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
  * or had a gesture:
- * - duty: the median drawn frame's cost times the draws, over the window's time; late: deltas over LATE_FACTOR × I;
+ * - duty: the median drawn frame's cost times the draws (at most JUDGE_DRAWS a second), over the window's time; late:
+ *   deltas over LATE_FACTOR × I;
  * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
  * - lateness with a small duty (two windows of PROBE_LATE or more): the probe; a step down only when halving the calm
  *   cadence halved the lateness and restoring it brought it back. Not at 30 Hz or under, where halving would draw
@@ -331,7 +358,8 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
   if (f.t < s.quietUntil) return next;
   if (win.gesture || f.gesture) return { ...next, probing: 0, okWins: 0 };
   const cost = win.costs.length >= 8 ? median(win.costs) : 0;
-  const duty = (cost * win.drawn) / span;
+  // judged as if drawn at most JUDGE_DRAWS times a second (a 120 Hz screen as a 60 Hz one, whatever moves)
+  const duty = (cost * Math.min(win.drawn, (JUDGE_DRAWS * span) / 1000)) / span;
   const lateShare = win.late / Math.max(1, win.n);
   next.last = { duty, late: lateShare, cost };
   const down = (st: GovState): GovState => {

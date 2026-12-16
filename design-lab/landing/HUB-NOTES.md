@@ -5686,7 +5686,10 @@ with a test.
   three runs) the field went to DPR 1 at half rate under 6x, was at DPR 2 again 3 to 4 s after the load ended and at
   DPR 3 every frame 9 to 10 s after it (26 s after in the run on `f1180b8`, which had stepped to DPR 2 at its start),
   and stayed there to the end of each run. The reviewed build stayed at a half-rate tier (the reviewer's timeline).
-  The tier a field learned now starts the next field one tier better for each 30 s since.
+  The tier a field learned now starts the next field one tier better for each 30 s since. What this gives, as
+  measured (reworded at the ship, Dec 16, 2026): after a slowdown the field is back to full rate, and back to DPR 3
+  when the device can hold it. The review's headless model, whose DPR 3 frame is over the bar, comes back to DPR 2
+  at full rate and stays there, with no try at DPR 3.
 - **Major: a 120 Hz screen stepped the field down at small costs.** A calm field drew 120 times a second there, so a
   4 ms frame read as half the time. Now a calm drift at a full tier draws at most about 60 times a second (every 2nd
   frame at 120 Hz), so a 120 Hz screen is judged as a 60 Hz one; a drag, a fling, easing and fading still draw every
@@ -5784,7 +5787,8 @@ Not fixed, and why:
   at 120 Hz change nothing; the state is never mutated. The overload simulations can feed the governor the interval
   the engine reads from the frame gaps; with each later rule reverted in turn, its test fails. The review fixes add 5
   (24): 120 Hz judged as 60 Hz (the field keeps DPR 3 every frame with costs of 2 to 6 ms and late frames), recovery
-  to DPR 3 within about 20 s of a short slowdown, a step up that projects every ms of the cost, the learned start and
+  after a short slowdown (back to full rate, and to DPR 3 within about 20 s where the device can hold it; the
+  headless model back to DPR 2 at full rate), a step up that projects every ms of the cost, the learned start and
   its decay, and overload judged from a start's first frames. On the reviewed governor 7 of the 24 fail.
 - `tests/hub-bubble-engine.test.mjs` (21, 3 rewritten on purpose): the first draw in the next frame, not in the commit;
   scrolling never stops the drawing (at most 0.5 px a frame) and the box is read again at the press; the ad drawn in
@@ -6109,3 +6113,99 @@ sizes, tier and DPR are real; no timing is judged here):
 Left for the next stages of this ship: `hub-smooth`'s four governor minors (the late cost sample, a calm drift at 30 Hz
 while scrolling, 120 Hz windows with motion, the recovery wording), the BTCC logo in the ad, and the desktop measure of
 the 100-bubble field at DSF 1, 1.25, 1.5 and 2.
+
+## Dec 16, 2026: Bubbles ship, the BTCC logo and the governor minors
+
+Branch `hub-bship`, on the integration above (`523cc19`). Not pushed, not merged to main.
+
+**The logo.** Jesus: "make sure ur using the actual btcc logo if ur putting it on the bubbles", then "dark bubble is
+ok" (variant a). The ad bubble now shows BTCC's own white lockup (the four-petal X symbol and "BTCC") in place of the
+typed name: AD, the logo, 20% deposit, bonus up to, $30,000. It is 0.55 of the circle's width (66 px at the desktop's
+60 px radius, 62 at the tablet's 56, 57 at the phone's 52), pure white, never tinted.
+- Source: BTCC's own post on X of Dec 15, 2026, https://x.com/BTCCexchange/status/2132777691992719572 (the lockup at
+  321 x 79 lifted off its flat dark ground, each pixel's alpha its place between the ground and white), cross-checked
+  with the symbol of BTCC's App Store and Google Play icons (the same in both) and the lockup on BTCC's X post of Dec 16
+  and its X and YouTube banners. Downscaled, never up, to each width at 1x, 2x and 3x. Provenance with every URL, time
+  and sha256 is the verify stage's `provenance.json` (scratchpad `btcc/verify/final`).
+- Files: `public/swarm/ads/v1/btcc-lockup-white-{66,62,57}w@{1,2,3}x.png`, nine PNGs, byte for byte the verify stage's
+  (sha256 pinned in `tests/hub-bubble-ad.test.mjs`), 28,520 bytes in all (1,038 to 5,840 each; Pillow's optimizer saved
+  nothing). Served by our own origin; no new host, no third-party request.
+- Where they live: not `public/hub/ads`. On joinswarm.ai the catch-all rewrite sends every path outside `/swarm/` (and
+  the other listed prefixes) to the 404 page, so `/hub/ads/...` would be a 404 there (checked on the local build). They
+  sit under `/swarm/ads/v1/`, next to `/swarm/coins/v1/`, and the main site's host gets one more redirect,
+  `/swarm/ads/:path*` to joinswarm.ai, as the coin logos have (`next.config.ts`; `tests/hub-routing.test.mjs` pins it).
+  That is a change to the main host's redirect list: flagged for review. Next serves them with `max-age=0`; no cache
+  header was added.
+- Code: `lib/hub/charts/bubbleAd.ts` (pure) gives the widths, the files and the srcset, and `adLogoFile(logo, dpr)`:
+  the smallest file at least the logo's width times the DPR, so a file is never drawn larger than its own pixels.
+- The link (`BubbleField.tsx`): `<img class="bb-ad-logo">` with the 1x, 2x and 3x srcset, its width and height set
+  (no shift when it loads), `alt=""`; the name stays as a visually hidden word (`.bb-ad-n`, clipped to 1 px) for
+  screen readers. The link's `aria-label` ("Ad: BTCC, 20% deposit bonus up to $30,000 (opens in a new tab)"), href,
+  `target="_blank"` and `rel="sponsored noopener noreferrer"` are unchanged. `.hm .bb-ad` gets `padding: 0 0 6px`, so
+  the stack sits 3 px above the centre (the logo's row is 3 px taller than the name's was: the amount, the widest line,
+  ends no lower than before). In forced colours the image is hidden and the word shows in its place.
+- The canvas (`bubbleDraw.ts`): the ad's sprite draws the same logo from the file its resolution needs, at the logo's
+  width and its own proportions, on whole device pixels (1:1 with the file at DPR 1, 2 and 3). The file starts loading
+  with the field's first items. Until it has decoded, the sprite shows the name as a word in the logo's place; once it
+  has, the sprite is built again once. At a new resolution a larger file already decoded is drawn smaller at once, then
+  the file it needs; a smaller one is never drawn larger: the old sprite stays (scaled) until the needed file has
+  decoded. The word never comes back once the logo has shown. A file that fails to load leaves the word.
+
+**The governor minors** (from `hub-smooth`'s verify), each with a test that fails on the code before it:
+- a, a late cost sample. The MessageChannel ping that times a frame's rendering could arrive after the next frame's
+  loop; it then timed the wait for that frame too (a frame or more), and a browser that delivered every ping late
+  would read a duty near 1 and step a fast phone down. Now such a sample counts the loop's own work only
+  (`pingCost`). Engine test: a 2 ms field whose pings all arrive after the next frame keeps DPR 3 and reads 2 ms
+  (before: 21 ms); a unit test of `pingCost`.
+- b, a calm drift at 30 Hz while scrolling. Only a half-rate tier (or 30 Hz below the best) held still during a
+  scroll; at the best tier a calm drift drew a DPR 3 canvas every frame of the scroll. Now any field at 30 Hz (Low
+  Power Mode) holds a calm drift still while the page scrolls, at any tier, and goes on after with no jump (at most
+  0.5 px a frame) and every frame drawn. The engine test now covers the best tier (before: 30 draws in a second of
+  scrolling).
+- c, 120 Hz windows with motion. A fling gliding after the finger has left, or the easing after a live update, draws
+  every frame, 120 a second, and is judged (no finger down): a 6 ms field with 12% late frames stepped to DPR 2 at its
+  first fling (2 s) and stayed there 98% of the time. Now a window's duty is its cost times at most 60 draws a second
+  (`JUDGE_DRAWS`), whatever the screen; at 60 and 30 Hz nothing changes. Simulation test: 90 s at 120 Hz with a 1.5 s
+  fling every 10 s and 12% late frames keeps DPR 3 the whole run (three seeds), as do 6 and 7.8 ms fields with no
+  late frames; a 14 ms field moving all the time, a 14 ms field with the flings, and a 13.8 ms field at 60 Hz still
+  step down.
+- d, the recovery claim. The governor's header and the smoothness notes above now say what was measured: after a
+  slowdown the field is back to full rate, and back to DPR 3 when the device can hold it (the review's headless model
+  comes back to DPR 2 at full rate). A test pins the wording.
+
+**Tests.** New: `tests/hub-bubble-ad.test.mjs` (3: the widths are 0.55 of every tier's diameter, the files' picks by
+DPR, the nine files byte for byte with their sizes, pure white, 28,520 bytes); in `tests/hub-bubble-engine.test.mjs`,
+the logo's word, decode and one rebuild at DPR 3 (1:1, untinted, whole device pixels), a new resolution both ways, a
+failed load, and the late ping (4); in `tests/hub-bubble-governor.test.mjs`, the 120 Hz flings and `pingCost` (2).
+Changed: the ad's sprite test (the logo and the hidden word), the 30 Hz scroll hold (the best tier too), the ad's fit
+(the logo's row, the 3 px lift, the tablet's 56 px, and the word in forced colours), the ad link test (the `<img>`, the
+hidden word, the CSS), the routing test (the new redirect, the files admitted on joinswarm).
+
+**Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
+`initialRevalidateSeconds` 600; `tsc --noEmit` clean; `npm test` 851 of 851.
+
+**Browser** (this tree's build on 127.0.0.1:3832 as www.joinswarm.ai; headless Chrome, no GPU: the files, sizes,
+pixels and popups are real; no timing is judged; load average 0.65 to 3.54). The ad cropped at each size
+(scratchpad `bship/logo/shots`), the field's tier pinned to the best for the crops, the ad held still by focus:
+- 440 x 956 and 390 x 844, DSF 3 (r 52): the 57 px logo from the 3x file in the canvas and the `<img>`; the crop
+  matches the 3x file 1:1 at offset 0 (mean difference 0.27 of 255; the 2x file enlarged 14.1, the 1x 23.9).
+- 1,280 x 800 (r 56, a 62 px logo), DSF 1 and 2, and 768 x 1,024 at DSF 2: the 1x and 2x files, 1:1 (0.41, 0.34).
+- 1,920 x 1,080 (r 60, a 66 px logo), DSF 1 and 2: 1:1 (0.37, 0.31).
+- Every size: the logo's ink box is its width and height exactly (66, 62 or 57 px wide, 0.55 of the diameter), its
+  brightest pixels 255, 255, 255, no tint beyond the ground's own 3 levels of blue; every clearance within 0.2 px of
+  the mock's `measure.json` (the least, the amount: 7.7 px at r 52, 5.9 to 6.1 at r 56, 9.7 at r 60); the rows' boxes
+  never overlap (5 px from the AD chip to the logo, 1 px from the logo to "20% deposit").
+- Governed (not pinned), the field ran at the best tier everywhere but 1,920 x 1,080 at DSF 2, where the headless
+  governor went to DPR 1.5 at half rate (no GPU here: the desktop DSF measure is the next stage's); the sprite took the
+  2x file drawn smaller, with no word on the change.
+- First frames: with the files held back 3.5 s, the sprite shows the word BTCC, then the logo from 3.2 to 3.5 s; with
+  no delay, the word for 50 to 150 ms after the ad's first draw (none at 1,280); never the word after the logo.
+- Reduced motion: the canvas ad (`is-cv`), the logo from the right file. Forced colours (emulated): the link is the ad,
+  the image `display: none`, the word BTCC in its place, no overlap. No JavaScript: the Tiles view, no ad and no logo
+  request (the Bubbles view needs JavaScript, as before).
+- A tap (a click on desktop) at the ad's centre opened one popup to https://keychain.club/jesusmartinez/JMCryptoxBTCC
+  at every size (aborted by the harness; Chrome sent the aborted navigation twice from that one popup). The link's
+  `aria-label` is unchanged. No console errors.
+
+Left: the desktop measure of the 100-bubble field at DSF 1, 1.25, 1.5 and 2 (the next stage); the main host's
+`/swarm/ads` redirect for review; long-lived cache headers for `/swarm/ads/v1` if wanted.

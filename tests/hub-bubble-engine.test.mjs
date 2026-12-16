@@ -806,7 +806,10 @@ test("logos: the largest bubbles' images load first; an image is decoded before 
 
 // ---------- the review of the smoothness pass (Dec 16, 2026)
 
-/** The ad link's lines as charts-heatmap.css lays them out in a 120 px link: the AD chip, the name, the offer. */
+/**
+ * The ad link's lines as charts-heatmap.css lays them out in a 120 px link: the AD chip, BTCC's logo (66 px wide), the
+ * name as a visually hidden word (a 1 px box), the offer.
+ */
 function adKids() {
   const mk = (cls, text, x, y, w, h) => {
     const el = new FakeEl("span", { x, y, w, h });
@@ -815,7 +818,7 @@ function adKids() {
     el.real = { x, y, w, h };
     return el;
   };
-  return [mk("bb-ad-chip", "AD", 50, 20, 20, 12), mk("bb-ad-n", "BTCC", 30, 40, 60, 16), mk("bb-ad-big", "$30,000", 25, 70, 70, 20)];
+  return [mk("bb-ad-chip", "AD", 50, 20, 20, 12), mk("bb-ad-logo", "", 27, 40, 66, 16), mk("bb-ad-n", "BTCC", 0, 0, 1, 1), mk("bb-ad-big", "$30,000", 25, 70, 70, 20)];
 }
 
 test("the ad's sprite is built only from a laid-out link: Bubbles picked while the table hides the field draws it right once shown", () => {
@@ -869,11 +872,233 @@ test("the ad's sprite is built only from a laid-out link: Bubbles picked while t
     assert.equal(all.length, 1, `${text} drawn once`);
     return all[0].y;
   };
+  // (no Image here: the name as a word stands in the logo's place, as it does until the logo's image has decoded)
   const [chip, name, offer] = [y("AD"), y("BTCC"), y("$30,000")];
-  // each line where the link lays it out: the chip's centre 34 px above the link's, the name's 12 above, the offer's 20 below
+  // each line where the link lays it out: the chip's centre 34 px above the link's, the logo's 12 above, the offer's 20
+  // below
   assert.ok(Math.abs(name - chip - 22) < 0.01, `the name ${(name - chip).toFixed(2)} px under the chip`);
   assert.ok(Math.abs(offer - name - 32) < 0.01, `the offer ${(offer - name).toFixed(2)} px under the name`);
   assert.equal(strokes.length, 4, "the AD chip's box drawn");
+});
+
+/** A fake Image whose load and decode the test answers; every one made is kept. */
+function fakeImages() {
+  const made = [];
+  class FakeImage {
+    constructor() {
+      this.naturalWidth = 0;
+      this.onload = null;
+      this.onerror = null;
+      this.decoded = null;
+      made.push(this);
+    }
+    decode() {
+      return new Promise((done) => {
+        this.decoded = done;
+      });
+    }
+  }
+  /** loads and decodes the image of `src` (its file's own width) and lets the decode's promise settle */
+  const ready = async (src, w) => {
+    const img = made.find((i) => i.src === src);
+    assert.ok(img, `${src} was requested`);
+    img.naturalWidth = w;
+    img.onload();
+    img.decoded();
+    await new Promise((r) => setImmediate(r));
+    return img;
+  };
+  return { FakeImage, made, ready };
+}
+
+/** Records what the ad's sprite canvas draws: each fillText's text and each drawImage, with the state it drew with. */
+function spriteRecorder(env, ops) {
+  const make = env.doc.createElement;
+  env.doc.createElement = (tag) => {
+    const el = make(tag);
+    const rec = new Proxy(
+      {},
+      {
+        get: (t, k) => {
+          if (k === "createRadialGradient") return () => ({ addColorStop: noop });
+          if (k === "measureText") return () => ({ width: 10 });
+          if (k in t) return t[k];
+          if (k === "fillText") return (text) => ops.push({ op: k, text });
+          if (k === "drawImage")
+            return (img, x, y, w, h) => ops.push({ op: k, img, x, y, w, h, alpha: t.globalAlpha, comp: t.globalCompositeOperation, filter: t.filter, smooth: t.imageSmoothingEnabled });
+          return noop;
+        },
+        set: (t, k, v) => {
+          t[k] = v;
+          return true;
+        },
+      },
+    );
+    el.getContext = () => rec;
+    return el;
+  };
+}
+
+const { adLogo } = await import("../lib/hub/charts/bubbleAd.ts");
+
+test("the ad's logo: the word until BTCC's logo has decoded, then one rebuild with the file DPR 3 needs, 1:1, untinted, on whole device pixels; never the word again", async () => {
+  const fi = fakeImages();
+  const ops = [];
+  const f = setup({
+    dpr: 3,
+    kids: adKids(),
+    before: (win, env) => {
+      globalThis.Image = fi.FakeImage;
+      spriteRecorder(env, ops);
+    },
+  });
+  const logo = adLogo(60);
+  const file3 = logo.files[2];
+  // the field's first items start the file DPR 3 needs (the 1000 px field's ad: radius 60, the 66 px logo), only that one
+  assert.deepEqual(
+    fi.made.map((i) => i.src),
+    [file3.src],
+  );
+  assert.equal(fi.made[0].decoding, "async");
+  advance(200);
+  const builds = () => ops.filter((o) => o.op === "fillText" && o.text === "AD").length;
+  const words = () => ops.filter((o) => o.op === "fillText" && o.text === "BTCC").length;
+  const logos = () => ops.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage);
+  assert.equal(builds(), 1, "the ad's sprite built once");
+  assert.equal(words(), 1, "with the name as a word in the logo's place (its image not loaded yet)");
+  assert.equal(f.plot.bubbleStats().adLogo, "word");
+  // loaded but not decoded: still the word (nothing is decoded inside a frame)
+  fi.made[0].naturalWidth = file3.w;
+  fi.made[0].onload();
+  advance(100);
+  assert.equal(builds(), 1);
+  assert.equal(logos().length, 0);
+  // decoded: built again once, with the logo
+  fi.made[0].decoded();
+  await new Promise((r) => setImmediate(r));
+  advance(300);
+  assert.equal(builds(), 2, "one rebuild once the logo decoded");
+  assert.equal(words(), 1, "no word after the logo");
+  const [d] = logos();
+  assert.equal(logos().length, 1);
+  assert.equal(d.img.src, file3.src);
+  assert.equal(f.plot.bubbleStats().adLogo, file3.src);
+  // 66 CSS px wide at DPR 3: the 198 px file's own pixels, its own proportions, on whole device pixels
+  assert.equal(d.w, 66);
+  assert.equal(d.w * 3, file3.w, "1:1 at DPR 3 (never drawn larger than the file)");
+  assert.ok(Math.abs(d.h - (66 * file3.h) / file3.w) < 1e-9, `${d.h} px tall`);
+  for (const v of [d.x, d.y]) assert.ok(Math.abs(v * 3 - Math.round(v * 3)) < 1e-9, `${v} on a whole device pixel`);
+  // pure white as the file is: full alpha, the normal composite, no filter (nothing tints it)
+  assert.equal(d.alpha, 1);
+  assert.ok(d.comp === undefined || d.comp === "source-over", `composite ${d.comp}`);
+  assert.ok(d.filter === undefined || d.filter === "none", `filter ${d.filter}`);
+  assert.equal(d.smooth, true);
+  // more frames, a new item set: no rebuild for nothing
+  advance(500);
+  assert.equal(builds(), 2);
+  f.e.destroy();
+  delete globalThis.Image;
+});
+
+test("the ad's logo at a new resolution: a larger file already decoded is drawn smaller at once, then the file it needs; a smaller one is never drawn larger (the old sprite waits)", async () => {
+  // down: DPR 3 to 2 (a window moved to another screen; a tier change builds the sprite the same way)
+  {
+    const fi = fakeImages();
+    const ops = [];
+    const f = setup({
+      dpr: 3,
+      kids: adKids(),
+      before: (win, env) => {
+        globalThis.Image = fi.FakeImage;
+        spriteRecorder(env, ops);
+      },
+    });
+    const logo = adLogo(60);
+    advance(100);
+    await fi.ready(logo.files[2].src, logo.files[2].w);
+    advance(200);
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[2].src);
+    const words0 = ops.filter((o) => o.op === "fillText" && o.text === "BTCC").length;
+    f.win.devicePixelRatio = 2;
+    advance(200);
+    assert.equal(f.plot.bubbleStats().dpr, 2);
+    assert.deepEqual(
+      fi.made.map((i) => i.src),
+      [logo.files[2].src, logo.files[1].src],
+      "the 2x file requested",
+    );
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[2].src, "the 3x file drawn smaller meanwhile");
+    await fi.ready(logo.files[1].src, logo.files[1].w);
+    advance(200);
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[1].src, "then the 2x file, 1:1");
+    const last = ops.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage).at(-1);
+    assert.equal(last.w * 2, logo.files[1].w);
+    assert.equal(ops.filter((o) => o.op === "fillText" && o.text === "BTCC").length, words0, "no word in between");
+    f.e.destroy();
+    delete globalThis.Image;
+  }
+  // up: DPR 1 to 3: the 1x sprite stays (drawn scaled) until the 3x file has decoded; never the word, never 1x drawn larger
+  {
+    const fi = fakeImages();
+    const ops = [];
+    const f = setup({
+      dpr: 1,
+      kids: adKids(),
+      before: (win, env) => {
+        globalThis.Image = fi.FakeImage;
+        spriteRecorder(env, ops);
+      },
+    });
+    const logo = adLogo(60);
+    assert.deepEqual(
+      fi.made.map((i) => i.src),
+      [logo.files[0].src],
+    );
+    advance(100);
+    await fi.ready(logo.files[0].src, logo.files[0].w);
+    advance(200);
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[0].src);
+    const n0 = ops.length;
+    const adBuilds = (from) => ops.slice(from).filter((o) => o.op === "fillText" && o.text === "AD").length;
+    f.win.devicePixelRatio = 3;
+    advance(300);
+    assert.equal(f.plot.bubbleStats().dpr, 3);
+    assert.equal(adBuilds(n0), 0, "no ad sprite built while the 3x file loads (the 1x sprite drawn scaled)");
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[0].src);
+    await fi.ready(logo.files[2].src, logo.files[2].w);
+    advance(200);
+    const after = ops.slice(n0);
+    assert.deepEqual(
+      after.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage).map((o) => o.img.src),
+      [logo.files[2].src],
+      "one rebuild, with the 3x file",
+    );
+    assert.equal(adBuilds(n0), 1);
+    assert.equal(after.filter((o) => o.op === "fillText" && o.text === "BTCC").length, 0, "never the word");
+    assert.equal(f.plot.bubbleStats().adLogo, logo.files[2].src);
+    f.e.destroy();
+    delete globalThis.Image;
+  }
+});
+
+test("the ad's logo: a file that fails to load leaves the name as a word (no Image at all: the word too)", async () => {
+  const fi = fakeImages();
+  const ops = [];
+  const f = setup({
+    dpr: 2,
+    kids: adKids(),
+    before: (win, env) => {
+      globalThis.Image = fi.FakeImage;
+      spriteRecorder(env, ops);
+    },
+  });
+  advance(100);
+  fi.made[0].onerror();
+  advance(200);
+  assert.equal(f.plot.bubbleStats().adLogo, "word");
+  assert.equal(ops.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage).length, 0);
+  f.e.destroy();
+  delete globalThis.Image;
 });
 
 test("the ad is hit where the canvas draws it: a tap on its edge that misses the link opens it, a press on the link off the ad does not", () => {
@@ -1004,6 +1229,43 @@ test("each field's cost is its own work and the rendering after the frame, not t
   B.e.destroy();
 });
 
+test("a ping that arrives after the next frame's loop counts the frame's own work only: a browser that delivers late never steps a light field down", () => {
+  const env = install({ mc: true, dpr: 3 });
+  const plot = new FakeEl("plot", { w: 1000, h: 384 });
+  const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+  canvas.getContext = () =>
+    new Proxy(
+      {},
+      {
+        get: (t, k) => (k === "clearRect" ? () => (clock += 2) : k === "createRadialGradient" ? () => ({ addColorStop: noop }) : k in t ? t[k] : noop),
+        set: (t, k, v) => {
+          t[k] = v;
+          return true;
+        },
+      },
+    );
+  const e = createBubbleEngine({ kind: "mkt", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+  e.setReduced(false);
+  e.setSize(1000, 384);
+  e.setItems(ITEMS, STEPS, "mkt");
+  observers[0].fire(true);
+  // 60 Hz, a 2 ms draw; each frame's message is delivered only after the next frame's loop has run (a frame and more
+  // after the ping): it timed the wait for that frame, not this frame's rendering
+  for (let i = 0; i < 6 * 60; i++) {
+    clock += 16;
+    frame();
+    if (i % 2) {
+      clock += 1;
+      env.deliver();
+    }
+  }
+  const st = plot.bubbleStats();
+  assert.ok(Math.abs(st.cost - 2) < 0.01, `cost ${st.cost} ms (the 2 ms draw, not the wait for the next frame)`);
+  assert.equal(st.tier, 0, "still the best tier (DPR 3)");
+  assert.equal(st.tierDowns, 0);
+  e.destroy();
+});
+
 test("while the page scrolls, a field below its best tier draws a calm drift at half rate and leaves its ad link; at the best tier, every frame", () => {
   for (const [tier, want] of [[1, 30], [0, 60]]) {
     const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = tier) });
@@ -1037,7 +1299,7 @@ test("while the page scrolls, a field below its best tier draws a calm drift at 
   }
 });
 
-test("while the page scrolls, a field at a half-rate tier (or at 30 Hz below its best) holds a calm drift still (no steps, no draws) and goes on from there; a fling still draws", () => {
+test("while the page scrolls, a field at a half-rate tier (or any field at 30 Hz) holds a calm drift still (no steps, no draws) and goes on from there; a fling still draws", () => {
   const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = 2) });
   advance(2000);
   const s0 = f.plot.bubbleStats();
@@ -1089,24 +1351,39 @@ test("while the page scrolls, a field at a half-rate tier (or at 30 Hz below its
   assert.ok(f.plot.bubbleStats().draws - d2 >= 9, "a flung bubble draws while the page scrolls");
   f.e.destroy();
   delete window.__swarmBubbleTier;
-  // at 30 Hz half rate drops no draw, so a full tier below the best holds still too; the best tier draws every frame
-  for (const [tier, want] of [[1, 0], [0, 30]]) {
+  // at 30 Hz (Low Power Mode) half rate drops no draw, so any tier holds still, the best one too (Dec 16, 2026 verify:
+  // at the best tier a calm drift drew a DPR 3 canvas every frame of the scroll, and the compositor's janky frames rose
+  // 3 to 7 times); the drift goes on from where it was after, with no jump, every frame
+  for (const tier of [1, 0]) {
     const g = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = tier) });
     frames60(60, 1000 / 30);
     const d = g.plot.bubbleStats().draws;
+    const st = g.plot.bubbleStats().steps;
     for (let i = 0; i < 30; i++) {
       g.win.dispatchEvent(new Event("scroll"));
       frames60(1, 1000 / 30);
     }
     const n = g.plot.bubbleStats().draws - d;
-    assert.ok(Math.abs(n - want) <= 1, `30 Hz, tier ${tier}: ${n} draws in a second of scrolling`);
-    frames60(10, 1000 / 30);
+    assert.ok(n <= 1, `30 Hz, tier ${tier}: ${n} draws in a second of scrolling`);
+    assert.ok(g.plot.bubbleStats().steps - st <= 4, `30 Hz, tier ${tier}: ${g.plot.bubbleStats().steps - st} physics steps (held)`);
+    let prev = new Map(g.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+    let jumped = 0;
+    for (let i = 0; i < 10; i++) {
+      frames60(1, 1000 / 30);
+      for (const b of g.plot.bubbleStats(true).at) {
+        const p = prev.get(b.key);
+        jumped = Math.max(jumped, Math.hypot(b.x - p.x, b.y - p.y));
+      }
+      prev = new Map(g.plot.bubbleStats(true).at.map((b) => [b.key, b]));
+    }
+    assert.ok(jumped < 0.5, `30 Hz, tier ${tier}: at most ${jumped.toFixed(2)} px a frame after the scroll`);
     const d3 = g.plot.bubbleStats().draws;
     frames60(30, 1000 / 30);
     assert.equal(g.plot.bubbleStats().draws - d3, 30, `30 Hz, tier ${tier}: every frame after the scroll`);
     g.e.destroy();
     delete window.__swarmBubbleTier;
   }
+  // at 60 Hz the best tier still draws every frame through a scroll (the test above: 60 a second)
 });
 
 test("120 Hz: a calm drift draws every second frame (60 a second), a drag every frame", () => {

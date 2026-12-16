@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs).
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // Nor the BTCC ad bubble's logo files (public/swarm/ads, lib/hub/charts/bubbleAd.ts).
+      { source: "/swarm/ads/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the hub lives at /, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },

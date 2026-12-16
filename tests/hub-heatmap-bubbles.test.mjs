@@ -57,6 +57,7 @@ import {
   worstOverlap,
 } from "../lib/hub/charts/bubbles.ts";
 import { BTCC_AD, EXCHANGES, EXCHANGE_LINK_NOTE } from "../lib/hub/exchanges.ts";
+import { adLogo } from "../lib/hub/charts/bubbleAd.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const fx = (f) => new URL(`./fixtures/hub/${f}`, import.meta.url);
@@ -66,6 +67,7 @@ const NEW_FILES = [
   "lib/hub/charts/bubbles.ts",
   "lib/hub/charts/bubbleView.ts",
   "lib/hub/charts/bubbleGovernor.ts",
+  "lib/hub/charts/bubbleAd.ts",
   `${C}BubbleField.tsx`,
   `${C}bubbleDraw.ts`,
   `${HUB}_components/viewStore.ts`,
@@ -551,30 +553,49 @@ test("labels: every line fits the circle at its top and bottom, never n/a; the c
   assert.equal(shown, all);
 });
 
-test("the ad: AD, BTCC and the offer fit its circle (60 px, 52 on phones) at the sizes the CSS gives them", () => {
+test("the ad: AD, BTCC's logo and the offer fit its circle (60 px, 56 on tablets, 52 on phones), 3 px above its centre; the word in the logo's place too (forced colours)", () => {
   const css = read(`${HUB}charts-heatmap.css`);
   assert.match(css, /\.hm \.bb-ad-chip \{[^}]*font: 700 9px\/1 /);
   assert.match(css, /\.hm \.bb-ad-n \{ font: 700 13px\/1\.1 /);
   assert.match(css, /\.hm \.bb-ad-l \{ font: 500 11px\/1\.15 /);
   assert.match(css, /\.hm \.bb-ad-big \{ font: 700 17px\/1\.15 /);
   assert.match(css, /\.hm \.bb-ad-n \{ font-size: 12px; \} \.hm \.bb-ad-l \{ font-size: 10px; \} \.hm \.bb-ad-big \{ font-size: 14px; \}/);
+  // the stack 3 px above the centre: 6 px of padding under it in a border-box circle, the lines centred in the rest
+  assert.match(css, /\.hm \.bb-ad \{[^}]*box-sizing: border-box;[^}]*padding: 0 0 6px;[^}]*justify-content: center; gap: 1px;/);
+  // the logo: its own proportions (height auto), 1 px above and under it, never squeezed
+  assert.match(css, /\.hm \.bb-ad-logo \{ flex: none; margin: 1px 0; max-width: none; height: auto;/);
   for (const [r, sizes] of [
     [bubbleTier(1000).adR, [9, 13, 11, 11, 17]],
+    [bubbleTier(700).adR, [9, 13, 11, 11, 17]],
     [bubbleTier(324).adR, [9, 12, 10, 10, 14]],
   ]) {
-    // the chip: 2 px padding and a 1 px border each side, 3 px under it; 1 px between the lines (the flex gap)
-    const rows = [
-      [BTCC_AD.chip, sizes[0], sizes[0] + 6 + 3, 8],
-      [BTCC_AD.name, sizes[1], sizes[1] * 1.1, 0],
-      [BTCC_AD.lines[0], sizes[2], sizes[2] * 1.15, 0],
-      [BTCC_AD.lines[1], sizes[3], sizes[3] * 1.15, 0],
-      [BTCC_AD.lines[2], sizes[4], sizes[4] * 1.15, 0],
-    ];
-    let y = -(rows.reduce((s, x) => s + x[2], 0) + rows.length - 1) / 2;
-    const ri = innerRadius(r);
-    for (const [s, size, h, pad] of rows) {
-      assert.ok(labelWidth(s, size) + pad <= Math.min(chordAt(ri, y), chordAt(ri, y + h)), `r${r}: "${s}" at ${size} px`);
-      y += h + 1;
+    const logo = adLogo(r);
+    const big = logo.files[logo.files.length - 1];
+    for (const word of [false, true]) {
+      // the chip: 2 px padding and a 1 px border each side, 3 px under it; 1 px between the lines (the flex gap); the
+      // logo its width, its height from the file's proportions, plus its margins
+      const rows = [
+        [BTCC_AD.chip, sizes[0], sizes[0] + 6 + 3, 8],
+        word ? [BTCC_AD.name, sizes[1], sizes[1] * 1.1, 0] : [null, 0, (logo.w * big.h) / big.w + 2, 0],
+        [BTCC_AD.lines[0], sizes[2], sizes[2] * 1.15, 0],
+        [BTCC_AD.lines[1], sizes[3], sizes[3] * 1.15, 0],
+        [BTCC_AD.lines[2], sizes[4], sizes[4] * 1.15, 0],
+      ];
+      const total = rows.reduce((a, x) => a + x[2], 0) + rows.length - 1;
+      let y = -total / 2 - 3;
+      // the amount's bottom no lower than with the typed name (13 px at 1.1, the stack centred): the logo's row is 3 px
+      // taller, the stack 3 px higher
+      if (!word) assert.ok(y + total <= (total - rows[1][2] + sizes[1] * 1.1) / 2, `r${r}: the stack's bottom ${(y + total).toFixed(1)}`);
+      // clear of the rim's glow (innerRadius); the tablet's 56 px circle with the desktop's sizes clear of its ring
+      // (r - 3): there the amount is 61 px wide, 6 px from the rim (measured in Chrome, Dec 16, 2026 mock), and
+      // labelWidth's estimate runs about 10% wide
+      const ri = r === 56 ? r - 3 : innerRadius(r);
+      for (const [s, size, h, pad] of rows) {
+        const w = s === null ? logo.w : labelWidth(s, size) + pad;
+        // the logo's box is its ink's box: it keeps clear of the rim's glow as text does
+        assert.ok(w <= Math.min(chordAt(ri, y), chordAt(ri, y + h)), `r${r}${word ? " (the word)" : ""}: "${s ?? "the logo"}" ${w.toFixed(1)} px at ${y.toFixed(1)}`);
+        y += h + 1;
+      }
     }
   }
 });
@@ -590,6 +611,22 @@ test("the ad bubble: BTCC's own link, in a new tab, sponsored; one link, only in
   for (const s of ["href={BTCC_AD.href}", 'target="_blank"', 'rel="sponsored noopener noreferrer"', "aria-label={`${BTCC_AD.label}${EXCHANGE_LINK_NOTE}`}"]) {
     assert.ok(a.includes(s), s);
   }
+  assert.equal(BTCC_AD.href, "https://keychain.club/jesusmartinez/JMCryptoxBTCC");
+  // BTCC's logo in the name's place: our own files in a srcset, its size set (no shift when it loads), no alt (the link's
+  // label names it); the name stays as a visually hidden word (screen readers, forced colours)
+  const img = a.slice(a.indexOf("<img"), a.indexOf("/>", a.indexOf("<img")));
+  for (const s of ['className="bb-ad-logo"', "src={logo.files[0].src}", "srcSet={logo.srcSet}", "width={logo.w}", "height={logo.h}", 'alt=""', 'decoding="async"']) {
+    assert.ok(img.includes(s), `the logo's <img>: ${s}`);
+  }
+  assert.match(a, /<span className="bb-ad-n">\{BTCC_AD\.name\}<\/span>/, "the name as a word, not aria-hidden");
+  assert.match(field, /const logo = adLogo\(tier\.adR\);/);
+  assert.ok(a.indexOf("bb-ad-chip") < a.indexOf("<img") && a.indexOf("<img") < a.indexOf("bb-ad-l"), "AD, the logo, the offer");
+  const css = read(`${HUB}charts-heatmap.css`);
+  assert.match(css, /\.hm \.bb-ad\.is-cv > span, \.hm \.bb-ad\.is-cv > img \{ visibility: hidden; \}/, "drawn in the canvas: the link's own lines hidden");
+  assert.match(css, /\.hm \.bb-ad > \.bb-ad-n \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\); \}/);
+  const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
+  assert.match(forced, /\.hm \.bb-ad > \.bb-ad-logo \{ display: none; \}/, "forced colours: no white image");
+  assert.match(forced, /\.hm \.bb-ad > \.bb-ad-n \{ position: static; width: auto; height: auto; overflow: visible; clip-path: none; \}/, "the word instead");
   assert.ok(!/close|dismiss/i.test(a), "no close button");
   // no URL literal in any new file: the ad's link is the BTCC row's
   for (const f of NEW_FILES) assert.ok(!/https?:\/\//.test(code(f)), `${f}: a URL literal`);

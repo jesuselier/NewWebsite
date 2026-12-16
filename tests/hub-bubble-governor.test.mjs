@@ -18,6 +18,8 @@ import {
   upCost,
   overloadTier,
   learnedStart,
+  pingCost,
+  JUDGE_DRAWS,
   LEARN_DECAY_MS,
   MIN_DRAW_GAP_MS,
   FULL_DRAW_GAP_MS,
@@ -26,6 +28,7 @@ import {
   UP_WAIT_MS,
 } from "../lib/hub/charts/bubbleGovernor.ts";
 import { H_STEP } from "../lib/hub/charts/bubbles.ts";
+import { readFileSync } from "node:fs";
 
 const HZ60 = 1000 / 60;
 const HZ30 = 1000 / 30;
@@ -193,10 +196,12 @@ const costAt = (tier, px, fixed) => fixed + px * ((440 * tier.dpr * 400 * tier.d
 /**
  * The engine's loop on a device, a calm drift: each frame draws only on the tier's cadence (drawEvery, at the interval
  * read from the frame gaps, as the engine does); a drawn frame costs `cost({ t, tier })` ms and is late when it does not
- * fit, a skipped one costs nothing; `late({ t, n })` makes a frame late from the rest of the page. Returns the end state,
- * each tier change, the draws in the last `tail` ms, and the tier over time.
+ * fit, a skipped one costs nothing; `late({ t, n })` makes a frame late from the rest of the page; `motion({ t })` true
+ * while the field moves fast (a fling gliding after the finger has left, the easing after a live update): every frame
+ * draws then, and it is no gesture. Returns the end state, each tier change, the draws in the last `tail` ms, and the
+ * share of the time spent at each tier.
  */
-function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, start, tail = 2000 }) {
+function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, motion = () => false, start, tail = 2000 }) {
   const tiers = govTiers(dpr);
   let s = start ? start(tiers) : govStart(tiers.length, 0);
   let t = 0;
@@ -205,10 +210,11 @@ function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, start, 
   const gaps = [];
   const changes = [];
   let tailDraws = 0;
+  const at = tiers.map(() => 0);
   while (t < seconds * 1000) {
     const gI = frameInterval(gaps);
     const tier = tiers[s.tier];
-    const every = drawEvery(tier, gI, true);
+    const every = drawEvery(tier, gI, !motion({ t }));
     since++;
     const drawn = since >= every;
     if (drawn) since = 0;
@@ -216,6 +222,7 @@ function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, start, 
     let dt = drawn ? frameOf(I, c) : I;
     if (late({ t, n })) dt = Math.max(dt, 2 * I);
     t += dt;
+    at[s.tier] += dt;
     gaps.push(dt);
     if (gaps.length > 16) gaps.shift();
     if (drawn && t > seconds * 1000 - tail) tailDraws++;
@@ -224,7 +231,7 @@ function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, start, 
     if (s.tier !== was) changes.push({ t, from: was, to: s.tier, did: s.did });
     n++;
   }
-  return { s, changes, tiers, drawsPerS: tailDraws / (tail / 1000) };
+  return { s, changes, tiers, drawsPerS: tailDraws / (tail / 1000), share: at.map((x) => x / t) };
 }
 
 test("an iPhone 17 Pro Max at 60 Hz, with the page's own stalls (live updates, scrolls), never loses quality", () => {
@@ -278,6 +285,46 @@ test("120 Hz (ProMotion with Safari's flag off, or a 120 Hz Android phone): judg
   assert.ok(heavy.s.tier > 0, "a 40 ms field at DPR 3 does step down");
 });
 
+test("120 Hz with periodic flings: a window that draws every frame is judged as if drawn 60 times a second (a mid-range phone keeps DPR 3)", () => {
+  assert.equal(JUDGE_DRAWS, 60);
+  // the Dec 16, 2026 verify's case: 1.5 ms plus 0.5 ms per dpr² (6 ms at DPR 3), 12% of frames late from the page, a
+  // fling gliding 1.5 s every 10 s (120 draws a second, no finger down, so judged). Before: down to DPR 2 at its first
+  // fling (duty 0.72 with the late frames over 10%) and there 98% of the time
+  const flings = ({ t }) => t % 10000 < 1500;
+  for (const seed of [17, 23, 31]) {
+    const r = rnd(seed);
+    const out = simLoop({ seconds: 90, I: HZ120, cost: ({ tier }) => 1.5 + 0.5 * tier.dpr * tier.dpr, late: () => r() < 0.12, motion: flings });
+    assert.deepEqual(out.changes, [], `seed ${seed}: ${JSON.stringify(out.changes.slice(0, 3))}`);
+    assert.equal(out.share[0], 1, "the whole run at DPR 3");
+  }
+  // the same flings, the page calm (no late frames), up to 8 ms at DPR 3: still the best tier
+  for (const k of [0.5, 0.7]) {
+    const out = simLoop({ seconds: 60, I: HZ120, cost: ({ tier }) => 1.5 + k * tier.dpr * tier.dpr, motion: flings });
+    assert.deepEqual(out.changes, [], `1.5 + ${k} dpr²`);
+  }
+  // fields that cannot hold DPR 3 still step down: 14 ms a draw moving all the time (a frame every 16.7 ms, duty 0.84),
+  // and 14 ms with the flings (0.84 even judged at 60 draws a second)
+  const busy = simLoop({ seconds: 20, I: HZ120, cost: ({ tier }) => 5 + 1 * tier.dpr * tier.dpr, motion: () => true });
+  assert.ok(busy.s.tier > 0 && busy.changes[0].t < 5000, `14 ms always moving: tier ${busy.s.tier} at ${busy.changes[0]?.t} ms`);
+  const slow = simLoop({ seconds: 30, I: HZ120, cost: ({ tier }) => 5 + 1 * tier.dpr * tier.dpr, motion: flings });
+  assert.ok(slow.share[0] < 0.2, `14 ms with flings: ${(slow.share[0] * 100).toFixed(0)}% of the time at DPR 3`);
+  // at 60 Hz nothing changes: a window never draws more than 60 times a second there
+  const at60 = simLoop({ seconds: 30, cost: ({ tier }) => 3 + 1.2 * tier.dpr * tier.dpr, motion: flings });
+  assert.ok(at60.s.tier > 0, "13.8 ms at DPR 3 and 60 Hz still steps down");
+});
+
+test("pingCost: the loop's work plus the rendering after the frame's last loop; a ping answered after the next frame's loop, the work only", () => {
+  // on time: the frame (ts 1000) ended its loop at 1003 (this field's ping at 1002, the other field's loop to 1003),
+  // the message at 1006: 2 ms of work and 3 ms of rendering
+  assert.equal(pingCost(2, 1002, 1000, 1006, { ts: 1000, end: 1003 }), 5);
+  // this field's loop the last: from its own ping
+  assert.equal(pingCost(2, 1004, 1000, 1006, { ts: 1000, end: 1003 }), 4);
+  // late: the next frame's loop (ts 1016) has run before the message at 1020; before, 2 + 18 ms, a frame and more
+  assert.equal(pingCost(2, 1002, 1000, 1020, { ts: 1016, end: 1018 }), 2);
+  // never negative
+  assert.equal(pingCost(-1, 1002, 1000, 1001, { ts: 1000, end: 1003 }), 0);
+});
+
 test("recovery after a short slowdown (a hot phone, a busy moment): back to the best tier within about 20 s, the steps up probed", () => {
   // the review's model: a 2.5 ms page cost and 0.725 ms a frame per dpr², 9 ms at DPR 3 (duty 0.54: the best tier
   // fits); 8 s at eight times the cost; then light again. Before: back only to DPR 2, never to DPR 3
@@ -296,6 +343,14 @@ test("recovery after a short slowdown (a hot phone, a busy moment): back to the 
   assert.equal(hl.s.tier, 1, JSON.stringify(hl.changes));
   assert.ok(!hl.changes.some((c) => c.to === 0), "no try at DPR 3");
   assert.ok(hl.drawsPerS >= 58, `${hl.drawsPerS} draws a second: full rate again, not half`);
+  // the claim says what these show (Dec 16, 2026 verify: "comes back up as soon as the better tier would stay under the
+  // bar" read as a return to DPR 3 every time): back to full rate, and to the best tier when the device can hold it
+  const src = readFileSync(new URL("../lib/hub/charts/bubbleGovernor.ts", import.meta.url), "utf8");
+  const notes = readFileSync(new URL("../design-lab/landing/HUB-NOTES.md", import.meta.url), "utf8");
+  assert.ok(src.includes("After a slowdown it comes back to full rate, and to the best tier when the device can hold it"));
+  assert.ok(!src.includes("It comes back up as soon as the better tier would stay under the bar"));
+  assert.ok(notes.includes("back to full rate, and back to DPR 3\n  when the device can hold it"));
+  assert.ok(!notes.includes("recovery\n  to DPR 3 within about 20 s of a short slowdown"));
 });
 
 test("a step up projects every ms as growing with the pixels and draws, and comes back when that fits; a lower start waits first", () => {
