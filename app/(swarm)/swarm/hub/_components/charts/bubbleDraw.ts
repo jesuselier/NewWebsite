@@ -6,13 +6,16 @@
 // tooltip should show or go, or a bubble was activated.
 // Smoothness on phones (Dec 16, 2026, Jesus on an iPhone 17 Pro Max: "The bubbles are quite laggy on mobile"): while
 // anything moves every rAF frame draws (60 a second in Safari, 30 in Low Power Mode, 120 on ProMotion with Safari's
-// flag off), each bubble at its exact place (sub-pixel; a calm drift of 3 to 5 px a second used to move in whole
-// canvas pixels, 1.5 screen px about 7 times a second), on a canvas at the screen's own resolution (devicePixelRatio,
-// at most 3; it was held at 2 and stretched 1.5 times on the phone). The page scrolling no longer stops the drawing
-// (it froze the field for the whole scroll, then every bubble jumped). The quality governor (bubbleGovernor.ts) lowers
-// the resolution, then a calm field's cadence (never under about 30 draws a second), only when this field's own cost on
-// the device makes frames late; a fast phone never leaves the top tier. The BTCC ad is drawn in the canvas with the
-// bubbles (it glides with them); its link stays, an empty circle over it, moved only when it is more than a few px off.
+// flag off, where a calm drift draws every second frame), each bubble at its exact place (sub-pixel; a calm drift of 3
+// to 5 px a second used to move in whole canvas pixels, 1.5 screen px about 7 times a second), on a canvas at the
+// screen's own resolution (devicePixelRatio, at most 3; it was held at 2 and stretched 1.5 times on the phone). The page
+// scrolling no longer stops the drawing (it froze the field for the whole scroll, then every bubble jumped); a field
+// below its best tier draws a calm drift at half rate while the page scrolls. The quality governor (bubbleGovernor.ts)
+// lowers the resolution, then a calm field's cadence (never under about 30 draws a second), only when this field's own
+// cost on the device makes frames late, and comes back up when the better tier fits; a fast phone never leaves the top
+// tier. A new field starts at the tier the last one ran at, better with time. The BTCC ad is drawn in the canvas with
+// the bubbles (it glides with them), from its link's layout once the link has one; its link stays, an empty circle over
+// it, moved only when it is more than a few px off, and the ad is hit where it is drawn.
 // The loop stops while the field is off screen (IntersectionObserver), while the tab is hidden, while the table view
 // hides the figure (display: none reads as not intersecting), and with reduced motion once the field is still.
 // Touch: the field is touch-action pan-y pinch-zoom, so a swipe that starts up or down scrolls the page (the browser
@@ -43,7 +46,7 @@ import {
   type BubbleMark,
   type World,
 } from "@/lib/hub/charts/bubbles";
-import { drawEvery, frameInterval, govFrame, govQuiet, govStart, govTiers, stepPlan, type GovState, type GovTier } from "@/lib/hub/charts/bubbleGovernor";
+import { LATE_SHARE, drawEvery, frameInterval, govFrame, govQuiet, govStart, govTiers, learnedStart, stepPlan, type GovState, type GovTier } from "@/lib/hub/charts/bubbleGovernor";
 import type { HeatSteps } from "@/lib/hub/charts/heatmap";
 
 /** One bubble's data, as the field hands it over (the same tile as the treemap's). */
@@ -78,7 +81,10 @@ export type BubbleEngine = {
   focusKey(key: string | null): TipAt | null;
   /** Escape: lets go of the hovered, pinned and keyboard bubbles. */
   release(): void;
-  /** Whether the last gesture that started on the ad dragged it (its click then must not open the link). */
+  /**
+   * Whether the ad link's click that follows now must not open it: the last gesture that started on the ad dragged it,
+   * or the press on the link was off the ad the canvas draws (the link may sit a few px off while the ad drifts).
+   */
   adDragged(): boolean;
   destroy(): void;
 };
@@ -119,6 +125,8 @@ type Gesture = {
   oy: number;
   samples: { t: number; x: number; y: number }[];
   timer: number;
+  /** the press landed on the ad's link (its own click follows a tap) */
+  link: boolean;
 };
 
 /** One line of the ad's text as its link lays it out (CSS px from the link's centre), for its sprite. */
@@ -169,8 +177,20 @@ function over(top: string, a: number, under: string): string {
 
 type Colors = { rim: string[]; core: string; label: string; tick: string; field: string; ad: string; forced: boolean };
 
-/** The tier the last field settled on, so the next one (the other heatmap) starts there; the governor still recovers. */
+/**
+ * The tier the last field ran at and when (performance.now ms), so the next one (the other heatmap, or this one
+ * switched again) starts there, one tier better for each 30 s since (learnedStart); its own governor still recovers.
+ */
 let learnedTier = 0;
+let learnedAt = -Infinity;
+/**
+ * The animation frame the fields' loops last ran in (its rAF time) and when the last of them finished: a field's cost
+ * is its own work plus the rendering after every field's callback of that frame, not the other field's draw (Dec 16,
+ * 2026 review: with both fields on screen, the first counted the second's draw as its own).
+ */
+const lastLoop = { ts: NaN, end: 0 };
+/** While the page scrolls (a scroll event within this long, ms), a field that is not at its best tier draws calm at half rate. */
+const SCROLL_EASE_MS = 150;
 
 export function createBubbleEngine(o: {
   kind: "mkt" | "sn";
@@ -229,27 +249,33 @@ export function createBubbleEngine(o: {
   // the canvas's resolution: the governor's tier of the screen's devicePixelRatio
   let deviceDpr = window.devicePixelRatio || 1;
   let tiers: GovTier[] = govTiers(deviceDpr);
-  let gov: GovState = { ...govStart(tiers.length, performance.now()), tier: Math.min(learnedTier, tiers.length - 1) };
+  const born = performance.now();
   const pinAt = opted.__swarmBubbleTier;
   const pinned = typeof pinAt === "number" && Number.isFinite(pinAt) && opted.__swarmBubbleStats === true ? Math.max(0, Math.min(tiers.length - 1, Math.round(pinAt))) : null;
-  if (pinned !== null) gov = { ...gov, tier: pinned };
+  let gov: GovState = govStart(tiers.length, born, pinned !== null ? pinned : learnedStart(learnedTier, learnedAt, born));
   let dpr = tiers[gov.tier].dpr;
   // the display's interval, from the last rAF deltas
   const deltas: number[] = [];
   let I = 1000 / 60;
   let sinceDraw = 0;
   let every = 1;
+  /** a scroll is easing the calm cadence (and the ad link stays where it is until it ends) */
+  let scrollEase = false;
   // the cost of a drawn frame: its work, then the rendering after it up to the next task (a message posted at the end of
   // the frame arrives once the browser has rendered it)
   const MC = typeof opted.MessageChannel === "function" ? opted.MessageChannel : null;
   const chan = MC ? new MC() : null;
   let pingWork = 0;
   let pingAt = 0;
+  let pingTs = NaN;
   let costReady: number | null = null;
+  let lastCost: number | null = null;
   if (chan) {
     chan.port1.onmessage = () => {
       if (!pingAt) return;
-      costReady = pingWork + (performance.now() - pingAt);
+      // the rendering after the frame's last loop callback (the other field's, when it ran after this one's)
+      const from = lastLoop.ts === pingTs ? Math.max(pingAt, lastLoop.end) : pingAt;
+      costReady = pingWork + Math.max(0, performance.now() - from);
       pingAt = 0;
     };
   }
@@ -275,6 +301,7 @@ export function createBubbleEngine(o: {
         every,
         probing: gov.probing,
         gov: gov.last,
+        cost: lastCost,
         ...(all
           ? {
               at: world.bodies.map((b) => {
@@ -396,11 +423,20 @@ export function createBubbleEngine(o: {
     return { x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * (r.height > 0 ? world.H / r.height : 1) };
   }
   const onAd = (e: Event) => !!(ad && e.target instanceof Element && e.target.closest(".bb-ad"));
+  /**
+   * Whether a point (model px) is on the ad the canvas draws. The ad is hit where it is drawn, not where its link is:
+   * the link follows it only when it is more than AD_LINK_SLOP px off (Dec 16, 2026 review: a tap on the drawn ad's
+   * edge could miss the link and do nothing, and one just outside it opened the sponsor's page).
+   */
+  const onAdBody = (p: { x: number; y: number }) => {
+    const a = ad ? adBody() : null;
+    return !!a && a.aT > 0 && Math.hypot(p.x - a.x, p.y - a.y) <= a.r;
+  };
 
   function hoverAt(e: PointerEvent) {
     if (e.timeStamp < noHoverUntil) return;
-    const isAd = onAd(e);
     const p = toModel(e);
+    const isAd = onAdBody(p);
     const b = isAd ? null : pickBubble(world, p.x, p.y);
     if (b === hover && isAd === adHover) return;
     adHover = isAd;
@@ -478,10 +514,10 @@ export function createBubbleEngine(o: {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     rect = null;
     const p = toModel(e);
-    const isAd = onAd(e);
+    const isAd = onAdBody(p);
     const body = isAd ? adBody() : pickBubble(world, p.x, p.y);
     adDragEnd = -Infinity;
-    const g: Gesture = { id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, body, mode: "pending", grabbed: false, moved: 0, ox: body ? p.x - body.x : 0, oy: body ? p.y - body.y : 0, samples: [{ t: e.timeStamp, x: p.x, y: p.y }], timer: 0 };
+    const g: Gesture = { id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, body, mode: "pending", grabbed: false, moved: 0, ox: body ? p.x - body.x : 0, oy: body ? p.y - body.y : 0, samples: [{ t: e.timeStamp, x: p.x, y: p.y }], timer: 0, link: onAd(e) };
     gesture = g;
     window.addEventListener("pointerup", onWinUp, true);
     // a long press grabs a bubble (never the ad: a press on it is its link's)
@@ -553,11 +589,16 @@ export function createBubbleEngine(o: {
     // a tap or a click: a press that stayed within the slop (a long press that never moved counts); a swipe never
     // (a pen stroke, or a touch the browser did not cancel, ends here too)
     const b = g.body;
+    // a press on the link off the drawn ad: its click is not the ad's
+    if (g.link && !(b && b.ad)) adDragEnd = performance.now();
     if (still) {
-      if (b && !b.ad) {
+      if (b && b.ad) {
+        // a tap on the drawn ad that missed its link (a few px off while it drifts) opens it as the link would
+        if (!g.link && ad) ad.click();
+      } else if (b) {
         if (g.type !== "mouse") pinTo(b);
         o.onActivate(b.key);
-      } else if (!b && g.type !== "mouse") unpin();
+      } else if (g.type !== "mouse") unpin();
     }
     applyHolds();
   }
@@ -587,7 +628,7 @@ export function createBubbleEngine(o: {
   }
   function onContext(e: Event) {
     // no menu over a bubble being pressed or dragged; the ad keeps its link's own (a long press on a link)
-    if (gesture && !(gesture.body && gesture.body.ad)) e.preventDefault();
+    if (gesture && !(gesture.body && gesture.body.ad && gesture.link)) e.preventDefault();
   }
   function onLost(e: PointerEvent) {
     // the capture went (the field left the page under the pointer): the drag lets go where it is
@@ -644,8 +685,10 @@ export function createBubbleEngine(o: {
   document.addEventListener("visibilitychange", onVis);
   // a scroll moves the plot on the screen: the box a pointer is measured against is read again. The field keeps
   // drawing while the page scrolls (Dec 16, 2026: a pause during every scroll froze it, then every bubble jumped)
+  let scrollAt = -Infinity;
   const onScroll = () => {
     rect = null;
+    scrollAt = performance.now();
   };
   window.addEventListener("scroll", onScroll, { passive: true });
   const onForced = () => {
@@ -862,13 +905,19 @@ export function createBubbleEngine(o: {
     if (document.fonts && document.fonts.status !== "loaded") builtEarly = true;
   }
 
-  /** The ad's lines as its link lays them out (the chip, the name, the offer), read from the page once per sprite. */
-  function adLines(): AdLine[] {
+  /**
+   * The ad's lines as its link lays them out (the chip, the name, the offer), read from the page once per sprite; null
+   * while the link is not laid out (the table view hides the figure, display: none: every box is 0, and a sprite built
+   * then piled every line in the middle and kept it, Dec 16, 2026 review).
+   */
+  function adLines(): AdLine[] | null {
     if (!ad) return [];
     const box = ad.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0)) return null;
     const out: AdLine[] = [];
     for (const el of Array.from(ad.children || [])) {
       const r = el.getBoundingClientRect();
+      if ((el.textContent || "") && !(r.width > 0 && r.height > 0)) return null;
       const cs = getComputedStyle(el);
       out.push({
         text: el.textContent || "",
@@ -891,8 +940,11 @@ export function createBubbleEngine(o: {
    * The ad bubble's sprite: the look its link had (charts-heatmap.css .bb-ad: a dark grey core, a cream glow rising to
    * the rim, a 1.5 px cream ring, a faint outer glow; the AD chip, the name and the offer in the link's own fonts and
    * places), so it glides with the bubbles. Its gradient is laid on the field's colour (the link's was see-through).
+   * Returns false, building nothing, while the link is not laid out: the next draw tries again.
    */
-  function buildAdSprite(R: number, key: string) {
+  function buildAdSprite(R: number, key: string): boolean {
+    const lines = adLines();
+    if (!lines) return false;
     const side = Math.max(2, Math.ceil(2 * (R + PAD) * dpr));
     const c = adSprite || document.createElement("canvas");
     if (c.width !== side || c.height !== side) {
@@ -900,7 +952,7 @@ export function createBubbleEngine(o: {
       c.height = side;
     }
     const g = c.getContext("2d");
-    if (!g) return;
+    if (!g) return false;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, side, side);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -929,7 +981,7 @@ export function createBubbleEngine(o: {
     g.stroke();
     g.textAlign = "left";
     g.textBaseline = "alphabetic";
-    for (const l of adLines()) {
+    for (const l of lines) {
       const x = cx + l.dx;
       const y = cx + l.dy;
       if (l.chip && l.w > 0 && l.h > 0) {
@@ -978,6 +1030,7 @@ export function createBubbleEngine(o: {
     adSpriteDpr = dpr;
     stats.builds++;
     if (document.fonts && document.fonts.status !== "loaded") builtEarly = true;
+    return true;
   }
 
   /**
@@ -999,7 +1052,7 @@ export function createBubbleEngine(o: {
       tx = Math.round(x * dpr) / dpr;
       ty = Math.round(y * dpr) / dpr;
       move = tx !== adX || ty !== adY;
-    } else move = !isDragged && (adSyncDue || !(off <= AD_LINK_SLOP) || (a.hold === 1 && off > 0.25));
+    } else move = !isDragged && (adSyncDue || (!(off <= AD_LINK_SLOP) && !scrollEase) || (a.hold === 1 && off > 0.25));
     if (move) {
       adSyncDue = false;
       adX = tx;
@@ -1132,7 +1185,8 @@ export function createBubbleEngine(o: {
         const key = `${R}|${gen}|${dpr}`;
         if (adKey !== key) {
           const tb = performance.now();
-          buildAdSprite(R, key);
+          // not laid out yet (the field drawn while the table hides it): drawn once it is
+          if (!buildAdSprite(R, key)) pending = true;
           buildMs += performance.now() - tb;
         }
         if (adSprite) {
@@ -1171,7 +1225,7 @@ export function createBubbleEngine(o: {
     if (dd !== deviceDpr) {
       deviceDpr = dd;
       tiers = govTiers(dd);
-      gov = { ...govStart(tiers.length, ts), tier: pinned === null ? 0 : Math.min(pinned, tiers.length - 1) };
+      gov = govStart(tiers.length, ts, pinned === null ? 0 : pinned);
     }
     const dtMs = last ? ts - last : 0;
     last = ts;
@@ -1205,7 +1259,12 @@ export function createBubbleEngine(o: {
     }
     const moved = Math.sqrt(v2max) * plan.dt * dpr >= 0.02;
     const need = dirty || pending || easing || moved || !!gesture;
-    every = gov.probing === 1 ? drawEvery({ dpr, half: true }, I, calm && !easing && !dirty && !pending) : drawEvery(tier, I, calm && !easing && !dirty && !pending);
+    // while the page scrolls, a field below its best tier (or with late frames) draws a calm drift at half rate: the
+    // scroll's frames come first on a phone that is short of time (Dec 16, 2026 review); a fast phone keeps every frame
+    const scrolling = performance.now() - scrollAt < SCROLL_EASE_MS;
+    scrollEase = scrolling && (gov.tier > 0 || (gov.last !== null && gov.last.late >= LATE_SHARE));
+    const half = gov.probing === 1 || scrollEase;
+    every = drawEvery(half ? { dpr, half: true } : tier, I, calm && !easing && !dirty && !pending);
     sinceDraw = Math.min(sinceDraw + 1, 16);
     let drew = false;
     let heavy = false;
@@ -1225,19 +1284,25 @@ export function createBubbleEngine(o: {
           if (!pingAt) {
             pingWork = Math.max(0, work - buildMs);
             pingAt = performance.now();
+            pingTs = ts;
             chan.port2.postMessage(0);
           }
         } else costReady = Math.max(0, work - buildMs);
       }
       const was = gov.tier;
-      gov = govFrame(gov, { t: ts, dt: dtMs, I, cost: costReady, drawn: drew, gesture: !!gesture }, tiers);
+      if (costReady !== null) lastCost = costReady;
+      // (a scroll's eased frames draw half as often: no tier change is judged from them, as during a gesture)
+      gov = govFrame(gov, { t: ts, dt: dtMs, I, cost: costReady, drawn: drew, gesture: !!gesture || scrollEase }, tiers);
       costReady = null;
       if (gov.tier !== was) {
         if (gov.tier > was) stats.tierDowns++;
         else stats.tierUps++;
-        learnedTier = gov.tier;
       }
+      learnedTier = gov.tier;
+      learnedAt = performance.now();
     }
+    lastLoop.ts = ts;
+    lastLoop.end = performance.now();
     if (world.reduced && !gesture && !dirty && !pending && isSettled(world)) {
       for (const b of world.bodies) {
         b.vx = 0;

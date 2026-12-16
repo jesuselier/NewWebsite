@@ -2,7 +2,9 @@
 // 17 Pro Max, "The bubbles are quite laggy on mobile"): the display interval, the frame's physics steps, the tiers, the
 // draw cadence, and the governor's decisions on simulated devices. A fast phone (60 Hz Safari, 30 Hz Low Power Mode,
 // 120 Hz ProMotion, stalls from the rest of the page) never loses quality; a slow one steps down resolution first, then
-// the calm drift's cadence (never under about 30 draws a second), recovers, and does not oscillate.
+// the calm drift's cadence (never under about 30 draws a second), recovers, and does not oscillate. The review's cases
+// (Dec 16, 2026): a short slowdown must not leave a phone at half rate, a 120 Hz screen is judged as a 60 Hz one, a
+// slow phone leaves full resolution in its first frames, and a new field starts where the last one ran.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -15,7 +17,10 @@ import {
   govFrame,
   upCost,
   overloadTier,
+  learnedStart,
+  LEARN_DECAY_MS,
   MIN_DRAW_GAP_MS,
+  FULL_DRAW_GAP_MS,
   MAX_FRAME_S,
   GOV_QUIET_MS,
   UP_WAIT_MS,
@@ -94,22 +99,51 @@ test("govTiers: the screen's own resolution (at most 3) first, then 2, then half
     for (let i = 1; i < t.length; i++) assert.ok(t[i].dpr <= t[i - 1].dpr && (t[i].dpr < t[i - 1].dpr || (t[i].half && !t[i - 1].half)), `${d}: each tier cheaper`);
     for (let i = 1; i < t.length; i++) assert.ok(upCost(t, i) > 1);
   }
+  // the calm field's draws: 2 from half to full rate at 60 and 120 Hz, 1 at 30 Hz (both draw every frame there)
+  const t3 = govTiers(3);
+  assert.equal(upCost(t3, 2, HZ60), 2);
+  assert.equal(upCost(t3, 2, HZ120), 2);
+  assert.equal(upCost(t3, 2, HZ30), 1);
+  assert.equal(upCost(t3, 1, HZ60), 2.25);
 });
 
-test("drawEvery: every frame at a full tier or while anything moves fast; a calm field at a half tier never under 30 draws a second", () => {
+test("drawEvery: every frame while anything moves fast; a calm field at most 60 draws a second at a full tier, never under 30 at a half tier", () => {
   const full = { dpr: 3, half: false };
   const half = { dpr: 2, half: true };
   for (const I of [HZ120, HZ60, HZ30]) {
-    assert.equal(drawEvery(full, I, true), 1);
+    assert.equal(drawEvery(full, I, false), 1);
     assert.equal(drawEvery(half, I, false), 1);
   }
+  assert.equal(drawEvery(full, HZ60, true), 1, "60 Hz: every frame");
+  assert.equal(drawEvery(full, HZ30, true), 1);
+  assert.equal(drawEvery(full, HZ120, true), 2, "120 Hz: a calm drift every second frame, 60 a second");
   assert.equal(drawEvery(half, HZ60, true), 2);
   assert.equal(drawEvery(half, HZ120, true), 4);
   assert.equal(drawEvery(half, HZ30, true), 1, "30 Hz: every frame");
   for (const I of [HZ120, 1000 / 90, 1000 / 72, HZ60, 20, HZ30, 50]) {
     const n = drawEvery(half, I, true);
     assert.ok(n === 1 || n * I <= MIN_DRAW_GAP_MS, `${(1000 / I).toFixed(0)} Hz: a draw every ${(n * I).toFixed(1)} ms`);
+    const m = drawEvery(full, I, true);
+    assert.ok(m === 1 || m * I <= FULL_DRAW_GAP_MS, `${(1000 / I).toFixed(0)} Hz full: a draw every ${(m * I).toFixed(1)} ms`);
+    assert.ok(1000 / (m * I) >= Math.min(59, 1000 / I - 0.01), `${(1000 / I).toFixed(0)} Hz full: ${(1000 / (m * I)).toFixed(0)} draws a second`);
   }
+});
+
+test("learnedStart: a new field starts at the tier the last one ran at, one better for each 30 s since", () => {
+  assert.equal(learnedStart(0, 0, 0), 0);
+  assert.equal(learnedStart(3, 1000, 1000), 3);
+  assert.equal(learnedStart(3, 1000, 1000 + LEARN_DECAY_MS - 1), 3);
+  assert.equal(learnedStart(3, 1000, 1000 + LEARN_DECAY_MS), 2);
+  assert.equal(learnedStart(3, 1000, 1000 + 2.5 * LEARN_DECAY_MS), 1);
+  assert.equal(learnedStart(3, 1000, 1000 + 10 * LEARN_DECAY_MS), 0);
+  assert.equal(learnedStart(2, -Infinity, 5000), 0, "never learned");
+  assert.equal(learnedStart(NaN, 0, 0), 0);
+  // a field started below the best tier waits UP_WAIT_MS before its first try up, as after a step down
+  const s = govStart(5, 1000, 2);
+  assert.equal(s.tier, 2);
+  assert.equal(s.lastDown, 1000);
+  assert.equal(govStart(5, 1000, 9).tier, 4);
+  assert.equal(govStart(5, 1000).lastDown, -Infinity);
 });
 
 // ---------- simulated devices
@@ -156,6 +190,43 @@ const frameOf = (I, cost) => (cost <= I * 0.95 ? I : I * Math.ceil(cost / (I * 0
 /** The field's cost on a device: `px` ms per million canvas pixels drawn plus `fixed` ms (a 440 by 400 field). */
 const costAt = (tier, px, fixed) => fixed + px * ((440 * tier.dpr * 400 * tier.dpr) / 1e6);
 
+/**
+ * The engine's loop on a device, a calm drift: each frame draws only on the tier's cadence (drawEvery, at the interval
+ * read from the frame gaps, as the engine does); a drawn frame costs `cost({ t, tier })` ms and is late when it does not
+ * fit, a skipped one costs nothing; `late({ t, n })` makes a frame late from the rest of the page. Returns the end state,
+ * each tier change, the draws in the last `tail` ms, and the tier over time.
+ */
+function simLoop({ seconds, I = HZ60, dpr = 3, cost, late = () => false, start, tail = 2000 }) {
+  const tiers = govTiers(dpr);
+  let s = start ? start(tiers) : govStart(tiers.length, 0);
+  let t = 0;
+  let n = 0;
+  let since = 0;
+  const gaps = [];
+  const changes = [];
+  let tailDraws = 0;
+  while (t < seconds * 1000) {
+    const gI = frameInterval(gaps);
+    const tier = tiers[s.tier];
+    const every = drawEvery(tier, gI, true);
+    since++;
+    const drawn = since >= every;
+    if (drawn) since = 0;
+    const c = drawn ? cost({ t, tier }) : null;
+    let dt = drawn ? frameOf(I, c) : I;
+    if (late({ t, n })) dt = Math.max(dt, 2 * I);
+    t += dt;
+    gaps.push(dt);
+    if (gaps.length > 16) gaps.shift();
+    if (drawn && t > seconds * 1000 - tail) tailDraws++;
+    const was = s.tier;
+    s = govFrame(s, { t, dt, I: frameInterval(gaps), cost: c, drawn, gesture: false }, tiers);
+    if (s.tier !== was) changes.push({ t, from: was, to: s.tier, did: s.did });
+    n++;
+  }
+  return { s, changes, tiers, drawsPerS: tailDraws / (tail / 1000) };
+}
+
 test("an iPhone 17 Pro Max at 60 Hz, with the page's own stalls (live updates, scrolls), never loses quality", () => {
   const r = rnd(7);
   const out = sim({
@@ -185,6 +256,63 @@ test("the same phone at 30 Hz (Low Power Mode) and at 120 Hz never loses quality
     });
     assert.deepEqual(out.changes, [], `${(1000 / I).toFixed(0)} Hz`);
   }
+});
+
+test("120 Hz (ProMotion with Safari's flag off, or a 120 Hz Android phone): judged as 60 Hz, a page cost of 3 to 7 ms and late frames keep the best tier", () => {
+  // the review's cases: 4.25 ms at DPR 3 with 12% of frames late, 6.6 ms with 5% late (both stepped down before), and
+  // 4 to 5 ms with 10% late; the calm drift draws 60 a second, a drag or a fling 120
+  const cases = [
+    { base: 2, k: 0.25, lateP: 0.12 },
+    { base: 3, k: 0.4, lateP: 0.05 },
+    { base: 3, k: 0.2, lateP: 0.1 },
+    { base: 4, k: 0.15, lateP: 0.1 },
+  ];
+  for (const c of cases) {
+    const r = rnd(17);
+    const out = simLoop({ seconds: 90, I: HZ120, cost: ({ tier }) => c.base + c.k * tier.dpr * tier.dpr, late: () => r() < c.lateP });
+    assert.deepEqual(out.changes, [], `${c.base} + ${c.k} dpr², ${c.lateP * 100}% late`);
+    assert.ok(out.drawsPerS >= 50 && out.drawsPerS <= 62, `${out.drawsPerS} calm draws a second (60 less the late frames)`);
+  }
+  // a field that cannot draw 30 times a second at 120 Hz still steps down
+  const heavy = simLoop({ seconds: 10, I: HZ120, cost: ({ tier }) => 4 + 4 * tier.dpr * tier.dpr });
+  assert.ok(heavy.s.tier > 0, "a 40 ms field at DPR 3 does step down");
+});
+
+test("recovery after a short slowdown (a hot phone, a busy moment): back to the best tier within about 20 s, the steps up probed", () => {
+  // the review's model: a 2.5 ms page cost and 0.725 ms a frame per dpr², 9 ms at DPR 3 (duty 0.54: the best tier
+  // fits); 8 s at eight times the cost; then light again. Before: back only to DPR 2, never to DPR 3
+  const load = (t) => t >= 6000 && t < 14000;
+  const out = simLoop({ seconds: 60, cost: ({ t, tier }) => (load(t) ? 8 : 1) * (2.5 + 0.725 * tier.dpr * tier.dpr) });
+  const low = Math.max(...out.changes.map((c) => c.to));
+  assert.ok(low >= 3, `down to tier ${low} in the slowdown`);
+  assert.equal(out.s.tier, 0, JSON.stringify(out.changes));
+  const back = out.changes.filter((c) => c.to === 0).at(-1);
+  assert.ok(back.t - 14000 <= 20000, `back at DPR 3 ${((back.t - 14000) / 1000).toFixed(1)} s after the load`);
+  // (a window that ends just after the load still holds its frames)
+  assert.ok(out.changes.filter((c) => c.t > 15500).every((c) => c.to < c.from), "no step down once it is light");
+  // the review's headless model (DPR 3 is 12.7 ms, duty 0.76, over the bar): back to DPR 2 at full rate where it ran
+  // before the load, never a try at DPR 3
+  const hl = simLoop({ seconds: 70, start: (tiers) => govStart(tiers.length, 0, 1), cost: ({ t, tier }) => (load(t) ? 6 : 1) * (1 + 1.3 * tier.dpr * tier.dpr) });
+  assert.equal(hl.s.tier, 1, JSON.stringify(hl.changes));
+  assert.ok(!hl.changes.some((c) => c.to === 0), "no try at DPR 3");
+  assert.ok(hl.drawsPerS >= 58, `${hl.drawsPerS} draws a second: full rate again, not half`);
+});
+
+test("a step up projects every ms as growing with the pixels and draws, and comes back when that fits; a lower start waits first", () => {
+  // the review's 'never returns' cases: a page render of 2.5 ms plus a small canvas cost, started at DPR 2 or half rate
+  for (const [from, base] of [[1, 2.5], [1, 1.5], [2, 2], [4, 2.5]]) {
+    const out = simLoop({ seconds: 60, start: (tiers) => govStart(tiers.length, 0, from), cost: ({ tier }) => base + 0.1 * tier.dpr * tier.dpr });
+    assert.equal(out.s.tier, 0, `from tier ${from}, ${base} ms: ${JSON.stringify(out.changes)}`);
+    assert.ok(out.changes[0].t >= UP_WAIT_MS, "the first try waits as after a step down");
+    assert.ok(out.changes.at(-1).t < 30000, `best tier at ${(out.changes.at(-1).t / 1000).toFixed(1)} s`);
+  }
+});
+
+test("overload is judged from a start's first frames: a slow phone leaves full resolution before it has drawn a second at it", () => {
+  const out = simLoop({ seconds: 5, cost: ({ tier }) => 4 + 4 * tier.dpr * tier.dpr }); // 40 ms at DPR 3
+  assert.equal(out.changes[0].from, 0);
+  assert.ok(out.changes[0].t < 300, `first step at ${out.changes[0].t.toFixed(0)} ms`);
+  assert.equal(out.changes[0].did, "overload");
 });
 
 test("a phone busy elsewhere (a third of its frames late, the field's cost small): probed, not blamed, probes back off", () => {

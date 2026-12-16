@@ -6,6 +6,9 @@
 // finger before a swipe (the long press is 500 ms), the ad's Enter after a drag, a swipe that is not a tap. And the
 // smoothness pass for phones (Dec 16, 2026): every frame drawn at sub-pixel places, two equal steps per 60 Hz frame,
 // the screen's own resolution, no pause while the page scrolls, the ad drawn in the canvas with its link moved rarely.
+// And that pass's review: the ad's sprite built only from a laid-out link, the ad hit where it is drawn, a new field
+// starting at the tier the last one ran at (better with time), each field's cost without the other's draw, a calm
+// drift eased while a slow phone scrolls, and 60 calm draws a second at 120 Hz.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -39,7 +42,8 @@ class FakeEl extends EventTarget {
     this.style = {};
     this.children = [];
     this.captured = [];
-    this.classList = { set: new Set(), add: (c) => this.classList.set.add(c), remove: (c) => this.classList.set.delete(c) };
+    this.classList = { set: new Set(), add: (c) => this.classList.set.add(c), remove: (c) => this.classList.set.delete(c), contains: (c) => this.classList.set.has(c) };
+    this.textContent = "";
     /** the listeners it holds now: type, capture and the function, as the DOM tells them apart, and whether passive */
     this.ls = [];
     made.push(this);
@@ -56,7 +60,9 @@ class FakeEl extends EventTarget {
   }
   getBoundingClientRect() {
     this.reads = (this.reads || 0) + 1;
-    return { left: 0, top: 0, x: 0, y: 0, width: this.box.w, height: this.box.h, right: this.box.w, bottom: this.box.h };
+    const l = this.box.x || 0;
+    const t = this.box.y || 0;
+    return { left: l, top: t, x: l, y: t, width: this.box.w, height: this.box.h, right: l + this.box.w, bottom: t + this.box.h };
   }
   contains(n) {
     return n === this || this.children.some((c) => c === n || c.contains(n));
@@ -83,8 +89,10 @@ const ctx2d = new Proxy(
   },
 );
 
-function install({ dpr = 1 } = {}) {
-  clock = 1000;
+function install({ dpr = 1, mc = false } = {}) {
+  // the clock only goes forward (as performance.now does), ten minutes on for each test: a tier one test's field
+  // learned has long decayed by the next
+  clock = Math.max(1000, clock) + 600000;
   timers = [];
   frames = new Map();
   observers = [];
@@ -102,6 +110,19 @@ function install({ dpr = 1 } = {}) {
       timers = timers.filter((t) => t.id !== id);
     },
   });
+  // a MessageChannel whose messages the test delivers (posted, they wait for deliver(): the browser's rendering first)
+  const msgs = [];
+  if (mc)
+    win.MessageChannel = class {
+      constructor() {
+        const port1 = { onmessage: null, close: noop };
+        this.port1 = port1;
+        this.port2 = { postMessage: () => msgs.push(port1), close: noop };
+      }
+    };
+  const deliver = () => {
+    for (const p of msgs.splice(0)) if (p.onmessage) p.onmessage({});
+  };
   const doc = new FakeEl("document", { w: 1440, h: 900 });
   doc.hidden = false;
   doc.createElement = (tag) => {
@@ -137,7 +158,7 @@ function install({ dpr = 1 } = {}) {
     }
   };
   Object.defineProperty(globalThis, "performance", { value: { now: () => clock }, configurable: true, writable: true });
-  return { win, doc };
+  return { win, doc, deliver };
 }
 
 /** Runs the queued animation frames once, at the clock (or at `ts`, a browser's frame time). */
@@ -202,13 +223,14 @@ const item = (key, change) => ({ key, label: key, change, weight: Math.sqrt(Math
 const ITEMS = [item("BTC", 0.02), item("ETH", -0.05), item("SOL", 0.09), item("HYPE", -0.12), item("DOGE", 0.01), item("XRP", -0.03)];
 
 /** A field 1000 by 384 at (0, 0), with or without the ad, in view, its bodies known by key. */
-function setup({ ad = true, inView = true, dpr = 1, ctx = ctx2d, before = noop } = {}) {
+function setup({ ad = true, inView = true, dpr = 1, ctx = ctx2d, before = noop, kids = [] } = {}) {
   const env = install({ dpr });
-  before(env.win);
+  before(env.win, env);
   const plot = new FakeEl("plot", { w: 1000, h: 384 });
   const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
   canvas.getContext = () => ctx;
   const link = ad ? new FakeEl("ad", { w: 120, h: 120 }) : null;
+  if (link) link.children = kids;
   plot.children = [canvas, ...(link ? [link] : [])];
   const tips = [];
   const acts = [];
@@ -779,4 +801,255 @@ test("logos: the largest bubbles' images load first; an image is decoded before 
   assert.equal(plot.bubbleStats(true).at.find((b) => b.key === key).mark, "img");
   e.destroy();
   delete globalThis.Image;
+});
+
+// ---------- the review of the smoothness pass (Dec 16, 2026)
+
+/** The ad link's lines as charts-heatmap.css lays them out in a 120 px link: the AD chip, the name, the offer. */
+function adKids() {
+  const mk = (cls, text, x, y, w, h) => {
+    const el = new FakeEl("span", { x, y, w, h });
+    el.textContent = text;
+    if (cls) el.classList.add(cls);
+    el.real = { x, y, w, h };
+    return el;
+  };
+  return [mk("bb-ad-chip", "AD", 50, 20, 20, 12), mk("bb-ad-n", "BTCC", 30, 40, 60, 16), mk("bb-ad-big", "$30,000", 25, 70, 70, 20)];
+}
+
+test("the ad's sprite is built only from a laid-out link: Bubbles picked while the table hides the field draws it right once shown", () => {
+  const texts = [];
+  const strokes = [];
+  const kids = adKids();
+  const f = setup({
+    inView: false,
+    kids,
+    before: (win, env) => {
+      const make = env.doc.createElement;
+      env.doc.createElement = (tag) => {
+        const el = make(tag);
+        const rec = new Proxy(
+          {},
+          {
+            get: (t, k) => {
+              if (k === "createRadialGradient") return () => ({ addColorStop: noop });
+              if (k === "measureText") return () => ({ width: 10 });
+              if (k in t) return t[k];
+              if (k === "fillText") return (text, x, y) => texts.push({ text, x, y });
+              if (k === "arcTo") return () => strokes.push(k);
+              return noop;
+            },
+            set: (t, k, v) => {
+              t[k] = v;
+              return true;
+            },
+          },
+        );
+        el.getContext = () => rec;
+        return el;
+      };
+    },
+  });
+  // the table view is open: the figure is display: none, every box 0 (the link's and its lines')
+  const hide = (on) => {
+    for (const el of [f.link, ...kids]) el.box = on ? { x: 0, y: 0, w: 0, h: 0 } : el.real || { w: 120, h: 120 };
+  };
+  hide(true);
+  clock += 16;
+  frame();
+  assert.equal(f.plot.bubbleStats().draws, 1, "the first draw ran (in the next frame, in view or not)");
+  assert.deepEqual(texts.filter((t) => t.text === "BTCC"), [], "no ad sprite from a link with no layout");
+  // the table closes: the figure is laid out and comes into view
+  hide(false);
+  observers[0].fire(true);
+  advance(100);
+  const y = (text) => {
+    const all = texts.filter((t) => t.text === text);
+    assert.equal(all.length, 1, `${text} drawn once`);
+    return all[0].y;
+  };
+  const [chip, name, offer] = [y("AD"), y("BTCC"), y("$30,000")];
+  // each line where the link lays it out: the chip's centre 34 px above the link's, the name's 12 above, the offer's 20 below
+  assert.ok(Math.abs(name - chip - 22) < 0.01, `the name ${(name - chip).toFixed(2)} px under the chip`);
+  assert.ok(Math.abs(offer - name - 32) < 0.01, `the offer ${(offer - name).toFixed(2)} px under the name`);
+  assert.equal(strokes.length, 4, "the AD chip's box drawn");
+});
+
+test("the ad is hit where the canvas draws it: a tap on its edge that misses the link opens it, a press on the link off the ad does not", () => {
+  const f = setup();
+  let clicks = 0;
+  f.link.click = () => clicks++;
+  advance(200);
+  const a = f.at("ad");
+  // a tap inside the drawn ad that lands on the canvas (the link a few px behind): opened through the link
+  ptr(f.plot, "pointerdown", { type: "touch", x: a.x + a.r - 2, y: a.y, target: f.canvas });
+  advance(80);
+  ptr(f.plot, "pointerup", { type: "touch", x: a.x + a.r - 2, y: a.y, target: f.canvas });
+  assert.equal(clicks, 1, "the drawn ad's edge opens it");
+  assert.deepEqual(f.acts, [], "and is no bubble's tap");
+  // a tap on the link: its own click opens it (the engine adds none), and nothing blocks it
+  ptr(f.plot, "pointerdown", { type: "touch", x: a.x, y: a.y, target: f.link });
+  ptr(f.plot, "pointerup", { type: "touch", x: a.x, y: a.y, target: f.link });
+  assert.equal(clicks, 1);
+  assert.equal(f.e.adDragged(), false, "the link's own click opens it");
+  // a press on the link just off the drawn ad (the link a few px ahead of it): the link's click must not open it
+  const b = f.at("ad");
+  ptr(f.plot, "pointerdown", { type: "touch", x: b.x, y: b.y - b.r - 2, target: f.link });
+  ptr(f.plot, "pointerup", { type: "touch", x: b.x, y: b.y - b.r - 2, target: f.link });
+  assert.equal(clicks, 1);
+  assert.equal(f.e.adDragged(), true, "its click is blocked");
+  advance(700);
+  assert.equal(f.e.adDragged(), false, "Enter later opens it");
+  // a mouse over the drawn ad's edge rests it and puts its link exactly over it
+  const c = f.at("ad");
+  ptr(f.plot, "pointermove", { x: c.x - c.r + 1, y: c.y, buttons: 0, target: f.canvas });
+  advance(32);
+  assert.equal(f.at("ad").hold, 1, "hovered: held still");
+});
+
+test("a new field starts at the tier the last field ran at, one tier better for each 30 s since; the debug pin overrides it", () => {
+  // field A on a slow device: each draw takes 45 ms of the main thread, so its governor steps down from DPR 3
+  const env = install({ dpr: 3 });
+  const slow = new Proxy(
+    {},
+    {
+      get: (t, k) => (k === "clearRect" ? () => (clock += 45) : k === "createRadialGradient" ? () => ({ addColorStop: noop }) : k in t ? t[k] : noop),
+      set: (t, k, v) => {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+  const field = (ctx) => {
+    const plot = new FakeEl("plot", { w: 1000, h: 384 });
+    const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+    canvas.getContext = () => ctx;
+    const e = createBubbleEngine({ kind: "mkt", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+    e.setReduced(false);
+    e.setSize(1000, 384);
+    e.setItems(ITEMS, STEPS, "mkt");
+    observers.at(-1).fire(true);
+    return { e, plot, canvas };
+  };
+  const A = field(slow);
+  for (let i = 0; i < 40; i++) frames60(1, 50);
+  const learned = A.plot.bubbleStats().tier;
+  assert.ok(learned >= 1, `A stepped down to tier ${learned}`);
+  A.e.destroy();
+  void env;
+  // field B (the other heatmap) a moment later: starts there, at its resolution, no run of frames at DPR 3
+  const B = field(ctx2d);
+  assert.equal(B.plot.bubbleStats().tier, learned);
+  clock += 16;
+  frame();
+  assert.ok(B.canvas.width < 3000, `B's first canvas ${B.canvas.width} px wide, not 3000`);
+  B.e.destroy();
+  // 35 s later, nothing running: one tier better
+  clock += 35000;
+  const C = field(ctx2d);
+  assert.equal(C.plot.bubbleStats().tier, learned - 1);
+  C.e.destroy();
+  // a harness's pin wins
+  window.__swarmBubbleTier = 0;
+  const D = field(ctx2d);
+  assert.equal(D.plot.bubbleStats().tier, 0);
+  D.e.destroy();
+  delete window.__swarmBubbleTier;
+  // a long while later: the best tier
+  clock += 300000;
+  const E = field(ctx2d);
+  assert.equal(E.plot.bubbleStats().tier, 0);
+  E.e.destroy();
+});
+
+test("each field's cost is its own work and the rendering after the frame, not the other field's draw in the same frame", () => {
+  const env = install({ mc: true });
+  const timed = (ms) =>
+    new Proxy(
+      {},
+      {
+        get: (t, k) => (k === "clearRect" ? () => (clock += ms) : k === "createRadialGradient" ? () => ({ addColorStop: noop }) : k in t ? t[k] : noop),
+        set: (t, k, v) => {
+          t[k] = v;
+          return true;
+        },
+      },
+    );
+  const field = (ms) => {
+    const plot = new FakeEl("plot", { w: 1000, h: 384 });
+    const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+    canvas.getContext = () => timed(ms);
+    const e = createBubbleEngine({ kind: "mkt", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+    e.setReduced(false);
+    e.setSize(1000, 384);
+    e.setItems(ITEMS, STEPS, "mkt");
+    return { e, plot };
+  };
+  // A's frame callback runs first, then B's (its draw 10 ms), then the browser renders for 2 ms, then the messages
+  const A = field(1);
+  const B = field(10);
+  for (const o of observers) o.fire(true);
+  for (let i = 0; i < 30; i++) {
+    clock += 16;
+    frame();
+    clock += 2;
+    env.deliver();
+  }
+  const a = A.plot.bubbleStats().cost;
+  const b = B.plot.bubbleStats().cost;
+  assert.ok(Math.abs(a - 3) < 0.01, `A: ${a} ms (its 1 ms draw and the 2 ms render, not B's 10)`);
+  assert.ok(Math.abs(b - 12) < 0.01, `B: ${b} ms`);
+  A.e.destroy();
+  B.e.destroy();
+});
+
+test("while the page scrolls, a field below its best tier draws a calm drift at half rate and leaves its ad link; at the best tier, every frame", () => {
+  for (const [tier, want] of [[1, 30], [0, 60]]) {
+    const f = setup({ dpr: 3, before: (w) => (w.__swarmBubbleTier = tier) });
+    const writes = [];
+    const st = {};
+    f.link.style = new Proxy(st, {
+      set(t, k, v) {
+        if (k === "transform") writes.push(v);
+        t[k] = v;
+        return true;
+      },
+    });
+    advance(2000);
+    const d0 = f.plot.bubbleStats().draws;
+    const w0 = writes.length;
+    // two seconds of scrolling: a scroll event every frame
+    for (let i = 0; i < 120; i++) {
+      f.win.dispatchEvent(new Event("scroll"));
+      frames60(1);
+    }
+    const n = (f.plot.bubbleStats().draws - d0) / 2;
+    assert.ok(Math.abs(n - want) <= 1, `tier ${tier}: ${n} draws a second while scrolling`);
+    if (tier > 0) assert.equal(writes.length, w0, "no ad link move during the scroll");
+    // the scroll ends: every frame again (tier 1 is full rate)
+    frames60(20);
+    const d1 = f.plot.bubbleStats().draws;
+    frames60(60);
+    assert.equal(f.plot.bubbleStats().draws - d1, 60, `tier ${tier}: every frame after the scroll`);
+    f.e.destroy();
+    delete window.__swarmBubbleTier;
+  }
+});
+
+test("120 Hz: a calm drift draws every second frame (60 a second), a drag every frame", () => {
+  const f = setup({ dpr: 3 });
+  advance(2000);
+  frames60(60, 1000 / 120);
+  const d0 = f.plot.bubbleStats().draws;
+  frames60(240, 1000 / 120);
+  const n = f.plot.bubbleStats().draws - d0;
+  assert.ok(n >= 118 && n <= 122, `${n} draws in 240 frames at 120 Hz`);
+  assert.equal(f.plot.bubbleStats().tier, 0);
+  const b = f.at("SOL");
+  ptr(f.plot, "pointerdown", { x: b.x, y: b.y });
+  ptr(f.plot, "pointermove", { x: b.x + 20, y: b.y });
+  const d1 = f.plot.bubbleStats().draws;
+  frames60(24, 1000 / 120);
+  assert.equal(f.plot.bubbleStats().draws - d1, 24, "a drag: every frame");
+  ptr(f.plot, "pointerup", { x: b.x + 20, y: b.y });
 });
