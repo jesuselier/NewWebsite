@@ -5146,3 +5146,145 @@ the same order (lib/hub/definitions.ts: Stake flow's, the shorts', Supply's, Sta
 jump chips (News, Price, Subnets, Supply, DCA) are still in page order, and #supply, #flows, #shorts and #staking land
 where they did. Tests: hub-bt-order, hub-bt-jump, hub-bt-integration I5, hub-bt-supply (stake flow wiring) and
 hub-bt-shorts 11 pin the new order.
+
+## Dec 16, 2026: SEO for Bittensor analytics
+
+Jesus: "can we have the website properly SEO for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The plan
+(options A and C: the home page named for the two phrases, plus the cheap technical fixes) is built here. A separate
+/bittensor page (B) and a page per subnet (D) are not: B would cost about 35 ISR units a regeneration (brotli 11) at
+the hub's window, which the 200,000 a month cap has no room for, and both would split the links that all point at the
+root today. Revisit them once Search Console shows how "/" ranks.
+
+**What changed on the hub (joinswarm.ai/).**
+- Title (the title tag, og:title, twitter:title, the JSON-LD WebPage name): "Bittensor Subnet Analytics and TAO Price |
+  Swarm Data Hub" (57 characters). Was "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor".
+- Description (meta, og, twitter, JSON-LD): "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake
+  flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed." (153 characters). Every item is a
+  panel on the page; no word about how often the page refreshes.
+- h1: "Swarm data hub: Bittensor analytics" (was "Swarm data hub").
+- The Bittensor section's h2: "Bittensor subnet analytics". The sidebar, the phone menu, the jump bar's label and
+  SECTIONS keep "Bittensor".
+- Footer, Sources and method: the Bittensor group is titled "Bittensor subnet analytics" and opens with a Covers line:
+  "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of
+  subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA."
+  (`COVERS` in lib/hub/definitions.ts; every name is a panel title, in the page's order).
+- JSON-LD (page.tsx `jsonLd(renderedAt)`): the WebPage is about Bittensor (`{"@type": "Thing", "name": "Bittensor",
+  "sameAs": "https://www.bittensor.com/"}`), mentions TAO, Bittensor subnets and Bitcoin, is published by the Swarm
+  organisation, carries the keywords "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener,
+  subnet heatmap, subnet shorts" and `dateModified`, the render's own time (the same `renderedAt` as
+  `data-rendered-at`, a timestamp, no words). The hub's copy of the WebSite node has `alternateName` ["joinswarm.ai",
+  "Swarm Data Hub"]; design-lab/landing/swarm-site/structured-data.json is unchanged, so /join keeps ["joinswarm.ai"].
+  www.bittensor.com is named only, never read and never a link; tests/hub-guards.test.mjs lists it with that note.
+- og and twitter: Next merges metadata shallowly (node_modules/next/dist/docs/01-app/03-api-reference/04-functions/
+  generate-metadata.md, "Merging"), so the page's openGraph and twitter objects had replaced the layout's and the hub's
+  head had no og:site_name, og:locale, og:type or twitter:creator. The page now repeats them: Swarm, en_US, website,
+  summary_large_image, @JesusMartinez.
+- The (swarm) layout also declares /brand/swarm/icons/app-icon-512.png (512 x 512, an existing file) as an icon, for
+  search results' favicon (Google wants one larger than 48 px). If no favicon shows in results a few weeks after
+  indexing, add a 192 x 192 copy.
+- The newest Discord announcement's first line was an h4, so the page's outline carried Discord's wording. It is now a
+  `div` with the same class (`an-hl`): the same computed style and size (checked side by side in Chromium at 390 and
+  1,440), still the article's label. A div, not a p, because tests/hub-shell.test.mjs keeps a panel's paragraphs to
+  its meta, source and status lines.
+
+**What did not change.** Every section, panel and their order; the sidebar and menu labels; the share card and its
+alt text; /join (public/swarm-site/index.html, pinned by its sha256 in tests/hub-seo.test.mjs; the optional "Free
+Bittensor analytics" footer link on /join is not added, Jesus has not decided); martinezaccess.com (app/robots.ts,
+app/sitemap.ts, app/(site), components and next.config.ts have no diff). Built back to back from the same cached data,
+the start (31f099b) and this branch give the same bytes for every one of the 298 output files outside the hub (the
+(site) pages, robots and sitemap of both hosts, the Swarm 404, the og image), apart from the build id that every
+build writes (two builds of 31f099b differ in the same 95 files). `next start` with Host www.martinezaccess.com: `/`
+200, `/robots.txt` and `/sitemap.xml` 200 with the built bodies (sha256 7974da4e... and 08b48a45...), `/swarm` and
+`/swarm/hub` 307 to https://www.joinswarm.ai/. With Host www.joinswarm.ai: `/` 200 with the new title, `/tao` 307 to
+/#bittensor, `/join` 200 with the same bytes as the file, `/sitemap.xml` 5 URLs, an unknown path 404 with
+`x-robots-tag: noindex`.
+
+**Left out, and why.**
+- The Fear & Greed panel's h3 still reads "Fear & GreedPerpsETH/BTC" to a crawler (one span per view, the checked
+  view's shown). The plan's fix (the other two labels out of the h3, or `hidden`) is not small: `.swarm [hidden]` is
+  `display: none !important` in swarm.css, so `hidden` would keep the Perps and ETH/BTC titles from showing, and
+  moving them out of the h3 changes the head's layout. A space between the spans would separate the words with no
+  visible change; not done here.
+- Lazy heatmap logos: not done. HeatLogo is shared with the Crypto heatmap in the first view, and its comment records
+  that the logos load at once on purpose (they are the panel).
+
+**Bytes and ISR units** (the prerendered `/swarm/hub`, 8 KB units per object rounded up, HTML plus RSC; the plan's
+sizes.mjs). The start and this branch were built 30 s apart (18:21:34 and 18:22:03 UTC) on the same cached data, so
+the difference is this change (plus a render time and one archive progress count):
+
+| | 31f099b | this branch | added |
+|---|---:|---:|---:|
+| HTML raw | 1,901,803 | 1,904,617 | +2,814 |
+| HTML brotli 11 | 233,075 (29 units) | 233,843 (29) | +768 |
+| HTML brotli 4 | 320,305 (40 units) | 320,607 (40) | +302 |
+| RSC raw | 576,749 | 578,451 | +1,702 |
+| RSC brotli 11 | 115,828 (15 units) | 116,442 (15) | +614 |
+| RSC brotli 4 | 146,594 (18 units) | 147,177 (18) | +583 |
+| **units a regeneration, brotli 11** | **44** | **44** | 0 |
+| **units a regeneration, brotli 4 (wire)** | **58** | **58** | 0 |
+| gzip 6, units | 68 | 68 | 0 |
+
+ISR writes a month: unchanged. The plan measured 44 and 57 on an earlier build; the brotli 4 HTML has since crossed
+the 39 unit line (319,488 B) on its own (319,768 B on a first build of 31f099b at 18:12 UTC), as the plan warned. Watch:
+the RSC at brotli 4 is now 279 B under its 19th unit (147,456 B; 862 B before this change), so data growth alone can
+make the wire reading 59.
+
+Still static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600; tests/hub-guards and tests/hub-cadence pass.
+
+**How the heads wrap** (local `next start`, Chromium, the hub's resolver rules, the API aborted; screenshots in the
+build stage's shots folder):
+
+| width | h1 lines | page head added | h2 lines | Bittensor head added |
+|---:|---:|---:|---:|---:|
+| 320 | 2 | +25 px | 2 | +47 px (the Updated stamp under the title) |
+| 390 | 2 | +25 px | 1 | +21 px (the stamp under the title) |
+| 440 | 2 | +25 px | 1 | +21 px (the stamp under the title) |
+| 768 | 2 | +37 px | 1 | 0 |
+| 1,024 | 2 | +37 px | 1 | 0 |
+| 1,440 | 1 | 0 | 1 | 0 |
+
+Nothing overlaps (the h2 and the stamp, the head and the jump bar, the h1 and the sidebar or the next section), no
+horizontal scroll, no console errors; without JavaScript at 390 the same.
+
+**Tests.** tests/hub-seo.test.mjs (new): the exact title, description, keywords, h1, h2 and Covers line, their lengths
+and the site's rules (no dashes, no banned words, a strict no cadence list), og and twitter carrying the layout's
+fields, the 512 px icon, the footer group, the JSON-LD in page.tsx, /join and structured-data.json unchanged, and on a
+build: one title, h1, canonical and JSON-LD that parses, every `@id` resolving, no rating, review, product, dataset or
+app types, and `dateModified` equal to the render time. Updated: hub-no-whale-tracker (the title ends "| Swarm Data
+Hub"), hub-shell (h1, the footer group's title), hub-bt-order and hub-bt-integration I5 (Covers first, 48 lines),
+hub-guards (www.bittensor.com), hub-discord (the headline's div).
+
+**What only Jesus can do** (from the plan; if the October Search Console steps were done, skip to step 2 and tell us
+what Search Console's Pages report says):
+1. Google Search Console, Domain property (15 minutes): search.google.com/search-console, then Add property, then
+   Domain, then `joinswarm.ai`. In October the DNS was at Cloudflare: use "Start verification" through Cloudflare, or
+   add the `google-site-verification=` TXT record at `@` in Cloudflare DNS, then click Verify. Never delete that record.
+2. After we say the change is live (5 minutes):
+   - Sitemaps: submit `https://www.joinswarm.ai/sitemap.xml` (it should read Success, 5 URLs).
+   - URL Inspection: `https://www.joinswarm.ai/`, then Test live URL, then Request indexing. Do the same for
+     `https://www.joinswarm.ai/join`.
+3. Bing Webmaster Tools (5 minutes): bing.com/webmasters, then Import from Google Search Console, then tick
+   joinswarm.ai. Submit the same sitemap and URL. Bing also feeds DuckDuckGo, Copilot and ChatGPT search.
+4. Links (the part that moves rankings over months):
+   - X: put `https://www.joinswarm.ai/` in the profile's website field, or this line in the bio: `Free Bittensor
+     analytics: joinswarm.ai`. Pin a post about the hub. X links are nofollow, but they bring discovery and brand
+     searches.
+   - YouTube, both channels: add a channel link titled "Free Bittensor analytics" to `https://www.joinswarm.ai/`. On
+     every Bittensor video, put this as the first line of the description: `Free Bittensor subnet analytics:
+     https://www.joinswarm.ai/`. A video walking through the hub (subnet screener, heatmap, shorts) can show up in
+     Google's video results.
+   - Use the root URL wherever search engines read it. `/tao` is a temporary redirect to a fragment, which is fine to
+     say out loud but passes nothing.
+   - Discord: announce it; Discord is behind a login, so it has no search value.
+   - Ecosystem directories that already show up in these results (for example bittensor.co.in/ecosystem): ask for an
+     honest free listing as "Swarm Data Hub, free Bittensor subnet analytics". Podcast and guest show notes count too.
+   - Do not buy links, use paid "best tools" placements, or post member counts or claims.
+5. Report back after 2 weeks and again after 6: Pages (indexed or not, and the reason), and Performance filtered to
+   queries containing "bittensor" (impressions, average position).
+
+After the deploy, one curl of `https://www.joinswarm.ai/` should show the new title, description, og:site_name,
+twitter:creator, one JSON-LD that parses, the h1 and the h2, with the `age` header climbing past 300 (ISR intact);
+paste the JSON-LD into validator.schema.org.
+
+Commits: da065fc (title, description, og and twitter, icon), 61ad45d (h1, h2, footer group, Covers), 9edc338
+(JSON-LD), ba8b3cf (the Discord headline), 55b5c04 (a test fix: the footer group's markup).
