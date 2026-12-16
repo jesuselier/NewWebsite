@@ -123,6 +123,9 @@ const PURE = [
   "supply",
   // Supply and halving's seed (Dec 15, 2026): generated data, no import
   "supplySeed",
+  // Stake flow's and Supply's day-block seed (Dec 16, 2026): generated data, no import; loaded by the tests, but server
+  // only on the page (the test below: only lib/hub/sources.ts imports it)
+  "netDaySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
   // shorts track (Dec 16, 2026): the Lending pallet read (its layout, charts/shorts, is listed below with every chart's)
@@ -151,6 +154,20 @@ test("pure hub modules import nothing at run time but other pure hub modules, by
       const target = join(dirname(f), spec[1]).replace(/\\/g, "/");
       assert.ok(PURE.includes(target), `lib/hub/${f}.ts imports ${target}, which is not a pure hub module`);
     }
+  }
+});
+
+test("the day-block seed is server only: lib/hub/sources.ts alone imports it, so it never reaches a client chunk or the RSC payload", () => {
+  const seed = read("lib/hub/netDaySeed.ts");
+  assert.ok(!/^import\b/m.test(seed), "pure data");
+  assert.match(seed, /^export const NET_DAY_SEED: readonly string\[\] = \[$/m);
+  const importers = files.filter((f) => /from "[^"]*netDaySeed(\.ts)?"/.test(read(f)));
+  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["lib/hub/sources.ts"]);
+  // the panel gets views (lib/hub/charts/stakeFlow.ts), never the day entries: no client file names the seed or the days
+  for (const f of files.filter((x) => x.endsWith(".tsx"))) {
+    const text = read(f);
+    assert.ok(!/netDaySeed|NET_DAY_SEED/.test(text), `${f} names the seed`);
+    if (/^["']use client["']/.test(text)) assert.ok(!/\bnet\.days\b|\bdays: NetDay/.test(text), `${f} takes the day entries`);
   }
 });
 

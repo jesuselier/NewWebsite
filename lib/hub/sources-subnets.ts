@@ -11,7 +11,7 @@ import type { SourceResult } from "./types";
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
 //   key                      what                                                       every
-//   hub-bt-recent-v6         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 19 KB
+//   hub-bt-recent-v7         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 19 KB
 //                            each subnet's 24h volume, root proportion and 1D and 7D
 //                            TAO flow (the flows, lib/hub/subnetFlows.ts; v1 had no
 //                            flows, v2 no TAO flow; v3 since Dec 14, 2026), per
@@ -22,7 +22,9 @@ import type { SourceResult } from "./types";
 //                            the check's counts, the subnets counted although their
 //                            pool missed and those with Lending positions (v6, Dec
 //                            16, 2026: v5 left every shorted subnet out; the Lending
-//                            books ride in the same reads, 0 new POSTs)
+//                            books ride in the same reads, 0 new POSTs); v7 (Dec 16,
+//                            2026): a miss up to 1 TAO counts (subnetFlows.ts
+//                            FLOW_OFF_FLOOR_RAO), so no v6 entry's lists are shown
 //   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
@@ -83,7 +85,7 @@ const recentCached = cached(
     lastRecent = data;
     return sized("btrecent", { data, asOf: built.asOf });
   },
-  ["hub-bt-recent-v6"],
+  ["hub-bt-recent-v7"],
   { revalidate: 600, tags: ["hub-bt-recent"] },
 );
 

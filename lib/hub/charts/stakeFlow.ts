@@ -1,11 +1,12 @@
 // Stake flow (Dec 14, 2026, PLAN 3.7, addendum "From P3"): is staked TAO moving into subnets, out of them, or onto root?
-// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v6, lib/hub/subnetFlows.ts: each subnet's
+// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v7, lib/hub/subnetFlows.ts: each subnet's
 // SubnetTaoFlow over the window, the pool check a guard on the counters, a subnet whose pool a short moved counted and
 // named, plus the window's chain flow and root change); 30D and 90D
-// from the archive's day blocks (hub-bt-net-day-v1, lib/hub/supply.ts latestFlowWindow: the 30 or 90 day pairs ending
-// at the newest day block, a missing day a gap, never filled in). The views, the tiles' text, the two charts (the 8
-// largest inflows and outflows as diverging bars; daily bars of net subnet flow with root's daily change as a line),
-// the table and How to read this. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
+// from the archive's day blocks (hub-bt-net-day-v1, v2 with the Lending books from shorting on; the committed seed
+// first, lib/hub/netDaySeed.ts; lib/hub/supply.ts latestFlowWindow: the 30 or 90 day pairs ending at the newest day
+// block, a missing day a gap, never filled in; each day checked by 1D and 7D's own rule since Dec 16, 2026). The
+// views, the tiles' text, the two charts (the 8 largest inflows and outflows as diverging bars; daily bars of net
+// subnet flow with root's daily change as a line), the table and How to read this. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out. No React, no DOM; run-time imports only
 // from the hub's pure modules by .ts path.
 import { num, share, signedAmount, signedCompactUsd, utcDay, utcTime } from "../format.ts";
@@ -92,6 +93,8 @@ function rootLines(net: BtNet | null, root: FlowRootNow): { term: string; text: 
 }
 
 const FLOW_WORDS = { term: "Flow", text: "stake in minus stake out, τ; not price" };
+/** How's term for the subnets counted with no position open although their pool missed (subnetFlows.ts offCounts). */
+const OFF_SMALL = "Pool off, under 1 τ or 1% of flow";
 
 /**
  * Shorts (Lending pallet, live since Dec 15, 2026, block SHORTS_FROM_BLOCK): a short's lift and sale (and its close)
@@ -126,7 +129,7 @@ function comparedText(flows: number[]): string {
 
 /**
  * 1D or 7D from the screener's read: every subnet counted in the window (registered before it started; its pool within
- * 0.05 τ, moved by a short on the books, or off by at most 1% of its flow, each of those named in How); a subnet the
+ * 0.05 τ, moved by a short on the books, or off by at most 1 τ or 1% of its flow, each of those named in How); a subnet the
  * check left out is in no number, bar or table row, and How names it. The flow totals are null only when the window
  * does not show (flowsOn false: not read, its start block missing, or its counters off); Root TAO comes with any window
  * that was read. The table shows the other window's flow too when that one has flows: "new" for a subnet registered
@@ -172,13 +175,13 @@ export function recentView(
   if (ok) how.push({ term: "Subnets compared", text: comparedText(list.map((f) => f.tao)) });
   if (fresh !== null) how.push({ term: "New subnets", text: `${num(fresh)} registered after the start, not compared` });
   how.push({ term: "Pool check", text: poolCheckText(ok, checked, check) });
-  // the subnets whose pool missed: counted with a Lending position open at either end, or a miss under 1% of the
-  // flow; left out otherwise
+  // the subnets whose pool missed: counted with a Lending position open at either end, or a miss under 1 τ or 1% of
+  // the flow; left out otherwise
   const offOpen = offs.filter((n) => lend.includes(n));
   const offSmall = offs.filter((n) => !lend.includes(n));
   if (ok && offOpen.length) how.push({ term: "Pool off, position open", text: `${snList(offOpen)}; counted` });
-  if (ok && offSmall.length) how.push({ term: "Pool off, under 1% of flow", text: `${snList(offSmall)}; counted` });
-  if (ok && out.length) how.push({ term: "Left out", text: `${snList(out)}: pool off by over 1% of the flow, no position open` });
+  if (ok && offSmall.length) how.push({ term: OFF_SMALL, text: `${snList(offSmall)}; counted` });
+  if (ok && out.length) how.push({ term: "Left out", text: `${snList(out)}: pool off by over 1 τ and 1% of the flow, no position open` });
   if (ok && (offs.length || out.length) && flows && flows.head >= SHORTS_FROM_BLOCK) how.push({ term: "Shorts", text: SHORTS_TEXT });
   how.push(...rootLines(net, root));
   // the flow columns: this window's, and the other one's when it passed its own check
@@ -232,7 +235,13 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
     how.push({ term: "Window", text: `block ${num(blocks[0])} to ${num(blocks[blocks.length - 1])}, ${num(w.pairs)} days` });
     if (w.from && w.to && w.from.block === blocks[0] && w.to.block === blocks[blocks.length - 1]) how.push({ term: "Times", text: `${utcTime(w.from.ts)} to ${utcTime(w.to.ts)}` });
   }
-  if (w.behind !== null) how.push({ term: "Newest day block", text: `${num(w.behind)}, not read yet` });
+  if (w.behind !== null) {
+    how.push(
+      w.behindDays > 1
+        ? { term: "Newest day blocks", text: `${num(w.behindDays)} up to ${num(w.behind)}, not read yet` }
+        : { term: "Newest day block", text: `${num(w.behind)}, not read yet` },
+    );
+  }
   how.push({ term: "Day blocks in", text: `${num(w.daysIn)} of ${num(blocks.length)}` });
   if (w.pairsOk > 0) {
     how.push({ term: "Days compared", text: `${num(w.pairsOk)} of ${num(w.pairs)}` });
@@ -240,9 +249,13 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
     const missDays = w.leftOut + offDays;
     how.push({ term: "Pool check", text: missDays ? `${num(missDays)} subnet ${missDays === 1 ? "day" : "days"} over 0.05 τ` : "every compared subnet within 0.05 τ" });
     const byDays = (list: { netuid: number; days: number }[]) => list.map((x) => `SN${x.netuid} ${num(x.days)} ${x.days === 1 ? "day" : "days"}`).join(", ");
-    // each subnet counted on some day although its pool missed, and each left out (its flow on those days in no number)
-    if (w.offBy.length) how.push({ term: "Pool off, under 1% of flow", text: `${byDays(w.offBy)}; counted` });
-    if (w.leftOutBy.length) how.push({ term: "Left out", text: `${byDays(w.leftOutBy)}: pool off by over 1% of the day's flow` });
+    // each subnet counted on some day although its pool missed (a position open at either day block, as 1D and 7D;
+    // else a miss under 1 τ or 1% of the day's flow), and each left out (its flow on those days in no number)
+    const openDays = new Map(w.openBy.map((x) => [x.netuid, x.days]));
+    const small = w.offBy.map((x) => ({ netuid: x.netuid, days: x.days - (openDays.get(x.netuid) ?? 0) })).filter((x) => x.days > 0);
+    if (w.openBy.length) how.push({ term: "Pool off, position open", text: `${byDays(w.openBy)}; counted` });
+    if (small.length) how.push({ term: OFF_SMALL, text: `${byDays(small)}; counted` });
+    if (w.leftOutBy.length) how.push({ term: "Left out", text: `${byDays(w.leftOutBy)}: pool off by over 1 τ and 1% of the day's flow, no position open` });
     const end = blocks.length ? blocks[blocks.length - 1] : 0;
     if (missDays && end >= SHORTS_FROM_BLOCK) how.push({ term: "Shorts", text: SHORTS_TEXT });
   }

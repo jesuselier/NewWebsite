@@ -96,7 +96,7 @@ export default function BittensorSection(props: {
   bthist: SourceResult<BtHistory>;
   /** The root metagraph's concentration (hourly), for the Staking panel. */
   btroot: SourceResult<BtRoot>;
-  /** The archive's day blocks (hub-bt-net-day-v1), for Supply, Stake flow and Staking's Basket index 30D. */
+  /** The archive's day blocks (hub-bt-net-day-v1 and v2, the committed seed first), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
   btc: SourceResult<BtcDaily>;
