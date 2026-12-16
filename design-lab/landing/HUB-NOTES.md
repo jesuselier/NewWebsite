@@ -5233,3 +5233,17 @@ its short (`tests/fixtures/hub/bt-flows-sn14-2026-12-16.json`, block 9,735,332),
 clean subnets shoved off (holds by the 11 shorted subnets the books explain; fails at 68). `tests/hub-bt-flows.test.mjs`:
 the floor to the rao. `tests/hub-guards.test.mjs`: the seed is pure data and only `lib/hub/sources.ts` imports it.
 `tests/hub-bt-supply.test.mjs`, `tests/hub-cadence.test.mjs`, `tests/hub-bt-blank.test.mjs`: the keys.
+
+**Checked** (local, the build of `fec3719` at 15:07 UTC, head 9,735,744):
+- Build: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600. A build from no `.next` at all and a second one whose
+  cache held no `hub-bt-net-day` entry both prerendered "Day blocks in 31 of 31" and "91 of 91", 30D -171,788.001991307
+  τ and 90D -411,155.292388952 τ. No -32004.
+- Deploy: a fresh `next start` with the Data Cache emptied first. Its first answer was the build's prerender
+  (`x-nextjs-cache: HIT`, byte for byte), 30D and 90D whole, 91 of 91. Nothing wrote a `hub-bt-net-day` entry while it
+  ran.
+- Chrome at 1440 and at 440 by 956 (3x), every window: 1D -7,629 τ (9,728,545 to 9,735,744), 7D -45,757 τ, 30D
+  -171,788 τ, 90D -411,155 τ, the last two equal to the hand sum. No n/a, no dash, nothing wider than the page (the
+  closed table scrolls inside its own box), no console errors.
+- Bytes: HTML 1,905,503 and RSC 585,044. Live `3087ea7` at 15:06 UTC, a regeneration: 1,926,737 and 596,611 (its
+  build's own page, with 30D and 90D off: 1,900,782). The four Stake flow windows in the RSC: 55,726 bytes, 55,753 live.
+  The seed is in no client chunk and not in the HTML or RSC (searched for its oldest block hash and its raw values).
