@@ -57,6 +57,8 @@ export const maxDuration = 60;
 const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
   "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed.";
+// the JSON-LD WebPage's keywords (panel names and the two phrases only)
+const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
 // The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
 // design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
@@ -80,9 +82,15 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-/** Site name and organisation from the pitch's own structured data (one source), plus this page. */
-function jsonLd(): string {
-  const keep = structuredData["@graph"].filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person");
+/**
+ * Site name, organisation and founder from the pitch's own structured data (one source), plus this page. The hub's copy
+ * of the WebSite node adds "Swarm Data Hub" to its alternate names; the file itself, and so /join, stays as it is. The
+ * page is about Bittensor (Dec 16, 2026), published by the organisation; dateModified is this render's time.
+ */
+function jsonLd(renderedAt: number): string {
+  const keep = structuredData["@graph"]
+    .filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person")
+    .map((n) => (n["@type"] === "WebSite" ? { ...n, alternateName: [...(n.alternateName ?? []), "Swarm Data Hub"] } : n));
   const page = {
     "@type": "WebPage",
     "@id": `${SWARM_ORIGIN}/#webpage`,
@@ -91,7 +99,16 @@ function jsonLd(): string {
     description: DESCRIPTION,
     inLanguage: "en",
     isPartOf: { "@id": `${SWARM_ORIGIN}/#website` },
-    about: { "@id": `${SWARM_ORIGIN}/#organization` },
+    publisher: { "@id": `${SWARM_ORIGIN}/#organization` },
+    // Bittensor's identity for search engines: its official site, named here only (never read, never a link)
+    about: [{ "@type": "Thing", name: "Bittensor", sameAs: "https://www.bittensor.com/" }],
+    mentions: [
+      { "@type": "Thing", name: "TAO" },
+      { "@type": "Thing", name: "Bittensor subnets" },
+      { "@type": "Thing", name: "Bitcoin" },
+    ],
+    keywords: KEYWORDS,
+    dateModified: new Date(renderedAt).toISOString(),
   };
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [...keep, page] }).replaceAll("<", "\\u003c");
 }
@@ -164,7 +181,7 @@ export default async function HubPage() {
   ];
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(renderedAt) }} />
       <a className="skip" href="#main">
         Skip to content
       </a>
