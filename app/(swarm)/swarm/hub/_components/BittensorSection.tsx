@@ -34,6 +34,7 @@ import Screener, { ScreenerHow } from "./Screener";
 import { screenerData } from "./screenerData";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
+import ShortsPanel from "./ShortsPanel";
 import StakeFlowPanel from "./StakeFlowPanel";
 import StakingPanel from "./StakingPanel";
 import SupplyPanel from "./SupplyPanel";
@@ -68,7 +69,7 @@ function Empty({ height }: { height: number }) {
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
  * price, then Bittensor announcements with its own News chip when there are posts (Announcements.tsx, Dec 15, 2026),
  * TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
- * flow, StakeFlowPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
+ * flow, StakeFlowPanel.tsx; Subnet shorts, ShortsPanel.tsx, Dec 16, 2026: every open short on the chain), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
  * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
@@ -136,6 +137,7 @@ export default function BittensorSection(props: {
       <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <ShortsPanel d={d} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
       {/* the overview before the detail: the heatmap, then the screener's rows */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />

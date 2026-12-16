@@ -19,7 +19,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
 /**
  * The Bittensor section's lines in the panels' order, top to bottom (integration fixes, Dec 15, 2026: Staking, Supply
  * and Stake flow came before TAO price and TAO vs BTC): the chain and archive sources, then TAO price,
- * TAO DCA, TAO vs BTC, Supply and halving, Staking, Stake flow, then the subnet panels (Sum of subnet prices,
+ * TAO DCA, TAO vs BTC, Supply and halving, Staking, Stake flow, Subnet shorts, then the subnet panels (Sum of subnet prices,
  * the Subnet heatmap, the screener's alpha price, liquidity, volume, flow, the τ or $ switch and root proportion,
  * Emission share and EMA, the Deregistration watch's registration cost).
  */
@@ -56,10 +56,11 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
       text: "Pearson correlation of TAO's and BTC's daily log returns over the last 30 completed UTC days both have; beta is their covariance over the variance of BTC's returns. How to read this adds 90D and 1Y (90 and 365 returns).",
     },
     { term: "Volatility 30D", text: "The sample standard deviation of the same 30 daily log returns times the square root of 365, a yearly figure. How to read this adds 90D and 1Y (90 and 365 returns)." },
-    // Supply and halving, Staking, Stake flow
+    // Supply and halving, Staking, Stake flow, Subnet shorts
     ...SUPPLY_DEFINITIONS,
     ...STAKING_DEFINITIONS,
     ...FLOW_DEFINITIONS,
+    ...SHORTS_DEFINITIONS,
     // the subnet panels: Sum of subnet prices, the Subnet heatmap, the Subnet screener, Emission share, Deregistration watch
     { term: "Sum of prices", text: "Every subnet's alpha price in TAO added up, root left out; a day missing a reading has no sum." },
     subnetExtra("Subnet vol 24h"),
@@ -168,6 +169,17 @@ export const FLOW_DEFINITIONS: Definition[] = [
     term: "Root TAO",
     text: "The change in TAO held by root's pool over the window. It also grows by root claims, which neither counter books, so it is not stake moved onto root. 30D and 90D leave out a day whose unbooked growth passes 10,000 τ (a root gap).",
   },
+];
+
+// ---------- Subnet shorts (Dec 16, 2026): the panel after Stake flow (lib/hub/shorts.ts). No numbers here: every limit
+// the panel names is read from the chain with the shorts (its How to read this).
+/** The Subnet shorts panel's lines, in the Bittensor list after Stake flow's. */
+export const SHORTS_DEFINITIONS: Definition[] = [
+  {
+    term: "Subnet shorts",
+    text: "Every open short in the chain's Lending pallet, read at the chain's head: size, proceeds, collateral and opening block from its storage; value, rate and end blocks from the chain's own position view; P&L from its close quote.",
+  },
+  { term: "Shorted value", text: "The alpha shorted, priced at each pool's price at the same block." },
 ];
 
 // ---------- Subnets track, B4 (Dec 15, 2026): the subnet heatmap's lists, the screener detail's Cost 100 τ, Sum of

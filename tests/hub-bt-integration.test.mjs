@@ -159,7 +159,7 @@ test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a
 
 test("I5 the footer's Bittensor lines follow the panels top to bottom, each panel's lines together", () => {
   const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  const tags = ["<TaoPanel ", "<DcaPanel ", "<TaoBtcPanel ", "<SupplyPanel ", "<StakingPanel ", "<StakeFlowPanel ", "<SumPanel ", "<SubnetHeatmap ", 'id="screener"', "<EmissionPanel ", "<DeregPanel "];
+  const tags = ["<TaoPanel ", "<DcaPanel ", "<TaoBtcPanel ", "<SupplyPanel ", "<StakingPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SumPanel ", "<SubnetHeatmap ", 'id="screener"', "<EmissionPanel ", "<DeregPanel "];
   const at = tags.map((t) => sec.indexOf(t));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "the page's panel order");
   // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
@@ -174,6 +174,7 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
     ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
     ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
     ["Stake flow", "Chain flow", "Root TAO"],
+    ["Subnet shorts", "Shorted value"],
     ["Sum of prices", "Subnet vol 24h"],
     ["Subnet heatmap", "Subnet gainers, losers"],
     ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100 τ"],
@@ -190,8 +191,8 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   }
   assert.equal(terms.length, expected.length);
   // 47 lines, then Supply and halving's four (Dec 15, 2026: the steps, the schedule and the $ view), less the TAO perp
-  // panel's six (Dec 15, 2026: the panel was removed)
-  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 45, "this branch's 45 lines");
+  // panel's six (Dec 15, 2026: the panel was removed), then Subnet shorts' two (Dec 16, 2026)
+  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 47, "this branch's 47 lines");
   // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
   assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
   assert.ok(terms.indexOf("Volatility 30D") < terms.indexOf("TAO issued"));

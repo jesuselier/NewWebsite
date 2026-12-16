@@ -1,0 +1,513 @@
+// Subnet shorts (Dec 16, 2026, Jesus: "see if it can find shorting on Bittensor & the current active trades for
+// shorting"): the Lending pallet read (lib/hub/shorts.ts), the panel's layout (lib/hub/charts/shorts.ts) and the panel
+// (ShortsPanel.tsx, charts/ShortsTable.tsx).
+// Fixtures: bt-shorts-9732052.json.gz, every answer the public node gave the hub's own readShortsRaw at block 9,732,052
+// (Dec 16, 2026: 3 POSTs, 35 calls, 10 shorts on 9 subnets) with the spec 507 metadata; and the values an independent
+// read verified at block 9,731,928 (11 shorts; plain JSON-RPC and its own SCALE decoding), written out below.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
+import { BLOCK_MS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
+import { fullestCap, nameSn, nameSnText, shortsHow, shortsRows, shortsSubnetRows, shortsTiles, signedTao } from "../lib/hub/charts/shorts.ts";
+import { SHORTS_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf8");
+const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
+
+const FX = gz("bt-shorts-9732052.json.gz");
+const B507 = builderFromMetadata(FX.metadata);
+
+const FILES = {
+  reader: "lib/hub/shorts.ts",
+  layout: "lib/hub/charts/shorts.ts",
+  panel: "app/(swarm)/swarm/hub/_components/ShortsPanel.tsx",
+  table: "app/(swarm)/swarm/hub/_components/charts/ShortsTable.tsx",
+};
+
+/** A node that answers from the recording (by method and params); `edit(call, result)` may change an answer. */
+function recorded({ edit, fail } = {}) {
+  const answers = new Map(FX.entries.map(([m, p, r]) => [`${m} ${JSON.stringify(p)}`, r]));
+  const log = [];
+  const post = async (url, body) => {
+    const calls = JSON.parse(body);
+    log.push(calls.map((c) => (c.method === "state_call" ? `state_call:${c.params[0]}` : c.method)));
+    const out = calls.map((c) => {
+      const k = `${c.method} ${JSON.stringify(c.params)}`;
+      if (fail && fail(c)) return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: "Client error: Execution failed" } };
+      if (!answers.has(k)) return { jsonrpc: "2.0", id: c.id, error: { code: 4001, message: `not recorded: ${k.slice(0, 80)}` } };
+      const r = answers.get(k);
+      return { jsonrpc: "2.0", id: c.id, result: edit ? edit(c, r) : r };
+    });
+    return { status: 200, text: JSON.stringify(out) };
+  };
+  return { post, log };
+}
+
+const rpcOf = (node) => createRpc({ urls: [FX.node], post: node.post, gapMs: 0, deadline: Date.now() + 60_000 });
+const at507 = async (spec) => {
+  assert.equal(spec, 507);
+  return B507;
+};
+
+// ---------- 1. Decode: VERIFY's SN16 short (opened at block 9,731,875), key and value as the node gave them at 9,731,928
+
+const SN16_KEY =
+  "0xdd16f7b10cde22d7f3f35de6fcd954eb9a4ea0593d7f97323d947a42bc6c26391000a945b2a699a9cdf27861b926ef4effbbe252135b387b83ffb400c97eaa58915938c3c8c38de20ea0f53338e559798c18";
+const SN16_RAW =
+  "0xd3fa35fe6f000000ebe0cf11000000003893573e00000000237f9400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff889400000098a1e1110000000001ebe0cf1100000000";
+
+test("1 decode: a Positions key and value with the spec 507 metadata", () => {
+  const s = B507.buildStorage("Lending", "Positions");
+  assert.deepEqual(s.keys.dec(SN16_KEY), [16, "5HBT4UHjgUuu5sHaXuW8kAFyhKUP43szcNQ7bSHBwiC1xeoZ"]);
+  const p = s.value.dec(SN16_RAW);
+  assert.equal(p.q, 481006320339n);
+  assert.equal(p.proceeds, 298836203n);
+  assert.equal(p.collateral, 1045926712n);
+  assert.equal(p.opened_at, 9731875);
+  assert.equal(p.kind.type, "Lift");
+  assert.equal(p.lifted_tao, 299999640n);
+  assert.equal(p.interest_base, 298836203n);
+  assert.equal(p.overdue, false);
+});
+
+// ---------- 2. The reader against the recorded node
+
+test("2 reader: 3 POSTs, 6 + S + 2N calls, and the chain's own views agree with the stored shorts", async () => {
+  const node = recorded();
+  const raw = await readShortsRaw(rpcOf(node), at507);
+  const N = raw.positions.length;
+  const S = new Set(raw.positions.map((x) => x.netuid)).size;
+  assert.equal(N, 10);
+  assert.equal(S, 9);
+  assert.equal(node.log.length, 3, "three POSTs");
+  assert.equal(node.log.flat().length, 6 + S + 2 * N);
+  assert.equal(node.log.flat().length, 35);
+  assert.deepEqual(node.log[0], ["chain_getFinalizedHead", "state_getRuntimeVersion"]);
+  assert.deepEqual(node.log[1], ["chain_getHeader", "state_queryStorageAt", "state_getKeysPaged"]);
+  // head state only: every call after the first is pinned to the finalized hash, and nothing asks for an older block
+  const hash = FX.entries[0][2];
+  for (const [m, p] of FX.entries.slice(2)) assert.ok(JSON.stringify(p).includes(hash), `${m} is pinned to the head`);
+  assert.ok(!node.log.flat().some((m) => m === "chain_getBlockHash" || m === "state_getStorage"), "no archive reads");
+  assert.equal(raw.block, 9732052);
+  assert.equal(raw.spec, 507);
+  assert.equal(raw.enabled, true);
+  assert.equal(raw.funding, "Lift");
+  const keys = FX.entries.find(([m]) => m === "state_getKeysPaged")[2];
+  assert.equal(raw.positions.length, keys.length, "every Positions key is a short");
+
+  const data = buildShorts(raw);
+  assert.equal(data.total, keys.length);
+  assert.equal(data.quotedAll, true);
+  for (let i = 0; i < N; i++) {
+    const { netuid, p } = raw.positions[i];
+    const v = raw.views[i];
+    const m = raw.markets[netuid];
+    // value now: floor(q x spot) is PositionView.notional, to the rao
+    assert.equal(valueRao(p.q, m.spotBits), v.notional, `SN${netuid} value`);
+    // the end window starts max_short_duration_blocks after the open
+    assert.equal(v.endsFrom, p.openedAt + raw.short.durationBlocks, `SN${netuid} ends_from`);
+    assert.ok(v.endsBy >= v.endsFrom);
+    // the close quote: refund = collateral + proceeds - cost - interest
+    const q = raw.quotes[i];
+    assert.equal(q.ok, true);
+    assert.equal(q.refund, p.collateral + p.proceeds - q.cost - q.interest, `SN${netuid} refund`);
+  }
+  for (const s of data.shorts) {
+    const i = raw.positions.findIndex((x) => x.netuid === s.netuid && x.owner === s.owner);
+    assert.equal(s.valueTao, Number(raw.views[i].notional) / 1e9);
+    assert.equal(s.pnlTao, Number(raw.quotes[i].refund - raw.positions[i].p.collateral) / 1e9);
+  }
+  // cap room: (share x pool TAO - 10,000 x counted) / (legs x (10,000 + share)), legs 2 for Lift, is market_v2's cap_room
+  const legs = raw.funding === "Mint" ? 1n : 2n;
+  const share = BigInt(raw.short.shareBps);
+  for (const n of Object.keys(raw.markets).map(Number)) {
+    const m = raw.markets[n];
+    const b = raw.books[n];
+    const counted = b.principal + b.lift + b.closed;
+    const num = share * m.poolTao - 10000n * counted;
+    assert.equal(num < 0n ? 0n : num / (legs * (10000n + share)), m.capRoom, `SN${n} cap room`);
+  }
+  // the order: value now, largest first
+  for (let i = 1; i < data.shorts.length; i++) assert.ok(data.shorts[i - 1].valueTao >= data.shorts[i].valueTao);
+  assert.equal(data.subnets.length, 9);
+  for (const s of data.subnets) assert.ok(s.capTao > 0 && s.countedTao > 0 && s.price > 0, `SN${s.netuid}`);
+  // the cached entry is plain JSON (no bigint)
+  assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+});
+
+test("2b reader: a refused close quote is kept as such; a failed call or a stored short without a view throws", async () => {
+  // the first quote answered Err(Other) (DispatchError): that short has no P&L, the P&L tile is left out
+  let first = true;
+  const errNode = recorded({
+    edit: (c, r) => {
+      if (c.method === "state_call" && c.params[0] === "LendingRuntimeApi_quote_close_short" && first) {
+        first = false;
+        return "0x0100";
+      }
+      return r;
+    },
+  });
+  const raw = await readShortsRaw(rpcOf(errNode), at507);
+  assert.equal(raw.quotes.filter((q) => !q.ok).length, 1);
+  const data = buildShorts(raw);
+  assert.equal(data.quotedAll, false);
+  const refused = data.shorts.find((s) => s.quoteErr);
+  assert.equal(refused.pnlTao, null);
+  const names = new Map();
+  assert.ok(!shortsTiles(data, names).some((t) => t.label === "P&L if closed"), "no P&L tile without every quote");
+  const row = shortsRows(data, names).find((r) => r.owner === shortOwner(refused.owner) && r.subnet.sn === `SN${refused.netuid}`);
+  assert.deepEqual(row.pnl, { text: "No quote", muted: true });
+
+  // any JSON-RPC error rejects the read (the cached entry keeps its last good answer)
+  await assert.rejects(readShortsRaw(rpcOf(recorded({ fail: (c) => c.params[0] === "LendingRuntimeApi_market_v2" })), at507));
+  // a stored short the runtime has no view for (Option None) is a broken read, not a row with gaps
+  let once = true;
+  const noView = recorded({
+    edit: (c, r) => {
+      if (c.method === "state_call" && c.params[0] === "LendingRuntimeApi_position" && once) {
+        once = false;
+        return "0x00";
+      }
+      return r;
+    },
+  });
+  await assert.rejects(readShortsRaw(rpcOf(noView), at507), /no position view/);
+});
+
+// ---------- 3. Values pinned from VERIFY (block 9,731,928)
+
+// [netuid, owner, alpha, value, proceeds, collateral, lifted, openedAt, rateBps, endsFrom, endsBy, pnl]
+const V928_SHORTS = [
+  [28, "5CrWPqpG9WKHEj1un6Y85aBW3fDsD9qosaTZse3DFv7fXjYg", 1600, 31.048760554, 32.376818278, 105.476527567, 32.437264596, 9729849, 2611, 9780249, 9787199, 1.264210136],
+  [95, "5GsoQqzdFFLu62rbhGzspF4psmShV6qyt6qHDPWB9oyWA96L", 1556.743791617, 19.951720817, 19.999951348, 62.149553359, 20.036643545, 9731388, 3870, 9781788, 9788399, 0.010021562],
+  [77, "5FvWc8z9xqS9eKD9xDwAQ72CAWT9YKeDPd5YMdb8wcc74dL9", 2551, 10.428494769, 10.460540097, 34.032715325, 10.475983697, 9729764, 2808, 9780164, 9787199, 0.014220474],
+  [77, "5GsoQqzdFFLu62rbhGzspF4psmShV6qyt6qHDPWB9oyWA96L", 2444.94869417, 9.994956749, 9.999986663, 31.059256182, 10.014341792, 9731367, 2808, 9781767, 9788399, -0.009932613],
+  [35, "5HEc4ykvmvBSPJCf1G76XDYcoRrHoSdLYE19J6p9xuGdmcRd", 172.892885794, 4.927266897, 4.984511868, 17.510137511, 4.999996837, 9729955, 15239, 9780355, 9787199, 0.040078806],
+  [66, "5FqZi2qGFt6Sw5TarqGhWxi5fkofxGWejVAez1AwC2facvqM", 1120.550438038, 2.872534997, 2.997084147, 10.5027, 3, 9731674, 2741, 9782074, 9788999, 0.121699672],
+  [83, "5FBmoc2S8EYx4YfRd9or67qYLqGn9oHn4eXDeEU7R3Ctazxd", 210, 1.190295961, 1.191245783, 3.75, 1.192037328, 9730414, 3691, 9780814, 9787799, -0.00009577],
+  [132, "5FBmoc2S8EYx4YfRd9or67qYLqGn9oHn4eXDeEU7R3Ctazxd", 179, 1.180836024, 1.187355563, 3.75, 1.192809932, 9730661, 17531, 9781061, 9787799, 0.000143371],
+  [16, "5HBT4UHjgUuu5sHaXuW8kAFyhKUP43szcNQ7bSHBwiC1xeoZ", 481.006320339, 0.349149655, 0.298836203, 1.045926712, 0.29999964, 9731875, 14794, 9782275, 9788999, -0.05178109],
+  [107, "5EcfbEyR24f65ineb6rAwED8mijTvUnEZeegKA4U4wE9UDtj", 13.036488548, 0.254801627, 0.254868587, 0.772784034, 0.255000374, 9730317, 5242, 9780717, 9787799, -0.000147212],
+  [28, "5DceuTr7XPqw67PNHW9ewzzo2cZ7Cm8HgfjwUqEpd8Mh8QNg", 13.1, 0.254211727, 0.25200223, 0.7566, 0.252131896, 9731642, 2611, 9782042, 9788999, -0.002347765],
+];
+// [netuid, name, price, pool, counted, cap, room, baseRateBps, shorts, alpha, value]
+const V928_SUBNETS = [
+  [16, "bitads", 0.0007258733215715253, 95.452275826, 0.598835843, 0.954522758, 0.176082631, 14794, 1, 481.006320339, 0.349149655],
+  [28, "SayGM", 0.019405475346462288, 23283.523926307, 65.370621596, 232.835239263, 82.903276072, 2611, 2, 1613.1, 31.302972281],
+  [35, "TTedu", 0.028498956880900025, 1906.507845081, 10.000000496, 19.06507845, 4.487662353, 15239, 1, 172.892885794, 4.927266897],
+  [66, "conjectures", 0.002563503524662105, 6256.975195941, 5.997084147, 62.569751959, 28.006271194, 2741, 1, 1120.550438038, 2.872534997],
+  [77, "Liquidity", 0.004088002653473045, 10737.730637713, 40.967318522, 107.377306377, 32.876231611, 2808, 2, 4995.94869417, 20.423451518],
+  [83, "CliqueAI", 0.005668076006579504, 7412.027533687, 2.384070385, 74.120275336, 35.512972748, 3691, 1, 210, 1.190295961],
+  [95, "Actual", 0.012816316290934974, 15024.000570752, 40.073258566, 150.240005707, 54.537993634, 3870, 1, 1556.743791617, 19.951720817],
+  [107, "Minos", 0.019545265295071612, 17980.336828824, 0.509995885, 179.803368288, 88.759095249, 5242, 1, 13.036488548, 0.254801627],
+  [132, "kitani", 0.006596849301545987, 293.650048399, 2.386975255, 2.936500483, 0.272042192, 17531, 1, 179, 1.180836024],
+];
+const V928_NAMES = new Map(V928_SUBNETS.map(([n, name]) => [n, name]));
+const V928_PARAMS = { coverBps: 40000, shareBps: 100, durationBlocks: 50400, minNotionalTao: 0.25, aprBps: 1800, rateCapBps: 20000, chargeBlocks: 1800 };
+
+function v928(over = {}) {
+  return {
+    block: 9731928,
+    ts: Date.UTC(2026, 11, 16, 2, 17, 48),
+    spec: 507,
+    enabled: true,
+    funding: "Lift",
+    params: { ...V928_PARAMS },
+    total: V928_SHORTS.length,
+    quotedAll: true,
+    shorts: V928_SHORTS.map(([netuid, owner, alpha, valueTao, proceedsTao, collateralTao, liftedTao, openedAt, rateBps, endsFrom, endsBy, pnlTao]) => ({
+      netuid, owner, kind: "Lift", overdue: false, alpha, valueTao, proceedsTao, collateralTao, liftedTao, openedAt, rateBps, endsFrom, endsBy, pnlTao, quoteErr: false,
+    })),
+    subnets: V928_SUBNETS.map(([netuid, , price, poolTao, countedTao, capTao, roomTao, baseRateBps, shorts, alpha, valueTao]) => ({
+      netuid, price, poolTao, countedTao, capTao, roomTao, baseRateBps, shorts, alpha, valueTao,
+    })),
+    ...over,
+  };
+}
+
+/** `n` synthetic shorts on SN28, VERIFY's first one scaled down; beyond VIEW_MAX none has a view or a quote. */
+function many(n) {
+  const base = v928();
+  const s0 = base.shorts[0];
+  const shorts = Array.from({ length: n }, (_, i) => {
+    const viewed = i < VIEW_MAX;
+    const k = 1 - i / (n + 1);
+    return {
+      ...s0,
+      owner: `5Syn${String(i).padStart(4, "0")}${"x".repeat(36)}${String(i).padStart(4, "0")}`,
+      alpha: s0.alpha * k,
+      valueTao: s0.valueTao * k,
+      proceedsTao: s0.proceedsTao * k,
+      collateralTao: s0.collateralTao * k,
+      rateBps: viewed ? s0.rateBps : null,
+      endsFrom: viewed ? s0.endsFrom : null,
+      endsBy: viewed ? s0.endsBy : null,
+      pnlTao: viewed ? s0.pnlTao * k : null,
+    };
+  });
+  return { ...base, total: n, quotedAll: false, shorts };
+}
+
+test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () => {
+  const data = v928();
+  const rows = shortsRows(data, V928_NAMES);
+  assert.equal(rows.length, 11);
+  const r = rows[0];
+  assert.deepEqual(r.subnet, { name: "SayGM", sn: "SN28" });
+  assert.equal(r.owner, "5CrWP…fXjYg");
+  assert.equal(r.value, "31.0");
+  assert.deepEqual(r.pnl, { text: "+1.26", tone: "up" });
+  assert.equal(r.collateral, "105");
+  assert.equal(r.rate, "26.1%");
+  assert.equal(r.entry, "0.02024");
+  assert.equal(r.price, "0.01941");
+  assert.equal(r.opened, "Dec 15 19:22");
+  assert.deepEqual(r.ends, { text: "Dec 22" });
+  // a loss in the down tone, its sign kept: Liquidity SN77's second short
+  assert.deepEqual(rows[3].pnl, { text: "-0.01", tone: "down" });
+  // bitads SN16: 147.94% a year (its staker yield)
+  assert.equal(rows.find((x) => x.subnet.sn === "SN16").rate, "147.9%");
+
+  const tiles = shortsTiles(data, V928_NAMES);
+  assert.deepEqual(
+    tiles.map((t) => [t.label, t.value, t.unit, t.sub, t.tone]),
+    [
+      ["Open shorts", "11", undefined, "9 subnets, 9 holders", undefined],
+      ["Shorted value", "82.45", "τ", "Sold for 84.00 τ", undefined],
+      ["Collateral", "270.81", "τ", undefined, undefined],
+      ["P&L if closed", "+1.39", "τ", undefined, "up"],
+      ["Fullest cap", "kitani SN132", undefined, "81% of cap used", undefined],
+    ],
+  );
+  assert.deepEqual(tiles[4].subnet, { name: "kitani", sn: "SN132" });
+  assert.deepEqual(fullestCap(data).netuid, 132);
+
+  // the table view: fullest cap first, text cells only
+  const sub = shortsSubnetRows(data, V928_NAMES);
+  assert.equal(sub.length, 9);
+  assert.deepEqual(sub[0], ["kitani SN132", "1", "179", "1.18", "294", "81.3%", "0.27", "175.3%"]);
+  assert.ok(sub.every((row) => row.every((c) => typeof c === "string" && c.length > 0)));
+
+  // the VIEW_MAX rule: 60 shorts, the P&L tile left out, 25 rows, and How to read this says so
+  const big = many(60);
+  assert.ok(!shortsTiles(big, V928_NAMES).some((t) => t.label === "P&L if closed"));
+  assert.equal(shortsTiles(big, V928_NAMES)[0].value, "60");
+  assert.equal(shortsRows(big, V928_NAMES).length, SHORTS_ROWS);
+  const rowsItem = shortsHow(big).find((h) => h.term === "Rows");
+  assert.equal(rowsItem.text, "The 25 largest of 60 shorts by value; the tiles count all 60.");
+  assert.equal(shortsHow(data).find((h) => h.term === "Rows"), undefined);
+});
+
+// ---------- 4. Zero shorts
+
+test("4 zero shorts: three tiles, no table, the muted line", () => {
+  const zero = v928({ total: 0, shorts: [], subnets: [], quotedAll: true });
+  const tiles = shortsTiles(zero, V928_NAMES);
+  assert.deepEqual(
+    tiles.map((t) => [t.label, t.value, t.unit, t.sub]),
+    [
+      ["Open shorts", "0", undefined, undefined],
+      ["Shorted value", "0", "τ", undefined],
+      ["Collateral", "0", "τ", undefined],
+    ],
+  );
+  assert.deepEqual(shortsRows(zero, V928_NAMES), []);
+  assert.deepEqual(shortsSubnetRows(zero, V928_NAMES), []);
+  assert.equal(shortsTiles(v928({ total: 0, shorts: [], subnets: [], enabled: false }), V928_NAMES)[0].sub, "Opening off");
+  assert.equal(shortsTiles(v928({ enabled: false }), V928_NAMES)[0].sub, "Opening off");
+  const panel = read(FILES.panel);
+  // a div, not a <p>: panels hold no paragraphs (hub-shell.test.mjs)
+  assert.match(panel, /<div className="sh-none">No open shorts<\/div>/);
+  // the table view only with a subnet row, so none with zero shorts
+  assert.match(panel, /const subnetRows = data && any \? shortsSubnetRows\(data, names\) : \[\];/);
+  assert.match(panel, /data && subnetRows\.length \? \(\s*<TableView/);
+});
+
+// ---------- 5 and 6. No n/a, at most five tiles, short words
+
+test("5 and 6 no n/a or empty cell in any state; five tiles at most, labels and subs short", async () => {
+  const raw = await readShortsRaw(rpcOf(recorded()), at507);
+  const states = {
+    fixture: buildShorts(raw),
+    verify: v928(),
+    zero: v928({ total: 0, shorts: [], subnets: [] }),
+    sixty: many(60),
+    refused: v928({ quotedAll: false, shorts: v928().shorts.map((s, i) => (i === 2 ? { ...s, pnlTao: null, quoteErr: true } : s)) }),
+    overdue: v928({ shorts: v928().shorts.map((s, i) => (i === 0 ? { ...s, overdue: true } : s)) }),
+    noName: v928(),
+  };
+  const words = (s) => s.trim().split(/\s+/).length;
+  for (const [name, data] of Object.entries(states)) {
+    const names = name === "noName" ? new Map() : V928_NAMES;
+    const tiles = shortsTiles(data, names);
+    assert.ok(tiles.length >= 3 && tiles.length <= 5, `${name}: ${tiles.length} tiles`);
+    for (const t of tiles) {
+      assert.ok(typeof t.value === "string" && t.value.length > 0 && !/n\/a/i.test(t.value), `${name}: ${t.label} ${t.value}`);
+      assert.ok(words(t.label) <= 4, t.label);
+      if (t.short) assert.ok(words(t.short) <= 2, t.short);
+      if (t.sub) assert.ok(words(t.sub) <= 6, t.sub);
+    }
+    for (const r of shortsRows(data, names)) {
+      const cells = [r.subnet.sn, r.owner, r.value, r.pnl.text, r.collateral, r.rate, r.entry, r.price, r.opened, r.ends.text];
+      for (const c of cells) assert.ok(typeof c === "string" && c.length > 0 && !/n\/a/i.test(c), `${name}: a row cell reads ${JSON.stringify(c)}`);
+    }
+    for (const row of shortsSubnetRows(data, names)) for (const c of row) assert.ok(c.length > 0 && !/n\/a/i.test(c), `${name}: ${c}`);
+    for (const h of shortsHow(data)) assert.ok(!/n\/a/i.test(h.text), h.term);
+  }
+  assert.deepEqual(shortsRows(states.refused, V928_NAMES)[2].pnl, { text: "No quote", muted: true });
+  assert.deepEqual(shortsRows(states.overdue, V928_NAMES)[0].ends, { text: "Overdue", overdue: true });
+  // inside the end window: Ending
+  assert.equal(shortsRows(v928({ block: 9780300 }), V928_NAMES)[0].ends.text, "Ending");
+  assert.equal(signedTao(0), "0.00");
+  assert.equal(signedTao(0.001), "+<0.01");
+  assert.equal(signedTao(-1.391), "-1.39");
+});
+
+// ---------- 7 and 8. Owners and names
+
+test("7 owners: first 5, an ellipsis, last 5; never a link", () => {
+  assert.equal(shortOwner("5CrWPqpG9WKHEj1un6Y85aBW3fDsD9qosaTZse3DFv7fXjYg"), "5CrWP…fXjYg");
+  assert.equal(shortOwner("5HBT4UHjgUuu5sHaXuW8kAFyhKUP43szcNQ7bSHBwiC1xeoZ"), "5HBT4…1xeoZ");
+  for (const f of [FILES.panel, FILES.table]) assert.ok(!/href|<a\b|Link\b/.test(read(f)), `${f} links nothing`);
+  // the rows are plain strings
+  for (const r of shortsRows(v928(), V928_NAMES)) assert.match(r.owner, /^[1-9A-HJ-NP-Za-km-z]{5}…[1-9A-HJ-NP-Za-km-z]{5}$/);
+});
+
+test("8 subnets read name then number, the number alone without a name", () => {
+  assert.deepEqual(nameSn(28, V928_NAMES), { name: "SayGM", sn: "SN28" });
+  assert.equal(nameSnText(nameSn(132, V928_NAMES)), "kitani SN132");
+  // the snapshot names a subnet without an identity SN<n>: never "SN16 SN16"
+  assert.equal(nameSnText(nameSn(16, new Map([[16, "SN16"]]))), "SN16");
+  assert.equal(nameSnText(nameSn(16, new Map([[16, "  "]]))), "SN16");
+  assert.equal(nameSnText(nameSn(16, new Map())), "SN16");
+  const t = shortsTiles(v928(), new Map()).at(-1);
+  assert.equal(t.value, "SN132");
+  assert.deepEqual(t.subnet, { name: null, sn: "SN132" });
+  // the table and the tile put the name first, the number after it, muted
+  assert.match(read(FILES.table), /\{s\.name\} <span className="sh-sn">\{s\.sn\}<\/span>/);
+  assert.match(read(FILES.panel), /\{t\.subnet\.name\} <span className="tile-u">\{t\.subnet\.sn\}<\/span>/);
+});
+
+// ---------- 9. Every limit from the read's own parameters
+
+test("9 How to read this states the read's parameters, never the launch's figures", () => {
+  const synth = v928({ params: { coverBps: 30000, shareBps: 200, durationBlocks: 36000, minNotionalTao: 1, aprBps: 2000, rateCapBps: 15000, chargeBlocks: 900 } });
+  const text = shortsHow(synth).map((h) => h.text).join("\n");
+  for (const want of ["300%", "2%", "36,000 blocks", "about 5 days", "1 τ", "20%", "150%", "900-block"]) assert.ok(text.includes(want), want);
+  for (const not of ["400%", "50,400", "0.25", "18%"]) assert.ok(!text.includes(not), not);
+  // the live parameters read on Dec 16, 2026 come out as the chain has them
+  const live = shortsHow(v928()).map((h) => h.text).join("\n");
+  for (const want of ["400%", "1%", "50,400 blocks", "about 7 days", "0.25 τ", "18%", "200%", "1,800-block", "Opening is on", "12 s a block", "block 9,731,928"]) {
+    assert.ok(live.includes(want), want);
+  }
+  assert.ok(shortsHow(v928({ enabled: false })).some((h) => h.text.includes("Opening is off")));
+  assert.ok(shortsHow(v928({ funding: "Mint" }))[0].text.includes("Mint, the alpha minted"));
+  for (const f of Object.values(FILES)) {
+    const src = read(f);
+    for (const lit of ["40000", "40_000", "50400", "50_400", "250000000", "250_000_000", "1800", "1_800", "20000", "20_000"]) {
+      assert.ok(!new RegExp(`(?<![\\d_])${lit}(?![\\d_])`).test(src), `${f} writes ${lit}: limits come from the read`);
+    }
+  }
+  assert.equal(BLOCK_MS, 12_000);
+  assert.equal(estUtc(9731929, 9731928, 1000), 13_000);
+});
+
+// ---------- 10. Words: no dashes, no banned phrases, no gold, no cadence
+
+const CADENCE = [
+  /\b(?:10|ten)[\s-]*min(?:ute)?s?\b/i,
+  /\bevery\s+(?:\d+\s+|few\s+|couple\s+(?:of\s+)?|other\s+|several\s+)?min(?:ute)?s?\b/i,
+  /\b(?:each|once a|per|about a|roughly a|around a)\s+minute\b/i,
+  /\b\d+[\s-]*min(?:ute)?s?\s+(?:[a-z]+\s+)?(?:snapshot|read|refresh|update|re-save)s?\b/i,
+  /\bminute(?:'|&#x27;)s\s+(?:refresh|read|marks|mid|snapshot)\b/i,
+  /\b600\s*s(?:ec(?:ond)?s?)?\b/i,
+];
+
+test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cadence", () => {
+  const texts = [
+    ...Object.values(FILES).map((f) => [f, read(f)]),
+    ...shortsHow(v928()).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
+    ...shortsHow(many(60)).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
+    ...SHORTS_DEFINITIONS.map((d) => [`definition ${d.term}`, `${d.term} ${d.text}`]),
+    ...shortsTiles(v928(), V928_NAMES).map((t) => [`tile ${t.label}`, `${t.label} ${t.short ?? ""} ${t.value} ${t.sub ?? ""}`]),
+  ];
+  for (const [what, t] of texts) {
+    assert.ok(!/[–—]/.test(t), `${what}: an en or em dash`);
+    assert.ok(!/locked in|forever|for life|lifetime|coming soon/i.test(t), `${what}: a banned phrase`);
+    assert.ok(!/--swarm-gold|#F5C542|#D99A1E/i.test(t), `${what}: gold`);
+    const c = CADENCE.find((re) => re.test(t));
+    assert.equal(c, undefined, `${what}: cadence text ${c}`);
+  }
+  // the CSS for the panel: no gold either (hub-guards scans the whole file too)
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  const mine = css.slice(css.indexOf("/* ---------- Subnet shorts (Dec 16, 2026)"));
+  assert.ok(mine.length > 200 && !/--swarm-gold|#F5C542|#D99A1E|var\(--[a-z-]*gold/i.test(mine));
+  // the footer's two lines: no numbers, each short enough for its line
+  for (const d of SHORTS_DEFINITIONS) {
+    assert.ok(!/\d/.test(d.text), d.term);
+    assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length}`);
+  }
+  const terms = bittensorDefinitions().map((d) => d.term);
+  assert.equal(terms.indexOf("Subnet shorts"), terms.indexOf("Root TAO") + 1, "after Stake flow's lines");
+  assert.equal(terms.indexOf("Sum of prices"), terms.indexOf("Shorted value") + 1, "before Sum of subnet prices' lines");
+});
+
+// ---------- 11. Placement
+
+test("11 after Stake flow, before Sum of subnet prices; no new jump chip", () => {
+  const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
+  const flow = sec.indexOf("<StakeFlowPanel ");
+  const shorts = sec.indexOf("<ShortsPanel ");
+  const sum = sec.indexOf("<SumPanel ");
+  assert.ok(flow > 0 && shorts > flow && sum > shorts, "Stake flow, Subnet shorts, Sum of subnet prices");
+  assert.match(sec, /<ShortsPanel d=\{d\} renderedAt=\{renderedAt\} \/>/);
+  assert.match(sec, /<BtJump present=\{\["tao", "supply", "staking", "sumprices"\]\}/);
+  const panel = read(FILES.panel);
+  assert.match(panel, /id="shorts"/);
+  assert.match(panel, /title="Subnet shorts"/);
+  assert.match(panel, /source="bittensor"/);
+  assert.match(panel, /className="bt-shorts"/);
+  assert.match(panel, /<HowTo items=\{shortsHow\(data\)\} \/>/);
+  assert.match(read(FILES.table), /<div className="scr-wrap sh-wrap" role="region" aria-label="Subnet shorts, scrolls sideways" tabIndex=\{0\}>/);
+  assert.ok(!/"use client"/.test(read(FILES.panel)) && !/"use client"/.test(read(FILES.table)), "server components");
+});
+
+// ---------- 12. Static ISR
+
+test("12 the page stays static ISR at 600 s; the new files use no request-time API", () => {
+  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  assert.match(page, /^export const revalidate = 600;$/m);
+  assert.match(page, /preloadShorts\(\);/);
+  const banned = /no-store|\bheaders\(|\bcookies\(|\bconnection\(|\bdraftMode\(|searchParams/;
+  for (const f of [...Object.values(FILES), "app/(swarm)/swarm/hub/page.tsx", "lib/hub/sources-subnets.ts"]) {
+    assert.ok(!banned.test(read(f)), `${f}: a request-time API`);
+  }
+  const src = read("lib/hub/sources-subnets.ts");
+  assert.match(src, /\["hub-bt-shorts-v1"\],\s*\{ revalidate: 600, tags: \["hub-bt-shorts"\] \}/);
+});
+
+// ---------- 13. Isolation
+
+test("13 isolation: a spec without the Lending pallet rejects; its own memo; no shared cache entry", async () => {
+  const REC = gz("bt-rpc.json.gz");
+  const meta = REC.entries.find(([m, p]) => m === "state_call" && p[0] === "Metadata_metadata_at_version")[2];
+  const B497 = builderFromMetadata(meta);
+  const rpc = {
+    batch: async (calls) =>
+      calls.map(([m]) => (m === "chain_getFinalizedHead" ? `0x${"ab".repeat(32)}` : m === "state_getRuntimeVersion" ? { specVersion: 497 } : null)),
+    batchSettled: async () => [],
+  };
+  await assert.rejects(readShortsRaw(rpc, async () => B497), /no Lending pallet on spec 497/);
+  const src = read("lib/hub/sources-subnets.ts");
+  const block = src.slice(src.indexOf("const shortsCached"), src.indexOf("export function preloadShorts"));
+  assert.ok(block.length > 100);
+  assert.match(block, /"bittensor", "Bittensor chain", \(\) => shortsCached\(\), "bt-shorts"/);
+  assert.ok(!/bittensorCached/.test(block), "its own cache entry, not the snapshot's");
+  for (const f of Object.values(FILES)) assert.ok(!/bittensorCached/.test(read(f)), f);
+  // the hosts: the hub's own chain RPC constants, no new host
+  assert.match(block, /createRpc\(\{ urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
+  assert.ok(!/https?:\/\//.test(read(FILES.reader)) && !/https?:\/\//.test(read(FILES.layout)), "no URL in the shorts modules");
+});

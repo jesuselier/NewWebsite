@@ -11,7 +11,7 @@ import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
 import { getAnnouncements } from "@/lib/hub/sources-discord";
 import { getBtcDaily, getFearGreed, preloadEthDaily } from "@/lib/hub/sources-sentiment";
-import { preloadScreener } from "@/lib/hub/sources-subnets";
+import { preloadScreener, preloadShorts } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
@@ -116,6 +116,8 @@ export default async function HubPage() {
   const links = hubLinks(process.env.VERCEL_ENV);
   // the screener's 1H to 1D and logos start now; Screener.tsx awaits them (at most 8 s more) once the page's sources are in
   preloadScreener();
+  // Subnet shorts (every open short on the chain); ShortsPanel awaits the same read
+  preloadShorts();
   // the Staking panel's root concentration (hourly), read alongside the others
   const btrootRead = getRootConcentration();
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in

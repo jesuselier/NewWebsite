@@ -3859,3 +3859,135 @@ and SN139's "n/a" (the same lines on main). Gates on the fix commit: lint, build
 with JavaScript and 390 without: both new lines shown; the heatmap's "last at" moved with the live prices (01:41 to
 01:42) and read the copy's own minute without JavaScript; the widened patterns found nothing in the visible text with
 every details open, the attributes, title, description, JSON-LD or the HTML; no overflow, no dashes, no console errors.
+
+## Dec 16, 2026: Subnet shorts
+
+**Asked.** Jesus, Dec 16: "see if it can find shorting on Bittensor & the current active trades for shorting? It's an
+update for today". Shorting is live on Bittensor mainnet (subtensor spec 507, the Lending pallet). The hub now has a
+"Subnet shorts" panel (`id="shorts"`) in the Bittensor section, after Stake flow and before Sum of subnet prices, with
+every open short read from the chain. It is built from the verified plan (`shorts/verify/PLAN.md` in the session's
+scratchpad); the deviations are listed below.
+
+**Sources.** Only the chain, read through the hub's existing Opentensor hosts (`entrypoint-finney`, falling back to
+`lite`); `DATA_HOSTS` is unchanged.
+- Storage, at the finalized head: `Lending.Positions` (a double map, netuid then the holder's coldkey; one entry per
+  open short), `IsShortingEnabled`, `ShortFunding`, `ShortParamsStore` (cover, max share of a pool, duration),
+  `LendingParamsStore` (minimum size, base rate, rate cap, charge window), and per shorted subnet
+  `ShortCapPrincipalTotal`, `ShortLiftTotal` and `ShortClosedCountedThisBlock`.
+- Runtime calls (`state_call`, `LendingRuntimeApi`): `market_v2` per shorted subnet (pool TAO, price, base rate),
+  `position` per short (value now, rate, end window) and `quote_close_short` per short (the chain's own close quote,
+  which gives P&L if closed).
+- Subnet names come from the existing chain snapshot (`hub-bittensor-v3`); the read itself does not fetch names.
+- The live parameters on Dec 16: cover 40,000 bps (400%), max share 100 bps (1% of a pool's TAO), duration 50,400
+  blocks (about 7 days), minimum 0.25 τ, base rate 1,800 bps, rate cap 20,000 bps, charge window 1,800 blocks, funding
+  Lift, opening on. The launch announcement's 10 TAO minimum and 18% rate are not what the chain does; the panel's
+  How to read this is built from the stored values at each read, and no announcement figure is written anywhere.
+
+**The read and its cost.** `lib/hub/shorts.ts` (`readShortsRaw`, pure), cached in `lib/hub/sources-subnets.ts` as
+`unstable_cache` key `hub-bt-shorts-v1`, revalidate 600, tag `hub-bt-shorts` (pinned in `tests/hub-cadence.test.mjs`).
+Head-state reads only, no archive reads.
+- POST A: `chain_getFinalizedHead`, `state_getRuntimeVersion`. The codecs come from `builderFor(spec, hash)`, whose
+  metadata the snapshot already fetches (a cold instance shares that one call).
+- POST B: `chain_getHeader`, `state_queryStorageAt` for the plain items, `state_getKeysPaged` (1,000 keys a page).
+- POST C: the Positions values and 3 counters per subnet, then `market_v2` per subnet, `position` and
+  `quote_close_short` per short, while there are 50 shorts or fewer (a fourth POST above that, and P&L if closed is
+  left out). POSTs are split at 120 calls.
+- **Per regeneration: 3 POSTs, 6 + S + 2N calls** (S shorted subnets, N shorts): 35 calls at block 9,732,052 (10
+  shorts, 9 subnets), 37 at 9,732,098, 40 at 9,732,351 (12 shorts, 10 subnets). Every other read on the page is
+  unchanged.
+- The Data Cache entry is about 5.5 KB at 10 shorts (about 350 bytes a short).
+- Failures: a throw anywhere (node down, 429 on both hosts, no Lending pallet on a new spec, a decode error) keeps the
+  last good entry or this instance's `lastGood("bt-shorts")`, and PanelShell's own age note appears once the read is
+  30 minutes old. The snapshot entry is separate, so no other Bittensor panel is affected.
+
+**Data shape** (`BtShorts`): block, time, spec, enabled, funding, params (cover, share, duration, minimum, base rate,
+cap rate, charge window), total, quotedAll, `shorts[]` (netuid, owner, alpha, valueTao, proceedsTao, collateralTao,
+openedAt, rateBps, endsFrom, endsBy, overdue, pnlTao or null, quoteErr) sorted by value, and `subnets[]` (netuid,
+shorts, alpha, valueTao, poolTao, price, capTao, countedTao, roomTao, baseRateBps).
+- Value is `floor(q x spot_bits / 2^64)`, which equals the position view's notional at every short checked.
+- Cap is share x pool / 10,000. Counted is principal plus lift plus closed this block. Room is
+  `max(0, share x pool - 10,000 x counted) / (legs x (10,000 + share))`, with 2 legs for Lift and 1 for Mint.
+- P&L if closed is the quote's refund less the collateral (refund = collateral + proceeds - cost to buy back - interest
+  owed).
+
+**The copy.** Panel title "Subnet shorts", source Bittensor chain.
+- Tiles (at most 5): Open shorts (sub: "10 subnets, 9 holders", or "Opening off"), Shorted value (sub: "Sold for
+  91.44 τ"), Collateral, P&L if closed (only when every short has a quote), Fullest cap (name then number, sub "87% of
+  cap used").
+- Table, the 25 largest shorts by value: Subnet (name, then the number muted), Owner (first 5 and last 5 of the
+  coldkey with "…", no link; under the name on narrow panels), Value, P&L ("No quote" when the runtime refuses the
+  quote), Collateral, Rate, Entry, Price, Opened, Ends (the UTC day of the end window's first block, "Ending" inside
+  it, "Overdue" in coral). It scrolls sideways inside its box below 640 px of panel width, with the Subnet column
+  pinned.
+- Table view (per subnet, fullest cap first): Subnet, Shorts, Alpha shorted, Value τ, Pool τ, Cap used, Room τ, Rate.
+- How to read this (11 items, plus Rows above 25 shorts): Short (with the funding mode in words), Value, P&L,
+  Collateral (no liquidation price: cover is checked only at open, and a short whose collateral runs out with interest
+  owed is closed as a default), Rate, Cap, Ends, Limits, Entry and Price, Owner, Times (block, time, 12 s a block).
+- Definitions: "Subnet shorts" and "Shorted value", after Stake flow's.
+- No refresh cadence in any string; protocol facts (50,400 blocks, about 7 days, the 1,800-block charge window, 12 s
+  blocks) only. No gold in the panel; P&L uses the hub's teal and coral tone classes.
+
+**Files.** New: `lib/hub/shorts.ts`, `lib/hub/charts/shorts.ts`, `_components/ShortsPanel.tsx`,
+`_components/charts/ShortsTable.tsx`, `tests/hub-bt-shorts.test.mjs`, `tests/fixtures/hub/bt-shorts-9732052.json.gz`
+(192,157 bytes: every answer the public node gave the reader at block 9,732,052, with the spec 507 metadata). Changed:
+`page.tsx` (`preloadShorts()` after `preloadScreener()`), `BittensorSection.tsx`, `sources-subnets.ts`,
+`definitions.ts`, `charts-bittensor.css` (a "Subnet shorts" section), and the cadence, guards and integration tests.
+
+**Tests.** `tests/hub-bt-shorts.test.mjs`, 14 tests: decoding a recorded Positions key and value; the reader against the
+recording (3 POSTs, 35 calls, value equals the view's notional, end blocks, cap room, the refund identity, no archive
+calls); a refused quote ("No quote", no P&L tile), a failing `market_v2` and a missing view; values checked by an
+independent read at block 9,731,928 (tiles, row 1, the table view's row 1) and 60 synthetic shorts (Rows, the P&L
+tile left out); zero shorts; no "n/a" or empty cell and at most 5 tiles; owners; names; every limit in How from the
+params; words, gold and cadence; placement; static ISR; and a spec without the Lending pallet rejecting. The guards
+test lists `shorts` as pure, the integration test counts 47 definitions, and the cadence test pins
+`hub-bt-shorts-v1` at 600.
+
+**Verified against the chain.** An independent reader (a copy of the plan's `read.mjs`, never imported by the app)
+read the same block and every number the page showed was compared at its displayed precision: 253 checks at block
+9,732,098 and 278 at 9,732,351, 0 failures, 0 name mismatches. At 9,732,351 the panel read 12 open shorts on 10
+subnets by 9 holders, 88.64 τ shorted, sold for 91.44 τ, 296.22 τ of collateral, P&L if closed +2.63 τ, and kitani
+SN132 the fullest cap at 87%.
+
+**Measured bytes** (`next build`, prerendered /swarm/hub; gzip 6, brotli 11 and 4; units are 8 KB per object, rounded
+up). Before at `847765b` (02:42 UTC), after on this branch (03:45 UTC, 12 shorts):
+
+| object | raw | gzip | brotli 11 | brotli 4 | units raw / gzip / br11 / br4 |
+|---|---:|---:|---:|---:|---|
+| HTML + RSC before | 2,326,328 | 512,360 | 330,638 | 445,522 | 285 / 64 / 41 / 56 |
+| HTML + RSC after | 2,395,107 | 525,670 | 338,834 | 455,872 | 293 / 65 / 42 / 56 |
+| all 10 objects before | 3,327,017 | 808,279 | 543,977 | 713,909 | 413 / 107 / 73 / 95 |
+| all 10 objects after | 3,446,537 | 831,878 | 559,972 | 734,166 | 427 / 109 / 76 / 96 |
+
+The panel's own HTML is 11,409 bytes raw (3,002 gzip, 2,469 brotli 11) at 12 rows, and its RSC line 5,487 bytes; the
+rest of the difference is other panels' data moving between the two builds an hour apart. Under the brotli 11
+reading that is 1 more unit a regeneration (41 to 42, HTML + RSC), about 140 more a day with the hub open around the
+clock.
+
+**Browser.** Chrome against `next start`, at 1920, 1440, 1024, 390 and 360 with JavaScript and 390 without: 5 tiles, 12
+rows, no "n/a", no empty cell, no gold in the panel, one gold Join button visible, no page overflow, no cadence words,
+no dashes, no console errors. The table fits its box at 1920 and 1440, scrolls 102 px at 1024 and about 320 px at 390
+and 360 with the Subnet column pinned; `/#shorts` lands below the sticky bars. Section and panel ids are unchanged
+except the new `shorts`; the footer's definitions gain only the two new terms.
+
+**Deviations from the plan.**
+- The table's subnet number uses its own 11 px muted style (`sh-sn`), not the tiles' `tile-u`, to read at table size.
+- The empty state is a `div`, not a `p`: the hub-shell test forbids prose paragraphs in panels.
+- The P&L tone class sits on a span inside the cell: `.chg` is inline-flex, which on the `td` itself stopped it being
+  a table cell and broke the row's borders.
+- The narrow layout is a container query at 640 px of panel width, not a viewport breakpoint, and the table has its own
+  edge fade (the screener's applies only inside its own container).
+- A shorted subnet whose `market_v2` gave no market is left out of the table view, and a row's price then falls back
+  to value over alpha.
+- `BtShort.quoteErr` records a refused quote.
+- The browser sizes are the task's (1920, 1440, 1024, 390, 360), not the plan's 375, 768, 1440.
+
+**Open questions for Jesus.**
+- A "Shorts" chip in the Bittensor jump bar is not added (it would change the jump bar's pinned tests and its narrow
+  phone spacing). Add it?
+- P&L if closed is the chain's close quote now: interest charged at earlier windows and the transaction fee are not in
+  it (How says so). Storage has no record of interest already paid.
+- No Mint-funded short exists yet: the Mint wording in How is tested on synthetic data, and the one-leg cap room only
+  follows the formula (no live check).
+- Subnet names follow the snapshot; a subnet renamed between the two reads shows its old name until the next one.
+- The page is about 1 brotli 11 unit a regeneration larger: the panel adds about 17 KB raw (its HTML plus its RSC line)
+  at 12 rows, about 1.4 KB a row, so about 35 KB at the 25-row limit.
