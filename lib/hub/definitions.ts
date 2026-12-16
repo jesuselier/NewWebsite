@@ -6,13 +6,13 @@ export type Definition = { term: string; text: string };
 
 /** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
 export const MARKET_DEFINITIONS: Definition[] = [
-  { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest every 10 minutes, prices every 5 seconds while the page is open." },
+  { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest as of the page's last refresh, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },
   { term: "Heatmap tile", text: "Area: 24h trading volume or open interest, in USD. Colour: the 24h change of the price (Hyperliquid's mid against the mark 24 hours before) as the tile shows it, grey at 0.0%, coral down, teal up." },
   { term: "Top mover", text: "The largest 24h move, up or down, among perps with $10M or more of 24h volume, in either tile size." },
   {
     term: "Gainers, Losers 24H",
-    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each 10 minute refresh, their prices move every 5 seconds in between.",
+    text: "The 5 largest 24h rises and the 5 largest falls among the same perps, each only on its own side; ordered at each page refresh, their prices move every 5 seconds in between.",
   },
 ];
 
@@ -25,7 +25,7 @@ export const MARKET_DEFINITIONS: Definition[] = [
  */
 export function bittensorDefinitions(opts: { announcements?: boolean } = {}): Definition[] {
   return [
-    { term: "Source", text: "The Bittensor chain through Opentensor's public node every 10 min; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
+    { term: "Source", text: "The Bittensor chain through Opentensor's public node; TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old (Hyperliquid's last price when the chain has none)." },
     { term: "History", text: "Opentensor's public archive node, hourly: one sample a day and the blocks 1, 7 and 30 days back." },
     {
       term: "Live",
@@ -95,7 +95,7 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
 export const ANNOUNCE_DEFINITIONS: Definition[] = [
   {
     term: "Bittensor announcements",
-    text: "Posts from Bittensor's #announce channel on Discord, read every minute through a private channel that follows it: the newest 5, newest first, times in UTC. Their words, not Swarm's: the greeting is left out, dashes read as commas or \"to\".",
+    text: "Posts from Bittensor's #announce channel on Discord, read through a private channel that follows it: the newest 5, newest first, times in UTC. Their words, not Swarm's: the greeting is left out, dashes read as commas or \"to\".",
   },
 ];
 
@@ -161,7 +161,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
 export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
-    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D every 10 minutes; 30D and 90D the last 30 or 90 days, each day by day block.",
+    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D as of the page's last refresh; 30D and 90D the last 30 or 90 days, each day by day block.",
   },
   { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
   {
@@ -181,7 +181,7 @@ export const FLOW_DEFINITIONS: Definition[] = [
 export const SUBNET_EXTRA_DEFINITIONS: Definition[] = [
   {
     term: "Cost 100 τ",
-    text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the 10 minute snapshot. A sell of that size costs the same while pool weights are 0.5.",
+    text: "In a subnet's detail: what a 100 TAO buy loses against the spot price, the swap fee (about 0.05%) included, from the pool's TAO, alpha and price at the chain snapshot. A sell of that size costs the same while pool weights are 0.5.",
   },
   {
     term: "Subnet vol 24h",

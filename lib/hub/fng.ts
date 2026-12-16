@@ -166,6 +166,6 @@ export const SENTIMENT_DEFINITIONS: { term: string; text: string }[] = [
   { term: "Days", text: "UTC days with both a reading and a BTC close that traded on Hyperliquid (from Feb 26, 2023)." },
   // the panel's other two views (Dec 15, 2026): Perps and ETH/BTC
   { term: "Funding", text: "Each perp's Hyperliquid funding rate for the hour, x 8,760 a year; positive: longs pay shorts." },
-  { term: "Perps totals", text: "Open interest (size x mark) and 24h volume over every listed main market perp but TAO, read each minute." },
+  { term: "Perps totals", text: "Open interest (size x mark) and 24h volume over every listed main market perp but TAO, as of the page's last refresh." },
   { term: "ETH/BTC", text: "ETH daily close over BTC daily close, same UTC day, Hyperliquid perps; today at the live mids." },
 ];

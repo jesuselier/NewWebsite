@@ -300,7 +300,7 @@ function MoverList({
  * this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest (the
  * server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is newer than
  * the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks). The lists' members
- * and order are fixed when the coins arrive (the first render, then each minute's refresh) from the prices shown then;
+ * and order are fixed when the coins arrive (the first render, then each page refresh) from the prices shown then;
  * between refreshes only their numbers move.
  */
 export function MarketHeatmapBody({ coins: served, listed, asOf, title }: MarketHeatmapProps) {
@@ -323,7 +323,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const gainers = useMemo(() => moverRows(lists.order.up, coins, "up"), [lists, coins]);
   const losers = useMemo(() => moverRows(lists.order.down, coins, "down"), [lists, coins]);
   // the Top mover's name keeps the width of the widest it can take until the refresh: the perps at the floor (their
-  // volume is the minute's, so the pool is fixed until then)
+  // volume is the last read's, so the pool is fixed until then)
   const topRoom = useMemo(() => moverPool(served).map((c) => c.coin), [served]);
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
@@ -341,14 +341,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     },
     {
       term: "Gainers",
-      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each 10 min refresh, prices live, a row whose change crosses zero leaves until then`,
+      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each page refresh, prices live, a row whose change crosses zero leaves until the next one`,
     },
     { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
     {
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest every 10 min, prices every 5 s, updated ${utcTime(readAt)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, updated ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
   return (
@@ -547,7 +547,7 @@ export function SubnetHeatmapBody({
     { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-    { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 10 min" },
+    { term: h1Off ? "1D" : "1H 1D", text: "against recent archive blocks" },
     { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
