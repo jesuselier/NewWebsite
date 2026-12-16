@@ -605,13 +605,14 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
    Fullest cap (a six column grid, as TAO price), so the subnet's name gets the wider slot. Four (no P&L) in one row,
    two by two under 880 px; three (no shorts) in the hub's default row */
 .bt-shorts .c-top > .tiles { max-width: none; }
-.bt-shorts .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.bt-shorts .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* the panel's own tiles only (.c-body > .c-top): a wallet's breakdown has its own five, below (Dec 16, 2026) */
+.bt-shorts .c-body > .c-top > .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.bt-shorts .c-body > .c-top > .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 879px) {
-  .bt-shorts .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .bt-shorts .tiles[data-n="5"] > .tile { grid-column: span 2; }
-  .bt-shorts .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
-  .bt-shorts .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bt-shorts .c-body > .c-top > .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bt-shorts .c-body > .c-top > .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .bt-shorts .c-body > .c-top > .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+  .bt-shorts .c-body > .c-top > .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @container (max-width: 439px) { .bt-shorts .tiles { gap: 6px; } }
 /* Fullest cap: a long name wraps inside its tile, its SN number kept whole (as Deregistration watch's Next out) */
@@ -711,3 +712,126 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .bt-shorts .c-more:has(> details[open]) { margin-top: 14px; border-top: 1px solid var(--swarm-line); }
 #bittensor .sh-lim { scroll-margin-top: 56px; }
 @media (max-width: 1023px) { #bittensor .sh-lim { scroll-margin-top: 112px; } }
+
+/* ---------- Shorter wallets (Dec 16, 2026, Jesus: "click on the wallet that's shorting (the big ones) & have a
+   breakdown of their PNL the past 30 days, what they're currently holding"): charts/ShortWallet.tsx and
+   charts/ShortWalletDetail.tsx. Every rule is scoped to an sh-w class, or to the .sh-on and .sh-dr rows of .sh-x. No
+   gold: changes in the hub's up and down tones (.chg), the composition bar in the validated categorical tokens,
+   everything else ink or muted. The breakdown sits inside the table of open shorts, so its own table's rules come after
+   .sh-x's and override them where both apply. */
+
+/* the owner as a button (the 10 largest shorters only, after hydration; every other owner stays plain muted text):
+   muted with a hive underline and the screener's small chevron; hover and the open one turn ink */
+.sh-wb {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0 -4px; padding: 0 4px;
+  border: 0; border-radius: 6px; background: none; color: var(--swarm-text-muted); font: inherit; font-weight: 500; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--swarm-hive); text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.sh-wb::after {
+  content: ""; flex: none; width: 5px; height: 5px; margin-top: -3px; border-right: 1.5px solid var(--swarm-text-muted);
+  border-bottom: 1.5px solid var(--swarm-text-muted); transform: rotate(45deg);
+}
+.sh-wb[aria-expanded="true"]::after { margin-top: 2px; transform: rotate(225deg); }
+.sh-wb:hover, .sh-wb[aria-expanded="true"] { color: var(--swarm-text); text-decoration-color: var(--swarm-text); }
+.sh-wb:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 0; }
+/* a row that opens a wallet lifts under the pointer; the open wallet's rows stay lifted */
+.sh-x tbody tr:has(.sh-wb):hover > *, .sh-x tbody tr.sh-on > * { background: var(--swarm-surface-raised); }
+/* under an 800 px panel body the owner sits under the subnet's name in the pinned cell; the whole cell is its target */
+@container (max-width: 799px) {
+  .sh-own .sh-wb { position: static; min-height: 20px; }
+  .sh-own .sh-wb::before { content: ""; position: absolute; inset: 0; }
+}
+
+/* the detail row: pinned to the table box's visible width, so it stays in view while the table scrolls sideways */
+.sh-x tr.sh-dr > td { height: auto; padding: 0; border-top: 0; text-align: left; white-space: normal; }
+.sh-wd {
+  position: sticky; left: 0; box-sizing: border-box; width: calc(100cqw - 42px); padding: 16px 20px 20px;
+  border-top: 1px solid var(--swarm-line); background: var(--swarm-surface);
+  font: 500 13px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text);
+}
+@container (max-width: 640px) { .sh-wd { width: calc(100cqw - 34px); padding: 12px 12px 16px; } }
+
+/* header: "Wallet", the full address (wraps anywhere), Copy and Close */
+.sh-wh { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sh-wid { min-width: 0; }
+.sh-wk { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sh-wa { margin: 3px 0 0; font: 500 13px/1.45 var(--swarm-font-mono); color: var(--swarm-text); overflow-wrap: anywhere; }
+.sh-wbtns { display: flex; flex: none; gap: 8px; }
+.sh-wbtn { height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13px; }
+.sh-wbtn.sh-wcl { width: 36px; padding: 0; }
+.sh-wbtn .ic { display: block; }
+@media (max-width: 640px), (pointer: coarse) { .sh-wbtn { height: 44px; } .sh-wbtn.sh-wcl { width: 44px; } }
+/* why there is no breakdown (the route down, a wallet not in its answer): muted, under the header */
+.sh-wd .sh-wmsg { display: block; margin: 12px 0 0; padding: 0; text-align: left; font: 500 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* while the route answers: empty blocks where the tiles and the table come */
+.sh-wsk { display: grid; gap: 10px; margin-top: 14px; }
+.sh-wsk > div { border-radius: 12px; background: var(--swarm-surface-raised); }
+.sh-wsk-t { height: 92px; }
+.sh-wsk-x { height: 240px; }
+
+/* tiles: at most five, as the screener's detail: five across from a 1,040 px panel body, three over two under it,
+   two by two with the last one across both on phones */
+.bt-shorts .sh-wd .c-top { margin-top: 14px; }
+.bt-shorts .sh-wd .c-top > .tiles { flex-basis: 100%; max-width: none; }
+.bt-shorts .sh-wd .tiles[data-n] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bt-shorts .sh-wd .tiles[data-n] > .tile { grid-column: span 2; }
+.bt-shorts .sh-wd .tiles[data-n="5"] > .tile:nth-child(n + 4), .bt-shorts .sh-wd .tiles[data-n="4"] > .tile, .bt-shorts .sh-wd .tiles[data-n="2"] > .tile { grid-column: span 3; }
+.sh-wd .tile-v { font-size: 22px; }
+.sh-wd .tile-cv { font-size: 18px; }
+@container (min-width: 1040px) {
+  .bt-shorts .sh-wd .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bt-shorts .sh-wd .tiles[data-n="5"] > .tile:nth-child(n) { grid-column: auto; }
+}
+@container (max-width: 599px) {
+  .bt-shorts .sh-wd .tiles[data-n] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .bt-shorts .sh-wd .tiles[data-n] > .tile:nth-child(n) { grid-column: auto; }
+  .bt-shorts .sh-wd .tiles[data-n] > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sh-wd .tile-v { font-size: 18px; }
+  .sh-wd .tile-cv { font-size: 16px; }
+}
+
+/* a part's head: its name, its count muted, and the Now or 30D switch on the right */
+.sh-wsec { margin-top: 20px; }
+.sh-wsh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 36px; }
+.sh-wh5 { margin: 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.sh-wn { margin-left: 6px; font-weight: 500; color: var(--swarm-text-muted); }
+/* the 30D option a new wallet (or an answer without its 30D part) cannot use */
+.sh-wd .seg button:disabled { opacity: .4; }
+
+/* holdings now as one bar (alpha, free TAO, in shorts), its legend carrying the shares as text */
+.sh-wbar { display: flex; gap: 2px; height: 10px; margin-top: 12px; overflow: hidden; border-radius: 3px; }
+.sh-wbar > span { flex: none; min-width: 2px; background: var(--k); }
+.sh-wlg { margin: 8px 0 0; padding: 0; list-style: none; }
+
+/* the wallet's tables: no sideways scroll; under a 600 px panel body the extra columns go and each row keeps a muted
+   second line */
+.sh-wt { margin-top: 10px; overflow: hidden; border: 1px solid var(--swarm-line); border-radius: 12px; }
+.sh-wx { width: 100%; border-collapse: separate; border-spacing: 0; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.sh-wx th, .sh-wx td { height: 34px; padding: 0 10px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; color: var(--swarm-text); }
+.sh-wx thead th { height: 32px; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sh-wx :is(th, td):first-child { padding-left: 12px; text-align: left; }
+.sh-wx :is(th, td):last-child { padding-right: 12px; }
+.sh-wx tbody th { font-weight: 600; }
+.sh-wx tfoot :is(th, td) { font-weight: 700; background: var(--swarm-surface-raised); }
+.sh-wx .sh-sn { margin-left: 2px; }
+.sh-wx .sh-mu, .sh-wx .sh-wm { color: var(--swarm-text-muted); font-weight: 500; }
+.sh-wx .sh-od { color: var(--viz-div-neg-3); }
+.sh-wx .sh-cp { display: none; }
+.sh-wx tr.sh-wf { display: none; }
+.sh-wx tbody .sh-nm { display: inline; max-width: none; }
+.sh-wmore { height: 36px; margin-top: 8px; border-radius: 12px; font-size: 13px; }
+@media (max-width: 640px), (pointer: coarse) { .sh-wmore { height: 44px; } }
+@container (max-width: 799px) {
+  .sh-x .sh-wx tbody :is(th, td) { height: 34px; }
+}
+@container (max-width: 599px) {
+  .sh-wx .sh-cd { display: none; }
+  .sh-wx .sh-cp { display: block; margin-top: 2px; font-weight: 500; color: var(--swarm-text-muted); }
+  .sh-x .sh-wx :is(th, td) { height: 44px; padding: 0 8px; }
+  .sh-x .sh-wx :is(th, td):first-child { padding-left: 10px; }
+  .sh-wx tbody th { white-space: normal; }
+  .sh-wx tbody th .sh-sn { white-space: nowrap; }
+}
+
+/* the wallet's own How to read this: the Subnet limits footnote's look, closed by default */
+.sh-wd .sh-lim { margin-top: 14px; }
