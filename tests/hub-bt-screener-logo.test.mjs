@@ -16,7 +16,7 @@ import {
   sniffImage,
   svgSafe,
 } from "../lib/hub/bittensorIdentity.ts";
-import { LOGO_MAX_BYTES, LOGO_PX, LOGO_REDIRECTS, LOGO_TIMEOUT_MS, fetchLogo, logoImage, publicOnlyLookup } from "../lib/hub/bittensorLogo.ts";
+import { LOGO_BUDGET_MS, LOGO_MAX_BYTES, LOGO_PX, LOGO_REDIRECTS, PAGE_MAX_BYTES, fetchLogo, logoImage, publicOnlyLookup, siteIcon } from "../lib/hub/bittensorLogo.ts";
 
 const fx = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-identities-2026-12-03.json", import.meta.url), "utf8"));
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -83,7 +83,13 @@ test("logo fetch: a host that resolves to loopback fails at the connection's own
   for (const url of ["http://lium.io/logo.png", "https://127.0.0.1/logo.png", "https://[::1]/x.png", "file:///etc/passwd"]) {
     await assert.rejects(fetchLogo(url), /not an allowed https URL/, url);
   }
-  assert.deepEqual([LOGO_TIMEOUT_MS, LOGO_MAX_BYTES, LOGO_REDIRECTS, LOGO_PX], [5000, 1_048_576, 3, 64]);
+  // the website icon goes through the same checks: an http site, an IP host or a platform's page opens nothing
+  for (const site of ["http://tag101.ai/", "https://127.0.0.1/", "https://github.com/coldev-io/"]) {
+    await assert.rejects(siteIcon(site), /not an allowed https URL|a platform's page/, site);
+  }
+  // Dec 16, 2026: one 12 s budget for the chain (the route runs at most 15 s), images up to 4 MB, a page's first
+  // 512 KB, 96 px out
+  assert.deepEqual([LOGO_BUDGET_MS, LOGO_MAX_BYTES, PAGE_MAX_BYTES, LOGO_REDIRECTS, LOGO_PX], [12_000, 4_194_304, 524_288, 3, 96]);
 });
 
 const PNG_1x1 = Uint8Array.from(
@@ -118,13 +124,13 @@ test("logo types: the bytes decide, the header must name an image; SVG only when
   assert.equal(svgSafe('<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>'), false);
 });
 
-test("logo image: a 64 x 64 WebP from a PNG; an SVG that refers outside itself is refused", async () => {
+test("logo image: a 96 x 96 WebP from a PNG; an SVG that refers outside itself is refused", async () => {
   const out = await logoImage(PNG_1x1, "image/png");
   assert.equal(out.type, "image/webp");
   assert.equal(new TextDecoder().decode(out.body.subarray(8, 12)), "WEBP");
   const sharp = (await import("sharp")).default;
   const meta = await sharp(out.body).metadata();
-  assert.deepEqual([meta.width, meta.height], [64, 64]);
+  assert.deepEqual([meta.width, meta.height], [96, 96]);
   const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#5FA2EA"/></svg>');
   assert.equal((await logoImage(svg, "image/svg+xml")).type, "image/webp");
   await assert.rejects(logoImage(new TextEncoder().encode('<svg><image href="https://x.example/a.png"/></svg>'), "image/svg+xml"), /outside itself/);
@@ -142,7 +148,8 @@ test("logo route: our own path, only this netuid's on-chain URL, the agreed head
   }
   const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts") + shared;
   assert.match(src, /"Cache-Control": FOUND/);
-  assert.match(src, /const FOUND = "public, s-maxage=86400, stale-while-revalidate=604800";/);
+  assert.match(src, /const FOUND = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800";/);
+  assert.match(src, /const MISSING = "public, max-age=600, s-maxage=3600";/);
   assert.match(src, /"X-Content-Type-Options": "nosniff"/);
   assert.match(src, /"Content-Security-Policy": "default-src 'none'; sandbox"/);
   assert.match(src, /\^\[1-9\]\\d\{0,4\}\$/, "the netuid is validated");
@@ -152,7 +159,8 @@ test("logo route: our own path, only this netuid's on-chain URL, the agreed head
   assert.match(src, /function noLogo\(\)[\s\S]*status: 200[\s\S]*"X-Logo": "none"/);
   for (const m of src.matchAll(/catch \(error\) \{[\s\S]*?return (\w+)\(\);/g)) assert.equal(m[1], "noLogo");
   const img = read("app/(swarm)/swarm/hub/_components/ScreenerLogo.tsx");
-  assert.match(img, /src=\{`\/swarm\/api\/hub\/logo\/\$\{netuid\}`\}/);
+  // the page's URL carries the logo's version (?v=), which the route never reads (a new logo on chain is a new URL)
+  assert.match(img, /src=\{logoSrc\(netuid, logo\)\}/);
   for (const attr of ['loading="lazy"', 'decoding="async"', "width={16}", "height={16}", 'alt=""']) assert.ok(img.includes(attr), attr);
   assert.match(img, /naturalWidth > 1 \? "on" : "none"/, "the 1 px answer shows the monogram");
   // the monogram is drawn under the logo, which fades in only once it has loaded (never an empty disc while it loads)

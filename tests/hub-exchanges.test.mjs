@@ -13,6 +13,7 @@ import {
   EXCHANGE_COLUMNS,
   EXCHANGE_DEFINITIONS,
   EXCHANGE_LINK_NOTE,
+  BTCC_AD,
 } from "../lib/hub/exchanges.ts";
 import * as exchanges from "../lib/hub/exchanges.ts";
 
@@ -69,6 +70,10 @@ test("copy: labels of at most 6 words, no dashes, no superlatives or hype, nothi
     EXCHANGES_SECTION.label,
     ...EXCHANGE_COLUMNS,
     ...EXCHANGES.flatMap((x) => [x.name, x.use, x.kyc, x.offer ?? ""]),
+    // the Crypto heatmap's Bubbles view ad (Jesus, Dec 16, 2026)
+    BTCC_AD.chip,
+    BTCC_AD.name,
+    ...BTCC_AD.lines,
   ].filter(Boolean);
   const banned =
     /#1|\bnumber one\b|\bbest\b|\btop\b|\bleading\b|\bexclusive\b|\bguarantee|\bfree\b|risk.free|locked in|forever|for life|lifetime|coming soon|\bn\/a\b|!/i;
@@ -193,7 +198,8 @@ test("scrollspy: at the page's end the last section on screen is current, so the
 
 test("Sources and method: what each label means, the offers dated and their source named, nothing more claimed", () => {
   // no "Referral links" line (Jesus, Dec 15, 2026: take off "referral links")
-  assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["KYC", "Offer", "BTCC link"]);
+  // "BTCC ad": the Bubbles view's ad, next to the Offer line (Jesus, Dec 16, 2026: "20% deposit bonus up to $30,000")
+  assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["KYC", "Offer", "BTCC ad", "BTCC link"]);
   const def = Object.fromEntries(EXCHANGE_DEFINITIONS.map((d) => [d.term, d.text]));
   assert.match(def.KYC, /^Know your customer/);
   // BTCC's No KYC rests on Jesus's word; BTCC's own pages conflict on withdrawals, so nothing here states its limits
@@ -202,6 +208,13 @@ test("Sources and method: what each label means, the offers dated and their sour
   // both offers as he gave them, dated, each exchange's own terms; no eligibility, payout or amount he did not give
   assert.equal(def.Offer, "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi, trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply.");
   for (const x of EXCHANGES.filter((e) => e.offer)) assert.ok(def.Offer.toLowerCase().includes(x.offer.toLowerCase()), `${x.name}'s offer is the cell's words`);
+  assert.equal(
+    def["BTCC ad"],
+    "In the Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000. Each exchange's own terms apply.",
+  );
+  assert.equal(BTCC_AD.href, LINKS.BTCC, "the ad bubble reuses the BTCC row's link");
+  assert.equal(BTCC_AD.label, "Ad: BTCC, 20% deposit bonus up to $30,000");
+  assert.equal(`${BTCC_AD.lines.join(" ")}`, "20% deposit bonus up to $30,000");
   assert.match(def["BTCC link"], /Key \(keychain\.club\)/);
   for (const d of EXCHANGE_DEFINITIONS) assert.ok(!/https?:\/\//.test(d.text), `${d.term}: no URL in the text`);
 });

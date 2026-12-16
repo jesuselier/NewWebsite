@@ -174,13 +174,13 @@ export const OTHER_KEY = "other";
 
 const FONTS = [28, 22, 18, 15, 13, 11, 10] as const;
 /** The change line's size under a first line of each size. */
-const SMALL: Record<number, number> = { 28: 15, 22: 15, 18: 13, 15: 13, 13: 11, 11: 11, 10: 10 };
+export const SMALL: Record<number, number> = { 28: 15, 22: 15, 18: 13, 15: 13, 13: 11, 11: 11, 10: 10 };
 /** A logo's side over a first line of each size: big tiles (15 px text and up), then the small logo of a mid tile. */
-const LOGO: Record<number, number> = { 28: 34, 22: 28, 18: 24, 15: 20 };
+export const LOGO: Record<number, number> = { 28: 34, 22: 28, 18: 24, 15: 20 };
 const SMALL_LOGO: Record<number, number> = { 13: 18, 11: 16, 10: 14 };
 /** A tile with room for nothing else shows its logo alone, at most this big. */
 const LOGO_ALONE = 24;
-const GAP = 3;
+export const GAP = 3;
 /** The legend's "n/a" swatch: NA_GAP further from the scale (no reading is not a step), NA_W wide with its 2 px gap. */
 const NA_GAP = 6;
 const NA_W = 24;
@@ -211,7 +211,7 @@ export function labelWidth(s: string, size: number): number {
 }
 
 /** Shortens a label to fit `max` px at `size`, with an ellipsis; "" when not even one character fits. */
-function fitLabel(s: string, max: number, size: number): string {
+export function fitLabel(s: string, max: number, size: number): string {
   if (labelWidth(s, size) <= max) return s;
   const chars = Array.from(s);
   while (chars.length > 1 && labelWidth(`${chars.join("").trimEnd()}…`, size) > max) chars.pop();
@@ -230,7 +230,7 @@ export function tileChange(x: number | null): string {
  * in the shade under 3% (the legend puts +3% where the next shade starts), so such a tile shows its first line alone.
  * Without the edges (`steps`), only the side is checked.
  */
-function changeTexts(x: number, steps?: HeatSteps): string[] {
+export function changeTexts(x: number, steps?: HeatSteps): string[] {
   const one = signedPct(x, 1);
   const none = signedPct(x, 0);
   const whole = Number(none.replace(/[%,]/g, "")) / 100;
@@ -476,27 +476,40 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
     if (at) nodes.push({ t: "rect", x: r1(at.x + 1), y: r1(at.y + 1), w: r1(Math.max(0.5, at.w - 2)), h: r1(Math.max(0.5, at.h - 2)), rx: 3, c: "hm-sel" });
   }
 
-  // the legend: the caption, then the 7 swatches with the edges under their joins and "0%" under the grey (heatLegend),
-  // and, set apart, a small "n/a" swatch when a tile has no reading (so the scale keeps 30 px swatches at 240 px)
+  nodes.push(...heatLegendNodes({ w, th, lh, caption: opts.caption, steps: opts.steps, anyNa }));
+
+  return { w, h: th + lh, nodes, clips, hits, hitMode: "box", reach: 2, logos, keys, other };
+}
+
+/**
+ * The legend under the tiles (and under the Bubbles view's field, lib/hub/charts/bubbles.ts): the caption, then the 7
+ * swatches with the edges under their joins and "0%" under the grey (heatLegend), and, set apart, a small "n/a" swatch
+ * when a tile has no reading (so the scale keeps 30 px swatches at 240 px). In model units of a figure `w` wide whose
+ * tiles (or field) are `th` tall, the legend strip `lh` under them. `swatch` names swatch i's classes (default
+ * "hm-k hm-s{i}", the tiles' fills; the bubbles pass their rim colours).
+ */
+export function heatLegendNodes(o: { w: number; th: number; lh: number; caption: string; steps: HeatSteps; anyNa: boolean; swatch?: (i: number) => string }): SvgNode[] {
+  const { w, th, lh, caption, steps, anyNa } = o;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const nodes: SvgNode[] = [];
   const ly = th + (lh === 48 ? 22 : 10);
   let x0 = 0;
   if (lh === 48) {
-    nodes.push({ t: "text", x: 0, y: th + 15, s: opts.caption, c: "t-cap" });
+    nodes.push({ t: "text", x: 0, y: th + 15, s: caption, c: "t-cap" });
   } else {
-    nodes.push({ t: "text", x: 0, y: ly + 9, s: opts.caption, c: "t-cap" });
-    x0 = Math.ceil(labelWidth(opts.caption, 12)) + 16;
+    nodes.push({ t: "text", x: 0, y: ly + 9, s: caption, c: "t-cap" });
+    x0 = Math.ceil(labelWidth(caption, 12)) + 16;
   }
   const sw = Math.max(30, Math.min(56, Math.floor((w - x0 - (anyNa ? NA_GAP + NA_W : 0)) / 7)));
-  for (let i = 0; i < 7; i++) nodes.push({ t: "rect", x: x0 + i * sw, y: ly, w: sw - 2, h: 10, rx: 2, c: `hm-k hm-s${i}` });
+  for (let i = 0; i < 7; i++) nodes.push({ t: "rect", x: x0 + i * sw, y: ly, w: sw - 2, h: 10, rx: 2, c: o.swatch ? o.swatch(i) : `hm-k hm-s${i}` });
   // a place `at` swatch widths in: a join falls in the middle of the 2 px gap, a swatch's middle in the middle of its rect
-  for (const l of heatLegend(opts.steps)) nodes.push({ t: "text", x: r1(x0 + l.at * sw - 1), y: ly + 24, s: l.s, c: "t-tick", a: "middle" });
+  for (const l of heatLegend(steps)) nodes.push({ t: "text", x: r1(x0 + l.at * sw - 1), y: ly + 24, s: l.s, c: "t-tick", a: "middle" });
   if (anyNa) {
     const x = x0 + 7 * sw + NA_GAP;
     nodes.push({ t: "rect", x, y: ly, w: NA_W - 2, h: 10, rx: 2, c: "hm-k hm-na" });
     nodes.push({ t: "text", x: r1(x + (NA_W - 2) / 2), y: ly + 24, s: "n/a", c: "t-tick", a: "middle" });
   }
-
-  return { w, h: th + lh, nodes, clips, hits, hitMode: "box", reach: 2, logos, keys, other };
+  return nodes;
 }
 
 /**
@@ -535,16 +548,17 @@ export function heatSummary(tiles: Pick<HeatTile, "key" | "size" | "change">[], 
 // ---------- the crypto heatmap (Market sentiment): Hyperliquid's perps (lib/hub/market.ts marketCoins)
 
 export type MarketSize = "vol" | "oi";
-export const MARKET_SIZES: { value: MarketSize; label: string }[] = [
-  { value: "vol", label: "Volume" },
-  { value: "oi", label: "Open interest" },
+/** The size switch; `short` is its phones' label (under a 440 px panel body, where the View switch shares its row). */
+export const MARKET_SIZES: { value: MarketSize; label: string; short: string }[] = [
+  { value: "vol", label: "Volume", short: "Vol" },
+  { value: "oi", label: "Open interest", short: "OI" },
 ];
 
 const sizeOf = (c: MarketCoin, by: MarketSize) => (by === "vol" ? c.vol : c.oi);
 
 /**
  * The perps as tiles, largest volume first (the hits' and the table's order in both sizes): area the 24h volume or the
- * open interest in USD, fill the 24h change. Names only: no logos. A k perp's tooltip says its price is per 1,000 of
+ * open interest in USD, fill the 24h change. Names only: no logos (the Bubbles view adds them: bubbles.ts coinMark). A k perp's tooltip says its price is per 1,000 of
  * the token ("Per 1,000 PEPE").
  */
 export function marketTiles(coins: MarketCoin[], by: MarketSize): HeatTile[] {
@@ -715,7 +729,7 @@ export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
       size: Math.max(0, capOf(it, area)),
       change: numOrNull(raw),
       text: c.dir === "new" ? "new" : undefined,
-      logo: it.logo,
+      logo: !!it.logo,
       tip: {
         value: `SN${it.netuid}`,
         name: it.name,

@@ -2,7 +2,8 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
-export type SegOption<T extends string> = { value: T; label: string; disabled?: boolean };
+/** `short`: a shorter label for narrow panels (under a 440 px body, hub.css .seg-s); screen readers always get `label`. */
+export type SegOption<T extends string> = { value: T; label: string; short?: string; disabled?: boolean };
 
 /**
  * A segmented control (the coin switch, the TAO range): a radiogroup of buttons with a roving tabindex. Arrows move and
@@ -52,7 +53,16 @@ export default function Seg<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => move(e, i)}
           >
-            {o.label}
+            {o.short ? (
+              <>
+                <span className="seg-l">{o.label}</span>
+                <span className="seg-s" aria-hidden="true">
+                  {o.short}
+                </span>
+              </>
+            ) : (
+              o.label
+            )}
           </button>
         );
       })}

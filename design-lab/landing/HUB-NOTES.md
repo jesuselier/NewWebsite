@@ -4219,3 +4219,495 @@ page at every width and in the screenshots (503 checks each, 0 failures). Five m
 | HTML + RSC bytes, after | 2,494,675 | 553,013 | 358,305 | 480,683 |
 | HTML + RSC units, before / after | 302 / 306 | 68 / 68 | 43 / 45 | 59 / 60 |
 | All files units, before / after | 440 / 448 | 113 / 114 | 77 / 81 | 101 / 103 |
+
+## Dec 16, 2026: Bubbles view on the heatmaps
+
+Branch `hub-bubbles` (from `847765b`), commits `c2042de` (the view) and `a5e2b14` (sprite budget, touch fling, reduced
+motion settle). Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026: "A good idea could be having a toggle on the heat map & when you press it make it into one of
+those bubblemaps with the bubbles moving, you can move them around", "Yeah like a bubblemaps", "https://banterbubbles.com/home
+Like this one", "You can also have an Ad bubble for BTCC", "20% deposit bonus up to $30,000".
+
+### What it is
+
+- **A View switch on both heatmaps**, Tiles | Bubbles, next to the size switch (Crypto: `MarketHeatmapBody`; Subnet:
+  `SubnetHeatmapBody`). It is the hub's `Seg`, a real radiogroup. Tiles stays the default. The choice is kept per
+  heatmap in localStorage (`swarm-hub-view-mkt-v1`, `swarm-hub-view-sn-v1`), every read and write in try/catch, through
+  `useSyncExternalStore` with a server snapshot of "tiles" (`_components/viewStore.ts`), so the prerendered HTML is
+  always Tiles and there is no hydration mismatch.
+- **Same data, same controls.** The bubbles read the same rows as the tiles: the crypto size switch (Volume or Open
+  interest) picks which perps, the subnet window (1H to 1M) picks the move. Colour is the tiles' own direction scale
+  (teal up, coral down, grey flat), drawn as a glowing rim on a dark core; no gold anywhere in the canvas. The legend
+  is the tiles' legend (`heatLegendNodes`, shared), captioned "24H change, area by move" in bubbles view; the subnet
+  unit reads "Area: 1W move" and so on.
+- **Size** is area by the absolute move as shown (to 1 decimal): r = clamp(k * sqrt(|%|), 20 px, 24% of the short
+  side). k is solved by bisection so the bubbles fill the tier's share of the field minus the ad, and held while the
+  area stays inside 0.8 to 1.15 of the target, so live prices do not make every bubble breathe.
+- **How many:** the largest by the size switch (crypto) or by market cap (subnets): 60 at 880 px and up, 45 from 600 to
+  879, 30 under 600. Rows without a reading for the window are left out (said in How to read this).
+- **The BTCC ad bubble** (Crypto only, exactly one): "AD" chip, "BTCC", "20% deposit / bonus up to / $30,000", white rim
+  (`--bb-ad` #EEEBE4). It is a real `<a>` over the canvas that moves with its bubble: BTCC's href from
+  `lib/hub/exchanges.ts` (`BTCC_AD`), `target="_blank"`, `rel="sponsored noopener noreferrer"`, accessible name "Ad:
+  BTCC, 20% deposit bonus up to $30,000 (opens in a new tab)". It is drag-able and collides like the others but is
+  never counted (canvas label, live text, stats), never sized as a move (fixed radius 60 / 56 / 52 by tier), not in
+  tiles or the table, and has no close button. The footer's Sources and method gains "BTCC ad" after "Offer": "In the
+  Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000.
+  Each exchange's own terms apply."
+- **How to read this** gains a Bubbles item on each heatmap, and the Crypto one an Ad item; both show only in bubbles
+  view. Panel text stays labels and numbers.
+- **Tooltip and click** are the tiles': hover shows the tile's tooltip (placed above or below the bubble so it does not
+  cover it), a tap pins it, a tap outside unpins it; a subnet tap or Enter opens its detail. Keyboard: the field is one
+  tab stop; arrow keys walk the bubbles (tooltip plus a polite live line), Enter activates.
+- **Show as table** stays outside the figure, so it works in both views.
+
+### Physics (`lib/hub/charts/bubbles.ts`, pure, tested)
+
+Fixed 1/120 s steps. Drift: each bubble steers on its own slow heading (two sines on a seeded phase), 7 px/s^2 scaled by
+the field, damped 1.8/s plus 3/s above 14 px/s, so the calm drift is 3 to 5 px/s. Collisions: two passes, 2 px gap,
+push 0.4, restitution 0.25, mass by r^2. Walls: push 0.5, restitution 0.35, then a hard clamp. Radius and alpha ease
+(0.6 s and 0.4 s), so a live update or a size switch grows, shrinks, fades bubbles in place: positions are never reset.
+New bubbles enter at the emptiest point. Seeds are FNV-1a plus mulberry32, so a reload starts from the same pack.
+Drag pins the bubble to the pointer; fling is the mean velocity over the last 80 ms (falling back to the sample just
+before the window when it holds only one, as touch events come 50 ms apart), none if the pointer rested 60 ms, capped
+at 1,000 px/s.
+
+### Drawing and performance
+
+One canvas, one rAF loop per visible field, drawing straight to the canvas from a sprite per bubble (core, rim, glow,
+label). New sprites are built within a 6 ms budget a frame (at least one); a bubble without its sprite yet draws a
+plain core and rim. A calm drift draws every third frame (about 20 a second); a drag, a fling, easing or a pending
+sprite draws every frame. The loop stops off screen (IntersectionObserver, 64 px margin), when the tab is hidden, while
+the table hides the figure, and with reduced motion once still. No new npm dependency. The engine and field are a lazy
+chunk (`React.lazy`), loaded on the first switch to Bubbles.
+
+Measured in headless Chrome (software raster, no GPU) at 4x CPU throttle, 10 s each:
+
+| width | view | fps | p95 frame | main thread busy | engine work |
+|---|---|---:|---:|---:|---|
+| 390 | Tiles | 56.5 | 16.7 ms | 113 ms/s | |
+| 390 | Bubbles (31) | 57.0 | 16.7 ms | 369 ms/s | 0.63 ms a frame, max 7.9 ms |
+| 1440 | Tiles | 57.5 | 16.7 ms | 104 ms/s | |
+| 1440 | Bubbles (61) | 54.7 | 16.8 ms | 629 ms/s | 1.21 ms a frame, max 8.6 ms |
+
+At 1440 most of the extra main thread time is the software raster of the sprite blits (no sprites: 344 ms/s; canvas
+hidden: 296 ms/s); a GPU canvas does that off the main thread. The first frame after the switch was 34 to 38 ms before
+the sprite budget and 7 to 12 ms after.
+
+### Touch and phones
+
+The field is `touch-action: pan-y pinch-zoom`: a swipe that starts up or down scrolls the page, one that starts
+sideways drags a bubble, and a 220 ms hold grabs one for a drag in any direction (a non-passive touchmove cancels the
+scroll only while a bubble is held). Pointer slop is 3 px for a mouse and 8 px for touch. On phones the field keeps the
+tiles' height (472 px) and the ad's text is 10 to 14 px so "$30,000" fits its 52 px circle. Under 440 px the size
+switch reads Vol | OI.
+
+### Reduced motion
+
+No drift, no bounce (collisions only push apart), velocities zeroed when the field settles, the loop stops; a bubble
+can still be dragged and lands where it is let go (no fling).
+
+### Without JavaScript
+
+The View switch is hidden (`html:not([data-js]) .hm .hm-view { display: none }`), the tiles render as before, the
+footer's BTCC ad line is there. Nothing else changes.
+
+### Bytes
+
+Prerendered `/swarm/hub`, `847765b` against `c2042de`, built about 2 minutes apart (live data drifts between builds):
+
+| object | before | after | raw | gzip | brotli 11 |
+|---|---:|---:|---:|---:|---:|
+| HTML | 1,824,109 | 1,827,364 | +3,255 | +528 | +476 |
+| RSC | 503,487 | 505,706 | +2,219 | +387 | +481 |
+| 8 segments | | | +4,429 | +704 | +319 |
+
+Of the HTML's +3,255, the visible markup is +930 (two View radiogroups, the Vol/OI short labels, the footer's BTCC ad
+line, one more script tag, and data drift such as "6 of 91" to "12 of 91"); the rest is inline flight data. Initial JS:
+11 to 12 files, +5,859 raw, +2,924 gzip summed per file (the page chunk split in two to share modules with the lazy
+chunk; +1,292 gzip as one stream). The lazy Bubbles chunk at `a5e2b14`: 25,049 raw, 10,464 gzip, 9,406 brotli 11,
+loaded only on the switch. The CSS file changed name (the new rules are about 62 lines). A build of `a5e2b14` about 40
+minutes later read HTML 1,871,448 (+47,339), all of it data: 141 more table rows and 17 more list items than the
+baseline; `a5e2b14` changes no server output.
+
+### Tests and checks
+
+`tests/hub-heatmap-bubbles.test.mjs` (27): tiers, sizing and the hold band, the seeded pack (no overlap, under 250 ms),
+drift speed, fling distance, a packed fling escaping, easing, drag, reduced motion (velocities stay 0), determinism and
+NaN repair, picking, fling velocity (including 50 ms touch samples), the emptiest point, label fit, the ad's text fit
+and markup, the canvas answer, the legend against the old one, rim tokens (OKLab steps and contrast), the View switch,
+no-JS, the lazy chunk, no new dependency, no request-time API, and the How text. `tests/hub-exchanges.test.mjs` pins the
+ad's text, href and footer term.
+
+Gates on `a5e2b14`: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600;
+`npx tsc --noEmit` clean; `npm test` 675 of 675.
+
+Chrome against `next start` (www.joinswarm.ai mapped to the local server, everything else aborted) at 1920, 1440,
+1024, 390 and 360 with JavaScript and 390 without: the switch flips on both panels; panel height and the next section
+do not move; 61/60, 46/45, 31/30 bodies (ad included on Crypto, none on Subnet), all inside, no overlap; the ad's name,
+href, target, rel and text exact; hover, drag and fling with a mouse; on phones a sideways finger drag and fling, a
+vertical swipe on a bubble scrolls the page 181 px, a hold then a vertical drag moves the bubble 80 px with no scroll,
+a tap pins the tooltip; the size switch and the window reach the bubbles; live price updates moved no bubble more than
+3.8 px in 100 ms; back to Tiles gives the same tiles; the choice survives a reload; the loop pauses off screen and in a
+hidden tab; reduced motion moved 0.26 px in 3 s and stopped; the ad opened its link in a new tab with no opener; no
+cadence words, no dashes, no banned words, no horizontal overflow, no console errors. The subnet canvas shows gold-like
+pixels only inside subnet logos (SN28's own yellow logo, as on the tiles); with logos blocked it has none, and the
+crypto canvas has none.
+
+Approval material (2x): 1440 element shots of both panels in bubbles view and one with a tooltip, 390 phone shots of
+both, and two videos (1440, 11.8 s; 390 phone, 9.6 s) of the switch pressed, the drift with the ad, and a bubble dragged
+and flung.
+
+### Open
+
+- The main thread numbers are headless software raster; a real phone's GPU canvas should be lighter. Worth a look on
+  a mid-range Android before release.
+- At 1024 one harness fling read 99 px/s against a 100 px/s bar (measured 30 ms after release, after a collision);
+  the other widths read 165 to 314 px/s.
+
+### Review fixes, Dec 16, 2026
+
+The code and browser reviews of `31e13ce` found one blocker, eight majors and seven minors. Each blocker and major was
+reproduced on that build first (Chrome against `next start`, the same host mapping and aborts), then fixed. What
+follows replaces what the parts above say about the hold, the drift, the set and the scale.
+
+- **A failed Bubbles chunk no longer takes the page down** (the blocker; `charts/Heatmap.tsx`, `viewStore.ts`).
+  Reproduced: with the lazy chunk answering 404, pressing Bubbles turned the whole hub into "This page couldn't load"
+  (23 sections to 0, ChunkLoadError). Now an error boundary (`FieldBoundary`) shows the tiles, the heatmap's switch goes
+  back to Tiles for this page (`dropHeatView`, no storage write) and the stored choice stays, so a reload or the next
+  visit tries Bubbles again. Checked: with the chunk still 404ing the page kept its 23 sections and the panel its tiles,
+  the switch on Tiles. A second press in the same page falls back again: Turbopack's runtime keeps a failed chunk for
+  the page's life (16.2.4 build), so the loader's retry does not fetch it again.
+- **A mouse released outside the field ends the gesture** (`charts/bubbleDraw.ts`). Reproduced: a press 1 px inside
+  the left wall, a slip out and a release outside left SN51 on the pointer with no button held. Now a window pointerup
+  (capture phase) ends it, a move with no button held ends it, a mouse drag takes pointer capture from its start and a
+  lost capture ends it, and a second press with the same pointer drops the old gesture. Checked: the bubble stayed put.
+- **A slow finger tap on the ad opens it.** Reproduced: taps of 80 and 150 ms opened BTCC; 260, 300 and 400 ms did not
+  (the hold grabbed the ad). Now the ad is never grabbed by a hold, a finger is not captured by the field (only a mouse
+  drag is), and only a drag that moved the ad past the slop keeps its click from opening it. Checked: taps of 80 to 900
+  ms and one with a 5 px jitter all opened it; a finger or mouse drag of the ad did not.
+- **The long press is 500 ms within 4 px.** Reproduced: a finger resting 200 ms or more on a bubble before a swipe
+  grabbed it (0 px scrolled against 225 px after a shorter rest), on both panels. Now the platforms' long press: 500 ms,
+  and a finger that creeps past 4 px is not holding. Checked: rests of 0 to 450 ms then a swipe scrolled 225 px on both
+  panels; a 650 ms rest grabbed the bubble.
+- **Enter on the ad after a mouse drag opens it.** Reproduced: after the ad was dragged, Enter did nothing until the
+  next pointer press. The drag's own click is now told apart by time (600 ms). Checked: Enter 1 s after a drag opened it.
+- **The field holds the movers the panel names** (`bubbleSet(tiles, n, must)`). Reproduced on the fixture: the 1D Top
+  mover was outside the 30 largest subnets by market cap. Now the Top mover and the Gainers and Losers lists' members go
+  in first, then the largest by size. Checked in Chrome on every window and size switch at 1440 and 390: every named
+  perp and subnet was a bubble. How to read this says so on both heatmaps.
+- **Only the largest bubble ever sits at the cap** (`capScale`, `CAP_LEAD` 1.2). Reproduced: over 1H five leaders were
+  drawn at the same capped size. The scale is now at most the one that puts the largest at the cap and the next at no
+  more than 1/1.2 of it; the hold band became `keepScale` (the held scale stays while the solved one is 0.9 to 1.08 of it
+  and no second bubble would reach the cap). Checked: crypto by volume at 1440 drew 92 px against 64.2 px next.
+- **Bubbles float back** (re-pack). Reproduced: drags and flings left holes that never closed (1440: the largest empty
+  circle 39 px before, 104 px 2 s after, still 53 px after 40 s). Each bubble now has a home that wanders on a slow
+  Lissajous path (12 px, 0.24 to 0.40 rad/s); its velocity is the pull home (capped 240 px/s, faded while a fling is
+  fast) plus a free part that collisions, walls and flings act on and that damps out. A new set or scale and a resize
+  re-pack the homes from where the bubbles are (`repack`, `relaxPack`). Checked: 1440 43 px before, 57, 50 and 46 px
+  after 2, 10 and 40 s; 390 34, 41, 38 and 39 px.
+- **Main thread at a phone's pixel ratio.** Reproduced: at DSF 3 and 4x CPU the idle field cost 635 ms/s with a p95 frame
+  of 33.4 ms. Three changes: a sprite at its own size is copied at whole device pixels (no resampling); the ad link's
+  transform and opacity are written only when they change by a whole canvas pixel (each write cost the page a layerize:
+  with a GPU process Layerize went from 208 to 29 ms/s); and drawing pauses while the page scrolls (until 150 ms after
+  the last scroll event) unless a bubble is held. At 390, 4x CPU, headless (software raster):
+
+| | review, DSF 3 | now, DSF 3 | review, DSF 1 | now, DSF 1 |
+|---|---:|---:|---:|---:|
+| Bubbles idle | 635 ms/s, p95 33.4 ms, 14 frames over 33 ms | 532, 16.7, 1 | 391 | 249 |
+| a finger dragging a bubble | 977, 33.4, 10 | 772, 16.7, 1 | 747 | 401 |
+| page scrolled by touch, both fields | 775, 33.4, 8 | 619, 16.7, 1 | 525 | 273 |
+
+  Tiles idle read 49 to 124 ms/s across runs, so the field still costs several times the tiles in all; the frames now
+  hold 60 a second.
+
+Minors fixed:
+- A tap must be still: a press that moved past the slop (a pen stroke, a touch the browser did not cancel) is never a
+  tap. Checked: a pen swipe up on a subnet bubble no longer opens its detail.
+- `bubbleStats` (the debug counters) exists only when a page sets `window.__swarmBubbleStats = true` before the field
+  mounts; nothing on the site does.
+- No empty frame on the first switch: the first field is drawn at once, with no fade from black, in a layout effect, so
+  the tiles stay until the canvas is painted. Checked frame by frame: none empty at 1440, nor at 390 with 4x CPU.
+- Engine behaviour tests: `tests/hub-bubble-engine.test.mjs` (11) runs `bubbleDraw.ts` on a small fake DOM: one loop,
+  stopped off screen, in a hidden tab and on destroy; every listener removed; the time step clamped; the long press,
+  rest then swipe and a creeping finger; tap, swipe and pen stroke; the ad's taps, drag and Enter; the mouse released
+  outside; capture only from a drag's start; fling and float home; the scroll pause; the ad's style writes; the opt-in
+  stats. Breaking the engine 11 ways, 9 failed a test; the other 2 changed nothing a reader can see (another check
+  already covers those cases). `tests/hub-heatmap-bubbles.test.mjs` (30) adds the cap rule, `keepScale`, the movers in
+  the set, the wander, float home after a fling, re-pack and `repack`.
+
+Not fixed:
+- Fill stays 0.6, 0.6 and 0.56 of the field. To pack closer to the reference, 0.62 and 0.64 were tried: 0.64 left 1.4 px
+  overlaps in the seeded pack, and 0.62 crept 3.7 px under reduced motion.
+- The RSC payload's third chunk (about 1.3 KB more per ISR write) is the cost of the lazy split; left as is.
+- The first switch on phones is still slow: at 390, DSF 3 and 4x CPU its long tasks are 119, 129 and 53 ms (review: 188,
+  221 and 63) and the bubbles show 0.6 to 0.8 s after a cold press; the tiles stay until then.
+
+Seen, not ours: in this headless Chrome any visible 2D canvas stops a synthetic touch fling across the whole page (a
+blank page with one static canvas: 237 px at the lift and 237 px after; without it 235 then 303), which is why the scroll
+test moves less with Bubbles on (1,620 against about 2,000 px). After two clicks on the same subnet bubble the detail
+closes and focus is left on the page body, as with Tiles.
+
+Gates on the fix commit: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y` and
+`initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 689 of 689. Chrome against `next start` at 1440 and
+390 with JavaScript and 390 without, on the same build: the reproductions above all pass; the switch's focus ring, arrow
+keys, Tab to the ad and Enter; the ad's name, href, target and rel; drags off every edge and outside the window end
+inside the field; the size switch and the windows reach the bubbles; the table hides the field and stops its loop; 62
+switches leak no loop or listener; two tabs keep their own choice; reduced motion stays still; live prices moved no
+radius more than 1.2 px in 16 s; on phones slow scrolls that start on a bubble scroll the page at 40 to 1,000 px/s and a
+sideways drag moves it; without JavaScript no switch and no canvas. No dashes, banned words or cadence words in the
+panels or How to read this, no gold in the crypto canvas, no horizontal overflow, no console errors.
+
+Approval material retaken at 2x on the fix build: 1440 element shots of both panels in Bubbles (and one with a tooltip),
+390 phone shots of both, and two videos (1440, 12.5 s; 390 phone, 9.8 s) of the switch pressed, the drift with the ad
+bubble, and a bubble dragged and flung.
+
+### Logos, Dec 16, 2026
+
+Commit `52b5567` on `hub-bubbles` (from `6b681b8`). Not pushed, not merged.
+
+Jesus, Dec 16, 2026: "It would need to grab the logos of all the other subnets from Taostats" and "make sure you get
+actual logos of the regular cryptocurrencies too". Taostats has no subnet logos of its own: for all 139 subnets it
+shows the URL each owner put on chain (the one the hub already reads) and a generic placeholder elsewhere, so it is not
+used anywhere (`tests/hub-guards.test.mjs` keeps it in the excluded sources).
+
+**Sources**
+
+- Subnets: the existing route `/swarm/api/hub/logo/[netuid]`, extended. First the logo URL in the subnet's on-chain
+  identity, as before, with the size cap raised from 1 MB to 4 MB. If there is none or it fails, the icon the subnet's
+  on-chain website names in its page head (`siteIcon`): one GET of the page, read only up to `</head>` or 512 KB, then
+  at most 2 image GETs (`apple-touch-icon` first, then the largest declared size, an SVG counted as 512, then
+  `/apple-touch-icon.png`); no `.ico`, no `data:`, no mask icon. Same guards as the logo: https only, public addresses
+  only, at most 3 checked redirects, a website that lands on a code host (GitHub and the like) is refused, nothing in
+  the page is run. One 12 s budget for the whole chain. An SVG is cleaned (`svgClean`: no entity, no DOCTYPE but the
+  plain SVG 1.1 line, no `@import`, only `#` and `data:image/` references, `<a>` becomes `<g>`) and rasterised at its
+  own density (256 px on its long side). Every logo becomes a 96 x 96 WebP. A light logo that covers little of its
+  square gets a dark square behind it, baked into the WebP (`logoBacking`): SN27, SN30, SN34, SN77, SN88.
+- Coins: `scripts/refresh-coin-logos.mjs`, run once by hand at about 2.5 requests a second. One POST to
+  `api.hyperliquid.xyz/info` for the perps the crypto heatmap lists (the hub's own `parseMarks` and `marketCoins`),
+  then each perp's icon from Hyperliquid's web app, `app.hyperliquid.xyz/coins/<BASE>.svg` (a k perp uses its base:
+  kPEPE uses PEPE, as the app does). Same SVG cleaning and raster. Written to `public/swarm/coins/v1/<NAME>.webp` with
+  `lib/hub/coinLogos.ts` (the directory and the names with a file): 178 files, 401,650 B (399,980 before the review
+  fixes lifted FARTCOIN and GOAT), each 96 x 96 and under 12 KB.
+
+**Where they show**
+
+- Both Bubbles fields. A bubble with room draws its logo above the ticker at about a third of its diameter, shrunk
+  (to 10 px at least, the stack raised by up to a fifth of the radius) until the ticker and change fit; a bubble too
+  small for ticker and change shows the logo alone, filling its middle (review fixes below). Each logo sits on the light disc (#EEEBE4) inside the hub's 1 px light ring, drawn with high
+  quality smoothing at device pixels into the bubble's cached sprite, within the same per frame sprite budget. No
+  logo, an error or a 1 px answer: the monogram or ticker text as before. The BTCC ad bubble is unchanged. Names,
+  tooltips and the keyboard walk still name every bubble.
+- The five mid-size subnets without logos in Bubbles (SN51, SN28, SN107, SN9, SN74) now show theirs: the field drew
+  a logo only on bubbles of radius 44 px and up; every bubble with a logo now loads and draws it.
+- The subnet tiles and the screener use the same route and gain the same logos. The crypto Tiles keep no logos.
+- The image URL carries `?v=`, an 8 hex FNV-1a of the logo and website URLs on chain (`logoVersion`, `logoSrc` in
+  `lib/hub/bittensorScreener.ts`), so a new logo on chain is a new URL; the route never reads it. A row's logo field is
+  that version, or null when the chain names neither.
+
+**Coverage** (local `next start`, Dec 16, 2026)
+
+- Subnets: the screener lists 139 (SN1 to SN139). 122 show a real logo (107 before): 108 from the chain logo and 14
+  from the website icon (SN12, 22, 32, 50, 60, 61, 66, 79, 83, 104, 116, 125, 129, 134). The other 17 show the monogram:
+  - nothing usable on chain, so no request is made (10): SN16 bitads, SN29 hoτfloaτ (http website only), SN33, SN43
+    Graphite, SN52 Dojo, SN59 agent-arena, SN101 Tag101 (http website only), SN109 armeni, SN138 glagolitic_dobro,
+    SN139 Tisney;
+  - the owner's URL fails, so the route answers "no logo" (7): SN5 Hone (website icon 404), SN57 Roa (the logo URL
+    answers an HTML page, the website 403), SN62 Ridges (503), SN72 coldev (the website redirects to GitHub, refused),
+    SN73 Elenost (timeout), SN111 Claims (a Dropbox `dl=0` link, which answers HTML), SN123 MANTIS (404).
+- Coins: 178 of the 179 perps have a file. PEOPLE has no icon on Hyperliquid's app and shows its monogram. Sixteen
+  have the dark square: HYPE, PAXG, PONS, XPL, WLFI, JUP, S, kLUNC, SAGA, RUNE, ACE, STABLE, SOPH, IO, GAS, APEX.
+
+**Hosts**
+
+The browser loads logos only from our own origin (`/swarm/api/hub/logo/<netuid>?v=`, `/swarm/coins/v1/<NAME>.webp`).
+At run time only the logo route fetches, and only the hosts the subnets' own identities name on chain, under the guards
+above; `DATA_HOSTS` is unchanged. `api.hyperliquid.xyz` and `app.hyperliquid.xyz` appear only in the script; a test pins
+that (not in `app/`, `lib/`, `next.config.ts` or the `package.json` scripts). No coin icon is fetched at run time.
+
+**Cache**
+
+- Route: a found logo `public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800` (a day in the browser
+  too; before, without `max-age`, a browser asked again on each view); "no logo"
+  `public, max-age=600, s-maxage=3600` (was `s-maxage=600`), 10 minutes in the browser (review fixes below). Data
+  Cache key `hub-bt-logo-v2`, a day per netuid and URLs. A failure is not stored, and an instance does not try the
+  same URLs again for 10 minutes.
+- The page's caching is untouched: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+- Coin files: `next.config.ts` `headers()` gives `/swarm/coins/:v/:file` on joinswarm.ai `public, max-age=31536000,
+  immutable` (checked: 200, `image/webp`, BTC 2,226 B; a missing file is a 404). On martinezaccess.com
+  `/swarm/coins/:path*` redirects (307) to `https://www.joinswarm.ai/` like the other hub paths, and so does the logo
+  route; `/`, `/swarm`, `/swarm/hub`, `/tier-list`, `/favicon.ico` and `/robots.txt` answer as before.
+
+**Bytes**
+
+Prerendered `/swarm/hub`, `52b5567` against `6b681b8`, built back to back on the same Data Cache (the HTML differs only
+in logo fields and URLs, chunk names and the render time). gzip at level 6, brotli at 11 and 4, units of 8 KB rounded
+up per object:
+
+| object | before | after | raw | gzip | brotli 11 | brotli 4 |
+|---|---:|---:|---:|---:|---:|---:|
+| HTML | 1,884,253 | 1,892,379 | +8,126 | +4,064 | +2,058 | +2,380 |
+| RSC | 525,506 | 526,262 | +756 | +1,081 | +822 | +860 |
+| HTML + RSC | 2,409,759 | 2,418,641 | +8,882 | +5,145 | +2,880 | +3,240 |
+| all 10 objects | 3,455,789 | 3,466,183 | +10,394 | +7,307 | +4,577 | +5,081 |
+| units, HTML + RSC | 296, 67, 43, 58 | 297, 67, 44, 59 | +1 | 0 | +1 | +1 |
+| units, all 10 objects | 430, 112, 77, 100 | 431, 112, 78, 101 | +1 | 0 | +1 | +1 |
+
+The growth is the versions: 8 hex characters in place of true or false in every copy of a row, and `?v=` on 438 image
+URLs (407 before; the 31 more are the website icon subnets' tiles, rows and preloads). Random hex compresses poorly,
+so gzip grows by half the raw. At brotli 11 a regeneration is 44 units against 43: with the hub open around the clock
+(about 140 a day) that is 184,800 in 30 days against 180,600, still under 200,000. Initial JS: +58 B raw (+30 gzip
+level 9, `logoSrc`). The lazy Bubbles chunk: 27,648 to 30,881 raw, 11,401 to 12,783 gzip level 9, 10,286 to 11,404
+brotli 11 (the coin name list and the logo layout), loaded only on the switch.
+
+What one fresh visitor loads for logos (Chrome, page load, a scroll to the end, then Bubbles on both heatmaps; bytes on
+the wire with headers, bodies in brackets):
+
+| | 1440, DSF 2 | 390, DSF 3 |
+|---|---:|---:|
+| subnet logos (tiles, screener, Bubbles) | 105 requests, 183,077 B (138,416) | 102, 179,232 B (135,820) |
+| of those at page load, before any scroll | 101 | 99 |
+| coin files (only after Bubbles on Crypto) | 60, 145,339 B (127,464) | 30, 75,156 B (66,216) |
+| all logos | 165, 328,416 B | 132, 254,388 B |
+
+The subnet requests are mostly the tiles and screener, which loaded the route before this change too; new are the 14
+website icons and the browser's day of cache, so a second view that day asks for none of the found logos.
+
+**Cost on Vercel Hobby, a day** (quotas: 1,000,000 CDN requests, 1,000,000 function invocations, 200,000 ISR writes,
+4 CPU hours of Active CPU, 100 GB Fast Data Transfer, each a month):
+
+- Function invocations: the route runs when a region's CDN copy is due: about 122 found logos once a day plus 7 failing
+  ones each hour, about 290 a region; for 5 regions about 1,450 a day, about 44,000 in 30 days (4.4%).
+- Data Cache (ISR) writes for logos: about 122 a day (one per found logo, the Data Cache is global), about 3,700 in 30
+  days (under 2%); 1 unit each, 2 for SN12 and SN91 (their stored base64 passes 8 KB). The page's own writes grow by 1
+  unit a regeneration (above).
+- Active CPU: sharp once a day per logo; estimated 30 to 40 s a day (the plan's estimate, not measured on Vercel).
+- CDN requests: one per logo a visitor sees on the first view of a day (about 100 subnet logos), plus 30 or 60 coin
+  files on the first Bubbles view while the browser keeps them. Coin files are static: no function, no ISR write.
+- Fast Data Transfer: about 180 KB of subnet logos per visitor a day and 75 to 145 KB of coin files once.
+
+**Refresh**
+
+- Subnets keep themselves current: a changed logo or website on chain gives a new `?v=` at the page's next re-save and
+  a new Data Cache entry; an unchanged one is fetched again after a day. To refetch all at once, bump `hub-bt-logo-v2`.
+- Coins by hand, never at build time: `node scripts/refresh-coin-logos.mjs` adds new perps and removes delisted ones
+  in `v1`. If an existing file's bytes would change it stops; `node scripts/refresh-coin-logos.mjs --version v2` then
+  writes a full new directory, removes `v1` and rewrites `lib/hub/coinLogos.ts`. Run the tests and commit both.
+
+**Performance** (headless Chrome, software raster, 390, DSF 3, 4x CPU, after every logo loaded; main thread ms/s, p95
+frame, frames over 33 ms; two runs with logos, one with them blocked):
+
+| | logos, run 1 | logos, run 2 | logos blocked |
+|---|---:|---:|---:|
+| Crypto Bubbles idle | 614, 16.8, 1 | 554, 16.8, 3 | 553, 16.8, 2 |
+| a finger dragging a bubble | 876, 33.3, 1 | 857, 16.8, 1 | 792, 16.7, 0 |
+| Subnet Bubbles idle | 738, 16.7, 1 | 593, 16.7, 1 | 704, 16.8, 1 |
+| page scrolled by touch, both fields on | 656, 16.8, 1 | 863, 16.8, 3 | 711, 16.8, 0 |
+
+The drag in run 1 held 54.7 fps (p95 33.3 ms); run 2 held 58.0. Engine work with logos peaked at 7.5 and 10.7 ms a
+frame. The idle long tasks (161 to 287 ms, once in 8 s) are there with logos blocked too. From the first press until
+every sprite is built:
+
+| | logos, cold | logos blocked | logos in the browser cache |
+|---|---:|---:|---:|
+| 1440, DSF 2 | 694 ms, longest frame of work 8.8 ms | 585, 6.4 | 187, 6.8 |
+| 390, DSF 3, 4x CPU | 1,373 ms, 25.4 ms | 1,265, 13.7 | 1,624, 12.6 |
+
+The one 25.4 ms frame on a cold phone is when the logos arrive together; most likely the first draw of a fresh image,
+which decodes it.
+
+**Tests and checks**
+
+New `tests/hub-logos.test.mjs` (17): the SVG rules, size and density; the backing; the website icon choice and its
+refusals; the body caps; the route's answers; `?v=`; the coin files against the manifest (96 x 96 WebP, one version,
+under 600 KB in all); the perp names against the Dec 14 fixture (only PEOPLE missing); the script's two hosts pinned;
+`coinMark`; the bubble logo layouts. Additions in `hub-bt-screener-logo`, `hub-bt-screener`, `hub-cadence`,
+`hub-routing`, `hub-bubble-engine` (a logo is drawn smooth with its ring; a 1 px answer or an error gives the
+monogram) and `hub-guards`. Gates on `52b5567`: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y`,
+`ƒ /swarm/api/hub/logo/[netuid]` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 708 of 708.
+
+Chrome against `next start` (www.joinswarm.ai mapped to the local server, everything else aborted) at 1440, 1024, 390
+and 360 with JavaScript and 390 without: Crypto Bubbles 60, 45, 30 and 30 logos (1440: 27 with text, 33 alone);
+Subnet Bubbles 55, 41, 28 and 28 with 5, 4, 2 and 2 monograms; every bubble named by the keyboard walk; the tooltip on
+a logo only bubble; crypto Tiles without logos; no gold outside logos, no cadence words, dashes or banned words, no
+horizontal overflow, no console errors. Without JavaScript: no switch, no canvas, no coin logos.
+
+Approval material at 2x: contact sheets of every logo in both fields, 1440 and 390 shots of both fields in Bubbles, a
+1440 close-up of each field, the screener's first rows, and two videos (1440, 11.9 s; 390 phone, 11.0 s) of the switch,
+the drift, a drag and fling, then the subnet field.
+
+**Open**
+
+- SN101 Tag101 names an http website; trying it over https would likely add its icon (not done: https only, as asked).
+- SN111 Claims would show with its Dropbox link rewritten to `raw=1` (needs `www.dropbox.com` and a redirect to
+  Dropbox's content host); left out, as decided.
+- SN62 and SN73 fail on the owner's side and come back by themselves (the "no logo" answer is kept an hour at the CDN).
+- Some marks carry their own yellow or gold (BNB, DOGE, SN28); the canvas adds none.
+- The 25.4 ms frame at the cold phone fill in: done in the review fixes below (`img.decode()`).
+
+### Review fixes, logos (Dec 16, 2026)
+
+On `hub-bubbles` after `e22254e`. Not pushed, not merged. Two reviews (code, browser): one blocker, two majors, minors.
+
+- Blocker, the scans could stall the server. `svgClean`, `svgSize` and the page head's `<link>` scan used regular
+  expressions that backtrack with the square of the text's length (at 16 KB: 325 ms for `url( ` repeated, 104 ms for
+  `url(`, 46 ms for `<a`, 30 ms for `<link`, 23 ms for `<svg`), so an owner's 512 KB page head or 4 MB SVG held the
+  event loop and the 12 s budget could not fire. Each tag is now bounded by `[^<>]*` and `url(` is checked by a linear
+  scan of its next 64 characters; same rules. Now a 512 KB head takes 4.5 ms at worst and a 4 MB SVG 22 ms (the
+  reviewer's probes: 3, 11 and 12 ms). Through `siteIcon` against a local https test server those pages are refused in
+  0.01 to 0.04 s. A test runs the hostile inputs at full cap against a time limit.
+- Major, a logo cost a bubble its ticker and change (ETH r 25, STRK r 26, XMR r 24, SN53 r 25, SN9 r 25 showed the
+  logo alone). The logo now shrinks to 10 px at least (was 14), the stack may rise by up to a fifth of the radius,
+  and the text is fitted by its ink (from 0.05 to 0.85 of the font size) at 10 px at least. Over every coin and subnet
+  label, nine changes and radii 12 to 90 px (387,027 cases where the text alone shows ticker and change), 2,597 (0.67%)
+  show the logo alone instead, all at r 22 to 23. In today's fields the logo alone is drawn only at r 21.8 and under,
+  at all four widths. Crypto Bubbles at 1440: 34 with text, 26 alone (was 27 and 33).
+- Major, FARTCOIN and GOAT were dark marks on a dark ground. A logo whose brightest pixels on the light disc stay
+  under 128 (99th percentile of the brightest channel inside the circle) gets its levels stretched toward 224 at
+  most fourfold (`logoLift`, baked into the WebP by the script and the route alike). Exactly those two trip it; the
+  next darkest of the 300 logos reads 182, so no subnet changes (the route's 122 images are byte for byte the same).
+  Only `FARTCOIN.webp` (1,526 to 2,022 B) and `GOAT.webp` (3,192 to 4,366 B) changed; the other 176 rebuild byte for
+  byte from the same SVGs. `v1` was never deployed, so the version stays.
+- Minors fixed: a loading logo keeps the image's layout with its slot empty (no flicker from text to logo); the largest
+  bubbles' logos load first; each image is decoded (`img.decode()`) before its first draw; "no logo" is kept 10
+  minutes in the browser (with the HTTP cache on, a second request for SN1 and for SN5 came from the disk cache); a
+  website icon is refused on more shared hosts (hf.space, gitbook.io, vercel.app, netlify.app, pages.dev, webflow.io,
+  framer, herokuapp.com, onrender.com, fly.dev, replit.app, streamlit.app, wixsite.com, carrd.co, the big social sites,
+  bittensor.com), and a site's own name keeps three labels under a country's second level (`co.uk`, `com.au`); none of
+  today's 105 websites is on them. Tests pin the fetch guards in the source.
+- Not changed: SN50's logo on a Taostats host (naming the host would break the guard test that keeps Taostats out);
+  brand gold or yellow inside a logo (BNB, DOGE, SN28; Jesus to confirm); a logo kept by its `?v=` for up to a day or
+  two after the image at the same URL changes; 96 px logos are soft on the largest bubbles; SN1, SN9 and SN13 share
+  the Macrocosmos mark; the tiles and screener load the 96 px file for a 16 px logo; square logos are clipped by the
+  circle; 2Z's real mark looks like a broken image.
+
+Checks (local `next start`, Dec 16, 2026): Chrome at 1440, 1024, 390 and 360 with JavaScript and 390 without, as
+before: every bubble with a logo draws it (Crypto 60, 45, 30, 30; Subnet 55, 41, 28, 28 with 5, 4, 2, 2 monograms), the
+keyboard walk names every bubble, tooltips on logo only bubbles, crypto Tiles without logos, no gold outside logos, no
+cadence words, dashes or banned words, no horizontal overflow, no console errors; without JavaScript no switch, no
+canvas, no coin logos. The route: 122 WebP and 17 "no logo" of 139, as before. martinezaccess.com answers as before.
+
+Phone (390, DSF 3, 4x CPU; main thread ms/s, p95 frame, frames over 33 ms):
+
+| | logos, run 1 | logos, run 2 | logos blocked |
+|---|---:|---:|---:|
+| Crypto Bubbles idle | 543, 16.8, 1 | 534, 16.7, 2 | 595, 16.8, 2 |
+| a finger dragging a bubble | 745, 16.8, 1 | 752, 16.8, 0 | 819, 16.8, 0 |
+| Subnet Bubbles idle | 672, 16.8, 1 | 579, 16.7, 1 | 652, 16.8, 1 |
+| page scrolled by touch, both fields on | 816, 16.8, 2 | 602, 16.7, 0 | 628, 16.8, 0 |
+
+The drag held 57.7 and 59.7 fps; engine work peaked at 11.1 and 10.0 ms a frame with logos, 8.5 blocked. The longest
+frame of work while a cold phone field fills in was 14.8 and 22.9 ms with logos (25.4 before the decode) and 16.0 and
+11.1 with them blocked: the sprite builds, not the logos alone. At 1440, DSF 2: 10.3 cold, 7.8 blocked, 7.1 cached.
+
+Bytes: the prerendered page is not touched by these fixes (only the logo route and the lazy Bubbles chunk are). The
+chunk: 30,881 to 31,151 B raw (+270). Coin files: 401,650 B (+1,670). One fresh visitor (page load, a scroll to the
+end, Bubbles on both): at 1440, 106 subnet requests, 186,769 B on the wire (141,576 bodies), and 60 coin files,
+145,809 B (127,934); at 390, 100 subnet requests, 178,695 B (136,048), and 30 coin files, 75,059 B (66,120). The 2 and 1
+repeats (SN5, SN62) are the test's own: Playwright's request routing turns the HTTP cache off.
+
+Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
+each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
+fling, then the subnet field.

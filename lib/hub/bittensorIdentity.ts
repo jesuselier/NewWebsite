@@ -4,7 +4,8 @@
 //
 // Everything in an identity is untrusted text. A URL is kept only when it is https on the default port, has no user
 // name or password, names a host (never an IP address) and is at most 512 characters; anything else is dropped (the
-// subnet gets the monogram and no link). The logo route fetches ONLY the URL kept here for the netuid it is asked for.
+// subnet gets the monogram and no link). The logo route fetches ONLY the URLs kept here for the netuid it is asked for:
+// the logo, else (Dec 16, 2026) the icon the subnet's own website names in its page's head.
 import { chainText } from "./bittensor.ts";
 import type { RawIdentity } from "./bittensorReader";
 
@@ -160,7 +161,9 @@ export function sniffImage(bytes: Uint8Array): LogoType | null {
   if (bytes.length >= 6 && (at(0, "GIF87a") || at(0, "GIF89a"))) return "image/gif";
   if (bytes.length >= 12 && at(0, "RIFF") && at(8, "WEBP")) return "image/webp";
   const head = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, 1024)).replace(/^\uFEFF/, "").trimStart();
-  if (/^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(head)) return "image/svg+xml";
+  // an XML declaration, comments and at most one DOCTYPE line may come first (svgClean then allows only the plain SVG
+  // 1.1 one and drops it)
+  if (/^(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>[]*>\s*(?:<!--[\s\S]*?-->\s*)*)?<svg[\s>]/i.test(head)) return "image/svg+xml";
   return null;
 }
 
@@ -184,19 +187,307 @@ export function logoType(header: string | null, bytes: Uint8Array): LogoType | n
   return said === "image/png" || said === "image/jpeg" || said === "image/webp" || said === "image/gif" ? sniffed : null;
 }
 
+/** The one DOCTYPE an SVG may carry: the plain public SVG 1.1 line (Hyperliquid's BLUR icon has it), no internal subset. */
+export const SVG11_DOCTYPE = /<!DOCTYPE\s+svg\s+PUBLIC\s+"-\/\/W3C\/\/DTD SVG 1\.1\/\/EN"\s+"http:\/\/www\.w3\.org\/Graphics\/SVG\/1\.1\/DTD\/svg11\.dtd"\s*>/gi;
+
 /**
- * An SVG we may rasterise: no DOCTYPE or entities, and every href or url() points inside the document (#id) or at an
- * inline image (data:image/...), so the rasteriser never loads anything else.
+ * An SVG we may rasterise, as the text to rasterise, or null. Refused: any entity, any DOCTYPE but the plain SVG 1.1
+ * line (dropped, so the rasteriser never sees a DTD), @import, and any href or url() that does not point inside the
+ * document (#id) or at an inline image (data:image/...), so the rasteriser never loads anything else. A link element
+ * (<a ...>) becomes a group (<g>): a raster has no links, and Hyperliquid's MOVE icon carries <a xlink:href="100">.
+ *
+ * Every scan here runs in time linear in the text (up to 4 MB of an owner's file): a tag is read only up to the next
+ * < or > (Dec 16, 2026: "<a\b[^>]*>" on 4 MB of "<a " backtracked for minutes), and a url( is judged by what starts
+ * its value, read with no backtracking at all; tests/hub-logos.test.mjs times them on adversarial input.
  */
+export function svgClean(text: string): string | null {
+  if (/<!ENTITY/i.test(text) || /@import/i.test(text)) return null;
+  const t = text.replace(SVG11_DOCTYPE, "").replace(/<a\b[^<>]*>/gi, "<g>").replace(/<\/a\s*>/gi, "</g>");
+  if (/<!DOCTYPE/i.test(t)) return null;
+  const inside = (v: string) => {
+    const s = v.trimStart().toLowerCase();
+    return s.startsWith("#") || s.startsWith("data:image/");
+  };
+  for (const m of t.matchAll(/\bhref\s*=\s*(["'])([\s\S]*?)\1/gi)) if (!inside(m[2])) return null;
+  // url( then optional space and an optional quote: the value must start inside the file (an unclosed url( too)
+  for (const m of t.matchAll(/\burl\(\s*["']?/gi)) {
+    const at = (m.index as number) + m[0].length;
+    if (!inside(t.slice(at, at + 64))) return null;
+  }
+  return t;
+}
+
+/** svgClean's yes or no. */
 export function svgSafe(text: string): boolean {
-  if (/<!DOCTYPE|<!ENTITY/i.test(text)) return false;
-  const refs = [
-    ...[...text.matchAll(/\bhref\s*=\s*(["'])([\s\S]*?)\1/gi)].map((m) => m[2]),
-    ...[...text.matchAll(/\burl\(\s*(["']?)([^"')]*)\1\s*\)/gi)].map((m) => m[2]),
-  ];
-  if (/@import/i.test(text)) return false;
-  return refs.every((r) => {
-    const v = r.trim().toLowerCase();
-    return v.startsWith("#") || v.startsWith("data:image/");
+  return svgClean(text) !== null;
+}
+
+/**
+ * An SVG's own size in px, as the rasteriser reads it: the root's width and height when both are plain numbers (px or
+ * no unit), else its viewBox, else the default 300 by 150.
+ */
+export function svgSize(text: string): [number, number] {
+  // the root tag only up to the next < or > (linear on any text, as in svgClean)
+  const root = /<svg\b[^<>]*>/i.exec(text);
+  const tag = root ? root[0] : "";
+  const attr = (name: string) => {
+    const m = new RegExp(`\\s${name}\\s*=\\s*["']\\s*([\\d.]+)(?:px)?\\s*["']`, "i").exec(tag);
+    const v = m ? Number(m[1]) : NaN;
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const w = attr("width");
+  const h = attr("height");
+  if (w && h) return [w, h];
+  const vb = /\sviewBox\s*=\s*["']\s*[-\d.eE]+[\s,]+[-\d.eE]+[\s,]+([\d.eE]+)[\s,]+([\d.eE]+)\s*["']/i.exec(tag);
+  if (vb) {
+    const vw = Number(vb[1]);
+    const vh = Number(vb[2]);
+    if (Number.isFinite(vw) && Number.isFinite(vh) && vw > 0 && vh > 0) return [vw, vh];
+  }
+  return [300, 150];
+}
+
+/** The long side an SVG is rasterised at before it is fitted to the logo's square (px). */
+export const SVG_RASTER_PX = 256;
+
+/**
+ * The density (dpi) that rasterises an SVG at about SVG_RASTER_PX on its long side, whatever its own size: a fixed 144
+ * asked for 8,182 px of Hyperliquid's BTC icon (a 4,091 unit viewBox) and tripped the 25M pixel limit. 1 to 2,400.
+ */
+export function svgDensity(text: string): number {
+  const [w, h] = svgSize(text);
+  return Math.max(1, Math.min(2400, (72 * SVG_RASTER_PX) / Math.max(w, h)));
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// The backing a logo gets (Dec 16, 2026): every logo is drawn on a light disc (#EEEBE4) in the screener, the tiles and
+// the bubbles; a light logo on a mostly transparent square would wash out there, so it gets a dark square (#232327)
+// baked into its image instead, by the logo route (subnets) and by scripts/refresh-coin-logos.mjs (coins).
+
+/** Rec. 709 luminance, 0 to 255. */
+const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+export const LIGHT_DISC = "#EEEBE4";
+export const DARK_BACKING = "#232327";
+const L_LIGHT = lum(0xee, 0xeb, 0xe4);
+const L_DARK = lum(0x23, 0x23, 0x27);
+
+/**
+ * How a logo stands out on each backing, over the circle inscribed in its square (the part every view shows): coverage
+ * is the mean alpha (0 to 1); onLight and onDark the mean of alpha times the luminance distance to the light disc and
+ * to the dark backing. `rgba` is the image's pixels, 4 bytes each, not premultiplied.
+ */
+export function logoContrast(rgba: Uint8Array, w: number, h: number): { coverage: number; onLight: number; onDark: number } {
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const rr = (Math.min(w, h) / 2) ** 2;
+  let n = 0;
+  let cov = 0;
+  let cl = 0;
+  let cd = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > rr) continue;
+      const i = (y * w + x) * 4;
+      const a = rgba[i + 3] / 255;
+      const l = lum(rgba[i], rgba[i + 1], rgba[i + 2]);
+      n++;
+      cov += a;
+      cl += a * Math.abs(l - L_LIGHT);
+      cd += a * Math.abs(l - L_DARK);
+    }
+  }
+  return n ? { coverage: cov / n, onLight: cl / n, onDark: cd / n } : { coverage: 0, onLight: 0, onDark: 0 };
+}
+
+/**
+ * "dark" when the logo needs the dark backing: mostly transparent (coverage under 0.75), at least twice as visible on
+ * dark as on light, and faint on light (under 25). Checked on every subnet logo and website icon and on Hyperliquid's
+ * coin icons (PLAN section 4): it picks the light marks (SN27, SN30, SN34, SN77, SN88; HYPE, S, XPL, WLFI, GAS and the
+ * like) and leaves dark marks and logos with their own opaque tile on the light disc.
+ */
+export function logoBacking(rgba: Uint8Array, w: number, h: number): "dark" | "light" {
+  const c = logoContrast(rgba, w, h);
+  return c.coverage < 0.75 && c.onDark > 2 * c.onLight && c.onLight < 25 ? "dark" : "light";
+}
+
+/** A logo whose brightest detail, as drawn on the light disc, stays under this (0 to 255) is "dim" (logoLift). */
+export const DIM_MAX = 128;
+/** A dim logo's brightest detail is lifted to this. */
+export const LIFT_TO = 224;
+
+/**
+ * The levels lift a dim logo needs, or null. Dim: an opaque dark mark with no light detail anywhere, so that on the
+ * light disc it is all dark, and on the dark bubble core it reads as an empty dark circle (Dec 16, 2026, review:
+ * Hyperliquid's FARTCOIN icon is dark grey outlines on black, GOAT dark grey on black). Measured over the circle
+ * inscribed in the square, on the image as drawn on the light disc: the 99th percentile of each pixel's brightest
+ * channel (so a saturated mark, a blue or purple one, is never dim) under DIM_MAX. The lift keeps black where it is
+ * (lo, the 1st percentile) and stretches the rest so that the 99th percentile reaches LIFT_TO, the same factor on
+ * every channel, at most 4: out = lo + (v - lo) * k. Checked on every coin file and every subnet logo of Dec 16, 2026: exactly
+ * FARTCOIN (79) and GOAT (75) are dim; the next lowest is 182.
+ */
+export function logoLift(rgba: Uint8Array, w: number, h: number): { lo: number; k: number } | null {
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const rr = (Math.min(w, h) / 2) ** 2;
+  const hist = new Uint32Array(256);
+  let n = 0;
+  const disc = [0xee, 0xeb, 0xe4];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > rr) continue;
+      const i = (y * w + x) * 4;
+      const a = rgba[i + 3] / 255;
+      let v = 0;
+      for (let c = 0; c < 3; c++) v = Math.max(v, rgba[i + c] * a + disc[c] * (1 - a));
+      hist[Math.min(255, Math.round(v))]++;
+      n++;
+    }
+  }
+  if (!n) return null;
+  const pct = (p: number) => {
+    let seen = 0;
+    for (let v = 0; v < 256; v++) {
+      seen += hist[v];
+      if (seen >= p * n) return v;
+    }
+    return 255;
+  };
+  const hi = pct(0.99);
+  if (hi >= DIM_MAX) return null;
+  // black stays at lo; the stretch is at most 4 times (a detail thinner than 1% leaves hi at the black itself)
+  const lo = pct(0.01);
+  return { lo, k: Math.min(4, (LIFT_TO - lo) / Math.max(48, hi - lo)) };
+}
+
+/** Applies logoLift's levels to an RGBA image in place (alpha unchanged). */
+export function applyLift(rgba: Uint8Array, lift: { lo: number; k: number }): void {
+  for (let i = 0; i < rgba.length; i += 4) {
+    for (let c = 0; c < 3; c++) rgba[i + c] = Math.max(0, Math.min(255, Math.round(lift.lo + (rgba[i + c] - lift.lo) * lift.k)));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// The website icon (Dec 16, 2026, approved by Jesus): for a subnet whose on-chain logo is missing or cannot be read,
+// the icon its own website (the on-chain subnet_url) names in its page's head. Only the head is read, never run.
+
+/**
+ * Hosts whose page icon is the platform's own, never a subnet's (Dec 16, 2026: SN72's website redirects to its GitHub
+ * organisation, whose head names GitHub's mark): a website there, or a page that ends up there, gives no icon. With the
+ * shared hosting domains (vercel.app, pages.dev and the like), where a site's default icon is the host's mark and a
+ * neighbour's site sits under the same two labels. (Dec 16, 2026, review: none of the 105 websites on chain is on one.)
+ */
+export const PLATFORM_HOSTS = [
+  "github.com", "github.io", "gitlab.com", "bitbucket.org", "x.com", "twitter.com", "discord.com", "discord.gg", "t.me", "telegram.me",
+  "linktr.ee", "medium.com", "substack.com", "youtube.com", "notion.site", "notion.so", "huggingface.co", "hf.space", "google.com", "linkedin.com",
+  "bittensor.com", "gitbook.io", "instagram.com", "facebook.com", "reddit.com",
+  "vercel.app", "netlify.app", "pages.dev", "webflow.io", "framer.website", "framer.app", "herokuapp.com", "onrender.com", "fly.dev",
+  "replit.app", "streamlit.app", "wixsite.com", "carrd.co",
+] as const;
+
+/** Second labels that are public suffixes under a two-letter country code: co.uk, com.au, or.jp and the like. */
+const CC_SECOND = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "or", "ne", "go"]);
+
+/**
+ * The host without "www.", and its registrable part, near enough: the last two labels ("app.desearch.ai" is
+ * desearch.ai's), or three under a country code's public second label ("foo.co.uk", never all of co.uk).
+ */
+function siteOf(host: string): string {
+  const labels = host.toLowerCase().replace(/^www\./, "").split(".");
+  const n = labels.length;
+  const keep = n >= 3 && labels[n - 1].length === 2 && CC_SECOND.has(labels[n - 2]) ? 3 : 2;
+  return labels.slice(-keep).join(".");
+}
+
+/**
+ * Whether a page at `final` may name the icon of the website at `site`: both on the same site (a redirect within it,
+ * as desearch.ai to www.desearch.ai, is fine; one to another site is not) and neither on a platform's host.
+ */
+export function iconSiteOk(site: string, final: string): boolean {
+  let a: URL;
+  let b: URL;
+  try {
+    a = new URL(site);
+    b = new URL(final);
+  } catch {
+    return false;
+  }
+  const onPlatform = (h: string) => PLATFORM_HOSTS.some((p) => h === p || h.endsWith(`.${p}`));
+  const ha = a.hostname.toLowerCase();
+  const hb = b.hostname.toLowerCase();
+  return siteOf(ha) === siteOf(hb) && !onPlatform(ha) && !onPlatform(hb);
+}
+
+/** The page's head: up to its </head> or <body>, without comments, scripts, styles and templates. */
+export function pageHead(html: string): string {
+  const end = /<\/head\s*>|<body[\s>]/i.exec(html);
+  return (end ? html.slice(0, end.index) : html)
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    .replace(/<(script|style|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+function unescapeAttr(v: string): string {
+  return v.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|quot|apos|lt|gt));/gi, (all, d, x, name) => {
+    const cp = d ? Number(d) : x ? parseInt(x, 16) : -1;
+    if (name) return ENTITIES[name.toLowerCase()];
+    return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : all;
   });
+}
+
+/** A tag's attributes, names lower case, values unescaped. */
+function attrsOf(tag: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of tag.replace(/^<\w+/, "").matchAll(/([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g)) {
+    const k = m[1].toLowerCase();
+    if (!(k in out)) out[k] = unescapeAttr(m[2] ?? m[3] ?? m[4] ?? "");
+  }
+  return out;
+}
+
+/** At most this many icon images are fetched for one website. */
+export const ICON_TRIES = 2;
+
+/**
+ * The icons a page's head names, best first, at most ICON_TRIES, each resolved against the page's own (final) URL and
+ * kept only when safeHttpsUrl keeps it: an apple-touch-icon first, then the largest declared size (an SVG counts as
+ * 512), then the page's order. Skipped: .ico files (sharp cannot read them), data: URLs, mask icons (one colour).
+ * None in the head: the site's /apple-touch-icon.png.
+ */
+export function iconLinks(html: string, base: string): string[] {
+  const found: { url: string; apple: number; size: number; at: number }[] = [];
+  const head = pageHead(html);
+  let at = 0;
+  // a tag only up to the next < or >: "<link\b[^>]*>" took 18 s on a 512 KB head of "<link " (Dec 16, 2026)
+  for (const [tag] of head.matchAll(/<link\b[^<>]*>/gi)) {
+    at++;
+    const a = attrsOf(tag);
+    const rel = (a.rel || "").toLowerCase().split(/\s+/);
+    const apple = rel.includes("apple-touch-icon") || rel.includes("apple-touch-icon-precomposed");
+    if (!apple && !rel.includes("icon")) continue;
+    const href = (a.href || "").trim();
+    const type = (a.type || "").toLowerCase();
+    if (!href || /^data:/i.test(href) || /x-icon|vnd\.microsoft\.icon/.test(type)) continue;
+    let abs: URL;
+    try {
+      abs = new URL(href, base);
+    } catch {
+      continue;
+    }
+    if (/\.ico$/i.test(abs.pathname)) continue;
+    const url = safeHttpsUrl(abs.href);
+    if (!url || found.some((f) => f.url === url)) continue;
+    const sizes = [...(a.sizes || "").matchAll(/(\d{1,4})x\d{1,4}/gi)].map((m) => Number(m[1]));
+    let size = sizes.length ? Math.max(...sizes) : 0;
+    if (/\.svg$/i.test(abs.pathname) || type === "image/svg+xml") size = Math.max(size, 512);
+    found.push({ url, apple: apple ? 1 : 0, size, at });
+  }
+  found.sort((x, y) => y.apple - x.apple || y.size - x.size || x.at - y.at);
+  if (found.length) return found.slice(0, ICON_TRIES).map((f) => f.url);
+  let fallback: string | null = null;
+  try {
+    fallback = safeHttpsUrl(new URL("/apple-touch-icon.png", base).href);
+  } catch {
+    fallback = null;
+  }
+  return fallback ? [fallback] : [];
 }

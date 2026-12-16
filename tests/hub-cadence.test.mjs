@@ -59,14 +59,14 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v1"\],\s*\{ revalidate: 600,/);
   assert.match(read("lib/hub/sources-discord.ts"), /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600,/);
   // nothing else defines an entry: unstable_cache is called in lib/hub/cached.ts only, and the one entry outside
-  // lib/hub/ is the subnet logo route's (hub-bt-logo-v1, a day), which the page never reads
+  // lib/hub/ is the subnet logo route's (hub-bt-logo-v2, a day), which the page never reads
   const code = [...readdirSync(new URL("app/", root), { recursive: true }).map((f) => `app/${f}`),
     ...readdirSync(new URL("lib/", root), { recursive: true }).map((f) => `lib/${f}`)].filter((f) => /\.tsx?$/.test(f));
   const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
   assert.deepEqual(code.filter((f) => /unstable_cache\(/.test(strip(read(f)))), ["lib/hub/cached.ts"]);
   const outside = code.filter((f) => !f.startsWith("lib/hub/") && /= cached\(/.test(read(f)));
   assert.deepEqual(outside, ["app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts"]);
-  assert.match(read(outside[0]), /\["hub-bt-logo-v1"\],\s*\{ revalidate: 86400,/);
+  assert.match(read(outside[0]), /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
   // the live endpoint's reads stay exactly as they are, and nothing the page renders imports them
   const live = read("lib/hub/sources-live.ts");
   assert.match(live, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);

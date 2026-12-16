@@ -1,15 +1,17 @@
 import { cached } from "@/lib/hub/cached";
-import { fetchLogo, logoImage } from "@/lib/hub/bittensorLogo";
+import { LOGO_BUDGET_MS, fetchLogo, logoImage, siteIcon } from "@/lib/hub/bittensorLogo";
 import { getSubnetIdentities } from "@/lib/hub/sources-subnets";
 import { failures, logoAnswer, missing, noLogo } from "../../logo-response";
 
-// A subnet's logo for the screener: looks up ONLY this netuid's logo URL in its on-chain identity (never a URL from the
-// request), fetches it on the server with the guards in lib/hub/bittensorLogo.ts, and answers a 64 x 64 WebP. A subnet
-// whose logo cannot be fetched or read gets a 1 x 1 transparent PNG (200, X-Logo: none, cached 10 minutes): the table
-// shows the subnet's monogram instead, and the visitor's console shows no failed request. A netuid that is not one is a
-// 404. Served at /swarm/api/hub/... because
-// next.config.ts sends every other new joinswarm.ai path to the 404 page. The image is cached for a day per netuid and
-// URL (a new URL on chain is a new entry), at the CDN and in the Data Cache.
+// A subnet's logo for the screener, the subnet heatmap's tiles and both Bubbles fields: looks up ONLY this netuid's
+// on-chain identity (never a URL from the request: the page's ?v= is a cache version, not read here), fetches its logo
+// URL on the server with the guards in lib/hub/bittensorLogo.ts, else (Dec 16, 2026) the icon its on-chain website
+// names in its page's head, and answers a 96 x 96 WebP (a light logo on a dark square, logoBacking). A subnet with
+// neither, or whose images cannot be fetched or read, gets a 1 x 1 transparent PNG (200, X-Logo: none, an hour at the
+// CDN): the page shows the monogram instead, and the visitor's console shows no failed request. A netuid that is not
+// one is a 404. Served at /swarm/api/hub/... because next.config.ts sends every other new joinswarm.ai path to the 404
+// page. The image is cached for a day per netuid and URLs (a new URL on chain is a new entry), in the Data Cache, at
+// the CDN and in the browser.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,13 +20,31 @@ export const maxDuration = 15;
 const failed = failures();
 
 const logoCached = cached(
-  async (netuid: number, url: string): Promise<{ type: string; b64: string }> => {
+  async (netuid: number, logo: string, web: string): Promise<{ type: string; b64: string }> => {
     void netuid; // part of the cache key
-    const { bytes, type } = await fetchLogo(url);
-    const img = await logoImage(bytes, type);
-    return { type: img.type, b64: Buffer.from(img.body).toString("base64") };
+    // one budget for the whole chain (the route may run 15 s)
+    const signal = AbortSignal.timeout(LOGO_BUDGET_MS);
+    let last: unknown = null;
+    if (logo) {
+      try {
+        const { bytes, type } = await fetchLogo(logo, signal);
+        const img = await logoImage(bytes, type);
+        return { type: img.type, b64: Buffer.from(img.body).toString("base64") };
+      } catch (e) {
+        last = e;
+      }
+    }
+    if (web) {
+      try {
+        const img = await siteIcon(web, signal);
+        return { type: img.type, b64: Buffer.from(img.body).toString("base64") };
+      } catch (e) {
+        last = e;
+      }
+    }
+    throw last instanceof Error ? last : new Error("logo: none");
   },
-  ["hub-bt-logo-v1"],
+  ["hub-bt-logo-v2"],
   { revalidate: 86400, tags: ["hub-bt-logo"] },
 );
 
@@ -33,13 +53,15 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
   if (!/^[1-9]\d{0,4}$/.test(raw) || Number(raw) > 65535) return missing();
   const ids = await getSubnetIdentities();
   const id = ids.ok && Object.hasOwn(ids.data, raw) ? ids.data[raw] : undefined;
-  const url = id && typeof id.logo === "string" ? id.logo : null;
-  if (!url) return noLogo();
-  if (failed.recent(url)) return noLogo();
+  const logo = id && typeof id.logo === "string" ? id.logo : "";
+  const web = id && typeof id.web === "string" ? id.web : "";
+  if (!logo && !web) return noLogo();
+  const key = `${logo} ${web}`;
+  if (failed.recent(key)) return noLogo();
   try {
-    return logoAnswer(await logoCached(Number(raw), url));
+    return logoAnswer(await logoCached(Number(raw), logo, web));
   } catch (error) {
-    failed.add(url);
+    failed.add(key);
     console.warn(`[hub] logo SN${raw}: ${(error as Error)?.message}`);
     return noLogo();
   }
