@@ -4777,3 +4777,11 @@ Left out line), and the new `tests/hub-bt-flows-shorts.test.mjs` on today's chai
 (`tests/fixtures/hub/bt-flows-shorts-2026-12-16.json.gz`: the counters, pools, registrations and Lending books of
 netuids 0 to 160 at 9 blocks, spec 498 to 507): the 14 left out, the 124 that pass to their `SubnetTaoFlow`, the panel's
 tiles and How, the screener's cells and sort, the detail, the newest day pair and the definitions.
+
+**Checked** (local `next start` of this branch on port 3752, after one regeneration at 12:48 UTC, Dec 16, 2026): Chrome
+at 1440 and at 440x956 DSF 3. Stake flow offers 1D and 7D with a number in every tile (1D: net +679 τ, stake in
++9.86K τ over 38 subnets, out -9.18K τ over 82, chain flow +2,284 τ, Root TAO +28,952 τ; 7D: net -28,909 τ); 30D and 90D
+stay off with 12 of 91 day blocks in. How to read this names 15 subnets left out (SN64 joined after the fixture's
+blocks), with the Shorts line. The screener's Flow 1D has a number on 123 rows, 15 empty cells and SN139 "new", and sorts
+the left-out rows after every number both ways; SN28's detail has no flow column, SN51's shows Flow 1D +5.44K τ and
+Flow 7D -5.46K τ. No n/a, no dash, no horizontal overflow, no console errors.
