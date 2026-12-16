@@ -9,13 +9,17 @@ import { PassThrough } from "node:stream";
 import { gunzipSync } from "node:zlib";
 import {
   DARK_BACKING,
+  DIM_MAX,
   ICON_TRIES,
+  LIFT_TO,
   LIGHT_DISC,
   PLATFORM_HOSTS,
+  applyLift,
   iconLinks,
   iconSiteOk,
   logoBacking,
   logoContrast,
+  logoLift,
   logoType,
   pageHead,
   sniffImage,
@@ -36,6 +40,7 @@ import { logoAnswer, missing, noLogo } from "../app/(swarm)/swarm/api/hub/logo-r
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 const enc = (s) => new TextEncoder().encode(s);
+const BASE_URL = "https://desearch.ai/";
 const sharp = (await import("sharp")).default;
 
 // ---------- SVG: the DOCTYPE, links, size and density
@@ -89,6 +94,41 @@ test("SVG: rasterised at about 256 px on its long side whatever its own size (BT
   assert.equal((await logoImage(enc(blur), "image/svg+xml")).type, "image/webp");
 });
 
+// ---------- every scan of an owner's bytes is linear (review, Dec 16, 2026)
+
+/** `unit` repeated to `size` characters. */
+const fill = (unit, size) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+
+test("scans: a 512 KB page head and a 4 MB SVG of adversarial text are read in linear time (no regex backtracking)", () => {
+  // "<link\b[^>]*>" took 18 s on 512 KB of "<link "; "<a\b[^>]*>" and the url() pattern minutes on 4 MB: one
+  // request could hold the function past its 15 s limit. Each unit below was quadratic or worse before.
+  const head = ["<link ", "<link", "<link a=\"", "<link a='", "<link rel=icon href=", "<!--", "<script", "</script ", "&#1", "<body", "x"];
+  const svg = ["<a ", "<a", "url(", "url( ", 'url("', "href=", 'href="', "<svg ", "<svg", "<!DOCTYPE svg PUBLIC ", ' viewBox="0 0 ', "x"];
+  const timed = (what, f) => {
+    const t0 = performance.now();
+    f();
+    const ms = performance.now() - t0;
+    assert.ok(ms < 1500, `${what}: ${ms.toFixed(0)} ms`);
+    return ms;
+  };
+  for (const u of head) {
+    const h = fill(u, PAGE_MAX_BYTES);
+    timed(`iconLinks ${JSON.stringify(u)}`, () => iconLinks(`<head>${h}`, BASE_URL));
+    timed(`pageHead ${JSON.stringify(u)}`, () => pageHead(h));
+  }
+  for (const u of svg) {
+    const t = fill(u, LOGO_MAX_BYTES);
+    timed(`svgClean ${JSON.stringify(u)}`, () => svgClean(`<svg>${t}`));
+    timed(`svgSize ${JSON.stringify(u)}`, () => svgSize(`<svg ${t}`));
+    timed(`svgDensity ${JSON.stringify(u)}`, () => svgDensity(t));
+  }
+  // and the answers stay right: an unclosed url( that leads outside the file is refused, a bare <link> yields none
+  assert.equal(svgClean('<svg><rect fill="url(https://x.example/a.svg#b'), null);
+  assert.equal(svgClean('<svg><rect fill="url(  data:image/png;base64,AA)"/></svg>') !== null, true);
+  assert.equal(svgClean("<svg><rect fill=\"url( ' #g' )\"/></svg>") !== null, true);
+  assert.deepEqual(iconLinks(`<head>${fill("<link ", 4096)}`, BASE_URL), ["https://desearch.ai/apple-touch-icon.png"]);
+});
+
 // ---------- the backing
 
 /** A w x w RGBA image: each pixel from f(x, y) as [r, g, b, a]. */
@@ -133,6 +173,47 @@ test("backing: logoImage bakes the dark square into a light logo's WebP and leav
   assert.equal(dp[3], 0, "the corner stays transparent (the light disc shows through)");
 });
 
+test("lift: a dark mark on black (FARTCOIN, GOAT) has its levels lifted; colour, light and transparent marks keep theirs", async () => {
+  assert.equal(DIM_MAX, 128);
+  assert.equal(LIFT_TO, 224);
+  const W = 48;
+  // dark grey outlines on an opaque black disc, the square's corners transparent (Hyperliquid's FARTCOIN)
+  const fart = img(W, (x, y) => {
+    const d = (x - (W - 1) / 2) ** 2 + (y - (W - 1) / 2) ** 2;
+    if (d > 24 * 24) return [0, 0, 0, 0];
+    return (y === 24 || y === 20) && x % 2 === 0 ? [80, 80, 80, 255] : y === 22 && x % 4 === 0 ? [155, 155, 155, 255] : [20, 20, 20, 255];
+  });
+  const l = logoLift(fart, W, W);
+  assert.ok(l && l.lo === 20 && l.k > 2 && l.k <= 4, JSON.stringify(l));
+  // a detail thinner than 1% still keeps black black (the stretch is capped)
+  const thin = logoLift(img(W, (x, y) => (y === 24 && x === 24 ? [90, 90, 90, 255] : [20, 20, 20, 255])), W, W);
+  assert.ok(thin && thin.lo === 20 && thin.k <= 4, JSON.stringify(thin));
+  // not dim: a saturated blue mark on black (SN31, SN10: never re-tinted), a white tile, a dark mark on transparency
+  // (the light disc shows through it), a light mark, a black disc with a white mark (INIT)
+  assert.equal(logoLift(disc(W, 24, [40, 40, 255, 255], [0, 0, 0, 255]), W, W), null, "blue");
+  assert.equal(logoLift(img(W, () => [255, 255, 255, 255]), W, W), null, "white");
+  assert.equal(logoLift(disc(W, 10, [0, 0, 0, 255]), W, W), null, "dark on transparency");
+  assert.equal(logoLift(disc(W, 10, [255, 255, 255, 255]), W, W), null, "light");
+  assert.equal(logoLift(disc(W, 6, [255, 255, 255, 255], [0, 0, 0, 255]), W, W), null, "white on black");
+  // applied: black stays black, the grey becomes light, alpha untouched
+  const px = Uint8Array.from(fart);
+  applyLift(px, l);
+  const at = (x, y) => [...px.subarray((y * W + x) * 4, (y * W + x) * 4 + 4)];
+  assert.deepEqual(at(24, 40), [20, 20, 20, 255], "the black");
+  assert.ok(at(24, 24)[0] >= 200 && at(24, 22)[0] === 255, `the outlines ${at(24, 24)} ${at(24, 22)}`);
+  assert.deepEqual(at(0, 0), [0, 0, 0, 0], "the transparent corner");
+  // logoImage applies it and says so; the backing stays light (the mark is opaque)
+  const goat = disc(96, 48, [0, 0, 0, 255]).map((v, i) => (i % 4 !== 3 && Math.floor(i / 4 / 96) % 8 === 0 && v === 0 ? 90 : v));
+  const raw = await sharp(Buffer.from(goat), { raw: { width: 96, height: 96, channels: 4 } }).png().toBuffer();
+  const out = await logoImage(new Uint8Array(raw), "image/png");
+  assert.equal(out.lifted, true);
+  assert.equal(out.backing, "light");
+  const op = await sharp(out.body).ensureAlpha().raw().toBuffer();
+  assert.ok(op[(8 * 96 + 48) * 4] >= 200, `a grey stripe, lifted: ${op[(8 * 96 + 48) * 4]}`);
+  const plain = await logoImage(new Uint8Array(await sharp(Buffer.from(disc(W, 10, [0, 0, 0, 255])), { raw: { width: W, height: W, channels: 4 } }).png().toBuffer()), "image/png");
+  assert.equal(plain.lifted, false);
+});
+
 // ---------- the website icon
 
 const BASE = "https://desearch.ai/";
@@ -174,6 +255,55 @@ test("website icon: only the site's own page, never a platform's (SN72's website
   for (const h of ["github.com", "x.com", "discord.gg", "t.me", "huggingface.co"]) assert.ok(PLATFORM_HOSTS.includes(h), h);
 });
 
+test("website icon: shared hosts and other platforms give no icon; a country's second label is part of the site", () => {
+  for (const [site, final] of [
+    ["https://mysubnet.vercel.app/", "https://other-team.vercel.app/"],
+    ["https://mysubnet.vercel.app/", "https://mysubnet.vercel.app/"],
+    ["https://x.pages.dev/", "https://x.pages.dev/"],
+    ["https://x.netlify.app/", "https://x.netlify.app/"],
+    ["https://x.webflow.io/", "https://x.webflow.io/"],
+    ["https://bittensor.com/", "https://bittensor.com/"],
+    ["https://docs.x.gitbook.io/", "https://docs.x.gitbook.io/"],
+    ["https://instagram.com/x", "https://www.instagram.com/x"],
+    ["https://foo.co.uk/", "https://evil.co.uk/"],
+    ["https://foo.com.au/", "https://bar.com.au/"],
+  ]) assert.equal(iconSiteOk(site, final), false, `${site} -> ${final}`);
+  assert.ok(iconSiteOk("https://foo.co.uk/", "https://www.foo.co.uk/home"), "one site under co.uk");
+  assert.ok(iconSiteOk("https://app.foo.co/", "https://foo.co/"), ".co is a TLD, not a second label");
+  // a .ico link is skipped by its path even without a type, an ICO by type at any path
+  assert.deepEqual(iconLinks('<head><link rel="icon" href="/favicon.ICO?v=2"><link rel=icon type="image/vnd.microsoft.icon" href="/f.png">', BASE_URL), [
+    "https://desearch.ai/apple-touch-icon.png",
+  ]);
+});
+
+test("website icon and logo fetch: the guards stay in the code (each one, removed, passed the suite before)", () => {
+  const src = read("lib/hub/bittensorLogo.ts");
+  const fn = (name) => {
+    const at = src.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, name);
+    return src.slice(at, src.indexOf("\n}\n", at));
+  };
+  // every connection: the public-only DNS lookup, the shared budget, no redirects followed by Node
+  const once = fn("getOnce");
+  assert.match(once, /lookup: publicOnlyLookup as never/);
+  assert.match(once, /\bsignal,/);
+  assert.match(once, /want === "page" && mediaType\(type\) !== "text\/html"/, "a page must be text/html");
+  // each redirect's target is checked again before it is fetched
+  assert.match(fn("getChecked"), /next = safeHttpsUrl\(target\);/);
+  // the website: its page on the site itself, and every icon fetched under the same budget
+  const site = fn("siteIcon");
+  assert.match(site, /if \(!iconSiteOk\(site, site\)\)/);
+  assert.match(site, /if \(!iconSiteOk\(site, page\.url\)\)/, "a page that moved to another site gives no icon");
+  assert.match(site, /getChecked\(site, signal, "page"\)/);
+  assert.match(site, /fetchLogo\(url, signal\)/);
+  assert.match(site, /iconLinks\(html, page\.url\)\.slice\(0, ICON_TRIES\)/);
+  // the route gives the whole chain one budget
+  const route = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
+  assert.match(route, /const signal = AbortSignal\.timeout\(LOGO_BUDGET_MS\);/);
+  assert.match(route, /fetchLogo\(logo, signal\)/);
+  assert.match(route, /siteIcon\(web, signal\)/);
+});
+
 // ---------- the caps
 
 /** A response body made of `total` bytes in 64 KB chunks (the last smaller), or of the given strings. */
@@ -210,7 +340,7 @@ test("caps: a page is read only to its </head> (even split across chunks) and ne
 
 // ---------- the route's answers and the version
 
-test("route answers: a logo a day in the browser and at the CDN; no logo and 404 an hour at the CDN only", async () => {
+test("route answers: a logo a day in the browser and at the CDN; no logo and 404 an hour at the CDN, 10 minutes in the browser", async () => {
   const ok = logoAnswer({ type: "image/webp", b64: Buffer.from("RIFF0000WEBP").toString("base64") });
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get("cache-control"), "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800");
@@ -219,10 +349,10 @@ test("route answers: a logo a day in the browser and at the CDN; no logo and 404
   const none = noLogo();
   assert.equal(none.status, 200);
   assert.equal(none.headers.get("x-logo"), "none");
-  assert.equal(none.headers.get("cache-control"), "public, s-maxage=3600");
+  assert.equal(none.headers.get("cache-control"), "public, max-age=600, s-maxage=3600");
   const gone = missing();
   assert.equal(gone.status, 404);
-  assert.equal(gone.headers.get("cache-control"), "public, s-maxage=3600");
+  assert.equal(gone.headers.get("cache-control"), "public, max-age=600, s-maxage=3600");
   assert.equal(logoAnswer({ type: "text/html", b64: "AAAA" }).headers.get("x-logo"), "none");
 });
 
@@ -263,6 +393,14 @@ test("coin logos: the manifest names exactly the files, each a 96 x 96 WebP of a
     assert.deepEqual([meta.width, meta.height], [96, 96], f);
   }
   assert.ok(total < 600_000, `${total} B in all`);
+});
+
+test("coin logos: none reads as an empty dark disc (FARTCOIN and GOAT were lifted by logoImage)", async () => {
+  const dir = new URL(`public${COIN_LOGO_DIR}/`, root);
+  for (const f of readdirSync(dir)) {
+    const { data, info } = await sharp(readFileSync(new URL(f, dir))).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(logoLift(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height), null, f);
+  }
 });
 
 test("coin logos: every name is a Hyperliquid perp name; every perp the hub showed on Dec 14 has one but PEOPLE", () => {
@@ -314,6 +452,8 @@ test("bubbles with a logo: above the label on a big bubble (a third of its width
   const steps = SUBNET_STEPS["1d"];
   let withText = 0;
   let alone = 0;
+  // a line's ink (inkOf) inside the circle, as bubbles.ts draws it: baseline at top + 0.8 f
+  const fitsInk = (ri, s, size, top) => labelWidth(s, size) <= Math.min(chordAt(ri, top + 0.05 * size), chordAt(ri, top + 0.85 * size)) + 1e-9;
   for (let r = 10; r <= 170; r += 0.5) {
     for (const t of [TILE("SN51", 0.0734, "lium.io"), TILE("FARTCOIN", -0.1123), TILE("BTC", 0.004)]) {
       const L = bubbleLines(t, r, t.name ? steps : MARKET_STEPS, "img");
@@ -325,11 +465,13 @@ test("bubbles with a logo: above the label on a big bubble (a third of its width
         assert.ok(L.logo <= logoTarget(r) && L.logo >= LOGO_MIN, `${id}: logo ${L.logo}`);
         assert.ok(L.y.logo + L.logo <= L.y.label, `${id}: the logo is above the label`);
         assert.ok(L.change, `${id}: the change shows with the label`);
-        assert.ok(L.f >= 11 && L.f <= 0.46 * r + 1e-9, `${id}: font ${L.f}`);
-        const fits = (s, size, top) => labelWidth(s, size) <= Math.min(chordAt(ri, top), chordAt(ri, top + size)) + 1e-9;
-        assert.ok(fits(L.label, L.f, L.y.label) && fits(L.change, L.fc, L.y.change), id);
-        if (L.name) assert.ok(fits(L.name, L.fn, L.y.name), id);
+        assert.ok(L.f >= 10 && L.f <= 0.46 * r + 1e-9, `${id}: font ${L.f}`);
+        assert.ok(fitsInk(ri, L.label, L.f, L.y.label) && fitsInk(ri, L.change, L.fc, L.y.change), id);
+        if (L.name) assert.ok(labelWidth(L.name, L.fn) <= Math.min(chordAt(ri, L.y.name), chordAt(ri, L.y.name + L.fn)) + 1e-9, id);
         assert.ok(chordAt(ri, L.y.logo) >= L.logo && chordAt(ri, L.y.logo + L.logo) >= L.logo, `${id}: the logo inside the rim`);
+        // centred, or raised at most 0.2 r to fit
+        const mid = (L.y.logo + L.y.change + 0.85 * L.fc) / 2;
+        assert.ok(mid <= 1e-9 && mid >= -0.2 * r - 1, `${id}: the stack's middle at ${mid}`);
       } else {
         alone++;
         assert.equal(L.logo, logoAlone(r), id);
@@ -339,25 +481,56 @@ test("bubbles with a logo: above the label on a big bubble (a third of its width
       }
     }
   }
-  assert.ok(withText > 400 && alone > 50, `${withText} with text, ${alone} alone`);
+  assert.ok(withText > 500 && alone > 30, `${withText} with text, ${alone} alone`);
   // the reference (banterbubbles.com, KCS): a big bubble's logo is about a third of its width
   const big = bubbleLines(TILE("KCS", 0.052), 90, MARKET_STEPS, "img");
   assert.equal(big.logo, 60);
   assert.ok(big.f >= 28, `label ${big.f}`);
-  // the mid sizes that showed no logo on Dec 16 (SN51, SN28, SN107, SN9, SN74 at r 30 to 43) now do
-  for (const r of [30, 34, 38, 43]) assert.ok(bubbleLines(TILE("SN107", 0.0312, "Minos"), r, steps, "img").logo > 0, `r ${r}`);
+  // the mid sizes that showed no logo on Dec 16 (SN51, SN28, SN107, SN9, SN74 at r 25 to 43) now do, with their text
+  for (const r of [25, 30, 34, 38, 43]) {
+    const L = bubbleLines(TILE("SN107", 0.0312, "Minos"), r, steps, "img");
+    assert.ok(L.logo > 0 && L.label === "SN107" && L.change, `r ${r}`);
+  }
 });
 
-test("bubbles: the monogram and text layouts are today's; a loading logo keeps its slot only when the text fits too", () => {
+test("bubbles with a logo keep the ticker and the change wherever the text alone would show them (but r 22 to 24)", () => {
+  // review, Dec 16, 2026: the first logo layout showed the logo alone from r 32 down, dropping "ETH +1.8%" at r 22 to
+  // 31 (14 of 60 desktop perps). Now the logo shrinks (to LOGO_MIN) and the stack may rise so the text fits: only the
+  // smallest bubbles that hold text, r 22 up to 24, show the logo alone there (every bubble shows its logo).
+  const names = [...COIN_LOGOS, ...Array.from({ length: 139 }, (_, i) => `SN${i + 1}`)];
+  let held = 0;
+  let lost = 0;
+  for (const label of names) {
+    for (const change of [0.018, -0.024, -0.148, 0.134, -0.474, 0.003, 0.25]) {
+      const steps = label.startsWith("SN") ? SUBNET_STEPS["1d"] : MARKET_STEPS;
+      for (let r = 12; r <= 90; r += 1) {
+        const t = TILE(label, change);
+        if (!bubbleLines(t, r, steps, "none").change) continue;
+        const L = bubbleLines(t, r, steps, "img");
+        if (L.label === label && L.change) held++;
+        else {
+          lost++;
+          assert.ok(r < 24, `${label} ${change} r ${r}: text alone fits, so the logo must make room for it`);
+        }
+      }
+    }
+  }
+  assert.ok(lost / (held + lost) < 0.01, `${lost} of ${held + lost}`);
+  // the reviewer's examples
+  for (const [label, change, r] of [["ETH", 0.018, 25], ["STRK", -0.024, 26], ["XMR", 0.019, 24], ["SN53", -0.048, 25], ["SN9", 0.048, 25]]) {
+    const steps = label.startsWith("SN") ? SUBNET_STEPS["1d"] : MARKET_STEPS;
+    const L = bubbleLines(TILE(label, change), r, steps, "img");
+    assert.ok(L.logo > 0 && L.label === label && L.change, `${label} r ${r}`);
+  }
+});
+
+test("bubbles: the monogram and text layouts are today's; a loading logo holds the image's layout (nothing moves when it comes)", () => {
   const steps = SUBNET_STEPS["1d"];
   for (let r = 10; r <= 120; r += 1) {
     const t = TILE("SN64", -0.021, "Chutes");
     assert.deepEqual(bubbleLines(t, r, steps, "mono"), bubbleLines(t, r, steps, true), `mono r ${r}`);
     assert.deepEqual(bubbleLines(t, r, steps, "none"), bubbleLines(t, r, steps, false), `none r ${r}`);
-    const img = bubbleLines(t, r, steps, "img");
-    const wait = bubbleLines(t, r, steps, "wait");
-    if (img.label) assert.deepEqual(wait, img, `wait r ${r}: the image's layout, its slot empty until it loads`);
-    else assert.deepEqual(wait, bubbleLines(t, r, steps, "mono"), `wait r ${r}: the monogram's lines`);
+    assert.deepEqual(bubbleLines(t, r, steps, "wait"), bubbleLines(t, r, steps, "img"), `wait r ${r}`);
   }
   // with no mark at all a small bubble is text only, as before
   assert.equal(bubbleLines(TILE("BTC", 0.01), 24, MARKET_STEPS, "none").logo, 0);

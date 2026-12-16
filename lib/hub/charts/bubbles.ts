@@ -614,36 +614,48 @@ export function chordAt(ri: number, y: number): number {
  */
 export type BubbleMark = "none" | "mono" | "img" | "wait";
 
-/** A logo above the label: about a third of the bubble's diameter at most, 14 px at least (LOGO_MIN). */
-export const LOGO_MIN = 14;
+/**
+ * A logo above the label: about a third of the bubble's diameter at most (logoTarget), and as small as LOGO_MIN when
+ * that is what lets the ticker and the change fit under it (Dec 16, 2026, review: they matter more than the logo).
+ */
+export const LOGO_MIN = 10;
 export const logoTarget = (r: number) => Math.round((2 * r) / 3);
 /** A logo alone in a bubble too small for it and its text: 1.3 r across (the reference's small bubbles). */
 export const logoAlone = (r: number) => Math.round(1.3 * r);
-/** The label beside a logo is at least this share of r (and 11 px): the logo never takes the text down to a speck. */
+/** The label beside a logo is at least this share of r (and 10 px, the text's own floor): never a speck under a big logo. */
 const LOGO_TEXT_MIN = 0.26;
+/** The gap under a small logo (under 16 px): 2 px, not GAP, so the stack fits the smallest bubbles that hold text. */
+const LOGO_GAP_SMALL = 2;
+/**
+ * The ink of a ticker or change line of size f whose box starts at top: capitals, digits, signs and % sit between
+ * about 0.07 f and 0.8 f (the baseline; drawn at top + 0.8 f), so the logo layouts check the circle's width there,
+ * with a margin (0.05 f to 0.85 f), not at the box's edges.
+ */
+export const inkOf = (top: number, f: number): [number, number] => [top + 0.05 * f, top + 0.85 * f];
 
 /**
  * The label lines that fit a bubble of radius r, the first that fits. With a logo image (`mark` "img", Dec 16, 2026,
- * like the reference: banterbubbles.com): (I) the logo above the label and the change, the logo as large as fits from
- * a third of the diameter (logoTarget) down to LOGO_MIN, the label from 0.46 r down to 0.26 r (11 px at least), the
- * subnet's name under the label only when it fits beside the full-size logo; (II) else the logo alone in the middle,
- * logoAlone(r) across, no text. With the monogram (`mark` "mono"): (1) r 44 and up: monogram, "SN51", the name (when
- * at least 4 characters of it fit, else left out) and the change. Then, and with no mark: (2) the label and the change,
- * the largest size up to 0.46 r; (3) the label alone, 15 px down to 10; (4) the label shortened at 10 px (two characters
- * and an ellipsis at least); (5) nothing (the tip, the keyboard and the table name it). While the image loads ("wait"):
- * (I) when it fits (its slot stays empty until the image comes), else the monogram's lines. A line fits when it is no
- * wider than the circle at its top and its bottom. The change line is the tiles' (changeTexts: one decimal, or a whole
- * number that names the same shade); never n/a, as a bubble always has a reading.
+ * like the reference: banterbubbles.com), and the same while it loads ("wait": its slot stays empty until the image
+ * comes, so nothing moves when it does): (I) the logo above the label and the change, the logo as large as fits from a
+ * third of the diameter (logoTarget) down to LOGO_MIN, the label from 0.46 r down to 0.26 r (10 px at least), the
+ * stack centred, or raised by up to 0.2 r when that is what makes it fit, the subnet's name under the label only when it
+ * fits beside the full-size logo; (II) else the logo alone in the middle, logoAlone(r) across, no text: every bubble
+ * with a logo shows it, whatever its size. (I) holds the ticker and the change wherever the text alone would (2) hold
+ * them, but in the smallest of those bubbles (r about 22 to 24 for a short ticker), where the logo shows alone. With
+ * the monogram (`mark` "mono"): (1) r 44 and up: monogram, "SN51", the name (when at least 4 characters of it fit,
+ * else left out) and the change. Then, and with no mark: (2) the label and the change, the largest size up to 0.46 r;
+ * (3) the label alone, 15 px down to 10; (4) the label shortened at 10 px (two characters and an ellipsis at least);
+ * (5) nothing (the tip, the keyboard and the table name it). A line fits when it is no wider than the circle at its
+ * top and its bottom (in (I), its ink's top and bottom, inkOf). The change line is the tiles' (changeTexts: one
+ * decimal, or a whole number that names the same shade); never n/a, as a bubble always has a reading.
  */
 export function bubbleLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps, mark: boolean | BubbleMark = false): BubbleLines {
   const m: BubbleMark = mark === true ? "mono" : mark === false ? "none" : mark;
   if (m === "img" || m === "wait") {
     const withLogo = logoLines(t, r, steps);
     if (withLogo) return withLogo;
-    if (m === "img") {
-      const L = logoAlone(r);
-      return { f: 0, fc: 0, fn: 0, logo: L, label: "", name: "", change: "", y: { logo: -L / 2, label: 0, name: 0, change: 0 } };
-    }
+    const L = logoAlone(r);
+    return { f: 0, fc: 0, fn: 0, logo: L, label: "", name: "", change: "", y: { logo: -L / 2, label: 0, name: 0, change: 0 } };
   }
   return textLines(t, r, steps, m !== "none");
 }
@@ -651,33 +663,45 @@ export function bubbleLines(t: Pick<HeatTile, "label" | "name" | "change" | "tex
 /** (I): a logo image above the label (and the name) and the change, or null when they do not fit together. */
 function logoLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: number, steps: HeatSteps): BubbleLines | null {
   const ri = innerRadius(r);
-  const fit = (s: string, size: number, top: number) => labelWidth(s, size) <= Math.min(chordAt(ri, top), chordAt(ri, top + size));
+  const fitInk = (s: string, size: number, top: number) => {
+    const [a, b] = inkOf(top, size);
+    return labelWidth(s, size) <= Math.min(chordAt(ri, a), chordAt(ri, b));
+  };
   const changes = t.text ? [t.text] : typeof t.change === "number" && Number.isFinite(t.change) ? changeTexts(t.change, steps) : [];
   if (!changes.length) return null;
   const L0 = logoTarget(r);
-  const fMin = Math.max(11, LOGO_TEXT_MIN * r);
-  for (let L = L0; L >= LOGO_MIN; L--) {
-    for (const f of BUBBLE_FONTS) {
-      if (f > 0.46 * r || f < fMin) continue;
-      const fc = BUBBLE_SMALL[f];
-      for (const withName of t.name && L === L0 ? [true, false] : [false]) {
-        const block = L + GAP + f + (withName ? GAP + fc : 0) + GAP + fc;
-        const top = -block / 2;
-        if (chordAt(ri, top) < L || chordAt(ri, top + L) < L) continue;
-        const ly = top + L + GAP;
-        if (!fit(t.label, f, ly)) continue;
-        let name = "";
-        let cy = ly + f + GAP;
-        if (withName) {
-          const max = Math.min(chordAt(ri, cy), chordAt(ri, cy + fc));
-          const fitted = fitLabel(t.name as string, max, fc);
-          if (!fitted || Array.from(fitted).length < Math.min(4, Array.from(t.name as string).length)) continue;
-          name = fitted;
-          cy += fc + GAP;
+  const lift = Math.round(0.2 * r);
+  // the label at 0.26 r at least; only when nothing fits so (a long ticker on a big bubble) down to 10 px
+  const floors = LOGO_TEXT_MIN * r > 10 ? [LOGO_TEXT_MIN * r, 10] : [10];
+  for (const fMin of floors) {
+    for (let L = L0; L >= LOGO_MIN; L--) {
+      const gap = L < 16 ? LOGO_GAP_SMALL : GAP;
+      // centred first (a smaller label before a raised stack), then raised a pixel at a time
+      for (let up = 0; up <= lift; up++) {
+        for (const f of BUBBLE_FONTS) {
+          if (f > 0.46 * r || f < fMin) continue;
+          const fc = BUBBLE_SMALL[f];
+          for (const withName of t.name && L === L0 && up === 0 ? [true, false] : [false]) {
+            // the stack, its last line counted to its ink's bottom
+            const block = L + gap + f + (withName ? GAP + fc : 0) + gap + 0.85 * fc;
+            const top = -block / 2 - up;
+            if (chordAt(ri, top) < L || chordAt(ri, top + L) < L) continue;
+            const ly = top + L + gap;
+            if (!fitInk(t.label, f, ly)) continue;
+            let name = "";
+            let cy = ly + f + gap;
+            if (withName) {
+              const max = Math.min(chordAt(ri, ly + f + GAP), chordAt(ri, ly + f + GAP + fc));
+              const fitted = fitLabel(t.name as string, max, fc);
+              if (!fitted || Array.from(fitted).length < Math.min(4, Array.from(t.name as string).length)) continue;
+              name = fitted;
+              cy = ly + f + GAP + fc + gap;
+            }
+            const change = changes.find((c) => fitInk(c, fc, cy));
+            if (!change) continue;
+            return { f, fc, fn: name ? fc : 0, logo: L, label: t.label, name, change, y: { logo: top, label: ly, name: name ? ly + f + GAP : 0, change: cy } };
+          }
         }
-        const change = changes.find((c) => fit(c, fc, cy));
-        if (!change) continue;
-        return { f, fc, fn: name ? fc : 0, logo: L, label: t.label, name, change, y: { logo: top, label: ly, name: name ? ly + f + GAP : 0, change: cy } };
       }
     }
   }

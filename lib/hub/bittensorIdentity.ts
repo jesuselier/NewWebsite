@@ -195,20 +195,26 @@ export const SVG11_DOCTYPE = /<!DOCTYPE\s+svg\s+PUBLIC\s+"-\/\/W3C\/\/DTD SVG 1\
  * line (dropped, so the rasteriser never sees a DTD), @import, and any href or url() that does not point inside the
  * document (#id) or at an inline image (data:image/...), so the rasteriser never loads anything else. A link element
  * (<a ...>) becomes a group (<g>): a raster has no links, and Hyperliquid's MOVE icon carries <a xlink:href="100">.
+ *
+ * Every scan here runs in time linear in the text (up to 4 MB of an owner's file): a tag is read only up to the next
+ * < or > (Dec 16, 2026: "<a\b[^>]*>" on 4 MB of "<a " backtracked for minutes), and a url( is judged by what starts
+ * its value, read with no backtracking at all; tests/hub-logos.test.mjs times them on adversarial input.
  */
 export function svgClean(text: string): string | null {
   if (/<!ENTITY/i.test(text) || /@import/i.test(text)) return null;
-  const t = text.replace(SVG11_DOCTYPE, "").replace(/<a\b[^>]*>/gi, "<g>").replace(/<\/a\s*>/gi, "</g>");
+  const t = text.replace(SVG11_DOCTYPE, "").replace(/<a\b[^<>]*>/gi, "<g>").replace(/<\/a\s*>/gi, "</g>");
   if (/<!DOCTYPE/i.test(t)) return null;
-  const refs = [
-    ...[...t.matchAll(/\bhref\s*=\s*(["'])([\s\S]*?)\1/gi)].map((m) => m[2]),
-    ...[...t.matchAll(/\burl\(\s*(["']?)([^"')]*)\1\s*\)/gi)].map((m) => m[2]),
-  ];
-  const inside = refs.every((r) => {
-    const v = r.trim().toLowerCase();
-    return v.startsWith("#") || v.startsWith("data:image/");
-  });
-  return inside ? t : null;
+  const inside = (v: string) => {
+    const s = v.trimStart().toLowerCase();
+    return s.startsWith("#") || s.startsWith("data:image/");
+  };
+  for (const m of t.matchAll(/\bhref\s*=\s*(["'])([\s\S]*?)\1/gi)) if (!inside(m[2])) return null;
+  // url( then optional space and an optional quote: the value must start inside the file (an unclosed url( too)
+  for (const m of t.matchAll(/\burl\(\s*["']?/gi)) {
+    const at = (m.index as number) + m[0].length;
+    if (!inside(t.slice(at, at + 64))) return null;
+  }
+  return t;
 }
 
 /** svgClean's yes or no. */
@@ -221,7 +227,8 @@ export function svgSafe(text: string): boolean {
  * no unit), else its viewBox, else the default 300 by 150.
  */
 export function svgSize(text: string): [number, number] {
-  const root = /<svg\b[^>]*>/i.exec(text);
+  // the root tag only up to the next < or > (linear on any text, as in svgClean)
+  const root = /<svg\b[^<>]*>/i.exec(text);
   const tag = root ? root[0] : "";
   const attr = (name: string) => {
     const m = new RegExp(`\\s${name}\\s*=\\s*["']\\s*([\\d.]+)(?:px)?\\s*["']`, "i").exec(tag);
@@ -303,22 +310,92 @@ export function logoBacking(rgba: Uint8Array, w: number, h: number): "dark" | "l
   return c.coverage < 0.75 && c.onDark > 2 * c.onLight && c.onLight < 25 ? "dark" : "light";
 }
 
+/** A logo whose brightest detail, as drawn on the light disc, stays under this (0 to 255) is "dim" (logoLift). */
+export const DIM_MAX = 128;
+/** A dim logo's brightest detail is lifted to this. */
+export const LIFT_TO = 224;
+
+/**
+ * The levels lift a dim logo needs, or null. Dim: an opaque dark mark with no light detail anywhere, so that on the
+ * light disc it is all dark, and on the dark bubble core it reads as an empty dark circle (Dec 16, 2026, review:
+ * Hyperliquid's FARTCOIN icon is dark grey outlines on black, GOAT dark grey on black). Measured over the circle
+ * inscribed in the square, on the image as drawn on the light disc: the 99th percentile of each pixel's brightest
+ * channel (so a saturated mark, a blue or purple one, is never dim) under DIM_MAX. The lift keeps black where it is
+ * (lo, the 1st percentile) and stretches the rest so that the 99th percentile reaches LIFT_TO, the same factor on
+ * every channel, at most 4: out = lo + (v - lo) * k. Checked on every coin file and every subnet logo of Dec 16, 2026: exactly
+ * FARTCOIN (79) and GOAT (75) are dim; the next lowest is 182.
+ */
+export function logoLift(rgba: Uint8Array, w: number, h: number): { lo: number; k: number } | null {
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const rr = (Math.min(w, h) / 2) ** 2;
+  const hist = new Uint32Array(256);
+  let n = 0;
+  const disc = [0xee, 0xeb, 0xe4];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 > rr) continue;
+      const i = (y * w + x) * 4;
+      const a = rgba[i + 3] / 255;
+      let v = 0;
+      for (let c = 0; c < 3; c++) v = Math.max(v, rgba[i + c] * a + disc[c] * (1 - a));
+      hist[Math.min(255, Math.round(v))]++;
+      n++;
+    }
+  }
+  if (!n) return null;
+  const pct = (p: number) => {
+    let seen = 0;
+    for (let v = 0; v < 256; v++) {
+      seen += hist[v];
+      if (seen >= p * n) return v;
+    }
+    return 255;
+  };
+  const hi = pct(0.99);
+  if (hi >= DIM_MAX) return null;
+  // black stays at lo; the stretch is at most 4 times (a detail thinner than 1% leaves hi at the black itself)
+  const lo = pct(0.01);
+  return { lo, k: Math.min(4, (LIFT_TO - lo) / Math.max(48, hi - lo)) };
+}
+
+/** Applies logoLift's levels to an RGBA image in place (alpha unchanged). */
+export function applyLift(rgba: Uint8Array, lift: { lo: number; k: number }): void {
+  for (let i = 0; i < rgba.length; i += 4) {
+    for (let c = 0; c < 3; c++) rgba[i + c] = Math.max(0, Math.min(255, Math.round(lift.lo + (rgba[i + c] - lift.lo) * lift.k)));
+  }
+}
+
 // ------------------------------------------------------------------------------------------------------------------
 // The website icon (Dec 16, 2026, approved by Jesus): for a subnet whose on-chain logo is missing or cannot be read,
 // the icon its own website (the on-chain subnet_url) names in its page's head. Only the head is read, never run.
 
 /**
  * Hosts whose page icon is the platform's own, never a subnet's (Dec 16, 2026: SN72's website redirects to its GitHub
- * organisation, whose head names GitHub's mark): a website there, or a page that ends up there, gives no icon.
+ * organisation, whose head names GitHub's mark): a website there, or a page that ends up there, gives no icon. With the
+ * shared hosting domains (vercel.app, pages.dev and the like), where a site's default icon is the host's mark and a
+ * neighbour's site sits under the same two labels. (Dec 16, 2026, review: none of the 105 websites on chain is on one.)
  */
 export const PLATFORM_HOSTS = [
   "github.com", "github.io", "gitlab.com", "bitbucket.org", "x.com", "twitter.com", "discord.com", "discord.gg", "t.me", "telegram.me",
-  "linktr.ee", "medium.com", "substack.com", "youtube.com", "notion.site", "notion.so", "huggingface.co", "google.com", "linkedin.com",
+  "linktr.ee", "medium.com", "substack.com", "youtube.com", "notion.site", "notion.so", "huggingface.co", "hf.space", "google.com", "linkedin.com",
+  "bittensor.com", "gitbook.io", "instagram.com", "facebook.com", "reddit.com",
+  "vercel.app", "netlify.app", "pages.dev", "webflow.io", "framer.website", "framer.app", "herokuapp.com", "onrender.com", "fly.dev",
+  "replit.app", "streamlit.app", "wixsite.com", "carrd.co",
 ] as const;
 
-/** The host without "www.", and its last two labels (the site, near enough: "app.desearch.ai" is desearch.ai's). */
+/** Second labels that are public suffixes under a two-letter country code: co.uk, com.au, or.jp and the like. */
+const CC_SECOND = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "or", "ne", "go"]);
+
+/**
+ * The host without "www.", and its registrable part, near enough: the last two labels ("app.desearch.ai" is
+ * desearch.ai's), or three under a country code's public second label ("foo.co.uk", never all of co.uk).
+ */
 function siteOf(host: string): string {
-  return host.toLowerCase().replace(/^www\./, "").split(".").slice(-2).join(".");
+  const labels = host.toLowerCase().replace(/^www\./, "").split(".");
+  const n = labels.length;
+  const keep = n >= 3 && labels[n - 1].length === 2 && CC_SECOND.has(labels[n - 2]) ? 3 : 2;
+  return labels.slice(-keep).join(".");
 }
 
 /**
@@ -380,7 +457,8 @@ export function iconLinks(html: string, base: string): string[] {
   const found: { url: string; apple: number; size: number; at: number }[] = [];
   const head = pageHead(html);
   let at = 0;
-  for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
+  // a tag only up to the next < or >: "<link\b[^>]*>" took 18 s on a 512 KB head of "<link " (Dec 16, 2026)
+  for (const [tag] of head.matchAll(/<link\b[^<>]*>/gi)) {
     at++;
     const a = attrsOf(tag);
     const rel = (a.rel || "").toLowerCase().split(/\s+/);

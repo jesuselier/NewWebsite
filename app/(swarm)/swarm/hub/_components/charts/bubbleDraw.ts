@@ -163,6 +163,8 @@ export function createBubbleEngine(o: {
   let frameNo = 0;
   let inView = false;
   let dirty = true;
+  // logos to start loading on the next draw (set by setItems)
+  let loadsDue = true;
   let pending = false;
   let font = "sans-serif";
   let fontGen = 0;
@@ -579,16 +581,20 @@ export function createBubbleEngine(o: {
     img.decoding = "async";
     s.img = img;
     s.imgState = "wait";
+    const settle = (on: boolean) => {
+      if (s.img !== img) return; // a newer version took its place
+      s.imgState = on ? "on" : "none";
+      dirty = true;
+      kick();
+    };
     img.onload = () => {
-      s.imgState = img.naturalWidth > 1 ? "on" : "none";
-      dirty = true;
-      kick();
+      // decoded off the frame before it is first drawn (Dec 16, 2026: a cold phone's first draw decoded the logos in a
+      // 25 ms frame); a decode that fails still draws what loaded
+      const ok = () => settle(img.naturalWidth > 1);
+      if (typeof img.decode === "function") img.decode().then(ok, ok);
+      else ok();
     };
-    img.onerror = () => {
-      s.imgState = "none";
-      dirty = true;
-      kick();
-    };
+    img.onerror = () => settle(false);
     img.src = s.item.src;
   }
 
@@ -720,14 +726,22 @@ export function createBubbleEngine(o: {
     const d = dragged();
     const focus = !d && (hover || pin || keyBody) ? (hover || pin || keyBody) : null;
     const order = world.bodies.filter((b) => !b.ad).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
+    // every bubble with a logo loads it, whatever its size (a small one shows it alone), the largest first: on a slow
+    // network the big bubbles' logos come before the small ones'
+    if (loadsDue) {
+      loadsDue = false;
+      for (const b of order.slice().sort((p, q) => q.rT - p.rT)) {
+        const st = items.get(b.key);
+        if (st && st.item.logo && st.item.src && !st.img && st.imgState !== "none") loadLogo(st);
+      }
+    }
     let built = 0;
     for (const b of order) {
       const st = items.get(b.key);
       if (!st) continue;
       const r = Math.max(BUBBLE_R_MIN / 2, Math.round(b.rT));
       const it = st.item;
-      // every bubble with a logo loads it, whatever its size (a small one shows it alone): its mark picks the layout
-      if (it.logo && it.src && !st.img && st.imgState !== "none") loadLogo(st);
+      // its mark picks the layout (a loading logo holds the image's layout, its slot empty)
       const mark = markOf(st);
       const lk = `${mark}|${r}|${it.label}|${it.change}|${it.text ?? ""}|${it.name ?? ""}|${steps[0]}|${steps[1]}`;
       if (!st.lines || st.linesKey !== lk) {
@@ -932,6 +946,7 @@ export function createBubbleEngine(o: {
         s.item = it;
       } else items.set(it.key, { item: it, sprite: null, spriteKey: "", spriteR: 0, img: null, imgState: it.src ? "wait" : "none", lines: null, linesKey: "" });
     }
+    loadsDue = true;
     const tier = tierNow();
     // a live price keeps the scale while the newly solved one is close (keepScale), so the field does not breathe
     const held = k;

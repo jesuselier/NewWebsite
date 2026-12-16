@@ -17,10 +17,12 @@ import type { Readable } from "node:stream";
 import {
   DARK_BACKING,
   ICON_TRIES,
+  applyLift,
   iconLinks,
   iconSiteOk,
   isPublicAddress,
   logoBacking,
+  logoLift,
   logoType,
   mediaType,
   safeHttpsUrl,
@@ -239,10 +241,15 @@ async function loadSharp(): Promise<SharpFn | null> {
 /**
  * The image the route sends (and the coin script writes): with sharp, a px x px WebP (the logo fitted inside,
  * transparent around it; first frame of a GIF; an SVG cleaned by svgClean and rasterised at its own density, never
- * passed through), on a dark square when logoBacking says a light logo would wash out on the light disc every view
+ * passed through), its levels lifted when logoLift finds it dim (a dark mark on black would read as an empty circle on
+ * the dark bubble), on a dark square when logoBacking says a light logo would wash out on the light disc every view
  * draws it on; without sharp, the original bytes of a PNG, JPEG, WebP or GIF, and no SVG at all.
  */
-export async function logoImage(bytes: Uint8Array, type: LogoType, px: number = LOGO_PX): Promise<{ body: Uint8Array; type: string; backing: "dark" | "light" }> {
+export async function logoImage(
+  bytes: Uint8Array,
+  type: LogoType,
+  px: number = LOGO_PX,
+): Promise<{ body: Uint8Array; type: string; backing: "dark" | "light"; lifted: boolean }> {
   let input = bytes;
   let density: number | null = null;
   if (type === "image/svg+xml") {
@@ -254,7 +261,7 @@ export async function logoImage(bytes: Uint8Array, type: LogoType, px: number = 
   const sharp = await loadSharp();
   if (!sharp) {
     if (type === "image/svg+xml") throw new LogoError("SVG needs sharp");
-    return { body: bytes, type, backing: "light" };
+    return { body: bytes, type, backing: "light", lifted: false };
   }
   const { data, info } = await sharp(input, { limitInputPixels: 25_000_000, animated: false, failOn: "error", ...(density !== null ? { density } : {}) })
     .resize(px, px, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
@@ -262,9 +269,11 @@ export async function logoImage(bytes: Uint8Array, type: LogoType, px: number = 
     .raw()
     .toBuffer({ resolveWithObject: true });
   const rgba = new Uint8Array(data.buffer, data.byteOffset, data.length);
+  const lift = info.channels === 4 ? logoLift(rgba, info.width, info.height) : null;
+  if (lift) applyLift(rgba, lift);
   const backing = info.channels === 4 ? logoBacking(rgba, info.width, info.height) : "light";
   let img = sharp(rgba, { raw: { width: info.width, height: info.height, channels: info.channels } });
   if (backing === "dark") img = img.flatten({ background: DARK_BACKING });
   const out = await img.webp({ quality: 82 }).toBuffer();
-  return { body: new Uint8Array(out), type: "image/webp", backing };
+  return { body: new Uint8Array(out), type: "image/webp", backing, lifted: lift !== null };
 }

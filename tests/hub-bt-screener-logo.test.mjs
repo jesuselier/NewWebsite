@@ -149,7 +149,7 @@ test("logo route: our own path, only this netuid's on-chain URL, the agreed head
   const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts") + shared;
   assert.match(src, /"Cache-Control": FOUND/);
   assert.match(src, /const FOUND = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800";/);
-  assert.match(src, /const MISSING = "public, s-maxage=3600";/);
+  assert.match(src, /const MISSING = "public, max-age=600, s-maxage=3600";/);
   assert.match(src, /"X-Content-Type-Options": "nosniff"/);
   assert.match(src, /"Content-Security-Policy": "default-src 'none'; sandbox"/);
   assert.match(src, /\^\[1-9\]\\d\{0,4\}\$/, "the netuid is validated");

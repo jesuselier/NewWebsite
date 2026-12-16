@@ -489,3 +489,48 @@ test("logos: every bubble loads its image; a 1 px answer or an error shows the m
   e.destroy();
   delete globalThis.Image;
 });
+
+test("logos: the largest bubbles' images load first; an image is decoded before its first draw", async () => {
+  install();
+  const images = [];
+  globalThis.Image = class {
+    constructor() {
+      this.naturalWidth = 0;
+      this.onload = null;
+      this.onerror = null;
+      this.decoded = null;
+      images.push(this);
+    }
+    decode() {
+      return new Promise((done) => {
+        this.decoded = done;
+      });
+    }
+  };
+  const plot = new FakeEl("plot", { w: 1000, h: 384 });
+  const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+  canvas.getContext = () => ctx2d;
+  const e = createBubbleEngine({ kind: "mkt", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+  e.setReduced(false);
+  e.setSize(1000, 384);
+  const mk = (key, change) => ({ ...item(key, change), logo: true, src: `/c/${key}.webp`, letter: key[0] });
+  e.setItems([mk("AAA", 0.01), mk("BBB", 0.2), mk("CCC", -0.05), mk("DDD", 0.1), mk("EEE", -0.002)], STEPS, "mkt");
+  observers[0].fire(true);
+  advance(32);
+  const bodies = plot.bubbleStats(true).at;
+  const bySize = [...bodies].sort((p, q) => q.r - p.r).map((b) => `/c/${b.key}.webp`);
+  assert.deepEqual(images.map((i) => i.src), bySize, "biggest first");
+  // loaded but not yet decoded: still waiting (nothing is decoded inside a frame); decoded: drawn
+  const first = images[0];
+  const key = bySize[0].slice(3, -5);
+  first.naturalWidth = 96;
+  first.onload();
+  advance(32);
+  assert.equal(plot.bubbleStats(true).at.find((b) => b.key === key).mark, "wait");
+  first.decoded();
+  await Promise.resolve();
+  advance(32);
+  assert.equal(plot.bubbleStats(true).at.find((b) => b.key === key).mark, "img");
+  e.destroy();
+  delete globalThis.Image;
+});

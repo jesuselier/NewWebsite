@@ -4129,13 +4129,14 @@ used anywhere (`tests/hub-guards.test.mjs` keeps it in the excluded sources).
   `api.hyperliquid.xyz/info` for the perps the crypto heatmap lists (the hub's own `parseMarks` and `marketCoins`),
   then each perp's icon from Hyperliquid's web app, `app.hyperliquid.xyz/coins/<BASE>.svg` (a k perp uses its base:
   kPEPE uses PEPE, as the app does). Same SVG cleaning and raster. Written to `public/swarm/coins/v1/<NAME>.webp` with
-  `lib/hub/coinLogos.ts` (the directory and the names with a file): 178 files, 399,980 B, each 96 x 96 and under 12 KB.
+  `lib/hub/coinLogos.ts` (the directory and the names with a file): 178 files, 401,650 B (399,980 before the review
+  fixes lifted FARTCOIN and GOAT), each 96 x 96 and under 12 KB.
 
 **Where they show**
 
 - Both Bubbles fields. A bubble with room draws its logo above the ticker at about a third of its diameter, shrunk
-  (to 14 px at least) until the ticker and change fit; a bubble too small for ticker and change shows the logo alone,
-  filling its middle. Each logo sits on the light disc (#EEEBE4) inside the hub's 1 px light ring, drawn with high
+  (to 10 px at least, the stack raised by up to a fifth of the radius) until the ticker and change fit; a bubble too
+  small for ticker and change shows the logo alone, filling its middle (review fixes below). Each logo sits on the light disc (#EEEBE4) inside the hub's 1 px light ring, drawn with high
   quality smoothing at device pixels into the bubble's cached sprite, within the same per frame sprite budget. No
   logo, an error or a 1 px answer: the monogram or ticker text as before. The BTCC ad bubble is unchanged. Names,
   tooltips and the keyboard walk still name every bubble.
@@ -4169,9 +4170,10 @@ that (not in `app/`, `lib/`, `next.config.ts` or the `package.json` scripts). No
 **Cache**
 
 - Route: a found logo `public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800` (a day in the browser
-  too; before, without `max-age`, a browser asked again on each view); "no logo" `public, s-maxage=3600` (was 600),
-  never kept by the browser. Data Cache key `hub-bt-logo-v2`, a day per netuid and URLs. A failure is not stored, and
-  an instance does not try the same URLs again for 10 minutes.
+  too; before, without `max-age`, a browser asked again on each view); "no logo"
+  `public, max-age=600, s-maxage=3600` (was `s-maxage=600`), 10 minutes in the browser (review fixes below). Data
+  Cache key `hub-bt-logo-v2`, a day per netuid and URLs. A failure is not stored, and an instance does not try the
+  same URLs again for 10 minutes.
 - The page's caching is untouched: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
 - Coin files: `next.config.ts` `headers()` gives `/swarm/coins/:v/:file` on joinswarm.ai `public, max-age=31536000,
   immutable` (checked: 200, `image/webp`, BTC 2,226 B; a missing file is a 404). On martinezaccess.com
@@ -4283,5 +4285,69 @@ the drift, a drag and fling, then the subnet field.
   Dropbox's content host); left out, as decided.
 - SN62 and SN73 fail on the owner's side and come back by themselves (the "no logo" answer is kept an hour at the CDN).
 - Some marks carry their own yellow or gold (BNB, DOGE, SN28); the canvas adds none.
-- The 25.4 ms frame at the cold phone fill in: decoding each image before its first draw (`img.decode()`) should take
-  it off the frame. Not done in this pass.
+- The 25.4 ms frame at the cold phone fill in: done in the review fixes below (`img.decode()`).
+
+### Review fixes, logos (Dec 16, 2026)
+
+On `hub-bubbles` after `e22254e`. Not pushed, not merged. Two reviews (code, browser): one blocker, two majors, minors.
+
+- Blocker, the scans could stall the server. `svgClean`, `svgSize` and the page head's `<link>` scan used regular
+  expressions that backtrack with the square of the text's length (at 16 KB: 325 ms for `url( ` repeated, 104 ms for
+  `url(`, 46 ms for `<a`, 30 ms for `<link`, 23 ms for `<svg`), so an owner's 512 KB page head or 4 MB SVG held the
+  event loop and the 12 s budget could not fire. Each tag is now bounded by `[^<>]*` and `url(` is checked by a linear
+  scan of its next 64 characters; same rules. Now a 512 KB head takes 4.5 ms at worst and a 4 MB SVG 22 ms (the
+  reviewer's probes: 3, 11 and 12 ms). Through `siteIcon` against a local https test server those pages are refused in
+  0.01 to 0.04 s. A test runs the hostile inputs at full cap against a time limit.
+- Major, a logo cost a bubble its ticker and change (ETH r 25, STRK r 26, XMR r 24, SN53 r 25, SN9 r 25 showed the
+  logo alone). The logo now shrinks to 10 px at least (was 14), the stack may rise by up to a fifth of the radius,
+  and the text is fitted by its ink (from 0.05 to 0.85 of the font size) at 10 px at least. Over every coin and subnet
+  label, nine changes and radii 12 to 90 px (387,027 cases where the text alone shows ticker and change), 2,597 (0.67%)
+  show the logo alone instead, all at r 22 to 23. In today's fields the logo alone is drawn only at r 21.8 and under,
+  at all four widths. Crypto Bubbles at 1440: 34 with text, 26 alone (was 27 and 33).
+- Major, FARTCOIN and GOAT were dark marks on a dark ground. A logo whose brightest pixels on the light disc stay
+  under 128 (99th percentile of the brightest channel inside the circle) gets its levels stretched toward 224 at
+  most fourfold (`logoLift`, baked into the WebP by the script and the route alike). Exactly those two trip it; the
+  next darkest of the 300 logos reads 182, so no subnet changes (the route's 122 images are byte for byte the same).
+  Only `FARTCOIN.webp` (1,526 to 2,022 B) and `GOAT.webp` (3,192 to 4,366 B) changed; the other 176 rebuild byte for
+  byte from the same SVGs. `v1` was never deployed, so the version stays.
+- Minors fixed: a loading logo keeps the image's layout with its slot empty (no flicker from text to logo); the largest
+  bubbles' logos load first; each image is decoded (`img.decode()`) before its first draw; "no logo" is kept 10
+  minutes in the browser (with the HTTP cache on, a second request for SN1 and for SN5 came from the disk cache); a
+  website icon is refused on more shared hosts (hf.space, gitbook.io, vercel.app, netlify.app, pages.dev, webflow.io,
+  framer, herokuapp.com, onrender.com, fly.dev, replit.app, streamlit.app, wixsite.com, carrd.co, the big social sites,
+  bittensor.com), and a site's own name keeps three labels under a country's second level (`co.uk`, `com.au`); none of
+  today's 105 websites is on them. Tests pin the fetch guards in the source.
+- Not changed: SN50's logo on a Taostats host (naming the host would break the guard test that keeps Taostats out);
+  brand gold or yellow inside a logo (BNB, DOGE, SN28; Jesus to confirm); a logo kept by its `?v=` for up to a day or
+  two after the image at the same URL changes; 96 px logos are soft on the largest bubbles; SN1, SN9 and SN13 share
+  the Macrocosmos mark; the tiles and screener load the 96 px file for a 16 px logo; square logos are clipped by the
+  circle; 2Z's real mark looks like a broken image.
+
+Checks (local `next start`, Dec 16, 2026): Chrome at 1440, 1024, 390 and 360 with JavaScript and 390 without, as
+before: every bubble with a logo draws it (Crypto 60, 45, 30, 30; Subnet 55, 41, 28, 28 with 5, 4, 2, 2 monograms), the
+keyboard walk names every bubble, tooltips on logo only bubbles, crypto Tiles without logos, no gold outside logos, no
+cadence words, dashes or banned words, no horizontal overflow, no console errors; without JavaScript no switch, no
+canvas, no coin logos. The route: 122 WebP and 17 "no logo" of 139, as before. martinezaccess.com answers as before.
+
+Phone (390, DSF 3, 4x CPU; main thread ms/s, p95 frame, frames over 33 ms):
+
+| | logos, run 1 | logos, run 2 | logos blocked |
+|---|---:|---:|---:|
+| Crypto Bubbles idle | 543, 16.8, 1 | 534, 16.7, 2 | 595, 16.8, 2 |
+| a finger dragging a bubble | 745, 16.8, 1 | 752, 16.8, 0 | 819, 16.8, 0 |
+| Subnet Bubbles idle | 672, 16.8, 1 | 579, 16.7, 1 | 652, 16.8, 1 |
+| page scrolled by touch, both fields on | 816, 16.8, 2 | 602, 16.7, 0 | 628, 16.8, 0 |
+
+The drag held 57.7 and 59.7 fps; engine work peaked at 11.1 and 10.0 ms a frame with logos, 8.5 blocked. The longest
+frame of work while a cold phone field fills in was 14.8 and 22.9 ms with logos (25.4 before the decode) and 16.0 and
+11.1 with them blocked: the sprite builds, not the logos alone. At 1440, DSF 2: 10.3 cold, 7.8 blocked, 7.1 cached.
+
+Bytes: the prerendered page is not touched by these fixes (only the logo route and the lazy Bubbles chunk are). The
+chunk: 30,881 to 31,151 B raw (+270). Coin files: 401,650 B (+1,670). One fresh visitor (page load, a scroll to the
+end, Bubbles on both): at 1440, 106 subnet requests, 186,769 B on the wire (141,576 bodies), and 60 coin files,
+145,809 B (127,934); at 390, 100 subnet requests, 178,695 B (136,048), and 30 coin files, 75,059 B (66,120). The 2 and 1
+repeats (SN5, SN62) are the test's own: Playwright's request routing turns the HTTP cache off.
+
+Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
+each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
+fling, then the subnet field.

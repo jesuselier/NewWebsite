@@ -11,8 +11,8 @@
 //    200 with Content-Type image/svg+xml whose bytes are an SVG (an unknown name answers the app's HTML page with a
 //    200), at most 4 MB, and only when svgClean keeps it (no entity, no DOCTYPE but the plain SVG 1.1 line, no
 //    @import, every href and url() inside the file; <a> becomes <g>). Kept in memory, never run, never written.
-// 3. Rasterised like the subnet logos (lib/hub/bittensorLogo.ts logoImage: the SVG's own density, a dark square
-//    behind a light logo) to a 96 x 96 WebP, written as public/swarm/coins/<version>/<NAME>.webp (the perp's own name:
+// 3. Rasterised like the subnet logos (lib/hub/bittensorLogo.ts logoImage: the SVG's own density, the levels of a dim
+//    dark-on-black icon lifted, a dark square behind a light logo) to a 96 x 96 WebP, written as public/swarm/coins/<version>/<NAME>.webp (the perp's own name:
 //    kPEPE.webp), plus lib/hub/coinLogos.ts (the directory and the names that have a file).
 //
 // The files are served with a year's immutable cache (next.config.ts), so a file never changes under its version: when
@@ -89,6 +89,7 @@ console.log(`${names.length} perps listed with a mark and 24H volume`);
 const made = new Map();
 const none = [];
 const dark = [];
+const lifted = [];
 for (const name of names) {
   await sleep(GAP_MS);
   let got;
@@ -105,6 +106,7 @@ for (const name of names) {
     const img = await logoImage(got.bytes, "image/svg+xml", PX);
     made.set(name, Buffer.from(img.body));
     if (img.backing === "dark") dark.push(name);
+    if (img.lifted) lifted.push(name);
   } catch (e) {
     none.push(`${name} (${String(e && e.message).slice(0, 60)})`);
   }
@@ -144,4 +146,5 @@ ${lines.join("\n")}
 );
 console.log(`${made.size} of ${names.length} with a logo, ${bytes} bytes at ${PX} px, in public/swarm/coins/${VERSION}`);
 console.log(`dark square: ${dark.join(", ") || "none"}`);
+console.log(`levels lifted (dim): ${lifted.join(", ") || "none"}`);
 console.log(`no file (monogram): ${none.join(", ") || "none"}`);
