@@ -2,6 +2,7 @@ import { EXCHANGES_SECTION } from "@/lib/hub/exchanges";
 import { SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
+import QuickFind from "./QuickFind";
 
 /** The sections in page order (the nav, the scrollspy through data-spy, the footer's Sources and method groups). */
 export const SECTIONS = [
@@ -49,6 +50,8 @@ function Socials() {
  * checkout further down that page (Jesus, December 3, 2026): a plain link, since the pitch is a static page. It is
  * gold while the bottom CTA's gold button is off screen and turns to the outline style when that one shows
  * (HubClient sets html[data-cta]), so a view never has two gold buttons; without JavaScript it stays outline.
+ * The quick subnet search (QuickFind, Dec 16, 2026) follows the logo: a field under it in the sidebar, a search button
+ * before Join Swarm in the top bar.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -58,6 +61,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
+      <QuickFind />
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks />
       </nav>
