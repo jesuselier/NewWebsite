@@ -25,9 +25,16 @@ import {
 } from "../lib/hub/charts/heatmap.ts";
 import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
+  CAP_LEAD,
   H_STEP,
+  K_HOLD,
   K_MAX,
   bubbleAnswer,
+  capScale,
+  homeAt,
+  keepScale,
+  relaxPack,
+  repack,
   bubbleArea,
   bubbleLines,
   bubbleRadius,
@@ -73,10 +80,10 @@ const CASES = [
 const WIDTHS = [1000, 760, 324, 286];
 
 /** The field the view lays out at a plot width: the set, the weights, the scale and the radii (the ad's last). */
-function field(c, W) {
+function field(c, W, must = []) {
   const tier = bubbleTier(W);
   const H = tier.h;
-  const set = bubbleSet(c.tiles, tier.n);
+  const set = bubbleSet(c.tiles, tier.n, must);
   const ws = set.map((t) => (t.text ? 0 : moveWeight(t.change)));
   const adArea = c.mkt ? Math.PI * tier.adR ** 2 : 0;
   const k = solveScale(ws, tier, W, H, adArea);
@@ -115,15 +122,26 @@ test("moveWeight: the square root of the move in percent at its one shown decima
   for (const x of [0.0123, 0.5, 0.0004, 0.12345]) assert.equal(moveWeight(x), moveWeight(-x));
 });
 
-test("solveScale: the circles fill the tier's share (less the ad), every radius in its bounds, area by the move", () => {
+test("solveScale: the circles fill the tier's share (less the ad) unless that would hold two at the cap; area by the move", () => {
+  let capBound = 0;
   for (const c of CASES) {
     for (const W of WIDTHS) {
       const f = field(c, W);
       const id = `${c.name} @${W}`;
       const target = fillTarget(f.tier, W, f.H, f.adArea);
       const area = bubbleArea(f.ws, f.k, f.tier);
-      if (f.k > 0 && f.k < K_MAX) assert.ok(Math.abs(area / target - 1) < 0.01, `${id}: ${area} vs ${target}`);
+      const cap = capScale(f.ws, f.tier);
+      assert.ok(f.k <= cap + 1e-9, `${id}: k ${f.k} above the cap's ${cap}`);
+      if (f.k > 0 && f.k < cap - 1e-9) assert.ok(Math.abs(area / target - 1) < 0.01, `${id}: ${area} vs ${target}`);
+      else if (f.k > 0) {
+        capBound++;
+        assert.ok(area <= target * 1.0001, `${id}: held by the cap, under the target`);
+      }
       for (const r of f.rs) assert.ok(r >= f.tier.rMin - 1e-9 && r <= f.tier.rMax + 1e-9, `${id}: r ${r}`);
+      // at most one bubble at the cap, and it at least CAP_LEAD times the next (the review's five equal 1H leaders)
+      const desc = [...f.rs].sort((a, b) => b - a);
+      assert.ok(desc.filter((r) => r >= f.tier.rMax - 1e-6).length <= 1, `${id}: ${desc.slice(0, 5).map((r) => r.toFixed(1))}`);
+      if (desc[0] >= f.tier.rMax - 1e-6 && desc.length > 1) assert.ok(desc[0] >= CAP_LEAD * desc[1] - 1e-6, `${id}: capped ${desc[0]} vs ${desc[1]}`);
       // monotone in the move
       const byW = f.ws.map((w, i) => [w, f.rs[i]]).sort((a, b) => a[0] - b[0]);
       for (let i = 1; i < byW.length; i++) assert.ok(byW[i][1] >= byW[i - 1][1] - 1e-9, `${id}: radius falls as the move grows`);
@@ -137,14 +155,29 @@ test("solveScale: the circles fill the tier's share (less the ad), every radius 
       }
     }
   }
+  // the cap rule is exercised: some real fields are held by it
+  assert.ok(capBound > 0, "no field held by the cap");
 });
 
-test("bubbleSet: the n largest by the tiles' size, ties in input order; no reading out, a new subnet in, never the ad", () => {
+test("bubbleSet: the named movers, then the n largest by the tiles' size, in size order; no reading out, a new subnet in, never the ad", () => {
   const T = (key, size, change, text) => ({ key, label: key, size, change, text });
   const tiles = [T("a", 5, 0.01), T("b", 9, null), T("c", 5, -0.02), T("d", 7, null, "new"), T("e", 0, 0.1), T("f", 8, NaN), T("g", 3, 0)];
   assert.deepEqual(bubbleSet(tiles, 10).map((t) => t.key), ["d", "a", "c", "g"]);
   assert.deepEqual(bubbleSet(tiles, 2).map((t) => t.key), ["d", "a"]);
   assert.deepEqual(bubbleSet(tiles, 0), []);
+  // the movers first (in their order, as many as fit), the rest by size; listed in size order; one without a reading,
+  // or unknown, is not taken
+  assert.deepEqual(bubbleSet(tiles, 2, ["g"]).map((t) => t.key), ["d", "g"]);
+  assert.deepEqual(bubbleSet(tiles, 2, ["g", "c", "a"]).map((t) => t.key), ["c", "g"]);
+  assert.deepEqual(bubbleSet(tiles, 3, ["b", "zz", "g"]).map((t) => t.key), ["d", "a", "g"]);
+  // the subnet fixture: the largest 1D move (10K τ cap or more) outside the 30 largest by cap; named, it is in
+  const sn = CASES.find((c) => c.name === "sn 1d");
+  const byCap = new Set(bubbleSet(sn.tiles, 30).map((t) => t.key));
+  const top = sn.tiles.filter((t) => t.size >= 10_000 && Number.isFinite(t.change) && !byCap.has(t.key)).sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];
+  assert.ok(top && Math.abs(top.change) > 0.05, "the fixture's case: a mover over 5% that cap alone leaves out");
+  const withTop = bubbleSet(sn.tiles, 30, [top.key]);
+  assert.equal(withTop.length, 30);
+  assert.ok(withTop.some((t) => t.key === top.key));
   for (const c of CASES) {
     const set = bubbleSet(c.tiles, 60);
     assert.ok(set.length > 0 && set.length <= 60, c.name);
@@ -175,36 +208,130 @@ test("seedPack: deterministic, inside the walls, no overlap (the ad's circle inc
   assert.notDeepEqual(seedPack(f.radii, f.allKeys, 1000, f.H, "mkt"), seedPack(g.radii, g.allKeys, 760, g.H, "mkt"));
 });
 
-test("drift: a lone bubble wanders at 3 to 5 px/s on a 384 px field, scaled by the field's short side", () => {
+test("wander: a lone bubble floats at 3 to 5 px/s, never more than 20 px from home, scaled by the field's short side", () => {
   for (const [W, H] of [
     [1000, 384],
     [324, 472],
   ]) {
     const w = { W, H, t: 0, bodies: [makeBody("BTC", W / 2, H / 2, 20)], reduced: false };
+    const sc = Math.min(W, H) / 384;
     let sum = 0;
     let n = 0;
-    for (let i = 0; i < 120 * 30; i++) {
+    let far = 0;
+    for (let i = 0; i < 120 * 60; i++) {
       step(w);
+      far = Math.max(far, Math.hypot(w.bodies[0].x - W / 2, w.bodies[0].y - H / 2));
       if (i >= 120 * 5) {
         sum += Math.hypot(w.bodies[0].vx, w.bodies[0].vy);
         n++;
       }
     }
-    const mean = sum / n / (Math.min(W, H) / 384);
+    const mean = sum / n / sc;
     assert.ok(mean >= 3 && mean <= 5, `${W}x${H}: ${mean.toFixed(2)} px/s`);
+    assert.ok(far <= 20 * sc, `${W}x${H}: ${far.toFixed(1)} px from home`);
     assert.ok(inside(w, w.bodies[0]));
   }
 });
 
-test("fling: 900 px/s glides 150 to 220 px and is under 20 px/s within a second", () => {
+test("fling: 900 px/s glides 110 to 220 px, then floats home: within 12 px in 4 s", () => {
   const b = makeBody("ETH", 100, 192, 20);
-  b.vx = 900;
-  b.ph = 0; // drift along the fling, the farthest it can go
+  b.fx = 900;
   const w = { W: 1000, H: 384, t: 0, bodies: [b], reduced: false };
-  for (let i = 0; i < 120; i++) step(w);
-  const d = b.x - 100;
-  assert.ok(d >= 150 && d <= 220, `travelled ${d.toFixed(1)} px`);
-  assert.ok(Math.hypot(b.vx, b.vy) < 20, `${Math.hypot(b.vx, b.vy)} px/s`);
+  let far = 0;
+  for (let i = 0; i < 120 * 4; i++) {
+    step(w);
+    far = Math.max(far, b.x - 100);
+  }
+  assert.ok(far >= 110 && far <= 220, `travelled ${far.toFixed(1)} px`);
+  const h = homeAt(w, b);
+  assert.ok(Math.hypot(b.x - h.x, b.y - h.y) <= 12, `${Math.hypot(b.x - h.x, b.y - h.y).toFixed(1)} px from home`);
+});
+
+test("re-pack: the three largest dragged across the field float home; the holes close within 3 s, nothing overlaps", () => {
+  // the largest empty circle in the field (px): the review measured 104 px 2 s after such drags, 89 px after 10 s
+  const hole = (w) => {
+    let best = 0;
+    for (let x = 4; x < w.W; x += 6)
+      for (let y = 4; y < w.H; y += 6) {
+        let g = Math.min(x, y, w.W - x, w.H - y);
+        for (const b of w.bodies) {
+          g = Math.min(g, Math.hypot(b.x - x, b.y - y) - b.r);
+          if (g <= best) break;
+        }
+        if (g > best) best = g;
+      }
+    return best;
+  };
+  for (const [c, W] of [
+    [CASES[0], 1000],
+    [CASES[5], 1000],
+    [CASES[0], 324],
+  ]) {
+    const w = packedWorld(c, W);
+    for (let i = 0; i < 120; i++) step(w);
+    const before = hole(w);
+    for (const b of [...w.bodies].filter((x) => !x.ad).sort((a, b) => b.r - a.r).slice(0, 3)) {
+      const dir = b.x < W / 2 ? 1 : -1;
+      b.hold = 2;
+      for (let i = 0; i < 60; i++) {
+        b.tx = b.x + (dir * 0.45 * W) / 60;
+        b.ty = b.y;
+        step(w);
+      }
+      b.hold = 0;
+      b.fx = dir * 300;
+      b.fy = 0;
+    }
+    for (let i = 0; i < 120 * 3; i++) step(w);
+    const after = hole(w);
+    console.log(`${c.name} @${W}: hole ${before.toFixed(0)} px before, ${after.toFixed(0)} px 3 s after`);
+    assert.ok(after <= before + 16 * (Math.min(W, w.H) / 384), `${c.name} @${W}: hole ${before.toFixed(0)} px before, ${after.toFixed(0)} px 3 s after`);
+    for (let i = 0; i < 120 * 2; i++) step(w);
+    assert.ok(worstOverlap(w.bodies) <= 1, `${c.name} @${W}: overlap ${worstOverlap(w.bodies)}`);
+    for (const b of w.bodies) assert.ok(inside(w, b), `${c.name} @${W}: ${b.key}`);
+  }
+});
+
+test("repack: new homes clear of each other at the target radii, from where the bodies are; relaxPack keeps a packed field", () => {
+  const w = packedWorld(CASES[0], 1000);
+  // a new window: the bubbles take each other's sizes (the same fill), so the old homes overlap
+  const free = w.bodies.filter((b) => !b.ad);
+  const rs = free.map((b) => b.rT);
+  free.forEach((b, i) => (b.rT = rs[(i + 7) % rs.length]));
+  let before = 0;
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) before = Math.max(before, free[i].rT + free[j].rT - Math.hypot(free[i].hx - free[j].hx, free[i].hy - free[j].hy));
+  assert.ok(before > 10, `the case: homes overlap ${before.toFixed(1)} px`);
+  repack(w);
+  let worst = 0;
+  for (let i = 0; i < w.bodies.length; i++)
+    for (let j = i + 1; j < w.bodies.length; j++) {
+      const a = w.bodies[i];
+      const b = w.bodies[j];
+      worst = Math.max(worst, a.rT + b.rT - Math.hypot(a.hx - b.hx, a.hy - b.hy));
+    }
+  assert.ok(worst <= 1, `homes overlap ${worst}`);
+  for (const b of w.bodies) assert.ok(b.hx >= b.rT - 1e-6 && b.hx <= w.W - b.rT + 1e-6 && b.hy >= b.rT - 1e-6 && b.hy <= w.H - b.rT + 1e-6, b.key);
+  // a field already clear stays where it is
+  const x = [100, 300];
+  const y = [100, 100];
+  assert.deepEqual(relaxPack(x, y, [40, 40], 1000, 384), [
+    { x: 100, y: 100 },
+    { x: 300, y: 100 },
+  ]);
+});
+
+test("keepScale: a live price keeps the scale within K_HOLD of the new one, never with two at the cap", () => {
+  const tier = { rMin: 20, rMax: 92 };
+  assert.deepEqual(K_HOLD, [0.9, 1.08]);
+  assert.equal(keepScale(10, 10.5, [1, 2], tier), true);
+  assert.equal(keepScale(10, 11, [1, 2], tier), false);
+  assert.equal(keepScale(10, 8.9, [1, 2], tier), false);
+  assert.equal(keepScale(10, 10, [9.5, 9.3, 1], tier), false, "two at the cap");
+  assert.equal(keepScale(10, 10, [9.5, 2, 1], tier), true);
+  assert.equal(keepScale(0, 0, [0, 0], tier), true);
+  assert.equal(capScale([0, 0], tier), K_MAX);
+  assert.equal(capScale([4], tier), 92 / 4);
+  assert.equal(capScale([4, 3, 1], tier), 92 / (CAP_LEAD * 3));
 });
 
 test("a packed field and a hard fling: no bubble ever leaves the field, the overlaps settle", () => {
@@ -215,9 +342,9 @@ test("a packed field and a hard fling: no bubble ever leaves the field, the over
     [CASES[5], 286],
   ]) {
     const w = packedWorld(c, W);
-    w.bodies[0].vx = 1000;
-    w.bodies[0].vy = -600;
-    w.bodies[1].vx = -900;
+    w.bodies[0].fx = 1000;
+    w.bodies[0].fy = -600;
+    w.bodies[1].fx = -900;
     for (let i = 0; i < 120 * 5; i++) {
       step(w);
       for (const b of w.bodies) assert.ok(inside(w, b), `${c.name} @${W}: ${b.key} out at step ${i}`);
@@ -276,8 +403,8 @@ test("reduced motion: a packed field is still within a second, no drift", () => 
 test("determinism and repair: the same world twice is the same after 5 s; a NaN place is put back in the field", () => {
   const a = packedWorld(CASES[0], 760);
   const b = packedWorld(CASES[0], 760);
-  a.bodies[3].vx = 700;
-  b.bodies[3].vx = 700;
+  a.bodies[3].fx = 700;
+  b.bodies[3].fx = 700;
   for (let i = 0; i < 600; i++) {
     step(a);
     step(b);
@@ -443,6 +570,10 @@ test("bubbleAnswer: how many, by what, the largest move, how many rose", () => {
   ];
   assert.equal(bubbleAnswer(set, { many: "perps", by: "24H volume", win: "24H" }), "Bubbles for the 3 largest perps by 24H volume. Largest 24H move: ETH -3.4%. 1 of 3 rose.");
   assert.equal(bubbleAnswer([{ label: "X", change: -0.01 }], { many: "subnets", by: "market cap", win: "1D" }), "Bubbles for the 1 largest subnets by market cap. Largest 1D move: X -1.0%. None of 1 rose.");
+  assert.equal(
+    bubbleAnswer(set, { many: "perps", by: "24H volume", win: "24H", movers: true }),
+    "Bubbles for 3 perps: the Top mover, the Gainers and Losers and the largest by 24H volume. Largest 24H move: ETH -3.4%. 1 of 3 rose.",
+  );
 });
 
 test("the legend: layoutHeatmap's legend is the old code's, node for node (heatLegendNodes, shared with the bubbles)", () => {
@@ -559,8 +690,11 @@ test("no JavaScript: no switch, the tiles as they were", () => {
 
 test("the Bubbles code is its own chunk, loaded only when chosen; client files say so", () => {
   const hm = read(`${C}Heatmap.tsx`);
-  assert.ok(hm.includes('const loadField = () => import("./BubbleField");'));
-  assert.ok(hm.includes("const BubbleField = lazy(loadField);"));
+  assert.ok(hm.includes('fieldLoad = import("./BubbleField").catch('));
+  assert.ok(hm.includes("const field = { View: lazy(loadField) };"));
+  // a failed chunk never takes the page down: an error boundary around the lazy view, its fallback the tiles
+  assert.ok(/<FieldBoundary fallback=\{tilesFigure\} onFail=\{\(\) => dropHeatView\(bubbles\.kind\)\}>\s*<Suspense fallback=\{tilesFigure\}>\s*<field\.View /.test(hm));
+  assert.ok(/static getDerivedStateFromError\(\)/.test(hm) && /componentDidCatch\(\) \{\s*resetField\(\);/.test(hm));
   assert.ok(hm.includes('import type { BubbleFieldProps } from "./BubbleField";'));
   const statics = /^import\s+(?!type\b)[^;]*from\s+"[^"]*(?:BubbleField|bubbleDraw)"/m;
   for (const f of [`${C}Heatmap.tsx`, `${HUB}_components/MarketHeatmap.tsx`, `${HUB}_components/SubnetHeatmap.tsx`, `${HUB}_components/viewStore.ts`, "lib/hub/charts/bubbleView.ts"]) {
@@ -610,11 +744,11 @@ test("no request-time API and no data read in the new files", () => {
 test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   assert.equal(
     bubbleHow("mkt"),
-    "the 60 largest perps by the size switch's volume or open interest (45 on tablets, 30 on phones); area by the size of the 24H move, with a floor; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them",
+    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 60 in all (45 on tablets, 30 on phones); area by the size of the 24H move, with a floor, only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
   );
   assert.equal(
     bubbleHow("sn", "1D"),
-    "the 60 largest subnets by market cap (45 on tablets, 30 on phones); area by the size of the 1D move, with a floor; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, a tap opens one",
+    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 60 in all (45 on tablets, 30 on phones); area by the size of the 1D move, with a floor, only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
   );
   assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
   const CADENCE = [

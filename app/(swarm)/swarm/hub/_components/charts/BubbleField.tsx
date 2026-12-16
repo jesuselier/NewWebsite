@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { bubbleTier, type HeatKind } from "@/lib/hub/charts/bubbleView";
 import { bubbleAnswer, bubbleSet, bubbleStep, moveWeight } from "@/lib/hub/charts/bubbles";
 import { heatHeights, heatLegendNodes, type HeatSteps, type HeatTile } from "@/lib/hub/charts/heatmap";
@@ -18,6 +18,7 @@ const subscribeReduced = (cb: () => void) => {
   return () => m.removeEventListener("change", cb);
 };
 const readReduced = () => typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
+const NONE: readonly string[] = [];
 
 export type BubbleFieldProps = {
   kind: HeatKind;
@@ -35,6 +36,8 @@ export type BubbleFieldProps = {
   win: string;
   /** the scale is solved again when this changes (the size switch, the window) */
   scaleKey: string;
+  /** the tiles always in the field (the panel's Top mover, Gainers and Losers), keys */
+  must?: readonly string[];
   /** the open subnet (a ring) */
   selected?: string | null;
   /** the crypto heatmap's BTCC ad bubble */
@@ -53,11 +56,11 @@ export type BubbleFieldProps = {
  * engine (charts/bubbleDraw.ts), never by a React render.
  */
 export default function BubbleField(props: BubbleFieldProps) {
-  const { kind, width, title, tiles, steps, caption, many, by, win, scaleKey, selected = null, ad = false, marks } = props;
+  const { kind, width, title, tiles, steps, caption, many, by, win, scaleKey, selected = null, ad = false, marks, must = NONE } = props;
   const W = Math.max(240, Math.round(width));
   const { tiles: th, legend: lh } = heatHeights(W);
   const tier = bubbleTier(W);
-  const set = useMemo(() => bubbleSet(tiles, tier.n), [tiles, tier.n]);
+  const set = useMemo(() => bubbleSet(tiles, tier.n, must), [tiles, tier.n, must]);
   const items = useMemo<BubbleItem[]>(
     () =>
       set.map((t) => {
@@ -77,7 +80,7 @@ export default function BubbleField(props: BubbleFieldProps) {
       }),
     [set, steps, marks],
   );
-  const answer = useMemo(() => bubbleAnswer(set, { many, by, win }), [set, many, by, win]);
+  const answer = useMemo(() => bubbleAnswer(set, { many, by, win, movers: must.length > 0 }), [set, many, by, win, must]);
   const legend = useMemo(() => heatLegendNodes({ w: W, th, lh, caption, steps, anyNa: false, swatch: (i) => `hm-k bb-k bb-s${i}` }), [W, th, lh, caption, steps]);
   const reduced = useSyncExternalStore(subscribeReduced, readReduced, () => false);
 
@@ -93,8 +96,9 @@ export default function BubbleField(props: BubbleFieldProps) {
     act.current = props.onActivate;
   });
 
-  // one engine per mounted field (its loop, its listeners); the effects below hand it the data
-  useEffect(() => {
+  // one engine per mounted field (its loop, its listeners); the effects below hand it the data. Layout effects, so the
+  // first field is drawn before the browser paints (no empty black frame between the tiles and the bubbles)
+  useLayoutEffect(() => {
     const plot = plotRef.current;
     const canvas = cvRef.current;
     if (!plot || !canvas) return;
@@ -114,16 +118,16 @@ export default function BubbleField(props: BubbleFieldProps) {
       engine.current = null;
     };
   }, [kind]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (engine.current) engine.current.setReduced(reduced);
   }, [reduced]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (engine.current) engine.current.setSize(W, th);
   }, [W, th]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (engine.current) engine.current.setItems(items, steps, scaleKey);
   }, [items, steps, scaleKey]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (engine.current) engine.current.setSelected(selected);
   }, [selected]);
 
@@ -170,7 +174,8 @@ export default function BubbleField(props: BubbleFieldProps) {
     setTip(null);
   };
   const onAdClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    // a drag that started on the ad never opens it; a tap or a click does
+    // the click that ends a drag of the ad never opens it; a tap, a click, Enter or a screen reader's activation does
+    // (adDragged is true only for a moment after a drag that moved it)
     if (engine.current && engine.current.adDragged()) e.preventDefault();
   };
 

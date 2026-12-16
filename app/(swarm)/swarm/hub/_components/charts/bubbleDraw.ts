@@ -6,25 +6,29 @@
 // The loop stops while the field is off screen (IntersectionObserver), while the tab is hidden, while the table view
 // hides the figure (display: none reads as not intersecting), and with reduced motion once the field is still.
 // Touch: the field is touch-action pan-y pinch-zoom, so a swipe that starts up or down scrolls the page (the browser
-// takes it and sends pointercancel) and one that starts sideways drags the bubble; a 220 ms hold grabs a bubble for a
-// drag in any direction (a non-passive touchmove listener cancels the scroll only while a bubble is held).
+// takes it and sends pointercancel) and one that starts sideways drags the bubble; a 500 ms hold that stays within 4 px
+// (the platforms' long press) grabs a bubble for a drag in any direction (a non-passive touchmove listener cancels the
+// scroll only while a bubble is held). A finger that rests on a bubble and then swipes scrolls the page (Dec 16, 2026
+// review: a 220 ms hold took the scroll of a thumb resting before a swipe). The ad is never grabbed by a hold: a tap on
+// it of any length is the link's own (its native click), a sideways drag moves it.
+// Mouse: a press on a bubble drags it past 3 px (pointer capture from then on); a release outside the field, or a move
+// that comes back with no button held, ends the gesture (the review's stuck drag).
 import { BUBBLE_R_MIN, bubbleTier } from "@/lib/hub/charts/bubbleView";
 import {
   H_STEP,
-  bubbleArea,
   bubbleLines,
   bubbleRadius,
   emptiestPoint,
-  fillTarget,
   flingVelocity,
   glowOf,
   isSettled,
+  keepScale,
   makeBody,
   pickBubble,
+  repack,
   seedPack,
   solveScale,
   step,
-  HOLD_BAND,
   type Body,
   type BubbleLines,
   type World,
@@ -85,6 +89,8 @@ type Gesture = {
   body: Body | null;
   mode: "pending" | "drag" | "scroll" | "none";
   grabbed: boolean;
+  /** the farthest the pointer went from where it pressed (CSS px) */
+  moved: number;
   ox: number;
   oy: number;
   samples: { t: number; x: number; y: number }[];
@@ -92,7 +98,14 @@ type Gesture = {
 };
 
 const PAD = 8;
-const HOLD_MS = 220;
+/** A touch or pen press held this long (ms) within HOLD_SLOP px grabs a bubble: the platforms' long press. */
+export const HOLD_MS = 500;
+export const HOLD_SLOP = 4;
+/** How far (CSS px) a press may move and still be a tap or a click; past it a mouse drags, a finger drags or scrolls. */
+const SLOP = { mouse: 3, touch: 8 };
+const slopOf = (type: string) => (type === "mouse" ? SLOP.mouse : SLOP.touch);
+/** A click on the ad this soon (ms) after a drag of it ended is the drag's own, not a tap. */
+const AD_DRAG_CLICK_MS = 600;
 const TWO_PI = Math.PI * 2;
 
 /** "#RRGGBB" (or "#RGB", or an rgb() string) as "r, g, b". */
@@ -134,7 +147,10 @@ export function createBubbleEngine(o: {
   let adFocus = false;
   let tipOwner: "hover" | "pin" | "key" | null = null;
   let gesture: Gesture | null = null;
-  let lastAdDragged = false;
+  let adDragEnd = -Infinity;
+  /** what the ad link's style was last given (a write only when it changes) */
+  let adTr = "";
+  let adOp = "";
   let noHoverUntil = 0;
   let running = false;
   let raf = 0;
@@ -150,19 +166,22 @@ export function createBubbleEngine(o: {
   let colorGen = 0;
   let colors: Colors = readColors();
   const stats = { frames: 0, draws: 0, steps: 0, workMs: 0, maxWorkMs: 0, builds: 0 };
-  // for measuring and checking in a browser (not enumerable, nothing reads it): the loop's counters, and with `true`
-  // each body's place, radius and velocity in the field's model units (W by H)
-  Object.defineProperty(plot, "bubbleStats", {
-    value: (all = false) => ({
-      ...stats,
-      bodies: world.bodies.length,
-      running,
-      W: world.W,
-      H: world.H,
-      ...(all ? { at: world.bodies.map((b) => ({ key: b.key, x: b.x, y: b.y, r: b.r, vx: b.vx, vy: b.vy, hold: b.hold, ad: !!b.ad })) } : {}),
-    }),
-    configurable: true,
-  });
+  // for measuring and checking in a browser, only when the page opted in before the field mounted (a test harness sets
+  // window.__swarmBubbleStats; nothing on the site does): the loop's counters, and with `true` each body's place,
+  // radius, velocity and home in the field's model units (W by H)
+  if ((window as { __swarmBubbleStats?: unknown }).__swarmBubbleStats === true) {
+    Object.defineProperty(plot, "bubbleStats", {
+      value: (all = false) => ({
+        ...stats,
+        bodies: world.bodies.length,
+        running,
+        W: world.W,
+        H: world.H,
+        ...(all ? { at: world.bodies.map((b) => ({ key: b.key, x: b.x, y: b.y, r: b.r, vx: b.vx, vy: b.vy, hx: b.hx, hy: b.hy, hold: b.hold, ad: !!b.ad })) } : {}),
+      }),
+      configurable: true,
+    });
+  }
 
   function readColors(): Colors {
     const cs = getComputedStyle(plot);
@@ -262,10 +281,14 @@ export function createBubbleEngine(o: {
     if (!g.body) return;
     g.mode = "drag";
     window.clearTimeout(g.timer);
-    try {
-      plot.setPointerCapture(g.id);
-    } catch {
-      // the pointer is gone (a cancelled touch): the drag ends with its next event
+    // a mouse has no capture of its own: the field takes it, so the drag follows the pointer anywhere and its release
+    // comes here; a finger or a pen is captured by what it pressed already (inside the field)
+    if (g.type === "mouse") {
+      try {
+        plot.setPointerCapture(g.id);
+      } catch {
+        // the pointer is gone: the drag ends with its next event
+      }
     }
     hover = null;
     keyBody = null;
@@ -277,33 +300,55 @@ export function createBubbleEngine(o: {
 
   function endDrag(g: Gesture, fling: { vx: number; vy: number }) {
     const b = g.body;
-    gesture = null;
+    endGesture();
     plot.classList.remove("is-drag");
     if (b) {
       b.hold = 0;
-      b.vx = world.reduced ? 0 : fling.vx;
-      b.vy = world.reduced ? 0 : fling.vy;
-      if (b.ad) lastAdDragged = true;
+      b.fx = world.reduced ? 0 : fling.vx;
+      b.fy = world.reduced ? 0 : fling.vy;
+      b.vx = b.fx;
+      b.vy = b.fy;
+      // only a drag that moved the ad keeps its click from opening it (a press that never moved is a tap)
+      if (b.ad && g.moved > slopOf(g.type)) adDragEnd = performance.now();
     }
     applyHolds();
   }
 
+  /** The gesture is over: its hold timer and its window listener go with it. */
+  function endGesture() {
+    if (gesture) window.clearTimeout(gesture.timer);
+    gesture = null;
+    window.removeEventListener("pointerup", onWinUp, true);
+  }
+
+  // a mouse released outside the field (no capture before a drag starts): a drag ends there, anything else is dropped
+  function onWinUp(e: PointerEvent) {
+    const g = gesture;
+    if (!g || g.id !== e.pointerId || plot.contains(e.target as Node)) return;
+    if (g.mode === "drag") onUp(e);
+    else cancel();
+  }
+
   function onDown(e: PointerEvent) {
     if (gesture) {
-      // a second finger (a pinch starting): the drag lets go where it is
-      if (gesture.id !== e.pointerId) cancel();
-      return;
+      // a second finger (a pinch starting): the drag lets go where it is; the same pointer again (its release was
+      // never seen): the old gesture is dropped and this press starts afresh
+      const other = gesture.id !== e.pointerId;
+      cancel();
+      if (other) return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const p = toModel(e);
     const isAd = onAd(e);
     const body = isAd ? adBody() : pickBubble(world, p.x, p.y);
-    lastAdDragged = false;
-    const g: Gesture = { id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, body, mode: "pending", grabbed: false, ox: body ? p.x - body.x : 0, oy: body ? p.y - body.y : 0, samples: [{ t: e.timeStamp, x: p.x, y: p.y }], timer: 0 };
+    adDragEnd = -Infinity;
+    const g: Gesture = { id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, body, mode: "pending", grabbed: false, moved: 0, ox: body ? p.x - body.x : 0, oy: body ? p.y - body.y : 0, samples: [{ t: e.timeStamp, x: p.x, y: p.y }], timer: 0 };
     gesture = g;
-    if (body && e.pointerType !== "mouse") {
+    window.addEventListener("pointerup", onWinUp, true);
+    // a long press grabs a bubble (never the ad: a press on it is its link's)
+    if (body && !body.ad && e.pointerType !== "mouse") {
       g.timer = window.setTimeout(() => {
-        if (gesture !== g || g.mode !== "pending") return;
+        if (gesture !== g || g.mode !== "pending" || g.moved > HOLD_SLOP) return;
         g.grabbed = true;
         startDrag(g);
       }, HOLD_MS);
@@ -313,18 +358,26 @@ export function createBubbleEngine(o: {
 
   function onMove(e: PointerEvent) {
     const g = gesture;
-    if (!g) {
+    if (g && g.type === "mouse" && g.id === e.pointerId && !(e.buttons & 1)) {
+      // the button was let go where the field never heard it: the gesture is over, this is a hover again
+      cancel();
+    }
+    if (!gesture) {
       if (e.pointerType === "mouse") hoverAt(e);
       return;
     }
-    if (g.id !== e.pointerId) return;
+    if (!g || g.id !== e.pointerId) return;
     const p = toModel(e);
     g.samples.push({ t: e.timeStamp, x: p.x, y: p.y });
     if (g.samples.length > 24) g.samples.splice(0, g.samples.length - 24);
+    const dist = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+    if (dist > g.moved) g.moved = dist;
     if (g.mode === "pending") {
       const dx = e.clientX - g.x0;
       const dy = e.clientY - g.y0;
-      if (Math.hypot(dx, dy) <= (g.type === "mouse" ? 3 : 8)) return;
+      // a finger that moves is not holding still: no long press
+      if (g.moved > HOLD_SLOP) window.clearTimeout(g.timer);
+      if (dist <= slopOf(g.type)) return;
       window.clearTimeout(g.timer);
       if (!g.body) {
         g.mode = "none";
@@ -348,29 +401,33 @@ export function createBubbleEngine(o: {
     const g = gesture;
     if (!g || g.id !== e.pointerId) return;
     window.clearTimeout(g.timer);
-    const moved = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
-    if (g.mode === "drag" && !(g.grabbed && moved <= 8)) {
+    const dist = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+    if (dist > g.moved) g.moved = dist;
+    const still = g.moved <= slopOf(g.type);
+    if (g.mode === "drag" && !(g.grabbed && still)) {
       if (g.type === "mouse") noHoverUntil = e.timeStamp + 350;
       endDrag(g, flingVelocity(g.samples, e.timeStamp));
       return;
     }
     if (g.mode === "drag") endDrag(g, { vx: 0, vy: 0 });
-    gesture = null;
-    // a tap or a click (a long press that never moved counts as a tap)
+    endGesture();
+    // a tap or a click: a press that stayed within the slop (a long press that never moved counts); a swipe never
+    // (a pen stroke, or a touch the browser did not cancel, ends here too)
     const b = g.body;
-    if (b && !b.ad) {
-      if (g.type !== "mouse") pinTo(b);
-      o.onActivate(b.key);
-    } else if (!b && g.type !== "mouse") unpin();
+    if (still) {
+      if (b && !b.ad) {
+        if (g.type !== "mouse") pinTo(b);
+        o.onActivate(b.key);
+      } else if (!b && g.type !== "mouse") unpin();
+    }
     applyHolds();
   }
 
   function cancel() {
     const g = gesture;
     if (!g) return;
-    window.clearTimeout(g.timer);
     if (g.mode === "drag") endDrag(g, { vx: 0, vy: 0 });
-    gesture = null;
+    endGesture();
     applyHolds();
   }
 
@@ -390,7 +447,12 @@ export function createBubbleEngine(o: {
     if (gesture && gesture.mode === "drag" && e.cancelable) e.preventDefault();
   }
   function onContext(e: Event) {
-    if (gesture) e.preventDefault();
+    // no menu over a bubble being pressed or dragged; the ad keeps its link's own (a long press on a link)
+    if (gesture && !(gesture.body && gesture.body.ad)) e.preventDefault();
+  }
+  function onLost(e: PointerEvent) {
+    // the capture went (the field left the page under the pointer): the drag lets go where it is
+    if (gesture && gesture.id === e.pointerId && gesture.mode === "drag" && gesture.type === "mouse") cancel();
   }
   function onAdFocus() {
     adFocus = true;
@@ -406,6 +468,7 @@ export function createBubbleEngine(o: {
   plot.addEventListener("pointerup", onUp);
   plot.addEventListener("pointercancel", onCancel);
   plot.addEventListener("pointerleave", onLeave);
+  plot.addEventListener("lostpointercapture", onLost);
   plot.addEventListener("touchmove", onTouchMove, { passive: false });
   plot.addEventListener("contextmenu", onContext);
   if (ad) {
@@ -438,6 +501,11 @@ export function createBubbleEngine(o: {
   else inView = true;
   const onVis = () => (document.hidden ? stop() : kick());
   document.addEventListener("visibilitychange", onVis);
+  let scrollQuiet = 0;
+  const onScroll = () => {
+    scrollQuiet = performance.now() + 150;
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
   const onForced = () => {
     colors = readColors();
     colorGen++;
@@ -608,8 +676,10 @@ export function createBubbleEngine(o: {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, pw, ph);
+    // the bubbles in device pixels (model px times s); a sprite at its own size is copied to a whole pixel, the cheap
+    // copy (no resampling), unless its radius is still easing or the canvas is not at the sprites' ratio
     const s = pw / Math.max(1, world.W);
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const atRatio = Math.abs(s / dpr - 1) < 0.02;
     const d = dragged();
     const focus = !d && (hover || pin || keyBody) ? (hover || pin || keyBody) : null;
     const order = world.bodies.filter((b) => !b.ad).sort((a, b) => a.r - b.r || (a.key < b.key ? -1 : 1));
@@ -640,20 +710,26 @@ export function createBubbleEngine(o: {
       if (!st.sprite) {
         // not built yet: its core and rim until it is (a frame or two)
         ctx.beginPath();
-        ctx.arc(b.x, b.y, Math.max(0.5, b.r - 0.75), 0, TWO_PI);
+        ctx.arc(b.x * s, b.y * s, Math.max(0.5, b.r - 0.75) * s, 0, TWO_PI);
         ctx.fillStyle = colors.core;
         ctx.fill();
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.5 * s;
         ctx.strokeStyle = colors.rim[Math.max(0, Math.min(6, it.step))];
         ctx.stroke();
         continue;
       }
-      const q = b.r / st.spriteR;
-      const half = (st.spriteR + PAD) * q;
-      ctx.drawImage(st.sprite, b.x - half, b.y - half, 2 * half, 2 * half);
+      if (atRatio && Math.abs(b.r - st.spriteR) < 0.6) {
+        const c = (st.spriteR + PAD) * dpr;
+        ctx.drawImage(st.sprite, Math.round(b.x * s - c), Math.round(b.y * s - c));
+      } else {
+        const q = b.r / st.spriteR;
+        const half = (st.spriteR + PAD) * q * s;
+        ctx.drawImage(st.sprite, b.x * s - half, b.y * s - half, 2 * half, 2 * half);
+      }
     }
     // rings: the hovered, pinned, keyboard, dragged and open (selected) bubbles
     ctx.globalAlpha = 1;
+    ctx.setTransform(s, 0, 0, s, 0, 0);
     ctx.strokeStyle = colors.label;
     ctx.lineWidth = 2;
     for (const b of order) {
@@ -665,9 +741,21 @@ export function createBubbleEngine(o: {
     }
     const a = adBody();
     if (ad && a) {
+      // the link moves in whole canvas pixels, as the bubbles' copies do, and is written only when that changes: every
+      // write of its transform costs the whole page a layerize, about 10 ms on a phone (Dec 16, 2026 review: half the
+      // field's main-thread time at 4x CPU went there)
       const sc = cssW / Math.max(1, world.W);
-      ad.style.transform = `translate3d(${((a.x - a.r) * sc).toFixed(2)}px, ${((a.y - a.r) * sc).toFixed(2)}px, 0)`;
-      ad.style.opacity = String(Math.round(a.a * 1000) / 1000);
+      const px = (v: number) => (Math.round(v * sc * dpr) / dpr).toFixed(2);
+      const tr = `translate3d(${px(a.x - a.r)}px, ${px(a.y - a.r)}px, 0)`;
+      if (tr !== adTr) {
+        adTr = tr;
+        ad.style.transform = tr;
+      }
+      const op = String(Math.round(a.a * 1000) / 1000);
+      if (op !== adOp) {
+        adOp = op;
+        ad.style.opacity = op;
+      }
     }
   }
 
@@ -698,8 +786,11 @@ export function createBubbleEngine(o: {
       if (Math.abs(b.r - b.rT) > 0.3 || Math.abs(b.a - b.aT) > 0.01) easing = true;
     }
     // a calm drift (3 to 5 px a second) draws every third frame, about 20 a second, each a quarter pixel on: smooth, and
-    // a third of the canvas work; the physics still runs the whole time
-    if (fast || easing || dirty || pending || frameNo % 3 === 0) draw(t0 + 6);
+    // a third of the canvas work; the physics still runs the whole time. While the page scrolls (and 150 ms after) no
+    // drawing at all unless a bubble is on the pointer: the scroll gets the main thread (Dec 16, 2026 review: on a
+    // throttled phone the bubbles cost the page's scroll frames)
+    const scrolling = !gesture && t0 < scrollQuiet;
+    if (!scrolling && (fast || easing || dirty || pending || frameNo % 3 === 0)) draw(t0 + 6);
     const work = performance.now() - t0;
     stats.workMs += work;
     if (work > stats.maxWorkMs) stats.maxWorkMs = work;
@@ -760,6 +851,8 @@ export function createBubbleEngine(o: {
       for (const b of world.bodies) {
         b.x = (b.x * W) / oldW;
         b.y = (b.y * H) / oldH;
+        b.hx = (b.hx * W) / oldW;
+        b.hy = (b.hy * H) / oldH;
         b.tx = b.x;
         b.ty = b.y;
       }
@@ -773,6 +866,7 @@ export function createBubbleEngine(o: {
       const a = adBody();
       if (a) a.rT = tierNow().adR;
       if (world.reduced) for (const b of world.bodies) b.r = b.rT;
+      repack(world);
     }
     dirty = true;
     kick();
@@ -790,17 +884,11 @@ export function createBubbleEngine(o: {
       else items.set(it.key, { item: it, sprite: null, spriteKey: "", spriteR: 0, img: null, imgState: it.src ? "wait" : "none", lines: null, linesKey: "" });
     }
     const tier = tierNow();
-    let again = k === null || sk !== scaleKey || !same;
-    if (!again) {
-      const area = bubbleArea(
-        list.map((i) => i.weight),
-        k as number,
-        tier,
-      );
-      const target = fillTarget(tier, world.W, world.H, ad ? Math.PI * tier.adR * tier.adR : 0);
-      again = area < HOLD_BAND[0] * target || area > HOLD_BAND[1] * target;
-    }
-    if (again) solve(list);
+    // a live price keeps the scale while the newly solved one is close (keepScale), so the field does not breathe
+    const held = k;
+    solve(list);
+    const scaled = held === null || sk !== scaleKey || !same || !keepScale(held, k as number, list.map((i) => i.weight), tier);
+    if (!scaled) k = held;
     scaleKey = sk;
     const rs = radii(list);
     if (!world.bodies.length) {
@@ -811,12 +899,12 @@ export function createBubbleEngine(o: {
         ks.push("ad");
         all.push(tier.adR);
       }
+      // shown at once (no fade from black: the tiles were there the frame before)
       const pos = seedPack(all, ks, world.W, world.H, kind);
-      world.bodies = pos.map((p, i) => {
-        const b = makeBody(ks[i], p.x, p.y, all[i], ks[i] === "ad");
-        b.a = world.reduced ? 1 : 0;
-        return b;
-      });
+      world.bodies = pos.map((p, i) => makeBody(ks[i], p.x, p.y, all[i], ks[i] === "ad"));
+      applyHolds();
+      draw(performance.now() + 6);
+      return;
     } else {
       list.forEach((it, i) => {
         const b = world.bodies.find((x) => x.key === it.key);
@@ -848,6 +936,8 @@ export function createBubbleEngine(o: {
         nb.a = world.reduced ? 1 : 0;
         world.bodies.push(nb);
       }
+      // a new set or scale: new homes for everyone, packed from where they are (a live price alone keeps them)
+      if (scaled) repack(world);
     }
     applyHolds();
   }
@@ -865,6 +955,8 @@ export function createBubbleEngine(o: {
       if (on) for (const b of world.bodies) {
         b.vx = 0;
         b.vy = 0;
+        b.fx = 0;
+        b.fy = 0;
       }
       dirty = true;
       kick();
@@ -887,14 +979,14 @@ export function createBubbleEngine(o: {
       tipOwner = null;
       applyHolds();
     },
-    adDragged: () => lastAdDragged,
+    adDragged: () => performance.now() - adDragEnd < AD_DRAG_CLICK_MS,
     destroy() {
       fontsAlive = false;
       stop();
-      if (gesture) window.clearTimeout(gesture.timer);
-      gesture = null;
+      endGesture();
       if (io) io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("pointerdown", onDocDown);
       if (forcedMq) forcedMq.removeEventListener("change", onForced);
       plot.removeEventListener("pointerdown", onDown);
@@ -902,6 +994,7 @@ export function createBubbleEngine(o: {
       plot.removeEventListener("pointerup", onUp);
       plot.removeEventListener("pointercancel", onCancel);
       plot.removeEventListener("pointerleave", onLeave);
+      plot.removeEventListener("lostpointercapture", onLost);
       plot.removeEventListener("touchmove", onTouchMove);
       plot.removeEventListener("contextmenu", onContext);
       if (ad) {

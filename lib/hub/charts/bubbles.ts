@@ -42,17 +42,31 @@ export function moveWeight(change: number | null | undefined): number {
 }
 
 /**
- * The bubbles: the `n` largest tiles by the tiles' own size (24H volume or open interest; market cap), ties in input
- * order. A tile with no reading for the window is left out (its area would be a move it does not have, and the field
- * never shows n/a); a "new" subnet (its `text`) stays, at the floor. Never an Other: bubbles never merge (the table
- * holds the rest).
+ * The bubbles: the tiles in `must` first (the panel's Top mover and its Gainers and Losers lists, so the movers the
+ * panel names are always in the field; Dec 16, 2026 review: the subnet field's 60 largest by market cap left out the
+ * day's Top mover, SN43 at -44.9%, shown right above it), then the largest by the tiles' own size (24H volume or open
+ * interest; market cap), `n` in all; listed in the tiles' order (largest size first, ties in input order). A tile with
+ * no reading for the window is left out (its area would be a move it does not have, and the field never shows n/a),
+ * even when named in `must`; a "new" subnet (its `text`) stays, at the floor. Never an Other: bubbles never merge (the
+ * table holds the rest).
  */
-export function bubbleSet(tiles: HeatTile[], n: number): HeatTile[] {
+export function bubbleSet(tiles: HeatTile[], n: number, must: readonly string[] = []): HeatTile[] {
   const ok = tiles
     .map((t, i) => ({ t, i }))
     .filter(({ t }) => Number.isFinite(t.size) && t.size > 0 && ((typeof t.change === "number" && Number.isFinite(t.change)) || !!t.text));
   ok.sort((a, b) => b.t.size - a.t.size || a.i - b.i);
-  return ok.slice(0, Math.max(0, n)).map(({ t }) => t);
+  const max = Math.max(0, n);
+  const pick = new Set<string>();
+  const byKey = new Map(ok.map((x) => [x.t.key, x]));
+  for (const k of must) {
+    if (pick.size >= max) break;
+    if (byKey.has(k)) pick.add(k);
+  }
+  for (const x of ok) {
+    if (pick.size >= max) break;
+    pick.add(x.t.key);
+  }
+  return ok.filter((x) => pick.has(x.t.key)).map(({ t }) => t);
 }
 
 /** A bubble's radius: k times its weight, held between the tier's floor and cap. */
@@ -79,14 +93,39 @@ export function fillTarget(tier: Pick<BubbleTier, "fill">, W: number, H: number,
   return Math.max(0, tier.fill * W * H - adArea);
 }
 
+/** The capped bubble's radius is at least this many times the next one's (CAP_LEAD). */
+export const CAP_LEAD = 1.2;
+
 /**
- * The scale k (radius per unit of weight) whose circles fill the tier's share of the field: bisection, 50 steps. 0 when
- * the bubbles at the floor already fill it; K_MAX when even every move at the cap cannot.
+ * The largest scale that keeps area following the move under the cap: the second largest move's radius at most
+ * rMax / CAP_LEAD, so no bubble but the largest is ever held at the cap, and a held one is still CAP_LEAD times the
+ * next (Dec 16, 2026 review: over 1H five subnets from -2.63% to +4.84% sat at the same capped radius). With one move,
+ * its radius at the cap. K_MAX when no bubble has a move.
+ */
+export function capScale(weights: number[], tier: Pick<BubbleTier, "rMax">): number {
+  let w1 = 0;
+  let w2 = 0;
+  for (const w of weights) {
+    if (!(w > 0)) continue;
+    if (w > w1) {
+      w2 = w1;
+      w1 = w;
+    } else if (w > w2) w2 = w;
+  }
+  if (!w1) return K_MAX;
+  return w2 ? tier.rMax / (CAP_LEAD * w2) : tier.rMax / w1;
+}
+
+/**
+ * The scale k (radius per unit of weight) whose circles fill the tier's share of the field (bisection, 50 steps), but
+ * never above capScale: when the moves are concentrated (one or two large, the rest small) the field fills less rather
+ * than flattening the leaders at the cap. 0 when the bubbles at the floor already fill it.
  */
 export function solveScale(weights: number[], tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">, W: number, H: number, adArea = 0): number {
   const target = fillTarget(tier, W, H, adArea);
   if (!weights.length || bubbleArea(weights, 0, tier) >= target) return 0;
-  if (bubbleArea(weights, K_MAX, tier) <= target) return K_MAX;
+  const cap = capScale(weights, tier);
+  if (bubbleArea(weights, cap, tier) <= target) return cap;
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 80 && bubbleArea(weights, hi, tier) < target; i++) hi *= 2;
@@ -95,11 +134,22 @@ export function solveScale(weights: number[], tier: Pick<BubbleTier, "rMin" | "r
     if (bubbleArea(weights, m, tier) < target) lo = m;
     else hi = m;
   }
-  return (lo + hi) / 2;
+  return Math.min(cap, (lo + hi) / 2);
 }
 
-/** A held scale is kept across live prices while the circles fill this share of the target; outside it, solved again. */
-export const HOLD_BAND = [0.8, 1.15] as const;
+/**
+ * Whether a held scale stays across a live price: the newly solved scale within K_HOLD of it, and still no more than
+ * one bubble at the cap. Else the field takes the new scale (its radii ease to it).
+ */
+export const K_HOLD = [0.9, 1.08] as const;
+export function keepScale(held: number, solved: number, weights: number[], tier: Pick<BubbleTier, "rMin" | "rMax">): boolean {
+  if (!(held > 0) || !(solved > 0) || held >= K_MAX || solved >= K_MAX) return held === solved;
+  const q = solved / held;
+  if (q < K_HOLD[0] || q > K_HOLD[1]) return false;
+  let atCap = 0;
+  for (const w of weights) if (w > 0 && held * w >= tier.rMax) atCap++;
+  return atCap <= 1;
+}
 
 // ---------- where they start
 
@@ -127,8 +177,20 @@ export function seedPack(radii: number[], keys: string[], W: number, H: number, 
     x[i] = ((c % cols) + 0.25 + 0.5 * rnd()) * (W / cols);
     y[i] = (Math.floor(c / cols) + 0.25 + 0.5 * rnd()) * (H / rows);
   });
+  return relaxPack(x, y, radii, W, H, 60);
+}
+
+/**
+ * The packing's rounds from given places: overlapping pairs pushed apart (by mass, r²) and held inside the walls, the
+ * radii grown from 0.6 over the first `grow` rounds (0: at full size from the start), until the worst overlap is under
+ * 0.25 px (at most 500 rounds). seedPack's, and the field's new homes after its set or scale changes (repack).
+ */
+export function relaxPack(x0: number[], y0: number[], radii: number[], W: number, H: number, grow = 0): { x: number; y: number }[] {
+  const n = radii.length;
+  const x = [...x0];
+  const y = [...y0];
   for (let it = 0; it < 500; it++) {
-    const s = Math.min(1, 0.6 + (0.4 * it) / 60);
+    const s = grow > 0 ? Math.min(1, 0.6 + (0.4 * it) / grow) : 1;
     let worst = 0;
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
@@ -171,8 +233,12 @@ export type Body = {
   key: string;
   x: number;
   y: number;
+  /** the velocity of the last step (px/s): the wander and the way home plus `fx, fy` */
   vx: number;
   vy: number;
+  /** the free velocity (a fling, a bump): it slows down by itself, on top of the wander and the way home */
+  fx: number;
+  fy: number;
   /** drawn radius, easing to rT */
   r: number;
   rT: number;
@@ -184,10 +250,12 @@ export type Body = {
   /** where a dragged body goes (the pointer, less the grab offset) */
   tx: number;
   ty: number;
-  /** drift phases, from the key */
-  ph: number;
-  w1: number;
-  w2: number;
+  /** its home: its place in the packed field, which it wanders around and comes back to after a drag or a bump */
+  hx: number;
+  hy: number;
+  /** the wander's speeds (rad/s) and phases, from the key */
+  wx: number;
+  wy: number;
   p1: number;
   p2: number;
   ad?: boolean;
@@ -197,10 +265,18 @@ export type World = { W: number; H: number; t: number; bodies: Body[]; reduced: 
 
 /** The physics step, s (fixed: the loop runs as many as the elapsed time holds). */
 export const H_STEP = 1 / 120;
-/** Drift acceleration at a 384 px field (scaled by the field's short side), damping, collisions and walls. */
-const P = { drift: 7, damp: 1.8, fastAbove: 14, fastDamp: 3, reducedDamp: 12, gap: 2, push: 0.4, e: 0.25, wallPush: 0.5, wallE: 0.35, iters: 2, tauR: 0.6, tauA: 0.4 };
+/**
+ * The motion, px and s at a 384 px field (wander and the way home scaled by the field's short side): each bubble
+ * wanders around its home (amplitude `wander`, a slow Lissajous path, 3 to 5 px/s) and goes back to it at `home` per
+ * second of distance, at most `homeMax` px/s (a dragged or flung bubble, and the ones it pushed, are home in about 2 s,
+ * so the field packs itself again; Dec 16, 2026 review: holes 200 px across stayed for 20 s and more), less while its
+ * free velocity is fast (a fling glides first: the way home is weighed 1 / (1 + (speed / `glide`)²)). The free velocity
+ * (a fling, a bump) slows by `damp` per second, by `damp + fastDamp` above `fastAbove` px/s. Collisions: a 2 px gap,
+ * mass r², two rounds a step, restitution `e`; soft walls. Radius and alpha ease over `tauR` and `tauA` s.
+ */
+const P = { wander: 12, home: 2, homeMax: 240, glide: 120, damp: 1.8, fastAbove: 14, fastDamp: 3, reducedDamp: 12, gap: 2, push: 0.4, e: 0.25, wallPush: 0.5, wallE: 0.35, iters: 2, tauR: 0.6, tauA: 0.4 };
 
-/** A body at (x, y), its drift phases from its key. */
+/** A body at (x, y), home there, its wander from its key. */
 export function makeBody(key: string, x: number, y: number, r: number, ad = false): Body {
   const u = rng(hash(key));
   const b: Body = {
@@ -209,6 +285,8 @@ export function makeBody(key: string, x: number, y: number, r: number, ad = fals
     y,
     vx: 0,
     vy: 0,
+    fx: 0,
+    fy: 0,
     r,
     rT: r,
     a: 1,
@@ -216,14 +294,49 @@ export function makeBody(key: string, x: number, y: number, r: number, ad = fals
     hold: 0,
     tx: x,
     ty: y,
-    ph: 2 * Math.PI * u(),
-    w1: 0.07 + 0.09 * u(),
-    w2: 0.03 + 0.05 * u(),
+    hx: x,
+    hy: y,
+    wx: 0.24 + 0.16 * u(),
+    wy: 0.24 + 0.16 * u(),
     p1: 2 * Math.PI * u(),
     p2: 2 * Math.PI * u(),
   };
   if (ad) b.ad = true;
   return b;
+}
+
+/** Where a body's wander puts its home now, and how fast that point moves (px, px/s). */
+export function homeAt(w: Pick<World, "W" | "H" | "t">, b: Body): { x: number; y: number; vx: number; vy: number } {
+  const A = P.wander * (Math.min(w.W, w.H) / 384);
+  const ax = b.wx * w.t + b.p1;
+  const ay = b.wy * w.t + b.p2;
+  return { x: b.hx + A * Math.sin(ax), y: b.hy + A * Math.sin(ay), vx: A * b.wx * Math.cos(ax), vy: A * b.wy * Math.cos(ay) };
+}
+
+/**
+ * New homes for the field after its set, its scale or its size changes: the bodies that stay (not fading out) packed
+ * again from where they are, at their target radii (relaxPack), so no two homes overlap and nobody is held against a
+ * neighbour; the bodies then make their way there.
+ */
+export function repack(w: World): void {
+  const live = w.bodies.filter((b) => b.aT > 0);
+  if (!live.length || !(w.W > 0) || !(w.H > 0)) return;
+  // from where each is, less its wander's offset now (so a body already at home keeps it)
+  const off = live.map((b) => {
+    const h = homeAt(w, b);
+    return { x: h.x - b.hx, y: h.y - b.hy };
+  });
+  const pos = relaxPack(
+    live.map((b, i) => (Number.isFinite(b.x) ? b.x - off[i].x : w.W / 2)),
+    live.map((b, i) => (Number.isFinite(b.y) ? b.y - off[i].y : w.H / 2)),
+    live.map((b) => b.rT),
+    w.W,
+    w.H,
+  );
+  live.forEach((b, i) => {
+    b.hx = pos[i].x;
+    b.hy = pos[i].y;
+  });
 }
 
 const clampIn = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
@@ -255,16 +368,18 @@ export function emptiestPoint(w: Pick<World, "W" | "H" | "bodies">, r: number): 
 }
 
 /**
- * One step of H_STEP: drift (a slow turning push from each body's phases; none with reduced motion or while held),
- * damping, the radius and alpha easing, soft collisions (two rounds, a 2 px gap, mass r², held and dragged bodies never
- * pushed; with reduced motion no bounce, only the push apart), soft walls with a hard clamp (no body ever leaves the
- * field), a dragged body on its target. Returns the worst overlap seen, px.
+ * One step of H_STEP: each free body's velocity is the way to its home (homeAt: its wander's point now, plus that
+ * point's own motion; none with reduced motion) plus its free velocity, which slows by itself; the radius and alpha
+ * easing; soft collisions (two rounds, a 2 px gap, mass r², held and dragged bodies never pushed; a bump changes the
+ * free velocity; with reduced motion no bounce, only the push apart), soft walls with a hard clamp (no body ever leaves
+ * the field), a dragged body on its target. Returns the worst overlap seen, px.
  */
 export function step(w: World): number {
   const h = H_STEP;
   const s = Math.min(w.W, w.H) / 384;
   const kR = w.reduced ? 1 : 1 - Math.exp(-h / P.tauR);
   const kA = w.reduced ? 1 : 1 - Math.exp(-h / P.tauA);
+  const homeMax = P.homeMax * s;
   const bodies = w.bodies;
   for (const b of bodies) {
     if (b.hold === 2) {
@@ -273,21 +388,35 @@ export function step(w: World): number {
       // the dragged body's velocity (its moves over the step, smoothed) is what its neighbours bump off
       b.vx = 0.7 * b.vx + (0.3 * (tx - b.x)) / h;
       b.vy = 0.7 * b.vy + (0.3 * (ty - b.y)) / h;
+      b.fx = b.vx;
+      b.fy = b.vy;
       b.x = tx;
       b.y = ty;
     } else if (b.hold === 1) {
       b.vx = 0;
       b.vy = 0;
+      b.fx = 0;
+      b.fy = 0;
     } else {
+      let gx = 0;
+      let gy = 0;
       if (!w.reduced) {
-        const th = b.ph + 0.9 * Math.sin(b.w1 * w.t + b.p1) + 0.6 * Math.sin(b.w2 * w.t + b.p2);
-        b.vx += P.drift * s * Math.cos(th) * h;
-        b.vy += P.drift * s * Math.sin(th) * h;
+        const at = homeAt(w, b);
+        gx = at.vx + P.home * (at.x - b.x);
+        gy = at.vy + P.home * (at.y - b.y);
+        // a fast fling glides first and turns for home as it slows (the way home fades in under `glide` px/s)
+        const f = Math.hypot(b.fx, b.fy) / P.glide;
+        const g = Math.hypot(gx, gy);
+        const m = Math.min(1, homeMax / Math.max(1e-9, g)) / (1 + f * f);
+        gx *= m;
+        gy *= m;
       }
       let k = Math.exp(-(w.reduced ? P.reducedDamp : P.damp) * h);
-      if (!w.reduced && Math.hypot(b.vx, b.vy) > P.fastAbove) k *= Math.exp(-P.fastDamp * h);
-      b.vx *= k;
-      b.vy *= k;
+      if (!w.reduced && Math.hypot(b.fx, b.fy) > P.fastAbove) k *= Math.exp(-P.fastDamp * h);
+      b.fx *= k;
+      b.fy *= k;
+      b.vx = gx + b.fx;
+      b.vy = gy + b.fy;
       b.x += b.vx * h;
       b.y += b.vy * h;
     }
@@ -330,44 +459,54 @@ export function step(w: World): number {
         // with reduced motion a bubble is only pushed out of the way, never sent sliding
         const vn = w.reduced ? 0 : (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
         if (vn < 0) {
+          // the bump goes into the free velocities (the way home is worked out again each step)
           const jj = (-(1 + P.e) * vn) / sum;
           if (!a.hold) {
             a.vx -= jj * ia * nx;
             a.vy -= jj * ia * ny;
+            a.fx -= jj * ia * nx;
+            a.fy -= jj * ia * ny;
           }
           if (!c.hold) {
             c.vx += jj * ic * nx;
             c.vy += jj * ic * ny;
+            c.fx += jj * ic * nx;
+            c.fy += jj * ic * ny;
           }
         }
       }
     }
   }
   for (const b of bodies) {
-    if (!Number.isFinite(b.x) || !Number.isFinite(b.y) || !Number.isFinite(b.vx) || !Number.isFinite(b.vy)) {
+    if (![b.x, b.y, b.vx, b.vy, b.fx, b.fy, b.hx, b.hy].every(Number.isFinite)) {
       b.x = NaN;
       const p = emptiestPoint(w, b.r);
       b.x = p.x;
       b.y = p.y;
+      b.hx = p.x;
+      b.hy = p.y;
       b.vx = 0;
       b.vy = 0;
+      b.fx = 0;
+      b.fy = 0;
     }
     if (b.hold !== 2) {
+      // a wall sends the free velocity back, softened (the way home never points far out of the field)
       if (b.x < b.r) {
         b.x += (b.r - b.x) * P.wallPush;
-        if (b.vx < 0) b.vx = -b.vx * P.wallE;
+        if (b.fx < 0) b.fx = -b.fx * P.wallE;
       }
       if (b.x > w.W - b.r) {
         b.x -= (b.x - (w.W - b.r)) * P.wallPush;
-        if (b.vx > 0) b.vx = -b.vx * P.wallE;
+        if (b.fx > 0) b.fx = -b.fx * P.wallE;
       }
       if (b.y < b.r) {
         b.y += (b.r - b.y) * P.wallPush;
-        if (b.vy < 0) b.vy = -b.vy * P.wallE;
+        if (b.fy < 0) b.fy = -b.fy * P.wallE;
       }
       if (b.y > w.H - b.r) {
         b.y -= (b.y - (w.H - b.r)) * P.wallPush;
-        if (b.vy > 0) b.vy = -b.vy * P.wallE;
+        if (b.fy > 0) b.fy = -b.fy * P.wallE;
       }
     }
     b.x = clampIn(b.x, b.r, w.W - b.r);
@@ -555,10 +694,11 @@ export function bubbleLines(t: Pick<HeatTile, "label" | "name" | "change" | "tex
 
 /**
  * The field's summary (the canvas's accessible name): how many and by what, the largest move, how many rose (up at the
- * table's 2 decimals, heatSummary's rule). "Bubbles for the 60 largest perps by 24H volume. Largest 24H move: HYPE
- * +12.3%. 38 of 60 rose."
+ * table's 2 decimals, heatSummary's rule). "Bubbles for 60 perps: the Top mover, the Gainers and Losers and the
+ * largest by 24H volume. Largest 24H move: HYPE +12.3%. 38 of 60 rose." (`movers` false: "Bubbles for the 60 largest
+ * perps by 24H volume.")
  */
-export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { many: string; by: string; win: string }): string {
+export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { many: string; by: string; win: string; movers?: boolean }): string {
   let top: { label: string; change: number } | null = null;
   let up = 0;
   for (const t of set) {
@@ -567,7 +707,8 @@ export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { man
     if (!top || Math.abs(t.change) > Math.abs(top.change)) top = { label: t.label, change: t.change };
   }
   const n = set.length;
-  return `Bubbles for the ${n} largest ${o.many} by ${o.by}.${top ? ` Largest ${o.win} move: ${top.label} ${signedPct(top.change, 1)}.` : ""} ${up ? `${up} of ${n}` : `None of ${n}`} rose.`;
+  const what = o.movers ? `${n} ${o.many}: the Top mover, the Gainers and Losers and the largest by ${o.by}` : `the ${n} largest ${o.many} by ${o.by}`;
+  return `Bubbles for ${what}.${top ? ` Largest ${o.win} move: ${top.label} ${signedPct(top.change, 1)}.` : ""} ${up ? `${up} of ${n}` : `None of ${n}`} rose.`;
 }
 
 /** A bubble's rim: the tiles' own step (heatStep, 0 largest fall, 3 flat, 6 largest rise); a "new" subnet is flat. */

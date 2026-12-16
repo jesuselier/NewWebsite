@@ -28,7 +28,8 @@ export const HEAT_VIEWS: { value: HeatView; label: string }[] = [
  * `fill` of the field (the ad's included on the crypto heatmap), the ad bubble's radius `adR`. The reference
  * (banterbubbles.com) shows up to 100; at the hub's 1,000 by 384 field 100 put 37 to 50 bubbles at the floor and left
  * them overlapping (DESIGN.md section 5), 60 do not. The field is the tiles' height (heatHeights), so the switch moves
- * nothing under the panel.
+ * nothing under the panel. The fill stays 0.6 (0.56 on phones): tried at 0.62 and 0.64 in the Dec 16, 2026 review
+ * fixes, the first packing left overlaps (1.4 px at 0.64) and, with reduced motion, a still field crept by 3.7 px.
  */
 export type BubbleTier = { n: number; rMin: number; rMax: number; fill: number; adR: number; h: number };
 
@@ -52,15 +53,16 @@ const [DESK, TAB, PHONE] = BUBBLE_TIERS;
 
 /**
  * The Bubbles line of each heatmap's How to read this, shown while the Bubbles view is (the subnet one names its window,
- * "1D"). In Bubbles the crypto heatmap's size switch picks which perps are shown (the largest by 24H volume or by open
- * interest); a bubble's area is always its move.
+ * "1D"). The field holds the panel's Top mover and its Gainers and Losers, then the largest (in Bubbles the crypto
+ * heatmap's size switch picks by 24H volume or by open interest); a bubble's area is always its move, the largest
+ * alone may be held at the cap.
  */
 export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
-  const counts = `(${TAB.n} on tablets, ${PHONE.n} on phones)`;
-  const rest = `area by the size of the ${winLabel} move, with a floor; rim in the tiles' colour`;
+  const counts = `${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones)`;
+  const rest = `area by the size of the ${winLabel} move, with a floor, only the largest ever at the cap; rim in the tiles' colour`;
   return kind === "mkt"
-    ? `the ${DESK.n} largest perps by the size switch's volume or open interest ${counts}; ${rest}; perps without a ${winLabel} reading are left out; drag or fling them`
-    : `the ${DESK.n} largest subnets by market cap ${counts}; ${rest}; subnets without a ${winLabel} reading are left out; drag or fling them, a tap opens one`;
+    ? `the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, ${counts}; ${rest}; perps without a ${winLabel} reading are left out; drag or fling them, they float back`
+    : `the Top mover, the Gainers and Losers, then the largest subnets by market cap, ${counts}; ${rest}; subnets without a ${winLabel} reading are left out; drag or fling them, they float back; a tap opens one`;
 }
 
 /** The crypto heatmap's How to read this line for the ad bubble. */

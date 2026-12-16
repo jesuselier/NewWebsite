@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
@@ -45,7 +45,7 @@ import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useLiveChain, useLiveMids } from "../liveData";
-import { setHeatView, useMarketView, useSubnetView } from "../viewStore";
+import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
@@ -66,13 +66,48 @@ const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
 /**
  * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, fetched only when a reader picks
  * Bubbles (or has it stored): `warm` starts the fetch when the pointer or focus reaches the switch, so it is usually
- * there before the click. Never rendered on the server (the server's view is Tiles), so nothing is preloaded.
+ * there before the click. Never rendered on the server (the server's view is Tiles), so nothing is preloaded. A failed
+ * fetch (a dropped connection, or a deploy since the page loaded: old chunk names are gone) costs the panel nothing:
+ * FieldBoundary shows the tiles and the heatmap's switch goes back to Tiles for this page (Dec 16, 2026 review: one
+ * failed fetch replaced the whole hub with "This page couldn't load"). The stored choice stays, so a reload or the next
+ * visit tries Bubbles again. A press on Bubbles now asks again too, but Turbopack's runtime keeps a failed chunk for the
+ * page's life (checked on the 16.2.4 build), so in practice it falls back to Tiles at once.
  */
-const loadField = () => import("./BubbleField");
-const BubbleField = lazy(loadField);
-const warm = () => {
-  void loadField();
+let fieldLoad: Promise<typeof import("./BubbleField")> | null = null;
+const loadField = () => {
+  if (!fieldLoad) {
+    fieldLoad = import("./BubbleField").catch((e: unknown) => {
+      fieldLoad = null;
+      throw e;
+    });
+  }
+  return fieldLoad;
 };
+const field = { View: lazy(loadField) };
+/** After a failure: a fresh lazy view, so the next press asks again (React keeps a lazy's failure for good). */
+const resetField = () => {
+  field.View = lazy(loadField);
+};
+const warm = () => {
+  loadField().catch(() => {
+    // a failed warm-up is tried again when Bubbles is picked
+  });
+};
+
+/** The Bubbles view's error boundary: on any failure (its chunk, or the field itself) the tiles, and Tiles again. */
+class FieldBoundary extends Component<{ fallback: ReactNode; onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    resetField();
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /** A tile that can be a bubble: a size and a reading (or a "new" subnet's text). */
 const bubbleable = (t: HeatTile) => Number.isFinite(t.size) && t.size > 0 && (!!t.text || (typeof t.change === "number" && Number.isFinite(t.change)));
@@ -223,10 +258,13 @@ function HeatFigure({
     // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
     <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
       {asBubbles && bubbles && width !== null ? (
-        // the tiles stay while the Bubbles chunk loads (the same height, so nothing moves when it swaps in)
-        <Suspense fallback={tilesFigure}>
-          <BubbleField {...bubbles} width={width} title={title} marks={marks} onActivate={onActivate} />
-        </Suspense>
+        // the tiles stay while the Bubbles chunk loads (the same height, so nothing moves when it swaps in), and come
+        // back if it fails
+        <FieldBoundary fallback={tilesFigure} onFail={() => dropHeatView(bubbles.kind)}>
+          <Suspense fallback={tilesFigure}>
+            <field.View {...bubbles} width={width} title={title} marks={marks} onActivate={onActivate} />
+          </Suspense>
+        </FieldBoundary>
       ) : (
         tilesFigure
       )}
@@ -374,6 +412,9 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const onActivate = useCallback((key: string) => {
     if (key === OTHER_KEY) openTable(wrap.current);
   }, []);
+  // the Bubbles field always holds the perps the panel names: the Top mover and the Gainers and Losers lists' members
+  const topCoin = stats.top ? stats.top.coin : null;
+  const must = useMemo(() => [...(topCoin ? [topCoin] : []), ...lists.order.up, ...lists.order.down], [topCoin, lists]);
   const thousands = thousandPerps(coins);
   const how: HowItem[] = [
     { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
@@ -450,6 +491,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
           by: by === "vol" ? "24H volume" : "open interest",
           win: "24H",
           scaleKey: `mkt|${by}`,
+          must,
           ad: true,
         }}
       />
@@ -568,6 +610,9 @@ export function SubnetHeatmapBody({
   // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
   const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
   const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
+  // the Bubbles field always holds the subnets the panel names: the Top mover and the window's Gainers and Losers
+  const topSn = stats.top ? `sn${stats.top.label.slice(2)}` : null;
+  const must = useMemo(() => [...(topSn ? [topSn] : []), ...lists.up.map((n) => `sn${n}`), ...lists.down.map((n) => `sn${n}`)], [topSn, lists]);
   const marks = useMemo(
     () =>
       new Map<string, Mark>(
@@ -687,6 +732,7 @@ export function SubnetHeatmapBody({
           by: "market cap",
           win: win.label,
           scaleKey: `sn|${shown}`,
+          must,
           selected: openItem ? `sn${openItem.netuid}` : null,
         }}
       />

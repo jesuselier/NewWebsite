@@ -4006,3 +4006,100 @@ and flung.
   a mid-range Android before release.
 - At 1024 one harness fling read 99 px/s against a 100 px/s bar (measured 30 ms after release, after a collision);
   the other widths read 165 to 314 px/s.
+
+### Review fixes, Dec 16, 2026
+
+The code and browser reviews of `31e13ce` found one blocker, eight majors and seven minors. Each blocker and major was
+reproduced on that build first (Chrome against `next start`, the same host mapping and aborts), then fixed. What
+follows replaces what the parts above say about the hold, the drift, the set and the scale.
+
+- **A failed Bubbles chunk no longer takes the page down** (the blocker; `charts/Heatmap.tsx`, `viewStore.ts`).
+  Reproduced: with the lazy chunk answering 404, pressing Bubbles turned the whole hub into "This page couldn't load"
+  (23 sections to 0, ChunkLoadError). Now an error boundary (`FieldBoundary`) shows the tiles, the heatmap's switch goes
+  back to Tiles for this page (`dropHeatView`, no storage write) and the stored choice stays, so a reload or the next
+  visit tries Bubbles again. Checked: with the chunk still 404ing the page kept its 23 sections and the panel its tiles,
+  the switch on Tiles. A second press in the same page falls back again: Turbopack's runtime keeps a failed chunk for
+  the page's life (16.2.4 build), so the loader's retry does not fetch it again.
+- **A mouse released outside the field ends the gesture** (`charts/bubbleDraw.ts`). Reproduced: a press 1 px inside
+  the left wall, a slip out and a release outside left SN51 on the pointer with no button held. Now a window pointerup
+  (capture phase) ends it, a move with no button held ends it, a mouse drag takes pointer capture from its start and a
+  lost capture ends it, and a second press with the same pointer drops the old gesture. Checked: the bubble stayed put.
+- **A slow finger tap on the ad opens it.** Reproduced: taps of 80 and 150 ms opened BTCC; 260, 300 and 400 ms did not
+  (the hold grabbed the ad). Now the ad is never grabbed by a hold, a finger is not captured by the field (only a mouse
+  drag is), and only a drag that moved the ad past the slop keeps its click from opening it. Checked: taps of 80 to 900
+  ms and one with a 5 px jitter all opened it; a finger or mouse drag of the ad did not.
+- **The long press is 500 ms within 4 px.** Reproduced: a finger resting 200 ms or more on a bubble before a swipe
+  grabbed it (0 px scrolled against 225 px after a shorter rest), on both panels. Now the platforms' long press: 500 ms,
+  and a finger that creeps past 4 px is not holding. Checked: rests of 0 to 450 ms then a swipe scrolled 225 px on both
+  panels; a 650 ms rest grabbed the bubble.
+- **Enter on the ad after a mouse drag opens it.** Reproduced: after the ad was dragged, Enter did nothing until the
+  next pointer press. The drag's own click is now told apart by time (600 ms). Checked: Enter 1 s after a drag opened it.
+- **The field holds the movers the panel names** (`bubbleSet(tiles, n, must)`). Reproduced on the fixture: the 1D Top
+  mover was outside the 30 largest subnets by market cap. Now the Top mover and the Gainers and Losers lists' members go
+  in first, then the largest by size. Checked in Chrome on every window and size switch at 1440 and 390: every named
+  perp and subnet was a bubble. How to read this says so on both heatmaps.
+- **Only the largest bubble ever sits at the cap** (`capScale`, `CAP_LEAD` 1.2). Reproduced: over 1H five leaders were
+  drawn at the same capped size. The scale is now at most the one that puts the largest at the cap and the next at no
+  more than 1/1.2 of it; the hold band became `keepScale` (the held scale stays while the solved one is 0.9 to 1.08 of it
+  and no second bubble would reach the cap). Checked: crypto by volume at 1440 drew 92 px against 64.2 px next.
+- **Bubbles float back** (re-pack). Reproduced: drags and flings left holes that never closed (1440: the largest empty
+  circle 39 px before, 104 px 2 s after, still 53 px after 40 s). Each bubble now has a home that wanders on a slow
+  Lissajous path (12 px, 0.24 to 0.40 rad/s); its velocity is the pull home (capped 240 px/s, faded while a fling is
+  fast) plus a free part that collisions, walls and flings act on and that damps out. A new set or scale and a resize
+  re-pack the homes from where the bubbles are (`repack`, `relaxPack`). Checked: 1440 43 px before, 57, 50 and 46 px
+  after 2, 10 and 40 s; 390 34, 41, 38 and 39 px.
+- **Main thread at a phone's pixel ratio.** Reproduced: at DSF 3 and 4x CPU the idle field cost 635 ms/s with a p95 frame
+  of 33.4 ms. Three changes: a sprite at its own size is copied at whole device pixels (no resampling); the ad link's
+  transform and opacity are written only when they change by a whole canvas pixel (each write cost the page a layerize:
+  with a GPU process Layerize went from 208 to 29 ms/s); and drawing pauses while the page scrolls (until 150 ms after
+  the last scroll event) unless a bubble is held. At 390, 4x CPU, headless (software raster):
+
+| | review, DSF 3 | now, DSF 3 | review, DSF 1 | now, DSF 1 |
+|---|---:|---:|---:|---:|
+| Bubbles idle | 635 ms/s, p95 33.4 ms, 14 frames over 33 ms | 532, 16.7, 1 | 391 | 249 |
+| a finger dragging a bubble | 977, 33.4, 10 | 772, 16.7, 1 | 747 | 401 |
+| page scrolled by touch, both fields | 775, 33.4, 8 | 619, 16.7, 1 | 525 | 273 |
+
+  Tiles idle read 49 to 124 ms/s across runs, so the field still costs several times the tiles in all; the frames now
+  hold 60 a second.
+
+Minors fixed:
+- A tap must be still: a press that moved past the slop (a pen stroke, a touch the browser did not cancel) is never a
+  tap. Checked: a pen swipe up on a subnet bubble no longer opens its detail.
+- `bubbleStats` (the debug counters) exists only when a page sets `window.__swarmBubbleStats = true` before the field
+  mounts; nothing on the site does.
+- No empty frame on the first switch: the first field is drawn at once, with no fade from black, in a layout effect, so
+  the tiles stay until the canvas is painted. Checked frame by frame: none empty at 1440, nor at 390 with 4x CPU.
+- Engine behaviour tests: `tests/hub-bubble-engine.test.mjs` (11) runs `bubbleDraw.ts` on a small fake DOM: one loop,
+  stopped off screen, in a hidden tab and on destroy; every listener removed; the time step clamped; the long press,
+  rest then swipe and a creeping finger; tap, swipe and pen stroke; the ad's taps, drag and Enter; the mouse released
+  outside; capture only from a drag's start; fling and float home; the scroll pause; the ad's style writes; the opt-in
+  stats. Breaking the engine 11 ways, 9 failed a test; the other 2 changed nothing a reader can see (another check
+  already covers those cases). `tests/hub-heatmap-bubbles.test.mjs` (30) adds the cap rule, `keepScale`, the movers in
+  the set, the wander, float home after a fling, re-pack and `repack`.
+
+Not fixed:
+- Fill stays 0.6, 0.6 and 0.56 of the field. To pack closer to the reference, 0.62 and 0.64 were tried: 0.64 left 1.4 px
+  overlaps in the seeded pack, and 0.62 crept 3.7 px under reduced motion.
+- The RSC payload's third chunk (about 1.3 KB more per ISR write) is the cost of the lazy split; left as is.
+- The first switch on phones is still slow: at 390, DSF 3 and 4x CPU its long tasks are 119, 129 and 53 ms (review: 188,
+  221 and 63) and the bubbles show 0.6 to 0.8 s after a cold press; the tiles stay until then.
+
+Seen, not ours: in this headless Chrome any visible 2D canvas stops a synthetic touch fling across the whole page (a
+blank page with one static canvas: 237 px at the lift and 237 px after; without it 235 then 303), which is why the scroll
+test moves less with Bubbles on (1,620 against about 2,000 px). After two clicks on the same subnet bubble the detail
+closes and focus is left on the page body, as with Tiles.
+
+Gates on the fix commit: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y` and
+`initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 689 of 689. Chrome against `next start` at 1440 and
+390 with JavaScript and 390 without, on the same build: the reproductions above all pass; the switch's focus ring, arrow
+keys, Tab to the ad and Enter; the ad's name, href, target and rel; drags off every edge and outside the window end
+inside the field; the size switch and the windows reach the bubbles; the table hides the field and stops its loop; 62
+switches leak no loop or listener; two tabs keep their own choice; reduced motion stays still; live prices moved no
+radius more than 1.2 px in 16 s; on phones slow scrolls that start on a bubble scroll the page at 40 to 1,000 px/s and a
+sideways drag moves it; without JavaScript no switch and no canvas. No dashes, banned words or cadence words in the
+panels or How to read this, no gold in the crypto canvas, no horizontal overflow, no console errors.
+
+Approval material retaken at 2x on the fix build: 1440 element shots of both panels in Bubbles (and one with a tooltip),
+390 phone shots of both, and two videos (1440, 12.5 s; 390 phone, 9.8 s) of the switch pressed, the drift with the ad
+bubble, and a bubble dragged and flung.

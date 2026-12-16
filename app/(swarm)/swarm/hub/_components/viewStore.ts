@@ -61,6 +61,17 @@ export function setHeatView(which: HeatKind, view: HeatView): void {
   s.listeners.forEach((l) => l());
 }
 
+/**
+ * The Bubbles view could not load (its chunk failed: a dropped connection, or a deploy since the page loaded): this
+ * heatmap shows Tiles again for this page, its switch with it. The stored choice stays, so a reload or the next visit
+ * tries Bubbles again.
+ */
+export function dropHeatView(which: HeatKind): void {
+  const s = stores[which];
+  s.picked = "tiles";
+  s.listeners.forEach((l) => l());
+}
+
 /** The crypto heatmap's choice: "tiles" (the default) or "bubbles". */
 export function useMarketView(): HeatView {
   return useSyncExternalStore(subscribeMkt, readMkt, () => "tiles");
