@@ -579,3 +579,117 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container scr (max-width: 599px) {
   .scr-d.scr-d3 .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }
 }
+
+/* ---------- Subnet shorts (Dec 16, 2026): bt-shorts, sh- classes (ShortsPanel.tsx, charts/ShortsTable.tsx) ----------
+   Every rule here is scoped to bt-shorts or an sh- class. No gold: P&L in the hub's up and down tones (.chg), Overdue
+   in the down tone, everything else ink or muted. */
+/* tiles: five in one row from an 880 px panel body; under it Open shorts, Shorted value and Collateral over P&L and
+   Fullest cap (a six column grid, as TAO price), so the subnet's name gets the wider slot. Four (no P&L) in one row,
+   two by two under 880 px; three (no shorts) in the hub's default row */
+.bt-shorts .c-top > .tiles { max-width: none; }
+.bt-shorts .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.bt-shorts .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 879px) {
+  .bt-shorts .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bt-shorts .tiles[data-n="5"] > .tile { grid-column: span 2; }
+  .bt-shorts .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
+  .bt-shorts .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container (max-width: 439px) { .bt-shorts .tiles { gap: 6px; } }
+/* Fullest cap: a long name wraps inside its tile, its SN number kept whole (as Deregistration watch's Next out) */
+.bt-shorts .sh-cap { white-space: normal; overflow-wrap: anywhere; }
+.bt-shorts .sh-cap .tile-u { white-space: nowrap; }
+
+/* the table of open shorts: one row a short, numbers right aligned in tabular figures, the Subnet column pinned while
+   the rest scrolls sideways inside its own box (.scr-wrap: overflow-x auto, hub.css); never wider than its box's
+   scroll area, so the page itself never scrolls sideways */
+.sh-wrap { margin-top: 14px; border: 1px solid var(--swarm-line); border-radius: 12px; }
+.sh-x { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.sh-x th, .sh-x td { height: 34px; padding: 0 10px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; color: var(--swarm-text); }
+.sh-x thead th { height: 32px; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sh-x .sh-s, .sh-x .sh-o { text-align: left; }
+.sh-x .sh-s { position: sticky; left: 0; z-index: 1; padding-left: 12px; background: var(--swarm-surface); font-weight: 600; }
+.sh-x thead .sh-s { z-index: 2; background: var(--swarm-surface-raised); font-weight: 600; }
+.sh-x td:last-child, .sh-x thead th:last-child { padding-right: 12px; }
+.sh-sn { font: 500 11px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.sh-own { display: none; }
+.sh-x .sh-o { color: var(--swarm-text-muted); }
+.sh-x .sh-mu { color: var(--swarm-text-muted); }
+.sh-x .sh-od { color: var(--viz-div-neg-3); }
+.sh-none { margin: 14px 0 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* the box's right edge fades over 28 px while there is more to the right (where an animation can follow the scroll it
+   goes at the end; a box with nothing to scroll has no fade). The screener's fade (--scr-fade, scr-fade, above) is
+   only for its own container, so this box takes the same property and keyframes outside it. The same scroll timeline
+   draws the pinned column's edge rule (--sh-edge) whenever the box scrolls, at any width: a box with nothing to scroll
+   has no active timeline, so no rule */
+@property --sh-edge { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@keyframes sh-edge { from, to { --sh-edge: var(--swarm-line); } }
+.sh-wrap { mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }
+.sh-x .sh-s { border-right: 1px solid var(--sh-edge); }
+@supports (animation-timeline: scroll()) {
+  .sh-wrap { animation: scr-fade linear both, sh-edge linear both; animation-timeline: scroll(self inline), scroll(self inline); }
+}
+/* the table view's subnet names on one line (as .em-p, .bt-flow and .hm): on a phone it scrolls in its own box
+   (review: "Liquidit / y SN77") */
+.bt-shorts .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+/* under an 800 px panel body (phones, and 1,024 px windows beside the side nav, where every column then fits): the
+   Owner column goes under the subnet's name, muted; the table keeps at least 640 px and scrolls on phones, so the first
+   screen shows Subnet, Value, P&L and part of Collateral. A long name wraps between its words within 150 px, its SN
+   number kept whole, so the pinned column leaves room for the numbers */
+@container (max-width: 799px) {
+  .sh-x .sh-o { display: none; }
+  .sh-own { display: block; margin-top: 2px; font: 500 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
+  .sh-x tbody th, .sh-x tbody td { height: 44px; }
+  .sh-x th, .sh-x td { padding: 0 8px; }
+  .sh-x .sh-s { padding-left: 10px; }
+  .sh-x tbody .sh-nm { display: block; max-width: 150px; white-space: normal; overflow-wrap: normal; }
+  .sh-x tbody .sh-sn { white-space: nowrap; }
+}
+/* a panel body of 640 px or less always scrolls the table, so it has the fade and the pinned column's rule even where
+   no animation follows the scroll (with one, the animation sets the fade) */
+@container (max-width: 640px) {
+  .sh-wrap { --scr-fade: 28px; }
+  .sh-x .sh-s { border-right: 1px solid var(--swarm-line); }
+}
+/* Subnet limits (Dec 16, 2026, Jesus: "a little footnote on the shorting panel I can click and it explains the subnet
+   limits"): a native details under the table (#shorts-limits), closed by default. Closed, one small muted line like a
+   source line: the hub's info mark (on the first line), the label, the live limits (each phrase kept whole where the
+   line wraps), a chevron right after the last one; the hub's focus ring; a 44 px target on phones and touch screens.
+   Open, the rules in place under it at a footnote's size, each a short paragraph: its term, the number it leads with
+   in ink, the rest muted, so it still reads as small print and scans by its numbers; three columns from a 1,100 px
+   panel body, two from 640 px, one under it. Ink and muted only, no gold. A link to #shorts-limits lands its line
+   under the sticky bars, as a panel's head does. How to read this and the table view open under it with a rule
+   between, so their lists never run into its line or its rules (review, Dec 16) */
+.sh-lim { margin-top: 10px; }
+.sh-lim > summary {
+  display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 32px;
+  list-style: none; cursor: pointer; border-radius: 8px;
+  font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted);
+}
+.sh-lim > summary::-webkit-details-marker { display: none; }
+.sh-lim-in { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.sh-lim-in .ic { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.sh-lim-c {
+  display: inline-block; width: 5px; height: 5px; margin: 0 3px 0 8px; vertical-align: 0.25em;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg);
+}
+.sh-lim[open] .sh-lim-c { vertical-align: 0; transform: rotate(-135deg); }
+.sh-lim > summary:hover { color: var(--swarm-text); }
+.sh-lim > summary:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.sh-lim-k { font-weight: 600; }
+.sh-lim-f { white-space: nowrap; }
+.sh-lim dl {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 28px;
+  margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--swarm-line);
+  font: 500 12.5px/1.5 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted);
+}
+.sh-lim dt { display: inline; margin-right: 0.3em; font-weight: 600; }
+.sh-lim dt::after { content: ":"; }
+.sh-lim dd { display: inline; margin: 0; }
+.sh-lim-v { font-weight: 600; color: var(--swarm-text); }
+@container (max-width: 1099px) { .sh-lim dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container (max-width: 639px) { .sh-lim dl { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px), (pointer: coarse) { .sh-lim > summary { min-height: 44px; } }
+.bt-shorts .c-more:has(> details[open]) { margin-top: 14px; border-top: 1px solid var(--swarm-line); }
+#bittensor .sh-lim { scroll-margin-top: 56px; }
+@media (max-width: 1023px) { #bittensor .sh-lim { scroll-margin-top: 112px; } }

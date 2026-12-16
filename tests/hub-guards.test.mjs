@@ -125,6 +125,8 @@ const PURE = [
   "supplySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
+  // shorts track (Dec 16, 2026): the Lending pallet read (its layout, charts/shorts, is listed below with every chart's)
+  "shorts",
   // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
   "discord", "discordText",
   // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines
