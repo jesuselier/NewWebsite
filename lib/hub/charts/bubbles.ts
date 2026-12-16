@@ -33,13 +33,21 @@ export function rng(seed: number): () => number {
 
 // ---------- which bubbles, how big
 
-/**
- * A move's weight: the square root of its absolute size in percent at the one decimal its label shows (shownChange),
- * so a bubble's radius k·w gives an area proportional to the move; 0 for no reading or a move that reads 0.0%.
- */
-export function moveWeight(change: number | null | undefined): number {
+/** A move's size in percent at the one decimal its label shows (shownChange); 0 for no reading. */
+export function shownMove(change: number | null | undefined): number {
   if (typeof change !== "number" || !Number.isFinite(change)) return 0;
-  return Math.sqrt(Number((Math.abs(change) * 100).toFixed(1)));
+  return Number((Math.abs(change) * 100).toFixed(1));
+}
+
+/**
+ * A move's weight: its size in percent at the one decimal its label shows (shownMove) to the power `p`, so a bubble's
+ * radius k·w gives an area proportional to the move at p 0.5 (the default, its square root) and squeezes the range of
+ * the moves below it (sizeRule); 0 for no reading or a move that reads 0.0%.
+ */
+export function moveWeight(change: number | null | undefined, p = 0.5): number {
+  const m = shownMove(change);
+  if (!(m > 0)) return 0;
+  return p === 0.5 ? Math.sqrt(m) : Math.pow(m, p);
 }
 
 /**
@@ -152,24 +160,155 @@ export function keepScale(held: number, solved: number, weights: number[], tier:
   return atCap <= 1;
 }
 
+/**
+ * The size rule (Dec 16, 2026: Jesus, "for subnets it's quite empty there lots of empty space"): with area by the move
+ * (p 0.5) one or two outliers set the scale through the cap (capScale), and the rest sat at the floor: over 1D SN66 at
+ * +101.2% and SN14 at -49.5% held the subnet field at 25% of the 1,520 by 380 field, 42 of its 60 bubbles at the floor.
+ * `p` is the power of the move a bubble's weight takes (moveWeight): the largest on a 0.01 grid from SIZE_P's 0.5 down
+ * to 0.25 whose field reaches the tier's fill with at most FLOOR_SHARE of the bubbles at the floor, so a field that
+ * already fills with area by the move keeps it (the crypto heatmap by volume, most days). When even 0.25 cannot fill
+ * (a synthetic +500% and +400% over moves of 1%), the floor rises instead: `floor` is the least weight a bubble with a
+ * move takes, the smallest that fills. Either way a bigger move never draws a smaller bubble (ties only at the floor
+ * or the cap), the capped leader stays CAP_LEAD times the next, and the rule is pure: the same moves give the same p.
+ * A live price keeps the field's rule while it still nearly fills (keepRule), so p does not step at every tick and the
+ * engine's keepScale holds the scale as it did with area by the move.
+ */
+export type SizeRule = { p: number; floor: number };
+export const SIZE_P = [0.25, 0.5] as const;
+export const FLOOR_SHARE = 0.5;
+export const AREA_RULE: SizeRule = { p: 0.5, floor: 0 };
+
+/** A bubble's weight under a size rule: its move to the rule's power, at least the rule's floor (a move only). */
+export function ruleWeight(change: number | null | undefined, rule: SizeRule): number {
+  const w = moveWeight(change, rule.p);
+  return w > 0 ? Math.max(w, rule.floor) : 0;
+}
+
+/** The weights of shown moves (percent, 0 for none) under a rule. */
+function weightsOf(moves: number[], p: number, floor: number): number[] {
+  return moves.map((m) => (m > 0 ? Math.max(p === 0.5 ? Math.sqrt(m) : Math.pow(m, p), floor) : 0));
+}
+
+/** The circles' area and how many sit at the floor, at the scale the engine solves for these weights. */
+function fieldOf(ws: number[], tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">, W: number, H: number, adArea: number) {
+  const k = solveScale(ws, tier, W, H, adArea);
+  let area = 0;
+  let floored = 0;
+  for (const w of ws) {
+    const r = bubbleRadius(w, k, tier);
+    area += Math.PI * r * r;
+    if (r <= tier.rMin + 1e-6) floored++;
+  }
+  return { area, floored };
+}
+
+/**
+ * The size rule for a field's moves (shown moves in percent, 0 for none or a new subnet), at its tier and size, the
+ * ad's circle (crypto) taken out of the target as solveScale does.
+ */
+export function sizeRule(
+  moves: number[],
+  tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">,
+  W: number,
+  H: number,
+  adArea = 0,
+  held: SizeRule | null = null,
+): SizeRule {
+  const fresh = freshRule(moves, tier, W, H, adArea);
+  return held && keepRule(held, fresh, moves, tier, W, H, adArea) ? held : fresh;
+}
+
+/**
+ * Whether a live price keeps the held rule (the field's, solved for the same window, size switch and width): the same
+ * as the new one; or, both powers with no rising floor, the new one at most RULE_HOLD.p above it (a field that needs
+ * much less squeezing takes it) while the held one still fills RULE_HOLD.fill of the target with at most
+ * RULE_HOLD.floor more of the bubbles at the floor; or both a rising floor at the same power within RULE_HOLD.floorW of
+ * each other. On the live reads with every move nudged by 0.1 of a point a tick, the field then re-scales about as
+ * often as with area by the move (HUB-NOTES, Dec 16, 2026).
+ */
+export const RULE_HOLD = { p: 0.1, fill: 0.97, floor: 0.05, floorW: 0.1 } as const;
+export function keepRule(
+  held: SizeRule,
+  fresh: SizeRule,
+  moves: number[],
+  tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">,
+  W: number,
+  H: number,
+  adArea = 0,
+): boolean {
+  if (held.p === fresh.p && held.floor === fresh.floor) return true;
+  if (held.floor > 0 || fresh.floor > 0) {
+    return held.floor > 0 && fresh.floor > 0 && held.p === fresh.p && Math.abs(Math.log(fresh.floor / held.floor)) <= RULE_HOLD.floorW;
+  }
+  if (fresh.p - held.p > RULE_HOLD.p + 1e-9) return false;
+  const f = fieldOf(weightsOf(moves, held.p, 0), tier, W, H, adArea);
+  const most = Math.floor(FLOOR_SHARE * moves.length) + Math.ceil(RULE_HOLD.floor * moves.length);
+  return f.area >= RULE_HOLD.fill * fillTarget(tier, W, H, adArea) && f.floored <= most;
+}
+
+function freshRule(moves: number[], tier: Pick<BubbleTier, "rMin" | "rMax" | "fill">, W: number, H: number, adArea: number): SizeRule {
+  if (!moves.some((m) => m > 0)) return AREA_RULE;
+  const target = fillTarget(tier, W, H, adArea) * 0.999;
+  const most = Math.floor(FLOOR_SHARE * moves.length);
+  const hi = Math.round(SIZE_P[1] * 100);
+  const lo = Math.round(SIZE_P[0] * 100);
+  for (let i = hi; i >= lo; i--) {
+    const f = fieldOf(weightsOf(moves, i / 100, 0), tier, W, H, adArea);
+    if (f.area >= target && f.floored <= most) return { p: i / 100, floor: 0 };
+  }
+  // the most squeezed power: it fills (more than FLOOR_SHARE at the floor, say most moves 0.0%), or the floor rises
+  const p = SIZE_P[0];
+  const base = weightsOf(moves, p, 0);
+  if (fieldOf(base, tier, W, H, adArea).area >= target) return { p, floor: 0 };
+  const desc = [...base].sort((a, b) => b - a);
+  let a = 0;
+  let b = desc[1] > 0 ? desc[1] : desc[0];
+  if (fieldOf(weightsOf(moves, p, b), tier, W, H, adArea).area < target) return { p, floor: b };
+  for (let it = 0; it < 40; it++) {
+    const m = (a + b) / 2;
+    if (fieldOf(weightsOf(moves, p, m), tier, W, H, adArea).area >= target) b = m;
+    else a = m;
+  }
+  return { p, floor: b };
+}
+
 // ---------- where they start
 
 /**
- * The bubbles' first places: a jittered grid (the largest bubbles in shuffled cells), the radii grown from 0.6 to 1
- * over the first 60 rounds while overlapping pairs are pushed apart (by mass, r²) and held inside the walls, until the
- * worst overlap is under 0.25 px (at most 500 rounds). Seeded by `seed` and the keys: the same data at the same size
- * gives the same field.
+ * The bubbles' first places: a jittered grid, the radii grown from 0.6 to 1 over the first 60 rounds while overlapping
+ * pairs are pushed apart (by mass, r²) and held inside the walls, until the worst overlap is under PACK_DONE (0.25 px,
+ * at most 500 rounds). The cells are shuffled, then the cells off the walls go first, so the largest bubbles start
+ * inside the field and the smallest along its edges (Dec 16, 2026: with 100 bubbles in the taller desktop field, a
+ * column of large bubbles started against a wall trapped small ones in a corner, and 29 of 200 first packings of the
+ * live data, moves varied, ended with an overlap that a still field with reduced motion then crept out of, by up to 8
+ * px; 8 of 200 with the large ones inside). A packing that still ends with an overlap is tried again from another
+ * shuffle (at most SEED_TRIES in all, the best kept): none of the 200 then did. Seeded by `seed` and the keys: the same
+ * data at the same size gives the same field.
  */
+export const PACK_DONE = 0.25;
+export const SEED_TRIES = 3;
 export function seedPack(radii: number[], keys: string[], W: number, H: number, seed = ""): { x: number; y: number }[] {
+  let best: { pos: { x: number; y: number }[]; worst: number } | null = null;
+  for (let a = 0; a < SEED_TRIES; a++) {
+    const p = seedOnce(radii, keys, W, H, a ? `${seed}#${a}` : seed);
+    if (!best || p.worst < best.worst) best = p;
+    if (p.worst < PACK_DONE) break;
+  }
+  return best ? best.pos : [];
+}
+
+function seedOnce(radii: number[], keys: string[], W: number, H: number, seed: string) {
   const n = radii.length;
   const rnd = rng(hash(`${seed}|${W}x${H}|${keys.join(",")}`));
   const cols = Math.max(1, Math.round(Math.sqrt((n * W) / H)));
   const rows = Math.max(1, Math.ceil(n / cols));
-  const cells = Array.from({ length: rows * cols }, (_, i) => i);
-  for (let i = cells.length - 1; i > 0; i--) {
+  const shuffled = Array.from({ length: rows * cols }, (_, i) => i);
+  for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
-    [cells[i], cells[j]] = [cells[j], cells[i]];
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
+  const edge = (c: number) => c % cols === 0 || c % cols === cols - 1 || c < cols || c >= (rows - 1) * cols;
+  const cells = [...shuffled.filter((c) => !edge(c)), ...shuffled.filter(edge)];
   const order = radii.map((_, i) => i).sort((a, b) => radii[b] - radii[a] || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
   const x = new Array<number>(n).fill(0);
   const y = new Array<number>(n).fill(0);
@@ -178,28 +317,36 @@ export function seedPack(radii: number[], keys: string[], W: number, H: number, 
     x[i] = ((c % cols) + 0.25 + 0.5 * rnd()) * (W / cols);
     y[i] = (Math.floor(c / cols) + 0.25 + 0.5 * rnd()) * (H / rows);
   });
-  return relaxPack(x, y, radii, W, H, 60);
+  return relaxRounds(x, y, radii, W, H, 60);
 }
 
 /**
  * The packing's rounds from given places: overlapping pairs pushed apart (by mass, r²) and held inside the walls, the
  * radii grown from 0.6 over the first `grow` rounds (0: at full size from the start), until the worst overlap is under
- * 0.25 px (at most 500 rounds). seedPack's, and the field's new homes after its set or scale changes (repack).
+ * PACK_DONE (at most 500 rounds). seedPack's, and the field's new homes after its set or scale changes (repack). A pair
+ * is tested on its squared distance first (Math.hypot was most of the time: 100 bubbles packed in 39 ms, now 3, Dec 16,
+ * 2026).
  */
 export function relaxPack(x0: number[], y0: number[], radii: number[], W: number, H: number, grow = 0): { x: number; y: number }[] {
+  return relaxRounds(x0, y0, radii, W, H, grow).pos;
+}
+
+function relaxRounds(x0: number[], y0: number[], radii: number[], W: number, H: number, grow: number) {
   const n = radii.length;
   const x = [...x0];
   const y = [...y0];
+  let worst = 0;
   for (let it = 0; it < 500; it++) {
     const s = grow > 0 ? Math.min(1, 0.6 + (0.4 * it) / grow) : 1;
-    let worst = 0;
+    worst = 0;
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
         let dx = x[j] - x[i];
         let dy = y[j] - y[i];
-        let d = Math.hypot(dx, dy);
         const min = (radii[i] + radii[j]) * s + 2;
-        if (d >= min) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min) continue;
+        let d = Math.sqrt(d2);
         if (d < 1e-6) {
           dx = 1;
           dy = 0;
@@ -223,9 +370,9 @@ export function relaxPack(x0: number[], y0: number[], radii: number[], W: number
       x[i] = Math.min(W - r, Math.max(r, x[i]));
       y[i] = Math.min(H - r, Math.max(r, y[i]));
     }
-    if (s === 1 && worst < 0.25) break;
+    if (s === 1 && worst < PACK_DONE) break;
   }
-  return x.map((v, i) => ({ x: v, y: y[i] }));
+  return { pos: x.map((v, i) => ({ x: v, y: y[i] })), worst };
 }
 
 // ---------- physics
@@ -267,7 +414,8 @@ export type World = { W: number; H: number; t: number; bodies: Body[]; reduced: 
 /** The physics step, s (fixed: the loop runs as many as the elapsed time holds). */
 export const H_STEP = 1 / 120;
 /**
- * The motion, px and s at a 384 px field (wander and the way home scaled by the field's short side): each bubble
+ * The motion, px and s at a 384 px field (the way home scaled by the field's short side, the wander only down: a taller
+ * field never wanders more, see homeAt): each bubble
  * wanders around its home (amplitude `wander`, a slow Lissajous path, 3 to 5 px/s) and goes back to it at `home` per
  * second of distance, at most `homeMax` px/s (a dragged or flung bubble, and the ones it pushed, are home in about 2 s,
  * so the field packs itself again; Dec 16, 2026 review: holes 200 px across stayed for 20 s and more), less while its
@@ -307,8 +455,14 @@ export function makeBody(key: string, x: number, y: number, r: number, ad = fals
 }
 
 /** Where a body's wander puts its home now, and how fast that point moves (px, px/s). */
+/**
+ * A body's home now: its packed place plus its wander. The wander's amplitude follows the field's short side below 384
+ * px (phones) and stops there: in the taller desktop field (560 to 640 px, Dec 16, 2026) it grew to 17 to 20 px, and
+ * with 100 packed bubbles neighbours drifting into each other overlapped by more than 1 px in 9.6% of moments (up to
+ * 4.6 px); held at the 384 px field's 12 px, 2.2% (at most 1.9 px), main's 60 at 384 px 0.4% (at most 1.7).
+ */
 export function homeAt(w: Pick<World, "W" | "H" | "t">, b: Body): { x: number; y: number; vx: number; vy: number } {
-  const A = P.wander * (Math.min(w.W, w.H) / 384);
+  const A = P.wander * Math.min(1, Math.min(w.W, w.H) / 384);
   const ax = b.wx * w.t + b.p1;
   const ay = b.wy * w.t + b.p2;
   return { x: b.hx + A * Math.sin(ax), y: b.hy + A * Math.sin(ay), vx: A * b.wx * Math.cos(ax), vy: A * b.wy * Math.cos(ay) };

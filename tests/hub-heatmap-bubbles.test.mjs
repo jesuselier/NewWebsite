@@ -23,7 +23,7 @@ import {
   marketTiles,
   subnetTiles,
 } from "../lib/hub/charts/heatmap.ts";
-import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, BUBBLE_DESK_H, bubbleHeight, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   CAP_LEAD,
   H_STEP,
@@ -48,6 +48,9 @@ import {
   makeBody,
   moveWeight,
   pickBubble,
+  ruleWeight,
+  shownMove,
+  sizeRule,
   seedPack,
   solveScale,
   step,
@@ -78,20 +81,31 @@ const CASES = [
   ...["1h", "1d", "1w"].map((w) => ({ name: `sn ${w}`, tiles: subnetTiles(ITEMS, w), steps: SUBNET_STEPS[w], mkt: false })),
 ];
 const WIDTHS = [1000, 760, 324, 286];
+/** The hub page's own tiles on Dec 16, 2026 (the local server's build and regeneration of main; tests/hub-bubble-size.test.mjs). */
+const LIVE = JSON.parse(gunzipSync(readFileSync(fx("bubble-live-2026-12-16.json.gz"))).toString("utf8")).reads.flatMap((r) =>
+  r.cases.map((c) => ({
+    name: `${r.at} ${c.kind} ${c.win}`,
+    tiles: c.tiles.map(([key, size, change, text]) => ({ key, label: key, size, change, ...(text ? { text } : {}) })),
+    must: c.must,
+    mkt: c.kind === "mkt",
+  })),
+);
 
-/** The field the view lays out at a plot width: the set, the weights, the scale and the radii (the ad's last). */
+/** The field the view lays out at a plot width (BubbleField's path): the set, the size rule, the weights, the scale and
+ * the radii (the ad's last). */
 function field(c, W, must = []) {
   const tier = bubbleTier(W);
   const H = tier.h;
   const set = bubbleSet(c.tiles, tier.n, must);
-  const ws = set.map((t) => (t.text ? 0 : moveWeight(t.change)));
   const adArea = c.mkt ? Math.PI * tier.adR ** 2 : 0;
+  const rule = sizeRule(set.map((t) => (t.text ? 0 : shownMove(t.change))), tier, W, H, adArea);
+  const ws = set.map((t) => (t.text ? 0 : ruleWeight(t.change, rule)));
   const k = solveScale(ws, tier, W, H, adArea);
   const rs = ws.map((w) => bubbleRadius(w, k, tier));
   const keys = set.map((t) => t.key);
   const radii = c.mkt ? [...rs, tier.adR] : rs;
   const allKeys = c.mkt ? [...keys, "ad"] : keys;
-  return { tier, H, set, ws, adArea, k, rs, keys, radii, allKeys };
+  return { tier, H, set, rule, ws, adArea, k, rs, keys, radii, allKeys };
 }
 
 function packedWorld(c, W) {
@@ -103,22 +117,36 @@ function packedWorld(c, W) {
 
 const inside = (w, b, eps = 1e-6) => b.x >= b.r - eps && b.x <= w.W - b.r + eps && b.y >= b.r - eps && b.y <= w.H - b.r + eps;
 
-test("tiers: 60 bubbles from 880 px, 45 from 600, 30 under; a 20 px floor, a cap of a quarter of the short side", () => {
+test("tiers: 100 bubbles from 880 px, 45 from 600, 30 under; a 20 px floor, a cap of a quarter of the short side", () => {
   const at = (w) => bubbleTier(w);
-  assert.deepEqual([599, 600, 879, 880].map((w) => at(w).n), [30, 45, 45, 60]);
+  assert.deepEqual([599, 600, 879, 880, 1518].map((w) => at(w).n), [30, 45, 45, 100, 100]);
   assert.deepEqual([599, 600, 879, 880].map((w) => at(w).fill), [0.56, 0.6, 0.6, 0.6]);
   assert.deepEqual([599, 600, 879, 880].map((w) => at(w).adR), [52, 56, 56, 60]);
-  for (const w of [240, 286, 324, 599, 600, 760, 879, 880, 1000]) {
+  for (const w of [240, 286, 324, 599, 600, 760, 879]) {
     const t = at(w);
     assert.equal(t.rMin, 20);
-    assert.equal(t.h, heatHeights(w).tiles, "the field is the tiles' height, so the switch moves nothing");
+    assert.equal(t.h, heatHeights(w).tiles, "tablets and phones: the field is the tiles' height, so the switch moves nothing");
+    assert.equal(t.rMax, Math.round(0.24 * Math.min(w, t.h)), `${w}`);
+  }
+  // desktop (Dec 16, 2026, "it should expand a bit"): taller than the tiles' 384, half the plot's width in 560 to 640
+  assert.deepEqual([...BUBBLE_DESK_H], [560, 640]);
+  assert.deepEqual([880, 1000, 1038, 1120, 1174, 1280, 1518, 1920].map(bubbleHeight), [560, 560, 560, 560, 587, 640, 640, 640]);
+  for (const w of [880, 1000, 1038, 1174, 1518, 1920]) {
+    const t = at(w);
+    assert.equal(t.rMin, 20);
+    assert.equal(t.h, bubbleHeight(w));
+    assert.ok(t.h > heatHeights(w).tiles, `${w}: taller than the tiles`);
     assert.equal(t.rMax, Math.round(0.24 * Math.min(w, t.h)), `${w}`);
   }
 });
 
-test("moveWeight: the square root of the move in percent at its one shown decimal; 0 for none", () => {
+test("moveWeight: the move in percent at its one shown decimal to the power p (the square root by default); 0 for none", () => {
   assert.equal(moveWeight(0.0123), Math.sqrt(1.2));
+  assert.equal(moveWeight(0.0123, 0.5), Math.sqrt(1.2));
+  assert.equal(moveWeight(0.5, 0.25), Math.pow(50, 0.25));
+  assert.equal(shownMove(-0.01234), 1.2);
   for (const x of [0, null, undefined, NaN, 0.00004, Infinity]) assert.equal(moveWeight(x), 0, String(x));
+  for (const x of [0, null, undefined, NaN, 0.00004, Infinity]) assert.equal(moveWeight(x, 0.3), 0, String(x));
   for (const x of [0.0123, 0.5, 0.0004, 0.12345]) assert.equal(moveWeight(x), moveWeight(-x));
 });
 
@@ -145,17 +173,27 @@ test("solveScale: the circles fill the tier's share (less the ad) unless that wo
       // monotone in the move
       const byW = f.ws.map((w, i) => [w, f.rs[i]]).sort((a, b) => a[0] - b[0]);
       for (let i = 1; i < byW.length; i++) assert.ok(byW[i][1] >= byW[i - 1][1] - 1e-9, `${id}: radius falls as the move grows`);
-      // two bubbles off the floor and cap: their areas in the ratio of their shown moves
-      const free = f.set.map((t, i) => ({ t, r: f.rs[i] })).filter((x) => x.r > f.tier.rMin + 1e-6 && x.r < f.tier.rMax - 1e-6);
+      // two bubbles off the floor and cap: their areas in the ratio of their shown moves to the power 2p (the field's
+      // size rule; 1 for area by the move)
+      const free = f.set.map((t, i) => ({ t, r: f.rs[i], w: f.ws[i] })).filter((x) => x.r > f.tier.rMin + 1e-6 && x.r < f.tier.rMax - 1e-6 && x.w > f.rule.floor);
       if (free.length >= 2) {
         const [a, b] = [free[0], free[free.length - 1]];
         const mv = (t) => Number((Math.abs(t.change) * 100).toFixed(1));
-        const ratio = (a.r * a.r) / (b.r * b.r) / (mv(a.t) / mv(b.t));
+        const ratio = (a.r * a.r) / (b.r * b.r) / Math.pow(mv(a.t) / mv(b.t), 2 * f.rule.p);
         assert.ok(Math.abs(ratio - 1) < 0.01, `${id}: area ratio ${ratio}`);
       }
     }
   }
-  // the cap rule is exercised: some real fields are held by it
+  // the cap rule is exercised: with area by the move (p 0.5) some real fields are held by it (the size rule then squeezes
+  // the moves until they fill: tests/hub-bubble-size.test.mjs)
+  for (const c of [...CASES, ...LIVE]) {
+    for (const W of [...WIDTHS, 1518]) {
+      const tier = bubbleTier(W);
+      const ws = bubbleSet(c.tiles, tier.n, c.must).map((t) => (t.text ? 0 : moveWeight(t.change)));
+      const k = solveScale(ws, tier, W, tier.h, c.mkt ? Math.PI * tier.adR ** 2 : 0);
+      if (k > 0 && Math.abs(k - capScale(ws, tier)) < 1e-9 * k) capBound++;
+    }
+  }
   assert.ok(capBound > 0, "no field held by the cap");
 });
 
@@ -208,13 +246,15 @@ test("seedPack: deterministic, inside the walls, no overlap (the ad's circle inc
   assert.notDeepEqual(seedPack(f.radii, f.allKeys, 1000, f.H, "mkt"), seedPack(g.radii, g.allKeys, 760, g.H, "mkt"));
 });
 
-test("wander: a lone bubble floats at 3 to 5 px/s, never more than 20 px from home, scaled by the field's short side", () => {
+test("wander: a lone bubble floats at 3 to 5 px/s, never more than 20 px from home, scaled down by a short side under 384 px", () => {
   for (const [W, H] of [
     [1000, 384],
     [324, 472],
+    [1518, 640],
   ]) {
     const w = { W, H, t: 0, bodies: [makeBody("BTC", W / 2, H / 2, 20)], reduced: false };
-    const sc = Math.min(W, H) / 384;
+    // the taller desktop field wanders as the 384 px one (homeAt): more would knock its 100 bubbles into each other
+    const sc = Math.min(1, Math.min(W, H) / 384);
     let sum = 0;
     let n = 0;
     let far = 0;
@@ -744,11 +784,11 @@ test("no request-time API and no data read in the new files", () => {
 test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   assert.equal(
     bubbleHow("mkt"),
-    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 60 in all (45 on tablets, 30 on phones); area by the size of the 24H move, with a floor, only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
+    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
   );
   assert.equal(
     bubbleHow("sn", "1D"),
-    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 60 in all (45 on tablets, 30 on phones); area by the size of the 1D move, with a floor, only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
+    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 100 in all (45 on tablets, 30 on phones); size by the 1D move, a bigger move never a smaller bubble; small moves are scaled up when a few large ones would leave the field empty, so it stays readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
   );
   assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
   const CADENCE = [
