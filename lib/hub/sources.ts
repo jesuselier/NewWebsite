@@ -6,13 +6,14 @@ import { cache } from "react";
 import { assembleHistory, historyPlan, missingAnchors, readHistoryHead, toSample, type HistoryHead } from "./btHistory";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "./bittensorReader";
 import { parseCandles } from "./candles";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
-// The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) and the day-block loader (sources-net.ts) reach
-// the chain reader through this module.
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
+// The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only), the day-block loader (sources-net.ts) and the
+// shorter wallets' loader (sources-shorters.ts) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, historicalBudgetAt, latestBuilder, limitedPost, type Builder } from "./chain";
 import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
+import { NET_PAUSE_MS } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -314,8 +315,9 @@ export const DAY_RETRY_MS = 5 * MIN;
 const ANCHOR_RETRY_MS = MIN;
 
 // one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart,
-// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds
-const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
+// and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds; the
+// shorter wallets' archive reads (sources-shorters.ts) queue in the same limiter
+export const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
 
 export function histRpc(budgetMs: number): ReturnType<typeof createRpc> {
   // a call may take what is left of the read's budget (a cold month-old price call can take over 20 s), its wait for a
@@ -356,6 +358,34 @@ const btDayCached = cached((block: number): Promise<AlphaSample> => readOneBlock
   tags: ["hub-bt-day"],
 });
 
+/**
+ * The same day entries (hub-bt-day-v1: lib/hub/cached.ts keys an entry by its key parts, not its code) as the shorter
+ * wallets' route reads them (sources-shorters.ts, review, Dec 16, 2026): a hit as always, but a miss reads the archive
+ * only while this instance is not backing off after a -32004 (supply.ts NET_PAUSE_MS, as the Supply day blocks);
+ * otherwise it throws Deferred inside the cached function, so nothing is cached and the route answers without its 30D
+ * part. The page's own day reads (btDayCached, loadDays) are unchanged.
+ */
+const btDayRouteCached = cached(
+  (block: number): Promise<AlphaSample> => {
+    const at = historicalBudgetAt();
+    if (at > 0 && Date.now() - at < NET_PAUSE_MS) {
+      return Promise.reject(Object.assign(new Error(`bt history: day block ${block} waits for a later ask (archive budget)`), { name: "Deferred" }));
+    }
+    return readOneBlock(block, "day");
+  },
+  ["hub-bt-day-v1"],
+  { revalidate: false, tags: ["hub-bt-day"] },
+);
+
+/**
+ * One day block's prices (the hub's day sample, hub-bt-day-v1: read once, kept for good), for the shorter wallets' 30D
+ * part (sources-shorters.ts, behind its gate: dayReadHooks). Called at the top of the route, never inside another
+ * cached function.
+ */
+export function daySample(block: number): Promise<AlphaSample> {
+  return btDayRouteCached(block);
+}
+
 const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBlock(block, "anchor"), ["hub-bt-anchor-v1"], {
   revalidate: 2 * 86_400,
   tags: ["hub-bt-anchor"],
@@ -365,6 +395,18 @@ const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBl
 // may be asked again.
 const dayReads = new Map<number, Promise<AlphaSample | null>>();
 const dayRetryAt = new Map<number, number>();
+
+/**
+ * The page's day reads in flight and their retry gaps, shared with the shorter wallets' route (sources-shorters.ts):
+ * the route waits for a read the page already runs, skips a block whose read failed within DAY_RETRY_MS, and a failed
+ * read of its own holds the page back the same way.
+ */
+export const dayReadHooks = {
+  retryMs: DAY_RETRY_MS,
+  inFlight: (block: number) => dayReads.get(block),
+  retryAt: (block: number) => dayRetryAt.get(block),
+  failed: (block: number, until: number) => void dayRetryAt.set(block, until),
+};
 
 /**
  * The day samples and the missed anchors' samples that are cached or can be read within `waitMs`; the rest are gaps

@@ -57,6 +57,9 @@ const LINK_HOSTS = new Set([
   "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
   "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
   "www.federalreserve.gov", "www.bls.gov", // the macro calendar's official schedules (lib/hub/macro.ts), linked; never read
+  // Bittensor's official site as its identity in the page's JSON-LD (page.tsx, about: sameAs, Dec 16, 2026): named
+  // there only, never read and never shown as a link
+  "www.bittensor.com",
 ]);
 // Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
 const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
@@ -130,6 +133,8 @@ const PURE = [
   "tradeCost",
   // shorts track (Dec 16, 2026): the Lending pallet read (its layout, charts/shorts, is listed below with every chart's)
   "shorts",
+  // shorter wallets (Dec 16, 2026): the route's reads and numbers, the breakdown a large shorter's owner opens
+  "shorters",
   // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
   "discord", "discordText",
   // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines

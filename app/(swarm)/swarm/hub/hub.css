@@ -116,7 +116,9 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 
 /* the page title only: no intro line (the disclaimer is in the footer and the sidebar) */
 .intro { margin-top: 28px; }
-.intro h1 { font: 700 32px/1.15 var(--swarm-font-display); letter-spacing: -.02em; }
+/* balanced (Dec 16, 2026): on two lines the title breaks after "Swarm data hub:" (768 to 1,024 px left "analytics"
+   alone on the second line); one line stays one line */
+.intro h1 { font: 700 32px/1.15 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
 
 .sec { margin-top: 56px; scroll-margin-top: 16px; }
 /* a section head is its title and one "Updated" stamp, nothing else */

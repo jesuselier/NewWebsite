@@ -140,8 +140,9 @@ export default function BittensorSection(props: {
       : null;
   return (
     // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
-    // shows them (the TAO perp panel did until it was removed, Dec 15, 2026)
-    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+    // shows them (the TAO perp panel did until it was removed, Dec 15, 2026). The heading names the search phrase
+    // (Dec 16, 2026); the sidebar, the menu and the jump bar keep "Bittensor"
+    <Section id="bittensor" title="Bittensor subnet analytics" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
       {/* the jump bar: one chip per group whose first panel is on the page (News only with the announcements) */}
       <BtJump present={props.announcements.length ? ["announcements", ...BT_CHIPS] : BT_CHIPS} />
       {/* the news first, the section's overview (Dec 16, 2026): absent without posts */}

@@ -171,6 +171,8 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   // Registration cost fails here, one that puts each after its panel's line passes with no change to this test
   const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100 τ"]);
   const panels = [
+    // the section's panels by name (Dec 16, 2026, the group's first line, for search)
+    ["Covers"],
     ["Source", "History", "Live"],
     // TAO price: its USD view's lines, then its BTC view's (TAO vs BTC's)
     ["TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D"],
@@ -195,8 +197,8 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   }
   assert.equal(terms.length, expected.length);
   // 47 lines, then Supply and halving's four (Dec 15, 2026: the steps, the schedule and the $ view), less the TAO perp
-  // panel's six (Dec 15, 2026: the panel was removed), then Subnet shorts' two (Dec 16, 2026)
-  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 47, "this branch's 47 lines");
+  // panel's six (Dec 15, 2026: the panel was removed), then Subnet shorts' two (Dec 16, 2026), then Covers (Dec 16, 2026)
+  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 48, "this branch's 48 lines");
   // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
   assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
   assert.ok(terms.indexOf("Volatility 30D") < terms.indexOf("TAO issued"));
