@@ -37,7 +37,10 @@ import "./announce.css";
 // Dec 15, 2026: 600, was 60. Vercel's Hobby plan counts each regeneration's write (about 1.7 MB of HTML and 0.5 MB of
 // RSC) against 200,000 ISR writes a month, and the team hit 100% (design-lab/landing/HUB-NOTES.md). Every Data Cache
 // entry the render reads must be kept at least this long: Next lowers the page's revalidate to the shortest one it
-// reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes.
+// reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes. That
+// includes the Discord announcements (lib/hub/sources-discord.ts, 60 s until Dec 16, 2026), read only where the bot
+// token is set, so a build without it never shows theirs (tests/hub-cadence.test.mjs pins every entry at 600 s or
+// longer).
 // The prices keep moving every 5 s through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
 export const revalidate = 600;
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
@@ -118,7 +121,7 @@ export default async function HubPage() {
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
   const bittensorRead = getBittensor();
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
-  // Bittensor announcements (Discord, every minute; none without the bot token or when Discord fails), alongside the others
+  // Bittensor announcements (Discord, every 10 minutes; none without the bot token or when Discord fails), with the rest
   const announceRead = getAnnouncements();
   // the ETH/BTC view's daily closes (hourly) start now; SentimentSection awaits the same read (React cache) once the
   // page's sources are in, so it never starts only then

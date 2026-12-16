@@ -20,7 +20,7 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v4                metaAndAssetCtxs: every listed perp (25 KB)     10 min   20
+//   hub-marks-v5                metaAndAssetCtxs: every listed perp (25 KB)     10 min   20
 //                               and its funding rate (3.6 KB of it, Dec 15, 2026)
 //   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             10 min   about 37 (20, and 1 per 60
 //                               (1,031 candles on Dec 15, 2026)                          candles answered)
@@ -100,16 +100,20 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 // (MarketHeatmap.tsx) and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one
 // entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
-// v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel; the field went with the
-// panel (Dec 15, 2026). The key stays v4: an entry that still holds the field reads the same (nothing reads it), and a
-// new key would start cold, with no stale entry to serve if its first read failed.
+// v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel. v5 (Dec 16, 2026): without
+// it (the panel went on Dec 15) and with every perp's funding rate (`perps`, the Perps view). A v4 entry written by the
+// deployment before (main, Dec 16) has no `perps`, and with the entry kept 10 minutes the Perps view would have said
+// "Unavailable until the next Hyperliquid read." for up to that long after the deploy; and main's TAO perp panel never
+// meets an entry without taoPerp, should the two deployments share the Data Cache. A new key starts cold: the build's
+// prerender fills it, and if that first read fails, the marks' readers fall back to this instance's last good answer
+// (settle), else read Unavailable until the next regeneration's read.
 const marksCached = cached(
   async (): Promise<MarksEntry> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
     return sized("marks", { data: parseMarks(raw), asOf, perps: perpRates(raw) });
   },
-  ["hub-marks-v4"],
+  ["hub-marks-v5"],
   // the page's revalidate (page.tsx): never shorter, or the page regenerates as often as this entry
   { revalidate: 600, tags: ["hub-marks"] },
 );
@@ -117,12 +121,10 @@ const marksCached = cached(
 /**
  * The marks entry. `perps` (Dec 15, 2026, the Fear & Greed panel's Perps view): every listed perp's funding rate for
  * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
- * weight. The key stays v4: an entry written before it has no `perps`, and only the Perps view waits for the next
- * minute's read (getPerpRates fails as "not-built", the view says it waits for that read, never that Hyperliquid did not
- * answer) while every other reader of the marks is served as before; a new key would start cold for all of them. Such
- * an entry reaches a render only while it is under a minute old (a stale one is read again before an ISR render or the
- * build's prerender uses it, unless that read fails), so after a deploy at most the build's own copy and the first
- * minute's page have it.
+ * weight. Every hub-marks-v5 entry has it (v5 since Dec 16, 2026: under v4, an entry written before the field would have
+ * been served for up to 10 minutes after a deploy, now that the entry is kept that long). An entry without it still
+ * fails as "not-built" in getPerpRates, as a guard: the view then says it waits for the next read, never that
+ * Hyperliquid did not answer.
  */
 type MarksEntry = { data: MarksData; asOf: number; perps?: PerpRate[] };
 

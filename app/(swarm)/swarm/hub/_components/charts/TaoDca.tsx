@@ -50,7 +50,7 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
   const choice = useMemo<DcaChoice>(() => ({ amount, every, range }), [amount, every, range]);
   const r = useMemo(() => runDca(series, now, choice), [series, now, choice]);
   // the same scenario at the served price and 10% either side of it: the widest text each live figure can take until
-  // the next refresh (today's schedule; it changes only with the choice, the day or the minute's refresh)
+  // the next refresh (today's schedule; it changes only with the choice, the day or the page's refresh)
   const band = useMemo(
     () =>
       ROOM_BAND.map((f) => runDca(series, { px: served.px * f, at: today * DAY_MS }, choice))

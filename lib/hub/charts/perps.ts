@@ -1,10 +1,10 @@
-// Perps (Dec 15, 2026): the Fear & Greed panel's second view, Hyperliquid's main dex at the minute's marks read
-// (hub-marks-v4: every listed perp's mark, 24 hour volume and open interest, and since Dec 15 its funding rate for the
-// hour, lib/hub/hyperliquid.ts perpRates), no request of its own, TAO's perp left out. Five tiles (open interest and
-// 24 hour volume over every listed perp, the funding rate weighted by open interest, BTC's funding with ETH's under
-// it, how many perps' shorts pay), a chart of the funding rate a year of the largest perps by open interest, its table
-// (every perp) and How to read this. Funding is Hyperliquid's own hourly rate for the hour being accrued, shown a
-// year (x 8,760), the way the hub has always written it: positive when longs pay shorts.
+// Perps (Dec 15, 2026): the Fear & Greed panel's second view, Hyperliquid's main dex at the marks read (every 10
+// minutes; hub-marks-v5: every listed perp's mark, 24 hour volume and open interest, and since Dec 15 its funding rate
+// for the hour, lib/hub/hyperliquid.ts perpRates), no request of its own, TAO's perp left out. Five tiles (open
+// interest and 24 hour volume over every listed perp, the funding rate weighted by open interest, BTC's funding with
+// ETH's under it, how many perps' shorts pay), a chart of the funding rate a year of the largest perps by open
+// interest, its table (every perp) and How to read this. Funding is Hyperliquid's own hourly rate for the hour being
+// accrued, shown a year (x 8,760), the way the hub has always written it: positive when longs pay shorts.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { compactUsd, num, utcTime } from "../format.ts";

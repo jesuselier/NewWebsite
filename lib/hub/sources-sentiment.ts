@@ -39,11 +39,12 @@ const fngCached = cached(
 );
 
 // keyed by the UTC day too (its argument, which the read itself never uses): the first render of a day starts a new
-// entry, so yesterday's close is in within a minute of 00:00 UTC, not up to an hour later: the BTC This month tile has
-// the month's first candle open on the 1st (Dec 14, 2026 review: it read n/a until the hourly entry turned), and TAO vs
-// BTC has yesterday's ratio when TAO's 5 minute candles do (Dec 14, 2026 B2 review: for up to an hour after midnight
-// it ended two days back while TAO price's averages had yesterday). It was keyed by the month until then; at most one
-// more read a day, as the hourly reads of the day before stop
+// entry, so yesterday's close is in within about 10 minutes of 00:00 UTC (the page's revalidate; a minute until Dec 15,
+// 2026), not up to an hour later: the BTC This month tile has the month's first candle open on the 1st (Dec 14, 2026
+// review: it read n/a until the hourly entry turned), and TAO vs BTC has yesterday's ratio when TAO's 10 minute candles
+// do (Dec 14, 2026 B2 review: for up to an hour after midnight it ended two days back while TAO price's averages had
+// yesterday). It was keyed by the month until then; at most one more read a day, as the hourly reads of the day before
+// stop
 const btcCached = cached(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async (_day: string): Promise<{ data: BtcDaily; asOf: number }> => {

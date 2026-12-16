@@ -21,7 +21,7 @@ export type SourceFail = { ok: false; source: string; reason: "unreachable" | "b
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: marks (hub-marks-v4)
+// Hyperliquid: marks (hub-marks-v5)
 
 /**
  * One listed perpetual on Hyperliquid's main dex, by its own name (never by index). Prices are per unit of the perp:

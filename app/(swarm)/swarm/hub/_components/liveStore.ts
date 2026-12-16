@@ -14,7 +14,7 @@ import type { SourceId } from "@/lib/hub/types";
 //   the server uses, so a live tile and a server-rendered tile can never disagree.
 //   `asOf` says, per source, how new the live numbers for that source are: PanelShell takes the newer of it and the
 //   server's read for its age note, so a panel kept current by the poller never reads "updated 12 min ago".
-// The store survives router.refresh() (module state), so the live numbers stay on screen across the minute refreshes.
+// The store survives router.refresh() (module state), so the live numbers stay on screen across the page's refreshes.
 
 export type LiveState = {
   /** Per source, when the live numbers that keep it current were read (ms). */

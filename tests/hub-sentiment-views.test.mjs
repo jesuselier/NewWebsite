@@ -359,10 +359,12 @@ test("perps: summary sentence, table of every perp, How lines, keys and unit", (
   assert.equal(PERPS_UNIT, "Funding, % a year");
 });
 
-test("the marks entry carries the funding rates at no new request, key unchanged; ETH's daily read is hourly", () => {
+test("the marks entry carries the funding rates at no new request, as hub-marks-v5 (Dec 16, 2026); ETH's daily read is hourly", () => {
   const src = read("lib/hub/sources.ts");
   assert.match(src, /return sized\("marks", \{ data: parseMarks\(raw\), asOf, perps: perpRates\(raw\) \}\);/);
-  assert.match(src, /\["hub-marks-v4"\]/);
+  // v5: without TAO's perp context and with the rates, so no v4 entry (main's, without the rates) is ever read
+  assert.match(src, /\["hub-marks-v5"\]/);
+  assert.ok(!/hub-marks-v4"/.test(src));
   // one read of the entry per render, shared by the marks and the rates
   assert.match(src, /const marksEntry = cache\(\(\): Promise<MarksEntry> => marksCached\(\)\);/);
   assert.match(src, /export const getMarks = cache\(\(\): Promise<SourceResult<MarksData>> => settle\("marks", "Hyperliquid", \(\) => marksEntry\(\), "marks"\)\);/);
@@ -541,7 +543,7 @@ test("views' Unavailable lines name what failed", () => {
   assert.equal(ethBtcDown(true, false), "Unavailable. Hyperliquid's BTC daily candles did not answer.");
   assert.equal(ethBtcDown(false, false), "Unavailable. Hyperliquid's ETH and BTC daily candles did not answer.");
   assert.match(ethBtcDown(true, true), /^Unavailable\. /);
-  // Perps: an entry from before the funding rates (the first minute after a deploy) never says Hyperliquid failed
+  // Perps: an entry from before the funding rates (a guard: no hub-marks-v5 entry is one) never says Hyperliquid failed
   const src = read(`${HUB}_components/SentimentSection.tsx`);
   assert.match(src, /const PERPS_DOWN = "Unavailable\. Hyperliquid's perps did not answer\.";/);
   assert.match(src, /const PERPS_NEXT = "Unavailable until the next Hyperliquid read\.";/);

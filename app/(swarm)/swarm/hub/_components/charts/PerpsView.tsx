@@ -44,8 +44,8 @@ function year(rate: number | null) {
  * Perps (Dec 15, 2026), the Fear & Greed panel's second view, dashboard style: five tiles (open interest and 24 hour
  * volume over every listed perp but TAO's, the funding rate weighted by open interest, BTC's funding with ETH's under it, how
  * many perps' shorts pay), then the keys and the unit, then the figure: the funding rate a year of the largest perps
- * by open interest, a bar each. Everything is the minute's marks read (Hyperliquid's main market), so nothing here
- * moves between refreshes. Never gold.
+ * by open interest, a bar each. Everything is the marks read (Hyperliquid's main market, every 10 minutes), so nothing
+ * here moves between refreshes. Never gold.
  */
 export default function PerpsView({ rows, asOf, title }: PerpsViewProps) {
   const s = useMemo(() => perpsSummary(rows), [rows]);

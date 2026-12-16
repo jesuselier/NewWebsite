@@ -21,12 +21,13 @@ function OpenInDiscord({ url }: { url: string }) {
 
 /**
  * Bittensor announcements (Jesus, Dec 15, 2026: "id like this on the site"): the posts of Bittensor's #announce on
- * Discord, read every minute on the server (lib/hub/sources-discord.ts, lib/hub/discord.ts). The hub's one panel with
- * prose, kept compact and quiet: the newest post (its date, its signature, its first line that is not a greeting as the
- * headline, then its text clamped to a few lines with a native "Show all", and a link to it on Discord), then up to four
- * earlier posts as one row each (date, headline) that open in place. Native details only: the same with JavaScript off,
- * and nothing moves after load (the text is the server's; opening is the reader's own action). No tiles, no chart, no
- * accent colour. Without posts (no token, Discord down with nothing cached) the panel is not rendered at all.
+ * Discord, read every 10 minutes on the server (lib/hub/sources-discord.ts, lib/hub/discord.ts; every minute until Dec
+ * 16, 2026). The hub's one panel with prose, kept compact and quiet: the newest post (its date, its signature, its
+ * first line that is not a greeting as the headline, then its text clamped to a few lines with a native "Show all", and
+ * a link to it on Discord), then up to four earlier posts as one row each (date, headline) that open in place. Native
+ * details only: the same with JavaScript off, and nothing moves after load (the text is the server's; opening is the
+ * reader's own action). No tiles, no chart, no accent colour. Without posts (no token, Discord down with nothing
+ * cached) the panel is not rendered at all.
  *
  * A text that can be clamped comes twice: the clamped preview (an-clamp), its links out of the Tab order, and the whole
  * text (an-full), shown instead of it by "Show all" (announce.css). So Tab never reaches a link the clamp hides, and

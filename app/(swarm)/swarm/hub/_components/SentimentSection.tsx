@@ -21,8 +21,8 @@ import Section from "./Section";
 const PANEL_ID = "sentiment-btc";
 const FNG_DOWN = "Unavailable. alternative.me did not answer, so no readings are shown.";
 const PERPS_DOWN = "Unavailable. Hyperliquid's perps did not answer.";
-// the marks entry was written before it carried the funding rates (lib/hub/sources.ts getPerpRates, "not-built": the
-// first minute after a deploy): Hyperliquid did answer, so the line never says it did not
+// the marks entry was written before it carried the funding rates (lib/hub/sources.ts getPerpRates, "not-built"; no
+// hub-marks-v5 entry is, so this is a guard): Hyperliquid did answer, so the line never says it did not
 const PERPS_NEXT = "Unavailable until the next Hyperliquid read.";
 const ALL_DOWN = "Unavailable. alternative.me and Hyperliquid did not answer, so no readings are shown.";
 
@@ -48,8 +48,8 @@ function Down({ text }: { text: string }) {
  * - Fear & Greed (the server's first view): alternative.me's readings (the tiles), the BTC daily closes (the plot, the
  *   cycle tiles' record close and month open) and the marks' BTC mid (their "now"). Without the closes the tiles still
  *   show and the plot is an empty frame.
- * - Perps: Hyperliquid's main market at the minute's marks read, with each perp's funding rate from the same answer
- *   (getPerpRates: no request of its own).
+ * - Perps: Hyperliquid's main market at the marks read (every 10 minutes), with each perp's funding rate from the same
+ *   answer (getPerpRates: no request of its own).
  * - ETH/BTC: Hyperliquid's ETH daily closes (getEthDaily, hourly) over the BTC daily closes above, the marks' ETH and
  *   BTC mids for today, live in the browser.
  * The panel's time (its age note) is Fear & Greed's, the older of its two reads, else the first view with data. The

@@ -26,7 +26,7 @@ const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
  * 24 hour volume and open interest:
  * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap and the Fear & Greed panel's Perps view (open
  * interest, volume and mark; its funding rates are perpRates below, from the same answer) read this one entry
- * (hub-marks-v4).
+ * (hub-marks-v5).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
  * null (only the heatmap needs them, so one bad field never takes away a perp's mark). `listed` counts every listed
@@ -95,7 +95,7 @@ const n2 = (v: unknown): number => (typeof v === "string" && /^\d+(\.\d+)?$/.tes
 export type PerpRate = [coin: string, hourly: number];
 
 /**
- * The same `metaAndAssetCtxs` answer (the marks read, hub-marks-v4) -> each listed perp's funding rate for the hour
+ * The same `metaAndAssetCtxs` answer (the marks read, hub-marks-v5) -> each listed perp's funding rate for the hour
  * being accrued, by its own name, in the answer's order: the Fear & Greed panel's Perps view (Dec 15, 2026), at no new
  * request. Only a signed decimal is taken ("-0.0000034"; a finite number as it is); a perp whose rate cannot be read, a
  * delisted perp and a name the marks would not show are left out, never guessed. Never throws (the marks are what

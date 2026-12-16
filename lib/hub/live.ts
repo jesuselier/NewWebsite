@@ -1,9 +1,9 @@
 // The hub's live numbers (Jesus, Dec 7, 2026: "they should always have data, it can update live as it updates in the
-// market"). The page is the ISR copy, refreshed about once a minute (HubClient.tsx); between those refreshes the
-// browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live) every LIVE_POLL_MS while the tab is
-// visible, for the fast numbers only: Hyperliquid's mid of every perp and every subnet's alpha price at the chain's
-// newest finalized block. Everything else (volume, open interest, the archive's anchors and flows, Fear & Greed) keeps
-// coming from the minute refresh.
+// market"). The page is the ISR copy, refreshed about every 10 minutes (HubClient.tsx; once a minute until Dec 15,
+// 2026); between those refreshes the browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live)
+// every LIVE_POLL_MS while the tab is visible, for the fast numbers only: Hyperliquid's mid of every perp and every
+// subnet's alpha price at the chain's newest finalized block. Everything else (volume, open interest, the archive's
+// anchors and flows, Fear & Greed) keeps coming from the page's refresh.
 //
 // This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
 // the server uses (change24h, priceChange, sumOfPrices, sumChange), so a live tile and a server-rendered tile can never

@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
 import * as hyperliquidModule from "../lib/hub/hyperliquid.ts";
 import { shownPx } from "../lib/hub/market.ts";
-// hub-marks-v4 without taoPerp since the TAO perp panel went (Dec 15, 2026); the whale read's parsers and their pins
-// (hub-whale-candidates-v3, hub-whales-v6) went once nothing read it (release candidate rel7, Dec 15, 2026)
+// the marks without taoPerp since the TAO perp panel went (Dec 15, 2026; hub-marks-v5 since Dec 16); the whale read's
+// parsers and their pins (hub-whale-candidates-v3, hub-whales-v6) went once nothing read it (release candidate rel7,
+// Dec 15, 2026)
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { marketCoins } from "../lib/hub/market.ts";
@@ -91,7 +92,7 @@ test("marks: answers it cannot trust throw, and so does one where under half the
 });
 
 // ---------- Market track, B5 (Dec 14, 2026): hub-marks-v4 (TAO's perp context, gone with the TAO perp panel on Dec 15,
-// 2026)
+// 2026; the key is hub-marks-v5 since Dec 16, 2026)
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const hash = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);

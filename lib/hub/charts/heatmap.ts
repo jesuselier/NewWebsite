@@ -621,7 +621,7 @@ export function marketStats(coins: MarketCoin[], by: MarketSize = "vol") {
  * The Gainers and Losers 24H lists' members, in order: the MOVER_ROWS perps at or above the floor with the largest rise
  * (largest first) and the largest fall (largest first), each counted only on its own side as the table shows it at 2
  * decimals (a change that reads 0.00% is on neither), so a short side gives a short list, never a faller among the
- * gainers. Ties by the larger volume. The browser fixes them at each minute's refresh (charts/Heatmap.tsx), so live
+ * gainers. Ties by the larger volume. The browser fixes them at each page refresh (charts/Heatmap.tsx), so live
  * prices move the numbers but never the order.
  */
 export function moverLists(coins: MarketCoin[], rows = MOVER_ROWS): { up: string[]; down: string[] } {

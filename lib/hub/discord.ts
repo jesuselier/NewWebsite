@@ -46,7 +46,7 @@ export function postUrl(id: string): string {
 }
 
 /**
- * What the 60 s cache entry keeps of a post: the original's id and time (from its id), its text as written, and the
+ * What the 10 minute cache entry keeps of a post: the original's id and time (from its id), its text as written, and the
  * names the message itself gives for its mentions (users, and the channels a crosspost lists).
  */
 export type RawPost = { id: string; ts: number; text: string; users: Record<string, string>; channels: Record<string, string> };
