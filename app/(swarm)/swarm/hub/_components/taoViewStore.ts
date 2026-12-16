@@ -13,8 +13,9 @@ export type TaoCur = "usd" | "btc";
 
 /**
  * Anchors that open the BTC view: TAO vs BTC's own (taobtc, its panel until Dec 16, 2026) and the TAO perp's (taoperp,
- * a panel until Dec 15, 2026, whose links opened TAO vs BTC). Both land on #tao (HashLanding.tsx MOVED_ANCHORS). No
- * element has either id: the BTC view is a state of the #tao panel, not a place of its own.
+ * a panel until Dec 15, 2026, whose links opened TAO vs BTC). Both land on #tao (HashLanding.tsx MOVED_ANCHORS). Their
+ * only elements are TAO price's empty, hidden alias spans (so a link lands natively before the page runs, and without
+ * JavaScript); the BTC view itself is a state of the #tao panel, not a place of its own.
  */
 export const BTC_ANCHORS: readonly string[] = ["taobtc", "taoperp"];
 /** The BTC view's own link: the address bar names it once a link to either anchor has landed (HashLanding.tsx). */
