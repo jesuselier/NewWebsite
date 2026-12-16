@@ -161,7 +161,9 @@ test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a
 
 test("I5 the footer's Bittensor lines follow the panels top to bottom, each panel's lines together", () => {
   const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  const tags = ["<TaoPanel ", "<DcaPanel ", "<TaoBtcPanel ", "<SupplyPanel ", "<StakingPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SumPanel ", "<SubnetHeatmap ", 'id="screener"', "<EmissionPanel ", "<DeregPanel "];
+  // Jesus's order (Dec 16, 2026): TAO vs BTC is TAO price's BTC view, the subnets under the price, Staking after Subnet
+  // shorts, TAO DCA last
+  const tags = ["<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<SupplyPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<StakingPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "];
   const at = tags.map((t) => sec.indexOf(t));
   assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "the page's panel order");
   // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
@@ -170,18 +172,18 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100 τ"]);
   const panels = [
     ["Source", "History", "Live"],
-    ["TAO this month", "TAO record close", "50D and 200D avg"],
-    ["TAO DCA", "DCA value", "Lump sum"],
-    ["TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D"],
-    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
-    ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
-    ["Stake flow", "Chain flow", "Root TAO"],
-    ["Subnet shorts", "Shorted value"],
-    ["Sum of prices", "Subnet vol 24h"],
+    // TAO price: its USD view's lines, then its BTC view's (TAO vs BTC's)
+    ["TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D"],
     ["Subnet heatmap", "Subnet gainers, losers"],
     ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100 τ"],
+    ["Sum of prices", "Subnet vol 24h"],
+    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
+    ["Stake flow", "Chain flow", "Root TAO"],
+    ["Subnet shorts", "Shorted value"],
+    ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
     ["Emission share", "EMA"],
     ["Registration cost"],
+    ["TAO DCA", "DCA value", "Lump sum"],
   ];
   const terms = bittensorDefinitions().map((d) => d.term);
   assert.equal(new Set(terms).size, terms.length, "each term once");
@@ -198,5 +200,5 @@ test("I5 the footer's Bittensor lines follow the panels top to bottom, each pane
   // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
   assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
   assert.ok(terms.indexOf("Volatility 30D") < terms.indexOf("TAO issued"));
-  assert.equal(terms.at(-1), "Registration cost");
+  assert.equal(terms.at(-1), "Lump sum", "TAO DCA's lines last, as its panel");
 });

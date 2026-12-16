@@ -38,10 +38,11 @@ import {
   liveWire,
   mergeLive,
   nextPollIn,
+  pairNow,
   pairRatio,
   parseLiveWire,
 } from "../lib/hub/live.ts";
-import { change24h, marketCoins } from "../lib/hub/market.ts";
+import { change24h, marketCoins, shownPx } from "../lib/hub/market.ts";
 import { CHAIN_EVERY_MS, MIDS_EVERY_MS } from "../lib/hub/liveReads.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -234,6 +235,28 @@ test("BTC cycle tiles: BTC now is the live mid with its read time once newer; th
   // the same price read later still moves the time (it picks the day and the month)
   const later = decoded({ t: MIDS_AT + 5_000, mids: { BTC: 47911.5 } }, null).hl;
   assert.deepEqual(livePrice("BTC", server, later), { px: 47911.5, at: MIDS_AT + 5_000 });
+});
+
+test("TAO price's BTC view (Dec 16, 2026): the server's pair is TAO's and BTC's mids from the marks, with their marks a day before", () => {
+  const tao = MARKS.coins.find((c) => c.coin === "TAO");
+  const btc = MARKS.coins.find((c) => c.coin === "BTC");
+  // the same pair the TAO vs BTC panel was served (its TaoBtcPanel.tsx until Dec 16, 2026), by hand
+  const want = { tao: shownPx(tao), btc: shownPx(btc), at: MARKS_AT, taoPrev: tao.prevDayPx, btcPrev: btc.prevDayPx };
+  assert.deepEqual(pairNow(MARKS.coins, MARKS_AT), want);
+  // TAO is TAO and BTC is BTC (far apart, so a swap cannot pass), and the 24H chip has both marks a day before
+  assert.ok(want.tao > 50 && want.tao < 1000 && want.btc > 10_000, JSON.stringify(want));
+  assert.ok(pairRatio(pairNow(MARKS.coins, MARKS_AT)).ch24 !== null);
+  // a mark a day before that cannot be read leaves the 24H chip out, not the pair
+  const noPrev = MARKS.coins.map((c) => (c.coin === "BTC" ? { ...c, prevDayPx: 0 } : c));
+  assert.deepEqual(pairNow(noPrev, MARKS_AT), { ...want, btcPrev: null });
+  assert.equal(pairRatio(pairNow(noPrev, MARKS_AT)).ch24, null);
+  // the mid when the read has one, the mark when not (an entry cached before Dec 7, 2026)
+  const noMid = MARKS.coins.map((c) => (c.coin === "TAO" ? { ...c, midPx: undefined } : c));
+  assert.equal(pairNow(noMid, MARKS_AT).tao, tao.markPx);
+  // without either coin there is no pair
+  assert.equal(pairNow(MARKS.coins.filter((c) => c.coin !== "BTC"), MARKS_AT), null);
+  assert.equal(pairNow(MARKS.coins.filter((c) => c.coin !== "TAO"), MARKS_AT), null);
+  assert.equal(pairNow([], MARKS_AT), null);
 });
 
 test("TAO/BTC (Dec 14, 2026): TAO mid over BTC mid once newer than the marks, its 24H change from the marks a day before", () => {
@@ -595,9 +618,11 @@ test("first paint and live poll on one price: the mid on the server too; the TAO
   assert.match(tiles, /\.tile-d:has\(\.tile-du\) \{ flex-direction: column; align-items: flex-start; \}/);
   // the heatmap and sentiment headers: on desktop the age note sits over the chart's top edge, beside the source
   // line, so its arrival moves nothing below it
-  // TAO vs BTC too (Dec 14, 2026): a live panel whose header has no source line, so its note takes the line's place
-  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"], ["charts-bittensor.css", "tb-p"]]) {
+  // (TAO vs BTC's own corner rule went with its panel, Dec 16, 2026: it is TAO price's BTC view, whose header holds the
+  // USD or BTC switch, the note at the header's right end; tests/hub-bt-order.test.mjs)
+  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"]]) {
     const css = read(`app/(swarm)/swarm/hub/${f}`);
     assert.match(css, new RegExp(`\\.panel\\.${cls}\\[data-age="old"\\] > \\.p-head > \\.p-meta \\{ position: absolute;`), f);
   }
+  assert.ok(!/\.panel\.tb-p\b/.test(read("app/(swarm)/swarm/hub/charts-bittensor.css")), "no panel has the tb-p class now");
 });

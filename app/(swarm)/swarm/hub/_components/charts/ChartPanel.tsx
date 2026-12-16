@@ -18,6 +18,10 @@ export type ChartPanelProps = {
   /** Full width, or half (two side by side when the content column is 1,000 px or wider). */
   width: "full" | "half";
   className?: string;
+  /** A control that belongs to the title, right after it in the header (PanelShell's `head`: TAO price's USD or BTC). */
+  head?: ReactNode;
+  /** Old anchors that land on this panel (PanelShell's `aliases`: TAO price's taobtc and taoperp). */
+  aliases?: readonly string[];
   /** The stat tiles (<StatTiles items={...} />), right under the header: 2 or 3 key numbers computed from the data. */
   tiles?: ReactNode;
   /** Only the unit or key the chart truly needs, 1 to 3 words ("Price in TAO"), right over the plot. */
@@ -37,9 +41,10 @@ export type ChartPanelProps = {
  * labelled by the panel's title. Top to bottom: the header (title, the info and table icons), the stat tiles with the
  * controls on their row (.c-top), the unit or key the chart needs (.c-bar), the chart. Nothing under the chart but its
  * own axis labels; the info or table disclosure opens there when its icon is pressed (the table takes the chart's
- * place while open). No sentences. A server component; a chart whose tiles or notes depend on its own controls (the
- * coin switch, the TAO range) leaves those props empty and renders them inside its client component, in the same
- * order and with the same classes (.c-top, StatTiles, .ctrls, ChartMore).
+ * place while open). No sentences. No hooks: a server component, or a client one where a client module renders it (the
+ * TAO price panel's TaoShell, charts/TaoView.tsx); a chart whose tiles or notes depend on its own controls (the coin
+ * switch, the TAO range) leaves those props empty and renders them inside its client component, in the same order and
+ * with the same classes (.c-top, StatTiles, .ctrls, ChartMore).
  */
 export default function ChartPanel(props: ChartPanelProps) {
   return (
@@ -51,6 +56,8 @@ export default function ChartPanel(props: ChartPanelProps) {
       renderedAt={props.renderedAt}
       unavailableText={props.unavailableText}
       liveAge={props.liveAge}
+      head={props.head}
+      aliases={props.aliases}
       className={`c-chart ${props.width}${props.className ? ` ${props.className}` : ""}`}
     >
       <figure className="c-body" aria-labelledby={`${props.id}-t`}>

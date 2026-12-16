@@ -4868,3 +4868,269 @@ fill, not the pool check (production had all 91).
 **Not changed.** "Stake in" and "Stake out" keep their names (tests pin them). The screener's How lists only the
 subnets left out ("Flow 1D left out"), which is now usually none. The flow bars' names on phones can run over the axis
 for long names (SN24 ms.computer at 360), as before this round.
+
+## Dec 16, 2026: TAO price toggle and Bittensor order
+
+Branch `hub-layout` (from `3d77218`). Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026, in order:
+
+1. "Tao vs btc on mobile and desktop should be a toggle in Tao price section instead of having its own section."
+2. "Tao DCA should be lower"
+3. "Subnet heat map should be under Tao price section"
+4. "Subnet screener should be under subnet heatmap"
+5. "Staking should be lower"
+6. "Bittensor announcements at top of Bittensor section imo"
+7. "Sum of subnets under subnet screener"
+8. "Tao DCA should be last"
+
+### The new order
+
+Section ids, top to bottom (`BittensorSection.tsx`, pinned by `tests/hub-bt-order.test.mjs`):
+
+`announcements`, `tao`, `subnet-heatmap`, `screener`, `sumprices`, `supply`, `flows`, `shorts`, `staking`,
+`subnets30d`, `emission`, `dereg`, `dca`.
+
+What moved:
+
+- Bittensor announcements: from after TAO price to the section's first panel (ask 6).
+- TAO vs BTC: no longer a panel. It is TAO price's BTC view (ask 1); `TaoBtcPanel.tsx` is gone and no element has the
+  id `taobtc`.
+- Subnet heatmap and Subnet screener: from the subnet group lower down to right under TAO price, heatmap first (asks 3
+  and 4).
+- Sum of subnet prices: from the top of the subnet group to right under the screener (ask 7).
+- Staking: from right under TAO DCA to after Supply, Stake flow and Subnet shorts (ask 5).
+- TAO DCA: from right under TAO price to the section's last panel, after Deregistration watch (asks 2 and 8).
+- Supply, Stake flow, Subnet shorts, Largest subnets 30 days, Emission share and Deregistration watch keep their order
+  among themselves.
+
+The footer's Sources and method lines follow the page (`bittensorDefinitions`): the section's sources, the
+announcements line, TAO price's USD lines then its BTC lines, the heatmap, the screener's columns, Sum of prices,
+Supply, the flows, the shorts, Staking, the emission and registration lines, and TAO DCA's three last. No line twice.
+
+### The jump chips
+
+News (`#announcements`), Price (`#tao`), Subnets (`#subnet-heatmap`), Supply (`#supply`), DCA (`#dca`): five, in page
+order, one per block, each on its block's first panel. News shows only with the announcements panel. Why this set:
+Subnets now lands on the heatmap, the first of the three subnet panels Jesus put under the price; Staking lost its chip
+because it moved down among the chain's panels, where Supply's chip already lands on the block's first; DCA took the
+fifth place because the calculator is now at the end of a long section and the hardest panel to scroll to. The single
+panel chip (News after Price) is gone: every chip is a group, and the bar marks the last group whose first panel has
+reached 140 px. Five chips stay on one row at 320 px (the tighter padding now keys on a fifth chip).
+
+### The toggle
+
+- In TAO price's header, right after the title (`TaoSwitch`, a new `head` slot on PanelShell and ChartPanel): the
+  hub's Seg, labelled "Price in", options USD and BTC, USD by default, the same on phones and desktops. On the
+  narrowest phones (360) it wraps under the title; from 440 it sits beside it.
+- USD is TAO price as before (`TaoPrice.tsx`). BTC is what TAO vs BTC showed (`TaoBtc.tsx`, unchanged apart from its
+  range coming from the panel): five tiles (TAO/BTC, Ratio change, vs 200D avg, Correlation 30D, Volatility 30D), the
+  key, the chart with the 200D line, 30D to ALL, Show as table, How to read this, and Hyperliquid's live mids.
+- One range for both views (`charts/TaoView.tsx`): 90D picked in USD is 90D in BTC and back.
+- Only the view shown is rendered, so the page keeps one figure, one table and one How to read this, and the server
+  HTML holds the USD view alone. Without JavaScript the switch shows USD alone, as every switch in the section does,
+  and the USD view works as before.
+- BTC is disabled when BTC's closes are missing, with the reason as the switch's title. In the BTC view the age note
+  follows the older of TAO's candles and BTC's closes, as TAO vs BTC's did (`TaoShell`, `taoBtcAge`).
+- The choice is not remembered: a reload opens on USD, like the Fear and Greed tabs (`taoViewStore.ts`).
+- Old links: `#taobtc` and `#taoperp` land on `#tao` with the BTC view shown, and the address then reads `#taobtc`
+  (`HashLanding.tsx`). Picking USD on that address renames it `#tao`, so a copied link opens what is shown.
+
+### Bytes (prerendered /swarm/hub, local builds with the same announcements fixture)
+
+| | before (`3d77218`) | after | change |
+|---|---:|---:|---:|
+| HTML raw | 1,901,164 | 1,811,214 | -89,950 |
+| HTML gzip | 378,549 | 362,633 | -15,916 |
+| RSC raw | 542,207 | 542,291 | +84 |
+| RSC gzip | 157,705 | 160,746 | +3,041 |
+
+The HTML is smaller because the BTC chart is no longer drawn on the server; its data was already in the RSC payload
+and still is, once (the RSC gzip change is the payload's new order, not new data). The route stays static: "○
+/swarm/hub 10m 1y", prerender manifest `initialRevalidateSeconds` 600.
+
+### Checks (local `next start`, Dec 16, 2026)
+
+Chrome at 1440, 1024, 440 (DSF 3) and 360 with JavaScript, and 440 without: the section order and the chips (each chip
+lands on its panel at the scroll margin and is marked current), the switch both ways with 90D and ALL carried, the
+tiles following the live endpoint's mids in both views, the table and How to read this in both views, `#taobtc` and
+`#taoperp` landing on TAO price's BTC view at 1440 and 440, the heatmap's Tiles and Bubbles, screener sorting and a
+subnet's detail, the DCA calculator following a new amount, no horizontal overflow, no console errors. Without
+JavaScript: the order, five chips, the USD view with its tiles and chart, the switch showing USD alone.
+
+### Review fixes, Dec 16, 2026 (toggle and order)
+
+Commit `4f80932` on `hub-layout`, after the code review and the look review of `bf20809`. ORDER.txt was read again
+before each commit and had not changed, so the order above stands.
+
+**Old TAO vs BTC links on a slow phone and without JavaScript** (the code review's one major, the look review's first
+minor). Reproduced: with the page's scripts held back 7 s (the page running at about 14.5 s) or switched off,
+`/#taobtc` and `/#taoperp` opened the page at its top, because no element had either id and HashLanding stops landing
+after 5 s (`LAND_MS`); a late page still switched TAO price to BTC where nobody could see it. Fixed:
+
+- TAO price keeps both ids as empty boxes at its top: `<span id="taobtc" class="p-alias" aria-hidden="true">` and the
+  same for `taoperp`, the panel's first children (PanelShell's new `aliases`, passed on by ChartPanel; only TaoShell
+  sets them). `.p-alias` sits at the panel's top, 0 by 0, with the panel's scroll margin (56 px, 112 px under
+  1024 px), so the browser lands such a link on TAO price by itself, before or without JavaScript. This supersedes
+  "no element has the id `taobtc`" in The toggle's notes above, and the Dec 15 note that a `/#taoperp` link opens at
+  the top without JavaScript; hub-bt-perp-gone now allows the ids only as TAO price's aliases.
+- HashLanding: the BTC view and the `#taobtc` address follow an old link only while the page still lands, in its first
+  5 s or later with the panel's top on screen (where the browser put it). A late page never moves the reader; a
+  reader who has already scrolled away keeps the USD view and the old address.
+- Without JavaScript an old link lands on TAO price in USD, the only view the server sends.
+
+**BTC not offered** (code review minor). HashLanding gets `btc` from the section (`taoBtc !== null`, read once, so a
+later refresh of the page's data never lands it again). Without BTC's closes an old link opens TAO price in USD, the
+address names `#tao`, and the store is not set to BTC. The reason BTC is disabled is now also a line, "BTC view", in
+the USD view's How to read this (code review minor: the switch's title alone reached no screen reader or touch user).
+
+**Mutations that slipped through** (code review minor). The TAO and BTC pair is now `lib/hub/live.ts` `pairNow`,
+tested against the marks fixture, so swapping TAO and BTC or dropping the previous day's marks fails. Tests pin the
+112 px phone header padding, `.tao-wrap` in TaoBtc and TaoPrice with the hub.css open-table rule, the aliases, and
+HashLanding's behaviour (a harness runs its effect at 1 s and 7 s, panel on and off screen, BTC offered or not, `#tao`,
+`#whales`, no fragment). 13 mutations of the fix on a scratch copy: all caught.
+
+**The switch at 360** (look review minor). Under 380 px the switch's buttons are 44 px wide with 9 px padding and the
+gap after the title is 10 px: at 360 and 375 the switch sits on the title's row (header 70 px, 116 px before), clear
+of the icons; at 320 and 340 it still wraps under the title. This supersedes "On the narrowest phones (360) it wraps
+under the title" in The toggle's notes.
+
+**Leftovers** (code review minor). `carried()` in TaoView (an identity, as TAO_BTC_RANGES is TAO_RANGES) is gone;
+ChartPanel's docstring says a client module may render it too (TaoShell); TaoPrice's long docstring line is reflowed.
+
+**Not changed, with the reason:**
+
+- The Supply chip is marked current from Supply down to Deregistration watch, so it says Supply while Stake flow,
+  Subnet shorts, Staking, Largest subnets 30 days, Emission share or Deregistration watch is read. The subnet panels
+  are no longer together in the new order, so no five chips can name every panel; a broader label is Jesus's call.
+- The BTC view is not in the server's HTML, so readers without JavaScript and crawlers get the USD view alone. This is
+  the spec (the hub's Seg switch, USD without JavaScript); serving both views, as the Fear and Greed tabs do, would add
+  about 90 KB of HTML.
+- Switching views closes an open table or How to read this: each view has its own, like the Fear and Greed tabs.
+  Keeping them open would need TaoView to hold both disclosures' state for both views.
+- TAO price changes height with the view (1440: USD 720 px, BTC 598 px), so the panels below move. Each view shows
+  its own content, and the switch is at the panel's top, so nothing under the reader's finger moves.
+- After a `#taobtc` landing the Price chip writes `#tao` while the BTC view stays: the address still names the panel
+  shown, and a reload opens USD, the default.
+- The build notes' reason for the RSC gzip growth (the payload's new order) was not measured; the data's own change
+  between builds is larger than it (see the bytes).
+
+**Bytes** (prerendered /swarm/hub, local builds with the same announcements fixture):
+
+| | before (`3d77218`) | build (`bf20809`) | fixes (`4f80932`) |
+|---|---:|---:|---:|
+| HTML raw | 1,901,164 | 1,812,678 | 1,860,844 |
+| HTML gzip | 378,549 | 363,200 | 374,165 |
+| RSC raw | 542,207 | 543,104 | 554,618 |
+| RSC gzip | 157,705 | 161,231 | 165,688 |
+
+The fixes add 121 B of HTML (the two empty spans) and about 10 B of RSC (HashLanding's `btc`); the rest is the data
+moving between builds (an earlier build of the same markup, an hour before, was 1,820,367 B of HTML and 547,132 B of
+RSC). The route stays static: "○ /swarm/hub 10m 1y", prerender manifest `initialRevalidateSeconds` 600.
+
+**Checks** (local `next start` of `4f80932`): lint, build, `tsc --noEmit` and `npm test` (743 of 743) pass. Chrome at
+1440, 1024, 440 (DSF 3) and 360: the order, both aliases inside TAO price (0 by 0, hidden, the panel's scroll
+margin), the five chips on one row (360: 328 of 328 px) each landing at the margin and marked current, USD by
+default, 90D and ALL carried both ways, five tiles per view, live tiles following the live endpoint, the table and How
+to read this in both views, Tiles and Bubbles, screener sorting and a subnet's detail, TAO DCA last and following a new
+amount, no overflow, no console errors. Old links: `#taobtc` and `#taoperp` with JavaScript (1440, 440, and at 6x CPU
+throttling) land at the margin on the BTC view with the address `#taobtc`; with the scripts held back 7 s they land
+before the page runs, and the view and address follow once it runs without moving the page; a reader who scrolled to
+the top first stays there on USD; without JavaScript they land on TAO price in USD at 1440 and 440.
+
+## Dec 16, 2026: Screener top 10 and search
+
+Jesus: "Subnet screener is a really long scroll to get to the bottom on mobile. We might need a way to condense it to
+the top performing on the metric they want to track and then a show more button for the rest? Maybe a little search
+bar if they wanna lookup a specific subnet"
+
+**Top 10.** `SCR_FIRST` is 10 (was 30), at every width. The ten rows follow the Sort by choice and its direction (or a
+header press at 1,024 px and up); a new sort keeps the fold as it is and shows the new top 10. The button reads "Show
+all 139 subnets" and, open, "Show top 10" (`moreWords`), and still brings itself back into view when the rows fold.
+Without JavaScript every row shows in the default order, as before.
+
+**Search.** A field in the screener's tools row (`lib/hub/bittensorScreener.ts` `parseFind`, `findMatch`,
+`findItems`, `findWords`; `ScreenerTable.tsx`; `hub.css`).
+- Matching: trimmed, spaces collapsed, case aside, accents and full-width forms made plain, τ read as t ("hotfloat"
+  finds hoτfloaτ, SN29). "64", "SN64", "sn 64", "sn-64", "#64" and "subnet 64" match SN64 exactly (never SN164).
+  Other text matches part of a name; a bare number also matches names that contain it ("4" finds SN4, 404-GEN and
+  rec4ll; "1" finds SN1, Tag101 and Layer 1). "SN17", "sn 17" and "#17" name a number only. "SN", "#" or "subnet"
+  alone is no search yet (the top 10 stay), so typing "SN64" never flashes an empty table.
+- While it has text, every matching subnet shows, from all of them, in the current order; the Show all button hides
+  and the screener keeps 20 px under the last row (the button's margin), so it never meets the panel's rounded edge.
+  The other rows are hidden with a class, never removed, so an open detail keeps its range and a logo its state.
+  No match: one muted line (a label, not a paragraph), "No subnet matches". Clearing it (its clear button, Escape, or deleting the text) brings
+  back the top 10, or all rows if the fold was open. An open detail shows only with its row (it comes back with the row).
+- A label ("Search subnets", visually hidden), `type="search"`, `enterKeyHint="search"`, autocomplete, autocorrect and
+  capitalisation off; Enter closes the keyboard on touch screens (on a desktop the focus stays). The clear button
+  shows for text, not for spaces, and keeps the focus in the field. A polite live region gives the count ("3 subnets
+  match"), and the table's caption names it too.
+- The look of the TAO DCA amount box: the ground colour, a line border, the hive on hover, an outline on focus, a
+  magnifier, and a clear button once it has text (the browser's own clear icon hidden). Text 16 px at every width, so
+  iOS Safari does not zoom in on focus. It comes after the switch in the markup and on screen alike, so Tab follows
+  what the eye sees. Under 1,024 px it has its own full-width line under Sort by and the τ or $ switch (44 px, the
+  select's height); under a 350 px screener (a 360 px phone) it shares the second line with the switch, right of it
+  and as tall (52 px), so the tools take two lines, not three. From 1,024 px it sits right of the switch in the
+  panel's header (220 x 38 px); the header keeps 416 px for both (428 on touch).
+- Hidden without JavaScript, like the fold's button. The server and hydration render it empty; text typed before
+  hydration ends is taken up once it does.
+
+Checks (local `next start`, Chrome with the hub's resolver rules): 440 x 956 at DSF 3 with touch, 360 x 780, 1,024 and
+1,440 with JavaScript, 440 without. 218 checks passed: 10 rows by default (market cap); Show all shows 139 and Show top
+10 folds back with the button in view; 1D high to low and low to high give the expected top 10; "64", "SN64", "sn 64"
+and "#64" give SN64 alone; a name ranked 41st, part of a name in upper case, and "1" give the expected rows with their
+logos loaded (none left waiting); "zqxw" gives the line and the count; the clear button (focus stays in the field),
+Escape and deleting the text restore the fold, open or not; an open detail hides with its row and comes back with it; $
+with a search shows dollars and τ keeps the search; a tap on the field at 440 keeps the scale at 1 (16 px); no
+sideways overflow of the tools row or the page at any width; no console errors or hydration warnings. Without
+JavaScript: no field, no button, all 139 rows.
+
+Bytes (prerendered `/swarm/hub`; the two builds carry different live data, so the totals move with the data):
+
+| | before (3d77218) | after |
+|---|---:|---:|
+| HTML | 1,946,385 B (gzip 388,234) | 1,888,449 B (gzip 375,247) |
+| RSC | 556,983 B (gzip 163,389) | 535,402 B (gzip 155,054) |
+
+From this change alone: HTML +654 B (the field's markup, 354 B, and `class="r-more"` on 20 more rows, 300 B); RSC
++0 B (the table's props are unchanged; the field is drawn by the client component). Still static ISR: `○ /swarm/hub
+10m 1y`, `initialRevalidateSeconds` 600.
+
+**Review fixes (dced149).** Two reviews passed the build with minor findings; these were fixed:
+- Rows a search sets aside are hidden with a class (`r-out`), not unmounted (`screenerFold` in
+  `lib/hub/bittensorScreener.ts`). Before, clearing a search remounted the rows, so an open detail lost its range and
+  fetched its history again, and logos faded in again. Each row is now a memoized component, and the filter runs on a
+  deferred copy of the text, so a key press redraws only the rows whose class changes.
+- The matcher folds τ, accents, full-width digits and zero-width characters (`findFold`); a lone "SN", "#" or
+  "subnet" is no search; "subnet 64", "sn-64" and "sn.64" name a number.
+- Focus order follows the screen (the search is after the switch in the markup); the 360 px line has the switch and
+  the search at the same 52 px height; 20 px under the rows while searching; the clear button only for text and
+  without a blur; Enter blurs on touch screens only; early typed text applied; How to read this lists a detail's
+  costs only while its row is on screen (`rowOnScreen`).
+- Tests: `screenerFold`, `rowOnScreen`, `findFold`, the prefixes, the caption, a server render of the table (10 rows
+  on screen, the rest behind Show all, the field empty, no clear button, a quiet status, the switch before the
+  search) and a 16 px scan of every rule that can reach the input.
+
+Checked on the build of dced149 (local `next start`, the hub's resolver rules): at 440 x 956 (DSF 3, touch), 360,
+1,440, 440 with the page's scripts held while "64" was typed, and 440 without JavaScript, every check passed. A
+detail opened on SN51 with 1W picked, then "zqxw" and the clear button: the same row, detail and logo nodes, 1W kept,
+no new history request, its 3 cost lines gone during the search and back after. Typing S, N, 6, 4 never showed "No
+subnet matches" ("SN" kept the top 10). "subnet 64", "sn-64" and "#064" gave SN64; "HOTFLOAT" gave hoτfloaτ. Tab went
+from Sort by to the switch to the search at 440 and 360, and from the switch to the search at 1,440. The last row sat 21 px above the panel's edge at 440 and
+1,440. The clear button kept the focus with a tap and a click. No console errors or hydration warnings.
+
+Bytes: the fixes add 0 B to the page. On the same data the server's markup of f19b49d and dced149 is the same length
+(157,592 B for the 132-subnet fixture table): only the switch and the search swap places, and no search class is on
+the server. The build of dced149 (its own live data): HTML 1,933,111 B (gzip 385,591), RSC 545,501 B (gzip 159,284);
+the tools row 1,452 B (1,450 in f19b49d's build; its text moves with the data: the TAO price in the switch's title
+and the Sort by options), `class="r-more"` on 129 rows. Against 3d77218 the change is still +654 B of HTML and +0 B of RSC.
+
+**Verify nits fixed.** The verify pass found two spacing nits, both fixed in CSS: the "No subnet matches" line now
+has the same 20 px under it as search results (`finding` is on for any search, and the line has no bottom padding of
+its own), 23 px from the text to the panel's edge at 440 and 1,440 (9 px before); and on touch screens from 1,024 px
+the search is 52 px tall, like the τ / $ switch beside it (same top, same height, checked at 1,024 with a coarse
+pointer). Left as they are: on phones the direction can't be flipped for Market cap or Market cap rank (already so
+before; the direction button doesn't fit the phone's tools row), and iOS-specific behaviour was checked in Chromium's
+iPhone emulation only.

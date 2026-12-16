@@ -311,8 +311,13 @@ test("the two panels' markup: tiles, then the key row (key, source line, range t
   };
   order(price, ['<div className="c-top">', '<div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />", '<div className="ctrls tao-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tao-ctl-under">{seg}</div>', "how={<HowTo items={how} />}"]);
   order(ratio, ['<div className="c-top">', '<div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />", '<div className="ctrls tb-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tb-ctl-under">{seg}</div>', "how={<HowTo items={how} />}"]);
-  assert.match(price, /useState<TaoRange>\(TAO_DEFAULT_RANGE\)/);
-  assert.match(ratio, /useState<TaoBtcRange>\(TAO_BTC_DEFAULT\)/);
+  // one range for the panel's two views since Dec 16, 2026 (charts/TaoView.tsx): each view shows the one it is given
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx"), /useState<TaoRange>\(TAO_DEFAULT_RANGE\)/);
+  for (const src of [price, ratio]) {
+    assert.ok(!/useState</.test(src), "no range state of its own");
+    assert.match(src, /const \{ range, onRange \} = props;/);
+    assert.match(src, /<Seg label="Time range" options=\{RANGE_OPTIONS\} value=\{range\} onChange=\{onRange\} \/>/);
+  }
   assert.match(ratio, /layoutTaoBtc\(points, w, avg\)/);
   // the source line keeps its box as wide as its longer words: both drawn unseen from data attributes by ::before and
   // ::after, so the page's text holds only the selected range's words (review fixes, Dec 15, 2026: without styles the

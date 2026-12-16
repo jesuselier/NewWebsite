@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
+import { useCallback, useMemo } from "react";
+import { DAY_MS, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
 import {
   AVG_LABELS,
   AVG_RANGES,
@@ -57,24 +57,30 @@ export type TaoPriceProps = {
   mark: TaoMark | null;
   /** The panel's title: the svg's <title> (its summary sentence is the <desc>, never shown). */
   title: string;
+  /** The range shown, and the toggle's setter: the panel's one range, kept across its USD and BTC views (TaoView.tsx). */
+  range: TaoRange;
+  onRange: (range: TaoRange) => void;
+  /** Why the panel's BTC view cannot be shown (BTC's closes missing: the switch's BTC option is disabled), as the last
+   * line of How to read this; absent while it can. */
+  btcDown?: string;
 };
 
 const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
 
 /**
- * TAO price (BUILD-SPEC 7.5), dashboard style: five stat tiles (Now with its 24h chip, the range's change in its
- * direction's colour, the range's highest trade, This month: Now against the open of this UTC month's first daily
- * candle, lib/hub/cycle.ts, and From record close: Now against the highest completed daily close, with that close
- * under it, Dec 14, 2026), then the key of the 50D and 200D lines (90D, 1Y and ALL), the source line and the range
- * toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one row (on phones the toggle sits under the chart), then the figure:
- * the same rhythm, ranges and default as TAO vs BTC (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the
- * same"). ALL starts on Mar 4, 2023 with MEXC spot's candles, then Hyperliquid's from Feb 19, 2024. The info
- * and table icons in the header open "How to read this" (data lines) and the table under the plot, both for the
- * selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
- * the marks (a secondary source): the last mark the server has, at any age, in text colour with its 24h chip in its
- * direction's colour (never dimmed or muted for its age; n/a only when there has never been one), then Hyperliquid's
- * live mid every few seconds, which also moves today's open candle (its close, and its high or low when the mid
- * passes them). Never gold.
+ * TAO price (BUILD-SPEC 7.5), the USD view of the TAO price panel (its BTC view is TaoBtc.tsx, Dec 16, 2026), dashboard
+ * style: five stat tiles (Now with its 24h chip, the range's change in its direction's colour, the range's highest
+ * trade, This month: Now against the open of this UTC month's first daily candle, lib/hub/cycle.ts, and From record
+ * close: Now against the highest completed daily close, with that close under it, Dec 14, 2026), then the key of the
+ * 50D and 200D lines (90D, 1Y and ALL), the source line and the range toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one
+ * row (on phones the toggle sits under the chart), then the figure: the same rhythm, ranges and default as TAO vs BTC
+ * (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"). ALL starts on Mar 4, 2023 with MEXC spot's
+ * candles, then Hyperliquid's from Feb 19, 2024. The info and table icons in the header open "How to read this" (data
+ * lines) and the table under the plot, both for the selected range. The tiles follow the range (they are rendered here,
+ * not by the server section). "Now" reads the marks (a secondary source): the last mark the server has, at any age, in
+ * text colour with its 24h chip in its direction's colour (never dimmed or muted for its age; n/a only when there has
+ * never been one), then Hyperliquid's live mid every few seconds, which also moves today's open candle (its close, and
+ * its high or low when the mid passes them). Never gold.
  */
 export default function TaoPrice(props: TaoPriceProps) {
   const { t0, partial, halving } = props;
@@ -90,7 +96,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   // moves today's open candle, which neither counts)
   const served = useMemo<Candle[]>(() => props.days.map(([d, o, h, l, c, v]) => [t0 + d * DAY_MS, o, h, l, c, v]), [t0, props.days]);
   const avgs = useMemo(() => taoAverages(served, partial), [served, partial]);
-  const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
+  const { range, onRange } = props;
   const slice = useMemo(() => sliceRange(candles, range), [candles, range]);
   const answer = useMemo(() => taoAnswer(candles, range, h0), [candles, range, h0]);
   const tiles = useMemo(() => taoTiles(candles, range), [candles, range]);
@@ -113,7 +119,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   const recordServed = props.mark ? recordTile(served, partial, props.mark.px) : null;
   const recordDir = record ? direction(record.change, 1) : "flat";
   const avgNow = useMemo(() => averagesNow(served, avgs, partial, live ? live.px : null), [served, avgs, partial, live]);
-  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
+  const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={onRange} />;
   // How to read this: Days and the price lines (Hyperliquid's, MEXC spot's before it) over every candle, as TAO vs BTC's;
   // Days counts completed days, as TAO vs BTC's does (today's open candle is Range's "last one open")
   const done = candles.length - (partial ? 1 : 0);
@@ -195,6 +201,8 @@ export default function TaoPrice(props: TaoPriceProps) {
         ]
       : []),
     ...taoSourceLines(candles, h0),
+    // the BTC view's switch option is disabled: its reason, for screen readers and touch too (its title is a pointer's)
+    ...(props.btcDown ? [{ term: "BTC view", text: props.btcDown }] : []),
   ];
   return (
     <>
