@@ -235,8 +235,9 @@ html:not([data-js]) .hm .hm-view { display: none; }
 .hm .bb-k.bb-s0 { fill: var(--bb-s0); } .hm .bb-k.bb-s1 { fill: var(--bb-s1); } .hm .bb-k.bb-s2 { fill: var(--bb-s2); }
 .hm .bb-k.bb-s3 { fill: var(--bb-s3); }
 .hm .bb-k.bb-s4 { fill: var(--bb-s4); } .hm .bb-k.bb-s5 { fill: var(--bb-s5); } .hm .bb-k.bb-s6 { fill: var(--bb-s6); }
-/* the field: the tiles' height (an aspect ratio of the same model size), so switching views moves nothing. A vertical
-   swipe scrolls the page and a pinch zooms it; a drag that starts sideways (or after a 500 ms still press) moves a bubble */
+/* the field: on tablets and phones the tiles' height (an aspect ratio of the same model size), so switching views moves
+   nothing; on desktop taller (bubbleView.ts bubbleHeight). A vertical swipe scrolls the page and a pinch zooms it; a
+   drag that starts sideways (or after a 500 ms still press) moves a bubble */
 .hm .bb-plot {
   position: relative; overflow: hidden; background: var(--bb-field); border-radius: 10px;
   touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -274,6 +275,12 @@ html:not([data-js]) .hm .hm-view { display: none; }
   .hm .bb-ad-n { font-size: 12px; } .hm .bb-ad-l { font-size: 10px; } .hm .bb-ad-big { font-size: 14px; }
 }
 .hm .bb-leg { margin-top: 0; }
+/* the desktop field's height (bubbleView.ts bubbleHeight: half the plot's width, 560 to 640 px; this container is the
+   plot plus 40 px) and its 36 px legend, held while html[data-hv] says a heatmap's stored view is Bubbles (the page's
+   inline script, then viewStore.ts): from the first paint, so the server's tiles, then the field, move nothing below */
+@container (min-width: 920px) {
+  html[data-hv~="mkt"] .hm .hm-fig[data-hk="mkt"], html[data-hv~="sn"] .hm .hm-fig[data-hk="sn"] { min-height: calc(clamp(560px, 50cqw - 20px, 640px) + 36px); }
+}
 @media (forced-colors: active) {
   .hm .bb-ad { forced-color-adjust: auto; border: 2px solid CanvasText; background: Canvas; box-shadow: none; }
 }

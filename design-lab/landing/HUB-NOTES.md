@@ -5826,3 +5826,259 @@ Not fixed, and why:
   device.
 - **The live update's re-render of the whole hub** (54 to 166 ms in headless at 1x) is unchanged; it shows in both
   views and is a separate fix.
+
+## Dec 16, 2026: Bubbles taller on desktop, 100 bubbles, a field that fills
+
+Branch `hub-bsize` (from `3087ea7`), commits `b802c05` (the size rule, the height, the count) and `2dd6c54` (the
+height kept for a stored Bubbles on load). Not pushed, not merged.
+
+Jesus, Dec 16, 2026: "on pc when I go to bubbles it should expand a bit and include more coins, maybe the top 100 and
+for subnets it's quite empty there lots of empty space". His screenshot: the Subnet field at about 1,520 x 380, SN66
++99.6% and SN14 -49.5% over 1D.
+
+### The cause of the empty subnet field
+
+Size was area by the move, r = k * sqrt(|%|), with k solved to fill 60% of the field and capped so the largest bubble
+stays 1.2 times the next at rMax. Over 1D two outliers set k through that cap: the second largest move, SN14 at
+-49.5%, gives k = 92 / (1.2 * sqrt(49.5)) = 10.90 px, while 22.60 would have filled the field. So the 1,518 x 384
+field filled 25.0% (1D, 16:14 UTC), 42 of its 60 bubbles sat on the 20 px floor (a 3% move drew 18.9 px, a 10% move
+34.5 px), and the rest of the field was the black Jesus saw. The same cap held 1H (0.34 to 0.56) and 1W at 1,518 and
+1,174 (0.43, 0.56). The crypto field fills at most widths because 24H moves are closer together; it reached 0.53 at
+1,518.
+
+### What changed
+
+- **Height (desktop only).** From a 880 px plot (a 1,366 px window and up, except 1,280 which stays on the tablet
+  tier) the Bubbles field is half the plot's width, 560 to 640 px (`bubbleHeight` in `lib/hub/charts/bubbleView.ts`,
+  `BUBBLE_DESK_H`): 1,440 x 900 draws 1,038 x 560, 1,576 x 900 draws 1,174 x 587, 1,920 x 1,080 draws 1,518 x 640.
+  rMax follows (24% of the short side: 134 to 154 px). Tiles stay 384; tablets 384 and phones 472, as before.
+  With the switches above and the legend below, a field and its controls take 648 to 760 px: 680 at 1,440 x 900,
+  707 at 1,576 x 900, 760 at 1,920 x 1,080 (the Subnet heatmap, whose switches sit lower), so each fits its window
+  with the section bar (about 45 px) on top.
+- **100 bubbles on desktop** (the Top mover, the Gainers and Losers, then the largest by the size switch or by market
+  cap; `BUBBLE_TIERS`). 100 fit at every desktop width, from 880 x 560, so the count does not follow the width.
+  Tablets keep 45 and phones 30. Perps without a logo keep their monogram.
+- **A size rule that fills** (`sizeRule`, `ruleWeight`, `keepRule` in `lib/hub/charts/bubbles.ts`; the engine's solve
+  and cap are unchanged). The weight is |move|^p. p starts at 0.5 (area by move, as before) and steps down by 0.01 to
+  0.25, stopping at the first p where the field reaches its fill (60%, 56% on phones) with at most half the bubbles on
+  the floor (when more than half read 0.0%, with as few on the floor as any p that fills; see the review fixes below,
+  where `sizeRule` also hands its rule to the engine's scale key). A lower p shrinks the gap between a 100% move and a 3% one, so small moves are scaled up and the leaders
+  stay largest. If even 0.25 cannot fill (two huge outliers and nothing else), the floor rises until it does. The rule:
+  a larger move never draws a smaller bubble (ties only at the floor or the cap), only the largest is ever at the cap,
+  1.2 times the next. Live prices keep the rule (`keepRule`) while it still fills 97% of the target and p is within
+  0.1, so a tick does not re-scale the whole field.
+- **Packing.** The first packing seeds the largest bubbles off the walls and tries up to 3 shuffles when the relax
+  leaves an overlap above 0.25 px (`seedPack`, `PACK_DONE`, `SEED_TRIES`); the relax tests squared distances before a
+  square root. 100 bubbles pack in about 3 ms (39 ms with Math.hypot).
+- **Wander.** The drift's amplitude stops growing past the 384 px field (`homeAt`), so a 640 px field wanders 12 px
+  like the old one, and 100 packed bubbles do not knock into each other.
+- **No jump on load.** An inline script before the hub's markup (`heatViewScript`, 260 B) marks `<html data-hv>` with
+  the heatmaps stored as Bubbles; `charts-heatmap.css` then reserves the desktop field's height for that figure
+  (`.hm-fig[data-hk]`, inside `@container (min-width: 920px)`), so hydration swaps the tiles for the taller field
+  without moving the page. `viewStore.ts` keeps the mark in step with the switch, another tab and a failed chunk.
+  Without JavaScript nothing is marked and the page is the Tiles page, as before.
+- **How to read this**, Bubbles (crypto): "the Top mover, the Gainers and Losers, then the largest perps by the size
+  switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never
+  a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out;
+  drag or fling them, they float back". The subnet item says the same with market cap, ending "a tap opens one".
+- `charts/bubbleDraw.ts` is untouched (the `hub-smooth` branch rewrites it).
+
+### The numbers (the page's own tiles at 16:04 and 16:14 UTC, through the BubbleField path)
+
+Fill of the field (circles' area, the ad included, over the field), before (main, 60 on 1,518 to 1,038 x 384) and after:
+
+| heatmap, window | plot (window) | before: fill, at the floor | after: fill, p, at the floor |
+|---|---|---:|---:|
+| Crypto 24H, Volume | 1518x640 (1,920) | 0.526, 12 of 60 (1518x384) | 0.600, 0.50, 16 of 100 |
+| Crypto 24H, Volume | 1174x587 (1,576) | 0.600, 13 of 60 (1174x384) | 0.600, 0.50, 23 of 100 |
+| Crypto 24H, Volume | 1038x560 (1,440) | 0.600, 15 of 60 (1038x384) | 0.600, 0.50, 26 of 100 |
+| Crypto 24H, Volume | 878x384 (1,280) | 0.600, 11 of 45 (878x384) | 0.600, 0.50, 11 of 45 |
+| Crypto 24H, Volume | 374x472 (440) | 0.560, 8 of 30 (374x472) | 0.560, 0.50, 8 of 30 |
+| Crypto 24H, Open interest | 1518x640 (1,920) | 0.600, 9 of 60 (1518x384) | 0.600, 0.50, 17 of 100 |
+| Crypto 24H, Open interest | 1174x587 (1,576) | 0.600, 11 of 60 (1174x384) | 0.600, 0.50, 21 of 100 |
+| Crypto 24H, Open interest | 1038x560 (1,440) | 0.600, 11 of 60 (1038x384) | 0.600, 0.50, 24 of 100 |
+| Crypto 24H, Open interest | 878x384 (1,280) | 0.600, 9 of 45 (878x384) | 0.600, 0.50, 9 of 45 |
+| Crypto 24H, Open interest | 374x472 (440) | 0.560, 6 of 30 (374x472) | 0.560, 0.50, 6 of 30 |
+| Subnet 1H | 1518x640 (1,920) | 0.381, 39 of 60 (1518x384) | 0.600, 0.49, 45 of 100 |
+| Subnet 1H | 1174x587 (1,576) | 0.492, 39 of 60 (1174x384) | 0.600, 0.42, 45 of 100 |
+| Subnet 1H | 1038x560 (1,440) | 0.557, 39 of 60 (1038x384) | 0.600, 0.38, 45 of 100 |
+| Subnet 1H | 878x384 (1,280) | 0.575, 26 of 45 (878x384) | 0.600, 0.35, 13 of 45 |
+| Subnet 1H | 374x472 (440) | 0.560, 18 of 30 (374x472) | 0.560, 0.33, 13 of 30 |
+| Subnet 1D | 1518x640 (1,920) | 0.250, 42 of 60 (1518x384) | 0.600, 0.41, 34 of 100 |
+| Subnet 1D | 1174x587 (1,576) | 0.323, 42 of 60 (1174x384) | 0.600, 0.47, 41 of 100 |
+| Subnet 1D | 1038x560 (1,440) | 0.366, 42 of 60 (1038x384) | 0.600, 0.50, 49 of 100 |
+| Subnet 1D | 878x384 (1,280) | 0.376, 27 of 45 (878x384) | 0.600, 0.28, 13 of 45 |
+| Subnet 1D | 374x472 (440) | 0.560, 17 of 30 (374x472) | 0.560, 0.44, 14 of 30 |
+| Subnet 1W | 1518x640 (1,920) | 0.433, 23 of 60 (1518x384) | 0.600, 0.50, 24 of 100 |
+| Subnet 1W | 1174x587 (1,576) | 0.559, 23 of 60 (1174x384) | 0.600, 0.50, 37 of 100 |
+| Subnet 1W | 1038x560 (1,440) | 0.600, 24 of 60 (1038x384) | 0.600, 0.50, 43 of 100 |
+| Subnet 1W | 878x384 (1,280) | 0.600, 18 of 45 (878x384) | 0.600, 0.50, 18 of 45 |
+| Subnet 1W | 374x472 (440) | 0.560, 14 of 30 (374x472) | 0.560, 0.50, 14 of 30 |
+
+The 16:04 read gives the same picture (Subnet 1D before: 0.265, 0.343, 0.388; after: 0.600 everywhere, p 0.42, 0.49,
+0.46). After, every heatmap, window and width reaches its fill (0.600, 0.560 on phones). The leader stays largest: 1.04
+to 1.84 times the next on desktop, SN66 at the cap (r 154 at 1,518 x 640) and SN14 at 128 over 1D.
+
+The first packing: no overlap above 0 px in any of the 70 cases, at most 22 ms; with reduced motion the field settles
+within 1.14 px and then creeps at most 0.25 px.
+
+Live prices (30 ticks of 0.1 point noise a tick, every case): the rule re-scaled the field on 0.62% of ticks (area by
+move alone: 0.40%), p changed on 16 of 3,540 ticks; without `keepRule` p changed on 260.
+
+Browser (local `next start` on the build of `2dd6c54`, the hub's resolver rules, live data at 17:58 UTC):
+- Fields measured from the engine's own radii: Crypto 101 bodies (100 perps and the ad) and Subnet 100 at 1,440,
+  1,576 and 1,920; fill 0.598 to 0.617; 45 and 46 at 1,280 x 800 (384 tall); 31 and 30 at 440 x 956 (DSF 3). Worst
+  overlap in a moving field 0.82 px. Screenshots: `subnet-1d-before.png` and `-after.png`, `crypto-24h-before.png`
+  and `-after.png`, plus each window, in the run's scratch folder.
+- Load with Bubbles stored for both heatmaps (1,440 x 900, 3 runs each): the figures hold 596 px from the first paint to
+  the end (before: 436 at first paint, 420 after hydration). CLS at the top 0.0001 (0.0001 before), landing on
+  #crypto-heatmap 0.0005 to 0.0008 (0.0018 to 0.0028), on #subnet-heatmap 0.0079 (0.0162; what is left is the
+  Bittensor section moving, not the heatmaps).
+- Smoothness with 100 bubbles at 1,920 x 1,080 (rAF intervals over 6 s idle and 6 s of a drag of the largest bubble,
+  headless Chrome with software compositing): DSF 1 median 16.7 ms, p95 16.7 to 16.8 ms, idle and dragging, on both
+  heatmaps; DSF 2 the same median and p95. Long tasks over 50 ms during the measures: at DSF 1 one of 53 to 63 ms in
+  some runs, the hub's live price update re-rendering the page (the same task, about 60 ms, happens in Tiles view;
+  the Bubbles code is 3 to 5 ms of it). At DSF 2 two tasks of 54 ms had the field in them (the first frame of the
+  drag: 24 ms of drawing and 23 ms of compositor commit; another: a 21 ms page layout, 12 ms of commit, 7 ms of
+  Bubbles code). Main thread busy at DSF 1: 261 ms/s (Subnet) and 333 ms/s (Crypto), of it 163 and 211 ms/s the
+  compositor commit of the canvas and 50 and 62 ms/s the Bubbles code; at DSF 2 695 ms/s (581 of it the commit, a
+  3,036 x 1,280 canvas copied in software). Tiles: 15 ms/s.
+- Checks at 1,440 x 900: Tiles is the default (no `data-hv`, figures 420 px as before); the switch stores "bubbles"
+  and marks `data-hv` ("mkt", then "mkt sn"), back to Tiles drops it and the figure is 420 again; the ad bubble is
+  r 60 with its link (BTCC's href, `_blank`, `sponsored noopener noreferrer`, "Ad: BTCC, 20% deposit bonus up to
+  $30,000 (opens in a new tab)"), a click opens it, it is not one of the 100; logos load in 0.7 to 1.5 s (all 100
+  perps have one; 11 subnets show their monogram); hover shows the tile's tooltip; Tab to the field and the arrows
+  walk BTC, ETH, HYPE with the tooltip and the live line; a drag held SOL 240 px away, the release flung it at 833
+  px/s, it ended inside with no overlap after 3 s; a click on SN71 and Enter on SN64 opened their details ("detail
+  open below the heatmap"). No console errors. Without JavaScript: no `data-hv`, no canvas, the switches hidden, the
+  figures 436 px as before.
+
+Bytes (prerendered `/swarm/hub`, the build of `2dd6c54` with its own live data): HTML 1,899,126 B (gzip 384,413), RSC
+575,455 B (gzip 169,333); main's builds at 16:04 and 16:14: HTML 1,880,262 and 1,883,932 B, RSC 564,256 and 565,689 B,
+the rest of the gap being the data. From this change alone: HTML about +0.7 KB (the script, 262 B, its RSC copy and
+`data-hk` twice), RSC about +0.3 KB; the server still renders tiles, so 100 bubbles add nothing to the page. Still
+static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+
+Tests: `tests/hub-bubble-size.test.mjs` (new) on a fixture of the page's tiles (`bubble-live-2026-12-16.json.gz`) and on
+synthetic outliers; `tests/hub-heatmap-bubbles.test.mjs` updated for the tiers and the rule.
+
+### Left as they are
+
+- 1,280 x 800 (an 878 px plot) stays on the tablet tier: 45 bubbles, 384 tall.
+- A 1,366 x 768 screen leaves about 650 px for the page once the browser's own bars are drawn: the Subnet field and its
+  controls (680 px) need a short scroll there.
+- If a heatmap stored as Bubbles has no tile that can be a bubble, the reserved height stays empty until the switch.
+- While live prices tick, a held rule may fill down to 97% of the target until the next re-solve.
+- The engine tests still run at 1,000 x 384 (`bubbleTier(1000).h` is now 560); left for `hub-smooth`, which edits them.
+- The legend said "area by move" and the subnet unit line "Area: 1D move": both now say size (review fixes below).
+- At DSF 2 in headless Chrome the taller canvas costs a 23 ms commit on some frames (software compositing); a GPU
+  canvas does that off the main thread. The drawing is `hub-smooth`'s to change.
+- Moving fields overlap by more than 1 px for an instant in 2.2% of moments (max 1.94 px), against 0.4% (1.73 px) on
+  main; the first packing has none.
+
+### Review fixes (fix stage, on top of `cc2dc1f`)
+
+Two reviews (code and visual) found three majors that hold here and a few minors. Each was reproduced first on
+`cc2dc1f` with the reviewers' own scripts on the fixture of the page's tiles, then fixed with a test that fails on
+`cc2dc1f`.
+
+- **The 0.0% cliff** (`freshRule`, `keepRule` in `lib/hub/charts/bubbles.ts`). A bubble whose move reads 0.0% sits at
+  the floor whatever p, so once more than half of them did, no p kept the floor share and the rule fell to p 0.25,
+  though area by the move filled. Reproduced on the 16:14 1D read with its smallest movers set to 0.0%: at 1,038 p 0.50
+  with 45% of them, p 0.25 with 52%, 55% and 60% (the leader 2.6 times the smallest mover's radius instead of 5.9). Over
+  1H about 45 of 100 subnets read 0.0% on both reads, so 1H sat at that edge. Now, when no p that fills keeps the
+  share, the rule takes the largest p that fills with as few at the floor as any p that fills leaves there; `keepRule`
+  measures the held rule against the same allowance. On the same sweep (30% to 70% at 0.0%, one at a time) p now moves
+  at most 0.01 a step at 1,518 and 1,038 and 0.03 at 880 (before: 0.15, 0.25 and 0.21 in one step at 51%). At 52%,
+  55% and 60%: p 0.40, 0.39, 0.38 at 1,518 and 0.50 at 1,038. On both live reads the rule is unchanged in every field
+  (the 1H fields have 44 and 45 at 0.0%, under half): the table above still holds.
+- **The engine kept a scale solved for other weights** (`BubbleField.tsx`). BubbleField handed the engine the
+  heatmap's own key (`sn|1h`), so a rule that changed with a live price, or with a resize, could be kept at the scale
+  solved for the old rule's weights (the engine re-solves only on a new key, a new set, or when `keepScale` lets go).
+  Reproduced in Node: in a 0.1 point noise walk over the live reads (2,340 ticks) p changed 15 times and 10 of those
+  kept the old scale, one bubble growing 1.66 times in that tick and the field showing up to 0.71 of itself; of 110
+  resizes within the desktop tier 39 ended off the fill, 0.535 to 0.689. The key is now
+  `${scaleKey}|${rule.p}|${rule.floor}`, so a new rule is solved and packed afresh, like a new window. After: none of the
+  15 rule changes keeps the old scale, and all 110 resizes end at 0.600. Counting a rule change as a re-scale, the walk
+  re-scales on 1.15% of ticks (area by the move alone 0.56%) at 0.1 point a tick, and 2.09% (1.71%) at 0.3 point. The
+  median radius moved by more than 8% in one tick on 12 ticks (area by the move: 9). `bubbleDraw.ts` is untouched.
+- **The panel's labels said area.** With p under 0.5 a bubble's area is no longer proportional to its move. The subnet
+  unit line above the field is now "Size: 1D move" (1H, 1W), and the crypto legend's caption "24H change, size by
+  move". Tiles keep "Area: market cap".
+- **How to read this** now says "small moves are scaled up so the field stays full and most bubbles stay readable":
+  the rule also squeezes a field that fills with area by the move when that would leave more than half at the floor
+  (over 1H at 1,038: p 0.38, not 0.50 with 65 of 100 at the floor).
+- **A field the bubbles cannot fill** (a handful of bubbles in a wide field): the floor used to rise to the second
+  largest weight, drawing the leader and every other bubble at one size for no fill gained (five moves at 1,518: 144.3
+  and four at 128.3). Now the rule is p 0.25 with no floor, so the five draw at five sizes, 144.3 px down to 63.5.
+  Where a rising floor does fill (two outliers over moves of about 1%), it still rises as before.
+- The doc comment left above `homeAt` is gone.
+
+Browser (local `next start` on the build of the fix, live data about 19:30 UTC):
+- Resize with each heatmap's field in view, 1,440, 1,300, 1,279, 1,100, 1,279, 1,290, 1,600, 1,920 and back to 1,440:
+  the engine's own radii fill 0.599 to 0.600 (Subnet) and 0.597 to 0.603 (Crypto, a live price between reads) at every
+  step, with no overlap over 0.39 px and every body inside (on `cc2dc1f` the review read 0.577 after 1,300 to 1,290 and
+  0.644 to 0.660 after 1,920 to 1,440).
+- At 1,920 x 1,080: the subnet unit line reads "Size: 1H move", "Size: 1D move", "Size: 1W move" with the window, the
+  crypto legend "24H change, size by move"; How to read this is closed and carries the new line; no en or em dash in
+  the page; no console errors. Fill 0.599 to 0.600 on both heatmaps and every window.
+- The 1H field at that moment had 61 of its 100 subnets at 0.0% (the subnet table's 1H column, one decimal), past
+  half: the fix draws it at p 0.50, the movers from 28.1 to 137.7 px; `cc2dc1f`'s rule on the same moves gives p 0.25,
+  the movers 45.2 to 100.1 px. So the cliff was live, not only at the edge.
+- Hover, click and tap-to-open on SN71, SN10 and SN11 (a floor bubble) work as before.
+
+Cost: `sizeRule` takes 0.06 to 0.45 ms a tick on the live reads (Node), at most 0.8 ms with 60% of the moves at 0.0%
+(every p is then tried).
+
+What the fixed tests pin (`tests/hub-bubble-size.test.mjs`): the 0.0% sweep (49% to 60%, p within 0.05 of the 49% field
+and 0.03 a step, area by the move kept where it fills with only the 0.0% at the floor); a field the bubbles cannot
+fill keeps its sizes in order; the live walk follows the engine's own decision with the key (a held scale only ever
+serves the rule it was solved for); a resize (`setSize` solves with the old rule's weights, then `setItems` hands the
+new rule under its key) ends at the fill for every read and pair of widths; BubbleField hands the engine the rule's
+key. `tests/hub-heatmap-bubbles.test.mjs` checks the two labels. The 0.0% sweep, the field that cannot fill and the
+key check fail on `cc2dc1f`.
+
+Not changed here:
+- 1,280 px windows (an 878 px plot, also a 1,920 x 1,080 laptop at 150%) stay on the tablet tier with 45 bubbles; the
+  desktop tier starts at an 880 px plot as asked. A lower edge (about 840) is a product call.
+- On real laptop screens (768 or 864 px tall, with the browser's own bars) the Subnet field and its controls can sit
+  partly below the fold; capping the height by the window too would need the engine to know the height (its tier is
+  by width only).
+- The engine tests still build a 1,000 x 384 world; `hub-smooth` edits that file, so they move after the merge.
+- With `hub-smooth` merged, headless Chrome (software compositing) at DSF 2 steps the 100-bubble, 640 px field down a
+  quality tier and subnet drag frames reach a 33 ms p95 (code review, merged tree). The governor reads the canvas's
+  own cost, which software compositing inflates; it needs a measure on a real GPU desktop after the merge.
+- Up to about 59 of 100 bubbles can sit at or within a fraction of a pixel of the floor on narrow desktop fields over
+  1H (964 x 560): about 45 subnets read 0.0% there, and those sit at the floor by design.
+
+## Dec 16, 2026: Bubbles ship, integration
+
+Branch `hub-bship`, from main at `de0eb5a` (PRs 20 to 24 since `hub-smooth`'s base): `hub-smooth` (`140cfcf`) merged
+first, then `hub-bsize` (`18af5cd`), both real merges. Not pushed, not merged to main.
+
+The two conflicts:
+- **HUB-NOTES.** Main, `hub-smooth` and `hub-bsize` each added sections at the end. Every section is kept, main's first,
+  then "Bubbles smoothness on phones", then "Bubbles taller on desktop", then this one.
+- **`page.tsx`.** Main's SEO change made the JSON-LD script `jsonLd(renderedAt)`; `hub-bsize` added the inline
+  `heatViewScript()` (the stored view's mark before the first paint) after it. Both kept, in that order.
+
+Where the size work meets the engine (git merged these files without a conflict; each was checked by hand and is now
+pinned by a test):
+- **Count, height, rMax, the ad.** The engine takes its tier from `bubbleTier(world.W)`, which is `hub-bsize`'s: 100
+  bodies and a 560 to 640 px field from an 880 px plot (45 and 30 at the tiles' height below), rMax 24% of the short
+  side, the ad at 60, 56 or 52 px. `BubbleField.tsx` is `hub-bsize`'s (`hub-smooth` did not change it): it hands the
+  engine `setSize(W, tier.h)`, so `hub-smooth`'s canvas is sized from the taller field, in whole device pixels at the
+  governor's DPR, and the ad the canvas draws is the same circle the size rule takes out of the fill.
+- **The size rule.** The engine solves its scale for the weights it is handed; those are `ruleWeight` under the field's
+  rule, and the scale key names the rule, so `hub-smooth`'s keepScale only ever holds a scale for the rule it was solved
+  for.
+- **Physics.** `hub-smooth`'s `step(w, dt)` (each frame in equal steps of at most 1/120 s) and `hub-bsize`'s `homeAt`
+  (the wander held at the 384 px field's 12 px), `seedPack` and `relaxPack` are separate lines of `bubbles.ts`. At 60 Hz
+  a frame is two steps of exactly 1/120 s, the step `hub-bsize`'s simulations ran, so its overlap and creep numbers
+  hold for the merged engine.
+- **The governor.** Its tiers follow the screen's DPR, not the field, and nothing in it counts bubbles; it judges the
+  100-bubble field by that field's own cost. Whether it steps a DSF 2 desktop down for a cost a GPU would not have is
+  the next stage's measure.
+- **CSS and the heatmap.** `hub-smooth`'s `.bb-ad.is-cv` rules and `hub-bsize`'s reserved desktop height
+  (`html[data-hv] .hm-fig[data-hk]`) sit side by side; `Heatmap.tsx` keeps `hub-smooth`'s deferred view and early
+  chunk fetch with `hub-bsize`'s `data-hk` and its "Size" labels.
