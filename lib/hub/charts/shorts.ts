@@ -193,9 +193,14 @@ function plainTao(x: number): string {
 
 export type ShortsHowItem = { term: string; text: string };
 
+/** A span of blocks in whole days at BLOCK_MS a block, rounded, at least 1: 50,400 -> 7. */
+function dayCount(blocks: number): number {
+  return Math.max(1, Math.round((blocks * BLOCK_MS) / 86_400_000));
+}
+
 /** A span of blocks in days at BLOCK_MS a block, rounded: 50,400 -> "7 days". */
 function blockDays(blocks: number): string {
-  return plural(Math.max(1, Math.round((blocks * BLOCK_MS) / 86_400_000)), "day", "days");
+  return plural(dayCount(blocks), "day", "days");
 }
 
 /** A span of blocks in hours at BLOCK_MS a block, one decimal at most: 1,800 -> "6 hours", 150 -> "0.5 hours". */
@@ -204,81 +209,122 @@ function blockHours(blocks: number): string {
   return `${num(h, Number.isInteger(h) ? 0 : 1)} ${h === 1 ? "hour" : "hours"}`;
 }
 
+/**
+ * The longest end window, one day: subtensor v507 pallets/lending/src/schedule.rs `END_WINDOW_BLOCKS` ("Its end window
+ * starts at `opened_at + duration` and runs for at most END_WINDOW_BLOCKS, one day ... So the window of a position is
+ * its day 8"). A runtime constant, not a stored parameter, so the read has no field for it; every viewed short's own
+ * `ends_from` and `ends_by` (the chain's PositionView) bear it out, `ends_by - ends_from` under it (tests 9 and 14).
+ */
+export const END_WINDOW_BLOCKS = 7_200;
+
+/** How long a short can run, in days: from the end window's first block to its last ("7 to 8 days"). */
+function lengthDays(durationBlocks: number): string {
+  const lo = dayCount(durationBlocks);
+  const hi = dayCount(durationBlocks + END_WINDOW_BLOCKS);
+  return hi > lo ? `${num(lo)} to ${num(hi)} days` : `about ${blockDays(durationBlocks)}`;
+}
+
+/** A footnote item: its term, the number it leads with (in ink), then the rule in plain words (muted). */
+export type ShortsLimitItem = { term: string; lead: string; text: string };
+
 export type ShortsLimits = {
   /** The closed line: its label, then its phrases ("1% of pool TAO,"), each kept whole where the line wraps. */
   label: string;
   facts: string[];
-  /** The open list, a term then the rule in plain words with its number from the read. */
-  items: ShortsHowItem[];
+  /** The open list, a term, then its number, then the rule in plain words, every number from the read. */
+  items: ShortsLimitItem[];
 };
+
+/** A footnote item as one line of text, as a reader hears it: "Cap: 1% of pool TAO per subnet. All of ...". */
+export function limitText(it: ShortsLimitItem): string {
+  return `${it.lead} ${it.text}`;
+}
 
 /**
  * Subnet limits (Dec 16, 2026, Jesus: "can u have a little footnote on the shorting panel I can click and it explains
  * the subnet limits etc."): the footnote under the table. Closed, one line of the live limits; open, the rules on
- * shorting, each with its number from the read's own parameters (ShortParamsStore, LendingParamsStore) and, for the
+ * shorting, each led by its number from the read's own parameters (ShortParamsStore, LendingParamsStore) and, for the
  * fullest subnet, its pool, cap, count and room from the same read (the Fullest cap tile's subnet, in the table view's
- * figures). Every rule as subtensor v507 has it (pallets/lending): the cap check is `within_share` in `fund_and_check`
- * (refused with ShortInterestCapExceeded, the whole open rolled back, never partly filled); one short per coldkey and
- * subnet (`Positions::contains_key` refuses PositionExists; no call adds to a short, and a close buys back all of it);
- * the minimum is `floor(q x start-of-block spot)` (BelowMinNotional); the cover is `short_cover` (math.rs), checked only
- * at open; a default only at a scheduled charge that leaves no collateral with interest due (interest.rs `charge_due`);
- * the end window and its random block (schedule.rs, expiry.rs), an overdue short retried at each charge; the rate is
- * `min(cap, base x max(1, q x slow / (C + P)))` with `base = min(max(apr, y_short), cap)` (math.rs, types.rs).
- * Zero shorts: every rule, no worked example. How to read this keeps only what each figure means.
+ * figures). Every rule as subtensor v507 has it (pallets/lending): the cap is checked only at an open, `within_share`
+ * in `fund_and_check` (refused with ShortInterestCapExceeded, the whole open rolled back, never partly filled), so a
+ * pool that shrinks later can leave a subnet over its cap; the room is market_v2 `cap_room` (views.rs
+ * `short_cap_room`: the largest protected principal one more short can add), and the minimum `floor(q x start-of-block
+ * spot) >= min_notional` (BelowMinNotional) runs before the cap check, so room under the minimum fits no new short; one
+ * short per coldkey and subnet (`Positions::contains_key` refuses PositionExists; no call adds to a short, and a close
+ * buys back all of it); the cover is `short_cover` (math.rs), checked only at open; a default only at a scheduled
+ * charge that leaves no collateral with interest due (interest.rs `charge_due`); the end window from `opened_at +
+ * duration` for at most END_WINDOW_BLOCKS, a random block in it (schedule.rs, expiry.rs), an overdue short retried at
+ * each charge; the rate is `min(cap, base x max(1, q x slow / (C + P)))` with `base = min(max(apr, y_short), cap)` and
+ * `y_short` from the subnet's root proportion (math.rs, types.rs, staking/lending.rs). Zero shorts: every rule, no
+ * worked example. How to read this keeps only what each figure means.
  */
 export function shortsLimits(data: BtShorts, names: SubnetNames): ShortsLimits {
   const p = data.params;
   const share = bpsPct(p.shareBps);
   const rateCap = bpsPct(p.rateCapBps);
+  const cover = bpsPct(p.coverBps);
   const min = `${plainTao(p.minNotionalTao)} τ`;
-  const days = blockDays(p.durationBlocks);
-  const items: ShortsHowItem[] = [
+  // in the open list a τ stays with its number where a line wraps (the closed line keeps each phrase whole)
+  const tau = (x: string) => `${x}\u00a0τ`;
+  const minNb = tau(plainTao(p.minNotionalTao));
+  const length = lengthDays(p.durationBlocks);
+  const lift = data.funding === "Lift";
+  const items: ShortsLimitItem[] = [
     {
       term: "Cap",
-      text: `All shorts on one subnet together may count up to ${share} of that subnet's pool TAO. ${
-        data.funding === "Lift"
-          ? "A short counts its principal plus the TAO lifted with it, so about twice its size."
-          : "A minted short counts its principal; a lifted one counts that plus the TAO lifted with it."
-      } An open that would pass the cap is refused, never partly filled.`,
+      lead: `${share} of pool TAO per subnet.`,
+      text: `For all of a subnet's shorts together, checked at each open: an open that would pass it is refused, never partly filled. ${
+        lift ? "A short counts its principal plus the TAO lifted with it, about twice its size." : "A minted short counts its principal; a lifted one counts that plus the TAO lifted with it."
+      }`,
     },
   ];
   const full = data.total > 0 ? fullestCap(data) : null;
   const s = full ? data.subnets.find((x) => x.netuid === full.netuid) : undefined;
   if (full && s) {
-    const room = compactAmount(s.roomTao);
+    const shown = compactAmount(s.roomTao);
+    const room = shown.startsWith("<") ? `less than ${shown.slice(1)}` : `about ${shown}`;
+    // a lifted short counts about twice its size, so the room (in principal) is about half what is left of the cap
+    const leaves = lift ? "As a new short counts about twice its size, that leaves" : "That leaves";
+    const tail = !(s.roomTao > 0)
+      ? "No new short fits there now."
+      : s.roomTao < p.minNotionalTao
+        ? `${leaves} room for ${tau(room)}: under the ${minNb} minimum, so no new short fits there now.`
+        : `${leaves} room for a new short of ${tau(room)}.`;
     items.push({
       term: "Fullest cap",
-      text: `${nameSnText(nameSn(s.netuid, names))}: its pool holds ${compact(s.poolTao)} τ, so its cap is ${compactAmount(s.capTao)} τ. Its shorts count ${compactAmount(s.countedTao)} τ, ${capUsed(full.used)} of the cap, ${
-        s.roomTao > 0 ? `which leaves room for a new short of ${room.startsWith("<") ? `under ${room.slice(1)}` : `about ${room}`} τ.` : "so no new short fits there now."
-      }`,
+      lead: `${nameSnText(nameSn(s.netuid, names))}, ${capUsed(full.used)} of cap used.`,
+      text: `Pool ${tau(compact(s.poolTao))}, cap ${tau(compactAmount(s.capTao))}, its shorts count ${tau(compactAmount(s.countedTao))}. ${tail}`,
     });
   }
   items.push(
-    { term: "Minimum", text: `A short must be worth at least ${min} when it opens: its alpha at the pool's price at the start of the block.` },
+    { term: "Minimum", lead: `${minNb}.`, text: "The alpha shorted must be worth at least that at open, at the pool's price at the start of the block." },
     {
-      term: "One per subnet",
-      text: "A coldkey can hold one short on each subnet: a second open there is refused until the first one ends, and a short is closed whole, never in part.",
+      term: "Per holder",
+      lead: "One short on each subnet.",
+      text: "A second open there is refused until the first one ends, and a short is closed whole, never in part.",
     },
     {
       term: "Collateral",
-      text: `At open, collateral plus the TAO from the sale must be at least ${bpsPct(p.coverBps)} of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price. It is checked only at open, so there is no liquidation price. Interest is taken from the collateral; a short whose collateral runs out at a charge with interest still owed is closed as a default.`,
+      lead: `${cover} at open, and only at open.`,
+      text: `Collateral plus the TAO from the sale must be at least ${cover} of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price. No liquidation price. Interest comes out of the collateral; if that runs out at a charge with interest still owed, the short is closed as a default.`,
     },
     {
       term: "Length",
-      text: `A short ends ${num(p.durationBlocks)} blocks (about ${days}) after it opens: the chain closes it at a random block in its end window, and the holder can close it before then. If the chain's close fails, the short is Overdue and the close is tried again at each charge.`,
+      lead: `${length.replace(/^about /, "About ")}.`,
+      text: `The chain closes a short at a random block in its end window, which starts ${num(p.durationBlocks)} blocks (about ${blockDays(p.durationBlocks)}) after it opens and lasts up to ${
+        dayCount(END_WINDOW_BLOCKS) === 1 ? "a day" : blockDays(END_WINDOW_BLOCKS)
+      }; the holder can close it sooner. If that close fails, the short is Overdue and the close is retried at each charge.`,
     },
     {
       term: "Interest",
-      text: `A yearly rate set per subnet: its short staker yield, which follows its root proportion, at least ${bpsPct(p.aprBps)}; higher in proportion when the alpha shorted, at its slow average price, is worth more than the collateral and the TAO from the sale together; at most ${rateCap}, and ${rateCap} once a short is overdue. Charged once in each ${num(p.chargeBlocks)}-block window, about ${blockHours(p.chargeBlocks)} at ${BLOCK_MS / 1000} s blocks.`,
+      lead: `${bpsPct(p.aprBps)} to ${rateCap} a year.`,
+      text: `Each subnet's base rate follows its root proportion, within that range. A short pays more, in proportion, when the alpha it shorted, at its slow average price, is worth more than its collateral plus the TAO from the sale; overdue, it pays ${rateCap}. Charged once in each ${num(p.chargeBlocks)}-block window, about ${blockHours(p.chargeBlocks)} at ${BLOCK_MS / 1000} s blocks.`,
     },
-    {
-      term: "Opening",
-      text: data.enabled
-        ? "On: a short can open on any trading subnet except root, and not on one being dissolved."
-        : "Off: no new short can open; open shorts can still be closed, and end as above.",
-    },
+    data.enabled
+      ? { term: "Shorting", lead: "On.", text: "A short can open on any trading subnet except root, and not on one being dissolved." }
+      : { term: "Shorting", lead: "Off.", text: "No new short can open; open shorts can still be closed, and end as above." },
   );
-  return { label: "Subnet limits", facts: [`${share} of pool TAO`, `${min} minimum`, `about ${days}`], items };
+  return { label: "Subnet limits", facts: [`${share} of pool TAO`, `${min} minimum`, length], items };
 }
 
 /** How to read this: what each figure is (the rules are under Subnet limits), then the read's block and time. */

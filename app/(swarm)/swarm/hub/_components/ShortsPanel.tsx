@@ -38,33 +38,38 @@ function tileValue(t: ShortsTile) {
  * Subnet limits (Dec 16, 2026, Jesus: "can u have a little footnote on the shorting panel I can click and it explains
  * the subnet limits etc."): the footnote under the table (or under No open shorts), linkable as #shorts-limits. A native
  * details, closed by default, so it opens and closes by click, Enter or Space, without JavaScript and for screen readers
- * (the summary's text is its name; the info mark is decorative). Closed: one muted line, the label and the live limits,
- * each phrase kept whole where the line wraps. Open: the rules, a term then the text, in place under it
- * (lib/hub/charts/shorts.ts shortsLimits; charts-bittensor.css, sh-lim).
+ * (the summary's text is its name; the info mark and the chevron are decorative). Closed: one muted line, the label and
+ * the live limits, each phrase kept whole where the line wraps, the chevron after the last one (so on a phone it stays
+ * by the text), the info mark on the first line. Open: the rules in place under it, a term, then its number in ink,
+ * then the rule muted (lib/hub/charts/shorts.ts shortsLimits; charts-bittensor.css, sh-lim).
  */
 function Limits({ l }: { l: ShortsLimits }) {
   return (
     <details className="sh-lim" id="shorts-limits">
       <summary>
-        <InfoIcon />
-        <span className="sh-lim-t">
-          <span className="sh-lim-k">{l.label}:</span>{" "}
-          {l.facts.map((f, i) => (
-            <Fragment key={f}>
-              {i ? " " : null}
-              <span className="sh-lim-f">
-                {f}
-                {i < l.facts.length - 1 ? "," : null}
-              </span>
-            </Fragment>
-          ))}
+        <span className="sh-lim-in">
+          <InfoIcon />
+          <span className="sh-lim-t">
+            <span className="sh-lim-k">{l.label}:</span>{" "}
+            {l.facts.map((f, i) => (
+              <Fragment key={f}>
+                {i ? " " : null}
+                <span className="sh-lim-f">
+                  {f}
+                  {i < l.facts.length - 1 ? "," : <span className="sh-lim-c" aria-hidden="true" />}
+                </span>
+              </Fragment>
+            ))}
+          </span>
         </span>
       </summary>
       <dl>
         {l.items.map((it) => (
           <div key={it.term}>
             <dt>{it.term}</dt>
-            <dd>{it.text}</dd>
+            <dd>
+              <span className="sh-lim-v">{it.lead}</span> {it.text}
+            </dd>
           </div>
         ))}
       </dl>

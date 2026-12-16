@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import { AccountId } from "@polkadot-api/substrate-bindings";
 import { ARCHIVE_BATCH_MAX, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { BLOCK_MS, MAX_CALLS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
-import { capUsed, fullestCap, nameSn, nameSnText, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
+import { END_WINDOW_BLOCKS, capUsed, fullestCap, limitText, nameSn, nameSnText, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
 import { SHORTS_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
@@ -350,6 +350,13 @@ const V928_SUBNETS = [
 const V928_NAMES = new Map(V928_SUBNETS.map(([n, name]) => [n, name]));
 const V928_PARAMS = { coverBps: 40000, shareBps: 100, durationBlocks: 50400, minNotionalTao: 0.25, aprBps: 1800, rateCapBps: 20000, chargeBlocks: 1800 };
 
+/** The footnote with its no-break spaces read as spaces (a τ is kept with its number by U+00A0; test 14 checks that). */
+function limSp(data, names) {
+  const sp = (t) => t.replace(/\u00a0/g, " ");
+  const l = shortsLimits(data, names);
+  return { ...l, items: l.items.map((h) => ({ ...h, lead: sp(h.lead), text: sp(h.text) })) };
+}
+
 function v928(over = {}) {
   return {
     block: 9731928,
@@ -551,51 +558,61 @@ test("8 subnets read name then number, the number alone without a name", () => {
 
 test("9 Subnet limits states the read's parameters, never the launch's figures; How to read this keeps the meanings", async () => {
   const synth = v928({ params: { coverBps: 30000, shareBps: 200, durationBlocks: 36000, minNotionalTao: 1, aprBps: 2000, rateCapBps: 15000, chargeBlocks: 900 } });
-  const lim = shortsLimits(synth, V928_NAMES);
-  const text = [lim.label, ...lim.facts, ...lim.items.map((h) => h.text)].join("\n");
-  for (const want of ["300%", "2% of pool TAO", "36,000 blocks", "about 5 days", "1 τ minimum", "at least 1 τ when", "at least 20%", "at most 150%, and 150% once", "900-block window, about 3 hours at 12 s blocks"]) {
+  const lim = limSp(synth, V928_NAMES);
+  const text = [lim.label, ...lim.facts, ...lim.items.map(limitText)].join("\n");
+  for (const want of [
+    "300% at open", "at least 300% of", "2% of pool TAO", "36,000 blocks (about 5 days)", "5 to 6 days", "1 τ minimum", "1 τ. The alpha shorted", "20% to 150% a year",
+    "overdue, it pays 150%", "900-block window, about 3 hours at 12 s blocks",
+  ]) {
     assert.ok(text.includes(want), want);
   }
-  for (const not of ["400%", "50,400", "0.25", "18%", "200%", "1,800", "about 7 days", "6 hours"]) assert.ok(!text.includes(not), not);
+  for (const not of ["400%", "50,400", "0.25", "18%", "200%", "1,800", "7 days", "7 to 8", "6 hours"]) assert.ok(!text.includes(not), not);
   // the live parameters read on Dec 16, 2026 come out as the chain has them
-  const live = shortsLimits(v928(), V928_NAMES);
+  const live = limSp(v928(), V928_NAMES);
   assert.equal(live.label, "Subnet limits");
-  assert.deepEqual(live.facts, ["1% of pool TAO", "0.25 τ minimum", "about 7 days"]);
-  assert.deepEqual(live.items.map((h) => h.term), ["Cap", "Fullest cap", "Minimum", "One per subnet", "Collateral", "Length", "Interest", "Opening"]);
-  const L = Object.fromEntries(live.items.map((h) => [h.term, h.text]));
+  assert.deepEqual(live.facts, ["1% of pool TAO", "0.25 τ minimum", "7 to 8 days"]);
+  assert.deepEqual(live.items.map((h) => h.term), ["Cap", "Fullest cap", "Minimum", "Per holder", "Collateral", "Length", "Interest", "Shorting"]);
+  const L = Object.fromEntries(live.items.map((h) => [h.term, limitText(h)]));
+  // every item leads with its number (or its fact), in a few words
+  for (const h of live.items) assert.ok(h.lead.length <= 40 && /\.$/.test(h.lead) && /\.$/.test(h.text), `${h.term}: "${h.lead}"`);
+  // the cap: checked at each open (a pool that shrinks later can leave a subnet over it), refused whole
   assert.equal(
     L.Cap,
-    "All shorts on one subnet together may count up to 1% of that subnet's pool TAO. A short counts its principal plus the TAO lifted with it, so about twice its size. An open that would pass the cap is refused, never partly filled.",
+    "1% of pool TAO per subnet. For all of a subnet's shorts together, checked at each open: an open that would pass it is refused, never partly filled. A short counts its principal plus the TAO lifted with it, about twice its size.",
   );
-  assert.equal(L.Minimum, "A short must be worth at least 0.25 τ when it opens: its alpha at the pool's price at the start of the block.");
-  assert.match(L["One per subnet"], /^A coldkey can hold one short on each subnet: a second open there is refused until the first one ends/);
+  assert.equal(L.Minimum, "0.25 τ. The alpha shorted must be worth at least that at open, at the pool's price at the start of the block.");
+  assert.equal(L["Per holder"], "One short on each subnet. A second open there is refused until the first one ends, and a short is closed whole, never in part.");
   // Collateral states the chain's cover rule: collateral plus proceeds against the larger of proceeds and the alpha's
   // worth at the cover price (math.rs short_cover), never collateral alone against the value
-  assert.ok(
-    L.Collateral.startsWith(
-      "At open, collateral plus the TAO from the sale must be at least 400% of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price. It is checked only at open, so there is no liquidation price.",
-    ),
+  assert.equal(
     L.Collateral,
+    "400% at open, and only at open. Collateral plus the TAO from the sale must be at least 400% of the larger of that TAO and the alpha's worth at the higher of the pool's price and its slow average price. No liquidation price. Interest comes out of the collateral; if that runs out at a charge with interest still owed, the short is closed as a default.",
   );
-  assert.match(L.Collateral, /a short whose collateral runs out at a charge with interest still owed is closed as a default\.$/);
   assert.ok(!/at least 400% of the short's value/.test(L.Collateral));
+  // the length: the end window starts at opened_at + duration and runs up to a day (schedule.rs), so 7 to 8 days;
+  // never "ends 50,400 blocks after it opens"
   assert.equal(
     L.Length,
-    "A short ends 50,400 blocks (about 7 days) after it opens: the chain closes it at a random block in its end window, and the holder can close it before then. If the chain's close fails, the short is Overdue and the close is tried again at each charge.",
+    "7 to 8 days. The chain closes a short at a random block in its end window, which starts 50,400 blocks (about 7 days) after it opens and lasts up to a day; the holder can close it sooner. If that close fails, the short is Overdue and the close is retried at each charge.",
   );
+  assert.ok(!/ends 50,400 blocks/.test(L.Length) && !/about 7 days/.test(live.facts.join()));
   // the rate: the floor, the stretched branch (math.rs rate_bps: base x q x slow / (C + P) when that is larger), the cap
   assert.equal(
     L.Interest,
-    "A yearly rate set per subnet: its short staker yield, which follows its root proportion, at least 18%; higher in proportion when the alpha shorted, at its slow average price, is worth more than the collateral and the TAO from the sale together; at most 200%, and 200% once a short is overdue. Charged once in each 1,800-block window, about 6 hours at 12 s blocks.",
+    "18% to 200% a year. Each subnet's base rate follows its root proportion, within that range. A short pays more, in proportion, when the alpha it shorted, at its slow average price, is worth more than its collateral plus the TAO from the sale; overdue, it pays 200%. Charged once in each 1,800-block window, about 6 hours at 12 s blocks.",
   );
-  assert.match(L.Opening, /^On: /);
-  assert.match(shortsLimits(v928({ enabled: false }), V928_NAMES).items.at(-1).text, /^Off: no new short can open/);
+  assert.equal(L.Shorting, "On. A short can open on any trading subnet except root, and not on one being dissolved.");
+  assert.equal(limitText(limSp(v928({ enabled: false }), V928_NAMES).items.at(-1)), "Off. No new short can open; open shorts can still be closed, and end as above.");
   // a minted funding counts the principal alone; a lifted short still counts its lift
-  assert.match(shortsLimits(v928({ funding: "Mint" }), V928_NAMES).items[0].text, /A minted short counts its principal; a lifted one counts that plus the TAO lifted with it\./);
+  assert.match(limSp(v928({ funding: "Mint" }), V928_NAMES).items[0].text, /A minted short counts its principal; a lifted one counts that plus the TAO lifted with it\.$/);
   // one day and the hours round sensibly
-  const short = shortsLimits(v928({ params: { ...V928_PARAMS, durationBlocks: 7200, chargeBlocks: 150 } }), V928_NAMES);
-  assert.deepEqual(short.facts.slice(2), ["about 1 day"]);
+  const short = limSp(v928({ params: { ...V928_PARAMS, durationBlocks: 7200, chargeBlocks: 150 } }), V928_NAMES);
+  assert.deepEqual(short.facts.slice(2), ["1 to 2 days"]);
+  assert.match(short.items.find((h) => h.term === "Length").text, /, which starts 7,200 blocks \(about 1 day\) after it opens and lasts up to a day;/);
   assert.match(short.items.find((h) => h.term === "Interest").text, /150-block window, about 0\.5 hours at 12 s blocks\.$/);
+  // the end window: one day (schedule.rs END_WINDOW_BLOCKS), as every short's own ends_from and ends_by in the
+  // recording have it: ends_by is the last block of the day of its 600-block set, after ends_from by under a day
+  assert.equal(END_WINDOW_BLOCKS * BLOCK_MS, 86_400_000);
 
   // How to read this: what each figure means, a pointer to the footnote, none of the rules it now holds
   const how = shortsHow(v928());
@@ -623,6 +640,12 @@ test("9 Subnet limits states the read's parameters, never the launch's figures; 
   for (const [i, x] of rawRec.positions.entries()) {
     assert.ok(x.p.collateral + x.p.proceeds >= (BigInt(rawRec.short.coverBps) * x.p.proceeds) / 10000n, `SN${x.netuid} C + P`);
     assert.ok(x.p.collateral < (BigInt(rawRec.short.coverBps) * rawRec.views[i].notional) / 10000n, `SN${x.netuid} C alone`);
+  }
+  for (const [i, x] of rawRec.positions.entries()) {
+    const v = rawRec.views[i];
+    assert.equal(v.endsFrom, x.p.openedAt + rawRec.short.durationBlocks, `SN${x.netuid} ends_from`);
+    assert.equal(v.endsBy, Math.floor(x.p.openedAt / 600) * 600 + rawRec.short.durationBlocks + END_WINDOW_BLOCKS - 1, `SN${x.netuid} ends_by`);
+    assert.ok(v.endsBy - v.endsFrom < END_WINDOW_BLOCKS, `SN${x.netuid} window`);
   }
   // and one short per coldkey and subnet: the recording's keys never repeat a (netuid, coldkey) pair
   const pairs = rawRec.positions.map((x) => `${x.netuid} ${x.owner}`);
@@ -653,9 +676,16 @@ test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cade
     ...Object.values(FILES).map((f) => [f, read(f)]),
     ...shortsHow(v928()).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
     ...shortsHow(many(60)).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
-    ...[v928(), v928({ total: 0, shorts: [], subnets: [] }), v928({ enabled: false, funding: "Mint" }), many(60)].flatMap((d, k) => {
+    ...[
+      v928(),
+      v928({ total: 0, shorts: [], subnets: [] }),
+      v928({ enabled: false, funding: "Mint" }),
+      many(60),
+      v928({ subnets: v928().subnets.map((x) => (x.netuid === 132 ? { ...x, roomTao: 0.0685 } : x)) }),
+      v928({ subnets: v928().subnets.map((x) => (x.netuid === 132 ? { ...x, roomTao: 0 } : x)) }),
+    ].flatMap((d, k) => {
       const l = shortsLimits(d, V928_NAMES);
-      return [[`limits ${k} closed`, `${l.label}: ${l.facts.join(", ")}`], ...l.items.map((h) => [`limits ${k} ${h.term}`, `${h.term} ${h.text}`])];
+      return [[`limits ${k} closed`, `${l.label}: ${l.facts.join(", ")}`], ...l.items.map((h) => [`limits ${k} ${h.term}`, `${h.term} ${limitText(h)}`])];
     }),
     ...SHORTS_DEFINITIONS.map((d) => [`definition ${d.term}`, `${d.term} ${d.text}`]),
     ...shortsTiles(v928(), V928_NAMES).map((t) => [`tile ${t.label}`, `${t.label} ${t.short ?? ""} ${t.value} ${t.sub ?? ""}`]),
@@ -757,44 +787,75 @@ test("13 isolation: a spec without the Lending pallet rejects; its own memo; no 
 
 test("14 Subnet limits: a closed details under the table; its worked example is the Fullest cap tile's subnet in the table view's figures", () => {
   const data = v928();
-  const lim = shortsLimits(data, V928_NAMES);
+  const lim = limSp(data, V928_NAMES);
   // the worked example: the subnet the Fullest cap tile names, its Cap used and Room as the table view shows them
   const full = fullestCap(data);
   const tile = shortsTiles(data, V928_NAMES).find((t) => t.label === "Fullest cap");
   const row = shortsSubnetRows(data, V928_NAMES).find((r) => r[0] === tile.value);
   assert.equal(full.netuid, 132);
   assert.ok(row, "the table view has the tile's subnet");
-  const ex = lim.items.find((h) => h.term === "Fullest cap").text;
-  assert.equal(ex, "kitani SN132: its pool holds 294 τ, so its cap is 2.94 τ. Its shorts count 2.39 τ, 81.3% of the cap, which leaves room for a new short of about 0.27 τ.");
-  assert.ok(ex.startsWith(`${tile.value}: its pool holds ${row[4]} τ`), "name and Pool τ as the table view");
-  assert.ok(ex.includes(`, ${row[5]} of the cap,`) && tile.sub === `${row[5]} of cap used`, "Cap used as the table view and the tile");
-  assert.ok(ex.includes(`about ${row[6]} τ.`), "Room τ as the table view");
-  // the example follows the read: another subnet fullest, a full cap, a tiny room
+  const item = lim.items.find((h) => h.term === "Fullest cap");
+  assert.equal(item.lead, "kitani SN132, 81.3% of cap used.");
+  assert.equal(item.text, "Pool 294 τ, cap 2.94 τ, its shorts count 2.39 τ. As a new short counts about twice its size, that leaves room for a new short of about 0.27 τ.");
+  assert.equal(item.lead, `${tile.value}, ${tile.sub}.`, "the tile's subnet and its Cap used");
+  assert.ok(item.lead.includes(`, ${row[5]} of cap used`), "Cap used as the table view");
+  assert.ok(item.text.startsWith(`Pool ${row[4]} τ, `), "Pool τ as the table view");
+  assert.ok(item.text.endsWith(`about ${row[6]} τ.`), "Room τ as the table view");
+  // the example follows the read: another subnet fullest, a full cap (over 100% once its pool shrank), a tiny room
   const other = v928({ subnets: data.subnets.map((x) => (x.netuid === 16 ? { ...x, countedTao: x.capTao * 0.9 } : x)) });
   assert.equal(fullestCap(other).netuid, 16);
-  assert.match(shortsLimits(other, V928_NAMES).items[1].text, /^bitads SN16: its pool holds 95\.5 τ, so its cap is 0\.95 τ\. Its shorts count 0\.86 τ, 90\.0% of the cap/);
+  const otherEx = limSp(other, V928_NAMES).items[1];
+  assert.equal(otherEx.lead, "bitads SN16, 90.0% of cap used.");
+  assert.match(otherEx.text, /^Pool 95\.5 τ, cap 0\.95 τ, its shorts count 0\.86 τ\. /);
   const fullCap = v928({ subnets: data.subnets.map((x) => (x.netuid === 132 ? { ...x, countedTao: x.capTao * 1.0213, roomTao: 0 } : x)) });
-  assert.match(shortsLimits(fullCap, V928_NAMES).items[1].text, /, 102\.1% of the cap, so no new short fits there now\.$/);
+  const fullEx = limSp(fullCap, V928_NAMES).items[1];
+  assert.equal(fullEx.lead, "kitani SN132, 102.1% of cap used.");
+  assert.match(fullEx.text, /, its shorts count 3\.00 τ\. No new short fits there now\.$/);
+  // room under the minimum (the usual case for the fullest subnet): the chain refuses any such short
+  // (positions.rs fund_and_check: BelowMinNotional before the cap check), so the example never offers it
+  const under = v928({ subnets: data.subnets.map((x) => (x.netuid === 132 ? { ...x, roomTao: 0.0685 } : x)) });
+  const underEx = limSp(under, V928_NAMES).items[1].text;
+  assert.match(underEx, /As a new short counts about twice its size, that leaves room for about 0\.07 τ: under the 0\.25 τ minimum, so no new short fits there now\.$/);
+  assert.equal(shortsSubnetRows(under, V928_NAMES)[0][6], "0.07", "the same room as the table view");
+  assert.ok(!/room for a new short of/.test(underEx));
   const tiny = v928({ subnets: data.subnets.map((x) => (x.netuid === 132 ? { ...x, roomTao: 0.003 } : x)) });
-  assert.match(shortsLimits(tiny, V928_NAMES).items[1].text, /room for a new short of under 0\.01 τ\.$/);
-  assert.match(shortsLimits(data, new Map()).items[1].text, /^SN132: /, "no name: the number alone");
+  assert.match(limSp(tiny, V928_NAMES).items[1].text, /room for less than 0\.01 τ: under the 0\.25 τ minimum, so no new short fits there now\.$/);
+  // the minimum is the read's: room of 0.27 τ is under a 0.3 τ minimum, and exactly the minimum still fits one
+  const higher = v928({ params: { ...V928_PARAMS, minNotionalTao: 0.3 } });
+  assert.match(limSp(higher, V928_NAMES).items[1].text, /room for about 0\.27 τ: under the 0\.3 τ minimum, so no new short fits there now\.$/);
+  const atMin = v928({ subnets: data.subnets.map((x) => (x.netuid === 132 ? { ...x, roomTao: 0.25 } : x)) });
+  assert.match(limSp(atMin, V928_NAMES).items[1].text, /that leaves room for a new short of about 0\.25 τ\.$/);
+  // a minted funding counts the principal alone, so no halving is said
+  assert.match(limSp(v928({ funding: "Mint" }), V928_NAMES).items[1].text, / 2\.39 τ\. That leaves room for a new short of about 0\.27 τ\.$/);
+  assert.match(limSp(data, new Map()).items[1].lead, /^SN132, /, "no name: the number alone");
+  // a τ never starts a line: every amount in the open list is joined to its τ by a no-break space
+  for (const d of [data, under, tiny, v928({ funding: "Mint" })]) {
+    for (const h of shortsLimits(d, V928_NAMES).items) assert.ok(!/ τ/.test(limitText(h)) && (!/τ/.test(limitText(h)) || /\u00a0τ/.test(limitText(h))), h.term);
+  }
   // five to eight items; with no short the limits still show, the worked example left out
   for (const d of [data, many(60), v928({ enabled: false }), v928({ funding: "Mint" })]) {
-    const n = shortsLimits(d, V928_NAMES).items.length;
+    const n = limSp(d, V928_NAMES).items.length;
     assert.ok(n >= 5 && n <= 8, `${n} items`);
   }
-  const zero = shortsLimits(v928({ total: 0, shorts: [], subnets: [] }), V928_NAMES);
-  assert.deepEqual(zero.items.map((h) => h.term), ["Cap", "Minimum", "One per subnet", "Collateral", "Length", "Interest", "Opening"]);
+  const zero = limSp(v928({ total: 0, shorts: [], subnets: [] }), V928_NAMES);
+  assert.deepEqual(zero.items.map((h) => h.term), ["Cap", "Minimum", "Per holder", "Collateral", "Length", "Interest", "Shorting"]);
   assert.deepEqual(zero.facts, lim.facts);
   // labels and numbers only when closed: three short phrases after the label, nothing that reads n/a
   assert.ok(lim.facts.length === 3 && lim.facts.every((f) => f.split(" ").length <= 4), lim.facts.join(", "));
-  for (const h of [...lim.items, ...zero.items]) assert.ok(!/n\/a/i.test(h.text) && h.text.length > 0, h.term);
+  for (const h of [...lim.items, ...zero.items]) assert.ok(!/n\/a/i.test(limitText(h)) && h.text.length > 0 && h.lead.length > 0, h.term);
+  // How to read this points at the footnote, which sits just above its list
+  assert.equal(shortsHow(data).find((h) => h.term === "Limits").text, "See Subnet limits, just above this list.");
 
   // the panel: a native details with its own id, the summary's text its name (the info mark hidden from readers), the
   // rules under it; under the table or the No open shorts line, only with a read
   const panel = read(FILES.panel);
-  assert.match(panel, /<details className="sh-lim" id="shorts-limits">\s*<summary>\s*<InfoIcon \/>\s*<span className="sh-lim-t">\s*<span className="sh-lim-k">\{l\.label\}:<\/span>/);
-  assert.match(panel, /<dl>\s*\{l\.items\.map\(\(it\) => \(\s*<div key=\{it\.term\}>\s*<dt>\{it\.term\}<\/dt>\s*<dd>\{it\.text\}<\/dd>/);
+  assert.match(
+    panel,
+    /<details className="sh-lim" id="shorts-limits">\s*<summary>\s*<span className="sh-lim-in">\s*<InfoIcon \/>\s*<span className="sh-lim-t">\s*<span className="sh-lim-k">\{l\.label\}:<\/span>/,
+  );
+  // the chevron rides in the last phrase (kept whole), so on a phone it sits right after the text, hidden from readers
+  assert.match(panel, /\{i < l\.facts\.length - 1 \? "," : <span className="sh-lim-c" aria-hidden="true" \/>\}/);
+  assert.match(panel, /<dl>\s*\{l\.items\.map\(\(it\) => \(\s*<div key=\{it\.term\}>\s*<dt>\{it\.term\}<\/dt>\s*<dd>\s*<span className="sh-lim-v">\{it\.lead\}<\/span> \{it\.text\}\s*<\/dd>/);
   assert.ok(!/<details[^>]*\bopen\b/.test(panel), "closed by default");
   assert.match(panel, /\{data \? \(\s*<>\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
   assert.equal((panel.match(/<Limits /g) || []).length, 1);
@@ -810,5 +871,14 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(mine, /\.sh-lim > summary:focus-visible \{ outline: 2px solid var\(--swarm-text\); outline-offset: 2px; \}/);
   assert.match(mine, /@media \(max-width: 640px\), \(pointer: coarse\) \{ \.sh-lim > summary \{ min-height: 44px; \} \}/);
   assert.match(mine, /#bittensor \.sh-lim \{ scroll-margin-top: 56px; \}/);
+  // open, it still reads as small print: the rules muted at 12.5 px, only each rule's number in ink; at most three
+  // columns, so a line stays short on a wide screen
+  assert.match(mine, /\.sh-lim dl \{[^}]*font: 500 12\.5px\/1\.5 var\(--swarm-font-body\);[^}]*color: var\(--swarm-text-muted\);/);
+  assert.match(mine, /\.sh-lim dt \{ display: inline;[^}]*\}\n\.sh-lim dt::after \{ content: ":"; \}\n\.sh-lim dd \{ display: inline; margin: 0; \}/);
+  assert.match(mine, /\.sh-lim-v \{ font-weight: 600; color: var\(--swarm-text\); \}/);
+  assert.match(mine, /\.sh-lim dl \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+  assert.match(mine, /@container \(max-width: 1099px\) \{ \.sh-lim dl \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \} \}/);
+  // How to read this and the table view open under the footnote with a rule between them
+  assert.match(mine, /\.bt-shorts \.c-more:has\(> details\[open\]\) \{ margin-top: 14px; border-top: 1px solid var\(--swarm-line\); \}/);
   assert.ok(!/gold|#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i.test(mine.replace(/\/\*[\s\S]*?\*\//g, "")), "colours only through the hub's tokens");
 });
