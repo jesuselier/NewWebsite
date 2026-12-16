@@ -36,7 +36,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const files = readdirSync(new URL("lib/hub/", root), { recursive: true })
     .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
     .map((f) => `lib/hub/${f}`);
-  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts"];
+  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
@@ -56,7 +56,12 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   }
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v8"\],\s*\{ revalidate: 600,/);
   // Subnet shorts (Dec 16, 2026): every open short, read at the head; exactly 600, as the page
-  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v1"\],\s*\{ revalidate: 600,/);
+  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600,/);
+  // Shorter wallets (Dec 16, 2026): read by GET /swarm/api/hub/shorters only, never by the page; a block's hash and a
+  // wallet at a past block never change, so both are kept until their tag is cleared
+  const shorters = read("lib/hub/sources-shorters.ts");
+  assert.match(shorters, /\["hub-bt-blockhash-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-shorters"\] \}/);
+  assert.match(shorters, /\["hub-bt-shorter-30d-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-shorters"\] \}/);
   assert.match(read("lib/hub/sources-discord.ts"), /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600,/);
   // nothing else defines an entry: unstable_cache is called in lib/hub/cached.ts only, and the one entry outside
   // lib/hub/ is the subnet logo route's (hub-bt-logo-v2, a day), which the page never reads

@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { SUBNET_COLUMNS, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, type ShortsLimits, type ShortsTile } from "@/lib/hub/charts/shorts";
 import { num } from "@/lib/hub/format";
-import type { BtShorts } from "@/lib/hub/shorts";
+import { SHORTERS_TOP, topShorters, type BtShorts } from "@/lib/hub/shorts";
 import { lastGood } from "@/lib/hub/sources";
 import { getShorts } from "@/lib/hub/sources-subnets";
 import type { BittensorData } from "@/lib/hub/types";
@@ -79,7 +79,7 @@ function Limits({ l }: { l: ShortsLimits }) {
 
 /**
  * Subnet shorts (Dec 16, 2026, Jesus: "see if it can find shorting on Bittensor & the current active trades for
- * shorting"), after Stake flow: every open short on the chain's Lending pallet (hub-bt-shorts-v1, lib/hub/shorts.ts),
+ * shorting"), after Stake flow: every open short on the chain's Lending pallet (hub-bt-shorts-v2, lib/hub/shorts.ts),
  * read at the public node's head. Up to five tiles (lib/hub/charts/shorts.ts shortsTiles), the table of open shorts
  * (charts/ShortsTable.tsx), the Subnet limits footnote under it, whose limits are the read's own parameters, the per
  * subnet table view and How to read this. Names are the chain snapshot's (`d`), joined here. The read gets at most
@@ -119,7 +119,11 @@ export default async function ShortsPanel({ d, renderedAt }: { d: BittensorData 
       {data ? (
         <>
           {any ? (
-            <ShortsTable rows={shortsRows(data, names)} caption={`Open shorts by value now, at block ${num(data.block)}`} />
+            <ShortsTable
+              rows={shortsRows(data, names)}
+              caption={`Open shorts by value now, at block ${num(data.block)}`}
+              wallets={topShorters(data, SHORTERS_TOP).map((t) => t.owner)}
+            />
           ) : (
             <div className="sh-none">No open shorts</div>
           )}

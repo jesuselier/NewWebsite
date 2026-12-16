@@ -4,8 +4,9 @@
 // (charts/ShortsTable.tsx) render them. Every limit in the footnote is the read's own (ShortParamsStore,
 // LendingParamsStore at the read's block); no figure from the launch announcement is written here.
 // Pure: run-time imports from pure hub modules only, by .ts path.
-import { compact, compactAmount, num, share, sig, signedAmount, utcClock, utcDay, utcTime } from "../format.ts";
-import { BLOCK_MS, SHORTS_ROWS, estUtc, shortOwner, type BtShort, type BtShorts } from "../shorts.ts";
+import { compact, compactAmount, compactUsd, num, share, sig, signedAmount, signedPct, usdAmount, usdPrice, utcClock, utcDay, utcTime } from "../format.ts";
+import { BLOCK_MS, SHORTERS_TOP, SHORTS_ROWS, estUtc, shortOwner, topShorters, type BtShort, type BtShorts } from "../shorts.ts";
+import type { WalletView } from "../shorters.ts";
 
 /** Subnet names by netuid, from the chain snapshot (a subnet without a name on chain is named SN<n> there). */
 export type SubnetNames = ReadonlyMap<number, string>;
@@ -109,6 +110,10 @@ export type ShortRow = {
   key: string;
   subnet: NameSn;
   owner: string;
+  /** The owner's place among the SHORTERS_TOP largest shorters (topShorters): its owner opens the wallet's breakdown. */
+  w?: number;
+  /** With `w`: the row's netuid, which with the wallet names the row across the hub's refresh (its place does not). */
+  n?: number;
   value: string;
   pnl: { text: string; tone?: "up" | "down"; muted?: boolean };
   collateral: string;
@@ -130,16 +135,20 @@ function endsCell(s: BtShort, data: BtShorts): ShortRow["ends"] {
 /**
  * The table's rows: the SHORTS_ROWS largest shorts by value now (all of them were viewed and quoted, VIEW_MAX >=
  * SHORTS_ROWS, so no cell is empty): Subnet, Owner, Value, P&L (or "No quote" when the runtime refused the quote),
- * Collateral, Rate, Entry (proceeds over alpha), Price (the pool's spot), Opened, Ends.
+ * Collateral, Rate, Entry (proceeds over alpha), Price (the pool's spot), Opened, Ends. A row of one of the
+ * SHORTERS_TOP largest shorters carries its place among them (w): its owner opens that wallet's breakdown.
  */
 export function shortsRows(data: BtShorts, names: SubnetNames): ShortRow[] {
   const price = new Map(data.subnets.map((s) => [s.netuid, s.price]));
+  const top = new Map(topShorters(data, SHORTERS_TOP).map((t, i) => [t.owner, i] as const));
   return data.shorts.slice(0, SHORTS_ROWS).map((s) => {
     const spot = price.get(s.netuid) ?? (s.alpha > 0 ? s.valueTao / s.alpha : 0);
+    const w = top.get(s.owner);
     return {
       key: `${s.netuid}-${s.owner}`,
       subnet: nameSn(s.netuid, names),
       owner: shortOwner(s.owner),
+      ...(w === undefined ? {} : { w, n: s.netuid }),
       value: compactAmount(s.valueTao),
       pnl: s.pnlTao === null ? { text: "No quote", muted: true } : { text: signedAmount(s.pnlTao), tone: toneOf(s.pnlTao) },
       collateral: compactAmount(s.collateralTao),
@@ -327,6 +336,12 @@ export function shortsLimits(data: BtShorts, names: SubnetNames): ShortsLimits {
   return { label: "Subnet limits", facts: [`${share} of pool TAO`, `${min} minimum`, length], items };
 }
 
+/** Who opens a wallet's breakdown: "The 10 holders with the most open short value open" (fewer while fewer hold shorts). */
+function ownerOpens(n: number): string {
+  if (n === 1) return "The holder opens";
+  return `The ${num(n || SHORTERS_TOP)} holders with the most open short value open`;
+}
+
 /** How to read this: what each figure is (the rules are under Subnet limits), then the read's block and time. */
 export function shortsHow(data: BtShorts): ShortsHowItem[] {
   const funding =
@@ -352,12 +367,273 @@ export function shortsHow(data: BtShorts): ShortsHowItem[] {
       term: "Entry and Price",
       text: "Entry is TAO received per alpha at open, after slippage (proceeds over alpha, our division). Price is the pool's alpha price now.",
     },
-    { term: "Owner", text: "The coldkey that holds the short, its first and last 5 characters." },
+    {
+      term: "Owner",
+      text: `The coldkey that holds the short, its first and last 5 characters. ${ownerOpens(topShorters(data, SHORTERS_TOP).length)} a breakdown of their wallet: what it holds now and how its value changed over 30 days.`,
+    },
     {
       term: "Times",
       text: `Read at block ${num(data.block)} (${utcTime(data.ts)}). Opened and Ends are UTC, estimated from block numbers at ${BLOCK_MS / 1000} s a block.`,
     },
   ];
   if (data.total > SHORTS_ROWS) items.push({ term: "Rows", text: `The ${num(SHORTS_ROWS)} largest of ${num(data.total)} shorts by value; the tiles count all ${num(data.total)}.` });
+  return items;
+}
+
+// ---------- A shorter's wallet (Dec 16, 2026): the breakdown the 10 largest shorters' owners open
+// (charts/ShortWalletDetail.tsx), formatted from the route's answer (lib/hub/shorters.ts walletView). Strings only, so
+// the tests check exactly what the detail prints.
+
+/** Rows a holdings table shows before its Show all button; the open shorts table's. */
+export const WALLET_FOLD = 8;
+export const WALLET_SHORTS_FOLD = 5;
+
+/**
+ * A TAO amount in a wallet table: 2 decimals, none from 1,000 (rounded first, so 999.995 reads "1,000"); a positive
+ * amount under 0.005 reads "<0.01", and a value that is 0 but for float noise (-1e-12) reads "0".
+ */
+export function walletTao(x: number): string {
+  if (x > 0 && x < 0.005) return "<0.01";
+  if (Math.abs(x) < 0.005) return "0";
+  const r = Math.round(x * 100) / 100;
+  return num(r, Math.abs(r) >= 1000 ? 0 : 2);
+}
+
+/** A signed TAO change in a wallet table: "+2,459", "-863.64", "+<0.01", "0.00". */
+export function walletSigned(x: number): string {
+  if (x === 0) return "0.00";
+  const a = Math.abs(x);
+  return `${x < 0 ? "-" : "+"}${a < 0.005 ? "<0.01" : walletTao(a)}`;
+}
+
+/** A share of value now, one decimal; above 0 but under 0.05% reads "<0.1%". */
+export function walletShare(x: number): string {
+  return x > 0 && x < 0.0005 ? "<0.1%" : share(x, 1);
+}
+
+const alphaText = (x: number) => (x === 0 ? "0" : compact(x));
+
+export type WalletTone = "up" | "down" | undefined;
+export type WalletTile = {
+  label: string;
+  short?: string;
+  /** The value's text; the τ unit follows it when `tau`. */
+  value?: string;
+  tau?: boolean;
+  sub?: string;
+  tone?: WalletTone;
+  cols?: { key: string; value: string; sub?: string }[];
+};
+
+/** The day block's UTC day ("Nov 17"): the tiles' key, the switch's header and the 30D table's columns. */
+export function walletDay(v: WalletView): string | null {
+  return v.then ? utcDay(v.then.ts) : null;
+}
+
+const usdOf = (tao: number, usd: number | null) => (usd === null ? undefined : compactUsd(tao * usd));
+
+/**
+ * At most 5 tiles: Value then and now (a split tile, dollars at each block's own TAO price), Change 30D (signed, its
+ * percent of value then), Price move, Amount change, Shorts P&L if closed (2 decimals, the open shorts counted). A
+ * wallet that held nothing at the day block: Value, Change 30D "New" ("Empty on Nov 17") and Shorts P&L. Without the
+ * 30D part: Value now and Shorts P&L.
+ */
+export function walletTiles(v: WalletView): WalletTile[] {
+  const pnl: WalletTile = {
+    label: "Shorts P&L if closed",
+    short: "Shorts P&L",
+    value: signedTao(v.shortsPnl),
+    tau: true,
+    tone: toneOf(v.shortsPnl),
+    sub: `${num(v.shorts.length)} open`,
+  };
+  const day = walletDay(v);
+  if (!day || v.totalThen === null || v.change === null || !v.then) {
+    return [{ label: "Value", value: compact(v.totalNow), tau: true, sub: usdOf(v.totalNow, v.now.usd) }, pnl];
+  }
+  const value: WalletTile = {
+    label: `Value on ${day} and now`,
+    cols: [
+      v.isNew ? { key: day, value: v.totalThen > 0 ? "<0.01" : "0" } : { key: day, value: compact(v.totalThen), sub: usdOf(v.totalThen, v.then.usd) },
+      { key: "Now", value: compact(v.totalNow), sub: usdOf(v.totalNow, v.now.usd) },
+    ],
+  };
+  if (v.isNew) return [value, { label: "Change 30D", value: "New", sub: v.totalThen > 0 ? `Under 0.01 τ on ${day}` : `Empty on ${day}` }, pnl];
+  const tiles: WalletTile[] = [value, { label: "Change 30D", value: signedAmount(v.change), tau: true, tone: toneOf(v.change), sub: v.totalThen > 0 ? signedPct(v.change / v.totalThen, 1) : undefined }];
+  if (v.priceMove !== null) tiles.push({ label: "Price move", value: signedAmount(v.priceMove), tau: true, tone: toneOf(v.priceMove) });
+  if (v.amountChange !== null) tiles.push({ label: "Amount change", value: signedAmount(v.amountChange), tau: true, tone: toneOf(v.amountChange) });
+  tiles.push(pnl);
+  return tiles;
+}
+
+/** The composition of value now: Alpha (Root included), Free TAO, In shorts, each with its share as text. */
+export type WalletPart = { label: "Alpha" | "Free TAO" | "In shorts"; share: number; text: string; token: string };
+export function walletBar(v: WalletView): WalletPart[] {
+  if (!(v.totalNow > 0)) return [];
+  return [
+    { label: "Alpha" as const, x: v.alphaNow, token: "--viz-cat-1" },
+    { label: "Free TAO" as const, x: v.freeNow, token: "--viz-cat-5" },
+    { label: "In shorts" as const, x: v.shortsNow, token: "--viz-cat-2" },
+  ]
+    .filter((p) => p.x > 0)
+    .map((p) => ({ label: p.label, share: p.x / v.totalNow, text: walletShare(p.x / v.totalNow), token: p.token }));
+}
+
+export type WalletHolding = {
+  key: string;
+  /** A subnet (name then muted number), or a row's own words ("Free TAO", "In shorts", "3 under 0.01 τ"). */
+  label: NameSn | string;
+  dereg?: boolean;
+  /** The phone's muted second line under the holding. */
+  sub?: string;
+  /** Muted words in the Alpha column (In shorts: "17 open"). */
+  note?: string;
+};
+
+export type WalletNowRow = WalletHolding & { alpha: string; price: string; value: string; usd: string };
+export type WalletNow = { rows: WalletNowRow[]; shares: string[]; total: { value: string; usd: string } };
+
+const holdingLabel = (r: WalletView["rows"][number], names: SubnetNames): NameSn | string =>
+  r.kind === "free" ? "Free TAO" : r.kind === "shorts" ? "In shorts" : r.netuid === 0 ? { name: "Root", sn: "SN0" } : r.dereg ? `SN${r.netuid}` : nameSn(r.netuid!, names);
+const dustLabel = (n: number) => `${num(n)} under 0.01 τ`;
+
+/**
+ * Holdings now, by value: Free TAO, In shorts (what the open shorts return if closed), Root, each subnet's alpha summed
+ * over hotkeys; the holdings under 0.01 τ are one row, counted in the total.
+ */
+export function walletNowRows(v: WalletView, names: SubnetNames): WalletNow {
+  const usd = (x: number) => (v.now.usd === null ? "" : usdAmount(x * v.now.usd));
+  const held = v.rows.filter((r) => r.now > 0);
+  const dust = held.filter((r) => r.kind === "sn" && r.now < 0.01);
+  const big = held.filter((r) => !dust.includes(r)).sort((a, b) => b.now - a.now);
+  const rows: { now: number; row: WalletNowRow }[] = big.map((r) => {
+    const label = holdingLabel(r, names);
+    if (r.kind === "sn") {
+      return { now: r.now, row: { key: `sn${r.netuid}`, label, sub: `${compact(r.aNow)} α`, alpha: compact(r.aNow), price: r.netuid === 0 ? "1" : sig(r.pNow ?? 0, 4), value: walletTao(r.now), usd: usd(r.now) } };
+    }
+    const note = r.kind === "shorts" ? `${num(v.shorts.length)} open` : undefined;
+    return { now: r.now, row: { key: r.kind, label, sub: note, note, alpha: "", price: "", value: walletTao(r.now), usd: usd(r.now) } };
+  });
+  if (dust.length) {
+    const t = dust.reduce((a, r) => a + r.now, 0);
+    rows.push({ now: t, row: { key: "dust", label: dustLabel(dust.length), alpha: "", price: "", value: walletTao(t), usd: usd(t) } });
+  }
+  return {
+    rows: rows.map((r) => r.row),
+    shares: rows.map((r) => walletShare(v.totalNow > 0 ? r.now / v.totalNow : 0)),
+    total: { value: walletTao(v.totalNow), usd: v.now.usd === null ? "" : compactUsd(v.totalNow * v.now.usd) },
+  };
+}
+
+export type WalletSigned = { text: string; tone: WalletTone };
+export type Wallet30Row = WalletHolding & { aThen: string; aNow: string; then: string; now: string; change: WalletSigned; pm: WalletSigned | null };
+export type Wallet30 = { rows: Wallet30Row[]; total: { then: string; now: string; change: WalletSigned; pm: WalletSigned } };
+
+const signed = (x: number): WalletSigned => ({ text: walletSigned(x), tone: toneOf(x) });
+
+/**
+ * Every holding at the day block or now, by the size of its change; Price move only where the alpha was held then on
+ * the same subnet (empty for TAO, shorts, Root, a subnet not held then and a deregistered one). Holdings under 0.01 τ
+ * at both blocks are one row, last.
+ */
+export function wallet30Rows(v: WalletView, names: SubnetNames): Wallet30 | null {
+  if (!v.has30 || v.totalThen === null || v.change === null || v.priceMove === null) return null;
+  const all = v.rows.filter((r) => r.then > 0 || r.now > 0 || r.kind === "free");
+  const dust = all.filter((r) => r.kind === "sn" && r.then < 0.01 && r.now < 0.01);
+  const rows = all
+    .filter((r) => !dust.includes(r))
+    .map((r) => ({ ch: r.now - r.then, r }))
+    .sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch))
+    .map(({ ch, r }): Wallet30Row => ({
+      key: r.kind === "sn" ? `sn${r.netuid}${r.dereg ? "d" : ""}` : r.kind,
+      label: holdingLabel(r, names),
+      dereg: r.dereg,
+      sub: `${walletTao(r.then)} → ${walletTao(r.now)}`,
+      aThen: r.kind === "sn" ? alphaText(r.aThen) : "",
+      aNow: r.kind === "sn" ? alphaText(r.aNow) : "",
+      then: walletTao(r.then),
+      now: walletTao(r.now),
+      change: signed(ch),
+      pm: r.pm === null ? null : signed(r.pm),
+    }));
+  if (dust.length) {
+    const t = dust.reduce((a, r) => a + r.then, 0);
+    const n = dust.reduce((a, r) => a + r.now, 0);
+    const pm = dust.some((r) => r.pm !== null) ? dust.reduce((a, r) => a + (r.pm ?? 0), 0) : null;
+    rows.push({ key: "dust", label: dustLabel(dust.length), sub: `${walletTao(t)} → ${walletTao(n)}`, aThen: "", aNow: "", then: walletTao(t), now: walletTao(n), change: signed(n - t), pm: pm === null ? null : signed(pm) });
+  }
+  return { rows, total: { then: walletTao(v.totalThen), now: walletTao(v.totalNow), change: signed(v.change), pm: signed(v.priceMove) } };
+}
+
+export type WalletShortRow = { key: string; subnet: NameSn; value: string; pnl: { text: string; tone?: WalletTone; muted?: boolean }; collateral: string; rate: string; opened: string; ends: { text: string; overdue?: boolean } };
+export type WalletShorts = { rows: WalletShortRow[]; total: { value: string; pnl: WalletSigned; collateral: string } };
+
+/** The wallet's open shorts by value now: the panel's columns and words, amounts to 2 decimals; the Total row. */
+export function walletShortRows(v: WalletView, names: SubnetNames): WalletShorts {
+  const est = (block: number) => estUtc(block, v.now.block, v.now.ts);
+  const rows = v.shorts.map((s): WalletShortRow => ({
+    key: `${s.netuid}`,
+    subnet: nameSn(s.netuid, names),
+    value: num(s.value, 2),
+    pnl: s.pnl === null ? { text: "No quote", muted: true } : { text: signedTao(s.pnl), tone: toneOf(s.pnl) },
+    collateral: num(s.collateral, 2),
+    rate: s.rateBps === null ? "" : share(s.rateBps / 10_000, 1),
+    opened: dayClock(est(s.openedAt)),
+    ends: s.overdue ? { text: "Overdue", overdue: true } : v.now.block >= s.endsFrom ? { text: "Ending" } : { text: utcDay(est(s.endsFrom)) },
+  }));
+  const pnl = v.shorts.reduce((a, s) => a + (s.pnl ?? 0), 0);
+  return {
+    rows,
+    total: { value: num(v.shorts.reduce((a, s) => a + s.value, 0), 2), pnl: { text: signedTao(pnl), tone: toneOf(pnl) }, collateral: num(v.shorts.reduce((a, s) => a + s.collateral, 0), 2) },
+  };
+}
+
+/** The wallet's How to read this (closed under the detail): what each figure is, the two blocks and their TAO prices. */
+export function walletHow(v: WalletView): ShortsHowItem[] {
+  const nowAt = `block ${num(v.now.block)} (${utcTime(v.now.ts)})`;
+  const usdLine =
+    v.then && v.then.usd !== null && v.now.usd !== null
+      ? ` Dollars at the chain's own TAO price at each block: ${usdPrice(v.then.usd)} then, ${usdPrice(v.now.usd)} now.`
+      : v.now.usd !== null
+        ? ` Dollars at the chain's own TAO price: ${usdPrice(v.now.usd)}.`
+        : "";
+  const items: ShortsHowItem[] = [
+    {
+      term: "Wallet",
+      text: v.then
+        ? `The coldkey in full. Read at ${nowAt} and at block ${num(v.then.block)} (${utcTime(v.then.ts)}), the day block 29 to 30 days back.`
+        : `The coldkey in full. Read at ${nowAt}.`,
+    },
+    {
+      term: "Value",
+      text: `Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted.${usdLine}`,
+    },
+  ];
+  if (v.then) {
+    items.push(
+      { term: "Change 30D", text: "Value now less value then. It is Price move plus Amount change plus Shorts P&L." },
+      {
+        term: "Price move",
+        text: "What the change in each pool's price did to the alpha the wallet already held then: alpha then times the price change. Stake moved between hotkeys on one subnet is not a trade.",
+      },
+      {
+        term: "Amount change",
+        text: "Everything else: alpha bought, sold or moved, rewards earned, TAO sent or received, and TAO posted as collateral. Two snapshots cannot tell these apart, and alpha that changed is valued at today's price.",
+      },
+    );
+  }
+  items.push({
+    term: "Shorts P&L",
+    text: v.pnlSince
+      ? "The P&L column of its open shorts added up, the chain's quote for closing them now, less the same quote at the day block for the shorts open then. Interest charged in between is not in it."
+      : "The P&L column of its open shorts added up: the chain's quote for closing them now. Interest charged earlier is not in it.",
+  });
+  if (v.then) {
+    items.push(
+      { term: "Deregistered", text: "A subnet number that now belongs to a newer subnet: what the wallet held in the old one counts under Amount change." },
+      { term: "New", text: "A wallet that held nothing then, or under 0.01 τ, shows New in place of a change." },
+    );
+  }
+  items.push({ term: "Under 0.01 τ", text: "Holdings under 0.01 τ are one row, counted in the totals." });
   return items;
 }

@@ -102,6 +102,10 @@ test("2 reader: 3 POSTs, 6 + S + 2N calls, and the chain's own views agree with 
   const hash = FX.entries[0][2];
   for (const [m, p] of FX.entries.slice(2)) assert.ok(JSON.stringify(p).includes(hash), `${m} is pinned to the head`);
   assert.ok(!node.log.flat().some((m) => m === "chain_getBlockHash" || m === "state_getStorage"), "no archive reads");
+  // the shorter wallets' head read is pinned to the same hash (hub-bt-shorts-v2 keeps it: tests/hub-bt-shorters.test.mjs)
+  assert.equal(raw.hash, hash);
+  assert.equal(buildShorts(raw).hash, hash);
+  assert.throws(() => buildShorts({ ...raw, hash: "0x12" }), /has no hash/);
   assert.equal(raw.block, 9732052);
   assert.equal(raw.spec, 507);
   assert.equal(raw.enabled, true);
@@ -756,7 +760,7 @@ test("12 the page stays static ISR at 600 s; the new files use no request-time A
     assert.ok(!banned.test(read(f)), `${f}: a request-time API`);
   }
   const src = read("lib/hub/sources-subnets.ts");
-  assert.match(src, /\["hub-bt-shorts-v1"\],\s*\{ revalidate: 600, tags: \["hub-bt-shorts"\] \}/);
+  assert.match(src, /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600, tags: \["hub-bt-shorts"\] \}/);
 });
 
 // ---------- 13. Isolation
