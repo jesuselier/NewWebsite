@@ -1,5 +1,5 @@
 // Chain track B3 and B6 (Dec 14, 2026): the day-block entries behind Supply and halving and Stake flow's 30D and 90D
-// (lib/hub/supply.ts, lib/hub/bittensorReader.ts readNetAt, lib/hub/sources.ts hub-bt-net-day-v1). Fixtures, all from
+// (lib/hub/supply.ts, lib/hub/bittensorReader.ts readNetAt, lib/hub/sources-net.ts hub-bt-net-day-v1). Fixtures, all from
 // the archive node on Dec 14, 2026 (probes P2 and P3): bt-net-days-2026-12-14.json.gz (the network keys at every
 // monthly block, the 30D day block and the head), bt-flow-days-2026-12-14.json.gz (31 day blocks of per-subnet counters
 // and the 30 pairs checked by the probe) and bt-net-day-9720000.json.gz (one block's raw answers, replayed through the
@@ -184,10 +184,24 @@ test("net day: -32004 is HistoricalBudget (named), and the instance remembers wh
   assert.ok(!isHistoricalBudget({ code: -32000 }) && !isHistoricalBudget('{"code":4001}') && !isHistoricalBudget(null));
 });
 
-test("the loader: hub-bt-net-day-v1 kept for good, one new read at a time, 6 a minute, a 15 minute pause after -32004", () => {
-  const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
+test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time, 6 a minute, a 15 minute pause after -32004", () => {
+  // the loader is lib/hub/sources-net.ts (fix round, Dec 16, 2026: only the page imports it); the key table stays in the
+  // header of lib/hub/sources.ts with every other entry's
+  const src = readFileSync(new URL("../lib/hub/sources-net.ts", import.meta.url), "utf8");
+  const keys = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
   assert.match(src, /\["hub-bt-net-day-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-net-day"\] \}/);
-  assert.match(src, /hub-bt-net-day-v1 {11}one day block's supply, stake and flow counters never/);
+  assert.match(keys, /hub-bt-net-day-v1 {11}one day block's supply, stake and flow counters never/);
+  // Dec 16, 2026: the day blocks from SHORTS_FROM_BLOCK on hold the Lending books under a key of their own; the ones
+  // before keep v1 (unchanged, never read again)
+  assert.match(src, /\["hub-bt-net-day-v2"\],\s*\{ revalidate: false, tags: \["hub-bt-net-day"\] \}/);
+  assert.match(keys, /hub-bt-net-day-v2 {11}the same with the Lending books, for the day {6}never/);
+  // which of the two a block takes is supply.ts netReadOf's (tested in hub-bt-netday-seed); the loader's behaviour,
+  // the seed first (no lookup, no read), then this instance's copy, the Data Cache, a read, is run in
+  // tests/hub-bt-netday-loader.test.mjs
+  assert.match(src, /const NET_DAY_CACHED = \{ v1: btNetDayCached, v2: btNetDayV2Cached \} as const;/);
+  assert.match(src, /const p = NET_DAY_CACHED\[netReadOf\(block\)\.key\]\(block\)/);
+  assert.match(src, /seedLoad \?\?= import\("\.\/netDaySeed"\)\.then\(/);
+  assert.match(src, /parseNetDaySeed\(NET_DAY_SEED\)/);
   // the pause follows any -32004 this instance saw (chain.ts), the pass cap the reads started in the last minute: the
   // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time
   assert.match(src, /if \(!takeNetRead\(netStarts, Date\.now\(\), historicalBudgetAt\(\)\)\) throw new Deferred\(block\);/);
@@ -198,8 +212,8 @@ test("the loader: hub-bt-net-day-v1 kept for good, one new read at a time, 6 a m
   assert.match(src, /netTurn = run\.catch\(\(\) => undefined\);/);
   // the per-subnet keys from FLOW_FROM_BLOCK on, decided by the block alone; looked up at render (getBtNet), with
   // DAY_WAIT_MS at most and after() for the rest; SourceId btnet
-  assert.match(src, /readNetAt\(rpc, b, block, block >= FLOW_FROM_BLOCK \? NET_NETUIDS : null\)/);
-  assert.match(src, /const days = await loadNet\(plan\.order, DAY_WAIT_MS\);/);
+  assert.match(src, /const how = netReadOf\(block\);\n\s*const raw = await readNetAt\(rpc, b, block, how\.subnets \? NET_NETUIDS : null, \{ lending: how\.lending \}\);/);
+  assert.match(src, /await loadSeed\(\);\n\s*const days = await loadNet\(netOrder\(plan\.order\), DAY_WAIT_MS\);/);
   assert.match(src, /after\(\(\) => all\)/);
   assert.match(src, /settle\(\n\s*"btnet",\n\s*"Bittensor archive node",/);
   // a held-back block is not a failure: it is asked again on the next render; a failed one after DAY_RETRY_MS
@@ -1276,12 +1290,12 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   assert.equal(o.ok, true);
   assert.equal(o.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ");
   // each left-out subnet named with its days (Dec 16, 2026), and why; no Shorts line for a window before shorting
-  assert.equal(o.how.find((h) => h.term === "Left out").text, "SN4 2 days: pool off by over 1% of the day's flow");
+  assert.equal(o.how.find((h) => h.term === "Left out").text, "SN4 2 days: pool off by over 1 τ and 1% of the day's flow, no position open");
   assert.ok(!o.how.some((h) => h.term === "Shorts" || h.term.startsWith("Pool off")), "the window ends before shorting went live");
   // 0.06 τ off: counted on both days, named
   const o2 = windowView("30D", { ...net, days: offAt(BigInt(60_000_000)) }, null, null);
   assert.equal(o2.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ");
-  assert.equal(o2.how.find((h) => h.term === "Pool off, under 1% of flow").text, "SN4 2 days; counted");
+  assert.equal(o2.how.find((h) => h.term === "Pool off, under 1 τ or 1% of flow").text, "SN4 2 days; counted");
   assert.ok(!o2.how.some((h) => h.term === "Left out"));
   assert.equal(o2.net, v.net);
   assert.ok(!v.how.some((h) => h.term === "Left out" || h.term === "Shorts" || h.term.startsWith("Pool off")), "nothing left out: no such line");
@@ -1338,7 +1352,7 @@ test("stake flow wiring: one line right under Sum of subnet prices, then Subnet 
   assert.match(panel, /const netIn = net && net\.days\.length \? net : null;/);
   assert.match(panel, /ok \|\| netIn\n\s*\? stakeFlowViews\(/);
   // the loader hands the plan on a cold cache instead of an error (the panels say what is in)
-  const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../lib/hub/sources-net.ts", import.meta.url), "utf8");
   assert.ok(!/throw new Error\(`bt net: none of the/.test(src));
   assert.match(src, /return \{ data: \{ head, d30: plan\.d30, f30: plan\.f30, f90: plan\.f90, monthly: plan\.monthly, days \}, asOf \};/);
   // the table's subnet names on one line (they broke mid-word on phones): the table scrolls in its own box

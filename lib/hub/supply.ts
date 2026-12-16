@@ -1,5 +1,5 @@
 // Supply and halving, and Stake flow's 30D and 90D (Dec 14, 2026, PLAN 3.4 and 3.7, addendum "From P2" and "From P3"):
-// one archive entry per day block (hub-bt-net-day-v1, lib/hub/sources.ts), read once and kept for good, holding the
+// one archive entry per day block (hub-bt-net-day-v1, lib/hub/sources-net.ts), read once and kept for good, holding the
 // network keys (Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot, System.LastRuntimeUpgrade)
 // and, from FLOW_FROM_BLOCK on, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt
 // (netuids 0 to NET_NETUID_MAX). Which blocks: the hub's own day-block convention (lib/hub/btHistory.ts historyBlocks):
@@ -21,8 +21,12 @@
 // counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO): a day where more netuids miss than agree is a gap (a
 // runtime change, never shown as flow). In a day that stands, a netuid that misses still counts when its miss is at
 // most FLOW_OFF_PCT of its flow that day (`off`, named in How; Dec 16, 2026: shorts move a pool on neither counter,
-// subnetFlows.ts), else it is left out of that day (`failed`, named in How). The day blocks hold no Lending books (a
-// new item would need a new day-block key and a full refill), so a shorted subnet day counts only by that rule. Root (netuid
+// subnetFlows.ts), else it is left out of that day (`failed`, named in How). Since the third fix round (Dec 16, 2026)
+// the day blocks from SHORTS_FROM_BLOCK on hold the Lending books (hub-bt-net-day-v2; the blocks before keep v1, never
+// read again), and a day pair applies 1D and 7D's own rule (subnetFlows.ts classifyMiss, flowGuard): a subnet with a
+// position open at either day block counts whatever its miss (SN28's -800 τ day had been left out over a 64.8 τ miss
+// that was its shorts' lift and sale), a subnet without one when its miss is at most 1 τ or 1% of its flow, and the
+// day stands when the subnets with no position (and those whose miss the short books explain) mostly balance. Root (netuid
 // 0) is apart: its pool also grows by root claims booked on neither counter, and a day where that unbooked growth
 // passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line, and the
 // window's Root TAO leaves that day out by the same rule (integration fixes, Dec 15, 2026: the 90D tile had counted
@@ -33,7 +37,7 @@
 // imports only from the hub's pure modules, by .ts path.
 import { FIRST_HALVING, SUPPLY_CAP } from "./bittensor.ts";
 import { BLOCKS_30D, BLOCKS_PER_DAY } from "./btHistory.ts";
-import { FLOW_CHECK_RAO, flowBetween, offCounts } from "./subnetFlows.ts";
+import { SHORTS_FROM_BLOCK, classifyMiss, flowBetween, flowGuard, shortsExplain } from "./subnetFlows.ts";
 import { SEED_LAST_MONTHLY, SUPPLY_SEED } from "./supplySeed.ts";
 import type { RawNetAt } from "./bittensorReader";
 
@@ -84,6 +88,14 @@ const DAY_MS = 86_400_000;
 export const NET_PASS_BLOCKS = 6;
 export const NET_PASS_MS = 60_000;
 export const NET_PAUSE_MS = 15 * 60_000;
+/**
+ * While the newest day blocks are not in (newer than the committed seed and not read yet: the build's prerender reads
+ * NET_PASS_BLOCKS at most), 30D and 90D show the newest whole window up to this many day blocks earlier
+ * (latestFlowWindow), never a window with a hole. Fix round, Dec 16, 2026: 14, not 7, so a seed up to 20 day blocks
+ * behind still gives the first page after a deploy whole (older) windows; tests/hub-bt-netday-seed.test.mjs fails once
+ * the committed seed is more than NET_PASS_BLOCKS behind today, so it is refreshed long before that.
+ */
+export const NET_FALLBACK_DAYS = 14;
 
 /**
  * Whether a new day-block read may start at `now`, and if so takes its place in the pass: `starts` (when this instance
@@ -97,15 +109,73 @@ export function takeNetRead(starts: number[], now: number, refusedAt: number): b
   starts.push(now);
   return true;
 }
+
+/**
+ * Which cache entry holds a day block and what its read takes, decided by the block alone (lib/hub/sources-net.ts): the
+ * per-subnet keys from FLOW_FROM_BLOCK on, and from SHORTS_FROM_BLOCK on the Lending books too, under
+ * hub-bt-net-day-v2 (Dec 16, 2026); the blocks before keep hub-bt-net-day-v1, never read again.
+ */
+export function netReadOf(block: number): { key: "v1" | "v2"; subnets: boolean; lending: boolean } {
+  const lending = block >= SHORTS_FROM_BLOCK;
+  return { key: lending ? "v2" : "v1", subnets: block >= FLOW_FROM_BLOCK, lending };
+}
+
+/**
+ * The plan's blocks in the order a render looks them up (lib/hub/sources-net.ts getBtNet), given the blocks the committed
+ * seed holds (`seeded`): the plan's own order (netPlan: newest first), except that the blocks newer than the seed's
+ * newest come first, oldest first, so a pass that cannot read them all (NET_PASS_BLOCKS, the build's prerender) leaves
+ * only the newest out and the windows a few days earlier whole (latestFlowWindow). `behind`: how many of them there are
+ * (0 with no seeded block in the plan: the plan's own order).
+ */
+export function netLookupOrder(order: readonly number[], seeded: { has(block: number): boolean }): { order: number[]; newest: number; behind: number } {
+  const newest = Math.max(0, ...order.filter((b) => seeded.has(b)));
+  if (!newest) return { order: [...order], newest: 0, behind: 0 };
+  const after = order.filter((b) => b > newest).sort((a, b) => a - b);
+  return { order: [...after, ...order.filter((b) => b <= newest)], newest, behind: after.length };
+}
+
+/**
+ * The day blocks before the 90D window (`f90`) that a window up to NET_FALLBACK_DAYS day blocks earlier needs
+ * (latestFlowWindow), only while the window's newest day block is not in `have`: f90[0] less 2 to NET_FALLBACK_DAYS day
+ * blocks (f90[0] less one is in the plan), oldest first, leaving out those already in `have`. lib/hub/sources-net.ts adds
+ * the ones this instance has (the seed's, or read before), never a lookup or a read for them.
+ */
+export function fallbackBlocks(f90: readonly number[], have: { has(block: number): boolean }): number[] {
+  if (f90.length < 2 || have.has(f90[f90.length - 1])) return [];
+  const out: number[] = [];
+  for (let k = NET_FALLBACK_DAYS; k >= 2; k--) {
+    const b = f90[0] - k * BLOCKS_PER_DAY;
+    if (b > 0 && !have.has(b)) out.push(b);
+  }
+  return out;
+}
+
+/**
+ * How many of the plan's day blocks are newer than the seed's newest (`newest`, its block and block time) at `now`
+ * (ms): the plan at the head estimated at BLOCK_MS a block (blocks run a little slower than that, so the estimate errs
+ * high, never low). A build at `now` reads at most NET_PASS_BLOCKS of them in its one pass; tests/hub-bt-netday-seed
+ * fails beyond that, so the seed is refreshed (scripts/build-netday-seed.mjs) before a deploy can ship older windows.
+ */
+export function seedBehindAt(newest: { block: number; ts: number }, now: number): number {
+  const head = newest.block + Math.max(0, Math.floor((now - newest.ts) / BLOCK_MS));
+  return netPlan(head).order.filter((b) => b > newest.block).length;
+}
 const RAO = BigInt(1_000_000_000);
+const B0 = BigInt(0);
 const ROOT_GAP_RAO = BigInt(ROOT_GAP_TAO) * RAO;
 
 /** One netuid at a day block: [netuid, NetworkRegisteredAt (null: no value), SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO], rao. */
 export type NetSubnet = [netuid: number, registeredAt: number | null, taoFlow: string, protocolFlow: string, subnetTao: string];
+/**
+ * One netuid's Lending books at a day block (lib/hub/bittensorReader.ts NET_LENDING_ITEMS): [netuid,
+ * SyntheticOutstanding, LongLiftTotal, ShortLiftTotal, ShortProceedsTotal], rao (u64). Only netuids with one above 0.
+ */
+export type NetLending = [netuid: number, synthetic: string, longLift: string, shortLift: string, proceeds: string];
 
 /**
- * One cached day-block entry (hub-bt-net-day-v1), rao as decimal strings (TotalIssuance is past 2^53). stake, root, beta
- * and spec are null when the chain had no value there (root before dTAO, the basket index before Aug 28, 2026).
+ * One cached day-block entry (hub-bt-net-day-v1; v2 with `lending`), rao as decimal strings (TotalIssuance is past
+ * 2^53). stake, root, beta and spec are null when the chain had no value there (root before dTAO, the basket index
+ * before Aug 28, 2026).
  * `subnets` (from FLOW_FROM_BLOCK on): root and every netuid with a NetworkRegisteredAt, netuid ascending.
  */
 export type NetDay = {
@@ -119,6 +189,11 @@ export type NetDay = {
   /** System.LastRuntimeUpgrade's spec_version at the block. */
   spec: number | null;
   subnets?: NetSubnet[];
+  /**
+   * The Lending books (hub-bt-net-day-v2, Dec 16, 2026): present exactly on the blocks from SHORTS_FROM_BLOCK on (an
+   * empty list when no subnet has any), netuid ascending; no block before shorting has any (none existed).
+   */
+  lending?: NetLending[];
 };
 
 /**
@@ -197,7 +272,104 @@ export function netDayOf(raw: RawNetAt): NetDay {
     }
     out.subnets = rows.sort((a, c) => a[0] - c[0]);
   }
+  if (raw.lending) {
+    const rows: NetLending[] = [];
+    for (const [n, ...v] of raw.lending) {
+      const u = v.map(uStr);
+      if (u.some((x) => x === null)) throw new BadData(`block ${raw.block}: SN${n}'s Lending books are not amounts`);
+      const [syn, longLift, shortLift, proceeds] = u as string[];
+      if (u.some((x) => BigInt(x as string) > B0)) rows.push([n, syn, longLift, shortLift, proceeds]);
+    }
+    out.lending = rows.sort((a, c) => a[0] - c[0]);
+  }
+  const problem = netDayProblem(out);
+  if (problem) throw new BadData(`block ${raw.block}: ${problem}`);
   return out;
+}
+
+const DEC = /^(?:0|[1-9]\d*)$/;
+const SIGNED = /^(?:0|-?[1-9]\d*)$/;
+const isU = (x: unknown): x is string => typeof x === "string" && DEC.test(x) && x.length <= 39;
+const isI = (x: unknown): x is string => typeof x === "string" && SIGNED.test(x) && x.length <= 40;
+const isNetuid = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 65535;
+
+/**
+ * Whether `d` is a whole day-block entry, as netDayOf makes them (the committed seed's entries are checked with it before
+ * use, lib/hub/sources-net.ts): a block and block time, TotalIssuance in range, the optional network values in their shape,
+ * the per-subnet rows (from FLOW_FROM_BLOCK on only; root among them, netuid ascending), and with them the Lending books,
+ * exactly from SHORTS_FROM_BLOCK on (Dec 16, 2026: a day pair after shorting is counted by them; one without would be
+ * counted by the books-free rule, wrongly). Never throws.
+ */
+export function checkNetDay(d: unknown): d is NetDay {
+  return netDayProblem(d) === null;
+}
+
+/** What is wrong with a day-block entry (checkNetDay), or null. */
+export function netDayProblem(d: unknown): string | null {
+  if (!d || typeof d !== "object") return "not an object";
+  const x = d as Record<string, unknown>;
+  const block = x.block;
+  if (!Number.isSafeInteger(block) || (block as number) < 0) return "no block";
+  const ts = x.ts;
+  if (typeof ts !== "number" || !(ts > 1.5e12 && ts < 4.1e12)) return "no block time";
+  if (!isU(x.issued) || BigInt(x.issued) <= B0 || BigInt(x.issued) > BigInt(SUPPLY_CAP) * RAO) return "TotalIssuance out of range";
+  if ((x.stake !== null && !isU(x.stake)) || (x.root !== null && !isU(x.root))) return "TotalStake or root's pool not an amount";
+  const beta = x.beta as { bits?: unknown; block?: unknown } | null;
+  if (beta !== null && (typeof beta !== "object" || !isU(beta.bits) || !Number.isSafeInteger(beta.block))) return "BetaIndexSnapshot not in shape";
+  if (x.spec !== null && !Number.isInteger(x.spec)) return "runtime not a number";
+  const b = block as number;
+  // the per-subnet rows: from FLOW_FROM_BLOCK on, when read (a read of the network keys alone has none)
+  if (x.subnets !== undefined) {
+    const rows = x.subnets;
+    if (b < FLOW_FROM_BLOCK) return "per-subnet rows before FLOW_FROM_BLOCK";
+    if (!Array.isArray(rows) || !rows.some((r) => Array.isArray(r) && r[0] === 0)) return "no per-subnet rows with root";
+    let prev = -1;
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length !== 5 || !isNetuid(r[0]) || r[0] <= prev) return "a per-subnet row out of order";
+      prev = r[0];
+      if ((r[1] !== null && !Number.isSafeInteger(r[1])) || (r[0] !== 0 && r[1] === null)) return `SN${r[0]}: no registration`;
+      if (!isI(r[2]) || !isI(r[3]) || !isU(r[4])) return `SN${r[0]}: a counter not an integer`;
+    }
+  }
+  // the Lending books: exactly with the per-subnet rows from SHORTS_FROM_BLOCK on
+  if (x.subnets !== undefined && b >= SHORTS_FROM_BLOCK) {
+    const rows = x.lending;
+    if (!Array.isArray(rows)) return "no Lending books after shorting";
+    let prev = -1;
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length !== 5 || !isNetuid(r[0]) || r[0] <= prev) return "a Lending row out of order";
+      prev = r[0];
+      if (!r.slice(1).every(isU) || r.slice(1).every((v) => v === "0")) return `SN${r[0]}: Lending books not amounts`;
+    }
+  } else if (x.lending !== undefined) return "Lending books before shorting or without the per-subnet rows";
+  return null;
+}
+
+/**
+ * The committed seed's entries (lib/hub/netDaySeed.ts NET_DAY_SEED: one JSON NetDay a line with its block hash and read
+ * time), each checked by checkNetDay; one that does not parse or check is dropped (and counted), never mended: the hub
+ * reads that block from the archive instead.
+ */
+export function parseNetDaySeed(lines: readonly string[]): { days: NetDay[]; dropped: number } {
+  const days: NetDay[] = [];
+  let dropped = 0;
+  for (const line of lines) {
+    try {
+      const { hash, read, ...day } = JSON.parse(line) as NetDay & { hash?: unknown; read?: unknown };
+      // a seeded day block from FLOW_FROM_BLOCK on holds its per-subnet rows (Stake flow's), else it is no use
+      const whole = day.block < FLOW_FROM_BLOCK || Array.isArray(day.subnets);
+      if (typeof hash === "string" && /^0x[0-9a-f]{64}$/.test(hash) && typeof read === "string" && whole && checkNetDay(day)) days.push(day);
+      else dropped++;
+    } catch {
+      dropped++;
+    }
+  }
+  return { days: days.sort((a, b) => a.block - b.block), dropped };
+}
+
+/** An entry a day pair may use: per-subnet values after FLOWS_FROM_TS, and from SHORTS_FROM_BLOCK on, the Lending books. */
+function pairable(d: NetDay | undefined): d is NetDay & { subnets: NetSubnet[] } {
+  return !!d && !!d.subnets && d.ts >= FLOWS_FROM_TS && (d.block < SHORTS_FROM_BLOCK || Array.isArray(d.lending));
 }
 
 /** The multiples of 7,200 strictly after `anchor`, up to `top` (lib/hub/btHistory.ts historyBlocks' rule). */
@@ -475,7 +647,7 @@ export type PairFlow = { netuid: number; registeredAt: number; tao: number; rao:
 export type DayPair = {
   from: { block: number; ts: number };
   to: { block: number; ts: number };
-  /** At least one subnet within FLOW_CHECK_RAO and no more missed than that (false: the pair is a gap). */
+  /** The guard on the counters holds (subnetFlows.ts flowGuard; false: the pair is a gap). */
   ok: boolean;
   /** The subnets whose flows count (within FLOW_CHECK_RAO, or `off`). */
   compared: number;
@@ -483,10 +655,15 @@ export type DayPair = {
   within: number;
   /** The largest pool miss, rao. */
   maxMiss: bigint;
-  /** Netuids whose pool missed by more than FLOW_CHECK_RAO and by at most FLOW_OFF_PCT of their flow: counted. */
+  /**
+   * Netuids whose pool missed by more than FLOW_CHECK_RAO and counted: a Lending position open at either day block, or
+   * a miss of at most 1 τ or FLOW_OFF_PCT of their flow (subnetFlows.ts classifyMiss).
+   */
   off: number[];
-  /** Netuids whose pool missed by more than that: left out of the day. */
+  /** Netuids whose pool missed by more than that with no position open: left out of the day. */
   failed: number[];
+  /** Compared netuids with a Lending position open at either day block (Dec 16, 2026, hub-bt-net-day-v2). */
+  lending: number[];
   /** Netuids with a registration only at the later block, and netuids whose registration changed. */
   newSubnets: number[];
   reregistered: number[];
@@ -504,21 +681,35 @@ export type DayPair = {
   rootGap: boolean;
 };
 
-const B0 = BigInt(0);
+/** A netuid's Lending books at an entry, as numbers to compare (none before SHORTS_FROM_BLOCK: none existed). */
+function booksAt(d: NetDay): Map<number, { open: boolean; long: boolean; short: bigint }> {
+  const out = new Map<number, { open: boolean; long: boolean; short: bigint }>();
+  for (const [n, syn, longLift, shortLift, proceeds] of d.lending ?? []) {
+    out.set(n, { open: BigInt(syn) > B0 || BigInt(longLift) > B0, long: BigInt(longLift) > B0, short: BigInt(shortLift) + BigInt(proceeds) });
+  }
+  return out;
+}
 
 /**
  * One day pair: every netuid 1 to 160 with the same NetworkRegisteredAt at both blocks, its flow and pool check, the
- * sums, and root apart. A netuid whose pool misses its counters by more than FLOW_CHECK_RAO counts when the miss is at
- * most FLOW_OFF_PCT of its flow (`off`), else it is left out of the day (`failed`); when more miss than are within
- * FLOW_CHECK_RAO, or none is, the pair is a gap (`ok` false). Null when either entry has no per-subnet values or the
- * pair starts before FLOWS_FROM_TS.
+ * sums, and root apart. The check is 1D and 7D's (subnetFlows.ts classifyMiss): a netuid within FLOW_CHECK_RAO counts;
+ * one that misses counts when it has a Lending position open at either day block, or its miss is at most 1 τ or
+ * FLOW_OFF_PCT of its flow (`off`), else it is left out of the day (`failed`). The pair is a gap (`ok` false) when the
+ * guard on the counters does not hold (flowGuard: among the subnets with no position, and those with one whose miss the
+ * short books explain, none balances or more miss than balance). Null when either entry cannot be paired (no
+ * per-subnet values, before FLOWS_FROM_TS, or a block from SHORTS_FROM_BLOCK on without its Lending books).
  */
 export function dayPair(a: NetDay, b: NetDay): DayPair | null {
-  if (!a.subnets || !b.subnets || b.block <= a.block || a.ts < FLOWS_FROM_TS) return null;
+  if (!pairable(a) || !pairable(b) || b.block <= a.block) return null;
   const then = new Map(a.subnets.map((r) => [r[0], r]));
+  const books0 = booksAt(a);
+  const books1 = booksAt(b);
   const flows: PairFlow[] = [];
   const off: number[] = [];
   const failed: number[] = [];
+  const lending: number[] = [];
+  let cleanIn = 0;
+  let cleanOut = 0;
   let within = 0;
   const newSubnets: number[] = [];
   const reregistered: number[] = [];
@@ -544,8 +735,18 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     const got = flowBetween({ flow: BigInt(r0[2]), proto: BigInt(r0[3]), tao: BigInt(r0[4]) }, { flow: BigInt(r1[2]), proto: BigInt(r1[3]), tao: BigInt(r1[4]) });
     if (!got) continue;
     if (got.miss > maxMiss) maxMiss = got.miss;
-    if (got.miss <= FLOW_CHECK_RAO) within++;
-    else if (offCounts(got.miss, got.rao)) off.push(n);
+    const k0 = books0.get(n);
+    const k1 = books1.get(n);
+    const books = !!(k0?.open || k1?.open);
+    if (books) lending.push(n);
+    // the pool's unbooked change (signed) against the open shorts' own change, for the guard only
+    const resid = BigInt(r1[4]) - BigInt(r0[4]) - got.rao - (BigInt(r1[3]) - BigInt(r0[3]));
+    const explained = books && shortsExplain(resid, (k1?.short ?? B0) - (k0?.short ?? B0), !!(k0?.long || k1?.long));
+    const c = classifyMiss(got.miss, got.rao, books, explained);
+    if (c.guard === "in") cleanIn++;
+    else if (c.guard === "out") cleanOut++;
+    if (c.within) within++;
+    else if (c.counts) off.push(n);
     else {
       failed.push(n);
       continue;
@@ -570,12 +771,13 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
   return {
     from: { block: a.block, ts: a.ts },
     to: { block: b.block, ts: b.ts },
-    ok: within > 0 && off.length + failed.length <= within,
+    ok: flowGuard(cleanIn, cleanOut),
     compared: flows.length,
     within,
     maxMiss,
     off,
     failed,
+    lending,
     newSubnets,
     reregistered,
     flows,
@@ -618,8 +820,14 @@ export type FlowWindowView = {
   leftOutBy: { netuid: number; days: number }[];
   /** Subnet days counted although their pool missed by more than FLOW_CHECK_RAO (dayPair `off`), by netuid. */
   offBy: { netuid: number; days: number }[];
-  /** The newest day block, when it is not read yet and this is the whole window one day block earlier (else null). */
+  /** Those of them with a Lending position open at either day block of the day (Dec 16, 2026), by netuid. */
+  openBy: { netuid: number; days: number }[];
+  /**
+   * The newest day block of the planned window, when it is not read yet and this is the newest whole window up to
+   * NET_FALLBACK_DAYS day blocks earlier (else null); `behindDays` how many day blocks earlier (0 with none).
+   */
   behind: number | null;
+  behindDays: number;
   from: { block: number; ts: number } | null;
   to: { block: number; ts: number } | null;
   days: FlowDay[];
@@ -653,10 +861,7 @@ export type FlowWindowView = {
  */
 export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   const by = new Map(days.map((d) => [d.block, d]));
-  const usable = blocks.filter((b) => {
-    const d = by.get(b);
-    return !!d && !!d.subnets && d.ts >= FLOWS_FROM_TS;
-  });
+  const usable = blocks.filter((b) => pairable(by.get(b)));
   const out: FlowDay[] = [];
   const sums = new Map<string, WindowSubnet & { rao: bigint; protoRao: bigint; poolRao: bigint }>();
   let pairsOk = 0;
@@ -666,6 +871,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   let leftOut = 0;
   const leftDays = new Map<number, number>();
   const offDays = new Map<number, number>();
+  const openDays = new Map<number, number>();
   const rootGapDays: { ts: number; tao: number }[] = [];
   // root's change on the gap days, taken out of the window's Root TAO (the line leaves those days out too)
   let rootGapRao = B0;
@@ -696,6 +902,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     leftOut += p.failed.length;
     for (const n of p.failed) leftDays.set(n, (leftDays.get(n) ?? 0) + 1);
     for (const n of p.off) offDays.set(n, (offDays.get(n) ?? 0) + 1);
+    for (const n of p.off) if (p.lending.includes(n)) openDays.set(n, (openDays.get(n) ?? 0) + 1);
     if (p.rootGap && p.rootDelta !== null) {
       rootGapDays.push({ ts: p.to.ts, tao: tao(p.rootDelta) });
       rootGapRao += p.rootDelta;
@@ -749,7 +956,9 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     leftOut,
     leftOutBy: [...leftDays].sort((a, b) => a[0] - b[0]).map(([netuid, days]) => ({ netuid, days })),
     offBy: [...offDays].sort((a, b) => a[0] - b[0]).map(([netuid, days]) => ({ netuid, days })),
+    openBy: [...openDays].sort((a, b) => a[0] - b[0]).map(([netuid, days]) => ({ netuid, days })),
     behind: null,
+    behindDays: 0,
     from: first ? { block: first.block, ts: first.ts } : null,
     to: last ? { block: last.block, ts: last.ts } : null,
     days: out,
@@ -770,12 +979,19 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
 }
 
 /**
- * The window to show: `blocks` when it is whole; else, while only its newest day block is not read yet (a new day
- * block waits for the archive's budget), the whole window one day block earlier, with `behind` naming the newest.
+ * The window to show: `blocks` when it is whole; else, while its newest day block is not read yet (a new day block
+ * waits for the archive's budget, or the build's prerender reads only NET_PASS_BLOCKS of the day blocks newer than the
+ * seed), the newest whole window up to NET_FALLBACK_DAYS day blocks earlier, with `behind` naming the newest day block
+ * and `behindDays` how far back it is (Dec 16, 2026: one day block until then). Never a window with a hole.
  */
 export function latestFlowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   const w = flowWindow(blocks, days);
   if (w.complete || blocks.length < 2 || days.some((d) => d.block === blocks[blocks.length - 1])) return w;
-  const prev = flowWindow(windowBefore(blocks), days);
-  return prev.complete ? { ...prev, behind: blocks[blocks.length - 1] } : w;
+  let earlier = blocks;
+  for (let k = 1; k <= NET_FALLBACK_DAYS; k++) {
+    earlier = windowBefore(earlier);
+    const prev = flowWindow(earlier, days);
+    if (prev.complete) return { ...prev, behind: blocks[blocks.length - 1], behindDays: k };
+  }
+  return w;
 }
