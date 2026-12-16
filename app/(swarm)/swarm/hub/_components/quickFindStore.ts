@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { findFold, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import { findAt, findFold, findKey, rowOnScreen, screenerFold, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 
 // The quick subnet search (Jesus, Dec 16, 2026: "a tab on the top so i can just search subnets really fast if I need
 // to or on the side that takes me to the subnet screener"): the sidebar's field from 1,024 px, the top bar's search
@@ -17,38 +17,26 @@ export type QuickRow = Pick<ScreenerItem, "netuid" | "name" | "rank" | "logo" | 
 /** At most this many subnets in the results, then the "Open the screener" row. */
 export const QUICK_MAX = 8;
 
-/** Text as the quick search compares it: the screener's fold (case, accents, full-width forms, τ as t), then letters
- * and digits only, so spaces and punctuation never matter ("404 gen" finds 404-GEN, "lium io" finds lium.io). */
-export function quickKey(s: string): string {
-  return findFold(s).replace(/[^\p{L}\p{N}]/gu, "");
-}
+/** Text as the quick search reads it: the screener's fold (case, accents, full-width forms, τ as t), then letters and
+ * digits only (bittensorScreener.ts findKey), so spaces and punctuation never decide a number or an empty query. */
+export const quickKey = findKey;
 
 /**
- * A query: its key (quickKey), the subnet number it names, if any, and whether names are looked at too. "64" names
- * SN64 and is looked for in the names; "sn64", "SN 64", "sn-64", "#64" and "subnet 64" name SN64 only. "sn", "#" or
- * "subnet" alone is name text here (a name may start with it). Null for nothing to search.
+ * A query: its folded text (findFold) and key (quickKey), the subnet number it names, if any, and whether names are
+ * looked at too. "64" names SN64 and is looked for in the names; "sn64", "SN 64", "sn-64", "#64" and "subnet 64" name
+ * SN64 only. "sn", "#" or "subnet" alone is name text here (a name may start with it). Null for nothing to search
+ * (no letter or digit).
  */
-export type QuickQuery = { key: string; netuid: number | null; inName: boolean };
+export type QuickQuery = { text: string; key: string; netuid: number | null; inName: boolean };
 const QUICK_NUMBER = /^(sn|subnet)?(\d{1,5})$/;
 export function parseQuick(raw: string): QuickQuery | null {
   const key = quickKey(raw);
   if (!key) return null;
+  const text = findFold(raw);
   const m = QUICK_NUMBER.exec(key);
-  if (!m) return { key, netuid: null, inName: true };
-  const prefixed = !!m[1] || findFold(raw).startsWith("#");
-  return { key, netuid: Number(m[2]), inName: !prefixed };
-}
-
-// each name's key, kept (about 140 names, and they rarely change)
-const nameKeys = new Map<string, string>();
-function nameKey(name: string): string {
-  let k = nameKeys.get(name);
-  if (k === undefined) {
-    k = quickKey(name);
-    if (nameKeys.size > 2000) nameKeys.clear();
-    nameKeys.set(name, k);
-  }
-  return k;
+  if (!m) return { text, key, netuid: null, inName: true };
+  const prefixed = !!m[1] || text.startsWith("#");
+  return { text, key, netuid: Number(m[2]), inName: !prefixed };
 }
 
 /** Larger subnets first: Cap # (rank by market cap), then the netuid; a subnet without a rank last. */
@@ -60,7 +48,9 @@ function byRank(a: QuickRow, b: QuickRow): number {
 
 /**
  * The results for a query, at most `max`: the subnet the number names first, then the names that start with the
- * query, then the names that contain it, each group by market cap. Empty for no query.
+ * query, then the names that contain it, each group by market cap. Names are read as the screener's own search reads
+ * them (bittensorScreener.ts findAt: part of the name, or from one of its words' start with spaces and punctuation set
+ * aside), so the screener, searched for the same text, shows every subnet listed here. Empty for no query.
  */
 export function quickMatches<T extends QuickRow>(rows: readonly T[], raw: string, max: number = QUICK_MAX): T[] {
   const q = parseQuick(raw);
@@ -74,7 +64,7 @@ export function quickMatches<T extends QuickRow>(rows: readonly T[], raw: string
       continue;
     }
     if (!q.inName) continue;
-    const at = nameKey(r.name).indexOf(q.key);
+    const at = findAt(r.name, q.text);
     if (at === 0) starts.push(r);
     else if (at > 0) within.push(r);
   }
@@ -124,26 +114,28 @@ export function publishQuickRows(next: readonly QuickRow[]): void {
   rowListeners.forEach((l) => l());
 }
 
-function subscribeRows(listener: () => void): () => void {
+/** Follows the rows: `listener` is told once per new array published, until the returned function is called. */
+export function subscribeRows(listener: () => void): () => void {
   rowListeners.add(listener);
   return () => {
     rowListeners.delete(listener);
   };
 }
 const subscribeNone = (): (() => void) => () => {};
-const readRows = (): readonly QuickRow[] => rows;
+/** The rows as last published (the screener's own array). */
+export const quickRowsNow = (): readonly QuickRow[] => rows;
 const serverRows = (): readonly QuickRow[] => NONE;
 
 /** The screener's rows; `live`: follow their changes (only while the results show, so a closed search never redraws). */
 export function useQuickRows(live: boolean): readonly QuickRow[] {
-  return useSyncExternalStore(live ? subscribeRows : subscribeNone, readRows, serverRows);
+  return useSyncExternalStore(live ? subscribeRows : subscribeNone, quickRowsNow, serverRows);
 }
 
 // ---------- a choice, sent to the screener ----------
 
 /** A choice: a subnet (`netuid`), or the screener itself (`netuid` null) with its search set to `text` when there is
- * any. */
-export type QuickGo = { netuid: number | null; text: string };
+ * any; `pointer`: made with a tap or a click (the landed row then takes the focus without a focus ring). */
+export type QuickGo = { netuid: number | null; text: string; pointer?: boolean };
 
 const goListeners = new Set<(go: QuickGo) => void>();
 
@@ -161,22 +153,117 @@ export function quickGo(go: QuickGo): boolean {
   return goListeners.size > 0;
 }
 
-// ---------- landing (the screener calls these once the row or the panel is drawn) ----------
-
-/** Space kept above what a choice scrolls to: about one row of the table, so the row never sits flush under the bar. */
-export const LAND_ROOM = 44;
-
-/** The bottom of the sticky top bar under 1,024 px (0 from 1,024 px, where the sidebar is beside the page). */
-function barBottom(): number {
-  if (!window.matchMedia("(max-width: 1023px)").matches) return 0;
-  const side = document.querySelector(".side");
-  return side ? Math.max(0, side.getBoundingClientRect().bottom) : 0;
+/** The screener's search as a choice leaves it (null: unchanged). `now`: the table's rows in their order, its search
+ * text and whether Show all is open; `quickSet`: the text this search last put there (null once the reader types).
+ * - A subnet: its row on screen as the table stands, nothing changes; on screen with no search (in the top 10, or
+ *   Show all open), the search is cleared, so a filter left by an earlier choice or typed by the reader never hides the
+ *   rest; else `SN64` style text, so a row past the top 10 shows.
+ * - "Open the screener" with text: that text (its 40 characters). With nothing typed: the screener as it is, except
+ *   that a search this search put there is cleared ("just to the screener"); the reader's own search is kept. */
+export function goFind(
+  go: QuickGo,
+  now: { rows: readonly { netuid: number; name: string }[]; find: string; all: boolean },
+  quickSet: string | null,
+): string | null {
+  if (go.netuid === null) {
+    if (go.text) return go.text.slice(0, 40);
+    return now.find !== "" && now.find === quickSet ? "" : null;
+  }
+  const n = go.netuid;
+  const seen = (find: string) => rowOnScreen(now.rows, screenerFold(now.rows, find).fold, n, now.all);
+  if (seen(now.find)) return null;
+  if (now.find !== "" && seen("")) return "";
+  return `SN${n}`;
 }
 
-/** Scrolls the page so `el`'s top sits `room` px under the top bar (at once: the row's mark shows where it went). */
-export function landOn(el: Element, room: number = LAND_ROOM): void {
-  const top = el.getBoundingClientRect().top + window.scrollY - barBottom() - room;
-  window.scrollTo({ top: Math.max(0, Math.round(top)), behavior: "instant" });
+// ---------- the combobox's keys ----------
+
+/** What a key in the search field does, given whether its results are open (`open`), the highlighted row (`active`)
+ * and the number of subnets listed (`found`; "Open the screener" is one more row, last): "open" the results with the
+ * first row highlighted, "move" the highlight to row `to` (the arrows wrap), "pick" row `at`, "close" (Escape: cleared
+ * and closed), or null (the key is the field's own; nothing while an IME composition is under way). */
+export type QuickStep = { do: "open" } | { do: "move"; to: number } | { do: "pick"; at: number } | { do: "close" } | null;
+export function quickStep(
+  e: { key: string; isComposing?: boolean; keyCode?: number },
+  open: boolean,
+  active: number,
+  found: number,
+): QuickStep {
+  if (e.isComposing || e.keyCode === 229) return null;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!open) return { do: "open" };
+    const n = found + 1;
+    return { do: "move", to: (active + (e.key === "ArrowDown" ? 1 : n - 1)) % n };
+  }
+  if (e.key === "Enter") return open ? { do: "pick", at: Math.min(active, found) } : null;
+  if (e.key === "Escape") return { do: "close" };
+  return null;
+}
+
+// ---------- landing (the screener calls these once the row or the panel is drawn) ----------
+
+/** Space kept between the sticky bars and a landed row: 12 px, as the hub's panels land (their scroll margin is the
+ * bars plus 12). */
+export const LAND_ROOM = 12;
+/** How much of an opened detail should show under its row for the row to land with its panel's head instead. */
+export const LAND_DETAIL = 160;
+
+/** Where the page scrolls to for a chosen row (a pure plan; landRow measures and scrolls). Rects are the window's;
+ * `margin` is the panel's scroll margin, `cover` the bottom of the sticky bars once they stick (coverBottom).
+ * - With the panel's head at its scroll margin, the row and the first LAND_DETAIL px of its detail fit in the window:
+ *   the panel lands there, so its title, the screener's search (with a SN64 style filter in it) and the column labels
+ *   show with the row.
+ * - Else the row lands LAND_ROOM px under the bars, its detail under it. */
+export function landPlan(m: {
+  scrollY: number;
+  vh: number;
+  panelTop: number;
+  margin: number;
+  rowTop: number;
+  rowH: number;
+  detailH: number;
+  cover: number;
+}): number {
+  const rowThen = m.rowTop - m.panelTop + m.margin;
+  const top =
+    rowThen >= m.cover && rowThen + m.rowH + Math.min(m.detailH, LAND_DETAIL) <= m.vh - 16
+      ? m.scrollY + m.panelTop - m.margin
+      : m.scrollY + m.rowTop - m.cover - LAND_ROOM;
+  return Math.max(0, Math.round(top));
+}
+
+/** The bottom of what sticks at the top of the window over `el` once it is scrolled to: the top bar under 1,024 px
+ * (0 from 1,024 px, where the sidebar is beside the page), and the Bittensor tabs (#bittensor .bt-jump, 44 px, sticky
+ * at the top or under the top bar) when `el` is in that section. */
+export function coverBottom(el: Element): number {
+  let bottom = 0;
+  if (window.matchMedia("(max-width: 1023px)").matches) {
+    const side = document.querySelector(".side");
+    if (side) bottom = Math.max(0, side.getBoundingClientRect().bottom);
+  }
+  const jump = el.closest("#bittensor")?.querySelector(".bt-jump");
+  if (jump && jump.getClientRects().length > 0) {
+    const stuck = parseFloat(getComputedStyle(jump).top) || 0;
+    bottom = Math.max(bottom, stuck + jump.getBoundingClientRect().height);
+  }
+  return bottom;
+}
+
+/** Scrolls the page (at once: the row's mark shows where it went) so a chosen row shows as landPlan says. */
+export function landRow(tr: HTMLElement, panel: Element | null, detail: Element | null): void {
+  const r = tr.getBoundingClientRect();
+  const p = panel ? panel.getBoundingClientRect() : null;
+  const top = landPlan({
+    scrollY: window.scrollY,
+    vh: window.innerHeight,
+    panelTop: p ? p.top : r.top,
+    margin: panel ? parseFloat(getComputedStyle(panel).scrollMarginTop) || 0 : 0,
+    rowTop: r.top,
+    rowH: r.height,
+    detailH: detail ? detail.getBoundingClientRect().height : 0,
+    cover: coverBottom(tr),
+  });
+  window.scrollTo({ top, behavior: "instant" });
 }
 
 /** How long a landed row stays marked. */

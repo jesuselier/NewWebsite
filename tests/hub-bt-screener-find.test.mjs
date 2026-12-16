@@ -18,7 +18,7 @@ import * as format from "../lib/hub/format.ts";
 import * as live from "../lib/hub/live.ts";
 import * as screenerCells from "../lib/hub/screener.ts";
 
-const { SCR_FIRST, findCaption, findFold, findItems, findMatch, findWords, moreWords, parseFind, rowOnScreen, screenerFold, sortItems } = screener;
+const { SCR_FIRST, findCaption, findFold, findItems, findKey, findMatch, findWords, moreWords, parseFind, rowOnScreen, screenerFold, sortItems } = screener;
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const fx = JSON.parse(read("tests/fixtures/hub/bt-heatmap-items-2026-12-04.json"));
@@ -64,6 +64,23 @@ test("search: other text matches part of the name, case and outer spaces aside",
   assert.deepEqual([...ai].sort((a, b) => a - b), [32, 33, 45, 60, 83, 85, 102, 111, 115]);
   assert.deepEqual(ai, rows.filter((r) => ai.includes(r.netuid)).map((r) => r.netuid));
   assert.deepEqual(parseFind("Chutes"), { text: "chutes", netuid: null, inName: true });
+});
+
+test("search: spaces and punctuation set aside when the text itself is not in a name (as the quick subnet search)", () => {
+  // Dec 16, 2026 review: "Open the screener" copies the quick search's text here, so this search finds what it listed
+  for (const raw of ["lium io", "liumio", "LIUM IO", "lium-io"]) assert.deepEqual(ids(raw), [51], raw);
+  for (const raw of ["404gen", "404 gen", "404_GEN"]) assert.deepEqual(ids(raw), [17], raw);
+  assert.deepEqual(ids("datauniverse"), [13]);
+  assert.deepEqual(ids("data universe"), [13]);
+  assert.equal(findKey("  lium.io "), "liumio");
+  assert.equal(findKey("404-GEN"), "404gen");
+  assert.equal(findKey("ho\u03c4floa\u03c4"), "hotfloat");
+  // the plain text still matches first, and punctuation alone never matches every name
+  assert.equal(findMatch({ netuid: 1, name: "a-b" }, parseFind("-")), true);
+  assert.equal(findMatch({ netuid: 2, name: "ab" }, parseFind("-")), false);
+  assert.equal(findMatch({ netuid: 3, name: "Alpha" }, parseFind(" . ")), false);
+  // a prefixed number still names a number only
+  assert.deepEqual(findItems([{ netuid: 17, name: "404-GEN" }, { netuid: 9, name: "SN 17 labs" }], "sn-17").map((r) => r.netuid), [17]);
 });
 
 test("search: a number also finds the names that contain it", () => {
@@ -187,7 +204,10 @@ test("the table: rows kept and memoized, the field labelled, typed search, no au
   assert.match(src, /\{!searching && items\.length > SCR_FIRST \? \(/);
   assert.match(src, /\{moreWords\(all, items\.length\)\}/);
   assert.match(src, /aria-expanded=\{all\}/);
-  assert.match(src, /<label className="sr-only" htmlFor=\{findId\}>\s*Search subnets\s*<\/label>/);
+  // its own names (Dec 16, 2026 review): the quick subnet search in the sidebar and the top bar is "Search subnets", so
+  // this field is "Filter the screener" and its search landmark "Subnet screener" (no two fields or landmarks alike)
+  assert.match(src, /<div className="scr-find" role="search" aria-label="Subnet screener">/);
+  assert.match(src, /<label className="sr-only" htmlFor=\{findId\}>\s*Filter the screener\s*<\/label>/);
   for (const attr of ['type="search"', 'enterKeyHint="search"', 'autoComplete="off"', "id={findId}", 'role="search"']) assert.ok(src.includes(attr), attr);
   assert.match(src, /<span className="sr-only" role="status">\s*\{searching \? findWords\(count\) : ""\}\s*<\/span>/);
   // Escape clears; Enter closes the keyboard on touch screens only; the clear button shows for text, never for spaces,
@@ -312,7 +332,7 @@ test("the server's table: 10 rows on screen, the rest behind Show all, the field
   assert.deepEqual(first, rows.map((r) => r.netuid));
   // the field: labelled, typed search, empty, no clear button, an empty live region; after the switch
   const tools = html.slice(html.indexOf('<div class="scr-tools">'), html.indexOf('<div class="scr-wrap"'));
-  const id = (tools.match(/<label class="sr-only" for="([^"]+)">Search subnets<\/label>/) || [])[1];
+  const id = (tools.match(/<label class="sr-only" for="([^"]+)">Filter the screener<\/label>/) || [])[1];
   assert.ok(id, "a label for the field");
   assert.match(tools, new RegExp(`<input id="${id.replace(/[^\w]/g, "\\$&")}" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck="false" maxLength="40" placeholder="Search name or SN" value=""/>`));
   assert.ok(!tools.includes("scr-clear"), "no clear button for an empty field");
