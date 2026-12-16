@@ -14,6 +14,7 @@ import {
   govQuiet,
   govFrame,
   upCost,
+  overloadTier,
   MIN_DRAW_GAP_MS,
   MAX_FRAME_S,
   GOV_QUIET_MS,
@@ -305,6 +306,47 @@ test("no tier change while a finger or the mouse is on a bubble, and none in the
   assert.deepEqual(out.changes, [], `nothing in the first ${GOV_QUIET_MS} ms`);
   const q = govQuiet(govStart(5, 0), 50000);
   assert.ok(q.quietUntil >= 50000 + GOV_QUIET_MS && q.probing === 0);
+});
+
+test("overload (every drawn frame a long one): down at once, by as many resolution tiers as the cost needs, even in the quiet time", () => {
+  const tiers = govTiers(3);
+  assert.equal(overloadTier(tiers, 0, 4, 50, HZ60), 1, "50 ms at DPR 3: 22 ms at DPR 2");
+  assert.equal(overloadTier(tiers, 0, 4, 200, HZ60), 2, "at most two tiers at once");
+  assert.equal(overloadTier(tiers, 2, 4, 40, HZ60), 3, "DPR 1.5 from DPR 2");
+  const out = sim({
+    seconds: 20,
+    dev: ({ tier, I }) => {
+      const cost = costAt(tier, 60, 8); // 103 ms at DPR 3: a long task in every frame
+      return { dt: frameOf(I, cost), cost };
+    },
+  });
+  assert.equal(out.changes[0].from, 0);
+  assert.ok(out.changes[0].t < 1500, `first step at ${out.changes[0].t.toFixed(0)} ms`);
+  assert.ok(out.did.some((d) => d.did === "overload"));
+  const last = out.tiers[out.s.tier];
+  const cost = costAt(last, 60, 8);
+  assert.ok(cost < 3 * HZ60, `settled at DPR ${last.dpr}${last.half ? " half" : ""}, ${cost.toFixed(1)} ms a frame`);
+});
+
+test("overload is never one stall: a single 300 ms frame (a React update of the hub) changes nothing", () => {
+  let n = 0;
+  const out = sim({
+    seconds: 30,
+    dev: ({ I }) => {
+      n++;
+      const stall = n % 300 === 0;
+      return { dt: stall ? 300 : I, cost: stall ? 300 : 2 };
+    },
+  });
+  assert.deepEqual(out.changes, []);
+  const g = sim({
+    seconds: 10,
+    dev: ({ tier, I }) => {
+      const cost = costAt(tier, 60, 8);
+      return { dt: frameOf(I, cost), cost, gesture: true };
+    },
+  });
+  assert.deepEqual(g.changes, [], "nor during a gesture");
 });
 
 test("govFrame never changes the state it is given", () => {

@@ -96,8 +96,8 @@ export type GovSample = {
   I: number;
   /**
    * the cost of the last drawn frame whose cost is known, ms: the loop's own work (physics and draw) plus the rendering
-   * that followed it, up to the next task; null when there is none new (a frame that built sprites or sized the canvas
-   * is not counted)
+   * that followed it, up to the next task, less the time it spent building sprites (paid once); null when there is
+   * none new (a frame that sized the canvas is not counted)
    */
   cost: number | null;
   /** whether this frame drew */
@@ -130,13 +130,15 @@ export type GovState = {
   okWins: number;
   lateWins: number;
   win: Win;
+  /** the costs of the last OVERLOAD_N drawn frames (any time but a gesture): the overload check */
+  recent: number[];
   /** the last judged window: its duty (the share of time the field's frames cost), late share and median cost */
   last: { duty: number; late: number; cost: number } | null;
   /** what the last window decided (for the stats readout) */
-  did: "" | "down" | "up" | "probe" | "probe-no";
+  did: "" | "down" | "up" | "probe" | "probe-no" | "overload";
 };
 
-/** Windows are judged every second (and at least 20 frames). */
+/** Windows are judged every second (and at least 12 frames: a slow device's frames are long). */
 export const GOV_WINDOW_MS = 1000;
 /** A start, a resize or a tier change is not judged for this long (ms): sprites rebuild, caches warm. */
 export const GOV_QUIET_MS = 1500;
@@ -155,6 +157,13 @@ export const UP_LATE = 0.03;
 export const UP_WAIT_MS = 8000;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
+/**
+ * Overload: when the median cost of the last OVERLOAD_N drawn frames is over OVERLOAD_FACTOR display intervals (every
+ * frame the field draws is itself a long one, 50 ms at 60 Hz), it steps down at once, even in the quiet time, by as many
+ * resolution tiers as that cost needs (at most 2), without waiting for windows. A fast phone's frames cost 1 to 3 ms.
+ */
+export const OVERLOAD_N = 8;
+export const OVERLOAD_FACTOR = 3;
 
 const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
 
@@ -176,6 +185,7 @@ export function govStart(tiers: number, t = 0): GovState {
     okWins: 0,
     lateWins: 0,
     win: newWin(t),
+    recent: [],
     last: null,
     did: "",
   };
@@ -183,7 +193,7 @@ export function govStart(tiers: number, t = 0): GovState {
 
 /** The loop started again (in view, the tab shown, a resize): the next GOV_QUIET_MS are not judged, a probe ends. */
 export function govQuiet(s: GovState, t: number): GovState {
-  return { ...s, quietUntil: Math.max(s.quietUntil, t + GOV_QUIET_MS), win: newWin(t), probing: 0, okWins: 0, lateWins: 0, did: "" };
+  return { ...s, quietUntil: Math.max(s.quietUntil, t + GOV_QUIET_MS), win: newWin(t), recent: [], probing: 0, okWins: 0, lateWins: 0, did: "" };
 }
 
 /**
@@ -199,8 +209,23 @@ export function upCost(tiers: readonly GovTier[], tier: number): number {
 }
 
 /**
+ * The tier an overloaded field goes to: the first below `tier` (at most 2 below) whose resolution would bring a drawn
+ * frame's `cost` under 1.5 display intervals, the canvas's pixels scaling it (a half-rate tier does not make one frame
+ * cheaper); the lowest of those 2 when none would.
+ */
+export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number, max: number, cost: number, I: number): number {
+  const last = Math.min(max, tier + 2);
+  for (let j = tier + 1; j <= last; j++) {
+    const px = tiers && tiers[j] && tiers[tier] ? (tiers[j].dpr / tiers[tier].dpr) ** 2 : 1 / 2.25 ** (j - tier);
+    if (cost * px <= 1.5 * I) return j;
+  }
+  return last;
+}
+
+/**
  * One rAF frame into the governor: returns the new state (the same object when nothing was decided and the window goes
- * on; never mutated). A window closes after GOV_WINDOW_MS and 20 frames, and is judged unless it is in the quiet time
+ * on; never mutated). Overload first (OVERLOAD_N frames whose median cost is over OVERLOAD_FACTOR intervals: down at
+ * once, overloadTier). A window closes after GOV_WINDOW_MS and 12 frames, and is judged unless it is in the quiet time
  * or had a gesture:
  * - duty: the median drawn frame's cost times the draws, over the window's time; late: deltas over LATE_FACTOR × I;
  * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
@@ -213,24 +238,49 @@ export function upCost(tiers: readonly GovTier[], tier: number): number {
 export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[]): GovState {
   const w = s.win;
   const late = f.dt > 0 && f.dt > LATE_FACTOR * f.I ? 1 : 0;
+  const has = f.cost !== null && Number.isFinite(f.cost) && f.cost >= 0;
   const win: Win = {
     t0: w.t0,
     n: w.n + (f.dt > 0 ? 1 : 0),
     late: w.late + late,
     drawn: w.drawn + (f.drawn ? 1 : 0),
-    costs: f.cost !== null && Number.isFinite(f.cost) && f.cost >= 0 ? [...w.costs, f.cost] : w.costs,
+    costs: has ? [...w.costs, f.cost as number] : w.costs,
     gesture: w.gesture || f.gesture,
   };
+  const max = s.tiers - 1;
+  // overload: every drawn frame a long one; down at once (never during a gesture or a probe)
+  const recent = f.gesture ? [] : has ? [...s.recent, f.cost as number].slice(-OVERLOAD_N) : s.recent;
+  if (recent.length >= OVERLOAD_N && s.probing === 0 && s.tier < max) {
+    const c = median(recent);
+    if (c > OVERLOAD_FACTOR * f.I) {
+      const bounced = f.t - s.lastUp < BOUNCE_MS;
+      const bounces = s.bounces + (bounced ? 1 : 0);
+      return {
+        ...s,
+        tier: overloadTier(tierList, s.tier, max, c, f.I),
+        quietUntil: f.t + GOV_QUIET_MS,
+        lastChange: f.t,
+        win: newWin(f.t),
+        recent: [],
+        okWins: 0,
+        lateWins: 0,
+        upWait: bounced ? Math.min(64000, s.upWait * 2) : s.upWait,
+        bounces,
+        locked: s.locked || bounces >= 3,
+        last: { duty: (c * win.drawn) / Math.max(1, f.t - win.t0), late: win.late / Math.max(1, win.n), cost: c },
+        did: "overload",
+      };
+    }
+  }
   const span = f.t - win.t0;
-  if (span < GOV_WINDOW_MS || win.n < 20) return { ...s, win, did: "" };
-  const next = { ...s, win: newWin(f.t), did: "" as GovState["did"] };
+  if (span < GOV_WINDOW_MS || win.n < 12) return { ...s, win, recent, did: "" };
+  const next = { ...s, win: newWin(f.t), recent, did: "" as GovState["did"] };
   if (f.t < s.quietUntil) return next;
   if (win.gesture || f.gesture) return { ...next, probing: 0, okWins: 0 };
-  const cost = win.costs.length >= 10 ? median(win.costs) : 0;
+  const cost = win.costs.length >= 8 ? median(win.costs) : 0;
   const duty = (cost * win.drawn) / span;
   const lateShare = win.late / Math.max(1, win.n);
   next.last = { duty, late: lateShare, cost };
-  const max = s.tiers - 1;
   const down = (st: GovState): GovState => {
     const bounced = f.t - st.lastUp < BOUNCE_MS;
     const bounces = st.bounces + (bounced ? 1 : 0);
@@ -239,6 +289,7 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
       tier: Math.min(max, st.tier + 1),
       quietUntil: f.t + GOV_QUIET_MS,
       lastChange: f.t,
+      recent: [],
       okWins: 0,
       lateWins: 0,
       probing: 0,
@@ -267,7 +318,7 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
   const ok = s.tier > 0 && !s.locked && lateShare <= UP_LATE && duty * ratio < 0.8 * DOWN_DUTY_LATE;
   const okWins = ok ? s.okWins + 1 : 0;
   if (ok && okWins >= UP_WINDOWS && f.t - s.lastChange >= s.upWait) {
-    return { ...next, tier: s.tier - 1, quietUntil: f.t + GOV_QUIET_MS, lastChange: f.t, lastUp: f.t, okWins: 0, lateWins: 0, did: "up" };
+    return { ...next, tier: s.tier - 1, quietUntil: f.t + GOV_QUIET_MS, lastChange: f.t, lastUp: f.t, recent: [], okWins: 0, lateWins: 0, did: "up" };
   }
   return { ...next, okWins, lateWins: 0 };
 }

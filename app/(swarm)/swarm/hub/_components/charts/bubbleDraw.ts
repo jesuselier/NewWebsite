@@ -226,7 +226,8 @@ export function createBubbleEngine(o: {
   let deviceDpr = window.devicePixelRatio || 1;
   let tiers: GovTier[] = govTiers(deviceDpr);
   let gov: GovState = { ...govStart(tiers.length, performance.now()), tier: Math.min(learnedTier, tiers.length - 1) };
-  const pinned = typeof opted.__swarmBubbleTier === "number" && opted.__swarmBubbleStats === true ? Math.max(0, Math.min(tiers.length - 1, Math.round(opted.__swarmBubbleTier))) : null;
+  const pinAt = opted.__swarmBubbleTier;
+  const pinned = typeof pinAt === "number" && Number.isFinite(pinAt) && opted.__swarmBubbleStats === true ? Math.max(0, Math.min(tiers.length - 1, Math.round(pinAt))) : null;
   if (pinned !== null) gov = { ...gov, tier: pinned };
   let dpr = tiers[gov.tier].dpr;
   // the display's interval, from the last rAF deltas
@@ -1013,8 +1014,14 @@ export function createBubbleEngine(o: {
   const order: Body[] = [];
   const bySize = (a: Body, b: Body) => a.r - b.r || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
-  /** Draws the field; returns whether it built a sprite or sized the canvas (that frame's cost is not the governor's). */
+  /** ms the last draw spent building sprites (not the governor's: a draw's own cost is the rest) */
+  let buildMs = 0;
+  /**
+   * Draws the field; returns whether it sized the canvas (that frame's cost is not the governor's). The time it spent
+   * building sprites is left in buildMs.
+   */
   function draw(budgetEnd: number): boolean {
+    buildMs = 0;
     if (!ctx) return false;
     if (!booted) boot();
     dirty = false;
@@ -1060,12 +1067,13 @@ export function createBubbleEngine(o: {
       const b = order[i];
       const st = items.get(b.key);
       if (!st || fresh(st, b)) continue;
-      if (built === 0 || performance.now() < budgetEnd) {
+      const tb = performance.now();
+      if (built === 0 || tb < budgetEnd) {
         buildSprite(st, st.wantR, st.lines as BubbleLines, st.wantKey);
         built++;
+        buildMs += performance.now() - tb;
       } else pending = true;
     }
-    if (built) heavy = true;
     for (const b of order) {
       const st = items.get(b.key);
       if (!st) continue;
@@ -1119,8 +1127,9 @@ export function createBubbleEngine(o: {
         const R = Math.max(BUBBLE_R_MIN / 2, Math.round(a.rT));
         const key = `${R}|${gen}|${dpr}`;
         if (adKey !== key) {
+          const tb = performance.now();
           buildAdSprite(R, key);
-          heavy = true;
+          buildMs += performance.now() - tb;
         }
         if (adSprite) {
           ctx.globalAlpha = Math.max(0, Math.min(1, a.a));
@@ -1205,15 +1214,16 @@ export function createBubbleEngine(o: {
     stats.workMs += work;
     if (work > stats.maxWorkMs) stats.maxWorkMs = work;
     if (pinned === null) {
-      // the governor: this frame, and the cost of the last drawn frame once its rendering is done
+      // the governor: this frame, and the cost of the last drawn frame once its rendering is done (less the sprites it
+      // built: those are paid once)
       if (drew && !heavy) {
         if (chan) {
           if (!pingAt) {
-            pingWork = work;
+            pingWork = Math.max(0, work - buildMs);
             pingAt = performance.now();
             chan.port2.postMessage(0);
           }
-        } else costReady = work;
+        } else costReady = Math.max(0, work - buildMs);
       }
       const was = gov.tier;
       gov = govFrame(gov, { t: ts, dt: dtMs, I, cost: costReady, drawn: drew, gesture: !!gesture }, tiers);
