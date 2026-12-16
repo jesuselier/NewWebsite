@@ -5183,12 +5183,12 @@ so the next day pair would have left it out.
   (3 a minute, no -32004), decoded with runtime 507's metadata from the head (entrypoint-finney, head hash
   `0xe81348103c134e0e04b2cf01dd7e0c87b6cf54dbb0b565bc10243f08a49ab06e`). Before writing, the script checks every plan
   block is in, every entry passes `checkNetDay`, block times increase, every day pair stands, and before shorting every
-  subnet's pool balances within 0.05 τ on every day. 764,606 bytes, server only: `lib/hub/sources.ts` alone imports it.
+  subnet's pool balances within 0.05 τ on every day. 764,606 bytes, server only: `lib/hub/sources.ts` alone imports it (since moved to `lib/hub/sources-net.ts`, fix round below).
 - **The loader** (`lib/hub/sources.ts`): each day block is looked up in the seed first (parsed and checked once per
   instance; an entry that does not check is read from the archive instead, never mended), then this instance's copy,
   the Data Cache, a read. The build's prerender and every cold instance have all 91 day blocks without a lookup or a
   read. Day blocks newer than the seed are read first, oldest first, so a pass that cannot read them all leaves only
-  the newest out; 30D and 90D then show the newest whole window up to 7 day blocks earlier (`NET_FALLBACK_DAYS`, How:
+  the newest out; 30D and 90D then show the newest whole window up to 7 day blocks earlier (14 since the fix round below; `NET_FALLBACK_DAYS`, How:
   "Newest day blocks: 3 up to 9,756,000, not read yet"), never a window with a hole. The server log warns when the seed
   is more than 6 day blocks behind the plan. Refresh it with `node scripts/build-netday-seed.mjs` (about 20 s a new day
   block) before a deploy, at least every 6 days: a build reads 6 newer day blocks at most.
@@ -5264,7 +5264,7 @@ Two reviews of `fec3719` (one against the chain, one of the code) found no block
 - **Nothing forced a refresh.** `npm test` now fails once the seed is more than 6 day blocks (`NET_PASS_BLOCKS`) behind
   today's plan, with the command to run (`supply.ts seedBehindAt`, estimated from the newest seeded block's time at 12 s
   a block, so it errs early). A build with an older seed logs an error naming the script. And `NET_FALLBACK_DAYS` is 14
-  (was 7): with the seed up to 20 day blocks behind, the first page after a deploy still shows whole 30D and 90D
+  (was 7): with the seed up to 14 day blocks behind (up to 20 when the build's own 6 newer reads succeed), the first page after a deploy still shows whole 30D and 90D
   windows, older, named in How ("Newest day blocks: K up to X, not read yet"), until the first regeneration reads the
   newest from the Data Cache. The seed was 0 day blocks behind at this commit; the next day block, 9,741,600, falls
   due about 10:32 UTC on Dec 17, so the test fails from about Dec 23 (a seventh newer day block) unless the seed is
