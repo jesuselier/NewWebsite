@@ -2191,17 +2191,19 @@ peaks (`tests/hub-attention.test.mjs`): it is never shown, and the page's figure
 ## Refresh cadence
 
 All reads happen on the server (`lib/hub/sources.ts`), each in one `unstable_cache` entry shared by every visitor; the
-page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a source.
+page is ISR (`revalidate = 600` since Dec 15, 2026, 60 before; `maxDuration = 60`), so visitors never call a source.
+No entry the page's render reads may be kept for less than the page's revalidate: Next lowers the page's revalidate to
+the shortest one (see the Dec 15, 2026 section at the end).
 
-| Cache key | Data | Cached for | Age note after (Dec 7, 2026) | Cost per refresh |
+| Cache key | Data | Cached for | Age note after (Dec 7, 2026; Dec 15 for the marks) | Cost per refresh |
 |---|---|---|---|---|
-| `hub-marks-v4` | (since Dec 15, 2026, rel7, no `taoPerp`: the field went with the TAO perp panel, the key stays v4, `lib/hub/sources.ts`; since the Fear & Greed tabs merged into rel7 the same day, also `perps`, each listed perp's funding rate for the Perps view, 25,482 bytes in all on the Dec 14 fixture, 3,624 of them the rates) every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 60 s | 10 min | weight 20 |
+| `hub-marks-v4` | (since Dec 15, 2026, rel7, no `taoPerp`: the field went with the TAO perp panel, the key stays v4, `lib/hub/sources.ts`; since the Fear & Greed tabs merged into rel7 the same day, also `perps`, each listed perp's funding rate for the Perps view, 25,482 bytes in all on the Dec 14 fixture, 3,624 of them the rates) every listed perp on the main market with a mark: name, mark, mark 24h ago, 24h volume and open interest (each null when unreadable, so one bad field never takes a mark away), and how many perps are listed (one `metaAndAssetCtxs`; about 19 KB, 179 of 179 on Dec 4, 2026); read by the TAO "Now" and the Crypto heatmap, its Top mover tile and Gainers and Losers 24H lists included (same shape since Dec 14, 2026: the $10M volume floor uses the existing 24h volume, so no key change; The Attention Cycle reads nothing; v4, Dec 14, 2026, market track B5: also TAO's funding, premium, oracle price, 24h base volume and max leverage as `taoPerp`, by name, 113 bytes on the Dec 4 fixture) | 10 min (60 s until Dec 15, 2026) | 30 min (10 min until Dec 15, 2026) | weight 20 |
 | ~~`hub-whale-candidates-v3`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** The 150 whale addresses and account values (leaderboard file with ETag, `vaultDetails` for the HLP exclusions; about 13 KB) | 1 h | none (a list over 24 h old is used with a server warning) | weight 20; one 39 MB download a cold hour |
 | ~~`hub-whales-v6`~~ | **Not read since Dec 15, 2026 (rel7, Whale tracker removed).** Per-coin long and short sums for Long vs short (`clearinghouseState` for the 150, 6 at a time, 20 s budget; v2 was 40,928 bytes; v4, Dec 7, 2026: the key no longer holds the address list, which started a cold entry every hour, about 16 KB; v5, Dec 14, 2026: each side also keeps its size weighted average entry and its uPnL, about 34 KB, 34,113 bytes on the Dec 14 read of 176 coins; v6, Dec 14, 2026, market track B5: also each coin's largest single account's notional per side, whole dollars, no address, for the TAO perp panel's guard only, about 41 KB) | 60 s | 10 min | weight 300 |
 | ~~`hub-hl-tao-funding-v1`~~ | **Not read since Dec 15, 2026 (TAO perp panel removed).** TAO's hourly funding over the last 90 days as [hour, rate] (`fundingHistory`, pages of 500 rows from 90 days back, 20 s budget; 2,160 rows, about 58 KB; tag `hub-tao-funding`; Dec 14, 2026, market track B5; once a day since the B5 review, merged by hour with the 7 day entry below) | 1 day | 3 h (the 7 day entry's time) | 5 requests, about 208 weight |
 | ~~`hub-hl-tao-funding-7d-v1`~~ | **Not read since Dec 15, 2026 (TAO perp panel removed).** TAO's hourly funding over the last 7 days as [hour, rate] (`fundingHistory`, 1 page, 168 rows, about 4.5 KB; tag `hub-tao-funding`; a read whose newest row is over 2 hours old fails; Dec 14, 2026, B5 review) | 1 h | 3 h | 1 request, about 28 weight |
-| `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 5 min | 30 min | weight about 37 |
-| `hub-bittensor-v3` | Bittensor snapshot (3 POSTs pinned to one finalized block; v3, Dec 14, 2026, chain track B1: POST 2 is 23 calls instead of 12 and POST 3 nine per-subnet maps instead of three, 1,251 keys for 139 netuids; the eleven new items are soft, null on their own when missing; about 52 KB at 138 subnets) | 5 min | 30 min | 1 s between POSTs, 35 s budget |
+| `hub-hl-tao-1d-v1` | TAO daily candles since listing (1 `candleSnapshot`) | 10 min (5 min until Dec 15, 2026) | 30 min | weight about 37 |
+| `hub-bittensor-v3` | Bittensor snapshot (3 POSTs pinned to one finalized block; v3, Dec 14, 2026, chain track B1: POST 2 is 23 calls instead of 12 and POST 3 nine per-subnet maps instead of three, 1,251 keys for 139 netuids; the eleven new items are soft, null on their own when missing; about 52 KB at 138 subnets) | 10 min (5 min until Dec 15, 2026) | 30 min | 1 s between POSTs, 35 s budget |
 | `hub-bt-root-v1` | the root metagraph's stake concentration: block, UIDs, validator permits, total, top 1, 5 and 10 shares and how many UIDs hold half (one `get_metagraph(0)`; a few hundred bytes; no hotkey or coldkey; tag `hub-bt-root`; Dec 14, 2026, chain track B1) | 1 h | 3 h | 2 POSTs, 20 s budget |
 | `hub-bt-history-v2` | the 30-day alpha price history's head: the archive head (20 blocks behind its finalized tip) and the 30D, 7D and 1D anchor prices (about 7 POSTs, about 12 KB; tag `hub-bt-history`, so a `hub-bittensor` revalidation never forces it) | 1 h | 3 h | 30 s budget |
 | `hub-bt-day-v1` | one day block's alpha prices (a multiple of 7,200; about 3 KB each, 30 in use, one new a day), joined with the head at render time | never (a finalized block never changes) | with the history | 2 POSTs when cold, 25 s budget; a render waits 15 s at most for missing days (gaps meanwhile), a failed day is asked again after 5 min. Read at the top level, outside the hourly entry: an `unstable_cache` called inside another one skips the Data Cache, so every day would be read again every hour |
@@ -2212,9 +2214,10 @@ page is ISR (`revalidate = 60`, `maxDuration = 60`), so visitors never call a so
 The sentiment and subnet screener entries are listed in the headers of `lib/hub/sources-sentiment.ts` (the BTC daily
 read is `hub-hl-btc-1d-v3` since Dec 14, 2026: the closes and each month's open, 46 opens, about 0.7 KB more; since
 the review fixes of that day the entry is keyed by the UTC month, "2026-12", so a new month starts with a fresh read;
-since the B2 review by the UTC day, "2026-12-14", so TAO vs BTC has yesterday's BTC close within a minute of 00:00 UTC,
+since the B2 review by the UTC day, "2026-12-14", so TAO vs BTC has yesterday's BTC close within about 10 minutes of 00:00 UTC (a minute until Dec 15, 2026),
 falling back to yesterday's entry when the day's first read fails: one more read a day, same shape, no key bump) and
-`sources-subnets.ts` (the screener's 5-minute archive read is `hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
+`sources-subnets.ts` (the screener's archive read, every 5 minutes then and every 10 since Dec 15, 2026, is
+`hub-bt-recent-v3` since Dec 14, 2026, 18,719 bytes on
 Dec 14 with the 1D and 7D flows and the 7D block; v2 of Dec 4 was about 14.5 KB with the 24h volume and root
 proportion; the read itself is 14 POSTs as before but 2,224 storage keys instead of 973, 162 KB up and 234 KB down
 instead of 72 and 117, measured by the Dec 14 review; `hub-bt-recent-v4` since the chain track's B3 and B6, Dec 14,
@@ -2227,14 +2230,18 @@ TAO vs BTC panel (Dec 14, 2026) add no read and no cache key: they are worked ou
 perp panel (Dec 14, 2026, market track B5) bumps `hub-marks-v4` and `hub-whales-v6` (same reads, a few more fields)
 and adds `hub-hl-tao-funding-v1` (daily since the B5 review) and `hub-hl-tao-funding-7d-v1` (hourly, B5 review). The
 subnets track's B4 (Dec 15, 2026) adds no read and no cache key: the screener detail's Cost 100τ is worked out at
-render from `hub-bittensor-v3` (the snapshot's pools, every 5 minutes), Subnet vol 24h adds up the screener's Vol 24h
-from `hub-bt-recent-v4` (every 5 minutes; its $ live with the TAO mid), and the subnet heatmap's Gainers and Losers
-take their members at each minute's page refresh and their numbers from `hub-live-alpha-v1` (live).
+render from `hub-bittensor-v3` (the snapshot's pools, every 5 minutes then, 10 since Dec 15), Subnet vol 24h adds up
+the screener's Vol 24h from `hub-bt-recent-v4` (every 5 minutes then, 10 since Dec 15; its $ live with the TAO mid),
+and the subnet heatmap's Gainers and Losers take their members at each page refresh (each minute then, every 10
+minutes since Dec 15) and their numbers from `hub-live-alpha-v1` (live).
 
 Since Dec 15, 2026 (rel7), with the struck rows gone: about 52 weight a minute in steady state and about 140 the minute
 after a deploy (the rel7 section below, measured; `lib/hub/sources.ts` keeps the current table). With the Fear & Greed
 tabs merged into rel7 (the hourly ETH daily candles, `hub-hl-eth-1d-v1`, about 43 an hour): about 53 and about 183
-(the section "release candidate rel7 plus Fear & Greed tabs" below). Before that:
+(the section "release candidate rel7 plus Fear & Greed tabs" below). With the 10 minute re-save (hub-tenmin, merged
+into rel7 on Dec 16, 2026): about 31 a minute in steady state (the marks 2 and TAO's candles 3.7 a minute instead of
+20 and 7.4), the minute after a deploy unchanged at about 183. On hub-tenmin itself (main, the whale read still in):
+about 61 (2 + 30 + 3.7 + 0.3 + 0.6, and 24 for the live mids), 5%, about 353 (29%) before it. Before that:
 Hyperliquid in steady state: about 353 weight a minute per IP from this table (20 + 300 + 7.4 + 0.3 + 0.6, the last for
 TAO's funding history since the B5 review of Dec 14, 2026, 28 an hour and 208 a day, 3.5 before it, and 24 for the live
 mids since Dec 7, 2026), 29% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared); the BTC
@@ -2479,8 +2486,9 @@ nohup npx next start -p 3475 > next3475.log 2>&1 &     # stop: fuser 3475/tcp, t
   `scratchpad/hub/fixer/compare-bt.mjs` (every Bittensor number against an independent chain read pinned to the page's
   block).
 - On production after deploy: `curl -sI https://www.joinswarm.ai/` shows `x-vercel-cache` / `x-nextjs-cache` and
-  `s-maxage=60`; `curl -s -H "RSC: 1" https://www.joinswarm.ai/` answers `text/x-component`; the hourly leaderboard
-  download (about 140 MB of memory) fits the function (until Dec 15, 2026: rel7 removed that download).
+  `s-maxage=600` (60 until Dec 15, 2026); `curl -s -H "RSC: 1" https://www.joinswarm.ai/` answers `text/x-component`;
+  the hourly leaderboard download (about 140 MB of memory) fits the function (until Dec 15, 2026: rel7 removed that
+  download).
 
 ## At launch (Fri Dec 4) and at the end of the Year End Sale (Fri Jan 1, 2027, 12:00 AM ET)
 
@@ -2490,8 +2498,9 @@ don't archive it, keep Swarm Monthly hidden. Jan 1: make Swarm Monthly visible, 
 and never edit its price), check both links logged out, and add Swarm Monthly to affiliates.
 
 The hub changes only on Jan 1. Pages rendered after that instant drop the sale row by themselves; nothing needs
-deploying. At about 12:01 AM ET on Jan 1, load the hub twice a minute apart so the cached copy regenerates for readers
-without JavaScript.
+deploying. At about 12:11 AM ET on Jan 1 (the copy stored before midnight is past its 10 minutes by then; 12:01 AM
+until the Dec 15, 2026 change), load the hub twice a minute apart so the cached copy regenerates for readers without
+JavaScript.
 
 ## Phase 2 (not in v1)
 
@@ -3526,3 +3535,137 @@ errors, 636 of 636 tests. In Chrome against `next start` at 320, 360, 390, 412, 
 JavaScript and at 390 without: the Perps figures above, 5 tiles in every view, no view Unavailable, no dashes, no
 console errors besides the blocked third-party loads; the live route read once through Chrome and replayed 13 times,
 no Vercel header.
+
+## Dec 15, 2026: the hub re-saves every 10 minutes (Vercel ISR writes)
+
+**Why.** Vercel's emails put the team at 100% of the Hobby plan's 200,000 ISR Writes a month (8 KB units): 150,000 at
+Dec 14 00:20 UTC, 200,000 at Dec 15 10:18 UTC, about 35,300 units a day. Almost all of it is the hub: with
+`revalidate = 60` and a tab open, the browser asked every 75.5 s and each ask started a regeneration that stored about
+1.7 MB of HTML and 0.5 MB of RSC (plus the segment files). If Vercel pauses the project, joinswarm.ai, /join and
+martinezaccess.com all go down. Jesus approved one change, shipped alone: the hub re-saves every 10 minutes instead of
+every minute. Nothing else changes.
+
+**What changed.**
+- `app/(swarm)/swarm/hub/page.tsx`: `revalidate` 60 to 600 (`maxDuration` stays 60). The build row reads
+  `○ /swarm/hub 10m 1y`; `.next/prerender-manifest.json` has `initialRevalidateSeconds: 600`; the answer carries
+  `Cache-Control: s-maxage=600, stale-while-revalidate=31535400`.
+- Every Data Cache entry the render reads that was shorter goes to 600 s: `hub-marks-v4` and `hub-whales-v6` (60 s),
+  `hub-hl-tao-1d-v1`, `hub-bittensor-v3` (`lib/hub/sources.ts`) and `hub-bt-recent-v4` (`lib/hub/sources-subnets.ts`)
+  (300 s). Next 16.2.4 lowers the page's revalidate to the shortest `unstable_cache` entry its render reads
+  (`next/dist/server/web/spec-extension/unstable-cache.js`, in a prerender), so the page alone at 600 changes nothing.
+  Measured: with the page at 600 and marks and whales at 600 but the three 300 s entries left, the build row read
+  `5m` and the manifest 300. A regeneration finds each 600 s entry past its window (it was stored during the last
+  render, at least 10 minutes before) and reads it again before rendering, so a copy's numbers are as fresh at render
+  as before; there are 10 times fewer copies. Entries at 1 h, 1 day, 2 days or never stay as they are.
+- `lib/hub/freshness.ts` (the browser's loop; its code is unchanged): `REFRESH_EVERY_MS` 60,000 to 600,000,
+  `OLD_COPY_MS` 60,000 to `REFRESH_EVERY_MS`, `RECENT_COPY_MS` 120,000 to `REFRESH_EVERY_MS` + 60 s (the same 45 s of
+  15 s asks after the due one as before). A visible tab asks once its copy is 10 min 15 s old; a STALE answer waits
+  10 s and downloads the new copy once; an old copy at load is asked again 1.5 s after load. `STALE_MARGIN_MS`,
+  `MIN_GAP_MS`, `FIRST_ASK_MS`, `RETRY_GAPS_MS`, `REGEN_WAIT_MS`, `SAME_COPY_MS`, `CATCH_UP_MS` and
+  `MARK_PREFERRED_MS` are unchanged. `HubClient.tsx`: its doc comment only.
+- Age notes (`AGE_NOTE_AFTER`): marks and whales 30 min (were 10); every other source unchanged (TAO and the
+  Bittensor snapshot 30 min, the hourly sources 3 h, the day blocks 26 h). In normal running a panel's data is at most
+  its entry's window (10 min) plus the copy's time on screen (10 min 15 s, plus the 10 s wait and the render), about
+  21 min, so no note; 30 min is three missed 10 minute reads, so a real failure (Hyperliquid or the chain down, and the
+  live endpoint failing too) still shows "updated N min ago". The live endpoint keeps the marks and the chain current
+  in between, so the marks panels rarely reach even that.
+- `lib/hub/bittensorScreener.ts`: `LAPSE_AHEAD_MS` 10 to 15 min (a 1H anchor about 65 min old at the snapshot stays
+  under the 90 min limit while the copy is on screen, up to the next refresh about 11 min later).
+- Copy that stated the cadence, only where it is now wrong: `lib/hub/definitions.ts` (Long vs short, Crypto heatmap
+  source, Gainers and Losers, Bittensor source, Stake flow, TAO perp source, Trade cost), `lib/hub/cycle.ts` (BTC now),
+  `Screener.tsx` and `charts/Heatmap.tsx` (every 10 min).
+- Tests: new `tests/hub-cadence.test.mjs` (page revalidate 600 equals the browser's 10 minutes; every entry in a
+  `lib/hub` module other than `sources-live.ts` at 600 s or longer; the live endpoint and its entries unchanged; one
+  planned timer and one refresh call; HubClient's loop against a simulated CDN: no ask for 10 minutes, then one every
+  10 minutes with one write each, the slow, stuck and old-copy cases bounded). Updated: `hub-freshness`,
+  `hub-loaders`, `hub-bt-blank` (the old numbers), `hub-bt-perp` (a comment).
+
+**Bytes per regeneration (measured).** `scripts/sizes.js` over the final build's prerender
+(`.next/server/app/swarm/`, 22:02 UTC) and over a regeneration by `next start` (22:22 UTC; within 0.1%):
+
+| object | raw B | gzip 6 | brotli 11 | units raw | units gzip | units brotli |
+|---|---:|---:|---:|---:|---:|---:|
+| hub.html | 1,716,572 | 330,682 | 210,346 | 210 | 41 | 26 |
+| hub.rsc | 488,605 | 138,066 | 101,680 | 60 | 17 | 13 |
+| segments/_full.segment.rsc (the same bytes as hub.rsc) | 488,605 | 138,066 | 101,680 | 60 | 17 | 13 |
+| segments/(swarm)/swarm/hub/__PAGE__.segment.rsc | 474,014 | 135,671 | 99,934 | 58 | 17 | 13 |
+| 6 small segments (_head 3,607, (swarm) 3,398, _index 1,539, _tree 816, swarm 445, hub 445) | 10,250 | 4,274 | 3,591 | 6 | 6 | 6 |
+| **HTML + RSC** | **2,205,177** | **468,748** | **312,026** | **270** | **58** | **39** |
+| **all 10 objects** | **3,178,046** | **746,759** | **517,231** | **394** | **98** | **71** |
+
+Units are per object, 8 KB rounded up. Vercel's pricing page says ISR writes are compressed but not how, or whether
+the segment files count; the Dec 14 and 15 emails fit brotli size counting of HTML and RSC with the hub open around
+the clock (35,325 units a day measured; about 34,100 predicted from that week's smaller pages, 29.6 units a
+regeneration at brotli size, 1,152 regenerations a day).
+
+**Writes per day, hub open around the clock (one visible tab).** Before: one regeneration every 75.5 s, about 1,144 a
+day (at most 1,440). After: one every 615.5 s, about 140 a day (at most 144).
+
+| counting | units per regeneration | before, a day | after, a day | after, 30 days |
+|---|---:|---:|---:|---:|
+| brotli, HTML + RSC | 39 | 44,600 | 5,500 | 164,300 |
+| gzip, HTML + RSC | 58 | 66,400 | 8,100 | 244,300 |
+| brotli, all 10 objects | 71 | 81,200 | 10,000 | 299,100 |
+| raw, HTML + RSC | 270 | 308,900 | 37,900 | 1,137,200 |
+
+So 10 minutes keeps the hub under 200,000 a month only under the brotli reading, the one the emails fit, with about
+18% to spare; under any other reading it needs a longer interval or a smaller page (the measurement notes list the
+options). The counter is already at 200,000 for this period: the change slows it, it does not give units back.
+
+**Checked in a browser (next start, Dec 15, 2026, 22:09 to 22:24 UTC, one 1440 px tab, real time).** The copy was
+414 s old at load. The tab asked once at 615 s of copy age (HEAD, STALE), the local server stored the new copy 6.6 s
+later (every 10 minute entry read in the foreground), the refresh 10 s after the HEAD brought it; the next HEAD came
+615 s after that one, the regeneration took 5.9 s, the refresh brought it. 2 regenerations, 2 HEADs and 2 refreshes in
+15.5 minutes (about 12 of each at revalidate 60); 164 live answers, prices moving every few seconds; no age note; no
+console error.
+
+**Hyperliquid weight, per IP.** Steady state from the page's entries: 20 + 300 + 7.4 + 0.3 + 0.6 = about 328 a minute
+(27%) before, 2 + 30 + 3.7 + 0.3 + 0.6 = about 37 (3%) after; the live endpoint's mids add 24 a minute per instance
+either way, and the BTC daily candles about 1. Peaks are one regeneration's reads and unchanged: 20 + 300 + 37 = 357
+in its minute, about 465 (39%) when the hourly entries are due in it, about 208 more once a day for the 90 day funding.
+
+**What stays live.** `/swarm/api/hub/live` is unchanged: force-dynamic, `s-maxage=5`, `hub-live-mids-v1` (5 s) and
+`hub-live-alpha-v1` (12 s) in `lib/hub/sources-live.ts` behind `lib/hub/liveReads.ts`, polled every 5 s by the
+visible tab. Prices, 24H changes and colours, TAO Now, TAO vs BTC, the screener and subnet heatmap prices, the Sum of
+subnet prices, the BTC cycle tiles and the "Hyperliquid perps" and Bittensor time stamps move every 5 to 12 s as
+before. What waits up to 10 minutes instead of 1: sizes and orders (heatmap tiles, Gainers and Losers members,
+screener order), volume, open interest, Vol/Cap, Root Prop, funding, the whales' sums, and after 00:00 UTC the new day's
+candle and "in progress" rows. Readers without JavaScript see a copy up to about 10 minutes old.
+
+**For later merges.** The Bittensor #announce feed (`lib/hub/sources-discord.ts`, `hub-discord-announce-v1`, read only
+when `DISCORD_BOT_TOKEN` is set) is at 60 s on its branch: it must be 600 too, or production re-saves every minute
+while a local build without the token still reads `10m`. `tests/hub-cadence.test.mjs` fails on any `lib/hub` entry
+under 600 s (it reads numeric literals, so write `600`). Older comments that say "5-minute snapshot" were left as they
+were.
+
+**Review fixes (Dec 15, 2026).** Two reviews (code and browser) found no blocker or major. Fixed:
+- `lib/hub/definitions.ts`: the Bittensor Source line keeps "through" and says "every 10 min" (241 characters, under
+  the 244 limit); the first cut had changed "through" to "via" only to fit, a copy change the cadence did not need.
+- `lib/hub/freshness.ts`: the `AGE_NOTE_AFTER` comment said every marks and chain panel is kept current by the live
+  endpoint. Six panels pass `liveAge={false}` (Supply and halving, Staking, Emission share, Deregistration watch, Stake
+  flow, TAO perp) and age from the server's reads only, about 21 minutes at worst in normal running, under 30. Comment
+  only; the thresholds are unchanged.
+- `_components/capped.ts`: comment only. A capped read that finishes after the render still refreshes the instance's
+  last good answer, but with every entry at 600 s the Data Cache entry it stores is past its window at the next
+  regeneration, which reads it again in the foreground (before, 4 of 5 regenerations found it warm).
+- `README.md` says the page is at 600 s "to cut Vercel ISR writes" (not "to stay inside"), and the day-keyed BTC
+  entry above now reads "within about 10 minutes of 00:00 UTC".
+
+Not changed, and why:
+- Whether 10 minutes keeps the team under 200,000 depends on how Vercel counts and on traffic. The live answer's
+  312 KB on the wire matches brotli at quality 3 to 4; at that size HTML and RSC are about 53 units a regeneration,
+  so with the hub open around the clock (144 a day at most) it is about 229,000 per 30 days, over the cap; at the
+  traffic the emails imply (about 111 a day) it is about 176,000. The brotli-11 figure above (164,300) is the
+  optimistic reading. Check the Usage dashboard's hourly ISR Writes the day after deploy; 15 minutes is the fallback.
+- The capped `hub-bt-recent-v4` read is now in the foreground at every regeneration, so a slow archive read leaves
+  1H, 4H, 1D and the 1D and 7D flows on the last good answer (n/a without one) for a whole 10 minute copy, not one
+  minute. Reads were 2 to 11 s cold against a budget of about 12 s or more; watch Vercel logs for screener n/a. An
+  entry under 600 s would lower the page's revalidate again.
+- After each UTC month turn (next: Jan 1, 2027 00:00 UTC) the BTC and TAO "This month" tiles read n/a until a copy
+  rendered after midnight arrives: up to about 10.5 minutes now, about 1.25 before. Out of scope here.
+- `LAPSE_AHEAD_MS` stays 15 min (20 was suggested): it only matters when the archive anchors are already near 75
+  minutes old.
+- A browser clock behind the server's can delay the first ask by up to one 10 minute cycle (the client learns the skew
+  from its first HEAD); data stays under the 30 minute note and the live prices keep moving.
+- `RECENT_COPY_MS` stays 10 min + 60 s: 12 min would cut catch-up asks after 40 s renders, 11 min does better on a
+  stuck copy; both are safe, and catch-up asks are HEADs that cause no write.

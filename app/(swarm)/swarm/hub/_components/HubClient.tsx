@@ -19,9 +19,10 @@ const BUSY_MS = 30_000;
  * - The page keeps itself current (Jesus, Dec 7, 2026: "it can update live as it updates in the market"; this replaces
  *   the old rule that data never changes in front of the reader). It asks the server for a newer copy of the page
  *   (router.refresh(): the same cached ISR page's RSC payload, about 100 KB brotli; no source is called from the
- *   browser) once a minute while the tab is visible, at once when the reader comes back after the next ask was due,
- *   and, when the CDN handed out an old copy (rendered more than a minute ago), 1.5 s after load and then a few seconds
- *   apart until a copy rendered under 2 minutes ago arrives (lib/hub/freshness.ts nextAskIn). Nothing is asked while
+ *   browser) once every 10 minutes while the tab is visible (the page's revalidate since Dec 15, 2026; once a minute
+ *   before), at once when the reader comes back after the next ask was due, and, when the CDN handed out an old copy
+ *   (rendered more than 10 minutes ago), 1.5 s after load and then a few seconds apart until a copy rendered under
+ *   11 minutes ago arrives (lib/hub/freshness.ts nextAskIn). Nothing is asked while
  *   the tab is hidden or the browser is offline, and each ask first checks the page answers (a HEAD request to our own
  *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
  *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'

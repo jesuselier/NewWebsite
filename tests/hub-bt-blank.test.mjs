@@ -57,16 +57,23 @@ test("E1: the all-blank case: a 1H or 4H with no number on any subnet is hidden,
   assert.deepEqual(hiddenCols([]), ["h1", "h4"], "no rows at all: nothing to show in either");
 });
 
-test("E1: the server hides a column whose anchor will not fit its label within 10 minutes", () => {
+test("E1: the server hides a column whose anchor will not fit its label within 15 minutes", () => {
   const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
   const anchorTs = { h1: recent.headTs - HOUR, h4: recent.headTs - 4 * HOUR };
-  assert.equal(LAPSE_AHEAD_MS, 10 * 60_000);
+  // 15 minutes since Dec 15, 2026 (10 before): the page's next refresh comes about 11 minutes after its render (its
+  // 10 minute revalidate), so the look ahead covers a copy's whole time on screen
+  assert.equal(LAPSE_AHEAD_MS, 15 * 60_000);
   // a fresh read: an hour old at the head, shown
   assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 5 * 60_000), []);
-  // the 1H anchor 1 hour 21 minutes before the snapshot: in 10 minutes past 1.5 hours, hidden now (before the live
+  // the 1H anchor 1 hour 21 minutes before the snapshot: in 15 minutes past 1.5 hours, hidden now (before the live
   // prices, measured later, would turn every cell n/a)
   assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 21 * 60_000), ["h1"]);
   assert.ok(spanFits(HOUR, anchorTs.h1, recent.headTs + 21 * 60_000), "it still fits right now");
+  // the edge: 1 hour 14 minutes back still shows (89 minutes in 15), 1 hour 16 minutes back hides (91 minutes in 15),
+  // and a copy on screen for 11 minutes never reaches 1.5 hours on a column shown at its render
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 14 * 60_000), []);
+  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 16 * 60_000), ["h1"]);
+  assert.ok(spanFits(HOUR, anchorTs.h1, recent.headTs + 14 * 60_000 + 11 * 60_000), "shown at render: still a 1H 11 minutes later");
   // 4H has 2 hours of room
   assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 100 * 60_000), ["h1"]);
   assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 111 * 60_000), ["h1", "h4"]);

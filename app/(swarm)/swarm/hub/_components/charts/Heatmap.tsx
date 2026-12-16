@@ -341,14 +341,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     },
     {
       term: "Gainers",
-      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each minute's refresh, prices live, a row whose change crosses zero leaves until then`,
+      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each 10 min refresh, prices live, a row whose change crosses zero leaves until then`,
     },
     { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
     {
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest every minute, prices every 5 s, updated ${utcTime(readAt)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest every 10 min, prices every 5 s, updated ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
   return (
@@ -547,7 +547,7 @@ export function SubnetHeatmapBody({
     { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-    { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 5 min" },
+    { term: h1Off ? "1D" : "1H 1D", text: "against archive blocks read every 10 min" },
     { term: "1W", text: "against the daily archive history" },
     { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },

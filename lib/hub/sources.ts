@@ -20,11 +20,11 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v4                metaAndAssetCtxs: every listed perp (25 KB)     60 s     20
+//   hub-marks-v4                metaAndAssetCtxs: every listed perp (25 KB)     10 min   20
 //                               and its funding rate (3.6 KB of it, Dec 15, 2026)
-//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             5 min    about 37 (20, and 1 per 60
+//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             10 min   about 37 (20, and 1 per 60
 //                               (1,031 candles on Dec 15, 2026)                          candles answered)
-//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      5 min    0
+//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      10 min   0
 //   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
 //   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
@@ -33,13 +33,19 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 //                               (archive node; Supply and Stake flow, Dec 14, 2026)
 //
 // Hyperliquid's weights (its API docs, Rate limits and user limits): 1,200 a minute per IP; candleSnapshot 20 plus 1
-// per 60 candles answered; allMids 2; every other info request the hub sends 20. Per IP, steady state: 20 + 7.4 here,
-// plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
+// per 60 candles answered; allMids 2; every other info request the hub sends 20.
+// Dec 15, 2026: the 60 s and 5 minute entries are 10 minutes, the page's own revalidate (page.tsx: Next lowers the
+// page's revalidate to the shortest entry its render reads, so none may be shorter; only the page reads them, the
+// chain snapshot also the subnet chart's history route, whose 1D readings are an hour apart). A regeneration finds
+// each of them past its 10 minutes (stored during the last render, which ended at least 10 minutes before) and reads
+// it again, so a regeneration's numbers are as fresh as before; there are 10 times fewer of them.
+// Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, every 10
+// minutes), plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
 // together; ETH's since Dec 15, 2026, the Fear & Greed panel's ETH/BTC view) and the live mids (sources-live.ts,
-// allMids every 5 s: 24 a minute per instance refreshing them): about 53 a minute, 4.4% of the limit (kept under 50%
-// because Vercel egress IPs are shared). The Perps view's funding rates come with the marks above (no request of their
-// own). A 429 is never retried inside a refresh. Peak: the minute after a deploy, when every entry is read at once:
-// 20 + 37 + 59 + 43 + 24, about 183 (15%).
+// allMids every 5 s: 24 a minute per instance refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept
+// under 50% because Vercel egress IPs are shared; about 53, 4.4%, while the page regenerated every minute). The Perps
+// view's funding rates come with the marks above (no request of their own). A 429 is never retried inside a refresh.
+// Peak, unchanged: the minute after a deploy, every entry read at once, 20 + 37 + 59 + 43 + 24, about 183 (15%).
 // Gone (Dec 15, 2026): TAO's funding history (the TAO perp panel's, 29 requests and about 880 weight a day), and then
 // the whale read, once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7):
 // 150 clearinghouseState a minute (300) and the hourly whale list (HLP's vaultDetails, 20, and the leaderboard file),
@@ -87,12 +93,12 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
   return res.json();
 }
 
-// ---------- Marks: one metaAndAssetCtxs request (weight 20) a minute, the main dex. Every listed perp is kept with its
-// name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps; with their funding rates the entry is 25,755
-// bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the answer itself is about 73 KB): the TAO "Now"
-// and the Bittensor section's USD figures, the crypto heatmap (MarketHeatmap.tsx)
-// and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one entry, at no extra
-// weight. The Attention Cycle reads nothing (fixed facts only).
+// ---------- Marks: one metaAndAssetCtxs request (weight 20) every 10 minutes (a minute until Dec 15, 2026), the main
+// dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps;
+// with their funding rates the entry is 25,755 bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the
+// answer itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap
+// (MarketHeatmap.tsx) and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one
+// entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
 // v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel; the field went with the
 // panel (Dec 15, 2026). The key stays v4: an entry that still holds the field reads the same (nothing reads it), and a
@@ -104,7 +110,8 @@ const marksCached = cached(
     return sized("marks", { data: parseMarks(raw), asOf, perps: perpRates(raw) });
   },
   ["hub-marks-v4"],
-  { revalidate: 60, tags: ["hub-marks"] },
+  // the page's revalidate (page.tsx): never shorter, or the page regenerates as often as this entry
+  { revalidate: 600, tags: ["hub-marks"] },
 );
 
 /**
@@ -143,7 +150,7 @@ export const getPerpRates = cache(
 );
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
-// 5,000), every 5 minutes, about 50 KB.
+// 5,000), every 10 minutes (5 until Dec 15, 2026: the page's revalidate, page.tsx), about 50 KB.
 const taoCached = cached(
   async (): Promise<{ data: TaoCandles; asOf: number }> => {
     const now = Date.now();
@@ -151,7 +158,7 @@ const taoCached = cached(
     return sized("tao", { data: { candles: parseCandles(raw) }, asOf: now });
   },
   ["hub-hl-tao-1d-v1"],
-  { revalidate: 300, tags: ["hub-tao"] },
+  { revalidate: 600, tags: ["hub-tao"] },
 );
 
 /**
@@ -216,7 +223,8 @@ export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached(), "tao");
 }
 
-// ---------- Bittensor: one snapshot of the chain every 5 minutes (3 POSTs to the public node, at least 1 s apart, plus
+// ---------- Bittensor: one snapshot of the chain every 10 minutes (5 until Dec 15, 2026: the page's revalidate,
+// page.tsx; the "5-minute snapshot" of older comments) (3 POSTs to the public node, at least 1 s apart, plus
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
 // the lite node; after that the last good snapshot stays (shown as it is), and a layout we cannot decode is
 // never guessed.
@@ -236,7 +244,7 @@ const bittensorCached = cached(
     return sized("bittensor", out);
   },
   ["hub-bittensor-v3"],
-  { revalidate: 300, tags: ["hub-bittensor"] },
+  { revalidate: 600, tags: ["hub-bittensor"] },
 );
 
 // ---------- Root concentration (Dec 14, 2026, the Staking panel's "Hold half of root"): the root metagraph once an hour,

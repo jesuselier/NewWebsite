@@ -32,9 +32,14 @@ import "./stat-tiles.css";
 import "./announce.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
-// ISR: the HTML and its RSC payload are regenerated at most once a minute, in the background, from the cached sources
-// in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
-export const revalidate = 60;
+// ISR: the HTML and its RSC payload are regenerated at most once every 10 minutes, in the background, from the cached
+// sources in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
+// Dec 15, 2026: 600, was 60. Vercel's Hobby plan counts each regeneration's write (about 1.7 MB of HTML and 0.5 MB of
+// RSC) against 200,000 ISR writes a month, and the team hit 100% (design-lab/landing/HUB-NOTES.md). Every Data Cache
+// entry the render reads must be kept at least this long: Next lowers the page's revalidate to the shortest one it
+// reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes.
+// The prices keep moving every 5 s through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
+export const revalidate = 600;
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
 // to 25 s normally; block reads left running after it end by 55 s). The Fear & Greed panel's ETH/BTC view reads ETH's

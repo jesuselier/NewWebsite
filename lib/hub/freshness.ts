@@ -6,8 +6,9 @@
 // something" / "and also they should always have data, it can update live as it updates in the market". So the age of
 // the data never dims, greys, hides or covers a number: a panel always shows the last numbers it has (Unavailable only
 // when the server has never had any), and a panel whose numbers are clearly old says so in one small muted note in its
-// header ("updated 12 min ago"), nothing else. The page keeps itself current (HubClient: a newer copy every minute while
-// the tab is visible, at once on return, and within a couple of seconds when the CDN handed out an old copy).
+// header ("updated 12 min ago"), nothing else. The page keeps itself current (HubClient: a newer copy every 10 minutes
+// while the tab is visible, at once on return, and within a couple of seconds when the CDN handed out an old copy;
+// every minute until Dec 15, 2026, when the page's ISR revalidate went from 60 s to 600 s to cut Vercel ISR writes).
 import { ageText, utcClock } from "./format.ts";
 import type { SourceId } from "./types";
 
@@ -16,12 +17,23 @@ const HOUR = 60 * MIN;
 
 /**
  * Per source: from this age on, the panel's header carries the muted "updated 12 min ago" note (its numbers and colours
- * stay exactly as they are). Several times each source's cache window, so a page that refreshes itself every minute
- * never shows the note in normal running: the marks are read every minute, the TAO candles and the chain snapshot
- * every 5 minutes, the archive history, the sentiment readings and the root metagraph every hour.
+ * stay exactly as they are). Several times each source's cache window, so the note never shows in normal running:
+ * the marks, the TAO candles and the chain snapshot are read every 10 minutes, the archive history, the sentiment
+ * readings and the root metagraph every hour.
+ * Since Dec 15, 2026 (the page regenerates every 10 minutes, not every minute) the oldest a number gets in normal
+ * running is its data's age at render (up to its cache window: 10 minutes for the three above, an hour for the hourly
+ * ones) plus the copy's age on screen (up to 10 minutes of revalidate, plus STALE_MARGIN_MS before the ask, the
+ * REGEN_WAIT_MS it may wait and the render itself, about 11 minutes): about 21 minutes, or 71 for an hourly source.
+ * So the marks go from 10 to 30 minutes (three missed 10 minute reads), the TAO candles and the chain snapshot stay at
+ * 30 (their window doubled to 10 minutes, still three missed reads), and the hourly sources stay at 3 hours. A source
+ * that really fails keeps its last entry with its own time, so its note still shows, 30 minutes or 3 hours after its
+ * last good read. Panels that take the live endpoint's time for marks or the chain snapshot (PanelShell takes the newer
+ * one) show no note while the live prices flow. Those with liveAge false (Supply and halving, Staking, Emission share,
+ * Deregistration watch, Stake flow) follow the server's reads only: about 21 minutes at worst in normal running, under
+ * their 30.
  */
 export const AGE_NOTE_AFTER: Record<SourceId, number> = {
-  marks: 10 * MIN,
+  marks: 30 * MIN,
   tao: 30 * MIN,
   bittensor: 30 * MIN,
   bthist: 3 * HOUR,
@@ -67,36 +79,45 @@ export function pageTaoMark(mark: { px: number; asOf: number } | null, oracleUsd
 }
 
 // ---------- the page keeping itself current (HubClient)
-// The hub is an ISR page (revalidate 60): the CDN answers from its copy and regenerates it in the background once the
-// copy is over a minute old. After a quiet spell the first visitor gets an old copy (Dec 7, 2026: x-vercel-cache STALE,
-// age 137 s, twice in a row), so the browser asks again (router.refresh(): the same cached page's RSC payload, about
-// 100 KB brotli) soon after load and keeps asking, a few seconds apart, until a copy rendered under RECENT_COPY_MS ago
-// arrives. After that it asks about once a minute while the tab is visible: when its copy turns a minute old (the CDN
-// regenerates it then), never more than REFRESH_EVERY_MS after its last ask. Each ask is a HEAD request first (does the
-// page answer, and is the CDN regenerating it?): when the CDN says STALE, it has just started a new copy (about 8 s,
-// measured Dec 7, 2026), so the refresh waits REGEN_WAIT_MS and fetches that copy instead of the old one; when the
-// HEAD's Age shows the CDN still holds the very copy on screen (sameCopy), nothing is downloaded and the page asks again
-// later. Nothing is asked while the tab is hidden; a reader who comes back after the next ask was due gets one at once.
+// The hub is an ISR page (revalidate 600 since Dec 15, 2026; 60 before): the CDN answers from its copy and regenerates
+// it in the background once the copy is over 10 minutes old. After a quiet spell the first visitor gets an old copy
+// (Dec 7, 2026: x-vercel-cache STALE, age 137 s, twice in a row), so the browser asks again (router.refresh(): the same
+// cached page's RSC payload, about 100 KB brotli) soon after load and keeps asking, a few seconds apart, until a copy
+// rendered under RECENT_COPY_MS ago arrives. After that it asks about once every 10 minutes while the tab is visible:
+// when its copy turns 10 minutes old (the CDN regenerates it then), never more than REFRESH_EVERY_MS after its last
+// ask. Asking more often would only bring the same copy back (the CDN keeps it 10 minutes), so no path asks on a
+// shorter rhythm while the copy on screen is current: the quick asks are only the few after a copy is due (MIN_GAP_MS
+// apart, until RECENT_COPY_MS) and the catch-up on an old copy (RETRY_GAPS_MS, then REFRESH_EVERY_MS apart). Each ask
+// is a HEAD request first (does the page answer, and is the CDN regenerating it?): when the CDN says STALE, it has just
+// started a new copy (about 8 s, measured Dec 7, 2026), so the refresh waits REGEN_WAIT_MS and fetches that copy
+// instead of the old one; when the HEAD's Age shows the CDN still holds the very copy on screen (sameCopy), nothing is
+// downloaded and the page asks again later. Nothing is asked while the tab is hidden; a reader who comes back after the
+// next ask was due gets one at once.
 // Client state (sorts, toggles, open tables, scroll) survives every refresh.
 
 /** While the tab is visible, the page asks for a newer copy about this long after its copy was rendered (the CDN's
- * revalidate) plus STALE_MARGIN_MS, and at most that plus REGEN_WAIT_MS after its last ask. */
-export const REFRESH_EVERY_MS = 60_000;
+ * revalidate, page.tsx: 600 s) plus STALE_MARGIN_MS, and at most that plus REGEN_WAIT_MS after its last ask. */
+export const REFRESH_EVERY_MS = 600_000;
 /**
- * The CDN regenerates a copy once it is older than revalidate (60 s), counted from when the copy was STORED, which is
+ * The CDN regenerates a copy once it is older than revalidate (600 s), counted from when the copy was STORED, which is
  * the render's end: renderedAt is stamped at its start, and a render takes about 8 s on Vercel (13 s on next start,
- * Dec 7, 2026). Asking at renderedAt + 61 s found the copy still fresh, so the refresh downloaded the same copy and a
- * second one 15 s later brought the new one (about 1.7 times the traffic). Asking 15 s after the minute finds it past
- * revalidate: the HEAD starts the regeneration and the one refresh brings the new copy.
+ * Dec 7, 2026). Asking at renderedAt + 61 s (revalidate 60 then) found the copy still fresh, so the refresh downloaded
+ * the same copy and a second one 15 s later brought the new one (about 1.7 times the traffic). Asking 15 s after the
+ * revalidate finds it past: the HEAD starts the regeneration and the one refresh brings the new copy.
  */
 export const STALE_MARGIN_MS = 15_000;
 /** Never two asks closer than this, except while catching up on an old copy (RETRY_GAPS_MS). */
 export const MIN_GAP_MS = 15_000;
-/** A copy rendered longer ago than this when it loads is asked again FIRST_ASK_MS after load. */
-export const OLD_COPY_MS = 60_000;
+/** A copy rendered longer ago than this when it loads is asked again FIRST_ASK_MS after load (past revalidate: the
+ * CDN is regenerating it). */
+export const OLD_COPY_MS = REFRESH_EVERY_MS;
 export const FIRST_ASK_MS = 1_500;
-/** A copy rendered longer ago than this is still an old copy: the page keeps asking, RETRY_GAPS_MS apart. */
-export const RECENT_COPY_MS = 120_000;
+/**
+ * A copy rendered longer ago than this is still an old copy: the page keeps asking, RETRY_GAPS_MS apart. A minute past
+ * revalidate, as it was at 60 s (120 s): the normal ask at REFRESH_EVERY_MS + STALE_MARGIN_MS and the MIN_GAP_MS asks
+ * after it fit under it (at most three, 15 s apart), then the catch-up backs off.
+ */
+export const RECENT_COPY_MS = REFRESH_EVERY_MS + 60_000;
 /** The gaps between asks while the copy is still old (the CDN regenerates it meanwhile), then REFRESH_EVERY_MS. */
 export const RETRY_GAPS_MS = [3_000, 5_000, 10_000, 15_000, 20_000, 30_000] as const;
 /** After a HEAD that found the CDN regenerating the page (STALE), the refresh waits this long for the new copy. */
@@ -119,15 +140,15 @@ export function nextAskIn(p: AskPlan): number {
   const age = p.now - p.renderedAt;
   let at: number;
   if (p.lastAskAt === null) {
-    // the first ask: soon after load for a copy that was already old then, else when the copy turns a minute old
-    // (at most a minute after load, whatever the clocks say)
+    // the first ask: soon after load for a copy that was already old then, else when the copy turns 10 minutes old
+    // (at most 10 minutes after load, whatever the clocks say)
     at = p.loadedAt - p.renderedAt > OLD_COPY_MS ? p.loadedAt + FIRST_ASK_MS : Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.loadedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS);
   } else if (age > RECENT_COPY_MS) {
     const i = Math.max(0, p.retries - 1);
     at = p.lastAskAt + (i < RETRY_GAPS_MS.length ? RETRY_GAPS_MS[i] : REFRESH_EVERY_MS);
   } else {
-    // when the copy turns a minute old; the cap only guards a clock still off (a regular cycle is the minute, plus the
-    // regeneration the last ask may have waited for, so it never asks for a copy the CDN has not yet replaced)
+    // when the copy turns 10 minutes old; the cap only guards a clock still off (a regular cycle is the 10 minutes,
+    // plus the regeneration the last ask may have waited for, so it never asks for a copy the CDN has not yet replaced)
     at = Math.max(p.lastAskAt + MIN_GAP_MS, Math.min(p.renderedAt + REFRESH_EVERY_MS + STALE_MARGIN_MS, p.lastAskAt + REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS));
   }
   return Math.max(0, at - p.now);
@@ -158,7 +179,7 @@ export function regenerating(vercelCache: string | null, nextCache: string | nul
   return /^STALE$/i.test((vercelCache ?? nextCache ?? "").trim());
 }
 
-/** Copies are at least revalidate (60 s) apart, so a CDN copy stored within this long of the render on screen is it. */
+/** Copies are at least revalidate (600 s) apart, so a CDN copy stored within this long of the render on screen is it. */
 export const SAME_COPY_MS = 30_000;
 
 /**
