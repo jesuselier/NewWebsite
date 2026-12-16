@@ -5134,3 +5134,15 @@ the search is 52 px tall, like the τ / $ switch beside it (same top, same heigh
 pointer). Left as they are: on phones the direction can't be flipped for Market cap or Market cap rank (already so
 before; the direction button doesn't fit the phone's tools row), and iOS-specific behaviour was checked in Chromium's
 iPhone emulation only.
+
+## Dec 16, 2026: Stake flow under Sum of subnet prices, Staking under Supply and halving
+
+Jesus, the same evening: "stakeflow should be under sum of subnets" and "staking should be under supply and halving".
+The Bittensor section now reads: announcements, TAO price, Subnet heatmap, Subnet screener, Sum of subnet prices,
+Stake flow, Subnet shorts, Supply and halving, Staking, Subnets 30D, Emission share, Deregistration watch, TAO DCA.
+Subnet shorts stays right under Stake flow (opening and closing shorts are the pool moves Stake flow counts apart), so
+Supply and halving moved down two places and Staking sits right under it. The footer's Sources and method lines follow
+the same order (lib/hub/definitions.ts: Stake flow's, the shorts', Supply's, Staking's). No panel changed inside; the
+jump chips (News, Price, Subnets, Supply, DCA) are still in page order, and #supply, #flows, #shorts and #staking land
+where they did. Tests: hub-bt-order, hub-bt-jump, hub-bt-integration I5, hub-bt-supply (stake flow wiring) and
+hub-bt-shorts 11 pin the new order.

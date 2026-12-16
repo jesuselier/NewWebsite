@@ -1317,10 +1317,13 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   assert.equal(layoutFlowDays(empty.days, 320).nodes[0].s, "No days in yet");
 });
 
-test("stake flow wiring: one line after Supply, before Staking (Jesus's order, Dec 16, 2026), ids flows and supply, four windows, default 1D, never before Jun 30", () => {
+test("stake flow wiring: one line right under Sum of subnet prices, then Subnet shorts, Supply and Staking (Jesus's order, Dec 16, 2026), ids flows and supply, four windows, default 1D, never before Jun 30", () => {
   const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.equal(sec.match(/<StakeFlowPanel /g).length, 1);
-  assert.ok(sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakeFlowPanel ") && sec.indexOf("<StakeFlowPanel ") < sec.indexOf("<StakingPanel "));
+  const at = ["<SumPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SupplyPanel ", "<StakingPanel "].map((el) => sec.indexOf(el));
+  for (let i = 1; i < at.length; i++) assert.ok(at[i - 1] > 0 && at[i - 1] < at[i], `panel ${i} in place`);
+  // nothing between Sum of subnet prices and Stake flow, or between Supply and halving and Staking, but the order note
+  assert.ok(!/<[A-Z]\w+Panel /.test(sec.slice(at[0] + 1, at[1])) && !/<[A-Z]\w+Panel /.test(sec.slice(at[3] + 1, at[4])));
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/StakeFlowPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /id="flows"/);
   assert.match(panel, /capped\(getSubnetRecent\(\), WAIT_MS\)/);

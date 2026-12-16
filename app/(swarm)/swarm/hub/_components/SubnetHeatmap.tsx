@@ -8,8 +8,8 @@ import type { Daily, TaoUsd } from "./SubnetDetail";
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 
 /**
- * Subnet heatmap (Bittensor, full width, after Sum of subnet prices and before the Subnet screener, the overview before
- * the detail): the screener's own items, no new reads (screenerData.ts, computed once per render for both: the 5-minute snapshot, the 5-minute archive read for 1H and 1D,
+ * Subnet heatmap (Bittensor, full width, under TAO price and before the Subnet screener, the overview before the
+ * detail): the screener's own items, no new reads (screenerData.ts, computed once per render for both: the 5-minute snapshot, the 5-minute archive read for 1H and 1D,
  * the identities for the logos, the 30-day history for 1W and the detail's 1M), so a tile, the screener's row and the
  * detail always show the same numbers.
  * Primary source: the Bittensor chain (the snapshot); 1H to 1D and 1W degrade in place (n/a, their window disabled)

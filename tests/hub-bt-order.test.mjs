@@ -2,7 +2,8 @@
 // "Tao vs btc on mobile and desktop should be a toggle in Tao price section instead of having its own section."
 // "Tao DCA should be lower" / "Subnet heat map should be under Tao price section" / "Subnet screener should be under
 // subnet heatmap" / "Staking should be lower" / "Bittensor announcements at top of Bittensor section imo" / "Sum of
-// subnets under subnet screener" / "Tao DCA should be last".
+// subnets under subnet screener" / "Tao DCA should be last"; then "stakeflow should be under sum of subnets" and "staking
+// should be under supply and halving" (Subnet shorts stays right under Stake flow, whose pool moves it explains).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -25,9 +26,9 @@ const ORDER = [
   ["subnet-heatmap", "<SubnetHeatmap ", "SubnetHeatmap.tsx"],
   ["screener", 'id="screener"', "BittensorSection.tsx"],
   ["sumprices", "<SumPanel ", "BittensorSection.tsx"],
-  ["supply", "<SupplyPanel ", "SupplyPanel.tsx"],
   ["flows", "<StakeFlowPanel ", "StakeFlowPanel.tsx"],
   ["shorts", "<ShortsPanel ", "ShortsPanel.tsx"],
+  ["supply", "<SupplyPanel ", "SupplyPanel.tsx"],
   ["staking", "<StakingPanel ", "StakingPanel.tsx"],
   ["subnets30d", "<SubnetsPanel ", "BittensorSection.tsx"],
   ["emission", "<EmissionPanel ", "BittensorSection.tsx"],
@@ -35,7 +36,7 @@ const ORDER = [
   ["dca", "<DcaPanel ", "BittensorSection.tsx"],
 ];
 
-test("the order: announcements, TAO price, heatmap, screener, Sum of prices, the chain's panels, Staking lower, DCA last", () => {
+test("the order: announcements, TAO price, heatmap, screener, Sum of prices, Stake flow and shorts, Supply then Staking, DCA last", () => {
   let prev = -1;
   for (const [id, el, file] of ORDER) {
     const at = section.indexOf(el);
@@ -367,8 +368,8 @@ test("the definitions: in page order, both views' lines under TAO price, none tw
   assert.equal(new Set(on).size, on.length, "no line twice");
   const first = ["Source", "History", "Live", ANNOUNCE_DEFINITIONS[0].term, "TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D", "Subnet heatmap"];
   assert.deepEqual(on.slice(0, first.length), first);
-  // then the screener's columns, Sum of prices, Supply, the flows, the shorts, Staking, the emission and registration
-  const marks = ["Subnet heatmap", "Alpha price", "Sum of prices", "TAO issued", "Stake flow", "Subnet shorts", "Root yield", "Emission share", "Registration cost", "TAO DCA"];
+  // then the screener's columns, Sum of prices, the flows, the shorts, Supply, Staking, the emission and registration
+  const marks = ["Subnet heatmap", "Alpha price", "Sum of prices", "Stake flow", "Subnet shorts", "TAO issued", "Root yield", "Emission share", "Registration cost", "TAO DCA"];
   for (let i = 1; i < marks.length; i++) assert.ok(on.indexOf(marks[i - 1]) < on.indexOf(marks[i]), `${marks[i]} after ${marks[i - 1]}`);
   assert.deepEqual(on.slice(-3), ["TAO DCA", "DCA value", "Lump sum"]);
   for (const t of ["TAO vs BTC", "TAO perp source"]) assert.ok(!on.includes(t), t);
