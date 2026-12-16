@@ -231,23 +231,30 @@ test("an old copy at load (after a quiet spell): asked again 1.5 s after load, t
 // every 5 seconds, the chain's newest block every 12 seconds, hourly, daily. Comments and HUB-NOTES may keep the
 // number; only what reaches the reader is checked.
 
-/** A cadence phrase: "10 min", "10 minutes", "10-minute", "every minute", "every 5 min", "each minute", "600 s". */
+/** A cadence phrase: "10 min", "10 minutes", "10-minute", "every minute", "every 5 min", "each minute", "600 s"; and the
+ * false minute cadences earlier copies of the page had (review, Dec 16, 2026): "about a minute", "the 5 minute
+ * snapshot", "the 5-minute chain snapshot", "the minute's marks read", "every couple of minutes". */
 const CADENCE = [
   /\b(?:10|ten)[\s-]*min(?:ute)?s?\b/i,
-  /\bevery\s+(?:\d+\s+|few\s+)?min(?:ute)?s?\b/i,
-  /\b(?:each|once a|per)\s+minute\b/i,
-  /\bminute(?:'|&#x27;)s refresh\b/i,
+  /\bevery\s+(?:\d+\s+|few\s+|couple\s+(?:of\s+)?|other\s+|several\s+)?min(?:ute)?s?\b/i,
+  /\b(?:each|once a|per|about a|roughly a|around a)\s+minute\b/i,
+  /\b\d+[\s-]*min(?:ute)?s?\s+(?:[a-z]+\s+)?(?:snapshot|read|refresh|update|re-save)s?\b/i,
+  /\bminute(?:'|&#x27;)s\s+(?:refresh|read|marks|mid|snapshot)\b/i,
   /\b600\s*s(?:ec(?:ond)?s?)?\b/i,
 ];
 const cadenceIn = (t) => CADENCE.find((re) => re.test(t));
 
 test("the rule's own phrases are caught, the true intervals are not", () => {
   for (const t of ["every 10 min", "every 10 minutes", "the 10 min snapshot", "ordered at each 10 minute refresh", "about every 10 min",
-    "read every 10 minutes", "a 10-minute refresh", "read every minute", "read each minute", "at each minute's refresh", "every 5 minutes"]) {
+    "read every 10 minutes", "a 10-minute refresh", "read every minute", "read each minute", "at each minute's refresh", "every 5 minutes",
+    "rows and Cap # as of the page's last refresh, about a minute", "at the 5 minute snapshot", "the 5-minute chain snapshot",
+    "at the minute's marks read", "every couple of minutes", "once a minute", "a 5 min read", "every other minute"]) {
     assert.ok(cadenceIn(t), t);
   }
   for (const t of ["prices every 5 seconds while the page is open", "Hyperliquid's mid, live every 5 s", "read every few seconds while the page is open",
-    "every 12 seconds", "read hourly", "once a day", "over 3 minutes old", "updated 34 min ago", "as of the page's last refresh", "League of Legends Worlds average minute audience"]) {
+    "every 12 seconds", "read hourly", "once a day", "over 3 minutes old", "updated 34 min ago", "as of the page's last refresh", "League of Legends Worlds average minute audience",
+    "Hyperliquid's BTC mid as of the page's last refresh, and every few seconds while the page is open.", "prices every 5 s, last at Dec 16, 01:25 UTC",
+    "the price times the alpha supply of the chain snapshot", "the price against recent archive blocks", "five months"]) {
     assert.equal(cadenceIn(t), undefined, t);
   }
 });

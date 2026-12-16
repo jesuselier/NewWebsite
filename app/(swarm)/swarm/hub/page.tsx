@@ -137,7 +137,7 @@ export default async function HubPage() {
   const btroot = await btrootRead;
   const btnet = await btnetRead;
   const announcements = await announceRead;
-  // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v3: its mid, as the live mids, else its mark;
+  // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v5: its mid, as the live mids, else its mark;
   // lib/hub/market.ts shownPx), the TAO chart's "Now" (the last one, at any age) and every USD figure in the Bittensor
   // section. The USD figures take the mark while it is under 3 minutes
   // old at render; older, the chain's own oracle when it has a price (labelled), else Hyperliquid's last mark, so a USD

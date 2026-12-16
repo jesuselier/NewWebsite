@@ -1,4 +1,4 @@
-// The crypto heatmap's perps (Market sentiment): Hyperliquid's main dex, from the hub's one marks read (hub-marks-v3,
+// The crypto heatmap's perps (Market sentiment): Hyperliquid's main dex, from the hub's one marks read (hub-marks-v5,
 // lib/hub/sources.ts; parsed by lib/hub/hyperliquid.ts parseMarks), so the heatmap costs no read of its own. Pure: no
 // run-time imports (the tests load it with Node's type stripping).
 //

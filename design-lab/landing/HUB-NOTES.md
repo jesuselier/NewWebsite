@@ -3825,3 +3825,37 @@ day after the deploy decide it; 15 minutes, or a smaller page, is the fallback.
 rel7 plus Fear & Greed section's open question on production's minutely v4 writes no longer apply: the key is v5 and
 nothing writes it every minute. tenmin's "For later merges" item (the Discord entry at 60 s) is done. The gates and
 the browser check on this branch's last commit are in the release report.
+
+### Review fixes, Dec 16, 2026
+
+The code and browser reviews of `f49baa5` found no blocker and no major, and seven minors. A build of HEAD with a dummy
+`DISCORD_BOT_TOKEN` read `10m` (600 s), and with the announce entry put back at 60 s it read `1m`: the 600 s entry is
+what keeps production at 10 minutes. Fixed:
+- **The cadence test catches the false minute cadences earlier copies had.** Reproduced first: the patterns missed
+  "about a minute" (rel7's Screener Order line), "at the 5 minute snapshot" (main's Trade cost line), "the 5-minute chain
+  snapshot", "at the minute's marks read" and "every couple of minutes". `tests/hub-cadence.test.mjs` now also catches
+  "about, roughly or around a minute", "every couple of, other or several minutes", a number of minutes before
+  snapshot, read, refresh, update or re-save (one word may sit between), and "the minute's" refresh, read, marks, mid
+  or snapshot; the true lines still pass ("over 3 minutes old", "updated 34 min ago", "average minute audience", "every
+  few seconds", "every 5 s", "five months"), and so does every string in the hub's code and the built page. Checked by
+  breaking it: "about a minute" put in the BTC now line fails the test.
+- **BTC now says where the number comes from without JavaScript too** (`lib/hub/cycle.ts`). Before: "Hyperliquid's BTC
+  mid, read every few seconds while the page is open." Without JavaScript the tile is the server's mid from the page's
+  last refresh and never moves. After: "Hyperliquid's BTC mid as of the page's last refresh, and every few seconds while
+  the page is open." No interval for the page's data.
+- **The crypto heatmap's Source time is the prices' time** (`charts/Heatmap.tsx`). Before: "...prices every 5 s,
+  updated (time)", which read as the time of the volume and open interest while it follows the live prices. After:
+  "...prices every 5 s, last at (time)". Without JavaScript it is the copy's own time (the same as the volume's).
+- **Comments.** `MarketHeatmap.tsx` said the marks were `hub-marks-v3` "read every minute"; now `hub-marks-v5`, read
+  every 10 minutes since Dec 15. `page.tsx`, `bittensor.ts`, `market.ts` and `TaoPrice.tsx` named `hub-marks-v3`; now
+  `hub-marks-v5`.
+
+Not changed here: the older "5-minute snapshot" comments (about 20, none reach the page, left by tenmin on purpose);
+the pushed `hub-v6` branch's preview still at `revalidate = 60` (outside this release; don't open that preview, and ask
+Jesus before deleting the branch); Stake flow's 1D and 7D dropped for every subnet when one subnet's pool check misses
+(SN28 in every regeneration of the review; `subnetFlows.ts` is unchanged from main); and the subnet heatmap legend's
+and SN139's "n/a" (the same lines on main). Gates on the fix commit: lint, build (`○ /swarm/hub 10m 1y`,
+`initialRevalidateSeconds` 600), `tsc --noEmit`, `npm test` 648 of 648. Chrome against `next start`, at 1440 and 390
+with JavaScript and 390 without: both new lines shown; the heatmap's "last at" moved with the live prices (01:41 to
+01:42) and read the copy's own minute without JavaScript; the widened patterns found nothing in the visible text with
+every details open, the attributes, title, description, JSON-LD or the HTML; no overflow, no dashes, no console errors.

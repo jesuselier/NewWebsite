@@ -348,7 +348,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, updated ${utcTime(readAt)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
   ];
   return (

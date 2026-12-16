@@ -116,5 +116,5 @@ export const CYCLE_DEFINITIONS: { term: string; text: string }[] = [
     text: "BTC now against the highest UTC daily close of Hyperliquid's BTC perpetual, traded days from Feb 26, 2023, today's open day left out.",
   },
   { term: "This month", text: "BTC now against the open of this UTC month's first daily candle on Hyperliquid; the month turns at 00:00 UTC." },
-  { term: "BTC now", text: "Hyperliquid's BTC mid, read every few seconds while the page is open." },
+  { term: "BTC now", text: "Hyperliquid's BTC mid as of the page's last refresh, and every few seconds while the page is open." },
 ];

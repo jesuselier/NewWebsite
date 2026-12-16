@@ -51,7 +51,7 @@ export type TaoPriceProps = {
   asOf: number;
   /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn when its day is in the range. */
   halving: { ts: number; block: number };
-  /** Hyperliquid's TAO mark (hub-marks-v3), the last one read at any age: "Now" and its 24h change (with the mark 24
+  /** Hyperliquid's TAO mark (hub-marks-v5), the last one read at any age: "Now" and its 24h change (with the mark 24
    * hours ago it is measured from), or null when the server has never had one. The live TAO mid replaces it once
    * newer (lib/hub/live.ts liveTaoMark). */
   mark: TaoMark | null;
