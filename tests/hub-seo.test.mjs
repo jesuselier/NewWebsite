@@ -150,8 +150,9 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
     assert.equal(amp(one(new RegExp(`<meta ${k} content="([^"]*)"/>`, "g"), k)[1]), v, k);
   }
   one(/<link rel="icon" href="\/brand\/swarm\/icons\/app-icon-512\.png" sizes="512x512" type="image\/png"\/>/g, "512 px icon");
-  // the footer: the group's title, then Covers first
-  assert.match(html, new RegExp(`<p class="meth-h" id="method-2">${H2}</p><dl aria-labelledby="method-2"><dt>Covers</dt><dd>${amp(COVERS_TEXT).replaceAll("'", "&#x27;").replace(/[()]/g, "\\$&")}</dd><dt>Source</dt>`));
+  // the footer: the group's title, then Covers first (React writes an apostrophe as &#x27;)
+  const group = `<p class="meth-h" id="method-2">${H2}</p><dl aria-labelledby="method-2"><div><dt>Covers</dt><dd>${COVERS_TEXT.replaceAll("'", "&#x27;")}</dd></div><div><dt>Source</dt>`;
+  assert.ok(html.includes(group), "the footer's Bittensor group: its title, then Covers, then Source");
   // the sidebar's and menu's label is still the one word
   assert.ok((html.match(/<span class="nav-t">Bittensor<\/span>/g) || []).length >= 1);
 
