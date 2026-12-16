@@ -2,11 +2,10 @@
 // for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The title, description, h1, the Bittensor section's h2, the
 // footer's Bittensor group (its title and a first "Covers" line) and the JSON-LD say the two phrases; the sidebar and
 // menu keep "Bittensor"; og and twitter get back the layout's site name, locale, type, card and creator (Next merges
-// metadata shallowly); /join and its structured data stay exactly as they were (design-lab/landing/HUB-NOTES.md,
-// "Dec 16, 2026: SEO for Bittensor analytics").
+// metadata shallowly); the hub names itself "Swarm Data Hub" in its own copy of the graph, never in the shared
+// structured data /join is built from (design-lab/landing/HUB-NOTES.md, "Dec 16, 2026: SEO for Bittensor analytics").
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { COVERS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
@@ -104,17 +103,27 @@ test("JSON-LD in page.tsx: the WebPage is about Bittensor, published by Swarm, m
   assert.match(page, /n\["@type"\] === "WebSite" \? \{ \.\.\.n, alternateName: \[\.\.\.\(n\.alternateName \?\? \[\]\), "Swarm Data Hub"\] \} : n/);
 });
 
-test("/join and its structured data are unchanged by the hub's SEO", () => {
-  // the shared structured data: /join's WebSite keeps its one alternate name
-  const sd = JSON.parse(read("design-lab/landing/swarm-site/structured-data.json"));
-  assert.deepEqual(sd["@graph"].find((n) => n["@type"] === "WebSite").alternateName, ["joinswarm.ai"]);
-  // /join's built HTML, byte for byte as before the change (Dec 16, 2026). If /join is changed on purpose, rebuild it
-  // (scripts/build-swarm-site.mjs) and put its new hash here
-  const join = readFileSync(new URL("public/swarm-site/index.html", root));
-  assert.equal(createHash("sha256").update(join).digest("hex"), "6dbcbbdb06eda7d07171b235c372e69d9b04af5e5eb386ae80970bab7107c156", "public/swarm-site/index.html");
-  const text = join.toString("utf8");
-  assert.match(text, /<title>Swarm: AI Crypto Trading Community by JM Crypto<\/title>/);
-  assert.ok(!/Swarm Data Hub|Bittensor (?:subnet )?analytics/i.test(text), "none of the hub's new copy on /join");
+test("the hub adds its site name in its own copy of the graph; the shared structured data (and so /join) is not touched", () => {
+  // /join is built from the shared file by scripts/build-swarm-site.mjs and changes on its own schedule (the Year End
+  // Sale's end, a footer link Jesus may add), so nothing here pins /join's bytes; this branch's diff leaves it alone
+  // (checked when it was built, HUB-NOTES). What stays true for good: the page never writes into the imported graph.
+  assert.match(page, /import structuredData from "@\/design-lab\/landing\/swarm-site\/structured-data\.json";/);
+  // structuredData is read in jsonLd() only, which copies the WebSite node ({ ...n, alternateName: [...] }, checked
+  // above) and assigns, pushes or merges into nothing it imported
+  const code = page.replace(/\/\/.*$/gm, "");
+  assert.equal((code.match(/structuredData/g) || []).length, 2, "the import and its one read");
+  const at = code.indexOf("function jsonLd(");
+  const body = code.slice(at, code.indexOf("\n}\n", at));
+  assert.match(body, /const keep = structuredData\["@graph"\]/);
+  assert.doesNotMatch(body, /(?:\]|\bn(?:\.\w+|\[[^\]]+\])+)\s*(?:=(?![=>])|\+=)/, "no assignment into a shared node");
+  assert.doesNotMatch(body, /\.(?:push|splice|unshift|sort|reverse)\(|Object\.assign\(/, "no mutation");
+});
+
+test("the Fear & Greed panel's h3 reads as words: a space between its view titles, never drawn", () => {
+  const src = read(`${HUB}_components/SentimentSection.tsx`);
+  assert.match(src, /title=\{SNT_VIEWS\.flatMap\(\(v, i\) => \[\s*i > 0 \? " " : null,\s*<span key=\{v\.id\} className="snt-t"/);
+  // the page's h1 breaks evenly on two lines
+  assert.match(read(`${HUB}hub.css`), /\.intro h1 \{[^}]*text-wrap: balance;[^}]*\}/);
 });
 
 test("the built hub (when present): one title, h1 and JSON-LD, the og and twitter fields, the graph resolves", (t) => {
@@ -155,6 +164,9 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
   assert.ok(html.includes(group), "the footer's Bittensor group: its title, then Covers, then Source");
   // the sidebar's and menu's label is still the one word
   assert.ok((html.match(/<span class="nav-t">Bittensor<\/span>/g) || []).length >= 1);
+  // the Fear & Greed panel's h3: its three view titles as words, a space apart
+  const snt = one(/<h3 class="p-title" id="sentiment-btc-t">([\s\S]*?)<\/h3>/g, "Fear & Greed h3")[1];
+  assert.equal(amp(snt.replace(/<[^>]+>/g, "")), "Fear & Greed Perps ETH/BTC");
 
   const ld = JSON.parse(one(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, "JSON-LD")[1]);
   assert.equal(ld["@context"], "https://schema.org");
@@ -177,8 +189,15 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
   walk(ld, "ld");
   assert.ok(refs.length >= 4);
   for (const [path, id] of refs) assert.ok(ids.has(id), `${path} points at ${id}, which is in the graph`);
+  // the shared nodes as the shared file has them, the hub's WebSite with "Swarm Data Hub" added once
+  const shared = JSON.parse(read("design-lab/landing/swarm-site/structured-data.json"))["@graph"];
+  const sharedOf = (type) => shared.find((n) => n["@type"] === type);
   const site = nodes.find((n) => n["@type"] === "WebSite");
-  assert.deepEqual(site.alternateName, ["joinswarm.ai", "Swarm Data Hub"]);
+  const sharedSite = sharedOf("WebSite");
+  assert.deepEqual(site, { ...sharedSite, alternateName: [...(sharedSite.alternateName ?? []), "Swarm Data Hub"] });
+  assert.ok(site.alternateName.includes("joinswarm.ai"));
+  assert.equal(new Set(site.alternateName).size, site.alternateName.length, "no name twice");
+  for (const type of ["Organization", "Person"]) assert.deepEqual(nodes.find((n) => n["@type"] === type), sharedOf(type), type);
   const wp = nodes.find((n) => n["@type"] === "WebPage");
   assert.equal(wp.name, TITLE);
   assert.equal(wp.description, DESCRIPTION);

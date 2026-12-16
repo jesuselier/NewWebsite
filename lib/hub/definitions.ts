@@ -17,8 +17,10 @@ export const MARKET_DEFINITIONS: Definition[] = [
 ];
 
 /**
- * The Bittensor group's first line (Dec 16, 2026: "Bittensor subnet analytics" for search): the section's panels by
- * their titles, in the page's order. Bittensor announcements are left out (the panel shows only with posts).
+ * The Bittensor group's first line (Dec 16, 2026: "Bittensor subnet analytics" for search, the plan's exact copy): the
+ * section's main panels by their titles, in the page's order. Two panels are not named: Bittensor announcements (it
+ * shows only with posts) and Largest subnets, 30 days (between Staking and Emission share; naming it would take the
+ * line to 259 characters, past the 244 that tests/hub-bt-blank.test.mjs allows a line).
  */
 export const COVERS: Definition = {
   term: "Covers",
@@ -30,8 +32,8 @@ export const COVERS: Definition = {
  * covers (COVERS), the chain and archive sources, then Bittensor announcements (only while its panel is on the page),
  * TAO price (its USD view's lines, then its BTC view's, TAO vs BTC's until then), the Subnet heatmap, the Subnet
  * screener (alpha price, liquidity, volume, flow, the τ or $ switch, root proportion, the detail's Cost 100 τ), Sum of
- * subnet prices, Supply and halving, Stake flow, Subnet shorts, Staking, Emission share and EMA, the Deregistration
- * watch's registration cost, then TAO DCA, the section's last panel.
+ * subnet prices, Stake flow, Subnet shorts, Supply and halving, Staking (Largest subnets, 30 days has no lines of its
+ * own), Emission share and EMA, the Deregistration watch's registration cost, then TAO DCA, the section's last panel.
  */
 export function bittensorDefinitions(opts: { announcements?: boolean } = {}): Definition[] {
   return [
