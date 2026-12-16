@@ -651,3 +651,36 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .sh-wrap { --scr-fade: 28px; }
   .sh-x .sh-s { border-right: 1px solid var(--swarm-line); }
 }
+/* Subnet limits (Dec 16, 2026, Jesus: "a little footnote on the shorting panel I can click and it explains the subnet
+   limits"): a native details under the table (#shorts-limits), closed by default. Closed, one small muted line like a
+   source line: the hub's info mark, the label, the live limits (each phrase kept whole where the line wraps), a
+   chevron; the hub's focus ring; a 44 px target on phones and touch screens. Open, the rules in place under it, a term
+   over its text as How to read this has them, at a footnote's size: two columns from a 640 px panel body, one under it.
+   Ink and muted only, no gold. A link to #shorts-limits lands its line under the sticky bars, as a panel's head does */
+.sh-lim { margin-top: 10px; }
+.sh-lim > summary {
+  display: flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-height: 32px;
+  list-style: none; cursor: pointer; border-radius: 8px;
+  font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted);
+}
+.sh-lim > summary::-webkit-details-marker { display: none; }
+.sh-lim > summary .ic { flex: none; width: 14px; height: 14px; }
+.sh-lim > summary::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg);
+}
+.sh-lim[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.sh-lim > summary:hover { color: var(--swarm-text); }
+.sh-lim > summary:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.sh-lim-k { font-weight: 600; }
+.sh-lim-f { white-space: nowrap; }
+.sh-lim dl {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 24px;
+  margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--swarm-line);
+}
+.sh-lim dt { font: 600 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sh-lim dd { margin: 2px 0 0; font: 500 13px/1.45 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+@container (max-width: 639px) { .sh-lim dl { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px), (pointer: coarse) { .sh-lim > summary { min-height: 44px; } }
+#bittensor .sh-lim { scroll-margin-top: 56px; }
+@media (max-width: 1023px) { #bittensor .sh-lim { scroll-margin-top: 112px; } }

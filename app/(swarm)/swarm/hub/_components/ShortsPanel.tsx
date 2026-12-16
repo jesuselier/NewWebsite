@@ -1,4 +1,5 @@
-import { SUBNET_COLUMNS, shortsHow, shortsRows, shortsSubnetRows, shortsTiles, type ShortsTile } from "@/lib/hub/charts/shorts";
+import { Fragment } from "react";
+import { SUBNET_COLUMNS, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, type ShortsLimits, type ShortsTile } from "@/lib/hub/charts/shorts";
 import { num } from "@/lib/hub/format";
 import type { BtShorts } from "@/lib/hub/shorts";
 import { lastGood } from "@/lib/hub/sources";
@@ -7,6 +8,7 @@ import type { BittensorData } from "@/lib/hub/types";
 import { WAIT_MS, capped } from "./capped";
 import ChartPanel from "./charts/ChartPanel";
 import HowTo from "./charts/HowTo";
+import { InfoIcon } from "./charts/Icons";
 import ShortsTable from "./charts/ShortsTable";
 import StatTiles, { TileUnit, type StatTile } from "./charts/StatTiles";
 import TableView from "./charts/TableView";
@@ -33,13 +35,52 @@ function tileValue(t: ShortsTile) {
 }
 
 /**
+ * Subnet limits (Dec 16, 2026, Jesus: "can u have a little footnote on the shorting panel I can click and it explains
+ * the subnet limits etc."): the footnote under the table (or under No open shorts), linkable as #shorts-limits. A native
+ * details, closed by default, so it opens and closes by click, Enter or Space, without JavaScript and for screen readers
+ * (the summary's text is its name; the info mark is decorative). Closed: one muted line, the label and the live limits,
+ * each phrase kept whole where the line wraps. Open: the rules, a term then the text, in place under it
+ * (lib/hub/charts/shorts.ts shortsLimits; charts-bittensor.css, sh-lim).
+ */
+function Limits({ l }: { l: ShortsLimits }) {
+  return (
+    <details className="sh-lim" id="shorts-limits">
+      <summary>
+        <InfoIcon />
+        <span className="sh-lim-t">
+          <span className="sh-lim-k">{l.label}:</span>{" "}
+          {l.facts.map((f, i) => (
+            <Fragment key={f}>
+              {i ? " " : null}
+              <span className="sh-lim-f">
+                {f}
+                {i < l.facts.length - 1 ? "," : null}
+              </span>
+            </Fragment>
+          ))}
+        </span>
+      </summary>
+      <dl>
+        {l.items.map((it) => (
+          <div key={it.term}>
+            <dt>{it.term}</dt>
+            <dd>{it.text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+/**
  * Subnet shorts (Dec 16, 2026, Jesus: "see if it can find shorting on Bittensor & the current active trades for
  * shorting"), after Stake flow: every open short on the chain's Lending pallet (hub-bt-shorts-v1, lib/hub/shorts.ts),
  * read at the public node's head. Up to five tiles (lib/hub/charts/shorts.ts shortsTiles), the table of open shorts
- * (charts/ShortsTable.tsx), the per subnet table view and How to read this, whose limits are the read's own
- * parameters. Names are the chain snapshot's (`d`), joined here. The read gets at most WAIT_MS more than the page's
- * own sources (capped.ts), else this instance's last good answer, as Stake flow. The server's numbers only: nothing
- * here moves live, so the age note follows the read's block time.
+ * (charts/ShortsTable.tsx), the Subnet limits footnote under it, whose limits are the read's own parameters, the per
+ * subnet table view and How to read this. Names are the chain snapshot's (`d`), joined here. The read gets at most
+ * WAIT_MS more than the page's own sources (capped.ts), else this instance's last good answer, as Stake flow. The
+ * server's numbers only: nothing here moves live, so the age note follows the read's block time. No read, no
+ * footnote: the Unavailable cover alone.
  */
 export default async function ShortsPanel({ d, renderedAt }: { d: BittensorData | null; renderedAt: number }) {
   const read = await capped(getShorts(), WAIT_MS).then((r) => r ?? lastGood<BtShorts>("bt-shorts"));
@@ -71,11 +112,14 @@ export default async function ShortsPanel({ d, renderedAt }: { d: BittensorData 
       how={data ? <HowTo items={shortsHow(data)} /> : undefined}
     >
       {data ? (
-        any ? (
-          <ShortsTable rows={shortsRows(data, names)} caption={`Open shorts by value now, at block ${num(data.block)}`} />
-        ) : (
-          <div className="sh-none">No open shorts</div>
-        )
+        <>
+          {any ? (
+            <ShortsTable rows={shortsRows(data, names)} caption={`Open shorts by value now, at block ${num(data.block)}`} />
+          ) : (
+            <div className="sh-none">No open shorts</div>
+          )}
+          <Limits l={shortsLimits(data, names)} />
+        </>
       ) : (
         <div className="bt-empty" aria-hidden="true" style={{ minHeight: "320px" }} />
       )}
