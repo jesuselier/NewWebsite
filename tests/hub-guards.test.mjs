@@ -43,11 +43,14 @@ test("no data source the hub may not show, no public env vars, no request-time A
 // Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
 const DATA_HOSTS = new Set([
   "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
-  "stats-data.hyperliquid.xyz", // the leaderboard
+  // stats-data.hyperliquid.xyz (the leaderboard file, the whale list) went with the whale read (Dec 15, 2026)
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
   "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
+  // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
+  // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
+  "discord.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -55,6 +58,8 @@ const LINK_HOSTS = new Set([
   "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
   "www.federalreserve.gov", "www.bls.gov", // the macro calendar's official schedules (lib/hub/macro.ts), linked; never read
 ]);
+// Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
+const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
@@ -62,11 +67,13 @@ test("every host a Swarm source names is an allowed data host or link host; data
     for (const [, host] of read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
       seen.add(h);
-      assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
+      assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h) || REFERRAL_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
       if (DATA_HOSTS.has(h)) assert.ok(/^lib\/hub\/[^/]+\.ts$/.test(f.replace(/\\/g, "/")), `${f} names the data host ${h} outside lib/hub`);
+      if (REFERRAL_HOSTS.has(h)) assert.equal(f.replace(/\\/g, "/"), "lib/hub/exchanges.ts", `${f} names the referral host ${h}`);
     }
   }
   for (const h of DATA_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer read: drop it from DATA_HOSTS`);
+  for (const h of REFERRAL_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer linked: drop it from REFERRAL_HOSTS`);
   // alternative.me's readings come only through the server-only sentiment loader
   assert.ok(read("lib/hub/sources-sentiment.ts").startsWith('import "server-only";'));
   for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x))) {
@@ -114,8 +121,14 @@ const PURE = [
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
   "supply",
+  // Supply and halving's seed (Dec 15, 2026): generated data, no import
+  "supplySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
+  // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
+  "discord", "discordText",
+  // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines
+  "exchanges",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

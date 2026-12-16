@@ -35,15 +35,16 @@ const HOUR = 60 * MIN;
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 /** Each source's cache window (how old its data can be at render), Dec 15, 2026. */
-const WINDOWS = { marks: 10 * MIN, whales: 10 * MIN, tao: 10 * MIN, bittensor: 10 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR, funding: HOUR, btnet: 24 * HOUR };
+const WINDOWS = { marks: 10 * MIN, tao: 10 * MIN, bittensor: 10 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR, btnet: 24 * HOUR };
 
 test("one age-note threshold per cached source, several times its cache window", () => {
-  assert.deepEqual(Object.keys(AGE_NOTE_AFTER).sort(), ["bittensor", "bthist", "btnet", "btroot", "funding", "marks", "sentiment", "tao", "whales"]);
-  // marks and whales 30 minutes since Dec 15, 2026 (10 when they were read every minute)
-  assert.deepEqual(AGE_NOTE_AFTER, { marks: 30 * MIN, whales: 30 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR, funding: 3 * HOUR });
-  // marks, whales, tao and the chain are read every 10 minutes since Dec 15, 2026 (the page's revalidate; marks and
-  // whales every minute and tao and the chain every 5 minutes before), the archive, sentiment, the root metagraph and
-  // TAO's funding history (Dec 14, 2026) every hour
+  // TAO's funding history (funding, Dec 14, 2026) went with the TAO perp panel on Dec 15, 2026, and the whale read
+  // (whales) once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7)
+  assert.deepEqual(Object.keys(AGE_NOTE_AFTER).sort(), ["bittensor", "bthist", "btnet", "btroot", "marks", "sentiment", "tao"]);
+  // the marks 30 minutes since Dec 15, 2026 (10 when they were read every minute)
+  assert.deepEqual(AGE_NOTE_AFTER, { marks: 30 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR });
+  // the marks, tao and the chain are read every 10 minutes since Dec 15, 2026 (the page's revalidate; the marks every
+  // minute and tao and the chain every 5 minutes before), the archive, sentiment and the root metagraph every hour
   for (const [id, window] of Object.entries(WINDOWS)) {
     if (id === "btnet") continue;
     assert.ok(AGE_NOTE_AFTER[id] >= 3 * window, `${id}: the note waits for at least three missed reads`);
@@ -70,7 +71,7 @@ test("no age note in normal running on a 10 minute page: the data's cache window
   }
   // a source that really fails keeps its last entry with its own time: the note still shows, at render when the
   // source was already behind then, else once the threshold passes on screen
-  assert.equal(showAgeNote("whales", rendered - 31 * MIN, rendered, rendered + SEC, rendered), true);
+  assert.equal(showAgeNote("tao", rendered - 31 * MIN, rendered, rendered + SEC, rendered), true);
   assert.equal(showAgeNote("marks", rendered - 25 * MIN, rendered, rendered + SEC, rendered + 4 * MIN), false);
   assert.equal(showAgeNote("marks", rendered - 25 * MIN, rendered, rendered + SEC, rendered + 5 * MIN), true);
   assert.equal(showAgeNote("sentiment", rendered - 3 * HOUR, rendered, rendered + SEC, rendered), true);
@@ -250,7 +251,8 @@ test("the CDN regenerating the page: STALE from Vercel's CDN or Next's own cache
 test("no overcast: no hub style dims, greys or hides a panel for the age of its data", () => {
   const dir = "app/(swarm)/swarm/hub/";
   const css = readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".css"));
-  assert.ok(css.length >= 8);
+  // 7 since charts-whales.css left with the Whale tracker (Dec 15, 2026)
+  assert.ok(css.length >= 7);
   for (const f of css) {
     const text = read(dir + f).replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/data-state="(?:stale|expired)"/.test(text), `${f}: a stale or expired rule`);

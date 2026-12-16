@@ -6,7 +6,7 @@
 // their own 5 s endpoint, which is not ISR (tests/hub-live.test.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { MIN_GAP_MS, RECENT_COPY_MS, REFRESH_EVERY_MS, REGEN_WAIT_MS, RETRY_GAPS_MS, catchingUp, nextAskIn, sameCopy } from "../lib/hub/freshness.ts";
 
 const SEC = 1_000;
@@ -30,11 +30,14 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   // Next 16 (unstable_cache in a prerender) sets the page's revalidate to the shortest entry its render reads: one at
   // 300 s made the build read "5m" (measured Dec 15, 2026). The live endpoint's entries (sources-live.ts, 5 s and 12 s)
   // are read by the endpoint only, never by the page.
-  // every module under lib/hub/ that defines an entry, so a new one (a feed at 60 s, say) fails here
-  const files = readdirSync(new URL("lib/hub/", root))
+  // every module under lib/hub/ that defines an entry, so a new one (a feed at 60 s, say) fails here: the Discord
+  // announcements entry was one, at 60 s until Dec 16, 2026 (read only where DISCORD_BOT_TOKEN is set, so a build
+  // without the token never showed it)
+  const files = readdirSync(new URL("lib/hub/", root), { recursive: true })
     .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
     .map((f) => `lib/hub/${f}`);
-  for (const f of ["lib/hub/sources.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts"]) assert.ok(files.includes(f), f);
+  const must = ["lib/hub/sources.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts"];
+  assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
     const entries = (src.match(/= cached\(/g) || []).length;
@@ -48,10 +51,20 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     }
   }
   const sources = read("lib/hub/sources.ts");
-  for (const key of ["hub-marks-v4", "hub-whales-v6", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
+  for (const key of ["hub-marks-v5", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
     assert.match(sources, new RegExp(`\\["${key}"\\],\\s*(?://[^\\n]*\\n\\s*)?\\{ revalidate: 600,`), `${key} at 600`);
   }
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v4"\],\s*\{ revalidate: 600,/);
+  assert.match(read("lib/hub/sources-discord.ts"), /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600,/);
+  // nothing else defines an entry: unstable_cache is called in lib/hub/cached.ts only, and the one entry outside
+  // lib/hub/ is the subnet logo route's (hub-bt-logo-v1, a day), which the page never reads
+  const code = [...readdirSync(new URL("app/", root), { recursive: true }).map((f) => `app/${f}`),
+    ...readdirSync(new URL("lib/", root), { recursive: true }).map((f) => `lib/${f}`)].filter((f) => /\.tsx?$/.test(f));
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  assert.deepEqual(code.filter((f) => /unstable_cache\(/.test(strip(read(f)))), ["lib/hub/cached.ts"]);
+  const outside = code.filter((f) => !f.startsWith("lib/hub/") && /= cached\(/.test(read(f)));
+  assert.deepEqual(outside, ["app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts"]);
+  assert.match(read(outside[0]), /\["hub-bt-logo-v1"\],\s*\{ revalidate: 86400,/);
   // the live endpoint's reads stay exactly as they are, and nothing the page renders imports them
   const live = read("lib/hub/sources-live.ts");
   assert.match(live, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);
@@ -209,4 +222,106 @@ test("an old copy at load (after a quiet spell): asked again 1.5 s after load, t
   assert.ok(got && got.at - start < 15 * SEC, `the new copy ${(got?.at - start) / SEC} s after load`);
   // then the 10 minute rhythm: no ask between 15 s and 10 minutes after the new copy
   assert.equal(heads.filter((t) => t > got.at && t < got.at + 9 * MIN).length, 0);
+});
+
+// ---------- Dec 16, 2026, Jesus: "dont have every 10 mins on the page", "unnecessary". No text the page shows states how
+// often the page itself is read or re-saved, in any form, and never a false one ("every minute"): not the footer's
+// Sources and method, not How to read this, a table, a tooltip, a title, the description or the structured data,
+// with or without JavaScript. The intervals that stay are the live ones and the slow ones, which are true: prices
+// every 5 seconds, the chain's newest block every 12 seconds, hourly, daily. Comments and HUB-NOTES may keep the
+// number; only what reaches the reader is checked.
+
+/** A cadence phrase: "10 min", "10 minutes", "10-minute", "every minute", "every 5 min", "each minute", "600 s"; and the
+ * false minute cadences earlier copies of the page had (review, Dec 16, 2026): "about a minute", "the 5 minute
+ * snapshot", "the 5-minute chain snapshot", "the minute's marks read", "every couple of minutes". */
+const CADENCE = [
+  /\b(?:10|ten)[\s-]*min(?:ute)?s?\b/i,
+  /\bevery\s+(?:\d+\s+|few\s+|couple\s+(?:of\s+)?|other\s+|several\s+)?min(?:ute)?s?\b/i,
+  /\b(?:each|once a|per|about a|roughly a|around a)\s+minute\b/i,
+  /\b\d+[\s-]*min(?:ute)?s?\s+(?:[a-z]+\s+)?(?:snapshot|read|refresh|update|re-save)s?\b/i,
+  /\bminute(?:'|&#x27;)s\s+(?:refresh|read|marks|mid|snapshot)\b/i,
+  /\b600\s*s(?:ec(?:ond)?s?)?\b/i,
+];
+const cadenceIn = (t) => CADENCE.find((re) => re.test(t));
+
+test("the rule's own phrases are caught, the true intervals are not", () => {
+  for (const t of ["every 10 min", "every 10 minutes", "the 10 min snapshot", "ordered at each 10 minute refresh", "about every 10 min",
+    "read every 10 minutes", "a 10-minute refresh", "read every minute", "read each minute", "at each minute's refresh", "every 5 minutes",
+    "rows and Cap # as of the page's last refresh, about a minute", "at the 5 minute snapshot", "the 5-minute chain snapshot",
+    "at the minute's marks read", "every couple of minutes", "once a minute", "a 5 min read", "every other minute"]) {
+    assert.ok(cadenceIn(t), t);
+  }
+  for (const t of ["prices every 5 seconds while the page is open", "Hyperliquid's mid, live every 5 s", "read every few seconds while the page is open",
+    "every 12 seconds", "read hourly", "once a day", "over 3 minutes old", "updated 34 min ago", "as of the page's last refresh", "League of Legends Worlds average minute audience",
+    "Hyperliquid's BTC mid as of the page's last refresh, and every few seconds while the page is open.", "prices every 5 s, last at Dec 16, 01:25 UTC",
+    "the price times the alpha supply of the chain snapshot", "the price against recent archive blocks", "five months"]) {
+    assert.equal(cadenceIn(t), undefined, t);
+  }
+});
+
+test("Jesus, Dec 16, 2026: no definition, cycle line or component copy states the page's cadence", async () => {
+  // the footer's Sources and method, every group as page.tsx builds it (the announcements line included)
+  const { MARKET_DEFINITIONS, ATTENTION_DEFINITIONS, bittensorDefinitions } = await import("../lib/hub/definitions.ts");
+  const { CYCLE_DEFINITIONS } = await import("../lib/hub/cycle.ts");
+  const { SENTIMENT_DEFINITIONS } = await import("../lib/hub/fng.ts");
+  const { MACRO_DEFINITIONS } = await import("../lib/hub/macro.ts");
+  const { EXCHANGE_DEFINITIONS } = await import("../lib/hub/exchanges.ts");
+  const lines = [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS,
+    ...bittensorDefinitions({ announcements: true }), ...ATTENTION_DEFINITIONS, ...EXCHANGE_DEFINITIONS];
+  assert.ok(lines.length > 60, `${lines.length} lines`);
+  assert.ok(lines.some((d) => d.term === "Bittensor announcements"), "the announcements line is checked too");
+  for (const d of lines) assert.equal(cadenceIn(`${d.term}: ${d.text}`), undefined, `${d.term}: ${d.text}`);
+  // every piece of text in the hub's code: string literals, template literal text and JSX text in the page, its
+  // components and lib/hub (How to read this, tables, tooltips, summaries, titles, the metadata), comments left out;
+  // and the structured data the page takes from the pitch
+  const files = [
+    ...readdirSync(new URL(`${HUB}/`, root), { recursive: true }).map((f) => `${HUB}/${f}`),
+    ...readdirSync(new URL("lib/hub/", root), { recursive: true }).map((f) => `lib/hub/${f}`),
+    "app/(swarm)/layout.tsx",
+  ].filter((f) => /\.tsx?$/.test(f));
+  assert.ok(files.length > 100, `${files.length} files`);
+  const { default: ts } = await import("typescript");
+  const bad = [];
+  let pieces = 0;
+  for (const f of files) {
+    const sf = ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const visit = (node) => {
+      let text = null;
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isJsxText(node)) text = node.text;
+      else if (ts.isTemplateExpression(node)) text = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join("X");
+      if (text !== null && text.trim()) {
+        pieces++;
+        const re = cadenceIn(text);
+        if (re) bad.push(`${f}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} ${JSON.stringify(text.trim().slice(0, 120))}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  assert.ok(pieces > 3000, `${pieces} pieces of text read`);
+  assert.deepEqual(bad, []);
+  assert.equal(cadenceIn(read("design-lab/landing/swarm-site/structured-data.json")), undefined);
+});
+
+test("Jesus, Dec 16, 2026: the built page (HTML, RSC and segments) states no cadence", (t) => {
+  // the prerender `next build` writes (npm run build comes before npm test in the hub's gates); skipped without one
+  const dir = new URL(".next/server/app/swarm/", root);
+  if (!existsSync(new URL("hub.html", dir))) {
+    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+    return;
+  }
+  const files = ["hub.html", "hub.rsc", "hub.meta", ...readdirSync(new URL("hub.segments/", dir), { recursive: true })
+    .filter((f) => f.endsWith(".rsc")).map((f) => `hub.segments/${f}`)];
+  const bad = [];
+  for (const f of files) {
+    const body = readFileSync(new URL(f, dir), "utf8");
+    // the page's own text only: the JSON payload escapes quotes, the HTML its apostrophes
+    const text = body.replace(/\\"/g, '"').replace(/&#x27;/g, "'");
+    for (const re of CADENCE) {
+      const m = re.exec(text);
+      if (m) bad.push(`${f}: ${JSON.stringify(text.slice(Math.max(0, m.index - 60), m.index + 40))}`);
+    }
+  }
+  assert.ok(files.length >= 4, files.join(", "));
+  assert.deepEqual(bad, []);
 });

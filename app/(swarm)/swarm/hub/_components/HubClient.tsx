@@ -15,7 +15,7 @@ const BUSY_MS = 30_000;
  * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the sidebar or top-bar Join
  *   Swarm then turns to the outline style), "out" otherwise.
  * - The CTA ring runs one lap (2.4 s) when its button comes into view, again on hover or focus; nothing loops.
- * - Scrollspy: aria-current on the section link for the section being read.
+ * - Scrollspy: aria-current on the section link for the section being read (at the page's end, the last one on screen).
  * - The page keeps itself current (Jesus, Dec 7, 2026: "it can update live as it updates in the market"; this replaces
  *   the old rule that data never changes in front of the reader). It asks the server for a newer copy of the page
  *   (router.refresh(): the same cached ISR page's RSC payload, about 100 KB brotli; no source is called from the
@@ -188,6 +188,14 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
       for (const id of spyIds) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= 140) current = id;
+      }
+      // At the page's end the last sections can never reach that line on tall screens (only the CTA and the footer sit
+      // under Exchanges I use): there the last section on screen is the one being read.
+      if (Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
+        for (const id of spyIds) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top < innerHeight) current = id;
+        }
       }
       for (const a of document.querySelectorAll<HTMLElement>("[data-spy]")) {
         if (a.dataset.spy === current) a.setAttribute("aria-current", "location");

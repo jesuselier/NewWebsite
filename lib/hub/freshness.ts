@@ -18,23 +18,22 @@ const HOUR = 60 * MIN;
 /**
  * Per source: from this age on, the panel's header carries the muted "updated 12 min ago" note (its numbers and colours
  * stay exactly as they are). Several times each source's cache window, so the note never shows in normal running:
- * marks, whales, the TAO candles and the chain snapshot are read every 10 minutes, the archive history, the sentiment
- * readings, the root metagraph and TAO's funding history every hour.
+ * the marks, the TAO candles and the chain snapshot are read every 10 minutes, the archive history, the sentiment
+ * readings and the root metagraph every hour.
  * Since Dec 15, 2026 (the page regenerates every 10 minutes, not every minute) the oldest a number gets in normal
- * running is its data's age at render (up to its cache window: 10 minutes for the four above, an hour for the hourly
+ * running is its data's age at render (up to its cache window: 10 minutes for the three above, an hour for the hourly
  * ones) plus the copy's age on screen (up to 10 minutes of revalidate, plus STALE_MARGIN_MS before the ask, the
  * REGEN_WAIT_MS it may wait and the render itself, about 11 minutes): about 21 minutes, or 71 for an hourly source.
- * So marks and whales go from 10 to 30 minutes (three missed 10 minute reads), the TAO candles and the chain snapshot
- * stay at 30 (their window doubled to 10 minutes, still three missed reads), and the hourly sources stay at 3 hours. A
- * source that really fails keeps its last entry with its own time, so its note still shows, 30 minutes or 3 hours
- * after its last good read. Panels that take the live endpoint's time for marks or the chain snapshot (PanelShell takes
- * the newer one) show no note while the live prices flow. Those with liveAge false (Supply and halving, Staking,
- * Emission share, Deregistration watch, Stake flow, TAO perp) and the whale panels follow the server's reads only:
- * about 21 minutes at worst in normal running, under their 30.
+ * So the marks go from 10 to 30 minutes (three missed 10 minute reads), the TAO candles and the chain snapshot stay at
+ * 30 (their window doubled to 10 minutes, still three missed reads), and the hourly sources stay at 3 hours. A source
+ * that really fails keeps its last entry with its own time, so its note still shows, 30 minutes or 3 hours after its
+ * last good read. Panels that take the live endpoint's time for marks or the chain snapshot (PanelShell takes the newer
+ * one) show no note while the live prices flow. Those with liveAge false (Supply and halving, Staking, Emission share,
+ * Deregistration watch, Stake flow) follow the server's reads only: about 21 minutes at worst in normal running, under
+ * their 30.
  */
 export const AGE_NOTE_AFTER: Record<SourceId, number> = {
   marks: 30 * MIN,
-  whales: 30 * MIN,
   tao: 30 * MIN,
   bittensor: 30 * MIN,
   bthist: 3 * HOUR,
@@ -42,8 +41,6 @@ export const AGE_NOTE_AFTER: Record<SourceId, number> = {
   btroot: 3 * HOUR,
   // a new day block every 24 hours (Supply and Stake flow, hub-bt-net-day-v1): clearly old once one is 2 hours late
   btnet: 26 * HOUR,
-  // TAO's hourly funding history (the TAO perp panel; read hourly)
-  funding: 3 * HOUR,
 };
 
 /** "fresh", or "old": clearly old for its source (the header's age note). */

@@ -10,9 +10,27 @@
    One sans (Hanken Grotesk) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
    screener's figures, as docs/swarm-brand.md line 35 allows for prices and percentages (charts-bittensor.css). */
 
-.hub { --pad: 56px; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
-@media (min-width: 1024px) { .hub { grid-template-columns: 216px minmax(0, 1fr); } }
-@media (min-width: 1280px) { .hub { grid-template-columns: 248px minmax(0, 1fr); } }
+/* --side is the sidebar's width and --main-max the main column's cap (the 1560 px content plus its padding): the grid,
+   the hub's cap and .main all read these two, so the numbers cannot drift apart. */
+.hub { --pad: 56px; --main-max: calc(1560px + 2 * var(--pad)); display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
+@media (min-width: 1024px) { .hub { --side: 216px; grid-template-columns: var(--side) minmax(0, 1fr); } }
+/* Sections centred on wide screens (Jesus, Dec 15, 2026: "can u make all the sections more centered on the site?").
+   Before, the main column stopped at 1672 px and stayed pinned next to the sidebar, so above 1920 px every extra pixel
+   went to the right (696 px of empty ground at 2560, 1576 at 3440). Now, from 1280 px, the hub is three columns: the
+   sidebar, the main column (it fills first, up to --main-max) and an empty spacer that only takes what is left, at most
+   the sidebar's width; the hub is capped at 2 x --side + --main-max (2168 px) and centred. From 2168 px up the sections
+   sit on the screen's centre with the sidebar beside them. Up to 2168 px nothing moves: to 1920 the spacer is 0, then
+   it grows from 0 to 248 px exactly as the old right gap did (centring below 2168 needs a narrower main column, Jesus's
+   call, see HUB-NOTES Dec 15, 2026). The main column's width (hubmain) is
+   the same at every width, so no panel changes size. No 100vw, so it centres on the visible width with a classic
+   scrollbar too. .hub keeps exactly two children (.side, .main): a third would land in the spacer, 0 px wide to 1920. */
+@media (min-width: 1280px) {
+  .hub {
+    --side: 248px;
+    grid-template-columns: var(--side) minmax(0, var(--main-max)) minmax(0, 1fr);
+    max-width: calc(2 * var(--side) + var(--main-max)); margin-inline: auto;
+  }
+}
 @media (max-width: 1023px) { .hub { --pad: 32px; } }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
@@ -93,7 +111,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .menu .soc a { width: 44px; height: 44px; }
 
 /* ---------- main column ---------- */
-.main { min-width: 0; max-width: calc(1560px + 2 * var(--pad)); padding: 0 var(--pad) 48px; }
+.main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
 
 /* the page title only: no intro line (the disclaimer is in the footer and the sidebar) */
@@ -213,7 +231,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 /* the one unit or key a chart needs, right over the plot */
 .c-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; }
 .c-unit { font: 500 12px/1.3 var(--swarm-font-body); color: var(--viz-tick); }
-/* whose data a whale panel shows (source and accounts), in the unit's place */
+/* a panel's source line (a name and a count), in the unit's place */
 .c-src { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .c-slot { margin-top: 14px; }
@@ -247,6 +265,8 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .lk-line.k-price { border-top-width: 1.5px; }
 /* reference lines (the mark, the halving, next out) are 1px, so their key is thinner than the price line's */
 .lk-line.k-ref { border-top-width: 1px; }
+/* a fainter line (Supply and halving's schedule, .bt-sup-proj): 1 px at the same opacity */
+.lk-line.lk-faint { border-top-width: 1px; opacity: .55; }
 .lk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
 .lk-ring { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--k); }
 /* a stepped line (TAO DCA's amount invested): low on the left, a riser, high on the right, 1.5 px like its line */
@@ -287,6 +307,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-svg .t-lab { font-size: 12px; fill: var(--viz-label); }
 /* a column header or axis caption, 1 to 3 words, sentence case */
 .c-svg .t-cap { font-size: 12px; fill: var(--viz-tick); }
+/* a coin's name heading its row: the Perps view's (lib/hub/charts/perps.ts, which comes with the Fear & Greed tabs) */
 .c-svg .t-coin { font-size: 13px; font-weight: 600; fill: var(--viz-label); }
 /* a signed amount in its side's colour ("-$283M" coral, "+$2.23M" teal) */
 .c-svg .t-pos { font-size: 12px; font-weight: 600; fill: var(--viz-long); }

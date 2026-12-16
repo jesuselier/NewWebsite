@@ -1,18 +1,21 @@
 import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
 import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
-import { DAY_MS } from "@/lib/hub/candles";
+import { DAY_MS, withEarlyCandles } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
-import { dcaNow, dcaSeries } from "@/lib/hub/dca";
+import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
+import { EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/fng";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import type { BtNet } from "@/lib/hub/supply";
+import type { Announcement } from "@/lib/hub/discord";
+import Announcements from "./Announcements";
 import BtJump from "./BtJump";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
@@ -24,7 +27,6 @@ import { SumFigure, SumHow, SumLegend, SumTable, SumTiles } from "./charts/SumLi
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
 import TaoBtcPanel from "./TaoBtcPanel";
-import TaoPerpPanel, { type PerpSources } from "./TaoPerpPanel";
 import HashLanding from "./HashLanding";
 import TaoPrice, { type TaoDay } from "./charts/TaoPrice";
 import PanelShell from "./PanelShell";
@@ -39,7 +41,7 @@ import SubnetHeatmap from "./SubnetHeatmap";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 // the TAO price and TAO DCA panels stand on Hyperliquid's TAO daily candles alone: their line names that read (final
-// review fixes, Dec 15, 2026: "Hyperliquid did not answer" sat over a TAO perp panel showing Hyperliquid's marks)
+// review fixes, Dec 15, 2026: "Hyperliquid did not answer" while another of its reads, the marks, still answered)
 const HL_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no TAO price is shown.";
 const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no DCA is shown.";
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
@@ -64,7 +66,8 @@ function Empty({ height }: { height: number }) {
 
 /**
  * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in groups the jump bar names (BtJump.tsx, Dec 14, 2026): Price (TAO
- * price, TAO DCA, TAO vs BTC, TAO perp), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
+ * price, then Bittensor announcements with its own News chip when there are posts (Announcements.tsx, Dec 15, 2026),
+ * TAO DCA, TAO vs BTC), Supply (Supply and halving, SupplyPanel.tsx), Staking (Staking, StakingPanel.tsx; Stake
  * flow, StakeFlowPanel.tsx), Subnets (Sum of subnet prices, the Subnet heatmap, the
  * Subnet screener, Largest subnets, 30 days, Emission share (top 5), Deregistration watch). Every panel full width. A
  * shared link to any of them lands through HashLanding.tsx. Dashboard style,
@@ -87,10 +90,10 @@ export default function BittensorSection(props: {
   btnet: SourceResult<BtNet>;
   /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO vs BTC. */
   btc: SourceResult<BtcDaily>;
-  /** The whale read and TAO's hourly funding history, for the TAO perp panel. */
-  perp: PerpSources;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
+  /** Bittensor's #announce posts (lib/hub/sources-discord.ts), newest first; [] leaves the panel and its chip out. */
+  announcements: Announcement[];
   renderedAt: number;
 }) {
   const { bittensor, renderedAt } = props;
@@ -119,17 +122,18 @@ export default function BittensorSection(props: {
   const taoUsd: TaoUsd | null = tao && tao.usd > 0 ? { px: Number(tao.usd.toPrecision(6)), at: usdAt } : null;
   const block = d ? d.network.block : 0;
   return (
-    // Updated: the chain's snapshot, else TAO's candles, else the marks (final review fixes, Dec 15, 2026: with the chain
-    // and the candles down the section had no Updated line over a TAO perp panel showing the marks)
-    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : props.marks.ok ? props.marks.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
-      {/* the jump bar: one chip per group whose first panel is on the page */}
-      <BtJump present={["tao", "supply", "staking", "sumprices"]} />
+    // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
+    // shows them (the TAO perp panel did until it was removed, Dec 15, 2026)
+    <Section id="bittensor" title="Bittensor" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+      {/* the jump bar: one chip per group whose first panel is on the page, and News when the announcements are */}
+      <BtJump present={["tao", "supply", "staking", "sumprices"]} singles={props.announcements.length ? ["announcements"] : []} />
       <TaoPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      {/* the news right after the price, the section's overview (Dec 15, 2026): absent without posts */}
+      <Announcements posts={props.announcements} />
       <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
       <TaoBtcPanel tao={props.tao} btc={props.btc} marks={props.marks} renderedAt={renderedAt} />
-      <TaoPerpPanel marks={props.marks} perp={props.perp} renderedAt={renderedAt} />
       <HashLanding />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
@@ -162,9 +166,17 @@ export default function BittensorSection(props: {
   );
 }
 
-/** 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change). */
+/**
+ * 7.5: TAO price, primary `tao` (daily candles), secondary `marks` (Now and its 24h change). Before Hyperliquid's first
+ * TAO candle (Feb 19, 2024) the candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on),
+ * put in front here on the server as TAO DCA's and TAO vs BTC's closes are (Jesus, Dec 15, 2026: "tao price & tao vs
+ * btc should be the same"); the browser gets one series and `h0`, Hyperliquid's first day.
+ */
 function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
-  const candles: Candle[] | null = tao.ok ? tao.data.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
+  const joined = tao.ok
+    ? withEarlyCandles(tao.data.candles, { d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL })
+    : null;
+  const candles: Candle[] | null = joined ? joined.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
@@ -186,6 +198,7 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
         <TaoPrice
           t0={candles[0][0]}
           days={candles.map(([t, o, h, l, c, v]): TaoDay => [(t - candles[0][0]) / DAY_MS, o, h, l, c, v])}
+          h0={joined && joined.h0 !== null ? (joined.h0 - candles[0][0]) / DAY_MS : undefined}
           partial={last[0] + DAY_MS > (tao.ok ? tao.asOf : 0)}
           asOf={tao.ok ? tao.asOf : 0}
           halving={{ ts: FIRST_HALVING.ts, block: FIRST_HALVING.block }}
@@ -207,7 +220,9 @@ function TaoPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
  * (charts/TaoDca.tsx, lib/hub/dca.ts).
  */
 function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
-  const series = tao.ok ? dcaSeries(tao.data.candles) : null;
+  // the days before Hyperliquid listed TAO from the committed seed (lib/hub/taoEarly.ts, MEXC spot closes from Mar 4,
+  // 2023), put in front here on the server so ALL reaches back (Jesus, Dec 15, 2026); the browser gets one series
+  const series = tao.ok ? withEarly(dcaSeries(tao.data.candles), { d0: EARLY_D0, c: EARLY_TAO }) : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const now = series && tao.ok ? dcaNow(coin && marks.ok ? { px: shownPx(coin), asOf: marks.asOf } : null, series, tao.asOf) : null;
   return (
@@ -410,6 +425,20 @@ function EmissionPanel({
  * formula when that equals it to the rao), the subnets registered in 30 days under Open slots, and the registration
  * window and the cost's decay in How to read this.
  */
+/**
+ * The Next out tile's value: the subnet's name in full, then its number as the muted unit ("Ralph SN40"; Jesus, Dec 15,
+ * 2026). A subnet without a name on chain is named SN<n> already (lib/hub/bittensor.ts), so it shows its number once.
+ */
+function NextOut({ netuid, name }: { netuid: number; name: string }) {
+  const sn = `SN${netuid}`;
+  if (!name || name === sn) return <>{sn}</>;
+  return (
+    <span className="dr-next">
+      {name} <span className="tile-u">{sn}</span>
+    </span>
+  );
+}
+
 function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null; asOf: number | null; mismatch: boolean; renderedAt: number }) {
   const n = d ? d.network : null;
   const dr = d && !mismatch ? deregRows(d, DEREG_WATCH) : null;
@@ -455,7 +484,7 @@ function DeregPanel({ d, asOf, mismatch, renderedAt }: { d: BittensorData | null
           <StatTiles
             items={[
               { label: "Open slots", value: num(tiles.free), sub: reg ? reg.freshSub : undefined },
-              { label: tiles.full ? "Next out" : "Next out if full", value: `SN${tiles.next.netuid}` },
+              { label: tiles.full ? "Next out" : "Next out if full", value: <NextOut netuid={tiles.next.netuid} name={tiles.next.name} /> },
               { label: "#2 margin", value: tiles.margin === null ? null : signedPct(tiles.margin, 1) },
               { label: "Registration cost", short: "Reg. cost", value: reg ? reg.cost : null, sub: reg ? reg.floorSub : undefined },
             ]}

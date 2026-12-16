@@ -1,0 +1,106 @@
+[
+  {
+    "type": 0,
+    "content": "",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:20:24.602000+00:00",
+    "edited_timestamp": null,
+    "flags": 16384,
+    "components": [],
+    "id": "1582462348462006495",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 1,
+      "channel_id": "830075335084474390",
+      "message_id": "1582195676295729284",
+      "guild_id": "799672011265015819"
+    },
+    "message_snapshots": [
+      {
+        "message": {
+          "type": 0,
+          "content": "Hello @everyone\n\nRelease 505 goes live tomorrow, and with it a new era in Bittensor.\n\nWith 505, we begin the process of rolling out **lending**. This will happen slowly at first, with low caps on how much can be borrowed and for how long, but in the following weeks we will expand risk as the market matures.\n\nBlue Skies,\n<@389189199514959893>",
+          "mentions": [],
+          "mention_roles": [],
+          "attachments": [],
+          "embeds": [],
+          "timestamp": "2026-12-15T00:40:45.003000+00:00",
+          "edited_timestamp": "2026-12-15T01:25:05.392000+00:00",
+          "flags": 1,
+          "components": []
+        }
+      }
+    ]
+  },
+  {
+    "type": 12,
+    "content": "Bittensor #📣・announce",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:17:55.936000+00:00",
+    "edited_timestamp": null,
+    "flags": 0,
+    "components": [],
+    "id": "1582461724911603756",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 0,
+      "channel_id": "830075335084474390",
+      "guild_id": "799672011265015819"
+    }
+  },
+  {
+    "type": 12,
+    "content": "Bittensor #📣・announce",
+    "mentions": [],
+    "mention_roles": [],
+    "attachments": [],
+    "embeds": [],
+    "timestamp": "2026-12-15T18:05:50.860000+00:00",
+    "edited_timestamp": null,
+    "flags": 0,
+    "components": [],
+    "id": "1582458683722440832",
+    "channel_id": "1569545710943076452",
+    "author": {
+      "id": "100000000000000001",
+      "username": "feed-owner",
+      "global_name": null,
+      "discriminator": "0",
+      "avatar": null
+    },
+    "pinned": false,
+    "mention_everyone": false,
+    "tts": false,
+    "message_reference": {
+      "type": 0,
+      "channel_id": "830075335084474390",
+      "guild_id": "799672011265015819"
+    }
+  }
+]

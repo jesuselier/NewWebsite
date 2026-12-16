@@ -1,6 +1,6 @@
 /* 02 Bittensor section charts: rules specific to one chart (BUILD-SPEC 7). Owned by the bittensor section builder (stage 2).
    Shared chart classes live in hub.css ("charts"); colours only through the --viz-* tokens in viz-tokens.css.
-   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so the whale section's
+   Every class here starts with bt-, tao-, dca-, sm-, sum- or scr- (the screener's new columns), so another section's
    file can never clash with it. */
 
 /* time series (TAO price, the small multiples): the crosshair does the pointing, so hover never dims the other marks */
@@ -25,10 +25,19 @@
   .tao-p .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tao-p .tile-ks { display: inline; }
 }
-/* the key's row keeps one height at every range: the toggle holds it from 600 px, the key's line under it (30D draws
-   no average, so its key is empty) */
-.tao-bar .tao-ctl-top { margin-left: auto; }
-@container (max-width: 599px) { .tao-p .tao-bar { min-height: 16px; } }
+/* the key's row, TAO vs BTC's too (Dec 15, 2026: "tao price & tao vs btc should be the same"): the key at its left, then
+   at its right the source line (TAO DCA's .c-src words) with the range toggle after it from a 600 px panel (under the
+   chart below that). When the row is too narrow for both the right group takes the next line, still at the right. Its
+   size never changes with the range: on 30D, where no average is drawn, the key (TAO price's) or the 200D's key (TAO vs
+   BTC's) keeps its place unseen, and the source line's box is as wide as its longer words (SourceLine.tsx: both words
+   drawn unseen from its data attributes in the same grid cell, never read and not in the page's text), so a range
+   never rewraps the row or moves the toggle */
+.tao-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-left: auto; }
+.tao-src { display: grid; text-align: right; }
+.tao-src > span, .tao-src::before, .tao-src::after { grid-area: 1 / 1; }
+.tao-src::before { content: attr(data-w0); visibility: hidden; }
+.tao-src::after { content: attr(data-w1); visibility: hidden; }
+.tao-bar[data-avg="off"] .legend, .tb-bar[data-avg="off"] .legend li:nth-child(2) { visibility: hidden; }
 /* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
    the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D
    was the context grey, 2.04:1, under the 3:1 a line needs); their keys as thick as the lines, in whole pixels (a
@@ -392,6 +401,11 @@ html:not([data-js]) .dca-fix { display: block; }
 #bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
 @media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
 @media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
+/* With the News chip (only while the announcements panel is on the page) the five chips are 333 px wide at 12 px padding:
+   9 px from 369 px down and 7 px with a 2 px gap from 349 px down keep them on one row at 320 px (282 of 288 px), each
+   chip still 44 px or wider. Without :has() support the bar scrolls sideways as before. */
+@media (max-width: 369px) { #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 9px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
+@media (max-width: 349px) { #bittensor .bt-jump:has(a[data-bt-single]) { gap: 2px; } #bittensor .bt-jump:has(a[data-bt-single]) a { padding: 0 7px; } #bittensor .bt-jump:has(a[data-bt-single]) a:first-child { padding-left: 2px; } }
 @media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
 /* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
    56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared
@@ -429,6 +443,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 /* Deregistration watch: four tiles in one row, two by two below 600 px */
 .bt-dereg .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 599px) { .bt-dereg .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Next out: the name in full then its number ("Ralph SN40"); a long name wraps at its spaces, or anywhere if one word is
+   wider than the tile, and the number stays on one line */
+.bt-dereg .dr-next { white-space: normal; overflow-wrap: anywhere; }
+.bt-dereg .dr-next .tile-u { white-space: nowrap; }
 
 /* ---------- TAO vs BTC (tb- classes, Dec 14, 2026) ----------
    Five tiles (TAO/BTC with its 24H chip and sats, Ratio change split 7D, 30D and YTD, vs 200D avg, Correlation 30D
@@ -457,8 +475,8 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 /* phones: Volatility 30D reads "Vol 30D", "90%", "BTC 84%", three lines as its row's split tile; the unit "TAO" (22 px
    beside a 42 px value in a 61 px tile at 390 px) is kept for screen readers only (final review fixes, Dec 15, 2026) */
 @container (max-width: 439px) { .tb-p .tile-v .tile-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* the key's row: the toggle at its right from a 600 px panel body; under it the toggle sits under the chart */
-.tb-bar .tb-ctl-top { margin-left: auto; }
+/* the key's row: TAO price's (.tao-end, .tao-src above); the toggle at its right from a 600 px panel body, under the
+   chart below that */
 .tb-ctl-under { display: none; }
 @container (max-width: 599px) {
   .tb-ctl-top { display: none; }
@@ -512,8 +530,23 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vf { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .bt-supply .tiles[data-n="4"] .bt-v520 > .bt-vs { display: inline; }
 }
-/* the first halving's block on the 10.5M line: a 1.5 px ring in the reference lines' colour on the surface */
+/* the halvings where the line meets each threshold: a 1.5 px ring in the reference lines' colour on the surface */
 .c-svg .bt-sup-ring { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* Dec 15, 2026 (Jesus: "a full steady line", a supply growth chart, a τ or $ toggle): the line's
+   10% wash down to 0 (a cumulative area), the schedule as a fainter 1 px line of the same token (the hub draws no
+   dashes; its key is .lk-faint, hub.css), and a step's 3 px ring. The τ or $ switch sits at the right of the tiles' row, the
+   tiles taking the rest of it (under 440 px of body the switch goes under them, stat-tiles.css). Never gold. */
+.c-svg .bt-sup-wash { fill: var(--viz-price); fill-opacity: var(--viz-wash); stroke: none; }
+.c-svg .bt-sup-proj { fill: none; stroke: var(--viz-price); stroke-width: 1px; stroke-opacity: .55; stroke-linejoin: round; stroke-linecap: round; }
+.c-svg .bt-sup-step { fill: var(--viz-surface); stroke: var(--viz-ref); stroke-width: 1.5; }
+/* a step's words (Recount, Root mint, the drop's why): on the wash under the line, so a shade lighter than a tick */
+.c-svg .t-tick.bt-sup-why { fill: var(--viz-tick-wash); }
+.bt-supply .c-top > .tiles { max-width: none; }
+/* review, Dec 15, 2026: both units' keys in one grid cell, the other unit's hidden, so the key row keeps one height and
+   the τ or $ switch never moves the chart (at 390 px the $ key wrapped to two lines, the τ key took one) */
+.bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }
+.bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }
+.bt-sup-keys > .bt-sup-off { visibility: hidden; }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -524,73 +557,9 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container (max-width: 299px) { .bt-flow .tiles[data-n="4"] > .tile:nth-child(-n + 2) { grid-column: 1 / -1; } }
 .bt-flow .tile-v { align-self: stretch; align-content: space-between; }
 @container (max-width: 439px) { .bt-flow .seg button { min-width: 48px; padding: 0 9px; } }
-/* the table's subnet names on one line (as .em-p, .hm and .ls-p): on a narrow phone the table scrolls in its own box,
+/* the table's subnet names on one line (as .em-p and .hm): on a narrow phone the table scrolls in its own box,
    the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
 .bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
-
-/* ---------- TAO perp (tp- classes, Dec 14, 2026, market track B5) ----------
-   Five tiles (Funding now, Funding 7D avg, Open interest, Volume 24h, Whales net), then the unit, the key and the
-   source with the range toggle at the right of their row (on phones under the chart), then TAO's funding as % a year:
-   columns from a zero line, the long token when longs pay, the short token when shorts pay, the resting rate a 1 px
-   reference line (.viz-ref). In one row from an 880 px panel body; under it three over two, the last two wider; on
-   phones two a row, the last across both. Never gold. */
-.tp-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@container (max-width: 879px) {
-  .tp-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .tp-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
-  .tp-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
-}
-/* phones (a panel body under 440 px): two tiles a row, Whales net across both, so each funding value keeps its
-   "a year" and each sub one line on a 390 px phone (review fix, Dec 14, 2026: three to a row left "hour" and
-   "Hyperliquid" alone on a line) */
-@container (max-width: 439px) {
-  .tp-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .tp-p .tiles[data-n="5"] > .tile, .tp-p .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 1; }
-  .tp-p .tiles[data-n="5"] > .tile:nth-child(5) { grid-column: span 2; }
-}
-/* a read missing (final review fixes, Dec 15, 2026): its tiles are left out, never n/a. Without the funding history,
-   four tiles in one row, two a row under a 600 px body; without the marks, Funding 7D avg and Whales net side by side.
-   The funding history's Unavailable line takes the key's and the chart's place (.tp-msg, the panel cover's type). */
-.tp-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@container (max-width: 599px) { .tp-p .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.tp-p .tiles[data-n="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.tp-msg { margin: 16px 0 0; padding: 20px 8px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-/* the key's row: the unit and the keys at its left, the source and, from a 600 px panel body, the toggle at its right;
-   under 600 px the toggle sits under the chart, the unit and the source share the first line, the keys the second */
-.tp-bar { justify-content: flex-start; }
-.tp-bar .tp-src { margin-left: auto; }
-.tp-ctl-under { display: none; }
-@container (max-width: 599px) {
-  .tp-bar .tp-src { order: 1; }
-  .tp-bar .legend { order: 2; flex-basis: 100%; }
-}
-/* the two column keys draw their direction, a column above or below a line, as the chart does, so they read apart
-   without colour (review fix, Dec 14, 2026); where short marks are hatched, the short key's column is too */
-.tp-bar .lk-rect.k-long, .tp-bar .lk-rect.k-short {
-  width: 10px; height: 13px; border-radius: 0;
-  background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, linear-gradient(var(--k), var(--k)) 0 0 / 100% 6px no-repeat;
-}
-.tp-bar .lk-rect.k-short { background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, linear-gradient(var(--k), var(--k)) 0 7px / 100% 6px no-repeat; }
-@media (prefers-contrast: more) {
-  .tp-bar .lk-rect.k-short { background: linear-gradient(var(--viz-tick), var(--viz-tick)) 0 6px / 100% 1px no-repeat, repeating-linear-gradient(45deg, var(--k) 0 2px, var(--viz-surface) 2px 4px) 0 7px / 100% 6px no-repeat; }
-}
-@media (forced-colors: active) {
-  .tp-bar .lk-rect.k-long { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) 0 6px / 100% 1px no-repeat, linear-gradient(CanvasText, CanvasText) 0 0 / 100% 6px no-repeat; }
-  .tp-bar .lk-rect.k-short { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) 0 6px / 100% 1px no-repeat, repeating-linear-gradient(45deg, #111114 0 2px, #C25E53 2px 6px) 0 7px / 100% 6px no-repeat; }
-}
-@container (max-width: 599px) {
-  .tp-ctl-top { display: none; }
-  .tp-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
-}
-@container (max-width: 439px) { .tp-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
-/* the age note (data clearly old for its source, never on a live tick): on desktop in the header's corner left of the
-   info and table icons, over nothing, so its arrival moves nothing below it */
-@container hubmain (min-width: 602px) {
-  .panel.tp-p[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 20px; right: 108px; }
-}
-@media (pointer: coarse) {
-  .panel.tp-p[data-age="old"] > .p-head > .p-meta { right: 128px; }
-}
 
 /* ---------- Subnets track, B4 (Dec 15, 2026): the screener detail's Cost 100τ (scr-d3) ----------
    a third column in the second tile (Market cap and liquidity) for a pool that can be priced (SubnetDetail.tsx). That

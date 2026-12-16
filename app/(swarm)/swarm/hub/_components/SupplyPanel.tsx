@@ -1,40 +1,43 @@
-import { SUPPLY_KEYS, supplyAnswer, supplyHow, supplyTable, supplyTiles, supplyView } from "@/lib/hub/charts/supply";
+import { supplyUsd, supplyView, taoCloses } from "@/lib/hub/charts/supply";
 import type { BtNet } from "@/lib/hub/supply";
-import type { BittensorData, SourceResult } from "@/lib/hub/types";
+import { EARLY_D0, EARLY_TAO } from "@/lib/hub/taoEarly";
+import type { BittensorData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
-import HowTo from "./charts/HowTo";
-import Legend from "./charts/Legend";
-import { SupplyFigure, SupplyTiles } from "./charts/SupplyLive";
-import TableView from "./charts/TableView";
+import SupplyChart from "./charts/SupplyLive";
 import type { TaoUsd } from "./SubnetDetail";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 
 /**
- * Supply and halving (Dec 14, 2026, PLAN 3.4, addendum "From P2"), primary `bittensor` (the 5-minute snapshot: TAO
- * issued, the runtime's block emission, the block's time), secondary `btnet` (the archive's day blocks: the monthly
- * points of the line, Net issued 30D, the steps in How to read this; without them, on a cold cache, the line is the
- * snapshot's point on the time axis from Sep 2023 and Net issued 30D is left out, the How lines saying how many are
- * in). Five tiles at most (lib/hub/charts/supply.ts), the Market cap at the page's TAO price and then the live TAO mid
- * (charts/SupplyLive.tsx). The snapshot's numbers only otherwise: the live prices do not move the panel's age.
+ * Supply and halving (Dec 14, 2026, PLAN 3.4, addendum "From P2"; τ or $ since Dec 15, 2026), primary `bittensor` (the
+ * 5-minute snapshot: TAO issued, the runtime's block emission, the block's time), secondary `btnet` (the archive's day
+ * blocks: Net issued 30D, and a monthly point newer than the seed; without them, on a cold cache, the line is the
+ * committed seed's and Net issued 30D is left out, never n/a). The dollar view values the minted TAO at each day's
+ * close: the early seed's (MEXC, lib/hub/taoEarly.ts) and Hyperliquid's TAO daily candles (`tao`); without the
+ * candles the $ button is disabled. Five tiles at most, the Market cap at the page's TAO price and then the live TAO
+ * mid (charts/SupplyLive.tsx, which holds the τ or $ switch, so the tiles, key, How and table are rendered there).
  */
 export default function SupplyPanel({
   d,
   asOf,
   btnet,
+  tao,
   taoUsd,
   renderedAt,
 }: {
   d: BittensorData | null;
   asOf: number | null;
   btnet: SourceResult<BtNet>;
+  /** Hyperliquid's TAO daily candles (hub-hl-tao-1d-v1), for the dollar view's closes from Feb 19, 2024. */
+  tao: SourceResult<TaoCandles>;
   /** The section's one TAO price (BittensorSection taoUsd), or null without one. */
   taoUsd: TaoUsd | null;
   renderedAt: number;
 }) {
   const st = d && d.staking ? d.staking : null;
   const view = d && st && asOf !== null ? supplyView(btnet.ok ? btnet.data : null, { block: d.network.block, ts: asOf, issuedTao: st.issuedTao }, d.network.blockEmissionTao) : null;
-  const table = view ? supplyTable(view) : null;
+  // the closes reach back to genesis only with the candles: the early seed ends the day before Hyperliquid's first
+  const usd = view && tao.ok ? supplyUsd(view, taoCloses({ d0: EARLY_D0, closes: EARLY_TAO }, tao.data.candles)) : null;
   return (
     <ChartPanel
       id="supply"
@@ -46,23 +49,9 @@ export default function SupplyPanel({
       unavailableText={BT_DOWN}
       width="full"
       className="bt-supply"
-      tiles={view ? <SupplyTiles tiles={supplyTiles(view)} issuedTao={view.now.issuedTao} taoUsd={taoUsd} /> : undefined}
-      legend={
-        view ? (
-          <Legend
-            label="Key"
-            items={[
-              { label: SUPPLY_KEYS.line, key: "price", shape: "line" },
-              { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
-            ]}
-          />
-        ) : undefined
-      }
-      table={table ? <TableView caption={table.caption} columns={table.columns} rows={table.rows} /> : undefined}
-      how={view ? <HowTo items={supplyHow(view)} /> : undefined}
     >
       {view ? (
-        <SupplyFigure line={view.line} title="Supply and halving" summary={supplyAnswer(view)} />
+        <SupplyChart view={view} usd={usd} taoUsd={taoUsd} title="Supply and halving" />
       ) : (
         <div className="bt-empty" aria-hidden="true" style={{ minHeight: "300px" }} />
       )}

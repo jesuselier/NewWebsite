@@ -13,8 +13,8 @@ import { useChartWidth } from "./useChartWidth";
  * phone); a third, middle width is kept because the panel widths fall in three groups, and a figure drawn far from its
  * width scales its text and its height until the exact-width render replaces it:
  *   full panel: 1,000 at a body of 880 px and up, 760 from 600 to 879 (tablets, 1,024 px laptops), 324 below 600;
- *   half panel:   700 at 600 and up (stacked under a 1,000 px content column: tablets and laptops; under 720 so the
- *                 long vs short rows stack as they do there), 520 from 440 to 599 (side by side at 1,440), 324 below 440.
+ *   half panel:   700 at 600 and up (stacked under a 1,000 px content column: tablets and laptops), 520 from 440 to
+ *                 599 (side by side at 1,440), 324 below 440.
  * 324 px is the plot on a 390 px phone (358 px panel, 16 px padding). After mount the chart is laid out once at its
  * exact width and only that variant stays.
  */
@@ -26,9 +26,11 @@ export const DESIGN = {
 export type ChartFigureProps = {
   /** Unique on the page, e.g. "snt-f" or "sm-51": prefixes the svg's title, desc and clip ids. */
   id: string;
-  /** The chart's question (svg <title>) and answer sentence (svg <desc>). */
+  /** The chart's question (svg <title>) and answer sentence (svg <desc>). A chart that draws other rows at some widths
+   * (the Perps view: 10 on a phone, 12 wider) gives the answer as a function of the width its layout is given, so each
+   * drawn svg's summary tells what that svg shows. */
   question: string;
-  answer: string;
+  answer: string | ((width: number) => string);
   /**
    * The pure layout at a width (lib/hub/charts/*.ts), closed over the chart's data and controls. Keep it stable
    * (useCallback / useMemo on its inputs): the model is recomputed when it or the width changes.
@@ -67,6 +69,7 @@ const TAP_SLOP = 10;
  */
 export default function ChartFigure(props: ChartFigureProps) {
   const { id, question, answer, layout } = props;
+  const say = (w: number) => (typeof answer === "function" ? answer(w) : answer);
   const design = Array.isArray(props.design) ? props.design : DESIGN[(props.design as keyof typeof DESIGN | undefined) ?? "full"];
   const [ref, width] = useChartWidth<HTMLDivElement>();
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
@@ -226,7 +229,8 @@ export default function ChartFigure(props: ChartFigureProps) {
               if (e.target !== e.currentTarget || index !== null) return;
               if (!e.currentTarget.matches(":focus-visible")) return;
               setTouchSel(false);
-              set(props.focusStart === "last" || model!.hitMode === "x" ? count - 1 : 0, "key");
+              const start = model!.start;
+              set(start !== undefined && start >= 0 && start < count ? start : props.focusStart === "last" || model!.hitMode === "x" ? count - 1 : 0, "key");
             }
           : undefined
       }
@@ -239,11 +243,11 @@ export default function ChartFigure(props: ChartFigureProps) {
       }
     >
       {model ? (
-        <ChartSvg model={model} ids={`${id}-x`} question={question} answer={answer} hit={shown} focusBox={via === "key" && model.hitMode !== "x"} />
+        <ChartSvg model={model} ids={`${id}-x`} question={question} answer={say(model.w)} hit={shown} focusBox={via === "key" && model.hitMode !== "x"} />
       ) : (
         <>
           {design.map((w, i) => (
-            <ChartSvg key={i} model={layout(w)} ids={`${id}-v${i + 1}`} question={question} answer={answer} className={`cv-${i + 1}`} />
+            <ChartSvg key={i} model={layout(w)} ids={`${id}-v${i + 1}`} question={question} answer={say(w)} className={`cv-${i + 1}`} />
           ))}
         </>
       )}

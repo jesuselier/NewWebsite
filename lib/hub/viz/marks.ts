@@ -27,26 +27,6 @@ export function barPath(x0: number, y: number, len: number, thick: number, dir: 
   return `M${a},${y0}H${r1(b + r)}A${r},${r} 0 0 0 ${b},${r1(y0 + r)}V${r1(y1 - r)}A${r},${r} 0 0 0 ${r1(b + r)},${y1}H${a}Z`;
 }
 
-/**
- * A vertical bar (a column) of width `thick` centred on `x`, from the baseline `y0`, `len` tall, growing up (dir 1) or
- * down (dir -1). Rounded data end, square baseline, as barPath.
- */
-export function colPath(x: number, y0: number, len: number, thick: number, dir: 1 | -1): string {
-  if (!(len > 0) || !(thick > 0)) return "";
-  const r = r1(Math.min(4, len / 2, thick / 2));
-  const x0 = r1(x - thick / 2);
-  const x1 = r1(x + thick / 2);
-  const b = r1(y0);
-  if (dir > 0) {
-    const top = r1(y0 - len);
-    if (r <= 0) return `M${x0},${b}V${top}H${x1}V${b}Z`;
-    return `M${x0},${b}V${r1(top + r)}A${r},${r} 0 0 1 ${r1(x0 + r)},${top}H${r1(x1 - r)}A${r},${r} 0 0 1 ${x1},${r1(top + r)}V${b}Z`;
-  }
-  const bot = r1(y0 + len);
-  if (r <= 0) return `M${x0},${b}V${bot}H${x1}V${b}Z`;
-  return `M${x0},${b}V${r1(bot - r)}A${r},${r} 0 0 0 ${r1(x0 + r)},${bot}H${r1(x1 - r)}A${r},${r} 0 0 0 ${x1},${r1(bot - r)}V${b}Z`;
-}
-
 /** A polyline through the points; a null point breaks the line (a gap, never interpolated). */
 export function linePath(points: ([number, number] | null)[]): string {
   let d = "";

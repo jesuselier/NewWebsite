@@ -1,32 +1,35 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, WHALE_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { CYCLE_DEFINITIONS } from "@/lib/hub/cycle";
 import { SENTIMENT_DEFINITIONS } from "@/lib/hub/fng";
 import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
 import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
-import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles, getTaoFunding, getWhales } from "@/lib/hub/sources";
-import { getBtcDaily, getFearGreed } from "@/lib/hub/sources-sentiment";
+import { getBittensor, getBtHistory, getBtNet, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
+import { getAnnouncements } from "@/lib/hub/sources-discord";
+import { getBtcDaily, getFearGreed, preloadEthDaily } from "@/lib/hub/sources-sentiment";
 import { preloadScreener } from "@/lib/hub/sources-subnets";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
+import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
 import SentimentSection from "./_components/SentimentSection";
 import Sidebar, { SECTIONS } from "./_components/Sidebar";
-import { WhaleSection } from "./_components/Whales";
 import "./hub.css";
 import "./viz-tokens.css";
-import "./charts-whales.css";
 import "./charts-bittensor.css";
 import "./charts-sentiment.css";
 import "./charts-heatmap.css";
 import "./charts-attention.css";
+import "./charts-exchanges.css";
 import "./stat-tiles.css";
+import "./announce.css";
 
 // The Swarm data hub: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/hub on Vercel preview deployments.
 // ISR: the HTML and its RSC payload are regenerated at most once every 10 minutes, in the background, from the cached
@@ -34,25 +37,32 @@ import "./stat-tiles.css";
 // Dec 15, 2026: 600, was 60. Vercel's Hobby plan counts each regeneration's write (about 1.7 MB of HTML and 0.5 MB of
 // RSC) against 200,000 ISR writes a month, and the team hit 100% (design-lab/landing/HUB-NOTES.md). Every Data Cache
 // entry the render reads must be kept at least this long: Next lowers the page's revalidate to the shortest one it
-// reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes.
+// reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes. That
+// includes the Discord announcements (lib/hub/sources-discord.ts, 60 s until Dec 16, 2026), read only where the bot
+// token is set, so a build without it never shows theirs (tests/hub-cadence.test.mjs pins every entry at 600 s or
+// longer).
 // The prices keep moving every 5 s through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
 export const revalidate = 600;
-// Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The whale path refreshes
-// the hourly whale list when it is due (vaultDetails 10 s and then the leaderboard file 30 s at most) and then reads the
-// 150 whale accounts (20 s at most): 60 s only if all three time out. The Bittensor chain read has a 35 s budget (about
-// 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12 to 25 s normally; block
-// reads left running after it end by 55 s).
+// Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
+// has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
+// to 25 s normally; block reads left running after it end by 55 s). The Fear & Greed panel's ETH/BTC view reads ETH's
+// daily closes (hourly, 15 s at most, 30 with yesterday's key) alongside them too: started below, awaited in
+// SentimentSection. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
+// 2026.)
 export const maxDuration = 60;
 
-const TITLE = "Swarm Data Hub: BTC Sentiment, Hyperliquid Whales, Bittensor";
+const TITLE = "Swarm Data Hub: BTC Sentiment, Crypto Heatmap, Bittensor";
 const DESCRIPTION =
-  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, Hyperliquid whale longs and shorts, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+  "Free crypto charts from Swarm: Bitcoin Fear and Greed, a crypto heatmap, the TAO price, Bittensor subnet prices, a subnet screener and heatmap, and The Attention Cycle.";
+// The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
+// design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
+// other platforms that cache a card by its image URL fetch this one fresh.
 const OG_IMAGE = {
-  url: "/brand/swarm/social/swarm-og-1200x630.png",
+  url: "/brand/swarm/social/swarm-hub-og-1200x630.png",
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "The Swarm wordmark and the words AI crypto trading beside one glowing gold hexagon in a dark honeycomb",
+  alt: "Swarm Data Hub: BTC sentiment and heatmap, TAO and Bittensor subnets, beside the glowing Swarm hexagon in a dark honeycomb",
 };
 
 export const metadata: Metadata = {
@@ -111,11 +121,13 @@ export default async function HubPage() {
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
   const bittensorRead = getBittensor();
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
-  // the TAO perp panel's hourly funding history (read hourly), alongside the others
-  const fundingRead = getTaoFunding();
-  const [marks, whales, tao, bittensor, bthist, fng, btc] = await Promise.all([
+  // Bittensor announcements (Discord, every 10 minutes; none without the bot token or when Discord fails), with the rest
+  const announceRead = getAnnouncements();
+  // the ETH/BTC view's daily closes (hourly) start now; SentimentSection awaits the same read (React cache) once the
+  // page's sources are in, so it never starts only then
+  preloadEthDaily();
+  const [marks, tao, bittensor, bthist, fng, btc] = await Promise.all([
     getMarks(),
-    getWhales(),
     getTaoCandles(),
     bittensorRead,
     getBtHistory(),
@@ -124,8 +136,8 @@ export default async function HubPage() {
   ]);
   const btroot = await btrootRead;
   const btnet = await btnetRead;
-  const funding = await fundingRead;
-  // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v3: its mid, as the live mids, else its mark;
+  const announcements = await announceRead;
+  // One TAO price for the whole page: Hyperliquid's TAO price (hub-marks-v5: its mid, as the live mids, else its mark;
   // lib/hub/market.ts shownPx), the TAO chart's "Now" (the last one, at any age) and every USD figure in the Bittensor
   // section. The USD figures take the mark while it is under 3 minutes
   // old at render; older, the chain's own oracle when it has a price (labelled), else Hyperliquid's last mark, so a USD
@@ -136,9 +148,10 @@ export default async function HubPage() {
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
     { title: SECTIONS[0].label, items: [...SENTIMENT_DEFINITIONS, ...CYCLE_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
-    { title: SECTIONS[1].label, items: WHALE_DEFINITIONS },
-    { title: SECTIONS[2].label, items: bittensorDefinitions() },
-    { title: SECTIONS[3].label, items: ATTENTION_DEFINITIONS },
+    { title: SECTIONS[1].label, items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
+    { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
+    // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
+    { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
   ];
   return (
     <>
@@ -155,9 +168,12 @@ export default async function HubPage() {
             <h1>Swarm data hub</h1>
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
-          <WhaleSection whales={whales} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} perp={{ whales, funding }} taoMark={taoMark} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />
           <AttentionSection />
+          {/* before the CTA, so the CTA stays the page's close right above the footer: after it, the CTA's button sat
+              in the top 56 px at the page's end on desktop, where the gold hand-off counts it as off screen and the
+              sidebar's Join Swarm turned gold beside it (HUB-NOTES, Dec 15, 2026: Exchanges I use) */}
+          <ExchangesSection />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <Footer links={links} method={method} />
         </main>

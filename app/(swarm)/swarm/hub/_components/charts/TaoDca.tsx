@@ -3,7 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { DAY_MS } from "@/lib/hub/candles";
 import { DCA_EVERY, dcaRangeOptions, parseAmount, pickRange, runDca, utcDayOf, type DcaChoice, type DcaNow, type DcaResult, type DcaSeries } from "@/lib/hub/dca";
-import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
+import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
 import { livePrice } from "@/lib/hub/live";
 import { emptyModel } from "@/lib/hub/viz/model";
 import { setDca, useDca } from "../dcaStore";
@@ -20,7 +20,8 @@ const EVERY_OPTIONS = DCA_EVERY.map((e) => ({ value: e, label: EVERY_LABEL[e] })
 const ROOM_BAND = [0.9, 1, 1.1];
 
 export type TaoDcaProps = {
-  /** The TAO price panel's daily closes, as day numbers and closes (lib/hub/dca.ts dcaSeries). */
+  /** The TAO price panel's daily closes, as day numbers and closes (lib/hub/dca.ts dcaSeries), with the seed's MEXC spot
+   * closes before Hyperliquid's first candle put in front (withEarly; h0 is Hyperliquid's first day). */
   series: DcaSeries;
   /** The server's current TAO price and its read time (dcaNow: the marks' mid, else the latest close); the live TAO
    * mid replaces it once newer (lib/hub/live.ts livePrice), as it does the TAO price panel's Now. */
@@ -49,7 +50,7 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
   const choice = useMemo<DcaChoice>(() => ({ amount, every, range }), [amount, every, range]);
   const r = useMemo(() => runDca(series, now, choice), [series, now, choice]);
   // the same scenario at the served price and 10% either side of it: the widest text each live figure can take until
-  // the next refresh (today's schedule; it changes only with the choice, the day or the minute's refresh)
+  // the next refresh (today's schedule; it changes only with the choice, the day or the page's refresh)
   const band = useMemo(
     () =>
       ROOM_BAND.map((f) => runDca(series, { px: served.px * f, at: today * DAY_MS }, choice))
@@ -173,7 +174,8 @@ export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
             { label: "Invested", key: "tick", shape: "step" },
           ]}
         />
-        <p className="c-src">Hyperliquid TAO perp daily closes</p>
+        {/* ALL reaches back before Hyperliquid listed TAO: "MEXC spot, then Hyperliquid perp" (charts/dca.ts dcaSource) */}
+        <p className="c-src">{dcaSource(r)}</p>
       </div>
       <ChartFigure id="dca-f" question={title} answer={r ? dcaAnswer(r) : "No buys in this range."} layout={layout} design="full" className="bt-ts" focusStart="last" />
       <ChartMore

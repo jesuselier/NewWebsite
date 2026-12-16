@@ -2,8 +2,9 @@
 // hit picking. Pure: no DOM.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { DAY, axisNum, axisPct, axisUsd, linTicks, linear, niceStep, stepDecimals, tickCountFor, timeTicks } from "../lib/hub/viz/scale.ts";
-import { areaPath, barPath, colPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
+import { areaPath, barPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
 import { emptyModel, pickHit, stepHit, tipText } from "../lib/hub/viz/model.ts";
 
 test("niceStep rounds up to 1, 2, 2.5, 5 or 10 x 10^k", () => {
@@ -82,8 +83,6 @@ test("barPath: rounded data end, square baseline, radius min(4, len / 2, thick /
   assert.match(barPath(0, 10, 100, 2, 1), /A1,1/, "a thin bar keeps a half-thickness radius");
   assert.equal(barPath(0, 10, 0, 12, 1), "");
   assert.equal(barPath(0, 10, -5, 12, 1), "");
-  assert.equal(colPath(10, 100, 50, 8, 1), "M6,100V54A4,4 0 0 1 10,50H10A4,4 0 0 1 14,54V100Z");
-  assert.ok(!/NaN/.test(colPath(10, 100, 0.5, 8, -1)));
 });
 
 test("line and area paths: gaps stay gaps, never interpolated", () => {
@@ -148,4 +147,36 @@ test("tooltip words and the empty model", () => {
   assert.equal(tipText({ value: "$51.9M", name: "70,000 to 72,000", rows: [{ key: "short", a: "1 short", b: "+17%" }, { a: "Largest" }] }), "$51.9M. 70,000 to 72,000. 1 short +17%. Largest");
   const e = emptyModel(300, 120, "Price path unavailable");
   assert.deepEqual([e.w, e.h, e.hits.length, e.nodes[0].s, e.nodes[0].c], [300, 120, 0, "Price path unavailable", "t-empty"]);
+});
+
+test("every class a chart layout names has a rule in the hub's CSS (an unstyled svg text is black on the dark panel)", () => {
+  // Each `c: "..."` literal under lib/hub/charts and lib/hub/viz is an SvgNode's class list (lib/hub/viz/model.ts).
+  // rel7 deleted .t-coin with the long vs short chart while hub-fng's Perps view still names it: the merge would have
+  // drawn its coin names black (Dec 15, 2026 review). Classes built from a key at run time (m-${k}) are not literals.
+  // A conditional's branches count too (`c: v > 0 ? "m-long" : "m-short"`, the Perps bars; the merge review, Dec 15,
+  // 2026): every quoted literal that starts the value or follows its `?` or `:`, never a compared value ("up" in
+  // `dir === "up" ? ...`), up to the node's next field.
+  const root = new URL("../", import.meta.url);
+  const tsIn = (dir) => readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".ts")).map((f) => `${dir}${f}`);
+  const hub = "app/(swarm)/swarm/hub/";
+  const css = readdirSync(new URL(hub, root))
+    .filter((f) => f.endsWith(".css"))
+    .map((f) => readFileSync(new URL(`${hub}${f}`, root), "utf8"))
+    .join("\n");
+  const named = new Map();
+  for (const f of [...tsIn("lib/hub/charts/"), ...tsIn("lib/hub/viz/")]) {
+    for (const m of readFileSync(new URL(f, root), "utf8").matchAll(/\bc: ([^\n]*)/g)) {
+      const value = m[1].split(/, [a-z]{1,2}: | \}|;/)[0];
+      for (const q of value.matchAll(/(?:^|[?:] )"([^"]+)"/g)) {
+        for (const cls of q[1].split(" ").filter(Boolean)) if (!named.has(cls)) named.set(cls, f);
+      }
+    }
+  }
+  assert.ok(named.size >= 50 && named.has("t-tick") && named.has("t-empty"), `only ${named.size} classes found: the scan is broken`);
+  // the branches of a conditional are read (the Perps bars, Stake flow's bars and values, the candle wicks)
+  for (const cls of ["m-long", "m-short", "t-pos", "t-neg", "m-wick-up", "m-wick-down"]) assert.ok(named.has(cls), `${cls} not read`);
+  assert.ok(!named.has("up") && !named.has("start"), "a compared value or a type is not a class");
+  const missing = [...named].filter(([cls]) => !new RegExp(`\\.${cls.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(css));
+  assert.deepEqual(missing.map(([cls, f]) => `${cls} (${f})`), []);
+  assert.match(css, /\.c-svg \.t-coin \{ font-size: 13px; font-weight: 600; fill: var\(--viz-label\); \}/);
 });

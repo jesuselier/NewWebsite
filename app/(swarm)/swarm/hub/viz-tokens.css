@@ -19,6 +19,7 @@
   --viz-grid: #232328;             /* gridlines: 1px solid hairline, horizontal only (1.21:1, recessive). = --swarm-line */
   --viz-axis: #3F3F46;             /* the zero line / baseline a bar grows from (1.80:1). Never #55555B (hex outlines only) */
   --viz-tick: #8E8A80;             /* tick labels, axis titles, legend text, units, source line (5.47:1). = --swarm-text-muted */
+  --viz-tick-wash: #A09C92;        /* tick-size words on a 10% wash: a step's words under the supply line (5.44:1 on the wash, 6.88:1 here) */
   --viz-label: #EEEBE4;            /* direct labels, end labels, tooltip values (15.83:1). = --swarm-text */
   --viz-crosshair: #8E8A80;        /* the 1px vertical hover line that snaps to the nearest X */
   --viz-tooltip-bg: #16161A;       /* tooltip card */
@@ -118,7 +119,7 @@
 @media (forced-colors: active) {
   .swarm {
     --viz-long: CanvasText; --viz-short: CanvasText; --viz-price: Highlight; --viz-other: GrayText;
-    --viz-grid: GrayText; --viz-axis: CanvasText; --viz-tick: CanvasText; --viz-label: CanvasText;
+    --viz-grid: GrayText; --viz-axis: CanvasText; --viz-tick: CanvasText; --viz-tick-wash: CanvasText; --viz-label: CanvasText;
     /* every other colour the charts use, so nothing keeps a dark-theme hex in a light high-contrast theme */
     --viz-cat-1: CanvasText; --viz-ref: GrayText; --viz-crosshair: CanvasText;
     --viz-surface: Canvas; --viz-surface-raised: Canvas; --viz-tooltip-bg: Canvas; --viz-tooltip-border: CanvasText;

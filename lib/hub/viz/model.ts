@@ -49,6 +49,11 @@ export type Hit = {
   cy?: number;
   dots?: { x: number; y: number; c?: string }[];
   tip: Tip;
+  /**
+   * "x" mode: within this many px of `cx` the hit wins over every hit without `snap`, the nearest snapping hit first
+   * (a marked event between points closer than a finger, e.g. a supply step 0.05 px from a monthly point on a phone).
+   */
+  snap?: number;
 };
 
 /**
@@ -71,6 +76,8 @@ export type ChartModel = {
   reach?: number;
   /** The crosshair's vertical extent for "x" mode (default: the whole height). */
   crosshair?: { y0: number; y1: number };
+  /** The hit keyboard focus starts on (default: ChartFigure's focusStart), e.g. Today on a line that runs past it. */
+  start?: number;
 };
 
 /** The words a screen reader hears for a tooltip (the aria-live region repeats them). */
@@ -94,7 +101,7 @@ export function emptyModel(w: number, h: number, message = ""): ChartModel {
 
 /**
  * The hit under a pointer at (x, y) in model units, by the model's hitMode; null when nothing is within reach.
- * "x": the nearest crosshair x (cx, else the box's centre). "y": the box whose vertical span holds y, else the nearest
+ * "x": the nearest crosshair x (cx, else the box's centre), a hit with `snap` first inside its snap. "y": the box whose vertical span holds y, else the nearest
  * within `reach`. "box": the box that holds the point, else the nearest box edge within `reach`.
  */
 export function pickHit(model: Pick<ChartModel, "hits" | "hitMode" | "reach">, x: number, y: number): number | null {
@@ -103,6 +110,18 @@ export function pickHit(model: Pick<ChartModel, "hits" | "hitMode" | "reach">, x
   const reach = model.reach ?? 12;
   let best: number | null = null;
   let bestD = Infinity;
+  if (model.hitMode === "x") {
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (!h.snap) continue;
+      const d = Math.abs((h.cx ?? h.x + h.w / 2) - x);
+      if (d <= h.snap && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best !== null) return best;
+  }
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     let d: number;

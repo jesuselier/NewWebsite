@@ -2,6 +2,7 @@ import { taoBtcAge, taoBtcDown, taoBtcSeries } from "@/lib/hub/charts/taoBtc";
 import type { BtcDaily } from "@/lib/hub/fng";
 import type { PairNow } from "@/lib/hub/live";
 import { shownPx } from "@/lib/hub/market";
+import { EARLY_BTC, EARLY_D0, EARLY_TAO } from "@/lib/hub/taoEarly";
 import type { MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import TaoBtc from "./charts/TaoBtc";
@@ -12,7 +13,10 @@ import TaoBtc from "./charts/TaoBtc";
  * sentiment panel's BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: three reads the page
  * already makes, no new request. The completed UTC days both have go to the browser as two close columns
  * (lib/hub/charts/taoBtc.ts taoBtcSeries); the tiles, the chart, the table and How to read this are the client part
- * (charts/TaoBtc.tsx), which follows Hyperliquid's live mids.
+ * (charts/TaoBtc.tsx), which follows Hyperliquid's live mids. Before Hyperliquid's first TAO candle (Feb 19, 2024) the
+ * days come from the committed seed (lib/hub/taoEarly.ts: MEXC spot TAO/USDT and BTC/USDT closes from Mar 4, 2023;
+ * Jesus, Dec 15, 2026: "same for TAO BTC"), put in front here on the server, so ALL reaches back and the 200D average
+ * and every stat run on the joined days.
  */
 export default function TaoBtcPanel({
   tao,
@@ -25,7 +29,7 @@ export default function TaoBtcPanel({
   marks: SourceResult<MarksData>;
   renderedAt: number;
 }) {
-  const series = tao.ok && btc.ok ? taoBtcSeries(tao.data.candles, tao.asOf, btc.data.days, btc.asOf) : null;
+  const series = tao.ok && btc.ok ? taoBtcSeries(tao.data.candles, tao.asOf, btc.data.days, btc.asOf, { d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC }) : null;
   const t = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const b = marks.ok ? marks.data.coins.find((c) => c.coin === "BTC") : undefined;
   // the mids, the prices the live mids keep current (shownPx), with each one's mark 24 hours ago for the 24H chip

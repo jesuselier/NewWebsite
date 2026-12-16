@@ -1,0 +1,80 @@
+/* Exchanges I use (_components/ExchangesSection.tsx), prefix xch-. The hub's last section, before the Join Swarm CTA:
+   one panel whose header is the section's head (its title only: the disclosure line came off, Jesus, Dec 15, 2026),
+   then one table edge to edge in the panel, like the table Jesus sent as the model: a header band, three rows, each
+   exchange's name a link with a small outward arrow, what he uses it for, a KYC chip, the offer.
+   Quiet on purpose: no rank, no logos, no buttons, no gold (the CTA's button and its price are the view's gold). The
+   chips are neutral, never teal or coral: across the hub those mean up and down, long and short, so the chip's word
+   carries the meaning.
+   Phones (the panel body under 600 px): each row is a card in the same table (name and chip on its first line, the use,
+   then the offer); the header row is visually hidden, never removed, so nothing scrolls sideways at 320 px. */
+
+/* no info or table icon here, so the title keeps no icon-height row on phones and touch screens */
+.xch > .p-head > .p-title { min-height: 0; }
+.xch > .p-body { padding-bottom: 6px; }
+
+.xch-tb { width: 100%; table-layout: fixed; border-collapse: collapse; font: 400 14px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.xch-tb th, .xch-tb td { padding: 8px 20px; border-top: 1px solid var(--swarm-line); text-align: left; vertical-align: middle; overflow-wrap: break-word; color: var(--swarm-text); }
+/* the header band: muted labels on the raised surface, as the hub's table views */
+.xch-tb thead th { padding-top: 10px; padding-bottom: 10px; background: var(--swarm-surface-raised); font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.xch-tb thead th:nth-child(1) { width: 22%; }
+.xch-tb thead th:nth-child(3) { width: 120px; }
+.xch-tb thead th:nth-child(4) { width: 26%; }
+.xch-tb tbody th { font-weight: 400; }
+
+/* the name: the row's one link, underlined in the hub's quiet link style, a small muted arrow after it */
+.xch-a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; border-radius: 6px;
+  color: var(--swarm-text); font: 600 15px/1.2 var(--swarm-font-body);
+  text-decoration: underline; text-decoration-color: var(--swarm-hive); text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.xch-ic { display: block; flex: none; color: var(--swarm-text-muted); }
+.xch-a:hover { text-decoration-color: var(--swarm-text-muted); }
+.xch-a:hover .xch-ic { color: var(--swarm-text); }
+.xch-a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
+
+/* KYC or No KYC: a neutral outlined chip, the hub's chip family */
+.xch-k {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 9px;
+  border: 1px solid var(--swarm-line); border-radius: 8px; background: var(--swarm-ground);
+  font: 600 12px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap;
+}
+/* the offer: one quiet line, as the model's deal column */
+.xch-tb td.xch-off { color: var(--swarm-text-muted); }
+
+/* wide panels (1,920 px screens and up): the first three columns keep their width and the offer takes the rest, so a
+   row still reads as one line (the chip is never a screen away from its name) */
+@container (min-width: 1200px) {
+  .xch-tb thead th:nth-child(1) { width: 240px; }
+  .xch-tb thead th:nth-child(2) { width: 420px; }
+  .xch-tb thead th:nth-child(4) { width: auto; }
+}
+/* narrower tables: a little less room between the columns */
+@container (max-width: 879px) {
+  .xch-tb th, .xch-tb td { padding-left: 12px; padding-right: 12px; }
+  .xch-tb th:first-child { padding-left: 20px; }
+  .xch-tb thead th:nth-child(3) { width: 100px; }
+}
+
+/* phones: each row a card (the name and its chip, then the use, then the offer), no sideways scroll */
+@container (max-width: 599px) {
+  .xch-tb, .xch-tb tbody { display: block; }
+  .xch-tb thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .xch-tb tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; padding: 6px 20px 12px; border-top: 1px solid var(--swarm-line); }
+  .xch-tb tbody th, .xch-tb tbody td, .xch-tb tbody th:first-child { display: block; padding: 0; border: 0; }
+  .xch-n { grid-column: 1; grid-row: 1; min-width: 0; }
+  .xch-kyc { grid-column: 2; grid-row: 1; justify-self: end; }
+  .xch-use, .xch-off { grid-column: 1 / -1; }
+  .xch-off:empty { display: none; }
+}
+/* the phones' 16 px inset, as the panel's header */
+@media (max-width: 640px) {
+  .xch-tb th:first-child { padding-left: 16px; }
+  .xch-tb tbody tr { padding-left: 16px; padding-right: 16px; }
+}
+/* phones and touch screens: the name is a 44 px target as drawn */
+@media (max-width: 640px), (pointer: coarse) {
+  .xch-a { min-height: 44px; }
+}
+@media (forced-colors: active) {
+  .xch-k { border-color: CanvasText; }
+}

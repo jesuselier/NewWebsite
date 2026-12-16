@@ -853,17 +853,17 @@ test("the aperture mark: the canon's files, unchanged, as the section label at 2
   assert.ok(!/\.ac-mark[^{]*\{[^}]*(?:filter|transform|rotate|box-shadow|opacity)/.test(css), "never rotated, filtered or given a glow");
 });
 
-test("the page: the section last, after Bittensor; the nav keeps indices 0 to 2 and appends it; its Sources and method lines", () => {
+test("the page: the section last, after Bittensor; the nav keeps indices 0 and 1 and appends it; its Sources and method lines", () => {
   const page = read("app/(swarm)/swarm/hub/page.tsx");
   const at = (s) => page.indexOf(s);
   const tag = "<AttentionSection />";
   assert.ok(at("<BittensorSection ") > 0 && at(tag) > at("<BittensorSection ") && at(tag) < at("<Footer "), "after Bittensor, before the footer");
   assert.match(page, /import "\.\/charts-attention\.css";/);
-  assert.match(page, /\{ title: SECTIONS\[3\]\.label, items: ATTENTION_DEFINITIONS \}/);
+  assert.match(page, /\{ title: SECTIONS\[2\]\.label, items: ATTENTION_DEFINITIONS \}/);
   const sidebar = read("app/(swarm)/swarm/hub/_components/Sidebar.tsx");
   assert.match(
     sidebar,
-    /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "whales", label: "Whale tracker" \},\s*\{ id: "bittensor", label: "Bittensor" \},\s*\{ id: "attention", label: "The Attention Cycle" \},/,
+    /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},\s*\{ id: "attention", label: "The Attention Cycle" \},/,
   );
   // the hub's own Section (id "attention", its h2 "attention-h"), the mark in its title, no Updated stamp (fixed facts)
   assert.match(read(SECTION), /<Section\s+id="attention"\s+title=\{\s*<span className="ac-h">[\s\S]*?<\/span>\s*\}\s+updated=\{null\}\s*>/);

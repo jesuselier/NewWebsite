@@ -22,7 +22,6 @@ import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import { TableIcon } from "./Icons";
-import MacroTable from "./MacroTable";
 import Seg from "./Seg";
 import StatTiles, { TileUnit, type StatTone } from "./StatTiles";
 
@@ -46,7 +45,7 @@ export type SentimentChartProps = {
    * opens. `now` null: no BTC price yet (the change tiles read n/a until a live mid comes).
    */
   cycle: { now: PriceAt | null; record: DayClose | null; opens: MonthOpen[] };
-  /** The page's render time (ms): the day count and the macro countdown before the browser's clock takes over. */
+  /** The page's render time (ms): the day count before the browser's clock takes over. */
   renderedAt: number;
 };
 
@@ -148,9 +147,10 @@ function SentimentTable({ caption, rows }: { caption: string; rows: string[][] }
  * Bitcoin sentiment, dashboard style. Five stat tiles: Now (the latest reading, its class and its day), the readings
  * 1 day, 1 week and 1 month before it in one split tile, then the three BTC cycle numbers (Since halving, From record
  * close, This month; lib/hub/cycle.ts) at Hyperliquid's BTC mid, live once a newer mid comes. Then the five class keys
- * with the unit and the range toggle on their row, the figure (BTC's daily close, a dot a day in the day's class
- * colour), and the macro calendar (MacroTable) right under it, never above. The info and table icons in the header
- * open "How to read this" and the table under the plot, the table for the selected range. Never gold.
+ * with the unit and the range toggle on their row, then the figure (BTC's daily close, a dot a day in the day's class
+ * colour). The macro calendar (MacroTable) sits right under it, never above, under every view of the panel
+ * (SentimentSection.tsx, since Dec 15, 2026). The info and table icons in the header open "How to read this" and the
+ * table under the plot, the table for the selected range. Never gold.
  */
 export default function SentimentChart(props: SentimentChartProps) {
   const { pack, partial, btc, tiles, title, btcAsOf, cycle, renderedAt } = props;
@@ -281,7 +281,6 @@ export default function SentimentChart(props: SentimentChartProps) {
         ) : null}
       </div>
       <ChartFigure id="snt-f" question={title} answer={answer} layout={layout} design="full" className="snt-ts" focusStart="last" />
-      <MacroTable renderedAt={renderedAt} />
       <ChartMore
         how={<HowTo items={how} />}
         table={

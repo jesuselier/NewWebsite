@@ -2,7 +2,25 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
-import { AVG_LABELS, AVG_NEW, AVG_RANGES, RANGE_WORDS, averagesNow, layoutTaoPrice, recordTile, taoAnswer, taoAverages, taoTableRows, taoTiles, utcDate } from "@/lib/hub/charts/taoPrice";
+import {
+  AVG_LABELS,
+  AVG_RANGES,
+  RANGE_WORDS,
+  SOURCE_EARLY,
+  TAO_SOURCE,
+  averagesNow,
+  isEarly,
+  layoutTaoPrice,
+  recordTile,
+  taoAnswer,
+  taoAverages,
+  taoSource,
+  taoSourceLines,
+  taoTableCaption,
+  taoTableRows,
+  taoTiles,
+  utcDate,
+} from "@/lib/hub/charts/taoPrice";
 import { direction, num, signedPct, usdPrice } from "@/lib/hub/format";
 import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/cycle";
 import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
@@ -12,6 +30,7 @@ import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
+import SourceLine from "./SourceLine";
 import StatTiles from "./StatTiles";
 import TableView from "./TableView";
 
@@ -19,17 +38,20 @@ import TableView from "./TableView";
 export type TaoDay = [d: number, o: number, h: number, l: number, c: number, v: number];
 
 export type TaoPriceProps = {
-  /** The first candle's open time (ms, UTC midnight). */
+  /** The first candle's open time (ms, UTC midnight): Mar 4, 2023, MEXC's first full TAO day, with the seed in front. */
   t0: number;
-  /** Every daily candle since listing, oldest first, its time as days after t0 (saves 9 KB of props). */
+  /** Every daily candle, oldest first, its time as days after t0 (saves 9 KB of props): MEXC spot's before `h0`, then
+   * Hyperliquid's (the server joins them: lib/hub/candles.ts withEarlyCandles). */
   days: TaoDay[];
+  /** Hyperliquid's first candle as days after t0, when MEXC's candles are in front of it (absent: all Hyperliquid's). */
+  h0?: number;
   /** The last candle is today's and still open. */
   partial: boolean;
   /** When the candles were read (ms): live mids read after it move today's open candle. */
   asOf: number;
-  /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn at 1Y and ALL. */
+  /** The first halving (lib/hub/bittensor.ts FIRST_HALVING): its block and time, drawn when its day is in the range. */
   halving: { ts: number; block: number };
-  /** Hyperliquid's TAO mark (hub-marks-v3), the last one read at any age: "Now" and its 24h change (with the mark 24
+  /** Hyperliquid's TAO mark (hub-marks-v5), the last one read at any age: "Now" and its 24h change (with the mark 24
    * hours ago it is measured from), or null when the server has never had one. The live TAO mid replaces it once
    * newer (lib/hub/live.ts liveTaoMark). */
   mark: TaoMark | null;
@@ -43,8 +65,10 @@ const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
  * TAO price (BUILD-SPEC 7.5), dashboard style: five stat tiles (Now with its 24h chip, the range's change in its
  * direction's colour, the range's highest trade, This month: Now against the open of this UTC month's first daily
  * candle, lib/hub/cycle.ts, and From record close: Now against the highest completed daily close, with that close
- * under it, Dec 14, 2026), then the key of the 50D and 200D lines (90D, 1Y and ALL) with the range toggle at the right
- * of their row (on phones under the chart), then the figure. The info
+ * under it, Dec 14, 2026), then the key of the 50D and 200D lines (90D, 1Y and ALL), the source line and the range
+ * toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one row (on phones the toggle sits under the chart), then the figure:
+ * the same rhythm, ranges and default as TAO vs BTC (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the
+ * same"). ALL starts on Mar 4, 2023 with MEXC spot's candles, then Hyperliquid's from Feb 19, 2024. The info
  * and table icons in the header open "How to read this" (data lines) and the table under the plot, both for the
  * selected range. The tiles follow the range (they are rendered here, not by the server section). "Now" reads
  * the marks (a secondary source): the last mark the server has, at any age, in text colour with its 24h chip in its
@@ -54,6 +78,8 @@ const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
  */
 export default function TaoPrice(props: TaoPriceProps) {
   const { t0, partial, halving } = props;
+  // Hyperliquid's first candle (ms) when MEXC's are in front of it
+  const h0 = props.h0 !== undefined ? t0 + props.h0 * DAY_MS : null;
   // Now and today's open candle at the live mid, once one is newer than the server's reads
   const hl = useLiveMids();
   const days = useMemo(() => liveTaoDays(props.days, t0, partial, props.asOf, hl), [props.days, t0, partial, props.asOf, hl]);
@@ -66,9 +92,9 @@ export default function TaoPrice(props: TaoPriceProps) {
   const avgs = useMemo(() => taoAverages(served, partial), [served, partial]);
   const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
   const slice = useMemo(() => sliceRange(candles, range), [candles, range]);
-  const answer = useMemo(() => taoAnswer(candles, range), [candles, range]);
+  const answer = useMemo(() => taoAnswer(candles, range, h0), [candles, range, h0]);
   const tiles = useMemo(() => taoTiles(candles, range), [candles, range]);
-  const layout = useCallback((w: number) => layoutTaoPrice({ candles, range, halving: { ts: halvingTs }, partial, avgs }, w), [candles, range, halvingTs, partial, avgs]);
+  const layout = useCallback((w: number) => layoutTaoPrice({ candles, range, halving: { ts: halvingTs }, partial, avgs, h0 }, w), [candles, range, halvingTs, partial, avgs, h0]);
   const rows = useMemo(() => taoTableRows(candles, range, partial, avgs), [candles, range, partial, avgs]);
   const lines = AVG_RANGES.includes(range);
   const n = slice.length;
@@ -88,15 +114,22 @@ export default function TaoPrice(props: TaoPriceProps) {
   const recordDir = record ? direction(record.change, 1) : "flat";
   const avgNow = useMemo(() => averagesNow(served, avgs, partial, live ? live.px : null), [served, avgs, partial, live]);
   const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={setRange} />;
+  // How to read this: Days and the price lines (Hyperliquid's, MEXC spot's before it) over every candle, as TAO vs BTC's;
+  // Days counts completed days, as TAO vs BTC's does (today's open candle is Range's "last one open")
+  const done = candles.length - (partial ? 1 : 0);
   const how: HowItem[] = [
-    {
-      term: "Candles",
-      text: (
-        <>
-          <span className="num">{num(candles.length)}</span> days since {candles.length ? utcDate(candles[0][0]) : "n/a"}
-        </>
-      ),
-    },
+    ...(done > 0
+      ? [
+          {
+            term: "Days",
+            text: (
+              <>
+                <span className="num">{num(done)}</span> since {utcDate(candles[0][0])}
+              </>
+            ),
+          },
+        ]
+      : []),
     { term: "Range", text: `${num(n)} days${partial ? ", last one open" : ""}` },
     ...(open
       ? [
@@ -116,7 +149,8 @@ export default function TaoPrice(props: TaoPriceProps) {
             term: "Record close",
             text: (
               <>
-                <span className="num">{usdPrice(record.close)}</span>, {utcDate(record.t)}: highest UTC daily close since listing
+                <span className="num">{usdPrice(record.close)}</span>, {utcDate(record.t)}
+                {isEarly(record.t, h0) ? ", MEXC" : ""}: highest UTC daily close since {served.length ? utcDate(served[0][0]) : "listing"}
               </>
             ),
           },
@@ -160,6 +194,7 @@ export default function TaoPrice(props: TaoPriceProps) {
           },
         ]
       : []),
+    ...taoSourceLines(candles, h0),
   ];
   return (
     <>
@@ -173,8 +208,8 @@ export default function TaoPrice(props: TaoPriceProps) {
               room: live && props.mark ? [usdPrice(props.mark.px).replace(/\d/g, "0")] : undefined,
               delta: ch24 !== null ? { text: signedPct(ch24, 2), unit: "24H", room: "+00.00%", dir: direction(ch24, 2) } : undefined,
             },
-            { label: words.change, short: words.short?.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
-            { label: words.high, short: words.short?.high, value: tiles ? usdPrice(tiles.high) : null },
+            { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
+            { label: words.high, value: tiles ? usdPrice(tiles.high) : null },
             // the open it is measured from under it, as the Bitcoin sentiment panel's This month (final review fixes, Dec
             // 15, 2026: the open was only in How to read this)
             {
@@ -197,19 +232,22 @@ export default function TaoPrice(props: TaoPriceProps) {
           ]}
         />
       </div>
-      {/* the key of the average lines (only where they are drawn) and, from a 600 px panel, the range toggle at the right
-          of the same row, so the row keeps its height at every range */}
-      <div className="c-bar tao-bar">
-        {lines ? (
-          <Legend
-            label="Key"
-            items={[
-              { label: AVG_LABELS.d50, key: "tick", shape: "line" },
-              { label: AVG_LABELS.d200, key: "ref", shape: "line" },
-            ]}
-          />
-        ) : null}
-        <div className="ctrls tao-ctl-top">{seg}</div>
+      {/* one row, as TAO vs BTC's: the key of the average lines, the source line (TAO DCA's words and place: "MEXC spot,
+          then Hyperliquid perp" when the range starts on MEXC's candles) and, from a 600 px panel, the range toggle at
+          its right. The row keeps its size at every range: on 30D, where no average is drawn, the key keeps its place
+          unseen (data-avg, charts-bittensor.css), and the source line is as wide as its longer words */}
+      <div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>
+        <Legend
+          label="Key"
+          items={[
+            { label: AVG_LABELS.d50, key: "tick", shape: "line" },
+            { label: AVG_LABELS.d200, key: "ref", shape: "line" },
+          ]}
+        />
+        <div className="tao-end">
+          <SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />
+          <div className="ctrls tao-ctl-top">{seg}</div>
+        </div>
       </div>
       <div className="tao-wrap">
         <ChartFigure id="tao-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
@@ -221,7 +259,7 @@ export default function TaoPrice(props: TaoPriceProps) {
         how={<HowTo items={how} />}
         table={
           <TableView
-            caption={`TAO daily prices${lines ? ", 50D and 200D averages," : ""} in US dollars and volume in TAO, ${words.table}, newest first${lines && range === "ALL" ? `; ${AVG_NEW} before 50 or 200 closes` : ""}`}
+            caption={taoTableCaption(candles, range, lines, h0)}
             columns={[
               { label: "Day (UTC)" },
               { label: "Open", numeric: true },

@@ -9,10 +9,8 @@ import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, latestBuilder, limitedPost, type Builder } from "./chain";
-import { HLP_VAULT, INFO_URL, LEADERBOARD_URL, hlpExclusions, oldestStateTime, parseMarks, parseWhales, pickWhaleCandidates } from "./hyperliquid";
-import { TAO_PERP, mergeFunding, readFundingPages } from "./hyperliquid";
-import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles, WhaleCandidate, WhalesData } from "./types";
-import type { FundingData } from "./types";
+import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
+import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
 import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetRead, type BtNet, type NetDay } from "./supply";
 
@@ -22,12 +20,10 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v4                metaAndAssetCtxs: every listed perp (22 KB)     10 min   20
-//   hub-whale-candidates-v3     HLP vaultDetails + leaderboard file (ETag)      1 h      20
-//   hub-whales-v6               clearinghouseState x 150                        10 min   300
-//   hub-hl-tao-funding-v1       fundingHistory TAO, 90 days, 5 pages            1 day    about 208
-//   hub-hl-tao-funding-7d-v1    fundingHistory TAO, 7 days, 1 page              1 h      about 28
-//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             10 min   about 37
+//   hub-marks-v5                metaAndAssetCtxs: every listed perp (25 KB)     10 min   20
+//                               and its funding rate (3.6 KB of it, Dec 15, 2026)
+//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             10 min   about 37 (20, and 1 per 60
+//                               (1,031 candles on Dec 15, 2026)                          candles answered)
 //   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      10 min   0
 //   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
@@ -36,21 +32,27 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 //   hub-bt-net-day-v1           one day block's supply, stake and flow counters never    0
 //                               (archive node; Supply and Stake flow, Dec 14, 2026)
 //
+// Hyperliquid's weights (its API docs, Rate limits and user limits): 1,200 a minute per IP; candleSnapshot 20 plus 1
+// per 60 candles answered; allMids 2; every other info request the hub sends 20.
 // Dec 15, 2026: the 60 s and 5 minute entries are 10 minutes, the page's own revalidate (page.tsx: Next lowers the
 // page's revalidate to the shortest entry its render reads, so none may be shorter; only the page reads them, the
 // chain snapshot also the subnet chart's history route, whose 1D readings are an hour apart). A regeneration finds
 // each of them past its 10 minutes (stored during the last render, which ended at least 10 minutes before) and reads
 // it again, so a regeneration's numbers are as fresh as before; there are 10 times fewer of them.
-// Hyperliquid per IP, steady state with the hub open around the clock: 2 + 30 + 3.7 + 0.3 + 0.6 = about 37 weight a
-// minute, 3% of the 1,200 limit (kept under 50% because Vercel egress IPs are shared; it was 20 + 300 + 7.4 + 0.3 +
-// 0.6 = about 328, 27%, while the page regenerated every minute). The other modules add the BTC daily candles
-// (sources-sentiment.ts, hourly, about 1 a minute) and the live endpoint's mids (sources-live.ts, 24 a minute per
-// instance, unchanged). A 429 is never retried inside a refresh. Peaks are per regeneration and unchanged: one reads
-// 20 + 300 + 37 = 357 in its minute; the hourly entries (the whale list, the BTC candles, the 7 day funding) add about
-// 108 when they are due in it (about 465, 39%), and once a day the 90 day funding read adds about 208 more.
+// Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, every 10
+// minutes), plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
+// together; ETH's since Dec 15, 2026, the Fear & Greed panel's ETH/BTC view) and the live mids (sources-live.ts,
+// allMids every 5 s: 24 a minute per instance refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept
+// under 50% because Vercel egress IPs are shared; about 53, 4.4%, while the page regenerated every minute). The Perps
+// view's funding rates come with the marks above (no request of their own). A 429 is never retried inside a refresh.
+// Peak, unchanged: the minute after a deploy, every entry read at once, 20 + 37 + 59 + 43 + 24, about 183 (15%).
+// Gone (Dec 15, 2026): TAO's funding history (the TAO perp panel's, 29 requests and about 880 weight a day), and then
+// the whale read, once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7):
+// 150 clearinghouseState a minute (300) and the hourly whale list (HLP's vaultDetails, 20, and the leaderboard file),
+// about 300 weight a minute.
 // A fetch inside unstable_cache is never cached on its own and never turns the page dynamic; only these small
-// normalised results are stored (the 39 MB leaderboard file never is: the Data Cache refuses items over 2 MB, and
-// every entry here is checked against 1.8 MB before it is returned).
+// normalised results are stored (the Data Cache refuses items over 2 MB, and every entry here is checked against 1.8 MB
+// before it is returned).
 //
 // Failure: the cached functions throw on any error (BadData, a timeout, a 429). When a stale entry exists,
 // unstable_cache keeps serving it (with its original asOf; the panel shows those numbers, with an age note once they
@@ -60,8 +62,6 @@ import { FLOW_FROM_BLOCK, NET_NETUIDS, NET_PAUSE_MS, netDayOf, netPlan, takeNetR
 // page.
 
 const MIN = 60_000;
-const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
 /** Below Next's 2 MB Data Cache item limit, with room for the cache's own wrapping. */
 const MAX_ENTRY_BYTES = 1_800_000;
 
@@ -94,103 +94,61 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 }
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) every 10 minutes (a minute until Dec 15, 2026), the main
-// dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps,
-// 19,315 bytes on Dec 4, 2026; the answer itself is about 73 KB): the TAO "Now" and the Bittensor section's USD
-// figures and the crypto heatmap (MarketHeatmap.tsx) read this one entry, at no extra weight. The Attention Cycle
-// reads nothing (fixed facts only). asOf is the time the request was sent (the marks are at least that new).
-// v4 (Dec 14, 2026, the TAO perp panel): the same answer also keeps TAO's funding, premium, oracle price, 24 hour volume
-// in TAO and maximum leverage (MarksData.taoPerp, about 110 bytes): no new request. A v3 entry has none, so it is never read.
+// dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps;
+// with their funding rates the entry is 25,755 bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the
+// answer itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap
+// (MarketHeatmap.tsx) and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one
+// entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
+// asOf is the time the request was sent (the marks are at least that new).
+// v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel. v5 (Dec 16, 2026): without
+// it (the panel went on Dec 15) and with every perp's funding rate (`perps`, the Perps view). A v4 entry written by the
+// deployment before (main, Dec 16) has no `perps`, and with the entry kept 10 minutes the Perps view would have said
+// "Unavailable until the next Hyperliquid read." for up to that long after the deploy; and main's TAO perp panel never
+// meets an entry without taoPerp, should the two deployments share the Data Cache. A new key starts cold: the build's
+// prerender fills it, and if that first read fails, the marks' readers fall back to this instance's last good answer
+// (settle), else read Unavailable until the next regeneration's read.
 const marksCached = cached(
-  async (): Promise<{ data: MarksData; asOf: number }> => {
+  async (): Promise<MarksEntry> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
-    return sized("marks", { data: parseMarks(raw), asOf });
+    return sized("marks", { data: parseMarks(raw), asOf, perps: perpRates(raw) });
   },
-  ["hub-marks-v4"],
+  ["hub-marks-v5"],
   // the page's revalidate (page.tsx): never shorter, or the page regenerates as often as this entry
   { revalidate: 600, tags: ["hub-marks"] },
 );
 
-// ---------- Whale list: the leaderboard file (regenerated by Hyperliquid about 13 minutes past each hour) and the HLP
-// vault family, once an hour. A warm server keeps the file's ETag and answers a 304 from memory. Only the 150 whales are
-// kept (about 13 KB); v3 since the top traders' ranking and the file's time left it (Dec 4, 2026).
-type Candidates = { whales: WhaleCandidate[]; asOf: number };
-let leaderboardMemo: { etag: string; exclude: string; whales: WhaleCandidate[] } | null = null;
+/**
+ * The marks entry. `perps` (Dec 15, 2026, the Fear & Greed panel's Perps view): every listed perp's funding rate for
+ * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
+ * weight. Every hub-marks-v5 entry has it (v5 since Dec 16, 2026: under v4, an entry written before the field would have
+ * been served for up to 10 minutes after a deploy, now that the entry is kept that long). An entry without it still
+ * fails as "not-built" in getPerpRates, as a guard: the view then says it waits for the next read, never that
+ * Hyperliquid did not answer.
+ */
+type MarksEntry = { data: MarksData; asOf: number; perps?: PerpRate[] };
 
-const candidatesCached = cached(
-  async (): Promise<Candidates> => {
-    const exclude = hlpExclusions(await hlInfo({ type: "vaultDetails", vaultAddress: HLP_VAULT }));
-    const excludeKey = [...exclude].sort().join(",");
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (leaderboardMemo && leaderboardMemo.exclude === excludeKey) headers["if-none-match"] = leaderboardMemo.etag;
-    const res = await fetch(LEADERBOARD_URL, { headers, signal: AbortSignal.timeout(30_000) });
-    if (res.status === 304 && leaderboardMemo) return sized("candidates", { whales: leaderboardMemo.whales, asOf: Date.now() });
-    if (res.status === 429) throw new RateLimited("hyperliquid leaderboard");
-    if (!res.ok) throw new Error(`hyperliquid leaderboard: HTTP ${res.status}`);
-    const { whales } = pickWhaleCandidates(await res.json(), exclude);
-    const etag = res.headers.get("etag");
-    leaderboardMemo = etag ? { etag, exclude: excludeKey, whales } : null;
-    return sized("candidates", { whales, asOf: Date.now() });
-  },
-  ["hub-whale-candidates-v3"],
-  { revalidate: 3600, tags: ["hub-whales"] },
-);
+/** One read of the marks entry per page render, shared by getMarks and getPerpRates. */
+const marksEntry = cache((): Promise<MarksEntry> => marksCached());
 
-// ---------- Whale positions: one clearinghouseState (weight 2) per whale every 10 minutes (a minute until Dec 15,
-// 2026), six at a time: 150 requests, 300 weight. One refresh has 20 s in all (a normal one takes 4 to 7 s) and stops
-// as soon as it is bound to fail (a 429, or more than 20% of accounts failed or unread), so a slow or hanging
-// Hyperliquid never holds the page's regeneration past maxDuration: the last good entry is served instead and the
-// other panels keep updating. Only Long vs short's sums per
-// coin and its counts are stored, never a position. v3 since the positions list, the top traders' holdings and their
-// accounts left it (Dec 4, 2026): a v2 entry is never read, so its old shape cannot reach the page.
-// v4 (Dec 7, 2026): one key for every whale list. v3 was keyed by the 150 addresses themselves (unstable_cache adds the
-// arguments to the key), and the list is ranked by account value, so nearly every hourly list was a new, empty key: a
-// failed first read then had no last good entry to fall back on and the panel read "Unavailable". The entry is now
-// read for the current list (whaleList, set by getWhales just before), and a refresh that fails keeps the last list's
-// sums, which are still real positions a minute or more old.
-// v5 (Dec 14, 2026): each coin's side also keeps its size weighted average entry and its unrealized PnL (CoinSplit), from
-// the same answers: no new request, no new weight. About 34 KB on the Dec 14 read (176 coins; v4 was about 16 KB). A v4
-// entry has neither, so it is never read.
-// v6 (Dec 14, 2026, the TAO perp panel): each coin also keeps its largest single account's notional per side
-// (WhalesData.largest: numbers, never an address), for the Whales net tile's concentration guard; byCoin is unchanged.
-// About 8 KB more. A v5 entry has none, so it is never read.
-const WHALE_BUDGET_MS = 20_000;
-let whaleList: string[] = [];
-const whalesCached = cached(
-  async (): Promise<{ data: WhalesData; asOf: number }> => {
-    const addresses = whaleList;
-    if (!addresses.length) throw new Error("hyperliquid clearinghouseState: no whale list to read");
-    const answers: { address: string; state: unknown }[] = [];
-    const budget = AbortSignal.timeout(WHALE_BUDGET_MS);
-    const maxFailed = addresses.length * 0.2;
-    let failed = 0;
-    let limited = false;
-    let next = 0;
-    async function worker() {
-      while (next < addresses.length && !limited && !budget.aborted && failed <= maxFailed) {
-        const address = addresses[next++];
-        try {
-          answers.push({ address, state: await hlInfo({ type: "clearinghouseState", user: address }, budget) });
-        } catch (error) {
-          failed++;
-          if (error instanceof RateLimited) limited = true; // stop here: no retries inside one refresh
-        }
-      }
-    }
-    const started = Date.now();
-    await Promise.all(Array.from({ length: 6 }, worker));
-    if (limited) throw new RateLimited("hyperliquid clearinghouseState");
-    failed = addresses.length - answers.length; // accounts never read (time budget spent, or stopped early) count as failed
-    if (failed > maxFailed) {
-      throw new Error(`hyperliquid clearinghouseState: ${failed} of ${addresses.length} failed or unread${budget.aborted ? " (20 s budget spent)" : ""}`);
-    }
-    if (failed) console.warn(`[hub] whales: ${failed} of ${addresses.length} accounts did not answer`);
-    const data = parseWhales(answers, { queried: addresses.length, whales: addresses });
-    return sized("whales", { data, asOf: oldestStateTime(answers, started) });
-  },
-  ["hub-whales-v6"],
-  // the page's revalidate (page.tsx): never shorter
-  { revalidate: 600, tags: ["hub-whales"] },
+/** Every listed perp's funding rate for the hour, from the marks read (its time is the marks' time). */
+export type PerpRates = { rates: PerpRate[] };
+
+/** The Perps view's funding rates: the marks entry's own (no request of its own), with the marks' read time. */
+export const getPerpRates = cache(
+  (): Promise<SourceResult<PerpRates>> =>
+    settle(
+      "marks",
+      "Hyperliquid",
+      async () => {
+        const e = await marksEntry();
+        // an entry written before the field: Hyperliquid answered, the rates come with the next read
+        if (!Array.isArray(e.perps)) throw Object.assign(new Error("hyperliquid: the marks entry predates the funding rates"), { name: "NotBuilt" });
+        if (!e.perps.length) throw new Error("hyperliquid: the marks read has no funding rates");
+        return { data: { rates: e.perps }, asOf: e.asOf };
+      },
+      "perp-rates",
+    ),
 );
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
@@ -206,7 +164,7 @@ const taoCached = cached(
 );
 
 /**
- * Local test switch: HUB_FAIL=marks,whales,tao,bittensor,bthist,sentiment,btroot,btnet,funding makes those sources answer "Unavailable" so the
+ * Local test switch: HUB_FAIL=marks,tao,bittensor,bthist,sentiment,btroot,btnet makes those sources answer "Unavailable" so the
  * empty states can be rendered and checked with next start. Ignored on Vercel.
  */
 function forcedFailure(id: SourceId): boolean {
@@ -260,73 +218,11 @@ export async function settle<T>(
 }
 
 /** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
-export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached(), "marks"));
-
-/** Long vs short: the 150 whale accounts' long and short notional by coin. */
-export function getWhales(): Promise<SourceResult<WhalesData>> {
-  return settle(
-    "whales",
-    "Hyperliquid",
-    async () => {
-      const c = await candidatesCached();
-      // The list may lag (the positions are still read every 10 minutes); a list more than a day old is reported,
-      // and its accounts' positions are still shown (the old rule hid the panel then).
-      if (Date.now() - c.asOf > DAY) console.warn(`[hub] whales: the whale list is from ${new Date(c.asOf).toISOString()}, more than 24 hours old`);
-      // the list the whale entry reads when it refreshes (one key for every list: see whalesCached)
-      whaleList = c.whales.map((x) => x.address);
-      return whalesCached();
-    },
-    "whales",
-  );
-}
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksEntry(), "marks"));
 
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached(), "tao");
-}
-
-// ---------- TAO funding history (Dec 14, 2026, market track B5: the TAO perp panel's Funding 7D avg, its 30D and 90D
-// lines and its chart), in two entries (N2 review fix, Dec 14, 2026: one hourly 90 day read put 208 weight into one
-// minute, 643 in all with the other hourly reads):
-//   hub-hl-tao-funding-v1     the last 90 days, once a day: Hyperliquid answers at most 500 hourly rows a request, so
-//                             the 2,160 hours come in 5 pages (each from 1 ms after the last row before it), weight 20
-//                             plus 1 per 20 rows, about 208 a day; about 58 KB as [hour, rate] rows
-//   hub-hl-tao-funding-7d-v1  the last 7 days, once an hour: 1 page of 168 rows, weight about 28; about 4.5 KB
-// The panel merges them by hour, the hourly read winning (lib/hub/hyperliquid.ts mergeFunding), so its newest hours are
-// never more than an hour old while older hours, which never change, are read once a day. Paging and the check that a
-// read reaches the newest hour are lib/hub/hyperliquid.ts readFundingPages (tested on the 5 page fixture). 20 s for a
-// whole read; a page that fails, or a read that stops short of the newest hour, fails the read (the last good entry
-// stays). The page sends the browser 168 hourly rows and 90 daily means (lib/hub/charts/funding.ts).
-export const FUNDING_DAYS = 90;
-export const FUNDING_RECENT_DAYS = 7;
-const FUNDING_BUDGET_MS = 20_000;
-/** Pages at most: 90 days are 2,160 rows (5 pages of 500). */
-const FUNDING_MAX_PAGES = 8;
-function readFunding(days: number): Promise<{ data: FundingData; asOf: number }> {
-  const asOf = Date.now();
-  const budget = AbortSignal.timeout(FUNDING_BUDGET_MS);
-  return readFundingPages((body) => hlInfo(body, budget), asOf - days * DAY, asOf, { coin: TAO_PERP, maxPages: FUNDING_MAX_PAGES }).then((rows) =>
-    sized("funding", { data: { rows }, asOf }),
-  );
-}
-const fundingHistoryCached = cached(() => readFunding(FUNDING_DAYS), ["hub-hl-tao-funding-v1"], { revalidate: 86_400, tags: ["hub-tao-funding"] });
-const fundingRecentCached = cached(() => readFunding(FUNDING_RECENT_DAYS), ["hub-hl-tao-funding-7d-v1"], { revalidate: 3600, tags: ["hub-tao-funding"] });
-
-/**
- * TAO's hourly funding on Hyperliquid over the last 90 days (the TAO perp panel): the daily 90 day read and the hourly
- * 7 day read merged by hour. Its time is the hourly read's (the newest hours'); either read failing with no entry to
- * fall back on fails the whole read, so a 30D or 90D figure is never a mean over the last 7 days alone.
- */
-export function getTaoFunding(): Promise<SourceResult<FundingData>> {
-  return settle(
-    "funding",
-    "Hyperliquid",
-    async () => {
-      const [history, recent] = await Promise.all([fundingHistoryCached(), fundingRecentCached()]);
-      return { data: { rows: mergeFunding(history.data.rows, recent.data.rows) }, asOf: recent.asOf };
-    },
-    "funding",
-  );
 }
 
 // ---------- Bittensor: one snapshot of the chain every 10 minutes (5 until Dec 15, 2026: the page's revalidate,

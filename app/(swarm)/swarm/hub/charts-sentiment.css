@@ -1,6 +1,7 @@
-/* Market sentiment: the Bitcoin sentiment panel (SentimentSection.tsx, charts/SentimentChart.tsx, layout in
-   lib/hub/charts/sentiment.ts). Shared chart classes live in hub.css ("charts"); every class here starts with snt-
-   (or is scoped under .snt), so no other section's file can clash with it.
+/* Market sentiment: the Fear & Greed panel (SentimentSection.tsx; its views charts/SentimentChart.tsx,
+   charts/PerpsView.tsx and charts/EthBtcView.tsx, layouts in lib/hub/charts/sentiment.ts, perps.ts and ethBtc.ts).
+   Shared chart classes live in hub.css ("charts"); every class here starts with snt- (or is scoped under .snt), so no
+   other section's file can clash with it.
 
    The class scale: five classes, five separate hues ordered by intensity (deep red, orange, grey, teal, bright
    green), so extreme fear and fear, and greed and extreme greed, never read as two tints of one colour; neutral is a
@@ -75,6 +76,9 @@
 }
 .snt .tile-n { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; white-space: normal; }
 @container (max-width: 439px) { .snt .tile-n { gap: 3px 6px; } }
+/* a live value's room (StatTile.room, the Perps and ETH/BTC views) stays one grid cell: as a flex row its invisible
+   copies took lines of their own and made the ETH/BTC tiles 60 px taller (Dec 15, 2026) */
+.snt .tile-nr { display: inline-grid; }
 .snt .tile-ck { font-size: 12px; }
 .snt-cls {
   display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 8px;
@@ -104,9 +108,10 @@
 /* what the line is: BTC's daily close in US dollars */
 .snt-cap { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
 
-/* the macro calendar under the chart (MacroTable.tsx): a head (its name, then its sources linked, a .c-src line) and a
-   three-column table in the table view's style; the In column has a fixed width, so the countdown never moves a
-   column. It makes way for the table view, as the chart does */
+/* the macro calendar under the chart (MacroTable.tsx; under every view since Dec 15, 2026, .snt-mac): a head (its name,
+   then its sources linked, a .c-src line) and a three-column table in the table view's style; the In column has a fixed
+   width, so the countdown never moves a column. It makes way for the shown view's table view, as the chart does
+   (the views' rules below) */
 .mac { margin-top: 18px; max-width: 640px; }
 .mac-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .mac-t { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
@@ -133,7 +138,6 @@
   .mac-tb th:last-child, .mac-tb td:last-child { padding-right: 8px; }
   .mac-p { display: block; margin-left: 0; }
 }
-.c-body:has(details.tv[open]) .mac { display: none; }
 
 /* the plot: the close as a faint 1px line, the days as round dots (zero-length round-capped segments: the stroke
    width is the dot's diameter), one path per class */
@@ -151,10 +155,93 @@
 /* the table's Show all: under the scrolling table, a 44 px button; without JavaScript the first 30 rows show */
 .snt-all { margin-top: 12px; }
 html:not([data-js]) .snt-all { display: none; }
+/* without JavaScript a range button cannot switch (Fear & Greed's and ETH/BTC's): the checked one stays as the label of
+   the range drawn, the others go, as in the Bittensor section (charts-bittensor.css; review, Dec 15, 2026) */
+html:not([data-js]) .snt .seg button[aria-checked="false"] { display: none; }
+html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
 
-/* no readings at all: an empty frame at the panel's height behind the Unavailable cover */
-.snt-empty { min-height: 600px; }
-@container (max-width: 599px) { .snt-empty { min-height: 520px; } }
+/* ---------- the views (Dec 15, 2026: SentimentSection.tsx, charts/SntTabs.tsx, lib/hub/charts/sntViews.ts) ----------
+   The panel switches in place between Fear & Greed, Perps and ETH/BTC. Tabs first in the body at every width (native
+   radios in labels, the Bittensor jump links' underline look, 44 px targets), then the views stacked in one grid cell:
+   each one visibility: hidden but the checked one's, so the cell is as tall as the tallest view (a switch never moves
+   the page or the macro calendar under it), a hidden view still lays its chart out at the panel's width, and it takes
+   no pointer, no tab stop and no screen reader time. The title's spans and each view's source line follow the checked
+   radio. Without :has() (older browsers) the tabs are hidden and Fear & Greed shows alone, as before the views. One
+   rule set per view id below, always in lists of :has() selectors only (a list with one selector a browser cannot
+   read is dropped whole); tests/hub-sentiment-views.test.mjs keeps them in step with SNT_VIEWS. A view shows only in a
+   panel with data: under the Unavailable cover the body stays hidden. */
+.snt-sw { display: none; margin: 4px 20px 0; }
+.snt-tabs { display: flex; align-items: stretch; gap: 4px; height: 44px; min-width: 0; box-shadow: inset 0 -1px var(--swarm-line); }
+.snt-tab {
+  position: relative; display: inline-flex; flex: none; align-items: center; height: 44px; min-width: 44px; padding: 0 12px;
+  box-sizing: border-box; border-bottom: 2px solid transparent; font: 600 14px/1 var(--swarm-font-body);
+  color: var(--swarm-text-muted); white-space: nowrap; cursor: pointer;
+}
+.snt-tab:first-child { padding-left: 2px; }
+.snt-tab > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.snt-tab:hover { color: var(--swarm-text); }
+/* a 320 px phone (a 288 px body): tabs a little tighter, the full labels still fit. Narrower than any phone the hub
+   is built for (a large default font, a zoomed page): "F&G" for "Fear & Greed", the full label kept for screen
+   readers */
+.snt-tsh { display: none; }
+@container (max-width: 299px) {
+  .snt-tab { padding: 0 9px; }
+  .snt-tab:first-child { padding-left: 2px; }
+}
+@container (max-width: 269px) {
+  .snt-tl { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .snt-tsh { display: inline; }
+}
+.snt-vs { display: grid; }
+.snt-vs > .snt-v { grid-area: 1 / 1; min-width: 0; padding-bottom: 0; }
+.snt-vs > .snt-v:not([data-v="fng"]), .snt-t:not([data-v="fng"]) { display: none; }
+/* the macro calendar under every view, at the body's inset */
+.snt-mac { padding: 0 20px 20px; }
+@media (max-width: 640px) {
+  .snt-sw { margin: 2px 16px 0; }
+  .snt-mac { padding: 0 16px 16px; }
+}
+/* the first thing in a view (its tiles) sits 10 px under the tabs, 8 on phones */
+.snt-vs > .snt-v.c-body { padding-top: 10px; }
+@media (max-width: 640px) { .snt-vs > .snt-v.c-body { padding-top: 8px; } }
+/* a view whose read failed: its own Unavailable line in its place (the other views keep their numbers) */
+.snt-down {
+  display: flex; align-items: center; justify-content: center; min-height: 360px; padding: 24px 0; text-align: center;
+  font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
+}
+@supports selector(:has(*)) {
+  .snt-sw { display: block; }
+  .snt-vs > .snt-v:not([data-v="fng"]) { display: flex; }
+  .snt-vs > .snt-v { visibility: hidden; }
+  .snt-t { display: none; }
+  .snt-tab:has(> input:checked) { color: var(--swarm-text); border-bottom-color: var(--swarm-text); }
+  .snt-tab:has(> input:focus-visible) { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
+  @media (forced-colors: active) { .snt-tab:has(> input:checked) { border-bottom-color: CanvasText; } }
+  /* the checked view, in a panel with data */
+  .snt[data-state="ok"]:has(#snt-r-fng:checked) .snt-vs > .snt-v[data-v="fng"],
+  .snt[data-state="ok"]:has(#snt-r-perps:checked) .snt-vs > .snt-v[data-v="perps"],
+  .snt[data-state="ok"]:has(#snt-r-ethbtc:checked) .snt-vs > .snt-v[data-v="ethbtc"] { visibility: visible; }
+  /* the title follows the checked view */
+  .snt:has(#snt-r-fng:checked) .snt-t[data-v="fng"],
+  .snt:has(#snt-r-perps:checked) .snt-t[data-v="perps"],
+  .snt:has(#snt-r-ethbtc:checked) .snt-t[data-v="ethbtc"] { display: inline; }
+  /* a hidden view's open How to read this or table takes no room in the shared cell (it is as it was on return) */
+  .snt:not(:has(#snt-r-fng:checked)) .snt-v[data-v="fng"] details[open] > :not(summary),
+  .snt:not(:has(#snt-r-perps:checked)) .snt-v[data-v="perps"] details[open] > :not(summary),
+  .snt:not(:has(#snt-r-ethbtc:checked)) .snt-v[data-v="ethbtc"] details[open] > :not(summary) { display: none; }
+  /* the shown view's table open: the macro calendar makes way, as the chart does */
+  .snt:has(#snt-r-fng:checked):has(.snt-v[data-v="fng"] details.tv[open]) .snt-mac,
+  .snt:has(#snt-r-perps:checked):has(.snt-v[data-v="perps"] details.tv[open]) .snt-mac,
+  .snt:has(#snt-r-ethbtc:checked):has(.snt-v[data-v="ethbtc"] details.tv[open]) .snt-mac { display: none; }
+}
+
+/* ETH/BTC's 200D average: a 1 px reference line under the ratio (TAO vs BTC's own look) */
+.c-svg .snt-a200 { fill: none; stroke: var(--viz-ref); stroke-width: 1px; stroke-linejoin: round; stroke-linecap: round; }
+
+/* the Perps table: a perp's name never breaks inside the word (the table view's text cells may break anywhere, hub.css
+   .tv; on a phone "HYPE" read "HYP" over "E"). The table scrolls in its own .tv-wrap, as the crypto heatmap's does
+   (charts-heatmap.css .hm, the same rule; review, Dec 15, 2026) */
+.snt-v[data-v="perps"] .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
 /* forced colours: the class colours are the encoding, so the dots and keys keep them (the table view says the same) */
 @media (forced-colors: active) {

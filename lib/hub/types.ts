@@ -2,18 +2,18 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap),
- * whales (the whale accounts' long and short notional), tao (TAO daily candles), bittensor (the 5-minute chain snapshot),
- * bthist (30 days of alpha prices from the archive node), sentiment (Fear & Greed readings and BTC daily closes,
- * lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake is), btnet (the
- * archive's day blocks for Supply and Stake flow, lib/hub/supply.ts: a new one a day), funding (TAO's hourly funding on
- * Hyperliquid, 90 days, the TAO perp panel).
+ * marks (Hyperliquid's perp marks: the TAO "Now", the crypto heatmap and, with each perp's funding rate, the Fear & Greed
+ * panel's Perps view), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices
+ * from the archive node), sentiment (Fear & Greed readings and the BTC and ETH daily closes, the ETH/BTC view's,
+ * lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake
+ * is), btnet (the archive's day blocks for Supply and Stake flow, lib/hub/supply.ts: a new one a day). The whale read
+ * ("whales") went with its last reader, the TAO perp panel (Dec 15, 2026).
  */
-export type SourceId = "marks" | "whales" | "tao" | "bittensor" | "bthist" | "sentiment" | "btroot" | "btnet" | "funding";
+export type SourceId = "marks" | "tao" | "bittensor" | "bthist" | "sentiment" | "btroot" | "btnet";
 
 /**
- * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for whales, the
- * oldest account answer; for the chain, the block's timestamp), in ms since the epoch, never the render time.
+ * What a loader in lib/hub/sources.ts hands the page. `asOf` is when the source itself was read (for the chain, the
+ * block's timestamp), in ms since the epoch, never the render time.
  * Loaders never throw: a source with no good entry at all comes back as SourceFail.
  */
 export type SourceOk<T> = { ok: true; data: T; asOf: number; source: string };
@@ -21,7 +21,7 @@ export type SourceFail = { ok: false; source: string; reason: "unreachable" | "b
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: marks (hub-marks-v4)
+// Hyperliquid: marks (hub-marks-v5)
 
 /**
  * One listed perpetual on Hyperliquid's main dex, by its own name (never by index). Prices are per unit of the perp:
@@ -46,71 +46,9 @@ export type CoinMark = {
 
 /**
  * Every listed perp with a usable mark (delisted ones and rows without a mark are absent), in Hyperliquid's order, and
- * how many perps the answer listed (`listed`: not delisted, whether or not their row could be read). Since v4 (Dec 14,
- * 2026) also the few TAO perp fields the TAO perp panel needs beyond TAO's row in `coins` (`taoPerp`, null when TAO is
- * not listed).
+ * how many perps the answer listed (`listed`: not delisted, whether or not their row could be read).
  */
-export type MarksData = { coins: CoinMark[]; listed: number; taoPerp: TaoPerpCtx | null };
-
-/**
- * The TAO perp's context fields the hub keeps beyond its mark row (hub-marks-v4, Dec 14, 2026), each null when the
- * answer's value cannot be read: funding, the rate for the hour being accrued (a fraction an hour, signed: positive,
- * longs pay shorts); premium, the impact price premium that funding averages (signed fraction); oraclePx, Hyperliquid's
- * oracle (index) price, USD; dayBaseVlm, the 24 hour volume in TAO; maxLeverage, the meta's maximum leverage.
- */
-export type TaoPerpCtx = {
-  funding: number | null;
-  premium: number | null;
-  oraclePx: number | null;
-  dayBaseVlm: number | null;
-  maxLeverage: number | null;
-};
-
-// ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: whales (hub-whale-candidates-v3, hub-whales-v6)
-
-/**
- * Long and short notional per coin over the 150 whale accounts (position counts for the tooltip), and since Dec 14,
- * 2026 each side's size weighted average entry price (sum of |size| x entry over sum of |size|, USD per coin; null
- * when the side holds no position or one of its positions has no readable entry, so an average never covers only
- * part of a side) and its unrealized profit and loss (the sum of Hyperliquid's unrealizedPnl at the read, USD; 0 with
- * no position, null when one of its positions has none). Never recomputed from live prices.
- */
-export type CoinSplit = {
-  coin: string;
-  longUsd: number;
-  shortUsd: number;
-  longN: number;
-  shortN: number;
-  accounts: number;
-  longEntry: number | null;
-  shortEntry: number | null;
-  longPnl: number | null;
-  shortPnl: number | null;
-};
-
-/** A whale account from the leaderboard file: the 150 with the largest account value that traded in 30 days. */
-export type WhaleCandidate = { address: string; accountValue: number };
-
-/** What Long vs short shows: sums, averages and counts only (never a position), about 34 KB (Dec 14, 2026: 176 coins). */
-export type WhalesData = {
-  /** Long and short notional per coin over every tracked account, largest total first (all coins). */
-  byCoin: CoinSplit[];
-  /** Accounts asked, accounts that answered, accounts holding at least one position, open positions (150 whale accounts). */
-  accountsQueried: number;
-  accountsAnswered: number;
-  accountsWithPositions: number;
-  positionsTotal: number;
-  /**
-   * v6 (Dec 14, 2026): per coin, the largest single account's notional on each side (USD; 0 with no position on that
-   * side), for the TAO perp panel's concentration guard only. A number, never an address; never shown, never sent to
-   * the browser. Same coins and order as byCoin.
-   */
-  largest: CoinLargest[];
-};
-
-/** One coin's largest single account notional per side (USD), for a concentration guard (WhalesData.largest). */
-export type CoinLargest = { coin: string; long: number; short: number };
+export type MarksData = { coins: CoinMark[]; listed: number };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hyperliquid: candles (hub-hl-tao-1d-v1, hub-hl-btc-1d-v2)
@@ -285,13 +223,3 @@ export type BtRoot = {
   /** The fewest UIDs holding more than half of it. */
   half: number;
 };
-
-// ---------------------------------------------------------------------------------------------------------------
-// Hyperliquid: TAO funding history (hub-hl-tao-funding-v1; Dec 14, 2026, market track B5)
-
-/** One hourly funding payment: the UTC hour it was paid (ms, a whole hour) and the rate (a fraction of notional an hour,
- * signed: positive, longs pay shorts). */
-export type FundingRow = [t: number, rate: number];
-
-/** TAO's hourly funding on Hyperliquid over the last 90 days, oldest first, one row an hour paid (gaps stay gaps). */
-export type FundingData = { rows: FundingRow[] };
