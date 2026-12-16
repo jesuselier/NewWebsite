@@ -1,5 +1,5 @@
-// Module hooks for a test that loads lib/hub/sources.ts itself in Node (tests/hub-bt-netday-loader.test.mjs): the app
-// imports its hub modules without an extension and uses Next's server modules, which only run inside Next. Here a
+// Module hooks for a test that loads lib/hub/sources-net.ts itself in Node (tests/hub-bt-netday-loader.test.mjs): the
+// app imports its hub modules without an extension and uses Next's server modules, which only run inside Next. Here a
 // relative import from lib/hub/ without an extension resolves to its .ts file (Node strips the types, as for the pure
 // modules), "server-only" to an empty module, and "next/cache" and "next/server" to tests/hub-node-stubs.mjs. Not a
 // test file (tests/*.test.mjs only); registered with module.register by the test that needs it.

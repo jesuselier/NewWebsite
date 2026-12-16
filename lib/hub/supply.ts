@@ -1,5 +1,5 @@
 // Supply and halving, and Stake flow's 30D and 90D (Dec 14, 2026, PLAN 3.4 and 3.7, addendum "From P2" and "From P3"):
-// one archive entry per day block (hub-bt-net-day-v1, lib/hub/sources.ts), read once and kept for good, holding the
+// one archive entry per day block (hub-bt-net-day-v1, lib/hub/sources-net.ts), read once and kept for good, holding the
 // network keys (Timestamp.Now, TotalIssuance, TotalStake, SubnetTAO[0], BetaIndexSnapshot, System.LastRuntimeUpgrade)
 // and, from FLOW_FROM_BLOCK on, every netuid's SubnetTaoFlow, SubnetProtocolFlow, SubnetTAO and NetworkRegisteredAt
 // (netuids 0 to NET_NETUID_MAX). Which blocks: the hub's own day-block convention (lib/hub/btHistory.ts historyBlocks):
@@ -111,7 +111,7 @@ export function takeNetRead(starts: number[], now: number, refusedAt: number): b
 }
 
 /**
- * Which cache entry holds a day block and what its read takes, decided by the block alone (lib/hub/sources.ts): the
+ * Which cache entry holds a day block and what its read takes, decided by the block alone (lib/hub/sources-net.ts): the
  * per-subnet keys from FLOW_FROM_BLOCK on, and from SHORTS_FROM_BLOCK on the Lending books too, under
  * hub-bt-net-day-v2 (Dec 16, 2026); the blocks before keep hub-bt-net-day-v1, never read again.
  */
@@ -121,7 +121,7 @@ export function netReadOf(block: number): { key: "v1" | "v2"; subnets: boolean; 
 }
 
 /**
- * The plan's blocks in the order a render looks them up (lib/hub/sources.ts getBtNet), given the blocks the committed
+ * The plan's blocks in the order a render looks them up (lib/hub/sources-net.ts getBtNet), given the blocks the committed
  * seed holds (`seeded`): the plan's own order (netPlan: newest first), except that the blocks newer than the seed's
  * newest come first, oldest first, so a pass that cannot read them all (NET_PASS_BLOCKS, the build's prerender) leaves
  * only the newest out and the windows a few days earlier whole (latestFlowWindow). `behind`: how many of them there are
@@ -137,7 +137,7 @@ export function netLookupOrder(order: readonly number[], seeded: { has(block: nu
 /**
  * The day blocks before the 90D window (`f90`) that a window up to NET_FALLBACK_DAYS day blocks earlier needs
  * (latestFlowWindow), only while the window's newest day block is not in `have`: f90[0] less 2 to NET_FALLBACK_DAYS day
- * blocks (f90[0] less one is in the plan), oldest first, leaving out those already in `have`. lib/hub/sources.ts adds
+ * blocks (f90[0] less one is in the plan), oldest first, leaving out those already in `have`. lib/hub/sources-net.ts adds
  * the ones this instance has (the seed's, or read before), never a lookup or a read for them.
  */
 export function fallbackBlocks(f90: readonly number[], have: { has(block: number): boolean }): number[] {
@@ -295,7 +295,7 @@ const isNetuid = (x: unknown): x is number => Number.isInteger(x) && (x as numbe
 
 /**
  * Whether `d` is a whole day-block entry, as netDayOf makes them (the committed seed's entries are checked with it before
- * use, lib/hub/sources.ts): a block and block time, TotalIssuance in range, the optional network values in their shape,
+ * use, lib/hub/sources-net.ts): a block and block time, TotalIssuance in range, the optional network values in their shape,
  * the per-subnet rows (from FLOW_FROM_BLOCK on only; root among them, netuid ascending), and with them the Lending books,
  * exactly from SHORTS_FROM_BLOCK on (Dec 16, 2026: a day pair after shorting is counted by them; one without would be
  * counted by the books-free rule, wrongly). Never throws.

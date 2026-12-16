@@ -36,7 +36,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const files = readdirSync(new URL("lib/hub/", root), { recursive: true })
     .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
     .map((f) => `lib/hub/${f}`);
-  const must = ["lib/hub/sources.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts"];
+  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);

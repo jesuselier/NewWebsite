@@ -5270,9 +5270,13 @@ Two reviews of `fec3719` (one against the chain, one of the code) found no block
   due about 10:32 UTC on Dec 17, so the test fails from about Dec 23 (a seventh newer day block) unless the seed is
   refreshed first.
 - **The 765 KB seed was bundled into three API routes** (live, logo, subnet history) that share `lib/hub/sources.ts`.
-  It is now loaded with a dynamic `import()` on `getBtNet`'s first call: a server chunk of its own that only the page's
-  render loads. `tests/hub-guards.test.mjs` allows only that one import.
-- **The loader was tested only by source text.** `tests/hub-bt-netday-loader.test.mjs` now runs `lib/hub/sources.ts`
+  The day-block loader (`getBtNet` and its cache entries, unchanged keys) moved to `lib/hub/sources-net.ts`, which only
+  the hub page imports, and loads the seed with a dynamic `import()` on `getBtNet`'s first call. Measured on the build:
+  the seed is one server chunk (763,489 B) in the page's file trace only; the traces of the live, logo and subnet
+  history routes no longer hold it, and neither `.next/static`, `hub.html`, `hub.rsc` nor the segments name it.
+  `tests/hub-guards.test.mjs` allows only that one import, only the page as the loader's importer, and none of the
+  loader in `lib/hub/sources.ts`.
+- **The loader was tested only by source text.** `tests/hub-bt-netday-loader.test.mjs` now runs `lib/hub/sources-net.ts`
   in Node (module hooks in `tests/hub-node-hooks.mjs` stand in for Next's `unstable_cache` and `after`, and a stand-in
   archive answers the recorded block 9,734,400): the seed answers every block with no Data Cache lookup and no read; a
   newer block that misses is looked up under `hub-bt-net-day-v2` and read with the books in one storage call (1,293

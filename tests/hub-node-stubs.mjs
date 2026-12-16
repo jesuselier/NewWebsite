@@ -1,4 +1,4 @@
-// Stand-ins for next/cache and next/server when a test loads lib/hub/sources.ts in Node (tests/hub-node-hooks.mjs).
+// Stand-ins for next/cache and next/server when a test loads lib/hub/sources-net.ts in Node (tests/hub-node-hooks.mjs).
 // unstable_cache logs every lookup (its key parts and arguments) and answers from the test's store (a Data Cache hit),
 // else runs the function (a miss); after() keeps its callbacks. The log and the store live on globalThis.__hubStub, so
 // the test and the loaded modules share them.

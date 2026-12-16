@@ -1,4 +1,4 @@
-// The day-block loader itself (lib/hub/sources.ts getBtNet, netBlock, loadNet; fix round, Dec 16, 2026), run in Node:
+// The day-block loader itself (lib/hub/sources-net.ts getBtNet, netBlock, loadNet; fix round, Dec 16, 2026), run in Node:
 // Next's unstable_cache and after() are stand-ins that log every Data Cache lookup and answer from a store the test
 // fills (tests/hub-node-hooks.mjs, tests/hub-node-stubs.mjs), and fetch is a stand-in archive that answers only the
 // recorded block 9,734,400 (the seed script's own read, tests/fixtures/hub/bt-net-day-9734400.json.gz) and logs every
@@ -21,7 +21,7 @@ const { netPlan, parseNetDaySeed } = await import("../lib/hub/supply.ts");
 const { SHORTS_FROM_BLOCK } = await import("../lib/hub/subnetFlows.ts");
 const { stakeFlowViews } = await import("../lib/hub/charts/stakeFlow.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
-const { getBtNet } = await import("../lib/hub/sources.ts");
+const { getBtNet } = await import("../lib/hub/sources-net.ts");
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const RAW = gz("bt-net-day-9734400.json.gz");
@@ -126,7 +126,7 @@ test("a cold instance, the seed 9 day blocks behind and the newest 5 not in (yet
   reset();
   // a new deployment's first instance (its own memo, nothing looked up before), with the Data Cache holding the 4 day
   // blocks after the seed (an older deployment's runtime read them)
-  const cold = await import("../lib/hub/sources.ts?cold-instance");
+  const cold = await import("../lib/hub/sources-net.ts?cold-instance");
   for (const k of [1, 2, 3, 4]) {
     const b = NEWEST.block + k * DAY;
     if (!stub.store.has(entryKey(["hub-bt-net-day-v2"], [b]))) stub.store.set(entryKey(["hub-bt-net-day-v2"], [b]), later(b));

@@ -124,7 +124,7 @@ const PURE = [
   // Supply and halving's seed (Dec 15, 2026): generated data, no import
   "supplySeed",
   // Stake flow's and Supply's day-block seed (Dec 16, 2026): generated data, no import; loaded by the tests, but server
-  // only on the page (the test below: only lib/hub/sources.ts imports it)
+  // only on the page (the test below: only lib/hub/sources-net.ts imports it)
   "netDaySeed",
   // subnets track, B4 (Dec 15, 2026): the screener detail's trade cost
   "tradeCost",
@@ -157,15 +157,19 @@ test("pure hub modules import nothing at run time but other pure hub modules, by
   }
 });
 
-test("the day-block seed is server only: lib/hub/sources.ts alone imports it, so it never reaches a client chunk or the RSC payload", () => {
+test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it, so it never reaches a client chunk or the RSC payload", () => {
   const seed = read("lib/hub/netDaySeed.ts");
   assert.ok(!/^import\b/m.test(seed), "pure data");
   assert.match(seed, /^export const NET_DAY_SEED: readonly string\[\] = \[$/m);
   const importers = files.filter((f) => /(from |import\()"[^"]*netDaySeed(\.ts)?"/.test(read(f)));
-  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["lib/hub/sources.ts"]);
-  // and only with a dynamic import, on getBtNet's first call: a server chunk of its own, never loaded by the API routes
-  // that share lib/hub/sources.ts (fix round, Dec 16, 2026: it had been bundled into /swarm/api/hub/live and two more)
-  const src = read("lib/hub/sources.ts");
+  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["lib/hub/sources-net.ts"]);
+  // and only with a dynamic import, on getBtNet's first call: a server chunk of its own, in a module only the hub page
+  // imports, so the API routes that use lib/hub/sources.ts neither load nor ship it (fix round, Dec 16, 2026: it had
+  // been bundled into /swarm/api/hub/live and two more)
+  const users = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-net(?:\.ts)?"/.test(read(f)));
+  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/hub/page.tsx"]);
+  assert.ok(!/netDaySeed|getBtNet|hub-bt-net-day/.test(read("lib/hub/sources.ts").replace(/\/\/.*$/gm, "")), "lib/hub/sources.ts holds none of the loader");
+  const src = read("lib/hub/sources-net.ts");
   assert.ok(!/^import .*netDaySeed/m.test(src), "no static import of the seed");
   assert.equal(src.match(/import\("\.\/netDaySeed"\)/g)?.length, 1);
   // the panel gets views (lib/hub/charts/stakeFlow.ts), never the day entries: no client file names the seed or the days

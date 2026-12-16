@@ -2,9 +2,10 @@
 // codecs built at run time from the chain's own metadata (v15), so a runtime upgrade that adds fields needs no code
 // change, and a layout we cannot decode fails loudly instead of being guessed (DATA.md section 5).
 //
-// Server only in practice: lib/hub/sources.ts (import "server-only") is its only importer, and a guard test checks no
-// client component imports it. It does not import "server-only" itself so the unit tests can load it with Node's type
-// stripping; for the same reason its only run-time imports are the two pinned @polkadot-api packages (MIT).
+// Server only in practice: lib/hub/sources.ts (import "server-only") is its only importer (lib/hub/sources-net.ts takes
+// it from there), and a guard test checks no client component imports it. It does not import "server-only" itself so
+// the unit tests can load it with Node's type stripping; for the same reason its only run-time imports are the two
+// pinned @polkadot-api packages (MIT).
 //
 // Requests per refresh (one consistent snapshot, every read pinned to one finalized block hash):
 //   POST 1  chain_getFinalizedHead + state_getRuntimeVersion
@@ -49,7 +50,7 @@ export const HISTORICAL_BUDGET_CODE = -32004;
 /**
  * The archive node refused a call with -32004 (Dec 14, 2026, probe P2): its per-client budget of historical blocks is
  * spent for now (about 21 blocks in a burst, then about 6 a minute, shared by every archive read of this instance).
- * Not retried: the caller waits (lib/hub/sources.ts pauses every new day-block read for NET_PAUSE_MS).
+ * Not retried: the caller waits (lib/hub/sources-net.ts pauses every new day-block read for NET_PAUSE_MS).
  */
 export class HistoricalBudget extends ChainError {
   constructor(message: string) {
@@ -65,7 +66,7 @@ export function isHistoricalBudget(error: unknown): boolean {
 }
 
 // When this instance last saw a -32004 from any archive read (the screener's, the history's, the day blocks'): 0 when
-// never. lib/hub/sources.ts holds new day-block reads back for a while after it, so the screener keeps priority.
+// never. lib/hub/sources-net.ts holds new day-block reads back for a while after it, so the screener keeps priority.
 let budgetRefusedAt = 0;
 
 /** When this server instance last saw the archive's historical-work refusal (ms since the epoch; 0: never). */

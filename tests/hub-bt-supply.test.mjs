@@ -1,5 +1,5 @@
 // Chain track B3 and B6 (Dec 14, 2026): the day-block entries behind Supply and halving and Stake flow's 30D and 90D
-// (lib/hub/supply.ts, lib/hub/bittensorReader.ts readNetAt, lib/hub/sources.ts hub-bt-net-day-v1). Fixtures, all from
+// (lib/hub/supply.ts, lib/hub/bittensorReader.ts readNetAt, lib/hub/sources-net.ts hub-bt-net-day-v1). Fixtures, all from
 // the archive node on Dec 14, 2026 (probes P2 and P3): bt-net-days-2026-12-14.json.gz (the network keys at every
 // monthly block, the 30D day block and the head), bt-flow-days-2026-12-14.json.gz (31 day blocks of per-subnet counters
 // and the 30 pairs checked by the probe) and bt-net-day-9720000.json.gz (one block's raw answers, replayed through the
@@ -185,13 +185,16 @@ test("net day: -32004 is HistoricalBudget (named), and the instance remembers wh
 });
 
 test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time, 6 a minute, a 15 minute pause after -32004", () => {
-  const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
+  // the loader is lib/hub/sources-net.ts (fix round, Dec 16, 2026: only the page imports it); the key table stays in the
+  // header of lib/hub/sources.ts with every other entry's
+  const src = readFileSync(new URL("../lib/hub/sources-net.ts", import.meta.url), "utf8");
+  const keys = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
   assert.match(src, /\["hub-bt-net-day-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-net-day"\] \}/);
-  assert.match(src, /hub-bt-net-day-v1 {11}one day block's supply, stake and flow counters never/);
+  assert.match(keys, /hub-bt-net-day-v1 {11}one day block's supply, stake and flow counters never/);
   // Dec 16, 2026: the day blocks from SHORTS_FROM_BLOCK on hold the Lending books under a key of their own; the ones
   // before keep v1 (unchanged, never read again)
   assert.match(src, /\["hub-bt-net-day-v2"\],\s*\{ revalidate: false, tags: \["hub-bt-net-day"\] \}/);
-  assert.match(src, /hub-bt-net-day-v2 {11}the same with the Lending books, for the day {6}never/);
+  assert.match(keys, /hub-bt-net-day-v2 {11}the same with the Lending books, for the day {6}never/);
   // which of the two a block takes is supply.ts netReadOf's (tested in hub-bt-netday-seed); the loader's behaviour,
   // the seed first (no lookup, no read), then this instance's copy, the Data Cache, a read, is run in
   // tests/hub-bt-netday-loader.test.mjs
@@ -1346,7 +1349,7 @@ test("stake flow wiring: one line after Supply, before Staking (Jesus's order, D
   assert.match(panel, /const netIn = net && net\.days\.length \? net : null;/);
   assert.match(panel, /ok \|\| netIn\n\s*\? stakeFlowViews\(/);
   // the loader hands the plan on a cold cache instead of an error (the panels say what is in)
-  const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../lib/hub/sources-net.ts", import.meta.url), "utf8");
   assert.ok(!/throw new Error\(`bt net: none of the/.test(src));
   assert.match(src, /return \{ data: \{ head, d30: plan\.d30, f30: plan\.f30, f90: plan\.f90, monthly: plan\.monthly, days \}, asOf \};/);
   // the table's subnet names on one line (they broke mid-word on phones): the table scrolls in its own box
