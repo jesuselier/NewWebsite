@@ -44,7 +44,7 @@ export type PriceList = [netuid: number, price: number][];
 export type RecentAnchor = { key: RecentKey; block: number; ts: number; prices: PriceList | null; kept?: true };
 
 /**
- * What the 5-minute cache entry holds (hub-bt-recent-v4, lib/hub/sources-subnets.ts): the prices at the archive head
+ * What the 5-minute cache entry holds (hub-bt-recent-v6, lib/hub/sources-subnets.ts): the prices at the archive head
  * and at the three anchors, and the flows (24h volume, root proportion and the 1D and 7D TAO flow per subnet; null
  * when they did not load, absent in an entry made before them). About 18 KB.
  */

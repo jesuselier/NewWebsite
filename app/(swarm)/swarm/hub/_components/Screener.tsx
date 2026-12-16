@@ -1,6 +1,7 @@
 import { RECENT_SPANS } from "@/lib/hub/bittensorRecent";
 import { num, utcTime } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
+import { leftOutOf } from "@/lib/hub/subnetFlows";
 import { COST_SIZE, sizeWords } from "@/lib/hub/tradeCost";
 import ScreenerHowLive from "./ScreenerHowLive";
 import { screenerData } from "./screenerData";
@@ -13,7 +14,7 @@ import type { Daily, TaoUsd } from "./SubnetDetail";
  * the 1H, 4H and 1D changes (lib/hub/sources-subnets.ts, every 5 minutes from the archive node), each subnet's logo and
  * links (its on-chain identity, hourly) and the 30-day daily prices for the row's chart and its Last 7 days line
  * (screenerData.ts, shared with the Subnet heatmap); Vol 24h, Flow 1D, Vol/Cap and Root Prop come with the 1H to 1D
- * read. Columns screenerData hides (a 1H or 4H with no number, the Flow column when its pool check failed) go to the
+ * read. Columns screenerData hides (a 1H or 4H with no number, the Flow column when no subnet passed its pool check) go to the
  * table as `hide`; `taoUsd` is the page's TAO price for the τ or $ switch.
  * Visitors never call a node. The added loaders get at most WAIT_MS (screenerData.ts): a cold read that runs longer
  * leaves its columns at n/a for this render and keeps going after it.
@@ -93,6 +94,10 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         { term: "Vol 24h", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
         ...(flows && flows.from && flowOn.d1 ? [{ term: "Flow 1D", text: `stake in minus stake out, archive blocks ${num(flows.from.block)} to ${num(flows.head)}` }] : []),
         ...(flows && flows.week && flowOn.w1 ? [{ term: "Flow 7D", text: `in a subnet's detail, archive blocks ${num(flows.week.block)} to ${num(flows.head)}` }] : []),
+        // the subnets a window's pool check left out (their Flow cell empty): a pool off by over 1% of the flow with no
+        // short on the books (lib/hub/subnetFlows.ts); a subnet whose pool a short moved keeps its flow
+        ...(flows && flowOn.d1 && leftOutOf(flows, "d1").length ? [{ term: "Flow 1D left out", text: leftOutOf(flows, "d1").map((n) => `SN${n}`).join(", ") }] : []),
+        ...(flows && flowOn.w1 && leftOutOf(flows, "w1").length ? [{ term: "Flow 7D left out", text: leftOutOf(flows, "w1").map((n) => `SN${n}`).join(", ") }] : []),
         { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },
         { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },
         { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },

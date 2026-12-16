@@ -51,8 +51,8 @@ export type ScreenerItem = {
   volCap: number | null;
   rootProp: number | null;
   /** TAO flow (SubtensorModule.SubnetTaoFlow: stake in minus stake out) over the 24 hours of Vol 24h and over 7 days,
-   * signed; "new" for a subnet registered after the window started; null for n/a or a window that failed the pool
-   * check (lib/hub/subnetFlows.ts). */
+   * signed; "new" for a subnet registered after the window started; "out" for a subnet the window's pool check left out
+   * (an empty cell); null for n/a or a window no subnet passed (lib/hub/subnetFlows.ts). */
   flow1d: FlowValue;
   flow7d: FlowValue;
   /**

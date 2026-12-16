@@ -78,8 +78,8 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * Price, 1H to 1M, MCap and Vol/Cap follow them, measured from the server's own anchor prices; the rows keep the order
  * and Cap # of the page's last refresh (sorting the server's numbers), so no row moves under the reader's eyes.
  * Dec 14, 2026 (Jesus: "build them out"): Flow 1D τ after Vol 24h (stake in minus stake out, teal in, coral out, "new"
- * for a subnet under a day old; hidden when the server's pool check failed); a 1H or 4H column with no number on any
- * row is hidden, never shown blank (`hide` from the server, and the same check on the live rows, bittensorScreener.ts
+ * for a subnet under a day old; hidden when no subnet passed the server's pool check; a subnet left out by it has an
+ * empty cell); a 1H or 4H column with no number on any row is hidden, never shown blank (`hide` from the server, and the same check on the live rows, bittensorScreener.ts
  * hiddenCols); and a τ or $ switch in the tools row at every width: in $ the amount columns read dollars at the page's
  * TAO price (Hyperliquid's live mid once newer than the server's), the change headers say τ, the column widths stay
  * (fixed widths, the same cells), and the choice is kept in this browser (unitStore.ts). $ is disabled without a TAO
@@ -491,6 +491,8 @@ const SPARK_WORDS = { up: "Up", down: "Down", flat: "Flat" } as const;
  * subnet younger than the window; in dollars at `rate` in $ mode. */
 function Flow({ value, rate }: { value: FlowValue; rate: number | null }) {
   if (value === "new") return <span className="scr-new">new</span>;
+  // left out by the window's pool check (How to read this names it): an empty cell, never n/a
+  if (value === "out") return <span className="sr-only">left out</span>;
   if (value === null || !Number.isFinite(value)) return <span className="num na">n/a</span>;
   return (
     <span className={`chg ${flowDir(value)}`}>

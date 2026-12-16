@@ -57,7 +57,7 @@ export default function SubnetDetail({
   item: ScreenerItem;
   /** The page's TAO price for the $ under the τ amounts (null or absent: τ only). */
   taoUsd?: TaoUsd | null;
-  /** The flow windows shown (read, and the pool check held for every subnet); absent: none. */
+  /** The flow windows shown (read, and at least one subnet passed the pool check); absent: none. */
   flowOn?: Record<FlowWindow, boolean>;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for this subnet's TAO a day (null or
    * absent: no daily line). */
@@ -139,7 +139,7 @@ export default function SubnetDetail({
   const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, mids);
   const inUsd = (x: number | null, fmt: (v: number) => string): string | undefined => (x !== null && px !== null && px > 0 ? fmt(x * px) : undefined);
   // a flow reading: signed, teal in and coral out, "new" for a subnet younger than the window (τ only, no $)
-  const flowCol = (key: string, v: FlowValue) => {
+  const flowCol = (key: string, v: Exclude<FlowValue, "out">) => {
     if (v === "new" || v === null) return { key, value: v };
     const dir = flowDir(v);
     return {
@@ -152,7 +152,8 @@ export default function SubnetDetail({
       tone: dir === "flat" ? undefined : dir,
     };
   };
-  const flows = [...(flowOn.d1 && !recentGone ? [flowCol("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone ? [flowCol("Flow 7D", item.flow7d)] : [])];
+  // a window that left this subnet out by its pool check (the screener's How names it) leaves its column out, never n/a
+  const flows = [...(flowOn.d1 && !recentGone && item.flow1d !== "out" ? [flowCol("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone && item.flow7d !== "out" ? [flowCol("Flow 7D", item.flow7d)] : [])];
   const tau = (x: number | null, fmt: (v: number) => string) =>
     x === null ? null : (
       <>

@@ -124,7 +124,9 @@ test("I1 two gap days are both left out and both named; a window that is not who
   );
   const holed = windowView("90D", net90(DAYS90.filter((d) => d.block !== 9_504_000), BLOCKS90), null, null);
   assert.equal(holed.root, null);
-  assert.equal(stakeFlowTiles(holed, 150, 0.75).find((t) => t.short === "Root TAO").value, null);
+  // no n/a tile (Dec 16, 2026): a tile without its number is left out
+  assert.equal(stakeFlowTiles(holed, 150, 0.75).find((t) => t.short === "Root TAO"), undefined);
+  assert.deepEqual(stakeFlowTiles(holed, 150, 0.75), []);
 });
 
 test("I1 the footer's Root TAO line says the gap days are left out, in 244 characters at most", () => {
