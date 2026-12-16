@@ -427,10 +427,10 @@ html:not([data-js]) .more-btn { display: none; }
 html[data-js] .scr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 20px 12px; border-bottom: 1px solid var(--swarm-line); }
 .scr-unit { margin-left: auto; }
 @media (min-width: 1024px) { .scr-tools :is(.scr-sort, .scr-dir) { display: none; } }
-/* from 1,024 px the tools row would hold the search and the τ or $ switch alone (Sort by and its direction are the
+/* from 1,024 px the tools row would hold the τ or $ switch and the search alone (Sort by and its direction are the
    column headers'): both move into the panel's header, left of its info icon (.p-tool, 32 px at right 14, 44 px on
    touch), so no strip of its own sits between the header and the table (Dec 14, 2026); the header keeps their room
-   (the switch's 116 px, the search's 220 and a 12 px gap, Dec 16, 2026) */
+   (the switch's 116 px, a 12 px gap and the search's 220, Dec 16, 2026) */
 @media (min-width: 1024px) {
   html[data-js] .scr-tools { position: absolute; z-index: 2; top: 9px; right: 56px; flex-wrap: nowrap; padding: 0; border-bottom: 0; }
   html[data-js] .panel:has(.scr-tools) > .p-head { padding-right: 416px; }
@@ -454,12 +454,13 @@ html[data-js] .scr-tools { display: flex; flex-wrap: wrap; align-items: center; 
 .scr-sort select:hover { border-color: var(--swarm-hive); }
 /* the search (Dec 16, 2026): a box like the TAO DCA's amount (charts-bittensor.css .dca-amt: the ground colour, a line
    border, the hive on hover, an outline on focus), a magnifier at its start and, once it has text, a clear button at
-   its end. Its text is 16 px at every width, so iOS Safari does not zoom in on focus. Under 1,024 px it takes its own
-   full-width line under Sort by, the direction and the switch (order: after them; 44 px, the select's height); from
-   1,024 px it sits left of the switch in the panel's header (220 x 38 px, the switch's height). The browser's own
-   clear icon is hidden (one clear button). Hidden without JavaScript, like the fold's button: every row shows then. */
+   its end. Its text is 16 px at every width, so iOS Safari does not zoom in on focus. It is last in the markup, after
+   the switch, and last on screen too (no CSS order, so Tab follows what the eye sees): under 1,024 px its own
+   full-width line under Sort by, the direction and the switch (44 px, the select's height); from 1,024 px right of the
+   switch in the panel's header (220 x 38 px, the switch's height). The browser's own clear icon is hidden (one clear
+   button). Hidden without JavaScript, like the fold's button: every row shows then. */
 .scr-find {
-  position: relative; display: flex; align-items: center; flex: 1 1 100%; order: 1; min-width: 0; height: 44px;
+  position: relative; display: flex; align-items: center; flex: 1 1 100%; min-width: 0; height: 44px;
   border: 1px solid var(--swarm-line); border-radius: 15px;
   background: var(--swarm-ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='6' cy='6' r='4.75' fill='none' stroke='%238E8A80' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%238E8A80' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") 14px center / 14px 14px no-repeat;
 }
@@ -486,7 +487,7 @@ html[data-js] .scr-tools { display: flex; flex-wrap: wrap; align-items: center; 
 .scr-clear:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 0; }
 html:not([data-js]) .scr-find { display: none; }
 @media (min-width: 1024px) {
-  .scr-find { flex: 0 0 220px; order: 0; height: 38px; border-radius: 13px; }
+  .scr-find { flex: 0 0 220px; height: 38px; border-radius: 13px; }
   .scr-clear { width: 26px; height: 26px; margin-right: 5px; }
 }
 @media (min-width: 1024px) and (pointer: coarse) {
@@ -494,6 +495,11 @@ html:not([data-js]) .scr-find { display: none; }
 }
 /* a search that matches nothing: one muted line under the table's header */
 .scr-none { margin: 0; padding: 14px 20px 6px; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* a row a search sets aside: hidden, never unmounted (an open detail keeps its range, a logo its state); and while a
+   search shows rows, the space the hidden Show all button gave under them (its 20 px bottom margin), so the last row
+   never meets the panel's rounded edge */
+.scr .r-out { display: none; }
+.scr.finding { padding-bottom: 20px; }
 /* the screener's container: a wide panel shows the table whole (charts-bittensor.css @container scr) */
 .scr { container: scr / inline-size; }
 .scr-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
@@ -523,12 +529,12 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
   .scr-none { padding: 14px 16px 6px; }
 }
 /* the narrowest phones (a screener under 350 px, a 360 px phone's 326: the switch no longer fits beside the select):
-   Sort by on the first line, the search and the switch on the second, so the row takes two lines, never three with
-   the switch alone on one (Dec 16, 2026) */
+   Sort by on the first line, the switch and the search on the second (in the markup's order), so the row takes two
+   lines, never three with the switch alone on one; there the search takes the switch's 52 px height (Dec 16, 2026) */
 @container scr (max-width: 349px) {
   .scr-sort { flex: 1 0 100%; }
-  .scr-find { flex: 1 1 0; }
-  .scr-unit { order: 2; }
+  .scr-unit { margin-left: 0; }
+  .scr-find { flex: 1 1 0; height: 52px; }
 }
 
 /* ---------- the bottom CTA ---------- */

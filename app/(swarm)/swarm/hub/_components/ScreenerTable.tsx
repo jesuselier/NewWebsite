@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
@@ -10,7 +10,7 @@ import {
   SCR_FIRST,
   changeCell,
   colLabel,
-  findItems,
+  findCaption,
   findWords,
   firstSort,
   flowDir,
@@ -19,12 +19,15 @@ import {
   moreWords,
   nextSort,
   phoneColumn,
+  rowOnScreen,
+  screenerFold,
   sortItems,
   sortWords,
   SPARK_H,
   SPARK_W,
   weekSpark,
   type ColKey,
+  type RowFold,
   type ScreenerItem,
   type ScreenerSort,
   type ScreenerUnit,
@@ -82,12 +85,19 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * (fixed widths, the same cells), and the choice is kept in this browser (unitStore.ts). $ is disabled without a TAO
  * price.
  * Dec 16, 2026 (Jesus: "Maybe a little search bar if they wanna lookup a specific subnet"): a search field in the tools
- * row (its own full-width line under 1,024 px, beside the τ or $ switch in the panel's header from 1,024 px). While it
- * has text, every subnet that matches (its number, or part of its name: bittensorScreener.ts findItems) shows in the
- * current order, the fold and its button set aside; one line says when none does, and a polite live region gives the
- * count. An open detail shows only with its row. Clearing it (its clear button, Escape or deleting the text) brings
- * back the fold as it was. Hidden without JavaScript, like the fold's button; the server and hydration render it empty.
+ * row, after the τ or $ switch in the markup and on screen alike (its own full-width line under 1,024 px, right of the
+ * switch in the panel's header from 1,024 px). While it has text, every subnet that matches (its number, or part of its
+ * name: bittensorScreener.ts screenerFold) shows in the current order, the fold and its button set aside; one line says
+ * when none does, and a polite live region gives the count. Every row stays mounted: a search hides the others with a
+ * class, as the fold does, so an open detail keeps its range and a logo its state, and each row is memoized, so a key
+ * press redraws only the rows whose class changes (the filter runs on a deferred copy of the text). An open detail shows
+ * only with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
+ * without JavaScript, like the fold's button; the server and hydration render it empty, and text typed before
+ * hydration is taken up once it ends.
  */
+/** No hidden columns (one array, so the columns and the memoized rows keep their identity between renders). */
+const NO_HIDE: ColKey[] = [];
+
 export default function ScreenerTable({
   items: served,
   block,
@@ -98,7 +108,7 @@ export default function ScreenerTable({
   histAsOf,
   daily,
   taoUsd = null,
-  hide = [],
+  hide = NO_HIDE,
 }: {
   items: ScreenerItem[];
   /** The snapshot's block (live prices from a newer one move the numbers). */
@@ -149,6 +159,14 @@ export default function ScreenerTable({
   const [find, setFind] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
   const findId = useId();
+  // text typed into the field before hydration ended (the head script shows it early): React keeps it in the box but
+  // not in `find`, so it is taken up here, after hydration (no mismatch)
+  useEffect(() => {
+    const typed = findRef.current?.value;
+    if (typed) setFind(typed);
+  }, []);
+  // the filter follows a deferred copy of the text, so typing stays quick on a phone while the rows catch up
+  const query = useDeferredValue(find);
   // "Show top 10" at the foot of all the rows: once they fold away the button would sit far above the window (in the
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
   const toggleAll = (btn: HTMLButtonElement) => {
@@ -160,12 +178,7 @@ export default function ScreenerTable({
     });
   };
   const [openId, setOpenId] = useState<number | null>(null);
-  // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live
-  useEffect(() => {
-    const it = openId === null ? undefined : served.find((r) => r.netuid === openId);
-    setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
-  }, [openId, served]);
-  useEffect(() => () => setOpenCost(null), []);
+  const toggleRow = useCallback((netuid: number) => setOpenId((o) => (o === netuid ? null : netuid)), []);
   // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
   // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
   const tableRef = useRef<HTMLTableElement>(null);
@@ -183,9 +196,16 @@ export default function ScreenerTable({
   // the order is the server's numbers' (the last refresh), the values the live ones
   const order = useMemo(() => sortItems(served, sort.key, sort.dir, gone), [served, sort, gone]);
   const sorted = useMemo(() => inServerOrder(order, items), [order, items]);
-  // the rows on screen: every match of a search (in the current order), else all of them under the fold
-  const shown = useMemo(() => findItems(sorted, find), [sorted, find]);
-  const searching = shown !== sorted;
+  // each row's place: on screen, behind "Show all", or set aside by a search (every match, from all rows, in order)
+  const { searching, count, fold } = useMemo(() => screenerFold(sorted, query), [sorted, query]);
+  // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live, and
+  // only while its detail is on screen (a search or the fold can hide it)
+  const openSeen = rowOnScreen(sorted, fold, openId, all);
+  useEffect(() => {
+    const it = openId === null || !openSeen ? undefined : served.find((r) => r.netuid === openId);
+    setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
+  }, [openId, openSeen, served]);
+  useEffect(() => () => setOpenCost(null), []);
   // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
@@ -204,9 +224,12 @@ export default function ScreenerTable({
           : undefined;
     return a && a.block !== null && a.ts !== null ? `vs block ${num(a.block)}, ${utcTime(a.ts)}` : undefined;
   };
-  const flowOn = { d1: !hidden.includes("flow1d"), w1: !!(recent && !recentGone && recent.flows && recent.flows.w1 !== null) };
+  const flowD1 = !hidden.includes("flow1d");
+  const flowW1 = !!(recent && !recentGone && recent.flows && recent.flows.w1 !== null);
+  const flowOn = useMemo(() => ({ d1: flowD1, w1: flowW1 }), [flowD1, flowW1]);
+  const detail = useMemo(() => ({ monthT, recentGone, monthGone, daily, taoUsd, flowOn }), [monthT, recentGone, monthGone, daily, taoUsd, flowOn]);
   return (
-    <div className={`scr more${all ? " open" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
+    <div className={`scr more${all ? " open" : ""}${searching && count ? " finding" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
       <div className="scr-tools">
         <label className="scr-sort">
           <span>Sort by</span>
@@ -222,6 +245,17 @@ export default function ScreenerTable({
           <span className="sr-only">Sort direction: </span>
           {sortWords(sort.dir)}
         </button>
+        <div className="scr-unit" title={hasUsd ? `1 τ = ${usdPrice(usd)}` : undefined}>
+          <Seg
+            label="Amounts in"
+            options={[
+              { value: "tao", label: "τ" },
+              { value: "usd", label: "$", disabled: !hasUsd },
+            ]}
+            value={unit}
+            onChange={(u: ScreenerUnit) => setUnit(u)}
+          />
+        </div>
         <div className="scr-find" role="search">
           <label className="sr-only" htmlFor={findId}>
             Search subnets
@@ -243,14 +277,15 @@ export default function ScreenerTable({
               if (e.key === "Escape" && find) {
                 e.preventDefault();
                 setFind("");
-              } else if (e.key === "Enter") e.currentTarget.blur();
+              } else if (e.key === "Enter" && window.matchMedia("(pointer: coarse)").matches) e.currentTarget.blur();
             }}
           />
-          {find ? (
+          {find.trim() ? (
             <button
               type="button"
               className="scr-clear"
               aria-label="Clear search"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setFind("");
                 findRef.current?.focus();
@@ -258,24 +293,13 @@ export default function ScreenerTable({
             />
           ) : null}
           <span className="sr-only" role="status">
-            {searching ? findWords(shown.length) : ""}
+            {searching ? findWords(count) : ""}
           </span>
-        </div>
-        <div className="scr-unit" title={hasUsd ? `1 τ = ${usdPrice(usd)}` : undefined}>
-          <Seg
-            label="Amounts in"
-            options={[
-              { value: "tao", label: "τ" },
-              { value: "usd", label: "$", disabled: !hasUsd },
-            ]}
-            value={unit}
-            onChange={(u: ScreenerUnit) => setUnit(u)}
-          />
         </div>
       </div>
       <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
         <table className="scr-x" ref={tableRef}>
-          <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}${unit === "usd" ? `, amounts in US dollars at ${usdPrice(usd)} per TAO` : ""}`}</caption>
+          <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}${unit === "usd" ? `, amounts in US dollars at ${usdPrice(usd)} per TAO` : ""}${findCaption(searching, count)}`}</caption>
           <thead>
             <tr>
               {cols.map((c) => (
@@ -297,63 +321,28 @@ export default function ScreenerTable({
             </tr>
           </thead>
           <tbody>
-            {shown.map((r, i) => {
+            {sorted.map((r, i) => {
               const open = openId === r.netuid;
-              const more = !searching && i >= SCR_FIRST ? "r-more" : "";
               return (
-                <Fragment key={r.netuid}>
-                  <tr className={`${more}${open ? " scr-on" : ""}` || undefined}>
-                    {cols.map((c) =>
-                      c.key === "netuid" ? (
-                        <th key={c.key} scope="row" className="scr-netuid">
-                          <button
-                            type="button"
-                            className="scr-sub"
-                            aria-expanded={open}
-                            aria-controls={open ? `scr-d-${r.netuid}` : undefined}
-                            onClick={() => setOpenId(open ? null : r.netuid)}
-                          >
-                            <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logo} />
-                            <span className="scr-nm">
-                              <span className="scr-name" title={r.name}>
-                                {r.name}
-                              </span>
-                              <span className="scr-sn">{`SN${r.netuid}`}</span>
-                            </span>
-                          </button>
-                        </th>
-                      ) : (
-                        <td key={c.key} className={`scr-${c.key}`}>
-                          <Cell r={r} k={c.key} gone={gone} rate={rate} />
-                        </td>
-                      ),
-                    )}
-                    <td className="scr-spark">
-                      <Spark s={monthGone ? null : (sparks.get(r.netuid) ?? null)} />
-                    </td>
-                  </tr>
-                  {open ? (
-                    <tr className={`scr-dr${more ? ` ${more}` : ""}`}>
-                      <td colSpan={span}>
-                        <SubnetDetail
-                          item={r}
-                          monthT={monthT}
-                          recentGone={recentGone}
-                          monthGone={monthGone}
-                          daily={daily}
-                          taoUsd={taoUsd}
-                          flowOn={flowOn}
-                        />
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
+                <Row
+                  key={r.netuid}
+                  r={r}
+                  cols={cols}
+                  gone={gone}
+                  rate={rate}
+                  spark={monthGone ? null : (sparks.get(r.netuid) ?? null)}
+                  fold={fold[i]}
+                  open={open}
+                  span={open ? span : 0}
+                  detail={open ? detail : null}
+                  onToggle={toggleRow}
+                />
               );
             })}
           </tbody>
         </table>
       </div>
-      {searching && shown.length === 0 ? <div className="scr-none">{findWords(0)}</div> : null}
+      {searching && count === 0 ? <div className="scr-none">{findWords(0)}</div> : null}
       {!searching && items.length > SCR_FIRST ? (
         <button type="button" className="btn-out more-btn" aria-expanded={all} onClick={(e) => toggleAll(e.currentTarget)}>
           {moreWords(all, items.length)}
@@ -362,6 +351,96 @@ export default function ScreenerTable({
     </div>
   );
 }
+
+type DetailProps = {
+  monthT: number[] | null;
+  recentGone: boolean;
+  monthGone: boolean;
+  daily: Daily | null;
+  taoUsd: TaoUsd | null;
+  flowOn: { d1: boolean; w1: boolean };
+};
+
+/**
+ * One subnet's row, and its detail row under it while open. Memoized: its props keep their identity while the search's
+ * text changes (the live row, the columns, the spark, the detail's props), so a key press redraws only the rows whose
+ * `fold` changes. `fold` hides the row (and its detail) behind "Show all" or out of a search, with a class.
+ */
+const Row = memo(function Row({
+  r,
+  cols,
+  gone,
+  rate,
+  spark,
+  fold,
+  open,
+  span,
+  detail,
+  onToggle,
+}: {
+  r: ScreenerItem;
+  cols: readonly (typeof SCR_COLUMNS)[number][];
+  gone: ColKey[];
+  rate: number | null;
+  spark: ReturnType<typeof weekSpark>;
+  fold: RowFold;
+  open: boolean;
+  /** The detail row's column span (0 while closed). */
+  span: number;
+  /** The detail's props while open (null while closed). */
+  detail: DetailProps | null;
+  onToggle: (netuid: number) => void;
+}) {
+  return (
+    <Fragment>
+      <tr className={`${fold}${open ? " scr-on" : ""}`.trim() || undefined}>
+        {cols.map((c) =>
+          c.key === "netuid" ? (
+            <th key={c.key} scope="row" className="scr-netuid">
+              <button
+                type="button"
+                className="scr-sub"
+                aria-expanded={open}
+                aria-controls={open ? `scr-d-${r.netuid}` : undefined}
+                onClick={() => onToggle(r.netuid)}
+              >
+                <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logo} />
+                <span className="scr-nm">
+                  <span className="scr-name" title={r.name}>
+                    {r.name}
+                  </span>
+                  <span className="scr-sn">{`SN${r.netuid}`}</span>
+                </span>
+              </button>
+            </th>
+          ) : (
+            <td key={c.key} className={`scr-${c.key}`}>
+              <Cell r={r} k={c.key} gone={gone} rate={rate} />
+            </td>
+          ),
+        )}
+        <td className="scr-spark">
+          <Spark s={spark} />
+        </td>
+      </tr>
+      {open && detail ? (
+        <tr className={`scr-dr${fold ? ` ${fold}` : ""}`}>
+          <td colSpan={span}>
+            <SubnetDetail
+              item={r}
+              monthT={detail.monthT}
+              recentGone={detail.recentGone}
+              monthGone={detail.monthGone}
+              daily={detail.daily}
+              taoUsd={detail.taoUsd}
+              flowOn={detail.flowOn}
+            />
+          </td>
+        </tr>
+      ) : null}
+    </Fragment>
+  );
+});
 
 /** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). `rate`: the TAO price in $
  * mode (the amount columns read dollars), null in τ mode. The exact value stays in TAO in <data value>. */
