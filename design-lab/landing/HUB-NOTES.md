@@ -4711,3 +4711,213 @@ repeats (SN5, SN62) are the test's own: Playwright's request routing turns the H
 Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
 each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
 fling, then the subnet field.
+
+## Dec 16, 2026: Bubbles smoothness on phones
+
+Branch `hub-smooth` (from `3d77218`, the same tree as live main), commits `667d0e6`, `14c0258`, `55efc68`, `82bef79`,
+`b439d88`, `b24621b`, `3757c33`, `f93116c` and this note. Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026: "The bubbles are quite laggy on mobile." His phone is an iPhone 17 Pro Max: 440 by 956 CSS px,
+DPR 3, a 120 Hz ProMotion screen, Safari (whose animation frames usually run at 60 Hz, and at 30 Hz in Low Power
+Mode). A phone that fast must never be stepped down in quality.
+
+### Why it looked laggy (the live build, `3d77218`)
+
+- **Whole pixel steps on a scaled canvas.** The canvas was capped at DPR 2 and each sprite was copied at a rounded
+  position, so on a DPR 3 screen every step was 1.5 screen px. A calm drift of 3 to 5 px/s therefore moved about 7
+  times a second (7.0 at 440 and DSF 3; 5.3 at 390 with 4x CPU) while the loop ran 56 frames a second: the bubbles
+  ticked instead of gliding. A calm field also drew only every third frame.
+- **A freeze on every scroll.** Drawing paused for the whole scroll and 150 ms after it: 850 to 867 ms without a draw
+  per swipe on the phone profiles, then a jump of 4.6 to 6.4 CSS px when it woke.
+- **A slow switch.** The engine, the layout read and the first sprites were built inside React's commit: 425 ms from
+  the tap to the first draw on the fast phone profile, 600 ms with 3 to 4 long tasks (up to 191 ms) at 390 with 4x CPU.
+- Not changed here: each live update re-renders the whole hub, a long task of 54 to 166 ms in headless Chrome at 1x,
+  in Tiles as well as in Bubbles.
+
+### What changed
+
+- **Every frame is drawn, at the exact (sub-pixel) place** (`charts/bubbleDraw.ts`). Sprites are copied at each
+  bubble's real position on a canvas at the screen's own resolution (DPR 3 on the iPhone, capped at 3), unless the
+  governor below lowers it. A bubble under the mouse is still drawn at whole pixels so its label stays crisp.
+- **Physics follows the display** (`lib/hub/charts/bubbleGovernor.ts`, `stepPlan` and `frameInterval`). The display's
+  interval is the median of recent frame gaps, snapped to 120, 60 or 30 Hz, and never read as slower than 30 Hz (a slow
+  phone's own 40 ms frames are not a 25 Hz screen). Each frame's gap is snapped to whole
+  intervals and split into equal steps of at most 1/120 s (`step(w, dt)` in `bubbles.ts`): one step a frame at 120
+  Hz, two at 60 Hz, four at 30 Hz, so every frame moves the bubbles by the same amount. A gap is capped at 1/15 s.
+- **A quality governor** (`bubbleGovernor.ts`, pure and unit tested). It measures the field's own cost each drawn
+  frame: the engine's work (sprite builds left out) plus the browser's render of that frame, up to a MessageChannel
+  ping. Tiers on a DPR 3 screen: DPR 3 every frame, DPR 2 every frame, DPR 2 half rate, DPR 1.5 half rate, DPR 1 half
+  rate. Resolution goes first, then cadence, and half rate is still at least about 30 draws a second (every 2nd frame
+  at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz); anything moving faster than 40 px/s, held, easing or new is
+  drawn every frame at any tier.
+  - Down a tier when the field's frames take more than 75% of the time, or more than 45% while 10% of frames are late.
+  - Late frames with a small cost (the page busy elsewhere) start a probe: it steps down only if halving the calm
+    cadence halved the lateness and restoring it brought it back. No probe at 30 Hz.
+  - Overload: when three of the last four drawn frames cost more than 1000/30 ms (the field cannot draw 30 times a
+    second, whatever the display), it steps down at once, up to two resolution tiers aiming at 25 ms a frame, even in
+    the 1.5 s after a start. Frames in the 500 ms after a start or a change are not evidence (the canvas was resized
+    and every sprite rebuilt: 45 ms at DPR 2 against 19 ms once settled, at 390 with 4x CPU). A slow phone leaves
+    DPR 3 within about a second of the switch.
+  - Up a tier after four calm windows and 8 s; a step down within 20 s of a step up doubles that wait; three such
+    bounces end the steps up. Nothing is judged in the 1.5 s after a start, a resize or a change, or during a drag.
+  - The tier it learns is shared by the two heatmaps' fields for the page's life.
+- **No freeze on scroll.** The field keeps drawing while the page scrolls; a scroll only forgets the field's cached box,
+  which is read again at the next press. No layout is read in a frame.
+- **The ad is drawn in the canvas.** Its sprite is the ad bubble as before. The real link (`<a>`, same href, name,
+  target and rel) stays over it as the tap and focus target, transparent (`.bb-ad.is-cv`). Its transform is written only
+  when the drawn ad is more than 4 px from it, when the ad comes to rest, or at the end of a drag, never during its own
+  drag: 0.1 to 0.5 writes a second, against 2.1 to 5.8 before. Nothing else in the DOM is written per frame.
+- **The switch.** React's commit creates the engine; the first draw is in the next animation frame (no layout read,
+  no sprite build in the commit). The figure follows the View switch through `useDeferredValue`, so the switch itself
+  answers first. The Show as table elements are memoized so a figure change does not rebuild them. The Bubbles chunk
+  is fetched 1 s after load once the View switch is near the viewport, so the first tap does not wait for the network.
+- **Touch listeners unchanged.** The touch rules are the same: a 500 ms hold within 4 px, or a sideways start,
+  grabs; a vertical swipe scrolls. Measured on the live build, the first scroll update of a swipe that starts on the
+  field was 48.6 to 49.1 ms against 51.3 to 51.8 ms beside the field at 440, DSF 3 (and no later at 30 Hz or with
+  4x CPU at 440); it trailed beside only on the 412 px Android profile with 4x CPU (7 to 11 ms) and at 390 with 6x
+  CPU (8 ms). The listener setup does not hold up a scroll on a fast phone, so it stays.
+
+### Before and after
+
+Headless Chrome against `next start`: before is the live build (`3d77218`), after is this branch, `www.joinswarm.ai`
+mapped to each local server, everything else aborted, live updates on unless said. Interleaved before, after, before,
+after; 3 repeats; medians with [lowest..highest]. Crypto field unless said; the Subnet field reads the same way. Two
+sessions: the rows at 1x and 30 Hz are of `55efc68` (the later commits change only the overload rule and the interval
+reading, which those profiles never reach: their frames cost well under 33 ms); the 4x and 6x rows are of `3757c33`,
+the final engine (`f93116c` changes only a test). Before's own numbers moved between sessions by up to a third (390, 4x CPU, idle: 549 ms/s in the first,
+370 in the second), so compare within a row.
+
+What headless can and cannot say: it has no GPU, so the canvas is rastered and composited in software, on the main
+thread. The JS time, the frame cadence, the pixel steps, the DOM writes and the gaps are real. The main thread time
+and the compositor's scroll jank are inflated, and more so after than before: a sub-pixel copy needs filtering in
+software, a whole pixel copy does not. The same canvas (DPR 2, 60 draws a second, live updates off) cost 397 and 400
+ms/s of main thread; with the copies rounded to whole pixels (a test patch, not shipped) 129 and 139 ms/s; the live
+build 137 to 170 ms/s.
+
+Idle field, 10 s:
+
+| profile | moves a second | step, screen px | draws a second | canvas | main thread, ms/s | engine JS, ms/s |
+|---|---:|---:|---:|---|---:|---:|
+| 440, DSF 3, 1x (the iPhone) | 7.0 to 59.2 | 1.5 to 0.1 | 56 to 59 | DPR 2 to DPR 2 (tier 1) | 147 [128..159] to 481 [400..506] | 19.7 to 19.4 |
+| same, DPR 3 pinned (tier 0) | 7.4 to 59.1 | 1.5 to 0.1 | 53 to 59 | DPR 2 to DPR 3 | 164 [157..168] to 691 [686..704] | 20.3 to 17.9 |
+| 440, DSF 3, 30 Hz | 6.4 to 29.7 | 1.5 to 0.2 | 29 to 30 | DPR 2 to DPR 3 (tier 0) | 115 [107..117] to 395 [363..420] | 12.5 to 11.6 |
+| 440, DSF 3, 4x CPU | 6.3 to 29.4 | 1.5 to 0.2 | 42 to 29 | DPR 2 to DPR 1.5 (tier 3) | 477 [383..490] to 663 [524..665] | 62.1 to 53.3 |
+| 390, DSF 3, 4x CPU | 5.6 to 29.0 | 1.5 to 0.2 | 35 to 29 | DPR 2 to DPR 2 (tier 2) | 370 [367..468] to 629 [599..732] | 45.8 to 46.1 |
+| 390, DSF 3, 6x CPU | 5.1 to 28.1 | 1.5 to 0.2 | 40 to 28 | DPR 2 to DPR 1 (tier 4) | 586 [560..654] to 581 [517..679] | 76.4 to 63.5 |
+| 412, DSF 2.625, 4x CPU | 6.5 to 28.8 | 1.3 to 0.2 | 52 to 29 | DPR 2 to DPR 1.5 (tier 3) | 535 [469..538] to 680 [644..682] | 66.7 to 48.4 |
+| 1440, DSF 1, 1x | 5.4 to 59.5 | 1.0 to 0.0 | 59 to 60 | DPR 1 to DPR 1 | 164 [154..175] to 282 [261..333] | 37.7 to 29.8 |
+
+"Moves a second" counts the frames in which a bubble's drawn place changed; "step" is how far it moved on the screen
+when it did. On the iPhone profile and at 30 Hz every frame now moves. With 4x and 6x CPU the governor settles a tier
+or more down (one run in three at 6x stayed at DPR 1.5, one at 412 at DPR 2) and the drift moves 28 to 29 times a
+second in steps of 0.2 screen px; frames over 33 ms in 10 s: 2 to 2 (440, 4x), 1 to 1 (390, 4x), 3 to 2 (390, 6x), 1
+to 4 (412, 4x). The Subnet field, main thread before to after: 172 to 397 ms/s (440, 1x), 565 to 392 (440, 4x), 458 to
+560 (390, 4x), 590 to 486 (390, 6x), 542 to 524 (412, 4x).
+
+A swipe that starts on the field (4 swipes of 280 px):
+
+| profile | longest gap without a draw | jump after it | first scroll update | janky scroll frames (compositor) |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 852 [850..859] to 23 [22..42] ms | 6.4 to 0.1 px | 48.8 to 45.1 ms | 4 to 4 |
+| 440, DSF 3, 30 Hz | 867 to 44 [38..49] ms | 6.0 to 0.4 px | 49.1 to 50.0 ms | 4 to 11 [8..29] |
+| 440, DSF 3, 4x CPU | 839 [832..843] to 73 [66..147] ms | 4.9 to 0.5 px | 51.5 to 63.4 ms | 8 to 30 [28..30] |
+| 390, DSF 3, 4x CPU | 843 to 75 [70..77] ms | 4.0 to 0.3 px | 57.1 to 57.6 ms | 5 to 36 [34..38] |
+| 390, DSF 3, 6x CPU | 832 to 88 [72..149] ms | 4.3 to 0.4 px | 46.1 to 59.2 ms | 10 to 38 [33..43] |
+| 412, DSF 2.625, 4x CPU | 850 to 69 [64..115] ms | 5.1 to 0.4 px | 54.0 to 53.9 ms | 5 to 24 [22..33] |
+| 1440, DSF 1, 1x | 584 to 30 [22..49] ms | 3.6 to 0.2 px | 15.9 to 17.7 ms | 0 to 0 |
+
+The freeze and the jump are gone; with 4x and 6x CPU the longest gap is two or three of the field's own 30 a second
+draws. On the iPhone profile the compositor's scroll is unchanged (janky frames 4 to 4, p95 scroll update 53.9 to 53.0
+ms). With DPR 3 pinned it reads 3 to 13, at 30 Hz 4 to 11, and with 4x or 6x CPU the compositor misses many more frames
+than before, when the field did not draw during a scroll at all. In headless every canvas update during a scroll is a
+software composite; on a phone Safari scrolls in its own process and the canvas is a GPU layer, so this is probably the
+software path, but it has not been checked on a device.
+
+Dragging with a finger (a sideways start and a 500 ms hold, 3 of each):
+
+| profile | engine lag, p95 | draws a second while dragging |
+|---|---:|---:|
+| 440, DSF 3, 1x | 0.4 to 0.0 px | 59.9 to 59.9 |
+| 440, DSF 3, 30 Hz | 0.4 to 0.0 px | 29.9 to 29.9 |
+| 440, DSF 3, 4x CPU | 0.5 to 0.1 px | 56.0 to 50.2 [45.7..60.0] |
+| 390, DSF 3, 4x CPU | 0.4 to 0.0 px | 59.7 to 58.3 |
+| 390, DSF 3, 6x CPU | 0.3 to 0.0 px | 41.1 to 44.6 |
+| 412, DSF 2.625, 4x CPU | 0.4 to 0.0 px | 52.5 to 58.8 |
+| 1440, DSF 1, 1x (mouse) | 1.4 to 1.2 px | 60 to 60 |
+
+The dragged bubble is drawn where the finger is in the next frame. Every drag grabbed, the page did not scroll during
+any of them, and the time to grab is unchanged (sideways start: median 70 ms before, 76 ms after; hold: 537 and 534
+ms).
+
+The switch to Bubbles (the tap to the first draw, then long tasks over 50 ms in the 3 s after the tap):
+
+| profile | field | first draw | long tasks | longest | all long tasks | frames a second |
+|---|---|---:|---:|---:|---:|---:|
+| 440, DSF 3, 1x | Crypto | 426 [416..434] to 119 [113..119] ms | 0 to 0 [0..1] | 0 to 0 [0..50] ms | | 59.2 to 56.3 |
+| 440, DSF 3, 1x | Subnet | 102 to 118 ms | 0 [0..1] to 0 | 0 to 0 ms | | 60 to 60 |
+| 440, DSF 3, 30 Hz | Crypto | 433 to 129 ms | 1 [0..1] to 0 | 51 to 0 ms | | 29.6 to 30 |
+| 440, DSF 3, 4x CPU | Crypto | 540 to 246 ms | 3 to 10 | 158 to 179 ms | 298 to 947 ms | 45.9 to 19.6 |
+| 440, DSF 3, 4x CPU | Subnet | 174 to 238 ms | 1 to 1 | 80 to 89 ms | 80 to 89 ms | 54.2 to 47.9 |
+| 390, DSF 3, 4x CPU | Crypto | 543 to 230 ms | 2 to 8 [4..12] | 151 to 168 ms | 234 to 578 ms | 43.1 to 25.9 |
+| 390, DSF 3, 4x CPU | Subnet | 145 to 205 ms | 1 to 1 | 78 to 71 ms | 78 to 73 ms | 54.3 to 49.0 |
+| same, live updates blocked | Crypto | 571 to 263 ms | 3 to 9 [5..9] | 182 to 119 ms | 262 to 600 ms | 43.4 to 27.8 |
+| same, live updates blocked | Subnet | 230 to 213 ms | 1 to 4 | 134 to 76 ms | 134 to 259 ms | 47.8 to 35.5 |
+| 390, DSF 3, 6x CPU | Crypto | 608 to 364 ms | 4 to 14 | 211 to 197 ms | 440 to 1,117 ms | 31.5 to 17.9 |
+| 390, DSF 3, 6x CPU | Subnet | 232 to 233 ms | 1 to 4 | 159 to 350 [74..820] ms | 159 to 522 ms | 38.9 to 35.0 |
+| 412, DSF 2.625, 4x CPU | Crypto | 542 to 273 ms | 2 to 6 | 146 to 118 ms | 234 to 440 ms | 45.2 to 27.8 |
+| 412, DSF 2.625, 4x CPU | Subnet | 165 to 198 ms | 1 to 1 | 90 to 62 ms | 105 to 62 ms | 54.5 to 52.7 |
+| 1440, DSF 1, 1x | Crypto | 424 to 127 ms | 1 [0..1] to 0 | 50 to 0 ms | | 58.7 to 56.8 |
+
+On the phone profiles at 1x and 30 Hz the switch is about 300 ms quicker to the first draw and has no long task. With
+4x or 6x CPU the Crypto field draws about twice as soon, but the field draws every frame at DPR 3 until the governor
+steps down (about 1 s, then a second step about 2 s later), so there are more long tasks than before, while the longest
+is about the same; the switch's own click handler went from 74 to 156 ms to 15 and 17 ms (in the third run it was not
+part of a long frame). The Subnet field switches
+second in each run and starts at the tier the Crypto field learned. At `82bef79` (before the last three governor fixes)
+the same Crypto switch with live updates blocked had 17 [11..17] long tasks and 19 frames a second; the 820 ms task in
+one 6x run is a live update landing in the window.
+
+### Tests and checks
+
+- `tests/hub-bubble-governor.test.mjs` (new, 19): the frame interval (never slower than 30 Hz), the step plan, the
+  tiers, the half rate floor, and simulations: the iPhone at 60, 30 and 120 Hz with the page's own stalls and late
+  frames never changes tier; a page busy elsewhere is probed and the probes back off; a slow phone settles at DPR 2; a
+  very slow one steps resolution first; recovery after 10 s of heavy load; a cliff ends in the bounce lock; a raster
+  probe tries at most 3 steps up in 240 s; no probe at 30 Hz; a gesture and the quiet time are not judged; overload
+  (100 ms frames) steps down within 1.2 s; overload is judged in ms (40 ms frames leave DPR 3 within 0.8 s); the frames
+  just after a change are not overload evidence (the field stays at DPR 2); a 300 ms stall or two long frames in a row
+  at 120 Hz change nothing; the state is never mutated. The overload simulations can feed the governor the interval
+  the engine reads from the frame gaps; with each later rule reverted in turn, its test fails.
+- `tests/hub-bubble-engine.test.mjs` (21, 3 rewritten on purpose): the first draw in the next frame, not in the commit;
+  scrolling never stops the drawing (at most 0.5 px a frame) and the box is read again at the press; the ad drawn in
+  the canvas, its link written at most once per 20 draws, within 4.5 px, never during its drag, exact at its end; every
+  frame drawn at 60 Hz (120 draws, 240 steps in 2 s) and at 30 Hz (60 draws, 240 steps); sub-pixel copies, the hovered
+  bubble at whole pixels; a DPR 3 canvas at 3 canvas px per CSS px; a dragged bubble drawn at the pointer in the next
+  frame; the listener setup; no DOM writes per frame; late frames never lower quality; a pinned half rate tier draws 29
+  to 31 times a second and every frame during a drag.
+- Gates on this note's commit (the code is `f93116c`'s), with no local server running: `npm run lint` clean; `npm run
+  build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 757 of
+  757 (`tests/hub-guards` and `tests/hub-cadence` among them).
+
+### Open
+
+- **Not seen on a real phone.** Everything above is headless Chrome. On Jesus's iPhone the field should stay at DPR 3
+  every frame (its frames should cost 1 to 3 ms). With `window.__swarmBubbleStats = true` set before the switch, the
+  field's plot element gets `bubbleStats()`, which shows the tier and the canvas's DPR. Worth a look on his phone and on
+  a mid range Android.
+- **The switch with 4x or 6x CPU still has long tasks over 50 ms** (the brief asked for none at 390, DSF 3, 4x):
+  8 [4..12] on the Crypto field, the longest 168 ms, against 2 and 151 ms before. What is left: the tap frame's paint (about 77
+  ms), the commit that packs the field (about 55 ms: relaxPack 19, seedPack 5, createEngine 6), the first frame (about
+  118 ms: the page's style, layout and paint about 40, the harness's own instrumentation 29, drawing and the first
+  sprites about 26), and the frames at DPR 3 in the second or so before the governor steps down. Rejected for now: an
+  overlay until ready, packing after the first paint (an empty frame flashes), and starting slow phones at a lower tier
+  (it could start the fast iPhone low on a cold page).
+- **Main thread time is higher than before in headless** at 1x and 4x (the idle table), most of it software filtering
+  of the sub-pixel copies; at 6x it is the same (586 to 581 ms/s) with the field at DPR 1. On a phone whose canvas
+  falls back to the CPU, a whole pixel bottom tier would help, at the cost of the stepped look this change removes; not
+  done.
+- **Compositor scroll jank with 4x or 6x CPU in headless** (the scroll table): to be checked on a device.
+- **The live update's re-render of the whole hub** (54 to 166 ms in headless at 1x) is unchanged; it shows in both
+  views and is a separate fix.
