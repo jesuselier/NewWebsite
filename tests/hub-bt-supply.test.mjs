@@ -1235,13 +1235,14 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
     { term: "Pool check", text: "every compared subnet within 0.05 τ" },
   ]);
   assert.ok(!v90.how.some((h) => ["Subnets compared", "New in window", "Root gaps"].includes(h.term)), "no partial counts");
-  assert.deepEqual(stakeFlowTiles(v90, 150, 0.75).map((t) => t.value), [null, null, null, null]);
+  // no n/a tile (Dec 16, 2026): a window that is not whole has no tile at all (its tab cannot be chosen either)
+  assert.deepEqual(stakeFlowTiles(v90, 150, 0.75), []);
   // the four views: 1D and 7D's How say how many of the 91 are in; the first window is 1D, else the first whole one
   const views = stakeFlowViews({ flows: null, headTs: null, subnets: null, root, net });
   assert.deepEqual(views["1D"].how.at(-1), { term: "30D and 90D", text: "31 of 91 day blocks in" });
   assert.equal(firstFlowWindow(views), "30D", "1D not read: the first whole window");
   assert.equal(firstFlowWindow({ ...views, "1D": { ...views["1D"], ok: true } }), "1D");
-  assert.equal(firstFlowWindow({ ...views, "30D": v90 }), "1D", "none whole: 1D (its tiles say n/a)");
+  assert.equal(firstFlowWindow({ ...views, "30D": v90 }), "1D", "none whole: 1D (no tile without a number)");
   // the newest day block not read yet: the whole window a day earlier, named in How
   const later = { ...net, f30: [...blocks.slice(1), 9_727_200] };
   const l = windowView("30D", later, null, null);
@@ -1254,6 +1255,10 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   const o = windowView("30D", { ...net, days: off }, null, null);
   assert.equal(o.ok, true);
   assert.equal(o.how.find((h) => h.term === "Pool check").text, "2 subnet days over 0.05 τ, left out");
+  // each left-out subnet named with its days (Dec 16, 2026), and why a subnet misses since shorting
+  assert.equal(o.how.find((h) => h.term === "Left out").text, "SN4 2 days");
+  assert.ok(o.how.some((h) => h.term === "Shorts"));
+  assert.ok(!v.how.some((h) => h.term === "Left out" || h.term === "Shorts"), "nothing left out: no such line");
   // the Sep 15 to 16, 2026 reconciliation as a root gap: named with its day and size
   const extra = BigInt("168020000000000");
   const gapDays = days.map((d, i) => (i < 10 ? d : { ...d, root: (BigInt(d.root) + extra).toString(), subnets: d.subnets.map((r) => (r[0] === 0 ? [0, null, r[2], r[3], (BigInt(r[4]) + extra).toString()] : r)) }));
@@ -1267,7 +1272,7 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   const h = windowView("30D", holed, null, null);
   assert.equal(h.ok, false);
   assert.equal(h.net, null);
-  assert.deepEqual(stakeFlowTiles(h, 300, 0.75).map((t) => t.value), [null, null, null, null]);
+  assert.deepEqual(stakeFlowTiles(h, 300, 0.75), [], "no tile without its number");
   assert.equal(h.days.filter((d) => d.net === null).length, 2);
   assert.equal(h.how.find((h2) => h2.term === "Day blocks in").text, "30 of 31");
   const m = layoutFlowDays(h.days, 1100);

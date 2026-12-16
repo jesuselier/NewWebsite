@@ -74,7 +74,7 @@ export function bittensorDefinitions(opts: { announcements?: boolean } = {}): De
     },
     {
       term: "Flow",
-      text: "TAO staked into a subnet's pool less TAO unstaked: 1 day in the screener, 7 days in a subnet's detail; emission and buybacks not counted. new: younger than the window.",
+      text: "TAO staked into a subnet's pool less TAO unstaked, emission and buybacks not counted: 1 day in the screener, 7 in a detail. new: younger than the window. Empty: left out.",
     },
     { term: "Vol/Cap", text: "Vol 24h over market cap." },
     {
@@ -162,7 +162,7 @@ export const SUPPLY_DEFINITIONS: Definition[] = [
 export const FLOW_DEFINITIONS: Definition[] = [
   {
     term: "Stake flow",
-    text: "TAO staked into a subnet's pool less TAO unstaked, for subnets whose pool agrees with the two counters; not price. 1D and 7D as of the page's last refresh; 30D and 90D the last 30 or 90 days, each day by day block.",
+    text: "TAO staked into a subnet's pool less TAO unstaked; not price. A subnet whose pool misses the two counters, as shorts make it, is left out on its own. 1D and 7D as of the page's last refresh; 30D and 90D day by day block.",
   },
   { term: "Chain flow", text: "The chain's own TAO into the same pools over the window: emission, buybacks, root claims. Pools is net flow plus chain flow, the pools' change." },
   {

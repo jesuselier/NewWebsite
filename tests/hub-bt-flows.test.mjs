@@ -173,32 +173,53 @@ test("flows: Flow 1D and 7D are SubnetTaoFlow's change, to the rao, and every po
   assert.equal(row(f, 0), undefined);
 });
 
-test("flows: one subnet whose pool does not balance hides that window's flows for every subnet; the other window stays", async () => {
+test("flows: a subnet whose pool does not balance is left out of that window on its own; every other subnet stands", async () => {
   const { raw } = await readRecorded();
   const from = { block: FROM, ts: 1 };
   const week = { block: WEEK, ts: 1 };
   const ok = buildFlows(raw.flows, HEAD, from, week);
   assert.ok(flowsOn(ok, "d1") && flowsOn(ok, "w1"));
-  // SN9's pool 0.06 TAO more at the 1D anchor than its counters say: Flow 1D is gone for all, Flow 7D is not
+  assert.deepEqual(ok.leftOut, { d1: [], w1: [] });
+  // SN9's pool 0.06 TAO more at the 1D anchor than its counters say: SN9's Flow 1D is left out, every other subnet's
+  // stands (until Dec 16, 2026 one miss hid Flow 1D for every subnet), and Flow 7D is untouched
   const bump = (maps, item, n, by) => ({ ...maps, [item]: maps[item].map(([k, x]) => [k, k === n ? x + by : x]) });
   const warn = console.warn;
   const warned = [];
   console.warn = (m) => warned.push(m);
   try {
     const off = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 60_000_000n) }, HEAD, from, week);
-    assert.equal(flowsOn(off, "d1"), false);
+    assert.equal(flowsOn(off, "d1"), true);
     assert.equal(flowsOn(off, "w1"), true);
-    assert.ok(off.rows.every((r) => r[3] === null));
-    assert.equal(row(off, 51)[4], row(ok, 51)[4]);
+    assert.deepEqual(off.leftOut, { d1: [9], w1: [] });
+    assert.equal(row(off, 9)[3], null);
+    for (const r of off.rows) if (r[0] !== 9) assert.equal(r[3], row(ok, r[0])[3], `SN${r[0]} keeps its 1D flow`);
+    assert.equal(row(off, 9)[4], row(ok, 9)[4], "SN9's 7D flow stands: its 7-day pool balances");
     assert.equal(row(off, 51)[1], row(ok, 51)[1], "Vol 24h does not need the check");
-    assert.match(warned[0], /SN9's pool missed its flows by 0\.06/);
+    assert.deepEqual(flowCells(off, 9, 1000, 1).flow1d, "out", "the screener's cell: left out, never n/a");
+    assert.equal(flowCells(off, 9, 1000, 1).flow7d, row(ok, 9)[4]);
+    assert.equal(flowCells(off, 51, 1000, 1).flow1d, row(ok, 51)[3]);
+    assert.equal(warned.length, 1);
+    assert.match(warned[0], /1 of \d+ subnets missed their pools by more than 0\.05 TAO over 1D, each left out of that window: SN9 0\.06\d* TAO$/);
     // within 0.05 TAO it stands (rounding: a subnet drifts by at most 0.011 TAO over 30 days)
     const near = buildFlows({ ...raw.flows, anchor: bump(raw.flows.anchor, "SubnetTAO", 9, 40_000_000n) }, HEAD, from, week);
     assert.equal(flowsOn(near, "d1"), true);
-    // the 7-day block's protocol counter off by 1 TAO: Flow 7D is gone, Flow 1D stays
+    assert.deepEqual(near.leftOut.d1, []);
+    assert.equal(row(near, 9)[3], row(ok, 9)[3]);
+    // the 7-day block's protocol counter off by 1 TAO for SN51: SN51's Flow 7D is left out, Flow 1D whole
     const wk = buildFlows({ ...raw.flows, week: bump(raw.flows.week, "SubnetProtocolFlow", 51, 1_000_000_000n) }, HEAD, from, week);
-    assert.deepEqual([flowsOn(wk, "d1"), flowsOn(wk, "w1")], [true, false]);
-    assert.equal(wk.week, null);
+    assert.deepEqual([flowsOn(wk, "d1"), flowsOn(wk, "w1")], [true, true]);
+    assert.deepEqual(wk.leftOut, { d1: [], w1: [51] });
+    assert.equal(wk.week.block, WEEK);
+    assert.equal(row(wk, 51)[4], null);
+    assert.equal(row(wk, 51)[3], row(ok, 51)[3]);
+    // every subnet off at the anchor (a runtime that resets a counter): no subnet passes, the window has no flows,
+    // and each is named
+    const all = { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, x + 1_000_000_000n]) };
+    const sys = buildFlows({ ...raw.flows, anchor: all }, HEAD, from, week);
+    assert.equal(flowsOn(sys, "d1"), false);
+    assert.ok(sys.rows.every((r) => r[3] === null));
+    assert.deepEqual(sys.leftOut.d1, ok.rows.filter((r) => typeof r[3] === "number").map((r) => r[0]));
+    assert.equal(flowsOn(sys, "w1"), true);
   } finally {
     console.warn = warn;
   }
@@ -516,22 +537,26 @@ test("stake flow: root's SubnetTAO is in the reader's key list; each window's ro
   }
   // still 15 POSTs: the sums come from the maps already read
   assert.equal(log.length, 15);
-  // a window that failed its check has no sums
+  // a subnet left out by its pool check is out of the chain flow too; root's change does not need the subnets' check
   const from = { block: FROM, ts: 1 };
   const week = { block: WEEK, ts: 1 };
   const warn = console.warn;
   console.warn = () => {};
   try {
     const off = buildFlows({ ...raw.flows, anchor: { ...raw.flows.anchor, SubnetTAO: raw.flows.anchor.SubnetTAO.map(([k, x]) => [k, k === 9 ? x + 60_000_000n : x]) } }, HEAD, from, week);
-    assert.equal(off.sums.d1, null);
-    assert.notEqual(off.sums.w1, null);
+    const p9 = map(raw.flows.head, "SubnetProtocolFlow").get(9) - map(raw.flows.anchor, "SubnetProtocolFlow").get(9);
+    assert.ok(Math.abs(off.sums.d1.protoTao - (f.sums.d1.protoTao - Number(p9) / 1e9)) < 1e-6);
+    assert.equal(off.sums.d1.rootDeltaTao, f.sums.d1.rootDeltaTao);
+    assert.deepEqual(off.sums.w1, f.sums.w1);
+    // no window start: no sums for that window
+    assert.equal(buildFlows(raw.flows, HEAD, null, week).sums.d1, null);
   } finally {
     console.warn = warn;
   }
 });
 
-test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same rows; flowOk false makes every tile n/a", async () => {
-  const { recentView, stakeFlowTiles, topBars, layoutFlowBars, FLOW_TOP } = await import("../lib/hub/charts/stakeFlow.ts");
+test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same rows; a window with no flows has no flow tile", async () => {
+  const { recentView, stakeFlowTiles, stakeFlowAnswer, signedTao, topBars, layoutFlowBars, FLOW_TOP } = await import("../lib/hub/charts/stakeFlow.ts");
   const { built } = await readRecorded();
   const f = built.data.flows;
   const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
@@ -576,19 +601,24 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   assert.equal(bars.length, 16);
   assert.deepEqual(bars.slice(0, 3).map((b) => b.tao), [29, 27, 25]);
   assert.deepEqual(bars.slice(8, 11).map((b) => b.tao), [-28, -26, -24]);
-  // a window whose pool check failed (flowOk false): every tile n/a, no bars; the other window stays
+  // a window with no subnet past its pool check (flowOk false): no flow tile and no bars, never an n/a tile; root's
+  // change stays (it does not need the subnets' check); the other window stays
   const off = { ...f, flowOk: { d1: false, w1: true } };
   const v1 = recentView("1D", off, built.data.headTs, subnets, root, null);
   const t1 = stakeFlowTiles(v1, 300, 0.8);
   assert.equal(v1.bars, null);
-  assert.deepEqual([t1[0].value, t1[1].cols[0].value, t1[1].cols[1].value, t1[2].value, t1[3].value], [null, null, null, null, null]);
+  assert.deepEqual(t1.map((t) => t.label), ["Root TAO 1D"]);
+  assert.equal(t1[0].value, signedTao(f.sums.d1.rootDeltaTao));
+  assert.equal(v1.how.find((h) => h.term === "Pool check").text, "no subnet within 0.05 τ, no flows shown");
   assert.equal(recentView("7D", off, built.data.headTs, subnets, root, null).ok, true);
   assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
-  // no read at all: n/a, How says so
+  // no read at all: no tile, How says the check did not run
   const none = recentView("1D", null, null, null, root, null);
   assert.equal(none.net, null);
-  assert.equal(none.how.find((h) => h.term === "Pool check").text, "not passed, no flows shown");
+  assert.deepEqual(stakeFlowTiles(none, 300, 0.8), []);
+  assert.equal(none.how.find((h) => h.term === "Pool check").text, "not run, the window's blocks did not load");
   assert.ok(!none.how.some((h) => h.term === "Subnets compared"), "no count for a read that did not run");
+  assert.equal(stakeFlowAnswer(none), "No stake flow shown over 1D.");
 });
 
 test("stake flow panel fix round: 1D's tiles and How to the letter, the other window's column, never n/a in the table", async () => {

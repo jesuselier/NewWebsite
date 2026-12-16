@@ -138,9 +138,10 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   // the server keeps the last good read for step 2, under a new cache key for the new shape
   const src = read("lib/hub/sources-subnets.ts");
   assert.match(src, /keepAnchors\(built\.data, prev\)/);
-  // v4 since Dec 14, 2026 (chain track B3: each window's chain flow and root change, lib/hub/subnetFlows.ts WindowSums)
-  assert.match(src, /\["hub-bt-recent-v4"\]/);
-  assert.ok(!/hub-bt-recent-v[23]"\]/.test(src));
+  // v4 since Dec 14, 2026 (chain track B3: each window's chain flow and root change, lib/hub/subnetFlows.ts WindowSums);
+  // v5 since Dec 16, 2026 (each window's subnets left out by the pool check, one by one)
+  assert.match(src, /\["hub-bt-recent-v5"\]/);
+  assert.ok(!/hub-bt-recent-v[234]"\]/.test(src));
 });
 
 test("τ or $: amount headers swap τ for $, the changes say τ, the rest stay; the choice is τ unless it reads usd", () => {

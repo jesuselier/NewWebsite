@@ -54,7 +54,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   for (const key of ["hub-marks-v5", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
     assert.match(sources, new RegExp(`\\["${key}"\\],\\s*(?://[^\\n]*\\n\\s*)?\\{ revalidate: 600,`), `${key} at 600`);
   }
-  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v4"\],\s*\{ revalidate: 600,/);
+  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v5"\],\s*\{ revalidate: 600,/);
   // Subnet shorts (Dec 16, 2026): every open short, read at the head; exactly 600, as the page
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v1"\],\s*\{ revalidate: 600,/);
   assert.match(read("lib/hub/sources-discord.ts"), /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600,/);

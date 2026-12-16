@@ -2222,7 +2222,8 @@ Dec 14 with the 1D and 7D flows and the 7D block; v2 of Dec 4 was about 14.5 KB 
 proportion; the read itself is 14 POSTs as before but 2,224 storage keys instead of 973, 162 KB up and 234 KB down
 instead of 72 and 117, measured by the Dec 14 review; `hub-bt-recent-v4` since the chain track's B3 and B6, Dec 14,
 2026: each window also keeps its chain flow and root change from the keys it already reads, 0 new POSTs, 19,206 bytes
-in the local Data Cache on Dec 14). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
+in the local Data Cache on Dec 14; `hub-bt-recent-v5` since Dec 16, 2026: each window also keeps the subnets its pool
+check left out, same reads, see "Dec 16, 2026: Stake flow after shorting"). A comparison block the hourly history read missed is kept as `hub-bt-anchor-v1`
 (by block, 2 days, about 3 KB each). The Dec 14, 2026 emission bars and unit lines change no cache key (they are laid
 out at render from `hub-bittensor-v2` and `hub-bt-history-v2` as before). TAO price's 50D and 200D averages and record close and the
 TAO vs BTC panel (Dec 14, 2026) add no read and no cache key: they are worked out at render and in the browser from
@@ -4711,3 +4712,68 @@ repeats (SN5, SN62) are the test's own: Playwright's request routing turns the H
 Approval material retaken at 2x (the builder's kept in `prev/`): both fields at 1440 and 390, a 1440 close crop of
 each field, the screener's first rows, and two videos (1440, 12.0 s; 390, 9.4 s) of the switch, the drift, a drag and
 fling, then the subnet field.
+
+## Dec 16, 2026: Stake flow after shorting
+
+Branch `hub-flowfix` (from `3d77218`, the same as main). Not pushed, not merged.
+
+**Asked.** Jesus, Dec 16, 2026: "Stake flow is broken. No data". Live, every Stake flow tile read n/a, only the 1D tab
+showed and its chart said "No flows", How to read this said "Pool check not passed, no flows shown", and 30D and 90D
+said "6 of 91 day blocks in". The screener had no Flow 1D column and the detail no Flow 7D.
+
+**Cause.** Shorting went live on mainnet at block 9,729,691 (the Lending pallet, runtime 506 then 507). A short opened
+or closed moves TAO through the subnet's pool and books neither `SubnetTaoFlow` nor `SubnetProtocolFlow`, so that
+subnet's pool no longer equals the two counters' change. The 1D read checked every subnet and hid the whole window on
+the first miss, so one shorted subnet blanked Stake flow and both screener flow columns. `SubnetTaoFlow` itself is still
+right on a shorted subnet; the swap pallet's user liquidity is deprecated in 507 and is not a cause. Both diagnoses (chain and
+runtime) agree on this.
+
+**The rule now: each subnet on its own.**
+- `windowFlows` (`lib/hub/subnetFlows.ts`) checks each subnet: a subnet whose pool misses its two counters by more than
+  0.05 τ is left out of that window only. It has no flow, is in no sum, bar or table row, and is named by netuid in How
+  to read this ("Left out: 14 subnets over 0.05 τ: SN28, ..."). Every other subnet's flow stands. One log line per window
+  names each left-out subnet with its miss.
+- A window shows when at least one subnet passes. Its Root TAO and chain flow are worked out whenever its blocks loaded
+  (chain flow over the subnets that passed). The whole window is hidden only when no subnet can be checked.
+- Tiles without a number are dropped, so no tile reads n/a; with no flows the panel says "No stake flow shown over 1D."
+- 30D and 90D keep the day pair rule (a day is a gap when more subnets fail than pass); How to read this now names each
+  subnet left out and for how many days ("SN28 1 day, ...").
+- The screener's Flow 1D and the detail's Flow 7D follow the same rule: a left-out subnet's cell is empty (a screen
+  reader hears "left out"), sorts last with the other missing values, and its detail drops that column, as it does for
+  Root Prop and Cost. The screener's How to read this lists "Flow 1D left out" and "Flow 7D left out".
+- Definitions: Stake flow says a subnet whose pool misses the counters, as shorts make it, is left out on its own; the
+  screener's Flow says "Empty: left out."
+
+**Shorts are left out, not accounted.** Shorts are not stake, so they are never added to a flow. An exact accounting
+would have to say how much pool TAO each short moved inside the window, and no storage item holds that: the Lending
+books (`ShortLiftTotal`, `ShortProceedsTotal`, `SyntheticOutstanding`) are totals at a block, and a short opened and
+closed inside a window leaves none (SN74 today). The two diagnoses do not agree on an exact accounting, and on the
+archive SN35, SN66, SN74, SN77, SN95 and SN135 could not be verified within 0.05 τ from the books, so no adjustment
+is used.
+The Shorts line in How to read this says so: "not stake, not counted".
+
+**Cache.** `hub-bt-recent-v5` (was v4): `SubnetFlows` gains `leftOut` (the netuids each window left out). Same reads, no
+new POSTs, revalidate 600, tag `hub-bt-recent` (`tests/hub-cadence.test.mjs`, `tests/hub-bt-blank.test.mjs`).
+
+**Measured on the chain, Dec 16, 2026** (archive and entrypoint-finney; every left-out subnet's miss is negative):
+
+| Window | Compared | Left out | Note |
+|---|---:|---:|---|
+| the live page's 1D, 9,727,535 to 9,734,734 | 138 | 14 | SN28, 35, 50, 51, 61, 66, 74, 77, 83, 92, 95, 107, 132, 135; SN28 64.83 τ |
+| 1D, 9,727,606 to 9,734,805 | 138 | 14 | SN51 and SN92 back in, SN53 and SN64 out |
+| 7D, 9,684,405 to 9,734,805 | 135 | 14 | the same 14 |
+| 1D and 7D before shorting, head 9,727,535 | 138, 135 | 0 | the largest miss 25,718 rao |
+
+Every subnet left out of the live 1D had a short on Lending's books at the head, but SN74 (opened and closed inside it);
+no subnet that passed had any. 13 subnets passed with a small miss (SN73's the largest, 0.047 τ).
+
+**30D and 90D.** Their "6 of 91 day blocks in" is the day-block fill (`hub-bt-net-day-v1`, at most 6 new archive reads a
+pass, none for 15 minutes after a -32004), not the pool check, so it is not changed here. Seeding the day blocks offline,
+within the archive budget, would bring both tabs in at once.
+
+**Tests.** `tests/hub-bt-flows.test.mjs` (a subnet left out on its own, the rest standing; the sums without it; no
+tile n/a), `tests/hub-bt-supply.test.mjs` and `tests/hub-bt-integration.test.mjs` (tiles without a number dropped, the
+Left out line), and the new `tests/hub-bt-flows-shorts.test.mjs` on today's chain data
+(`tests/fixtures/hub/bt-flows-shorts-2026-12-16.json.gz`: the counters, pools, registrations and Lending books of
+netuids 0 to 160 at 9 blocks, spec 498 to 507): the 14 left out, the 124 that pass to their `SubnetTaoFlow`, the panel's
+tiles and How, the screener's cells and sort, the detail, the newest day pair and the definitions.

@@ -595,6 +595,8 @@ export type FlowWindowView = {
   complete: boolean;
   /** Subnet days left out for missing the pool check by more than FLOW_CHECK_RAO (their pairs still count). */
   leftOut: number;
+  /** Those subnet days by netuid (ascending): each subnet left out on some day of the window and on how many. */
+  leftOutBy: { netuid: number; days: number }[];
   /** The newest day block, when it is not read yet and this is the whole window one day block earlier (else null). */
   behind: number | null;
   from: { block: number; ts: number } | null;
@@ -638,6 +640,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   let net = B0;
   let proto = B0;
   let leftOut = 0;
+  const leftDays = new Map<number, number>();
   const rootGapDays: { ts: number; tao: number }[] = [];
   // root's change on the gap days, taken out of the window's Root TAO (the line leaves those days out too)
   let rootGapRao = B0;
@@ -665,6 +668,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     net += p.net;
     proto += p.proto;
     leftOut += p.failed.length;
+    for (const n of p.failed) leftDays.set(n, (leftDays.get(n) ?? 0) + 1);
     if (p.rootGap && p.rootDelta !== null) {
       rootGapDays.push({ ts: p.to.ts, tao: tao(p.rootDelta) });
       rootGapRao += p.rootDelta;
@@ -716,6 +720,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     pairsOk,
     complete,
     leftOut,
+    leftOutBy: [...leftDays].sort((a, b) => a[0] - b[0]).map(([netuid, days]) => ({ netuid, days })),
     behind: null,
     from: first ? { block: first.block, ts: first.ts } : null,
     to: last ? { block: last.block, ts: last.ts } : null,
