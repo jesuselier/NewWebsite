@@ -3859,3 +3859,150 @@ and SN139's "n/a" (the same lines on main). Gates on the fix commit: lint, build
 with JavaScript and 390 without: both new lines shown; the heatmap's "last at" moved with the live prices (01:41 to
 01:42) and read the copy's own minute without JavaScript; the widened patterns found nothing in the visible text with
 every details open, the attributes, title, description, JSON-LD or the HTML; no overflow, no dashes, no console errors.
+
+## Dec 16, 2026: Bubbles view on the heatmaps
+
+Branch `hub-bubbles` (from `847765b`), commits `c2042de` (the view) and `a5e2b14` (sprite budget, touch fling, reduced
+motion settle). Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026: "A good idea could be having a toggle on the heat map & when you press it make it into one of
+those bubblemaps with the bubbles moving, you can move them around", "Yeah like a bubblemaps", "https://banterbubbles.com/home
+Like this one", "You can also have an Ad bubble for BTCC", "20% deposit bonus up to $30,000".
+
+### What it is
+
+- **A View switch on both heatmaps**, Tiles | Bubbles, next to the size switch (Crypto: `MarketHeatmapBody`; Subnet:
+  `SubnetHeatmapBody`). It is the hub's `Seg`, a real radiogroup. Tiles stays the default. The choice is kept per
+  heatmap in localStorage (`swarm-hub-view-mkt-v1`, `swarm-hub-view-sn-v1`), every read and write in try/catch, through
+  `useSyncExternalStore` with a server snapshot of "tiles" (`_components/viewStore.ts`), so the prerendered HTML is
+  always Tiles and there is no hydration mismatch.
+- **Same data, same controls.** The bubbles read the same rows as the tiles: the crypto size switch (Volume or Open
+  interest) picks which perps, the subnet window (1H to 1M) picks the move. Colour is the tiles' own direction scale
+  (teal up, coral down, grey flat), drawn as a glowing rim on a dark core; no gold anywhere in the canvas. The legend
+  is the tiles' legend (`heatLegendNodes`, shared), captioned "24H change, area by move" in bubbles view; the subnet
+  unit reads "Area: 1W move" and so on.
+- **Size** is area by the absolute move as shown (to 1 decimal): r = clamp(k * sqrt(|%|), 20 px, 24% of the short
+  side). k is solved by bisection so the bubbles fill the tier's share of the field minus the ad, and held while the
+  area stays inside 0.8 to 1.15 of the target, so live prices do not make every bubble breathe.
+- **How many:** the largest by the size switch (crypto) or by market cap (subnets): 60 at 880 px and up, 45 from 600 to
+  879, 30 under 600. Rows without a reading for the window are left out (said in How to read this).
+- **The BTCC ad bubble** (Crypto only, exactly one): "AD" chip, "BTCC", "20% deposit / bonus up to / $30,000", white rim
+  (`--bb-ad` #EEEBE4). It is a real `<a>` over the canvas that moves with its bubble: BTCC's href from
+  `lib/hub/exchanges.ts` (`BTCC_AD`), `target="_blank"`, `rel="sponsored noopener noreferrer"`, accessible name "Ad:
+  BTCC, 20% deposit bonus up to $30,000 (opens in a new tab)". It is drag-able and collides like the others but is
+  never counted (canvas label, live text, stats), never sized as a move (fixed radius 60 / 56 / 52 by tier), not in
+  tiles or the table, and has no close button. The footer's Sources and method gains "BTCC ad" after "Offer": "In the
+  Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000.
+  Each exchange's own terms apply."
+- **How to read this** gains a Bubbles item on each heatmap, and the Crypto one an Ad item; both show only in bubbles
+  view. Panel text stays labels and numbers.
+- **Tooltip and click** are the tiles': hover shows the tile's tooltip (placed above or below the bubble so it does not
+  cover it), a tap pins it, a tap outside unpins it; a subnet tap or Enter opens its detail. Keyboard: the field is one
+  tab stop; arrow keys walk the bubbles (tooltip plus a polite live line), Enter activates.
+- **Show as table** stays outside the figure, so it works in both views.
+
+### Physics (`lib/hub/charts/bubbles.ts`, pure, tested)
+
+Fixed 1/120 s steps. Drift: each bubble steers on its own slow heading (two sines on a seeded phase), 7 px/s^2 scaled by
+the field, damped 1.8/s plus 3/s above 14 px/s, so the calm drift is 3 to 5 px/s. Collisions: two passes, 2 px gap,
+push 0.4, restitution 0.25, mass by r^2. Walls: push 0.5, restitution 0.35, then a hard clamp. Radius and alpha ease
+(0.6 s and 0.4 s), so a live update or a size switch grows, shrinks, fades bubbles in place: positions are never reset.
+New bubbles enter at the emptiest point. Seeds are FNV-1a plus mulberry32, so a reload starts from the same pack.
+Drag pins the bubble to the pointer; fling is the mean velocity over the last 80 ms (falling back to the sample just
+before the window when it holds only one, as touch events come 50 ms apart), none if the pointer rested 60 ms, capped
+at 1,000 px/s.
+
+### Drawing and performance
+
+One canvas, one rAF loop per visible field, drawing straight to the canvas from a sprite per bubble (core, rim, glow,
+label). New sprites are built within a 6 ms budget a frame (at least one); a bubble without its sprite yet draws a
+plain core and rim. A calm drift draws every third frame (about 20 a second); a drag, a fling, easing or a pending
+sprite draws every frame. The loop stops off screen (IntersectionObserver, 64 px margin), when the tab is hidden, while
+the table hides the figure, and with reduced motion once still. No new npm dependency. The engine and field are a lazy
+chunk (`React.lazy`), loaded on the first switch to Bubbles.
+
+Measured in headless Chrome (software raster, no GPU) at 4x CPU throttle, 10 s each:
+
+| width | view | fps | p95 frame | main thread busy | engine work |
+|---|---|---:|---:|---:|---|
+| 390 | Tiles | 56.5 | 16.7 ms | 113 ms/s | |
+| 390 | Bubbles (31) | 57.0 | 16.7 ms | 369 ms/s | 0.63 ms a frame, max 7.9 ms |
+| 1440 | Tiles | 57.5 | 16.7 ms | 104 ms/s | |
+| 1440 | Bubbles (61) | 54.7 | 16.8 ms | 629 ms/s | 1.21 ms a frame, max 8.6 ms |
+
+At 1440 most of the extra main thread time is the software raster of the sprite blits (no sprites: 344 ms/s; canvas
+hidden: 296 ms/s); a GPU canvas does that off the main thread. The first frame after the switch was 34 to 38 ms before
+the sprite budget and 7 to 12 ms after.
+
+### Touch and phones
+
+The field is `touch-action: pan-y pinch-zoom`: a swipe that starts up or down scrolls the page, one that starts
+sideways drags a bubble, and a 220 ms hold grabs one for a drag in any direction (a non-passive touchmove cancels the
+scroll only while a bubble is held). Pointer slop is 3 px for a mouse and 8 px for touch. On phones the field keeps the
+tiles' height (472 px) and the ad's text is 10 to 14 px so "$30,000" fits its 52 px circle. Under 440 px the size
+switch reads Vol | OI.
+
+### Reduced motion
+
+No drift, no bounce (collisions only push apart), velocities zeroed when the field settles, the loop stops; a bubble
+can still be dragged and lands where it is let go (no fling).
+
+### Without JavaScript
+
+The View switch is hidden (`html:not([data-js]) .hm .hm-view { display: none }`), the tiles render as before, the
+footer's BTCC ad line is there. Nothing else changes.
+
+### Bytes
+
+Prerendered `/swarm/hub`, `847765b` against `c2042de`, built about 2 minutes apart (live data drifts between builds):
+
+| object | before | after | raw | gzip | brotli 11 |
+|---|---:|---:|---:|---:|---:|
+| HTML | 1,824,109 | 1,827,364 | +3,255 | +528 | +476 |
+| RSC | 503,487 | 505,706 | +2,219 | +387 | +481 |
+| 8 segments | | | +4,429 | +704 | +319 |
+
+Of the HTML's +3,255, the visible markup is +930 (two View radiogroups, the Vol/OI short labels, the footer's BTCC ad
+line, one more script tag, and data drift such as "6 of 91" to "12 of 91"); the rest is inline flight data. Initial JS:
+11 to 12 files, +5,859 raw, +2,924 gzip summed per file (the page chunk split in two to share modules with the lazy
+chunk; +1,292 gzip as one stream). The lazy Bubbles chunk at `a5e2b14`: 25,049 raw, 10,464 gzip, 9,406 brotli 11,
+loaded only on the switch. The CSS file changed name (the new rules are about 62 lines). A build of `a5e2b14` about 40
+minutes later read HTML 1,871,448 (+47,339), all of it data: 141 more table rows and 17 more list items than the
+baseline; `a5e2b14` changes no server output.
+
+### Tests and checks
+
+`tests/hub-heatmap-bubbles.test.mjs` (27): tiers, sizing and the hold band, the seeded pack (no overlap, under 250 ms),
+drift speed, fling distance, a packed fling escaping, easing, drag, reduced motion (velocities stay 0), determinism and
+NaN repair, picking, fling velocity (including 50 ms touch samples), the emptiest point, label fit, the ad's text fit
+and markup, the canvas answer, the legend against the old one, rim tokens (OKLab steps and contrast), the View switch,
+no-JS, the lazy chunk, no new dependency, no request-time API, and the How text. `tests/hub-exchanges.test.mjs` pins the
+ad's text, href and footer term.
+
+Gates on `a5e2b14`: `npm run lint` clean; `npm run build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600;
+`npx tsc --noEmit` clean; `npm test` 675 of 675.
+
+Chrome against `next start` (www.joinswarm.ai mapped to the local server, everything else aborted) at 1920, 1440,
+1024, 390 and 360 with JavaScript and 390 without: the switch flips on both panels; panel height and the next section
+do not move; 61/60, 46/45, 31/30 bodies (ad included on Crypto, none on Subnet), all inside, no overlap; the ad's name,
+href, target, rel and text exact; hover, drag and fling with a mouse; on phones a sideways finger drag and fling, a
+vertical swipe on a bubble scrolls the page 181 px, a hold then a vertical drag moves the bubble 80 px with no scroll,
+a tap pins the tooltip; the size switch and the window reach the bubbles; live price updates moved no bubble more than
+3.8 px in 100 ms; back to Tiles gives the same tiles; the choice survives a reload; the loop pauses off screen and in a
+hidden tab; reduced motion moved 0.26 px in 3 s and stopped; the ad opened its link in a new tab with no opener; no
+cadence words, no dashes, no banned words, no horizontal overflow, no console errors. The subnet canvas shows gold-like
+pixels only inside subnet logos (SN28's own yellow logo, as on the tiles); with logos blocked it has none, and the
+crypto canvas has none.
+
+Approval material (2x): 1440 element shots of both panels in bubbles view and one with a tooltip, 390 phone shots of
+both, and two videos (1440, 11.8 s; 390 phone, 9.6 s) of the switch pressed, the drift with the ad, and a bubble dragged
+and flung.
+
+### Open
+
+- The main thread numbers are headless software raster; a real phone's GPU canvas should be lighter. Worth a look on
+  a mid-range Android before release.
+- At 1024 one harness fling read 99 px/s against a 100 px/s bar (measured 30 ms after release, after a collision);
+  the other widths read 165 to 314 px/s.
