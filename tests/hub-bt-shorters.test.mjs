@@ -20,8 +20,14 @@ import {
   LENDING_LAUNCH_BLOCK,
   SHORTERS_MAX_CALLS,
   SHORTERS_WAIT_MS,
+  NEW_UNDER_TAO,
   ShortersBadData,
+  ShortersDeferred,
+  THEN_SHORT_CALLS_PER_POST,
+  batchLoader,
   buildAnswer,
+  gatedRead,
+  hostRow,
   dayBlockFor,
   decodeNow,
   decodeThen,
@@ -266,7 +272,7 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
   assert.equal(how[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 17:30 UTC) and at block 9,520,499 (Nov 16, 17:22 UTC), the day block 29 to 30 days back.");
   assert.equal(
     how[1].text,
-    "Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Dollars at the chain's own TAO price at each block: $190.50 then, $147.26 now.",
+    "Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted. Dollars at the chain's own TAO price at each block: $190.50 then, $147.26 now.",
   );
   assert.equal(how[5].text, "The P&L column of its open shorts added up: the chain's quote for closing them now. Interest charged earlier is not in it.");
 });
@@ -692,7 +698,8 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
   }
   // the mounted flag: before hydration (and without JavaScript) the owner is today's plain text
   assert.match(wallet, /useSyncExternalStore\(\s*noop,\s*\(\) => true,\s*\(\) => false\s*\)/);
-  assert.match(wallet, /if \(!mounted\) return <>\{text\}<\/>;/);
+  // before hydration the owner is plain text in the button's own box (.sh-wo), so hydration moves no column (review)
+  assert.match(wallet, /if \(!mounted \|\| !row\) return <span className="sh-wo">\{text\}<\/span>;/);
   assert.match(wallet, /aria-expanded=\{open\}/);
   assert.match(wallet, /aria-controls=\{open \? DETAIL_ID : undefined\}/);
   assert.match(wallet, /aria-describedby=\{DESC_ID\}/);
@@ -709,7 +716,15 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
   assert.match(wallet, /if \(e\.key === "Escape"\) \{/);
   assert.match(wallet, /aria-live="polite"/);
   assert.match(wallet, /\{copied \? "Copied" : "Copy"\}/);
-  assert.match(wallet, /setTimeout\(\(\) => setCopied\(false\), 2_000\)/);
+  assert.match(wallet, /setTimeout\(\(\) => setSaid\(""\), 2_000\)/);
+  // no clipboard API: the address is selected and copied the old way, else "Selected" is said (review)
+  assert.match(wallet, /ok = document\.execCommand\("copy"\);/);
+  assert.match(wallet, /say\(ok \? "Copied" : "Selected"\);/);
+  // a failed lazy chunk says so (Turbopack keeps the failure until a reload) instead of an empty detail (review)
+  assert.match(wallet, /this\.state\.failed \? <p className="p-msg sh-wmsg">Unavailable\. Reload the page\.<\/p> : this\.props\.children/);
+  // the open wallet is kept by address and netuid (hostRow), never by a row's place (review)
+  assert.match(wallet, /host: hostRow\(s\.open, t\.wallets, t\.rows\)/);
+  assert.ok(!/\.r === r|r=\{i\}/.test(wallet + table));
   assert.match(wallet, /<p className="p-msg sh-wmsg">Unavailable\. The Bittensor chain did not answer\.<\/p>/);
   assert.match(wallet, /`Not among the \$\{num\(SHORTERS_TOP\)\} largest shorters at block \$\{num\(answer\.now\.block\)\}`/);
   // the breakdown (the lazy chunk)
@@ -718,8 +733,8 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
   assert.match(detail, /<details className="sh-lim sh-whow">/);
   assert.match(detail, /How to read this wallet/);
   assert.match(table, /<OwnerButton w=\{r\.w\} text=\{r\.owner\} \/>/);
-  assert.match(table, /<WalletRow key=\{r\.key\} w=\{r\.w\} r=\{i\}>/);
-  assert.match(table, /<ShortWallets wallets=\{wallets\}>/);
+  assert.match(table, /<WalletRow key=\{r\.key\} w=\{r\.w\} n=\{r\.n\}>/);
+  assert.match(table, /<ShortWallets wallets=\{wallets\} rows=\{hosts\}>/);
   assert.match(panel, /wallets=\{topShorters\(data, SHORTERS_TOP\)\.map\(\(t\) => t\.owner\)\}/);
 });
 
@@ -759,4 +774,197 @@ test("15 copy: the new strings have no dash, no n/a, none of the banned phrases 
   assert.match(shortsHow(two).find((h) => h.term === "Owner").text, / The 2 holders with the most open short value open a breakdown/);
   const one = { ...FX.built, shorts: FX.built.shorts.filter((s) => s.owner === W1) };
   assert.match(shortsHow(one).find((h) => h.term === "Owner").text, / The holder opens a breakdown/);
+});
+
+// ---------- 16 to 20. Review fixes (Dec 16, 2026)
+
+test("16 the open wallet follows its address and netuid across the hub's refresh, never a row's place", () => {
+  const A = "5Aaaa", Bw = "5Bbbb", C = "5Cccc";
+  // the page copy: A has rows on SN39 and SN4 (in that order), B on SN28
+  const wallets = [A, Bw];
+  const rows = [[39, 4], [28]];
+  const open = { k: A, n: 4 };
+  assert.deepEqual(hostRow(open, wallets, rows), { w: 0, n: 4 });
+  // a refresh re-sorts the rows (SN4 now before SN39) and the wallets (B now ranks first): the same short hosts it
+  assert.deepEqual(hostRow(open, [Bw, A], [[28], [4, 39]]), { w: 1, n: 4 });
+  // the old code kept a row's place: at index 1 after the re-sort sat another short, so the detail moved under it
+  // the short left the table, the wallet still has rows: its first row hosts the breakdown
+  assert.deepEqual(hostRow(open, [Bw, A], [[28], [39]]), { w: 1, n: 39 });
+  // the wallet is no longer among the 10, or shows no row: nothing hosts it (the store then closes it)
+  assert.equal(hostRow(open, [Bw, C], [[28], [7]]), null);
+  assert.equal(hostRow(open, [A], [[]]), null);
+  assert.equal(hostRow(null, wallets, rows), null);
+  // the table hands the client each wallet's rows by netuid, in table order (ShortRow.n with ShortRow.w)
+  const names = new Map(Object.entries(FX.answer.names).map(([k, v]) => [Number(k), v]));
+  const table = shortsRows(FX.built, names);
+  for (const r of table) {
+    if (r.w === undefined) assert.equal(r.n, undefined);
+    else assert.equal(r.key, `${r.n}-${topShorters(FX.built, SHORTERS_TOP)[r.w].owner}`);
+  }
+  // the CSS: the server's owner span has the button's own box, the phone owner keeps its line height, phone detail rows 44 px
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  assert.match(css, /^\.sh-wb, \.sh-wo \{ display: inline-flex; align-items: center; gap: 6px; margin: 0 -4px; padding: 0 4px; \}$/m);
+  assert.match(css, /^\.sh-wb::after, \.sh-wo::after \{$/m);
+  assert.match(css, /^\.sh-wo::after \{ visibility: hidden; \}$/m);
+  assert.match(css, /\.sh-own \.sh-wb \{ position: static; min-height: 0; \}/);
+  assert.match(css, /\.sh-x \.sh-wx :is\(th, td\), \.sh-x \.sh-wx tbody :is\(th, td\) \{ height: 44px; padding: 5px 8px; \}/);
+});
+
+test("17 the day block's prices and hash: no archive lookup within a retry gap, reads in flight shared, a failure gapped", async () => {
+  let t = 1_000_000;
+  const reads = [];
+  let fail = null;
+  const page = new Map();
+  const retry = new Map();
+  const g = gatedRead({
+    read: async (block) => {
+      reads.push(block);
+      if (fail) throw fail;
+      return { block, prices: [] };
+    },
+    clock: () => t,
+    retryMs: 300_000,
+    inFlight: (b) => page.get(b),
+    retryAt: (b) => retry.get(b),
+    failed: (b, until) => retry.set(b, until),
+  });
+  // a read the page already runs is shared: no read of its own; a page read that failed (null) holds the route back
+  page.set(1, Promise.resolve({ block: 1, prices: ["page"] }));
+  assert.deepEqual(await g(1), { block: 1, prices: ["page"] });
+  page.set(2, Promise.resolve(null));
+  await assert.rejects(g(2), (e) => e instanceof ShortersDeferred && e.name === "Deferred");
+  page.clear();
+  assert.deepEqual(reads, []);
+  // a failed read starts the gap (shared with the page's own reads): no lookup again until it ends
+  fail = Object.assign(new Error("timeout"), { name: "ChainError" });
+  await assert.rejects(g(3), /timeout/);
+  assert.equal(retry.get(3), t + 300_000);
+  await assert.rejects(g(3), ShortersDeferred);
+  t += 299_999;
+  await assert.rejects(g(3), ShortersDeferred);
+  assert.deepEqual(reads, [3], "one read, none within the gap");
+  t += 1;
+  fail = null;
+  assert.deepEqual(await g(3), { block: 3, prices: [] });
+  // the last value is kept in memory: asked again, no lookup at all
+  assert.deepEqual(await g(3), { block: 3, prices: [] });
+  assert.deepEqual(reads, [3, 3]);
+  // two asks at once share one read
+  await Promise.all([g(4), g(4)]);
+  assert.deepEqual(reads, [3, 3, 4]);
+  // a read held back inside its cached function (the archive backing off) starts no gap
+  fail = Object.assign(new Error("held back"), { name: "Deferred" });
+  await assert.rejects(g(5), /held back/);
+  assert.equal(retry.get(5), undefined);
+  // the wiring: the route's day entry shares hub-bt-day-v1 and makes no archive read while this instance backs off
+  const sources = read("lib/hub/sources.ts");
+  const m = sources.match(/const btDayRouteCached = cached\(([\s\S]*?)\n\);/);
+  assert.ok(m, "the route's view of the day entries");
+  assert.match(m[1], /if \(at > 0 && Date\.now\(\) - at < NET_PAUSE_MS\) \{\s*return Promise\.reject\(/);
+  assert.match(m[1], /\["hub-bt-day-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-day"\] \},?$/);
+  assert.match(sources, /export function daySample\(block: number\): Promise<AlphaSample> \{\s*return btDayRouteCached\(block\);\s*\}/);
+  const reads2 = read(FILES.reads);
+  assert.match(reads2, /daySample: \(block\) => daySampleGated\(block\),/);
+  assert.match(reads2, /blockHash: \(block\) => blockHashGated\(block\),/);
+  assert.match(reads2, /const daySampleGated = gatedRead\(\{\s*read: \(block\) => daySample\(block\),[\s\S]*?inFlight: dayReadHooks\.inFlight,\s*retryAt: dayReadHooks\.retryAt,\s*failed: dayReadHooks\.failed,/);
+});
+
+test("18 the batch loader: misses that arrive during a group's read go right after it; a new group waits for the gap; none while backing off", async () => {
+  let t = 0;
+  let off = false;
+  const timers = [];
+  const groups = [];
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const load = batchLoader({
+    read: async (dayBlock, hash, keys) => {
+      groups.push(keys);
+      if (groups.length === 1) await gate;
+      return new Map(keys.map((k) => [k, { k }]));
+    },
+    backingOff: () => off,
+    clock: () => t,
+    collectMs: 100,
+    gapMs: 120_000,
+    later: (fn) => timers.push(fn),
+  });
+  const fire = () => timers.splice(0).forEach((f) => f());
+  const tick = () => new Promise((r) => setImmediate(r));
+  // one request: 10 lookups end within the window, 2 more after it, while the first group is being read
+  const first = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((k) => load(9_525_600, k, "0xh"));
+  fire();
+  await tick();
+  const late = ["k", "l"].map((k) => load(9_525_600, k, "0xh"));
+  t += 150;
+  fire();
+  await tick();
+  assert.equal(groups.length, 1, "the second group waits for the first, it is not held back for 2 minutes");
+  release();
+  const got = await Promise.all([...first, ...late]);
+  assert.deepEqual(got.map((e) => e.k), ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"]);
+  assert.deepEqual(groups, [["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], ["k", "l"]]);
+  // a separate request after both groups ended, within the gap: held back (Deferred, never cached)
+  t += 1_000;
+  const held = load(9_525_600, "m", "0xh");
+  fire();
+  await assert.rejects(held, ShortersDeferred);
+  // after the gap it runs; while backing off it does not
+  t += 120_000;
+  off = true;
+  const paused = load(9_525_600, "n", "0xh");
+  fire();
+  await assert.rejects(paused, ShortersDeferred);
+  off = false;
+  const two = [load(9_525_600, "n", "0xh"), load(9_525_600, "n", "0xh")];
+  assert.equal(two[0], two[1], "one wallet asked twice shares its read");
+  fire();
+  assert.deepEqual((await two[0]).k, "n");
+  assert.equal(groups.length, 3);
+  // the launch block's second part goes in POSTs of 20 calls at most (1 + S calls for S shorts open then)
+  assert.equal(THEN_SHORT_CALLS_PER_POST, 20);
+  assert.match(read(FILES.reads), /sendAll\(rpc, thenShortCalls\(b, hash, keys\), THEN_SHORT_CALLS_PER_POST\)/);
+});
+
+test("19 a wallet worth under 0.01 τ at the day block is New; wallet amounts round before they pick their format", () => {
+  const dust = { ...SYN, wallets: [{ ...SYN.wallets[0], free: [0.000000501, 20], subnets: [[5, 0, 1500]], shorts: [] }] };
+  const v = walletView(dust, "5Syn");
+  assert.ok(v.has30 && v.isNew && v.totalThen > 0 && v.totalThen < NEW_UNDER_TAO);
+  const tiles = walletTiles(v);
+  assert.deepEqual(tiles.map((x) => x.label), ["Value on Nov 17 and now", "Change 30D", "Shorts P&L if closed"]);
+  assert.deepEqual(tiles[0].cols[0], { key: "Nov 17", value: "<0.01" });
+  assert.deepEqual([tiles[1].value, tiles[1].sub], ["New", "Under 0.01 τ on Nov 17"]);
+  assert.ok(!tiles.some((x) => /%/.test(x.sub ?? "")), "no percent of a dust value");
+  // exactly empty keeps its words; 0.01 τ and up is not New
+  const empty = walletView({ ...dust, wallets: [{ ...dust.wallets[0], free: [0, 20] }] }, "5Syn");
+  assert.equal(walletTiles(empty)[1].sub, "Empty on Nov 17");
+  assert.ok(!walletView({ ...dust, wallets: [{ ...dust.wallets[0], free: [0.01, 20] }] }, "5Syn").isNew);
+  assert.match(walletHow(v).find((h) => h.term === "New").text, /^A wallet that held nothing then, or under 0\.01 τ, shows New in place of a change\.$/);
+  assert.equal(walletTao(999.995), "1,000");
+  assert.equal(walletTao(999.994), "999.99");
+  assert.equal(walletTao(-0.001), "0");
+  assert.equal(walletTao(-1e-12), "0");
+  assert.equal(walletTao(0.004), "<0.01");
+  assert.equal(walletTao(1234.5), "1,235");
+});
+
+test("20 the route: the 30D wait starts after the head read; reads that do not fit fall back; a throw answers the 503 with headers", async () => {
+  // a slow head read (60 ms on a 50 ms wait) still leaves the whole wait for the 30D part
+  let t = 0;
+  const { d } = deps({
+    now: async (data) => {
+      t += 60;
+      return nowFrom(FX.answer, data);
+    },
+    clock: () => t,
+    wait: (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 200)).unref()),
+  });
+  const r = await readShorters(d, { waitMs: 50, last: null });
+  assert.equal(r.answer.complete, true, "the entries were in time: the head read's 60 ms did not use up the wait");
+  // a head read that misses a wallet asked (bad data in buildAnswer): the last answer, else down, never a throw
+  const bad = deps({ now: async (data) => ({ ...nowFrom(FX.answer, data), holdings: new Map() }) }).d;
+  assert.equal((await readShorters(bad, { waitMs: 50, last: null })).kind, "down");
+  const f = await readShorters(bad, { waitMs: 50, last: r.answer });
+  assert.ok(f.kind === "ok" && f.fallback && f.answer === r.answer);
+  const code = read(FILES.route);
+  assert.match(code, /try \{\s*r = await getShortersAnswer\(\);\s*\} catch \(error\) \{[\s\S]*?r = \{ kind: "down" \};\s*\}/);
 });

@@ -62,6 +62,136 @@ export class CodecMismatch extends Error {
   }
 }
 
+/** A read held back (the archive's back-off, a retry gap, the group gap): never cached, asked again by a later request. */
+export class ShortersDeferred extends Error {
+  constructor(what: string) {
+    super(`bittensor shorters: ${what} waits for a later ask (archive budget)`);
+    this.name = "Deferred";
+  }
+}
+
+const isDeferred = (e: unknown) => e instanceof Error && e.name === "Deferred";
+
+/**
+ * A gate in front of a read whose Data Cache miss reads the archive (the day block's prices and hash; review, Dec 16,
+ * 2026): the last value it gave is kept in memory, a read of the same block already running on this instance is shared
+ * (`inFlight`: the page's own day reads too), and after a failed read the block is not asked again for `retryMs`
+ * (`retryAt` and `failed` share that gap with the page's reads when given). A Deferred failure (the read was held back
+ * inside its cached function while the archive backs off) starts no gap. A held back ask rejects with ShortersDeferred.
+ */
+export function gatedRead<T>(deps: {
+  read: (block: number) => Promise<T>;
+  clock: () => number;
+  retryMs: number;
+  inFlight?: (block: number) => Promise<T | null> | undefined;
+  retryAt?: (block: number) => number | undefined;
+  failed?: (block: number, until: number) => void;
+}): (block: number) => Promise<T> {
+  let last: { block: number; value: T } | null = null;
+  const mine = new Map<number, Promise<T>>();
+  const own = new Map<number, number>();
+  const retryAt = deps.retryAt ?? ((b: number) => own.get(b));
+  const failed = deps.failed ?? ((b: number, until: number) => void own.set(b, until));
+  return async (block) => {
+    if (last && last.block === block) return last.value;
+    const running = mine.get(block) ?? deps.inFlight?.(block);
+    if (running) {
+      const v = await running;
+      if (v === null) throw new ShortersDeferred(`block ${block} (its read failed)`);
+      return v;
+    }
+    const at = retryAt(block);
+    if (at !== undefined && deps.clock() < at) throw new ShortersDeferred(`block ${block} (a failed read, asked again later)`);
+    const p = deps
+      .read(block)
+      .then(
+        (v) => {
+          last = { block, value: v };
+          return v;
+        },
+        (e: unknown) => {
+          if (!isDeferred(e)) failed(block, deps.clock() + deps.retryMs);
+          throw e;
+        },
+      )
+      .finally(() => mine.delete(block));
+    mine.set(block, p);
+    return p;
+  };
+}
+
+/**
+ * The 30D entries' batch loader (one per instance; sources-shorters.ts): the misses of a day block asked within
+ * `collectMs` of the first one are read as one group (`read`, one archive POST). A new group runs at most once every
+ * `gapMs` and never while `backingOff()`; a group whose misses arrive while another group is being read (one request's
+ * Data Cache lookups ending more than `collectMs` apart) is read right after it instead of being held back for the gap
+ * (review, Dec 16, 2026). A held back group rejects with ShortersDeferred; two asks of one wallet share its read.
+ */
+export function batchLoader<E>(deps: {
+  read: (dayBlock: number, hash: string, coldkeys: string[]) => Promise<Map<string, E>>;
+  backingOff: () => boolean;
+  clock: () => number;
+  collectMs: number;
+  gapMs: number;
+  later?: (fn: () => void, ms: number) => void;
+}): (dayBlock: number, coldkey: string, hash: string) => Promise<E> {
+  type Item = { k: string; ok: (e: E) => void; fail: (e: unknown) => void };
+  const waiting = new Map<number, { hash: string; items: Item[] }>();
+  const inFlight = new Map<string, Promise<E>>();
+  const later = deps.later ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
+  let lastAt = Number.NEGATIVE_INFINITY;
+  let running: Promise<unknown> | null = null;
+
+  function flush(dayBlock: number): void {
+    const g = waiting.get(dayBlock);
+    waiting.delete(dayBlock);
+    if (!g) return;
+    const keys = [...new Set(g.items.map((x) => x.k))];
+    const before = running;
+    const run = (async () => {
+      if (before) await before.catch(() => undefined);
+      else if (deps.clock() - lastAt < deps.gapMs) throw new ShortersDeferred(`day block ${dayBlock}, ${keys.length} wallets`);
+      if (deps.backingOff()) throw new ShortersDeferred(`day block ${dayBlock}`);
+      lastAt = deps.clock();
+      return deps.read(dayBlock, g.hash, keys);
+    })();
+    running = run;
+    const clear = () => {
+      if (running === run) running = null;
+    };
+    run.then(clear, clear);
+    run.then(
+      (got) => {
+        for (const x of g.items) {
+          const e = got.get(x.k);
+          if (e) x.ok(e);
+          else x.fail(new ShortersBadData("a wallet asked is not in its group's answer"));
+        }
+      },
+      (error) => {
+        for (const x of g.items) x.fail(error);
+      },
+    );
+  }
+
+  return (dayBlock, coldkey, hash) => {
+    const id = `${dayBlock} ${coldkey}`;
+    const hit = inFlight.get(id);
+    if (hit) return hit;
+    const p = new Promise<E>((ok, fail) => {
+      let g = waiting.get(dayBlock);
+      if (!g) {
+        g = { hash, items: [] };
+        waiting.set(dayBlock, g);
+        later(() => flush(dayBlock), deps.collectMs);
+      }
+      g.items.push({ k: coldkey, ok, fail });
+    }).finally(() => inFlight.delete(id));
+    inFlight.set(id, p);
+    return p;
+  };
+}
+
 /**
  * The 30D block for a read at `block`: the first multiple of 7,200 after block - 216,000, so 29 to 30 days back (the
  * hub's day block, whose prices are already a day sample: hub-bt-day-v1). dayBlockFor(9,736,490) = 9,525,600.
@@ -313,6 +443,13 @@ export function thenShortKeys(b: Builder, dayBlock: number, coldkeys: string[], 
   }
   return out;
 }
+
+/**
+ * Calls in one archive POST of the second part (from the launch block on: one close quote per short open at the day
+ * block, 1 + S calls in all): POSTs of this many at most, one after another through the hub's archive limiter, so a
+ * group with dozens of shorts is never one large historical batch (review, Dec 16, 2026).
+ */
+export const THEN_SHORT_CALLS_PER_POST = 20;
 
 /** The second archive POST, from the launch block on: each open short's stored position and its close quote at the day block. */
 export function thenShortCalls(b: Builder, hash: string, keys: { netuid: number; owner: string }[]): ShortersCall[] {
@@ -570,6 +707,28 @@ export type WalletView = {
   shorts: WalletShort[];
 };
 
+// ---------- which row of the table shows the open wallet (charts/ShortWallet.tsx; pure, so the tests run it)
+
+/** The open wallet: its address and the netuid of the row it was opened from (a wallet has one short per subnet). */
+export type OpenWallet = { k: string; n: number };
+
+/**
+ * The row that hosts the open wallet's breakdown, by address and netuid, never by a row's place (review, Dec 16, 2026:
+ * the hub's refresh re-sorts the rows): the row it was opened from while the table still has it, else the wallet's
+ * first row; null when the page copy does not list the wallet (or shows none of its rows). `rows[w]` holds the netuids
+ * of wallet w's rows in table order.
+ */
+export function hostRow(open: OpenWallet | null, wallets: readonly string[], rows: readonly (readonly number[])[]): { w: number; n: number } | null {
+  if (!open) return null;
+  const w = wallets.indexOf(open.k);
+  const ns = w < 0 ? undefined : rows[w];
+  if (!ns || !ns.length) return null;
+  return { w, n: ns.includes(open.n) ? open.n : ns[0] };
+}
+
+/** A wallet worth less than this at the day block (TAO, the dust row's limit) is New: no change or percent is shown. */
+export const NEW_UNDER_TAO = 0.01;
+
 /** A wallet of the answer as the detail shows it; null when it is not in the answer. */
 export function walletView(a: ShortersAnswer, k: string): WalletView | null {
   const w = a.wallets.find((x) => x.k === k);
@@ -610,7 +769,8 @@ export function walletView(a: ShortersAnswer, k: string): WalletView | null {
   return {
     k: w.k,
     has30,
-    isNew: has30 && w.new === true,
+    // nothing at the day block, or dust only (a percent of 500 rao would read in the millions: review, Dec 16, 2026)
+    isNew: has30 && (w.new === true || (totalThen !== null && totalThen < NEW_UNDER_TAO)),
     now: a.now,
     then: has30 && a.then ? a.then : null,
     totalNow,
@@ -660,7 +820,6 @@ export type ShortersResult =
  * has the block): `last`, this instance's previous answer, else down.
  */
 export async function readShorters(deps: ShortersDeps, opts: { waitMs: number; last: ShortersAnswer | null }): Promise<ShortersResult> {
-  const started = deps.clock();
   const fallback = (): ShortersResult => (opts.last ? { kind: "ok", answer: opts.last, fallback: true, rest: Promise.resolve() } : { kind: "down" });
   let data: BtShorts | null;
   try {
@@ -682,6 +841,8 @@ export async function readShorters(deps: ShortersDeps, opts: { waitMs: number; l
   } catch {
     snapshot = null;
   }
+  // the wait for the 30D part starts after the head read, so a slow cold head read does not use it up (review, Dec 16)
+  const started = deps.clock();
   const dayBlock = dayBlockFor(data.block);
   const entries = new Map<string, ThenEntry>();
   let sample: { block: number; ts: number; prices: [number, number][] } | null = null;
@@ -698,14 +859,20 @@ export async function readShorters(deps: ShortersDeps, opts: { waitMs: number; l
   const left = Math.max(0, opts.waitMs - (deps.clock() - started));
   await Promise.race([rest, deps.wait(left)]);
   const got = sample as { block: number; ts: number; prices: [number, number][] } | null;
-  const answer = buildAnswer({
-    shorts: data,
-    coldkeys,
-    now,
-    then: got ? { block: got.block, ts: got.ts, prices: new Map(got.prices) } : null,
-    entries: new Map(entries),
-    snapshot,
-  });
+  let answer: ShortersAnswer;
+  try {
+    answer = buildAnswer({
+      shorts: data,
+      coldkeys,
+      now,
+      then: got ? { block: got.block, ts: got.ts, prices: new Map(got.prices) } : null,
+      entries: new Map(entries),
+      snapshot,
+    });
+  } catch {
+    // reads that do not fit together (bad data): the last answer, else down; never a 500 without the route's headers
+    return fallback();
+  }
   return { kind: "ok", answer, fallback: false, rest };
 }
 

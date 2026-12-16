@@ -112,6 +112,8 @@ export type ShortRow = {
   owner: string;
   /** The owner's place among the SHORTERS_TOP largest shorters (topShorters): its owner opens the wallet's breakdown. */
   w?: number;
+  /** With `w`: the row's netuid, which with the wallet names the row across the hub's refresh (its place does not). */
+  n?: number;
   value: string;
   pnl: { text: string; tone?: "up" | "down"; muted?: boolean };
   collateral: string;
@@ -146,7 +148,7 @@ export function shortsRows(data: BtShorts, names: SubnetNames): ShortRow[] {
       key: `${s.netuid}-${s.owner}`,
       subnet: nameSn(s.netuid, names),
       owner: shortOwner(s.owner),
-      ...(w === undefined ? {} : { w }),
+      ...(w === undefined ? {} : { w, n: s.netuid }),
       value: compactAmount(s.valueTao),
       pnl: s.pnlTao === null ? { text: "No quote", muted: true } : { text: signedAmount(s.pnlTao), tone: toneOf(s.pnlTao) },
       collateral: compactAmount(s.collateralTao),
@@ -386,11 +388,15 @@ export function shortsHow(data: BtShorts): ShortsHowItem[] {
 export const WALLET_FOLD = 8;
 export const WALLET_SHORTS_FOLD = 5;
 
-/** A TAO amount in a wallet table: 2 decimals, none from 1,000; a positive amount under 0.005 reads "<0.01". */
+/**
+ * A TAO amount in a wallet table: 2 decimals, none from 1,000 (rounded first, so 999.995 reads "1,000"); a positive
+ * amount under 0.005 reads "<0.01", and a value that is 0 but for float noise (-1e-12) reads "0".
+ */
 export function walletTao(x: number): string {
-  if (x === 0) return "0";
   if (x > 0 && x < 0.005) return "<0.01";
-  return num(x, Math.abs(x) >= 1000 ? 0 : 2);
+  if (Math.abs(x) < 0.005) return "0";
+  const r = Math.round(x * 100) / 100;
+  return num(r, Math.abs(r) >= 1000 ? 0 : 2);
 }
 
 /** A signed TAO change in a wallet table: "+2,459", "-863.64", "+<0.01", "0.00". */
@@ -448,11 +454,11 @@ export function walletTiles(v: WalletView): WalletTile[] {
   const value: WalletTile = {
     label: `Value on ${day} and now`,
     cols: [
-      v.isNew ? { key: day, value: "0" } : { key: day, value: compact(v.totalThen), sub: usdOf(v.totalThen, v.then.usd) },
+      v.isNew ? { key: day, value: v.totalThen > 0 ? "<0.01" : "0" } : { key: day, value: compact(v.totalThen), sub: usdOf(v.totalThen, v.then.usd) },
       { key: "Now", value: compact(v.totalNow), sub: usdOf(v.totalNow, v.now.usd) },
     ],
   };
-  if (v.isNew) return [value, { label: "Change 30D", value: "New", sub: `Empty on ${day}` }, pnl];
+  if (v.isNew) return [value, { label: "Change 30D", value: "New", sub: v.totalThen > 0 ? `Under 0.01 τ on ${day}` : `Empty on ${day}` }, pnl];
   const tiles: WalletTile[] = [value, { label: "Change 30D", value: signedAmount(v.change), tau: true, tone: toneOf(v.change), sub: v.totalThen > 0 ? signedPct(v.change / v.totalThen, 1) : undefined }];
   if (v.priceMove !== null) tiles.push({ label: "Price move", value: signedAmount(v.priceMove), tau: true, tone: toneOf(v.priceMove) });
   if (v.amountChange !== null) tiles.push({ label: "Amount change", value: signedAmount(v.amountChange), tau: true, tone: toneOf(v.amountChange) });
@@ -598,7 +604,10 @@ export function walletHow(v: WalletView): ShortsHowItem[] {
         ? `The coldkey in full. Read at ${nowAt} and at block ${num(v.then.block)} (${utcTime(v.then.ts)}), the day block 29 to 30 days back.`
         : `The coldkey in full. Read at ${nowAt}.`,
     },
-    { term: "Value", text: `Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed.${usdLine}` },
+    {
+      term: "Value",
+      text: `Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted.${usdLine}`,
+    },
   ];
   if (v.then) {
     items.push(
@@ -622,7 +631,7 @@ export function walletHow(v: WalletView): ShortsHowItem[] {
   if (v.then) {
     items.push(
       { term: "Deregistered", text: "A subnet number that now belongs to a newer subnet: what the wallet held in the old one counts under Amount change." },
-      { term: "New", text: "A wallet that held nothing then shows New in place of a change." },
+      { term: "New", text: "A wallet that held nothing then, or under 0.01 τ, shows New in place of a change." },
     );
   }
   items.push({ term: "Under 0.01 τ", text: "Holdings under 0.01 τ are one row, counted in the totals." });

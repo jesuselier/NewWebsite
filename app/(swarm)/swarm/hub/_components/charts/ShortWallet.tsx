@@ -1,9 +1,9 @@
 "use client";
 
-import { Component, Suspense, createContext, lazy, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Component, Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { num } from "@/lib/hub/format";
 import { SHORTERS_TOP, shortOwner } from "@/lib/hub/shorts";
-import { parseShortersAnswer, type ShortersAnswer } from "@/lib/hub/shorters";
+import { hostRow, parseShortersAnswer, type OpenWallet, type ShortersAnswer } from "@/lib/hub/shorters";
 
 /**
  * Shorter wallets (Dec 16, 2026, Jesus: "for the shorting tab it would be nice if we could click on the wallet that's
@@ -15,8 +15,14 @@ import { parseShortersAnswer, type ShortersAnswer } from "@/lib/hub/shorters";
  * 12 s and 30 s when it does not answer, and once more after 30 s when its 30D part was missing). The breakdown itself
  * (tiles, holdings, open shorts, How to read this wallet) is a lazy chunk, ShortWalletDetail.tsx.
  *
- * Without JavaScript, and in the server HTML, the owners are today's plain text: the button appears after hydration
- * only (a mounted flag), so nothing dead is focusable and the owner cells' HTML is unchanged.
+ * Without JavaScript, and in the server HTML, the owners are plain text: the button appears after hydration only (a
+ * mounted flag), so nothing dead is focusable. That text sits in a span with the button's own box (.sh-wo: its gap and
+ * a hidden chevron), so hydration moves no column and no row (review, Dec 16, 2026).
+ *
+ * The open wallet is kept by its address and the netuid of its row, never by a row's place: the hub's refresh (a new
+ * page copy, rows re-sorted by value) keeps it open under the same short, or the wallet's first row when that short
+ * left the table, and closes it only when the wallet is no longer among the 10 (lib/hub/shorters.ts hostRow). The
+ * route's answer is kept across copies; a wallet it does not hold is asked for once more when opened.
  */
 
 export const DETAIL_ID = "sh-wd";
@@ -27,9 +33,8 @@ const AGAIN_MS = 30_000;
 
 // ---------- the store
 
-type Open = { w: number; r: number } | null;
 type Fetched = { answer: ShortersAnswer | null; status: "idle" | "loading" | "done" | "down" };
-type State = { open: Open; fetched: Fetched };
+type State = { open: OpenWallet | null; fetched: Fetched };
 
 const SERVER: State = { open: null, fetched: { answer: null, status: "idle" } };
 let state: State = SERVER;
@@ -54,6 +59,8 @@ const useMounted = () => useSyncExternalStore(noop, () => true, () => false);
 
 let asking = false;
 let askedAgain = false;
+/** A page copy listed a wallet the answer does not hold: the next open of such a wallet asks the route again, once. */
+let stale = false;
 const loadDetail = () => import("./ShortWalletDetail");
 
 function ask(attempt: number): void {
@@ -91,60 +98,81 @@ function ask(attempt: number): void {
 
 /** The opener of the open wallet, so Close and Escape can give it focus back. */
 let opener: HTMLElement | null = null;
+/** The detail had focus when a refresh moved it to another row (or closed it): where focus goes next. */
+let movedWithFocus: string | null = null;
 
-function openWallet(w: number, r: number, from: HTMLElement): void {
+function openWallet(k: string, n: number, from: HTMLElement): void {
   opener = from;
+  movedWithFocus = null;
   void loadDetail().catch(() => {
     // the chunk is asked again when the detail renders
   });
   const f = state.fetched;
-  const fetched: Fetched = f.status === "idle" || (f.status === "down" && !asking) ? { answer: f.answer, status: "loading" } : f;
-  emit({ open: { w, r }, fetched });
-  if (fetched !== f) ask(0);
+  const missing = f.answer !== null && !f.answer.wallets.some((x) => x.k === k);
+  const again = !asking && (f.status === "idle" || f.status === "down" || (missing && stale));
+  if (again && missing) stale = false;
+  const fetched: Fetched = again ? { answer: f.answer, status: "loading" } : f;
+  emit({ open: { k, n }, fetched });
+  if (again) ask(0);
 }
 
-/** Close the open wallet; `focus`: give focus back to its owner (Close, Escape), a visible one in its row if need be. */
+/** The owner button that shows the open wallet now (of the row's two placements, the one displayed at this width). */
+const hostButton = () => [...document.querySelectorAll<HTMLElement>(`.sh-wb[aria-controls="${DETAIL_ID}"]`)].find((b) => b.getClientRects().length) ?? null;
+
+/** Close the open wallet; `focus`: give focus back to its owner (Close, Escape): the one its row shows, else the opener. */
 function closeWallet(focus: boolean): void {
-  const from = opener;
+  const to = focus ? (hostButton() ?? opener) : null;
+  movedWithFocus = null;
   emit({ ...state, open: null });
-  if (!focus || !from) return;
+  if (!to) return;
   requestAnimationFrame(() => {
-    if (from.isConnected && from.getClientRects().length) {
-      from.focus();
-      return;
-    }
-    const row = from.closest("tr");
-    const other = row ? [...row.querySelectorAll<HTMLElement>(".sh-wb")].find((b) => b.getClientRects().length) : null;
-    other?.focus();
+    if (to.isConnected && to.getClientRects().length) to.focus();
   });
 }
 
 // ---------- the table's wrappers
 
-/** The 10 largest shorters' full addresses, once for the table (rows carry their place among them). */
-const Wallets = createContext<readonly string[]>([]);
-/** The row an owner sits in (its place among the table's rows). */
-const Row = createContext<{ w: number; r: number } | null>(null);
+type Table = { wallets: readonly string[]; rows: readonly (readonly number[])[] };
+/** The 10 largest shorters' full addresses and each one's rows (netuids, table order), once for the table. */
+const Wallets = createContext<Table>({ wallets: [], rows: [] });
+/** The row an owner sits in: its wallet's place among the 10 and its netuid. */
+const Row = createContext<{ w: number; n: number } | null>(null);
+
+/** The open wallet's row on this page copy (by address and netuid), or null. */
+function useHost(): { s: State; t: Table; host: { w: number; n: number } | null } {
+  const s = useStore();
+  const t = useContext(Wallets);
+  return { s, t, host: hostRow(s.open, t.wallets, t.rows) };
+}
 
 /** The wallets of the page copy the store belongs to. */
 let seen = "";
 
 /**
- * Around the table: the 10 addresses, and the owners' one hidden description. A new page copy (the hub's refresh) with
- * other wallets closes the open one and forgets the answer, so the next open asks for the answer of that copy.
+ * Around the table: the 10 addresses and their rows, and the owners' one hidden description. On a new page copy (the
+ * hub's refresh) the open wallet stays open while the copy lists it; the answer is kept, and a listed wallet it does
+ * not hold is asked for once more when opened.
  */
-export function ShortWallets({ wallets, children }: { wallets: string[]; children: ReactNode }) {
+export function ShortWallets({ wallets, rows, children }: { wallets: string[]; rows: number[][]; children: ReactNode }) {
   const mounted = useMounted();
   const key = wallets.join(",");
+  const table = useMemo(() => ({ wallets, rows }), [wallets, rows]);
   useEffect(() => {
     if (seen && seen !== key) {
       askedAgain = false;
-      emit({ open: null, fetched: asking ? state.fetched : { answer: null, status: "idle" } });
+      const a = state.fetched.answer;
+      if (a && wallets.some((k) => !a.wallets.some((x) => x.k === k))) stale = true;
+      if (state.open && !wallets.includes(state.open.k)) {
+        emit({ ...state, open: null });
+        // the detail had focus when it went: the table's box takes it, not the page's start
+        if (movedWithFocus && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(".sh-wrap")?.focus();
+        movedWithFocus = null;
+      }
     }
     seen = key;
-  }, [key]);
+  }, [key, wallets]);
   return (
-    <Wallets.Provider value={wallets}>
+    <Wallets.Provider value={table}>
       {mounted ? (
         <span id={DESC_ID} className="sr-only" hidden>
           Opens this wallet&apos;s holdings and 30 day change
@@ -159,12 +187,13 @@ export function ShortWallets({ wallets, children }: { wallets: string[]; childre
  * A row of one of the 10 largest shorters: its server cells, lifted while its wallet is open (sh-on, every row of that
  * wallet), and the detail row after it when it is the row the wallet was opened from.
  */
-export function WalletRow({ w, r, children }: { w: number; r: number; children: ReactNode }) {
-  const s = useStore();
-  const on = s.open !== null && s.open.w === w;
-  const here = on && s.open !== null && s.open.r === r;
+export function WalletRow({ w, n, children }: { w: number; n: number; children: ReactNode }) {
+  const { host } = useHost();
+  const on = host !== null && host.w === w;
+  const here = on && host.n === n;
+  const row = useMemo(() => ({ w, n }), [w, n]);
   return (
-    <Row.Provider value={{ w, r }}>
+    <Row.Provider value={row}>
       <tr className={on ? "sh-on" : undefined}>{children}</tr>
       {here ? (
         <tr className="sh-dr">
@@ -177,14 +206,16 @@ export function WalletRow({ w, r, children }: { w: number; r: number; children: 
   );
 }
 
-/** The owner: plain text until hydration, then a button that opens (or closes) the wallet under this row. */
+/**
+ * The owner: plain text until hydration, in a span of the button's own box (.sh-wo), then a button that opens (or
+ * closes) the wallet under this row.
+ */
 export function OwnerButton({ w, text }: { w: number; text: string }) {
   const mounted = useMounted();
-  const s = useStore();
+  const { t, host } = useHost();
   const row = useContext(Row);
-  if (!mounted) return <>{text}</>;
-  const r = row ? row.r : 0;
-  const open = s.open !== null && s.open.w === w && s.open.r === r;
+  if (!mounted || !row) return <span className="sh-wo">{text}</span>;
+  const open = host !== null && host.w === w && host.n === row.n;
   return (
     <button
       type="button"
@@ -192,7 +223,7 @@ export function OwnerButton({ w, text }: { w: number; text: string }) {
       aria-expanded={open}
       aria-controls={open ? DETAIL_ID : undefined}
       aria-describedby={DESC_ID}
-      onClick={(e) => (open ? closeWallet(false) : openWallet(w, r, e.currentTarget))}
+      onClick={(e) => (open ? closeWallet(false) : openWallet(t.wallets[w] ?? "", row.n, e.currentTarget))}
     >
       {text}
       <span className="sr-only">, open wallet</span>
@@ -211,11 +242,12 @@ class DetailBoundary extends Component<{ children: ReactNode }, { failed: boolea
     return { failed: true };
   }
   componentDidCatch() {
-    // a fresh lazy view, so the next open asks for the chunk again (React keeps a lazy's failure for good)
+    // a fresh lazy view for the next open (React keeps a lazy's failure for good); Turbopack's runtime keeps a failed
+    // chunk too, so until the page is reloaded the detail says so (review, Dec 16, 2026)
     Detail.View = lazy(loadDetail);
   }
   render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.failed ? <p className="p-msg sh-wmsg">Unavailable. Reload the page.</p> : this.props.children;
   }
 }
 
@@ -237,21 +269,24 @@ function Skeleton() {
   );
 }
 
-/** The address with Copy: "Copied" for 2 s, said through a polite live region. */
+/**
+ * The address with Copy: "Copied" for 2 s, said through a polite live region. Without the clipboard API (an insecure
+ * page, a refused permission) the address is selected and copied the old way; if even that fails it stays selected and
+ * the live region says "Selected" (review, Dec 16, 2026).
+ */
 function CopyButton({ k }: { k: string }) {
-  const [copied, setCopied] = useState(false);
+  const [said, setSaid] = useState<"" | "Copied" | "Selected">("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
   const copy = () => {
-    const done = () => {
-      setCopied(true);
+    const say = (what: "Copied" | "Selected") => {
+      setSaid(what);
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 2_000);
+      timer.current = setTimeout(() => setSaid(""), 2_000);
     };
     const select = () => {
-      // no clipboard here (an insecure page, a refused permission): the address is selected to copy by hand
       const el = document.getElementById(`${DETAIL_ID}-a`);
       const sel = window.getSelection();
       if (!el || !sel) return;
@@ -259,17 +294,25 @@ function CopyButton({ k }: { k: string }) {
       range.selectNodeContents(el);
       sel.removeAllRanges();
       sel.addRange(range);
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      say(ok ? "Copied" : "Selected");
     };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(k).then(done, select);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(k).then(() => say("Copied"), select);
     else select();
   };
+  const copied = said === "Copied";
   return (
     <>
       <button type="button" className="btn-out sh-wbtn" onClick={copy}>
         {copied ? "Copied" : "Copy"}
       </button>
       <span className="sr-only" aria-live="polite">
-        {copied ? "Copied" : ""}
+        {said}
       </span>
     </>
   );
@@ -281,12 +324,22 @@ function CopyButton({ k }: { k: string }) {
  * Close and Escape give focus back to the owner that opened it.
  */
 function WalletFrame({ w }: { w: number }) {
-  const wallets = useContext(Wallets);
+  const { wallets } = useContext(Wallets);
   const s = useStore();
   const k = wallets[w] ?? "";
   const { answer, status } = s.fetched;
   const has = answer !== null && answer.wallets.some((x) => x.k === k);
-  const busy = !answer && status !== "down";
+  const busy = !has && (status === "loading" || (!answer && status !== "down"));
+  const box = useRef<HTMLDivElement>(null);
+  // a refresh that moves the open wallet to another of its rows remounts the frame: focus inside it follows (to Close)
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (movedWithFocus === k && el) el.querySelector<HTMLElement>(".sh-wcl")?.focus();
+    movedWithFocus = null;
+    return () => {
+      if (el && el.contains(document.activeElement) && state.open && state.open.k === k) movedWithFocus = k;
+    };
+  }, [k]);
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -295,7 +348,7 @@ function WalletFrame({ w }: { w: number }) {
     }
   };
   return (
-    <div className="sh-wd" id={DETAIL_ID} role="region" aria-labelledby={`${DETAIL_ID}-t`} aria-busy={busy ? "true" : undefined} onKeyDown={onKey}>
+    <div className="sh-wd" id={DETAIL_ID} ref={box} role="region" aria-labelledby={`${DETAIL_ID}-t`} aria-busy={busy ? "true" : undefined} onKeyDown={onKey}>
       <div className="sh-wh">
         <div className="sh-wid">
           <h4 className="sh-wk" id={`${DETAIL_ID}-t`}>
@@ -318,6 +371,8 @@ function WalletFrame({ w }: { w: number }) {
             <Detail.View answer={answer} k={k} />
           </Suspense>
         </DetailBoundary>
+      ) : busy ? (
+        <Skeleton />
       ) : answer ? (
         <p className="p-msg sh-wmsg">{`Not among the ${num(SHORTERS_TOP)} largest shorters at block ${num(answer.now.block)}`}</p>
       ) : status === "down" ? (

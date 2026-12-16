@@ -21,13 +21,16 @@ function Subnet({ s }: { s: NameSn }) {
  * column stays pinned and the table scrolls sideways inside its own box where it does not fit (charts-bittensor.css,
  * sh- classes).
  *
- * Shorter wallets (Dec 16, 2026): a row of one of the 10 largest shorters (ShortRow.w, their place among `wallets`)
- * is wrapped in WalletRow and its owner in OwnerButton (charts/ShortWallet.tsx, client components): after hydration
- * the owner opens that wallet's breakdown under the row. The server HTML of the rows and owners is today's.
+ * Shorter wallets (Dec 16, 2026): a row of one of the 10 largest shorters (ShortRow.w, their place among `wallets`;
+ * ShortRow.n, its netuid) is wrapped in WalletRow and its owner in OwnerButton (charts/ShortWallet.tsx, client
+ * components): after hydration the owner opens that wallet's breakdown under the row. The server HTML of the rows is
+ * today's; an owner that opens is in a span of the button's own box, so hydration moves no column.
  */
 export default function ShortsTable({ rows, caption, wallets }: { rows: ShortRow[]; caption: string; wallets: string[] }) {
+  // each wallet's rows by netuid, in table order: the open wallet's breakdown follows its row across a refresh
+  const hosts = wallets.map((_, w) => rows.flatMap((r) => (r.w === w && r.n !== undefined ? [r.n] : [])));
   return (
-    <ShortWallets wallets={wallets}>
+    <ShortWallets wallets={wallets} rows={hosts}>
       <div className="scr-wrap sh-wrap" role="region" aria-label="Subnet shorts, scrolls sideways" tabIndex={0}>
         <table className="sh-x">
           <caption className="sr-only">{caption}</caption>
@@ -50,8 +53,8 @@ export default function ShortsTable({ rows, caption, wallets }: { rows: ShortRow
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => {
-              const owner: ReactNode = r.w === undefined ? r.owner : <OwnerButton w={r.w} text={r.owner} />;
+            {rows.map((r) => {
+              const owner: ReactNode = r.w === undefined || r.n === undefined ? r.owner : <OwnerButton w={r.w} text={r.owner} />;
               const cells = (
                 <>
                   <th scope="row" className="sh-s">
@@ -70,10 +73,10 @@ export default function ShortsTable({ rows, caption, wallets }: { rows: ShortRow
                   <td className={r.ends.overdue ? "sh-od" : undefined}>{r.ends.text}</td>
                 </>
               );
-              return r.w === undefined ? (
+              return r.w === undefined || r.n === undefined ? (
                 <tr key={r.key}>{cells}</tr>
               ) : (
-                <WalletRow key={r.key} w={r.w} r={i}>
+                <WalletRow key={r.key} w={r.w} n={r.n}>
                   {cells}
                 </WalletRow>
               );

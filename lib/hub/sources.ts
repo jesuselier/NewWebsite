@@ -355,11 +355,31 @@ const btDayCached = cached((block: number): Promise<AlphaSample> => readOneBlock
 });
 
 /**
+ * The same day entries (hub-bt-day-v1: lib/hub/cached.ts keys an entry by its key parts, not its code) as the shorter
+ * wallets' route reads them (sources-shorters.ts, review, Dec 16, 2026): a hit as always, but a miss reads the archive
+ * only while this instance is not backing off after a -32004 (supply.ts NET_PAUSE_MS, as the Supply day blocks);
+ * otherwise it throws Deferred inside the cached function, so nothing is cached and the route answers without its 30D
+ * part. The page's own day reads (btDayCached, loadDays) are unchanged.
+ */
+const btDayRouteCached = cached(
+  (block: number): Promise<AlphaSample> => {
+    const at = historicalBudgetAt();
+    if (at > 0 && Date.now() - at < NET_PAUSE_MS) {
+      return Promise.reject(Object.assign(new Error(`bt history: day block ${block} waits for a later ask (archive budget)`), { name: "Deferred" }));
+    }
+    return readOneBlock(block, "day");
+  },
+  ["hub-bt-day-v1"],
+  { revalidate: false, tags: ["hub-bt-day"] },
+);
+
+/**
  * One day block's prices (the hub's day sample, hub-bt-day-v1: read once, kept for good), for the shorter wallets' 30D
- * part (sources-shorters.ts). Called at the top of the route, never inside another cached function.
+ * part (sources-shorters.ts, behind its gate: dayReadHooks). Called at the top of the route, never inside another
+ * cached function.
  */
 export function daySample(block: number): Promise<AlphaSample> {
-  return btDayCached(block);
+  return btDayRouteCached(block);
 }
 
 const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBlock(block, "anchor"), ["hub-bt-anchor-v1"], {
@@ -371,6 +391,18 @@ const btAnchorCached = cached((block: number): Promise<AlphaSample> => readOneBl
 // may be asked again.
 const dayReads = new Map<number, Promise<AlphaSample | null>>();
 const dayRetryAt = new Map<number, number>();
+
+/**
+ * The page's day reads in flight and their retry gaps, shared with the shorter wallets' route (sources-shorters.ts):
+ * the route waits for a read the page already runs, skips a block whose read failed within DAY_RETRY_MS, and a failed
+ * read of its own holds the page back the same way.
+ */
+export const dayReadHooks = {
+  retryMs: DAY_RETRY_MS,
+  inFlight: (block: number) => dayReads.get(block),
+  retryAt: (block: number) => dayRetryAt.get(block),
+  failed: (block: number, until: number) => void dayRetryAt.set(block, until),
+};
 
 /**
  * The day samples and the missed anchors' samples that are cached or can be read within `waitMs`; the rest are gaps

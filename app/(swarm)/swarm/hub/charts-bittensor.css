@@ -721,24 +721,29 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
    .sh-x's and override them where both apply. */
 
 /* the owner as a button (the 10 largest shorters only, after hydration; every other owner stays plain muted text):
-   muted with a hive underline and the screener's small chevron; hover and the open one turn ink */
+   muted with a hive underline and the screener's small chevron; hover and the open one turn ink. Before hydration
+   (and without JavaScript) the same owner is plain text in .sh-wo, the button's own box with its chevron hidden, so
+   hydration moves no column and no row (review, Dec 16, 2026) */
+.sh-wb, .sh-wo { display: inline-flex; align-items: center; gap: 6px; margin: 0 -4px; padding: 0 4px; }
 .sh-wb {
-  position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0 -4px; padding: 0 4px;
+  position: relative; min-height: 28px;
   border: 0; border-radius: 6px; background: none; color: var(--swarm-text-muted); font: inherit; font-weight: 500; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--swarm-hive); text-decoration-thickness: 1px; text-underline-offset: 3px;
 }
-.sh-wb::after {
+.sh-wb::after, .sh-wo::after {
   content: ""; flex: none; width: 5px; height: 5px; margin-top: -3px; border-right: 1.5px solid var(--swarm-text-muted);
   border-bottom: 1.5px solid var(--swarm-text-muted); transform: rotate(45deg);
 }
+.sh-wo::after { visibility: hidden; }
 .sh-wb[aria-expanded="true"]::after { margin-top: 2px; transform: rotate(225deg); }
 .sh-wb:hover, .sh-wb[aria-expanded="true"] { color: var(--swarm-text); text-decoration-color: var(--swarm-text); }
 .sh-wb:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 0; }
 /* a row that opens a wallet lifts under the pointer; the open wallet's rows stay lifted */
 .sh-x tbody tr:has(.sh-wb):hover > *, .sh-x tbody tr.sh-on > * { background: var(--swarm-surface-raised); }
-/* under an 800 px panel body the owner sits under the subnet's name in the pinned cell; the whole cell is its target */
+/* under an 800 px panel body the owner sits under the subnet's name in the pinned cell; the whole cell is its target
+   (::before), so the button keeps the line's own height and the row does not grow on hydration */
 @container (max-width: 799px) {
-  .sh-own .sh-wb { position: static; min-height: 20px; }
+  .sh-own .sh-wb { position: static; min-height: 0; }
   .sh-own .sh-wb::before { content: ""; position: absolute; inset: 0; }
 }
 
@@ -827,7 +832,8 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container (max-width: 599px) {
   .sh-wx .sh-cd { display: none; }
   .sh-wx .sh-cp { display: block; margin-top: 2px; font-weight: 500; color: var(--swarm-text-muted); }
-  .sh-x .sh-wx :is(th, td) { height: 44px; padding: 0 8px; }
+  /* 44 px rows with room above and below a two line cell (the 799 px rule above is more specific than a bare :is()) */
+  .sh-x .sh-wx :is(th, td), .sh-x .sh-wx tbody :is(th, td) { height: 44px; padding: 5px 8px; }
   .sh-x .sh-wx :is(th, td):first-child { padding-left: 10px; }
   .sh-wx tbody th { white-space: normal; }
   .sh-wx tbody th .sh-sn { white-space: nowrap; }
