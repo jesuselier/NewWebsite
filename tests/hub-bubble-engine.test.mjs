@@ -8,7 +8,8 @@
 // the screen's own resolution, no pause while the page scrolls, the ad drawn in the canvas with its link moved rarely.
 // And that pass's review: the ad's sprite built only from a laid-out link, the ad hit where it is drawn, a new field
 // starting at the tier the last one ran at (better with time), each field's cost without the other's draw, a calm
-// drift eased while a slow phone scrolls (held still at a half-rate tier), and 60 calm draws a second at 120 Hz.
+// drift eased while a slow phone scrolls (held still at a half-rate tier), and 60 calm draws a second at 120 Hz. And the
+// merged field (Dec 16, 2026, with hub-bsize): 100 bodies in the taller desktop field at the size rule's radii, at the DPR.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -1124,4 +1125,109 @@ test("120 Hz: a calm drift draws every second frame (60 a second), a drag every 
   frames60(24, 1000 / 120);
   assert.equal(f.plot.bubbleStats().draws - d1, 24, "a drag: every frame");
   ptr(f.plot, "pointerup", { x: b.x + 20, y: b.y });
+});
+
+// ---------- the merged field (Dec 16, 2026: hub-smooth's engine with hub-bsize's desktop field, 100 bubbles and size rule)
+
+const { gunzipSync } = await import("node:zlib");
+const { readFileSync } = await import("node:fs");
+const { bubbleTier } = await import("../lib/hub/charts/bubbleView.ts");
+const { bubbleRadius, bubbleSet, ruleWeight, shownMove, sizeRule, solveScale, worstOverlap } = await import("../lib/hub/charts/bubbles.ts");
+const { heatHeights } = await import("../lib/hub/charts/heatmap.ts");
+/** The hub page's own tiles of Dec 16, 2026, 16:14 UTC (tests/hub-bubble-size.test.mjs's fixture). */
+const LIVE = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/bubble-live-2026-12-16.json.gz", import.meta.url))).toString("utf8"))
+  .reads.find((r) => r.at === "16:14")
+  .cases.map((c) => ({
+    kind: c.kind,
+    win: c.win,
+    tiles: c.tiles.map(([key, size, change, text]) => ({ key, label: key, size, change, ...(text ? { text } : {}) })),
+    must: c.must || [],
+  }));
+
+/**
+ * BubbleField's path at a plot width (the tier, the set, the size rule, the items it hands the engine), then the engine
+ * on a plot of that width and the tier's height at a screen's DPR, run for a second at 60 Hz.
+ */
+function mergedField(c, W, dpr) {
+  const tier = bubbleTier(W);
+  const ad = c.kind === "mkt";
+  const adArea = ad ? Math.PI * tier.adR ** 2 : 0;
+  const set = bubbleSet(c.tiles, tier.n, c.must);
+  const rule = sizeRule(set.map((t) => (t.text ? 0 : shownMove(t.change))), tier, W, tier.h, adArea);
+  const items = set.map((t) => ({ key: t.key, label: t.label, change: t.change, text: t.text, weight: t.text ? 0 : ruleWeight(t.change, rule), step: 3, logo: false, src: null, letter: "" }));
+  const k = solveScale(items.map((i) => i.weight), tier, W, tier.h, adArea);
+  const want = new Map(items.map((i) => [i.key, bubbleRadius(i.weight, k, tier)]));
+  install({ dpr });
+  const plot = new FakeEl("plot", { w: W, h: tier.h });
+  const canvas = new FakeEl("canvas", { w: W, h: tier.h });
+  canvas.getContext = () => ctx2d;
+  const link = ad ? new FakeEl("ad", { w: 2 * tier.adR, h: 2 * tier.adR }) : null;
+  plot.children = [canvas, ...(link ? [link] : [])];
+  const e = createBubbleEngine({ kind: c.kind, plot, canvas, ad: link, onTip: noop, onActivate: noop });
+  e.setReduced(false);
+  e.setSize(W, tier.h);
+  e.setItems(items, STEPS, `${c.kind}|${c.win}|${rule.p}|${rule.floor}`);
+  const packed = plot.bubbleStats(true).at;
+  observers[0].fire(true);
+  advance(1000);
+  return { tier, set, rule, want, adArea, e, plot, canvas, packed, stats: plot.bubbleStats(true) };
+}
+
+test("merged: the desktop field holds 100 bodies at the taller height, sized by the size rule, on a canvas at the screen's DPR", () => {
+  for (const c of LIVE) {
+    for (const [W, dpr, H] of [
+      [1518, 2, 640],
+      [1038, 1.5, 560],
+      [1174, 1.25, 587],
+    ]) {
+      const f = mergedField(c, W, dpr);
+      const id = `${c.kind} ${c.win} at ${W}, DPR ${dpr}`;
+      assert.equal(f.tier.n, 100, id);
+      assert.equal(f.set.length, 100, `${id}: 100 in the set`);
+      assert.equal(f.stats.bodies, f.set.length + (c.kind === "mkt" ? 1 : 0), `${id}: 100 bodies (and the ad)`);
+      assert.equal(f.stats.W, W);
+      assert.equal(f.stats.H, H, `${id}: the taller desktop field`);
+      assert.ok(H > heatHeights(W).tiles, id);
+      // hub-smooth's resolution: the governor's best tier, the screen's own DPR, a canvas of whole device pixels
+      assert.equal(f.stats.tier, 0, id);
+      assert.equal(f.stats.dpr, dpr, id);
+      assert.equal(f.canvas.width, Math.round(W * dpr), id);
+      assert.equal(f.canvas.height, Math.round(H * dpr), id);
+      // hub-bsize's size rule: each body at the radius its rule weight gives, the field filled to the tier's share
+      let area = f.adArea;
+      for (const b of f.stats.at) {
+        if (b.ad) {
+          assert.equal(b.r, f.tier.adR, `${id}: the ad`);
+          continue;
+        }
+        assert.ok(Math.abs(b.r - f.want.get(b.key)) < 1e-6, `${id}: ${b.key} r ${b.r} for ${f.want.get(b.key)}`);
+        area += Math.PI * b.r * b.r;
+      }
+      assert.ok(area / (W * H) >= f.tier.fill * 0.999, `${id}: fill ${(area / (W * H)).toFixed(3)}`);
+      // the first packing has no overlap (seedPack keeps a 2 px gap); nothing ever leaves the walls; a second of drift
+      // at 60 Hz (two equal steps of 1/120 s a frame, the physics hub-bsize measured) keeps any overlap under 2 px
+      // (hub-bsize's HUB-NOTES: neighbours drifting into each other, at most 1.9 px)
+      assert.ok(worstOverlap(f.packed) <= 0, `${id}: first packing overlap ${worstOverlap(f.packed).toFixed(2)} px`);
+      for (const b of f.stats.at) assert.ok(b.x >= b.r - 1e-6 && b.x <= W - b.r + 1e-6 && b.y >= b.r - 1e-6 && b.y <= H - b.r + 1e-6, `${id}: ${b.key} inside`);
+      assert.ok(worstOverlap(f.stats.at) < 2, `${id}: overlap ${worstOverlap(f.stats.at).toFixed(2)} px`);
+      f.e.destroy();
+    }
+  }
+});
+
+test("merged: a 440 px phone at DPR 3 keeps 30 bodies at the tiles' height on a DPR 3 canvas; the tablet 45", () => {
+  for (const c of LIVE.filter((x) => x.win === "1d" || x.win === "vol")) {
+    for (const [W, dpr, n] of [
+      [374, 3, 30],
+      [760, 2, 45],
+    ]) {
+      const f = mergedField(c, W, dpr);
+      const id = `${c.kind} ${c.win} at ${W}`;
+      assert.equal(f.stats.bodies, n + (c.kind === "mkt" ? 1 : 0), id);
+      assert.equal(f.stats.H, heatHeights(W).tiles, id);
+      assert.equal(f.stats.dpr, dpr, id);
+      assert.equal(f.canvas.width, Math.round(W * dpr), id);
+      f.e.destroy();
+    }
+  }
 });

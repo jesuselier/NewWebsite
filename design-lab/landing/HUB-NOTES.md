@@ -6082,3 +6082,30 @@ pinned by a test):
 - **CSS and the heatmap.** `hub-smooth`'s `.bb-ad.is-cv` rules and `hub-bsize`'s reserved desktop height
   (`html[data-hv] .hm-fig[data-hk]`) sit side by side; `Heatmap.tsx` keeps `hub-smooth`'s deferred view and early
   chunk fetch with `hub-bsize`'s `data-hk` and its "Size" labels.
+
+**Tests.** No test of main or either branch was dropped: every test title each branch added is in the merged files,
+and no test file lost a test. `hub-bsize` noted that the engine tests still build a 1,000 x 384 world; they still do
+(the engine takes any size), and `tests/hub-bubble-engine.test.mjs` gains two tests that run the merged engine on
+`BubbleField`'s path with the Dec 16 live tiles (16:14 UTC), both heatmaps and every window: at 1,518 x 640 (DPR 2),
+1,174 x 587 (DPR 1.25) and 1,038 x 560 (DPR 1.5), 100 bodies (101 with the ad), each at the radius its rule weight
+gives, the field filled to at least 0.6, the canvas at the plot times the DPR, the governor's best tier, no overlap in
+the first packing and under 2 px after a second of drift at 60 Hz (the most, 1.48 px, subnets 1D at 1,518; `hub-bsize`
+measured up to 1.9 px for neighbours drifting together); and a 374 px phone plot at DPR 3 (30 bodies at the tiles'
+472 px) and a 760 px tablet (45).
+
+**Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
+`initialRevalidateSeconds` 600; `tsc --noEmit` clean; `npm test` 842 of 842.
+
+**Browser smoke** (this tree's build on 127.0.0.1:3831 as www.joinswarm.ai, headless Chrome with no GPU: the counts,
+sizes, tier and DPR are real; no timing is judged here):
+- 440 x 956, DSF 3, touch: the crypto field 30 bubbles and the ad, the subnet field 30; field 374 x 472 (the tiles'
+  height), canvas 1,122 x 1,416, governor tier 0 at DPR 3, fill 0.56 on both; a sideways finger drag moved BTC and
+  SN71 120 px with the finger, still tier 0 after.
+- 1,920 x 1,080, DSF 1: crypto 100 and the ad, subnets 100; field 1,518 x 640, figure 676 px (the field and its 36 px
+  legend, the height the CSS reserves), canvas 1,518 x 640, tier 0 at DPR 1, fill 0.601 and 0.600, the largest subnet
+  at the 154 px cap; a mouse drag moved BNB and SN118 120 px.
+- No console errors at either size; `html[data-hv]` read "mkt sn" after both switches.
+
+Left for the next stages of this ship: `hub-smooth`'s four governor minors (the late cost sample, a calm drift at 30 Hz
+while scrolling, 120 Hz windows with motion, the recovery wording), the BTCC logo in the ad, and the desktop measure of
+the 100-bubble field at DSF 1, 1.25, 1.5 and 2.
