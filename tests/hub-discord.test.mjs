@@ -541,7 +541,9 @@ test("the panel: Release 505's date, author, headline, clamped text, native Show
   assert.match(html, /^<section class="panel full an-p" id="announcements" aria-labelledby="announcements-t">/);
   assert.match(html, /<h3 class="p-title" id="announcements-t">Bittensor announcements<\/h3><p class="c-src an-src">Bittensor Discord, #announce<\/p>/);
   assert.match(html, /<time dateTime="2026-12-15T00:40:45.003Z">Dec 15, 2026, 00:40 UTC<\/time><span class="an-by">@consτ<\/span>/);
-  assert.match(html, /<h4 class="an-hl" id="an-top-h">Release 505 goes live tomorrow, and with it a new era in Bittensor.<\/h4>/);
+  // the headline is styled as one but is not a heading (Dec 16, 2026): the outline keeps to sections and panels
+  assert.match(html, /<div class="an-hl" id="an-top-h">Release 505 goes live tomorrow, and with it a new era in Bittensor.<\/div>/);
+  assert.ok(!/<h4 class="an-hl"/.test(html), "no h4 headline");
   assert.match(html, /<div class="an-text an-clamp"><p>With 505, we begin the process of rolling out <strong>lending<\/strong>\./);
   assert.match(html, /<\/div><div class="an-text an-full"><p>With 505, we begin the process of rolling out <strong>lending<\/strong>\./);
   assert.match(html, /<details class="an-all"><summary><span class="an-more">Show all<\/span><span class="an-less">Show less<\/span><\/summary><\/details>/);
@@ -566,7 +568,7 @@ test("the clamped text: its links out of the Tab order (the whole text has them)
   const render = panel();
   const [shorts, r505] = selectAnnouncements(FEED_1907).map((r) => toAnnouncement(r, { [CONST_ID]: "consτ" }));
   const html = render([shorts, r505]);
-  assert.match(html, /<span class="an-by">@consτ<\/span><\/div><h4 class="an-hl" id="an-top-h">Shorting is now live on Bittensor mainnet\.<\/h4>/);
+  assert.match(html, /<span class="an-by">@consτ<\/span><\/div><div class="an-hl" id="an-top-h">Shorting is now live on Bittensor mainnet\.<\/div>/);
   const m = /<div class="an-text an-clamp">([\s\S]*?)<\/div><div class="an-text an-full">([\s\S]*?)<\/div>/.exec(html);
   assert.ok(m, "a clamped preview, then the whole text");
   const [, preview, full] = m;
