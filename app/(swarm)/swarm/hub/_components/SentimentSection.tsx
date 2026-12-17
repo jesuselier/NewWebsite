@@ -36,8 +36,10 @@ function Down({ text }: { text: string }) {
 }
 
 /**
- * Market sentiment, the hub's first section: two full-width panels, Fear & Greed, then the Crypto heatmap
- * (MarketHeatmap.tsx, Hyperliquid's marks, its own state).
+ * Market sentiment, the hub's first section: two full-width panels, the Crypto heatmap (MarketHeatmap.tsx, Hyperliquid's
+ * marks, its own state), then Fear & Greed (Jesus, Dec 17, 2026: "put crypto heatmap at the top, fear & greed index at
+ * the bottom"; until then Fear & Greed came first). The section's Updated stamp stays Fear & Greed's time; the heatmap
+ * names its own read's time in its source line.
  *
  * The Fear & Greed panel switches in place between three views (Dec 15, 2026; lib/hub/charts/sntViews.ts): tabs at
  * the top of its body (SntTabs, native radios, shown by CSS, so no JavaScript is needed and the page stays static),
@@ -108,6 +110,9 @@ export default async function SentimentSection({
   const asOf = fngAsOf ?? ethAsOf ?? perpsAsOf;
   return (
     <Section id="sentiment" title="Market sentiment" updated={asOf}>
+      {/* the crypto heatmap first, the page's first panel (Jesus, Dec 17, 2026: "put crypto heatmap at the top, fear &
+          greed index at the bottom") */}
+      <MarketHeatmap marks={marks} renderedAt={renderedAt} />
       <PanelShell
         id={PANEL_ID}
         // one span per view, the checked view's shown (charts-sentiment.css); each view's figure is labelled by its own.
@@ -181,7 +186,6 @@ export default async function SentimentSection({
           <MacroTable renderedAt={renderedAt} />
         </div>
       </PanelShell>
-      <MarketHeatmap marks={marks} renderedAt={renderedAt} />
     </Section>
   );
 }
