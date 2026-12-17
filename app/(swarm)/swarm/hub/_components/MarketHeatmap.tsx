@@ -18,12 +18,13 @@ function compactCoin(c: MarketCoin): MarketCoin {
 }
 
 /**
- * Crypto heatmap (Market sentiment, full width, after Fear & Greed): every perp listed on Hyperliquid's main market
- * with 24H volume (lib/hub/market.ts), from the hub's one marks read (hub-marks-v5, the page's getMarks(), read every
- * 10 minutes since Dec 15, 2026); between the page's refreshes the browser moves each tile's price, 24H change and
- * colour with Hyperliquid's live mids (lib/hub/live.ts liveMarketCoins), while its area and place wait for the next refresh. Primary and only source: Hyperliquid, named in the header
- * (the name only, never its logo). The tiles, the size toggle, the figure, How to read this and the table are the
- * client body's (charts/Heatmap.tsx).
+ * Crypto heatmap (Market sentiment, full width, the page's first panel, before Fear & Greed since Dec 17, 2026): every
+ * perp listed on Hyperliquid's main market with 24H volume (lib/hub/market.ts), from the hub's one marks read
+ * (hub-marks-v5, the page's getMarks(), read every 10 minutes since Dec 15, 2026); between the page's refreshes the
+ * browser moves each tile's price, 24H change and colour with Hyperliquid's live mids (lib/hub/live.ts
+ * liveMarketCoins), while its area and place wait for the next refresh. Primary and only source: Hyperliquid, named in
+ * the header (the name only, never its logo). The tiles, the size toggle, the figure, How to read this and the table
+ * are the client body's (charts/Heatmap.tsx).
  */
 export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
   const m = marks.ok ? marks : null;

@@ -1,0 +1,85 @@
+// The crypto heatmap first (Jesus, Dec 17, 2026): "put crypto heatmap at the top, fear & greed index at the bottom /
+// Then Tao price, subnet heatmap, etc." The Market sentiment section's two panels swap: the Crypto heatmap is the
+// page's first panel, the Fear & Greed panel (its Fear & Greed, Perps and ETH/BTC tabs and the macro table under them,
+// unchanged) comes after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
+// The section keeps its id, title and sidebar entry (design-lab/landing/HUB-NOTES.md, "Dec 17, 2026: Crypto heatmap
+// first").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const HUB = "app/(swarm)/swarm/hub/";
+const C = `${HUB}_components/`;
+const sentiment = read(`${C}SentimentSection.tsx`);
+const page = read(`${HUB}page.tsx`);
+
+/** Where `s` is in `src`, once. */
+const once = (src, s, what) => {
+  const at = src.indexOf(s);
+  assert.ok(at >= 0, `${what}: ${s}`);
+  assert.equal(src.indexOf(s, at + 1), -1, `${what}: ${s} once`);
+  return at;
+};
+
+test("Market sentiment: the crypto heatmap first, then the Fear & Greed panel, nothing else in the section", () => {
+  const sec = once(sentiment, '<Section id="sentiment" title="Market sentiment" updated={asOf}>', "the section");
+  const hm = once(sentiment, "<MarketHeatmap marks={marks} renderedAt={renderedAt} />", "the crypto heatmap");
+  const fng = once(sentiment, "<PanelShell\n        id={PANEL_ID}", "the Fear & Greed panel");
+  const end = once(sentiment, "</Section>", "the section's end");
+  assert.ok(sec < hm && hm < fng && fng < end, "the section, the crypto heatmap, the Fear & Greed panel, the end");
+  // nothing between the section's head and the heatmap but a comment, and nothing after the Fear & Greed panel
+  assert.match(sentiment.slice(sec, hm), /^<Section [^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
+  assert.match(sentiment, /<\/PanelShell>\n {4}<\/Section>/);
+  // the Fear & Greed panel as it was: its id, tabs, the views and the macro table under them
+  assert.match(sentiment, /const PANEL_ID = "sentiment-btc";/);
+  const tabs = once(sentiment, "<SntTabs views={SNT_VIEWS} />", "the tabs");
+  const mac = once(sentiment, '<div className="snt-mac">', "the macro table");
+  assert.ok(fng < tabs && tabs < mac && mac < end);
+  // the heatmap is the panel of that id
+  assert.match(read(`${C}MarketHeatmap.tsx`), /\bid="crypto-heatmap"/);
+});
+
+test("the page: the h1, Market sentiment, then Bittensor; the section keeps its id, title and sidebar entry", () => {
+  const h1 = once(page, "<h1>Swarm data hub: Bittensor analytics</h1>", "the h1");
+  const snt = once(page, "<SentimentSection ", "Market sentiment");
+  const bt = once(page, "<BittensorSection ", "Bittensor");
+  assert.ok(h1 < snt && snt < bt);
+  // only the intro's end between the h1 and the section
+  assert.match(page.slice(h1, snt), /^<h1>[^<]*<\/h1>\s*<\/div>\s*$/);
+  assert.match(read(`${C}Sidebar.tsx`), /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
+  // the stored view's mark is set before the panels, whatever their order
+  assert.ok(page.indexOf("heatViewScript()") < page.indexOf('<main className="main"'));
+});
+
+test("the built hub (when present): the crypto heatmap is the first panel, Fear & Greed second, then TAO price and the subnet heatmap", (t) => {
+  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
+  if (!existsSync(file)) {
+    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+    return;
+  }
+  const html = readFileSync(file, "utf8");
+  const main = html.slice(html.indexOf('<main class="main" id="main"'));
+  // every panel and section in page order
+  const ids = [...main.matchAll(/<section class="(?:sec|panel)\b[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
+  const at = (id) => {
+    const i = ids.indexOf(id);
+    assert.ok(i >= 0, `#${id} on the page`);
+    return i;
+  };
+  assert.deepEqual(ids.slice(0, 3), ["sentiment", "crypto-heatmap", "sentiment-btc"], "the section, the heatmap, Fear & Greed");
+  assert.equal(at("bittensor"), 3, "then the Bittensor section");
+  // the Bittensor section as before: the announcements (with the bot token) first, then TAO price and the subnet heatmap
+  const bt = ids.slice(4).filter((id) => id !== "announcements");
+  assert.deepEqual(bt.slice(0, 2), ["tao", "subnet-heatmap"]);
+  assert.ok(at("sentiment-btc") < at("tao") && at("crypto-heatmap") < at("subnet-heatmap"));
+  // the outline: the h1, Market sentiment, the two panels' h3s in their new order, then Bittensor's h2
+  const heads = [...main.matchAll(/<(h[1-3])\b([^>]*)>/g)].map((m) => [m[1], m[2].match(/\bid="([^"]+)"/)?.[1]].filter(Boolean).join(" "));
+  assert.deepEqual(heads.slice(0, 5), ["h1", "h2 sentiment-h", "h3 crypto-heatmap-t", "h3 sentiment-btc-t", "h2 bittensor-h"]);
+  assert.match(heads[5], /^h3 /, "a Bittensor panel's h3 next");
+  // the crypto heatmap's figure (the one a stored Bubbles view reserves its height for) before the Fear & Greed panel
+  assert.ok(main.indexOf('<div class="hm-fig" data-hk="mkt">') < main.indexOf('id="sentiment-btc"'));
+  // the skip link and the stored view's script before the page's content, one JSON-LD
+  assert.ok(html.indexOf('<a class="skip" href="#main">') < html.indexOf('<main class="main" id="main"'));
+  assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 1);
+});
