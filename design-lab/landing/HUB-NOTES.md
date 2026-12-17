@@ -5147,6 +5147,151 @@ jump chips (News, Price, Subnets, Supply, DCA) are still in page order, and #sup
 where they did. Tests: hub-bt-order, hub-bt-jump, hub-bt-integration I5, hub-bt-supply (stake flow wiring) and
 hub-bt-shorts 11 pin the new order.
 
+## Dec 16, 2026: Shorter wallets
+
+**Asked.** Jesus, Dec 16: "for the shorting tab it would be nice if we could click on the wallet that's shorting (the
+big ones) & have a breakdown of their PNL the past 30 days, what they're currently holding". Built from the design
+stage's `DESIGN.md` (shorters/design in the session's scratchpad) with its default decisions: chain only, the 10
+largest shorters open, the route reads 12, the full address with Copy and no name, label or explorer link, the route's
+JSON not indexed, no other data source.
+
+**What it does.** In Subnet shorts, the owner of every row that belongs to one of the 10 coldkeys with the most open
+short value (at the panel's own read) becomes a button once the page runs; without JavaScript the owners stay plain text. The server HTML wraps each such
+owner in a `span.sh-wo` with the button's box (its padding, margin and the chevron's space, the chevron hidden), so
+nothing moves when the buttons arrive. A button opens one detail under its row,
+pinned to the table box's visible width: "Wallet", the full address, Copy, Close; up to 5 tiles (Value on the day
+block and now with dollars at each block's own TAO price, Change 30D, Price move, Amount change, Shorts P&L if closed);
+Holdings with a Now or 30D switch (a composition bar with its shares as text, then the holdings table, folded after 8);
+the wallet's Open shorts (folded after 5); a closed "How to read this wallet". A wallet empty on the day block shows 3
+tiles (Value with 0 then, Change 30D "New", Shorts P&L) and its 30D option is disabled. Escape or Close shuts it and
+puts focus back on the owner. Copy says "Copied" for 2 s through a polite live region; without the clipboard API (an
+insecure origin) it selects the address and copies it with the older command, and says "Selected" if that fails. The
+open wallet is kept by its address and subnet, never by a row's place: when the hub's refresh reorders the table the
+detail follows its row, when that short is gone it moves under the wallet's first row (focus stays on Close if it was
+in the detail), and it closes only when the wallet leaves the 10. A new table whose wallets are not all in the answer
+makes the next open ask the route again, keeping the answer until the new one arrives. A detail chunk that fails to
+load says "Unavailable. Reload the page." The panel's How to read this has the new Owner text.
+
+**Sources.** Only the chain, through the hub's existing hosts (`entrypoint-finney`, `lite` as fallback, `archive`);
+`DATA_HOSTS` is unchanged. The page render reads nothing new: the clickable set comes from the shorts read the panel
+already makes, which now keeps its finalized hash (`hub-bt-shorts-v2`, still 600 s, tag `hub-bt-shorts`).
+
+**The route.** `GET /swarm/api/hub/shorters` (`app/(swarm)/swarm/api/hub/shorters/route.ts`, nodejs, force-dynamic,
+maxDuration 60), no parameters (the handler ignores a query string; POST answers 405). Each distinct query string is
+still its own CDN copy, so `?anything` reaches the function every time; the hub's other routes are the same, and this
+one was left so. The browser fetches it once per page
+copy, on the first open; the answer holds the 12 wallets, every subnet name and price it needs, and the blocks.
+- Headers: complete `public, s-maxage=600, stale-while-revalidate=1200`; partial (30D part missing) `public,
+  s-maxage=10`; 503 `public, s-maxage=30`; always `X-Content-Type-Options: nosniff` and `X-Robots-Tag: noindex`.
+- It waits at most 9 s for the 30D part, counted from the end of the head read and the snapshot (a slow now read does
+  not use up the wait), then answers `complete: false` and lets the reads finish in `after()`. Anything that throws
+  answers the 503 with its headers (the route catches it); an answer that cannot be built (a wallet missing from the now
+  read) gives the instance's last good answer, else the 503. The
+  client retries a failed fetch after 12 s and 30 s, and asks once more 30 s after a partial answer. An instance keeps
+  its last good answer for a read that fails.
+- Now side: one POST to the public node pinned to the shorts read's hash, 3 + 2Q calls (`System.Account` x 12 and
+  `TaoUsdPrice` in one `state_queryStorageAt`, `get_stake_info_for_coldkeys`, `current_alpha_price_all`, and a
+  `position` view plus a `quote_close_short` for each of the wallets' shorts the panel's read did not quote), memoized
+  per instance by hash.
+- 30D side: the day block is the hub's day block convention (`dayBlockFor`: the first multiple of 7,200 after head
+  minus 216,000; 9,525,600 for today's reads, Nov 17 10:22 UTC). Its prices are the hub's own day sample
+  (`hub-bt-day-v1`, normally a hit). The route reads it through its own view of that entry (`btDayRouteCached` in
+  `sources.ts`, same key and tag), which makes no archive read while the instance backs off after a -32004, and through
+  a gate (`gatedRead`) that shares a read the page already runs, keeps the last value in memory and, after a failed
+  read, waits out the page's own 5 minute retry gap for that block (the two share it). The block hash has the same gate.
+  New Data Cache entries, both `revalidate: false`, tag `hub-bt-shorters`:
+  `hub-bt-blockhash-v1` (the day block's hash, 1 archive call) and `hub-bt-shorter-30d-v1` (one wallet at one day
+  block: free and reserved TAO, the TAO price, alpha per subnet; keyed by day block, coldkey and hash). Missing wallets
+  are read together (a small batch loader): one archive POST of 2 calls for up to 12 wallets, through the hub's archive
+  limiter (`histPost`), none while the instance is backing off after a -32004. Misses that arrive while a group is
+  being read go in the next group right after it; a group from another request that would start within 2 minutes of
+  the last group's start is held back (never cached; the client's later ask reads it). A group is decoded with the newest codecs only when they consume every byte and every row's coldkey is one
+  asked for; otherwise with the block's own runtime. Today's day block runs spec 491 and decodes exactly with spec
+  507's codecs.
+- Deregistered subnets (registered again after the day block, from the snapshot's `registeredAt`) count under Amount
+  change; Root is valued at 1; holdings under 0.01 τ are one row.
+
+**Shorts at the day block (Jan 14, 2027).** Shorting launched at block 9,729,691, so no day block holds a short until
+the day block reaches 9,734,400, which happens from head 9,943,200 (about Jan 14, 2027). From then the group's first POST also
+reads the wallets' `Lending.HolderPositions` (still 2 calls), and a second part reads the shorts open then: 1 + S calls
+(one `Positions` query and a `quote_close_short` for each of the S shorts open at the day block), in archive POSTs of at
+most 20 calls. Today's 12 wallets hold 59 open shorts, which would be 60 calls in 3 POSTs. Shorts P&L becomes the
+change in open shorts' P&L since then: the close quotes of the shorts open now less those of the shorts open then. A
+short open then and closed since counts its P&L then under Shorts P&L (taken off) and what it returned under Amount
+change, so the total stays exact; this is the meaning the code and the How text use, kept until Jesus asks for
+another. The branch is behind
+`dayBlock >= LENDING_LAUNCH_BLOCK` and is tested with synthetic answers only; it has never run against the chain.
+
+**Reads, measured** (`next start` on this branch, a logging preload counting every request to the chain hosts):
+- First ask on a cold instance: 6.3 s, complete. The route's own reads: 1 head POST (25 calls, 11 shorts outside the
+  panel's quotes) and 2 archive POSTs (the block hash, 0.4 s; the group of 12 wallets, 2 calls, 1.6 s). Shared with the
+  page: the runtime metadata once per instance, and, because this instance's shorts and snapshot entries were older than
+  10 minutes, their usual refresh.
+- Ask after the shorts read changed: 0.7 s, 1 head POST (25 calls), no archive call (the 12 entries hit).
+- Same read again: no chain call (6 ms). Opening 10 wallets in the browser: one fetch, no chain call.
+- Per day: head, at most one POST per new shorts read per instance and only when a wallet is opened after the CDN copy
+  expired; archive, 2 POSTs (3 calls) per day block plus 2 calls for each group of newcomers (from Jan 14, 2027, plus the 1 + S
+  calls above).
+- Data Cache: 13 entries for today's day block (1 hash, 12 wallets), 183 to 533 bytes each, 3.5 KB in all.
+
+**Checked against the chain.** An independent reader (positions_of and its own close quotes instead of the Positions
+storage and the position view, its own prices at both blocks instead of the day sample, the day block decoded with
+spec 491's own metadata, NetworkRegisteredAt for deregistration) read the largest shorter, 5GuRL…RiuaC, at the route's
+block 9,737,110 and the day block 9,525,600. Every tile matched at its displayed precision: Nov 17 24.8K τ ($4.75M),
+now 21.3K τ ($3.21M), Change 30D -3.43K τ (-13.9%), Price move -3.91K τ, Amount change +471 τ, Shorts P&L if closed
++3.72 τ, 32 open; the totals agree to 1e-11 τ. 5 of the 12 wallets were empty on Nov 17.
+
+**Measured bytes.** Three builds from one Data Cache snapshot, a minute apart (20:55 to 20:57 UTC, no chain read):
+the base `31f099b`, the reviewed `4ea3004`, and this branch with the review fixes (gzip 9, brotli 11 and 4; units are
+8 KB per object, rounded up):
+
+| object | raw | gzip | brotli 11 | brotli 4 | units br11 / br4 |
+|---|---:|---:|---:|---:|---|
+| HTML base | 1,906,034 | 373,293 | 234,582 | 321,355 | 29 / 40 |
+| HTML reviewed | 1,911,980 | 374,495 | 234,549 | 321,699 | 29 / 40 |
+| HTML fixed | 1,913,479 | 374,691 | 234,946 | 322,226 | 29 / 40 |
+| RSC base | 580,681 | 166,354 | 116,781 | 147,433 | 15 / 18 |
+| RSC reviewed | 585,913 | 167,554 | 117,047 | 147,994 | 15 / 19 |
+| RSC fixed | 586,054 | 167,649 | 117,224 | 148,143 | 15 / 19 |
+
+At brotli 11 the growth is within the design's estimate (HTML +0.36 KB against +0.66, RSC +0.44 KB against +0.60) and
+no object gains a unit. Raw growth is above it (HTML +7.4 KB against +3.2, RSC +5.4 KB against +2.5): all 25 rows
+belong to the 10 largest shorters today, each owner is in the HTML twice (the phone line and the Owner column), and the
+review fixes add 1.5 KB raw of owner spans. At brotli 4 the RSC gains one unit (18 to 19): the base sat 23 bytes under
+the boundary, so any growth crosses it; the design allowed up to +2 units. An earlier note here said no unit was
+gained; that was measured on other data and does not hold. The page's client references now list 38 entries (35
+before) with three chunk URLs each, +297 bytes of chunk URLs in the RSC. Not ISR objects: the route answer is 10,217
+bytes (5,091 gzip, 4,378 brotli 11) for 12 wallets; the breakdown is a lazy chunk of 15,734 bytes (4,579 gzip, 4,166
+brotli 11) loaded on the first open; the page's eager JS grows by 8.3 KB raw, 2.9 KB brotli 11 (the frame, the open
+wallet store and the fetch); the stylesheet by 8.6 KB raw, 1.8 KB gzip (these four measured at the build stage).
+
+**Browser.** Chrome against `next start`, 440 x 956 at 3x with touch and 1440 x 900: the largest shorter Now and 30D
+with How open, a new wallet, Escape and Close returning focus, Enter opening from the keyboard and Tab entering the
+detail; 0 px page overflow; the detail inside the table box (372 px on the phone, 1,036 px on desktop); no table inside
+it scrolls sideways; no "n/a", no dash, no gold; 44 px targets on the phone (the whole pinned owner cell, Copy, Close,
+the switch, the folds); no console errors; without JavaScript, no button and the plain owners. After the review fixes
+(Chrome on this build's prerendered page and a saved route answer): 0 px shift of any column, row or table between the
+page without JavaScript and after hydration at 440 x 956 at 3x, 1024, 1280 and 1440 wide (before: the Owner column
+12.5 px wider at 1440, every phone owner line 5 px taller); the phone detail's table rows 44 px with 5 px padding
+(before: 34 px with none); Copy on an insecure origin selects the address and says "Copied", cleared after 2 s.
+
+**Files.** New: `lib/hub/shorters.ts` (pure: day block, calls, decoders, answer, wallet view, the route's reader),
+`lib/hub/sources-shorters.ts`, the route, `_components/charts/ShortWallet.tsx` (client: store, fetch, frame, owner
+button, row), `_components/charts/ShortWalletDetail.tsx` (client, lazy), `tests/hub-bt-shorters.test.mjs` (20 tests)
+and two fixtures (the probe's answers at 9,736,490 and the real group read at 9,525,600). Changed: `lib/hub/shorts.ts`
+(hash, `topShorters`, `SHORTERS_TOP` 10, `SHORTERS_READ` 12), `sources-subnets.ts` (v2), `sources.ts` (exports
+`histPost`, `historicalBudgetAt`, `daySample` through `btDayRouteCached`, `dayReadHooks`), `lib/hub/charts/shorts.ts` (wallet tiles and rows, Owner text),
+`ShortsTable.tsx`, `ShortsPanel.tsx`, `charts-bittensor.css`, and the guards, cadence and shorts tests.
+
+**Caveats.** Amount change is one lump (trades, transfers, rewards, collateral) valued at today's prices; only the total
+change is exact. Shorts P&L leaves out interest charged earlier. Value and Holdings leave out the beta basket and long positions
+(on the review's read 5CwM75 held 0.0011 τ in the basket and no wallet held a long), and the How says so. A wallet
+under 0.01 τ at the day block shows New ("Under 0.01 τ on Nov 17") in place of a percent of dust. The detail and the
+table are separate copies and can be about 30 minutes apart, more when a regeneration fails (the page regenerates after
+10 minutes; the route's copy is fresh for 10 minutes and served stale for up to 20 more); the detail's How names its
+own blocks. The full holdings of 10 public addresses are one click
+away, shown without names.
+
 ## Dec 16, 2026: SEO for Bittensor analytics
 
 Jesus: "can we have the website properly SEO for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The plan
@@ -5484,6 +5629,182 @@ Two reviews of `fec3719` (one against the chain, one of the code) found no block
 - **Not done:** the day pair 9,734,400 to 9,741,600 can only be checked once 9,741,600 is final (after about 10:32 UTC,
   Dec 17): five subnets (SN5, 41, 60, 68, 116) opened positions after 9,734,400, so one closing before 9,741,600 at a
   profit or loss over 1 τ and 1% of its day would be left out of that day.
+
+## Dec 16, 2026: Quick subnet search
+
+Jesus, with a reference screenshot of a subnet list's search field and its "/" key hint: "is there a way we can like
+how a tab on the top so i can just search subnets really fast if I need to or on the side that takes me to the subnet
+screener"
+
+**What it is.** One search, reachable from anywhere on the page without scrolling, that takes you to a subnet's row in
+the Subnet screener with its detail open (`QuickFind.tsx`, a client component in the sidebar's header element right
+after the logo; `quickFindStore.ts`; `ScreenerTable.tsx`; `quick-find.css`). No new route, request, host or stored
+value, and nothing in the page's metadata, H1, footer or other panels changed.
+
+**From 1,024 px.** A field in the sticky sidebar under the logo: 40 px tall (44 on touch screens), "Search subnets" as
+its hidden label and its placeholder, and a "/" key hint at its right end (hidden while focused or filled). Its results
+drop down under it, 360 px wide and fixed to the window, so the sidebar's own scroll box never clips them; they follow
+the field on a resize or a sidebar scroll. Focus opens it with "Open the screener" highlighted, Escape clears and
+closes it, and a click elsewhere closes it.
+
+**Under 1,024 px.** A 44 x 44 search button in the top bar, before Join Swarm and Menu; the bar stays one 56 px row.
+Under 400 px the logo is 108 px wide (120 above; narrower phones under Review fixes), so at 390 px all four fit: logo
+16 to 124, button 149 to 193, Join Swarm 201 to 305, Menu 313 to 374. A tap opens a sheet over the top of the screen
+(an auto popover; a scrim inside it dims the page below) and focuses its field in the same tap, so the iPhone keyboard
+opens at once. The results are under the field and fit above the keyboard (the visual viewport's height). Escape, a
+tap outside, the close button (44 x 44) and a choice close it; the focus goes back to the button, unless a subnet was
+chosen (its row takes the focus). The field is 16 px, so iOS Safari does not zoom in.
+
+**"/" anywhere.** It focuses the sidebar field, or opens the sheet under 1,024 px. It is ignored while typing in a
+field (input, textarea, select, contenteditable), with Ctrl, Alt or Meta, during an IME composition, and when the page
+already handled the key (`isSlashKey`).
+
+**Matching** (`parseQuick`, `quickMatches`). The text is folded like the screener's own search (`findFold`: case,
+accents, full width forms, τ read as t), then spaces and punctuation are dropped. A number in any form ("64", "sn64",
+"SN 64", "sn-64", "#64", "subnet 64") puts that subnet first; a bare number also matches names that contain it. Then
+names that start with the text, then names that contain it, each group by market cap rank. At most 8, then "Open the
+screener", always last. Nothing typed: only "Open the screener". No match: "No subnet matches" over it. Each row has
+the screener's logo (`ScreenerLogo`, the same logo route), the name, SN and the number, the price in τ and the 1D
+change in the screener's formats and colours (`moneyText`, `changeCell`). Labels and numbers only, and no gold.
+
+**How it finds the rows.** There is no second list. The screener publishes its own live rows to the store
+(`publishQuickRows(items)`, the same array, never copied), and the search reads them only while it is open
+(`useQuickRows(live)`); the server render has no subnet in it. A choice goes back through the store (`quickGo`), and
+the screener (`onQuickGo` in `ScreenerTable.tsx`):
+1. shows the row (behind Show all or set aside by a search, it sets its own search to `SN64` style text; a filter an
+   earlier choice set is cleared once the row shows without it, `goFind`);
+2. opens its detail;
+3. waits for its deferred search to catch up;
+4. lands it (`landPlan`, `landRow`): the panel's head, search and column labels with the row under them when they
+   fit, else the row 12 px under the sticky bars (the top bar under 1,024 px and the Bittensor tabs);
+5. focuses the row's subnet button;
+6. marks the row for 1.6 s (`data-hit`: a fade, or a plain tint under reduced motion).
+"Open the screener" sets the screener's search to the text, if any (with nothing typed it clears a filter the quick
+search set, never the reader's own), and brings the panel into view. The URL never
+changes. Typing in the quick search redraws only `QuickFind`; the screener redraws only on a choice.
+
+**Accessibility.** The ARIA combobox pattern: the field is a combobox (`aria-expanded`, `aria-controls`,
+`aria-activedescendant`) and the results a listbox of options. The first row is highlighted by default, the arrow keys
+move it (wrapping) and Enter takes it; pressing a row never takes the focus from the field. A polite live region gives
+the count ("1 subnet matches", "8 subnets match", "No subnet matches"). Once the page runs the button says it opens a
+dialog. The field, the button and the close button show focus rings for the keyboard; after a tap or a click the focus
+moves without one.
+
+**Without JavaScript.** The sidebar shows a link, "Search subnets", to #screener in place of the field, and the top
+bar's button is a link to #screener, so neither is a dead control. `html[data-js]` (set before paint) swaps them, so
+nothing shifts.
+
+**Tests.** `tests/hub-qsearch.test.mjs` has 16:
+1. number forms;
+2. names and ranking, with spaces and punctuation set aside only from the start of a word;
+3. agreement: over 400 queries, the quick search gives the same subnets as the screener's own search;
+4. the limit of 8 and empty queries;
+5. the "/" rules;
+6. the store: the screener's own array, each new one told once, choices only while it listens;
+7. the screener's search after a choice (`goFind`);
+8. the combobox's keys (`quickStep`), nothing during an IME composition;
+9. landing (`landPlan`);
+10. the screener's wiring;
+11. the component's source: nothing fetched or stored, the combobox, the scrim, focus rings for the keyboard only;
+12. the results' markup (`Results`): Open the screener last, one highlighted row, the screener's formats;
+13. the server markup: no subnet, links without JavaScript, the search landmark, under 1,550 B;
+14. the sidebar order;
+15. the styles: no gold and no colour of their own, 16 px fields, 44 px targets, the narrow top bar, the scroll lock,
+    the popover fallback, reduced motion;
+16. on a built page: no subnet list added to the HTML or the RSC payload, and `initialRevalidateSeconds` 600.
+`tests/hub-bt-screener-find.test.mjs` maps the new import for its server render of the table, checks the field's new
+name and landmark, and has one new test for spaces and punctuation in the screener's own search.
+
+**Checks (first round).** These ran on a local `next start` of this branch, in Chrome with the hub's resolver rules
+(nothing else reached). 93 passed at 440 x 956 (DSF 3, touch), 390 x 844 (DSF 3, touch), 1,023, 1,024 and 1,440 x 900
+(DSF 2), without JavaScript at 440 and 1,440, and under reduced motion.
+
+At 440:
+1. Tapping the button, typing "chu" and tapping Chutes SN64 opens the row at 100 px. The bar ends at 56, the Bittensor
+   tabs sit under it, and the row is not covered. It is marked and focused, the sheet is closed and the URL is
+   unchanged.
+2. Hippius SN75, outside the top 10, lands the same way, with the screener's search set to SN75.
+3. Escape, the close button and a tap outside each close the sheet and give the focus back to the button.
+4. "zqxw" gives "No subnet matches".
+5. "64", "sn64", "SN 64", "sn-64" and "#64" all give Chutes first.
+6. Open the screener with "chu" sets the screener's search; with nothing typed it just goes to the panel.
+7. ArrowDown then Enter takes the second row.
+
+The same passed at 390.
+
+At 1,023 the button shows and the field does not. "/" opens the sheet, and "64" then Enter lands on SN64.
+
+At 1,024 and 1,440 the field shows and the button does not, and "/" focuses the field. At 1,440:
+1. "ta" gives Targon, TAOstatus, Tag101, Vanta, iota, Data Universe, AdTAO and Instant, then Open the screener, with
+   "8 subnets match".
+2. The arrows move the active descendant and wrap.
+3. Escape clears and closes, and a click outside closes.
+4. "/", "64" then Enter lands on SN64 at 44 px.
+5. "/" typed in the screener's search stays there, and Ctrl+/ does nothing.
+
+At every width:
+1. No computed colour of the search is gold.
+2. Nothing overflows sideways (scrollWidth equals innerWidth) at these widths. Under 390 it did; see Review fixes.
+3. There are no console errors.
+4. CLS is 0.0063 at 440 and 0.0001 at 1,440, the same with nothing stored and with $ and both heatmaps' Bubbles view
+   stored. None of it comes from the search or the top bar: the only shift source is `.snt-mac` in Market sentiment.
+
+Under reduced motion the row is marked with no animation and unmarked after 1.6 s.
+
+**Bytes.** Prerendered `/swarm/hub`; the two builds carry different live data, so the totals move with the data. Gzip
+is level 9.
+
+| | main (2341047) | this branch |
+|---|---:|---:|
+| HTML | 1,930,267 B (gzip 382,611) | 1,930,922 B (gzip 383,111) |
+| RSC | 599,967 B (gzip 175,022) | 599,613 B (gzip 175,165) |
+
+From this change alone:
+- HTML: +1,184 B (+307 gzip), the sidebar's header element going from 3,378 to 4,562 B. That covers the field, its
+  label, the key hint, the link for no JavaScript, the button and the closed sheet.
+- RSC: +165 B, one client reference row (144 B) and its element (`["$","$L16",null,{}]`, 21 B).
+- Subnet names appear as often in both builds (Chutes 12 times in each RSC, Targon 13), so no list was added.
+- The hub's stylesheet grows by 7,600 B (1,766 gzip), with no new stylesheet link.
+
+Still static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+
+**Review fixes.** A code review and a UX review of the first version found these, all fixed:
+- A tap outside the sheet closed it and also reached the page under it (a popover's backdrop never takes a tap), so it
+  could open a screener row or follow a link. The dimming is now a scrim inside the sheet: it takes the tap and only
+  closes the sheet. While the sheet is open the page under it does not scroll, and the bar does not move.
+- From 320 to 374 px the top bar ran off the screen. The logo is now 92 px wide from 360 to 374, and under 360 only
+  its hex mark shows (36 px). From 320 to 440 the bar is one 56 px row, Menu ends 16 px from the edge, and nothing
+  scrolls sideways.
+- "Open the screener" could show other subnets than the list above it, because the two searches read names
+  differently. Both now use one reading (`findAt` in `lib/hub/bittensorScreener.ts`, the screener's own search code):
+  the text as typed, or with spaces and punctuation set aside from the start of a word. So "lium io", "404gen" and
+  "datauniverse" give the same subnets in both, and "tar" does not match across two words.
+- A choice landed the row flush under the bars, with the screener's column labels out of view. It now lands as in
+  step 4 above.
+- A filter set by an earlier choice stuck. A top 10 choice after a far one, or "Open the screener" with nothing typed,
+  now clears it; a filter the reader typed stays unless it hides the chosen row.
+- On an iPad, a choice from the sidebar field left the keyboard up. The field now lets go of the focus there.
+- Smaller ones: focus rings only for the keyboard; the "/" hint hidden on touch screens and drawn as a visible key cap
+  elsewhere; the arrows and Enter wait while an IME composes; the two fields have their own names ("Quick subnet
+  search", "Filter the screener"), each in its own named search landmark; without popover support the sheet stays
+  hidden and the button's link to #screener still works; the icons are three mask images in the page's muted text
+  colour and the row mark uses the hive token, so the search's CSS has no colour of its own; a logo shows only once
+  the screener has loaded it, so the search requests no image; from 641 px the sheet's field and results are at most
+  672 px wide.
+
+Checked again on the final build, in Chrome with the hub's resolver rules: at 440 x 956 (DSF 3, touch), 390 x 844
+(touch), 1,023, 1,180 x 820 (touch) and 1,440 x 900, a tap on the scrim reaches neither a row nor a link, the focus
+comes back to the button (with a ring only after Escape), the page is locked while the sheet is open, a top 10 choice
+shows the panel's head and column labels with the row marked under them, a far choice (SN81) shows the same with the
+screener's search set to SN81, a row deep in Show all lands 12 px under the bars, a later top 10 choice and an empty
+"Open the screener" clear the quick search's filter, and the four searches above agree with the screener's. No console
+errors, no sideways scroll, no new requests. CLS is unchanged (0.0063 at 440, 0.0001 at 1,440, only `.snt-mac`).
+Without JavaScript the links land #screener at 112 px (440, 320) and 56 px (1,440).
+
+Bytes after the fixes: the sidebar's header element is 4,670 B (main 3,378, so +1,292 B; gzip 850 to 1,185), for
+the scrim's element and the field's name. The RSC payload still grows by 165 B (one client reference row and its
+element), subnet names appear as often as on main (Chutes 12 times in each RSC, Targon 13), and the search's
+stylesheet is 7,896 B minified (7,931 before the fixes). Still `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
 
 ## Dec 16, 2026: Bubbles smoothness on phones
 

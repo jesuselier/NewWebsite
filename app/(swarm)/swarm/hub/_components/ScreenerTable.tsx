@@ -43,6 +43,7 @@ import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
+import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
 import { setUnit, useUnit } from "./unitStore";
 
 /**
@@ -94,6 +95,14 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * only with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
  * without JavaScript, like the fold's button; the server and hydration render it empty, and text typed before
  * hydration is taken up once it ends.
+ * Dec 16, 2026 (Jesus: "a tab on the top so i can just search subnets really fast"): the quick search in the sidebar
+ * and the top bar (QuickFind.tsx) has no list of its own: this table hands it its live rows (quickFindStore.ts, the
+ * same array, nothing copied into the page) and takes its choices. A subnet: its row is shown (this search is set to
+ * the subnet when the row is not on screen, so a row past the top 10 shows too, and cleared when a filter hides a
+ * row that shows without one), its detail opened, the panel's head brought into view with the row (or, for a row far
+ * down, the row just under the sticky bars), the row focused and marked for a moment. "Open the screener": the panel,
+ * this search set to the text typed there, if any; with nothing typed, a filter the quick search left is cleared
+ * (quickFindStore.ts goFind). The address never changes.
  */
 /** No hidden columns (one array, so the columns and the memoized rows keep their identity between renders). */
 const NO_HIDE: ColKey[] = [];
@@ -141,6 +150,9 @@ export default function ScreenerTable({
     return out;
   }, [recent]);
   const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
+  // the quick search reads these rows (no copy) while its results are open; none once the table goes
+  useEffect(() => publishQuickRows(items), [items]);
+  useEffect(() => () => publishQuickRows([]), []);
   // a column reads n/a only when its read is missing altogether
   const recentGone = recent === null;
   const monthGone = histAsOf === null;
@@ -206,6 +218,54 @@ export default function ScreenerTable({
     setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
   }, [openId, openSeen, served]);
   useEffect(() => () => setOpenCost(null), []);
+  // A quick search choice (quickFindStore.ts quickGo), taken outside React's render with the table as last drawn: this
+  // search set as goFind says (`quickSet`: the text the quick search last put there, forgotten once the reader types)
+  // and the subnet's row opened; once the (deferred) search has caught up the effect below lands on the row, or on
+  // the panel
+  const drawn = useRef({ rows: sorted, find, all });
+  useEffect(() => {
+    drawn.current = { rows: sorted, find, all };
+  });
+  const quickSet = useRef<string | null>(null);
+  const going = useRef<QuickGo | null>(null);
+  const [goTick, setGoTick] = useState(0);
+  useEffect(
+    () =>
+      onQuickGo((go) => {
+        const next = goFind(go, drawn.current, quickSet.current);
+        if (next !== null) {
+          setFind(next);
+          quickSet.current = next || null;
+        }
+        if (go.netuid !== null) setOpenId(go.netuid);
+        going.current = go;
+        setGoTick((t) => t + 1);
+      }),
+    [],
+  );
+  useEffect(() => {
+    const go = going.current;
+    const table = tableRef.current;
+    if (!go || !table || query !== find) return;
+    going.current = null;
+    const btn =
+      go.netuid !== null && openId === go.netuid && rowOnScreen(sorted, fold, go.netuid, all)
+        ? table.querySelector<HTMLButtonElement>(`button.scr-sub[aria-controls="scr-d-${go.netuid}"]`)
+        : null;
+    const tr = btn ? btn.closest("tr") : null;
+    if (btn && tr) {
+      landRow(tr, table.closest(".panel"), document.getElementById(`scr-d-${go.netuid}`));
+      // a tap or a click: the row takes the focus without a ring (Enter keeps the ring for keyboard readers)
+      const quiet: FocusOptions & { focusVisible?: boolean } = go.pointer ? { preventScroll: true, focusVisible: false } : { preventScroll: true };
+      btn.focus(quiet);
+      markRow(tr);
+      return;
+    }
+    // "Open the screener" (or a subnet no longer listed): the panel, at its scroll margin under the top bar; with a
+    // mouse or trackpad the focus goes to this search (on a touch screen it stays on the search button: no keyboard)
+    (table.closest(".panel") ?? table).scrollIntoView({ behavior: "instant", block: "start" });
+    if (window.matchMedia("(pointer: fine)").matches) findRef.current?.focus({ preventScroll: true });
+  }, [goTick, query, find, openId, sorted, fold, all]);
   // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
   const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
@@ -256,9 +316,9 @@ export default function ScreenerTable({
             onChange={(u: ScreenerUnit) => setUnit(u)}
           />
         </div>
-        <div className="scr-find" role="search">
+        <div className="scr-find" role="search" aria-label="Subnet screener">
           <label className="sr-only" htmlFor={findId}>
-            Search subnets
+            Filter the screener
           </label>
           <input
             ref={findRef}
@@ -272,7 +332,10 @@ export default function ScreenerTable({
             maxLength={40}
             placeholder="Search name or SN"
             value={find}
-            onChange={(e) => setFind(e.target.value)}
+            onChange={(e) => {
+              quickSet.current = null;
+              setFind(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape" && find) {
                 e.preventDefault();

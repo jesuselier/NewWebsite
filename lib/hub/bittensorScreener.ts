@@ -167,6 +167,58 @@ export function findFold(s: string): string {
 }
 
 /**
+ * Text with spaces and punctuation set aside: the fold (findFold), then letters and digits only ("404 gen", "404gen"
+ * and "404-GEN" all read 404gen; "lium io" reads liumio). Both subnet searches use it (findAt): the screener's own and
+ * the quick subnet search in the sidebar and the top bar (Dec 16, 2026).
+ */
+export function findKey(s: string): string {
+  return findFold(s).replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** A name as the searches read it: its fold, its key (findKey) and where each of its words starts in the key. */
+type NameWords = { fold: string; key: string; starts: number[] };
+// each name's reading, kept (about 140 names, and they rarely change)
+const nameWords = new Map<string, NameWords>();
+function wordsOf(name: string): NameWords {
+  let w = nameWords.get(name);
+  if (w) return w;
+  const fold = findFold(name);
+  let key = "";
+  const starts: number[] = [];
+  let inWord = false;
+  for (const ch of fold) {
+    if (/\p{M}/u.test(ch)) continue;
+    const letter = /[\p{L}\p{N}]/u.test(ch);
+    if (letter && !inWord) starts.push(key.length);
+    if (letter) key += ch;
+    inWord = letter;
+  }
+  w = { fold, key, starts };
+  if (nameWords.size > 2000) nameWords.clear();
+  nameWords.set(name, w);
+  return w;
+}
+
+/**
+ * Where search text (folded: findFold) is found in a subnet's name: 0 at the name's start, more than 0 within it, -1
+ * not at all. Found: the folded name contains the text, or, spaces and punctuation set aside on both sides (findKey),
+ * the text begins where one of the name's words begins ("lium io" and "liumio" find lium.io, "404gen" finds 404-GEN,
+ * "datauniverse" finds Data Universe; "tar" never finds agent-arena across its hyphen). The screener's search and the
+ * quick subnet search both match by it, so "Open the screener" with the quick search's text shows every subnet that
+ * search listed.
+ */
+export function findAt(name: string, text: string): number {
+  if (!text) return -1;
+  const w = wordsOf(name);
+  const at = w.fold.indexOf(text);
+  if (at === 0) return 0;
+  const key = findKey(text);
+  const word = key ? w.starts.find((s) => w.key.startsWith(key, s)) : undefined;
+  if (word === 0) return 0;
+  return at > 0 ? at : word !== undefined ? word : -1;
+}
+
+/**
  * The screener's search (Dec 16, 2026: "a little search bar if they wanna lookup a specific subnet"), read once per
  * query: null for no search (the fold as before): an empty field, or a subnet number's prefix alone ("SN", "#",
  * "subnet", typed on the way to "SN64", so the table does not flash empty); else the folded text (findFold); the subnet
@@ -185,12 +237,13 @@ export function parseFind(raw: string): FindQuery | null {
 
 /**
  * Whether a subnet matches a search: a number ("64", "SN64", "sn 64", "#64") matches that netuid exactly (never SN164);
- * other text matches part of the folded name (findFold); and a bare number also matches the names that contain those
- * digits ("4" finds SN4, 404-GEN and rec4ll).
+ * other text matches the name as findAt reads it (part of the folded name, or from the start of one of its words with
+ * spaces and punctuation set aside: "lium io" finds lium.io, "404gen" finds 404-GEN); and a bare number also matches
+ * the names that contain those digits ("4" finds SN4, 404-GEN and rec4ll).
  */
 export function findMatch(item: { netuid: number; name: string }, q: FindQuery): boolean {
   if (q.netuid !== null && item.netuid === q.netuid) return true;
-  return q.inName && findFold(item.name).includes(q.text);
+  return q.inName && findAt(item.name, q.text) >= 0;
 }
 
 /** The rows a search keeps, in their given (sorted) order; every row for no search. */
