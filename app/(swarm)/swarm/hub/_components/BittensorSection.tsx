@@ -176,7 +176,7 @@ export default function BittensorSection(props: {
           halving (Jesus, Dec 16, 2026: "stakeflow should be under sum of subnets", "staking should be under supply and
           halving") */}
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <ShortsPanel d={d} renderedAt={renderedAt} />
+      <ShortsPanel d={d} rows={rows} histAsOf={histAsOf} renderedAt={renderedAt} />
       <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
