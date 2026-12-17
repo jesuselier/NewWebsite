@@ -996,8 +996,9 @@ export function bubbleAnswer(
  * (lib/hub/coinLogos.ts: Hyperliquid's own app icon, a static WebP of ours), else none; the monogram is the name's
  * first letter or digit, the one after the k of a k perp (kPEPE: P), as the subnets' is. A CoinGecko coin (its key
  * "cg:" and the id, Dec 17, 2026) takes the file the manifest names for its id (a perp's when it is the same asset,
- * else one baked from CoinGecko's image), else none, and the monogram of its label (its symbol): a coin that enters
- * the top 100 before the script has made its file shows its symbol, never a broken image.
+ * else one baked from CoinGecko's image), else none, and the first letter of its label (its symbol). The field draws a
+ * mark only with a file (BubbleField: `coin.src`), so a perp or coin without one shows its name or symbol and its change
+ * as text, no image: a coin that enters the top 100 before the script has made its file never shows a broken image.
  */
 export function coinMark(coin: string, label = ""): { src: string | null; letter: string } {
   if (coin.startsWith("cg:")) {

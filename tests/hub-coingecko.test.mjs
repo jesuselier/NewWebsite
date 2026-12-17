@@ -4,7 +4,8 @@
 // dollars, fetched Dec 17, 2026 at 16:17:55 UTC with the request lib/hub/coingecko.ts makes): the parse, every coin the
 // rule leaves out and why, the pool of 100 real coins, its biggest gainers and losers, the tiles, the set each tier
 // draws (the 10 movers on phones too), the first packing at the hub's plot widths with the ad bubble, the logos, the How
-// to read this text, and the page's side (the size switch, the source line, the fallback to the perps).
+// to read this text with the answer's own counts, the legend's source note, when the browser asks and what each answer
+// does (lib/hub/coinAsk.ts), and the page's side (the size switch, the field's data, the fallback to the perps).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import {
   CG_MARKETS_URL,
   CG_MOVERS,
   CG_POOL,
+  CG_REAL,
   cgAsOf,
   cgField,
   cgKey,
@@ -55,8 +57,19 @@ import {
   step,
   worstOverlap,
 } from "../lib/hub/charts/bubbles.ts";
-import { MOVER_ROWS } from "../lib/hub/charts/heatmap.ts";
+import { MARKET_STEPS, MOVER_ROWS, heatHeights, heatLegendNodes, labelWidth } from "../lib/hub/charts/heatmap.ts";
 import { CG_LOGOS, COIN_LOGOS, COIN_LOGO_DIR } from "../lib/hub/coinLogos.ts";
+import {
+  COIN_ASK_START,
+  COIN_FRESH_MS,
+  COIN_RETRY_MS,
+  COIN_TICK_MS,
+  COIN_TIMEOUT_MS,
+  coinAnswered,
+  coinAsked,
+  coinFailed,
+  coinShouldAsk,
+} from "../lib/hub/coinAsk.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const HUB = "app/(swarm)/swarm/hub/";
@@ -257,8 +270,13 @@ test("the rule on rows CoinGecko may list another day: wrapped, bridged and stak
   assert.equal(leftOut(row("x-usd", "XUSD", "X Dollar", 1, 0, 0.0001, 0.0002)), "stable");
   assert.equal(leftOut(row("peg", "PEG", "Plain", 0.999, 0.0002, -0.0004, 0.0011)), "stable");
   assert.equal(leftOut(row("eurx", "EURX", "Plain", 1.17, 0, 0.0001, 0.003)), "stable");
-  // a coin at a dollar that moves is a coin: 24H 3%
+  // a coin at a dollar that moves is a coin: 24H 3%; and on a quiet day too (+0.8% in a day, +1.5% in a week: the
+  // stablecoins near $1 in both answers of Dec 17, 2026 moved at most 0.44% in a day and 0.28% in a week)
   assert.equal(leftOut(row("onedollar", "ONE", "One", 1.004, 0.002, 0.03, 0.08)), null);
+  assert.equal(leftOut(row("quiet", "QT", "Quiet Coin", 1.0, 0.002, 0.008, 0.015)), null);
+  assert.ok(!dollarPeg({ price: 1, h1: 0.002, h24: 0.008, d7: 0.015 }));
+  assert.ok(!dollarPeg({ price: 1, h1: 0.001, h24: 0.001, d7: 0.012 }), "a week over 1% is not a peg");
+  assert.ok(dollarPeg({ price: 0.9996, h1: -0.0056, h24: 0.0044, d7: 0.0028 }), "the widest stablecoin moves of Dec 17 still peg");
   // tokenized assets: words in the name, or a price that never moves
   assert.equal(leftOut(row("g", "GLD", "Some Gold Token", 4300, 0.001, 0.004, 0.01)), "asset");
   assert.equal(leftOut(row("f", "TBL", "Short Treasury Fund", 105)), "asset");
@@ -270,6 +288,11 @@ test("the rule on rows CoinGecko may list another day: wrapped, bridged and stak
   // a real coin is never caught by a word inside another word (the words are whole: "Fundamental" is not a fund)
   assert.equal(leftOut(row("fundx", "FDX", "Fundamental Protocol")), null);
   assert.equal(leftOut(row("goldfinch", "GFI", "Goldfinch")), null);
+  // a real coin whose name holds a whole word of the rule is a coin by the override (CG_REAL): Bitcoin Gold, a fork
+  assert.ok(CG_REAL.has("bitcoin-gold"));
+  assert.equal(leftOut(row("bitcoin-gold", "BTG", "Bitcoin Gold", 0.6)), null);
+  assert.equal(leftOut(row("some-gold", "SGLD", "Bitcoin Gold", 0.6)), "asset", "the override is by id only");
+  for (const id of CG_REAL) assert.ok(!CG_LEFT_OUT[id], id);
 });
 
 // ---------- the pool, the movers, the tiles
@@ -321,6 +344,7 @@ test("the movers: the 5 biggest 24H gainers and the 5 biggest losers of the 100,
 
 test("the tiles: key cg:<id>, the symbol, size the market cap, change the 24H move; the tooltip's price and rows", () => {
   assert.equal(FIELD.n, 100);
+  assert.deepEqual([FIELD.up, FIELD.down], [5, 5]);
   assert.equal(FIELD.tiles.length, 100);
   assert.deepEqual(FIELD.tiles[0], {
     key: "cg:bitcoin",
@@ -437,7 +461,7 @@ test("logos: every coin of the pool has a file of this site's own; a perp's when
   assert.ok(shared.length >= 80);
 });
 
-test("coinMark for a coin: its file, else the monogram of its symbol (a coin newer than the files never breaks)", () => {
+test("coinMark for a coin: its file, else no image (the field shows its symbol as text; a coin newer than the files never breaks)", () => {
   assert.deepEqual(coinMark("cg:bitcoin", "BTC"), { src: `${COIN_LOGO_DIR}/BTC.webp`, letter: "B" });
   assert.deepEqual(coinMark("cg:pepe", "PEPE"), { src: `${COIN_LOGO_DIR}/kPEPE.webp`, letter: "P" });
   assert.deepEqual(coinMark("cg:leo-token", "LEO"), { src: `${COIN_LOGO_DIR}/cg-leo-token.webp`, letter: "L" });
@@ -449,16 +473,39 @@ test("coinMark for a coin: its file, else the monogram of its symbol (a coin new
 
 // ---------- the text
 
-const TEXTS = () => [coinBubbleHow(), ...coinHow(FIELD.asOf).flatMap((x) => [x.term, x.text]), COIN_AD_HOW, COIN_DOWN_HOW, COIN_MOVER_WORDS];
+const TEXTS = () => [
+  coinBubbleHow(FIELD.up, FIELD.down, FIELD.n),
+  coinBubbleHow(5, 0, 100),
+  coinBubbleHow(3, 1, 87),
+  coinBubbleHow(0, 0, 100),
+  ...coinHow(FIELD.asOf, FIELD.n).flatMap((x) => [x.term, x.text]),
+  COIN_AD_HOW,
+  COIN_DOWN_HOW,
+  COIN_MOVER_WORDS,
+];
 
 test("How to read this: CoinGecko and its time, the coins, the movers, what stays Hyperliquid's; site rules kept", () => {
+  const tail = "size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back";
   assert.equal(
-    coinBubbleHow(),
-    "the 5 biggest gainers and the 5 biggest losers over 24H among the 100 coins, then the largest by market cap, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back",
+    coinBubbleHow(FIELD.up, FIELD.down, FIELD.n),
+    `the 5 biggest gainers and the 5 biggest losers over 24H among the 100 coins, then the largest by market cap, 100 in all (45 on tablets, 30 on phones); ${tail}`,
   );
-  const how = coinHow(FIELD.asOf);
+  // the answer's own counts, never fixed ones (Dec 17, 2026 review): a day with no coin down, a short side, a short pool
+  assert.equal(coinBubbleHow(5, 0, 100), `the 5 biggest gainers over 24H among the 100 coins, then the largest by market cap, 100 in all (45 on tablets, 30 on phones); ${tail}`);
+  assert.equal(coinBubbleHow(3, 1, 87), `the 3 biggest gainers and the biggest loser over 24H among the 87 coins, then the largest by market cap, 87 in all (45 on tablets, 30 on phones); ${tail}`);
+  assert.equal(coinBubbleHow(0, 0, 40), `the largest of the 40 coins by market cap, 40 in all (40 on tablets, 30 on phones); ${tail}`);
+  const allUp = cgField(RAW.map((r) => ({ ...r, price_change_percentage_24h_in_currency: Math.abs(r.price_change_percentage_24h_in_currency ?? 1) + 0.5 })), ARRIVED);
+  assert.deepEqual([allUp.up, allUp.down, allUp.n], [5, 0, 100]);
+  assert.ok(coinBubbleHow(allUp.up, allUp.down, allUp.n).startsWith("the 5 biggest gainers over 24H among the 100 coins"));
+  const short = cgField(RAW.slice(0, 120), ARRIVED);
+  assert.ok(short.n < 100);
+  assert.ok(coinBubbleHow(short.up, short.down, short.n).includes(`among the ${short.n} coins`));
+  assert.ok(coinHow(short.asOf, short.n)[0].text.startsWith(`CoinGecko's ${short.n} largest`));
+  const how = coinHow(FIELD.asOf, FIELD.n);
   assert.deepEqual(how.map((x) => x.term), ["Coins", "24H", "Logos", "Bubbles source"]);
+  assert.ok(how[0].text.startsWith("CoinGecko's 100 largest"));
   assert.ok(how[3].text.startsWith("CoinGecko's public API") && how[3].text.includes("last at Dec 17, 16:16 UTC"));
+  assert.ok(how[3].text.includes("the source above them stay Hyperliquid's perps"));
   assert.ok(how[0].text.includes("stablecoins") && how[0].text.includes("wrapped, bridged or staked"));
   // the perps' lines stay as they were for the perps' field
   assert.ok(bubbleHow("mkt").includes("perps"));
@@ -484,33 +531,168 @@ test("the field's summary names the coins and the movers", () => {
 test("the page: CoinGecko only while Bubbles is shown, the tiles until it answers, the perps while it cannot be read", () => {
   const hm = read(`${C}Heatmap.tsx`);
   assert.ok(hm.includes('const cg = useCoinGecko(view === "bubbles");'));
-  assert.ok(hm.includes('const coinField = view === "bubbles" && cg.status === "ok" ? cg.field : null;'));
+  // the field's data follows the answer, never the switch's urgent view: a tap of Tiles hands the still-mounted field
+  // the same props (Dec 17, 2026 review: handing it the perps placed 100 new bodies in the tap's own render, 370 ms)
+  assert.ok(hm.includes('const coinField = cg.status === "ok" ? cg.field : null;'));
+  assert.ok(hm.includes("bubblesWait={!coinField && cg.status !== \"down\"}"));
+  assert.ok(!/const coinField = view === /.test(hm) && !/bubblesWait=\{coinsOn/.test(hm));
   assert.ok(hm.includes('const coinsOn = view === "bubbles" && cg.status !== "down";'));
-  assert.ok(hm.includes("bubblesWait={coinsOn && !coinField}"));
   assert.ok(
     hm.includes(
-      '? { tiles: coinField.tiles, many: "coins", by: "market cap", scaleKey: "mkt|cg", must: coinField.must, moverWords: COIN_MOVER_WORDS }',
+      '? { tiles: coinField.tiles, many: "coins", by: "market cap", scaleKey: "mkt|cg", must: coinField.must, moverWords: COIN_MOVER_WORDS, note: coinNote }',
     ),
   );
   assert.ok(hm.includes(': { tiles, many: "perps", by: by === "vol" ? "24H volume" : "open interest", scaleKey: `mkt|${by}`, must }'));
-  // the size switch has no part in the coins' field: not shown while they are on or on their way; the perps' field and
-  // the tiles keep it
-  assert.ok(hm.includes('{coinsOn ? null : <Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />}'));
+  assert.ok(hm.includes('const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${utcClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);'));
+  // How to read this follows the view and states the answer's own counts
+  assert.ok(hm.includes("coinBubbleHow(coinField.up, coinField.down, coinField.n)") && hm.includes("coinHow(coinField.asOf, coinField.n)"));
+  assert.ok(/\.\.\.\(view === "bubbles"\s*\? coinField/.test(hm));
+  // the size switch has no part in the coins' field: hidden and inert while they are on or on their way, its box kept
+  // so nothing moves on a tap (Dec 17, 2026 review: removing it moved the View switch 190 px on desktop); the perps'
+  // field and the tiles keep it working
+  assert.ok(
+    hm.includes(
+      '<div className="ctrl-hold" style={coinsOn ? { display: "contents", visibility: "hidden" } : { display: "contents" }} inert={coinsOn} aria-hidden={coinsOn || undefined}>\n            <Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />\n          </div>',
+    ),
+  );
+  assert.ok(!/coinsOn \? null : <Seg/.test(hm));
   // the subnet heatmap is untouched: one useCoinGecko, in the crypto heatmap's body
   assert.equal(hm.match(/useCoinGecko\(/g)?.length, 1);
-  // the source line: CoinGecko and its time while its coins are shown, else Hyperliquid's perps as the server renders
-  const src = read(`${HUB}_components/MarketSource.tsx`);
-  assert.ok(src.includes('if (view === "bubbles" && cg.status === "ok" && cg.field) return <>CoinGecko, {utcClock(cg.field.asOf)}</>;'));
-  assert.ok(src.includes('Hyperliquid perps, <LiveClock source="marks" at={at} />'));
-  assert.ok(read(`${HUB}_components/MarketHeatmap.tsx`).includes('<p className="p-meta hm-src">\n            <MarketSource at={m.asOf} />') || /<p className="p-meta hm-src">\s*<MarketSource at=\{m\.asOf\} \/>\s*<\/p>/.test(read(`${HUB}_components/MarketHeatmap.tsx`)));
-  // the store: the module and its URL load with the first request, never in the page's first chunk
+  // the panel's source line stays Hyperliquid's perps, as main's server markup (the stat tiles and lists under it are
+  // the perps'); the field names CoinGecko and its time on its legend line, and in its canvas summary
+  assert.ok(!existsSync(new URL(`../${HUB}_components/MarketSource.tsx`, import.meta.url)));
+  const mh = read(`${HUB}_components/MarketHeatmap.tsx`);
+  assert.ok(/<p className="p-meta hm-src">\s*Hyperliquid perps, <LiveClock source="marks" at=\{m\.asOf\} \/>\s*<\/p>/.test(mh));
+  assert.ok(!/from "\.\/coinStore"|useCoin/.test(mh));
+  const bf = read(`${C}BubbleField.tsx`);
+  assert.ok(bf.includes("return note && note.length ? `${a} Source: ${note[0]}.` : a;"));
+  assert.ok(bf.includes("swatch: (i) => `hm-k bb-k bb-s${i}`, note })"));
+  // the store: the module and its URL load with the first request, never in the page's first chunk; the decisions are
+  // lib/hub/coinAsk.ts's (tested below), the store only applies them
   const store = read(`${HUB}_components/coinStore.ts`);
   assert.ok(store.startsWith('"use client";'));
   assert.ok(store.includes('import type { CgField } from "@/lib/hub/coingecko";'));
   assert.ok(!/^import\s+(?!type\b)[^;]*coingecko/m.test(store));
-  assert.ok(store.includes("if (!state.field) publish({ status: \"down\", field: null });"), "a failure keeps the last good coins");
+  assert.ok(store.includes("set(coinAsked(ask));"));
+  assert.ok(store.includes("set(coinAnswered(field, Date.now()));"));
+  assert.ok(store.includes("set(coinFailed(ask, Date.now()));"), "every failure goes through coinFailed (it sets the clock)");
+  assert.ok(store.includes('if (coinShouldAsk(ask, Date.now(), document.visibilityState === "visible")) void request();'));
+  assert.ok(store.includes("const timer = window.setInterval(tick, COIN_TICK_MS);"));
   assert.ok(store.includes('if (res.status !== 200) throw new Error(`HTTP ${res.status}`);'));
-  assert.ok(store.includes('document.visibilityState === "visible"'));
+  assert.equal(store.match(/\bset\(coin(?:Asked|Answered|Failed)\(/g)?.length, 3);
+  assert.equal(store.match(/(?<!function )\bset\(/g)?.length, 3, "the state changes only through coinAsk.ts");
+  assert.equal(store.match(/fetch\(/g)?.length, 1);
+});
+
+// ---------- when the browser asks, and what each answer does (lib/hub/coinAsk.ts)
+
+test("coinAsk: asks at once, then after COIN_FRESH_MS; never while hidden or while a request is on its way", () => {
+  const t0 = 1_000_000;
+  assert.deepEqual(COIN_ASK_START, { status: "idle", field: null, answeredAt: null, fails: 0, asking: false });
+  assert.equal(COIN_FRESH_MS, 120_000);
+  assert.ok(COIN_TICK_MS < COIN_RETRY_MS && COIN_RETRY_MS < COIN_FRESH_MS && COIN_TIMEOUT_MS < COIN_RETRY_MS);
+  assert.ok(coinShouldAsk(COIN_ASK_START, t0, true), "the first time, at once");
+  assert.ok(!coinShouldAsk(COIN_ASK_START, t0, false), "never while the page is hidden");
+  const asking = coinAsked(COIN_ASK_START);
+  assert.ok(!coinShouldAsk(asking, t0 + 10 * COIN_FRESH_MS, true), "never twice at once");
+  const ok = coinAnswered({ id: 1 }, t0);
+  for (const dt of [0, COIN_TICK_MS, COIN_RETRY_MS, COIN_FRESH_MS - 1]) assert.ok(!coinShouldAsk(ok, t0 + dt, true), `asked again after ${dt} ms`);
+  assert.ok(coinShouldAsk(ok, t0 + COIN_FRESH_MS, true));
+  assert.ok(!coinShouldAsk(ok, t0 + COIN_FRESH_MS, false));
+});
+
+test("coinAsk: a failure sets the clock; the first with no coins is asked again once after COIN_RETRY_MS, then COIN_FRESH_MS", () => {
+  const t0 = 2_000_000;
+  const down1 = coinFailed(coinAsked(COIN_ASK_START), t0);
+  assert.deepEqual(down1, { status: "down", field: null, answeredAt: t0, fails: 1, asking: false });
+  assert.ok(!coinShouldAsk(down1, t0 + COIN_TICK_MS, true), "no request on the next tick after a failure (a 429 is not hammered)");
+  assert.ok(!coinShouldAsk(down1, t0 + COIN_RETRY_MS - 1, true));
+  assert.ok(coinShouldAsk(down1, t0 + COIN_RETRY_MS, true), "one early retry");
+  const down2 = coinFailed(coinAsked(down1), t0 + COIN_RETRY_MS);
+  assert.deepEqual([down2.status, down2.fails, down2.answeredAt], ["down", 2, t0 + COIN_RETRY_MS]);
+  assert.ok(!coinShouldAsk(down2, t0 + 2 * COIN_RETRY_MS, true), "then the normal wait");
+  assert.ok(coinShouldAsk(down2, t0 + COIN_RETRY_MS + COIN_FRESH_MS, true));
+  // at most this many requests in ten minutes of failures (one at once, one retry, then one per COIN_FRESH_MS)
+  let s = COIN_ASK_START;
+  let n = 0;
+  for (let t = t0; t < t0 + 600_000; t += COIN_TICK_MS) {
+    if (!coinShouldAsk(s, t, true)) continue;
+    n++;
+    s = coinFailed(coinAsked(s), t);
+  }
+  assert.ok(n <= 2 + Math.ceil(600_000 / COIN_FRESH_MS), `${n} requests`);
+});
+
+test("coinAsk: only idle becomes wait; a failure after good coins keeps them; down becomes ok on a later success", () => {
+  const t0 = 3_000_000;
+  const f1 = { id: "first" };
+  const f2 = { id: "second" };
+  const wait = coinAsked(COIN_ASK_START);
+  assert.deepEqual([wait.status, wait.field, wait.asking], ["wait", null, true]);
+  // a good answer from wait
+  const ok = coinAnswered(f1, t0);
+  assert.deepEqual(ok, { status: "ok", field: f1, answeredAt: t0, fails: 0, asking: false });
+  // asking again keeps the coins on screen (never back to wait: the field would turn into tiles)
+  const again = coinAsked(ok);
+  assert.deepEqual([again.status, again.field, again.asking], ["ok", f1, true]);
+  // a failure then keeps them, sets the clock, and waits the normal time (no early retry with coins shown)
+  const kept = coinFailed(again, t0 + COIN_FRESH_MS);
+  assert.deepEqual(kept, { status: "ok", field: f1, answeredAt: t0 + COIN_FRESH_MS, fails: 1, asking: false });
+  assert.ok(!coinShouldAsk(kept, t0 + COIN_FRESH_MS + COIN_RETRY_MS, true));
+  // down: asking again keeps the perps on screen, a later success shows the coins
+  const down = coinFailed(wait, t0);
+  const downAsk = coinAsked(down);
+  assert.deepEqual([downAsk.status, downAsk.field], ["down", null]);
+  const up = coinAnswered(f2, t0 + COIN_RETRY_MS);
+  assert.deepEqual([up.status, up.field, up.fails], ["ok", f2, 0]);
+  // a newer good answer replaces the coins
+  assert.equal(coinAnswered(f2, t0 + 1).field, f2);
+});
+
+// ---------- the field's source on its legend line
+
+test("the legend's note: CoinGecko and its time right-aligned on the caption's line, never over the caption, swatches or ticks", () => {
+  const caption = "24H change, size by move";
+  const note = ["CoinGecko, 16:43 UTC", "CoinGecko"];
+  const shown = {};
+  for (const W of [1518, 1174, 1038, 880, 760, 700, 640, 600, 599, 440, 374, 343, 320, 280, 240]) {
+    const lh = heatHeights(W).legend;
+    const th = 500;
+    const plain = heatLegendNodes({ w: W, th, lh, caption, steps: MARKET_STEPS, anyNa: false });
+    const nodes = heatLegendNodes({ w: W, th, lh, caption, steps: MARKET_STEPS, anyNa: false, note });
+    const texts = nodes.filter((n) => n.t === "text");
+    const noteNode = texts.find((n) => n.a === "end");
+    shown[W] = noteNode ? noteNode.s : null;
+    if (!noteNode) {
+      assert.deepEqual(nodes, plain, `@${W}: no note, the legend as before`);
+      continue;
+    }
+    assert.equal(noteNode.x, W);
+    assert.equal(noteNode.c, "t-cap");
+    const left = W - labelWidth(noteNode.s, 12);
+    const cap = texts.find((n) => n.s === caption);
+    assert.equal(noteNode.y, cap.y, `@${W}: on the caption's line`);
+    assert.ok(labelWidth(caption, 12) + 16 <= left, `@${W}: over the caption`);
+    const rects = nodes.filter((n) => n.t === "rect");
+    assert.equal(rects.length, 7);
+    assert.ok(rects.every((r) => r.w >= 28), `@${W}: a swatch under 30 px`);
+    if (lh !== 48) {
+      // the wider legend: the swatches and their ticks end 16 px before the note
+      const end = Math.max(...rects.map((r) => r.x + r.w), ...texts.filter((n) => n.c === "t-tick").map((n) => n.x + labelWidth(n.s, 11) / 2));
+      assert.ok(end + 16 <= left + 0.5, `@${W}: the swatches reach the note (${end} vs ${left})`);
+    } else {
+      // phones: the swatches as before, under it
+      assert.deepEqual(rects, plain.filter((n) => n.t === "rect"), `@${W}`);
+    }
+  }
+  // the full note from a 343 px phone plot and every wider one, the name alone on the narrowest, none at 240
+  assert.equal(shown[1038], "CoinGecko, 16:43 UTC");
+  assert.equal(shown[600], "CoinGecko, 16:43 UTC");
+  assert.equal(shown[374], "CoinGecko, 16:43 UTC");
+  assert.equal(shown[343], "CoinGecko, 16:43 UTC");
+  assert.equal(shown[240], "CoinGecko");
+  // without a note the legend is node for node the tiles' (the tiles never pass one)
+  assert.deepEqual(heatLegendNodes({ w: 1038, th: 384, lh: 36, caption: "24H change", steps: MARKET_STEPS, anyNa: true, note: [] }), heatLegendNodes({ w: 1038, th: 384, lh: 36, caption: "24H change", steps: MARKET_STEPS, anyNa: true }));
 });
 
 test("the server is unchanged: no CoinGecko read in the page, its routes or the marks cache", () => {

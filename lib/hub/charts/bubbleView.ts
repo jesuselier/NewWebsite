@@ -108,26 +108,40 @@ export const COIN_MOVERS = MOVER_ROWS;
 /** The field's summary's words for the movers (bubbles.ts bubbleAnswer), the coins' field. */
 export const COIN_MOVER_WORDS = "the biggest 24H gainers and losers";
 
-/** The crypto Bubbles' How to read this line while CoinGecko's coins are shown. */
-export function coinBubbleHow(): string {
-  return `the ${COIN_MOVERS} biggest gainers and the ${COIN_MOVERS} biggest losers over 24H among the ${COIN_POOL} coins, then the largest by market cap, ${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back`;
+/** "the 5 biggest gainers", "the biggest loser", or nothing for a side no coin is on. */
+function moverSide(k: number, word: string): string {
+  return k <= 0 ? "" : k === 1 ? `the biggest ${word}` : `the ${k} biggest ${word}s`;
 }
 
 /**
- * The other lines while CoinGecko's coins are shown: which coins, the logos, the source and its time (the newest
- * last_updated of the coins shown), and what stays Hyperliquid's.
+ * The crypto Bubbles' How to read this line while CoinGecko's coins are shown, with the answer's own counts (CgField):
+ * `up` gainers and `down` losers always in (fewer than COIN_MOVERS on a day when fewer moved that way, none named for an
+ * empty side), of a pool of `n` coins (COIN_POOL, fewer when too few rows of the answer can be used); each tier shows
+ * at most its count of them.
  */
-export function coinHow(asOf: number): { term: string; text: string }[] {
+export function coinBubbleHow(up: number, down: number, n: number): string {
+  const sides = [moverSide(up, "gainer"), moverSide(down, "loser")].filter(Boolean);
+  const which = sides.length
+    ? `${sides.join(" and ")} over 24H among the ${n} coins, then the largest by market cap`
+    : `the largest of the ${n} coins by market cap`;
+  return `${which}, ${Math.min(n, DESK.n)} in all (${Math.min(n, TAB.n)} on tablets, ${Math.min(n, PHONE.n)} on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back`;
+}
+
+/**
+ * The other lines while CoinGecko's coins are shown: which coins (the pool's own count `n`), the logos, the source and
+ * its time (the newest last_updated of the coins shown, as the field's legend shows it), and what stays Hyperliquid's.
+ */
+export function coinHow(asOf: number, n: number): { term: string; text: string }[] {
   return [
     {
       term: "Coins",
-      text: `CoinGecko's ${COIN_POOL} largest by market cap with a 24H reading, leaving out stablecoins, tokenized real world assets (gold, funds, stocks, credit) and wrapped, bridged or staked copies; the next largest fill in`,
+      text: `CoinGecko's ${n} largest by market cap with a 24H reading, leaving out stablecoins, tokenized real world assets (gold, funds, stocks, credit) and wrapped, bridged or staked copies; the next largest fill in`,
     },
     { term: "24H", text: "CoinGecko's 24 hour change of the price in US dollars, the tiles' own window" },
     { term: "Logos", text: "Hyperliquid's icon when the coin has a perp, else CoinGecko's image, both from this site's own files; a coin without one shows its symbol" },
     {
       term: "Bubbles source",
-      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${utcTime(asOf)}; the tiles, Up 24H, the weighted change, Top mover and the Gainers and Losers lists stay Hyperliquid's perps`,
+      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${utcTime(asOf)}, named under the bubbles; the tiles, Up 24H, the weighted change, Top mover, the Gainers and Losers lists and the source above them stay Hyperliquid's perps`,
     },
   ];
 }

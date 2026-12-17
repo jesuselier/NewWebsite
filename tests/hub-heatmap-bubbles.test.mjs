@@ -763,7 +763,11 @@ test("no JavaScript: no switch, the tiles as they were", () => {
   const hm = read(`${C}Heatmap.tsx`);
   // the crypto heatmap's: CoinGecko's coins (Dec 17, 2026), or the perps until CoinGecko's list arrives or while it
   // cannot be read
-  assert.ok(hm.includes('? [{ term: "Bubbles", text: coinBubbleHow() }, ...coinHow(coinField.asOf), { term: "Ad", text: COIN_AD_HOW }]'));
+  assert.ok(
+    hm.includes(
+      '? [{ term: "Bubbles", text: coinBubbleHow(coinField.up, coinField.down, coinField.n) }, ...coinHow(coinField.asOf, coinField.n), { term: "Ad", text: COIN_AD_HOW }]',
+    ),
+  );
   assert.ok(
     hm.includes(
       ': [{ term: "Bubbles", text: bubbleHow("mkt") }, ...(cg.status === "down" ? [{ term: "CoinGecko", text: COIN_DOWN_HOW }] : []), { term: "Ad", text: BUBBLE_AD_HOW }]',

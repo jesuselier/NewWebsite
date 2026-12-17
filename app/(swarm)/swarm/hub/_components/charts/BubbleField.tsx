@@ -40,6 +40,12 @@ export type BubbleFieldProps = {
   win: string;
   /** the summary's words for the `must` tiles when they are not the panel's Top mover, Gainers and Losers (the coins') */
   moverWords?: string;
+  /**
+   * the field's own source and time when it is not the panel's (the coins': "CoinGecko, 16:43 UTC", then "CoinGecko"
+   * for a narrow legend): right-aligned on the legend's caption line (heatLegendNodes `note`) and, for screen readers,
+   * at the end of the canvas's summary
+   */
+  note?: readonly string[];
   /** the scale is solved again when this changes (the size switch, the window) */
   scaleKey: string;
   /** the tiles always in the field (the panel's Top mover, Gainers and Losers), keys */
@@ -69,7 +75,7 @@ export type BubbleFieldProps = {
  * by the engine (charts/bubbleDraw.ts), never by a React render.
  */
 export default function BubbleField(props: BubbleFieldProps) {
-  const { kind, width, title, tiles, steps, caption, many, by, win, moverWords, scaleKey, selected = null, ad = false, marks, must = NONE } = props;
+  const { kind, width, title, tiles, steps, caption, many, by, win, moverWords, note, scaleKey, selected = null, ad = false, marks, must = NONE } = props;
   const W = Math.max(240, Math.round(width));
   const tier = bubbleTier(W);
   // the field's height: the tiles' on tablets and phones, taller on desktop; the legend under it as the tiles'
@@ -115,8 +121,14 @@ export default function BubbleField(props: BubbleFieldProps) {
       }),
     [set, rule, steps, marks, kind],
   );
-  const answer = useMemo(() => bubbleAnswer(set, { many, by, win, movers: must.length > 0, moverWords }), [set, many, by, win, must, moverWords]);
-  const legend = useMemo(() => heatLegendNodes({ w: W, th, lh, caption, steps, anyNa: false, swatch: (i) => `hm-k bb-k bb-s${i}` }), [W, th, lh, caption, steps]);
+  const answer = useMemo(() => {
+    const a = bubbleAnswer(set, { many, by, win, movers: must.length > 0, moverWords });
+    return note && note.length ? `${a} Source: ${note[0]}.` : a;
+  }, [set, many, by, win, must, moverWords, note]);
+  const legend = useMemo(
+    () => heatLegendNodes({ w: W, th, lh, caption, steps, anyNa: false, swatch: (i) => `hm-k bb-k bb-s${i}`, note }),
+    [W, th, lh, caption, steps, note],
+  );
   const reduced = useSyncExternalStore(subscribeReduced, readReduced, () => false);
 
   const plotRef = useRef<HTMLDivElement>(null);

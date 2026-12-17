@@ -392,7 +392,8 @@ test("coin logos: the manifest names exactly the files, each a 96 x 96 WebP of a
   assert.ok(COIN_LOGOS.size >= 170, `${COIN_LOGOS.size} logos`);
   assert.ok(CG_LOGOS.size >= 100, `${CG_LOGOS.size} CoinGecko coins`);
   for (const [id, file] of CG_LOGOS) {
-    assert.match(id, /^[a-z0-9-]{1,80}$/, id);
+    // CoinGecko's ids as lib/hub/coingecko.ts reads them (CG_ID: lower case letters, digits, hyphens and underscores)
+    assert.match(id, /^[a-z0-9][a-z0-9_-]{0,99}$/, id);
     assert.ok(COIN_LOGOS.has(file) || file === `cg-${id}`, `${id}: ${file}`);
   }
   let total = 0;

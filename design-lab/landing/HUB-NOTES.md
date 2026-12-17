@@ -6940,20 +6940,25 @@ and its bubbles are unchanged.
   dropped), the rule for what is left out, the pool, the movers, the tiles (key `cg:<id>`, label the symbol, size the
   market cap, change the 24H move; tooltip price, 24H, Market cap, Volume 24H) and the time.
 - `_components/coinStore.ts` (new, client): reads CoinGecko in the browser while the crypto heatmap shows Bubbles
-  (states idle, wait, ok, down). The module and its URL load with the first request, in a chunk of their own (4,507 B,
-  2,257 B gzip), so a reader who never picks Bubbles never loads it and CoinGecko is never asked. No cookie, no
-  referrer, a 10 s timeout. A failure after a good answer keeps the good one. While Bubbles is shown and the page is
-  visible, an answer older than 2 minutes is asked again (code only; the page never states it).
-- `_components/MarketSource.tsx` (new, client): the panel's source line. "CoinGecko, 16:43 UTC" (the newest
-  last_updated of the coins shown, never after the answer arrived) while the coins are shown; otherwise "Hyperliquid
-  perps," and the live clock, exactly as the server renders it.
-- `charts/Heatmap.tsx`: the crypto body drives the store, passes the coins' tiles and movers to the field, and keeps
-  the tiles (in the reserved height, as while the Bubbles code loads) until the first answer (`bubblesWait`). The How
-  to read this lines follow what is shown.
+  (states idle, wait, ok, down). The module and its URL load with the first request, in a chunk of their own (4,615 B,
+  2,294 B gzip after the review fixes; 4,507 B and 2,257 B before), so a reader who never picks Bubbles never loads it
+  and CoinGecko is never asked. No cookie, no referrer, a 10 s timeout (an AbortController and a timer). A failure
+  after a good answer keeps the good one. While Bubbles is shown and the page is visible, an answer older than 2
+  minutes is asked again, and a first ask that failed is asked once more after 30 s (code only; the page never states
+  it). When to ask and what each answer does are in `lib/hub/coinAsk.ts` (new, pure, tested).
+- The panel's source line is main's: "Hyperliquid perps," and the live clock, over the stat tiles that stay the perps'.
+  While the coins are shown the field's legend names "CoinGecko, 16:43 UTC" (the newest last_updated of the coins
+  shown, never after the answer arrived) at the right of its caption line, and the field's label ends "Source:
+  CoinGecko, 16:43 UTC." (The build's `MarketSource.tsx`, which switched the source line, was removed in the review
+  fixes below.)
+- `charts/Heatmap.tsx`: the crypto body drives the store, passes the coins' tiles, movers and source note to the field,
+  and keeps the tiles (in the reserved height, as while the Bubbles code loads) until the first answer
+  (`bubblesWait`). The coins reach the field whatever the view (only the store's state gates them), so going back to
+  Tiles renders no field. The How to read this lines follow what is shown, with the real counts.
 - `lib/hub/charts/bubbleView.ts`: `COIN_POOL` (100), `COIN_MOVERS` (5, the lists' `MOVER_ROWS`), `coinBubbleHow`,
   `coinHow`, `COIN_AD_HOW`, `COIN_DOWN_HOW`, `COIN_MOVER_WORDS`. `bubbleHow` and `BUBBLE_AD_HOW` unchanged.
-- `lib/hub/charts/bubbles.ts`: `coinMark` takes a `cg:` key (the manifest's file for that id, else the symbol's
-  monogram); `bubbleAnswer` takes the movers' words. `BubbleField.tsx`: the group label says "coins" or "perps".
+- `lib/hub/charts/bubbles.ts`: `coinMark` takes a `cg:` key (the manifest's file for that id, else no image: the bubble
+  shows the symbol as text); `bubbleAnswer` takes the movers' words. `BubbleField.tsx`: the group label says "coins" or "perps".
 - `scripts/refresh-coin-logos.mjs`, `lib/hub/coinLogos.ts` (`CG_LOGOS`), `public/swarm/coins/v1/cg-*.webp`: the logos
   (below).
 
@@ -6974,11 +6979,13 @@ and its bubbles are unchanged.
 (24H in US dollars, the tiles' own window). 1H and 7D are read only by the left-out rule. A coin with no 24H reading is
 not in the pool (the next real coin takes its place), never shown at 0.
 
-**The size switch.** In Bubbles it has no part with the coins (they are picked by market cap), so it is not shown while
-CoinGecko's coins are shown or on their way; the View switch stays. In the fallback the field shows the perps and the
+**The size switch.** In Bubbles it has no part with the coins (they are picked by market cap), so it is hidden while
+CoinGecko's coins are shown or on their way, its box kept (hidden, inert, out of the accessibility tree) so the View
+switch and the tiles under it do not move; the View switch stays. In the fallback the field shows the perps and the
 switch is back as "Bubbles: largest by" and works as before (checked: Open interest picks another set).
 
-**What is left out** (`leftOut`, in this order):
+**What is left out** (`leftOut`, in this order, after `CG_REAL`, real coins a rule's words would catch, kept first:
+bitcoin-gold, "gold"; not in today's 250, there for when it is):
 1. A small curated list by CoinGecko id (18): the largest stablecoins (USDT, USDC, DAI, USDS, USDE, EURC, EURCV,
    JPYSC, CHFAU) and assets the words miss (XAUT, PAXG, KAU, KAG, FIGR_HELOC, USYC, USDY, BUIDL, MGLO).
 2. Copies: a symbol in `CG_COPIES` (WBTC, WETH, STETH, WSTETH, WEETH, CBBTC, JITOSOL and their like, 43) or a name with
@@ -6986,7 +6993,9 @@ switch is back as "Bubbles: largest by" and works as before (checked: Open inter
 3. Tokenized assets by name words: gold, silver, xStock, bStocks, tokenized, treasury, T-bill, fund, bond,
    securities, CLO, HELOC, reinsurance, warrants, vault, SSTN, SSTL, SSL.
 4. Stablecoins by name or symbol: USD anywhere, dollar, euro, yen or franc as a word, a symbol starting EUR.
-5. A dollar peg: price within 1.5% of $1 and 1H and 24H under 1%, 7D under 2% (at least one read).
+5. A dollar peg: price within 1.5% of $1 and 1H under 1%, 24H under 0.5%, 7D under 1% (at least one read). The
+   stablecoins near $1 in the answers of 16:17 and 17:15 UTC moved at most 0.56% in 1H (CASH), 0.44% in 24H and 0.28%
+   in 7D; a real coin near $1 on a quiet day (+0.8% 24H, +1.5% 7D) stays in.
 6. A fixed price: 1H and 24H under 0.05% and 7D under 0.25% (24H and 7D read), whatever the price.
 On the answer of Dec 17 at 16:17 UTC (the fixture): 75 of 250 left out, 40 stablecoins and 35 tokenized assets, no
 copy (CoinGecko's list leaves wrapped and staked tokens out by default; the rules catch them should that change). 175
@@ -7002,9 +7011,10 @@ the lists disagree in length for no reason; 8 a side would leave a phone with 14
 ties go to the larger market cap. On a strong day the "losers" can be small falls (16:43 UTC: PIEVERSE -12.37%, LEO
 -4.94%, HASH -0.99%, ADI -0.15%, SUN -0.13%); that is the real list.
 
-**Source line and How to read this.** The line next to the panel reads "CoinGecko, 16:43 UTC" while the coins are
-shown, else "Hyperliquid perps," and the live time. The closed How disclosure adds: Bubbles (the movers, the counts, the
-size rule), Coins (what is left out), 24H (CoinGecko's change), Logos, Bubbles source (CoinGecko's public API, read by
+**Source line and How to read this.** The line next to the panel stays "Hyperliquid perps," and the live time (it is
+the stat tiles' source); the field's legend says "CoinGecko, 16:43 UTC" while the coins are shown ("CoinGecko" alone
+on a field under 300 px, a 320 px phone). The closed How disclosure adds: Bubbles (the movers that day,
+counted: "the 5 biggest gainers and the 4 biggest losers" when only 4 coins fell, the counts, the size rule), Coins (what is left out), 24H (CoinGecko's change), Logos, Bubbles source (CoinGecko's public API, read by
 this browser while Bubbles is shown, its time; what stays Hyperliquid's perps), Ad ("not a coin"). While CoinGecko
 cannot be read it shows the perps' lines and a CoinGecko line saying so. The footer's Sources and method was left as it
 is (it is in every page's HTML).
@@ -7021,23 +7031,26 @@ is never trusted, the pairs are a reviewed table), else CoinGecko's own image (`
 path, 4 MB cap, sniffed type) through `logoImage` into `cg-<id>.webp` (67 new files, 148,000 B, the largest 5,860 B; a
 dark square lifted for quack-ai and theta-token). 245 files, 549,650 B in all (178 perps' files untouched). The
 manifest gains `CG_LOGOS` (id to file, 150). All 100 coins of the live pool showed their image at both sizes. A coin
-that enters the top 100 later shows its symbol's monogram until the script runs again (never a broken image). The full
+that enters the top 100 later shows its symbol as text, no image, until the script runs again (never a broken image). The full
 mode (`node scripts/refresh-coin-logos.mjs`) still rebuilds the perps' files as before; `lib/coin-logos.ts`
 (martinezaccess.com) is unchanged.
 
 **Guards.** `tests/hub-guards.test.mjs`: `api.coingecko.com` added to `DATA_HOSTS` for this purpose only, named only in
 `lib/hub/coingecko.ts`; no `coin-images` or `assets.coingecko.com` in app or lib (but martinezaccess.com's own
 `lib/coin-logos.ts`); only `coinStore.ts` imports the module, by a type import and one `await import`; credentials
-omit, no referrer, a timeout. The excluded-source scan ignores BNB's CoinGecko id `"binancecoin"` in the logo manifest.
+omit, no referrer, a timeout by AbortController (no `AbortSignal.timeout`, which older Safari lacks). The word
+CoinGecko may appear only in the 10 files of this feature (`CG_NAMED`), and the excluded-source scan ignores BNB's
+CoinGecko id `"binancecoin"` in `lib/hub/coinLogos.ts` only.
 
-**Tests.** `tests/hub-coingecko.test.mjs` (18, on `tests/fixtures/hub/cg-markets-2026-12-17.json.gz`, the real answer of
+**Tests.** `tests/hub-coingecko.test.mjs` (22 after the review fixes, on `tests/fixtures/hub/cg-markets-2026-12-17.json.gz`, the real answer of
 16:17:55 UTC): the request, the parse and its failures, every coin left out and why, synthetic copies and pegs, the
 pool, the movers, the tiles, the time, each tier's set (the 10 movers on phones too), the first packing with the ad at
 1518, 1174, 1038, 880, 760 and 374 px (no overlap, inside, still with reduced motion, under 250 ms), the logos, the
-text rules and the page's wiring. Updated pins: `hub-heatmap-bubbles` (the How lines), `hub-bubble-size` (`asBubbles`),
-`hub-logos` (the manifest names the perps' and the coins' files; the script's hosts). 932 tests pass.
+text rules, the page's wiring, when the browser asks (`coinAsk`), the legend's note at every width and the How counts. Updated pins: `hub-heatmap-bubbles` (the How lines), `hub-bubble-size` (`asBubbles`),
+`hub-logos` (the manifest names the perps' and the coins' files; the script's hosts). 932 tests passed on the build
+commit; 936 after the review fixes.
 
-**Checked** on the build (`next start` on a local port, `/swarm/hub` with Host www.joinswarm.ai, the browser reaching
+**Checked** on the build commit 7f6ec95 (`next start` on a local port, `/swarm/hub` with Host www.joinswarm.ai, the browser reaching
 only the local server and CoinGecko's markets GET), at 1,440 x 900 and 440 x 956 (DSF 3): 100 and 30 coin bubbles plus
 the ad, BTC and ETH in, no left-out coin, the 10 movers in on both, every logo an image (101 and 31 files, all 200), no
 overlap or bubble outside the walls after the first packing and after dragging BTC and WLD, one CoinGecko request per
@@ -7047,5 +7060,64 @@ page, source line "CoinGecko, 16:43 UTC", How closed, no console error, no horiz
 **Known limits.** The tiles, the stat tiles, the lists and the table stay Hyperliquid's perps, so the Bubbles and the
 lists can name different movers (by design: the request was the bubble map). A reader's browser contacts CoinGecko when
 it shows Bubbles; the privacy page does not say so yet. The footer's Sources and method does not name CoinGecko.
-CoinGecko's public API can rate limit a busy IP (an office or a carrier NAT); those readers see the perps. New coins in
-the top 100 show a monogram until the logo script is run again.
+CoinGecko's public API can rate limit a busy IP (an office or a carrier NAT), and 429s do happen to single readers in
+practice; those readers see the perps until an ask succeeds (one early retry, then every 2 minutes while Bubbles is
+shown). New coins in the top 100 show their symbol as text until the logo script is run again.
+
+### Review fixes (fix stage, on top of 7f6ec95)
+
+Two reviews of 7f6ec95. Every major is fixed, and the minors and nits that were plainly correct and small.
+
+- **The Tiles tap was slow on desktop (major).** With the coins shown, a tap on Tiles took about 370 ms: the body gave
+  the field its coins only while the urgent `view` was Bubbles, so the tap swapped the field's data to the perps and
+  the field, still shown through `useDeferredValue`, packed 100 perps before the tiles came back. The coins now reach
+  the field whatever the view (`coinField` follows the store's state only). On the local build, with CoinGecko's
+  answer served from the fixture: 24, 40 and 24 ms at 1,440 px and 56, 88 and 80 ms at 440 px (the perps alone, as on
+  main: 48, 32, 40 and 88, 104, 80 ms), and the field never drew the perps after the tap.
+- **The source line said CoinGecko over the perps' numbers (major).** The source line is main's again ("Hyperliquid
+  perps," and the live clock): the stat tiles, the lists and the Updated stamp under it are the perps'.
+  `MarketSource.tsx` is gone and the page HTML has no "coingecko". The Bubbles name their own source: "CoinGecko,
+  17:28 UTC" at the right of the legend's caption line (on desktop the colour swatches narrow to make room, at least
+  30 px each; on phones it shares the caption's line), "CoinGecko" alone on a field under 300 px, and the field's label
+  ends "Source: CoinGecko, 17:28 UTC.".
+- **The View switch moved about 190 px when the size switch hid (minor).** The size switch keeps its box (hidden,
+  inert, aria-hidden) while the coins are shown or on their way. The View switch and the stat tiles moved 0 px at
+  1,440, 1,024, 768, 700, 660, 440, 375 and 320 px.
+- **Store logic pinned by strings only (minor).** When to ask and what each answer does moved to `lib/hub/coinAsk.ts`
+  (pure, three tests); the store keeps the fetch and the subscription.
+- **429s (minor).** They happen to single readers in practice, so a first ask that fails is asked once more after
+  30 s instead of 2 minutes (checked: a 429, then the second request at 45 s and the coins at 46.5 s); after that,
+  every 2 minutes while Bubbles is shown. Known limits says so.
+- **How used fixed counts (minor).** `coinBubbleHow(up, down, n)` and `coinHow(asOf, n)` take the real counts. On the
+  live answer at 17:28 UTC only 4 coins fell and How read "the 5 biggest gainers and the 4 biggest losers"; a side
+  with none is left out, one reads "the biggest gainer", a pool under 100 gives its own count.
+- **Nits.** The dollar peg is tighter (1H 1%, 24H 0.5%, 7D 1%, from the stablecoins' measured moves; the fixture's
+  left out list is unchanged, 75 of 250). `CG_REAL` keeps bitcoin-gold whatever the words say. "Monogram" was wrong (a
+  coin without a file shows its symbol as text): fixed in `bubbles.ts`, the script's log and the manifest's header.
+  The panel's comment says what stays the perps'. The comment's literal zero width spaces are written as `\u200b`.
+  An AbortController and a timer replace `AbortSignal.timeout` (missing in older Safari). The logo test's id pattern
+  is `CG_ID`'s. The guard's CoinGecko and "binancecoin" allowances are scoped to named files.
+- **First load JS.** Measured in the built chunks: the store and its hook, the size switch's box, the coin How texts
+  and the legend's note add about 3.8 KB minified to the page's first load JS (about 1.9 KB gzip, each piece
+  compressed on its own; less inside their chunks), against 879 KB (273 KB gzip) for the 13 chunks the page loads.
+  The parse and the rules stay in their own lazy chunk (4,615 B, 2,294 B gzip).
+- **Not fixed.** The privacy page and the footer's Sources and method do not name CoinGecko: a legal page and every
+  page's footer are for Jesus or the main session to word, not a feature branch. CoinGecko's API terms (attribution)
+  could not be read from here (www.coingecko.com answers 403); the legend names CoinGecko on the field. The size
+  switch stays hidden while the first answer is on its way (a reviewer's nit): the tiles are only the field's
+  placeholder then, and showing "Bubbles: largest by" for a second before hiding it would flicker a control that does
+  nothing for the coins; its box is kept, so nothing moves. The Bubbles and the lists can name different movers (by
+  design).
+
+**Checked** on the local build after the fixes (Chrome, `next start` on a local port, `/swarm/hub` with Host
+www.joinswarm.ai, the browser reaching only the local server and CoinGecko's markets GET). Live, at 1,440 x 900 and
+440 x 956: 100 and 30 coin bubbles plus the ad, BTC and ETH in, 74 of the live 250 left out and none shown, no "USD"
+in a label, every mark an image (101 and 31 files, all 200, no third party image), no overlap or bubble outside the
+walls after the first packing and after two drags, the field 2.3 s and 1.7 s after the switch, no CoinGecko request
+before Bubbles was picked, source line "Hyperliquid perps," and the time, the legend's note on the caption line
+overlapping nothing, How closed, no dash, no n/a, no horizontal scroll, no console error. Back in Tiles the size
+switch reads "Tile size" and works. CoinGecko blocked: 100 and 30 perps, the size switch shown and working (Open
+interest picks another set), the CoinGecko How line, no note. A request that never answers: the tiles until the 10 s
+timeout, a Tiles tap meanwhile in 32 ms, then the perps. With the fixture at 1,024, 768, 700, 660, 375 and 320 px: no
+overlap, the note in place (the short form at 320), nothing moved, no horizontal scroll. Gates after the last change:
+lint clean, build (`○ /swarm/hub 10m 1y`, manifest 600 and 31,536,000), tsc clean, 936 tests pass.

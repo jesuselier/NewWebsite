@@ -2,7 +2,7 @@ import { marketCoins, type MarketCoin } from "@/lib/hub/market";
 import type { MarksData, SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import { MarketHeatmapBody } from "./charts/Heatmap";
-import MarketSource from "./MarketSource";
+import LiveClock from "./LiveClock";
 
 const DOWN = "Unavailable. Hyperliquid's perp marks could not be read, so no perps are shown.";
 
@@ -23,8 +23,9 @@ function compactCoin(c: MarketCoin): MarketCoin {
  * 10 minutes since Dec 15, 2026); between the page's refreshes the browser moves each tile's price, 24H change and
  * colour with Hyperliquid's live mids (lib/hub/live.ts liveMarketCoins), while its area and place wait for the next refresh. Primary and only source: Hyperliquid, named in the header
  * (the name only, never its logo). The tiles, the size toggle, the figure, How to read this and the table are the
- * client body's (charts/Heatmap.tsx). The Bubbles view alone shows CoinGecko's 100 largest coins by market cap
- * instead (Dec 17, 2026), read by the browser when it is shown (coinStore.ts); the source line then names CoinGecko.
+ * client body's (charts/Heatmap.tsx). The Bubbles view alone shows CoinGecko's largest coins by market cap instead
+ * (Dec 17, 2026), read by the browser when it is shown (coinStore.ts); the field's legend names CoinGecko and its time,
+ * while this source line, the stat tiles, the lists and the section's Updated stamp stay Hyperliquid's perps.
  */
 export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
   const m = marks.ok ? marks : null;
@@ -43,10 +44,9 @@ export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResu
       {m && coins.length ? (
         <>
           {/* the source next to the data, at the newest read's time, the live mids' once they are newer (the section's
-              Updated stamp shows the same time since Dec 17, 2026); CoinGecko and its time while the Bubbles view
-              shows CoinGecko's coins (MarketSource.tsx, Dec 17, 2026) */}
+              Updated stamp shows the same time since Dec 17, 2026) */}
           <p className="p-meta hm-src">
-            <MarketSource at={m.asOf} />
+            Hyperliquid perps, <LiveClock source="marks" at={m.asOf} />
           </p>
           <MarketHeatmapBody coins={coins.map(compactCoin)} listed={m.data.listed} asOf={m.asOf} title="Crypto heatmap" />
         </>

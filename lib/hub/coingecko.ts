@@ -59,7 +59,7 @@ const pct = (v: unknown): number | null => {
 /** An id as CoinGecko writes them: lower case letters, digits, hyphens and underscores. */
 const CG_ID = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 
-/** A label or a name: format and control characters out (CoinGecko's "​​Stable" starts with two zero-width spaces). */
+/** A label or a name: format and control characters out (CoinGecko's "\u200b\u200bStable" starts with two zero-width spaces). */
 const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/g, " ").trim();
 
 /**
@@ -156,16 +156,18 @@ const COPY_WORDS = /\b(?:wrapped|bridged|staked|restaked)\b|-peg\b/i;
 const size = (x: number | null) => (x === null ? null : Math.abs(x) * 100);
 
 /**
- * A dollar peg: a price within 1.5% of $1 and tiny moves in every window CoinGecko has (1H and 24H under 1%, 7D under
- * 2%), at least one of them read. A real coin that sits at a dollar and moves under 2% in a week is not one the field
- * has seen; every stablecoin in the 250 of Dec 17, 2026 passes it (CASH's 1H was -0.56%).
+ * A dollar peg: a price within 1.5% of $1 and tiny moves in every window CoinGecko has (1H under 1%, 24H under 0.5%,
+ * 7D under 1%), at least one of them read. The stablecoins near $1 in the 250 of Dec 17, 2026 (16:17 and 17:15 UTC)
+ * moved at most 0.56% in an hour (CASH), 0.44% in a day and 0.28% in a week; the ones only this rule catches (GHO, CASH,
+ * USX, YLDS) under 0.1% in a day. A real coin that happens to sit near $1 on a quiet day (+0.8% in a day, +1.5% in a
+ * week) stays in.
  */
 export function dollarPeg(c: Pick<CgCoin, "price" | "h1" | "h24" | "d7">): boolean {
   if (Math.abs(c.price - 1) > 0.015) return false;
   const w: [number | null, number][] = [
     [size(c.h1), 1],
-    [size(c.h24), 1],
-    [size(c.d7), 2],
+    [size(c.h24), 0.5],
+    [size(c.d7), 1],
   ];
   return w.some(([m]) => m !== null) && w.every(([m, max]) => m === null || m < max);
 }
@@ -181,9 +183,16 @@ export function fixedPrice(c: Pick<CgCoin, "h1" | "h24" | "d7">): boolean {
   return h24 !== null && d7 !== null && h24 < 0.05 && d7 < 0.25 && (h1 === null || h1 < 0.05);
 }
 
+/**
+ * Real coins whose names hold one of the words below (a fork named "Gold" is a coin, not a gold token): never left out
+ * by a word. None is in the 250 of Dec 17, 2026; the test pins the override.
+ */
+export const CG_REAL: ReadonlySet<string> = new Set(["bitcoin-gold"]);
+
 /** Why a coin is left out of the field, or null for a real coin: the curated list, then the words (a fund named in dollars
  * is an asset), then the peg and the fixed price. */
 export function leftOut(c: Pick<CgCoin, "id" | "sym" | "name" | "price" | "h1" | "h24" | "d7">): LeftOut | null {
+  if (CG_REAL.has(c.id)) return null;
   const listed = CG_LEFT_OUT[c.id];
   if (listed) return listed;
   if (CG_COPIES.has(c.sym) || COPY_WORDS.test(c.name)) return "copy";
@@ -260,13 +269,17 @@ export function cgAsOf(pool: Pick<CgCoin, "at">[], arrived: number): number {
   return Number.isFinite(t) ? Math.min(t, arrived) : arrived;
 }
 
-/** What the field gets from one answer: its tiles, the gainers and losers that always get a bubble, and the time. */
-export type CgField = { tiles: HeatTile[]; must: string[]; asOf: number; n: number };
+/**
+ * What the field gets from one answer: its tiles, the gainers and losers that always get a bubble (`up` of them rose,
+ * `down` fell: a short side on a day when fewer than CG_MOVERS moved that way), the pool's size `n` (below CG_POOL when
+ * too few rows can be used) and the time. How to read this states these counts, never fixed ones.
+ */
+export type CgField = { tiles: HeatTile[]; must: string[]; up: number; down: number; asOf: number; n: number };
 
 /** One answer (the parsed JSON) and when it arrived -> the field's tiles, its must list and time; throws as parseMarkets does. */
 export function cgField(raw: unknown, arrived: number): CgField {
   const pool = cgPool(parseMarkets(raw));
   if (!pool.length) throw new Error("coingecko: no real coin with a 24H reading");
   const m = cgMovers(pool);
-  return { tiles: cgTiles(pool), must: [...m.up, ...m.down], asOf: cgAsOf(pool, arrived), n: pool.length };
+  return { tiles: cgTiles(pool), must: [...m.up, ...m.down], up: m.up.length, down: m.down.length, asOf: cgAsOf(pool, arrived), n: pool.length };
 }

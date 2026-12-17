@@ -33,7 +33,7 @@
 // The files are served with a year's immutable cache (next.config.ts), so a file never changes under its version: when
 // an existing file's bytes would change, the script stops and asks for the next version (--version v2), which it then
 // writes in full, removing the old directory. New listings are added and delisted perps removed in place. Every
-// listed perp and every top coin without a file is printed; the canvas draws its monogram.
+// listed perp and every top coin without a file is printed; the field shows its name or symbol as text, no image.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -306,8 +306,8 @@ writeFileSync(
   `// Written by scripts/refresh-coin-logos.mjs on ${new Date().toISOString().slice(0, 10)}; do not edit by hand. The coins with a logo file under
 // public/swarm/coins, each a 96 x 96 WebP (a light icon on a dark square): the perps by their own name (Hyperliquid's
 // own app icon), and CoinGecko's largest real coins by CoinGecko id (a perp's file when the coin is the same asset,
-// else cg-<id>, CoinGecko's own image). Read only by the crypto heatmap's Bubbles view (its lazy chunk); a coin not
-// listed here gets its monogram.
+// else cg-<id>, CoinGecko's own image). Read only by the crypto heatmap's Bubbles view (its lazy chunk); a perp or coin
+// not listed here shows its name or symbol as text, no image.
 export const COIN_LOGO_DIR = "/swarm/coins/${VERSION}";
 
 export const COIN_LOGOS: ReadonlySet<string> = new Set([
@@ -323,6 +323,6 @@ ${cgLines.join("\n")}
 console.log(`${made.size} files (${perps.size} perps, ${cg.size - reused.length} CoinGecko coins of their own, ${reused.length} sharing a perp's), ${bytes} bytes at ${PX} px, in public/swarm/coins/${VERSION}`);
 console.log(`dark square: ${dark.join(", ") || "none"}`);
 console.log(`levels lifted (dim): ${lifted.join(", ") || "none"}`);
-if (!CG_ONLY) console.log(`perps with no file (monogram): ${none.join(", ") || "none"}`);
+if (!CG_ONLY) console.log(`perps with no file (name only): ${none.join(", ") || "none"}`);
 console.log(`kept outside the top ${CG_LOGO_TOP}: ${kept.join(", ") || "none"}`);
-console.log(`top coins with no file (monogram): ${cgNone.join(", ") || "none"}`);
+console.log(`top coins with no file (symbol only): ${cgNone.join(", ") || "none"}`);

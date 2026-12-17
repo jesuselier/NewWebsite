@@ -25,14 +25,33 @@ test("no en or em dash and no mention of the main site in any Swarm page source"
   }
 });
 
+// CoinGecko is approved for the crypto Bubbles only (Dec 17, 2026): these files alone may name it (the request and the
+// rule, the store and its state, the How text, the legend's note, the field, the body, the panel's comment, the logo
+// manifest)
+const CG_NAMED = new Set([
+  "lib/hub/coingecko.ts",
+  "lib/hub/coinAsk.ts",
+  "lib/hub/coinLogos.ts",
+  "lib/hub/charts/bubbleView.ts",
+  "lib/hub/charts/bubbles.ts",
+  "lib/hub/charts/heatmap.ts",
+  "app/(swarm)/swarm/hub/_components/coinStore.ts",
+  "app/(swarm)/swarm/hub/_components/MarketHeatmap.tsx",
+  "app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx",
+  "app/(swarm)/swarm/hub/_components/charts/BubbleField.tsx",
+]);
+
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
   for (const f of files) {
     const text = read(f);
-    // (BNB's CoinGecko id, "binancecoin", in the coin logos' manifest is data, not the exchange)
+    const path = f.replace(/\\/g, "/");
+    // (BNB's CoinGecko id, "binancecoin", in the coin logos' manifest is data, not the exchange; anywhere else it counts)
+    const scan = path === "lib/hub/coinLogos.ts" ? text.replace(/"binancecoin"/g, "") : text;
     assert.ok(
-      !/taostats|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text.replace(/"binancecoin"/g, "")),
+      !/taostats|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(scan),
       `${f} names an excluded source`,
     );
+    if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     if (/swarm\/hub|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
@@ -101,9 +120,11 @@ test("CoinGecko (approved Dec 17, 2026 for the crypto Bubbles only): its API nam
   assert.ok(/^import type \{ CgField \} from "@\/lib\/hub\/coingecko";$/m.test(store), "a type import only at the top");
   assert.equal(store.match(/await import\("@\/lib\/hub\/coingecko"\)/g)?.length, 1);
   assert.ok(!/^import \{[^}]*\} from "@\/lib\/hub\/coingecko"/m.test(store));
-  // no cookie, no referrer, a time limit
+  // no cookie, no referrer, a time limit (by hand: AbortSignal.timeout is missing in older browsers)
   assert.match(store, /credentials: "omit",\s*referrerPolicy: "no-referrer",/);
-  assert.match(store, /signal: AbortSignal\.timeout\(TIMEOUT_MS\)/);
+  assert.match(store, /timer = window\.setTimeout\(\(\) => ctl\.abort\(\), COIN_TIMEOUT_MS\);/);
+  assert.match(store, /signal: ctl\.signal,/);
+  assert.ok(!/AbortSignal\.timeout\(/.test(store), "no AbortSignal.timeout call");
 });
 
 test("Whop links open in the same tab", () => {
@@ -163,8 +184,9 @@ const PURE = [
   "exchanges",
   // the perps' logo files (Dec 16, 2026): the manifest scripts/refresh-coin-logos.mjs writes, data only
   "coinLogos",
-  // the crypto Bubbles by market cap (Dec 17, 2026): CoinGecko's URL, the parse, the rule for what is left out
-  "coingecko",
+  // the crypto Bubbles by market cap (Dec 17, 2026): CoinGecko's URL, the parse, the rule for what is left out; when the
+  // browser asks and what each answer does
+  "coingecko", "coinAsk",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

@@ -1,8 +1,8 @@
 // Written by scripts/refresh-coin-logos.mjs on 2026-12-17; do not edit by hand. The coins with a logo file under
 // public/swarm/coins, each a 96 x 96 WebP (a light icon on a dark square): the perps by their own name (Hyperliquid's
 // own app icon), and CoinGecko's largest real coins by CoinGecko id (a perp's file when the coin is the same asset,
-// else cg-<id>, CoinGecko's own image). Read only by the crypto heatmap's Bubbles view (its lazy chunk); a coin not
-// listed here gets its monogram.
+// else cg-<id>, CoinGecko's own image). Read only by the crypto heatmap's Bubbles view (its lazy chunk); a perp or coin
+// not listed here shows its name or symbol as text, no image.
 export const COIN_LOGO_DIR = "/swarm/coins/v1";
 
 export const COIN_LOGOS: ReadonlySet<string> = new Set([
