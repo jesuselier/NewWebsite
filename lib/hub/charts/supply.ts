@@ -468,8 +468,9 @@ export type BurnKey = { lead: string; items: { label: string; value: string }[] 
 /**
  * The key's line under the chart's keys (Supply and halving has five tiles, the most a panel holds, so the burn is a
  * line of the key, not a tile): what the pool tax burned in the stake flow's 1D window and since its start, the 1D burn
- * over the TAO minted in the same blocks, and the rate. In $ (`px`, the live TAO price), the two burns at it; the rest
- * as in τ. Null without the burn.
+ * over the TAO minted in the same blocks, and the rate (each only when the view has it: since the start and the rate
+ * hide while the chain reads a rate POOL_TAX_RATES does not hold). In $ (`px`, the live TAO price), the two burns at
+ * it; the rest as in τ. Null without the burn.
  */
 export function burnKey(v: SupplyView, px: number | null = null): BurnKey | null {
   const b = v.burn;
@@ -477,9 +478,9 @@ export function burnKey(v: SupplyView, px: number | null = null): BurnKey | null
   const amt = (t: number) => (px !== null ? compactUsd(t * px) : `${burnTao(t)} τ`);
   const items: BurnKey["items"] = [];
   if (b.d1) items.push({ label: "1D", value: amt(b.d1.tao) });
-  items.push({ label: `Since ${shortDay(b.startTs)}`, value: amt(b.since.tao) });
+  if (b.since) items.push({ label: `Since ${shortDay(b.startTs)}`, value: amt(b.since.tao) });
   if (b.d1 && b.d1.minted !== null && b.d1.minted > 0) items.push({ label: "Of TAO minted 1D", value: share(b.d1.tao / b.d1.minted, 1) });
-  items.push({ label: "Rate", value: `${bpsRate(b.bps)} a year` });
+  if (b.bps !== null) items.push({ label: "Rate", value: `${bpsRate(b.bps)} a year` });
   return { lead: "Pool tax burned", items };
 }
 
@@ -493,15 +494,29 @@ export function burnHow(v: SupplyView, px: number | null = null): { term: string
   const b = v.burn;
   if (!b) return [];
   const usd = (t: number) => (px !== null ? `${compactUsd(t * px)}, ` : "");
-  const items: { term: string; text: string }[] = [{ term: "Pool tax", text: `${bpsRate(b.bps)} a year of each subnet pool's TAO, root's excluded, burned every block from block ${num(b.first)}, ${fullDate(b.startTs)}` }];
+  // the rate now and the block it burns from (the tax's first block when it is the first rate), else as read on chain
+  const began = `${num(b.first)}, ${fullDate(b.startTs)}`;
+  const rate =
+    b.bps === null
+      ? `rate not known: the stake flow's 1D window read two rates at its ends; first burned in block ${began}`
+      : `${bpsRate(b.bps)} a year of each subnet pool's TAO, root's excluded, ${
+          b.rateFrom === null
+            ? `as read at block ${num(b.readAt ?? 0)}; first burned in block ${began}`
+            : b.rateFrom === b.first
+              ? `burned every block from block ${began}`
+              : `every block from block ${num(b.rateFrom)}; first burned in block ${began}`
+        }`;
+  const items: { term: string; text: string }[] = [{ term: "Pool tax", text: rate }];
   if (b.d1) {
     const of = b.d1.minted !== null && b.d1.minted > 0 ? `, ${share(b.d1.tao / b.d1.minted, 1)} of the ${num(b.d1.minted)} τ minted in its taxed blocks` : "";
     items.push({ term: "Burned 1D", text: `${usd(b.d1.tao)}${burnTao(b.d1.tao)} τ from ${num(b.d1.pools)} pools, block ${num(b.d1.from)} to ${num(b.d1.to)}${of}` });
     // Stake flow's Pool tax: the same window and model over the pools its check counted (lib/hub/subnetFlows.ts)
-    if (b.d1.flowTax !== null) items.push({ term: "In Stake flow 1D", text: `${usd(b.d1.flowTax)}${burnTao(b.d1.flowTax)} τ of it, the pools its check counted` });
+    if (b.d1.flowTax !== null) items.push({ term: "In Stake flow 1D", text: `${usd(b.d1.flowTax)}${burnTao(b.d1.flowTax)} τ of it, on the subnets it compared` });
   }
-  const days = b.since.dayBlocks === 0 ? "" : `, through ${b.since.dayBlocks === 1 ? "1 day block" : `${num(b.since.dayBlocks)} day blocks`}`;
-  items.push({ term: "Burned since the start", text: `${usd(b.since.tao)}${burnTao(b.since.tao)} τ, block ${num(b.start)} to ${num(b.since.to)}${days}` });
+  if (b.since) {
+    const days = b.since.dayBlocks === 0 ? "" : `, through ${b.since.dayBlocks === 1 ? "1 day block" : `${num(b.since.dayBlocks)} day blocks`}`;
+    items.push({ term: "Burned since the start", text: `${usd(b.since.tao)}${burnTao(b.since.tao)} τ, block ${num(b.start)} to ${num(b.since.to)}${days}` });
+  } else items.push({ term: "Burned since the start", text: "not shown while the rate read on chain is not one this burn follows yet" });
   items.push({ term: "Burn figures", text: "modelled, not read: each pool's TAO at both ends of a span times the chain's rate a block, summed; the chain keeps no total of the tax" });
   items.push({ term: "Burn and TAO issued", text: `TAO issued still counts burned TAO (the chain's removal mode is ${POOL_TAX_REMOVAL_MODE}); balances and TotalStake fall by it` });
   return items;

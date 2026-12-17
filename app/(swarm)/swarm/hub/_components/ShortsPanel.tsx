@@ -96,7 +96,8 @@ function Limits({ l }: { l: ShortsLimits }) {
  * (charts/ShortsHeatmap.tsx, lib/hub/charts/shortsMap.ts): one tile per shorted subnet, its area the TAO value of its
  * open shorts, its colour the subnet's 1D price change from the screener's items (screenerData.ts, React's cache: the
  * same computation as the Subnet heatmap's, no new read), and a Longs view from the open longs the same cached archive
- * read already holds (SubnetFlows.longs, hub-bt-recent-v9), offered only while a long is open. No new cache entry.
+ * read already holds (SubnetFlows.longs, hub-bt-recent-v9), offered only while a long is open. Shown only while a
+ * short is open (no shorts: the panel's "No open shorts" line alone, longs or not). No new cache entry.
  */
 export default async function ShortsPanel({
   d,
@@ -132,7 +133,8 @@ export default async function ShortsPanel({
         longs ? longs.rows : null,
       )
     : [];
-  const mapOn = mapSides(mapItems).length > 0;
+  // the heatmap is the shorts' (its How speaks of shorts): only while a short is open, Longs a switch beside it
+  const mapOn = mapSides(mapItems).includes("shorts");
   return (
     <ChartPanel
       id="shorts"

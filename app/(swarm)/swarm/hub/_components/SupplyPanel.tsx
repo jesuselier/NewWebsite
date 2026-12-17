@@ -17,14 +17,15 @@ const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers 
 /**
  * Runtime 508's pool tax burn (Dec 17, 2026, lib/hub/poolBurn.ts): since its start, from the committed pools at its
  * start (lib/hub/poolTaxStart.ts), the day blocks this render has (`net`) and the snapshot's pools; over 1D, the stake
- * flow's own 1D window (`recent`, the same cached read Stake flow awaits: React's cache makes it one read a render).
- * No read of its own. Null without the snapshot or a rate at its head.
+ * flow's own 1D window (`recent`, the same cached read Stake flow awaits: React's cache makes it one read a render),
+ * whose rate, read at both its ends, checks the rate table. No read of its own. Null without the snapshot, or when the
+ * tax never burned before its head.
  */
 function burnOf(d: BittensorData, ts: number, net: BtNet | null, recent: SubnetRecent | null): PoolBurnView | null {
   const flows = recent ? recent.flows : null;
   const sums = flows && flows.from && flows.sums ? flows.sums.d1 : null;
-  const burn = sums ? sums.burn : null;
-  const d1 = flows && flows.from && sums && burn ? { from: flows.from.block, to: flows.head, burn, tax: sums.tax ? sums.tax.tao : null } : null;
+  // the window's burn and its tax as read (its rate checks POOL_TAX_RATES: poolBurnView)
+  const d1 = flows && flows.from && sums ? { from: flows.from.block, to: flows.head, burn: sums.burn, tax: sums.tax } : null;
   const start = pointOfRows(POOL_TAX_START_META.block, POOL_TAX_START_META.ts, POOL_TAX_START_POOLS);
   const head = pointOfSnapshot(d.network.block, ts, d.subnets);
   return poolBurnView(start, net ? net.days : [], head, d1, d.network.blockEmissionTao);

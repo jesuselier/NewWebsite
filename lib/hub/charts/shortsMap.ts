@@ -101,7 +101,10 @@ export function shortsMapItems(
 
 const sizeOf = (it: Pick<ShortsMapItem, "shortTao" | "longTao">, side: MapSide) => (side === "shorts" ? it.shortTao : it.longTao);
 
-/** The sides that have a tile to draw, Shorts first: the switch is offered only when both do. */
+/**
+ * The sides that have a tile to draw, Shorts first: the switch is offered only when both do. The panel draws the
+ * heatmap only when Shorts is one of them (ShortsPanel.tsx mapOn).
+ */
 export function mapSides(items: readonly Pick<ShortsMapItem, "shortTao" | "longTao">[]): MapSide[] {
   return MAP_SIDES.map((s) => s.value).filter((side) => items.some((it) => sizeOf(it, side) > 0));
 }
@@ -207,6 +210,6 @@ export function shortsMapHow(items: readonly ShortsMapItem[], longs: { block: nu
       text: `Each subnet with open longs, by the TAO they lifted out of its pool: the chain's own total, at block ${num(longs.block)}. A buying long spends that TAO on the subnet's alpha at once. ${num(order.length)} ${order.length === 1 ? "subnet" : "subnets"}, ${num(total, 2)} τ in all.`,
     });
   }
-  out.push({ term: "Phones", text: `Tiles too small to see join one outlined Other tile: their TAO added up, coloured by their ${MAP_WINDOW} change weighted by that TAO. In Shorts it opens the table view.` });
+  out.push({ term: "Phones", text: `Tiles too small to see join one outlined Other tile, coloured by their ${MAP_WINDOW} change weighted by their TAO; their TAO added up shows on it where it fits, and in its tooltip. In Shorts it opens the table view.` });
   return out;
 }

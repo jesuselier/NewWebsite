@@ -254,14 +254,14 @@ test("runtime 508: the live 1D's start to the fixture's head (9,734,452 to 9,741
   assert.equal(v.ok, true);
   const how = howOf(v);
   assert.equal(how["Pool check"], "66 of 139 within 0.05 τ after the pool tax");
-  assert.equal(how["Pool tax"], "-596 τ, 18% a year from block 9,737,501");
+  assert.equal(how["Pool tax"], "-596 τ on the subnets compared, 18% a year from block 9,737,501");
   assert.equal(how["Left out"], "SN137: pool off by over 1 τ and 1% of the flow, no position open");
   assert.equal(stakeFlowTiles(v, null, null).length, 4);
   assert.ok(!JSON.stringify(v).includes("n/a"));
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(v.how)));
   const w = howOf(recentView("7D", f, at(HEAD).ts, subnets, null, null));
   assert.equal(w["Pool check"], "64 of 136 within 0.05 τ after the pool tax");
-  assert.equal(w["Pool tax"], "-594 τ, 18% a year from block 9,737,501");
+  assert.equal(w["Pool tax"], "-594 τ on the subnets compared, 18% a year from block 9,737,501");
 });
 
 test("runtime 508: a window wholly after the switch, and one before it, read as before", () => {
@@ -276,7 +276,7 @@ test("runtime 508: a window wholly after the switch, and one before it, read as 
   assert.equal(flowsOn(b, "d1"), true);
   assert.deepEqual(b.check.d1, { compared: 139, within: 90 });
   assert.equal(b.sums.d1.tax.from, 9_737_742);
-  assert.equal(howOf(recentView("1D", b, at(HEAD).ts, null, null, null))["Pool tax"], "-560 τ, 18% a year");
+  assert.equal(howOf(recentView("1D", b, at(HEAD).ts, null, null, null))["Pool tax"], "-560 τ on the subnets compared, 18% a year");
   // all on 507, before the tax: unchanged (79 of 139, SN104 left out), no Pool tax line
   const c = flowsAt(9_737_440, D1, null);
   assert.deepEqual(c.check.d1, { compared: 139, within: 79 });
@@ -494,7 +494,7 @@ test("runtime 508: the 30D and 90D day pair across the switch (9,734,400 to 9,74
   assert.equal(v.ok, true);
   const how = howOf(v);
   assert.equal(how["Pool check"], `${p.off.length + 1} subnet days over 0.05 τ after the pool tax`);
-  assert.equal(how["Pool tax"], "-568 τ, 18% a year from block 9,737,501");
+  assert.equal(how["Pool tax"], "-568 τ on the subnets compared, 18% a year from block 9,737,501");
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(v.how)));
   // a pair before the switch: no tax, no Pool tax line
   const before = dayPair(netDayAt(9_734_400), netDayAt(9_737_440));

@@ -134,10 +134,12 @@ function taxRate(bps: number): string {
 
 /**
  * How's Pool tax line: the modelled tax over the counted pools (TAO, as a pool change), its yearly rate, and the first
- * taxed block when the window starts before it: "-596 τ, 18% a year from block 9,737,501".
+ * taxed block when the window starts before it: "-596 τ on the subnets compared, 18% a year from block 9,737,501". The
+ * subnets compared only (Dec 17, 2026): Supply and halving's 1D burn is the same window over every pool, so the two
+ * differ by the pools the check left out, and the line says whose tax it is.
  */
 function taxLine(tax: WindowTaxSum, startBlock: number): { term: string; text: string } {
-  return { term: "Pool tax", text: `${signedTao(-tax.tao)} τ, ${taxRate(tax.bps)} a year${tax.from > startBlock + 1 ? ` from block ${num(tax.from)}` : ""}` };
+  return { term: "Pool tax", text: `${signedTao(-tax.tao)} τ on the subnets compared, ${taxRate(tax.bps)} a year${tax.from > startBlock + 1 ? ` from block ${num(tax.from)}` : ""}` };
 }
 
 /** "143", or "156, 1 with no flow": so In's and Out's subnet counts add up to it. */

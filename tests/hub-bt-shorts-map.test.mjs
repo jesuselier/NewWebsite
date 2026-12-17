@@ -338,7 +338,12 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
   // root's lift (if any) is never a subnet's long
   const rooted = { ...raw.head, "Lending.LongLiftTotal": [...raw.head["Lending.LongLiftTotal"], [0, 5_000_000_000n]] };
   assert.deepEqual(headLongs(rooted, raw.netuids), LONGS);
-  assert.throws(() => headLongs({ ...raw.head, "Lending.LongLiftTotal": [[28, "x"]] }, [28]), /LongLiftTotal is not an amount/);
+  // a value that is not an amount skips its netuid (a log line), never the entry: the rest of the longs and the flows stay
+  const bad = { ...raw.head, "Lending.LongLiftTotal": [[28, "x"], ...raw.head["Lending.LongLiftTotal"].filter(([n]) => n !== 28)] };
+  assert.deepEqual(quiet(() => headLongs(bad, raw.netuids)), LONGS.filter(([n]) => n !== 28));
+  const kept = quiet(() => buildFlows({ ...raw, head: bad }, TX_HEAD, { block: TX_D1, ts: txAt(TX_D1).ts }, null));
+  assert.deepEqual(kept.longs, LONGS.filter(([n]) => n !== 28));
+  assert.deepEqual(kept.sums, flows.sums);
 
   // with longs: both sides, Shorts first; SN116 has no short, so it is a Longs tile only
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, LONGS);
@@ -370,8 +375,13 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
   }
   // no shorts and no longs: no heatmap at all (the panel's "No open shorts" line alone)
   assert.deepEqual(mapSides(shortsMapItems({ shorts: [] }, new Map(), SUBNETS, [])), []);
-  // longs and no shorts: the Longs view alone, no switch
+  // longs and no shorts: Longs alone has tiles, but the panel draws the shorts heatmap only while a short is open
   assert.deepEqual(mapSides(shortsMapItems({ shorts: [] }, new Map(), SUBNETS, LONGS)), ["longs"]);
+  assert.match(read(FILES.panel), /const mapOn = mapSides\(mapItems\)\.includes\("shorts"\);/);
+  // a root row in the longs is never a tile (headLongs drops root first; the items drop it again)
+  const rootLong = shortsMapItems(v928(), V928_NAMES, SUBNETS, [[0, 5], [66, 3]]);
+  assert.ok(!rootLong.some((it) => it.netuid === 0));
+  assert.deepEqual(shortsMapTiles(rootLong, "longs").map((t) => [t.key, t.size]), [["sn66", 3]]);
 });
 
 // ---------- 6. The How text

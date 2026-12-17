@@ -35,7 +35,7 @@ import type { SourceResult } from "./types";
 //                            2026, the shorts heatmap's Longs view): the open longs
 //                            at the head (Lending.LongLiftTotal, already read), an
 //                            older entry simply has none
-//   hub-bt-identity-v1      every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
+//   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
 //                            1,800, finalized, so the answer never changes)

@@ -7160,3 +7160,67 @@ switch only with both sides, the How words (no dash, no n/a, no banned word, no 
 render without JavaScript (TypeScript and react-dom/server on the real `Heatmap.tsx`, `ChartFigure` and `Seg`: three
 svg variants with labels and legend, no switch without longs, Shorts chosen with them), and the Other tile's TAO line.
 `tests/hub-bt-shorts.test.mjs` pins updated (the panel's props, reads, How and body). 935 in all.
+
+### Review fixes (same day, after `a809c54`)
+
+Two reviews (chain and site) found no blocker and no major. Fixed:
+
+- **Two 1D pool tax figures on one page.** Supply's key read "1D 827 τ" and Stake flow's How "Pool tax -817 τ" for the
+  same window. Both are right: the key is every non-root pool, Stake flow only the subnets its check compared (the gap is
+  the pools it left out). Neither computation changed; the labels now say which is which. Stake flow's line reads
+  "-858 τ on the subnets compared, 18% a year from block 9,737,501" (`lib/hub/charts/stakeFlow.ts` `taxLine`, every
+  window, 30D and 90D too, whose tax is also over the counted subnets). Supply's How reads "In Stake flow 1D: 858 τ of it,
+  on the subnets it compared".
+- **The burn follows a rate change** (`lib/hub/poolBurn.ts` `poolBurnView`, `taxedBlocks`; `lib/hub/charts/supply.ts`).
+  - The How's Pool tax line gives the rate now from its own row's first block, and the tax's first block apart when they
+    differ: "9% a year of each subnet pool's TAO, root's excluded, every block from block 9,740,001; first burned in
+    block 9,737,501, Dec 16, 2026". With one row it reads as before.
+  - A zero rate no longer hides the view: since the start keeps what was burned, the rate reads "0% a year". The view is
+    null only when the table never burned before the head.
+  - The rate Stake flow's 1D window read on chain at its two ends now checks `POOL_TAX_RATES`. When they disagree (root
+    set a rate no row holds yet), the 1D burn stays (it used the rate read), since the start hides (it follows the
+    table), the Rate shows the rate read ("as read at block N"), and How says "Burned since the start: not shown while
+    the rate read on chain is not one this burn follows yet". When the window's ends read two rates, Stake flow already
+    hides; the burn shows nothing then. The share's base counts only the window's blocks at a positive rate.
+- **The start constant ages.** A new test fails two weeks before day block 9,741,600 leaves the render's plan
+  (`netPlan`, at about head 10,406,100, Mar 19, 2027 at 12 s a block; the test fails from about Mar 5, 2027). Then roll
+  `lib/hub/poolTaxStart.ts` forward to a later day block (its pools, read once, and the burn up to it). Monthly blocks
+  stay in the plan, so without that the first span would run to the next monthly block (about 27 days).
+- **A registration at a span's end block** now goes through the split (`spanBurn`: `z.reg <= b.block`): that block's tax
+  ran on the earlier subnet, as `windowBurn` already had it.
+- **A bad LongLiftTotal value** skips its netuid with a log line (`headLongs`), as `hasPosition` does, instead of
+  failing the whole entry (Stake flow, the screener's changes, the 1D burn).
+- **No shorts, longs open**: the panel draws the heatmap only while a short is open (`ShortsPanel.tsx`
+  `mapSides(mapItems).includes("shorts")`), since its How speaks of shorts. Longs stay a switch beside Shorts.
+- **The Phones How line** said the Other tile shows its TAO; at 440 px it is often too small for text. It now reads
+  "their TAO added up shows on it where it fits, and in its tooltip".
+- `lib/hub/sources-subnets.ts`: one space restored in the key table's `hub-bt-identity-v1` row.
+- Tests: the root check in `windowBurn` with a registration on the books for netuid 0; a pool above the floor at one
+  end only; a subnet registered inside a 1D window that holds the rate's start; a root long in the items; a registration
+  at a span's end; the rate change, zero rate and rate-read cases; the age guard. All of the reviewers' surviving mutants,
+  and the new code's own, now fail a test (12 mutants run on the suite's four files, 12 killed).
+
+Not changed, and why:
+- **Longs by TAO lifted, not by value at spot** (shorts are by value): sizing by `lifted_alpha` x spot needs
+  `BuyLongPositions` (and `LongPositions`) listed at the head, a new read and a field. Today the two differ by 3.4%
+  (SN116) and 0.3% (SN66). The labels say what is shown ("Area: TAO lifted", "Longs lifted").
+- **ISR bytes** (about 80 KB of HTML a regeneration at 55 shorted subnets, three svg variants and three logo layers):
+  the same pattern as the Subnet heatmap. Bounding the server's tiles (top N plus Other) or sharing a logo layer changes
+  the shared `HeatFigure`; left for the main session to decide with the numbers.
+- **1D above Since Dec 16 for a few hours**: the two end at different heads while the 1D window still holds the tax's
+  whole life (until about 20:52 UTC Dec 17); after that the since figure is larger by a day of burn and cannot fall
+  under 1D again. Not worth code that is dead after today.
+- **"at the page's last refresh"** in the Colour line: the hub's standing words (`lib/hub/definitions.ts`, `cycle.ts`,
+  `fng.ts`, `Screener.tsx`, the crypto heatmap's Source line; seven in `hub.html` already), naming no cadence. Kept: it
+  says the colour is the server's, while the Subnet heatmap's moves live.
+- **The phones' empty Other tile and 9.1 px text without JavaScript at 360 px**: the shared `layoutHeatmap` and design
+  widths, the same as the Subnet heatmap.
+
+Local build after the fixes (`next start` on port 3864, read from the live chain at 17:44 UTC): Supply key "Pool tax
+burned · 1D 870 τ · Since Dec 16 872 τ · Of TAO minted 1D 27.9% · Rate 18% a year" ($: "1D $143K · Since Dec 16
+$143K"); How "Burned 1D: 870 τ from 139 pools, block 9,736,538 to 9,743,730, 27.9% of the 3,115 τ minted in its taxed
+blocks", "In Stake flow 1D: 858 τ of it, on the subnets it compared", "Burned since the start: 872 τ, block 9,737,500 to
+9,743,750, through 1 day block"; Stake flow "Pool check: 67 of 139 within 0.05 τ after the pool tax", "Pool tax: -858 τ
+on the subnets compared, 18% a year from block 9,737,501". The heatmap's largest tile SN53 engy 555 τ; Longs SN116
+Carbon 12.0 τ and SN66 conjectures 3.00 τ (block 9,743,730). No overflow at 1,440 and 440 px, with and without
+JavaScript, Longs on or off; no console error.

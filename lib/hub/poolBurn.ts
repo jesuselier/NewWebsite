@@ -64,8 +64,9 @@ export function pointOfSnapshot(block: number, ts: number, subnets: readonly { n
 /**
  * The tax one span burned (rao), from the pools at its two ends, every non-root subnet: a subnet with the same
  * registration at both by the trapezoid (poolTaxRao: the mean pool times the span's factor, the floor respected); a
- * subnet registered inside the span at its later pool from its registration on, and the netuid's earlier subnet at its
- * earlier pool until then (each held flat: neither is read in between); a subnet at the later end only, with no
+ * subnet registered inside the span (its end block included) at its later pool from its registration on, and the
+ * netuid's earlier subnet at its earlier pool until then (each held flat: neither is read in between); a subnet at the
+ * later end only, with no
  * registration inside the span, at its later pool over the span. A netuid at the earlier end only (its subnet dissolved
  * with none in its place: the chain moves its pool out at a block not read) is left out. `rates` for tests.
  */
@@ -82,7 +83,8 @@ export function spanBurn(a: PoolPoint, b: PoolPoint, rates: readonly PoolTaxRate
       sum += poolTaxRao(p.tao, z.tao, k).tax;
       continue;
     }
-    const at = z.reg !== null && z.reg > a.block && z.reg < b.block ? z.reg : null;
+    // registered at the span's end block: that block's tax ran before the registration, on the earlier subnet
+    const at = z.reg !== null && z.reg > a.block && z.reg <= b.block ? z.reg : null;
     if (at === null) {
       sum += poolTaxRao(z.tao, z.tao, k).tax;
       continue;
@@ -119,48 +121,88 @@ function tao(x: bigint): number {
   return Number(x / RAO) + Number(x % RAO) / 1e9;
 }
 
+/** The blocks in (start, end] that burn at a positive rate by `rates` (scheduleTax's rows, counted instead of summed). */
+export function taxedBlocks(start: number, end: number, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): number {
+  let n = 0;
+  rates.forEach((r, i) => {
+    const until = i + 1 < rates.length ? rates[i + 1].setAt : Infinity;
+    const blocks = Math.min(end, until) - Math.max(start, r.setAt);
+    if (blocks > 0 && r.bps > 0) n += blocks;
+  });
+  return n;
+}
+
 /**
- * Supply and halving's Pool tax burn (the key's line and How): the rate at the head (bps a year), the tax's first block
- * and the start's block and time (the committed pools'), the burn since the start (TAO, to the head snapshot, through `dayBlocks` day blocks), and the
- * 1D window's (the stake flow's 1D: its blocks, TAO, the pools summed, and the TAO block emission minted over the
- * window's taxed blocks, `minted`, the burn's share's base, and Stake flow's Pool tax over the same window, `flowTax`:
- * the same model over the pools its check counted, so the burn less it is the pools the check left out), or null.
+ * Supply and halving's Pool tax burn (the key's line and How). `bps`: the rate now (bps a year), POOL_TAX_RATES's at
+ * the head, with `rateFrom` the first block it burns (its row's setAt + 1); when the rate Stake flow's 1D window read at
+ * its ends is not the schedule's (`ratesOk` false: root set a rate no row holds yet), the rate read at the window's end
+ * (`readAt`) instead, with `rateFrom` null, or null when the two ends read different rates. `first`: the tax's first
+ * block; `start` and `startTs`: the committed pools' block and time. `since`: the burn since the start (TAO, to the
+ * head snapshot, through `dayBlocks` day blocks), null while `ratesOk` is false (it follows the schedule). `d1`: the
+ * stake flow's 1D window (its blocks, TAO, the pools summed, the TAO block emission minted over the window's taxed
+ * blocks, `minted`, the burn's share's base, and Stake flow's Pool tax over the same window, `flowTax`: the same model
+ * over the subnets its check compared, so the burn less it is the pools the check left out), or null.
  */
 export type PoolBurnView = {
-  bps: number;
+  bps: number | null;
+  rateFrom: number | null;
+  readAt: number | null;
+  ratesOk: boolean;
   first: number;
   start: number;
   startTs: number;
-  since: { tao: number; to: number; toTs: number; dayBlocks: number };
+  since: { tao: number; to: number; toTs: number; dayBlocks: number } | null;
   d1: { tao: number; from: number; to: number; pools: number; minted: number | null; flowTax: number | null } | null;
+};
+
+/** Stake flow's 1D window as the view takes it: its blocks, its burn (WindowSums.burn) and its tax (WindowSums.tax). */
+export type BurnWindow = {
+  from: number;
+  to: number;
+  /** What the tax burned from every pool (null or absent: not known for the window). */
+  burn: { tao: number; pools: number } | null | undefined;
+  /** Stake flow's Pool tax: its TAO, the rate read at the window's end and the first taxed block; null: the rate is not
+   * known for the window; absent: no taxed block. */
+  tax: { tao: number; bps: number; from: number } | null | undefined;
 };
 
 /**
  * The view, from the committed start (`start`), the render's day blocks (`days`), the head snapshot (`head`), the stake
- * flow's 1D window (`d1`: its start and end blocks, WindowSums.burn and WindowSums.tax's TAO; null when the read or its
- * burn is missing) and
- * the runtime's TAO a block (`emissionTao`, the snapshot's). Null when no rate burns at the head, or the head is not
- * after the start. `rates` for tests.
+ * flow's 1D window (`d1`, null when it was not read) and the runtime's TAO a block (`emissionTao`, the snapshot's). The
+ * window's rate, read on chain at its two ends, checks the schedule: when they disagree the 1D burn (which used the
+ * rate read) stays and the since-start burn (which follows the schedule) hides, until a row is added. Null when the
+ * schedule never burned between the start and the head, or nothing is left to show. `rates` for tests.
  */
 export function poolBurnView(
   start: PoolPoint,
   days: readonly NetDay[],
   head: PoolPoint,
-  d1: { from: number; to: number; burn: { tao: number; pools: number }; tax: number | null } | null,
+  d1: BurnWindow | null,
   emissionTao: number,
   rates: readonly PoolTaxRate[] = POOL_TAX_RATES,
 ): PoolBurnView | null {
-  const bps = poolTaxRateAt(head.block, rates);
-  const since = burnSince(start, days, head, rates);
-  if (!since || !(bps > 0)) return null;
   const first = scheduleTax(start.block, head.block, rates).from;
   if (first === null) return null;
+  // the schedule against the chain: the window's rate and first taxed block, as read, against the schedule's
+  let ratesOk = true;
+  let readBps: number | null = null;
+  if (d1 && d1.to > d1.from) {
+    const sched = scheduleTax(d1.from, d1.to, rates);
+    ratesOk = d1.tax === undefined ? sched.from === null : d1.tax !== null && d1.tax.bps === sched.bps && d1.tax.from === sched.from;
+    readBps = d1.tax ? d1.tax.bps : d1.tax === undefined ? 0 : null;
+  }
+  const row = [...rates].reverse().find((r) => r.setAt <= head.block);
+  const bps = ratesOk ? poolTaxRateAt(head.block, rates) : readBps;
+  const rateFrom = ratesOk && row ? row.setAt + 1 : null;
+  const path = ratesOk ? burnSince(start, days, head, rates) : null;
+  const since = path ? { tao: tao(path.rao), to: path.to.block, toTs: path.to.ts, dayBlocks: path.dayBlocks } : null;
   let win: PoolBurnView["d1"] = null;
-  if (d1 && d1.to > d1.from && Number.isFinite(d1.burn.tao) && d1.burn.tao >= 0) {
-    const taxedFrom = scheduleTax(d1.from, d1.to, rates).from;
-    const blocks = taxedFrom === null ? 0 : d1.to - taxedFrom + 1;
-    const flowTax = d1.tax !== null && Number.isFinite(d1.tax) ? d1.tax : null;
+  if (d1 && d1.to > d1.from && d1.burn && Number.isFinite(d1.burn.tao) && d1.burn.tao >= 0) {
+    // the window's taxed blocks: the schedule's, or with the rate read, every block of it at that rate
+    const blocks = ratesOk ? taxedBlocks(d1.from, d1.to, rates) : d1.tax && d1.tax.bps > 0 ? d1.to - d1.tax.from + 1 : 0;
+    const flowTax = d1.tax && Number.isFinite(d1.tax.tao) ? d1.tax.tao : null;
     win = { tao: d1.burn.tao, from: d1.from, to: d1.to, pools: d1.burn.pools, minted: emissionTao > 0 && blocks > 0 ? emissionTao * blocks : null, flowTax };
   }
-  return { bps, first, start: start.block, startTs: start.ts, since: { tao: tao(since.rao), to: since.to.block, toTs: since.to.ts, dayBlocks: since.dayBlocks }, d1: win };
+  if (!since && !win) return null;
+  return { bps, rateFrom, readAt: ratesOk || !d1 ? null : d1.to, ratesOk, first, start: start.block, startTs: start.ts, since, d1: win };
 }

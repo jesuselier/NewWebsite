@@ -788,7 +788,8 @@ export function buildFlows(
 
 /**
  * The open longs at the head (SubnetFlows.longs): every non-root netuid read whose Lending.LongLiftTotal is above 0,
- * ascending, with that TAO; null when the head's maps lack the item (BadData when a value is not a u64).
+ * ascending, with that TAO; null when the head's maps lack the item. A value that is not a u64 skips its netuid (with a
+ * log line), as hasPosition does: the Longs view must never cost the entry its flows.
  */
 export function headLongs(head: RawMaps, netuids: number[]): [number, number][] | null {
   const lift = byNetuid(head, "Lending.LongLiftTotal");
@@ -797,7 +798,10 @@ export function headLongs(head: RawMaps, netuids: number[]): [number, number][] 
   for (const n of [...netuids].sort((a, b) => a - b)) {
     if (n === 0 || !lift.has(n)) continue;
     const v = big(lift.get(n));
-    if (v === null) throw new BadData(`SN${n} LongLiftTotal is not an amount`);
+    if (v === null) {
+      console.warn(`[hub] bt flows: SN${n} LongLiftTotal is not an amount, left out of the longs`);
+      continue;
+    }
     if (v > ZERO) out.push([n, Number(v) / RAO]);
   }
   return out;
