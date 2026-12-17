@@ -3,7 +3,8 @@
 // default, the server's) or Bubbles (a field of drifting circles the reader can drag and fling, charts/BubbleField.tsx,
 // loaded only when chosen). What the switch needs before the Bubbles code loads: its options, the stored choice's
 // parse, the tiers by width and the How to read this text. Pure and small: it is in the page's first chunk.
-import { heatHeights } from "./heatmap.ts";
+import { MOVER_ROWS, heatHeights } from "./heatmap.ts";
+import { utcTime } from "../format.ts";
 
 export type HeatView = "tiles" | "bubbles";
 
@@ -87,6 +88,55 @@ export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
 
 /** The crypto heatmap's How to read this line for the ad bubble. */
 export const BUBBLE_AD_HOW = "the BTCC bubble is an ad, not a perp: no number, tile or table counts it";
+
+// ---------- the crypto Bubbles by market cap (Jesus, Dec 17, 2026: "put top 100 coins by market cap only on crypto
+// bubblemaps", "I should see the biggest losers and biggest gainers there"): CoinGecko's list, read in the browser when
+// the Bubbles view is shown (lib/hub/coingecko.ts, charts/../coinStore.ts). While it cannot be read, the field shows
+// the perps as before (bubbleHow("mkt") above, COIN_DOWN_HOW below).
+
+/** The coins: the desktop tier's count, the largest real coins by market cap. */
+export const COIN_POOL = DESK.n;
+
+/**
+ * The biggest gainers and losers that always get a bubble, each side: the panel's own Gainers and Losers lists' rows
+ * (MOVER_ROWS, 5). On a phone that is 10 of its 30 bubbles, a third, and the 20 largest coins fill the rest (BTC to
+ * about AVAX), so the field still reads as the market with the day's extremes in it; on tablets 10 of 45; on desktop
+ * the 100 are all of them.
+ */
+export const COIN_MOVERS = MOVER_ROWS;
+
+/** The field's summary's words for the movers (bubbles.ts bubbleAnswer), the coins' field. */
+export const COIN_MOVER_WORDS = "the biggest 24H gainers and losers";
+
+/** The crypto Bubbles' How to read this line while CoinGecko's coins are shown. */
+export function coinBubbleHow(): string {
+  return `the ${COIN_MOVERS} biggest gainers and the ${COIN_MOVERS} biggest losers over 24H among the ${COIN_POOL} coins, then the largest by market cap, ${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back`;
+}
+
+/**
+ * The other lines while CoinGecko's coins are shown: which coins, the logos, the source and its time (the newest
+ * last_updated of the coins shown), and what stays Hyperliquid's.
+ */
+export function coinHow(asOf: number): { term: string; text: string }[] {
+  return [
+    {
+      term: "Coins",
+      text: `CoinGecko's ${COIN_POOL} largest by market cap with a 24H reading, leaving out stablecoins, tokenized real world assets (gold, funds, stocks, credit) and wrapped, bridged or staked copies; the next largest fill in`,
+    },
+    { term: "24H", text: "CoinGecko's 24 hour change of the price in US dollars, the tiles' own window" },
+    { term: "Logos", text: "Hyperliquid's icon when the coin has a perp, else CoinGecko's image, both from this site's own files; a coin without one shows its symbol" },
+    {
+      term: "Bubbles source",
+      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${utcTime(asOf)}; the tiles, Up 24H, the weighted change, Top mover and the Gainers and Losers lists stay Hyperliquid's perps`,
+    },
+  ];
+}
+
+/** The crypto heatmap's ad line while CoinGecko's coins are shown. */
+export const COIN_AD_HOW = "the BTCC bubble is an ad, not a coin: no number, tile or table counts it";
+
+/** How to read this when CoinGecko's list could not be read: the field shows the perps, as before. */
+export const COIN_DOWN_HOW = "CoinGecko's list could not be read in this browser, so the Bubbles show Hyperliquid's perps as the tiles do; it is asked again while Bubbles is shown";
 
 /**
  * The page's inline script (hub page.tsx, before the panels): marks <html data-hv> with each heatmap whose stored view is

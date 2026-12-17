@@ -761,7 +761,15 @@ test("no JavaScript: no switch, the tiles as they were", () => {
   assert.ok(css.includes("html:not([data-js]) .hm .hm-view { display: none; }"));
   // the How to read this lines and the c-unit for Bubbles only while it is shown; the server renders Tiles
   const hm = read(`${C}Heatmap.tsx`);
-  assert.ok(hm.includes('...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("mkt") }, { term: "Ad", text: BUBBLE_AD_HOW }] : []),'));
+  // the crypto heatmap's: CoinGecko's coins (Dec 17, 2026), or the perps until CoinGecko's list arrives or while it
+  // cannot be read
+  assert.ok(hm.includes('? [{ term: "Bubbles", text: coinBubbleHow() }, ...coinHow(coinField.asOf), { term: "Ad", text: COIN_AD_HOW }]'));
+  assert.ok(
+    hm.includes(
+      ': [{ term: "Bubbles", text: bubbleHow("mkt") }, ...(cg.status === "down" ? [{ term: "CoinGecko", text: COIN_DOWN_HOW }] : []), { term: "Ad", text: BUBBLE_AD_HOW }]',
+    ),
+  );
+  assert.ok(/\.\.\.\(view === "bubbles"\s*\? coinField\s*\?/.test(hm));
   assert.ok(hm.includes('...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("sn", win.label) }] : []),'));
   assert.ok(hm.includes('<p className="c-unit">Area: market cap</p>'));
 });

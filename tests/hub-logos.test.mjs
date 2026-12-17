@@ -30,7 +30,7 @@ import {
 } from "../lib/hub/bittensorIdentity.ts";
 import { LOGO_MAX_BYTES, PAGE_MAX_BYTES, logoImage, readBody } from "../lib/hub/bittensorLogo.ts";
 import { logoSrc, logoVersion } from "../lib/hub/bittensorScreener.ts";
-import { COIN_LOGOS, COIN_LOGO_DIR } from "../lib/hub/coinLogos.ts";
+import { CG_LOGOS, COIN_LOGOS, COIN_LOGO_DIR } from "../lib/hub/coinLogos.ts";
 import { AD_LOGO_DIR } from "../lib/hub/charts/bubbleAd.ts";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
 import { marketCoins } from "../lib/hub/market.ts";
@@ -385,8 +385,16 @@ test("coin logos: the manifest names exactly the files, each a 96 x 96 WebP of a
   assert.deepEqual(entries.filter((d) => !/^v\d+$/.test(d)), [AD_LOGO_DIR.split("/").pop()]);
   const dir = new URL(`public${COIN_LOGO_DIR}/`, root);
   const files = readdirSync(dir).sort();
-  assert.deepEqual(files, [...COIN_LOGOS].map((n) => `${n}.webp`).sort());
+  // the perps' files and, since Dec 17, 2026, CoinGecko's coins of their own (cg-<id>); a coin that is a perp's asset
+  // shares the perp's file
+  const named = new Set([...COIN_LOGOS, ...CG_LOGOS.values()]);
+  assert.deepEqual(files, [...named].map((n) => `${n}.webp`).sort());
   assert.ok(COIN_LOGOS.size >= 170, `${COIN_LOGOS.size} logos`);
+  assert.ok(CG_LOGOS.size >= 100, `${CG_LOGOS.size} CoinGecko coins`);
+  for (const [id, file] of CG_LOGOS) {
+    assert.match(id, /^[a-z0-9-]{1,80}$/, id);
+    assert.ok(COIN_LOGOS.has(file) || file === `cg-${id}`, `${id}: ${file}`);
+  }
   let total = 0;
   for (const f of files) {
     const buf = readFileSync(new URL(f, dir));
@@ -417,10 +425,12 @@ test("coin logos: every name is a Hyperliquid perp name; every perp the hub show
   assert.deepEqual([...COIN_LOGOS].filter((n) => !coins.includes(n)), [], "no file for a perp the hub does not list");
 });
 
-test("coin logos: the script reads only Hyperliquid's API and app, never at build time; nothing else names the app host", () => {
+test("coin logos: the script reads only Hyperliquid's API and app and CoinGecko's images, never at build time; nothing else names the image hosts", () => {
   const script = read("scripts/refresh-coin-logos.mjs");
   const hosts = new Set([...script.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1].toLowerCase()));
-  assert.deepEqual([...hosts].sort(), ["api.hyperliquid.xyz", "app.hyperliquid.xyz"]);
+  assert.deepEqual([...hosts].sort(), ["api.hyperliquid.xyz", "app.hyperliquid.xyz", "coin-images.coingecko.com"]);
+  // CoinGecko's list is lib/hub/coingecko.ts's one URL (the guard test pins its host there)
+  assert.ok(script.includes('import { CG_MARKETS_URL, parseMarkets, realCoins } from "../lib/hub/coingecko.ts";'));
   assert.ok(!/http:\/\//.test(script), "https only");
   const pkg = JSON.parse(read("package.json"));
   assert.ok(!JSON.stringify(pkg.scripts).includes("refresh-coin-logos"), "not a build step");
@@ -431,6 +441,8 @@ test("coin logos: the script reads only Hyperliquid's API and app, never at buil
       .filter((f) => /\.(?:ts|tsx|mjs|js|css)$/.test(f) && statSync(new URL(f, root)).isFile());
   for (const f of [...scan("app/"), ...scan("lib/"), "next.config.ts"]) {
     assert.ok(!read(f).includes("app.hyperliquid.xyz"), f);
+    // (lib/coin-logos.ts is martinezaccess.com's, outside the hub, and stays as it is)
+    if (f !== "lib/coin-logos.ts") assert.ok(!/coin-images\.coingecko|assets\.coingecko/.test(read(f)), f);
   }
   // the manifest is data the script wrote, and only the Bubbles chunk reads it
   assert.match(read("lib/hub/coinLogos.ts"), /^\/\/ Written by scripts\/refresh-coin-logos\.mjs/);
