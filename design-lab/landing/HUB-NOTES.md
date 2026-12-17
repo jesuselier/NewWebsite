@@ -5528,11 +5528,14 @@ Mode). A phone that fast must never be stepped down in quality.
   about 30 draws a second (every 2nd frame at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz); anything moving
   faster than 40 px/s, held, easing or new is drawn every frame at any tier.
   - Down a tier when the field's frames take more than 75% of the time, or more than 45% while 10% of frames are late.
+    Since the ship's review fixes (below), a half-rate tier also steps down when a drag, drawn every frame, would take
+    more than 90% (`GESTURE_DUTY`), and a step up to a half-rate tier needs that to fit.
   - Late frames with a small cost (the page busy elsewhere) start a probe: it steps down only if halving the calm
     cadence halved the lateness and restoring it brought it back. No probe at 30 Hz.
   - Overload: when three of the last four drawn frames cost more than 1000/30 ms (the field cannot draw 30 times a
     second, whatever the display), it steps down at once, up to two resolution tiers aiming at 25 ms a frame, even in
-    the 1.5 s after a start. A start's first frames count; frames in the 500 ms after a tier change do not (the canvas
+    the 1.5 s after a start. A start's first frames count (on a phone; since the ship's review fixes a desktop, a fine
+    pointer, takes none from a start's first 500 ms); frames in the 500 ms after a tier change do not (the canvas
     was resized and every sprite rebuilt: 45 ms at DPR 2 against 19 ms once settled, at 390 with 4x CPU).
   - Up when the better tier would stay under the 75% bar even if every ms of the field's cost grew with its pixels
     and its draws (2.25 times from DPR 2 to 3, 2 times from half rate to full at 60 or 120 Hz), up to two tiers at
@@ -6052,6 +6055,9 @@ Not changed here:
 - With `hub-smooth` merged, headless Chrome (software compositing) at DSF 2 steps the 100-bubble, 640 px field down a
   quality tier and subnet drag frames reach a 33 ms p95 (code review, merged tree). The governor reads the canvas's
   own cost, which software compositing inflates; it needs a measure on a real GPU desktop after the merge.
+  Settled by the ship's perf review: the step comes from headless Chrome drawing the canvas on the CPU (no
+  acceleration); with Chrome's accelerated canvas (raster in the GPU process, SwiftShader standing in for a GPU) the
+  field held DPR 2 at tier 0 in every run. The evidence is in the ship's review fixes below.
 - Up to about 59 of 100 bubbles can sit at or within a fraction of a pixel of the floor on narrow desktop fields over
   1H (964 x 560): about 45 subnets read 0.0% there, and those sit at the floor by design.
 
@@ -6082,7 +6088,8 @@ pinned by a test):
   hold for the merged engine.
 - **The governor.** Its tiers follow the screen's DPR, not the field, and nothing in it counts bubbles; it judges the
   100-bubble field by that field's own cost. Whether it steps a DSF 2 desktop down for a cost a GPU would not have is
-  the next stage's measure.
+  the next stage's measure. Measured at the ship's review: it steps down only where the canvas is drawn on the CPU (the
+  ship's review fixes, below).
 - **CSS and the heatmap.** `hub-smooth`'s `.bb-ad.is-cv` rules and `hub-bsize`'s reserved desktop height
   (`html[data-hv] .hm-fig[data-hk]`) sit side by side; `Heatmap.tsx` keeps `hub-smooth`'s deferred view and early
   chunk fetch with `hub-bsize`'s `data-hk` and its "Size" labels.
@@ -6127,15 +6134,17 @@ typed name: AD, the logo, 20% deposit, bonus up to, $30,000. It is 0.55 of the c
   with the symbol of BTCC's App Store and Google Play icons (the same in both) and the lockup on BTCC's X post of Dec 16
   and its X and YouTube banners. Downscaled, never up, to each width at 1x, 2x and 3x. Provenance with every URL, time
   and sha256 is the verify stage's `provenance.json` (scratchpad `btcc/verify/final`).
-- Files: `public/swarm/ads/v1/btcc-lockup-white-{66,62,57}w@{1,2,3}x.png`, nine PNGs, byte for byte the verify stage's
-  (sha256 pinned in `tests/hub-bubble-ad.test.mjs`), 28,520 bytes in all (1,038 to 5,840 each; Pillow's optimizer saved
-  nothing). Served by our own origin; no new host, no third-party request.
+- Files: `public/swarm/coins/btcc-v1/btcc-lockup-white-{66,62,57}w@{1,2,3}x.png`, nine PNGs, byte for byte the verify
+  stage's (sha256 pinned in `tests/hub-bubble-ad.test.mjs`), 28,520 bytes in all (1,038 to 5,840 each; Pillow's
+  optimizer saved nothing). Served by our own origin; no new host, no third-party request.
 - Where they live: not `public/hub/ads`. On joinswarm.ai the catch-all rewrite sends every path outside `/swarm/` (and
   the other listed prefixes) to the 404 page, so `/hub/ads/...` would be a 404 there (checked on the local build). They
-  sit under `/swarm/ads/v1/`, next to `/swarm/coins/v1/`, and the main site's host gets one more redirect,
-  `/swarm/ads/:path*` to joinswarm.ai, as the coin logos have (`next.config.ts`; `tests/hub-routing.test.mjs` pins it).
-  That is a change to the main host's redirect list: flagged for review. Next serves them with `max-age=0`; no cache
-  header was added.
+  sit under `/swarm/coins/btcc-v1/`, beside the coin logos' `v<N>` folders, so the main site's host gets no new route:
+  its existing `/swarm/coins/:path*` redirect to joinswarm.ai covers them as it covers the coin logos, and joinswarm.ai
+  serves them with the coin logos' existing header, `public, max-age=31536000, immutable` (`next.config.ts` is main's
+  apart from comments). A changed file goes in a new folder (`btcc-v2`), never over these. The coin logos' refresh
+  script removes only `v<N>` folders, so it never touches this one. This stage first put them under `/swarm/ads/v1/`
+  with a new redirect on the main host; the review fixes below moved them.
 - Code: `lib/hub/charts/bubbleAd.ts` (pure) gives the widths, the files and the srcset, and `adLogoFile(logo, dpr)`:
   the smallest file at least the logo's width times the DPR, so a file is never drawn larger than its own pixels.
 - The link (`BubbleField.tsx`): `<img class="bb-ad-logo">` with the 1x, 2x and 3x srcset, its width and height set
@@ -6149,7 +6158,8 @@ typed name: AD, the logo, 20% deposit, bonus up to, $30,000. It is 0.55 of the c
   with the field's first items. Until it has decoded, the sprite shows the name as a word in the logo's place; once it
   has, the sprite is built again once. At a new resolution a larger file already decoded is drawn smaller at once, then
   the file it needs; a smaller one is never drawn larger: the old sprite stays (scaled) until the needed file has
-  decoded. The word never comes back once the logo has shown. A file that fails to load leaves the word.
+  decoded. The word never comes back once the logo has shown. A file that fails to load leaves the word (once the logo
+  has shown, the largest file already decoded instead: the review fixes below).
 
 **The governor minors** (from `hub-smooth`'s verify), each with a test that fails on the code before it:
 - a, a late cost sample. The MessageChannel ping that times a frame's rendering could arrive after the next frame's
@@ -6179,7 +6189,8 @@ the logo's word, decode and one rebuild at DPR 3 (1:1, untinted, whole device pi
 failed load, and the late ping (4); in `tests/hub-bubble-governor.test.mjs`, the 120 Hz flings and `pingCost` (2).
 Changed: the ad's sprite test (the logo and the hidden word), the 30 Hz scroll hold (the best tier too), the ad's fit
 (the logo's row, the 3 px lift, the tablet's 56 px, and the word in forced colours), the ad link test (the `<img>`, the
-hidden word, the CSS), the routing test (the new redirect, the files admitted on joinswarm).
+hidden word, the CSS), the routing test (the new redirect, the files admitted on joinswarm; the review fixes below
+gave the routing test back its main version).
 
 **Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
 `initialRevalidateSeconds` 600; `tsc --noEmit` clean; `npm test` 851 of 851.
@@ -6208,4 +6219,127 @@ pixels and popups are real; no timing is judged; load average 0.65 to 3.54). The
   `aria-label` is unchanged. No console errors.
 
 Left: the desktop measure of the 100-bubble field at DSF 1, 1.25, 1.5 and 2 (the next stage); the main host's
-`/swarm/ads` redirect for review; long-lived cache headers for `/swarm/ads/v1` if wanted.
+`/swarm/ads` redirect for review; long-lived cache headers for `/swarm/ads/v1` if wanted. All three were settled by the
+review fixes below.
+
+## Dec 17, 2026: Bubbles ship, review fixes
+
+Branch `hub-bship`, on `b09c0c8`: `3ef6c4b` (the code) and the commit with these notes. Not pushed, not merged to main.
+Two reviews of `origin/main..b09c0c8`: code (one blocker, three minors, three nits) and smoothness (four minors, one
+nit). Each finding and what became of it.
+
+**Fixed**, each pinned by a test that fails on the code before it:
+- The blocker: the logo stage had added a `/swarm/ads/:path*` redirect to the main site's host, whose routes never
+  change. The nine PNGs moved to `public/swarm/coins/btcc-v1/` (`AD_LOGO_DIR`) and that redirect is gone:
+  `next.config.ts` is main's apart from two comments, and `tests/hub-routing.test.mjs` is main's again. On this tree's
+  build: joinswarm.ai serves the files 200 with `public, max-age=31536000, immutable` (the coin logos' existing rule);
+  www.martinezaccess.com answers 307 to joinswarm.ai, as it does for every `/swarm/coins` path on main; `/swarm/ads/v1/...`
+  is a 404 on both hosts, as on main. A new test checks each of the nine files against `next.config.ts`'s redirects,
+  headers and the Swarm 404 rewrite, and that the coin logos' refresh script removes only `v<N>` folders; the coin
+  logos' test admits this one other folder.
+- The cache minor: the same move gives the files the year-long immutable cache, so a repeat visit decodes the logo
+  with no 304 round trip first.
+- Three ad sprite behaviours no test covered: a logo that decodes after a reduced-motion field has stopped (the loop
+  starts once, draws the logo, stops), the DPR 3 to 2 rebuild that draws the decoded 3x file smaller at once (one
+  rebuild, 132 device px of the 198 px file), and a decode after `destroy()` (no frame asked for, nothing drawn).
+- The nit "the word can come back": once the file a new resolution needs has failed, the largest file already decoded
+  is drawn (larger) in place of the word (`adLogoPick`). Test: DPR 2 to 3 with the 3x file failing keeps the 2x logo.
+- The reserved desktop height: `data-hk` only when the field will mount (a tile with a reading), and the container
+  query starts at 919.5 px, as the field's rounded tier does. At a 919.5 px container (a 986 px window, the panel half a
+  pixel narrower): before, no reservation and a 0.045 shift when the field mounted; now 596 px from the first paint
+  and 0.0001.
+- The test regex with literal dash characters now uses escapes.
+- Drags at a half-rate tier (smoothness minor): a half-rate tier saves only the calm drift's draws, and a drag draws
+  every frame. A half-rate tier now also steps down when its median drawn frame, at every frame (at most 60 a second),
+  would take more than 90% of the time (`GESTURE_DUTY`), and a step up to a half-rate tier needs the same to fit.
+  Simulation test: the slow profiles' 18.5 ms frames at DPR 2 go to DPR 1.5 and stay; a 13 ms field keeps DPR 2; at
+  30 Hz nothing changes.
+- The desktop start (smoothness minor): on a desktop (`(pointer: fine)`) a start's first 500 ms are not overload
+  evidence (`govStart`'s `settle`), as after a tier change, so the first frames, which build every sprite, no longer
+  drop a desktop two tiers; a phone keeps the immediate exit. Tests: the governor on the review's 1,440 x 900 DSF 2
+  model, and the engine with and without a fine pointer.
+- The open major's line in `hub-bsize`'s notes and the integration's governor line now say what was decided (below).
+
+**Decided: the desktop measure** (`hub-bsize`'s open major). The smoothness review ran the merged build (`b09c0c8`) at
+1,440 x 900 and 1,920 x 1,080, DSF 1, 1.25, 1.5 and 2, both fields, idle, drag and fling, 2 to 6 runs each. Headless
+Chrome draws the canvas on the CPU: draws a second and tiers are real, the governor's cost includes that raster. Tier
+held while idle; draws a second idle and dragging, crypto / subnets:
+
+| Screen | Tier held | Idle | Drag |
+|---|---|---|---|
+| 1,440, DSF 1 | DPR 1, full rate, 100% | 59.8 / 59.9 | 60 / 60 |
+| 1,440, DSF 1.25 | DPR 1.25, full rate, 100% | 59.8 / 59.7 | 60 / 60 |
+| 1,440, DSF 1.5 | DPR 1.5, full rate, 90 to 100% | 59.7 / 59.7 | 58.8 / 60 |
+| 1,440, DSF 2 | DPR 2 or 1.5, half rate (subnets DPR 1 for 11 to 17%) | 32.5 / 32.1 | 60 / 58.6 |
+| 1,920, DSF 1 | DPR 1, full rate, 61 to 100% | 59.5 / 59.8 | 60 / 60 |
+| 1,920, DSF 1.25 | DPR 1.25, full rate, 100% | 59.5 / 59.7 | 60 / 60 |
+| 1,920, DSF 1.5 | DPR 1.5, half rate, 89 to 100% | 37.1 / 30.1 | 58.5 / 59.4 |
+| 1,920, DSF 2 | DPR 2 to 1, half rate | 33.1 / 30.6 | 60 / 44 |
+
+On the CPU the governor's cost grows with the canvas's pixels (about 3.4 ms plus 4.6 per million: 5.6 ms at 0.58
+million, about 21 at 3.89), and a trace at a pinned DPR 2 at 1,920 spent 847 ms a second in Commit against 44 ms of
+script. With Chrome's accelerated canvas (raster in the GPU process; SwiftShader stands in for a GPU here) the cost
+reads 1.2 to 2.6 ms at every size, and the field held its best tier for 100% of three 92 s runs on both fields, with
+no tier change: DPR 2 at full rate at DSF 2 at 1,440 and 1,920, and DPR 1 at DSF 1 at 1,920. So a desktop with canvas acceleration
+keeps DPR 2 at full rate, and one that draws its canvas on the CPU steps down because the cost is real there: the
+governor's desktop behaviour is right, and the major is closed with no code change for it. (SwiftShader's own 18 to 32
+frames a second, DSF 1 included, are its CPU emulation, not a GPU's rate.)
+
+**This stage's A/B** (`b09c0c8` against this tree's build on 127.0.0.1:3836 as www.joinswarm.ai, one server at a
+time, interleaved A B B A, 3 runs each, medians [min..max]; load average 0.55 to 1.37; headless Chrome with no GPU:
+draws a second, tiers, steps and frame deltas are real, main-thread time and the governor's cost are inflated; only
+t.whop.tw and `/_vercel` were aborted, no Vercel answer):
+- 440 x 956, DSF 3, 1x CPU (the iPhone): DPR 3 at the best tier for 100% of all six runs; idle 59.7 [59.7..59.9]
+  against 59.9 [59.8..59.9] draws a second at 0.13 px steps; drag 60 against 60. Unchanged.
+- 390 x 844, DSF 3, 4x CPU: drag 57.5 [56.2..60] draws a second against 39.9 [38.2..53.5], frame p95 16.8 against
+  33.4 ms, frames over 16.7 ms 1 [0..2] against 29 [4..32]; it drags at DPR 1.5 (before: DPR 2 at half rate). Idle
+  30.4 against 29.8 moves a second at 0.2 px steps.
+- 412 x 915, DSF 2.625, 4x CPU: drag 56.2 [56.2..60] against 59.5 [39.7..60.1], p95 16.7 [16.7..16.8] against 16.8
+  [16.7..33.4]. DPR 1.5 at half rate for 88 to 93% of two runs; in the third it went to DPR 1 for 55% of the run (a
+  15.1 ms frame at DPR 1.5 is 0.906 of the time at 60 a second, just over the bar), then back to 1.5.
+- The phone switch, 3 more runs each (load 0.23 to 0.88): every sprite drawn 827 [821..1090] against 910
+  [872..1107] ms at 412 px and 1012 [824..1321] against 1169 [1067..1186] ms at 390 px. No change (the first A/B's
+  412 px switch read 1342 against 761 ms, inside the earlier runs' own spread of 693 to 1440).
+- 1,920 x 1,080, DSF 2: no overload at the switch in any run (before: 3 of 3 went to DPR 1.5 at half rate within
+  0.5 s, at 34 to 45 ms frames); the windows step it one tier at a time from 2 s. Subnet drag 60 [60..60] against 50.7
+  [48.5..60], p95 16.8 against 33.4 ms, frames over 16.7 ms 0 against 14 [0..17]. The price: the subnet field draws
+  at DPR 1 for 75 to 86% of each run (before 0 to 37%): two of its three steps there were the drag bar (15.9 and 16.7
+  ms frames at DPR 1.5), one the duty bar (12.7 ms, 0.76), and at 6.5 to 8.5 ms a frame at DPR 1 the way back up does not fit the drag
+  bar; the crypto field at DPR 1.5, half rate, 76 to 95% (before 86 to 100%).
+- 1,440 x 900, DSF 2: no overload at the switch (before: 1 of 3); drags 60 a second both ways; the subnet field at DPR
+  1.5 for 56 to 100% of the run where it held DPR 2 at half rate before (its 13 to 18 ms frames at DPR 2 are over the
+  drag bar, though drags there held 58.7 to 60 a second before).
+- Only where the canvas is drawn on the CPU: with acceleration the cost is 1.2 to 2.6 ms and neither rule fires.
+
+**The ad and its files** on this tree's build: the ad cropped at 440 x 956 DSF 3, 768 x 1,024 DSF 2, 1,440 x 900 DSF 1
+and 1,920 x 1,080 DSF 2: the canvas and the `<img>` both draw the file their resolution needs from
+`/swarm/coins/btcc-v1/` (57w@3x, 62w@2x, 66w@1x, 66w@2x), the only logo request; the link's `aria-label`, href,
+target and rel exact; no console errors.
+
+**Not fixed:**
+- The late-only step-down (smoothness minor: a canvas whose GPU work is the bottleneck reads a small main-thread cost
+  and is never stepped down). The rule proposed, three windows with half the frames late, would not fire on the case it
+  is for: in the review's SwiftShader runs at 1,920 x 1,080 DSF 2 the governor's late share was 0.25 to 0.44 in most
+  windows (0.69 once), because a frame rate that stays slow reads as a slower display (the interval estimate settles
+  at 30 Hz, and a 55 ms frame is only sometimes over 1.5 intervals). That is the design that keeps Low Power Mode's
+  30 Hz from being blamed. A lower bar would step a field down for lateness it does not cause (the page busy
+  elsewhere), which the governor never does without its probe. No GPU has been seen this slow for 101 sprites.
+- The 440 px phone's layout shift landing on `#subnet-heatmap` (0.119; 0.346 on the live baseline; the same with no
+  view stored). It is the server's 324 px tiles variant (ChartFigure's design widths: an svg at 100% width with a
+  fixed viewBox) scaled to a 374 px plot, 600 px tall until the exact-width render makes it 520. Bubbles adds nothing
+  to it. A fix (a server variant at another width, or one whose height does not scale) changes the shared chart figure
+  and the page's HTML, and belongs in its own change.
+
+**Mutants** (16, each run against the test files that cover it on a copy of this tree): 13 fail a test: the routing
+redirect put back, a decode that does not restart a stopped field, no larger decoded file at a new resolution, the
+fallback after a failed file dropped or taken while the needed file still loads,
+the drag bar removed, skipped on the way up or held at 60 draws at 30 Hz, the settle ignored, the engine always or
+never fine, `data-hk` without its test, the container edge back at 920 px. Three survive, all equivalent:
+`destroy()` without `adImgs.clear()` and the decode's settle without its engine-gone check (`destroy()` empties the
+field, so `kick` cannot start a frame; the decode-after-destroy test pins what can be seen), and the drag bar at a
+full-rate tier too (a full-rate tier's duty already counts every frame).
+
+**Tests:** 858 (851 at `b09c0c8`): new, the logo's routes (1), the logo after a failed file, after a reduced-motion
+stop, after `destroy()`, and the desktop start in the engine (4), the drag bar and the desktop start in the governor
+(2); changed, the DPR 3 to 2 rebuild, the stored view's CSS test (`data-hk` with a reading, the 919.5 px edge, the
+regex), the coin logos' folder list, the logo's paths, and the routing test, back to main's.
