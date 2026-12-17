@@ -42,7 +42,7 @@ export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResu
       {m && coins.length ? (
         <>
           {/* the source next to the data, at the newest read's time, the live mids' once they are newer (the section's
-              Updated stamp is Fear & Greed's) */}
+              Updated stamp shows the same time since Dec 17, 2026) */}
           <p className="p-meta hm-src">
             Hyperliquid perps, <LiveClock source="marks" at={m.asOf} />
           </p>
