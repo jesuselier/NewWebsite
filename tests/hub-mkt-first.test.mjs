@@ -28,7 +28,7 @@ const once = (src, s, what) => {
 };
 
 test("Market sentiment: the crypto heatmap first, then the Fear & Greed panel, nothing else in the section", () => {
-  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{asOf\}\s*>/, "the section");
+  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{heatAt \?\? asOf\}\s+live=\{heatAt !== null \? "marks" : undefined\}\s*>/, "the section");
   const hm = once(sentiment, /<MarketHeatmap\s+marks=\{marks\}\s+renderedAt=\{renderedAt\}\s*\/>/, "the crypto heatmap");
   const fng = once(sentiment, /<PanelShell\s+id=\{PANEL_ID\}/, "the Fear & Greed panel");
   const end = once(sentiment, "</Section>", "the section's end");
@@ -87,4 +87,13 @@ test("the built hub (when present): the crypto heatmap is the first panel, Fear 
   // the skip link and the stored view's script before the page's content, one JSON-LD
   assert.ok(html.indexOf('<a class="skip" href="#main">') < html.indexOf('<main class="main" id="main"'));
   assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 1);
+});
+
+test("Market sentiment's Updated stamp follows the crypto heatmap, its first panel, live like the heatmap's own time", () => {
+  // the heatmap's time when it shows (the same rule as MarketHeatmap's: marks read and at least one coin), live with the
+  // marks source; Fear & Greed's time (asOf) when it does not. The Fear & Greed panel keeps its own asOf
+  assert.match(sentiment, /const heatAt = marks\.ok && marketCoins\(marks\.data\.coins\)\.length \? marks\.asOf : null;/);
+  assert.match(read(`${C}MarketHeatmap.tsx`), /asOf=\{m && coins\.length \? m\.asOf : null\}/);
+  assert.match(read(`${C}MarketHeatmap.tsx`), /const coins = m \? marketCoins\(m\.data\.coins\) : \[\];/);
+  assert.match(sentiment, /<PanelShell\s+id=\{PANEL_ID\}[\s\S]*?asOf=\{asOf\}/);
 });

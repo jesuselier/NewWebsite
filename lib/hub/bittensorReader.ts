@@ -5,7 +5,7 @@
 // can drive it with recorded answers.
 import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
 import { RECENT_SPANS, WEEK_SPAN, anchorGuess, anchorRefine, closestAnchor, type RawRecent, type RecentKey } from "./bittensorRecent.ts";
-import { FLOW_ANCHOR_ITEMS, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, type RawFlows, type RawMaps } from "./subnetFlows.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_HEAD_ITEMS, FLOW_WEEK_ITEMS, VALUE_NETUID, type RawFlows, type RawMaps } from "./subnetFlows.ts";
 
 type Builder = ReturnType<typeof getDynamicBuilder>;
 type Settled = { ok: true; result: unknown } | { ok: false; error: string };
@@ -136,6 +136,8 @@ function subnetStorage(b: Builder, item: string): ReturnType<Builder["buildStora
  * the runtime reads it; a Lending item at a block before the pallet existed reads its default, 0); a key it leaves out
  * of its answer is left out here too (never filled in, so a missing reading cannot pass for a zero). Each hash's
  * answer stands alone: one that fails or does not decode is null. An item the metadata lacks (subnetStorage) is absent.
+ * A StorageValue (no key arguments: the pool tax rate, lib/hub/subnetFlows.ts POOL_TAX_ITEM) is one key, its value kept
+ * under VALUE_NETUID; one whose bytes do not decode is left out of its item alone (the rest of that hash still stands).
  */
 export async function readSubnetMapsAt(
   rpc: ReaderRpc,
@@ -149,13 +151,19 @@ export async function readSubnetMapsAt(
     const codecs = built.map((x) => x[1] as NonNullable<(typeof x)[1]>);
     const keys: string[] = [];
     const keyTo = new Map<string, [number, number]>();
-    codecs.forEach((c, i) =>
+    codecs.forEach((c, i) => {
+      if (c.len === 0) {
+        const k = c.keys.enc();
+        keys.push(k);
+        keyTo.set(k.toLowerCase(), [i, VALUE_NETUID]);
+        return;
+      }
       netuids.forEach((n) => {
         const k = c.keys.enc(n);
         keys.push(k);
         keyTo.set(k.toLowerCase(), [i, n]);
-      }),
-    );
+      });
+    });
     return { hash, items, codecs, keys, keyTo };
   });
   const answers = await rpc.batchSettled(plans.map((p) => ["state_queryStorageAt", [p.keys, p.hash]]));
@@ -174,7 +182,13 @@ export async function readSubnetMapsAt(
       try {
         value = raw == null ? p.codecs[i].fallback : p.codecs[i].value.dec(raw);
       } catch {
-        return null; // one value we cannot decode: this hash's maps are not used
+        // a StorageValue that does not decode (the pool tax rate in another layout) is left out alone: the flows use the
+        // rate's schedule (lib/hub/subnetFlows.ts windowTax); any other value we cannot decode: this hash's maps are not used
+        if (n === VALUE_NETUID) {
+          console.warn(`[hub] bt flows: ${p.items[i]} did not decode at ${p.hash}; left out`);
+          continue;
+        }
+        return null;
       }
       out[p.items[i]].push([n, value]);
     }

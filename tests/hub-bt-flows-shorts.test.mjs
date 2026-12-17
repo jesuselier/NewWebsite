@@ -572,7 +572,7 @@ test("shorts: a subnet with only a long open (LongLiftTotal, no synthetic) count
 test("shorts: the footer's Stake flow line says shorts are not counted and their subnet's stake flow is", () => {
   const d = FLOW_DEFINITIONS.find((x) => x.term === "Stake flow");
   assert.match(d.text, /Shorts move a pool on neither counter and are not counted; their subnet's stake flow is\./);
-  assert.match(FLOW_DEFINITIONS.find((x) => x.term === "Chain flow").text, /Pools is the same pools' change: net flow, chain flow and shorts\.$/);
+  assert.match(FLOW_DEFINITIONS.find((x) => x.term === "Chain flow").text, /Pools is the same pools' change: net flow, chain flow, shorts and the pool tax\.$/);
   for (const x of FLOW_DEFINITIONS) assert.ok(!/[\u2013\u2014]/.test(x.text) && !/n\/a/.test(x.text), x.term);
   // the screener's Flow line names the empty cell
   assert.match(bittensorDefinitions().find((x) => x.term === "Flow").text, /Empty: left out\.$/);

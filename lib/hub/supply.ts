@@ -26,7 +26,9 @@
 // read again), and a day pair applies 1D and 7D's own rule (subnetFlows.ts classifyMiss, flowGuard): a subnet with a
 // position open at either day block counts whatever its miss (SN28's -800 τ day had been left out over a 64.8 τ miss
 // that was its shorts' lift and sale), a subnet without one when its miss is at most 1 τ or 1% of its flow, and the
-// day stands when the subnets with no position (and those whose miss the short books explain) mostly balance. Root (netuid
+// day stands when the subnets with no position (and those whose miss the short books explain) mostly balance. Since
+// runtime 508's pool tax (Dec 17, 2026, from block 9,737,501; subnetFlows.ts POOL_TAX_RATES) a day pair adds each pool's
+// modelled tax back before that check, by the schedule (a day block holds no rate). Root (netuid
 // 0) is apart: its pool also grows by root claims booked on neither counter, and a day where that unbooked growth
 // passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line, and the
 // window's Root TAO leaves that day out by the same rule (integration fixes, Dec 15, 2026: the 90D tile had counted
@@ -37,7 +39,7 @@
 // imports only from the hub's pure modules, by .ts path.
 import { FIRST_HALVING, SUPPLY_CAP } from "./bittensor.ts";
 import { BLOCKS_30D, BLOCKS_PER_DAY } from "./btHistory.ts";
-import { SHORTS_FROM_BLOCK, classifyMiss, flowBetween, flowGuard, shortsExplain } from "./subnetFlows.ts";
+import { SHORTS_FROM_BLOCK, classifyMiss, flowBetween, flowGuard, poolTaxRao, scheduleTax, shortsExplain, type WindowTaxSum } from "./subnetFlows.ts";
 import { SEED_LAST_MONTHLY, SUPPLY_SEED } from "./supplySeed.ts";
 import type { RawNetAt } from "./bittensorReader";
 
@@ -649,6 +651,8 @@ export type DayPair = {
   to: { block: number; ts: number };
   /** The guard on the counters holds (subnetFlows.ts flowGuard; false: the pair is a gap). */
   ok: boolean;
+  /** The guard's own count: the subnets it counts as balanced (`in`) and as off (`out`). */
+  votes: { in: number; out: number };
   /** The subnets whose flows count (within FLOW_CHECK_RAO, or `off`). */
   compared: number;
   /** The subnets within FLOW_CHECK_RAO. */
@@ -679,6 +683,12 @@ export type DayPair = {
   rootUnbooked: bigint | null;
   /** Root's unbooked growth passed ROOT_GAP_TAO: a gap on root's line. */
   rootGap: boolean;
+  /**
+   * The pool tax (runtime 508, subnetFlows.ts POOL_TAX_RATES): the counted subnets' modelled tax over the day, rao (0
+   * with no taxed block), and the day's first taxed block (null: none).
+   */
+  tax: bigint;
+  taxFrom: number | null;
 };
 
 /** A netuid's Lending books at an entry, as numbers to compare (none before SHORTS_FROM_BLOCK: none existed). */
@@ -691,8 +701,9 @@ function booksAt(d: NetDay): Map<number, { open: boolean; long: boolean; short: 
 }
 
 /**
- * One day pair: every netuid 1 to 160 with the same NetworkRegisteredAt at both blocks, its flow and pool check, the
- * sums, and root apart. The check is 1D and 7D's (subnetFlows.ts classifyMiss): a netuid within FLOW_CHECK_RAO counts;
+ * One day pair: every netuid 1 to 160 with the same NetworkRegisteredAt at both blocks, its flow and pool check (since
+ * runtime 508 with each pool's modelled tax added back first, by POOL_TAX_RATES: subnetFlows.ts scheduleTax, poolTaxRao;
+ * a day block holds no rate, and is never read again), the sums, and root apart. The check is 1D and 7D's (subnetFlows.ts classifyMiss): a netuid within FLOW_CHECK_RAO counts;
  * one that misses counts when it has a Lending position open at either day block, or its miss is at most 1 τ or
  * FLOW_OFF_PCT of its flow (`off`), else it is left out of the day (`failed`). The pair is a gap (`ok` false) when the
  * guard on the counters does not hold (flowGuard: among the subnets with no position, and those with one whose miss the
@@ -719,6 +730,8 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
   let outflow = B0;
   let proto = B0;
   let pools = B0;
+  let taxSum = B0;
+  const rate = scheduleTax(a.block, b.block);
   for (const r1 of b.subnets) {
     const n = r1[0];
     if (n === 0) continue;
@@ -732,17 +745,18 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
       reregistered.push(n);
       continue;
     }
-    const got = flowBetween({ flow: BigInt(r0[2]), proto: BigInt(r0[3]), tao: BigInt(r0[4]) }, { flow: BigInt(r1[2]), proto: BigInt(r1[3]), tao: BigInt(r1[4]) });
+    const tx = poolTaxRao(BigInt(r0[4]), BigInt(r1[4]), rate.k);
+    const got = flowBetween({ flow: BigInt(r0[2]), proto: BigInt(r0[3]), tao: BigInt(r0[4]) }, { flow: BigInt(r1[2]), proto: BigInt(r1[3]), tao: BigInt(r1[4]) }, tx.tax);
     if (!got) continue;
     if (got.miss > maxMiss) maxMiss = got.miss;
     const k0 = books0.get(n);
     const k1 = books1.get(n);
     const books = !!(k0?.open || k1?.open);
     if (books) lending.push(n);
-    // the pool's unbooked change (signed) against the open shorts' own change, for the guard only
-    const resid = BigInt(r1[4]) - BigInt(r0[4]) - got.rao - (BigInt(r1[3]) - BigInt(r0[3]));
-    const explained = books && shortsExplain(resid, (k1?.short ?? B0) - (k0?.short ?? B0), !!(k0?.long || k1?.long));
-    const c = classifyMiss(got.miss, got.rao, books, explained);
+    // the pool's unbooked change (signed, the pool tax added back) against the open shorts' own change, for the guard only
+    const resid = BigInt(r1[4]) - BigInt(r0[4]) - got.rao - (BigInt(r1[3]) - BigInt(r0[3])) + tx.tax;
+    const explained = books && shortsExplain(resid, (k1?.short ?? B0) - (k0?.short ?? B0), !!(k0?.long || k1?.long), tx.slack);
+    const c = classifyMiss(got.miss, got.rao, books, explained, tx.slack);
     if (c.guard === "in") cleanIn++;
     else if (c.guard === "out") cleanOut++;
     if (c.within) within++;
@@ -757,6 +771,7 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     net += rao;
     proto += p;
     pools += BigInt(r1[4]) - BigInt(r0[4]);
+    taxSum += tx.tax;
     if (rao > B0) inflow += rao;
     else outflow += rao;
   }
@@ -772,6 +787,7 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     from: { block: a.block, ts: a.ts },
     to: { block: b.block, ts: b.ts },
     ok: flowGuard(cleanIn, cleanOut),
+    votes: { in: cleanIn, out: cleanOut },
     compared: flows.length,
     within,
     maxMiss,
@@ -789,6 +805,8 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     rootDelta,
     rootUnbooked,
     rootGap: rootUnbooked !== null && rootUnbooked > ROOT_GAP_RAO,
+    tax: taxSum,
+    taxFrom: rate.from,
   };
 }
 
@@ -851,6 +869,11 @@ export type FlowWindowView = {
   rootGaps: number;
   /** Each root gap day: its end's block time and root's pool change that day (TAO, left off root's line and out of `root`). */
   rootGapDays: { ts: number; tao: number }[];
+  /**
+   * The pool tax over the window (runtime 508): the counted subnets' modelled tax summed over the day pairs that stand
+   * (TAO), the rate at the window's end (bps a year, POOL_TAX_RATES) and the first taxed block; null with no taxed block.
+   */
+  tax: WindowTaxSum | null;
 };
 
 /**
@@ -868,6 +891,8 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
   let net = B0;
   let proto = B0;
   let pools = B0;
+  let taxRao = B0;
+  let taxFrom: number | null = null;
   let leftOut = 0;
   const leftDays = new Map<number, number>();
   const offDays = new Map<number, number>();
@@ -899,6 +924,8 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     net += p.net;
     proto += p.proto;
     pools += p.pools;
+    taxRao += p.tax;
+    if (p.taxFrom !== null && (taxFrom === null || p.taxFrom < taxFrom)) taxFrom = p.taxFrom;
     leftOut += p.failed.length;
     for (const n of p.failed) leftDays.set(n, (leftDays.get(n) ?? 0) + 1);
     for (const n of p.off) offDays.set(n, (offDays.get(n) ?? 0) + 1);
@@ -975,6 +1002,7 @@ export function flowWindow(blocks: number[], days: NetDay[]): FlowWindowView {
     replaced: moved.size,
     rootGaps: rootGapDays.length,
     rootGapDays,
+    tax: taxFrom !== null && blocks.length ? { tao: tao(taxRao), bps: scheduleTax(blocks[0], blocks[blocks.length - 1]).bps, from: taxFrom } : null,
   };
 }
 

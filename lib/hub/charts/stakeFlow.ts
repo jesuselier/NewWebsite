@@ -1,7 +1,7 @@
 // Stake flow (Dec 14, 2026, PLAN 3.7, addendum "From P3"): is staked TAO moving into subnets, out of them, or onto root?
-// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v8, lib/hub/subnetFlows.ts: each subnet's
-// SubnetTaoFlow over the window, the pool check a guard on the counters, a subnet whose pool a short moved counted and
-// named, plus the window's chain flow and root change); 30D and 90D
+// 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v9, lib/hub/subnetFlows.ts: each subnet's
+// SubnetTaoFlow over the window, the pool check a guard on the counters with runtime 508's pool tax added back, a subnet
+// whose pool a short moved counted and named, plus the window's chain flow and root change); 30D and 90D
 // from the archive's day blocks (hub-bt-net-day-v1, v2 with the Lending books from shorting on; the committed seed
 // first, lib/hub/netDaySeed.ts; lib/hub/supply.ts latestFlowWindow: the 30 or 90 day pairs ending at the newest day
 // block, a missing day a gap, never filled in; each day checked by 1D and 7D's own rule since Dec 16, 2026). The
@@ -11,7 +11,7 @@
 // from the hub's pure modules by .ts path.
 import { num, share, signedAmount, signedCompactUsd, utcDay, utcTime } from "../format.ts";
 import { FLOWS_FROM_TS, ROOT_GAP_TAO, latestFlowWindow, rootShareAt, tao, type BtNet, type FlowDay } from "../supply.ts";
-import { SHORTS_FROM_BLOCK, flowsOn, lendingOf, leftOutOf, offOf, type SubnetFlows } from "../subnetFlows.ts";
+import { SHORTS_FROM_BLOCK, flowsOn, lendingOf, leftOutOf, offOf, type SubnetFlows, type WindowTaxSum } from "../subnetFlows.ts";
 import { axisNum, linTicks, linear, tickCountFor } from "../viz/scale.ts";
 import { barPath, fitText, linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
@@ -109,16 +109,35 @@ function snList(netuids: number[]): string {
   return netuids.map((n) => `SN${n}`).join(", ");
 }
 
+/** Said after the pool check's count when the window holds blocks the pool tax burned in (runtime 508, Dec 16, 2026). */
+const AFTER_TAX = " after the pool tax";
+
 /**
- * 1D or 7D's pool check: "every compared subnet within 0.05 τ", "123 of 138 within 0.05 τ", or, when its guard did not
- * hold (most subnets with no short on the books missed: the counters are off), that no flows are shown.
+ * 1D or 7D's pool check: "every compared subnet within 0.05 τ", "123 of 138 within 0.05 τ" (with AFTER_TAX when the
+ * window holds taxed blocks), or, when its guard did not hold (most subnets with no short on the books missed: the
+ * counters are off), that no flows are shown; when the pool tax's rate is not known for the window, that instead.
  */
-function poolCheckText(ok: boolean, checked: boolean, check: { compared: number; within: number } | null): string {
+function poolCheckText(ok: boolean, checked: boolean, check: { compared: number; within: number } | null, tax?: WindowTaxSum | null): string {
   if (!checked) return "not run, the window's blocks did not load";
-  if (!check) return ok ? "every compared subnet within 0.05 τ" : "counters off, no flows shown";
+  if (tax === null) return "pool tax rate not known for the window, no flows shown";
+  const after = tax ? AFTER_TAX : "";
+  if (!check) return ok ? `every compared subnet within 0.05 τ${after}` : "counters off, no flows shown";
   if (!check.compared) return "no subnet to compare, no flows shown";
   const part = ok && check.within === check.compared ? "every compared subnet within 0.05 τ" : `${num(check.within)} of ${num(check.compared)} within 0.05 τ`;
-  return ok ? part : `${part}, counters off, no flows shown`;
+  return ok ? `${part}${after}` : `${part}${after}, counters off, no flows shown`;
+}
+
+/** The pool tax's yearly rate: "18%", "18.5%". */
+function taxRate(bps: number): string {
+  return share(bps / 10_000, bps % 100 === 0 ? 0 : bps % 10 === 0 ? 1 : 2);
+}
+
+/**
+ * How's Pool tax line: the modelled tax over the counted pools (TAO, as a pool change), its yearly rate, and the first
+ * taxed block when the window starts before it: "-596 τ, 18% a year from block 9,737,501".
+ */
+function taxLine(tax: WindowTaxSum, startBlock: number): { term: string; text: string } {
+  return { term: "Pool tax", text: `${signedTao(-tax.tao)} τ, ${taxRate(tax.bps)} a year${tax.from > startBlock + 1 ? ` from block ${num(tax.from)}` : ""}` };
 }
 
 /** "143", or "156, 1 with no flow": so In's and Out's subnet counts add up to it. */
@@ -174,7 +193,9 @@ export function recentView(
   how.push(FLOW_WORDS);
   if (ok) how.push({ term: "Subnets compared", text: comparedText(list.map((f) => f.tao)) });
   if (fresh !== null) how.push({ term: "New subnets", text: `${num(fresh)} registered after the start, not compared` });
-  how.push({ term: "Pool check", text: poolCheckText(ok, checked, check) });
+  const tax = checked && sums ? sums.tax : undefined;
+  how.push({ term: "Pool check", text: poolCheckText(ok, checked, check, tax) });
+  if (ok && tax && start) how.push(taxLine(tax, start.block));
   // the subnets whose pool missed: counted with a Lending position open at either end, or a miss under 1 τ or 1% of
   // the flow; left out otherwise
   const offOpen = offs.filter((n) => lend.includes(n));
@@ -247,7 +268,9 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
     how.push({ term: "Days compared", text: `${num(w.pairsOk)} of ${num(w.pairs)}` });
     const offDays = w.offBy.reduce((s, x) => s + x.days, 0);
     const missDays = w.leftOut + offDays;
-    how.push({ term: "Pool check", text: missDays ? `${num(missDays)} subnet ${missDays === 1 ? "day" : "days"} over 0.05 τ` : "every compared subnet within 0.05 τ" });
+    const after = w.tax ? AFTER_TAX : "";
+    how.push({ term: "Pool check", text: missDays ? `${num(missDays)} subnet ${missDays === 1 ? "day" : "days"} over 0.05 τ${after}` : `every compared subnet within 0.05 τ${after}` });
+    if (ok && w.tax) how.push(taxLine(w.tax, blocks[0]));
     const byDays = (list: { netuid: number; days: number }[]) => list.map((x) => `SN${x.netuid} ${num(x.days)} ${x.days === 1 ? "day" : "days"}`).join(", ");
     // each subnet counted on some day although its pool missed (a position open at either day block, as 1D and 7D;
     // else a miss under 1 τ or 1% of the day's flow), and each left out (its flow on those days in no number)

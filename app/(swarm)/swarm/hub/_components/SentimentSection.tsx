@@ -5,7 +5,7 @@ import { SNT_VIEWS } from "@/lib/hub/charts/sntViews";
 import { recordClose, type PriceAt } from "@/lib/hub/cycle";
 import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib/hub/fng";
 import { liveBtcDays } from "@/lib/hub/live";
-import { shownPx } from "@/lib/hub/market";
+import { marketCoins, shownPx } from "@/lib/hub/market";
 import { getPerpRates } from "@/lib/hub/sources";
 import { getEthDaily } from "@/lib/hub/sources-sentiment";
 import type { MarksData, SourceResult } from "@/lib/hub/types";
@@ -108,8 +108,11 @@ export default async function SentimentSection({
   const ethAsOf = series && eth.ok && btc.ok ? Math.min(eth.asOf, btc.asOf) : null;
 
   const asOf = fngAsOf ?? ethAsOf ?? perpsAsOf;
+  // the section's Updated stamp follows the crypto heatmap, its first panel (Dec 17, 2026), live with the heatmap's own
+  // source line; Fear & Greed's time when the heatmap has no data. The Fear & Greed panel keeps its own time (asOf)
+  const heatAt = marks.ok && marketCoins(marks.data.coins).length ? marks.asOf : null;
   return (
-    <Section id="sentiment" title="Market sentiment" updated={asOf}>
+    <Section id="sentiment" title="Market sentiment" updated={heatAt ?? asOf} live={heatAt !== null ? "marks" : undefined}>
       {/* the crypto heatmap first, the page's first panel (Jesus, Dec 17, 2026: "put crypto heatmap at the top, fear &
           greed index at the bottom") */}
       <MarketHeatmap marks={marks} renderedAt={renderedAt} />
