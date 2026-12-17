@@ -210,15 +210,29 @@ export const FLOW_OFF_FLOOR_RAO = BigInt(1_000_000_000);
 /** Shorting went live on mainnet at this block (Dec 15, 2026, runtime 506): a window or day ending before it has none. */
 export const SHORTS_FROM_BLOCK = 9_729_691;
 
+/** A row of POOL_TAX_RATES: from block `setAt` on the rate reads `bps`, and the blocks after it burn at it. */
+export type PoolTaxRate = { setAt: number; bps: number };
+
 /**
  * The pool liquidity tax's rate on mainnet, as root set it: from block `setAt` on, POOL_TAX_ITEM reads `bps`, and every
  * block after it burns at that rate (the Sudo call runs in setAt's extrinsics, after that block's own block_step).
  * Before the first row the rate is 0 (the item's default; runtime 508 runs from block 9,737,441). Read on the archive:
  * 0 at 9,737,499, 1,800 at 9,737,500 (Sudo.Sudid and PoolLiquidityTaxBpsSet { bps: 1800 }, 20:52:48 UTC, Dec 16, 2026),
  * 139 PoolLiquidityTaxed events in 9,737,501, still 1,800 at 9,741,752. When root sets it again, add a row with the
- * PoolLiquidityTaxBpsSet event's block: 30D and 90D use these rows alone, 1D and 7D check them against their reads.
+ * PoolLiquidityTaxBpsSet event's block: 30D and 90D use these rows alone, 1D and 7D check them against their reads
+ * (until then 1D hides up to a day, 7D up to a week, and each 30D and 90D day after the change is a gap). A late row
+ * mends every day at once (day pairs are checked on every render); scripts/build-netday-seed.mjs refuses to write a
+ * seed while the head's rate is not these rows'.
  */
-export const POOL_TAX_RATES: readonly { setAt: number; bps: number }[] = [{ setAt: 9_737_500, bps: 1800 }];
+export const POOL_TAX_RATES: readonly PoolTaxRate[] = [{ setAt: 9_737_500, bps: 1800 }];
+
+/**
+ * The runtime whose pool tax this model was checked against (subtensor v508: coinbase/pool_liquidity_tax.rs, block_step's
+ * order, and no record_tao_* or record_protocol_* call for the burn). scripts/build-netday-seed.mjs notes a head runtime
+ * newer than this: diff those files before trusting the model on it (a runtime that booked the burn on either counter,
+ * or changed its maths, would leave every taxed window off and hidden, never wrong).
+ */
+export const POOL_TAX_SPEC = 508;
 
 const ZERO = BigInt(0);
 const Q64_BITS = BigInt(64);
@@ -273,10 +287,10 @@ export function poolTaxFractionQ64(bps: number): bigint {
   return negExpm1Q64(divTowardNeg(lnOneMinusQ64(r), BLOCKS_PER_YEAR)) + BigInt(1);
 }
 
-/** POOL_TAX_ITEM's value at a block by POOL_TAX_RATES (the rate the next block burns at). */
-export function poolTaxRateAt(block: number): number {
+/** POOL_TAX_ITEM's value at a block by POOL_TAX_RATES (the rate the next block burns at); `rates` for tests. */
+export function poolTaxRateAt(block: number, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): number {
   let bps = 0;
-  for (const r of POOL_TAX_RATES) if (r.setAt <= block) bps = r.bps;
+  for (const r of rates) if (r.setAt <= block) bps = r.bps;
   return bps;
 }
 
@@ -287,19 +301,23 @@ export function poolTaxRateAt(block: number): number {
  */
 export type WindowTax = { k: bigint; bps: number; from: number | null; read: boolean };
 
-/** WindowTax by POOL_TAX_RATES alone (30D and 90D's day pairs, and 1D and 7D when their reads agree with it). */
-export function scheduleTax(start: number, end: number): WindowTax {
+/**
+ * WindowTax by POOL_TAX_RATES alone (30D and 90D's day pairs, and 1D and 7D when their reads agree with it): each row's
+ * rate over the window's blocks after its setAt up to the next row's setAt (that block still burns at the old rate).
+ * `rates` for tests (a schedule of several rows before the chain has one).
+ */
+export function scheduleTax(start: number, end: number, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): WindowTax {
   let k = ZERO;
   let from: number | null = null;
-  POOL_TAX_RATES.forEach((r, i) => {
-    const until = i + 1 < POOL_TAX_RATES.length ? POOL_TAX_RATES[i + 1].setAt : Infinity;
+  rates.forEach((r, i) => {
+    const until = i + 1 < rates.length ? rates[i + 1].setAt : Infinity;
     const lo = Math.max(start, r.setAt);
     const blocks = Math.min(end, until) - lo;
     if (blocks <= 0 || r.bps <= 0) return;
     k += poolTaxFractionQ64(r.bps) * BigInt(blocks);
     if (from === null) from = lo + 1;
   });
-  return { k, bps: poolTaxRateAt(end), from, read: false };
+  return { k, bps: poolTaxRateAt(end, rates), from, read: false };
 }
 
 /** A rate as read (a u16), or null. */
@@ -309,15 +327,16 @@ function bpsOf(x: unknown): number | null {
 }
 
 /**
- * 1D or 7D's pool tax from the rates read at its two ends (POOL_TAX_ITEM; null: not read, a runtime without the item):
+ * 1D or 7D's pool tax from the rates read at its two ends (POOL_TAX_ITEM; null: not read, as when the item is not in
+ * the answer or did not decode; a block before runtime 508 reads 0, the item's default, through the head's codecs):
  * the schedule when a read is missing or both agree with it; the one rate over the whole window when both ends read
  * the same rate the schedule does not have (root set it again before the window: add a row); null when the ends differ
- * and the schedule does not say where (the window hides: its check cannot be made).
+ * and the schedule does not say where (the window hides: its check cannot be made). `rates` for tests.
  */
-export function windowTax(start: number, end: number, bps0: unknown, bps1: unknown): WindowTax | null {
+export function windowTax(start: number, end: number, bps0: unknown, bps1: unknown, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): WindowTax | null {
   const a = bpsOf(bps0);
   const b = bpsOf(bps1);
-  if (a === null || b === null || (a === poolTaxRateAt(start) && b === poolTaxRateAt(end))) return scheduleTax(start, end);
+  if (a === null || b === null || (a === poolTaxRateAt(start, rates) && b === poolTaxRateAt(end, rates))) return scheduleTax(start, end, rates);
   if (a !== b) return null;
   const blocks = Math.max(0, end - start);
   return { k: poolTaxFractionQ64(a) * BigInt(blocks), bps: a, from: a > 0 && blocks > 0 ? start + 1 : null, read: true };
@@ -489,9 +508,10 @@ function hasPosition(maps: RawMaps | null | undefined, n: number): boolean {
 /**
  * One window after the pool check: the flows counted, by netuid; the netuids counted although their pool missed
  * (`off`), left out (`leftOut`), and with a Lending position on the books at either end (`lending`); the subnets
- * compared and those within FLOW_CHECK_RAO; whether the window shows (`ok`, the guard on the counters); and the pool
- * tax (`tax`: the modelled tax over the counted subnets, rao, with the window's rate and first taxed block, `from` null
- * with none; null when the rate is not known for the window, which then does not show).
+ * compared and those within FLOW_CHECK_RAO; whether the window shows (`ok`, the guard on the counters); the pool tax
+ * (`tax`: the modelled tax over the counted subnets, rao, with the window's rate and first taxed block, `from` null
+ * with none; null when the rate is not known for the window, which then does not show); and the guard's own count
+ * (`votes`: the subnets it counts as balanced and as off, flowGuard; not kept in the cache entry).
  */
 export type WindowCheck = {
   flows: Map<number, number>;
@@ -502,6 +522,7 @@ export type WindowCheck = {
   within: number;
   ok: boolean;
   tax: { rao: bigint; bps: number; from: number | null } | null;
+  votes: { in: number; out: number };
 };
 
 /** A StorageValue's one value in these maps (VALUE_NETUID), or null. */
@@ -600,7 +621,7 @@ export function windowFlows(
   const r1 = valueOf(head, POOL_TAX_ITEM);
   if (!rate) console.warn(`[hub] bt flows: ${label}: the pool tax rate reads ${String(r0)} bps at block ${start.block} and ${String(r1)} at ${headBlock}, which POOL_TAX_RATES does not explain; no flows shown (add a row, lib/hub/subnetFlows.ts)`);
   else if (rate.read) console.warn(`[hub] bt flows: ${label}: the pool tax rate reads ${rate.bps} bps at both ends, POOL_TAX_RATES says ${poolTaxRateAt(start.block)} and ${poolTaxRateAt(headBlock)}; the rate read is used (add a row, lib/hub/subnetFlows.ts)`);
-  return { flows, off, leftOut, lending, compared, within, ok, tax: rate ? { rao: taxRao, bps: rate.bps, from: rate.from } : null };
+  return { flows, off, leftOut, lending, compared, within, ok, tax: rate ? { rao: taxRao, bps: rate.bps, from: rate.from } : null, votes: { in: cleanIn, out: cleanOut } };
 }
 
 /**

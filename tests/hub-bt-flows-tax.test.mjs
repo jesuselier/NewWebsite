@@ -21,6 +21,7 @@ import {
   FLOW_CHECK_RAO,
   POOL_TAX_ITEM,
   POOL_TAX_RATES,
+  POOL_TAX_SPEC,
   VALUE_NETUID,
   buildFlows,
   classifyMiss,
@@ -32,6 +33,7 @@ import {
   poolTaxRateAt,
   scheduleTax,
   shortsExplain,
+  windowFlows,
   windowTax,
 } from "../lib/hub/subnetFlows.ts";
 import { recentView, stakeFlowTiles, windowView } from "../lib/hub/charts/stakeFlow.ts";
@@ -39,6 +41,7 @@ import { checkNetDay, dayPair, flowWindow, parseNetDaySeed } from "../lib/hub/su
 import { readSubnetMapsAt } from "../lib/hub/bittensorReader.ts";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { NET_DAY_SEED } from "../lib/hub/netDaySeed.ts";
+import { poolTaxCanary } from "../scripts/build-netday-seed.mjs";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const FX = gz("bt-flows-tax-2026-12-17.json.gz");
@@ -216,7 +219,7 @@ test("runtime 508: without the tax added back the guard hid the live 1D, 7D and 
   assert.ok(clean >= 79, `${clean} books-free misses`);
 });
 
-test("runtime 508: the live 1D (9,734,452 to 9,741,752) and 7D (9,691,352 to it) show again, each flow SubnetTaoFlow's change", () => {
+test("runtime 508: the live 1D's start to the fixture's head (9,734,452 to 9,741,752) and 7D (9,691,352 to it) show again, each flow SubnetTaoFlow's change", () => {
   const warned = [];
   const f = flowsAt(HEAD, D1, W1, { warned });
   assert.equal(flowsOn(f, "d1"), true);
@@ -330,6 +333,100 @@ test("runtime 508: the guard still hides a window whose counters are really off,
   assert.equal(flowsOn(none, "d1"), true);
 });
 
+/** windowFlows over the fixture with the console's warnings kept out (`edit` changes the head's maps first). */
+function checkAt(label, head, start, edit) {
+  const h = maps(head, true);
+  if (edit) edit(h);
+  const reg = new Map(at(head).rows.filter((r) => r[1] !== null).map((r) => [r[0], BigInt(r[1])]));
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    return windowFlows(label, h, maps(start), { block: start }, at(head).rows.map((r) => r[0]), reg, head);
+  } finally {
+    console.warn = warn;
+  }
+}
+
+test("runtime 508: the tax added back also counts in the vote of the subnets with a position open, whose short books then explain their miss", () => {
+  // 1D: the guard's 107 balanced are the 66 within (every one books-free) and 41 with a position whose resid, the tax
+  // added back, their short books explain (7 without it); 17 books-free off
+  const d1 = checkAt("1D", HEAD, D1);
+  assert.deepEqual([d1.within, d1.lending.length, d1.votes], [66, 56, { in: 107, out: 17 }]);
+  const w1 = checkAt("7D", HEAD, W1);
+  assert.deepEqual([w1.within, w1.votes, w1.ok], [64, { in: 107, out: 20 }, true]);
+  // 0.2 τ more on 40 of the 66 balanced books-free subnets: 26 + 41 balanced against 17 + 40 off, still shown (with the
+  // positions' votes not counted it would be 26 + 7 against 57, hidden); on 50 of them, 16 + 41 against 67: hidden
+  const k = scheduleTax(D1, HEAD).k;
+  const balanced = at(HEAD)
+    .rows.filter((r) => r[0] !== 0 && r[1] !== null && rowOf(D1, r[0])[1] === r[1] && !open(D1, r[0]) && !open(HEAD, r[0]))
+    .filter((r) => {
+      const { tax, slack } = poolTaxRao(BigInt(rowOf(D1, r[0])[4]), BigInt(r[4]), k);
+      return abs(residual(D1, HEAD, r[0]) + tax) <= FLOW_CHECK_RAO + slack;
+    })
+    .map((r) => r[0]);
+  const nudge = (count) => (m) => {
+    const pick = new Set(balanced.slice(0, count));
+    m.SubnetTaoFlow = m.SubnetTaoFlow.map(([n, v]) => [n, pick.has(n) ? v + 200_000_000n : v]);
+  };
+  const forty = checkAt("1D", HEAD, D1, nudge(40));
+  assert.deepEqual([forty.votes, forty.ok], [{ in: 67, out: 57 }, true]);
+  const fifty = checkAt("1D", HEAD, D1, nudge(50));
+  assert.deepEqual([fifty.votes, fifty.ok], [{ in: 57, out: 67 }, false]);
+  // the day across the switch: 106 balanced (67 within, the rest explained) against 18 off, SN11 among them
+  const p = dayPair(netDayAt(9_734_400), netDayAt(9_741_600));
+  assert.deepEqual([p.votes, p.ok], [{ in: 106, out: 18 }, true]);
+  // its Pools stay the raw SubnetTAO change over the subnets counted (the tax is in the check, never in the sums)
+  let pools = 0n;
+  for (const f of p.flows) pools += BigInt(rowOf(9_741_600, f.netuid)[4]) - BigInt(rowOf(9_734_400, f.netuid)[4]);
+  assert.equal(p.pools, pools);
+  // the model's slack widens both checks by exactly its own amount
+  const tol = FLOW_CHECK_RAO;
+  assert.equal(shortsExplain(tol + 10n, 0n, false), false);
+  assert.equal(shortsExplain(tol + 10n, 0n, false, 10n), true);
+  assert.equal(shortsExplain(tol + 11n, 0n, false, 10n), false);
+  assert.equal(shortsExplain(0n, 0n, true, 10n), false, "a long open: never explained");
+  assert.equal(classifyMiss(tol + 10n, 0n, false, false, 10n).within, true);
+  assert.equal(classifyMiss(tol + 10n, 0n, false, false, 9n).within, false);
+});
+
+test("pool tax: a schedule of several rows (the next one added by hand): each row from its block, a row that turns it off", () => {
+  const F2000 = poolTaxFractionQ64(2000);
+  const R = [
+    { setAt: 1_000, bps: 1800 },
+    { setAt: 2_000, bps: 2000 },
+    { setAt: 3_000, bps: 0 },
+  ];
+  assert.deepEqual([999, 1_000, 1_999, 2_000, 2_999, 3_000].map((b) => poolTaxRateAt(b, R)), [0, 1800, 1800, 2000, 2000, 0]);
+  assert.deepEqual(scheduleTax(500, 3_500, R), { k: F1800 * 1000n + F2000 * 1000n, bps: 0, from: 1_001, read: false });
+  // a row's own block still burns at the rate before it (the Sudo call runs after that block's block_step)
+  assert.deepEqual(scheduleTax(1_999, 2_000, R), { k: F1800, bps: 2000, from: 2_000, read: false });
+  assert.deepEqual(scheduleTax(2_000, 2_001, R), { k: F2000, bps: 2000, from: 2_001, read: false });
+  assert.deepEqual(scheduleTax(2_500, 3_500, R), { k: F2000 * 500n, bps: 0, from: 2_501, read: false });
+  assert.deepEqual(scheduleTax(3_000, 3_500, R), { k: 0n, bps: 0, from: null, read: false });
+  // 1D and 7D across a change the rows have: the schedule; the same reads with the rows not added yet: unknown
+  assert.deepEqual(windowTax(1_500, 2_500, 1800, 2000, R), scheduleTax(1_500, 2_500, R));
+  assert.equal(windowTax(1_500, 2_500, 1800, 2000, [{ setAt: 1_000, bps: 1800 }]), null);
+  assert.deepEqual(windowTax(2_100, 2_500, 2000, 2000, [{ setAt: 1_000, bps: 1800 }]), { k: F2000 * 400n, bps: 2000, from: 2_101, read: true });
+  // the chain's own schedule, and the runtime it was checked on
+  assert.deepEqual(scheduleTax(D1, HEAD), scheduleTax(D1, HEAD, POOL_TAX_RATES));
+  assert.equal(POOL_TAX_SPEC, 508);
+  assert.ok(FX.blocks.every((b) => b.spec <= POOL_TAX_SPEC));
+});
+
+test("pool tax: the seed script refuses a head rate the rows do not have, and notes a runtime newer than the model's", () => {
+  const head = { number: HEAD, spec: 508 };
+  assert.deepEqual(poolTaxCanary(1800, head), { fail: [], notes: [] });
+  const changed = poolTaxCanary(2000, head);
+  assert.equal(changed.fail.length, 1);
+  assert.match(changed.fail[0], /reads 2000 bps at the head \(9741752\), POOL_TAX_RATES says 1800: add a row/);
+  assert.equal(poolTaxCanary(null, head).fail.length, 1, "a runtime without the item while the rows say 1,800");
+  assert.deepEqual(poolTaxCanary(0, { number: 9_737_499, spec: 508 }), { fail: [], notes: [] });
+  const newer = poolTaxCanary(1800, { number: HEAD, spec: 509 });
+  assert.deepEqual(newer.fail, []);
+  assert.match(newer.notes[0], /runtime 509, newer than 508.*POOL_TAX_SPEC/);
+  assert.ok(![...changed.fail, ...newer.notes].some((t) => /[\u2013\u2014]/.test(t)));
+});
+
 test("runtime 508: windowTax takes the schedule when the rates read agree with it, one rate read at both ends, else none", () => {
   const k = (start, end) => scheduleTax(start, end).k;
   assert.deepEqual(windowTax(D1, HEAD, 0, 1800), scheduleTax(D1, HEAD));
@@ -440,6 +537,28 @@ test("runtime 508: the reader asks a StorageValue's one key in the same storage 
   const [m] = await readSubnetMapsAt(rpc, b, [{ hash: "0x01", items: ["SubnetTAO", POOL_TAX_ITEM, "Lending.SyntheticOutstanding"] }], [1, 2]);
   assert.deepEqual(asked, [["0xaa0001", "0xaa0002", "0xbb"]], "one key for the value, in the same call; an item the metadata lacks is not asked");
   assert.deepEqual(m, { SubnetTAO: [[1, 16n], [2, 0n]], [POOL_TAX_ITEM]: [[VALUE_NETUID, 1800]] });
+  // the rate in bytes these codecs cannot read: left out alone (the flows then use the schedule), the maps still stand;
+  // a per-subnet value that does not decode still drops the whole hash
+  const strict = (h) => {
+    if (!/^0x[0-9a-f]+$/.test(h)) throw new Error("bad bytes");
+    return parseInt(h.slice(2), 16);
+  };
+  store.PoolLiquidityTaxBps.value.dec = strict;
+  answer["0xbb"] = "0xzz";
+  const warned = [];
+  const warn = console.warn;
+  console.warn = (w) => warned.push(w);
+  try {
+    const [bad] = await readSubnetMapsAt(rpc, b, [{ hash: "0x03", items: ["SubnetTAO", POOL_TAX_ITEM] }], [1, 2]);
+    assert.deepEqual(bad, { SubnetTAO: [[1, 16n], [2, 0n]], [POOL_TAX_ITEM]: [] });
+    assert.ok(warned.some((w) => /PoolLiquidityTaxBps did not decode at 0x03; left out/.test(w)));
+    store.SubnetTAO.value.dec = (h) => BigInt(strict(h));
+    answer["0xaa0001"] = "0xzz";
+    const [gone] = await readSubnetMapsAt(rpc, b, [{ hash: "0x04", items: ["SubnetTAO", POOL_TAX_ITEM] }], [1, 2]);
+    assert.equal(gone, null);
+  } finally {
+    console.warn = warn;
+  }
   // the real runtime 507 metadata has no such item: the maps hold none and the check takes the schedule
   const B507 = builderFromMetadata(gz("bt-shorts-9732052.json.gz").metadata);
   const keys = [];

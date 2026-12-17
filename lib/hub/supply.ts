@@ -651,6 +651,8 @@ export type DayPair = {
   to: { block: number; ts: number };
   /** The guard on the counters holds (subnetFlows.ts flowGuard; false: the pair is a gap). */
   ok: boolean;
+  /** The guard's own count: the subnets it counts as balanced (`in`) and as off (`out`). */
+  votes: { in: number; out: number };
   /** The subnets whose flows count (within FLOW_CHECK_RAO, or `off`). */
   compared: number;
   /** The subnets within FLOW_CHECK_RAO. */
@@ -785,6 +787,7 @@ export function dayPair(a: NetDay, b: NetDay): DayPair | null {
     from: { block: a.block, ts: a.ts },
     to: { block: b.block, ts: b.ts },
     ok: flowGuard(cleanIn, cleanOut),
+    votes: { in: cleanIn, out: cleanOut },
     compared: flows.length,
     within,
     maxMiss,

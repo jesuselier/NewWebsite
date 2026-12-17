@@ -32,7 +32,10 @@
 // (Lending books present exactly from SHORTS_FROM_BLOCK on); block times increase; every adjacent day pair is ok
 // (lib/hub/supply.ts dayPair), and every pair before shorting stands and balances every subnet within FLOW_CHECK_RAO;
 // a pair from shorting on that is a gap (the guard on the counters fails, as the hub's own read would find) is printed,
-// not refused: the seed holds what the archive holds; and the output holds no quote, backslash, en or em dash.
+// not refused: the seed holds what the archive holds; and the output holds no quote, backslash, en or em dash. Before
+// any of that, the pool tax's canary (poolTaxCanary, Dec 17, 2026): the rate read at the head (one head read on the head
+// node) must be lib/hub/subnetFlows.ts POOL_TAX_RATES' (else nothing is read or written: add the row first), and a head
+// runtime newer than POOL_TAX_SPEC is printed as a note.
 //
 // Usage: node scripts/build-netday-seed.mjs [--head N] [--cache DIR]   read, check, write lib/hub/netDaySeed.ts (with
 //                                                                        --head, the plan at block N; its hash is
@@ -46,7 +49,7 @@ import { fileURLToPath } from "node:url";
 import { BT_ARCHIVE, BT_RPC, readMetadata } from "../lib/hub/chain.ts";
 import { readNetAt } from "../lib/hub/bittensorReader.ts";
 import { FLOW_FROM_BLOCK, NET_NETUIDS, checkNetDay, dayPair, netDayOf, netPlan } from "../lib/hub/supply.ts";
-import { FLOW_CHECK_RAO, SHORTS_FROM_BLOCK } from "../lib/hub/subnetFlows.ts";
+import { FLOW_CHECK_RAO, POOL_TAX_ITEM, POOL_TAX_SPEC, SHORTS_FROM_BLOCK, poolTaxRateAt } from "../lib/hub/subnetFlows.ts";
 
 const OUT = fileURLToPath(new URL("../lib/hub/netDaySeed.ts", import.meta.url));
 const GAP_MS = 20_000;
@@ -122,6 +125,43 @@ async function codecs(head) {
   const { builder, specVersion } = readMetadata(hex);
   if (specVersion !== head.spec) throw new Error(`the metadata is runtime ${specVersion}, the head runs ${head.spec}`);
   return builder;
+}
+
+/**
+ * The pool tax's canary (runtime 508, design-lab/landing/HUB-NOTES.md "Dec 17, 2026: Stake flow after runtime 508"):
+ * the rate read at the head (`bps`; null when the runtime has no such item) against lib/hub/subnetFlows.ts POOL_TAX_RATES,
+ * and the head's runtime against POOL_TAX_SPEC, the runtime the tax model was checked on. A rate the rows do not have
+ * fails the run (nothing is written): 30D and 90D model every day after a change at the old rate, so each would be a
+ * gap; add the row first. A newer runtime is a note: diff its pool tax and its counters' call sites.
+ */
+export function poolTaxCanary(bps, head) {
+  const fail = [];
+  const notes = [];
+  const want = poolTaxRateAt(head.number);
+  if (bps === null) {
+    if (want !== 0) fail.push(`runtime ${head.spec} has no ${POOL_TAX_ITEM}, POOL_TAX_RATES says ${want} bps at ${head.number}`);
+  } else if (bps !== want) {
+    fail.push(`the pool tax rate reads ${bps} bps at the head (${head.number}), POOL_TAX_RATES says ${want}: add a row with the PoolLiquidityTaxBpsSet event's block (lib/hub/subnetFlows.ts), then run this again`);
+  }
+  if (head.spec > POOL_TAX_SPEC) {
+    notes.push(
+      `the head runs runtime ${head.spec}, newer than ${POOL_TAX_SPEC}, the one the pool tax model was checked on (POOL_TAX_SPEC): diff coinbase/pool_liquidity_tax.rs, block_step and every record_tao_* and record_protocol_* call site, then raise POOL_TAX_SPEC`,
+    );
+  }
+  return { fail, notes };
+}
+
+/** The pool tax's rate at the head (one storage read at the head's hash, on the head node), or null without the item. */
+async function headTaxRate(b, head) {
+  const dot = POOL_TAX_ITEM.indexOf(".");
+  let c;
+  try {
+    c = b.buildStorage(POOL_TAX_ITEM.slice(0, dot), POOL_TAX_ITEM.slice(dot + 1));
+  } catch {
+    return null;
+  }
+  const [raw] = await post(BT_RPC, [["state_getStorage", [c.keys.enc(), head.hash]]]);
+  return Number(raw == null ? c.fallback : c.value.dec(raw));
 }
 
 /**
@@ -245,6 +285,15 @@ async function main() {
   const head = await readHeadNow();
   const b = await codecs(head);
   const { meta, entries: had } = await committed();
+  // the pool tax's rows first, before any historical read
+  const bps = await headTaxRate(b, head);
+  console.log(`head ${head.number}, runtime ${head.spec}: pool tax ${bps === null ? "not in the runtime" : `${bps} bps`}, POOL_TAX_RATES ${poolTaxRateAt(head.number)} bps`);
+  const canary = poolTaxCanary(bps, head);
+  for (const n of canary.notes) console.log(`note: ${n}`);
+  if (canary.fail.length) {
+    console.error(`FAILED, nothing read or written:\n${canary.fail.join("\n")}`);
+    process.exit(1);
+  }
   if (CHECK_ONLY) {
     const pick = had.filter((_, i) => i % Math.max(1, Math.floor(had.length / SAMPLE)) === 0).slice(0, SAMPLE);
     const bad = [];

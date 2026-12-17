@@ -6700,9 +6700,9 @@ fixture `tests/fixtures/hub/bt-flows-tax-2026-12-17.json.gz`):
 - Block 9,737,501 holds 139 `PoolLiquidityTaxed` events, one per registered non-root subnet, 0.140400832 τ in all. 116 of
   them equal the model on the pools at 9,737,500 to the rao, 137 within 2 rao (SN51 5 rao, SN64 3 rao: the block's own
   coinbase moves the pool first).
-- With the modelled tax added back, the live 1D (9,734,452 to 9,741,752) has 66 of 139 subnets within 0.05 τ, every one
-  with no position open; before, 4. The 241 blocks 9,737,442 to 9,737,741 have 133 of 139 within, the rest with a
-  position open. A window wholly on runtime 507 (9,734,452 to 9,737,440) reads as before: 79 of 139, SN104 left out.
+- With the modelled tax added back, the live 1D's start to the fixture's head (9,734,452 to 9,741,752) has 66 of 139
+  subnets within 0.05 τ, every one with no position open; before, 4. The 299 blocks 9,737,442 to 9,737,741 (241 of them
+  taxed) have 133 of 139 within, the rest with a position open. A window wholly on runtime 507 (9,734,452 to 9,737,440) reads as before: 79 of 139, SN104 left out.
 - Runtime 508's own test (`tests/pool_liquidity_tax.rs`) says the burn leaves `TotalIssuance` as it is in the default
   Burn mode (the drop is in `TotalTaoBurned`) and takes it off `TotalStake`.
 
@@ -6765,3 +6765,69 @@ the upgrade blocks to the rao, the live 1D and 7D hidden without the tax and sho
 unknown rate, `windowTax`, the day pair and its How, the seed's readings against the fixture's, and the reader's one key
 for a StorageValue. Changed: the cache key tests (v9), the flow item lists (the rate's item), the day loader's stand-in
 (it burns the tax as the chain does), and the Chain flow definition's test.
+
+### Review fixes (same day)
+
+Two reviews (chain and site) approved the fix; their small findings are fixed here, the rest say why not.
+
+- **The guard's vote of shorted subnets is pinned.** `windowFlows` and `dayPair` now return the guard's own count
+  (`votes`, not kept in any cache entry). On the fixture the 1D's 107 balanced are the 66 within (all books-free) and 41
+  subnets with a position open whose short books explain their miss once the tax is added back (7 without it); 17
+  books-free are off. 7D: 107 against 20. Moving 40 of the 66 balanced books-free subnets' `SubnetTaoFlow` by 0.2 τ
+  leaves 1D shown (67 against 57); 50 of them hide it (57 against 67). The day across the switch: 106 against 18. The
+  day pair's Pools stay the raw `SubnetTAO` change, and the model's slack widens `shortsExplain` and `classifyMiss` by
+  exactly its own amount (tests). The six mutants the reviews found alive now fail a test.
+- **A schedule of several rows is tested** before the chain has one: `poolTaxRateAt`, `scheduleTax` and `windowTax` take
+  the rows as an argument (the chain's own by default). A row's own block still burns at the rate before it.
+- **The rate in a layout the codecs cannot read** is left out of its item alone (`readSubnetMapsAt`, logged): the window
+  then uses the schedule instead of losing every map at that block.
+- **`POOL_TAX_SPEC` = 508**, the runtime the model was checked on (pool_liquidity_tax.rs, `block_step`'s order, no
+  `record_*` call for the burn), next to `POOL_TAX_RATES`.
+- **The seed script's canary** (`poolTaxCanary`): before any historical read it reads the rate at the head (one head
+  read on the head node) and refuses to read or write while the rows do not have it ("add a row"); a head runtime newer
+  than `POOL_TAX_SPEC` is printed as a note (diff the tax and the counters' call sites, then raise it). Run at 12:00 UTC
+  with `--check --sample 0` (no historical read): head 9,742,021, runtime 508, 1,800 bps, the rows' 1,800. OK.
+- **Tests:** `tests/hub-bt-flows-tax.test.mjs` has 14 now (3 new: the guard's vote with positions, the schedule of
+  several rows, the seed script's canary; the reader's test also leaves an undecodable rate out alone). 909 in all.
+
+**When root sets the rate again** (a `PoolLiquidityTaxBpsSet` event): add a `POOL_TAX_RATES` row with that event's
+block, refresh the seed, deploy. Until then 1D hides up to a day and 7D up to a week (their ends read different rates:
+How "pool tax rate not known for the window"), then they use the rate both ends read (logged "add a row"); every 30D
+and 90D day after the change is modelled at the old rate and is a gap, so neither window is whole. The row mends every
+day at once (day pairs are checked on every render, no cache key moves).
+
+**7D once its window is wholly taxed** (its start passes 9,737,501 at about block 9,787,901, late on Dec 23 UTC): the
+model takes each pool's mean of the two ends, so a pool that swings mid-week and comes back misses by the tax on that
+swing. Replayed on the seed's 85 seven-day windows (day blocks, before the tax, taxed at 1,800 bps throughout; daily
+points, so a lower bound), the path alone puts a median 18 subnets (p90 27, worst 33) past 0.05 τ plus the slack, and 1
+(p90 2, worst 3) past 1 τ and 1% of the flow, left out when no position is open. Today's 7D guard is 107 against 20, so
+even the worst case (74 against 53) shows. A three-point model through the 1D anchor (already read) moved the median
+share only from 14.5% to 11.6% (worst 26.6% to 24.2%): not done. A day-by-day model from the cached day blocks would
+couple the 10-minute read to the day-block entries: not done. Re-check on Dec 24: 7D's Pool check and the log's within
+and left-out counts.
+
+**Sensitivity** (chain review): the slack, half the tax on the pool's change between the ends, is over 0.01 τ on 60 of
+139 subnets for 1D (median 0.0074 τ, the most SN14's 1.243 τ) and on 101 for 7D (median 0.0274 τ). A counter off by
+0.06 τ on every books-free subnet hides 1D but not 7D; 0.1 τ hides both.
+
+**The books-free subnets still off after the tax** are not the model. Split at the tax start (chain review, paced reads
+at 9,737,499 and 9,737,501), about 10 of the 1D's are off before the tax (SN104 -2.98 τ, SN41 -1.43 τ, SN123 -0.93 τ and
+smaller), and SN68 -3.92 τ, SN22 -3.60 τ, SN102 -0.63 τ, SN29 -0.46 τ, SN67 -0.17 τ and the day pair's SN11 -13.87 τ
+fall wholly inside 9,737,741 to 9,741,600, where the model is within 0.0002 τ on the spans either side. They are new
+unbooked moves of the known kind (books-free, negative, beside large outflows; runtime 508 also rewrote the swap
+pallet's balancer). If their count keeps growing on windows after 508, bisect SN11 inside 9,737,741 to 9,741,600 (about
+12 paced reads).
+
+**This round's build, read from the archive at 12:03 UTC** (`next start` on a local port, `/` with Host
+www.joinswarm.ai, the build's prerender, `x-nextjs-cache: HIT`):
+
+| Window | Blocks | Pool check | Pool tax | Left out | Net flow |
+|---|---|---|---|---|---:|
+| 1D | 9,734,830 to 9,742,021 | 65 of 139 within 0.05 τ after the pool tax | -633 τ | SN137 | -30,031.5 τ |
+| 7D | 9,691,641 to 9,742,021 | 62 of 136 within 0.05 τ after the pool tax | -632 τ | SN61, SN104 | -69,438.5 τ |
+| 30D | 9,525,600 to 9,741,600, 30 of 30 days | 85 subnet days over 0.05 τ after the pool tax | -568 τ | SN11, 1 day | -200,414.6 τ |
+| 90D | 9,093,600 to 9,741,600, 90 of 90 days | 85 subnet days over 0.05 τ after the pool tax | -568 τ | SN11, 1 day | -432,612.5 τ |
+
+**Not done:** day blocks that also read the rate (a change day would still be a gap and the window still not whole, so
+alone it changes nothing on the page until a row is added; worth it only with a model for the change day, such as a
+rate bounded by the two ends' and fitted to the books-free subnets), and the day-by-day 7D model above.
