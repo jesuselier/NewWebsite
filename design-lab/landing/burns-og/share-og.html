@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swarm burns share image (1200x630 source)</title>
+<!-- Source for public/brand/swarm/social/swarm-burns-og-1200x630.png, the share card of joinswarm.ai/burns (Dec 17,
+     2026; alt "Swarm Bittensor burn tracker: a hexagon of embers above a field of fire"). Rendered in Chrome by
+     render.mjs at exactly 1200x630, device scale 1. The fire is the page's own shader (lib/hub/charts/fireShader.ts,
+     handed in by render.mjs as window.__fire) drawn once at a fixed time, with a block's flare under the mark; the
+     embers and the honeycomb take the fire's ramp. The official Hive Core mark is the hexagon above the fire (its core
+     the only gold); the wordmark and the copy are real HTML text in the kit fonts (Unbounded 600, JetBrains Mono 500).
+     No numbers (they would go stale) and no image model. The copy stays left and high, so X's domain label (bottom
+     left of a large card) covers only fire. -->
+<link rel="stylesheet" href="../brand/swarm/swarm-tokens.css">
+<style>
+  @font-face { font-family: "Unbounded"; font-weight: 600; src: url("../../../public/swarm-site/fonts/unbounded-latin.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url("../../../public/swarm-site/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+  html, body { margin: 0; background: #0B0B0D; }
+  .card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: var(--swarm-ground); }
+  #fire { position: absolute; left: 0; bottom: 0; width: 1200px; height: 430px; display: block; }
+  #field, #embers { position: absolute; inset: 0; }
+  .mark { position: absolute; width: 220px; height: 220px; left: calc(var(--cx) - 110px); top: calc(var(--cy) - 110px); }
+  .copy { position: absolute; left: 72px; top: 0; width: 600px; }
+  .brand { position: absolute; left: 0; top: 66px; margin: 0; font: 600 30px/1 var(--swarm-font-display); letter-spacing: .1em; color: var(--swarm-text); }
+  .h { position: absolute; left: -3px; top: 138px; margin: 0; font: 600 76px/1.04 var(--swarm-font-display); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; }
+  .meta { position: absolute; left: 0; top: 330px; margin: 0; font: 500 19px/1 var(--swarm-font-mono); letter-spacing: .16em; text-transform: uppercase; color: #FFD7B5; white-space: nowrap; }
+</style>
+</head>
+<body class="swarm">
+<div class="card" id="card" style="--cx: 918px; --cy: 214px;">
+  <canvas id="fire" width="600" height="215"></canvas>
+  <svg id="field" width="1200" height="630" aria-hidden="true"></svg>
+  <canvas id="embers" width="1200" height="630"></canvas>
+  <img class="mark" src="../brand/swarm/logo/swarm-mark.svg" alt="">
+  <div class="copy" id="copy">
+    <p class="brand">SWARM</p>
+    <h1 class="h">Bittensor<br>burn tracker</h1>
+    <p class="meta">TAO burned · by subnet</p>
+  </div>
+</div>
+<script>
+  // render.mjs hands in the shader and the ramp (window.__fire); opened alone, the card shows its type and honeycomb.
+  const F = window.__fire || null;
+  const card = document.getElementById('card');
+  const cs = getComputedStyle(card), cx = parseFloat(cs.getPropertyValue('--cx')), cy = parseFloat(cs.getPropertyValue('--cy'));
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const RAMP = F ? F.ramp : ['#2A0B05', '#5C1608', '#8E240C', '#CB4012', '#E8561C', '#FF7B3A', '#FF9E78', '#FFD7B5', '#FFF6EE'];
+  let seed = 0x5eed1e;
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return ((seed >>> 0) % 100000) / 100000; };
+
+  // the fire: the page's shader at a fixed time, a flare under the mark, flames bowing under the copy (its shield);
+  // its buffer at half the box and stretched, as the page draws it at level 2 (and the PNG stays small)
+  const cv = document.getElementById('fire');
+  if (F) {
+    const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true });
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, F.vs));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, F.fs));
+    gl.linkProgram(pr);
+    gl.useProgram(pr);
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(pr, 'a');
+    gl.enableVertexAttribArray(a);
+    gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    const U = (n) => gl.getUniformLocation(pr, n);
+    const fr = cv.getBoundingClientRect(), tr = document.querySelector('.h').getBoundingClientRect();
+    const box = { left: tr.left, top: tr.top - 70, width: tr.width + 20, height: tr.height + 130 };
+    const shield = [(box.left + box.width / 2 - fr.left) / fr.width, 1 - (box.top + box.height / 2 - fr.top) / fr.height, (box.width / 2 + 30) / fr.width, (box.height / 2 + 30) / fr.height];
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(U('uCss'), fr.width, fr.height);
+    gl.uniform1f(U('uT'), F.t);
+    gl.uniform1f(U('uHeat'), F.heat);
+    gl.uniform1f(U('uFlare'), F.flare);
+    gl.uniform1f(U('uFX'), (cx - fr.left) / fr.width);
+    gl.uniform1f(U('uOct'), 5);
+    gl.uniform1f(U('uUnit'), F.unit);
+    gl.uniform1f(U('uBase'), F.base);
+    gl.uniform4f(U('uSh'), shield[0], shield[1], shield[2], shield[3]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    window.__fireDrawn = gl.getError() === 0;
+  }
+
+  // the hexagon of embers: the mark's honeycomb (cell radius 20u, columns 39u apart, rows 33.775u apart, odd rows
+  // offset half a column; 220 px over 150u, so 1u = 1.4667 px), cells out to three rings in the ramp's colours,
+  // hotter toward the fire and fading outward. The mark draws its own seven cells.
+  const svg = document.getElementById('field');
+  const u = 220 / 150, r = 20 * u, dx = 39 * u, dy = 33.775 * u;
+  const hex = (x, y, rr) => [0, 1, 2, 3, 4, 5].map((k) => { const an = Math.PI / 180 * (60 * k - 90); return `${(x + rr * Math.cos(an)).toFixed(2)},${(y + rr * Math.sin(an)).toFixed(2)}`; }).join(' ');
+  let out = '';
+  for (let j = -4; j <= 4; j++) {
+    for (let i = -6; i <= 6; i++) {
+      const odd = Math.abs(j) % 2;
+      const x = cx + (i + (odd ? 0.5 : 0)) * dx, y = cy + j * dy;
+      const isMark = (j === 0 && Math.abs(i) <= 1) || (Math.abs(j) === 1 && (i === -1 || i === 0));
+      if (isMark) continue;
+      // hex (cube) distance from the core cell, for an offset grid whose odd rows sit half a column right
+      const q = i - (j - (j & 1)) / 2, s = -q - j, ring = Math.max(Math.abs(q), Math.abs(j), Math.abs(s));
+      if (ring > 3) continue;
+      const fade = ring === 1 ? 0.95 : ring === 2 ? 0.7 : 0.36;
+      const heat = Math.min(1, Math.max(0, (y - (cy - 3 * dy)) / (6 * dy)));
+      const col = RAMP[Math.min(RAMP.length - 1, 2 + Math.round(heat * 4))];
+      const glow = ring <= 2 && rnd() < 0.42;
+      if (glow) out += `<polygon points="${hex(x, y, r * 0.86)}" fill="${RAMP[1]}" opacity="${(0.22 + 0.3 * heat) * fade}"/>`;
+      out += `<polygon points="${hex(x, y, r)}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" opacity="${(0.5 * fade).toFixed(3)}"/>`;
+    }
+  }
+  svg.innerHTML = out;
+
+  // embers rising from the fire around the mark: ramp sprites, deterministic
+  const ec = document.getElementById('embers').getContext('2d');
+  ec.globalCompositeOperation = 'lighter';
+  const spr = RAMP.slice(4, 9).reverse().map((h) => {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16), [R, G, B] = rgb(h);
+    g.addColorStop(0, `rgba(${R},${G},${B},1)`); g.addColorStop(0.2, `rgba(${R},${G},${B},.9)`); g.addColorStop(0.45, `rgba(${R},${G},${B},.3)`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32); return c;
+  });
+  for (let n = 0; n < 90; n++) {
+    const right = rnd() < 0.72;
+    const x = right ? 640 + rnd() * 560 : rnd() * 640;
+    const y = 90 + Math.pow(rnd(), 0.7) * 470;
+    if (!right && y < 400) continue; // off the copy
+    const hot = Math.min(1, (y - 90) / 470);
+    const s = spr[Math.min(spr.length - 1, Math.floor((1 - hot) * spr.length * rnd() + hot * 2))];
+    const d = (1.6 + rnd() * 3.6) * (0.6 + 0.6 * hot) * 2.4;
+    ec.globalAlpha = 0.25 + 0.6 * rnd() * (0.4 + 0.6 * hot);
+    ec.drawImage(s, x - d / 2, y - d / 2, d, d);
+  }
+  ec.globalAlpha = 1;
+  window.__ready = true;
+</script>
+</body>
+</html>

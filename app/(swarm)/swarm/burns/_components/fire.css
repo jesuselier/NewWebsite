@@ -1,0 +1,97 @@
+/* The burns page's fire (Dec 17, 2026): the hero's layers behind its text, drawn by FireField.tsx. The hero holds
+   .fire-fx as its first child (position relative and overflow hidden on the hero, the text after it with position
+   relative and z-index 1). Without JavaScript, before the engine starts and after a lost WebGL context only the hearth
+   shows; under the live fire and the reduced-motion still it stays at 0.55. Fire colours are the ramp in
+   lib/hub/charts/fireShader.ts (ember to white-hot), never gold. */
+
+.fire-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* the hearth (the Ember prototype's): an ember band along the floor and a radial glow over it */
+.fire-hearth {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: 0;
+  height: 75%;
+  background:
+    linear-gradient(0deg, rgba(255, 123, 58, 0.34), rgba(203, 64, 18, 0.16) 26px, rgba(92, 22, 8, 0.08) 70px, rgba(42, 11, 5, 0) 130px),
+    radial-gradient(42% 60% at 50% 100%, rgba(232, 86, 28, 0.3), rgba(142, 36, 12, 0.12) 50%, rgba(42, 11, 5, 0) 80%);
+  transition: opacity 1.2s ease;
+}
+.fire-fx[data-fire="gl"] .fire-hearth,
+.fire-fx[data-fire="2d"] .fire-hearth {
+  opacity: 0.55;
+}
+
+/* the flame field: the hero's lower 64% (76% on a phone), a low resolution buffer stretched by CSS */
+.fire-gl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  height: 64%;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+@media (max-width: 699px) {
+  .fire-gl {
+    height: 76%;
+  }
+}
+.fire-fx[data-fire="gl"] .fire-gl,
+.fire-fx[data-fire="2d"] .fire-gl {
+  opacity: 1;
+}
+
+/* a lost WebGL context: the canvas goes at once (the browser would paint its own placeholder over a dead one) */
+.fire-fx[data-fire="lost"] .fire-gl {
+  visibility: hidden;
+  transition: none;
+}
+
+/* embers and a block's sparks, over the whole hero */
+.fire-embers {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the grate: a hot sill along the hero's foot */
+.fire-fx::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 123, 58, 0), rgba(255, 158, 120, 0.75) 20%, rgba(255, 246, 238, 0.9) 50%, rgba(255, 158, 120, 0.75) 80%, rgba(255, 123, 58, 0));
+}
+
+/* no JavaScript: the hearth alone (the canvases would stay empty) */
+html:not([data-js]) .fire-gl,
+html:not([data-js]) .fire-embers {
+  display: none;
+}
+
+/* reduced motion: the still frame appears without a fade */
+.fire-fx[data-still] .fire-hearth,
+.fire-fx[data-still] .fire-gl {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fire-hearth,
+  .fire-gl {
+    transition: none;
+  }
+}
