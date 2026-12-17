@@ -36,7 +36,9 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const files = readdirSync(new URL("lib/hub/", root), { recursive: true })
     .filter((f) => f.endsWith(".ts") && f !== "sources-live.ts" && /= cached\(/.test(read(`lib/hub/${f}`)))
     .map((f) => `lib/hub/${f}`);
-  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts"];
+  // the burns page's entries (Dec 17, 2026) are a day or kept for good, read by the burns page and its days route only
+  const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts",
+    "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
@@ -330,5 +332,99 @@ test("Jesus, Dec 16, 2026: the built page (HTML, RSC and segments) states no cad
     }
   }
   assert.ok(files.length >= 4, files.join(", "));
+  assert.deepEqual(bad, []);
+});
+
+// ---------- the burns page (joinswarm.ai/burns, Dec 17, 2026): ISR at a day ("○ /swarm/burns 1d 1y"), so it reads only
+// entries kept a day or for good, never the hub's 600 s or 3600 s ones (Next would lower it to them), and it never
+// states how often it or the hub is read
+const BURNS = "app/(swarm)/swarm/burns";
+
+test("the burns page is ISR with revalidate 86400, maxDuration 60, never dynamic", () => {
+  const page = read(`${BURNS}/page.tsx`);
+  const all = [...page.matchAll(/^export const revalidate = (\d+);$/gm)];
+  assert.equal(all.length, 1, "one revalidate export");
+  assert.equal(Number(all[0][1]), 86400);
+  assert.match(page, /^export const maxDuration = 60;$/m);
+  assert.ok(!/export const (?:dynamic|fetchCache|dynamicParams)/.test(page), "never forced dynamic");
+  assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|no-store/.test(page), "no request-time API");
+});
+
+test("the burns page's entries: the head at a day, each UTC day kept for good, nothing shorter", () => {
+  const head = read("lib/hub/sources-burns.ts");
+  assert.match(head, /\["hub-burns-head-v1"\],\s*\{ revalidate: 86400, tags: \["hub-burns"\] \}/);
+  assert.equal((head.match(/= cached\(/g) || []).length, 1);
+  const days = read("lib/hub/sources-burns-days.ts");
+  assert.match(days, /\["hub-burns-day-v1"\],\s*\{ revalidate: false, tags: \["hub-burns-day"\] \}/);
+  assert.equal((days.match(/= cached\(/g) || []).length, 1);
+  // a held-back read (Deferred) throws inside the cached function, so it is never kept: the memo skips it too
+  assert.match(days, /e\?\.name !== "Deferred"/);
+  // what the page and its server modules import from lib/hub: never the hub's short entries or their modules
+  const FORBIDDEN = /from "(?:@\/lib\/hub|\.)\/(?:sources|sources-live|sources-subnets|sources-sentiment|sources-discord|sources-shorters)"/;
+  const pageFiles = readdirSync(new URL(`${BURNS}/`, root), { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => `${BURNS}/${f}`);
+  assert.ok(pageFiles.includes(`${BURNS}/page.tsx`));
+  for (const f of pageFiles) {
+    const text = read(f);
+    assert.ok(!FORBIDDEN.test(text), `${f} imports a hub source module`);
+    assert.ok(!/getBittensor|getBtNet|getMarks|getTao\b/.test(text), `${f} reads a hub entry`);
+  }
+  const page = read(`${BURNS}/page.tsx`);
+  const libs = [...page.matchAll(/from "(@\/lib\/[^"]+)"/g)].map((m) => m[1]).filter((m) => /sources/.test(m));
+  assert.deepEqual(libs, ["@/lib/hub/sources-burns"]);
+  // its server modules read from sources.ts only the archive queue, the RPC helpers and the size log, and from
+  // sources-net.ts only the day blocks between two blocks (the hub's 3600 s entry is never looked up: netDaysBetween
+  // reads the seed and the kept-for-good day entries)
+  assert.match(head, /^import \{ BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, sized \} from "\.\/sources";$/m);
+  assert.match(head, /^import \{ netDaysBetween \} from "\.\/sources-net";$/m);
+  assert.match(days, /^import \{ DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, histRpc, sized \} from "\.\/sources";$/m);
+  const net = read("lib/hub/sources-net.ts");
+  const body = net.slice(net.indexOf("export async function netDaysBetween"));
+  const fn = body.slice(0, body.indexOf("\n}\n"));
+  assert.ok(fn.length > 50 && !/getBtNet|netCached|btNetCached/.test(fn), "netDaysBetween reads no 3600 s entry");
+});
+
+test("GET /swarm/api/burns/days: force-dynamic, its own CDN cache, the day reads only", () => {
+  const route = read("app/(swarm)/swarm/api/burns/days/route.ts");
+  assert.match(route, /export const dynamic = "force-dynamic";/);
+  assert.match(route, /const DAYS_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";/);
+  assert.match(route, /"Cache-Control": DAYS_CACHE/);
+});
+
+test("no burns page text states a cadence: not the hub's, not its own", async () => {
+  const BURNS_CADENCE = [...CADENCE, /\bevery\s+(?:new\s+)?block\b/i, /\bevery\s+\d+\s*s(?:ec(?:ond)?s?)?\b/i, /\bupdates?\s+every\b/i, /\bdaily\b/i, /\b10\s*min\b/i];
+  const files = [
+    ...readdirSync(new URL(`${BURNS}/`, root), { recursive: true }).map((f) => `${BURNS}/${f}`),
+    "lib/hub/burns.ts", "lib/hub/burnsLive.ts",
+  ].filter((f) => /\.tsx?$/.test(f));
+  const { default: ts } = await import("typescript");
+  const bad = [];
+  for (const f of files) {
+    const sf = ts.createSourceFile(f, read(f), ts.ScriptTarget.Latest, true, f.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const visit = (node) => {
+      let text = null;
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isJsxText(node)) text = node.text;
+      else if (ts.isTemplateExpression(node)) text = [node.head.text, ...node.templateSpans.map((s) => s.literal.text)].join("X");
+      if (text !== null && text.trim() && BURNS_CADENCE.some((re) => re.test(text))) bad.push(`${f}: ${JSON.stringify(text.trim().slice(0, 120))}`);
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("the built burns page (HTML and RSC) states no cadence", (t) => {
+  const dir = new URL(".next/server/app/swarm/", root);
+  if (!existsSync(new URL("burns.html", dir))) {
+    t.skip("no build output (.next/server/app/swarm/burns.html): run npm run build first");
+    return;
+  }
+  const bad = [];
+  for (const f of ["burns.html", "burns.rsc"]) {
+    const text = readFileSync(new URL(f, dir), "utf8").replace(/\\"/g, '"').replace(/&#x27;/g, "'");
+    for (const re of [...CADENCE, /\bevery\s+(?:new\s+)?block\b/i, /\bupdates?\s+every\b/i, /\bdaily\b/i]) {
+      const m = re.exec(text);
+      if (m) bad.push(`${f}: ${JSON.stringify(text.slice(Math.max(0, m.index - 60), m.index + 40))}`);
+    }
+  }
   assert.deepEqual(bad, []);
 });

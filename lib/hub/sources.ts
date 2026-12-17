@@ -13,7 +13,7 @@ export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, crea
 import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
-import { NET_PAUSE_MS } from "./supply";
+import { NET_PAUSE_MS, takeNetRead } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
 // unstable_cache entry (the Data Cache; cacheComponents is off in this app, so this is the supported cache), shared by
@@ -35,6 +35,11 @@ import { NET_PAUSE_MS } from "./supply";
 //                               read in sources-net.ts, the page's alone)
 //   hub-bt-net-day-v2           the same with the Lending books, for the day      never    0
 //                               blocks from SHORTS_FROM_BLOCK on (Dec 16, 2026)
+//   hub-burns-head-v1           the burns page's head: burn counters, issuance,  a day    0
+//                               every subnet's pool and AlphaBurned (Dec 17, 2026;
+//                               sources-burns.ts, the burns page's alone)
+//   hub-burns-day-v1            one UTC day's first block: the burn counters     never    0
+//                               and AlphaBurned (archive node; sources-burns-days.ts)
 //
 // Hyperliquid's weights (its API docs, Rate limits and user limits): 1,200 a minute per IP; candleSnapshot 20 plus 1
 // per 60 candles answered; allMids 2; every other info request the hub sends 20.
@@ -317,6 +322,35 @@ const ANCHOR_RETRY_MS = MIN;
 // one limiter for every history POST on this server instance: at most HIST_PARALLEL in flight, starts HIST_GAP_MS apart,
 // and a POST's time counts from when it was asked (the wait for a slot included), so a read's deadline holds; the
 // shorter wallets' archive reads (sources-shorters.ts) queue in the same limiter
+/** A new archive read held back this pass (the budget below): thrown inside its cached function, so it is never cached. */
+export class Deferred extends Error {
+  constructor(what: string) {
+    super(`${what} waits for a later pass (archive budget)`);
+    this.name = "Deferred";
+  }
+}
+
+// when this instance started its last new day-block reads, and the one read at a time: Supply and Stake flow's day
+// blocks (sources-net.ts) and the burns page's UTC days (sources-burns-days.ts, Dec 17, 2026) take their turns here, so
+// together they never read more than one block at a time, NET_PASS_BLOCKS a minute, or any for NET_PAUSE_MS after this
+// instance last saw a -32004
+const netStarts: number[] = [];
+let netTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `fn` (one new archive block read) in this instance's archive queue: after the read before it, and only when
+ * the pass has room (supply.ts takeNetRead with this instance's starts and refusal time); else throws Deferred(`what`).
+ */
+export function archiveTurn<T>(what: string, fn: () => Promise<T>): Promise<T> {
+  // held back (Deferred) or failed: thrown, so never cached
+  const run = netTurn.then(async (): Promise<T> => {
+    if (!takeNetRead(netStarts, Date.now(), historicalBudgetAt())) throw new Deferred(what);
+    return fn();
+  });
+  netTurn = run.catch(() => undefined);
+  return run;
+}
+
 export const histPost = limitedPost(HIST_PARALLEL, HIST_GAP_MS, fetchPost, { countWait: true });
 
 export function histRpc(budgetMs: number): ReturnType<typeof createRpc> {

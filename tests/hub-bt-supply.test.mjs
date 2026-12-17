@@ -203,13 +203,17 @@ test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time
   assert.match(src, /seedLoad \?\?= import\("\.\/netDaySeed"\)\.then\(/);
   assert.match(src, /parseNetDaySeed\(NET_DAY_SEED\)/);
   // the pause follows any -32004 this instance saw (chain.ts), the pass cap the reads started in the last minute: the
-  // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time
-  assert.match(src, /if \(!takeNetRead\(netStarts, Date\.now\(\), historicalBudgetAt\(\)\)\) throw new Deferred\(block\);/);
-  assert.match(src, /const netStarts: number\[\] = \[\];/);
-  assert.ok(!/function netOpen|const NET_PASS_BLOCKS/.test(src), "one pacing rule, in supply.ts");
+  // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time.
+  // Dec 17, 2026: the queue moved to lib/hub/sources.ts (archiveTurn), shared with the burns page's UTC day reads
+  // (lib/hub/sources-burns-days.ts), so both keep one container-wide pace without the days route loading this module
+  assert.match(keys, /if \(!takeNetRead\(netStarts, Date\.now\(\), historicalBudgetAt\(\)\)\) throw new Deferred\(what\);/);
+  assert.match(keys, /const netStarts: number\[\] = \[\];/);
+  assert.ok(!/function netOpen|const NET_PASS_BLOCKS/.test(src + keys), "one pacing rule, in supply.ts");
+  assert.ok(!/netStarts|netTurn|takeNetRead/.test(src.replace(/\/\/.*$/gm, "")), "one queue, in sources.ts");
+  assert.match(src, /return archiveTurn\(`bt net: block \$\{block\}`, async \(\): Promise<NetDay> => \{/);
   // one read at a time: each read waits for the one before
-  assert.match(src, /const run = netTurn\.then\(/);
-  assert.match(src, /netTurn = run\.catch\(\(\) => undefined\);/);
+  assert.match(keys, /const run = netTurn\.then\(/);
+  assert.match(keys, /netTurn = run\.catch\(\(\) => undefined\);/);
   // the per-subnet keys from FLOW_FROM_BLOCK on, decided by the block alone; looked up at render (getBtNet), with
   // DAY_WAIT_MS at most and after() for the rest; SourceId btnet
   assert.match(src, /const how = netReadOf\(block\);\n\s*const raw = await readNetAt\(rpc, b, block, how\.subnets \? NET_NETUIDS : null, \{ lending: how\.lending \}\);/);
