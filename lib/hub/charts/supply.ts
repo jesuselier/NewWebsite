@@ -18,6 +18,7 @@ import { FIRST_HALVING, SUPPLY_CAP } from "../bittensor.ts";
 import { BLOCKS_PER_DAY } from "../btHistory.ts";
 import { compactUsd, num, share, signedCompactUsd, usdPrice, utcTime } from "../format.ts";
 import { GENESIS_BLOCK, SUPPLY_STEPS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplyLine, supplySchedule, supplySteps, supplyStepsAt, type BtNet, type Halving, type NetIssued, type SchedulePoint, type SupplyNow, type SupplyPoint, type SupplyStepAt } from "../supply.ts";
+import { POOL_TAX_REMOVAL_MODE, type PoolBurnView } from "../poolBurn.ts";
 import type { Candle } from "../types";
 import { axisUsd, linear, linTicks, timeTicks } from "../viz/scale.ts";
 import { areaPath, linePath, r1, textWidth } from "../viz/marks.ts";
@@ -101,14 +102,19 @@ export type SupplyView = {
    * difference overstated what was not issued by about a quarter).
    */
   minted30: number | null;
+  /**
+   * Runtime 508's pool tax burn (Dec 17, 2026, lib/hub/poolBurn.ts poolBurnView, the server's): the key's Pool tax
+   * burned line and its How lines; null without it (no rate at the head, or no snapshot after the start).
+   */
+  burn: PoolBurnView | null;
 };
 
 /**
  * The panel's numbers from the snapshot (`now`, the runtime's block emission), the seed and the day blocks filled so
  * far (none on a cold cache, or when the archive never answered: the plan's blocks are then the snapshot's own,
- * netPlan). Net issued 30D is left out until the first 30D day block is in.
+ * netPlan). Net issued 30D is left out until the first 30D day block is in. `burn`: the pool tax's (the server's).
  */
-export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: number): SupplyView {
+export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: number, burn: PoolBurnView | null = null): SupplyView {
   const days = net ? net.days : [];
   const plan = net ?? netPlan(now.block);
   const by = new Map(days.map((d) => [d.block, d]));
@@ -118,7 +124,7 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
   const net30 = anchor30 !== null ? netIssued(by.get(anchor30), now) : null;
   const paceAt = halving && net30 && net30.perDay > 0 ? now.ts + (halving.toGoTao / net30.perDay) * DAY_MS : null;
   const minted30 = net30 ? mintedBetween(net30.from.block, net30.to.block) : null;
-  return { now, emissionTao, line: points, pointsIn: have, pointsWant: want, steps: supplyStepsAt(points), halving, anchor30, net30, paceAt, minted30 };
+  return { now, emissionTao, line: points, pointsIn: have, pointsWant: want, steps: supplyStepsAt(points), halving, anchor30, net30, paceAt, minted30, burn };
 }
 
 // ---------- dollars: TAO minted, valued at each day's close
@@ -401,6 +407,7 @@ export function supplyHow(v: SupplyView): { term: string; text: string }[] {
   // review, Dec 15, 2026: the marked steps are not the only recounts (lib/hub/supply.ts SUPPLY_STEPS)
   if (v.steps.length) items.push({ term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" });
   if (v.steps.some((s) => s.after.block === SUPPLY_STEPS[0].after)) items.push({ term: `Before ${fullDate(v.steps[0].after.ts)}`, text: "staking and unstaking moved the count" });
+  items.push(...burnHow(v));
   return items;
 }
 
@@ -434,6 +441,69 @@ export function supplyUsdHow(v: SupplyView, usd: SupplyUsd, px: number): { term:
   }
   items.push({ term: "Steps", text: "recounts and root mint not in $" });
   if (usd.filledDays > 0) items.push({ term: "Days without a close", text: `${num(usd.filledDays)}, at the close before` });
+  items.push(...burnHow(v, px));
+  return items;
+}
+
+// ---------- the pool tax burn (Dec 17, 2026): the key's line and How's lines
+
+/** A yearly rate in bps: "18%", "18.5%". */
+function bpsRate(bps: number): string {
+  return `${Number((bps / 100).toFixed(2))}%`;
+}
+
+/** TAO burned: whole TAO from 100, else one decimal ("812", "64.3"). */
+function burnTao(x: number): string {
+  return num(x, x >= 100 ? 0 : 1);
+}
+
+/** "Dec 16": the tax's first day, for the key. */
+function shortDay(ms: number): string {
+  return fullDate(ms).replace(/, \d{4}$/, "");
+}
+
+/** The key's Pool tax burned line: its lead and label and value pairs. */
+export type BurnKey = { lead: string; items: { label: string; value: string }[] };
+
+/**
+ * The key's line under the chart's keys (Supply and halving has five tiles, the most a panel holds, so the burn is a
+ * line of the key, not a tile): what the pool tax burned in the stake flow's 1D window and since its start, the 1D burn
+ * over the TAO minted in the same blocks, and the rate. In $ (`px`, the live TAO price), the two burns at it; the rest
+ * as in τ. Null without the burn.
+ */
+export function burnKey(v: SupplyView, px: number | null = null): BurnKey | null {
+  const b = v.burn;
+  if (!b) return null;
+  const amt = (t: number) => (px !== null ? compactUsd(t * px) : `${burnTao(t)} τ`);
+  const items: BurnKey["items"] = [];
+  if (b.d1) items.push({ label: "1D", value: amt(b.d1.tao) });
+  items.push({ label: `Since ${shortDay(b.startTs)}`, value: amt(b.since.tao) });
+  if (b.d1 && b.d1.minted !== null && b.d1.minted > 0) items.push({ label: "Of TAO minted 1D", value: share(b.d1.tao / b.d1.minted, 1) });
+  items.push({ label: "Rate", value: `${bpsRate(b.bps)} a year` });
+  return { lead: "Pool tax burned", items };
+}
+
+/**
+ * How to read this, the pool tax burn's lines (both units; `px` adds the dollars at the live price): the rate and its
+ * first block, the 1D window's burn and its share of the TAO minted in it, the burn since the start, the model, and
+ * which supply number it lowers (subtensor v508: the TAO goes through recycle_or_burn_tao, and RemovalMode, Burn on
+ * chain since runtime 508, leaves TotalIssuance as it is; lib/hub/poolBurn.ts, HUB-NOTES "Pool tax burn").
+ */
+export function burnHow(v: SupplyView, px: number | null = null): { term: string; text: string }[] {
+  const b = v.burn;
+  if (!b) return [];
+  const usd = (t: number) => (px !== null ? `${compactUsd(t * px)}, ` : "");
+  const items: { term: string; text: string }[] = [{ term: "Pool tax", text: `${bpsRate(b.bps)} a year of each subnet pool's TAO, root's excluded, burned every block from block ${num(b.first)}, ${fullDate(b.startTs)}` }];
+  if (b.d1) {
+    const of = b.d1.minted !== null && b.d1.minted > 0 ? `, ${share(b.d1.tao / b.d1.minted, 1)} of the ${num(b.d1.minted)} τ minted in its taxed blocks` : "";
+    items.push({ term: "Burned 1D", text: `${usd(b.d1.tao)}${burnTao(b.d1.tao)} τ from ${num(b.d1.pools)} pools, block ${num(b.d1.from)} to ${num(b.d1.to)}${of}` });
+    // Stake flow's Pool tax: the same window and model over the pools its check counted (lib/hub/subnetFlows.ts)
+    if (b.d1.flowTax !== null) items.push({ term: "In Stake flow 1D", text: `${usd(b.d1.flowTax)}${burnTao(b.d1.flowTax)} τ of it, the pools its check counted` });
+  }
+  const days = b.since.dayBlocks === 0 ? "" : `, through ${b.since.dayBlocks === 1 ? "1 day block" : `${num(b.since.dayBlocks)} day blocks`}`;
+  items.push({ term: "Burned since the start", text: `${usd(b.since.tao)}${burnTao(b.since.tao)} τ, block ${num(b.start)} to ${num(b.since.to)}${days}` });
+  items.push({ term: "Burn figures", text: "modelled, not read: each pool's TAO at both ends of a span times the chain's rate a block, summed; the chain keeps no total of the tax" });
+  items.push({ term: "Burn and TAO issued", text: `TAO issued still counts burned TAO (the chain's removal mode is ${POOL_TAX_REMOVAL_MODE}); balances and TotalStake fall by it` });
   return items;
 }
 

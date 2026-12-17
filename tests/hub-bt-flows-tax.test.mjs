@@ -425,6 +425,13 @@ test("pool tax: the seed script refuses a head rate the rows do not have, and no
   assert.deepEqual(newer.fail, []);
   assert.match(newer.notes[0], /runtime 509, newer than 508.*POOL_TAX_SPEC/);
   assert.ok(![...changed.fail, ...newer.notes].some((t) => /[\u2013\u2014]/.test(t)));
+  // the pool tax burn (Dec 17, 2026): RemovalMode at the head, read Burn, must stay what Supply's How says
+  assert.deepEqual(poolTaxCanary(1800, head, "Burn"), { fail: [], notes: [] });
+  const recycle = poolTaxCanary(1800, head, "Recycle");
+  assert.equal(recycle.fail.length, 1);
+  assert.match(recycle.fail[0], /removal mode reads Recycle at the head \(9741752\), lib\/hub\/poolBurn.ts POOL_TAX_REMOVAL_MODE says Burn/);
+  assert.ok(!/[\u2013\u2014]/.test(recycle.fail[0]));
+  assert.equal(poolTaxCanary(1800, head, null).fail.length, 1, "no such item");
 });
 
 test("runtime 508: windowTax takes the schedule when the rates read agree with it, one rate read at both ends, else none", () => {

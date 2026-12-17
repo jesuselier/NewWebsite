@@ -35,7 +35,8 @@
 // not refused: the seed holds what the archive holds; and the output holds no quote, backslash, en or em dash. Before
 // any of that, the pool tax's canary (poolTaxCanary, Dec 17, 2026): the rate read at the head (one head read on the head
 // node) must be lib/hub/subnetFlows.ts POOL_TAX_RATES' (else nothing is read or written: add the row first), and a head
-// runtime newer than POOL_TAX_SPEC is printed as a note.
+// runtime newer than POOL_TAX_SPEC is printed as a note; and (the pool tax burn, same day) RemovalMode read at the head
+// must be lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE, which Supply and halving's How states.
 //
 // Usage: node scripts/build-netday-seed.mjs [--head N] [--cache DIR]   read, check, write lib/hub/netDaySeed.ts (with
 //                                                                        --head, the plan at block N; its hash is
@@ -50,6 +51,7 @@ import { BT_ARCHIVE, BT_RPC, readMetadata } from "../lib/hub/chain.ts";
 import { readNetAt } from "../lib/hub/bittensorReader.ts";
 import { FLOW_FROM_BLOCK, NET_NETUIDS, checkNetDay, dayPair, netDayOf, netPlan } from "../lib/hub/supply.ts";
 import { FLOW_CHECK_RAO, POOL_TAX_ITEM, POOL_TAX_SPEC, SHORTS_FROM_BLOCK, poolTaxRateAt } from "../lib/hub/subnetFlows.ts";
+import { POOL_TAX_REMOVAL_MODE } from "../lib/hub/poolBurn.ts";
 
 const OUT = fileURLToPath(new URL("../lib/hub/netDaySeed.ts", import.meta.url));
 const GAP_MS = 20_000;
@@ -132,11 +134,16 @@ async function codecs(head) {
  * the rate read at the head (`bps`; null when the runtime has no such item) against lib/hub/subnetFlows.ts POOL_TAX_RATES,
  * and the head's runtime against POOL_TAX_SPEC, the runtime the tax model was checked on. A rate the rows do not have
  * fails the run (nothing is written): 30D and 90D model every day after a change at the old rate, so each would be a
- * gap; add the row first. A newer runtime is a note: diff its pool tax and its counters' call sites.
+ * gap; add the row first. A newer runtime is a note: diff its pool tax and its counters' call sites. `mode` (the pool
+ * tax burn, Dec 17, 2026): RemovalMode read at the head (null: no such item), when read; one other than
+ * POOL_TAX_REMOVAL_MODE fails the run, since Supply and halving's How says which supply number the burn lowers.
  */
-export function poolTaxCanary(bps, head) {
+export function poolTaxCanary(bps, head, mode) {
   const fail = [];
   const notes = [];
+  if (mode !== undefined && mode !== POOL_TAX_REMOVAL_MODE) {
+    fail.push(`the removal mode reads ${mode ?? "nothing"} at the head (${head.number}), lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE says ${POOL_TAX_REMOVAL_MODE}: Supply and halving's How says what the pool tax burn lowers (lib/hub/charts/supply.ts burnHow); change both, then run this again`);
+  }
   const want = poolTaxRateAt(head.number);
   if (bps === null) {
     if (want !== 0) fail.push(`runtime ${head.spec} has no ${POOL_TAX_ITEM}, POOL_TAX_RATES says ${want} bps at ${head.number}`);
@@ -162,6 +169,19 @@ async function headTaxRate(b, head) {
   }
   const [raw] = await post(BT_RPC, [["state_getStorage", [c.keys.enc(), head.hash]]]);
   return Number(raw == null ? c.fallback : c.value.dec(raw));
+}
+
+/** SubtensorModule.RemovalMode at the head (one storage read on the head node): the variant's name, or null without it. */
+async function headRemovalMode(b, head) {
+  let c;
+  try {
+    c = b.buildStorage("SubtensorModule", "RemovalMode");
+  } catch {
+    return null;
+  }
+  const [raw] = await post(BT_RPC, [["state_getStorage", [c.keys.enc(), head.hash]]]);
+  const v = raw == null ? c.fallback : c.value.dec(raw);
+  return typeof v === "string" ? v : v && typeof v === "object" && typeof v.type === "string" ? v.type : null;
 }
 
 /**
@@ -288,7 +308,9 @@ async function main() {
   // the pool tax's rows first, before any historical read
   const bps = await headTaxRate(b, head);
   console.log(`head ${head.number}, runtime ${head.spec}: pool tax ${bps === null ? "not in the runtime" : `${bps} bps`}, POOL_TAX_RATES ${poolTaxRateAt(head.number)} bps`);
-  const canary = poolTaxCanary(bps, head);
+  const mode = await headRemovalMode(b, head);
+  console.log(`removal mode ${mode ?? "not in the runtime"}, POOL_TAX_REMOVAL_MODE ${POOL_TAX_REMOVAL_MODE}`);
+  const canary = poolTaxCanary(bps, head, mode);
   for (const n of canary.notes) console.log(`note: ${n}`);
   if (canary.fail.length) {
     console.error(`FAILED, nothing read or written:\n${canary.fail.join("\n")}`);

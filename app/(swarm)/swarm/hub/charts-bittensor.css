@@ -562,6 +562,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }
 .bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }
 .bt-sup-keys > .bt-sup-off { visibility: hidden; }
+/* Dec 17, 2026: runtime 508's pool tax burn, a line of the key under the chart's keys (charts/SupplyLive.tsx BurnKey;
+   the panel holds five tiles already): the legend's type, its lead in the label colour, no mark (nothing of it is drawn) */
+.bt-burn { margin-top: 8px; }
+.bt-burn .bt-burn-h { color: var(--viz-label); }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }

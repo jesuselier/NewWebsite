@@ -6921,3 +6921,132 @@ www.joinswarm.ai, the build's prerender, `x-nextjs-cache: HIT`):
 **Not done:** day blocks that also read the rate (a change day would still be a gap and the window still not whole, so
 alone it changes nothing on the page until a row is added; worth it only with a model for the change day, such as a
 rate bounded by the two ends' and fitted to the books-free subnets), and the day-by-day 7D model above.
+
+## Dec 17, 2026: Pool tax burn
+
+Branch `hub-taxshort` (from `dcf3afd`, main with PR 29). Not pushed, not merged.
+
+**Asked.** Jesus, Dec 17, 2026: "can u calculate burn from this new tax?" At least: the TAO the pool tax burned in the
+last day, since its start (Dec 16, 2026, 20:52 UTC), its rate, and the burn as a share of daily issuance, real numbers
+only; the $ value follows the panel's τ/$ switch.
+
+**Where.** Supply and halving already holds five tiles (TAO issued, Next halving, Yearly inflation, Net issued 30D,
+Market cap), the most a panel holds, so the burn is a line of the panel's key, under the chart's keys, in both units'
+keys (`charts/SupplyLive.tsx` `BurnKey`, `lib/hub/charts/supply.ts` `burnKey`): "Pool tax burned · 1D 827 τ · Since Dec
+16 828 τ · Of TAO minted 1D 28.0% · Rate 18% a year"; in $ the two amounts at the live TAO price ("1D $133K · Since Dec
+16 $134K"), the share and the rate as in τ. No tile was removed. The How disclosure gets six lines (`burnHow`, both
+units): Pool tax (the rate, root's excluded, the first block), Burned 1D (TAO, pools, blocks, the share and the TAO
+minted it is a share of), In Stake flow 1D (Stake flow's Pool tax over the same window), Burned since the start,
+Burn figures ("modelled, not read: ...; the chain keeps no total of the tax") and Burn and TAO issued.
+
+**The formula.** Runtime 508's `pool_liquidity_tax.rs` (run by `block_step` after the coinbase) takes, every block from
+9,737,501, `floor(SubnetTAO x f / 2^64)` from every non-root pool, `f` = `poolTaxFractionQ64(1,800)` =
+1,392,988,409,289 (7.5514e-8 a block, 18% a year over 2,628,000 blocks), with the matched alpha (`matched_burns`: the
+TAO side can come out a rao or so lower so the price stays). A pool at or under the floor (1,000,000 rao, on either
+side) burns nothing, and no burn takes a pool under it. The TAO goes through `recycle_or_burn_tao`, then
+`decrease_provided_tao_reserve`, then `TotalStake -= burn`; one
+`PoolLiquidityTaxed { netuid, tao_burned, alpha_burned }` event a subnet a block.
+The hub models one pool's tax over a span from its pool at the two ends, `((t0 + t1) x K) >>
+65`, `K` the sum of `f` over the span's taxed blocks (`scheduleTax`, `POOL_TAX_RATES`, so a rate change splits the span
+at its block), the same `poolTaxRao` Stake flow adds back, now with the floor (`POOL_TAX_FLOOR_RAO`). Root is never in
+it. The per-block round down (under 1 rao a pool a block, under 0.0006 τ a block over 139 pools) is not modelled.
+- **1D** (`lib/hub/subnetFlows.ts` `windowBurn`, `WindowSums.burn`): Stake flow's own 1D window, its two reads (the
+  head and the 1D start, both already in `hub-bt-recent-v9`), every non-root pool registered by the window's start by
+  `poolTaxRao`; a subnet registered inside the window at its head pool from its registration on, and the netuid's
+  earlier subnet at its start pool until then. Stake flow's Pool tax is the same sum over the pools its check counted,
+  so the burn is that plus the pools the check left out, to the rao, and the same figure when none is left out (tests).
+- **Since the start** (`lib/hub/poolBurn.ts` `burnSince`): a path of points, each span by the trapezoid above: the pools
+  at block 9,737,500 (the committed start), every day block after it that the render has with its per-subnet rows
+  (`lib/hub/supply.ts` NetDay: the committed seed and the Data Cache's day entries), then the head snapshot's pools
+  (`hub-bittensor-v3`, each subnet's `tao_in`, which is SubnetTAO, in TAO, exact to the rao). A subnet registered
+  inside a span counts as in 1D; a netuid at the earlier end only (dissolved, none in its place) is left out.
+- **Share of TAO minted 1D**: the 1D burn over the runtime's TAO a block (the snapshot's, 0.5 τ) times the window's
+  taxed blocks (from 9,737,501 while the window starts before it), so the share is of the same blocks' issuance.
+
+**The reads reused, none added.** 1D: `getSubnetRecent` (`hub-bt-recent-v9`, revalidate 600), which Stake flow already
+awaits; React's `cache()` makes it one call a render, and the panel falls back to its last good value as Stake flow
+does. Since the start: the committed start, the render's `btnet` day blocks (`hub-bt-net-day-v2` and the seed) and the
+`bittensor` snapshot, all already read for the Supply line and Stake flow. No new archive read a render, no new cache
+entry, no new key: the burn is one more optional field in the v9 entry's sums (about 40 bytes a window). An entry built
+before this deploy has no `burn`; Supply then shows the line without its 1D (and without the share) until that entry is
+read again.
+
+**The baked start** (`lib/hub/poolTaxStart.ts`, server only: only `SupplyPanel.tsx` imports it, a guard test): every
+non-root subnet's SubnetTAO and registration at block 9,737,500 (hash `0x43104d6d...51f7da`, Dec 16, 2026, 20:52:48
+UTC), the block root set `PoolLiquidityTaxBps` to 1,800 in. Read once from archive.chain.opentensor.ai on Dec 17, 2026
+at 16:25:22 UTC with the hub's own `readNetAt` (one `state_queryStorageAt`, netuids 0 to 160, runtime 508's metadata)
+and checked by `netDayOf`: 139 pools, 1,859,268.023030407 τ in all. Equal, row for row, to Stake flow's independent read
+of the same block in `bt-flows-tax-2026-12-17.json.gz` (140 rows, 0 differences). In the same call: TotalTaoBurned
+0.233373976 τ, RemovalMode Burn, both issuances (they differ by exactly TotalTaoBurned), and every SubnetAlphaIn (none
+at or under the floor). A finalized block never changes, so it is never read again.
+
+**The event check** (paced: 7 historical reads, 20 s apart, 16:25:20 to 16:27:20 UTC; the pools and SubnetAlphaIn at
+N - 1 and block N's events, fixture `tests/fixtures/hub/bt-pool-burn-2026-12-17.json.gz`):
+
+| Block N | Events | Burned (events) | Runtime formula on N - 1 | Path model at N | TotalTaoBurned's other burns |
+|---|---:|---:|---|---:|---:|
+| 9,738,500 | 139 | 0.140272673 τ | 112 exact, 137 within 2 rao, worst 5 rao | -0.127% | 0.00000009 τ |
+| 9,739,550 | 139 | 0.140314229 τ | 112 exact, 136 within 2 rao, worst 5 rao | -0.386% | 0.00098 τ |
+| 9,742,475 | 139 | 0.139049645 τ | 112 exact, 136 within 2 rao, worst 5 rao | -0.0145% | 0.0025 τ |
+
+Every event's RemovalMode was Burn and the rate 1,800. The path model runs linearly through the start, the seed's day
+block 9,741,600 and the head then (9,743,364); its error is the pools' moves between points, within 0.4% at all three.
+Since the start to 9,743,364 the model gives 818.3138 τ (9,737,500 to 9,741,600: 573.0675 τ; to 9,743,364: 245.2463 τ),
+about 1,002 τ a day at today's pools. TotalTaoBurned rose 883.5304 τ over the same blocks: it counts every burn source
+together (about 65 τ of other burns), so it is no check of the tax alone and the hub does not show it.
+
+**RemovalMode and the supply line.** On chain: `SubtensorModule.RemovalMode` reads Burn, a stored value, at 9,737,500,
+at the three sample blocks and at the head (9,743,349 and, by the seed script, 9,743,426). In v508's source
+(`lib.rs` `TaoRemovalMode`, `coinbase/tao.rs`): Burn, the default, destroys the TAO "without lowering Subtensor
+TotalIssuance" and adds it to TotalTaoBurned; Recycle would lower TotalIssuance too. So **TotalIssuance, the supply
+line's TAO issued, still includes the burned TAO**: the 21M schedule counts it as issued. At the head 9,743,349:
+TotalIssuance 11,840,604.558664507 τ, Balances' issuance 11,839,722.915957778 τ, the difference 881.642706729 τ =
+TotalTaoBurned, `IssuanceAccountingGap` 0. The burn lowers the balances' issuance (TAO that exists in accounts and
+pools), each pool's TAO and TotalStake; it does not lower TAO issued, the halving's progress or the 21M count. The
+supply line is not changed. `POOL_TAX_REMOVAL_MODE` = "Burn" (`lib/hub/poolBurn.ts`) feeds the How line, and the seed
+script now reads RemovalMode at the head (one head read) and refuses to run while it differs (`poolTaxCanary`).
+
+**1D against Stake flow.** On Stake flow's fixture (1D 9,734,452 to 9,741,752, SN137 left out): Stake flow's Pool tax
+595.9637 τ, the burn 596.0313 τ, 139 pools; 7D (SN61, SN104 left out) 594.0817 τ and 599.1254 τ.
+
+**This branch's build, read from the live chain at 16:41 to 16:45 UTC** (`next start` on port 3861, `/` with Host
+www.joinswarm.ai, the build's prerender, `x-nextjs-cache: HIT`):
+
+| Line | Value |
+|---|---|
+| Key, τ | Pool tax burned · 1D 827 τ · Since Dec 16 828 τ · Of TAO minted 1D 28.0% · Rate 18% a year |
+| Key, $ | Pool tax burned · 1D $133K · Since Dec 16 $134K · Of TAO minted 1D 28.0% · Rate 18% a year |
+| Burned 1D | 826.677 τ from 139 pools, block 9,736,222 to 9,743,413, 28.0% of the 2,956.5 τ minted in its 5,913 taxed blocks |
+| In Stake flow 1D | 816.828 τ; Stake flow's How: "Pool tax -817 τ, 18% a year from block 9,737,501", 61 of 139 within, SN21, SN74, SN92, SN102 and SN137 left out (their pools make the 9.85 τ between) |
+| Burned since the start | 827.901 τ, block 9,737,500 to 9,743,433, through 1 day block |
+| TAO issued (tile) | 11,840,647 τ, unchanged |
+
+1D and since the start nearly match today because the 1D window (from 9,736,222) still holds the tax's whole life: the
+1D ends 20 blocks (about 2.8 τ) earlier, and its two-point window reads about 0.2% above the three-point path over the
+same blocks. From about 20:52 UTC on Dec 17 the 1D window is wholly taxed and the two part.
+Browser at 440 px and 1,280 px:
+the line wraps to two rows on a phone, no overflow, the $ line shows with the $ switch, no console error. Bytes added to
+the prerendered page: about 1.75 KB of HTML (two key lists 692 B, the How lines 765 B, the view's `burn` in the flight
+data 295 B) of 1,943,543, and 261 B of RSC; the start's 139 rows stay on the server (not in any client chunk, the
+HTML or the RSC). `/swarm/hub` stays "○ 10m 1y", the manifest 600 and 31,536,000.
+
+**Known limits.**
+- Modelled, not read: the chain keeps no total of the tax. The model is within 0.4% of the events at a block, and the
+  formula on the pools before a block within 5 rao a subnet.
+- The path is linear between the points it has: day blocks once a day, so a pool that swings inside a day is taxed on
+  its two ends' mean. Without the day blocks (archive down) the since figure is one span, about 0.1% off today.
+- The start is a constant: the path's first span reaches from 9,737,500 to the first day block the render has. Once
+  9,741,600 leaves the 90D plan (about mid March 2027) that span gets longer and coarser; roll the constant forward to a
+  later day block (with its burn so far) before then, or keep it if the error stays small.
+- A subnet dissolved between two points is left out of that span (the chain moves its pool out at a block not read).
+- A rate change needs its `POOL_TAX_RATES` row (as for Stake flow); the view then reads the rate at the head.
+- The removal mode is stated as read on Dec 17, 2026; the page does not read it each render (the seed script checks it).
+- Old v9 entries after a deploy: the 1D and the share are missing until the entry is read again.
+
+**Tests:** new `tests/hub-bt-pool-burn.test.mjs` (11, real readings): the committed start against the fixture and Stake
+flow's fixture, the runtime formula and the model against the three blocks' events (5 rao a subnet), the path model
+within 0.4% at each, since the start 818.31 τ (two spans, by hand, through the snapshot's numbers to the rao), a rate
+change and a zero rate, the floor, root excluded, a registration inside a span, 1D equal to Stake flow's Pool tax plus
+the pools left out (and equal with none left out), and the key and How in both units with no dash and no n/a. Also: the
+guard test lists `poolBurn` and `poolTaxStart` as pure and keeps the start server only; the seed script's canary test
+covers RemovalMode. 925 in all.
