@@ -6744,3 +6744,13 @@ the Bubbles and no JavaScript ones in `mktfirst/before` and `mktfirst/after`.
 - The section's Updated stamp (Fear & Greed's read, 11:03 UTC in the screenshots) now sits right above the heatmap,
   whose own source line shows its newer read (11:11 UTC).
 - The footer's Sources and method lists Fear & Greed's lines before the heatmap's, the old page order.
+
+**After review (same branch).** Fixed: the two CSS comments that still gave the Fear & Greed chart on a phone's first
+screen as their reason (`hub.css`, the phones' 22 px h1; `charts-sentiment.css`, the phones' sources under the title)
+now say that held until Dec 17, 2026 (the rules stay); `MarketHeatmap.tsx` keeps main's doc comment with only its first
+line changed, so the diff no longer restates the marks read's timing; `tests/hub-mkt-first.test.mjs` finds the JSX by
+pattern, so a reformat does not fail it (it still fails on main's `SentimentSection.tsx`). Left for Jesus or their own
+change: the section's Updated stamp (which read it should follow is his call), the footer's order and the BTCC bubble
+(nothing else moves), the phone governor's start (a phone's immediate exit is the governor's own choice, `govStart`),
+the heatmap's hydration resize (the shared `ChartFigure`), and `/#sentiment-btc` landing a little past the panel's top
+(no link points there; `HashLanding` lands Bittensor anchors only).

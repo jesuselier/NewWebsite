@@ -34,7 +34,8 @@
 @media (pointer: coarse) {
   .panel.snt .snt-src, .panel.snt[data-age="old"] > .p-head > .p-meta { right: 128px; }
 }
-/* phones (Dec 14, 2026, so the chart starts on a 390 x 844 phone's first screen): the sources sit under the title, in
+/* phones (Dec 14, 2026, so the chart started on a 390 x 844 phone's first screen while Fear & Greed was the first
+   panel, until Dec 17, 2026): the sources sit under the title, in
    the header's own height (the title row is the 44 px icons' height), in their short form; an age note still takes
    the header's next line */
 @media (max-width: 640px) {

@@ -14,8 +14,13 @@ const C = `${HUB}_components/`;
 const sentiment = read(`${C}SentimentSection.tsx`);
 const page = read(`${HUB}page.tsx`);
 
-/** Where `s` is in `src`, once. */
+/** Where `s` (text, or a pattern with any spacing) is in `src`, once. */
 const once = (src, s, what) => {
+  if (s instanceof RegExp) {
+    const all = [...src.matchAll(new RegExp(s.source, "g"))];
+    assert.equal(all.length, 1, `${what}: ${s} once`);
+    return all[0].index;
+  }
   const at = src.indexOf(s);
   assert.ok(at >= 0, `${what}: ${s}`);
   assert.equal(src.indexOf(s, at + 1), -1, `${what}: ${s} once`);
@@ -23,18 +28,18 @@ const once = (src, s, what) => {
 };
 
 test("Market sentiment: the crypto heatmap first, then the Fear & Greed panel, nothing else in the section", () => {
-  const sec = once(sentiment, '<Section id="sentiment" title="Market sentiment" updated={asOf}>', "the section");
-  const hm = once(sentiment, "<MarketHeatmap marks={marks} renderedAt={renderedAt} />", "the crypto heatmap");
-  const fng = once(sentiment, "<PanelShell\n        id={PANEL_ID}", "the Fear & Greed panel");
+  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{asOf\}\s*>/, "the section");
+  const hm = once(sentiment, /<MarketHeatmap\s+marks=\{marks\}\s+renderedAt=\{renderedAt\}\s*\/>/, "the crypto heatmap");
+  const fng = once(sentiment, /<PanelShell\s+id=\{PANEL_ID\}/, "the Fear & Greed panel");
   const end = once(sentiment, "</Section>", "the section's end");
   assert.ok(sec < hm && hm < fng && fng < end, "the section, the crypto heatmap, the Fear & Greed panel, the end");
   // nothing between the section's head and the heatmap but a comment, and nothing after the Fear & Greed panel
-  assert.match(sentiment.slice(sec, hm), /^<Section [^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
-  assert.match(sentiment, /<\/PanelShell>\n {4}<\/Section>/);
+  assert.match(sentiment.slice(sec, hm), /^<Section\s[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
+  assert.match(sentiment, /<\/PanelShell>\s*<\/Section>/);
   // the Fear & Greed panel as it was: its id, tabs, the views and the macro table under them
   assert.match(sentiment, /const PANEL_ID = "sentiment-btc";/);
-  const tabs = once(sentiment, "<SntTabs views={SNT_VIEWS} />", "the tabs");
-  const mac = once(sentiment, '<div className="snt-mac">', "the macro table");
+  const tabs = once(sentiment, /<SntTabs\s+views=\{SNT_VIEWS\}\s*\/>/, "the tabs");
+  const mac = once(sentiment, /<div\s+className="snt-mac"\s*>/, "the macro table");
   assert.ok(fng < tabs && tabs < mac && mac < end);
   // the heatmap is the panel of that id
   assert.match(read(`${C}MarketHeatmap.tsx`), /\bid="crypto-heatmap"/);
@@ -42,12 +47,12 @@ test("Market sentiment: the crypto heatmap first, then the Fear & Greed panel, n
 
 test("the page: the h1, Market sentiment, then Bittensor; the section keeps its id, title and sidebar entry", () => {
   const h1 = once(page, "<h1>Swarm data hub: Bittensor analytics</h1>", "the h1");
-  const snt = once(page, "<SentimentSection ", "Market sentiment");
-  const bt = once(page, "<BittensorSection ", "Bittensor");
+  const snt = once(page, /<SentimentSection\s/, "Market sentiment");
+  const bt = once(page, /<BittensorSection\s/, "Bittensor");
   assert.ok(h1 < snt && snt < bt);
   // only the intro's end between the h1 and the section
   assert.match(page.slice(h1, snt), /^<h1>[^<]*<\/h1>\s*<\/div>\s*$/);
-  assert.match(read(`${C}Sidebar.tsx`), /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
+  assert.match(read(`${C}Sidebar.tsx`), /\{\s*id: "sentiment",\s*label: "Market sentiment"\s*\},\s*\{\s*id: "bittensor",\s*label: "Bittensor"\s*\},/);
   // the stored view's mark is set before the panels, whatever their order
   assert.ok(page.indexOf("heatViewScript()") < page.indexOf('<main className="main"'));
 });
