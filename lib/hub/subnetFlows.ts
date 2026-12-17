@@ -175,6 +175,13 @@ export type SubnetFlows = {
   lending?: Record<FlowWindow, number[]>;
   /** (v6) Per window that was checked: the subnets compared (counted and left out) and those within FLOW_CHECK_RAO. */
   check?: Record<FlowWindow, { compared: number; within: number } | null>;
+  /**
+   * (Dec 17, 2026, the shorts heatmap's Longs view; same key, read in the same calls) the open longs at the head: each
+   * subnet whose Lending.LongLiftTotal is above 0, netuid ascending, with that TAO (what its open longs lifted out of
+   * its pool; a buying long spends it on the subnet's alpha at once). [] when none is open; absent in an entry built
+   * before it, or when the head's maps lack the item (a runtime without longs), so the heatmap then offers no Longs.
+   */
+  longs?: [netuid: number, liftTao: number][];
 };
 
 /**
@@ -763,7 +770,9 @@ export function buildFlows(
     w1: w1 ? windowSums(raw.head, raw.week, w1.flows, w1.tax, windowBurn(raw.head, raw.week, week, raw.netuids, reg, head)) : null,
   };
   const shown = (c: WindowCheck | null, list: (c: WindowCheck) => number[]): number[] => (c && c.ok ? list(c) : []);
+  const longs = headLongs(raw.head, raw.netuids);
   return {
+    ...(longs ? { longs } : {}),
     head,
     from,
     week: w1 ? week : null,
@@ -775,6 +784,32 @@ export function buildFlows(
     lending: { d1: d1 ? d1.lending : [], w1: w1 ? w1.lending : [] },
     check: { d1: d1 ? { compared: d1.compared, within: d1.within } : null, w1: w1 ? { compared: w1.compared, within: w1.within } : null },
   };
+}
+
+/**
+ * The open longs at the head (SubnetFlows.longs): every non-root netuid read whose Lending.LongLiftTotal is above 0,
+ * ascending, with that TAO; null when the head's maps lack the item (BadData when a value is not a u64).
+ */
+export function headLongs(head: RawMaps, netuids: number[]): [number, number][] | null {
+  const lift = byNetuid(head, "Lending.LongLiftTotal");
+  if (!lift) return null;
+  const out: [number, number][] = [];
+  for (const n of [...netuids].sort((a, b) => a - b)) {
+    if (n === 0 || !lift.has(n)) continue;
+    const v = big(lift.get(n));
+    if (v === null) throw new BadData(`SN${n} LongLiftTotal is not an amount`);
+    if (v > ZERO) out.push([n, Number(v) / RAO]);
+  }
+  return out;
+}
+
+/**
+ * The open longs an entry holds (the shorts heatmap's Longs view): the head block they were read at and the rows; null
+ * for an entry without them (built before Dec 17, 2026, or a runtime without longs).
+ */
+export function longsOf(flows: SubnetFlows | null | undefined): { block: number; rows: [number, number][] } | null {
+  if (!flows || !Array.isArray(flows.longs)) return null;
+  return { block: flows.head, rows: flows.longs };
 }
 
 /** Whether a window's flows can be shown: read, its pool check's guard held, with a start block. */

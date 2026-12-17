@@ -733,7 +733,9 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
   const supply = sec.indexOf("<SupplyPanel ");
   const staking = sec.indexOf("<StakingPanel ");
   assert.ok(flow > 0 && shorts > flow && supply > shorts && staking > supply, "Stake flow, Subnet shorts, Supply and halving, Staking");
-  assert.match(sec, /<ShortsPanel d=\{d\} renderedAt=\{renderedAt\} \/>/);
+  // the screener's rows and history time too (Dec 17, 2026): the shorts heatmap's 1D colour and logos, the Subnet
+  // heatmap's own cached computation
+  assert.match(sec, /<ShortsPanel d=\{d\} rows=\{rows\} histAsOf=\{histAsOf\} renderedAt=\{renderedAt\} \/>/);
   assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
   assert.ok(!read("app/(swarm)/swarm/hub/_components/BtJump.tsx").includes('"shorts"'), "no Subnet shorts chip");
   const panel = read(FILES.panel);
@@ -741,9 +743,11 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
   assert.match(panel, /title="Subnet shorts"/);
   assert.match(panel, /source="bittensor"/);
   assert.match(panel, /className="bt-shorts"/);
-  assert.match(panel, /<HowTo items=\{shortsHow\(data\)\} \/>/);
+  // the shorts heatmap's lines after the panel's own (Dec 17, 2026), only while it is drawn
+  assert.match(panel, /<HowTo items=\{\[\.\.\.shortsHow\(data\), \.\.\.\(mapOn \? shortsMapHow\(mapItems, longs\) : \[\]\)\]\} \/>/);
   // a slow or failed read shows this instance's last good one, as Stake flow
-  assert.match(panel, /const read = await capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastGood<BtShorts>\("bt-shorts"\)\);/);
+  // (with the screener's items alongside since Dec 17, 2026: the same cached computation as the Subnet heatmap's)
+  assert.match(panel, /const \[read, scr\] = await Promise\.all\(\[\n    capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastGood<BtShorts>\("bt-shorts"\)\),\n    rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\),\n  \]\);/);
   assert.match(panel, /const ok = read && read\.ok \? read : null;/);
   assert.match(read(FILES.table), /<div className="scr-wrap sh-wrap" role="region" aria-label="Subnet shorts, scrolls sideways" tabIndex=\{0\}>/);
   assert.ok(!/"use client"/.test(read(FILES.panel)) && !/"use client"/.test(read(FILES.table)), "server components");
@@ -865,7 +869,8 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(panel, /\{i < l\.facts\.length - 1 \? "," : <span className="sh-lim-c" aria-hidden="true" \/>\}/);
   assert.match(panel, /<dl>\s*\{l\.items\.map\(\(it\) => \(\s*<div key=\{it\.term\}>\s*<dt>\{it\.term\}<\/dt>\s*<dd>\s*<span className="sh-lim-v">\{it\.lead\}<\/span> \{it\.text\}\s*<\/dd>/);
   assert.ok(!/<details[^>]*\bopen\b/.test(panel), "closed by default");
-  assert.match(panel, /\{data \? \(\s*<>\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
+  // the shorts heatmap (Dec 17, 2026) comes first, then the table, then this footnote
+  assert.match(panel, /\{data \? \(\s*<>\s*\{mapOn \? <ShortsHeatmap items=\{mapItems\} \/> : null\}\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
   assert.equal((panel.match(/<Limits /g) || []).length, 1);
   assert.ok(!/onClick|useState|"use client"/.test(panel), "no script: the browser's own disclosure");
   const icons = read("app/(swarm)/swarm/hub/_components/charts/Icons.tsx");

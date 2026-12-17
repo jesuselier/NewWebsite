@@ -31,8 +31,11 @@ import type { SourceResult } from "./types";
 //                            2026): runtime 508's pool tax added back in the pool
 //                            check, its rate read at each window end (same reads),
 //                            and each window's tax in its sums, so no v8 entry (1D
-//                            and 7D hidden by the tax) is shown
-//   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
+//                            and 7D hidden by the tax) is shown; same key (Dec 17,
+//                            2026, the shorts heatmap's Longs view): the open longs
+//                            at the head (Lending.LongLiftTotal, already read), an
+//                            older entry simply has none
+//   hub-bt-identity-v1      every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
 //                            1,800, finalized, so the answer never changes)

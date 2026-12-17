@@ -156,6 +156,11 @@ export type HeatOptions = {
    * of their size weighted change ("24H, vol weighted").
    */
   otherWords?: { many: string; size: (sum: number) => string; sizeLabel: string; changeLabel: string };
+  /**
+   * The Other tile's second line: its tiles' summed size (otherWords.size) where its change would be, as each of its
+   * tiles shows its size (the shorts heatmap, Dec 17, 2026: a tile's TAO). Default: its weighted change.
+   */
+  otherSized?: boolean;
 };
 
 /** A logo's place in model units: its tile's key, top-left corner and side. */
@@ -451,7 +456,7 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
       const step = heatStep(change, opts.steps);
       // the logo-less label lines: "Other N" and its change, else "Other" alone (never a logo: it is many tiles), never
       // shortened ("Oth…" would name nothing)
-      const base = { key: OTHER_KEY, name: undefined, change, text: undefined };
+      const base = { key: OTHER_KEY, name: undefined, change, text: opts.otherSized && words ? words.size(otherSize) : undefined };
       const lineOf = (s: string) => {
         const l = tileLines({ ...base, label: s }, r.w, r.h, false, opts.steps);
         return l && l.label === s ? l : null;

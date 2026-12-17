@@ -7050,3 +7050,113 @@ change and a zero rate, the floor, root excluded, a registration inside a span, 
 the pools left out (and equal with none left out), and the key and How in both units with no dash and no n/a. Also: the
 guard test lists `poolBurn` and `poolTaxStart` as pure and keeps the start server only; the seed script's canary test
 covers RemovalMode. 925 in all.
+
+## Dec 17, 2026: Shorts heatmap
+
+Branch `hub-taxshort` (after the pool tax burn, `63ec1bc`). Not pushed, not merged.
+
+**Asked.** Jesus, Dec 17, 2026: "instead of just shorting and longing u can have a heatmap instead of the amount of
+money being shorted and longed on subnets / biggest one is most shorted subnet, etc." A treemap in Subnet shorts, one
+tile per subnet, its area the TAO shorted on it, labelled with name, SN number and τ; the subnet heatmap's code and look;
+a Shorts / Longs switch only if longs are open on chain; the table and its wallet click-through kept under it.
+
+**What.** `charts/ShortsHeatmap.tsx` (a client island on the server's props) between the panel's tiles and its table
+of open shorts: the unit ("Area: shorted value"), the switch when there is one, then the subnet heatmap's own figure
+(`charts/Heatmap.tsx` `HeatFigure`, now exported with `Mark`, `PHONE_W` and `openTable`; `layoutHeatmap`, its tiles,
+logos, monograms, tooltip, arrow keys, the phones' Other tile and its 1D legend). The panel keeps its five tiles, its
+table, the owner buttons and the Subnet limits footnote, unchanged; four How lines join the panel's How (Heatmap, Colour,
+Longs while offered, Phones). Strings and tiles are pure (`lib/hub/charts/shortsMap.ts`). A tile: its SN number, its
+name on a big tile (as the subnet heatmap), and the TAO it is sized by where the change would be ("558 τ", "97.5 τ",
+"3.00 τ", "<0.01 τ": the table's Value figures); small tiles drop text by the same `tileLines` rules. The tooltip:
+"Shorted 558.13 τ", "Shorts 1", "1D -0.10%". On a phone (plot under 600 px) the tiles too small to see merge into
+"Other N" as on the subnet heatmap; here its second line is their TAO added up ("Other 29.7 τ"), as every tile shows its
+own: one new option in the shared layout, `HeatOptions.otherSized`, off for the two other heatmaps. A tap on Other
+opens the panel's table view (Shorts by subnet), as the subnet heatmap's does.
+
+**Data, no new read, no new cache entry.**
+- Shorts: `BtShort.valueTao` of every open short, added up per subnet in whole rao (`shortsMapItems`), from the panel's
+  own read (`hub-bt-shorts-v2`). So the tiles together are the Shorted value tile to the rao, and each subnet equals
+  the market view's own per subnet value (tests, on the verified block 9,731,928 and the recorded node at 9,732,052).
+- 1D change and logo: the screener's items (`screenerData.ts`, React's `cache()`), called with the same rows and history
+  time the Subnet heatmap gets (`BittensorSection.tsx` now passes `rows` and `histAsOf` to the panel), so one
+  computation a render, no read.
+- Longs: `Lending.LongLiftTotal` at the archive head, which `hub-bt-recent-v9` already reads (`FLOW_HEAD_ITEMS`,
+  `LENDING_ITEMS`) for the pool check and used only as a flag. `buildFlows` now keeps it as `SubnetFlows.longs` (each
+  non-root subnet above 0, in TAO; `headLongs`, `longsOf`), an optional field in the same entry, 26 bytes today, same
+  key (the burn's way). An entry built before this deploy has no field: the panel shows Shorts alone until it is read
+  again. The render reads nothing new from the archive.
+
+**Colour, and why.** The subnet's 1D price change, on the subnet heatmap's 1D scale (`SUBNET_STEPS["1d"]`, edges 3% and
+8%, the same seven fills and the same legend, caption "1D change"). Why: (1) it is the subnet heatmap's own colour in
+its default window, so a subnet has the same fill in both heatmaps and the legend means the same thing; (2) it is what a
+short bets on: coral where the price fell is where shorts are gaining, and the How says so ("A short gains when the
+price falls"); (3) it needs no new data. The window is fixed at 1D because this figure is drawn on the server and does
+not move live, as the rest of the panel. Not chosen: the shorts' P&L (nearly every short starts below 0 by its own
+slippage and interest, so the map would read mostly one colour; it is in the table), cap used (the Fullest cap tile and
+the table view hold it), the rate.
+
+**Longs on chain** (head reads only, archive.chain.opentensor.ai, best block 9,743,483, spec 508, no historical read):
+- `IsShortingEnabled` true, `IsLongingEnabled` false, `IsBuyLongingEnabled` true. `LongParamsStore`: dump cover 10,000
+  bps, max long share 100 bps, max duration 50,400 blocks, APR 1,800 bps, rate cap 20,000 bps.
+- `LongPositions` 0 keys; `BuyLongPositions` 2 keys; `Positions` (shorts) 95 keys; `ShortLiftTotal` 54 subnets.
+- `LongLiftTotal`: SN66 3,000,000,000 rao (3 τ), SN116 12,000,000,000 rao (12 τ). `LongCollateralTotal` (alpha):
+  SN66 4,874.979586446, SN116 7,858.697743746.
+- The two buying longs: SN66, owner 5F7HAs8t…BqM, lifted 3 τ for 608.890455562 alpha, opened at 9,743,164; SN116, owner
+  5DCVcMax…jVTZ, lifted 12 τ for 796.720776568 alpha, opened at 9,737,728.
+- In runtime 508's lending pallet (`buy_longs.rs`, raw.githubusercontent.com) a buying long lifts its TAO out of the
+  pool and spends it on the subnet's alpha at once; `LongLiftTotal` sums that lift over both long kinds.
+- Stake flow's fixture of the same day (head 9,741,752) held SN28 2 τ and SN116 12 τ: SN28's long closed and SN66's
+  opened in between, so longs come and go. Longs are open, so the switch is shown, Shorts first.
+
+**Longs' size.** The TAO a subnet's open longs lifted (`LongLiftTotal`): the chain's own long book, both long kinds, in
+the read the page already has. Not chosen: the alpha bought at today's price (needs `BuyLongPositions`, a new read and
+a new field in a cached entry), and collateral at spot (about 24.0 τ on SN66 and 118.4 τ on SN116 at the longs' own
+entry prices, 0.004927 and 0.015062 τ, but that is the holder's own stake put up, not the long). In the Longs view the
+unit reads "Area: TAO lifted" and the tooltip "Longs lifted 12.00 τ".
+
+**This branch's build, read from the live chain at 17:11 UTC** (`next start` on port 3862, `/` with Host
+www.joinswarm.ai, the build's prerender):
+
+| Item | Value |
+|---|---|
+| Shorts read | block 9,743,556: 94 shorts on 55 subnets, 47 holders; Shorted value tile 2,547 τ |
+| Heatmap, Shorts | 55 tiles, 2,547.01 τ in all; largest SN53 engy 558 τ, then SN11 TrajectoryRL 251 τ, SN39 Kokoah 170 τ; 42 of 55 fell over 1D |
+| Heatmap, Longs | block 9,743,536: SN116 Carbon 12.0 τ, SN66 conjectures 3.00 τ (2 subnets, 15.00 τ) |
+| 1,440 x 900 | plot 1,038 x 420, 55 tiles, 41 labelled, 36 logos; switch 30 px; tooltip on hover, arrow keys read the next tile |
+| 440 x 956, DSF 3 | plot 374 x 520, 42 tiles and "Other 29.7 τ" (13 subnets, +5.27% value weighted), 31 labelled; switch 44 px; a tap on Other opens the table view |
+| No JavaScript | the server's variant (cv-1 on desktop, cv-3 on the phone), labels and legend drawn, the switch shows Shorts alone |
+| Below it | the table (25 rows) and 46 owner buttons; one opened Wallet 5GuRL…RiuaC at both widths; the table view hides the heatmap only |
+
+No horizontal overflow at either width, with or without JavaScript, Longs on, the table view open or the wallet open; no
+console error. `/swarm/hub` stays "○ 10m 1y", the manifest 600 and 31,536,000; no new cache entry.
+
+**Page bytes.** The prerendered HTML is 2,024,262 B (1,943,543 at the burn's build, +80,719 B, 4.2%) and the RSC
+618,972 B (610,261, +8,711 B). The heatmap's own part, measured in this build: its server markup 69,264 B (the three
+svg variants 18,586, 18,708 and 14,709 B; the logo layers 16,829 B; the bar 302 B), the four How lines 993 B, its props
+in the HTML's flight data 7,697 B and in the RSC 6,713 B (55 subnets, 7 fields each). At 55 shorted subnets that is
+about 11 more 8 KB ISR write units a regeneration (see "Dec 15, 2026: the hub re-saves every 10 minutes"); it grows
+with the number of shorted subnets, about 1.4 KB of HTML a subnet.
+
+**Files.** `lib/hub/charts/shortsMap.ts` (new, pure), `charts/ShortsHeatmap.tsx` (new), `ShortsPanel.tsx`,
+`BittensorSection.tsx` (the panel's props), `charts/Heatmap.tsx` (exports), `lib/hub/charts/heatmap.ts`
+(`otherSized`), `lib/hub/subnetFlows.ts` (`longs`, `headLongs`, `longsOf`), `lib/hub/sources-subnets.ts` (the key
+table's note), `charts-bittensor.css` (`.sh-hm`, `.sh-hm-bar`; the table view hides the figure; no gold).
+
+**Known limits.**
+- Longs are sized by the TAO lifted, not by their alpha at today's price (see above).
+- The colour's window is 1D; the Subnet heatmap's window switch does not reach this figure.
+- A tile tap does not filter or scroll the table (optional in the ask).
+- In the Longs view the phones' Other tile says "in the table" while the table view lists shorted subnets; with two
+  longs no tile merges.
+- A subnet with open longs and no screener item (none today) is drawn in the no-reading fill, with the legend's n/a
+  swatch, as on the subnet heatmap.
+- The page grows with the number of shorted subnets (page bytes above).
+
+**Tests:** new `tests/hub-bt-shorts-map.test.mjs` (10): the per subnet sums against the Shorted value tile to the rao
+(the verified block and the recorded node), the largest drawn tile is the most shorted subnet at 1,000, 760, 408 and
+324 px, labels (SN, name, τ; no n/a), the colour and legend against the Subnet heatmap's 1D legend, the open longs from
+Stake flow's fixture (`headLongs`, `buildFlows`, `longsOf` for an old entry, root and a runtime without the item), the
+switch only with both sides, the How words (no dash, no n/a, no banned word, no cadence), the panel's reads, the server
+render without JavaScript (TypeScript and react-dom/server on the real `Heatmap.tsx`, `ChartFigure` and `Seg`: three
+svg variants with labels and legend, no switch without longs, Shorts chosen with them), and the Other tile's TAO line.
+`tests/hub-bt-shorts.test.mjs` pins updated (the panel's props, reads, How and body). 935 in all.
