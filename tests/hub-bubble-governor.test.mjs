@@ -19,6 +19,8 @@ import {
   overloadTier,
   learnedStart,
   pingCost,
+  GESTURE_DUTY,
+  OVERLOAD_SETTLE_MS,
   JUDGE_DRAWS,
   LEARN_DECAY_MS,
   MIN_DRAW_GAP_MS,
@@ -585,6 +587,105 @@ test("overload is never a stall or two: a 300 ms frame (a React update of the hu
     },
   });
   assert.deepEqual(g.changes, [], "nor during a gesture");
+});
+
+/**
+ * The engine's loop as headless Chrome showed it on the slow profiles (Dec 17, 2026 review, 4x CPU): the display holds
+ * 60 Hz (a skipped frame absorbs a drawn one's rendering), a calm drift draws on the tier's cadence, every frame while
+ * `drag({ t })`; a drawn frame costs `cost(tier, t)`. Returns the end state, each change and the share at each tier.
+ */
+function simHeld({ seconds, I = HZ60, dpr, cost, drag = () => false, start }) {
+  const tiers = govTiers(dpr);
+  let s = start ? start(tiers) : govStart(tiers.length, 0);
+  let t = 0;
+  let since = 0;
+  const changes = [];
+  const at = tiers.map(() => 0);
+  while (t < seconds * 1000) {
+    const tier = tiers[s.tier];
+    const g = drag({ t });
+    const every = drawEvery(tier, I, !g);
+    since++;
+    const drawn = since >= every;
+    if (drawn) since = 0;
+    const c = drawn ? cost(tier, t) : null;
+    const dt = drawn && c > 0.95 * I ? frameOf(I, c) : I;
+    t += dt;
+    at[s.tier] += dt;
+    const was = s.tier;
+    s = govFrame(s, { t, dt, I, cost: c, drawn, gesture: g }, tiers);
+    if (s.tier !== was) changes.push({ t, from: was, to: s.tier, did: s.did });
+  }
+  return { s, changes, tiers, share: at.map((x) => x / t) };
+}
+
+test("a half-rate tier is kept only while a drag at every frame fits too (GESTURE_DUTY): a slow phone drags at DPR 1.5, not at 47 a second at DPR 2", () => {
+  assert.equal(GESTURE_DUTY, 0.9);
+  // the review's slow profiles (412 px at DSF 2.625 and 390 at DSF 3, 4x CPU, headless): 18.5 ms a drawn frame at DPR 2,
+  // 12 at DPR 1.5 (3.6 ms plus 3.7 per dpr²). Before: DPR 2 at half rate (calm duty 0.56), where a drag drew 47 a second
+  const slow = (tier) => 3.6 + 3.72 * tier.dpr * tier.dpr;
+  for (const dpr of [2.625, 3]) {
+    const out = simHeld({ seconds: 90, dpr, cost: slow, drag: ({ t }) => t > 30000 && t % 15000 < 3000 });
+    const end = out.tiers[out.s.tier];
+    assert.deepEqual(end, { dpr: 1.5, half: true }, `DSF ${dpr}: ${JSON.stringify(out.changes)}`);
+    assert.ok(out.changes.every((c) => c.to > c.from), "only steps down: no step up that would bounce");
+    assert.ok(out.changes.at(-1).t < 10000, `settled at ${(out.changes.at(-1).t / 1000).toFixed(1)} s`);
+    assert.ok((slow(end) * JUDGE_DRAWS) / 1000 < GESTURE_DUTY, "a drag at every frame fits there");
+    // never further: DPR 1.5 is enough
+    assert.ok(!out.changes.some((c) => out.tiers[c.to].dpr < 1.5));
+  }
+  // a field whose half-rate frame fits a drag keeps DPR 2 (13 ms: full rate is over the bar, a drag at half rate's DPR is not)
+  const mid = simHeld({ seconds: 60, dpr: 3, cost: (tier) => 1 + 3 * tier.dpr * tier.dpr });
+  assert.deepEqual(mid.tiers[mid.s.tier], { dpr: 2, half: true }, JSON.stringify(mid.changes));
+  // a step up from DPR 1.5 to DPR 2 at half rate waits for a cost that would hold a drag there: none while it would not
+  const back = simHeld({ seconds: 90, dpr: 3, start: (tiers) => govStart(tiers.length, 0, 3), cost: slow });
+  assert.deepEqual(back.changes, [], "18.5 ms at DPR 2 would not hold a drag: it stays");
+  const light = simHeld({ seconds: 90, dpr: 3, start: (tiers) => govStart(tiers.length, 0, 3), cost: (tier) => 1 + 0.5 * tier.dpr * tier.dpr });
+  assert.equal(light.s.tier, 0, `a light field goes back up: ${JSON.stringify(light.changes)}`);
+  // at 30 Hz a drag draws what the calm drift draws: the rule adds nothing there (the iPhone at 30 Hz keeps DPR 3)
+  const lpm = simHeld({ seconds: 60, I: HZ30, dpr: 3, cost: (tier) => costAt(tier, 0.6, 0.8) });
+  assert.deepEqual(lpm.changes, []);
+  // and the slow phone at 30 Hz, started at DPR 2 half rate (a learned tier): a drag there draws 30 a second (duty
+  // 0.56), so it is never stepped down for it; it goes back to full rate at DPR 2
+  const slow30 = simHeld({ seconds: 60, I: HZ30, dpr: 3, start: (tiers) => govStart(tiers.length, 0, 2), cost: slow, drag: ({ t }) => t % 10000 < 2000 });
+  assert.ok(slow30.changes.every((c) => c.to < c.from), JSON.stringify(slow30.changes));
+  assert.deepEqual(slow30.tiers[slow30.s.tier], { dpr: 2, half: false });
+});
+
+test("a desktop's start (a fine pointer, govStart settle): its first frames, which build every sprite, are not overload evidence", () => {
+  assert.equal(OVERLOAD_SETTLE_MS, 500);
+  // the review's DSF 2 desktop without canvas acceleration (1440 by 900, the 1038 by 560 field): 3.4 ms plus 4.6 per
+  // million canvas pixels (14.1 ms at DPR 2, 9.4 at 1.5, 6.1 at 1), three times that in the 400 ms after a start or a
+  // change (42 ms: sprites built and uploaded). Before: an overload at 0.3 s, two tiers down to DPR 1.5, then bounces
+  // that left DPR 1 for half the run
+  const desk = () => {
+    let was = null;
+    let since = 0;
+    return (tier, t) => {
+      if (tier !== was) {
+        was = tier;
+        since = t;
+      }
+      const c = 3.4 + 4.6 * ((1038 * 560 * tier.dpr * tier.dpr) / 1e6);
+      return t - since < 400 ? 3 * c : c;
+    };
+  };
+  const phone = simHeld({ seconds: 4, dpr: 2, cost: desk() });
+  assert.equal(phone.changes[0].did, "overload", "without settle (a phone): out at once, as before");
+  assert.ok(phone.changes[0].t < OVERLOAD_SETTLE_MS);
+  const out = simHeld({ seconds: 90, dpr: 2, start: (tiers) => govStart(tiers.length, 0, 0, true), cost: desk(), drag: ({ t }) => t > 20000 && t % 20000 < 2000 });
+  assert.ok(!out.changes.some((c) => c.did === "overload"), JSON.stringify(out.changes));
+  assert.equal(out.changes[0].did, "down");
+  assert.ok(out.changes[0].t >= GOV_QUIET_MS, "judged by windows after the quiet time");
+  assert.deepEqual(out.tiers[out.s.tier], { dpr: 2, half: true }, "DPR 2 kept, the calm drift at half rate");
+  assert.equal(out.changes.length, 1, "no bounce");
+  assert.equal(Math.max(...out.changes.map((c) => c.to)), 1, "never DPR 1.5 or 1");
+  // a desktop that is overloaded for good still leaves at once after the half second (50 ms at DPR 2, every frame)
+  const heavy = simHeld({ seconds: 5, dpr: 2, start: (tiers) => govStart(tiers.length, 0, 0, true), cost: (tier) => 50 * (tier.dpr / 2) ** 2 });
+  assert.equal(heavy.changes[0].did, "overload");
+  assert.ok(heavy.changes[0].t >= OVERLOAD_SETTLE_MS && heavy.changes[0].t < OVERLOAD_SETTLE_MS + 400, `at ${heavy.changes[0].t.toFixed(0)} ms`);
+  assert.equal(govStart(4, 1000, 0, true).lastChange, 1000);
+  assert.equal(govStart(4, 1000).lastChange, -Infinity);
 });
 
 test("govFrame never changes the state it is given", () => {

@@ -266,10 +266,10 @@ html:not([data-js]) .hm .hm-view { display: none; }
 .hm .bb-ad:focus { outline: none; }
 .hm .bb-ad:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
 .hm .bb-ad > span, .hm .bb-ad > img { display: block; white-space: nowrap; pointer-events: none; }
-/* the name: BTCC's own white logo (lib/hub/charts/bubbleAd.ts, public/swarm/ads/v1), 0.55 of the circle's width, the
-   file the screen's resolution picks (its own proportions: height auto), never tinted. The word stays, visually hidden,
-   for screen readers and forced colours, where a white image would not follow the system's colours and the word shows
-   in its place */
+/* the name: BTCC's own white logo (lib/hub/charts/bubbleAd.ts, public/swarm/coins/btcc-v1), 0.55 of the circle's
+   width, the file the screen's resolution picks (its own proportions: height auto), never tinted. The word stays,
+   visually hidden, for screen readers and forced colours, where a white image would not follow the system's colours
+   and the word shows in its place */
 .hm .bb-ad-logo { flex: none; margin: 1px 0; max-width: none; height: auto; -webkit-user-drag: none; }
 .hm .bb-ad > .bb-ad-n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hm .bb-ad-chip {
@@ -285,8 +285,9 @@ html:not([data-js]) .hm .hm-view { display: none; }
 .hm .bb-leg { margin-top: 0; }
 /* the desktop field's height (bubbleView.ts bubbleHeight: half the plot's width, 560 to 640 px; this container is the
    plot plus 40 px) and its 36 px legend, held while html[data-hv] says a heatmap's stored view is Bubbles (the page's
-   inline script, then viewStore.ts): from the first paint, so the server's tiles, then the field, move nothing below */
-@container (min-width: 920px) {
+   inline script, then viewStore.ts): from the first paint, so the server's tiles, then the field, move nothing below.
+   From 919.5 px: the field's tier reads the plot's clientWidth, rounded, so an 879.5 px plot is already a desktop's */
+@container (min-width: 919.5px) {
   html[data-hv~="mkt"] .hm .hm-fig[data-hk="mkt"], html[data-hv~="sn"] .hm .hm-fig[data-hk="sn"] { min-height: calc(clamp(560px, 50cqw - 20px, 640px) + 36px); }
 }
 @media (forced-colors: active) {

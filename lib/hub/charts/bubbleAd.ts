@@ -4,13 +4,16 @@
 // Source: BTCC's own post on X of Dec 15, 2026 (@BTCCexchange, status 2132777691992719572), the lockup lifted off its
 // flat dark ground (white, its alpha the pixel's place between the ground and white), cross-checked with the symbol of
 // BTCC's App Store and Google Play icons (identical in both, IoU 0.998) and the lockup on its X and YouTube banners;
-// downscaled (never up) to each width at 1x, 2x and 3x. The files ship in public/swarm/ads/v1 and load from our own
-// origin (no third-party request); the main site's host redirects that path to joinswarm.ai, as it does the coin
-// logos' (next.config.ts). HUB-NOTES, Dec 16, 2026.
+// downscaled (never up) to each width at 1x, 2x and 3x. The files ship in public/swarm/coins/btcc-v1, beside the coin
+// logos' version folder, and load from our own origin (no third-party request). That prefix's rules in next.config.ts
+// cover them as they stand: a year in every cache on joinswarm.ai, and on the main site's host the redirect to
+// joinswarm.ai that /swarm/coins already had (Dec 17, 2026 review: no new route on the main site). A changed file
+// gets a new folder (btcc-v2), never new bytes under this one. scripts/refresh-coin-logos.mjs removes only the coins'
+// own v<N> folders. HUB-NOTES, Dec 16 and 17, 2026.
 // Pure: the link's <img> (BubbleField.tsx) and the canvas's ad sprite (bubbleDraw.ts) both take their files here.
 
-/** Where the files are served (public/swarm/ads/v1). */
-export const AD_LOGO_DIR = "/swarm/ads/v1";
+/** Where the files are served (public/swarm/coins/btcc-v1). */
+export const AD_LOGO_DIR = "/swarm/coins/btcc-v1";
 
 /** The logo's width (CSS px) for each ad radius (bubbleView.ts BUBBLE_TIERS adR): 0.55 of the diameter, rounded. */
 export const AD_LOGO_W: Readonly<Record<number, number>> = { 60: 66, 56: 62, 52: 57 };

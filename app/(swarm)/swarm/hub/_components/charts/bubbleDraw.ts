@@ -268,7 +268,9 @@ export function createBubbleEngine(o: {
   const born = performance.now();
   const pinAt = opted.__swarmBubbleTier;
   const pinned = typeof pinAt === "number" && Number.isFinite(pinAt) && opted.__swarmBubbleStats === true ? Math.max(0, Math.min(tiers.length - 1, Math.round(pinAt))) : null;
-  let gov: GovState = govStart(tiers.length, born, pinned !== null ? pinned : learnedStart(learnedTier, learnedAt, born));
+  // a desktop (a fine pointer) takes no overload evidence from a start's first half second (bubbleGovernor.ts govStart)
+  const fine = typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+  let gov: GovState = govStart(tiers.length, born, pinned !== null ? pinned : learnedStart(learnedTier, learnedAt, born), fine);
   let dpr = tiers[gov.tier].dpr;
   // the display's interval, from the last rAF deltas
   const deltas: number[] = [];
@@ -1003,7 +1005,9 @@ export function createBubbleEngine(o: {
   /**
    * The logo's image for an ad sprite of radius R at the canvas's resolution now: the file that resolution needs
    * (bubbleAd.ts adLogoFile: never drawn larger than its own pixels), else a larger one already decoded (drawn smaller),
-   * else none (adLogoWait while the needed file still loads). Starts the needed file's load.
+   * else none (adLogoWait while the needed file still loads). Starts the needed file's load. Once that file has failed
+   * (a dropped connection, a missing file) and a smaller one has decoded, the largest of those, drawn larger: the only
+   * case a file is enlarged, so the word never comes back once the logo has shown (Dec 17, 2026 review).
    */
   function adLogoPick(R: number): AdImg | null {
     if (!adLogoAt || adLogoAt.R !== R || adLogoAt.dpr !== dpr) {
@@ -1021,6 +1025,11 @@ export function createBubbleEngine(o: {
       if (e && e.state === "on") return e;
     }
     adLogoWait = !!w && w.state === "wait";
+    if (w && w.state === "none") {
+      let best: AdImg | null = null;
+      for (const e of adImgs.values()) if (e.state === "on" && (!best || e.file.w > best.file.w)) best = e;
+      return best;
+    }
     return null;
   }
 
@@ -1335,7 +1344,7 @@ export function createBubbleEngine(o: {
     if (dd !== deviceDpr) {
       deviceDpr = dd;
       tiers = govTiers(dd);
-      gov = govStart(tiers.length, ts, pinned === null ? 0 : pinned);
+      gov = govStart(tiers.length, ts, pinned === null ? 0 : pinned, fine);
     }
     const dtMs = last ? ts - last : 0;
     last = ts;

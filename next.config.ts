@@ -11,9 +11,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/swarm/page-not-found": ["./public/swarm-site/404.html"] },
   async headers() {
     return [
-      // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp): a file never changes under its version (the
-      // refresh script writes a new version instead), so browsers and the CDN keep it a year. Next serves public files
-      // with max-age=0 otherwise. Never on martinezaccess.com, which redirects these paths to joinswarm.ai.
+      // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp) and the BTCC ad's (public/swarm/coins/btcc-v1): a
+      // file never changes under its version folder (a changed file gets a new folder instead), so browsers and the CDN
+      // keep it a year. Next serves public files with max-age=0 otherwise. Never on martinezaccess.com, which redirects
+      // these paths to joinswarm.ai.
       {
         source: "/swarm/coins/:v/:file",
         missing: SITE_HOST,
@@ -35,10 +36,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
-      // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs).
+      // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
+      // files beside them (public/swarm/coins/btcc-v1, lib/hub/charts/bubbleAd.ts).
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
-      // Nor the BTCC ad bubble's logo files (public/swarm/ads, lib/hub/charts/bubbleAd.ts).
-      { source: "/swarm/ads/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the hub lives at /, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },

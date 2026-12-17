@@ -241,7 +241,9 @@ function HeatFigure({
   // the switch's tap commits the pressed button at once; the figure follows in a render React can interrupt (the
   // view comes from a store, whose updates are never transitions; Dec 16, 2026: the switch was one long task)
   const figView = useDeferredValue(view);
-  const asBubbles = figView === "bubbles" && width !== null && !!bubbles && bubbles.tiles.some(bubbleable);
+  // the field mounts only with a tile it can draw (a reading); data-hk below follows the same test
+  const fieldable = !!bubbles && bubbles.tiles.some(bubbleable);
+  const asBubbles = figView === "bubbles" && width !== null && fieldable;
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const index = model && activeKey !== null ? model.keys.indexOf(activeKey) : -1;
@@ -287,8 +289,9 @@ function HeatFigure({
   return (
     // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter.
     // data-hk names the heatmap for charts-heatmap.css: while html[data-hv] says its stored view is Bubbles (the page's
-    // inline script, then viewStore.ts), a desktop-wide figure holds the taller field's height from the first paint
-    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles ? bubbles.kind : undefined}>
+    // inline script, then viewStore.ts), a desktop-wide figure holds the taller field's height from the first paint. Only
+    // when the field will mount (a tile with a reading): a stored Bubbles with none keeps the tiles at their own height
+    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles && fieldable ? bubbles.kind : undefined}>
       {asBubbles && bubbles && width !== null ? (
         // the tiles stay while the Bubbles chunk loads (in the height the field will take, so nothing moves when it
         // swaps in), and come back if it fails

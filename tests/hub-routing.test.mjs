@@ -68,7 +68,7 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm/ads/v1/btcc-lockup-white-66w@3x.png", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "swarm/hub", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
   for (const bad of ["hub", "join/x", "joinx", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
@@ -103,7 +103,7 @@ test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm
   assert.deepEqual(rewrites.fallback, []);
 });
 
-test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/api, /swarm/coins and /swarm/ads redirects", () => {
+test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/api and /swarm/coins redirects", () => {
   assert.deepEqual(redirects.filter(isSite), [
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
@@ -111,8 +111,6 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
-    // the BTCC ad bubble's logo files (Dec 16, 2026) are the hub's too
-    { source: "/swarm/ads/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
   ]);
   // no redirect or rewrite without a host condition other than the two afterFiles rules above
   assert.deepEqual(redirects.filter((r) => !r.has), []);

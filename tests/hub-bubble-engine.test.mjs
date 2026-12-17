@@ -1019,6 +1019,7 @@ test("the ad's logo at a new resolution: a larger file already decoded is drawn 
     advance(200);
     assert.equal(f.plot.bubbleStats().adLogo, logo.files[2].src);
     const words0 = ops.filter((o) => o.op === "fillText" && o.text === "BTCC").length;
+    const n0 = ops.length;
     f.win.devicePixelRatio = 2;
     advance(200);
     assert.equal(f.plot.bubbleStats().dpr, 2);
@@ -1028,6 +1029,16 @@ test("the ad's logo at a new resolution: a larger file already decoded is drawn 
       "the 2x file requested",
     );
     assert.equal(f.plot.bubbleStats().adLogo, logo.files[2].src, "the 3x file drawn smaller meanwhile");
+    // built again at DPR 2 at once with the decoded 3x file, drawn smaller (66 CSS px is 132 device px of its 198), not
+    // the DPR 3 sprite held and scaled (Dec 17, 2026 review: no test told the two apart)
+    const mid = ops.slice(n0);
+    assert.equal(mid.filter((o) => o.op === "fillText" && o.text === "AD").length, 1, "one rebuild before the 2x file decodes");
+    const midLogos = mid.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage);
+    assert.deepEqual(
+      midLogos.map((o) => o.img.src),
+      [logo.files[2].src],
+    );
+    assert.ok(midLogos[0].w * 2 < logo.files[2].w, `${midLogos[0].w * 2} device px of the ${logo.files[2].w} px file`);
     await fi.ready(logo.files[1].src, logo.files[1].w);
     advance(200);
     assert.equal(f.plot.bubbleStats().adLogo, logo.files[1].src, "then the 2x file, 1:1");
@@ -1098,6 +1109,104 @@ test("the ad's logo: a file that fails to load leaves the name as a word (no Ima
   assert.equal(f.plot.bubbleStats().adLogo, "word");
   assert.equal(ops.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage).length, 0);
   f.e.destroy();
+  delete globalThis.Image;
+});
+
+test("the ad's logo: a file that fails once the logo has shown leaves the logo (the largest decoded file, drawn larger), never the word again", async () => {
+  // DPR 2 to 3 (a window moved to a DPR 3 screen): the 3x file fails to load; the 2x sprite is held while it loads, then
+  // built again from the 2x file, the only case a file is enlarged (Dec 17, 2026 review: the word came back)
+  const fi = fakeImages();
+  const ops = [];
+  const f = setup({
+    dpr: 2,
+    kids: adKids(),
+    before: (win, env) => {
+      globalThis.Image = fi.FakeImage;
+      spriteRecorder(env, ops);
+    },
+  });
+  const logo = adLogo(60);
+  advance(100);
+  await fi.ready(logo.files[1].src, logo.files[1].w);
+  advance(200);
+  assert.equal(f.plot.bubbleStats().adLogo, logo.files[1].src);
+  const n0 = ops.length;
+  f.win.devicePixelRatio = 3;
+  advance(200);
+  assert.equal(f.plot.bubbleStats().dpr, 3);
+  assert.equal(f.plot.bubbleStats().adLogo, logo.files[1].src, "held while the 3x file loads");
+  const img3 = fi.made.find((i) => i.src === logo.files[2].src);
+  assert.ok(img3, "the 3x file requested");
+  img3.onerror();
+  advance(200);
+  const after = ops.slice(n0);
+  assert.equal(f.plot.bubbleStats().adLogo, logo.files[1].src);
+  assert.equal(after.filter((o) => o.op === "fillText" && o.text === "BTCC").length, 0, "never the word");
+  const logos = after.filter((o) => o.op === "drawImage" && o.img instanceof fi.FakeImage);
+  assert.deepEqual(
+    logos.map((o) => o.img.src),
+    [logo.files[1].src],
+    "one rebuild at DPR 3, from the 2x file",
+  );
+  assert.equal(logos[0].w, 66, "at the logo's own width");
+  // a file that never loaded at all is still the word (the first test of a failed load, above)
+  f.e.destroy();
+  delete globalThis.Image;
+});
+
+test("the ad's logo with reduced motion: a file that decodes after the still field has stopped draws it (the loop starts once, then stops)", async () => {
+  const fi = fakeImages();
+  const ops = [];
+  const f = setup({
+    dpr: 3,
+    kids: adKids(),
+    before: (win, env) => {
+      globalThis.Image = fi.FakeImage;
+      spriteRecorder(env, ops);
+    },
+  });
+  f.e.setReduced(true);
+  advance(3000);
+  assert.equal(f.plot.bubbleStats().running, false, "the still field has stopped");
+  assert.equal(f.plot.bubbleStats().adLogo, "word");
+  const draws0 = f.plot.bubbleStats().draws;
+  const file3 = adLogo(60).files[2];
+  await fi.ready(file3.src, file3.w);
+  assert.equal(f.plot.bubbleStats().running, true, "the decode starts the loop");
+  advance(500);
+  assert.equal(f.plot.bubbleStats().adLogo, file3.src, "the logo, not the word, on the still field");
+  assert.equal(f.plot.bubbleStats().running, false, "and it stops again");
+  assert.ok(f.plot.bubbleStats().draws > draws0);
+  f.e.destroy();
+  delete globalThis.Image;
+});
+
+test("the ad's logo: a decode that ends after destroy() asks for no frame and draws nothing", async () => {
+  const fi = fakeImages();
+  const ops = [];
+  const f = setup({
+    dpr: 3,
+    kids: adKids(),
+    before: (win, env) => {
+      globalThis.Image = fi.FakeImage;
+      spriteRecorder(env, ops);
+    },
+  });
+  advance(100);
+  const img = fi.made[0];
+  img.naturalWidth = img.naturalWidth || 198;
+  img.onload();
+  const draws = f.plot.bubbleStats().draws;
+  f.e.destroy();
+  assert.equal(img.onload, null);
+  assert.equal(img.onerror, null);
+  const n0 = ops.length;
+  img.decoded();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(frames.size, 0, "no animation frame asked for");
+  advance(200);
+  assert.equal(ops.length, n0, "nothing drawn");
+  assert.equal(f.plot.bubbleStats().draws, draws);
   delete globalThis.Image;
 });
 
@@ -1227,6 +1336,51 @@ test("each field's cost is its own work and the rendering after the frame, not t
   assert.ok(Math.abs(b - 12) < 0.01, `B: ${b} ms`);
   A.e.destroy();
   B.e.destroy();
+});
+
+test("a desktop (a fine pointer) takes no overload evidence from a start's first frames; a phone leaves full resolution at once", () => {
+  // the first 300 ms draw in 45 ms (every sprite built and uploaded on a desktop without canvas acceleration), then 2 ms
+  const run = (fine) => {
+    const { win } = install({ dpr: 2 });
+    win.matchMedia = (q) => ({ matches: fine && q === "(pointer: fine)", addEventListener: noop, removeEventListener: noop });
+    let heavy = true;
+    const ctx = new Proxy(
+      {},
+      {
+        get: (t, k) => (k === "clearRect" ? () => (clock += heavy ? 45 : 2) : k === "createRadialGradient" ? () => ({ addColorStop: noop }) : k in t ? t[k] : noop),
+        set: (t, k, v) => {
+          t[k] = v;
+          return true;
+        },
+      },
+    );
+    const plot = new FakeEl("plot", { w: 1000, h: 384 });
+    const canvas = new FakeEl("canvas", { w: 1000, h: 384 });
+    canvas.getContext = () => ctx;
+    const e = createBubbleEngine({ kind: "mkt", plot, canvas, ad: null, onTip: noop, onActivate: noop });
+    e.setReduced(false);
+    e.setSize(1000, 384);
+    e.setItems(ITEMS, STEPS, "mkt");
+    observers[0].fire(true);
+    const t0 = clock;
+    while (clock - t0 < 300) {
+      clock += 16;
+      frame();
+    }
+    const early = plot.bubbleStats().tierDowns;
+    heavy = false;
+    while (clock - t0 < 4000) {
+      clock += 16;
+      frame();
+    }
+    const st = plot.bubbleStats();
+    e.destroy();
+    return { early, downs: st.tierDowns, tier: st.tier, dpr: st.dpr };
+  };
+  const phone = run(false);
+  assert.ok(phone.early >= 1, `a phone steps down in the first 300 ms (${phone.early})`);
+  const desk = run(true);
+  assert.deepEqual(desk, { early: 0, downs: 0, tier: 0, dpr: 2 }, "a desktop keeps DPR 2 once its start's frames are done");
 });
 
 test("a ping that arrives after the next frame's loop counts the frame's own work only: a browser that delivers late never steps a light field down", () => {

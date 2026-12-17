@@ -424,7 +424,7 @@ test("the stored view marks <html> before the first paint, and the CSS holds the
   assert.deepEqual(none.calls, [], "nothing written without a stored Bubbles");
   assert.equal(runScript({}, true).hv, null, "a blocked storage marks nothing and throws nothing");
   assert.ok(runScript({ [mkt]: "bubbles" }).calls.every((k) => k === "data-hv"), "it writes nothing but data-hv");
-  assert.ok(!/[–—]/.test(heatViewScript()));
+  assert.ok(!/[\u2013\u2014]/.test(heatViewScript()));
   // in the page before the panels (an inline script runs before what follows it is parsed and painted)
   const page = read(`${HUB}page.tsx`);
   const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: heatViewScript() }} />");
@@ -433,14 +433,23 @@ test("the stored view marks <html> before the first paint, and the CSS holds the
   const store = read(`${HUB}_components/viewStore.ts`);
   assert.equal(store.match(/markViews\(\);/g)?.length, 3, "setHeatView, dropHeatView and the storage event");
   assert.ok(store.includes('root.setAttribute("data-hv", on.join(" "))') && store.includes('root.removeAttribute("data-hv")'));
-  assert.ok(read(`${C}Heatmap.tsx`).includes('<div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles ? bubbles.kind : undefined}>'));
+  // only on a figure whose field will mount (a tile with a reading, as asBubbles needs): no empty reserved box (Dec 17,
+  // 2026 review)
+  const hm = read(`${C}Heatmap.tsx`);
+  assert.ok(hm.includes('<div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles && fieldable ? bubbles.kind : undefined}>'));
+  assert.ok(hm.includes("const fieldable = !!bubbles && bubbles.tiles.some(bubbleable);"));
+  assert.ok(hm.includes('const asBubbles = figView === "bubbles" && width !== null && fieldable;'));
   // the reservation: bubbleHeight's clamp in the plot's container (40 px wider than the plot), plus the legend
   const css = read(`${HUB}charts-heatmap.css`);
   const [lo, hi] = BUBBLE_DESK_H;
   const legend = heatHeights(1000).legend;
+  // from half a pixel under the tier's edge: the field's tier reads the plot's clientWidth, rounded (an 879.5 px plot is
+  // 880, a desktop's), so a container of 919.5 px reserves as the field will be (Dec 17, 2026 review: a 176 px shift)
+  assert.equal(bubbleTier(Math.round(879.5)).n, BUBBLE_TIERS[0].n);
+  assert.equal(bubbleTier(Math.round(879.4)).n, BUBBLE_TIERS[1].n);
   assert.ok(
     css.includes(
-      `@container (min-width: ${BUBBLE_TIERS[0].from + 40}px) {\n  html[data-hv~="mkt"] .hm .hm-fig[data-hk="mkt"], html[data-hv~="sn"] .hm .hm-fig[data-hk="sn"] { min-height: calc(clamp(${lo}px, 50cqw - 20px, ${hi}px) + ${legend}px); }\n}`,
+      `@container (min-width: ${BUBBLE_TIERS[0].from + 40 - 0.5}px) {\n  html[data-hv~="mkt"] .hm .hm-fig[data-hk="mkt"], html[data-hv~="sn"] .hm .hm-fig[data-hk="sn"] { min-height: calc(clamp(${lo}px, 50cqw - 20px, ${hi}px) + ${legend}px); }\n}`,
     ),
   );
   for (const plot of [880, 1038, 1174, 1518, 1880]) {

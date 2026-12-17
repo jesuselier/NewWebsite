@@ -19,7 +19,9 @@
 //   under the bar that steps down even if all of its cost grew with the pixels and the draws (Dec 16, 2026 review: a
 //   short slowdown left a phone at half rate for good). A window is judged as if drawn at most 60 times a second, so a
 //   120 Hz screen is judged as a 60 Hz one whatever moves; and a cost sample whose MessageChannel ping came after the
-//   next frame's loop counts the loop's own work only (pingCost).
+//   next frame's loop counts the loop's own work only (pingCost). A half-rate tier is kept only while a drag at every
+//   frame would fit too (GESTURE_DUTY), and a desktop's first frames after a start are not overload evidence (Dec 17,
+//   2026 review).
 import { H_STEP } from "./bubbles.ts";
 
 /** The display intervals the estimate snaps to (ms): 120, 60 and 30 Hz. */
@@ -200,6 +202,15 @@ export const UP_WAIT_MS = 8000;
  * At 60 and 30 Hz no window draws more, so nothing changes there. A frame that is late is still late.
  */
 export const JUDGE_DRAWS = 60;
+/**
+ * A half-rate tier saves only the calm drift's draws: a drag, a fling or easing draws every frame at any tier. So a
+ * half-rate tier whose drawn frame, at every frame (at most JUDGE_DRAWS a second), would take more than this share of
+ * the time steps down, and a step up goes to a half-rate tier only when it would stay under it (Dec 17, 2026 review:
+ * at DPR 2 half rate an 18 ms frame passed as a calm drift, duty 0.56, and a drag then drew 47 times a second where the
+ * baseline drew 59). Full-rate tiers are already judged at every frame's cost. At 30 Hz the drag draws what the calm
+ * drift draws, so nothing changes there.
+ */
+export const GESTURE_DUTY = 0.9;
 /** A step down within this long after a step up is a bounce. */
 export const BOUNCE_MS = 20000;
 /**
@@ -219,8 +230,14 @@ export const OVERLOAD_GOAL_MS = 25;
 
 const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, drawn: 0, costs: [], gesture: false });
 
-/** A new field's governor, at `tier` (a learned one, learnedStart) or the best. */
-export function govStart(tiers: number, t = 0, tier = 0): GovState {
+/**
+ * A new field's governor, at `tier` (a learned one, learnedStart) or the best. `settle`: its first OVERLOAD_SETTLE_MS
+ * are not overload evidence, as after a tier change. The engine sets it on a desktop (a fine pointer), whose first
+ * frames build and upload every sprite and, without canvas acceleration, pay for it on the main thread (Dec 17, 2026
+ * review: a DSF 2 desktop dropped two tiers at the switch on those frames, then bounced down to DPR 1); a phone keeps
+ * the immediate exit (a slow phone leaves full resolution within a few frames).
+ */
+export function govStart(tiers: number, t = 0, tier = 0, settle = false): GovState {
   const n = Math.max(1, tiers);
   const at = Math.max(0, Math.min(n - 1, Math.floor(Number.isFinite(tier) ? tier : 0)));
   return {
@@ -232,7 +249,7 @@ export function govStart(tiers: number, t = 0, tier = 0): GovState {
     nextProbe: t,
     probeWait: 10000,
     quietUntil: t + GOV_QUIET_MS,
-    lastChange: -Infinity,
+    lastChange: settle ? t : -Infinity,
     lastDown: at > 0 ? t : -Infinity,
     lastUp: -Infinity,
     upWait: UP_WAIT_MS,
@@ -302,12 +319,14 @@ export function overloadTier(tiers: readonly GovTier[] | undefined, tier: number
  * or had a gesture:
  * - duty: the median drawn frame's cost times the draws (at most JUDGE_DRAWS a second), over the window's time; late:
  *   deltas over LATE_FACTOR × I;
- * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late;
+ * - down a tier when duty > DOWN_DUTY, or duty > DOWN_DUTY_LATE with LATE_SHARE or more late, or at a half-rate tier
+ *   when a drag at every frame (the median cost at most JUDGE_DRAWS times a second) would be over GESTURE_DUTY;
  * - lateness with a small duty (two windows of PROBE_LATE or more): the probe; a step down only when halving the calm
  *   cadence halved the lateness and restoring it brought it back. Not at 30 Hz or under, where halving would draw
  *   under 30 a second;
- * - up one tier, or two when both fit, after UP_WINDOWS calm windows whose duty times upCost stays under DOWN_DUTY, and
- *   upWait after the last step down; a step down within BOUNCE_MS of a step up doubles upWait; three bounces end the
+ * - up one tier, or two when both fit, after UP_WINDOWS calm windows whose duty times upCost stays under DOWN_DUTY (and,
+ *   to a half-rate tier, whose drag stays under GESTURE_DUTY with the cost grown by the pixels), and upWait after the
+ *   last step down; a step down within BOUNCE_MS of a step up doubles upWait; three bounces end the
  *   steps up.
  */
 export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[]): GovState {
@@ -362,6 +381,9 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
   const duty = (cost * Math.min(win.drawn, (JUDGE_DRAWS * span) / 1000)) / span;
   const lateShare = win.late / Math.max(1, win.n);
   next.last = { duty, late: lateShare, cost };
+  // a drag at a tier draws every frame (at most JUDGE_DRAWS a second): its duty at the median drawn frame's cost
+  const perS = Math.min(JUDGE_DRAWS, 1000 / f.I);
+  const halfNow = !!(tierList && tierList[s.tier] && tierList[s.tier].half);
   const down = (st: GovState): GovState => {
     const bounced = f.t - st.lastUp < BOUNCE_MS;
     const bounces = st.bounces + (bounced ? 1 : 0);
@@ -390,19 +412,22 @@ export function govFrame(s: GovState, f: GovSample, tierList?: readonly GovTier[
     const wait = Math.min(120000, s.probeWait * 2);
     return { ...next, probing: 0, lateWins: 0, probeWait: wait, nextProbe: f.t + wait, did: "probe-no" };
   }
-  if (s.tier < max && (duty > DOWN_DUTY || (duty > DOWN_DUTY_LATE && lateShare >= LATE_SHARE))) return down(next);
+  if (s.tier < max && (duty > DOWN_DUTY || (duty > DOWN_DUTY_LATE && lateShare >= LATE_SHARE) || (halfNow && (cost * perS) / 1000 > GESTURE_DUTY))) return down(next);
   if (s.tier < max && lateShare >= PROBE_LATE && f.I < 25) {
     const lateWins = s.lateWins + 1;
     if (lateWins >= 2 && f.t >= s.nextProbe) return { ...next, lateWins: 0, okWins: 0, probing: 1, probeLate: lateShare, did: "probe" };
     return { ...next, lateWins, okWins: 0 };
   }
   // up: the best of the next two tiers whose duty, projected with every ms growing with the pixels and the draws, stays
-  // under the bar that steps down
+  // under the bar that steps down; a half-rate one also with a drag at every frame under GESTURE_DUTY
   let to = s.tier;
   let proj = duty;
+  let frameCost = cost;
   for (let j = s.tier - 1; j >= Math.max(0, s.tier - 2); j--) {
     proj *= tierList ? upCost(tierList, j + 1, f.I) : 2.25;
+    frameCost *= tierList ? (tierList[j].dpr / tierList[j + 1].dpr) ** 2 : 2.25;
     if (!(proj < DOWN_DUTY)) break;
+    if (tierList && tierList[j].half && !((frameCost * perS) / 1000 < GESTURE_DUTY)) break;
     to = j;
   }
   const ok = to < s.tier && !s.locked && lateShare <= UP_LATE;
