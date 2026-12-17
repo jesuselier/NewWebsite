@@ -141,9 +141,11 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   // v4 since Dec 14, 2026 (chain track B3: each window's chain flow and root change, lib/hub/subnetFlows.ts WindowSums);
   // v5 since Dec 16, 2026 (each window's subnets left out by the pool check, one by one); v6 the same day (the pool
   // check a guard on the counters: each window's counts, the subnets counted although their pool missed, and those
-  // with a Lending position on the books); v7 the same day (a miss up to 1 TAO counts: no v6 entry's lists shown)
-  assert.match(src, /\["hub-bt-recent-v8"\]/);
-  assert.ok(!/hub-bt-recent-v[23456]"\]/.test(src));
+  // with a Lending position on the books); v7 the same day (a miss up to 1 TAO counts: no v6 entry's lists shown); v8
+  // the open shorts' books; v9 since Dec 17, 2026 (runtime 508's pool tax added back: no v8 entry, its 1D and 7D
+  // hidden by the tax, is shown)
+  assert.match(src, /\["hub-bt-recent-v9"\]/);
+  assert.ok(!/hub-bt-recent-v[2345678]"\]/.test(src));
 });
 
 test("τ or $: amount headers swap τ for $, the changes say τ, the rest stay; the choice is τ unless it reads usd", () => {

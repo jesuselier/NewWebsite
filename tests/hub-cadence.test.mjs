@@ -54,7 +54,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   for (const key of ["hub-marks-v5", "hub-hl-tao-1d-v1", "hub-bittensor-v3"]) {
     assert.match(sources, new RegExp(`\\["${key}"\\],\\s*(?://[^\\n]*\\n\\s*)?\\{ revalidate: 600,`), `${key} at 600`);
   }
-  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v8"\],\s*\{ revalidate: 600,/);
+  assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-recent-v9"\],\s*\{ revalidate: 600,/);
   // Subnet shorts (Dec 16, 2026): every open short, read at the head; exactly 600, as the page
   assert.match(read("lib/hub/sources-subnets.ts"), /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600,/);
   // Shorter wallets (Dec 16, 2026): read by GET /swarm/api/hub/shorters only, never by the page; a block's hash and a

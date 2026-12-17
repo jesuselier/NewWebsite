@@ -6664,3 +6664,104 @@ full-rate tier too (a full-rate tier's duty already counts every frame).
 stop, after `destroy()`, and the desktop start in the engine (4), the drag bar and the desktop start in the governor
 (2); changed, the DPR 3 to 2 rebuild, the stored view's CSS test (`data-hk` with a reading, the 919.5 px edge, the
 regex), the coin logos' folder list, the logo's paths, and the routing test, back to main's.
+
+## Dec 17, 2026: Stake flow after runtime 508
+
+Branch `hub-sflow` (from `250307b`, main with PR 27). Not pushed, not merged.
+
+**Asked.** Jesus, Dec 17, 2026, about 10:55 UTC: "the stake flow isn't showing data atm". The live page (curl of
+www.joinswarm.ai at 10:47:28 UTC, `x-vercel-cache: HIT`, age 517 s) read:
+
+| Window | Blocks | Pool check | Days compared |
+|---|---|---|---|
+| 1D | 9,734,452 to 9,741,643 | 4 of 139 within 0.05 τ, counters off, no flows shown | |
+| 7D | 9,691,263 to 9,741,643 | 4 of 136 within 0.05 τ, counters off, no flows shown | |
+| 30D | 9,525,600 to 9,741,600 | 13 subnet days over 0.05 τ | 29 of 30 |
+| 90D | 9,093,600 to 9,741,600 | 13 subnet days over 0.05 τ | 89 of 90 |
+
+The day missing from 30D and 90D is the newest, 9,734,400 to 9,741,600: its pair failed the same guard.
+
+**What changed on chain.** The subtensor runtime went from spec 507 to 508; the first block it ran is 9,737,441.
+Runtime 508 brought a pool liquidity tax (`pallets/subtensor/src/coinbase/pool_liquidity_tax.rs`, run by `block_step`
+after the coinbase): each block it burns `floor(SubnetTAO x f / 2^64)` of every non-root pool's TAO, and the matching
+alpha, with `f` the runtime's `pool_liquidity_tax_fraction_q64` of the yearly rate in `SubtensorModule.PoolLiquidityTaxBps`
+(`1 - (1 - bps/10,000)^(1/2,628,000)`, rounded up one unit, capped at 5,000 bps; reserves never go under 0.001 τ). It books
+the burn on neither `SubnetTaoFlow` nor `SubnetProtocolFlow`. The rate's default is 0: the upgrade itself moved nothing.
+Root set it to 1,800 bps (18% a year) in block 9,737,500 (Sudo, `PoolLiquidityTaxBpsSet { bps: 1800 }`), so every block
+from 9,737,501 burns 7.5514e-8 of each pool, 0.0544% a day. A pool's change is now its net flow plus its chain flow
+minus the tax, so every subnet with no short open missed by about its share of the tax, and the guard (rightly, by its
+rule) read the counters as off.
+
+**Evidence** (archive.chain.opentensor.ai, plain JSON-RPC, decoded with runtime 508's metadata; the readings are the
+fixture `tests/fixtures/hub/bt-flows-tax-2026-12-17.json.gz`):
+- Over 9,737,440 to 9,737,441 and 9,737,441 to 9,737,442 every registered subnet's pool equals its counters to the rao.
+  `SubnetTaoFlow` is still exactly stake in minus stake out.
+- `PoolLiquidityTaxBps` reads 0 at 9,737,442 and 1,800 from 9,737,500 to 9,741,752.
+- Block 9,737,501 holds 139 `PoolLiquidityTaxed` events, one per registered non-root subnet, 0.140400832 τ in all. 116 of
+  them equal the model on the pools at 9,737,500 to the rao, 137 within 2 rao (SN51 5 rao, SN64 3 rao: the block's own
+  coinbase moves the pool first).
+- With the modelled tax added back, the live 1D (9,734,452 to 9,741,752) has 66 of 139 subnets within 0.05 τ, every one
+  with no position open; before, 4. The 241 blocks 9,737,442 to 9,737,741 have 133 of 139 within, the rest with a
+  position open. A window wholly on runtime 507 (9,734,452 to 9,737,440) reads as before: 79 of 139, SN104 left out.
+- Runtime 508's own test (`tests/pool_liquidity_tax.rs`) says the burn leaves `TotalIssuance` as it is in the default
+  Burn mode (the drop is in `TotalTaoBurned`) and takes it off `TotalStake`.
+
+**The fix** (`lib/hub/subnetFlows.ts`, `lib/hub/supply.ts`):
+- `poolTaxFractionQ64` ports the runtime's fraction to the unit (1,800 bps: 1,392,988,409,289). `POOL_TAX_RATES` is the
+  rate's schedule as read on the chain (`{ setAt: 9,737,500, bps: 1,800 }`); when root sets it again, add a row with the
+  `PoolLiquidityTaxBpsSet` event's block.
+- Each pool's tax over a window is modelled from its pool at both ends: `((t0 + t1) x K) >> 65`, `K` the sum of `f` over
+  the taxed blocks (`scheduleTax`, `poolTaxRao`), and added back before the check. Its error, `(|t1 - t0| x K) >> 65`, widens
+  the 0.05 τ tolerance for that subnet only (`classifyMiss`, `shortsExplain`). The flows do not move: each is still its
+  `SubnetTaoFlow` change.
+- The guard is unchanged (`flowGuard`): a window or day still hides when most subnets with no short on the books miss.
+  Moving every balanced subnet's `SubnetTaoFlow` by 0.2 τ still hides the 1D (tests).
+- 1D and 7D read the rate at both window ends, one more key in the `state_queryStorageAt` calls they already make (0 new
+  POSTs, no new historical block; the reader asks a StorageValue's one key and keeps it under `VALUE_NETUID`). The
+  schedule is used when the reads match it or are missing; one rate read at both ends that the schedule lacks is used
+  over the window and logged ("add a row"); anything else hides the window, How: "pool tax rate not known for the
+  window, no flows shown". 30D and 90D use the schedule alone (a day block holds no rate and is never read again).
+- `hub-bt-recent` moves to v9 (revalidate 600, unchanged), so no v8 entry, whose 1D and 7D the tax hid, is shown after a
+  deploy. The `hub-bt-net-day-v1` and `v2` keys are unchanged: their entries hold the readings, and the check runs on
+  every render.
+- How to read this, only where a reading changes: Pool check gets "after the pool tax" when the window holds a taxed
+  block, and a Pool tax line, the modelled tax over the counted pools: "-596 τ, 18% a year from block 9,737,501" (the
+  block only when the window starts before it). The Chain flow definition's Pools now ends "net flow, chain flow, shorts
+  and the pool tax."
+
+**The seed** (`lib/hub/netDaySeed.ts`, `node scripts/build-netday-seed.mjs`): refreshed at head 9,741,855, 92 day blocks.
+Only 9,741,600 was new (9,079,200 left the plan): one historical read at 11:26:03 UTC. The script's checks pass; its
+pair 9,734,400 to 9,741,600 stands with SN11 left out (-436.86 τ flow, -13.92 τ off after the tax, no position open).
+
+**After, on the readings of the fixture:**
+
+| Window | Pool check | Left out | Pool tax |
+|---|---|---|---|
+| 1D, 9,734,452 to 9,741,752 | 66 of 139 within 0.05 τ after the pool tax | SN137 (-1.28 τ off) | -596 τ |
+| 7D, 9,691,352 to 9,741,752 | 64 of 136 within 0.05 τ after the pool tax | SN61 (-4.60 τ), SN104 (-2.97 τ) | -594 τ |
+| Day 9,734,400 to 9,741,600 | 67 of 138 within, the pair stands | SN11 | -568 τ |
+
+Without the tax added back that day's guard was 13 balanced against 81 off; with it the day is back in 30D and 90D.
+
+**This branch's build, read from the archive at 11:33 UTC** (`next start` on a local port, `/` with Host www.joinswarm.ai,
+the build's prerender):
+
+| Window | Blocks | Pool check | Pool tax | Net flow | Top in | Top out |
+|---|---|---|---|---:|---|---|
+| 1D | 9,734,684 to 9,741,875 | 66 of 139 within 0.05 τ after the pool tax, SN137 left out | -613 τ | -29,775.6 τ | SN24 618.4, SN39 505.5, SN66 269.7 | SN14 -7,474.4, SN28 -3,041.3, SN95 -2,234.2 |
+| 7D | 9,691,495 to 9,741,875 | 64 of 136 within 0.05 τ after the pool tax, SN61 and SN104 left out | -611 τ | -68,069.0 τ | SN66 3,215.4, SN9 3,126.7, SN39 1,935.2 | SN51 -7,861.7, SN14 -7,690.7, SN95 -4,894.5 |
+| 30D | 9,525,600 to 9,741,600 | 85 subnet days over 0.05 τ after the pool tax, 30 of 30 days | -568 τ | -200,414.6 τ | SN39 3,554.7, SN74 2,651.3, SN66 2,497.1 | SN51 -23,830.2, SN64 -15,759.9, SN4 -13,933.9 |
+| 90D | 9,093,600 to 9,741,600 | 85 subnet days over 0.05 τ after the pool tax, 90 of 90 days | -568 τ | -432,612.5 τ | SN48 3,457.6, SN74 2,624.4, SN39 2,259.0 | SN64 -44,012.8, SN3 -30,903.7, SN4 -27,753.3 |
+
+The newest day, back in 30D and 90D: net -28,262.8 τ over 138 subnets, root -33,131.0 τ. Its 72 subnet days over 0.05
+τ are most of the 85: 54 with a position open, 17 under 1 τ or 1% of the flow, SN11 left out.
+
+**Side note, not changed:** the Supply panel reads `TotalIssuance`, which the burn does not lower in Burn mode, so the
+pool tax's TAO (about 0.14 τ a block now) still counts as issued there.
+
+**Tests:** new `tests/hub-bt-flows-tax.test.mjs` (11, on the fixture): the fraction and schedule, block 9,737,501's events,
+the upgrade blocks to the rao, the live 1D and 7D hidden without the tax and shown with it (flows equal to the
+`SubnetTaoFlow` changes), windows before and after the switch, the guard still hiding counters that are off and an
+unknown rate, `windowTax`, the day pair and its How, the seed's readings against the fixture's, and the reader's one key
+for a StorageValue. Changed: the cache key tests (v9), the flow item lists (the rate's item), the day loader's stand-in
+(it burns the tax as the chain does), and the Chain flow definition's test.

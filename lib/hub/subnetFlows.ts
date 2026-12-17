@@ -63,6 +63,19 @@
 //     Dec 16, 2026 within 0.1 TAO), so the guard still has subnets to judge by when most subnets carry shorts. The fix
 //     round after it (same day, hub-bt-recent-v8) reads ShortLiftTotal and ShortProceedsTotal at 1D and 7D's ends too
 //     (SHORT_BOOK_ITEMS, in the same calls), and windowFlows applies the same vote.
+// Runtime 508 (Dec 17, 2026, design-lab/landing/HUB-NOTES.md "Stake flow after runtime 508"): a per-block pool
+// liquidity tax (subtensor v508 coinbase/pool_liquidity_tax.rs, run by block_step after run_coinbase) burns
+// floor(SubnetTAO x f / 2^64) from every non-root pool each block, with the matched SubnetAlphaIn so the price stays, and
+// books it on neither counter. f is poolTaxFractionQ64 (the runtime's pool_liquidity_tax_fraction_q64, ported) of
+// SubtensorModule.PoolLiquidityTaxBps, a yearly rate root sets (0 by default; 1,800 bps set in block 9,737,500, first
+// burned in 9,737,501: POOL_TAX_RATES). Since then dSubnetTAO = dSubnetTaoFlow + dSubnetProtocolFlow - tax, so every
+// window and day pair holding taxed blocks missed on nearly every subnet (about 0.054% of its pool a day) and hid. The
+// check adds the modelled tax back (poolTaxRao: the mean of the two end pools x f x the taxed blocks) and allows
+// FLOW_CHECK_RAO plus half the tax on the pool's change between the ends (the pool's path is not read). SubnetTaoFlow is
+// unchanged (staking and unstaking are still its only writers, record_tao_* at the same call sites), so no flow moves,
+// only the check. 1D and 7D read the rate at both ends in the same calls (POOL_TAX_ITEM): the schedule when it agrees,
+// the rate read when both ends agree on another (logged: add a row), else the window hides (windowTax); day pairs use
+// the schedule (their entries hold no rate, and are never read again).
 
 /** The three counters behind the flows and their check, read at the head and at the start of each window. */
 const TAO_FLOW_ITEMS = ["SubnetTaoFlow", "SubnetProtocolFlow", "SubnetTAO"] as const;
@@ -79,6 +92,14 @@ export const LENDING_ITEMS = ["Lending.SyntheticOutstanding", "Lending.LongLiftT
  * guard, as in the 30D and 90D day pairs, and 1D and 7D still have subnets to judge by when most carry shorts.
  */
 export const SHORT_BOOK_ITEMS = ["Lending.ShortLiftTotal", "Lending.ShortProceedsTotal"] as const;
+/**
+ * The pool liquidity tax's yearly rate (runtime 508; u16 bps, ValueQuery, 0 by default and before the item existed): a
+ * StorageValue, one key read in the same state_queryStorageAt as the maps at every window end (no new POST). The reader
+ * keeps its one value under VALUE_NETUID; a runtime whose metadata lacks it reads the rest as before.
+ */
+export const POOL_TAX_ITEM = "SubtensorModule.PoolLiquidityTaxBps";
+/** The netuid under which RawMaps holds a StorageValue's one value (lib/hub/bittensorReader.ts readSubnetMapsAt). */
+export const VALUE_NETUID = -1;
 
 /** The per-subnet storage items read at the archive head (one state_queryStorageAt with the 1H, 4H and 1D price calls). */
 export const FLOW_HEAD_ITEMS = [
@@ -91,18 +112,19 @@ export const FLOW_HEAD_ITEMS = [
   ...TAO_FLOW_ITEMS,
   ...LENDING_ITEMS,
   ...SHORT_BOOK_ITEMS,
+  POOL_TAX_ITEM,
 ] as const;
 /** The items read at the 1D anchor. */
-export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS] as const;
+export const FLOW_ANCHOR_ITEMS = ["SubnetVolume", ...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS, POOL_TAX_ITEM] as const;
 /** The items read at the 7-day window's start (the detail's Flow 7D; no price is read there). */
-export const FLOW_WEEK_ITEMS = [...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS] as const;
+export const FLOW_WEEK_ITEMS = [...TAO_FLOW_ITEMS, ...LENDING_ITEMS, ...SHORT_BOOK_ITEMS, POOL_TAX_ITEM] as const;
 
 export type FlowHeadItem = (typeof FLOW_HEAD_ITEMS)[number];
 
 /**
  * Decoded storage per item and netuid, as the reader returns it (an absent key holds the item's default). A
  * SubtensorModule item by its name, another pallet's as "Pallet.Item" (LENDING_ITEMS); an item the runtime's metadata
- * does not have is absent.
+ * does not have is absent. A StorageValue (POOL_TAX_ITEM) holds one pair, under VALUE_NETUID.
  */
 export type RawMaps = Record<string, [netuid: number, value: unknown][]>;
 
@@ -122,14 +144,15 @@ export type FlowWindow = "d1" | "w1";
 export type FlowValue = number | "new" | "out" | null;
 
 /**
- * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v8): the block the values are read at (the
+ * What the 10-minute cache entry holds (SubnetRecent.flows, hub-bt-recent-v9): the block the values are read at (the
  * archive head, the same as the 1H, 4H and 1D prices), the 24-hour window's start (the 1D anchor; null when it did not
  * load or its time is off), the 7-day window's start (the same rules), whether each window has flows to show (its
  * pool check's guard held; false: that window's flows are all null and the screener hides them), and per subnet
  * (netuid ascending, root left out) the TAO swapped in 24 hours, the root proportion, and the TAO flow over 1D and 7D,
  * each null for n/a or a subnet left out, (v4, Dec 14, 2026) each window's chain flow and root change (sums), (v5) each
- * window's subnets left out, and (v6, Dec 16, 2026) each window's pool check counts, the subnets counted although
- * their pool missed, and the subnets with a Lending position on the books. About 9 KB.
+ * window's subnets left out, (v6, Dec 16, 2026) each window's pool check counts, the subnets counted although their
+ * pool missed, and the subnets with a Lending position on the books, and (v9, Dec 17, 2026) each window's pool tax in
+ * its sums (WindowSums.tax; the check adds it back). About 9 KB.
  */
 export type SubnetFlows = {
   head: number;
@@ -155,10 +178,16 @@ export type SubnetFlows = {
 /**
  * A window's network sums for Stake flow (Dec 14, 2026, PLAN 3.7), from the counters the read already has (no new
  * POST): the chain's own flow, SubnetProtocolFlow's change summed over the same subnets as the window's flows; (v6)
- * those subnets' pools, SubnetTAO's change summed (stake flow plus chain flow plus what shorts moved); and root's pool,
- * SubnetTAO[0] at the head minus at the window's start (null when either reading is missing). TAO.
+ * those subnets' pools, SubnetTAO's change summed (stake flow plus chain flow plus what shorts moved, less the pool
+ * tax); and root's pool, SubnetTAO[0] at the head minus at the window's start (null when either reading is missing).
+ * TAO. (v9) `tax`: for a window holding taxed blocks, the modelled pool tax over the same subnets (TAO, 0 or more), the
+ * rate at the window's end (bps a year) and the first taxed block in the window; null when the rate is not known for
+ * the window (windowTax: the window hides); absent with no taxed block.
  */
-export type WindowSums = { protoTao: number; poolTao?: number; rootDeltaTao: number | null };
+export type WindowSums = { protoTao: number; poolTao?: number; rootDeltaTao: number | null; tax?: WindowTaxSum | null };
+
+/** A window's pool tax (WindowSums.tax, and the 30D and 90D windows' in lib/hub/supply.ts). */
+export type WindowTaxSum = { tao: number; bps: number; from: number };
 
 /** One subnet's cells: TAO, a fraction, a fraction, and the two flows; null reads n/a. */
 export type FlowCells = { vol24hTao: number | null; volCap: number | null; rootProp: number | null; flow1d: FlowValue; flow7d: FlowValue };
@@ -180,6 +209,130 @@ export const FLOW_OFF_PCT = 1;
 export const FLOW_OFF_FLOOR_RAO = BigInt(1_000_000_000);
 /** Shorting went live on mainnet at this block (Dec 15, 2026, runtime 506): a window or day ending before it has none. */
 export const SHORTS_FROM_BLOCK = 9_729_691;
+
+/**
+ * The pool liquidity tax's rate on mainnet, as root set it: from block `setAt` on, POOL_TAX_ITEM reads `bps`, and every
+ * block after it burns at that rate (the Sudo call runs in setAt's extrinsics, after that block's own block_step).
+ * Before the first row the rate is 0 (the item's default; runtime 508 runs from block 9,737,441). Read on the archive:
+ * 0 at 9,737,499, 1,800 at 9,737,500 (Sudo.Sudid and PoolLiquidityTaxBpsSet { bps: 1800 }, 20:52:48 UTC, Dec 16, 2026),
+ * 139 PoolLiquidityTaxed events in 9,737,501, still 1,800 at 9,741,752. When root sets it again, add a row with the
+ * PoolLiquidityTaxBpsSet event's block: 30D and 90D use these rows alone, 1D and 7D check them against their reads.
+ */
+export const POOL_TAX_RATES: readonly { setAt: number; bps: number }[] = [{ setAt: 9_737_500, bps: 1800 }];
+
+const ZERO = BigInt(0);
+const Q64_BITS = BigInt(64);
+const Q64_ONE = BigInt(1) << Q64_BITS;
+/** The runtime's year in blocks (subtensor v508 staking/lending.rs BLOCKS_PER_YEAR). */
+const BLOCKS_PER_YEAR = BigInt(2_628_000);
+/** The runtime's cap on the rate (pool_liquidity_tax.rs MAX_POOL_LIQUIDITY_TAX_BPS: 50% a year). */
+const MAX_TAX_BPS = 5_000;
+
+/** ln(1 - r) in Q64 for r in [0, 1) (pool_liquidity_tax.rs ln_one_minus_q64: 24 terms of the series, then negated). */
+function lnOneMinusQ64(r: bigint): bigint {
+  if (r === ZERO) return ZERO;
+  let term = r;
+  let sum = ZERO;
+  for (let k = 1; k <= 24; k++) {
+    sum += term / BigInt(k);
+    term = (term * r) >> Q64_BITS;
+    if (term === ZERO) break;
+  }
+  return -sum;
+}
+
+/** x / n rounded toward minus infinity (div_q64_toward_neg; BigInt division truncates toward 0, as Rust's). */
+function divTowardNeg(x: bigint, n: bigint): bigint {
+  const q = x / n;
+  return x % n !== ZERO && x < ZERO ? q - BigInt(1) : q;
+}
+
+/** 1 - e^x in Q64 for x below 0 (neg_expm1_q64: 24 terms of e^x's series), never below 0. */
+function negExpm1Q64(x: bigint): bigint {
+  if (x >= ZERO) return ZERO;
+  let term = Q64_ONE;
+  let sum = term;
+  for (let k = 1; k <= 24; k++) {
+    term = (term * x) / (Q64_ONE * BigInt(k));
+    sum += term;
+    if (term === ZERO) break;
+  }
+  const v = Q64_ONE - sum;
+  return v > ZERO ? v : ZERO;
+}
+
+/**
+ * The share of each pool the tax burns in one block, in Q64, for a yearly rate in bps: the runtime's own
+ * pool_liquidity_tax_fraction_q64 (subtensor v508 coinbase/pool_liquidity_tax.rs), f = 1 - (1 - bps/10,000)^(1/2,628,000)
+ * rounded up one unit, the rate capped at 5,000 bps. 1,800 bps: 1,392,988,409,289 (7.5514e-8 a block, 18.000% a year).
+ */
+export function poolTaxFractionQ64(bps: number): bigint {
+  if (!(bps > 0)) return ZERO;
+  const r = (BigInt(Math.min(Math.floor(bps), MAX_TAX_BPS)) << Q64_BITS) / BigInt(10_000);
+  if (r >= Q64_ONE) return Q64_ONE;
+  return negExpm1Q64(divTowardNeg(lnOneMinusQ64(r), BLOCKS_PER_YEAR)) + BigInt(1);
+}
+
+/** POOL_TAX_ITEM's value at a block by POOL_TAX_RATES (the rate the next block burns at). */
+export function poolTaxRateAt(block: number): number {
+  let bps = 0;
+  for (const r of POOL_TAX_RATES) if (r.setAt <= block) bps = r.bps;
+  return bps;
+}
+
+/**
+ * A window's pool tax as one Q64 factor: the sum over the window's blocks (start, end] of each block's fraction, so a
+ * pool's tax is about its mean pool times this over 2^64 (poolTaxRao); `bps` the rate at the end, `from` the first
+ * taxed block in the window (null: none), `read` true when the rate read at both ends was used instead of the schedule.
+ */
+export type WindowTax = { k: bigint; bps: number; from: number | null; read: boolean };
+
+/** WindowTax by POOL_TAX_RATES alone (30D and 90D's day pairs, and 1D and 7D when their reads agree with it). */
+export function scheduleTax(start: number, end: number): WindowTax {
+  let k = ZERO;
+  let from: number | null = null;
+  POOL_TAX_RATES.forEach((r, i) => {
+    const until = i + 1 < POOL_TAX_RATES.length ? POOL_TAX_RATES[i + 1].setAt : Infinity;
+    const lo = Math.max(start, r.setAt);
+    const blocks = Math.min(end, until) - lo;
+    if (blocks <= 0 || r.bps <= 0) return;
+    k += poolTaxFractionQ64(r.bps) * BigInt(blocks);
+    if (from === null) from = lo + 1;
+  });
+  return { k, bps: poolTaxRateAt(end), from, read: false };
+}
+
+/** A rate as read (a u16), or null. */
+function bpsOf(x: unknown): number | null {
+  const v = typeof x === "bigint" ? Number(x) : x;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 65_535 ? v : null;
+}
+
+/**
+ * 1D or 7D's pool tax from the rates read at its two ends (POOL_TAX_ITEM; null: not read, a runtime without the item):
+ * the schedule when a read is missing or both agree with it; the one rate over the whole window when both ends read
+ * the same rate the schedule does not have (root set it again before the window: add a row); null when the ends differ
+ * and the schedule does not say where (the window hides: its check cannot be made).
+ */
+export function windowTax(start: number, end: number, bps0: unknown, bps1: unknown): WindowTax | null {
+  const a = bpsOf(bps0);
+  const b = bpsOf(bps1);
+  if (a === null || b === null || (a === poolTaxRateAt(start) && b === poolTaxRateAt(end))) return scheduleTax(start, end);
+  if (a !== b) return null;
+  const blocks = Math.max(0, end - start);
+  return { k: poolTaxFractionQ64(a) * BigInt(blocks), bps: a, from: a > 0 && blocks > 0 ? start + 1 : null, read: true };
+}
+
+/**
+ * One pool's modelled tax over a window (rao): its mean pool at the two ends (t0, t1: SubnetTAO, rao) times the
+ * window's factor (WindowTax k) over 2^64; and `slack`, half the same factor on the pool's change between the ends,
+ * what the pool's path between them can move the tax (the check allows FLOW_CHECK_RAO plus it).
+ */
+export function poolTaxRao(t0: bigint, t1: bigint, k: bigint): { tax: bigint; slack: bigint } {
+  if (k <= ZERO) return { tax: ZERO, slack: ZERO };
+  const d = t1 > t0 ? t1 - t0 : t0 - t1;
+  return { tax: ((t0 + t1) * k) >> BigInt(65), slack: (d * k) >> BigInt(65) };
+}
 
 class BadData extends Error {
   constructor(message: string) {
@@ -236,10 +389,15 @@ export function volumeBetween(then: unknown, now: unknown, registeredAt: number 
 /**
  * The TAO flow over a window (stake in minus stake out) and whether the pool agrees with it: the counters' readings at
  * the window's start (`then`) and at the head (`now`), each { flow, proto, tao } (SubnetTaoFlow and SubnetProtocolFlow,
- * i64; SubnetTAO, u64; rao). `miss` is the pool's change minus the two counters' changes, in rao, absolute (0 when the
- * books balance). Null when a reading is missing.
+ * i64; SubnetTAO, u64; rao). `miss` is the pool's change minus the two counters' changes, plus the pool tax burned in
+ * the window (`tax`, rao, poolTaxRao; 0 before runtime 508's tax), in rao, absolute (0 when the books balance). Null
+ * when a reading is missing.
  */
-export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown }, now: { flow: unknown; proto: unknown; tao: unknown }): { tao: number; rao: bigint; miss: bigint } | null {
+export function flowBetween(
+  then: { flow: unknown; proto: unknown; tao: unknown },
+  now: { flow: unknown; proto: unknown; tao: unknown },
+  tax: bigint = ZERO,
+): { tao: number; rao: bigint; miss: bigint } | null {
   const f0 = signedBig(then.flow);
   const f1 = signedBig(now.flow);
   const p0 = signedBig(then.proto);
@@ -248,8 +406,8 @@ export function flowBetween(then: { flow: unknown; proto: unknown; tao: unknown 
   const t1 = big(now.tao);
   if (f0 === null || f1 === null || p0 === null || p1 === null || t0 === null || t1 === null) return null;
   const flow = f1 - f0;
-  const gap = t1 - t0 - (flow + (p1 - p0));
-  return { tao: Number(flow) / RAO, rao: flow, miss: gap < BigInt(0) ? -gap : gap };
+  const gap = t1 - t0 - (flow + (p1 - p0)) + tax;
+  return { tao: Number(flow) / RAO, rao: flow, miss: gap < ZERO ? -gap : gap };
 }
 
 /**
@@ -267,10 +425,11 @@ export function offCounts(miss: bigint, flowRao: bigint): boolean {
  * balances to FLOW_CHECK_RAO; `counts` within, or with a Lending position on the books at either end (`books`), or a
  * miss offCounts allows; `guard` what it tells the guard on the counters: "in" or "out" for a subnet with no position
  * (within or not), "in" for one with a position whose miss the short books explain (`explained`, shortsExplain), null
- * for any other with a position (its pool moved on neither counter for a reason we cannot see).
+ * for any other with a position (its pool moved on neither counter for a reason we cannot see). `slack` (rao) widens
+ * `within` by the pool tax model's own margin (poolTaxRao; 0 with no taxed block).
  */
-export function classifyMiss(miss: bigint, flowRao: bigint, books: boolean, explained = false): { within: boolean; counts: boolean; guard: "in" | "out" | null } {
-  const within = miss <= FLOW_CHECK_RAO;
+export function classifyMiss(miss: bigint, flowRao: bigint, books: boolean, explained = false, slack: bigint = ZERO): { within: boolean; counts: boolean; guard: "in" | "out" | null } {
+  const within = miss <= FLOW_CHECK_RAO + slack;
   const guard = !books ? (within ? "in" : "out") : explained ? "in" : null;
   return { within, counts: within || books || offCounts(miss, flowRao), guard };
 }
@@ -284,13 +443,14 @@ export function flowGuard(cleanIn: number, cleanOut: number): boolean {
  * Whether a subnet's unbooked pool change over a window (`resid`: SubnetTAO's change minus both counters', rao, signed)
  * is its open shorts' own: minus the change of ShortLiftTotal plus ShortProceedsTotal (`dShort`), within FLOW_CHECK_RAO
  * or 1% of that change, with no long open at either end (`longOpen`). A short opened and closed inside the window, or a
- * long, leaves the books short of the pool's move: not explained.
+ * long, leaves the books short of the pool's move: not explained. Since runtime 508's pool tax `resid` holds the tax
+ * added back, and `slack` (poolTaxRao) widens the tolerance as in classifyMiss.
  */
-export function shortsExplain(resid: bigint, dShort: bigint, longOpen: boolean): boolean {
+export function shortsExplain(resid: bigint, dShort: bigint, longOpen: boolean, slack: bigint = ZERO): boolean {
   if (longOpen) return false;
-  const abs = (x: bigint) => (x < BigInt(0) ? -x : x);
+  const abs = (x: bigint) => (x < ZERO ? -x : x);
   const tol = abs(dShort) / BigInt(100);
-  return abs(resid + dShort) <= (tol > FLOW_CHECK_RAO ? tol : FLOW_CHECK_RAO);
+  return abs(resid + dShort) <= (tol > FLOW_CHECK_RAO ? tol : FLOW_CHECK_RAO) + slack;
 }
 
 /**
@@ -329,9 +489,26 @@ function hasPosition(maps: RawMaps | null | undefined, n: number): boolean {
 /**
  * One window after the pool check: the flows counted, by netuid; the netuids counted although their pool missed
  * (`off`), left out (`leftOut`), and with a Lending position on the books at either end (`lending`); the subnets
- * compared and those within FLOW_CHECK_RAO; and whether the window shows (`ok`, the guard on the counters).
+ * compared and those within FLOW_CHECK_RAO; whether the window shows (`ok`, the guard on the counters); and the pool
+ * tax (`tax`: the modelled tax over the counted subnets, rao, with the window's rate and first taxed block, `from` null
+ * with none; null when the rate is not known for the window, which then does not show).
  */
-export type WindowCheck = { flows: Map<number, number>; off: number[]; leftOut: number[]; lending: number[]; compared: number; within: number; ok: boolean };
+export type WindowCheck = {
+  flows: Map<number, number>;
+  off: number[];
+  leftOut: number[];
+  lending: number[];
+  compared: number;
+  within: number;
+  ok: boolean;
+  tax: { rao: bigint; bps: number; from: number | null } | null;
+};
+
+/** A StorageValue's one value in these maps (VALUE_NETUID), or null. */
+function valueOf(maps: RawMaps | null | undefined, item: string): unknown {
+  const m = byNetuid(maps, item);
+  return m && m.has(VALUE_NETUID) ? m.get(VALUE_NETUID) : null;
+}
 
 /**
  * One window's pool check, or null when the window cannot be checked at all (no start block, or a counter map missing
@@ -341,7 +518,9 @@ export type WindowCheck = { flows: Map<number, number>; off: number[]; leftOut: 
  * shows (`ok`) when, among the compared subnets with no position on the books (and those with one whose miss their
  * short books explain, shortsExplain; fix round, Dec 16, 2026), at least one and at least as many are within
  * FLOW_CHECK_RAO, or explained, as are not. A subnet registered after the start, or with a missing reading, is in neither (the
- * screener shows "new" or n/a). One log line names every miss.
+ * screener shows "new" or n/a). One log line names every miss. Since runtime 508 each pool's modelled tax over the
+ * window is added back first (windowTax from the rate read at both ends, poolTaxRao); a window whose rate is not known
+ * does not show, and says so in the log.
  */
 export function windowFlows(
   label: string,
@@ -357,6 +536,10 @@ export function windowFlows(
   const [f1, p1, t1] = at(head);
   const [f0, p0, t0] = at(then);
   if (!f1 || !p1 || !t1 || !f0 || !p0 || !t0) return null;
+  // the pool tax over the window; with its rate unknown the schedule's is used for the log, and the window hides
+  const rate = windowTax(start.block, headBlock, valueOf(then, POOL_TAX_ITEM), valueOf(head, POOL_TAX_ITEM));
+  const k = (rate ?? scheduleTax(start.block, headBlock)).k;
+  let taxRao = ZERO;
   const flows = new Map<number, number>();
   const off: number[] = [];
   const leftOut: number[] = [];
@@ -372,45 +555,59 @@ export function windowFlows(
     const r = big(reg.get(n));
     if (r === null || r > BigInt(headBlock) || r > BigInt(start.block)) continue;
     if (![f0, p0, t0, f1, p1, t1].every((m) => m.has(n))) continue;
-    const got = flowBetween({ flow: f0.get(n), proto: p0.get(n), tao: t0.get(n) }, { flow: f1.get(n), proto: p1.get(n), tao: t1.get(n) });
+    const a = big(t0.get(n));
+    const z = big(t1.get(n));
+    const tx = a !== null && z !== null ? poolTaxRao(a, z, k) : { tax: ZERO, slack: ZERO };
+    const got = flowBetween({ flow: f0.get(n), proto: p0.get(n), tao: t0.get(n) }, { flow: f1.get(n), proto: p1.get(n), tao: t1.get(n) }, tx.tax);
     if (!got) continue;
     compared++;
     const books = hasPosition(then, n) || hasPosition(head, n);
     if (books) lending.push(n);
-    // with a position open: its pool's unbooked change (signed) against its open shorts' own change, for the guard only
+    // with a position open: its pool's unbooked change (signed, the pool tax added back) against its open shorts' own
+    // change, for the guard only
     let explained = false;
     if (books) {
       const s0 = shortBooks(then, n);
       const s1 = shortBooks(head, n);
-      const resid = (signedBig(t1.get(n)) ?? BigInt(0)) - (signedBig(t0.get(n)) ?? BigInt(0)) - got.rao - ((signedBig(p1.get(n)) ?? BigInt(0)) - (signedBig(p0.get(n)) ?? BigInt(0)));
-      explained = s0 !== null && s1 !== null && shortsExplain(resid, s1 - s0, longOpen(then, n) || longOpen(head, n));
+      const resid = (signedBig(t1.get(n)) ?? ZERO) - (signedBig(t0.get(n)) ?? ZERO) - got.rao - ((signedBig(p1.get(n)) ?? ZERO) - (signedBig(p0.get(n)) ?? ZERO)) + tx.tax;
+      explained = s0 !== null && s1 !== null && shortsExplain(resid, s1 - s0, longOpen(then, n) || longOpen(head, n), tx.slack);
     }
-    const c = classifyMiss(got.miss, got.rao, books, explained);
+    const c = classifyMiss(got.miss, got.rao, books, explained, tx.slack);
     if (c.guard === "in") cleanIn++;
     else if (c.guard === "out") cleanOut++;
     if (c.within) {
       within++;
       flows.set(n, got.tao);
+      taxRao += tx.tax;
       continue;
     }
     if (c.counts) {
       off.push(n);
       flows.set(n, got.tao);
+      taxRao += tx.tax;
       missed.push(`SN${n} ${Number(got.miss) / RAO}${books ? " (lending)" : ""}`);
       continue;
     }
     leftOut.push(n);
     missed.push(`SN${n} ${Number(got.miss) / RAO} (left out)`);
   }
-  const ok = flowGuard(cleanIn, cleanOut);
-  if (missed.length) console.warn(`[hub] bt flows: ${label} pool check: ${within} of ${compared} subnets within 0.05 TAO${ok ? "" : ", counters off, no flows shown"}; the rest (TAO): ${missed.join(", ")}`);
+  const ok = !!rate && flowGuard(cleanIn, cleanOut);
+  const taxed = k > ZERO ? `, after ${Number(taxRao) / RAO} TAO of pool tax` : "";
+  if (missed.length) console.warn(`[hub] bt flows: ${label} pool check: ${within} of ${compared} subnets within 0.05 TAO${taxed}${ok ? "" : ", counters off, no flows shown"}; the rest (TAO): ${missed.join(", ")}`);
   // every compared subnet has a position open: the guard has nothing to judge by (the window hides), said in the log
   if (compared && !cleanIn && !cleanOut) console.warn(`[hub] bt flows: ${label}: every compared subnet has a Lending position open, the guard has no subnet without one`);
-  return { flows, off, leftOut, lending, compared, within, ok };
+  const r0 = valueOf(then, POOL_TAX_ITEM);
+  const r1 = valueOf(head, POOL_TAX_ITEM);
+  if (!rate) console.warn(`[hub] bt flows: ${label}: the pool tax rate reads ${String(r0)} bps at block ${start.block} and ${String(r1)} at ${headBlock}, which POOL_TAX_RATES does not explain; no flows shown (add a row, lib/hub/subnetFlows.ts)`);
+  else if (rate.read) console.warn(`[hub] bt flows: ${label}: the pool tax rate reads ${rate.bps} bps at both ends, POOL_TAX_RATES says ${poolTaxRateAt(start.block)} and ${poolTaxRateAt(headBlock)}; the rate read is used (add a row, lib/hub/subnetFlows.ts)`);
+  return { flows, off, leftOut, lending, compared, within, ok, tax: rate ? { rao: taxRao, bps: rate.bps, from: rate.from } : null };
 }
 
-/** A window's chain flow over the subnets counted in it, and root's pool change (WindowSums). */
-export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>): WindowSums {
+/**
+ * A window's chain flow over the subnets counted in it, and root's pool change (WindowSums); with the window's check
+ * (`tax`, WindowCheck), its pool tax: absent with no taxed block, null when the rate is not known.
+ */
+export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>, tax?: WindowCheck["tax"]): WindowSums {
   const [p1, t1] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(head, item));
   const [p0, t0] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(then, item));
   let proto = BigInt(0);
@@ -425,7 +622,10 @@ export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flow
   }
   const r0 = t0 ? big(t0.get(0)) : null;
   const r1 = t1 ? big(t1.get(0)) : null;
-  return { protoTao: Number(proto) / RAO, poolTao: Number(pool) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
+  const out: WindowSums = { protoTao: Number(proto) / RAO, poolTao: Number(pool) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
+  if (tax === null) out.tax = null;
+  else if (tax && tax.from !== null) out.tax = { tao: Number(tax.rao) / RAO, bps: tax.bps, from: tax.from };
+  return out;
 }
 
 /**
@@ -471,7 +671,7 @@ export function buildFlows(
   if (!rows.length) throw new BadData("no subnets");
   rows.sort((a, b) => a[0] - b[0]);
   // Root TAO and the chain flow come with every window that was checked (the chain flow shows only with its flows)
-  const sums = { d1: d1 ? windowSums(raw.head, raw.anchor, d1.flows) : null, w1: w1 ? windowSums(raw.head, raw.week, w1.flows) : null };
+  const sums = { d1: d1 ? windowSums(raw.head, raw.anchor, d1.flows, d1.tax) : null, w1: w1 ? windowSums(raw.head, raw.week, w1.flows, w1.tax) : null };
   const shown = (c: WindowCheck | null, list: (c: WindowCheck) => number[]): number[] => (c && c.ok ? list(c) : []);
   return {
     head,

@@ -301,7 +301,9 @@ test("flows: the pool check guards the counters; a miss with a short on the book
   assert.equal(offCounts(2_000_000_000n, 200_000_000_000n), true, "1% of the flow above the floor");
   assert.equal(offCounts(2_000_000_001n, -200_000_000_000n), false);
   // the Lending books ride in the same maps: no new POST, read at every window end
-  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.ShortLiftTotal", "Lending.ShortProceedsTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow"]);
+  // (Dec 17, 2026) and the pool tax's rate, one key in the same calls at every window end (runtime 508)
+  assert.deepEqual([...FLOW_WEEK_ITEMS].sort(), ["Lending.LongLiftTotal", "Lending.ShortLiftTotal", "Lending.ShortProceedsTotal", "Lending.SyntheticOutstanding", "SubnetProtocolFlow", "SubnetTAO", "SubnetTaoFlow", "SubtensorModule.PoolLiquidityTaxBps"]);
+  assert.ok(FLOW_HEAD_ITEMS.includes("SubtensorModule.PoolLiquidityTaxBps") && FLOW_ANCHOR_ITEMS.includes("SubtensorModule.PoolLiquidityTaxBps"));
   assert.ok(LENDING_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i)));
   // and the open shorts' lift and proceeds (hub-bt-recent-v8): a shorted subnet whose miss they explain votes in the guard
   assert.ok(SHORT_BOOK_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i) && FLOW_WEEK_ITEMS.includes(i)));
@@ -508,6 +510,7 @@ test("flows: buildFlows needs the head's netuids and maps; the anchor is optiona
     "SubnetTAO",
     "SubnetTaoFlow",
     "SubnetVolume",
+    "SubtensorModule.PoolLiquidityTaxBps",
     "SubtokenEnabled",
   ]);
   // the entry stays small: under 80 bytes a subnet with both flows, plus the two windows' sums (v4, about 120 bytes;

@@ -11,7 +11,7 @@ import type { SourceResult } from "./types";
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
 //   key                      what                                                       every
-//   hub-bt-recent-v8         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 19 KB
+//   hub-bt-recent-v9         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 19 KB
 //                            each subnet's 24h volume, root proportion and 1D and 7D
 //                            TAO flow (the flows, lib/hub/subnetFlows.ts; v1 had no
 //                            flows, v2 no TAO flow; v3 since Dec 14, 2026), per
@@ -27,7 +27,11 @@ import type { SourceResult } from "./types";
 //                            FLOW_OFF_FLOOR_RAO), so no v6 entry's lists are shown;
 //                            v8 (same day): the open shorts' lift and proceeds too
 //                            (SHORT_BOOK_ITEMS, same reads), so a shorted subnet
-//                            whose miss they explain votes in the guard
+//                            whose miss they explain votes in the guard; v9 (Dec 17,
+//                            2026): runtime 508's pool tax added back in the pool
+//                            check, its rate read at each window end (same reads),
+//                            and each window's tax in its sums, so no v8 entry (1D
+//                            and 7D hidden by the tax) is shown
 //   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo URL, website, GitHub)  1 h      about 25 KB
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
@@ -90,7 +94,7 @@ const recentCached = cached(
     lastRecent = data;
     return sized("btrecent", { data, asOf: built.asOf });
   },
-  ["hub-bt-recent-v8"],
+  ["hub-bt-recent-v9"],
   { revalidate: 600, tags: ["hub-bt-recent"] },
 );
 

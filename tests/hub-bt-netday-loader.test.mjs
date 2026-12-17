@@ -18,7 +18,7 @@ register("./hub-node-hooks.mjs", import.meta.url);
 const { builderFromMetadata, resetBuilders } = await import("../lib/hub/chain.ts");
 const { NET_DAY_SEED, NET_DAY_SEED_META } = await import("../lib/hub/netDaySeed.ts");
 const { netPlan, parseNetDaySeed } = await import("../lib/hub/supply.ts");
-const { SHORTS_FROM_BLOCK } = await import("../lib/hub/subnetFlows.ts");
+const { SHORTS_FROM_BLOCK, scheduleTax } = await import("../lib/hub/subnetFlows.ts");
 const { stakeFlowViews } = await import("../lib/hub/charts/stakeFlow.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
 const { getBtNet } = await import("../lib/hub/sources-net.ts");
@@ -59,13 +59,23 @@ globalThis.fetch = async (url, init) => {
 /**
  * A Data Cache entry for a day block newer than the seed (a test stand-in: the seed's newest entry's values one day block
  * later each, with its books, or none open, from shorting on), so the loader is tested on whatever head the seed has.
+ * Since runtime 508 the chain burns its pool tax from every non-root pool each block (lib/hub/subnetFlows.ts
+ * POOL_TAX_RATES) with no counter moving, so each day's pools are the day before's less that day's tax, as on the chain.
  */
-const later = (block) => ({
-  ...NEWEST,
-  block,
-  ts: NEWEST.ts + ((block - NEWEST.block) / DAY) * 86_400_000,
-  ...(block >= SHORTS_FROM_BLOCK ? { lending: NEWEST.lending ?? [] } : {}),
-});
+const later = (block) => {
+  const subnets = NEWEST.subnets.map((r) => [...r]);
+  for (let at = NEWEST.block; at < block; at += DAY) {
+    const k = scheduleTax(at, at + DAY).k;
+    for (const r of subnets) if (r[0] !== 0) r[4] = String(BigInt(r[4]) - ((BigInt(r[4]) * k) >> 64n));
+  }
+  return {
+    ...NEWEST,
+    block,
+    ts: NEWEST.ts + ((block - NEWEST.block) / DAY) * 86_400_000,
+    subnets,
+    ...(block >= SHORTS_FROM_BLOCK ? { lending: NEWEST.lending ?? [] } : {}),
+  };
+};
 const netLookups = () => stub.lookups.filter((l) => l.key.startsWith("hub-bt-net-day"));
 const reset = () => {
   stub.lookups.length = 0;
