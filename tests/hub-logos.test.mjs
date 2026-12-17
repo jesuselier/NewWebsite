@@ -31,6 +31,7 @@ import {
 import { LOGO_MAX_BYTES, PAGE_MAX_BYTES, logoImage, readBody } from "../lib/hub/bittensorLogo.ts";
 import { logoSrc, logoVersion } from "../lib/hub/bittensorScreener.ts";
 import { COIN_LOGOS, COIN_LOGO_DIR } from "../lib/hub/coinLogos.ts";
+import { AD_LOGO_DIR } from "../lib/hub/charts/bubbleAd.ts";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
 import { marketCoins } from "../lib/hub/market.ts";
 import { LOGO_MIN, bubbleLines, chordAt, coinMark, innerRadius, logoAlone, logoTarget } from "../lib/hub/charts/bubbles.ts";
@@ -377,8 +378,11 @@ const FILES_DIR = new URL("public/swarm/coins/", root);
 
 test("coin logos: the manifest names exactly the files, each a 96 x 96 WebP of at most 12 KB, under one version", async () => {
   assert.match(COIN_LOGO_DIR, /^\/swarm\/coins\/v\d+$/);
-  const versions = readdirSync(FILES_DIR);
-  assert.deepEqual(versions, [COIN_LOGO_DIR.split("/").pop()], "only the current version's folder ships");
+  // the coins' version folders (v<N>, the only ones scripts/refresh-coin-logos.mjs writes or removes): only the current
+  // one ships. Beside them, the BTCC ad bubble's logo folder (lib/hub/charts/bubbleAd.ts, Dec 17, 2026), and nothing else
+  const entries = readdirSync(FILES_DIR);
+  assert.deepEqual(entries.filter((d) => /^v\d+$/.test(d)), [COIN_LOGO_DIR.split("/").pop()], "only the current version's folder ships");
+  assert.deepEqual(entries.filter((d) => !/^v\d+$/.test(d)), [AD_LOGO_DIR.split("/").pop()]);
   const dir = new URL(`public${COIN_LOGO_DIR}/`, root);
   const files = readdirSync(dir).sort();
   assert.deepEqual(files, [...COIN_LOGOS].map((n) => `${n}.webp`).sort());

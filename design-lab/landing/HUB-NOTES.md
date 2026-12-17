@@ -5805,3 +5805,862 @@ Bytes after the fixes: the sidebar's header element is 4,670 B (main 3,378, so +
 the scrim's element and the field's name. The RSC payload still grows by 165 B (one client reference row and its
 element), subnet names appear as often as on main (Chutes 12 times in each RSC, Targon 13), and the search's
 stylesheet is 7,896 B minified (7,931 before the fixes). Still `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+
+## Dec 16, 2026: Bubbles smoothness on phones
+
+Branch `hub-smooth` (from `3d77218`, the same tree as live main), commits `667d0e6`, `14c0258`, `55efc68`, `82bef79`,
+`b439d88`, `b24621b`, `3757c33`, `f93116c`, the first note `5e13d6c`, then the review fixes `f1180b8`, `31f5bc1`,
+`c86e658` and this update. Not pushed, not merged.
+
+### What was asked
+
+Jesus, Dec 16, 2026: "The bubbles are quite laggy on mobile." His phone is an iPhone 17 Pro Max: 440 by 956 CSS px,
+DPR 3, a 120 Hz ProMotion screen, Safari (whose animation frames usually run at 60 Hz, and at 30 Hz in Low Power
+Mode). A phone that fast must never be stepped down in quality.
+
+### Why it looked laggy (the live build, `3d77218`)
+
+- **Whole pixel steps on a scaled canvas.** The canvas was capped at DPR 2 and each sprite was copied at a rounded
+  position, so on a DPR 3 screen every step was 1.5 screen px. A calm drift of 3 to 5 px/s therefore moved about 7
+  times a second (7.0 at 440 and DSF 3; 5.3 at 390 with 4x CPU) while the loop ran 56 frames a second: the bubbles
+  ticked instead of gliding. A calm field also drew only every third frame.
+- **A freeze on every scroll.** Drawing paused for the whole scroll and 150 ms after it: 850 to 867 ms without a draw
+  per swipe on the phone profiles, then a jump of 4.6 to 6.4 CSS px when it woke.
+- **A slow switch.** The engine, the layout read and the first sprites were built inside React's commit: 425 ms from
+  the tap to the first draw on the fast phone profile, 600 ms with 3 to 4 long tasks (up to 191 ms) at 390 with 4x CPU.
+- Not changed here: each live update re-renders the whole hub, a long task of 54 to 166 ms in headless Chrome at 1x,
+  in Tiles as well as in Bubbles.
+
+### What changed
+
+- **Every frame is drawn, at the exact (sub-pixel) place** (`charts/bubbleDraw.ts`). Sprites are copied at each
+  bubble's real position on a canvas at the screen's own resolution (DPR 3 on the iPhone, capped at 3), unless the
+  governor below lowers it. A bubble under the mouse is still drawn at whole pixels so its label stays crisp.
+- **Physics follows the display** (`lib/hub/charts/bubbleGovernor.ts`, `stepPlan` and `frameInterval`). The display's
+  interval is the median of recent frame gaps, snapped to 120, 60 or 30 Hz, and never read as slower than 30 Hz (a slow
+  phone's own 40 ms frames are not a 25 Hz screen). Each frame's gap is snapped to whole
+  intervals and split into equal steps of at most 1/120 s (`step(w, dt)` in `bubbles.ts`): one step a frame at 120
+  Hz, two at 60 Hz, four at 30 Hz, so every frame moves the bubbles by the same amount. A gap is capped at 1/15 s.
+- **A quality governor** (`bubbleGovernor.ts`, pure and unit tested). It measures the field's own cost each drawn
+  frame: the engine's work (sprite builds left out) plus the browser's render of that frame, up to a MessageChannel
+  ping. Tiers on a DPR 3 screen: DPR 3 every frame, DPR 2 every frame, DPR 2 half rate, DPR 1.5 half rate, DPR 1 half
+  rate. Resolution goes first, then cadence. A calm drift at a full tier draws at most about 60 times a second (every
+  frame at 60 Hz, every 2nd at 120 Hz, so a 120 Hz screen is judged as a 60 Hz one), and half rate is still at least
+  about 30 draws a second (every 2nd frame at 60 Hz, every 4th at 120 Hz, every frame at 30 Hz); anything moving
+  faster than 40 px/s, held, easing or new is drawn every frame at any tier.
+  - Down a tier when the field's frames take more than 75% of the time, or more than 45% while 10% of frames are late.
+    Since the ship's review fixes (below), a half-rate tier also steps down when a drag, drawn every frame, would take
+    more than 90% (`GESTURE_DUTY`), and a step up to a half-rate tier needs that to fit.
+  - Late frames with a small cost (the page busy elsewhere) start a probe: it steps down only if halving the calm
+    cadence halved the lateness and restoring it brought it back. No probe at 30 Hz.
+  - Overload: when three of the last four drawn frames cost more than 1000/30 ms (the field cannot draw 30 times a
+    second, whatever the display), it steps down at once, up to two resolution tiers aiming at 25 ms a frame, even in
+    the 1.5 s after a start. A start's first frames count (on a phone; since the ship's review fixes a desktop, a fine
+    pointer, takes none from a start's first 500 ms); frames in the 500 ms after a tier change do not (the canvas
+    was resized and every sprite rebuilt: 45 ms at DPR 2 against 19 ms once settled, at 390 with 4x CPU).
+  - Up when the better tier would stay under the 75% bar even if every ms of the field's cost grew with its pixels
+    and its draws (2.25 times from DPR 2 to 3, 2 times from half rate to full at 60 or 120 Hz), up to two tiers at
+    once, after four calm windows with under 3% late frames and at least 8 s after the last step down. A step down
+    within 20 s of a step up doubles that wait; three such bounces end the steps up. Nothing is judged in the 1.5 s
+    after a start, a resize or a change, during a drag, or while the page scrolls below the best tier.
+  - A new field (the other heatmap, or the same one switched again) starts at the tier the last field ran at, one
+    tier better for each 30 s since it ran.
+  - Each field's cost leaves out the other field's draw in the same animation frame (the ping's wait is measured from
+    the end of that frame's loop).
+- **No freeze on scroll.** The field keeps drawing while the page scrolls; a scroll only forgets the field's cached box,
+  which is read again at the next press. No layout is read in a frame. While the page scrolls (and 150 ms after), a
+  field at a full tier below its best, or one with 10% late frames, draws a calm drift at half rate and leaves its ad
+  link where it is; a field at a half-rate tier (a phone short of time) holds a calm drift still, with no physics step
+  and no draw, and it goes on from where it was when the scroll ends (no jump). Anything moving fast, easing or new
+  still draws. On the fast phone (DPR 3, every frame) nothing changes: every frame is drawn through a scroll.
+- **The ad is drawn in the canvas.** Its sprite is the ad bubble as before, built from the link's laid-out lines (the
+  AD chip, BTCC, the offer); while the link has no layout (the figure hidden by Show as table) no sprite is built and
+  it is tried again on the next frame. The real link (`<a>`, same href, name, target and rel) stays over it as the
+  focus target and the tap target, transparent (`.bb-ad.is-cv`). Its transform is written only when the drawn ad is
+  more than 4 px from it, when the ad comes to rest, or at the end of a drag, never during its own drag: 0.1 to 0.5
+  writes a second, against 2.1 to 5.8 before. A tap counts where the ad is drawn: a still tap on the drawn ad's edge
+  that misses the link opens it through the link, and a tap on the link up to 4 px off the drawn ad does not. Nothing
+  else in the DOM is written per frame.
+- **The switch.** React's commit creates the engine; the first draw is in the next animation frame (no layout read,
+  no sprite build in the commit). The figure follows the View switch through `useDeferredValue`, so the switch itself
+  answers first. The Show as table elements are memoized so a figure change does not rebuild them. The Bubbles chunk
+  is fetched 1 s after load once the View switch is near the viewport, so the first tap does not wait for the network.
+- **Touch listeners unchanged.** The touch rules are the same: a 500 ms hold within 4 px, or a sideways start,
+  grabs; a vertical swipe scrolls. Measured on the live build, the first scroll update of a swipe that starts on the
+  field was 48.6 to 49.1 ms against 51.3 to 51.8 ms beside the field at 440, DSF 3 (and no later at 30 Hz or with
+  4x CPU at 440); it trailed beside only on the 412 px Android profile with 4x CPU (7 to 11 ms) and at 390 with 6x
+  CPU (8 ms). The listener setup does not hold up a scroll on a fast phone, so it stays.
+
+### Before and after
+
+Headless Chrome against `next start`: before is the live build (`3d77218`), after is this branch, `www.joinswarm.ai`
+mapped to each local server, everything else aborted, live updates on unless said. Interleaved before, after, before,
+after; 3 repeats; medians with [lowest..highest]. Crypto field unless said; the Subnet field reads the same way. Two
+sessions: the rows at 1x and 30 Hz are of `55efc68` (the later commits change only the overload rule and the interval
+reading, which those profiles never reach: their frames cost well under 33 ms); the 4x and 6x rows are of `3757c33`,
+the final engine (`f93116c` changes only a test). Before's own numbers moved between sessions by up to a third (390, 4x CPU, idle: 549 ms/s in the first,
+370 in the second), so compare within a row.
+
+What headless can and cannot say: it has no GPU, so the canvas is rastered and composited in software, on the main
+thread. The JS time, the frame cadence, the pixel steps, the DOM writes and the gaps are real. The main thread time
+and the compositor's scroll jank are inflated, and more so after than before: a sub-pixel copy needs filtering in
+software, a whole pixel copy does not. The same canvas (DPR 2, 60 draws a second, live updates off) cost 397 and 400
+ms/s of main thread; with the copies rounded to whole pixels (a test patch, not shipped) 129 and 139 ms/s; the live
+build 137 to 170 ms/s.
+
+Idle field, 10 s:
+
+| profile | moves a second | step, screen px | draws a second | canvas | main thread, ms/s | engine JS, ms/s |
+|---|---:|---:|---:|---|---:|---:|
+| 440, DSF 3, 1x (the iPhone) | 7.0 to 59.2 | 1.5 to 0.1 | 56 to 59 | DPR 2 to DPR 2 (tier 1) | 147 [128..159] to 481 [400..506] | 19.7 to 19.4 |
+| same, DPR 3 pinned (tier 0) | 7.4 to 59.1 | 1.5 to 0.1 | 53 to 59 | DPR 2 to DPR 3 | 164 [157..168] to 691 [686..704] | 20.3 to 17.9 |
+| 440, DSF 3, 30 Hz | 6.4 to 29.7 | 1.5 to 0.2 | 29 to 30 | DPR 2 to DPR 3 (tier 0) | 115 [107..117] to 395 [363..420] | 12.5 to 11.6 |
+| 440, DSF 3, 4x CPU | 6.3 to 29.4 | 1.5 to 0.2 | 42 to 29 | DPR 2 to DPR 1.5 (tier 3) | 477 [383..490] to 663 [524..665] | 62.1 to 53.3 |
+| 390, DSF 3, 4x CPU | 5.6 to 29.0 | 1.5 to 0.2 | 35 to 29 | DPR 2 to DPR 2 (tier 2) | 370 [367..468] to 629 [599..732] | 45.8 to 46.1 |
+| 390, DSF 3, 6x CPU | 5.1 to 28.1 | 1.5 to 0.2 | 40 to 28 | DPR 2 to DPR 1 (tier 4) | 586 [560..654] to 581 [517..679] | 76.4 to 63.5 |
+| 412, DSF 2.625, 4x CPU | 6.5 to 28.8 | 1.3 to 0.2 | 52 to 29 | DPR 2 to DPR 1.5 (tier 3) | 535 [469..538] to 680 [644..682] | 66.7 to 48.4 |
+| 1440, DSF 1, 1x | 5.4 to 59.5 | 1.0 to 0.0 | 59 to 60 | DPR 1 to DPR 1 | 164 [154..175] to 282 [261..333] | 37.7 to 29.8 |
+
+"Moves a second" counts the frames in which a bubble's drawn place changed; "step" is how far it moved on the screen
+when it did. On the iPhone profile and at 30 Hz every frame now moves. With 4x and 6x CPU the governor settles a tier
+or more down (one run in three at 6x stayed at DPR 1.5, one at 412 at DPR 2) and the drift moves 28 to 29 times a
+second in steps of 0.2 screen px; frames over 33 ms in 10 s: 2 to 2 (440, 4x), 1 to 1 (390, 4x), 3 to 2 (390, 6x), 1
+to 4 (412, 4x). The Subnet field, main thread before to after: 172 to 397 ms/s (440, 1x), 565 to 392 (440, 4x), 458 to
+560 (390, 4x), 590 to 486 (390, 6x), 542 to 524 (412, 4x).
+
+A swipe that starts on the field (4 swipes of 280 px):
+
+| profile | longest gap without a draw | jump after it | first scroll update | janky scroll frames (compositor) |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 852 [850..859] to 23 [22..42] ms | 6.4 to 0.1 px | 48.8 to 45.1 ms | 4 to 4 |
+| 440, DSF 3, 30 Hz | 867 to 44 [38..49] ms | 6.0 to 0.4 px | 49.1 to 50.0 ms | 4 to 11 [8..29] |
+| 440, DSF 3, 4x CPU | 839 [832..843] to 73 [66..147] ms | 4.9 to 0.5 px | 51.5 to 63.4 ms | 8 to 30 [28..30] |
+| 390, DSF 3, 4x CPU | 843 to 75 [70..77] ms | 4.0 to 0.3 px | 57.1 to 57.6 ms | 5 to 36 [34..38] |
+| 390, DSF 3, 6x CPU | 832 to 88 [72..149] ms | 4.3 to 0.4 px | 46.1 to 59.2 ms | 10 to 38 [33..43] |
+| 412, DSF 2.625, 4x CPU | 850 to 69 [64..115] ms | 5.1 to 0.4 px | 54.0 to 53.9 ms | 5 to 24 [22..33] |
+| 1440, DSF 1, 1x | 584 to 30 [22..49] ms | 3.6 to 0.2 px | 15.9 to 17.7 ms | 0 to 0 |
+
+The freeze and the jump are gone; with 4x and 6x CPU the longest gap is two or three of the field's own 30 a second
+draws. On the iPhone profile the compositor's scroll is unchanged (janky frames 4 to 4, p95 scroll update 53.9 to 53.0
+ms). With DPR 3 pinned it reads 3 to 13, at 30 Hz 4 to 11, and with 4x or 6x CPU the compositor misses many more frames
+than before, when the field did not draw during a scroll at all. In headless every canvas update during a scroll is a
+software composite; on a phone Safari scrolls in its own process and the canvas is a GPU layer, so this is probably the
+software path, but it has not been checked on a device.
+
+Dragging with a finger (a sideways start and a 500 ms hold, 3 of each):
+
+| profile | engine lag, p95 | draws a second while dragging |
+|---|---:|---:|
+| 440, DSF 3, 1x | 0.4 to 0.0 px | 59.9 to 59.9 |
+| 440, DSF 3, 30 Hz | 0.4 to 0.0 px | 29.9 to 29.9 |
+| 440, DSF 3, 4x CPU | 0.5 to 0.1 px | 56.0 to 50.2 [45.7..60.0] |
+| 390, DSF 3, 4x CPU | 0.4 to 0.0 px | 59.7 to 58.3 |
+| 390, DSF 3, 6x CPU | 0.3 to 0.0 px | 41.1 to 44.6 |
+| 412, DSF 2.625, 4x CPU | 0.4 to 0.0 px | 52.5 to 58.8 |
+| 1440, DSF 1, 1x (mouse) | 1.4 to 1.2 px | 60 to 60 |
+
+The dragged bubble is drawn where the finger is in the next frame. Every drag grabbed, the page did not scroll during
+any of them, and the time to grab is unchanged (sideways start: median 70 ms before, 76 ms after; hold: 537 and 534
+ms).
+
+The switch to Bubbles (the tap to the first draw, then long tasks over 50 ms in the 3 s after the tap):
+
+| profile | field | first draw | long tasks | longest | all long tasks | frames a second |
+|---|---|---:|---:|---:|---:|---:|
+| 440, DSF 3, 1x | Crypto | 426 [416..434] to 119 [113..119] ms | 0 to 0 [0..1] | 0 to 0 [0..50] ms | | 59.2 to 56.3 |
+| 440, DSF 3, 1x | Subnet | 102 to 118 ms | 0 [0..1] to 0 | 0 to 0 ms | | 60 to 60 |
+| 440, DSF 3, 30 Hz | Crypto | 433 to 129 ms | 1 [0..1] to 0 | 51 to 0 ms | | 29.6 to 30 |
+| 440, DSF 3, 4x CPU | Crypto | 540 to 246 ms | 3 to 10 | 158 to 179 ms | 298 to 947 ms | 45.9 to 19.6 |
+| 440, DSF 3, 4x CPU | Subnet | 174 to 238 ms | 1 to 1 | 80 to 89 ms | 80 to 89 ms | 54.2 to 47.9 |
+| 390, DSF 3, 4x CPU | Crypto | 543 to 230 ms | 2 to 8 [4..12] | 151 to 168 ms | 234 to 578 ms | 43.1 to 25.9 |
+| 390, DSF 3, 4x CPU | Subnet | 145 to 205 ms | 1 to 1 | 78 to 71 ms | 78 to 73 ms | 54.3 to 49.0 |
+| same, live updates blocked | Crypto | 571 to 263 ms | 3 to 9 [5..9] | 182 to 119 ms | 262 to 600 ms | 43.4 to 27.8 |
+| same, live updates blocked | Subnet | 230 to 213 ms | 1 to 4 | 134 to 76 ms | 134 to 259 ms | 47.8 to 35.5 |
+| 390, DSF 3, 6x CPU | Crypto | 608 to 364 ms | 4 to 14 | 211 to 197 ms | 440 to 1,117 ms | 31.5 to 17.9 |
+| 390, DSF 3, 6x CPU | Subnet | 232 to 233 ms | 1 to 4 | 159 to 350 [74..820] ms | 159 to 522 ms | 38.9 to 35.0 |
+| 412, DSF 2.625, 4x CPU | Crypto | 542 to 273 ms | 2 to 6 | 146 to 118 ms | 234 to 440 ms | 45.2 to 27.8 |
+| 412, DSF 2.625, 4x CPU | Subnet | 165 to 198 ms | 1 to 1 | 90 to 62 ms | 105 to 62 ms | 54.5 to 52.7 |
+| 1440, DSF 1, 1x | Crypto | 424 to 127 ms | 1 [0..1] to 0 | 50 to 0 ms | | 58.7 to 56.8 |
+
+On the phone profiles at 1x and 30 Hz the switch is about 300 ms quicker to the first draw and has no long task. With
+4x or 6x CPU the Crypto field draws about twice as soon, but the field draws every frame at DPR 3 until the governor
+steps down (about 1 s, then a second step about 2 s later), so there are more long tasks than before, while the longest
+is about the same; the switch's own click handler went from 74 to 156 ms to 15 and 17 ms (in the third run it was not
+part of a long frame). The Subnet field switches
+second in each run and starts at the tier the Crypto field learned. At `82bef79` (before the last three governor fixes)
+the same Crypto switch with live updates blocked had 17 [11..17] long tasks and 19 frames a second; the 820 ms task in
+one 6x run is a live update landing in the window.
+
+### Review fixes (`f1180b8`, `31f5bc1`, `c86e658`)
+
+Two reviews of `f93116c` (the code, and the smoothness) found one blocker, four majors and some minors. Each blocker
+and major was reproduced first (a test that fails on the reviewed code, or the reviewer's browser script), then fixed
+with a test.
+
+- **Blocker: the BTCC ad drawn garbled.** Bubbles picked while Show as table was open (the figure hidden) built the
+  ad's sprite from a link with no layout: every line's box was 0, so the lines piled up in the middle with no AD chip,
+  and that sprite was kept. Now the sprite is built only once the link is laid out, and tried again each frame until
+  then. In the browser (440, DSF 3, the reviewer's script: table open, Bubbles, table closed) the ad reads AD, BTCC,
+  20% deposit bonus up to, $30,000 as on the normal path, at DPR 3 pinned and governed, and after scrolling away and
+  back.
+- **Major: a short slowdown left the field at half rate.** A step up needed the better tier's projected duty under
+  36%, which a phone that stepped down under a short load rarely met. Now a step up needs the better tier to stay
+  under the 75% bar that steps down even if all of its cost grew with the pixels and the draws, up to two tiers at
+  once, at least 8 s after the last step down. In the browser (iPhone profile: 6 s at 1x, 8 s at 6x CPU, then 1x;
+  three runs) the field went to DPR 1 at half rate under 6x, was at DPR 2 again 3 to 4 s after the load ended and at
+  DPR 3 every frame 9 to 10 s after it (26 s after in the run on `f1180b8`, which had stepped to DPR 2 at its start),
+  and stayed there to the end of each run. The reviewed build stayed at a half-rate tier (the reviewer's timeline).
+  The tier a field learned now starts the next field one tier better for each 30 s since. What this gives, as
+  measured (reworded at the ship, Dec 16, 2026): after a slowdown the field is back to full rate, and back to DPR 3
+  when the device can hold it. The review's headless model, whose DPR 3 frame is over the bar, comes back to DPR 2
+  at full rate and stays there, with no try at DPR 3.
+- **Major: a 120 Hz screen stepped the field down at small costs.** A calm field drew 120 times a second there, so a
+  4 ms frame read as half the time. Now a calm drift at a full tier draws at most about 60 times a second (every 2nd
+  frame at 120 Hz), so a 120 Hz screen is judged as a 60 Hz one; a drag, a fling, easing and fading still draw every
+  frame. Simulated at 120 Hz with costs of 2 to 6 ms and the page's own late frames, the field keeps DPR 3 every
+  frame; a 40 ms field still steps down. Headless Chrome does not run at 120 Hz, so this is checked only in the
+  simulation and the engine test.
+- **Major: scrolling under load.** With 4x CPU the compositor's janky scroll frames went from 8 to 30 (440) and 5 to
+  36 (390) when the field kept drawing its drift through a scroll. Now a field at a half-rate tier, or one short of
+  time at 30 Hz (where half rate drops no draw), holds a calm drift still while the page scrolls and 150 ms after (no
+  step, no draw; it goes on from where it was), and a full tier below the best draws it at half rate. A field at DPR 3
+  every frame (with under 10% late frames) still draws every frame through a scroll.
+- **Major: the switch on slow phones** drew at DPR 3 for a second or more, and overload waited 500 ms after a start.
+  Now a start's first frames count for overload, and a new field starts at the tier the last one ran at, one better
+  for each 30 s since. Better than the reviewed build, still more long tasks than before (below and Open).
+- **Minor: each field's cost included the other field's draw** in the same animation frame (the ping waited behind
+  it). The wait is now measured from the end of that frame's loop.
+- **Minor: the ad's link could be up to 4 px off the drawn ad**, so a tap on the drawn rim could miss it and a tap just
+  outside it opened the sponsor. A tap now counts where the ad is drawn.
+
+The A/B for these fixes, in a third session with the same method (3 repeats, interleaved, medians with
+[lowest..highest], Crypto field): before is the live build, after is `31f5bc1`, and `c86e658` where marked (it changes
+only the 30 Hz rule; its 390 rows are a second set of three).
+
+A swipe that starts on the field (4 swipes of 280 px):
+
+| profile | janky scroll frames (compositor) | scroll frames a second | longest gap without a draw | jump after it |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 4 [4..9] to 4 [4..7] | 57.1 to 56.9 | 867 to 79 ms | 4.9 to 0.2 px |
+| 440, DSF 3, 4x CPU | 7 [4..12] to 10 [6..10] | 56.3 to 56.1 | 868 to 917 ms, held | 5.6 to 0.1 px |
+| 390, DSF 3, 4x CPU | 10 [3..19] to 23 [8..25] | 56.5 to 51.1 | 867 to 847 ms, held | 6.0 to 0.1 px |
+| 390, DSF 3, 4x CPU (`c86e658`) | 4 [4..5] to 13 [12..18] | 56.8 to 56.6 | 884 to 823 ms, held | 4.2 to 0.1 px |
+| 440, DSF 3, 30 Hz (`c86e658`) | 5 [4..5] to 7 [6..21] | 28.5 to 28.4 | 900 to 74 ms | 6.3 to 0.3 px |
+| 440, DSF 3, 30 Hz, 4x CPU | 6 [4..8] to 27 [7..46] | 28.2 to 28.1 | 901 to 866 [259..973] ms | 4.7 to 0.3 px |
+| 440, DSF 3, 30 Hz, 4x CPU (`c86e658`) | 4 [4..5] to 10 [9..15] | 28.5 to 27.9 | 900 to 861 ms, held | 5.1 to 0.2 px |
+
+"Held" is the drift held still through the scroll: before froze it too, then jumped 4 to 6 px; now it goes on from the
+same place. The scroll's frame rate is the same as before; its janky frames are a third of the reviewed build's and
+still 2 to 3 times before's with 4x CPU, though the field draws nothing during those scrolls (see Open). At `31f5bc1`
+one 30 Hz run in three had the field at DPR 2 every frame, where half rate dropped nothing (46 janky frames);
+`c86e658` holds it still there too. On the iPhone profile at 1x the field draws through the scroll with no more
+janky frames than before.
+
+The switch to Bubbles (as in the switch table above):
+
+| profile | first draw | long tasks | longest | frames over 33 ms in 3 s |
+|---|---:|---:|---:|---:|
+| 440, DSF 3, 1x | 425 [410..461] to 136 [128..138] ms | 1 [0..2] to 0 | 50 to 0 ms | 0 [0..2] to 2 [1..2] |
+| 440, DSF 3, 4x CPU | 602 [583..621] to 289 [251..303] ms | 3 [2..4] to 7 [4..9] | 197 to 126 ms | 6 to 10 |
+| 390, DSF 3, 4x CPU | 590 [534..666] to 249 [247..250] ms | 3 [2..3] to 7 [5..9] | 180 to 131 ms | 3 to 9 |
+| 440, DSF 3, 30 Hz, 4x CPU | 587 [556..590] to 299 [259..364] ms | 2 [2..3] to 8 [7..11] | 214 to 175 ms | 4 to 11 |
+
+The reviewed build had 10 long tasks at 440 and 8 [4..12] at 390 with 4x CPU (the first sessions). With 4x CPU the
+field ends the 3 s after the tap at DPR 2 (DPR 1.5 in one run) after one step down; the first frames at DPR 3 and that
+step (every sprite built again) fall in the window.
+
+Idle, moves a second (the drawn place changing): 6.7 to 58.9 at 440, DSF 3, 1x (DPR 2 or 3 in headless); 6.1 to 29.8
+at 30 Hz (DPR 3); 6.8 to 28.5 at 440 with 4x CPU and 6.3 to 29.1 at 390 with 4x CPU (DPR 1 to 2, half rate). A drag
+after a 500 ms hold draws 59.8 times a second at 440 with 4x CPU (51.2 before) and 59.7 at 390 (46.2 before), 57.4
+[52..59.7] at 1x (59.7 before), and 29.9 at 30 Hz as before. Every drag grabbed and the page never scrolled during
+one.
+
+Not fixed, and why:
+
+- **The switch with 4x CPU** still has 7 to 8 long tasks against 2 to 3 before (each shorter, the first draw twice
+  as soon). See Open.
+- **Scroll jank with 4x CPU in headless** is still 2 to 3 times before's while the field draws nothing during the
+  scroll. Most likely the software raster of the sub-pixel draws between the swipes (headless only, as above); to be
+  checked on a device.
+- **Queued tasks before the ping** (a timer, an input event, React's own MessageChannel work) still count in a field's
+  cost: the ping is the only signal of the render's end without a layout read, and the bars (75% of the time, or 3 of
+  4 frames over 33 ms) keep a few such tasks from tipping it.
+- **DPR 1.5 and DPR 1 under heavy load** are softer than the live build's DPR 2. They come only after DPR 2 at half
+  rate is still too heavy, and they move 0.2 to 0.3 screen px a draw where the live build moved 1.5.
+- **A field that costs 16 to 33 ms a draw at 60 Hz** reads its own frames as a 30 to 40 Hz screen (`frameInterval`),
+  so its share of the time reads low; the overload rule catches it above 33 ms. Not changed.
+- **The learned tier is not kept across page loads**: each load starts at DPR 3, and a slow phone leaves it in about
+  a second.
+- **Pre-existing, not changed:** the live update's re-render of the whole hub (both views), and the few ms the
+  touchmove listener adds to a swipe that starts on the field (that listener is what lets a hold or a sideways start
+  grab a bubble).
+- **Not testable here:** Safari's own scrolling, a GPU canvas, a 120 Hz rAF.
+- **Measuring:** a CDP `Page.captureScreenshot` with `clip.scale` sets the page's devicePixelRatio to 1 while it
+  captures. The ad screenshots here used Playwright's `page.screenshot` with a clip, and the field read DPR 3 before
+  each shot.
+
+### Tests and checks
+
+- `tests/hub-bubble-governor.test.mjs` (new, 19): the frame interval (never slower than 30 Hz), the step plan, the
+  tiers, the half rate floor, and simulations: the iPhone at 60, 30 and 120 Hz with the page's own stalls and late
+  frames never changes tier; a page busy elsewhere is probed and the probes back off; a slow phone settles at DPR 2; a
+  very slow one steps resolution first; recovery after 10 s of heavy load; a cliff ends in the bounce lock; a raster
+  probe tries at most 3 steps up in 240 s; no probe at 30 Hz; a gesture and the quiet time are not judged; overload
+  (100 ms frames) steps down within 1.2 s; overload is judged in ms (40 ms frames leave DPR 3 within 0.8 s); the frames
+  just after a change are not overload evidence (the field stays at DPR 2); a 300 ms stall or two long frames in a row
+  at 120 Hz change nothing; the state is never mutated. The overload simulations can feed the governor the interval
+  the engine reads from the frame gaps; with each later rule reverted in turn, its test fails. The review fixes add 5
+  (24): 120 Hz judged as 60 Hz (the field keeps DPR 3 every frame with costs of 2 to 6 ms and late frames), recovery
+  after a short slowdown (back to full rate, and to DPR 3 within about 20 s where the device can hold it; the
+  headless model back to DPR 2 at full rate), a step up that projects every ms of the cost, the learned start and
+  its decay, and overload judged from a start's first frames. On the reviewed governor 7 of the 24 fail.
+- `tests/hub-bubble-engine.test.mjs` (21, 3 rewritten on purpose): the first draw in the next frame, not in the commit;
+  scrolling never stops the drawing (at most 0.5 px a frame) and the box is read again at the press; the ad drawn in
+  the canvas, its link written at most once per 20 draws, within 4.5 px, never during its drag, exact at its end; every
+  frame drawn at 60 Hz (120 draws, 240 steps in 2 s) and at 30 Hz (60 draws, 240 steps); sub-pixel copies, the hovered
+  bubble at whole pixels; a DPR 3 canvas at 3 canvas px per CSS px; a dragged bubble drawn at the pointer in the next
+  frame; the listener setup; no DOM writes per frame; late frames never lower quality; a pinned half rate tier draws 29
+  to 31 times a second and every frame during a drag. The review fixes add 7 (28): the ad's sprite waits for a
+  laid-out link, then has its chip and its lines 22 and 32 px apart; the ad hit where it is drawn; the learned start,
+  its decay and a pinned tier over it; each field's own cost with two fields; a full tier below the best draws half
+  rate while the page scrolls and leaves the ad link; a half-rate tier (or 30 Hz below the best) holds still through a
+  scroll, takes no step, goes on with no jump and still draws a fling; 60 calm draws a second at 120 Hz and every
+  frame in a drag. Each fails on the code before its fix.
+- Gates on the first note's commit (the code was `f93116c`'s), with no local server running: `npm run lint` clean; `npm
+  run build` with `○ /swarm/hub 10m 1y` and `initialRevalidateSeconds` 600; `npx tsc --noEmit` clean; `npm test` 757
+  of 757 (`tests/hub-guards` and `tests/hub-cadence` among them). On this update's commit (the code is `c86e658`'s),
+  the same: lint clean, the same build row and 600, tsc clean, `npm test` 769 of 769.
+
+### Open
+
+- **Not seen on a real phone.** Everything above is headless Chrome. On Jesus's iPhone the field should stay at DPR 3
+  every frame (its frames should cost 1 to 3 ms). With `window.__swarmBubbleStats = true` set before the switch, the
+  field's plot element gets `bubbleStats()`, which shows the tier and the canvas's DPR. Worth a look on his phone and on
+  a mid range Android.
+- **The switch with 4x or 6x CPU still has long tasks over 50 ms** (the brief asked for none at 390, DSF 3, 4x):
+  8 [4..12] on the Crypto field, the longest 168 ms, against 2 and 151 ms before; after the review fixes 7 [5..9],
+  the longest 131 ms, against 3 [2..3] and 180 ms in the same session. What is left: the tap frame's paint (about 77
+  ms), the commit that packs the field (about 55 ms: relaxPack 19, seedPack 5, createEngine 6), the first frame (about
+  118 ms: the page's style, layout and paint about 40, the harness's own instrumentation 29, drawing and the first
+  sprites about 26), and the frames at DPR 3 in the second or so before the governor steps down. Rejected for now: an
+  overlay until ready, packing after the first paint (an empty frame flashes), and starting slow phones at a lower tier
+  (it could start the fast iPhone low on a cold page).
+- **Main thread time is higher than before in headless** at 1x and 4x (the idle table), most of it software filtering
+  of the sub-pixel copies; at 6x it is the same (586 to 581 ms/s) with the field at DPR 1. On a phone whose canvas
+  falls back to the CPU, a whole pixel bottom tier would help, at the cost of the stepped look this change removes; not
+  done.
+- **Compositor scroll jank with 4x or 6x CPU in headless** (the scroll tables): a third of the reviewed build's since
+  the field holds still through a scroll at a half-rate tier, still 2 to 3 times the live build's; to be checked on a
+  device.
+- **The live update's re-render of the whole hub** (54 to 166 ms in headless at 1x) is unchanged; it shows in both
+  views and is a separate fix.
+
+## Dec 16, 2026: Bubbles taller on desktop, 100 bubbles, a field that fills
+
+Branch `hub-bsize` (from `3087ea7`), commits `b802c05` (the size rule, the height, the count) and `2dd6c54` (the
+height kept for a stored Bubbles on load). Not pushed, not merged.
+
+Jesus, Dec 16, 2026: "on pc when I go to bubbles it should expand a bit and include more coins, maybe the top 100 and
+for subnets it's quite empty there lots of empty space". His screenshot: the Subnet field at about 1,520 x 380, SN66
++99.6% and SN14 -49.5% over 1D.
+
+### The cause of the empty subnet field
+
+Size was area by the move, r = k * sqrt(|%|), with k solved to fill 60% of the field and capped so the largest bubble
+stays 1.2 times the next at rMax. Over 1D two outliers set k through that cap: the second largest move, SN14 at
+-49.5%, gives k = 92 / (1.2 * sqrt(49.5)) = 10.90 px, while 22.60 would have filled the field. So the 1,518 x 384
+field filled 25.0% (1D, 16:14 UTC), 42 of its 60 bubbles sat on the 20 px floor (a 3% move drew 18.9 px, a 10% move
+34.5 px), and the rest of the field was the black Jesus saw. The same cap held 1H (0.34 to 0.56) and 1W at 1,518 and
+1,174 (0.43, 0.56). The crypto field fills at most widths because 24H moves are closer together; it reached 0.53 at
+1,518.
+
+### What changed
+
+- **Height (desktop only).** From a 880 px plot (a 1,366 px window and up, except 1,280 which stays on the tablet
+  tier) the Bubbles field is half the plot's width, 560 to 640 px (`bubbleHeight` in `lib/hub/charts/bubbleView.ts`,
+  `BUBBLE_DESK_H`): 1,440 x 900 draws 1,038 x 560, 1,576 x 900 draws 1,174 x 587, 1,920 x 1,080 draws 1,518 x 640.
+  rMax follows (24% of the short side: 134 to 154 px). Tiles stay 384; tablets 384 and phones 472, as before.
+  With the switches above and the legend below, a field and its controls take 648 to 760 px: 680 at 1,440 x 900,
+  707 at 1,576 x 900, 760 at 1,920 x 1,080 (the Subnet heatmap, whose switches sit lower), so each fits its window
+  with the section bar (about 45 px) on top.
+- **100 bubbles on desktop** (the Top mover, the Gainers and Losers, then the largest by the size switch or by market
+  cap; `BUBBLE_TIERS`). 100 fit at every desktop width, from 880 x 560, so the count does not follow the width.
+  Tablets keep 45 and phones 30. Perps without a logo keep their monogram.
+- **A size rule that fills** (`sizeRule`, `ruleWeight`, `keepRule` in `lib/hub/charts/bubbles.ts`; the engine's solve
+  and cap are unchanged). The weight is |move|^p. p starts at 0.5 (area by move, as before) and steps down by 0.01 to
+  0.25, stopping at the first p where the field reaches its fill (60%, 56% on phones) with at most half the bubbles on
+  the floor (when more than half read 0.0%, with as few on the floor as any p that fills; see the review fixes below,
+  where `sizeRule` also hands its rule to the engine's scale key). A lower p shrinks the gap between a 100% move and a 3% one, so small moves are scaled up and the leaders
+  stay largest. If even 0.25 cannot fill (two huge outliers and nothing else), the floor rises until it does. The rule:
+  a larger move never draws a smaller bubble (ties only at the floor or the cap), only the largest is ever at the cap,
+  1.2 times the next. Live prices keep the rule (`keepRule`) while it still fills 97% of the target and p is within
+  0.1, so a tick does not re-scale the whole field.
+- **Packing.** The first packing seeds the largest bubbles off the walls and tries up to 3 shuffles when the relax
+  leaves an overlap above 0.25 px (`seedPack`, `PACK_DONE`, `SEED_TRIES`); the relax tests squared distances before a
+  square root. 100 bubbles pack in about 3 ms (39 ms with Math.hypot).
+- **Wander.** The drift's amplitude stops growing past the 384 px field (`homeAt`), so a 640 px field wanders 12 px
+  like the old one, and 100 packed bubbles do not knock into each other.
+- **No jump on load.** An inline script before the hub's markup (`heatViewScript`, 260 B) marks `<html data-hv>` with
+  the heatmaps stored as Bubbles; `charts-heatmap.css` then reserves the desktop field's height for that figure
+  (`.hm-fig[data-hk]`, inside `@container (min-width: 920px)`), so hydration swaps the tiles for the taller field
+  without moving the page. `viewStore.ts` keeps the mark in step with the switch, another tab and a failed chunk.
+  Without JavaScript nothing is marked and the page is the Tiles page, as before.
+- **How to read this**, Bubbles (crypto): "the Top mover, the Gainers and Losers, then the largest perps by the size
+  switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never
+  a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out;
+  drag or fling them, they float back". The subnet item says the same with market cap, ending "a tap opens one".
+- `charts/bubbleDraw.ts` is untouched (the `hub-smooth` branch rewrites it).
+
+### The numbers (the page's own tiles at 16:04 and 16:14 UTC, through the BubbleField path)
+
+Fill of the field (circles' area, the ad included, over the field), before (main, 60 on 1,518 to 1,038 x 384) and after:
+
+| heatmap, window | plot (window) | before: fill, at the floor | after: fill, p, at the floor |
+|---|---|---:|---:|
+| Crypto 24H, Volume | 1518x640 (1,920) | 0.526, 12 of 60 (1518x384) | 0.600, 0.50, 16 of 100 |
+| Crypto 24H, Volume | 1174x587 (1,576) | 0.600, 13 of 60 (1174x384) | 0.600, 0.50, 23 of 100 |
+| Crypto 24H, Volume | 1038x560 (1,440) | 0.600, 15 of 60 (1038x384) | 0.600, 0.50, 26 of 100 |
+| Crypto 24H, Volume | 878x384 (1,280) | 0.600, 11 of 45 (878x384) | 0.600, 0.50, 11 of 45 |
+| Crypto 24H, Volume | 374x472 (440) | 0.560, 8 of 30 (374x472) | 0.560, 0.50, 8 of 30 |
+| Crypto 24H, Open interest | 1518x640 (1,920) | 0.600, 9 of 60 (1518x384) | 0.600, 0.50, 17 of 100 |
+| Crypto 24H, Open interest | 1174x587 (1,576) | 0.600, 11 of 60 (1174x384) | 0.600, 0.50, 21 of 100 |
+| Crypto 24H, Open interest | 1038x560 (1,440) | 0.600, 11 of 60 (1038x384) | 0.600, 0.50, 24 of 100 |
+| Crypto 24H, Open interest | 878x384 (1,280) | 0.600, 9 of 45 (878x384) | 0.600, 0.50, 9 of 45 |
+| Crypto 24H, Open interest | 374x472 (440) | 0.560, 6 of 30 (374x472) | 0.560, 0.50, 6 of 30 |
+| Subnet 1H | 1518x640 (1,920) | 0.381, 39 of 60 (1518x384) | 0.600, 0.49, 45 of 100 |
+| Subnet 1H | 1174x587 (1,576) | 0.492, 39 of 60 (1174x384) | 0.600, 0.42, 45 of 100 |
+| Subnet 1H | 1038x560 (1,440) | 0.557, 39 of 60 (1038x384) | 0.600, 0.38, 45 of 100 |
+| Subnet 1H | 878x384 (1,280) | 0.575, 26 of 45 (878x384) | 0.600, 0.35, 13 of 45 |
+| Subnet 1H | 374x472 (440) | 0.560, 18 of 30 (374x472) | 0.560, 0.33, 13 of 30 |
+| Subnet 1D | 1518x640 (1,920) | 0.250, 42 of 60 (1518x384) | 0.600, 0.41, 34 of 100 |
+| Subnet 1D | 1174x587 (1,576) | 0.323, 42 of 60 (1174x384) | 0.600, 0.47, 41 of 100 |
+| Subnet 1D | 1038x560 (1,440) | 0.366, 42 of 60 (1038x384) | 0.600, 0.50, 49 of 100 |
+| Subnet 1D | 878x384 (1,280) | 0.376, 27 of 45 (878x384) | 0.600, 0.28, 13 of 45 |
+| Subnet 1D | 374x472 (440) | 0.560, 17 of 30 (374x472) | 0.560, 0.44, 14 of 30 |
+| Subnet 1W | 1518x640 (1,920) | 0.433, 23 of 60 (1518x384) | 0.600, 0.50, 24 of 100 |
+| Subnet 1W | 1174x587 (1,576) | 0.559, 23 of 60 (1174x384) | 0.600, 0.50, 37 of 100 |
+| Subnet 1W | 1038x560 (1,440) | 0.600, 24 of 60 (1038x384) | 0.600, 0.50, 43 of 100 |
+| Subnet 1W | 878x384 (1,280) | 0.600, 18 of 45 (878x384) | 0.600, 0.50, 18 of 45 |
+| Subnet 1W | 374x472 (440) | 0.560, 14 of 30 (374x472) | 0.560, 0.50, 14 of 30 |
+
+The 16:04 read gives the same picture (Subnet 1D before: 0.265, 0.343, 0.388; after: 0.600 everywhere, p 0.42, 0.49,
+0.46). After, every heatmap, window and width reaches its fill (0.600, 0.560 on phones). The leader stays largest: 1.04
+to 1.84 times the next on desktop, SN66 at the cap (r 154 at 1,518 x 640) and SN14 at 128 over 1D.
+
+The first packing: no overlap above 0 px in any of the 70 cases, at most 22 ms; with reduced motion the field settles
+within 1.14 px and then creeps at most 0.25 px.
+
+Live prices (30 ticks of 0.1 point noise a tick, every case): the rule re-scaled the field on 0.62% of ticks (area by
+move alone: 0.40%), p changed on 16 of 3,540 ticks; without `keepRule` p changed on 260.
+
+Browser (local `next start` on the build of `2dd6c54`, the hub's resolver rules, live data at 17:58 UTC):
+- Fields measured from the engine's own radii: Crypto 101 bodies (100 perps and the ad) and Subnet 100 at 1,440,
+  1,576 and 1,920; fill 0.598 to 0.617; 45 and 46 at 1,280 x 800 (384 tall); 31 and 30 at 440 x 956 (DSF 3). Worst
+  overlap in a moving field 0.82 px. Screenshots: `subnet-1d-before.png` and `-after.png`, `crypto-24h-before.png`
+  and `-after.png`, plus each window, in the run's scratch folder.
+- Load with Bubbles stored for both heatmaps (1,440 x 900, 3 runs each): the figures hold 596 px from the first paint to
+  the end (before: 436 at first paint, 420 after hydration). CLS at the top 0.0001 (0.0001 before), landing on
+  #crypto-heatmap 0.0005 to 0.0008 (0.0018 to 0.0028), on #subnet-heatmap 0.0079 (0.0162; what is left is the
+  Bittensor section moving, not the heatmaps).
+- Smoothness with 100 bubbles at 1,920 x 1,080 (rAF intervals over 6 s idle and 6 s of a drag of the largest bubble,
+  headless Chrome with software compositing): DSF 1 median 16.7 ms, p95 16.7 to 16.8 ms, idle and dragging, on both
+  heatmaps; DSF 2 the same median and p95. Long tasks over 50 ms during the measures: at DSF 1 one of 53 to 63 ms in
+  some runs, the hub's live price update re-rendering the page (the same task, about 60 ms, happens in Tiles view;
+  the Bubbles code is 3 to 5 ms of it). At DSF 2 two tasks of 54 ms had the field in them (the first frame of the
+  drag: 24 ms of drawing and 23 ms of compositor commit; another: a 21 ms page layout, 12 ms of commit, 7 ms of
+  Bubbles code). Main thread busy at DSF 1: 261 ms/s (Subnet) and 333 ms/s (Crypto), of it 163 and 211 ms/s the
+  compositor commit of the canvas and 50 and 62 ms/s the Bubbles code; at DSF 2 695 ms/s (581 of it the commit, a
+  3,036 x 1,280 canvas copied in software). Tiles: 15 ms/s.
+- Checks at 1,440 x 900: Tiles is the default (no `data-hv`, figures 420 px as before); the switch stores "bubbles"
+  and marks `data-hv` ("mkt", then "mkt sn"), back to Tiles drops it and the figure is 420 again; the ad bubble is
+  r 60 with its link (BTCC's href, `_blank`, `sponsored noopener noreferrer`, "Ad: BTCC, 20% deposit bonus up to
+  $30,000 (opens in a new tab)"), a click opens it, it is not one of the 100; logos load in 0.7 to 1.5 s (all 100
+  perps have one; 11 subnets show their monogram); hover shows the tile's tooltip; Tab to the field and the arrows
+  walk BTC, ETH, HYPE with the tooltip and the live line; a drag held SOL 240 px away, the release flung it at 833
+  px/s, it ended inside with no overlap after 3 s; a click on SN71 and Enter on SN64 opened their details ("detail
+  open below the heatmap"). No console errors. Without JavaScript: no `data-hv`, no canvas, the switches hidden, the
+  figures 436 px as before.
+
+Bytes (prerendered `/swarm/hub`, the build of `2dd6c54` with its own live data): HTML 1,899,126 B (gzip 384,413), RSC
+575,455 B (gzip 169,333); main's builds at 16:04 and 16:14: HTML 1,880,262 and 1,883,932 B, RSC 564,256 and 565,689 B,
+the rest of the gap being the data. From this change alone: HTML about +0.7 KB (the script, 262 B, its RSC copy and
+`data-hk` twice), RSC about +0.3 KB; the server still renders tiles, so 100 bubbles add nothing to the page. Still
+static ISR: `○ /swarm/hub 10m 1y`, `initialRevalidateSeconds` 600.
+
+Tests: `tests/hub-bubble-size.test.mjs` (new) on a fixture of the page's tiles (`bubble-live-2026-12-16.json.gz`) and on
+synthetic outliers; `tests/hub-heatmap-bubbles.test.mjs` updated for the tiers and the rule.
+
+### Left as they are
+
+- 1,280 x 800 (an 878 px plot) stays on the tablet tier: 45 bubbles, 384 tall.
+- A 1,366 x 768 screen leaves about 650 px for the page once the browser's own bars are drawn: the Subnet field and its
+  controls (680 px) need a short scroll there.
+- If a heatmap stored as Bubbles has no tile that can be a bubble, the reserved height stays empty until the switch.
+- While live prices tick, a held rule may fill down to 97% of the target until the next re-solve.
+- The engine tests still run at 1,000 x 384 (`bubbleTier(1000).h` is now 560); left for `hub-smooth`, which edits them.
+- The legend said "area by move" and the subnet unit line "Area: 1D move": both now say size (review fixes below).
+- At DSF 2 in headless Chrome the taller canvas costs a 23 ms commit on some frames (software compositing); a GPU
+  canvas does that off the main thread. The drawing is `hub-smooth`'s to change.
+- Moving fields overlap by more than 1 px for an instant in 2.2% of moments (max 1.94 px), against 0.4% (1.73 px) on
+  main; the first packing has none.
+
+### Review fixes (fix stage, on top of `cc2dc1f`)
+
+Two reviews (code and visual) found three majors that hold here and a few minors. Each was reproduced first on
+`cc2dc1f` with the reviewers' own scripts on the fixture of the page's tiles, then fixed with a test that fails on
+`cc2dc1f`.
+
+- **The 0.0% cliff** (`freshRule`, `keepRule` in `lib/hub/charts/bubbles.ts`). A bubble whose move reads 0.0% sits at
+  the floor whatever p, so once more than half of them did, no p kept the floor share and the rule fell to p 0.25,
+  though area by the move filled. Reproduced on the 16:14 1D read with its smallest movers set to 0.0%: at 1,038 p 0.50
+  with 45% of them, p 0.25 with 52%, 55% and 60% (the leader 2.6 times the smallest mover's radius instead of 5.9). Over
+  1H about 45 of 100 subnets read 0.0% on both reads, so 1H sat at that edge. Now, when no p that fills keeps the
+  share, the rule takes the largest p that fills with as few at the floor as any p that fills leaves there; `keepRule`
+  measures the held rule against the same allowance. On the same sweep (30% to 70% at 0.0%, one at a time) p now moves
+  at most 0.01 a step at 1,518 and 1,038 and 0.03 at 880 (before: 0.15, 0.25 and 0.21 in one step at 51%). At 52%,
+  55% and 60%: p 0.40, 0.39, 0.38 at 1,518 and 0.50 at 1,038. On both live reads the rule is unchanged in every field
+  (the 1H fields have 44 and 45 at 0.0%, under half): the table above still holds.
+- **The engine kept a scale solved for other weights** (`BubbleField.tsx`). BubbleField handed the engine the
+  heatmap's own key (`sn|1h`), so a rule that changed with a live price, or with a resize, could be kept at the scale
+  solved for the old rule's weights (the engine re-solves only on a new key, a new set, or when `keepScale` lets go).
+  Reproduced in Node: in a 0.1 point noise walk over the live reads (2,340 ticks) p changed 15 times and 10 of those
+  kept the old scale, one bubble growing 1.66 times in that tick and the field showing up to 0.71 of itself; of 110
+  resizes within the desktop tier 39 ended off the fill, 0.535 to 0.689. The key is now
+  `${scaleKey}|${rule.p}|${rule.floor}`, so a new rule is solved and packed afresh, like a new window. After: none of the
+  15 rule changes keeps the old scale, and all 110 resizes end at 0.600. Counting a rule change as a re-scale, the walk
+  re-scales on 1.15% of ticks (area by the move alone 0.56%) at 0.1 point a tick, and 2.09% (1.71%) at 0.3 point. The
+  median radius moved by more than 8% in one tick on 12 ticks (area by the move: 9). `bubbleDraw.ts` is untouched.
+- **The panel's labels said area.** With p under 0.5 a bubble's area is no longer proportional to its move. The subnet
+  unit line above the field is now "Size: 1D move" (1H, 1W), and the crypto legend's caption "24H change, size by
+  move". Tiles keep "Area: market cap".
+- **How to read this** now says "small moves are scaled up so the field stays full and most bubbles stay readable":
+  the rule also squeezes a field that fills with area by the move when that would leave more than half at the floor
+  (over 1H at 1,038: p 0.38, not 0.50 with 65 of 100 at the floor).
+- **A field the bubbles cannot fill** (a handful of bubbles in a wide field): the floor used to rise to the second
+  largest weight, drawing the leader and every other bubble at one size for no fill gained (five moves at 1,518: 144.3
+  and four at 128.3). Now the rule is p 0.25 with no floor, so the five draw at five sizes, 144.3 px down to 63.5.
+  Where a rising floor does fill (two outliers over moves of about 1%), it still rises as before.
+- The doc comment left above `homeAt` is gone.
+
+Browser (local `next start` on the build of the fix, live data about 19:30 UTC):
+- Resize with each heatmap's field in view, 1,440, 1,300, 1,279, 1,100, 1,279, 1,290, 1,600, 1,920 and back to 1,440:
+  the engine's own radii fill 0.599 to 0.600 (Subnet) and 0.597 to 0.603 (Crypto, a live price between reads) at every
+  step, with no overlap over 0.39 px and every body inside (on `cc2dc1f` the review read 0.577 after 1,300 to 1,290 and
+  0.644 to 0.660 after 1,920 to 1,440).
+- At 1,920 x 1,080: the subnet unit line reads "Size: 1H move", "Size: 1D move", "Size: 1W move" with the window, the
+  crypto legend "24H change, size by move"; How to read this is closed and carries the new line; no en or em dash in
+  the page; no console errors. Fill 0.599 to 0.600 on both heatmaps and every window.
+- The 1H field at that moment had 61 of its 100 subnets at 0.0% (the subnet table's 1H column, one decimal), past
+  half: the fix draws it at p 0.50, the movers from 28.1 to 137.7 px; `cc2dc1f`'s rule on the same moves gives p 0.25,
+  the movers 45.2 to 100.1 px. So the cliff was live, not only at the edge.
+- Hover, click and tap-to-open on SN71, SN10 and SN11 (a floor bubble) work as before.
+
+Cost: `sizeRule` takes 0.06 to 0.45 ms a tick on the live reads (Node), at most 0.8 ms with 60% of the moves at 0.0%
+(every p is then tried).
+
+What the fixed tests pin (`tests/hub-bubble-size.test.mjs`): the 0.0% sweep (49% to 60%, p within 0.05 of the 49% field
+and 0.03 a step, area by the move kept where it fills with only the 0.0% at the floor); a field the bubbles cannot
+fill keeps its sizes in order; the live walk follows the engine's own decision with the key (a held scale only ever
+serves the rule it was solved for); a resize (`setSize` solves with the old rule's weights, then `setItems` hands the
+new rule under its key) ends at the fill for every read and pair of widths; BubbleField hands the engine the rule's
+key. `tests/hub-heatmap-bubbles.test.mjs` checks the two labels. The 0.0% sweep, the field that cannot fill and the
+key check fail on `cc2dc1f`.
+
+Not changed here:
+- 1,280 px windows (an 878 px plot, also a 1,920 x 1,080 laptop at 150%) stay on the tablet tier with 45 bubbles; the
+  desktop tier starts at an 880 px plot as asked. A lower edge (about 840) is a product call.
+- On real laptop screens (768 or 864 px tall, with the browser's own bars) the Subnet field and its controls can sit
+  partly below the fold; capping the height by the window too would need the engine to know the height (its tier is
+  by width only).
+- The engine tests still build a 1,000 x 384 world; `hub-smooth` edits that file, so they move after the merge.
+- With `hub-smooth` merged, headless Chrome (software compositing) at DSF 2 steps the 100-bubble, 640 px field down a
+  quality tier and subnet drag frames reach a 33 ms p95 (code review, merged tree). The governor reads the canvas's
+  own cost, which software compositing inflates; it needs a measure on a real GPU desktop after the merge.
+  Settled by the ship's perf review: the step comes from headless Chrome drawing the canvas on the CPU (no
+  acceleration); with Chrome's accelerated canvas (raster in the GPU process, SwiftShader standing in for a GPU) the
+  field held DPR 2 at tier 0 in every run. The evidence is in the ship's review fixes below.
+- Up to about 59 of 100 bubbles can sit at or within a fraction of a pixel of the floor on narrow desktop fields over
+  1H (964 x 560): about 45 subnets read 0.0% there, and those sit at the floor by design.
+
+## Dec 16, 2026: Bubbles ship, integration
+
+Branch `hub-bship`, from main at `de0eb5a` (PRs 20 to 24 since `hub-smooth`'s base): `hub-smooth` (`140cfcf`) merged
+first, then `hub-bsize` (`18af5cd`), both real merges. Not pushed, not merged to main.
+
+The two conflicts:
+- **HUB-NOTES.** Main, `hub-smooth` and `hub-bsize` each added sections at the end. Every section is kept, main's first,
+  then "Bubbles smoothness on phones", then "Bubbles taller on desktop", then this one.
+- **`page.tsx`.** Main's SEO change made the JSON-LD script `jsonLd(renderedAt)`; `hub-bsize` added the inline
+  `heatViewScript()` (the stored view's mark before the first paint) after it. Both kept, in that order.
+
+Where the size work meets the engine (git merged these files without a conflict; each was checked by hand and is now
+pinned by a test):
+- **Count, height, rMax, the ad.** The engine takes its tier from `bubbleTier(world.W)`, which is `hub-bsize`'s: 100
+  bodies and a 560 to 640 px field from an 880 px plot (45 and 30 at the tiles' height below), rMax 24% of the short
+  side, the ad at 60, 56 or 52 px. `BubbleField.tsx` is `hub-bsize`'s (`hub-smooth` did not change it): it hands the
+  engine `setSize(W, tier.h)`, so `hub-smooth`'s canvas is sized from the taller field, in whole device pixels at the
+  governor's DPR, and the ad the canvas draws is the same circle the size rule takes out of the fill.
+- **The size rule.** The engine solves its scale for the weights it is handed; those are `ruleWeight` under the field's
+  rule, and the scale key names the rule, so `hub-smooth`'s keepScale only ever holds a scale for the rule it was solved
+  for.
+- **Physics.** `hub-smooth`'s `step(w, dt)` (each frame in equal steps of at most 1/120 s) and `hub-bsize`'s `homeAt`
+  (the wander held at the 384 px field's 12 px), `seedPack` and `relaxPack` are separate lines of `bubbles.ts`. At 60 Hz
+  a frame is two steps of exactly 1/120 s, the step `hub-bsize`'s simulations ran, so its overlap and creep numbers
+  hold for the merged engine.
+- **The governor.** Its tiers follow the screen's DPR, not the field, and nothing in it counts bubbles; it judges the
+  100-bubble field by that field's own cost. Whether it steps a DSF 2 desktop down for a cost a GPU would not have is
+  the next stage's measure. Measured at the ship's review: it steps down only where the canvas is drawn on the CPU (the
+  ship's review fixes, below).
+- **CSS and the heatmap.** `hub-smooth`'s `.bb-ad.is-cv` rules and `hub-bsize`'s reserved desktop height
+  (`html[data-hv] .hm-fig[data-hk]`) sit side by side; `Heatmap.tsx` keeps `hub-smooth`'s deferred view and early
+  chunk fetch with `hub-bsize`'s `data-hk` and its "Size" labels.
+
+**Tests.** No test of main or either branch was dropped: every test title each branch added is in the merged files,
+and no test file lost a test. `hub-bsize` noted that the engine tests still build a 1,000 x 384 world; they still do
+(the engine takes any size), and `tests/hub-bubble-engine.test.mjs` gains two tests that run the merged engine on
+`BubbleField`'s path with the Dec 16 live tiles (16:14 UTC), both heatmaps and every window: at 1,518 x 640 (DPR 2),
+1,174 x 587 (DPR 1.25) and 1,038 x 560 (DPR 1.5), 100 bodies (101 with the ad), each at the radius its rule weight
+gives, the field filled to at least 0.6, the canvas at the plot times the DPR, the governor's best tier, no overlap in
+the first packing and under 2 px after a second of drift at 60 Hz (the most, 1.48 px, subnets 1D at 1,518; `hub-bsize`
+measured up to 1.9 px for neighbours drifting together); and a 374 px phone plot at DPR 3 (30 bodies at the tiles'
+472 px) and a 760 px tablet (45).
+
+**Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
+`initialRevalidateSeconds` 600; `tsc --noEmit` clean; `npm test` 842 of 842.
+
+**Browser smoke** (this tree's build on 127.0.0.1:3831 as www.joinswarm.ai, headless Chrome with no GPU: the counts,
+sizes, tier and DPR are real; no timing is judged here):
+- 440 x 956, DSF 3, touch: the crypto field 30 bubbles and the ad, the subnet field 30; field 374 x 472 (the tiles'
+  height), canvas 1,122 x 1,416, governor tier 0 at DPR 3, fill 0.56 on both; a sideways finger drag moved BTC and
+  SN71 120 px with the finger, still tier 0 after.
+- 1,920 x 1,080, DSF 1: crypto 100 and the ad, subnets 100; field 1,518 x 640, figure 676 px (the field and its 36 px
+  legend, the height the CSS reserves), canvas 1,518 x 640, tier 0 at DPR 1, fill 0.601 and 0.600, the largest subnet
+  at the 154 px cap; a mouse drag moved BNB and SN118 120 px.
+- No console errors at either size; `html[data-hv]` read "mkt sn" after both switches.
+
+Left for the next stages of this ship: `hub-smooth`'s four governor minors (the late cost sample, a calm drift at 30 Hz
+while scrolling, 120 Hz windows with motion, the recovery wording), the BTCC logo in the ad, and the desktop measure of
+the 100-bubble field at DSF 1, 1.25, 1.5 and 2.
+
+## Dec 16, 2026: Bubbles ship, the BTCC logo and the governor minors
+
+Branch `hub-bship`, on the integration above (`523cc19`). Not pushed, not merged to main.
+
+**The logo.** Jesus: "make sure ur using the actual btcc logo if ur putting it on the bubbles", then "dark bubble is
+ok" (variant a). The ad bubble now shows BTCC's own white lockup (the four-petal X symbol and "BTCC") in place of the
+typed name: AD, the logo, 20% deposit, bonus up to, $30,000. It is 0.55 of the circle's width (66 px at the desktop's
+60 px radius, 62 at the tablet's 56, 57 at the phone's 52), pure white, never tinted.
+- Source: BTCC's own post on X of Dec 15, 2026, https://x.com/BTCCexchange/status/2132777691992719572 (the lockup at
+  321 x 79 lifted off its flat dark ground, each pixel's alpha its place between the ground and white), cross-checked
+  with the symbol of BTCC's App Store and Google Play icons (the same in both) and the lockup on BTCC's X post of Dec 16
+  and its X and YouTube banners. Downscaled, never up, to each width at 1x, 2x and 3x. Provenance with every URL, time
+  and sha256 is the verify stage's `provenance.json` (scratchpad `btcc/verify/final`).
+- Files: `public/swarm/coins/btcc-v1/btcc-lockup-white-{66,62,57}w@{1,2,3}x.png`, nine PNGs, byte for byte the verify
+  stage's (sha256 pinned in `tests/hub-bubble-ad.test.mjs`), 28,520 bytes in all (1,038 to 5,840 each; Pillow's
+  optimizer saved nothing). Served by our own origin; no new host, no third-party request.
+- Where they live: not `public/hub/ads`. On joinswarm.ai the catch-all rewrite sends every path outside `/swarm/` (and
+  the other listed prefixes) to the 404 page, so `/hub/ads/...` would be a 404 there (checked on the local build). They
+  sit under `/swarm/coins/btcc-v1/`, beside the coin logos' `v<N>` folders, so the main site's host gets no new route:
+  its existing `/swarm/coins/:path*` redirect to joinswarm.ai covers them as it covers the coin logos, and joinswarm.ai
+  serves them with the coin logos' existing header, `public, max-age=31536000, immutable` (`next.config.ts` is main's
+  apart from comments). A changed file goes in a new folder (`btcc-v2`), never over these. The coin logos' refresh
+  script removes only `v<N>` folders, so it never touches this one. This stage first put them under `/swarm/ads/v1/`
+  with a new redirect on the main host; the review fixes below moved them.
+- Code: `lib/hub/charts/bubbleAd.ts` (pure) gives the widths, the files and the srcset, and `adLogoFile(logo, dpr)`:
+  the smallest file at least the logo's width times the DPR, so a file is never drawn larger than its own pixels.
+- The link (`BubbleField.tsx`): `<img class="bb-ad-logo">` with the 1x, 2x and 3x srcset, its width and height set
+  (no shift when it loads), `alt=""`; the name stays as a visually hidden word (`.bb-ad-n`, clipped to 1 px) for
+  screen readers. The link's `aria-label` ("Ad: BTCC, 20% deposit bonus up to $30,000 (opens in a new tab)"), href,
+  `target="_blank"` and `rel="sponsored noopener noreferrer"` are unchanged. `.hm .bb-ad` gets `padding: 0 0 6px`, so
+  the stack sits 3 px above the centre (the logo's row is 3 px taller than the name's was: the amount, the widest line,
+  ends no lower than before). In forced colours the image is hidden and the word shows in its place.
+- The canvas (`bubbleDraw.ts`): the ad's sprite draws the same logo from the file its resolution needs, at the logo's
+  width and its own proportions, on whole device pixels (1:1 with the file at DPR 1, 2 and 3). The file starts loading
+  with the field's first items. Until it has decoded, the sprite shows the name as a word in the logo's place; once it
+  has, the sprite is built again once. At a new resolution a larger file already decoded is drawn smaller at once, then
+  the file it needs; a smaller one is never drawn larger: the old sprite stays (scaled) until the needed file has
+  decoded. The word never comes back once the logo has shown. A file that fails to load leaves the word (once the logo
+  has shown, the largest file already decoded instead: the review fixes below).
+
+**The governor minors** (from `hub-smooth`'s verify), each with a test that fails on the code before it:
+- a, a late cost sample. The MessageChannel ping that times a frame's rendering could arrive after the next frame's
+  loop; it then timed the wait for that frame too (a frame or more), and a browser that delivered every ping late
+  would read a duty near 1 and step a fast phone down. Now such a sample counts the loop's own work only
+  (`pingCost`). Engine test: a 2 ms field whose pings all arrive after the next frame keeps DPR 3 and reads 2 ms
+  (before: 21 ms); a unit test of `pingCost`.
+- b, a calm drift at 30 Hz while scrolling. Only a half-rate tier (or 30 Hz below the best) held still during a
+  scroll; at the best tier a calm drift drew a DPR 3 canvas every frame of the scroll. Now any field at 30 Hz (Low
+  Power Mode) holds a calm drift still while the page scrolls, at any tier, and goes on after with no jump (at most
+  0.5 px a frame) and every frame drawn. The engine test now covers the best tier (before: 30 draws in a second of
+  scrolling).
+- c, 120 Hz windows with motion. A fling gliding after the finger has left, or the easing after a live update, draws
+  every frame, 120 a second, and is judged (no finger down): a 6 ms field with 12% late frames stepped to DPR 2 at its
+  first fling (2 s) and stayed there 98% of the time. Now a window's duty is its cost times at most 60 draws a second
+  (`JUDGE_DRAWS`), whatever the screen; at 60 and 30 Hz nothing changes. Simulation test: 90 s at 120 Hz with a 1.5 s
+  fling every 10 s and 12% late frames keeps DPR 3 the whole run (three seeds), as do 6 and 7.8 ms fields with no
+  late frames; a 14 ms field moving all the time, a 14 ms field with the flings, and a 13.8 ms field at 60 Hz still
+  step down.
+- d, the recovery claim. The governor's header and the smoothness notes above now say what was measured: after a
+  slowdown the field is back to full rate, and back to DPR 3 when the device can hold it (the review's headless model
+  comes back to DPR 2 at full rate). A test pins the wording.
+
+**Tests.** New: `tests/hub-bubble-ad.test.mjs` (3: the widths are 0.55 of every tier's diameter, the files' picks by
+DPR, the nine files byte for byte with their sizes, pure white, 28,520 bytes); in `tests/hub-bubble-engine.test.mjs`,
+the logo's word, decode and one rebuild at DPR 3 (1:1, untinted, whole device pixels), a new resolution both ways, a
+failed load, and the late ping (4); in `tests/hub-bubble-governor.test.mjs`, the 120 Hz flings and `pingCost` (2).
+Changed: the ad's sprite test (the logo and the hidden word), the 30 Hz scroll hold (the best tier too), the ad's fit
+(the logo's row, the 3 px lift, the tablet's 56 px, and the word in forced colours), the ad link test (the `<img>`, the
+hidden word, the CSS), the routing test (the new redirect, the files admitted on joinswarm; the review fixes below
+gave the routing test back its main version).
+
+**Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
+`initialRevalidateSeconds` 600; `tsc --noEmit` clean; `npm test` 851 of 851.
+
+**Browser** (this tree's build on 127.0.0.1:3832 as www.joinswarm.ai; headless Chrome, no GPU: the files, sizes,
+pixels and popups are real; no timing is judged; load average 0.65 to 3.54). The ad cropped at each size
+(scratchpad `bship/logo/shots`), the field's tier pinned to the best for the crops, the ad held still by focus:
+- 440 x 956 and 390 x 844, DSF 3 (r 52): the 57 px logo from the 3x file in the canvas and the `<img>`; the crop
+  matches the 3x file 1:1 at offset 0 (mean difference 0.27 of 255; the 2x file enlarged 14.1, the 1x 23.9).
+- 1,280 x 800 (r 56, a 62 px logo), DSF 1 and 2, and 768 x 1,024 at DSF 2: the 1x and 2x files, 1:1 (0.41, 0.34).
+- 1,920 x 1,080 (r 60, a 66 px logo), DSF 1 and 2: 1:1 (0.37, 0.31).
+- Every size: the logo's ink box is its width and height exactly (66, 62 or 57 px wide, 0.55 of the diameter), its
+  brightest pixels 255, 255, 255, no tint beyond the ground's own 3 levels of blue; every clearance within 0.2 px of
+  the mock's `measure.json` (the least, the amount: 7.7 px at r 52, 5.9 to 6.1 at r 56, 9.7 at r 60); the rows' boxes
+  never overlap (5 px from the AD chip to the logo, 1 px from the logo to "20% deposit").
+- Governed (not pinned), the field ran at the best tier everywhere but 1,920 x 1,080 at DSF 2, where the headless
+  governor went to DPR 1.5 at half rate (no GPU here: the desktop DSF measure is the next stage's); the sprite took the
+  2x file drawn smaller, with no word on the change.
+- First frames: with the files held back 3.5 s, the sprite shows the word BTCC, then the logo from 3.2 to 3.5 s; with
+  no delay, the word for 50 to 150 ms after the ad's first draw (none at 1,280); never the word after the logo.
+- Reduced motion: the canvas ad (`is-cv`), the logo from the right file. Forced colours (emulated): the link is the ad,
+  the image `display: none`, the word BTCC in its place, no overlap. No JavaScript: the Tiles view, no ad and no logo
+  request (the Bubbles view needs JavaScript, as before).
+- A tap (a click on desktop) at the ad's centre opened one popup to https://keychain.club/jesusmartinez/JMCryptoxBTCC
+  at every size (aborted by the harness; Chrome sent the aborted navigation twice from that one popup). The link's
+  `aria-label` is unchanged. No console errors.
+
+Left: the desktop measure of the 100-bubble field at DSF 1, 1.25, 1.5 and 2 (the next stage); the main host's
+`/swarm/ads` redirect for review; long-lived cache headers for `/swarm/ads/v1` if wanted. All three were settled by the
+review fixes below.
+
+## Dec 17, 2026: Bubbles ship, review fixes
+
+Branch `hub-bship`, on `b09c0c8`: `3ef6c4b` (the code) and the commit with these notes. Not pushed, not merged to main.
+Two reviews of `origin/main..b09c0c8`: code (one blocker, three minors, three nits) and smoothness (four minors, one
+nit). Each finding and what became of it.
+
+**Fixed**, each pinned by a test that fails on the code before it:
+- The blocker: the logo stage had added a `/swarm/ads/:path*` redirect to the main site's host, whose routes never
+  change. The nine PNGs moved to `public/swarm/coins/btcc-v1/` (`AD_LOGO_DIR`) and that redirect is gone:
+  `next.config.ts` is main's apart from two comments, and `tests/hub-routing.test.mjs` is main's again. On this tree's
+  build: joinswarm.ai serves the files 200 with `public, max-age=31536000, immutable` (the coin logos' existing rule);
+  www.martinezaccess.com answers 307 to joinswarm.ai, as it does for every `/swarm/coins` path on main; `/swarm/ads/v1/...`
+  is a 404 on both hosts, as on main. A new test checks each of the nine files against `next.config.ts`'s redirects,
+  headers and the Swarm 404 rewrite, and that the coin logos' refresh script removes only `v<N>` folders; the coin
+  logos' test admits this one other folder.
+- The cache minor: the same move gives the files the year-long immutable cache, so a repeat visit decodes the logo
+  with no 304 round trip first.
+- Three ad sprite behaviours no test covered: a logo that decodes after a reduced-motion field has stopped (the loop
+  starts once, draws the logo, stops), the DPR 3 to 2 rebuild that draws the decoded 3x file smaller at once (one
+  rebuild, 132 device px of the 198 px file), and a decode after `destroy()` (no frame asked for, nothing drawn).
+- The nit "the word can come back": once the file a new resolution needs has failed, the largest file already decoded
+  is drawn (larger) in place of the word (`adLogoPick`). Test: DPR 2 to 3 with the 3x file failing keeps the 2x logo.
+- The reserved desktop height: `data-hk` only when the field will mount (a tile with a reading), and the container
+  query starts at 919.5 px, as the field's rounded tier does. At a 919.5 px container (a 986 px window, the panel half a
+  pixel narrower): before, no reservation and a 0.045 shift when the field mounted; now 596 px from the first paint
+  and 0.0001.
+- The test regex with literal dash characters now uses escapes.
+- Drags at a half-rate tier (smoothness minor): a half-rate tier saves only the calm drift's draws, and a drag draws
+  every frame. A half-rate tier now also steps down when its median drawn frame, at every frame (at most 60 a second),
+  would take more than 90% of the time (`GESTURE_DUTY`), and a step up to a half-rate tier needs the same to fit.
+  Simulation test: the slow profiles' 18.5 ms frames at DPR 2 go to DPR 1.5 and stay; a 13 ms field keeps DPR 2; at
+  30 Hz nothing changes.
+- The desktop start (smoothness minor): on a desktop (`(pointer: fine)`) a start's first 500 ms are not overload
+  evidence (`govStart`'s `settle`), as after a tier change, so the first frames, which build every sprite, no longer
+  drop a desktop two tiers; a phone keeps the immediate exit. Tests: the governor on the review's 1,440 x 900 DSF 2
+  model, and the engine with and without a fine pointer.
+- The open major's line in `hub-bsize`'s notes and the integration's governor line now say what was decided (below).
+
+**Decided: the desktop measure** (`hub-bsize`'s open major). The smoothness review ran the merged build (`b09c0c8`) at
+1,440 x 900 and 1,920 x 1,080, DSF 1, 1.25, 1.5 and 2, both fields, idle, drag and fling, 2 to 6 runs each. Headless
+Chrome draws the canvas on the CPU: draws a second and tiers are real, the governor's cost includes that raster. Tier
+held while idle; draws a second idle and dragging, crypto / subnets:
+
+| Screen | Tier held | Idle | Drag |
+|---|---|---|---|
+| 1,440, DSF 1 | DPR 1, full rate, 100% | 59.8 / 59.9 | 60 / 60 |
+| 1,440, DSF 1.25 | DPR 1.25, full rate, 100% | 59.8 / 59.7 | 60 / 60 |
+| 1,440, DSF 1.5 | DPR 1.5, full rate, 90 to 100% | 59.7 / 59.7 | 58.8 / 60 |
+| 1,440, DSF 2 | DPR 2 or 1.5, half rate (subnets DPR 1 for 11 to 17%) | 32.5 / 32.1 | 60 / 58.6 |
+| 1,920, DSF 1 | DPR 1, full rate, 61 to 100% | 59.5 / 59.8 | 60 / 60 |
+| 1,920, DSF 1.25 | DPR 1.25, full rate, 100% | 59.5 / 59.7 | 60 / 60 |
+| 1,920, DSF 1.5 | DPR 1.5, half rate, 89 to 100% | 37.1 / 30.1 | 58.5 / 59.4 |
+| 1,920, DSF 2 | DPR 2 to 1, half rate | 33.1 / 30.6 | 60 / 44 |
+
+On the CPU the governor's cost grows with the canvas's pixels (about 3.4 ms plus 4.6 per million: 5.6 ms at 0.58
+million, about 21 at 3.89), and a trace at a pinned DPR 2 at 1,920 spent 847 ms a second in Commit against 44 ms of
+script. With Chrome's accelerated canvas (raster in the GPU process; SwiftShader stands in for a GPU here) the cost
+reads 1.2 to 2.6 ms at every size, and the field held its best tier for 100% of three 92 s runs on both fields, with
+no tier change: DPR 2 at full rate at DSF 2 at 1,440 and 1,920, and DPR 1 at DSF 1 at 1,920. So a desktop with canvas acceleration
+keeps DPR 2 at full rate, and one that draws its canvas on the CPU steps down because the cost is real there: the
+governor's desktop behaviour is right, and the major is closed with no code change for it. (SwiftShader's own 18 to 32
+frames a second, DSF 1 included, are its CPU emulation, not a GPU's rate.)
+
+**This stage's A/B** (`b09c0c8` against this tree's build on 127.0.0.1:3836 as www.joinswarm.ai, one server at a
+time, interleaved A B B A, 3 runs each, medians [min..max]; load average 0.55 to 1.37; headless Chrome with no GPU:
+draws a second, tiers, steps and frame deltas are real, main-thread time and the governor's cost are inflated; only
+t.whop.tw and `/_vercel` were aborted, no Vercel answer):
+- 440 x 956, DSF 3, 1x CPU (the iPhone): DPR 3 at the best tier for 100% of all six runs; idle 59.7 [59.7..59.9]
+  against 59.9 [59.8..59.9] draws a second at 0.13 px steps; drag 60 against 60. Unchanged.
+- 390 x 844, DSF 3, 4x CPU: drag 57.5 [56.2..60] draws a second against 39.9 [38.2..53.5], frame p95 16.8 against
+  33.4 ms, frames over 16.7 ms 1 [0..2] against 29 [4..32]; it drags at DPR 1.5 (before: DPR 2 at half rate). Idle
+  30.4 against 29.8 moves a second at 0.2 px steps.
+- 412 x 915, DSF 2.625, 4x CPU: drag 56.2 [56.2..60] against 59.5 [39.7..60.1], p95 16.7 [16.7..16.8] against 16.8
+  [16.7..33.4]. DPR 1.5 at half rate for 88 to 93% of two runs; in the third it went to DPR 1 for 55% of the run (a
+  15.1 ms frame at DPR 1.5 is 0.906 of the time at 60 a second, just over the bar), then back to 1.5.
+- The phone switch, 3 more runs each (load 0.23 to 0.88): every sprite drawn 827 [821..1090] against 910
+  [872..1107] ms at 412 px and 1012 [824..1321] against 1169 [1067..1186] ms at 390 px. No change (the first A/B's
+  412 px switch read 1342 against 761 ms, inside the earlier runs' own spread of 693 to 1440).
+- 1,920 x 1,080, DSF 2: no overload at the switch in any run (before: 3 of 3 went to DPR 1.5 at half rate within
+  0.5 s, at 34 to 45 ms frames); the windows step it one tier at a time from 2 s. Subnet drag 60 [60..60] against 50.7
+  [48.5..60], p95 16.8 against 33.4 ms, frames over 16.7 ms 0 against 14 [0..17]. The price: the subnet field draws
+  at DPR 1 for 75 to 86% of each run (before 0 to 37%): two of its three steps there were the drag bar (15.9 and 16.7
+  ms frames at DPR 1.5), one the duty bar (12.7 ms, 0.76), and at 6.5 to 8.5 ms a frame at DPR 1 the way back up does not fit the drag
+  bar; the crypto field at DPR 1.5, half rate, 76 to 95% (before 86 to 100%).
+- 1,440 x 900, DSF 2: no overload at the switch (before: 1 of 3); drags 60 a second both ways; the subnet field at DPR
+  1.5 for 56 to 100% of the run where it held DPR 2 at half rate before (its 13 to 18 ms frames at DPR 2 are over the
+  drag bar, though drags there held 58.7 to 60 a second before).
+- Only where the canvas is drawn on the CPU: with acceleration the cost is 1.2 to 2.6 ms and neither rule fires.
+
+**The ad and its files** on this tree's build: the ad cropped at 440 x 956 DSF 3, 768 x 1,024 DSF 2, 1,440 x 900 DSF 1
+and 1,920 x 1,080 DSF 2: the canvas and the `<img>` both draw the file their resolution needs from
+`/swarm/coins/btcc-v1/` (57w@3x, 62w@2x, 66w@1x, 66w@2x), the only logo request; the link's `aria-label`, href,
+target and rel exact; no console errors.
+
+**Not fixed:**
+- The late-only step-down (smoothness minor: a canvas whose GPU work is the bottleneck reads a small main-thread cost
+  and is never stepped down). The rule proposed, three windows with half the frames late, would not fire on the case it
+  is for: in the review's SwiftShader runs at 1,920 x 1,080 DSF 2 the governor's late share was 0.25 to 0.44 in most
+  windows (0.69 once), because a frame rate that stays slow reads as a slower display (the interval estimate settles
+  at 30 Hz, and a 55 ms frame is only sometimes over 1.5 intervals). That is the design that keeps Low Power Mode's
+  30 Hz from being blamed. A lower bar would step a field down for lateness it does not cause (the page busy
+  elsewhere), which the governor never does without its probe. No GPU has been seen this slow for 101 sprites.
+- The 440 px phone's layout shift landing on `#subnet-heatmap` (0.119; 0.346 on the live baseline; the same with no
+  view stored). It is the server's 324 px tiles variant (ChartFigure's design widths: an svg at 100% width with a
+  fixed viewBox) scaled to a 374 px plot, 600 px tall until the exact-width render makes it 520. Bubbles adds nothing
+  to it. A fix (a server variant at another width, or one whose height does not scale) changes the shared chart figure
+  and the page's HTML, and belongs in its own change.
+
+**Mutants** (16, each run against the test files that cover it on a copy of this tree): 13 fail a test: the routing
+redirect put back, a decode that does not restart a stopped field, no larger decoded file at a new resolution, the
+fallback after a failed file dropped or taken while the needed file still loads,
+the drag bar removed, skipped on the way up or held at 60 draws at 30 Hz, the settle ignored, the engine always or
+never fine, `data-hk` without its test, the container edge back at 920 px. Three survive, all equivalent:
+`destroy()` without `adImgs.clear()` and the decode's settle without its engine-gone check (`destroy()` empties the
+field, so `kick` cannot start a frame; the decode-after-destroy test pins what can be seen), and the drag bar at a
+full-rate tier too (a full-rate tier's duty already counts every frame).
+
+**Tests:** 858 (851 at `b09c0c8`): new, the logo's routes (1), the logo after a failed file, after a reduced-motion
+stop, after `destroy()`, and the desktop start in the engine (4), the drag bar and the desktop start in the governor
+(2); changed, the DPR 3 to 2 rebuild, the stored view's CSS test (`data-hk` with a reading, the 919.5 px edge, the
+regex), the coin logos' folder list, the logo's paths, and the routing test, back to main's.

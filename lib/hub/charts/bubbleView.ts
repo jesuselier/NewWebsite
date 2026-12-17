@@ -23,28 +23,47 @@ export const HEAT_VIEWS: { value: HeatView; label: string }[] = [
 ];
 
 /**
- * The field by plot width: `n` bubbles at most (the largest by the tiles' size), radius from `rMin` (a finger's
- * target, and room for a ticker) to `rMax` (about a quarter of the field's short side), the bubbles' circles filling
- * `fill` of the field (the ad's included on the crypto heatmap), the ad bubble's radius `adR`. The reference
- * (banterbubbles.com) shows up to 100; at the hub's 1,000 by 384 field 100 put 37 to 50 bubbles at the floor and left
- * them overlapping (DESIGN.md section 5), 60 do not. The field is the tiles' height (heatHeights), so the switch moves
- * nothing under the panel. The fill stays 0.6 (0.56 on phones): tried at 0.62 and 0.64 in the Dec 16, 2026 review
- * fixes, the first packing left overlaps (1.4 px at 0.64) and, with reduced motion, a still field crept by 3.7 px.
+ * The field by plot width: `n` bubbles at most (the panel's movers, then the largest by the tiles' size), radius from
+ * `rMin` (a finger's target, and room for a ticker) to `rMax` (about a quarter of the field's short side), the bubbles'
+ * circles filling `fill` of the field (the ad's included on the crypto heatmap), the ad bubble's radius `adR`, the
+ * field's height `h` (bubbleHeight). The reference (banterbubbles.com) shows up to 100. At the hub's 1,000 by 384 field
+ * 100 put 37 to 50 bubbles at the floor and left them overlapping (DESIGN.md section 5), so the field held 60 until
+ * Dec 16, 2026 (Jesus: "on pc when I go to bubbles it should expand a bit and include more coins, maybe the top 100"):
+ * on desktop the field is now taller than the tiles (560 to 640 px) and holds 100, and the size rule (bubbles.ts
+ * sizeRule) keeps at most half of them at the floor; 100 pack without an overlap from the 880 px plot up (HUB-NOTES,
+ * Dec 16, 2026). Tablets and phones keep the tiles' height and 45 and 30. The fill stays 0.6 (0.56 on phones): tried at
+ * 0.62 and 0.64 in the Dec 16, 2026 review fixes, the first packing left overlaps (1.4 px at 0.64) and, with reduced
+ * motion, a still field crept by 3.7 px.
  */
 export type BubbleTier = { n: number; rMin: number; rMax: number; fill: number; adR: number; h: number };
 
 export const BUBBLE_TIERS = [
-  { from: 880, n: 60, fill: 0.6, adR: 60 },
+  { from: 880, n: 100, fill: 0.6, adR: 60 },
   { from: 600, n: 45, fill: 0.6, adR: 56 },
   { from: 0, n: 30, fill: 0.56, adR: 52 },
 ] as const;
 
 export const BUBBLE_R_MIN = 20;
 
+/**
+ * The desktop field's height (plot 880 px and wider): half the plot's width, at least 560 and at most 640 px, so a 1,000
+ * to 1,520 px plot gets 560 to 640 and the field with its legend and the panel's controls fits a 1440 by 900 window
+ * with room to spare. Tablets and phones keep the tiles' height. charts-heatmap.css reserves the same height
+ * (clamp(560px, 50cqw - 20px, 640px), its container 40 px wider than the plot) while a stored Bubbles loads.
+ */
+export const BUBBLE_DESK_H = [560, 640] as const;
+
+/** The Bubbles field's height at a plot width (CSS px): taller than the tiles on desktop, the tiles' below 880. */
+export function bubbleHeight(width: number): number {
+  const w = Math.max(240, Math.round(width));
+  if (w < BUBBLE_TIERS[0].from) return heatHeights(w).tiles;
+  return Math.min(BUBBLE_DESK_H[1], Math.max(BUBBLE_DESK_H[0], Math.round(w / 2)));
+}
+
 /** The tier at a plot width (CSS px): 880 and up desktop, 600 to 879 tablet, under 600 phone. */
 export function bubbleTier(width: number): BubbleTier {
   const w = Math.max(240, Math.round(width));
-  const h = heatHeights(w).tiles;
+  const h = bubbleHeight(w);
   const t = BUBBLE_TIERS.find((x) => w >= x.from) ?? BUBBLE_TIERS[BUBBLE_TIERS.length - 1];
   return { n: t.n, rMin: BUBBLE_R_MIN, rMax: Math.round(0.24 * Math.min(w, h)), fill: t.fill, adR: t.adR, h };
 }
@@ -54,12 +73,13 @@ const [DESK, TAB, PHONE] = BUBBLE_TIERS;
 /**
  * The Bubbles line of each heatmap's How to read this, shown while the Bubbles view is (the subnet one names its window,
  * "1D"). The field holds the panel's Top mover and its Gainers and Losers, then the largest (in Bubbles the crypto
- * heatmap's size switch picks by 24H volume or by open interest); a bubble's area is always its move, the largest
- * alone may be held at the cap.
+ * heatmap's size switch picks by 24H volume or by open interest). A bigger move is never a smaller bubble; when one or
+ * two moves dwarf the rest, or area by the move would leave most bubbles at the floor, the small ones are scaled up
+ * (bubbles.ts sizeRule) so the field stays full and readable, and the largest alone may be held at the cap.
  */
 export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
   const counts = `${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones)`;
-  const rest = `area by the size of the ${winLabel} move, with a floor, only the largest ever at the cap; rim in the tiles' colour`;
+  const rest = `size by the ${winLabel} move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour`;
   return kind === "mkt"
     ? `the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, ${counts}; ${rest}; perps without a ${winLabel} reading are left out; drag or fling them, they float back`
     : `the Top mover, the Gainers and Losers, then the largest subnets by market cap, ${counts}; ${rest}; subnets without a ${winLabel} reading are left out; drag or fling them, they float back; a tap opens one`;
@@ -67,3 +87,18 @@ export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
 
 /** The crypto heatmap's How to read this line for the ad bubble. */
 export const BUBBLE_AD_HOW = "the BTCC bubble is an ad, not a perp: no number, tile or table counts it";
+
+/**
+ * The page's inline script (hub page.tsx, before the panels): marks <html data-hv> with each heatmap whose stored view is
+ * Bubbles ("mkt", "sn", or both), before the first paint, so charts-heatmap.css can hold the taller desktop field's
+ * height while the server's tiles wait for hydration and the Bubbles code (no jump when it swaps in). viewStore.ts keeps
+ * the mark in step with the switch afterwards. It reads localStorage only, inside try (a blocked storage marks nothing),
+ * and writes nothing but that attribute. Without JavaScript nothing is marked and the tiles show as they always have.
+ */
+export function heatViewScript(): string {
+  const keys = (Object.keys(HEAT_VIEW_KEYS) as HeatKind[]).map((k) => `[${JSON.stringify(k)},${JSON.stringify(HEAT_VIEW_KEYS[k])}]`).join(",");
+  return (
+    `(function(){try{var v=[],k=[${keys}],i;for(i=0;i<k.length;i++)if(localStorage.getItem(k[i][1])==="bubbles")v.push(k[i][0]);` +
+    `if(v.length)document.documentElement.setAttribute("data-hv",v.join(" "))}catch(e){}})();`
+  );
+}

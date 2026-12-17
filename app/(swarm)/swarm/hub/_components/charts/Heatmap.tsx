@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, logoSrc, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
@@ -64,9 +64,10 @@ const PHONE_W = 600;
 const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
 
 /**
- * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, fetched only when a reader picks
- * Bubbles (or has it stored): `warm` starts the fetch when the pointer or focus reaches the switch, so it is usually
- * there before the click. Never rendered on the server (the server's view is Tiles), so nothing is preloaded. A failed
+ * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, never in the page's first load:
+ * `warm` fetches it a second after the page has loaded once a heatmap's switch is within a screen of the view, or when
+ * the pointer or focus reaches the switch, so it is there before the tap (Dec 16, 2026: on a phone the pointer reaches
+ * the switch only with the tap, and the first switch waited for the fetch). Never rendered on the server (the server's view is Tiles), so nothing is preloaded. A failed
  * fetch (a dropped connection, or a deploy since the page loaded: old chunk names are gone) costs the panel nothing:
  * FieldBoundary shows the tiles and the heatmap's switch goes back to Tiles for this page (Dec 16, 2026 review: one
  * failed fetch replaced the whole hub with "This page couldn't load"). The stored choice stays, so a reload or the next
@@ -114,8 +115,34 @@ const bubbleable = (t: HeatTile) => Number.isFinite(t.size) && t.size > 0 && (!!
 
 /** The View switch (Tiles | Bubbles), first in a heatmap's controls; hidden without JavaScript (charts-heatmap.css). */
 function ViewSwitch({ view, onChange }: { view: HeatView; onChange: (v: HeatView) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // the Bubbles chunk, fetched once the switch is within a screen of the view and the page has loaded (a second later,
+  // after the page's own work)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== "function") return;
+    let timer = 0;
+    const later = () => {
+      timer = window.setTimeout(warm, 1000);
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        if (document.readyState === "complete") later();
+        else window.addEventListener("load", later, { once: true });
+      },
+      { rootMargin: "100% 0px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener("load", later);
+    };
+  }, []);
   return (
-    <div className="hm-view" onPointerEnter={warm} onFocus={warm}>
+    <div className="hm-view" ref={ref} onPointerEnter={warm} onFocus={warm}>
       <Seg label="View" options={HEAT_VIEWS} value={view} onChange={onChange} />
     </div>
   );
@@ -211,7 +238,12 @@ function HeatFigure({
   bubbles?: Omit<BubbleFieldProps, "width" | "title" | "marks" | "onActivate">;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>();
-  const asBubbles = view === "bubbles" && width !== null && !!bubbles && bubbles.tiles.some(bubbleable);
+  // the switch's tap commits the pressed button at once; the figure follows in a render React can interrupt (the
+  // view comes from a store, whose updates are never transitions; Dec 16, 2026: the switch was one long task)
+  const figView = useDeferredValue(view);
+  // the field mounts only with a tile it can draw (a reading); data-hk below follows the same test
+  const fieldable = !!bubbles && bubbles.tiles.some(bubbleable);
+  const asBubbles = figView === "bubbles" && width !== null && fieldable;
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const index = model && activeKey !== null ? model.keys.indexOf(activeKey) : -1;
@@ -255,11 +287,14 @@ function HeatFigure({
     </>
   );
   return (
-    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter
-    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown}>
+    // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter.
+    // data-hk names the heatmap for charts-heatmap.css: while html[data-hv] says its stored view is Bubbles (the page's
+    // inline script, then viewStore.ts), a desktop-wide figure holds the taller field's height from the first paint. Only
+    // when the field will mount (a tile with a reading): a stored Bubbles with none keeps the tiles at their own height
+    <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles && fieldable ? bubbles.kind : undefined}>
       {asBubbles && bubbles && width !== null ? (
-        // the tiles stay while the Bubbles chunk loads (the same height, so nothing moves when it swaps in), and come
-        // back if it fails
+        // the tiles stay while the Bubbles chunk loads (in the height the field will take, so nothing moves when it
+        // swaps in), and come back if it fails
         <FieldBoundary fallback={tilesFigure} onFail={() => dropHeatView(bubbles.kind)}>
           <Suspense fallback={tilesFigure}>
             <field.View {...bubbles} width={width} title={title} marks={marks} onActivate={onActivate} />
@@ -416,6 +451,17 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const topCoin = stats.top ? stats.top.coin : null;
   const must = useMemo(() => [...(topCoin ? [topCoin] : []), ...lists.order.up, ...lists.order.down], [topCoin, lists]);
   const thousands = thousandPerps(coins);
+  // the table: the same element until the coins change, so a switch of the view or the size never renders it again
+  const table = useMemo(
+    () => (
+      <TableView
+        caption={`The ${num(coins.length)} Hyperliquid perps in the heatmap, largest 24H volume first, amounts and prices in US dollars`}
+        columns={[{ label: "Coin" }, { label: "24H", numeric: true }, { label: "Vol 24H $", numeric: true }, { label: "OI $", numeric: true }, { label: "Price $", numeric: true }]}
+        rows={marketTable(coins)}
+      />
+    ),
+    [coins],
+  );
   const how: HowItem[] = [
     { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
     { term: "Colour", text: `24H change of the price as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
@@ -486,7 +532,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
           kind: "mkt",
           tiles,
           steps: MARKET_STEPS,
-          caption: "24H change, area by move",
+          caption: "24H change, size by move",
           many: "perps",
           by: by === "vol" ? "24H volume" : "open interest",
           win: "24H",
@@ -501,16 +547,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
           <MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />
         </div>
       ) : null}
-      <ChartMore
-        how={<HowTo items={how} />}
-        table={
-          <TableView
-            caption={`The ${num(coins.length)} Hyperliquid perps in the heatmap, largest 24H volume first, amounts and prices in US dollars`}
-            columns={[{ label: "Coin" }, { label: "24H", numeric: true }, { label: "Vol 24H $", numeric: true }, { label: "OI $", numeric: true }, { label: "Price $", numeric: true }]}
-            rows={marketTable(coins)}
-          />
-        }
-      />
+      <ChartMore how={<HowTo items={how} />} table={table} />
     </div>
   );
 }
@@ -648,6 +685,17 @@ export function SubnetHeatmapBody({
     const el = detail.current;
     if (open !== null && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   }, [open]);
+  // the table: the same element until its rows change, so a switch of the view or the size never renders it again
+  const table = useMemo(
+    () => (
+      <TableView
+        caption={`Every subnet's market cap in TAO and ${win.label} change, largest first`}
+        columns={[{ label: "SN" }, { label: "Name" }, { label: "Market cap τ", numeric: true }, { label: win.label, numeric: true }]}
+        rows={subnetTable(items, shown, gone, area)}
+      />
+    ),
+    [items, shown, gone, area, win.label],
+  );
   const how: HowItem[] = [
     { term: "Size", text: "Market cap in TAO, the screener's, as of the page's last refresh" },
     { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
@@ -712,7 +760,7 @@ export function SubnetHeatmapBody({
         </div>
       </div>
       <div className="c-bar">
-        {view === "bubbles" ? <p className="c-unit">{`Area: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
+        {view === "bubbles" ? <p className="c-unit">{`Size: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
       </div>
       <HeatFigure
         id="hm-sn-f"
@@ -784,16 +832,7 @@ export function SubnetHeatmapBody({
           />
         </div>
       ) : null}
-      <ChartMore
-        how={<HowTo items={how} />}
-        table={
-          <TableView
-            caption={`Every subnet's market cap in TAO and ${win.label} change, largest first`}
-            columns={[{ label: "SN" }, { label: "Name" }, { label: "Market cap τ", numeric: true }, { label: win.label, numeric: true }]}
-            rows={subnetTable(items, shown, gone, area)}
-          />
-        }
-      />
+      <ChartMore how={<HowTo items={how} />} table={table} />
     </div>
   );
 }

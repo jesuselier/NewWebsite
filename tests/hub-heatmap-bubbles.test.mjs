@@ -23,7 +23,7 @@ import {
   marketTiles,
   subnetTiles,
 } from "../lib/hub/charts/heatmap.ts";
-import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, BUBBLE_DESK_H, bubbleHeight, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   CAP_LEAD,
   H_STEP,
@@ -48,12 +48,16 @@ import {
   makeBody,
   moveWeight,
   pickBubble,
+  ruleWeight,
+  shownMove,
+  sizeRule,
   seedPack,
   solveScale,
   step,
   worstOverlap,
 } from "../lib/hub/charts/bubbles.ts";
 import { BTCC_AD, EXCHANGES, EXCHANGE_LINK_NOTE } from "../lib/hub/exchanges.ts";
+import { adLogo } from "../lib/hub/charts/bubbleAd.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const fx = (f) => new URL(`./fixtures/hub/${f}`, import.meta.url);
@@ -62,6 +66,8 @@ const C = `${HUB}_components/charts/`;
 const NEW_FILES = [
   "lib/hub/charts/bubbles.ts",
   "lib/hub/charts/bubbleView.ts",
+  "lib/hub/charts/bubbleGovernor.ts",
+  "lib/hub/charts/bubbleAd.ts",
   `${C}BubbleField.tsx`,
   `${C}bubbleDraw.ts`,
   `${HUB}_components/viewStore.ts`,
@@ -78,20 +84,31 @@ const CASES = [
   ...["1h", "1d", "1w"].map((w) => ({ name: `sn ${w}`, tiles: subnetTiles(ITEMS, w), steps: SUBNET_STEPS[w], mkt: false })),
 ];
 const WIDTHS = [1000, 760, 324, 286];
+/** The hub page's own tiles on Dec 16, 2026 (the local server's build and regeneration of main; tests/hub-bubble-size.test.mjs). */
+const LIVE = JSON.parse(gunzipSync(readFileSync(fx("bubble-live-2026-12-16.json.gz"))).toString("utf8")).reads.flatMap((r) =>
+  r.cases.map((c) => ({
+    name: `${r.at} ${c.kind} ${c.win}`,
+    tiles: c.tiles.map(([key, size, change, text]) => ({ key, label: key, size, change, ...(text ? { text } : {}) })),
+    must: c.must,
+    mkt: c.kind === "mkt",
+  })),
+);
 
-/** The field the view lays out at a plot width: the set, the weights, the scale and the radii (the ad's last). */
+/** The field the view lays out at a plot width (BubbleField's path): the set, the size rule, the weights, the scale and
+ * the radii (the ad's last). */
 function field(c, W, must = []) {
   const tier = bubbleTier(W);
   const H = tier.h;
   const set = bubbleSet(c.tiles, tier.n, must);
-  const ws = set.map((t) => (t.text ? 0 : moveWeight(t.change)));
   const adArea = c.mkt ? Math.PI * tier.adR ** 2 : 0;
+  const rule = sizeRule(set.map((t) => (t.text ? 0 : shownMove(t.change))), tier, W, H, adArea);
+  const ws = set.map((t) => (t.text ? 0 : ruleWeight(t.change, rule)));
   const k = solveScale(ws, tier, W, H, adArea);
   const rs = ws.map((w) => bubbleRadius(w, k, tier));
   const keys = set.map((t) => t.key);
   const radii = c.mkt ? [...rs, tier.adR] : rs;
   const allKeys = c.mkt ? [...keys, "ad"] : keys;
-  return { tier, H, set, ws, adArea, k, rs, keys, radii, allKeys };
+  return { tier, H, set, rule, ws, adArea, k, rs, keys, radii, allKeys };
 }
 
 function packedWorld(c, W) {
@@ -103,22 +120,36 @@ function packedWorld(c, W) {
 
 const inside = (w, b, eps = 1e-6) => b.x >= b.r - eps && b.x <= w.W - b.r + eps && b.y >= b.r - eps && b.y <= w.H - b.r + eps;
 
-test("tiers: 60 bubbles from 880 px, 45 from 600, 30 under; a 20 px floor, a cap of a quarter of the short side", () => {
+test("tiers: 100 bubbles from 880 px, 45 from 600, 30 under; a 20 px floor, a cap of a quarter of the short side", () => {
   const at = (w) => bubbleTier(w);
-  assert.deepEqual([599, 600, 879, 880].map((w) => at(w).n), [30, 45, 45, 60]);
+  assert.deepEqual([599, 600, 879, 880, 1518].map((w) => at(w).n), [30, 45, 45, 100, 100]);
   assert.deepEqual([599, 600, 879, 880].map((w) => at(w).fill), [0.56, 0.6, 0.6, 0.6]);
   assert.deepEqual([599, 600, 879, 880].map((w) => at(w).adR), [52, 56, 56, 60]);
-  for (const w of [240, 286, 324, 599, 600, 760, 879, 880, 1000]) {
+  for (const w of [240, 286, 324, 599, 600, 760, 879]) {
     const t = at(w);
     assert.equal(t.rMin, 20);
-    assert.equal(t.h, heatHeights(w).tiles, "the field is the tiles' height, so the switch moves nothing");
+    assert.equal(t.h, heatHeights(w).tiles, "tablets and phones: the field is the tiles' height, so the switch moves nothing");
+    assert.equal(t.rMax, Math.round(0.24 * Math.min(w, t.h)), `${w}`);
+  }
+  // desktop (Dec 16, 2026, "it should expand a bit"): taller than the tiles' 384, half the plot's width in 560 to 640
+  assert.deepEqual([...BUBBLE_DESK_H], [560, 640]);
+  assert.deepEqual([880, 1000, 1038, 1120, 1174, 1280, 1518, 1920].map(bubbleHeight), [560, 560, 560, 560, 587, 640, 640, 640]);
+  for (const w of [880, 1000, 1038, 1174, 1518, 1920]) {
+    const t = at(w);
+    assert.equal(t.rMin, 20);
+    assert.equal(t.h, bubbleHeight(w));
+    assert.ok(t.h > heatHeights(w).tiles, `${w}: taller than the tiles`);
     assert.equal(t.rMax, Math.round(0.24 * Math.min(w, t.h)), `${w}`);
   }
 });
 
-test("moveWeight: the square root of the move in percent at its one shown decimal; 0 for none", () => {
+test("moveWeight: the move in percent at its one shown decimal to the power p (the square root by default); 0 for none", () => {
   assert.equal(moveWeight(0.0123), Math.sqrt(1.2));
+  assert.equal(moveWeight(0.0123, 0.5), Math.sqrt(1.2));
+  assert.equal(moveWeight(0.5, 0.25), Math.pow(50, 0.25));
+  assert.equal(shownMove(-0.01234), 1.2);
   for (const x of [0, null, undefined, NaN, 0.00004, Infinity]) assert.equal(moveWeight(x), 0, String(x));
+  for (const x of [0, null, undefined, NaN, 0.00004, Infinity]) assert.equal(moveWeight(x, 0.3), 0, String(x));
   for (const x of [0.0123, 0.5, 0.0004, 0.12345]) assert.equal(moveWeight(x), moveWeight(-x));
 });
 
@@ -145,17 +176,27 @@ test("solveScale: the circles fill the tier's share (less the ad) unless that wo
       // monotone in the move
       const byW = f.ws.map((w, i) => [w, f.rs[i]]).sort((a, b) => a[0] - b[0]);
       for (let i = 1; i < byW.length; i++) assert.ok(byW[i][1] >= byW[i - 1][1] - 1e-9, `${id}: radius falls as the move grows`);
-      // two bubbles off the floor and cap: their areas in the ratio of their shown moves
-      const free = f.set.map((t, i) => ({ t, r: f.rs[i] })).filter((x) => x.r > f.tier.rMin + 1e-6 && x.r < f.tier.rMax - 1e-6);
+      // two bubbles off the floor and cap: their areas in the ratio of their shown moves to the power 2p (the field's
+      // size rule; 1 for area by the move)
+      const free = f.set.map((t, i) => ({ t, r: f.rs[i], w: f.ws[i] })).filter((x) => x.r > f.tier.rMin + 1e-6 && x.r < f.tier.rMax - 1e-6 && x.w > f.rule.floor);
       if (free.length >= 2) {
         const [a, b] = [free[0], free[free.length - 1]];
         const mv = (t) => Number((Math.abs(t.change) * 100).toFixed(1));
-        const ratio = (a.r * a.r) / (b.r * b.r) / (mv(a.t) / mv(b.t));
+        const ratio = (a.r * a.r) / (b.r * b.r) / Math.pow(mv(a.t) / mv(b.t), 2 * f.rule.p);
         assert.ok(Math.abs(ratio - 1) < 0.01, `${id}: area ratio ${ratio}`);
       }
     }
   }
-  // the cap rule is exercised: some real fields are held by it
+  // the cap rule is exercised: with area by the move (p 0.5) some real fields are held by it (the size rule then squeezes
+  // the moves until they fill: tests/hub-bubble-size.test.mjs)
+  for (const c of [...CASES, ...LIVE]) {
+    for (const W of [...WIDTHS, 1518]) {
+      const tier = bubbleTier(W);
+      const ws = bubbleSet(c.tiles, tier.n, c.must).map((t) => (t.text ? 0 : moveWeight(t.change)));
+      const k = solveScale(ws, tier, W, tier.h, c.mkt ? Math.PI * tier.adR ** 2 : 0);
+      if (k > 0 && Math.abs(k - capScale(ws, tier)) < 1e-9 * k) capBound++;
+    }
+  }
   assert.ok(capBound > 0, "no field held by the cap");
 });
 
@@ -208,13 +249,15 @@ test("seedPack: deterministic, inside the walls, no overlap (the ad's circle inc
   assert.notDeepEqual(seedPack(f.radii, f.allKeys, 1000, f.H, "mkt"), seedPack(g.radii, g.allKeys, 760, g.H, "mkt"));
 });
 
-test("wander: a lone bubble floats at 3 to 5 px/s, never more than 20 px from home, scaled by the field's short side", () => {
+test("wander: a lone bubble floats at 3 to 5 px/s, never more than 20 px from home, scaled down by a short side under 384 px", () => {
   for (const [W, H] of [
     [1000, 384],
     [324, 472],
+    [1518, 640],
   ]) {
     const w = { W, H, t: 0, bodies: [makeBody("BTC", W / 2, H / 2, 20)], reduced: false };
-    const sc = Math.min(W, H) / 384;
+    // the taller desktop field wanders as the 384 px one (homeAt): more would knock its 100 bubbles into each other
+    const sc = Math.min(1, Math.min(W, H) / 384);
     let sum = 0;
     let n = 0;
     let far = 0;
@@ -510,30 +553,49 @@ test("labels: every line fits the circle at its top and bottom, never n/a; the c
   assert.equal(shown, all);
 });
 
-test("the ad: AD, BTCC and the offer fit its circle (60 px, 52 on phones) at the sizes the CSS gives them", () => {
+test("the ad: AD, BTCC's logo and the offer fit its circle (60 px, 56 on tablets, 52 on phones), 3 px above its centre; the word in the logo's place too (forced colours)", () => {
   const css = read(`${HUB}charts-heatmap.css`);
   assert.match(css, /\.hm \.bb-ad-chip \{[^}]*font: 700 9px\/1 /);
   assert.match(css, /\.hm \.bb-ad-n \{ font: 700 13px\/1\.1 /);
   assert.match(css, /\.hm \.bb-ad-l \{ font: 500 11px\/1\.15 /);
   assert.match(css, /\.hm \.bb-ad-big \{ font: 700 17px\/1\.15 /);
   assert.match(css, /\.hm \.bb-ad-n \{ font-size: 12px; \} \.hm \.bb-ad-l \{ font-size: 10px; \} \.hm \.bb-ad-big \{ font-size: 14px; \}/);
+  // the stack 3 px above the centre: 6 px of padding under it in a border-box circle, the lines centred in the rest
+  assert.match(css, /\.hm \.bb-ad \{[^}]*box-sizing: border-box;[^}]*padding: 0 0 6px;[^}]*justify-content: center; gap: 1px;/);
+  // the logo: its own proportions (height auto), 1 px above and under it, never squeezed
+  assert.match(css, /\.hm \.bb-ad-logo \{ flex: none; margin: 1px 0; max-width: none; height: auto;/);
   for (const [r, sizes] of [
     [bubbleTier(1000).adR, [9, 13, 11, 11, 17]],
+    [bubbleTier(700).adR, [9, 13, 11, 11, 17]],
     [bubbleTier(324).adR, [9, 12, 10, 10, 14]],
   ]) {
-    // the chip: 2 px padding and a 1 px border each side, 3 px under it; 1 px between the lines (the flex gap)
-    const rows = [
-      [BTCC_AD.chip, sizes[0], sizes[0] + 6 + 3, 8],
-      [BTCC_AD.name, sizes[1], sizes[1] * 1.1, 0],
-      [BTCC_AD.lines[0], sizes[2], sizes[2] * 1.15, 0],
-      [BTCC_AD.lines[1], sizes[3], sizes[3] * 1.15, 0],
-      [BTCC_AD.lines[2], sizes[4], sizes[4] * 1.15, 0],
-    ];
-    let y = -(rows.reduce((s, x) => s + x[2], 0) + rows.length - 1) / 2;
-    const ri = innerRadius(r);
-    for (const [s, size, h, pad] of rows) {
-      assert.ok(labelWidth(s, size) + pad <= Math.min(chordAt(ri, y), chordAt(ri, y + h)), `r${r}: "${s}" at ${size} px`);
-      y += h + 1;
+    const logo = adLogo(r);
+    const big = logo.files[logo.files.length - 1];
+    for (const word of [false, true]) {
+      // the chip: 2 px padding and a 1 px border each side, 3 px under it; 1 px between the lines (the flex gap); the
+      // logo its width, its height from the file's proportions, plus its margins
+      const rows = [
+        [BTCC_AD.chip, sizes[0], sizes[0] + 6 + 3, 8],
+        word ? [BTCC_AD.name, sizes[1], sizes[1] * 1.1, 0] : [null, 0, (logo.w * big.h) / big.w + 2, 0],
+        [BTCC_AD.lines[0], sizes[2], sizes[2] * 1.15, 0],
+        [BTCC_AD.lines[1], sizes[3], sizes[3] * 1.15, 0],
+        [BTCC_AD.lines[2], sizes[4], sizes[4] * 1.15, 0],
+      ];
+      const total = rows.reduce((a, x) => a + x[2], 0) + rows.length - 1;
+      let y = -total / 2 - 3;
+      // the amount's bottom no lower than with the typed name (13 px at 1.1, the stack centred): the logo's row is 3 px
+      // taller, the stack 3 px higher
+      if (!word) assert.ok(y + total <= (total - rows[1][2] + sizes[1] * 1.1) / 2, `r${r}: the stack's bottom ${(y + total).toFixed(1)}`);
+      // clear of the rim's glow (innerRadius); the tablet's 56 px circle with the desktop's sizes clear of its ring
+      // (r - 3): there the amount is 61 px wide, 6 px from the rim (measured in Chrome, Dec 16, 2026 mock), and
+      // labelWidth's estimate runs about 10% wide
+      const ri = r === 56 ? r - 3 : innerRadius(r);
+      for (const [s, size, h, pad] of rows) {
+        const w = s === null ? logo.w : labelWidth(s, size) + pad;
+        // the logo's box is its ink's box: it keeps clear of the rim's glow as text does
+        assert.ok(w <= Math.min(chordAt(ri, y), chordAt(ri, y + h)), `r${r}${word ? " (the word)" : ""}: "${s ?? "the logo"}" ${w.toFixed(1)} px at ${y.toFixed(1)}`);
+        y += h + 1;
+      }
     }
   }
 });
@@ -549,6 +611,22 @@ test("the ad bubble: BTCC's own link, in a new tab, sponsored; one link, only in
   for (const s of ["href={BTCC_AD.href}", 'target="_blank"', 'rel="sponsored noopener noreferrer"', "aria-label={`${BTCC_AD.label}${EXCHANGE_LINK_NOTE}`}"]) {
     assert.ok(a.includes(s), s);
   }
+  assert.equal(BTCC_AD.href, "https://keychain.club/jesusmartinez/JMCryptoxBTCC");
+  // BTCC's logo in the name's place: our own files in a srcset, its size set (no shift when it loads), no alt (the link's
+  // label names it); the name stays as a visually hidden word (screen readers, forced colours)
+  const img = a.slice(a.indexOf("<img"), a.indexOf("/>", a.indexOf("<img")));
+  for (const s of ['className="bb-ad-logo"', "src={logo.files[0].src}", "srcSet={logo.srcSet}", "width={logo.w}", "height={logo.h}", 'alt=""', 'decoding="async"']) {
+    assert.ok(img.includes(s), `the logo's <img>: ${s}`);
+  }
+  assert.match(a, /<span className="bb-ad-n">\{BTCC_AD\.name\}<\/span>/, "the name as a word, not aria-hidden");
+  assert.match(field, /const logo = adLogo\(tier\.adR\);/);
+  assert.ok(a.indexOf("bb-ad-chip") < a.indexOf("<img") && a.indexOf("<img") < a.indexOf("bb-ad-l"), "AD, the logo, the offer");
+  const css = read(`${HUB}charts-heatmap.css`);
+  assert.match(css, /\.hm \.bb-ad\.is-cv > span, \.hm \.bb-ad\.is-cv > img \{ visibility: hidden; \}/, "drawn in the canvas: the link's own lines hidden");
+  assert.match(css, /\.hm \.bb-ad > \.bb-ad-n \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\); \}/);
+  const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
+  assert.match(forced, /\.hm \.bb-ad > \.bb-ad-logo \{ display: none; \}/, "forced colours: no white image");
+  assert.match(forced, /\.hm \.bb-ad > \.bb-ad-n \{ position: static; width: auto; height: auto; overflow: visible; clip-path: none; \}/, "the word instead");
   assert.ok(!/close|dismiss/i.test(a), "no close button");
   // no URL literal in any new file: the ad's link is the BTCC row's
   for (const f of NEW_FILES) assert.ok(!/https?:\/\//.test(code(f)), `${f}: a URL literal`);
@@ -744,11 +822,11 @@ test("no request-time API and no data read in the new files", () => {
 test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   assert.equal(
     bubbleHow("mkt"),
-    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 60 in all (45 on tablets, 30 on phones); area by the size of the 24H move, with a floor, only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
+    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
   );
   assert.equal(
     bubbleHow("sn", "1D"),
-    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 60 in all (45 on tablets, 30 on phones); area by the size of the 1D move, with a floor, only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
+    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 100 in all (45 on tablets, 30 on phones); size by the 1D move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
   );
   assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
   const CADENCE = [
@@ -765,6 +843,9 @@ test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
   }
   // the panel's labels: the size switch's phone labels, the field's caption
   const hm = read(`${C}Heatmap.tsx`);
-  assert.ok(hm.includes('caption: "24H change, area by move",'));
+  assert.ok(hm.includes('caption: "24H change, size by move",'));
+  // the subnet field's unit line: size, not area (the size rule squeezes the moves, area is not proportional to them)
+  assert.ok(hm.includes('<p className="c-unit">{`Size: ${win.label} move`}</p>'));
+  assert.ok(!/area by move|Area: \$\{win\.label\} move/.test(hm));
   assert.ok(hm.includes('<Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />'));
 });
