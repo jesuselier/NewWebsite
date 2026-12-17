@@ -4,7 +4,7 @@ import { Component, Suspense, lazy, useCallback, useDeferredValue, useEffect, us
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, logoSrc, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
-import { BUBBLE_AD_HOW, HEAT_VIEWS, bubbleHow, type HeatView } from "@/lib/hub/charts/bubbleView";
+import { BUBBLE_AD_HOW, COIN_AD_HOW, COIN_DOWN_HOW, COIN_MOVER_WORDS, HEAT_VIEWS, bubbleHow, coinBubbleHow, coinHow, type HeatView } from "@/lib/hub/charts/bubbleView";
 import {
   MARKET_SIZES,
   MARKET_STEPS,
@@ -40,10 +40,11 @@ import {
   type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
-import { compact, direction, num, signedPct, utcTime } from "@/lib/hub/format";
+import { compact, direction, num, signedPct, utcClock, utcTime } from "@/lib/hub/format";
 import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
+import { useCoinGecko } from "../coinStore";
 import { useLiveChain, useLiveMids } from "../liveData";
 import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
@@ -226,6 +227,7 @@ export function HeatFigure({
   onActivate,
   view = "tiles",
   bubbles,
+  bubblesWait = false,
 }: {
   id: string;
   title: string;
@@ -237,6 +239,11 @@ export function HeatFigure({
   /** Tiles (the treemap) or Bubbles (the same tiles as a field of bubbles, once the plot's width is known) */
   view?: HeatView;
   bubbles?: Omit<BubbleFieldProps, "width" | "title" | "marks" | "onActivate">;
+  /**
+   * the field's data is on its way (the crypto heatmap's CoinGecko coins, Dec 17, 2026): the tiles stay, in the height
+   * the field will take, as while the Bubbles code loads
+   */
+  bubblesWait?: boolean;
 }) {
   const [ref, width] = useChartWidth<HTMLDivElement>();
   // the switch's tap commits the pressed button at once; the figure follows in a render React can interrupt (the
@@ -244,7 +251,7 @@ export function HeatFigure({
   const figView = useDeferredValue(view);
   // the field mounts only with a tile it can draw (a reading); data-hk below follows the same test
   const fieldable = !!bubbles && bubbles.tiles.some(bubbleable);
-  const asBubbles = figView === "bubbles" && width !== null && fieldable;
+  const asBubbles = figView === "bubbles" && width !== null && fieldable && !bubblesWait;
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const index = model && activeKey !== null ? model.keys.indexOf(activeKey) : -1;
@@ -427,6 +434,18 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const coins = useMemo(() => liveMarketCoins(served, asOf, hl), [served, asOf, hl]);
   const readAt = hl && hl.t > asOf ? hl.t : asOf;
   const view = useMarketView();
+  // the Bubbles view's coins (Jesus, Dec 17, 2026: "put top 100 coins by market cap only on crypto bubblemaps"):
+  // CoinGecko's largest real coins, asked only while Bubbles is shown (coinStore.ts, lib/hub/coingecko.ts); until the
+  // first answer the tiles stay, and while none can be used the field shows the perps as before. The field's data never
+  // follows the switch's urgent `view`, only the answer: on a tap of Tiles the figure still shows the field until its
+  // deferred render (HeatFigure figView), and a field handed the perps in that render placed 100 new bodies before the
+  // tap could paint (Dec 17, 2026 review: a 370 ms click on desktop). How to read this and the size switch follow `view`
+  const cg = useCoinGecko(view === "bubbles");
+  const coinField = cg.status === "ok" ? cg.field : null;
+  const coinsOn = view === "bubbles" && cg.status !== "down";
+  // the field's source under it, on the legend's line, while it shows the coins (the panel's source line and stamp stay
+  // Hyperliquid's perps, as the tiles, Up 24H, the weighted change, Top mover and the lists are)
+  const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${utcClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
@@ -484,8 +503,13 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     },
     { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
-    // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was)
-    ...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("mkt") }, { term: "Ad", text: BUBBLE_AD_HOW }] : []),
+    // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the
+    // perps until CoinGecko's list arrives or while it cannot be read
+    ...(view === "bubbles"
+      ? coinField
+        ? [{ term: "Bubbles", text: coinBubbleHow(coinField.up, coinField.down, coinField.n) }, ...coinHow(coinField.asOf, coinField.n), { term: "Ad", text: COIN_AD_HOW }]
+        : [{ term: "Bubbles", text: bubbleHow("mkt") }, ...(cg.status === "down" ? [{ term: "CoinGecko", text: COIN_DOWN_HOW }] : []), { term: "Ad", text: BUBBLE_AD_HOW }]
+      : []),
   ];
   return (
     <div className="hm-body" ref={wrap}>
@@ -517,8 +541,14 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         />
         <div className="ctrls">
           <ViewSwitch view={view} onChange={(v) => setHeatView("mkt", v)} />
-          {/* in Bubbles the size picks which perps are shown (the largest by volume or open interest) */}
-          <Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />
+          {/* the tiles' size. The Bubbles show CoinGecko's coins by market cap, so it has no part there: while they are
+              shown or on their way it is hidden and inert, its box kept so the View switch and the stat tiles never
+              move on a tap (Dec 17, 2026 review: removed, it moved the switch 190 px from under the pointer on
+              desktop). While CoinGecko's list cannot be read the field shows the perps and the size picks which (the
+              largest by volume or open interest), as before */}
+          <div className="ctrl-hold" style={coinsOn ? { display: "contents", visibility: "hidden" } : { display: "contents" }} inert={coinsOn} aria-hidden={coinsOn || undefined}>
+            <Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />
+          </div>
         </div>
       </div>
       <HeatFigure
@@ -531,16 +561,17 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         view={view}
         bubbles={{
           kind: "mkt",
-          tiles,
           steps: MARKET_STEPS,
           caption: "24H change, size by move",
-          many: "perps",
-          by: by === "vol" ? "24H volume" : "open interest",
           win: "24H",
-          scaleKey: `mkt|${by}`,
-          must,
+          // CoinGecko's 100 coins (the biggest gainers and losers always in, then the largest by market cap), else the
+          // perps (the panel's movers, then the largest by the size switch)
+          ...(coinField
+            ? { tiles: coinField.tiles, many: "coins", by: "market cap", scaleKey: "mkt|cg", must: coinField.must, moverWords: COIN_MOVER_WORDS, note: coinNote }
+            : { tiles, many: "perps", by: by === "vol" ? "24H volume" : "open interest", scaleKey: `mkt|${by}`, must }),
           ad: true,
         }}
+        bubblesWait={!coinField && cg.status !== "down"}
       />
       {lists.order.up.length || lists.order.down.length ? (
         <div className="mv">

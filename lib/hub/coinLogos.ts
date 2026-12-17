@@ -1,6 +1,8 @@
-// Written by scripts/refresh-coin-logos.mjs on 2026-12-16; do not edit by hand. The perps with a logo file under
-// public/swarm/coins (Hyperliquid's own app icon, as a 96 x 96 WebP; a light icon on a dark square), by the perp's own
-// name. Read only by the crypto heatmap's Bubbles view (its lazy chunk); a perp not listed here gets its monogram.
+// Written by scripts/refresh-coin-logos.mjs on 2026-12-17; do not edit by hand. The coins with a logo file under
+// public/swarm/coins, each a 96 x 96 WebP (a light icon on a dark square): the perps by their own name (Hyperliquid's
+// own app icon), and CoinGecko's largest real coins by CoinGecko id (a perp's file when the coin is the same asset,
+// else cg-<id>, CoinGecko's own image). Read only by the crypto heatmap's Bubbles view (its lazy chunk); a perp or coin
+// not listed here shows its name or symbol as text, no image.
 export const COIN_LOGO_DIR = "/swarm/coins/v1";
 
 export const COIN_LOGOS: ReadonlySet<string> = new Set([
@@ -19,4 +21,58 @@ export const COIN_LOGOS: ReadonlySet<string> = new Set([
   "TRB", "TRUMP", "TRX", "TURBO", "UMA", "UNI", "USELESS", "USUAL", "VIRTUAL", "VVV", "W", "WCT",
   "WIF", "WLD", "WLFI", "XAI", "XLM", "XMR", "XPL", "XRP", "XTEN", "YGG", "ZEC", "ZEN",
   "ZETA", "ZK", "ZORA", "ZRO", "kBONK", "kFLOKI", "kLUNC", "kNEIRO", "kPEPE", "kSHIB",
+]);
+
+/** CoinGecko id -> the file's name under COIN_LOGO_DIR (without .webp). */
+export const CG_LOGOS: ReadonlyMap<string, string> = new Map([
+  ["aave", "AAVE"], ["adi-token", "cg-adi-token"], ["aero", "AERO"],
+  ["akash-network", "cg-akash-network"], ["algorand", "ALGO"], ["ape-and-pepe", "cg-ape-and-pepe"],
+  ["apenft", "cg-apenft"], ["aptos", "APT"], ["arbitrum", "ARB"],
+  ["arweave", "AR"], ["aster-2", "ASTER"], ["avalanche-2", "AVAX"],
+  ["backpack", "cg-backpack"], ["beam-2", "cg-beam-2"], ["bedrock-token", "cg-bedrock-token"],
+  ["beldex", "cg-beldex"], ["bianrensheng", "cg-bianrensheng"], ["binancecoin", "BNB"],
+  ["bitcoin", "BTC"], ["bitcoin-cash", "BCH"], ["bitcoin-cash-sv", "BSV"],
+  ["bitget-token", "cg-bitget-token"], ["bittensor", "TAO"], ["bittorrent", "cg-bittorrent"],
+  ["bitway", "cg-bitway"], ["blockstack", "STX"], ["bnb48-club-token", "cg-bnb48-club-token"],
+  ["bonk", "kBONK"], ["btse-token", "cg-btse-token"], ["canton-network", "CC"],
+  ["cap-4", "cg-cap-4"], ["cardano", "ADA"], ["celestia", "TIA"],
+  ["chainlink", "LINK"], ["coco-2", "cg-coco-2"], ["collector-crypt", "cg-collector-crypt"],
+  ["conflux-token", "CFX"], ["cosmos", "ATOM"], ["crypto-com-chain", "cg-crypto-com-chain"],
+  ["curve-dao-token", "CRV"], ["dash", "DASH"], ["decred", "cg-decred"],
+  ["derive", "cg-derive"], ["dgrid-ai", "cg-dgrid-ai"], ["dogecoin", "DOGE"],
+  ["dogwifcoin", "WIF"], ["ethena", "ENA"], ["ether-fi", "ETHFI"],
+  ["ethereum", "ETH"], ["ethereum-classic", "ETC"], ["ethereum-name-service", "ENS"],
+  ["falcon-finance-ff", "cg-falcon-finance-ff"], ["fetch-ai", "FET"], ["filecoin", "FIL"],
+  ["flare-networks", "cg-flare-networks"], ["floki", "kFLOKI"], ["gatechain-token", "cg-gatechain-token"],
+  ["geodnet", "cg-geodnet"], ["gmt-token", "cg-gmt-token"], ["gnosis", "cg-gnosis"],
+  ["grass", "GRASS"], ["hash-2", "cg-hash-2"], ["hedera-hashgraph", "HBAR"],
+  ["htx-dao", "cg-htx-dao"], ["hyperliquid", "HYPE"], ["impossible-cloud-network-token", "cg-impossible-cloud-network-token"],
+  ["injective-protocol", "INJ"], ["internet-computer", "ICP"], ["iota", "IOTA"],
+  ["jasmycoin", "cg-jasmycoin"], ["jupiter-exchange-solana", "JUP"], ["just", "cg-just"],
+  ["kaia", "cg-kaia"], ["kaspa", "KAS"], ["kite-2", "cg-kite-2"],
+  ["kucoin-shares", "cg-kucoin-shares"], ["layerzero", "ZRO"], ["leo-token", "cg-leo-token"],
+  ["lido-dao", "LDO"], ["lighter", "LIT"], ["litecoin", "LTC"],
+  ["mantle", "MNT"], ["memecore", "cg-memecore"], ["midnight-3", "cg-midnight-3"],
+  ["mimblewimblecoin", "cg-mimblewimblecoin"], ["monad", "MON"], ["monero", "XMR"],
+  ["morpho", "MORPHO"], ["mx-token", "cg-mx-token"], ["near", "NEAR"],
+  ["nexo", "cg-nexo"], ["o1-exchange", "cg-o1-exchange"], ["official-trump", "TRUMP"],
+  ["okb", "cg-okb"], ["olympus", "cg-olympus"], ["ondo-finance", "ONDO"],
+  ["optimism", "OP"], ["ozone-chain", "cg-ozone-chain"], ["pancakeswap-token", "CAKE"],
+  ["pearl-2", "cg-pearl-2"], ["pendle", "PENDLE"], ["pepe", "kPEPE"],
+  ["pi-network", "cg-pi-network"], ["pieverse", "cg-pieverse"], ["plasma", "XPL"],
+  ["polkadot", "DOT"], ["polygon-ecosystem-token", "POL"], ["predict-fun", "cg-predict-fun"],
+  ["pudgy-penguins", "PENGU"], ["pump-fun", "PUMP"], ["pyth-network", "PYTH"],
+  ["quack-ai", "cg-quack-ai"], ["quant-network", "cg-quant-network"], ["quantum-resistant-ledger", "cg-quantum-resistant-ledger"],
+  ["rain", "cg-rain"], ["raydium", "cg-raydium"], ["render-token", "RENDER"],
+  ["ripple", "XRP"], ["sei-network", "SEI"], ["sentient", "cg-sentient"],
+  ["shiba-inu", "kSHIB"], ["shuffle-2", "cg-shuffle-2"], ["sky", "SKY"],
+  ["solana", "SOL"], ["soon-2", "cg-soon-2"], ["spx6900", "SPX"],
+  ["stable-2", "STABLE"], ["starknet", "STRK"], ["stellar", "XLM"],
+  ["sui", "SUI"], ["sun-token", "cg-sun-token"], ["terra-luna", "kLUNC"],
+  ["tezos", "cg-tezos"], ["the-graph", "cg-the-graph"], ["the-open-network", "GRAM"],
+  ["theta-token", "cg-theta-token"], ["thorchain", "RUNE"], ["tron", "TRX"],
+  ["unibase", "cg-unibase"], ["uniswap", "UNI"], ["vechain", "cg-vechain"],
+  ["venice-token", "VVV"], ["virtual-protocol", "VIRTUAL"], ["vision-3", "cg-vision-3"],
+  ["whitebit", "cg-whitebit"], ["world-liberty-financial", "WLFI"], ["worldcoin-wld", "WLD"],
+  ["xdce-crowd-sale", "cg-xdce-crowd-sale"], ["zcash", "ZEC"], ["zebec-network", "cg-zebec-network"],
 ]);

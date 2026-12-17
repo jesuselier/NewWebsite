@@ -438,7 +438,9 @@ test("the stored view marks <html> before the first paint, and the CSS holds the
   const hm = read(`${C}Heatmap.tsx`);
   assert.ok(hm.includes('<div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles && fieldable ? bubbles.kind : undefined}>'));
   assert.ok(hm.includes("const fieldable = !!bubbles && bubbles.tiles.some(bubbleable);"));
-  assert.ok(hm.includes('const asBubbles = figView === "bubbles" && width !== null && fieldable;'));
+  // (and not while the field's data is on its way: the crypto Bubbles' CoinGecko coins, Dec 17, 2026)
+  assert.ok(hm.includes('const asBubbles = figView === "bubbles" && width !== null && fieldable && !bubblesWait;'));
+  assert.equal(hm.match(/bubblesWait=\{/g)?.length, 1, "only the crypto heatmap waits");
   // the reservation: bubbleHeight's clamp in the plot's container (40 px wider than the plot), plus the legend
   const css = read(`${HUB}charts-heatmap.css`);
   const [lo, hi] = BUBBLE_DESK_H;

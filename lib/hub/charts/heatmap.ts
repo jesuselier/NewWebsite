@@ -491,21 +491,45 @@ export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOption
  * swatches with the edges under their joins and "0%" under the grey (heatLegend), and, set apart, a small "n/a" swatch
  * when a tile has no reading (so the scale keeps 30 px swatches at 240 px). In model units of a figure `w` wide whose
  * tiles (or field) are `th` tall, the legend strip `lh` under them. `swatch` names swatch i's classes (default
- * "hm-k hm-s{i}", the tiles' fills; the bubbles pass their rim colours).
+ * "hm-k hm-s{i}", the tiles' fills; the bubbles pass their rim colours). `note`: the field's own source when it is not
+ * the panel's (the crypto Bubbles' "CoinGecko, 16:43 UTC", Dec 17, 2026), right-aligned on the caption's line, the
+ * first of the texts given that fits (longest first); on the wider legend the swatches narrow to make room (never under
+ * 30 px). None fits: no note.
  */
-export function heatLegendNodes(o: { w: number; th: number; lh: number; caption: string; steps: HeatSteps; anyNa: boolean; swatch?: (i: number) => string }): SvgNode[] {
+export function heatLegendNodes(o: {
+  w: number;
+  th: number;
+  lh: number;
+  caption: string;
+  steps: HeatSteps;
+  anyNa: boolean;
+  swatch?: (i: number) => string;
+  note?: readonly string[];
+}): SvgNode[] {
   const { w, th, lh, caption, steps, anyNa } = o;
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const nodes: SvgNode[] = [];
   const ly = th + (lh === 48 ? 22 : 10);
+  const capW = Math.ceil(labelWidth(caption, 12));
   let x0 = 0;
   if (lh === 48) {
     nodes.push({ t: "text", x: 0, y: th + 15, s: caption, c: "t-cap" });
   } else {
     nodes.push({ t: "text", x: 0, y: ly + 9, s: caption, c: "t-cap" });
-    x0 = Math.ceil(labelWidth(caption, 12)) + 16;
+    x0 = capW + 16;
   }
-  const sw = Math.max(30, Math.min(56, Math.floor((w - x0 - (anyNa ? NA_GAP + NA_W : 0)) / 7)));
+  const naRoom = anyNa ? NA_GAP + NA_W : 0;
+  // the note's room on the swatches' line (the wider legend); on phones it shares the caption's line above them
+  let noteRoom = 0;
+  for (const s of o.note ?? []) {
+    const nw = labelWidth(s, 12);
+    const fits = lh === 48 ? capW + 16 + nw <= w : x0 + 7 * 30 + naRoom + 16 + nw <= w;
+    if (!fits) continue;
+    nodes.push({ t: "text", x: w, y: lh === 48 ? th + 15 : ly + 9, s, c: "t-cap", a: "end" });
+    if (lh !== 48) noteRoom = 16 + nw;
+    break;
+  }
+  const sw = Math.max(30, Math.min(56, Math.floor((w - x0 - naRoom - noteRoom) / 7)));
   for (let i = 0; i < 7; i++) nodes.push({ t: "rect", x: x0 + i * sw, y: ly, w: sw - 2, h: 10, rx: 2, c: o.swatch ? o.swatch(i) : `hm-k hm-s${i}` });
   // a place `at` swatch widths in: a join falls in the middle of the 2 px gap, a swatch's middle in the middle of its rect
   for (const l of heatLegend(steps)) nodes.push({ t: "text", x: r1(x0 + l.at * sw - 1), y: ly + 24, s: l.s, c: "t-tick", a: "middle" });

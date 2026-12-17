@@ -25,13 +25,33 @@ test("no en or em dash and no mention of the main site in any Swarm page source"
   }
 });
 
+// CoinGecko is approved for the crypto Bubbles only (Dec 17, 2026): these files alone may name it (the request and the
+// rule, the store and its state, the How text, the legend's note, the field, the body, the panel's comment, the logo
+// manifest)
+const CG_NAMED = new Set([
+  "lib/hub/coingecko.ts",
+  "lib/hub/coinAsk.ts",
+  "lib/hub/coinLogos.ts",
+  "lib/hub/charts/bubbleView.ts",
+  "lib/hub/charts/bubbles.ts",
+  "lib/hub/charts/heatmap.ts",
+  "app/(swarm)/swarm/hub/_components/coinStore.ts",
+  "app/(swarm)/swarm/hub/_components/MarketHeatmap.tsx",
+  "app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx",
+  "app/(swarm)/swarm/hub/_components/charts/BubbleField.tsx",
+]);
+
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
   for (const f of files) {
     const text = read(f);
+    const path = f.replace(/\\/g, "/");
+    // (BNB's CoinGecko id, "binancecoin", in the coin logos' manifest is data, not the exchange; anywhere else it counts)
+    const scan = path === "lib/hub/coinLogos.ts" ? text.replace(/"binancecoin"/g, "") : text;
     assert.ok(
-      !/taostats|coingecko|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(text),
+      !/taostats|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(scan),
       `${f} names an excluded source`,
     );
+    if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     if (/swarm\/hub|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
@@ -51,6 +71,10 @@ const DATA_HOSTS = new Set([
   // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
   // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
   "discord.com",
+  // the crypto heatmap's Bubbles by market cap (Dec 17, 2026, approved by Jesus for this purpose only): CoinGecko's
+  // markets list, read by the browser while the Bubbles view is shown (lib/hub/coingecko.ts CG_MARKETS_URL; the test
+  // below keeps it to that one module and that one reader)
+  "api.coingecko.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -82,6 +106,25 @@ test("every host a Swarm source names is an allowed data host or link host; data
   for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x))) {
     if (/api\.alternative\.me/.test(read(f))) assert.equal(f.replace(/\\/g, "/"), "lib/hub/fng.ts", `${f} names the alternative.me API`);
   }
+});
+
+test("CoinGecko (approved Dec 17, 2026 for the crypto Bubbles only): its API named in one module, read only by the coin store, by a dynamic import; its image host never in the hub", () => {
+  const api = files.filter((f) => /api\.coingecko\.com/.test(read(f)));
+  assert.deepEqual(api.map((f) => f.replace(/\\/g, "/")), ["lib/hub/coingecko.ts"]);
+  // the images are baked into our own files by scripts/refresh-coin-logos.mjs: the browser never loads one from CoinGecko
+  for (const f of files) assert.ok(!/coin-images\.coingecko\.com|assets\.coingecko\.com/.test(read(f)), `${f} names CoinGecko's image host`);
+  // the module's run-time users: the coin store alone, with import() (its own chunk, loaded with the first request)
+  const users = files.filter((f) => f !== "lib/hub/coingecko.ts" && /(?:from |import\()"(?:@\/lib\/hub|\.)\/coingecko(?:\.ts)?"/.test(read(f)));
+  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/hub/_components/coinStore.ts"]);
+  const store = read("app/(swarm)/swarm/hub/_components/coinStore.ts");
+  assert.ok(/^import type \{ CgField \} from "@\/lib\/hub\/coingecko";$/m.test(store), "a type import only at the top");
+  assert.equal(store.match(/await import\("@\/lib\/hub\/coingecko"\)/g)?.length, 1);
+  assert.ok(!/^import \{[^}]*\} from "@\/lib\/hub\/coingecko"/m.test(store));
+  // no cookie, no referrer, a time limit (by hand: AbortSignal.timeout is missing in older browsers)
+  assert.match(store, /credentials: "omit",\s*referrerPolicy: "no-referrer",/);
+  assert.match(store, /timer = window\.setTimeout\(\(\) => ctl\.abort\(\), COIN_TIMEOUT_MS\);/);
+  assert.match(store, /signal: ctl\.signal,/);
+  assert.ok(!/AbortSignal\.timeout\(/.test(store), "no AbortSignal.timeout call");
 });
 
 test("Whop links open in the same tab", () => {
@@ -144,6 +187,9 @@ const PURE = [
   // the pool tax burn (Dec 17, 2026): its model, and the pools at its start (read once, data only; server only on the
   // page, the test below: only Supply and halving's panel imports it)
   "poolBurn", "poolTaxStart",
+  // the crypto Bubbles by market cap (Dec 17, 2026): CoinGecko's URL, the parse, the rule for what is left out; when the
+  // browser asks and what each answer does
+  "coingecko", "coinAsk",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

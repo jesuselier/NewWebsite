@@ -8,7 +8,7 @@
 // Prototyped on the fixtures in the design (DESIGN.md sections 5 to 7); tests/hub-heatmap-bubbles.test.mjs pins it.
 import { GAP, SMALL, changeTexts, fitLabel, heatStep, labelWidth, type HeatSteps, type HeatTile } from "./heatmap.ts";
 import { direction, signedPct } from "../format.ts";
-import { COIN_LOGO_DIR, COIN_LOGOS } from "../coinLogos.ts";
+import { CG_LOGOS, COIN_LOGO_DIR, COIN_LOGOS } from "../coinLogos.ts";
 import type { BubbleTier } from "./bubbleView.ts";
 
 // ---------- seeds
@@ -972,9 +972,13 @@ function textLines(t: Pick<HeatTile, "label" | "name" | "change" | "text">, r: n
  * The field's summary (the canvas's accessible name): how many and by what, the largest move, how many rose (up at the
  * table's 2 decimals, heatSummary's rule). "Bubbles for 60 perps: the Top mover, the Gainers and Losers and the
  * largest by 24H volume. Largest 24H move: HYPE +12.3%. 38 of 60 rose." (`movers` false: "Bubbles for the 60 largest
- * perps by 24H volume.")
+ * perps by 24H volume."; `moverWords` names the movers another way: the coins' field, "the biggest 24H gainers and
+ * losers".)
  */
-export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { many: string; by: string; win: string; movers?: boolean }): string {
+export function bubbleAnswer(
+  set: Pick<HeatTile, "label" | "change">[],
+  o: { many: string; by: string; win: string; movers?: boolean; moverWords?: string },
+): string {
   let top: { label: string; change: number } | null = null;
   let up = 0;
   for (const t of set) {
@@ -983,16 +987,25 @@ export function bubbleAnswer(set: Pick<HeatTile, "label" | "change">[], o: { man
     if (!top || Math.abs(t.change) > Math.abs(top.change)) top = { label: t.label, change: t.change };
   }
   const n = set.length;
-  const what = o.movers ? `${n} ${o.many}: the Top mover, the Gainers and Losers and the largest by ${o.by}` : `the ${n} largest ${o.many} by ${o.by}`;
+  const what = o.movers ? `${n} ${o.many}: ${o.moverWords ?? "the Top mover, the Gainers and Losers"} and the largest by ${o.by}` : `the ${n} largest ${o.many} by ${o.by}`;
   return `Bubbles for ${what}.${top ? ` Largest ${o.win} move: ${top.label} ${signedPct(top.change, 1)}.` : ""} ${up ? `${up} of ${n}` : `None of ${n}`} rose.`;
 }
 
 /**
  * A perp's mark in the crypto Bubbles view (Dec 16, 2026): its logo file when the refresh script made one
  * (lib/hub/coinLogos.ts: Hyperliquid's own app icon, a static WebP of ours), else none; the monogram is the name's
- * first letter or digit, the one after the k of a k perp (kPEPE: P), as the subnets' is.
+ * first letter or digit, the one after the k of a k perp (kPEPE: P), as the subnets' is. A CoinGecko coin (its key
+ * "cg:" and the id, Dec 17, 2026) takes the file the manifest names for its id (a perp's when it is the same asset,
+ * else one baked from CoinGecko's image), else none, and the first letter of its label (its symbol). The field draws a
+ * mark only with a file (BubbleField: `coin.src`), so a perp or coin without one shows its name or symbol and its change
+ * as text, no image: a coin that enters the top 100 before the script has made its file never shows a broken image.
  */
-export function coinMark(coin: string): { src: string | null; letter: string } {
+export function coinMark(coin: string, label = ""): { src: string | null; letter: string } {
+  if (coin.startsWith("cg:")) {
+    const file = CG_LOGOS.get(coin.slice(3));
+    const ch = /[\p{L}\p{N}]/u.exec(label);
+    return { src: file ? `${COIN_LOGO_DIR}/${file}.webp` : null, letter: ch ? ch[0].toUpperCase() : "" };
+  }
   const base = /^k[A-Z0-9]/.test(coin) ? coin.slice(1) : coin;
   const ch = /[\p{L}\p{N}]/u.exec(base);
   return { src: COIN_LOGOS.has(coin) ? `${COIN_LOGO_DIR}/${coin}.webp` : null, letter: ch ? ch[0].toUpperCase() : "" };

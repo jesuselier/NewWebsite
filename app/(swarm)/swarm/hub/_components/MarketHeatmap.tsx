@@ -23,7 +23,9 @@ function compactCoin(c: MarketCoin): MarketCoin {
  * 10 minutes since Dec 15, 2026); between the page's refreshes the browser moves each tile's price, 24H change and
  * colour with Hyperliquid's live mids (lib/hub/live.ts liveMarketCoins), while its area and place wait for the next refresh. Primary and only source: Hyperliquid, named in the header
  * (the name only, never its logo). The tiles, the size toggle, the figure, How to read this and the table are the
- * client body's (charts/Heatmap.tsx).
+ * client body's (charts/Heatmap.tsx). The Bubbles view alone shows CoinGecko's largest coins by market cap instead
+ * (Dec 17, 2026), read by the browser when it is shown (coinStore.ts); the field's legend names CoinGecko and its time,
+ * while this source line, the stat tiles, the lists and the section's Updated stamp stay Hyperliquid's perps.
  */
 export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
   const m = marks.ok ? marks : null;
