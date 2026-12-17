@@ -6664,3 +6664,93 @@ full-rate tier too (a full-rate tier's duty already counts every frame).
 stop, after `destroy()`, and the desktop start in the engine (4), the drag bar and the desktop start in the governor
 (2); changed, the DPR 3 to 2 rebuild, the stored view's CSS test (`data-hk` with a reading, the 919.5 px edge, the
 regex), the coin logos' folder list, the logo's paths, and the routing test, back to main's.
+
+## Dec 17, 2026: Crypto heatmap first
+
+Branch `hub-mktfirst`, from main at `250307b`. Not pushed, not merged to main.
+
+Jesus: "put crypto heatmap at the top, fear & greed index at the bottom / Then Tao price, subnet heatmap, etc."
+
+**What moved.** In Market sentiment (`SentimentSection.tsx`) the Crypto heatmap (`#crypto-heatmap`) is now the page's
+first panel and the Fear & Greed panel (`#sentiment-btc`: its Fear & Greed, Perps and ETH/BTC tabs and the macro table
+under them, unchanged) comes after it. The Bittensor section follows as before (announcements when the bot token is
+set, TAO price, Subnet heatmap and the rest). Nothing else moved: the section keeps its id `sentiment`, its title
+"Market sentiment" and its sidebar and menu entry; its Updated stamp is still Fear & Greed's time; the footer's
+Sources and method keeps its lines in the same order. Comments that described the old order were updated
+(`SentimentSection.tsx`, `MarketHeatmap.tsx`, `charts/MacroTable.tsx`).
+
+**What depends on the order, checked:**
+- The stored Bubbles view's height: `heatViewScript` marks `html[data-hv]` before the panels and
+  `charts-heatmap.css` reserves the height on the figure itself (`.hm-fig[data-hk="mkt"]`), so the order does not
+  matter. With `swarm-hub-view-mkt-v1` = bubbles at 1,440 x 900 the figure holds 596 px from the first frame to the
+  end and no layout shift is recorded (3 of 3 runs).
+- The gold hand-off: it follows the bottom CTA only. At the top of the page one gold button is on screen at both sizes
+  (the sidebar's or top bar's Join Swarm, `html[data-cta]` "out"), with Tiles or Bubbles; none without JavaScript.
+  The heatmaps never use gold.
+- The scroll spy works by section: Market sentiment is marked at the heatmap and at Fear & Greed, Bittensor at TAO
+  price.
+- In-page links: no link in the code points at `#crypto-heatmap` or `#sentiment-btc`; the jump bar, the landing on a
+  Bittensor anchor and the quick search only target the Bittensor section, which did not move (its top is at the same
+  place, 1,932 px at 1,440 and 2,095 px at 440, as before).
+- The skip link is still the first thing Tab reaches and lands on `#main`.
+- JSON-LD: one script, unchanged (the built hub's test in `tests/hub-seo.test.mjs` passes).
+- The outline: h1 "Swarm data hub: Bittensor analytics", h2 "Market sentiment", h3 "Crypto heatmap", h3 "Fear & Greed
+  Perps ETH/BTC", h2 "Bittensor subnet analytics", h3 "TAO price", h3 "Subnet heatmap".
+- Without JavaScript the order is the same, the heatmap shows its server tiles and Fear & Greed its tabs.
+- Tests: no test pinned the old order of the two panels (`tests/hub-seo.test.mjs` and
+  `tests/hub-sentiment-views.test.mjs` find the Fear & Greed panel by its id). New `tests/hub-mkt-first.test.mjs` (3):
+  the section's source order (the heatmap first, then the Fear & Greed panel, nothing else), the page's (the h1,
+  Market sentiment, then Bittensor), and the built hub's panels and headings in their new order. Its source test fails
+  on main's `SentimentSection.tsx` and its built hub test fails on main's build.
+
+**Gates** (no server running): lint clean; build "○ /swarm/hub 10m 1y", prerender-manifest
+`initialRevalidateSeconds` 600 and `initialExpireSeconds` 31536000; `tsc --noEmit` clean; `npm test` 898 of 898.
+
+**Browser** (main's build at `250307b`, then this tree's, each on 127.0.0.1:3851 as www.joinswarm.ai, one at a time,
+the same scripts; headless Chrome, no GPU; only t.whop.tw and `/_vercel` aborted, no Vercel answer; load average 0.2
+to 1.4). At 1,440 x 900 DSF 1 and 440 x 956 DSF 3 (touch): the first panel on screen is the Crypto heatmap (main: Fear
+& Greed); no console errors; no horizontal overflow (scroll width 1,440 and 440, no element past the edge), with Tiles,
+with Bubbles stored and without JavaScript.
+
+CLS at the top (a fresh page per load, no scroll and no input, from the navigation to 6 s after load; 3 runs each,
+every run listed):
+
+| Screen, stored view | main (`250307b`) | this branch |
+|---|---|---|
+| 1,440 x 900, Tiles | 0.0002, 0.0001, 0.0001 | 0.0032, 0.0008, 0.0008 |
+| 1,440 x 900, Bubbles | 0.0002, 0.0001, 0.0001 | 0, 0, 0 |
+| 440 x 956 DSF 3, Tiles | 0.0052, 0.0052, 0.0052 | 0, 0, 0 |
+| 440 x 956 DSF 3, Bubbles | 0.0052, 0.0052, 0.0052 | 0, 0, 0 |
+
+- On main the phone's 0.0052 is the macro table under Fear & Greed taking its height at hydration; that panel is now
+  under the fold.
+- On desktop with Tiles the 0.0008 is the heatmap's figure going from the server's 436 px to 420 px at hydration (its
+  design width's tiles, ChartFigure), which moves the Gainers and Losers row 16 px; on main that happened under the
+  fold. The first run's extra 0.0024 is a tile's text at 263 ms, the first load after the server started.
+- On the phone the heatmap's server tiles (600 px, scaled from the 324 px design width) become the 374 px plot's own
+  (520 px) at hydration, as on main; what moves is under the fold at 956 px, so no shift is counted, but the tiles
+  redraw in the first screen.
+
+Screenshots of the page's top: `top-desktop.png` and `top-phone.png` (scratchpad `mktfirst/for-jesus`); main's and
+the Bubbles and no JavaScript ones in `mktfirst/before` and `mktfirst/after`.
+
+**Not changed (for review):**
+- A stored Bubbles crypto field now starts at load, in the first screen, while the rest of the page hydrates; it used
+  to start only when scrolled to (the field pauses off screen). On the phone (440 x 956 DSF 3) the governor stepped it
+  to DPR 2 within the first second in 2 of 9 loads and it was still at DPR 2 at 8 s; started 4 s after load it held
+  DPR 3 in 6 of 6. Headless with no GPU; Tiles, the default, is not affected. A desktop has the governor's 500 ms
+  start settle, a phone does not.
+- The BTCC ad bubble is now in the first screen for readers with Bubbles stored.
+- The section's Updated stamp (Fear & Greed's read, 11:03 UTC in the screenshots) now sits right above the heatmap,
+  whose own source line shows its newer read (11:11 UTC).
+- The footer's Sources and method lists Fear & Greed's lines before the heatmap's, the old page order.
+
+**After review (same branch).** Fixed: the two CSS comments that still gave the Fear & Greed chart on a phone's first
+screen as their reason (`hub.css`, the phones' 22 px h1; `charts-sentiment.css`, the phones' sources under the title)
+now say that held until Dec 17, 2026 (the rules stay); `MarketHeatmap.tsx` keeps main's doc comment with only its first
+line changed, so the diff no longer restates the marks read's timing; `tests/hub-mkt-first.test.mjs` finds the JSX by
+pattern, so a reformat does not fail it (it still fails on main's `SentimentSection.tsx`). Left for Jesus or their own
+change: the section's Updated stamp (which read it should follow is his call), the footer's order and the BTCC bubble
+(nothing else moves), the phone governor's start (a phone's immediate exit is the governor's own choice, `govStart`),
+the heatmap's hydration resize (the shared `ChartFigure`), and `/#sentiment-btc` landing a little past the panel's top
+(no link points there; `HashLanding` lands Bittensor anchors only).
