@@ -224,13 +224,14 @@ export function readLive(answer: unknown, netuids: readonly number[] = [], merge
 }
 
 /**
- * The keys of one read. "head": the 8 live keys (the HTTP fallback). "pools": SubnetTAO of every non-root netuid plus
- * PoolLiquidityTaxBps (the browser's pools read, about 10.7 KB up). "exact": also the next block's injection and the
- * alpha side, the 701-key read the tests check the tax with (never the browser's).
+ * The keys of one read. "head": the 8 live keys (the HTTP fallback). "pools": Number, Now, PoolLiquidityTaxBps and
+ * SubnetTAO of every non-root netuid (the browser's pools read, about 10.9 KB up), so readLive decodes it alone and
+ * its block is the pools' block. "exact": also the counters, the next block's injection and the alpha side, the
+ * 701-key read the tests check the tax with (never the browser's).
  */
 export function liveKeys(netuids: readonly number[], what: "head" | "pools" | "exact"): string[] {
   if (what === "head") return [...LIVE_KEYS];
-  const k: string[] = what === "pools" ? [KEY.bps] : [KEY.number, KEY.now, KEY.burned, KEY.thisBlock, KEY.lastBlock, KEY.bps];
+  const k: string[] = what === "pools" ? [KEY.number, KEY.now, KEY.bps] : [KEY.number, KEY.now, KEY.burned, KEY.thisBlock, KEY.lastBlock, KEY.bps];
   for (const n of netuids) {
     if (n === 0) continue;
     k.push(subnetKey(MAP.subnetTao, n));

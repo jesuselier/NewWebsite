@@ -109,7 +109,7 @@ test("every storage key is twox128(pallet) ++ twox128(item), the maps' keys by t
   // the socket's keys, in order, and the two hosts (lib/hub/chain.ts's, the hub's allowed data hosts)
   assert.deepEqual(LIVE_KEYS, [KEY.number, KEY.now, KEY.burned, KEY.thisBlock, KEY.bps, KEY.issued, KEY.recycled, KEY.mode]);
   assert.deepEqual(liveKeys([0, 1, 2], "head"), LIVE_KEYS);
-  assert.deepEqual(liveKeys([0, 1, 2], "pools"), [KEY.bps, subnetKey(MAP.subnetTao, 1), subnetKey(MAP.subnetTao, 2)]);
+  assert.deepEqual(liveKeys([0, 1, 2], "pools"), [KEY.number, KEY.now, KEY.bps, subnetKey(MAP.subnetTao, 1), subnetKey(MAP.subnetTao, 2)]);
   assert.equal(liveKeys(FX.netuids, "exact").length, 701);
   assert.equal(BURNS_WSS, "wss://entrypoint-finney.opentensor.ai:443");
   assert.equal(BURNS_HTTP, "https://lite.chain.opentensor.ai:443");
@@ -183,8 +183,15 @@ test("nextBlockTax: the snapshot before a block gives that block's PoolLiquidity
     const plain = nextBlockTax({ bps: snap.bps, pools: snap.pools }, false);
     assert.equal(plain.total, BigInt(r.taxComputedNoInjection));
     assert.ok(abs(plain.total - BigInt(r.taxEvents)) <= 44n, `${r.block}: ${plain.total - BigInt(r.taxEvents)} rao`);
-    // what the browser's pools-only read has (SubnetTAO alone, alpha unknown): the TAO side, within 44 rao
-    const taoOnly = nextBlockTax({ bps: snap.bps, pools: snap.pools.map((p) => ({ ...p, alpha: null })) }, false);
+    // the browser's pools read alone (its own keys, nothing merged): its block, the rate and the TAO side, within 44 rao
+    const want = new Set(liveKeys(FX.netuids, "pools").map((k) => k.toLowerCase()));
+    const full = exactSet(r.block - 1);
+    const poolsOnly = readLive([{ block: full.block, changes: full.changes.filter(([k]) => want.has(k.toLowerCase())) }], FX.netuids);
+    assert.equal(poolsOnly.number, r.block - 1);
+    assert.equal(poolsOnly.bps, 1800);
+    assert.equal(poolsOnly.pools.length, 139);
+    assert.ok(poolsOnly.pools.every((p) => p.alpha === null));
+    const taoOnly = nextBlockTax({ bps: poolsOnly.bps, pools: poolsOnly.pools }, false);
     assert.ok(abs(taoOnly.total - BigInt(r.taxEvents)) <= 44n, `${r.block}: pools only ${taoOnly.total - BigInt(r.taxEvents)} rao`);
     // the split of the block's burn: tax and the rest, never below 0
     const split = splitBlock(BigInt(r.thisBlock), exact.total);
