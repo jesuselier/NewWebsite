@@ -184,6 +184,9 @@ const PURE = [
   "exchanges",
   // the perps' logo files (Dec 16, 2026): the manifest scripts/refresh-coin-logos.mjs writes, data only
   "coinLogos",
+  // the pool tax burn (Dec 17, 2026): its model, and the pools at its start (read once, data only; server only on the
+  // page, the test below: only Supply and halving's panel imports it)
+  "poolBurn", "poolTaxStart",
   // the crypto Bubbles by market cap (Dec 17, 2026): CoinGecko's URL, the parse, the rule for what is left out; when the
   // browser asks and what each answer does
   "coingecko", "coinAsk",
@@ -228,6 +231,18 @@ test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it
     const text = read(f);
     assert.ok(!/netDaySeed|NET_DAY_SEED/.test(text), `${f} names the seed`);
     if (/^["']use client["']/.test(text)) assert.ok(!/\bnet\.days\b|\bdays: NetDay/.test(text), `${f} takes the day entries`);
+  }
+});
+
+test("the pool tax's start is server only: Supply and halving's server panel alone imports it, and no client file names it", () => {
+  const start = read("lib/hub/poolTaxStart.ts");
+  assert.ok(!/^import\b/m.test(start), "pure data");
+  assert.match(start, /^export const POOL_TAX_START_POOLS: readonly/m);
+  const importers = files.filter((f) => /(from |import\()"[^"]*poolTaxStart(\.ts)?"/.test(read(f)));
+  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/hub/_components/SupplyPanel.tsx"]);
+  assert.ok(!/^["']use client["']/.test(read("app/(swarm)/swarm/hub/_components/SupplyPanel.tsx")));
+  for (const f of files.filter((x) => x.endsWith(".tsx") && /^["']use client["']/.test(read(x)))) {
+    assert.ok(!/poolTaxStart|POOL_TAX_START/.test(read(f)), `${f} names the pool tax's start`);
   }
 });
 

@@ -562,6 +562,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }
 .bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }
 .bt-sup-keys > .bt-sup-off { visibility: hidden; }
+/* Dec 17, 2026: runtime 508's pool tax burn, a line of the key under the chart's keys (charts/SupplyLive.tsx BurnKey;
+   the panel holds five tiles already): the legend's type, its lead in the label colour, no mark (nothing of it is drawn) */
+.bt-burn { margin-top: 8px; }
+.bt-burn .bt-burn-h { color: var(--viz-label); }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -636,6 +640,15 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 .sh-x .sh-mu { color: var(--swarm-text-muted); }
 .sh-x .sh-od { color: var(--viz-div-neg-3); }
 .sh-none { margin: 14px 0 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* the shorts heatmap (Dec 17, 2026, charts/ShortsHeatmap.tsx): the subnet heatmap's figure, tiles, logos and colours
+   (.hm, charts-heatmap.css) in a box of its own inside the panel body, so the panel keeps its head and footnote; its
+   unit and, while a long is open, the Shorts and Longs switch over it, as the subnet heatmap's bar (not .c-bar: hub.css
+   hides every .c-bar while the table view is open, this rule hides the figure alone). The table view stands in for the
+   figure while it is open, as on every chart; the table of open shorts under it stays */
+.sh-hm { min-width: 0; margin-top: 16px; }
+.sh-hm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 36px; }
+.bt-shorts .c-body:has(details.tv[open]) .sh-hm { display: none; }
+@container (max-width: 599px) { .sh-hm { margin-top: 12px; } }
 /* the box's right edge fades over 28 px while there is more to the right (where an animation can follow the scroll it
    goes at the end; a box with nothing to scroll has no fade). The screener's fade (--scr-fade, scr-fade, above) is
    only for its own container, so this box takes the same property and keyframes outside it. The same scroll timeline

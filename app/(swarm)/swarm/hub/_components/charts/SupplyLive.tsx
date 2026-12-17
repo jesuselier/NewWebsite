@@ -3,6 +3,7 @@
 import { useCallback, useMemo } from "react";
 import {
   SUPPLY_KEYS,
+  burnKey,
   layoutSupply,
   layoutSupplyUsd,
   supplyAnswer,
@@ -14,6 +15,7 @@ import {
   supplyUsdHow,
   supplyUsdTable,
   supplyUsdTiles,
+  type BurnKey as BurnKeyLine,
   type SupplyTile,
   type SupplyUsd,
   type SupplyView,
@@ -74,6 +76,26 @@ function tileValue(t: SupplyTile) {
   );
 }
 
+/**
+ * The pool tax burn's line of the key (Dec 17, 2026, lib/hub/charts/supply.ts burnKey): its lead, then label and value
+ * pairs in the legend's type, no mark (nothing of it is drawn on the chart).
+ */
+function BurnKey({ line }: { line: BurnKeyLine }) {
+  return (
+    <ul className="legend bt-burn" aria-label={line.lead}>
+      <li className="bt-burn-h" aria-hidden="true">
+        {line.lead}
+      </li>
+      {line.items.map((it) => (
+        <li key={it.label}>
+          <span>{it.label}</span>
+          <b className="num">{it.value}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export type SupplyChartProps = {
   /** The τ view (the server's, lib/hub/charts/supply.ts supplyView). */
   view: SupplyView;
@@ -99,6 +121,9 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
   const how = unit === "usd" && dollars ? supplyUsdHow(view, dollars.usd, dollars.px) : supplyHow(view);
   const table = unit === "usd" && dollars ? supplyUsdTable(view, dollars.usd, dollars.px) : supplyTable(view);
   const answer = unit === "usd" && dollars ? supplyUsdAnswer(dollars.usd, dollars.px) : supplyAnswer(view);
+  // the pool tax burn in each unit's key (the $ one at the live TAO price), null without it
+  const burnTao = burnKey(view);
+  const burnUsd = dollars ? burnKey(view, dollars.px) : null;
   return (
     <>
       <div className="c-top">
@@ -143,6 +168,7 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
                 { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
               ]}
             />
+            {burnTao ? <BurnKey line={burnTao} /> : null}
           </div>
           <div className={unit === "usd" ? undefined : "bt-sup-off"} aria-hidden={unit === "usd" ? undefined : true}>
             <Legend
@@ -152,6 +178,7 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
                 { label: SUPPLY_KEYS.usdSchedule, key: "price", shape: "line", faint: true },
               ]}
             />
+            {burnUsd ? <BurnKey line={burnUsd} /> : burnTao ? <BurnKey line={burnTao} /> : null}
           </div>
         </div>
       </div>

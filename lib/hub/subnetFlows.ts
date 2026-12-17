@@ -152,7 +152,9 @@ export type FlowValue = number | "new" | "out" | null;
  * each null for n/a or a subnet left out, (v4, Dec 14, 2026) each window's chain flow and root change (sums), (v5) each
  * window's subnets left out, (v6, Dec 16, 2026) each window's pool check counts, the subnets counted although their
  * pool missed, and the subnets with a Lending position on the books, and (v9, Dec 17, 2026) each window's pool tax in
- * its sums (WindowSums.tax; the check adds it back). About 9 KB.
+ * its sums (WindowSums.tax; the check adds it back), and since the burn (same day, same key: an entry from before it
+ * has no `burn`, and Supply and halving then leaves its 1D out until the entry is read again) what the tax burned from
+ * every pool (WindowSums.burn). About 9 KB.
  */
 export type SubnetFlows = {
   head: number;
@@ -173,6 +175,13 @@ export type SubnetFlows = {
   lending?: Record<FlowWindow, number[]>;
   /** (v6) Per window that was checked: the subnets compared (counted and left out) and those within FLOW_CHECK_RAO. */
   check?: Record<FlowWindow, { compared: number; within: number } | null>;
+  /**
+   * (Dec 17, 2026, the shorts heatmap's Longs view; same key, read in the same calls) the open longs at the head: each
+   * subnet whose Lending.LongLiftTotal is above 0, netuid ascending, with that TAO (what its open longs lifted out of
+   * its pool; a buying long spends it on the subnet's alpha at once). [] when none is open; absent in an entry built
+   * before it, or when the head's maps lack the item (a runtime without longs), so the heatmap then offers no Longs.
+   */
+  longs?: [netuid: number, liftTao: number][];
 };
 
 /**
@@ -184,7 +193,15 @@ export type SubnetFlows = {
  * rate at the window's end (bps a year) and the first taxed block in the window; null when the rate is not known for
  * the window (windowTax: the window hides); absent with no taxed block.
  */
-export type WindowSums = { protoTao: number; poolTao?: number; rootDeltaTao: number | null; tax?: WindowTaxSum | null };
+export type WindowSums = { protoTao: number; poolTao?: number; rootDeltaTao: number | null; tax?: WindowTaxSum | null; burn?: WindowBurnSum | null };
+
+/**
+ * The pool tax burned over a window (Dec 17, 2026, Supply and halving's Pool tax burn 1D): the same model as `tax`
+ * (poolTaxRao, the same factor), over every non-root pool read at both ends, the subnets the pool check left out
+ * included (`tax` counts the counted ones only), and a subnet registered inside the window from its registration
+ * (windowBurn). TAO, and how many pools; null when the rate is not known for the window; absent with no taxed block.
+ */
+export type WindowBurnSum = { tao: number; pools: number };
 
 /** A window's pool tax (WindowSums.tax, and the 30D and 90D windows' in lib/hub/supply.ts). */
 export type WindowTaxSum = { tao: number; bps: number; from: number };
@@ -241,6 +258,11 @@ const Q64_ONE = BigInt(1) << Q64_BITS;
 const BLOCKS_PER_YEAR = BigInt(2_628_000);
 /** The runtime's cap on the rate (pool_liquidity_tax.rs MAX_POOL_LIQUIDITY_TAX_BPS: 50% a year). */
 const MAX_TAX_BPS = 5_000;
+/**
+ * The tax's floor (pool_liquidity_tax.rs POOL_LIQUIDITY_TAX_FLOOR, rao): a pool at or under it burns nothing (and no
+ * burn takes a pool under it). Dec 17, 2026, the burn (design-lab/landing/HUB-NOTES.md "Pool tax burn").
+ */
+export const POOL_TAX_FLOOR_RAO = BigInt(1_000_000);
 
 /** ln(1 - r) in Q64 for r in [0, 1) (pool_liquidity_tax.rs ln_one_minus_q64: 24 terms of the series, then negated). */
 function lnOneMinusQ64(r: bigint): bigint {
@@ -345,10 +367,12 @@ export function windowTax(start: number, end: number, bps0: unknown, bps1: unkno
 /**
  * One pool's modelled tax over a window (rao): its mean pool at the two ends (t0, t1: SubnetTAO, rao) times the
  * window's factor (WindowTax k) over 2^64; and `slack`, half the same factor on the pool's change between the ends,
- * what the pool's path between them can move the tax (the check allows FLOW_CHECK_RAO plus it).
+ * what the pool's path between them can move the tax (the check allows FLOW_CHECK_RAO plus it). A pool at or under the
+ * floor at both ends (POOL_TAX_FLOOR_RAO) burns nothing. The runtime rounds each block's burn down (at most 1 rao a
+ * pool a block below this, not modelled).
  */
 export function poolTaxRao(t0: bigint, t1: bigint, k: bigint): { tax: bigint; slack: bigint } {
-  if (k <= ZERO) return { tax: ZERO, slack: ZERO };
+  if (k <= ZERO || (t0 <= POOL_TAX_FLOOR_RAO && t1 <= POOL_TAX_FLOOR_RAO)) return { tax: ZERO, slack: ZERO };
   const d = t1 > t0 ? t1 - t0 : t0 - t1;
   return { tax: ((t0 + t1) * k) >> BigInt(65), slack: (d * k) >> BigInt(65) };
 }
@@ -625,10 +649,56 @@ export function windowFlows(
 }
 
 /**
- * A window's chain flow over the subnets counted in it, and root's pool change (WindowSums); with the window's check
- * (`tax`, WindowCheck), its pool tax: absent with no taxed block, null when the rate is not known.
+ * The pool tax a window burned (rao) from every non-root pool, the root excluded (Dec 17, 2026; WindowBurnSum): a
+ * subnet registered at or before the window's start (by the head's NetworkRegisteredAt) and read at both ends by
+ * poolTaxRao with the window's factor, exactly as windowFlows models a counted subnet; one registered inside the window
+ * at its head pool from its registration on, and the netuid's earlier subnet at its start pool until then (each pool
+ * held flat: neither is read in between). `pools`: the subnets summed. Null when the window cannot be read (no start,
+ * no SubnetTAO at either end) or its rate is not known (windowTax). The same reads as windowFlows (no new POST).
  */
-export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>, tax?: WindowCheck["tax"]): WindowSums {
+export function windowBurn(
+  head: RawMaps,
+  then: RawMaps | null | undefined,
+  start: { block: number } | null,
+  netuids: number[],
+  reg: Map<number, unknown>,
+  headBlock: number,
+): { rao: bigint; pools: number } | null {
+  if (!start || !then) return null;
+  const t1 = byNetuid(head, "SubnetTAO");
+  const t0 = byNetuid(then, "SubnetTAO");
+  if (!t1 || !t0) return null;
+  const rate = windowTax(start.block, headBlock, valueOf(then, POOL_TAX_ITEM), valueOf(head, POOL_TAX_ITEM));
+  if (!rate) return null;
+  // a part of the window at the window's own rate: the rate read at both ends when it used one, else the schedule
+  const kOver = (a: number, b: number): bigint => (rate.read ? poolTaxFractionQ64(rate.bps) * BigInt(Math.max(0, b - a)) : scheduleTax(a, b).k);
+  let rao = ZERO;
+  let pools = 0;
+  for (const n of netuids) {
+    if (n === 0) continue;
+    const r = big(reg.get(n));
+    const z = big(t1.get(n));
+    if (r === null || r > BigInt(headBlock) || z === null) continue;
+    const a = t0.has(n) ? big(t0.get(n)) : null;
+    if (r <= BigInt(start.block)) {
+      if (a === null) continue;
+      rao += poolTaxRao(a, z, rate.k).tax;
+    } else {
+      const at = Number(r);
+      rao += poolTaxRao(z, z, kOver(at, headBlock)).tax;
+      if (a !== null) rao += poolTaxRao(a, a, kOver(start.block, at)).tax;
+    }
+    pools++;
+  }
+  return { rao, pools };
+}
+
+/**
+ * A window's chain flow over the subnets counted in it, and root's pool change (WindowSums); with the window's check
+ * (`tax`, WindowCheck), its pool tax: absent with no taxed block, null when the rate is not known; and with it, what
+ * the tax burned from every pool (`burn`, windowBurn) under the same rule.
+ */
+export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flows: Map<number, number>, tax?: WindowCheck["tax"], burn?: { rao: bigint; pools: number } | null): WindowSums {
   const [p1, t1] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(head, item));
   const [p0, t0] = ["SubnetProtocolFlow", "SubnetTAO"].map((item) => byNetuid(then, item));
   let proto = BigInt(0);
@@ -646,6 +716,8 @@ export function windowSums(head: RawMaps, then: RawMaps | null | undefined, flow
   const out: WindowSums = { protoTao: Number(proto) / RAO, poolTao: Number(pool) / RAO, rootDeltaTao: r0 !== null && r1 !== null ? Number(r1 - r0) / RAO : null };
   if (tax === null) out.tax = null;
   else if (tax && tax.from !== null) out.tax = { tao: Number(tax.rao) / RAO, bps: tax.bps, from: tax.from };
+  if (tax === null || (tax && tax.from !== null && burn === null)) out.burn = null;
+  else if (tax && tax.from !== null && burn) out.burn = { tao: Number(burn.rao) / RAO, pools: burn.pools };
   return out;
 }
 
@@ -692,9 +764,15 @@ export function buildFlows(
   if (!rows.length) throw new BadData("no subnets");
   rows.sort((a, b) => a[0] - b[0]);
   // Root TAO and the chain flow come with every window that was checked (the chain flow shows only with its flows)
-  const sums = { d1: d1 ? windowSums(raw.head, raw.anchor, d1.flows, d1.tax) : null, w1: w1 ? windowSums(raw.head, raw.week, w1.flows, w1.tax) : null };
+  // and (Dec 17, 2026) what the pool tax burned from every pool in each window, Supply and halving's 1D burn
+  const sums = {
+    d1: d1 ? windowSums(raw.head, raw.anchor, d1.flows, d1.tax, windowBurn(raw.head, raw.anchor, from, raw.netuids, reg, head)) : null,
+    w1: w1 ? windowSums(raw.head, raw.week, w1.flows, w1.tax, windowBurn(raw.head, raw.week, week, raw.netuids, reg, head)) : null,
+  };
   const shown = (c: WindowCheck | null, list: (c: WindowCheck) => number[]): number[] => (c && c.ok ? list(c) : []);
+  const longs = headLongs(raw.head, raw.netuids);
   return {
+    ...(longs ? { longs } : {}),
     head,
     from,
     week: w1 ? week : null,
@@ -706,6 +784,36 @@ export function buildFlows(
     lending: { d1: d1 ? d1.lending : [], w1: w1 ? w1.lending : [] },
     check: { d1: d1 ? { compared: d1.compared, within: d1.within } : null, w1: w1 ? { compared: w1.compared, within: w1.within } : null },
   };
+}
+
+/**
+ * The open longs at the head (SubnetFlows.longs): every non-root netuid read whose Lending.LongLiftTotal is above 0,
+ * ascending, with that TAO; null when the head's maps lack the item. A value that is not a u64 skips its netuid (with a
+ * log line), as hasPosition does: the Longs view must never cost the entry its flows.
+ */
+export function headLongs(head: RawMaps, netuids: number[]): [number, number][] | null {
+  const lift = byNetuid(head, "Lending.LongLiftTotal");
+  if (!lift) return null;
+  const out: [number, number][] = [];
+  for (const n of [...netuids].sort((a, b) => a - b)) {
+    if (n === 0 || !lift.has(n)) continue;
+    const v = big(lift.get(n));
+    if (v === null) {
+      console.warn(`[hub] bt flows: SN${n} LongLiftTotal is not an amount, left out of the longs`);
+      continue;
+    }
+    if (v > ZERO) out.push([n, Number(v) / RAO]);
+  }
+  return out;
+}
+
+/**
+ * The open longs an entry holds (the shorts heatmap's Longs view): the head block they were read at and the rows; null
+ * for an entry without them (built before Dec 17, 2026, or a runtime without longs).
+ */
+export function longsOf(flows: SubnetFlows | null | undefined): { block: number; rows: [number, number][] } | null {
+  if (!flows || !Array.isArray(flows.longs)) return null;
+  return { block: flows.head, rows: flows.longs };
 }
 
 /** Whether a window's flows can be shown: read, its pool check's guard held, with a start block. */

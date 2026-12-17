@@ -57,10 +57,10 @@ import { useChartWidth } from "./useChartWidth";
 import type { BubbleFieldProps } from "./BubbleField";
 
 /** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
-type Mark = { src: string | null; letter: string; slot: number };
+export type Mark = { src: string | null; letter: string; slot: number };
 
 /** Plots under 600 px are phones: the tiles too small to see merge into one "Other N" tile. */
-const PHONE_W = 600;
+export const PHONE_W = 600;
 
 const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
 
@@ -211,12 +211,13 @@ function LogoLayer({ model, marks, active, className }: { model: HeatModel; mark
 
 /**
  * The heatmap's figure: ChartFigure (the svg, hover, the arrow keys in rank order, the tooltip) with the logos (the
- * subnet heatmap's; the crypto heatmap passes none) drawn over it as HTML, and activation: a click, a tap or Enter on a
+ * subnet heatmap's and the shorts heatmap's, charts/ShortsHeatmap.tsx; the crypto heatmap passes none) drawn over it
+ * as HTML, and activation: a click, a tap or Enter on a
  * tile calls `onActivate` with its key ("other" for the phones' merged tile). Laid out again at the plot's exact width
  * after mount and on every resize; before that, the server's three design widths (ChartFigure DESIGN.full), the logos
  * with them.
  */
-function HeatFigure({
+export function HeatFigure({
   id,
   title,
   answer,
@@ -315,7 +316,7 @@ function HeatFigure({
 }
 
 /** Opens the panel's table view (the phones' "Other N" tile) and moves focus into it. */
-function openTable(from: HTMLElement | null) {
+export function openTable(from: HTMLElement | null) {
   const body = from ? from.closest(".c-body") : null;
   const details = body ? body.querySelector<HTMLDetailsElement>("details.tv") : null;
   if (!details) return;
