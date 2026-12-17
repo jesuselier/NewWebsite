@@ -199,7 +199,7 @@ export default async function HubPage() {
             <h1>Swarm data hub: Bittensor analytics</h1>
           </div>
           <SentimentSection fng={fng} btc={btc} marks={marks} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} />
           <AttentionSection />
           {/* before the CTA, so the CTA stays the page's close right above the footer: after it, the CTA's button sat
               in the top 56 px at the page's end on desktop, where the gold hand-off counts it as off screen and the

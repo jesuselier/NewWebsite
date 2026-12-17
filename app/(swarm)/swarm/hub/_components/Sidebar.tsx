@@ -52,6 +52,10 @@ function Socials() {
  * (HubClient sets html[data-cta]), so a view never has two gold buttons; without JavaScript it stays outline.
  * The quick subnet search (QuickFind, Dec 16, 2026) follows the logo: a field under it in the sidebar, a search button
  * before Join Swarm in the top bar.
+ * The burns page (Dec 17, 2026, joinswarm.ai/burns) is a page of its own, so its link is set apart from the section links:
+ * a row under the search in the sidebar, a 44 px tile after the logo in the top bar (hub.css places it before the
+ * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
+ * carries only the links' words.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -62,20 +66,27 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
       <QuickFind />
+      <a className="burns-side" href={links.burns}>
+        Burns
+      </a>
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks />
       </nav>
       <a className="join-side" href={links.join} data-join="">
         Join Swarm
       </a>
+      {/* under 440 px a three line icon (hub.css), its name still "Menu" */}
       <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">
-        Menu
+        <span className="menu-t">Menu</span>
       </button>
       <div className="side-soc">
         <Socials />
       </div>
       <p className="side-note">{DISCLAIMER}</p>
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
+        <a className="menu-burns" href={links.burns}>
+          Burns
+        </a>
         <SectionLinks />
         <Socials />
       </nav>

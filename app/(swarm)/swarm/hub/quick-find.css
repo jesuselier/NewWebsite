@@ -66,12 +66,13 @@
     -webkit-mask: var(--qf-glass) center / contain no-repeat; mask: var(--qf-glass) center / contain no-repeat;
   }
 }
-/* the top bar keeps one 56 px row with its 16 px gutters (logo, search, Join Swarm, Menu) down to 320 px: the logo is
-   108 px wide under 400 px (120 above) and 92 px under 375 px; under 360 px only its hex mark shows (the link keeps its
-   "Swarm" name), the rest of the logo clipped */
-@media (max-width: 400px) { .side .side-logo img { width: 108px; min-width: 0; } }
-@media (max-width: 374px) { .side .side-logo img { width: 92px; } }
-@media (max-width: 359px) {
+/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, search, Join Swarm, Menu) down to 320 px: the
+   logo is 108 px wide at 425 px and under (120 above) and 92 px at 413 px and under; at 397 px and under only its hex
+   mark shows (the link keeps its "Swarm" name), the rest of the logo clipped (steps moved up for the Burns tile,
+   Dec 17, 2026; hub.css) */
+@media (max-width: 425px) { .side .side-logo img { width: 108px; min-width: 0; } }
+@media (max-width: 413px) { .side .side-logo img { width: 92px; } }
+@media (max-width: 397px) {
   .side .side-logo { width: 36px; overflow: hidden; }
   .side .side-logo img { width: 120px; max-width: none; }
 }

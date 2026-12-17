@@ -105,6 +105,8 @@ export default function BittensorSection(props: {
   /** Bittensor's #announce posts (lib/hub/sources-discord.ts), newest first; [] leaves the panel and its chip out. */
   announcements: Announcement[];
   renderedAt: number;
+  /** The burns page (lib/hub/links.ts hubLinks burns), linked from Supply and halving's pool tax burn. */
+  burnsHref: string;
 }) {
   const { bittensor, renderedAt } = props;
   const d = bittensor.ok ? bittensor.data : null;
@@ -177,7 +179,7 @@ export default function BittensorSection(props: {
           halving") */}
       <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
       <ShortsPanel d={d} rows={rows} histAsOf={histAsOf} renderedAt={renderedAt} />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} />
+      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} burnsHref={props.burnsHref} />
       <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
       <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
       <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />

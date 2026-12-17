@@ -78,9 +78,10 @@ function tileValue(t: SupplyTile) {
 
 /**
  * The pool tax burn's line of the key (Dec 17, 2026, lib/hub/charts/supply.ts burnKey): its lead, then label and value
- * pairs in the legend's type, no mark (nothing of it is drawn on the chart).
+ * pairs in the legend's type, no mark (nothing of it is drawn on the chart), and last a link to the burns page (its
+ * arrow drawn by charts-bittensor.css).
  */
-function BurnKey({ line }: { line: BurnKeyLine }) {
+function BurnKey({ line, href }: { line: BurnKeyLine; href: string }) {
   return (
     <ul className="legend bt-burn" aria-label={line.lead}>
       <li className="bt-burn-h" aria-hidden="true">
@@ -92,6 +93,9 @@ function BurnKey({ line }: { line: BurnKeyLine }) {
           <b className="num">{it.value}</b>
         </li>
       ))}
+      <li className="bt-burn-go">
+        <a href={href}>All burns</a>
+      </li>
     </ul>
   );
 }
@@ -104,9 +108,11 @@ export type SupplyChartProps = {
   /** The section's TAO price and when it was read (0: the chain's oracle), null without one. */
   taoUsd: { px: number; at: number } | null;
   title: string;
+  /** The burns page (lib/hub/links.ts hubLinks burns), linked from the pool tax burn's line of the key. */
+  burnsHref: string;
 };
 
-export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartProps) {
+export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: SupplyChartProps) {
   const hl = useLiveMids();
   const px = useMemo(() => (taoUsd ? liveTaoUsd(taoUsd.px, taoUsd.at, hl) : null), [taoUsd, hl]);
   const chosen = useUnit();
@@ -168,7 +174,7 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
                 { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
               ]}
             />
-            {burnTao ? <BurnKey line={burnTao} /> : null}
+            {burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}
           </div>
           <div className={unit === "usd" ? undefined : "bt-sup-off"} aria-hidden={unit === "usd" ? undefined : true}>
             <Legend
@@ -178,7 +184,7 @@ export default function SupplyChart({ view, usd, taoUsd, title }: SupplyChartPro
                 { label: SUPPLY_KEYS.usdSchedule, key: "price", shape: "line", faint: true },
               ]}
             />
-            {burnUsd ? <BurnKey line={burnUsd} /> : burnTao ? <BurnKey line={burnTao} /> : null}
+            {burnUsd ? <BurnKey line={burnUsd} href={burnsHref} /> : burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}
           </div>
         </div>
       </div>

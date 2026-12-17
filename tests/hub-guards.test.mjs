@@ -196,6 +196,8 @@ const PURE = [
   // seeds (generated data, server only: the tests below); the fire's modules are lib/hub/charts/fire*.ts, listed with
   // every chart's below
   "burnsLive", "burns", "burnsSeed", "burnsDaySeed",
+  // the burns page's TAO price from the hub's own endpoint (Build C)
+  "burnsPrice",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

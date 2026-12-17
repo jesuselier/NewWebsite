@@ -49,6 +49,7 @@ export default async function SupplyPanel({
   tao,
   taoUsd,
   renderedAt,
+  burnsHref,
 }: {
   d: BittensorData | null;
   asOf: number | null;
@@ -58,6 +59,8 @@ export default async function SupplyPanel({
   /** The section's one TAO price (BittensorSection taoUsd), or null without one. */
   taoUsd: TaoUsd | null;
   renderedAt: number;
+  /** The burns page (lib/hub/links.ts hubLinks burns): the key's "All burns" link. */
+  burnsHref: string;
 }) {
   const st = d && d.staking ? d.staking : null;
   const net = btnet.ok ? btnet.data : null;
@@ -79,7 +82,7 @@ export default async function SupplyPanel({
       className="bt-supply"
     >
       {view ? (
-        <SupplyChart view={view} usd={usd} taoUsd={taoUsd} title="Supply and halving" />
+        <SupplyChart view={view} usd={usd} taoUsd={taoUsd} title="Supply and halving" burnsHref={burnsHref} />
       ) : (
         <div className="bt-empty" aria-hidden="true" style={{ minHeight: "300px" }} />
       )}
