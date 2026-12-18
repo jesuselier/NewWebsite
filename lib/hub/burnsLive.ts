@@ -226,8 +226,9 @@ export function readLive(answer: unknown, netuids: readonly number[] = [], merge
 /**
  * The keys of one read. "head": the 8 live keys (the HTTP fallback). "pools": Number, Now, PoolLiquidityTaxBps and
  * SubnetTAO of every non-root netuid (the browser's pools read, about 10.9 KB up), so readLive decodes it alone and
- * its block is the pools' block. "exact": also the counters, the next block's injection and the alpha side, the
- * 701-key read the tests check the tax with (never the browser's).
+ * its block is the pools' block. "exact": also the counters, the next block's injection and the alpha side (about 706
+ * keys at 140 subnets): the read Block by block's detail makes at a block's parent when a reader opens it
+ * (lib/hub/burnsBlock.ts readBlockBurn), and the tests check the tax with.
  */
 export function liveKeys(netuids: readonly number[], what: "head" | "pools" | "exact"): string[] {
   if (what === "head") return [...LIVE_KEYS];
@@ -352,8 +353,10 @@ export type TaxSnap = { bps: number; pools: readonly LivePool[] };
  * The TAO the tax burns in the block after a snapshot, at the snapshot's rate. `injection` false: the pools as read
  * (the browser's pools read: a pool without its alpha by the TAO side, within 44 rao of the chain in the tests); true:
  * after the next block's emission (the last block's SubnetTaoInEmission and SubnetAlphaInEmission, the best guess of
- * the next); 2: the last block's chain buys (SubnetExcessTao) added too, which matched the chain's PoolLiquidityTaxed
- * events to the rao. Returns the total and each subnet's burn (rao).
+ * the next); 2: the last block's chain buys (SubnetExcessTao) added too, which matched the chain's own per-block tax:
+ * runtime 508's PoolLiquidityTaxed events (one per subnet per block) to the rao, and since runtime 509 (one summary
+ * event per subnet per epoch, the per-block amounts in PendingPoolLiquidityTax) the block totals within 1 rao and a
+ * subnet within about 50 rao (lib/hub/burnsBlock.ts). Returns the total and each subnet's burn (rao).
  */
 export function nextBlockTax(snap: TaxSnap, injection: boolean | 2 = true): { total: bigint; by: [number, bigint][] } {
   const f = taxFractionQ64(snap.bps);

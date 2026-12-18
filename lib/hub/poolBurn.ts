@@ -3,8 +3,9 @@
 // block_step every block) takes floor(SubnetTAO x f / 2^64) from every non-root pool, f the per-block fraction of
 // PoolLiquidityTaxBps (lib/hub/subnetFlows.ts poolTaxFractionQ64, POOL_TAX_RATES), with the matched alpha so the price
 // stays, and destroys the TAO through recycle_or_burn_tao. The chain keeps no total of it: one PoolLiquidityTaxed event
-// per subnet per block, and SubtensorModule.TotalTaoBurned counts every burn together (fees and dust too). So the hub
-// models it, from pools it already reads:
+// per subnet per block in runtime 508 (since runtime 509, one summary per subnet per epoch, the block's amounts kept
+// in PendingPoolLiquidityTax until then), and SubtensorModule.TotalTaoBurned counts every burn together (fees and dust
+// too). So the hub models it, from pools it already reads:
 //   1D: the stake flow's own 1D window (its two archive reads, lib/hub/subnetFlows.ts windowBurn, WindowSums.burn), every
 //       non-root pool by poolTaxRao, the same model as Stake flow's Pool tax line (which counts the counted pools only).
 //   Since the start: the pools at a path of points, each pool's tax over each span by the same trapezoid (its mean pool

@@ -404,7 +404,7 @@ test("no burns page text states a cadence: not the hub's, not its own", async ()
   const BURNS_CADENCE = [...CADENCE, /\bevery\s+(?:new\s+)?block\b/i, /\bevery\s+\d+\s*s(?:ec(?:ond)?s?)?\b/i, /\bupdates?\s+every\b/i, /\bdaily\b/i, /\b10\s*min\b/i];
   const files = [
     ...readdirSync(new URL(`${BURNS}/`, root), { recursive: true }).map((f) => `${BURNS}/${f}`),
-    "lib/hub/burns.ts", "lib/hub/burnsLive.ts",
+    "lib/hub/burns.ts", "lib/hub/burnsLive.ts", "lib/hub/burnsBlock.ts",
   ].filter((f) => /\.tsx?$/.test(f));
   const { default: ts } = await import("typescript");
   const bad = [];
