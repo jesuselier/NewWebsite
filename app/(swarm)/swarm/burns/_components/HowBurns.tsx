@@ -9,37 +9,44 @@ import { Fragment } from "react";
  * with the precise notes (CHAIN), where a name in backticks shows as code in the page's mono font and wraps anywhere.
  * No numbers beyond the ones the panels show, no cadence, no dash. A server component: it ships as HTML only.
  */
-export type HowItem = { term: string; text: string };
+export type HowItem = { term: string; text: string; link?: { href: string; text: string } };
 
-/** The plain answers, for anyone who follows crypto: what is burned, where from, why, and what the top numbers mean. */
+/**
+ * The plain answers, for anyone who follows crypto: why TAO burns (Jesus's bathtub, first, with a link up to his video),
+ * how much, what the total counts, the top numbers, alpha, what is not a burn, and where the numbers come from. Each a
+ * question of 40 characters or less and at most three sentences of 25 words or less (tests/hub-burns-page.test.mjs);
+ * the lists and the precise notes live in CHAIN.
+ */
 export const HOW: HowItem[] = [
   {
-    term: "What is burned TAO?",
-    text: "TAO the chain takes out of supply, so nobody can spend it again. Bittensor started counting burns with its v508 upgrade on Dec 16, 2026 at 20:41 UTC, so the total at the top counts burns since then, not all time.",
+    term: "Why is TAO being burned?",
+    text: "Think of each subnet as a bathtub: the TAO in its pool is the water, and its emissions are the faucet. Some tubs stayed full with the faucet off, so Bittensor opened a drain, and the TAO going down it is burned.",
+    // the video panel's id (VideoPanel.tsx) as a literal: a value imported from a client module is only a reference here
+    link: { href: "#burns-video", text: "Jesus explains it in the video at the top" },
   },
   {
-    term: "Where does it come from?",
-    text: "Most of it is the new pool tax, which the page works out from the TAO in each pool, since the chain keeps no total for it. The rest is small: transaction fees and tips, EVM base fees, lending interest, root registration, key swaps and dust. The “Where it comes from” panel shows the split.",
+    term: "How much does the drain take?",
+    text: "The drain is the pool tax: each subnet pool except root pays 18% a year on its TAO, taken a little in each block. A subnet with strong emissions can still fill up, while one with little or none slowly empties.",
   },
   {
-    term: "Why is there a pool tax?",
-    text: "Think of each subnet as a bathtub: the water is the TAO in its pool and the faucet is its emissions. Some subnets with little or no emissions were sitting on far more liquidity than they need, so Bittensor opened a drain: each subnet pool except root now pays a tax of 18% a year, taken a little in each block, and that TAO is burned. A subnet with healthy emissions keeps filling up, while one with little or none slowly empties.",
+    term: "What does the total count?",
+    text: "Only burns since Bittensor's v508 upgrade on Dec 16, 2026, 20:41 UTC, when the chain began counting them. Most are the pool tax; the rest are transaction fees, lending charges and a few rarer actions.",
   },
   {
     term: "What do the numbers at the top mean?",
-    text: "“Today, UTC” is what has burned since 00:00 UTC, and “A day” is a full day of burns at the pace of the last one to two days. “Of TAO minted” compares that day of burns with the new TAO minted in a day. “Next” is the next round number the total will pass, with about how long it takes at this pace.",
+    text: "The first figure under the total (“Today, UTC” or a date) is what has burned since 00:00 UTC that day. “A day” is a full day of burns at the pace of the last day or two. “Of TAO minted” sets that against a day of new TAO.",
   },
   {
     term: "What is alpha burned?",
-    text: "Each subnet has its own alpha token, and some subnets burn their own alpha on purpose. The “Alpha burned” panel shows the newest full UTC day, priced in TAO at each pool's price now. It is not part of the TAO total.",
+    text: "Each subnet has its own token, called alpha, and some of it is burned too. Alpha burned is not in the TAO total, and its panel shows the newest full UTC day, valued in TAO.",
   },
   {
     term: "What is not a burn?",
-    text: "Registering a new subnet: that TAO goes into the new subnet's pool. Recycled alpha, and the alpha the pool tax takes along with its TAO, are not counted as TAO burned either.",
+    text: "Paying to register a miner or validator on a subnet other than root is not a burn, and neither is starting a new subnet. That TAO goes into the subnet's pool.",
   },
   {
     term: "Where do the numbers come from?",
-    text: "Your browser reads them straight from Bittensor's chain, through its public nodes, and the dollar amounts use TAO's price from Hyperliquid. Without JavaScript, each number is as of the block and UTC time in the pill at the top.",
+    text: "From Bittensor's chain: your browser reads the newest numbers from its public nodes, and past UTC days come through this site. Without JavaScript, each number is as of the block and UTC time shown at the top.",
   },
 ];
 
@@ -67,11 +74,11 @@ export const CHAIN: HowItem[] = [
   },
   {
     term: "Not a burn here",
-    text: "Registering a non-root subnet (its TAO goes into the pool), `AlphaRecycled`, and the alpha side of the pool tax.",
+    text: "Registering a neuron on a non-root subnet, or registering a new subnet: the TAO goes into the subnet's pool. `AlphaRecycled`, which includes the alpha side of the pool tax, is in neither total, because the chain can issue that alpha again.",
   },
   {
     term: "Alpha burned",
-    text: "`AlphaAssets.AlphaBurned` between two UTC days' first blocks, valued at each pool's price now (`SubnetTAO` over `SubnetAlphaIn`), not at the day's own prices. The counter was backfilled before block 8,283,784, so only day differences since Dec 16 are used.",
+    text: "`AlphaAssets.AlphaBurned` between two UTC days' first blocks, valued at each pool's price now (`SubnetTAO` over `SubnetAlphaIn`), not at the day's own prices. Values before block 8,283,784 were backfilled; the page uses only day differences since Dec 16, so the backfill drops out.",
   },
   {
     term: "Burn rate",
@@ -100,6 +107,12 @@ function List({ items }: { items: HowItem[] }) {
           <dt>{h.term}</dt>
           <dd>
             <Note text={h.text} />
+            {h.link ? (
+              <>
+                {" "}
+                <a href={h.link.href}>{h.link.text}</a>.
+              </>
+            ) : null}
           </dd>
         </div>
       ))}

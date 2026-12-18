@@ -205,10 +205,11 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 
 /* ---------- the video (Dec 18, 2026, Jesus: "include a video to my explanation"): his bathtub explainer, our own file,
    the first panel under the fire. Phones: the video across the panel, then the labels. From 900 px: the video at 7/12
-   of the panel (about 680 px at the panel's 1200, so never a 675 px tall block), the labels beside it, the link to the
-   post at the foot. The 16:9 box is set before the poster loads (width, height and aspect-ratio), so nothing moves.
-   The browser's own controls. No gold. ---------- */
-.bs-vid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+   of the panel (about 680 px at the panel's 1200, so never a 675 px tall block), the labels beside it, centred on the
+   video's height with the link to the post right under the tiles. The 16:9 box is set before the poster loads (width,
+   height and aspect-ratio), so nothing moves. The browser's own controls. No gold. The How's link lands it under the
+   sticky bar. ---------- */
+.bs-vid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; scroll-margin-top: calc(var(--bb-h) + 16px); }
 .bs-vid > .bv-media { grid-area: 1 / 1; min-width: 0; padding: 12px 12px 0; }
 .bs-vid > .p-head { grid-area: 2 / 1; }
 .bs-vid > .p-body { grid-area: 3 / 1; }
@@ -221,12 +222,12 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 }
 @media (forced-colors: active) { .bv-x::after { forced-color-adjust: none; background: ButtonText; } }
 @media (min-width: 900px) {
-  .bs-vid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto 1fr; }
-  .bs-vid > .bv-media { grid-area: 1 / 1 / 3 / 2; padding: 20px 0 20px 20px; }
-  .bs-vid > .p-head { grid-area: 1 / 2; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; padding: 22px 24px 6px 28px; }
-  .bs-vid > .p-body { grid-area: 2 / 2; }
-  .bs-vid .c-body { height: 100%; padding: 10px 24px 20px 28px; }
-  .bv-x { margin-top: auto; }
+  .bs-vid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto auto 1fr; }
+  .bs-vid > .bv-media { grid-area: 1 / 1 / 5 / 2; padding: 20px 0 20px 20px; }
+  .bs-vid > .p-head { grid-area: 2 / 2; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; padding: 22px 24px 6px 28px; }
+  .bs-vid > .p-body { grid-area: 3 / 2; }
+  .bs-vid .c-body { padding: 10px 24px 22px 28px; }
+  .bv-x { margin-top: 4px; }
   .bv-video { border-radius: 18px; }
 }
 
@@ -247,6 +248,12 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
   .lg { font-size: 11.5px; }
   .lg th, .lg td { height: 34px; padding-left: 6px; }
   .lg thead th { font-size: 11px; }
+}
+/* a 320 px phone: the five columns in a 286 px body, so the last (Other τ) is never cut by the panel's edge */
+@container (max-width: 299px) {
+  .lg { font-size: 11px; }
+  .lg th, .lg td { padding-left: 4px; }
+  .lg thead th { font-size: 10.5px; }
 }
 
 /* ---------- burned by day: Inferno's coals ---------- */
@@ -388,6 +395,9 @@ html:not([data-js]) .sn-lg .scr-lw .scr-logo { opacity: 1; }
   font: 500 .9em/1 var(--swarm-font-mono); color: var(--swarm-text);
   overflow-wrap: anywhere; word-break: break-word; -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
+/* the bathtub answer's link up to Jesus's video: text colour, underlined, never gold */
+.bs-how dd a { color: var(--swarm-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 4px; }
+.bs-how dd a:hover { text-decoration-thickness: 2px; }
 .bs-end .cta-panel { margin-top: 40px; }
 /* the CTA's price in text colour here: the page's one gold is its button (and the logo's core) */
 .burns .cta-price .now.gold { color: var(--swarm-text); }
