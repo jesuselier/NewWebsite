@@ -11,9 +11,10 @@ import Hero from "./Hero";
 import Ledger from "./Ledger";
 import PoolTax from "./PoolTax";
 import Sources from "./Sources";
+import VideoPanel from "./VideoPanel";
 
 /**
- * The burns page's numbers, from the hero to the Alpha panel: one store (burnsStore.ts) made once from the server's
+ * The burns page's numbers, from the hero to the Alpha panel, with Jesus's video first under the fire: one store (burnsStore.ts) made once from the server's
  * data (`init`, the only thing that crosses from the server), then moved by the chain after hydration (startChain).
  * Every panel renders the same on the server and in the browser's first render, so the HTML carries the head entry's
  * numbers for readers without JavaScript.
@@ -96,6 +97,7 @@ export default function BurnsClient({ init }: { init: BurnsInit }) {
       <Hero />
       <div className="bs-wrap">
         <div className="bs-grid">
+          <VideoPanel />
           <Ledger />
           <BurnRate />
           <ByDay />

@@ -32,6 +32,7 @@
   --bb-h: 64px;
   --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E");
   --burns-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --burns-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 10 10 4M5.5 4H10v4.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   min-height: 100vh;
   background: var(--swarm-ground);
 }
@@ -202,6 +203,34 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .seg-net { background: var(--b-net); }
 @media (forced-colors: active) { .split-bar > span, .sw, .coal, .sn-fill, .bh-ft > i { forced-color-adjust: none; } }
 
+/* ---------- the video (Dec 18, 2026, Jesus: "include a video to my explanation"): his bathtub explainer, our own file,
+   the first panel under the fire. Phones: the video across the panel, then the labels. From 900 px: the video at 7/12
+   of the panel (about 680 px at the panel's 1200, so never a 675 px tall block), the labels beside it, centred on the
+   video's height with the link to the post right under the tiles. The 16:9 box is set before the poster loads (width,
+   height and aspect-ratio), so nothing moves. The browser's own controls. No gold. The How's link lands it under the
+   sticky bar. ---------- */
+.bs-vid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; scroll-margin-top: calc(var(--bb-h) + 16px); }
+.bs-vid > .bv-media { grid-area: 1 / 1; min-width: 0; padding: 12px 12px 0; }
+.bs-vid > .p-head { grid-area: 2 / 1; }
+.bs-vid > .p-body { grid-area: 3 / 1; }
+.bv-video { display: block; width: 100%; max-width: 720px; height: auto; aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 16px; background: var(--swarm-ground); object-fit: contain; }
+.bs-vid .c-body { gap: 12px; }
+.bv-x { align-self: flex-start; gap: 8px; text-decoration: none; white-space: nowrap; }
+.bv-x::after {
+  content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--burns-out) center / contain no-repeat; mask: var(--burns-out) center / contain no-repeat;
+}
+@media (forced-colors: active) { .bv-x::after { forced-color-adjust: none; background: ButtonText; } }
+@media (min-width: 900px) {
+  .bs-vid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto auto 1fr; }
+  .bs-vid > .bv-media { grid-area: 1 / 1 / 5 / 2; padding: 20px 0 20px 20px; }
+  .bs-vid > .p-head { grid-area: 2 / 2; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; padding: 22px 24px 6px 28px; }
+  .bs-vid > .p-body { grid-area: 3 / 2; }
+  .bs-vid .c-body { padding: 10px 24px 22px 28px; }
+  .bv-x { margin-top: 4px; }
+  .bv-video { border-radius: 18px; }
+}
+
 /* ---------- block by block (Ember's ledger) ---------- */
 .lg { width: 100%; border-collapse: collapse; font: 500 13px/1.2 var(--swarm-font-mono); font-variant-numeric: tabular-nums; }
 .lg th, .lg td { height: 36px; padding: 0 0 0 10px; border-top: 1px solid var(--swarm-line); text-align: left; white-space: nowrap; color: var(--swarm-text-muted); }
@@ -219,6 +248,12 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
   .lg { font-size: 11.5px; }
   .lg th, .lg td { height: 34px; padding-left: 6px; }
   .lg thead th { font-size: 11px; }
+}
+/* a 320 px phone: the five columns in a 286 px body, so the last (Other τ) is never cut by the panel's edge */
+@container (max-width: 299px) {
+  .lg { font-size: 11px; }
+  .lg th, .lg td { padding-left: 4px; }
+  .lg thead th { font-size: 10.5px; }
 }
 
 /* ---------- burned by day: Inferno's coals ---------- */
@@ -334,16 +369,35 @@ html:not([data-js]) .sn-lg .scr-lw .scr-logo { opacity: 1; }
 
 /* ---------- the closing parts ---------- */
 .bs-end { padding-bottom: 8px; }
-.how.bs-how { margin-top: 56px; border-top: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
-.bs-how > summary { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; list-style: none; border-radius: 10px; }
-.bs-how > summary::-webkit-details-marker { display: none; }
-.bs-how > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
-.bs-how[open] > summary::before { transform: rotate(45deg); }
-.bs-how > summary:hover { color: var(--swarm-text); }
-.how.bs-how dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 880px; margin: 0; padding: 6px 0 24px; }
-@media (min-width: 900px) { .how.bs-how dl { grid-template-columns: 200px minmax(0, 1fr); column-gap: 24px; } }
-.how.bs-how dt { font: 600 14px/1.5 var(--swarm-font-body); color: var(--swarm-text); }
-.how.bs-how dd { margin: 0; font: 400 15px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* How the burn works (Dec 18, 2026, Jesus: the old list was "kinda overlapping on text" and hard to follow): one column
+   of short questions with plain answers, about 68 characters a line, then the nested Chain details, the chain's names
+   in the mono font and free to wrap anywhere. Not the hub's .how grid: the old list sat in it as a 200 px column and a
+   wide one that its items alternated into, and SubtensorModule.TotalTaoBurned ran out of the narrow one into the next. */
+.bs-how { margin-top: 56px; border-top: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
+.bs-how summary { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; list-style: none; border-radius: 10px; }
+.bs-how summary::-webkit-details-marker { display: none; }
+.bs-how summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
+.bs-how[open] > summary::before, .bs-chain[open] > summary::before { transform: rotate(45deg); }
+.bs-how summary:hover { color: var(--swarm-text); }
+.bs-how-in { max-width: 68ch; padding: 4px 0 24px; font-size: 15px; }
+.bs-how dl { margin: 0; }
+.bs-how dl > div + div { margin-top: 18px; }
+.bs-how dt { font: 600 16px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
+.bs-how dd { min-width: 0; margin: 4px 0 0; font: 400 15px/1.6 var(--swarm-font-body); color: var(--swarm-text-muted); overflow-wrap: break-word; }
+.bs-chain { margin-top: 24px; border-top: 1px solid var(--swarm-line); }
+.bs-chain > summary { min-height: 48px; font-size: 14px; }
+.bs-chain dl { padding-top: 4px; }
+.bs-chain dl > div + div { margin-top: 14px; }
+.bs-chain dt { font-size: 14px; }
+.bs-chain dd { font-size: 14px; }
+.bs-how code {
+  padding: 0 .3em; border-radius: 5px; background: var(--swarm-surface-raised);
+  font: 500 .9em/1 var(--swarm-font-mono); color: var(--swarm-text);
+  overflow-wrap: anywhere; word-break: break-word; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+/* the bathtub answer's link up to Jesus's video: text colour, underlined, never gold */
+.bs-how dd a { color: var(--swarm-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; border-radius: 4px; }
+.bs-how dd a:hover { text-decoration-thickness: 2px; }
 .bs-end .cta-panel { margin-top: 40px; }
 /* the CTA's price in text colour here: the page's one gold is its button (and the logo's core) */
 .burns .cta-price .now.gold { color: var(--swarm-text); }
