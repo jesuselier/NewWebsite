@@ -34,6 +34,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm-site/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // The hub's internal path never renders on martinezaccess.com either.
       { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // Nor the burns page's (Dec 17, 2026): its own address is joinswarm.ai/burns. This host's /burns has no rule, so it
+      // stays this site's own 404.
+      { source: "/swarm/burns", has: SITE_HOST, destination: "https://www.joinswarm.ai/burns", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
@@ -45,6 +48,7 @@ const nextConfig: NextConfig = {
       { source: "/index.html", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/join", permanent: true },
       { source: "/swarm/hub", has: SWARM_HOST, destination: "/", permanent: true },
+      { source: "/swarm/burns", has: SWARM_HOST, destination: "/burns", permanent: true },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
       // joinswarm.ai/tao, a short link to the hub's Bittensor section (Dec 14, 2026): temporary, so the section can move
       // or get its own page later; the browser keeps the #bittensor fragment from the Location header
@@ -56,6 +60,8 @@ const nextConfig: NextConfig = {
       // beforeFiles so these override the martinezaccess.com files at the same paths.
       beforeFiles: [
         { source: "/", has: SWARM_HOST, destination: "/swarm/hub" },
+        // the burns page (Dec 17, 2026): its own page, reached from the hub's Burns links
+        { source: "/burns", has: SWARM_HOST, destination: "/swarm/burns" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
@@ -75,7 +81,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|burns$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

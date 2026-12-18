@@ -66,12 +66,17 @@
     -webkit-mask: var(--qf-glass) center / contain no-repeat; mask: var(--qf-glass) center / contain no-repeat;
   }
 }
-/* the top bar keeps one 56 px row with its 16 px gutters (logo, search, Join Swarm, Menu) down to 320 px: the logo is
-   108 px wide under 400 px (120 above) and 92 px under 375 px; under 360 px only its hex mark shows (the link keeps its
-   "Swarm" name), the rest of the logo clipped */
-@media (max-width: 400px) { .side .side-logo img { width: 108px; min-width: 0; } }
-@media (max-width: 374px) { .side .side-logo img { width: 92px; } }
-@media (max-width: 359px) {
+/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, search, Join Swarm, Menu) down to 320 px, and
+   the SWARM wordmark at every iPhone width from 375 px (Dec 18, 2026, the Burns tile in it; measured every width from
+   344 to 440): the logo is 108 px wide at 425 px and under (120 above), 92 px at 413 px and under; from 375 to 399 px
+   the gaps are 6 px, and from 375 to 389 px the logo is 88 px and Join Swarm's sides 10 px; under 375 px only its hex
+   mark shows (the link keeps its "Swarm" name), the rest of the logo clipped. The gap is set on header.side: hub.css's
+   own .side gap (8 px under 1,024 px) comes later in the bundle and would win, and Menu then shrank to 39 px at 375 */
+@media (max-width: 425px) { .side .side-logo img { width: 108px; min-width: 0; } }
+@media (max-width: 413px) { .side .side-logo img { width: 92px; } }
+@media (min-width: 375px) and (max-width: 399px) { header.side { gap: 6px; } }
+@media (min-width: 375px) and (max-width: 389px) { .side .side-logo img { width: 88px; } .side .join-side { padding: 0 10px; } }
+@media (max-width: 374px) {
   .side .side-logo { width: 36px; overflow: hidden; }
   .side .side-logo img { width: 120px; max-width: none; }
 }

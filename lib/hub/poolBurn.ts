@@ -71,28 +71,48 @@ export function pointOfSnapshot(block: number, ts: number, subnets: readonly { n
  * with none in its place: the chain moves its pool out at a block not read) is left out. `rates` for tests.
  */
 export function spanBurn(a: PoolPoint, b: PoolPoint, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): bigint {
-  if (b.block <= a.block) return ZERO;
-  const k = scheduleTax(a.block, b.block, rates).k;
-  if (k <= ZERO) return ZERO;
-  const kOver = (x: number, y: number): bigint => scheduleTax(x, y, rates).k;
   let sum = ZERO;
+  for (const v of spanBurnBy(a, b, rates).values()) sum += v;
+  return sum;
+}
+
+/**
+ * spanBurn by subnet: each netuid's share of the span's burn (rao), by the same rules; spanBurn is their sum. The
+ * burns page's Pool tax by subnet (lib/hub/sources-burns.ts, Dec 17, 2026) adds these up along the path.
+ */
+export function spanBurnBy(a: PoolPoint, b: PoolPoint, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): Map<number, bigint> {
+  const out = new Map<number, bigint>();
+  if (b.block <= a.block) return out;
+  const k = scheduleTax(a.block, b.block, rates).k;
+  if (k <= ZERO) return out;
+  const kOver = (x: number, y: number): bigint => scheduleTax(x, y, rates).k;
   for (const [n, z] of b.pools) {
     if (n === 0) continue;
     const p = a.pools.get(n);
     if (p && p.reg === z.reg) {
-      sum += poolTaxRao(p.tao, z.tao, k).tax;
+      out.set(n, poolTaxRao(p.tao, z.tao, k).tax);
       continue;
     }
     // registered at the span's end block: that block's tax ran before the registration, on the earlier subnet
     const at = z.reg !== null && z.reg > a.block && z.reg <= b.block ? z.reg : null;
     if (at === null) {
-      sum += poolTaxRao(z.tao, z.tao, k).tax;
+      out.set(n, poolTaxRao(z.tao, z.tao, k).tax);
       continue;
     }
-    sum += poolTaxRao(z.tao, z.tao, kOver(at, b.block)).tax;
-    if (p) sum += poolTaxRao(p.tao, p.tao, kOver(a.block, at)).tax;
+    let v = poolTaxRao(z.tao, z.tao, kOver(at, b.block)).tax;
+    if (p) v += poolTaxRao(p.tao, p.tao, kOver(a.block, at)).tax;
+    out.set(n, v);
   }
-  return sum;
+  return out;
+}
+
+/** The day-block entries strictly between the start and the head with their per-subnet rows, as points, block ascending. */
+function pathPoints(start: PoolPoint, days: readonly NetDay[], head: PoolPoint): PoolPoint[] {
+  return days
+    .filter((d) => d.block > start.block && d.block < head.block)
+    .map(pointOfDay)
+    .filter((p): p is PoolPoint => p !== null)
+    .sort((x, y) => x.block - y.block);
 }
 
 /** The burn since the start: TAO, the path's ends, and how many day blocks it passed through. */
@@ -105,15 +125,26 @@ export type BurnSince = { rao: bigint; from: { block: number; ts: number }; to: 
  */
 export function burnSince(start: PoolPoint, days: readonly NetDay[], head: PoolPoint, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): BurnSince | null {
   if (head.block <= start.block) return null;
-  const mid = days
-    .filter((d) => d.block > start.block && d.block < head.block)
-    .map(pointOfDay)
-    .filter((p): p is PoolPoint => p !== null)
-    .sort((x, y) => x.block - y.block);
+  const mid = pathPoints(start, days, head);
   const path = [start, ...mid, head];
   let rao = ZERO;
   for (let i = 1; i < path.length; i++) rao += spanBurn(path[i - 1], path[i], rates);
   return { rao, from: { block: start.block, ts: start.ts }, to: { block: head.block, ts: head.ts }, dayBlocks: mid.length, spans: path.length - 1 };
+}
+
+/**
+ * burnSince by subnet (Dec 17, 2026, the burns page): each netuid's burn along the same path (rao), summed span by
+ * span with spanBurnBy, so the values add up to burnSince(start, days, head).rao to the rao. A netuid's total spans
+ * every subnet that held it (a netuid registered again keeps one row). Empty when the head is not after the start.
+ */
+export function burnSinceBySubnet(start: PoolPoint, days: readonly NetDay[], head: PoolPoint, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): Map<number, bigint> {
+  const out = new Map<number, bigint>();
+  if (head.block <= start.block) return out;
+  const path = [start, ...pathPoints(start, days, head), head];
+  for (let i = 1; i < path.length; i++) {
+    for (const [n, v] of spanBurnBy(path[i - 1], path[i], rates)) out.set(n, (out.get(n) ?? ZERO) + v);
+  }
+  return out;
 }
 
 /** Rao to TAO. */

@@ -53,7 +53,8 @@ test("no data source the hub may not show, no public env vars, no request-time A
     );
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
-    if (/swarm\/hub|lib\/hub/.test(f)) {
+    // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
+    if (/swarm\/(?:hub|burns)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
@@ -91,7 +92,8 @@ const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.co
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
   for (const f of files) {
-    for (const [, host] of read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
+    // wss:// too (the burns page's browser socket, lib/hub/burnsLive.ts BURNS_WSS, Dec 17, 2026): a socket is a read
+    for (const [, host] of read(f).matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
       seen.add(h);
       assert.ok(DATA_HOSTS.has(h) || LINK_HOSTS.has(h) || REFERRAL_HOSTS.has(h), `${f} names ${h}, which is not an allowed host`);
@@ -142,7 +144,10 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
-      assert.ok(pitchFaces.has(line), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
+      // the burns page declares the pitch's Hanken lines again at 400 800 beside its τ face at that range (a range face
+      // wins every weight in it, so the Latin letters need one too: Dec 18 review); the same files and ranges
+      const widened = f.endsWith("/burns/_components/burns.css") ? line.replace("font-weight:400 800;", "font-weight:400;") : line;
+      assert.ok(pitchFaces.has(widened), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
     }
   }
 });
@@ -190,11 +195,21 @@ const PURE = [
   // the crypto Bubbles by market cap (Dec 17, 2026): CoinGecko's URL, the parse, the rule for what is left out; when the
   // browser asks and what each answer does
   "coingecko", "coinAsk",
+  // the burns page (Dec 17, 2026): the browser's chain reads and the tax model, the page's numbers, and the two committed
+  // seeds (generated data, server only: the tests below); the fire's modules are lib/hub/charts/fire*.ts, listed with
+  // every chart's below
+  "burnsLive", "burns", "burnsSeed", "burnsDaySeed",
+  // the burns page's TAO price from the hub's own endpoint (Build C)
+  "burnsPrice",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
 test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
   assert.ok(PURE.includes("charts/sentiment") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  // the burns fire's modules (Dec 17, 2026) are chart modules: pure, by the listing above, once they are in
+  for (const f of ["charts/fireShader", "charts/fireFallback", "charts/fireGovernor"]) {
+    if (existsSync(new URL(`lib/hub/${f}.ts`, root))) assert.ok(PURE.includes(f), `${f} is pure`);
+  }
   assert.ok(!existsSync(new URL("lib/hub/liquidation.ts", root)) && !PURE.includes("charts/liqLevels"), "the liquidation ladders are gone");
   for (const gone of ["lib/hub/topTraders.ts", "lib/hub/positions.ts", "lib/hub/sources-traders.ts", "lib/hub/charts/topTraders.ts", "lib/hub/charts/positions.ts"]) {
     assert.ok(!existsSync(new URL(gone, root)), `${gone}: Top traders and Largest open positions are gone`);
@@ -218,10 +233,14 @@ test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it
   const importers = files.filter((f) => /(from |import\()"[^"]*netDaySeed(\.ts)?"/.test(read(f)));
   assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["lib/hub/sources-net.ts"]);
   // and only with a dynamic import, on getBtNet's first call: a server chunk of its own, in a module only the hub page
-  // imports, so the API routes that use lib/hub/sources.ts neither load nor ship it (fix round, Dec 16, 2026: it had
-  // been bundled into /swarm/api/hub/live and two more)
+  // and the burns page's server reads (lib/hub/sources-burns.ts, the pool tax by subnet, Dec 17, 2026) import, so the
+  // API routes that use lib/hub/sources.ts neither load nor ship it (fix round, Dec 16, 2026: it had been bundled into
+  // /swarm/api/hub/live and two more)
   const users = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-net(?:\.ts)?"/.test(read(f)));
-  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/hub/page.tsx"]);
+  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/page.tsx", "lib/hub/sources-burns.ts"]);
+  // and lib/hub/sources-burns.ts is read by the burns page alone: the days route reads sources-burns-days.ts only
+  const burnsUsers = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-burns(?:\.ts)?"/.test(read(f)));
+  assert.deepEqual(burnsUsers.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/burns/page.tsx"]);
   assert.ok(!/netDaySeed|getBtNet|hub-bt-net-day/.test(read("lib/hub/sources.ts").replace(/\/\/.*$/gm, "")), "lib/hub/sources.ts holds none of the loader");
   const src = read("lib/hub/sources-net.ts");
   assert.ok(!/^import .*netDaySeed/m.test(src), "no static import of the seed");
@@ -234,13 +253,14 @@ test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it
   }
 });
 
-test("the pool tax's start is server only: Supply and halving's server panel alone imports it, and no client file names it", () => {
+test("the pool tax's start is server only: Supply and halving's server panel and the burns page's server reads alone import it, and no client file names it", () => {
   const start = read("lib/hub/poolTaxStart.ts");
   assert.ok(!/^import\b/m.test(start), "pure data");
   assert.match(start, /^export const POOL_TAX_START_POOLS: readonly/m);
   const importers = files.filter((f) => /(from |import\()"[^"]*poolTaxStart(\.ts)?"/.test(read(f)));
-  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/hub/_components/SupplyPanel.tsx"]);
+  assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", "lib/hub/sources-burns.ts"]);
   assert.ok(!/^["']use client["']/.test(read("app/(swarm)/swarm/hub/_components/SupplyPanel.tsx")));
+  assert.ok(read("lib/hub/sources-burns.ts").startsWith('import "server-only";'));
   for (const f of files.filter((x) => x.endsWith(".tsx") && /^["']use client["']/.test(read(x)))) {
     assert.ok(!/poolTaxStart|POOL_TAX_START/.test(read(f)), `${f} names the pool tax's start`);
   }
@@ -310,5 +330,24 @@ test("every Data Cache entry goes through cached() (lib/hub/cached.ts), so its k
   for (const f of callers) {
     // each entry names its versioned key ("hub-...-v1")
     for (const m of read(f).matchAll(/= cached\([\s\S]*?\n  \[("[^"]+")/g)) assert.match(m[1], /^"hub-[a-z0-9-]+-v\d+"$/, `${f}: ${m[1]}`);
+  }
+});
+
+test("the burns page's server modules: server only, the seeds read by them alone, the days route on the day reads only", () => {
+  for (const f of ["lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts"]) assert.ok(read(f).startsWith('import "server-only";'), f);
+  // the head seed and the day seed: data with one type import, read by their server module only
+  for (const [seed, user] of [["burnsSeed", "lib/hub/sources-burns.ts"], ["burnsDaySeed", "lib/hub/sources-burns-days.ts"]]) {
+    const text = read(`lib/hub/${seed}.ts`);
+    for (const [line] of text.matchAll(/^import\b.*$/gm)) assert.match(line, /^import type \{ [A-Za-z]+ \} from "\.\/burns\.ts";$/, `${seed}: ${line}`);
+    const importers = files.filter((f) => new RegExp(`(from |import\\()"[^"]*/${seed}(\\.ts)?"`).test(read(f)));
+    assert.deepEqual(importers.map((f) => f.replace(/\\/g, "/")), [user], seed);
+  }
+  // GET /swarm/api/burns/days loads neither the hub's day-block seed nor the head read
+  const route = read("app/(swarm)/swarm/api/burns/days/route.ts");
+  const libs = [...route.matchAll(/from "(@\/lib\/[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(libs, ["@/lib/hub/sources-burns-days"]);
+  // no client file reaches a burns server module
+  for (const f of files.filter((x) => x.endsWith(".tsx") && /^["']use client["']/.test(read(x)))) {
+    assert.ok(!/sources-burns|burnsSeed|burnsDaySeed/.test(read(f)), `${f} imports a burns server module`);
   }
 });

@@ -3,8 +3,11 @@ import { after } from "next/server";
 import { cache } from "react";
 import { readHead, readNetAt } from "./bittensorReader";
 import { cached } from "./cached";
-import { DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, builderFor, histRpc, historicalBudgetAt, latestBuilder, settle, sized } from "./sources";
-import { NET_NETUIDS, NET_PASS_BLOCKS, NET_PAUSE_MS, fallbackBlocks, netDayOf, netLookupOrder, netPlan, netReadOf, parseNetDaySeed, takeNetRead, type BtNet, type NetDay } from "./supply";
+import { DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, builderFor, histRpc, latestBuilder, settle, sized } from "./sources";
+// the archive queue lives in sources.ts (Dec 17, 2026), so the burns page's day reads (sources-burns-days.ts) share it
+// without loading this module or its seed; this module hands it on for the page's loaders
+export { archiveTurn };
+import { NET_MARGIN, NET_NETUIDS, NET_PASS_BLOCKS, NET_PAUSE_MS, dayBlocksAfter, fallbackBlocks, netDayOf, netLookupOrder, netPlan, netReadOf, parseNetDaySeed, type BtNet, type NetDay } from "./supply";
 import type { SourceResult } from "./types";
 
 // Supply and Stake flow's day-block loader (getBtNet), moved out of lib/hub/sources.ts in the fix round (Dec 16, 2026)
@@ -50,22 +53,13 @@ const MIN = 60_000;
 /** Cache lookups in flight at once in a render (the reads themselves go one at a time). */
 const NET_LOOKUPS = 8;
 
-class Deferred extends Error {
-  constructor(block: number) {
-    super(`bt net: block ${block} waits for a later pass (archive budget)`);
-    this.name = "Deferred";
-  }
-}
-
-// when this instance started its last new day-block reads, and the one read at a time
-const netStarts: number[] = [];
-let netTurn: Promise<unknown> = Promise.resolve();
-
-/** One day block from the archive (a cache miss only): one read at a time, each taking a place in the pass, or held back. */
+/**
+ * One day block from the archive (a cache miss only): one read at a time, each taking a place in the pass, or held
+ * back (sources.ts archiveTurn, shared with the burns page's UTC days).
+ */
 function readNetDay(block: number): Promise<NetDay> {
   // held back (Deferred) or failed: thrown, so never cached
-  const run = netTurn.then(async (): Promise<NetDay> => {
-    if (!takeNetRead(netStarts, Date.now(), historicalBudgetAt())) throw new Deferred(block);
+  return archiveTurn(`bt net: block ${block}`, async (): Promise<NetDay> => {
     const rpc = histRpc(DAY_BUDGET_MS);
     const known = latestBuilder();
     const b = known ? known : await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash));
@@ -75,8 +69,6 @@ function readNetDay(block: number): Promise<NetDay> {
     const raw = await readNetAt(rpc, b, block, how.subnets ? NET_NETUIDS : null, { lending: how.lending });
     return sized("btnet", netDayOf(raw));
   });
-  netTurn = run.catch(() => undefined);
-  return run;
 }
 
 const btNetDayCached = cached(
@@ -204,6 +196,22 @@ function netOrder(order: number[]): number[] {
     console.error(`[hub] btnet: the day-block seed (head ${seedHead}) ends at block ${newest}, ${behind} day blocks behind the plan, more than one pass reads (${NET_PASS_BLOCKS}): refresh it with node scripts/build-netday-seed.mjs`);
   }
   return out;
+}
+
+/**
+ * The hub's day-block entries between two blocks (Dec 17, 2026: the burns page's Pool tax by subnet,
+ * lib/hub/sources-burns.ts): the day blocks after `from` up to `to` less NET_MARGIN that the hub's own plan at `to`
+ * holds, through getBtNet's path (the seed, this instance's copy, hub-bt-net-day-v1 and v2, a read in the shared
+ * archive queue), waiting DAY_WAIT_MS at most and the rest in after(). Only blocks of the hub's plan, so never a read
+ * the hub would not make; a block not in yet makes its two spans one (lib/hub/poolBurn.ts burnSince).
+ */
+export async function netDaysBetween(from: number, to: number): Promise<NetDay[]> {
+  if (!(to > from)) return [];
+  const plan = new Set(netPlan(to).order);
+  const want = dayBlocksAfter(from, to - NET_MARGIN).filter((b) => plan.has(b));
+  if (!want.length) return [];
+  await loadSeed();
+  return loadNet(netOrder(want), DAY_WAIT_MS);
 }
 
 /**

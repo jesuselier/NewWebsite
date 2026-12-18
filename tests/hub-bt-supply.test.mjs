@@ -203,13 +203,17 @@ test("the loader: hub-bt-net-day-v1 and v2 kept for good, one new read at a time
   assert.match(src, /seedLoad \?\?= import\("\.\/netDaySeed"\)\.then\(/);
   assert.match(src, /parseNetDaySeed\(NET_DAY_SEED\)/);
   // the pause follows any -32004 this instance saw (chain.ts), the pass cap the reads started in the last minute: the
-  // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time
-  assert.match(src, /if \(!takeNetRead\(netStarts, Date\.now\(\), historicalBudgetAt\(\)\)\) throw new Deferred\(block\);/);
-  assert.match(src, /const netStarts: number\[\] = \[\];/);
-  assert.ok(!/function netOpen|const NET_PASS_BLOCKS/.test(src), "one pacing rule, in supply.ts");
+  // pure takeNetRead (supply.ts, its behaviour tested below) decides, with this instance's starts and refusal time.
+  // Dec 17, 2026: the queue moved to lib/hub/sources.ts (archiveTurn), shared with the burns page's UTC day reads
+  // (lib/hub/sources-burns-days.ts), so both keep one container-wide pace without the days route loading this module
+  assert.match(keys, /if \(!takeNetRead\(netStarts, Date\.now\(\), historicalBudgetAt\(\)\)\) throw new Deferred\(what\);/);
+  assert.match(keys, /const netStarts: number\[\] = \[\];/);
+  assert.ok(!/function netOpen|const NET_PASS_BLOCKS/.test(src + keys), "one pacing rule, in supply.ts");
+  assert.ok(!/netStarts|netTurn|takeNetRead/.test(src.replace(/\/\/.*$/gm, "")), "one queue, in sources.ts");
+  assert.match(src, /return archiveTurn\(`bt net: block \$\{block\}`, async \(\): Promise<NetDay> => \{/);
   // one read at a time: each read waits for the one before
-  assert.match(src, /const run = netTurn\.then\(/);
-  assert.match(src, /netTurn = run\.catch\(\(\) => undefined\);/);
+  assert.match(keys, /const run = netTurn\.then\(/);
+  assert.match(keys, /netTurn = run\.catch\(\(\) => undefined\);/);
   // the per-subnet keys from FLOW_FROM_BLOCK on, decided by the block alone; looked up at render (getBtNet), with
   // DAY_WAIT_MS at most and after() for the rest; SourceId btnet
   assert.match(src, /const how = netReadOf\(block\);\n\s*const raw = await readNetAt\(rpc, b, block, how\.subnets \? NET_NETUIDS : null, \{ lending: how\.lending \}\);/);
@@ -1142,11 +1146,12 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
   assert.ok(sec.indexOf("<SumPanel ") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
   assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
   // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
-  assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} \/>/);
+  // and the burns page's link for the key's "All burns" (Dec 17, 2026)
+  assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} burnsHref=\{props\.burnsHref\} \/>/);
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /id="supply"/);
   assert.match(panel, /supplyUsd\(view, taoCloses\(\{ d0: EARLY_D0, closes: EARLY_TAO \}, tao\.data\.candles\)\)/);
-  assert.match(panel, /<SupplyChart view=\{view\} usd=\{usd\} taoUsd=\{taoUsd\} title="Supply and halving" \/>/);
+  assert.match(panel, /<SupplyChart view=\{view\} usd=\{usd\} taoUsd=\{taoUsd\} title="Supply and halving" burnsHref=\{burnsHref\} \/>/);
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   for (const src of [panel, live]) assert.ok(!/(?<!Never )gold|[–—]|locked in|forever|for life|lifetime|coming soon/i.test(src));
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
@@ -1188,6 +1193,23 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
   assert.match(chain, /\.bt-supply \.bt-vs \{ display: none; \}/);
   assert.match(chain, /@container \(max-width: 439px\) \{\n {2}\.bt-supply \.bt-v440 > \.bt-vf \{ position: absolute;[^}]*clip: rect\(0 0 0 0\);[^}]*\}\n {2}\.bt-supply \.bt-v440 > \.bt-vs \{ display: inline; \}/);
   assert.match(chain, /@container \(max-width: 299px\) \{\n {2}\.bt-supply \.bt-v300 > \.bt-vf \{ position: absolute;[^}]*\}\n {2}\.bt-supply \.bt-v300 > \.bt-vs \{ display: inline; \}/);
+});
+
+test("the pool tax burn's key links to the burns page in both keys, τ and $ (Dec 17, 2026)", () => {
+  const page = readFileSync(new URL("../app/(swarm)/swarm/hub/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<BittensorSection [^>]*burnsHref=\{links\.burns\} \/>/);
+  const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
+  // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet
+  assert.match(live, /function BurnKey\(\{ line, href \}: \{ line: BurnKeyLine; href: string \}\)/);
+  assert.match(live, /\)\)\}\s*<li className="bt-burn-go">\s*<a href=\{href\}>All burns<\/a>\s*<\/li>\s*<\/ul>/);
+  assert.equal((live.match(/All burns/g) || []).length, 1, "one link, in BurnKey");
+  // the τ key and the $ key (the τ line when there is no dollar line) each render BurnKey with the link
+  assert.ok(live.includes("{burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));
+  assert.ok(live.includes("{burnUsd ? <BurnKey line={burnUsd} href={burnsHref} /> : burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));
+  assert.equal((live.match(/<BurnKey /g) || []).length, 3);
+  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
+  assert.match(css, /\.bt-burn-go a::after \{[^}]*mask:/);
+  assert.ok(!/gold|#F5C542/i.test(css.slice(css.indexOf(".bt-burn-go"), css.indexOf("}", css.lastIndexOf(".bt-burn-go")))));
 });
 
 test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when whole, gaps on the chart, How to the letter", async () => {

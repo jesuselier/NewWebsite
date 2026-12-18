@@ -7424,3 +7424,215 @@ interest picks another set), the CoinGecko How line, no note. A request that nev
 timeout, a Tiles tap meanwhile in 32 ms, then the perps. With the fixture at 1,024, 768, 700, 660, 375 and 320 px: no
 overlap, the note in place (the short form at 320), nothing moved, no horizontal scroll. Gates after the last change:
 lint clean, build (`○ /swarm/hub 10m 1y`, manifest 600 and 31,536,000), tsc clean, 936 tests pass.
+
+## Dec 17, 2026: Burns page (joinswarm.ai/burns)
+
+**Asked.** Jesus, Dec 17, 2026: "i'd like to make a well designed tab specifically to track burns on bittensor / i want
+fire animations, etc. / make it separate to all of this, some place ppl have to click like burns", with a screenshot
+of a burns tracker for reference. So the page is its own URL, joinswarm.ai/burns, reached from a Burns button in the
+hub's top bar (phones too), its sidebar and its phone Menu, and from the Supply panel's pool tax key.
+
+**The pick.** Two directions were prototyped and judged (scale 1 to 10, beauty and fire counted double, weighted
+maximum 80): Ember Ledger 59, Inferno 64, Inferno with the grafts below 69. The build is Inferno (the furnace hero:
+a full screen WebGL fire with the number inside it, then the hub's panel kit) with Ember's grafts: the Block by block
+ledger, the "since Dec 16, 20:41 UTC" line, the ranked subnet list with real logos in place of Inferno's treemap, the
+"a block now" sublines, the Burned vs Net new bar inside Burn rate, the 2D heat field fallback, the radial embers, the
+CSS hearth, the no-JS states, an info toggle per panel, the hero's digit steps, the τ glyph fix, the DPR cap and the
+staggered block update, and a Burns link first in the phone Menu. From the research: TotalIssuance in the live read
+(so "Of TAO minted" is measured) and the Alpha burned panel.
+
+**What it shows** (top to bottom; every number is in the server HTML and the browser keeps it current):
+- Hero: TotalTaoBurned less its value at the counter's start (0) in τ; "$ since Dec 16, 20:41 UTC" (that total at
+  TAO's Hyperliquid mid from the hub's own /swarm/api/hub/live, the browser only); "+x τ in block n"
+  (TaoBurnedThisBlock); Today, UTC (TotalTaoBurned less today's first block's row); A day (the burn rate window
+  below, scaled to 7,200 blocks); Of TAO minted (burned over the TotalIssuance growth in the same window); the fuse
+  to the next round number (2,000, 5,000, 10,000 τ) and its time at the day's pace.
+- Block by block: the newest 6 blocks (4 on phones): Block, UTC (Timestamp.Now), Burned τ (TaoBurnedThisBlock),
+  Pool tax τ (the model, next section), Other τ (the difference). Without JavaScript, the head's one row.
+- Burn rate: A block, An hour, A year at this rate (compact: 395.7K τ, $62.64M), Minted a day, and the Burned a day
+  against Net new a day bar. Window: from the newest UTC day row at least 7,200 blocks back, else the counter's start,
+  to the newest block ("Last 8,011 blocks").
+- Burned by day: one bar per UTC day from the day rows (Dec 16 is "from 20:41", today "so far"), a solid reference
+  line at a day at this rate, a table view.
+- Pool tax by subnet: the top 10 non-root pools by tax since the start, each with its logo, an ember bar and its tax
+  a day now; "All 139 subnets" opens the full table.
+- Where it comes from: Pool tax (since the start, its share, "0.1387 τ a block now") and Other burns (its share, its
+  average a block); a Recycled tile only when TotalTaoRecycled is above 0.
+- Pool tax: Rate (PoolLiquidityTaxBps, 18% a year), Pools taxed, TAO in pools (from the newest pools read), First
+  block 9,737,501, Started Dec 16, 20:52 UTC.
+- Alpha burned: the newest whole UTC day (Dec 16 today), each subnet's AlphaBurned growth valued in τ at its pool's
+  price now; tiles In τ at today's prices, Subnets burning, Today so far in τ; top 10 and "All N subnets".
+- How these numbers work (closed), the sale CTA, the footer (disclaimer, sources, back to the hub).
+
+**The counter.** Runtime 508's first block is 9,737,441 (Dec 16, 20:41:00 UTC). SubtensorModule.TotalTaoBurned starts
+there at 0 and every TAO removal in Burn mode adds to it and to TaoBurnedThisBlock (RemovalMode is Burn; in Recycle
+mode it would count TotalTaoRecycled instead, which the page shows only when above 0). The invariant: Subtensor
+TotalIssuance less Balances TotalIssuance equals TotalTaoBurned to the rao (checked at block 9,744,748 in
+tests/hub-burns-sources.test.mjs). Burns before 508 are not counted, so the page never shows an all time total.
+
+**Pool tax and other burns.** Each block every non-root pool holding more than 1,000,000 rao gives up
+taxFractionQ64(PoolLiquidityTaxBps) of its SubnetTAO (1,800 bps, 18% a year); lib/hub/burnsLive.ts ports subtensor
+v508's pool_liquidity_tax.rs. With the full read (SubnetTAO, SubnetAlphaIn, both InEmissions and SubnetExcessTao)
+nextBlockTax matches the PoolLiquidityTaxed events of blocks 9,744,689 to 9,744,693 to 0 rao; from SubnetTAO alone (what
+the browser reads) it is within 44 rao a block. Other burns are TotalTaoBurned less the pool tax. Per subnet since
+the start is modelled from each pool at the tax's start, at each UTC day's first block and at the newest read (the
+chain keeps no per-subnet burn counter); the sum matches the pool tax total (1,007.220283338 τ to block 9,744,725).
+
+**Alpha burned.** AlphaAssets.AlphaBurned (Twox64Concat netuid) read at each UTC day's first block. A day's alpha is
+the next day's first block's value less this day's; a subnet registered inside the window (NetworkRegisteredAt
+changed) and a fall are left out. Valued at each pool's price now (SubnetTAO over SubnetAlphaIn), not the day's.
+Dec 16's row is read at that day's own first block (9,731,239, before runtime 508; the seed keeps it for its
+AlphaBurned only), so Dec 16 is a whole day for alpha even though the TAO rows start at 20:41: the panel's meta reads
+"Dec 16, UTC". (The first build labelled it "from 20:41"; that was wrong and is fixed: with the label, SN66's 6,793 α
+would have read as 6.8 α a block against today's 0.94.) The counter was backfilled before block 8,283,784, so only
+day differences since Dec 16 are used. Seen on Dec 16: 2,095.55 τ over 86 subnets, SayGM SN28 60,098 α (1,014 τ).
+Kept, per the main session; it is one self contained panel if it ever needs to go.
+
+**Live in the browser** (app/(swarm)/swarm/burns/_components/burnsStore.ts). A WebSocket to
+wss://entrypoint-finney.opentensor.ai subscribes (state_subscribeStorage) to 8 keys: System.Number, Timestamp.Now,
+TotalTaoBurned, TaoBurnedThisBlock, PoolLiquidityTaxBps, TotalIssuance, TotalTaoRecycled, RemovalMode. If it does not
+open within 5 s or drops, it retries at 5, 15 and 60 s and meanwhile asks https://lite.chain.opentensor.ai over HTTP
+at the chain's block time. The pools (SubnetTAO of every netuid, batches of at most 50 calls) are read again after 25
+blocks, the alpha only while the Alpha panel is within a screen of the view, the day rows from /swarm/api/burns/days
+once the newest row is older than today (asked again after 2 minutes when that fails or the server has not read the new
+day yet), and the price from /swarm/api/hub/live. Every request omits credentials and the referrer and aborts after
+10 s. A hidden tab closes the socket and stops every timer; showing it opens a new one. The display is monotone: a
+block number or counter lower than the one shown (a reorg) is ignored. A new block updates in stages: the hero (number,
+chip, pill) in the flare's frame, the ledger, fuse and coal the frame after, the other panels when idle. "Live" in the
+pill is rendered only once the first chain block is in (`on`); the server's pill names the head's block and UTC time.
+Socket bytes an hour were not measured here.
+
+**Server** (lib/hub/sources-burns.ts, sources-burns-days.ts). The page is ISR at a day: `revalidate = 86400`,
+`maxDuration = 60`, no request APIs. Next lowers a page's revalidate to the shortest cache entry its render reads
+(caching-without-cache-components.md), so the page reads only day long or permanent entries: hub-burns-head-v1 (a
+day, about 12 KB: the finalized head's counters and every subnet's pool, alpha and identity), hub-burns-day-v1 (each
+UTC day's first block, kept for good) and the hub's own permanent day blocks. GET /swarm/api/burns/days is
+force-dynamic with its own CDN cache and reads the day entries only. Day reads go through the archive queue (at most
+6 a minute, 20 s apart); a day not read in time is left out and read after the response. The seeds
+(scripts/build-burns-seed.mjs, from the archive node) are burnsDaySeed.ts (Dec 16 and Dec 17) and burnsSeed.ts
+(the head at block 9,744,748, the fallback when the head read fails and the instance has no copy).
+
+**Fire** (Build B: FireField.tsx, lib/hub/charts/fireShader.ts, fireGovernor.ts, fireFallback.ts, fire.css). Layers:
+the CSS hearth (no JS, before JS runs, after a lost context, under reduced motion), the WebGL fire (domain warped fbm
+on a small buffer, a shield around the hero's text), the 2D ember canvas (DPR at most 2), and Ember's 2D heat field as
+the no-WebGL fallback. The governor is the hub's Bubbles rules (cost based, a lateness probe, step up after 8 s and 4
+calm windows). Each block flares the fire (power clamped). Off screen or in a hidden tab the loop stops. Reduced motion
+draws one still frame. Measured here (Chrome, software GL, 440 x 956 DSF 3): CPU throttled 4x, the governor stepped
+2 to 1 to 0 within 3 s of starting and held 59.9 fps, frame p50 16.7 ms, p95 16.8, p99 16.8, 0 frames over 33 ms; at 6x, 59.3
+fps, p95 16.7, p99 33.3, 1 frame over 33 ms. Reduced motion: 1 still draw, 0 fire frames over 21 s. WEBGL_lose_context:
+the hearth shows (fire mode "lost", the GL layer at opacity 0), and restoreContext brings the fire back. iPhone timing
+(Safari Web Inspector Timelines on Jesus's iPhone 17 Pro Max) was not possible from here and is the one check left
+before shipping.
+
+**Hub entry.**
+- Sidebar (1,024 px and up): a 40 px "Burns" row with the flame and an arrow, under the search (44 px on coarse
+  pointers). Measured at 1,440: logo y28, search y101, Burns y149, Join Swarm y421.
+- Top bar (under 1,024): a 44 x 44 tile, the flame over "Burns", right after the logo (`order`; in the HTML it follows
+  the search, so tab order is logo, search, Burns). The logo steps moved up for it (quick-find.css): 108 px at 425 and
+  under, 92 px at 413 and under, the hex mark alone at 397 and under. Under 440 Menu is a 44 px three line icon whose
+  name stays "Menu" (.menu-t, visually hidden). Gaps measured every 4 px from 344 to 440: never under 6 px (8 px from
+  352 up, 6 px at 344 and 348 by the hub's own rule under 350), logo to Burns 10.7 px at 440 at the least, no
+  horizontal scroll.
+- Phone Menu: "Burns" first, above the sections.
+- Supply panel: "All burns" on the pool tax key line in both keys (τ and $).
+- The flame is an SVG background in static CSS (hub.css), so the hub's HTML only gains the links.
+
+**Routing.** Build A's four rules in next.config.ts: the /burns rewrite to /swarm/burns on joinswarm.ai (before the
+catch-all, whose list gains "burns"), /swarm/burns redirected to /burns there (permanent), /swarm/burns on the other
+host redirected to https://www.joinswarm.ai/burns (temporary). The other host's routes, robots and sitemap are
+unchanged; its /burns stays a 404. /join is unchanged.
+
+**SEO.** Title "Bittensor Burn Tracker: TAO Burned | Swarm Data Hub" (51 characters), a 154 character description,
+canonical /burns, Open Graph and Twitter objects whole (Next merges metadata shallowly), JSON-LD WebPage. No "Live"
+in the title: the hub's SEO rules ban cadence words in titles and descriptions, and "live" would go stale in a search
+result anyway. The share card (1200 x 630) is drawn in code from the fire shader, with no numbers on it.
+
+**ISR units** (brotli 11, 8 KB units rounded up per object; this build, Dec 17, 23:36 UTC):
+
+| object | raw | brotli 11 | brotli 4 | gzip 6 |
+|---|---|---|---|---|
+| burns.html | 122,615 | 21,296 (3 units, 3,280 B room) | 26,224 (4) | 29,522 (4) |
+| burns.rsc | 43,875 | 12,837 (2 units, 3,547 B room) | 15,167 (2) | 15,734 (2) |
+| hub.html | 2,030,414 | 250,629 (31 units, 3,323 B room) | 342,630 (42) | 405,474 (50) |
+| hub.rsc | 621,845 | 126,230 (16 units, 4,842 B room) | 159,819 (20) | 180,080 (22) |
+
+The burns page is 5 units a regeneration at brotli 11 (6 on the wire reading), plus its head entry (about 12 KB, 2
+units): at most 31 regenerations a month, only when visited after a day. The hub gained no unit (baseline 250,084 B, 31
+units, and 125,423 B, 16 units). Its own change is 259 B raw HTML and 227 B raw RSC (the three links and the Menu
+span, measured by stripping them from the built files); the rest of the difference from the baseline is the day's
+data. Brotli 11 on the stripped files moved by -542 B (HTML) and +227 B (RSC): under the noise of a 2 MB file.
+
+**Tests.** New tests/hub-burns-page.test.mjs (title and description exact and short, the share card's fields and
+1200 x 630 file, the h1, panel titles and How text under the SEO cadence rule, no "n/a", banned word or dash, at most 5
+tiles a panel, "Live" only under `on`, the τ face, burns.css colours 60 or more from gold including the ember ramp's
+10% mixes, the one gold button). tests/hub-shell.test.mjs: one Burns link in the sidebar, one in the menu, Menu's name
+kept. tests/hub-qsearch.test.mjs: the logo steps 425, 413 and 397, the sidebar order logo, search, Burns, sections.
+tests/hub-bt-supply.test.mjs: "All burns" in both keys. tests/hub-guards.test.mjs: burnsPrice is pure. Gates: lint
+clean, build ("○ /swarm/burns 1d 1y", "○ /swarm/hub 10m 1y"), tsc clean, 1,015 tests pass.
+
+**Checked** (local `next start`, Host www.joinswarm.ai, Chrome; the browser reached only the local server,
+entrypoint-finney over wss and lite over https): blocks 9,745,442 to 9,745,445 watched at 440 x 956 DSF 3, the number
+1,205.23 to 1,205.64 τ, the chip and ledger filling per block; 440, 390, 360 (DSF 3) and 1,440: no horizontal scroll
+(1,440 had 107 px from the bar's Join Swarm taking the hub's desktop width: fixed), requests only to joinswarm,
+/swarm/api/hub/live, the logo route, lite and the socket; no page error. Digits 4 to 7 (9,999 to 1,234,567) fit at
+360, 390, 440 and 1,440. One gold element on screen at every scroll position (440 and 1,440). Without JavaScript:
+every server number, no "Live", the pill "BLOCK 9,745,265 · DEC 17, 22:47 UTC", the hero sized to its content over
+the hearth. Hidden tab: the socket closed, 0 requests and 0 frames in 30 s, a new socket on return. At / (440, 390,
+360, 1,440): one Burns link, one menu link, both "All burns" links, no horizontal scroll.
+
+**Known limits.** The per-subnet tax is modelled (no chain counter per subnet). Burns before runtime 508 are not
+counted. A day the archive could not read in time is left out until read. The first week is sparse (two bars on Dec
+17). The fire's GPU cost is only timed on a device; this box rasterises GL in software.
+
+**Open.** Ember's pill alternative for the top bar (a wider "Burns" pill with the logo reduced to its mark under 480 px)
+if Jesus prefers it to the tile; keep or drop Alpha burned.
+
+**Fix stage, Dec 18, 2026** (after two reviews of Build C; every blocker and major fixed, the minors and nits below):
+
+- *Fonts (blocker).* The τ face (Hanken Grotesk, 400 800, U+03C4) won the match for 500 and 700, so the Latin letters at
+  those weights fell back to Arial. burns.css now declares the pitch's Latin and latin-ext Hanken files again at 400 800
+  (the same files, both variable with a wght axis of 100 to 900, the same unicode ranges as swarm.css): no new download.
+  Chrome's platform fonts per element now read Hanken Grotesk for the hero number (700), the trio (700), the tiles
+  (700), the headings (700), the sublines (500) and the names (600) at 360, 390, 440 and 1,440. tests/hub-guards.test.mjs
+  accepts only that widening of the pitch's lines; tests/hub-burns-page.test.mjs fails when a declared Hanken weight
+  has no Latin face.
+- *Fire governor (major).* lib/hub/charts/fireGovernor.ts: a window whose rAF intervals are 75% over 35 ms, or 25% over
+  with a mean over 35 ms, steps down whatever the cost (the GPU's time; a fixed 35 ms because frameInterval reads 20 a
+  second as a 30 Hz display); the probe also steps down when the slow share all but went (a quarter or less) and came
+  back to a probe's share, or when the frames were 15% shorter one level down and 10% longer after; no step up while a
+  window is over. The block burst is half at levels 0 and 1, and none (the glow only) while a level is tested or after
+  a window 30% slow. SwiftShader, `next start`, 40 s: at 1,440 px 3 to 2 at 4.0 s, 2 to 1 at 9.0 s, 1 to 0 at 14.2 s,
+  42.1 frames a second (the review's 18.8 at level 3), p50 16.7 ms; at 440 px DSF 3 level 3, 55.3 a second (44.5); at
+  440 px with the CPU at 4x, level 2, 52.8 a second. The block frames' worst: 116 ms at 1,440, 50 ms at 440.
+- *Hub top bar (major).* quick-find.css: the logo 108 px at 425 and under, 92 px at 413 and under, 88 px from 375 to 389
+  with Join Swarm's sides at 10 px, 6 px gaps from 375 to 399 (on header.side: hub.css's own .side gap comes later in
+  the bundle and won, and Menu shrank to 39 px at 375 in the first try), the hex mark only under 375. Measured at 344,
+  360, 375, 390, 393, 402, 414, 430 and 440: every control 44 px wide, the wordmark from 375, no horizontal scroll.
+- *Hero size (major).* The number is sized by its formatted length (`--n`, `calc(152vw / var(--n))`, at most 184 px), so
+  9,999.99 and 10,000.0 (both 8 characters) are one size. At 360 px: 7 characters 78.2 px, 8 at 68.4 px, 9 at 60.8 px,
+  all inside the 328 px column.
+- *Days at midnight (major).* GET /swarm/api/burns/days keeps an answer an hour only when its rows reach today's UTC
+  date, 30 s otherwise (lib/hub/sources-burns-days.ts daysCache); the browser asks 90 s after midnight by the chain's
+  clock, with `?d=` and the date (its own CDN entry; the handler reads no query). A search guess past the chain's head
+  steps back to the head in the same archive turn (chain_getHeader, burns.ts pastHeadStep); a day not made yet fails
+  and is not kept. Just after midnight, before the new day's row, the chart shows the day before "to" the newest block
+  (DAY_LATE_MS, an hour at most). The alpha handed out is the newest date's and the newest two dates in a row.
+- *Minors.* No-JS Today, UTC reads the head's date ("Dec 17, UTC"); the ledger meta is "Newest first" (no count); How
+  before "All N subnets" in Pool tax by subnet and Alpha burned (focus order); the bar's logo 44 px tall; the hub's
+  "All burns" link a 48 px tall hit area at every width (the link answers 20 px above and below its middle at 768,
+  1,024 and 1,440); Pool tax 4 tiles (First block with its UTC time, Dec 16, 20:53 UTC, read on the archive: block
+  9,737,501); Alpha's third tile spans the row on phones, its rows have share bars from 600 px; Minted a day has its $
+  line; subnet names wrap under 340 px instead of cutting; the fuse has an aria-valuetext; the day chart's reference
+  label moved to a key above the bars; Sources lost its legend (the tiles' dots are the key); the Alpha "so far" tile
+  names its date until the browser's own read is of today; the pool tax How text says how the ledger's split can differ
+  and where the per-subnet model is sampled.
+- *Tests added.* The governor's new rules (each caught by a mutant), the burst, the past-head search and a day not
+  made yet, daysCache, the alpha pair, midnightStep with the block before at midnight, alphaInTao (SN28's 60,098.052430703
+  α on Dec 16 is 1,032.618115619 τ at 9,744,748), POOL_TAX_FIRST, the font faces, url-encoded gold, the sitemap's /burns.
+- *Not changed.* The opt-in `window.__burnsFx` hook stays (nothing on the site sets it; the timing harness needs it).
+  Sparks over the trio: the trio is inside the shield box, where sparks are drawn at 30%. A trailing space before an
+  inline element (the trio's "53.3 τ", the day key) reports one system glyph in Chrome's platform fonts: a space, no
+  visible letter.
+- *ISR units* (brotli 11, this build): the hub 251,031 B (31 units, 2,921 B left) and 126,128 B RSC (16 units, 4,944 B
+  left); the hub's change here is CSS only, in its own chunks (the same stylesheet links). The burns page 21,542 B
+  (3 units) and 12,912 B RSC (2 units).

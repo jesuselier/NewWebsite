@@ -373,3 +373,25 @@ test("page and sections: the h1 only, index and title only, every definition in 
     if (uses) assert.ok(/(?:Footer|Sidebar)\.tsx$/.test(f), `${f} shows the disclaimer`);
   }
 });
+
+test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sidebar or top bar, one in the menu, Menu keeps its name", () => {
+  const sidebar = read(`${HUB}_components/Sidebar.tsx`);
+  // one link in the sidebar (a row under the search on desktops, a flame tile in the top bar under 1,024 px)
+  assert.equal((sidebar.match(/className="burns-side"/g) || []).length, 1, "one sidebar link");
+  assert.match(sidebar, /<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>/);
+  // one in the phone menu, first, above the sections
+  assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
+  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<SectionLinks \/>/);
+  // Menu's accessible name stays its text: under 440 px the text is visually hidden, never removed
+  assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
+  const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /@media \(max-width: 439px\) \{[^@]*\.menu-btn \.menu-t \{ position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0 0 0 0\)/);
+  assert.ok(!/\.menu-t \{[^}]*display: none/.test(css), "the name is never display: none");
+  // the flame is a picture, not a gold one, and the tile a 44 px target on phones
+  assert.ok(!/--swarm-gold|#F5C542/i.test(css.match(/--burns-flame:[^;]*;/)[0]), "no gold in the flame");
+  assert.match(css, /@media \(max-width: 1023px\) \{[^@]*\.burns-side \{[^}]*width: 44px; height: 44px;/);
+  // both links lead to the burns page, and so does the Supply panel's pool tax key
+  const links = read("lib/hub/links.ts");
+  assert.match(links, /burns: "\/burns"/);
+  assert.match(links, /burns: "\/swarm\/burns"/);
+});

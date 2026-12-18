@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { withCampaign } from "@/lib/hub/links";
+import AlphaBurned from "./AlphaBurned";
+import BurnRate from "./BurnRate";
+import { BurnsCtx, BurnsStore, startChain, type BurnsInit } from "./burnsStore";
+import ByDay from "./ByDay";
+import BySubnet from "./BySubnet";
+import Hero from "./Hero";
+import Ledger from "./Ledger";
+import PoolTax from "./PoolTax";
+import Sources from "./Sources";
+
+/**
+ * The burns page's numbers, from the hero to the Alpha panel: one store (burnsStore.ts) made once from the server's
+ * data (`init`, the only thing that crosses from the server), then moved by the chain after hydration (startChain).
+ * Every panel renders the same on the server and in the browser's first render, so the HTML carries the head entry's
+ * numbers for readers without JavaScript.
+ * Also the page's small behaviours, as the hub's HubClient has them: the gold hand-off (html[data-cta] is "in" while
+ * the closing CTA's gold button is on screen, so the bar's Join Swarm turns to the outline style), the CTA ring's one lap,
+ * and the campaign and affiliate parameters on the Join Swarm links.
+ */
+export default function BurnsClient({ init }: { init: BurnsInit }) {
+  const [store] = useState(() => new BurnsStore(init));
+
+  // the chain: the socket, the pools, the price and the day rows; the alpha only while its panel is near the view
+  useEffect(() => {
+    const chain = startChain(store);
+    const panel = document.querySelector(".bs-alpha");
+    let io: IntersectionObserver | null = null;
+    if (panel && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver((e) => chain.alphaNear(e.some((x) => x.isIntersecting)), { rootMargin: "100% 0px" });
+      io.observe(panel);
+    }
+    return () => {
+      io?.disconnect();
+      chain.stop();
+    };
+  }, [store]);
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const cleanups: (() => void)[] = [];
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const buttons = [...document.querySelectorAll<HTMLElement>(".cta-btn")];
+    const seen = new Set<Element>();
+    const play = (b: HTMLElement) => {
+      if (reduce) return;
+      b.classList.remove("ring-run", "ring-done");
+      void b.offsetWidth;
+      b.classList.add("ring-run");
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const b = e.target as HTMLElement;
+          if (e.isIntersecting) seen.add(b);
+          else seen.delete(b);
+          if (!e.isIntersecting) b.classList.remove("ring-run", "ring-done");
+          else if (e.intersectionRatio >= 0.6 && !b.classList.contains("ring-run") && !b.classList.contains("ring-done")) play(b);
+        }
+        html.dataset.cta = seen.size ? "in" : "out";
+      },
+      { rootMargin: "-64px 0px 0px 0px", threshold: [0, 0.6] },
+    );
+    for (const b of buttons) {
+      io.observe(b);
+      const done = (e: AnimationEvent) => {
+        if (e.animationName === "ring-h") b.classList.replace("ring-run", "ring-done");
+      };
+      const again = () => {
+        if (b.classList.contains("ring-done")) play(b);
+      };
+      b.addEventListener("animationend", done);
+      b.addEventListener("mouseenter", again);
+      b.addEventListener("focus", again);
+      cleanups.push(() => {
+        b.removeEventListener("animationend", done);
+        b.removeEventListener("mouseenter", again);
+        b.removeEventListener("focus", again);
+      });
+    }
+    cleanups.push(() => io.disconnect());
+    if (location.search) {
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-join]")) {
+        const href = a.getAttribute("href") || "";
+        if (href.startsWith("/")) a.setAttribute("href", withCampaign(href, location.search));
+      }
+    }
+    return () => cleanups.forEach((f) => f());
+  }, []);
+
+  return (
+    <BurnsCtx.Provider value={store}>
+      <Hero />
+      <div className="bs-wrap">
+        <div className="bs-grid">
+          <Ledger />
+          <BurnRate />
+          <ByDay />
+          <BySubnet />
+          <Sources />
+          <PoolTax />
+          <AlphaBurned />
+        </div>
+      </div>
+    </BurnsCtx.Provider>
+  );
+}

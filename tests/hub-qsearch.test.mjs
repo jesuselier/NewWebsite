@@ -383,10 +383,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, before the sections", () => {
+test("the sidebar: the search right after the logo, then the Burns link, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's height kept, reduced motion", () => {
@@ -426,10 +426,14 @@ test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's 
   assert.match(code, /html:has\(\.qf-sheet:popover-open\) \{ overflow: hidden; scrollbar-gutter: stable; \}/);
   // tablets: the field and results a compact column
   assert.match(code, /@media \(min-width: 641px\) \{ \.qf-bar, \.qf-res \{ width: 100%; max-width: 672px; margin-inline: auto; \} \}/);
-  // the top bar fits down to 320 px: the logo 108 px under 400, 92 px under 375, only its hex mark under 360
-  assert.match(code, /@media \(max-width: 400px\) \{ \.side \.side-logo img \{ width: 108px; min-width: 0; \} \}/);
-  assert.match(code, /@media \(max-width: 374px\) \{ \.side \.side-logo img \{ width: 92px; \} \}/);
-  assert.match(code, /@media \(max-width: 359px\) \{\s*\.side \.side-logo \{ width: 36px; overflow: hidden; \}\s*\.side \.side-logo img \{ width: 120px; max-width: none; \}\s*\}/);
+  // the top bar fits down to 320 px with the Burns tile in it, the wordmark kept from 375 px (Dec 18, 2026; gaps
+  // measured 344 to 440 px): the logo 108 px under 426, 92 px under 414, 88 px from 375 to 389 with 6 px gaps (to 399)
+  // and Join Swarm's sides 10 px, only its hex mark under 375
+  assert.match(code, /@media \(max-width: 425px\) \{ \.side \.side-logo img \{ width: 108px; min-width: 0; \} \}/);
+  assert.match(code, /@media \(max-width: 413px\) \{ \.side \.side-logo img \{ width: 92px; \} \}/);
+  assert.match(code, /@media \(min-width: 375px\) and \(max-width: 399px\) \{ header\.side \{ gap: 6px; \} \}/);
+  assert.match(code, /@media \(min-width: 375px\) and \(max-width: 389px\) \{ \.side \.side-logo img \{ width: 88px; \} \.side \.join-side \{ padding: 0 10px; \} \}/);
+  assert.match(code, /@media \(max-width: 374px\) \{\s*\.side \.side-logo \{ width: 36px; overflow: hidden; \}\s*\.side \.side-logo img \{ width: 120px; max-width: none; \}\s*\}/);
   // the "/" key: a filled cap with a visible edge, gone on touch screens with no keyboard
   assert.match(code, /\.qf-kbd \{[^}]*border: 1px solid var\(--swarm-hive\); border-radius: 6px; background: var\(--swarm-line\);[^}]*color: var\(--swarm-text\);/);
   assert.match(code, /@media \(hover: none\) and \(pointer: coarse\) \{ \.qf-kbd \{ display: none; \} \}/);
