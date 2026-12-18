@@ -137,6 +137,47 @@ test("the τ glyph: JetBrains Mono's greek file inside Hanken Grotesk, U+03C4 on
   assert.ok(statSync(new URL("public/swarm-site/fonts/jetbrains-mono-greek.woff2", root)).size > 0);
 });
 
+test("burns.css: every Hanken Grotesk weight it declares has its Latin faces, the same files and ranges as swarm.css", () => {
+  // Dec 18 review: the τ face alone at 400 800 won the match for 500 and 700, and the Latin letters at those weights
+  // fell through to the system fallback (Arial on an iPhone)
+  const css = stripCss(read(`${COMP}burns.css`));
+  const swarm = stripCss(read("app/(swarm)/swarm.css"));
+  const faces = (text) => [...text.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((f) => /font-family:\s*["']Hanken Grotesk["']/.test(f));
+  const weight = (f) => /font-weight:\s*([^;]+);/.exec(f)[1].trim();
+  const range = (f) => /unicode-range:\s*([^;]+?)\s*;?\s*$/.exec(f.trim())[1].trim();
+  const file = (f) => /src:\s*url\(([^)]+)\)/.exec(f)[1];
+  const mine = faces(css);
+  assert.deepEqual([...new Set(mine.map(weight))], ["400 800"]);
+  for (const w of new Set(mine.map(weight))) {
+    const at = mine.filter((f) => weight(f) === w);
+    for (const name of ["hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2"]) {
+      const f = at.find((x) => file(x) === `/swarm-site/fonts/${name}`);
+      assert.ok(f, `${name} at ${w}`);
+      const theirs = faces(swarm).find((x) => file(x) === `/swarm-site/fonts/${name}`);
+      assert.ok(theirs, `swarm.css loads ${name}`);
+      assert.equal(range(f), range(theirs), `${name}: the same unicode range as swarm.css`);
+      assert.ok(statSync(new URL(`public/swarm-site/fonts/${name}`, root)).size > 0);
+    }
+    assert.ok(at.some((f) => /^U\+0000-00FF\b/.test(range(f))), `${w}: a face covers U+0000-00FF`);
+  }
+});
+
+test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a data URI is never an exception", () => {
+  const dirs = ["app/(swarm)/swarm/hub/", BURNS];
+  const all = dirs.flatMap((d) => readdirSync(new URL(d, root), { recursive: true }).map((f) => d + String(f).replace(/\\/g, "/")).filter((f) => /\.(?:css|tsx?)$/.test(f)));
+  all.push("app/(swarm)/swarm.css", "lib/hub/charts/fireShader.ts", "lib/hub/charts/fireFallback.ts");
+  assert.ok(all.length > 20);
+  for (const f of all) assert.doesNotMatch(read(f), /%23F5C542|%23D99A1E|rgba?\(\s*245\s*,\s*197\s*,\s*66\b/i, f);
+});
+
+test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
+  const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/burns" \}, \.\.\.pages/);
+  assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
+  const pages = JSON.parse(read("lib/swarm-pages.json"));
+  assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");
+});
+
 test("burns.css: no gold token, and every colour (and every 10% mix along the ember ramp) 60 or more from gold", () => {
   const css = stripCss(read(`${COMP}burns.css`));
   assert.doesNotMatch(css, /--swarm-gold|--swarm-gold-deep|#F5C542|#D99A1E|#FFF7CF|swarm-on-gold/i);

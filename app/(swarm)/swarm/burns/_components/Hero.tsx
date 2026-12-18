@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   COUNTER_START,
   blockText,
@@ -47,7 +47,8 @@ export default function Hero() {
   const decRef = useRef<HTMLSpanElement>(null);
 
   const rates = useMemo(() => rateWindow(days.rows, atOf(rest)), [days, rest]);
-  const day = useMemo(() => today(days.rows, atOf(rest)), [days, rest]);
+  // "Today, UTC" once the chain is live here; the date in the server's HTML, which may be read the next day
+  const day = useMemo(() => today(days.rows, atOf(rest), on), [days, rest, on]);
   const ofMinted = rates && rates.ofMinted !== null ? rates.ofMinted : sinceStart(atOf(rest)).ofMinted;
   const total = taoOf(hero.burned);
   const since = sinceStart(atOf(hero));
@@ -70,7 +71,7 @@ export default function Hero() {
       const p = heroParts(v);
       if (i.textContent !== p.int) i.textContent = p.int;
       if (d.textContent !== p.frac) d.textContent = p.frac;
-      if (el.dataset.digits !== String(p.digits)) el.dataset.digits = String(p.digits);
+      if (el.style.getPropertyValue("--n") !== String(p.len)) el.style.setProperty("--n", String(p.len));
     };
     if (matchMedia(REDUCED).matches) {
       put(to);
@@ -117,7 +118,7 @@ export default function Hero() {
           TAO burned on Bittensor
         </h1>
         <div className="bh-core" ref={shield}>
-          <p className="bh-n" ref={numRef} data-digits={first.digits}>
+          <p className="bh-n" ref={numRef} style={{ "--n": first.len } as CSSProperties}>
             <span className="bh-int" ref={intRef}>
               {first.int}
             </span>
@@ -175,6 +176,7 @@ export default function Hero() {
               aria-valuemin={fuse.from}
               aria-valuemax={fuse.next}
               aria-valuenow={Math.round(midTotal * 100) / 100}
+              aria-valuetext={`${tau(midTotal, 0)} of ${next} τ${eta ? `, ${eta}` : ""}`}
             >
               <i style={{ transform: `scaleX(${fuse.progress.toFixed(4)})` }} />
               <span className="bh-fs" style={{ transform: `translateX(${(fuse.progress * 100).toFixed(2)}%)` }} />

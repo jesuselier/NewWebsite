@@ -32,7 +32,7 @@ const { NET_DAY_SEED } = await import("../lib/hub/netDaySeed.ts");
 const { NET_PAUSE_MS, parseNetDaySeed } = await import("../lib/hub/supply.ts");
 const { DAY_RETRY_MS } = await import("../lib/hub/sources.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
-const { burnsDaysOf, getBurnsDays } = await import("../lib/hub/sources-burns-days.ts");
+const { DAYS_CACHE, DAYS_CACHE_SHORT, burnsDaysOf, daysCache, getBurnsDays } = await import("../lib/hub/sources-burns-days.ts");
 const { getBurnsHead, getPoolTaxBySubnet, headPoint } = await import("../lib/hub/sources-burns.ts");
 
 const FX = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/burns-2026-12-17.json.gz", import.meta.url))).toString("utf8"));
@@ -50,7 +50,10 @@ const le = (v, bytes) => {
 // ---------- a stand-in chain for the day loader: block times from 9,738,436 (2026-12-17 00:00:00 UTC) on, 12 s apart,
 // two slots missed at 9,741,000 (so a guess a day of blocks on lands 24 s late and the search needs a second turn)
 const D17 = { block: 9_738_436, ts: 1_797_465_600_000 };
-const tsOf = (b) => D17.ts + (b - D17.block) * 12_000 + (b >= 9_741_000 ? 24_000 : 0);
+/** Slots skipped from a later block on (the past-head test), and the stand-in's head (blocks past it have no hash). */
+const late = { from: Infinity, ms: 0 };
+let headAt = Infinity;
+const tsOf = (b) => D17.ts + (b - D17.block) * 12_000 + (b >= 9_741_000 ? 24_000 : 0) + (b >= late.from ? late.ms : 0);
 const burnedAt = (b) => 2_000_000_000_000n + BigInt(b - 9_745_000) * 140_000_000n;
 const issuedAt = (b) => 11_841_000_000_000_000n + BigInt(b - 9_745_000) * 500_000_000n;
 const hashOf = (b) => `0x${b.toString(16).padStart(64, "0")}`;
@@ -81,7 +84,8 @@ globalThis.fetch = async (url, init) => {
     if (host !== "archive.chain.opentensor.ai") return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: "not the archive" } };
     if (archive === "refuse") return { jsonrpc: "2.0", id: c.id, error: { code: -32004, message: "historical budget" } };
     if (archive === "fail") return { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: "busy" } };
-    if (c.method === "chain_getBlockHash") return ok(c.params[0].map(hashOf));
+    if (c.method === "chain_getBlockHash") return ok(c.params[0].map((b) => (b <= headAt ? hashOf(b) : null)));
+    if (c.method === "chain_getHeader" && c.params.length === 0 && Number.isFinite(headAt)) return ok({ number: `0x${headAt.toString(16)}` });
     if (c.method === "state_queryStorageAt") {
       const b = blockOfHash(c.params[1]);
       return ok([{ block: c.params[1], changes: c.params[0].map((k) => [k, valueAt(b, k)]) }]);
@@ -171,6 +175,15 @@ test("the midnight search: the seed script's reads find 9,738,436 for 2026-12-17
   assert.deepEqual(B.midnightStep(m, 10, m - 12_000, m), { found: true });
   assert.deepEqual(B.midnightStep(m, 10, m - 24_000, m - 12_000), { found: false, next: 11 });
   assert.deepEqual(B.midnightStep(m, 10, m + 12_000, m + 24_000), { found: false, next: 8 });
+  // the block before exactly at midnight is the day's own first block: step back to it
+  assert.deepEqual(B.midnightStep(m, 10, m, m + 12_000), { found: false, next: 9 });
+  // a guess past the chain's head steps to the head (chain_getHeader's hex number), only when it is under the guess
+  assert.equal(B.pastHeadStep(100, { number: "0x5f" }), 95);
+  assert.equal(B.pastHeadStep(95, { number: "0x5f" }), null);
+  assert.equal(B.pastHeadStep(100, { number: 95 }), null);
+  assert.equal(B.pastHeadStep(100, null), null);
+  assert.equal(B.pastHeadStep(100, { number: "0x" }), null);
+  assert.equal(B.pastHeadStep(100, { number: "0x0" }), null);
   // a guess from a later block counts back
   assert.equal(B.midnightGuess(m, { block: 9_738_436 + 100, ts: m + 1_200_000 }), 9_738_436);
 });
@@ -273,6 +286,91 @@ test("the day loader: a Data Cache hit answers with no read; a failed read waits
   assert.equal(later.rows.at(-1)[0], "2026-12-20");
   // the route's rows hold no dash and no "n/a"
   assert.ok(!/[\u2013\u2014]|n\/a/.test(JSON.stringify(later)));
+});
+
+test("the day loader: a guess past the chain's head steps back to it in the same turn; a day not made yet is not kept", async () => {
+  // ten slots skipped since 2026-12-20's first block: the 12 s guess for 2026-12-21 is ten blocks late, and a minute
+  // after midnight the head is five blocks past it (Dec 18 review: the read failed, and the day waited DAY_RETRY_MS)
+  const D21 = B.midnightOf("2026-12-21");
+  const d20 = 9_760_034;
+  assert.equal(tsOf(d20), B.midnightOf("2026-12-20"), "the stand-in's first block of 2026-12-20");
+  late.from = 9_765_000;
+  late.ms = 120_000;
+  const first = 9_767_224;
+  assert.ok(tsOf(first - 1) < D21 && tsOf(first) === D21);
+  headAt = first + 5;
+  offset += 10 * 60_000;
+  const before = posts.length;
+  const got = await getBurnsDays(D21 + 60_000, 10_000);
+  assert.deepEqual(got.rows.at(-1).slice(0, 3), ["2026-12-21", first, D21]);
+  assert.deepEqual(posts.slice(before).map((p) => p[1]), [
+    "chain_getBlockHash", "chain_getHeader",
+    "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt",
+    "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt",
+  ]);
+  // 2026-12-22 asked while the head is still before its midnight: the step past the head fails, nothing kept, and the
+  // day is read once the chain has it (after DAY_RETRY_MS)
+  const D22 = B.midnightOf("2026-12-22");
+  const first22 = first + 7_200;
+  assert.equal(tsOf(first22), D22);
+  headAt = first22 - 4;
+  offset += 10 * 60_000;
+  const at = posts.length;
+  const early = await getBurnsDays(D22 + 60_000, 10_000);
+  assert.equal(early.rows.at(-1)[0], "2026-12-21");
+  assert.deepEqual(posts.slice(at).map((p) => p[1]), ["chain_getBlockHash", "chain_getHeader", "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt"]);
+  assert.equal(daysCache(early, D22 + 60_000), DAYS_CACHE_SHORT, "an answer without today: 30 s at the CDN");
+  headAt = Infinity;
+  offset += DAY_RETRY_MS + 1_000;
+  const later = await getBurnsDays(D22 + 60_000, 10_000);
+  assert.deepEqual(later.rows.at(-1).slice(0, 2), ["2026-12-22", first22]);
+  assert.equal(daysCache(later, D22 + 60_000), DAYS_CACHE);
+  late.from = Infinity;
+  late.ms = 0;
+});
+
+test("the days route's CDN cache: an hour once the rows reach today's UTC date, 30 s before; the newest two days in a row keep their alpha", () => {
+  assert.equal(DAYS_CACHE, "public, s-maxage=3600, stale-while-revalidate=86400");
+  assert.equal(DAYS_CACHE_SHORT, "public, s-maxage=30");
+  const days = burnsDaysOf(BURNS_DAY_SEED);
+  const D17 = B.midnightOf("2026-12-17");
+  assert.equal(daysCache(days, D17 + 3_600_000), DAYS_CACHE);
+  assert.equal(daysCache(days, D17 + 86_400_000 + 30_000), DAYS_CACHE_SHORT, "30 s after the next midnight");
+  assert.equal(daysCache({ rows: [] }, D17), DAYS_CACHE_SHORT);
+  // the alpha handed out: the newest date's, and the newest two dates in a row (the Alpha panel's full day), even when
+  // a day is missing between them (Dec 18 review: the newest two dates with alpha, apart, gave the panel no full day)
+  const [e16, e17] = BURNS_DAY_SEED;
+  const shift = (e, date, days) => ({ ...e, date, block: e.block + 7_200 * days, ts: e.ts + 86_400_000 * days, tsBefore: e.tsBefore + 86_400_000 * days });
+  const gap = burnsDaysOf([e16, e17, shift(e17, "2026-12-19", 2)]);
+  assert.deepEqual(Object.keys(gap.alpha), ["2026-12-16", "2026-12-17", "2026-12-19"]);
+  assert.equal(B.newestAlphaDay(gap.alpha), "2026-12-16");
+  const row = burnsDaysOf([e16, e17, shift(e17, "2026-12-18", 1)]);
+  assert.deepEqual(Object.keys(row.alpha), ["2026-12-17", "2026-12-18"]);
+  assert.deepEqual(Object.keys(burnsDaysOf([e17]).alpha), ["2026-12-17"]);
+  assert.deepEqual(Object.keys(burnsDaysOf([]).alpha), []);
+});
+
+test("alpha valued at the head's pool price: SN28's 60,098.052430703 α on 2026-12-16 is 1,032.618115619 τ at 9,744,748", () => {
+  const h = B.headOf(HEAD_SET, HEAD_NETUIDS, (n) => ({ name: `SN${n}`, logoV: "" }));
+  const s28 = h.subnets.find((s) => s[0] === 28);
+  assert.deepEqual([s28[2], s28[3]], ["21954698218759", "1277756592387318"], "SubnetTAO and SubnetAlphaIn at the head");
+  // α × SubnetTAO / SubnetAlphaIn (0.017182 τ an α), not the other way round
+  assert.equal(B.alphaInTao(60_098_052_430_703n, BigInt(s28[2]), BigInt(s28[3])), 1032.618115619);
+  assert.equal(B.alphaInTao(1n, 0n, 5n), null);
+  assert.equal(B.alphaInTao(1n, 5n, 0n), null);
+  const a = B.alphaDay(burnsDaysOf(BURNS_DAY_SEED), h);
+  assert.equal(a.date, "2026-12-16");
+  assert.deepEqual(a.rows[0], { netuid: 28, name: "SN28", logoV: "", alpha: 60098.052430703, tao: 1032.618115619 });
+  assert.equal(a.subnets, 86);
+  assert.ok(Math.abs(a.tao - 2114.912191545) < 1e-6, `${a.tao}`);
+});
+
+test("the pool tax's first block: 9,737,501 at Dec 16, 20:53:00 UTC, the block after the committed start pools (12 s before it)", () => {
+  assert.deepEqual({ ...B.POOL_TAX_FIRST }, { block: POOL_TAX_START_META.block + 1, ts: POOL_TAX_START_META.ts + 12_000 });
+  assert.equal(new Date(B.POOL_TAX_FIRST.ts).toISOString(), "2026-12-16T20:53:00.000Z");
+  const h = B.headOf(HEAD_SET, HEAD_NETUIDS, (n) => ({ name: `SN${n}`, logoV: "" }));
+  assert.equal(B.poolTaxFacts(h).firstBlock, B.POOL_TAX_FIRST.block);
+  assert.equal(B.stamp(B.POOL_TAX_FIRST.ts), "Dec 16, 20:53 UTC");
 });
 
 // ---------- the pool tax by subnet

@@ -9,14 +9,25 @@
 // - down a level when the fire's frames take over 35% of the time (FIRE_DOWN);
 // - slow frames with a small cost (15% of frames over 25 ms, a 60 Hz frame and a half, two windows in a row) are tested
 //   before they are blamed: the probe draws the fire as the next level down (buffer size, octaves) for a second,
-//   then restores it; the level steps down only when the slow frames went with the probe and came back after it (the
-//   fire's own GPU time, invisible to JS, as in Safari, or a GPU that holds every frame to 30 a second); otherwise the
-//   page or the system is slow, or the display runs at 30 Hz, and the level stays. Unlike the Bubbles' probe (half
-//   rate), this one also runs at a 30 Hz cadence, where a GPU bound fire and Low Power Mode look the same until tested,
-//   and a softer fire for a second does not show where 15 frames a second would;
+//   then restores it; the level steps down when the slow frames went with the probe and came back after it, when they
+//   all but went (a quarter of the share or less) and were a probe's share again after it, or when the frames got 15% shorter with the
+//   probe and 10% longer again after it even though nearly all of them stay slow (a GPU bound fire at 20 to 30 a
+//   second, where one level down is still slow: Dec 18 review, SwiftShader at 1440 px held 19 to 22 a second at the
+//   top level with every probe "no"). Those are the fire's own GPU time, invisible to JS, as in Safari, or a GPU that
+//   holds every frame to 30 a second; otherwise the page or the system is slow, or the display runs at 30 Hz, and the
+//   level stays. Unlike the Bubbles' probe (half rate), this one also runs at a 30 Hz cadence, where a GPU bound fire
+//   and Low Power Mode look the same until tested, and a softer fire for a second does not show where 15 frames a
+//   second would;
 // - up a level after 4 calm windows (cost under 16%, under 3% late), 8 s or more after the last step down, and never to
 //   a level that has failed (been stepped down from) twice;
-// - an overload (three of the last four drawn frames over 33 ms: not even 30 a second) steps down at once.
+// - an overload (three of the last four drawn frames over 33 ms: not even 30 a second) steps down at once;
+// - so does a window whose frames come under 30 a second, whatever their cost (three quarters of its rAF intervals
+//   over 35 ms, or a quarter of them with the mean over 35 ms too: 27 a second, a mix of 33 and 50 ms frames, is the
+//   second; Dec 18 harness, SwiftShader at 1440 px, 27 a second at level 2 and 34 at level 1): the GPU's time, which
+//   the cost never sees. A fixed 35 ms, not the display's interval: frameInterval
+//   reads 20 frames a second as a 30 Hz display (it returns at most 33.3 ms). A whole window, not four frames: a
+//   block's update and its burst take one to three long frames, which must not count. Low Power Mode's 30 a second
+//   (33.3 ms) stays under it; a fire that only reaches 15 there steps down, which is right.
 import { FULL_DRAW_GAP_MS, frameInterval, pingCost } from "./bubbleGovernor.ts";
 
 export { frameInterval, pingCost };
@@ -65,6 +76,12 @@ export const FIRE_UP_WAIT_MS = 8000;
 export const FIRE_FAIL_MAX = 2;
 export const FIRE_OVERLOAD_MS = 1000 / 30;
 export const FIRE_OVERLOAD_N = 4;
+/** A window whose rAF intervals are this share or more over FIRE_OVER_MS steps down. */
+export const FIRE_OVER_SHARE = 0.75;
+/** So does one with this share or more over it and its mean interval over FIRE_OVER_MS (one long stall is not a quarter). */
+export const FIRE_OVER_MEAN_SHARE = 0.25;
+/** A long frame for that rule: under 28.6 a second (a fire held to 30 a second jitters around 33.3 ms, and stays). */
+export const FIRE_OVER_MS = 35;
 /** Frames this soon after a start or a change are not overload evidence (buffers resized, shaders warmed). */
 export const FIRE_SETTLE_MS = 500;
 /**
@@ -76,6 +93,11 @@ export const FIRE_SETTLE_MS = 500;
 export const FIRE_PROBE_WENT = 0.75;
 export const FIRE_PROBE_BACK = 0.75;
 export const FIRE_PROBE_GAP = 0.1;
+/** The slow share all but went in the test second (at most this share of the start's) and was FIRE_PROBE_LATE or more after it: down. */
+export const FIRE_PROBE_STRONG = 0.25;
+/** The test second's mean frame interval this much shorter than the start's, and the second after's FIRE_PROBE_SLOWER longer than the test's: down. */
+export const FIRE_PROBE_FASTER = 0.15;
+export const FIRE_PROBE_SLOWER = 0.1;
 /** The first probe may start at once; after one that blamed nothing, the next waits this long, doubling to 120 s. */
 export const FIRE_PROBE_WAIT_MS = 10000;
 
@@ -93,7 +115,7 @@ export type FireSample = {
   drawn: boolean;
 };
 
-type Win = { t0: number; n: number; late: number; slow: number; drawn: number; costs: number[] };
+type Win = { t0: number; n: number; late: number; slow: number; over: number; sumDt: number; drawn: number; costs: number[] };
 
 export type FireGov = {
   level: number;
@@ -110,16 +132,19 @@ export type FireGov = {
   probing: 0 | 1 | 2;
   probeLate: number;
   probeTestLate: number;
+  /** the mean frame interval of the window that started the probe, and of its test second (ms) */
+  probeDt: number;
+  probeTestDt: number;
   nextProbe: number;
   probeWait: number;
   /** the costs of the last FIRE_OVERLOAD_N drawn frames */
   recent: number[];
-  /** the last judged window: its duty (the share of the time the frames cost), late and slow shares, and cost */
-  last: { duty: number; late: number; slow: number; cost: number } | null;
+  /** the last judged window: its duty (the share of the time the frames cost), late, slow and over shares, its cost and mean frame interval */
+  last: { duty: number; late: number; slow: number; over: number; cost: number; dt: number } | null;
   did: "" | "down" | "up" | "probe" | "probe-no" | "overload";
 };
 
-const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, slow: 0, drawn: 0, costs: [] });
+const newWin = (t0: number): Win => ({ t0, n: 0, late: 0, slow: 0, over: 0, sumDt: 0, drawn: 0, costs: [] });
 
 /** A slow frame: over FIRE_LATE_FACTOR frames of 60 Hz (25 ms), whatever the display. */
 export const FIRE_SLOW_MS = FIRE_LATE_FACTOR * (1000 / 60);
@@ -141,6 +166,8 @@ export function fireGovStart(level: number, t = 0, top: number = FIRE_TOP): Fire
     probing: 0,
     probeLate: 0,
     probeTestLate: 0,
+    probeDt: 0,
+    probeTestDt: 0,
     nextProbe: t,
     probeWait: FIRE_PROBE_WAIT_MS,
     recent: [],
@@ -180,6 +207,8 @@ export function fireGovFrame(g: FireGov, s: FireSample): FireGov {
     n: w.n + (s.dt > 0 ? 1 : 0),
     late: w.late + (s.dt > FIRE_LATE_FACTOR * Ij ? 1 : 0),
     slow: w.slow + (s.dt > FIRE_SLOW_MS ? 1 : 0),
+    over: w.over + (s.dt > FIRE_OVER_MS ? 1 : 0),
+    sumDt: w.sumDt + (s.dt > 0 ? s.dt : 0),
     drawn: w.drawn + (s.drawn ? 1 : 0),
     costs: has ? [...w.costs, s.cost as number] : w.costs,
   };
@@ -208,7 +237,7 @@ export function fireGovFrame(g: FireGov, s: FireSample): FireGov {
     const c = [...recent].sort((a, b) => a - b)[1];
     if (c > FIRE_OVERLOAD_MS) {
       const n = Math.max(1, win.n);
-      return { ...down(g, "overload"), last: { duty: c / Ij, late: win.late / n, slow: win.slow / n, cost: c } };
+      return { ...down(g, "overload"), last: { duty: c / Ij, late: win.late / n, slow: win.slow / n, over: win.over / n, cost: c, dt: win.sumDt / n } };
     }
   }
   const span = s.t - win.t0;
@@ -219,14 +248,23 @@ export function fireGovFrame(g: FireGov, s: FireSample): FireGov {
   // judged as if drawn at most 60 times a second (a 120 Hz screen as a 60 Hz one)
   const draws = Math.min(win.drawn, (60 * span) / 1000);
   const duty = (cost * draws) / span;
-  const late = win.late / Math.max(1, win.n);
-  const slow = win.slow / Math.max(1, win.n);
-  next.last = { duty, late, slow, cost };
-  if (g.probing === 1) return { ...next, probing: 2, probeTestLate: slow, did: "probe" };
+  const n = Math.max(1, win.n);
+  const late = win.late / n;
+  const slow = win.slow / n;
+  const over = win.over / n;
+  const dt = win.sumDt / n;
+  next.last = { duty, late, slow, over, cost, dt };
+  // under 30 a second for a whole window: down, whatever the cost said (the GPU's time) and whatever the probe was doing
+  if (g.level > 0 && (over >= FIRE_OVER_SHARE || (over >= FIRE_OVER_MEAN_SHARE && dt > FIRE_OVER_MS))) return { ...down(next, "overload"), last: next.last };
+  if (g.probing === 1) return { ...next, probing: 2, probeTestLate: slow, probeTestDt: dt, did: "probe" };
   if (g.probing === 2) {
     const went = g.probeTestLate <= FIRE_PROBE_WENT * g.probeLate;
     const back = slow >= FIRE_PROBE_BACK * g.probeLate && slow - g.probeTestLate >= FIRE_PROBE_GAP;
-    if (went && back && g.level > 0) return { ...down(next, "down"), last: next.last, probeWait: FIRE_PROBE_WAIT_MS };
+    const strong = g.probeTestLate <= FIRE_PROBE_STRONG * g.probeLate && slow >= FIRE_PROBE_LATE && slow > g.probeTestLate;
+    const faster = g.probeDt > 0 && g.probeTestDt <= (1 - FIRE_PROBE_FASTER) * g.probeDt && dt >= (1 + FIRE_PROBE_SLOWER) * g.probeTestDt;
+    if ((went && back) || strong || faster) {
+      if (g.level > 0) return { ...down(next, "down"), last: next.last, probeWait: FIRE_PROBE_WAIT_MS };
+    }
     const wait = Math.min(120000, g.probeWait * 2);
     return { ...next, probing: 0, lateWins: 0, probeWait: wait, nextProbe: s.t + wait, did: "probe-no" };
   }
@@ -234,10 +272,13 @@ export function fireGovFrame(g: FireGov, s: FireSample): FireGov {
   // slow with a small cost: test it (no step up meanwhile)
   if (g.level > 0 && slow >= FIRE_PROBE_LATE) {
     const lateWins = g.lateWins + 1;
-    if (lateWins >= 2 && s.t >= g.nextProbe) return { ...next, lateWins: 0, calm: 0, probing: 1, probeLate: slow, did: "probe" };
+    if (lateWins >= 2 && s.t >= g.nextProbe) return { ...next, lateWins: 0, calm: 0, probing: 1, probeLate: slow, probeDt: dt, did: "probe" };
     return { ...next, lateWins, calm: 0 };
   }
-  const calmNow = duty < FIRE_CALM && late < FIRE_CALM_LATE;
+  // never up while the frames are slow (at level 0 no probe runs), except where the display itself is that slow (30 Hz,
+  // its frames at 33.3 ms, under FIRE_OVER_MS; a GPU bound 20 a second also reads as a 30 Hz display, and is over it)
+  const calmNow =
+    duty < FIRE_CALM && late < FIRE_CALM_LATE && over < FIRE_PROBE_LATE && (slow < FIRE_PROBE_LATE || Ij >= FIRE_SLOW_MS);
   const calm = calmNow ? g.calm + 1 : 0;
   const to = g.level + 1;
   if (calm >= FIRE_UP_WINDOWS && to <= g.top && s.t - g.lastDown >= FIRE_UP_WAIT_MS && (g.fails[to] || 0) < FIRE_FAIL_MAX) {
@@ -275,10 +316,18 @@ export function flareDecay(f: number, dt: number): number {
   const v = f * Math.exp(-Math.max(0, dt) / FLARE_DECAY_S);
   return v < 0.002 ? 0 : v;
 }
-/** A block's burst: 54 sparks on a phone or 110 on a desktop, times step / rate held to 0.6 to 2. */
-export function burstCount(step: number, rate: number, phone: boolean): number {
+/**
+ * A block's burst: 54 sparks on a phone or 110 on a desktop, times step / rate held to 0.6 to 2; half at levels 0 and 1
+ * (a slow device: rasterising the burst cost one to three long frames a block under software GL, Dec 18 review).
+ */
+export function burstCount(step: number, rate: number, phone: boolean, level: number = FIRE_TOP): number {
   const k = Math.min(2, Math.max(0.6, flareRatio(step, rate)));
-  return Math.round((phone ? 54 : 110) * k);
+  return Math.round((phone ? 54 : 110) * k * (level <= 1 ? 0.5 : 1));
+}
+/** No burst (the flare's glow only) while the governor tests a level, or while the last window had this slow share or more. */
+export const BURST_SKIP_SLOW = 0.3;
+export function burstSkip(g: Pick<FireGov, "probing" | "last">): boolean {
+  return g.probing !== 0 || (g.last !== null && g.last.slow >= BURST_SKIP_SLOW);
 }
 /** The burst's speed factor: step / rate held to 0.6 to 1.6. */
 export function burstPower(step: number, rate: number): number {

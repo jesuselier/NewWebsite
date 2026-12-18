@@ -19,8 +19,12 @@ import {
   rampAt,
 } from "../lib/hub/charts/fireShader.ts";
 import {
+  BURST_SKIP_SLOW,
   FIRE_DOWN,
   FIRE_LEVELS,
+  FIRE_OVER_MEAN_SHARE,
+  FIRE_OVER_MS,
+  FIRE_OVER_SHARE,
   FIRE_PROBE_WAIT_MS,
   FIRE_QUIET_MS,
   FIRE_STILL,
@@ -30,6 +34,7 @@ import {
   FLARE_STAGES,
   burstCount,
   burstPower,
+  burstSkip,
   emberDpr,
   emberRate,
   fireDrawEvery,
@@ -145,6 +150,21 @@ function run(g, { t0 = 0, ms, I = I60, dt = () => I, cost = 1, drawn = () => tru
   return { g, t, did };
 }
 
+/** As run, but stops after the first frame where stop(g) holds. */
+function runTo(g, opts, stop) {
+  const { t0 = 0, ms, I = I60, dt = () => I, cost = 1 } = opts;
+  let t = t0;
+  const did = [];
+  for (let k = 0; t - t0 < ms; k++) {
+    const d = dt(k);
+    t += d;
+    g = fireGovFrame(g, { t, dt: d, I, cost, drawn: true });
+    if (g.did) did.push([Math.round(t), g.did, g.level]);
+    if (stop(g)) break;
+  }
+  return { g, t, did };
+}
+
 test("fire governor: levels, start level, 60 Hz cap (a 120 Hz screen draws every second frame and is judged as 60)", () => {
   assert.equal(FIRE_LEVELS.length, 4);
   assert.equal(FIRE_TOP, 3);
@@ -229,6 +249,90 @@ test("fire governor: at a 30 Hz cadence the probe tells a GPU bound fire from Lo
   assert.equal(gpu.g.level, 2);
 });
 
+test("fire governor: a fire under 30 a second steps down whatever its cost and its probe, to level 0, and stays", () => {
+  assert.equal(FIRE_OVER_MS, 35);
+  assert.equal(FIRE_OVER_SHARE, 0.75);
+  // Dec 18 review: SwiftShader at 1440 px held 19 to 22 a second at the top level, the cost under 1 ms, every probe
+  // "no" (one level down was still slow). frameInterval reads 48 ms frames as a 30 Hz display (I30), so the rule is a
+  // fixed 35 ms, not the display's frame and a half (50 ms there).
+  const r = run(fireGovStart(3), { ms: 20000, I: I30, dt: () => 48, cost: 0.5 });
+  assert.equal(r.g.level, 0);
+  assert.deepEqual(
+    r.did.filter((d) => d[1] === "overload").map((d) => d[2]),
+    [2, 1, 0],
+  );
+  assert.ok(r.did[0][0] < 2600, `the first step down with the first judged window, at ${r.did[0][0]} ms`);
+  assert.ok(!r.did.some((d) => d[1] === "up" || d[1] === "probe"), "no probe, and never back up while that slow");
+  assert.ok(r.g.last && r.g.last.over === 1 && Math.abs(r.g.last.dt - 48) < 1e-9);
+  // the same at 60 Hz (a GPU that holds the fire to 22 a second on a 60 Hz screen)
+  assert.equal(run(fireGovStart(2), { ms: 12000, dt: () => 45, cost: 0.5 }).g.level, 0);
+  // Low Power Mode, 30 a second (33.3 ms, a little jitter): under the rule, the level stays
+  const lp = run(fireGovStart(3), { ms: 12000, I: I30, dt: (k) => I30 + (k % 2 ? 1.2 : -1.2), cost: 0.5 });
+  assert.equal(lp.g.level, 3);
+  assert.ok(!lp.did.some((d) => d[1] === "overload" || d[1] === "down"));
+  // a block's update: three long frames (60 ms) in every 50 on a 60 Hz screen, the rest on time; nothing steps down
+  const blocks = run(fireGovStart(3), { ms: 15000, dt: (k) => (k % 50 < 3 ? 60 : I60), cost: 0.5 });
+  assert.equal(blocks.g.level, 3);
+  assert.ok(!blocks.did.some((d) => d[1] === "overload" || d[1] === "down" || d[1] === "probe"));
+  // two thirds of the frames at 40 ms and a third on time (a mean of 32 ms, 31 a second): a probe's matter, not the rule's
+  const some = run(fireGovStart(3), { ms: 2600, dt: (k) => (k % 3 ? 40 : I60), cost: 0.5 });
+  assert.ok(!some.did.some((d) => d[1] === "overload"));
+  // 27 a second as a GPU bound fire draws it at 30 Hz pacing: three frames of 33.3 ms and two of 50 in every five (a
+  // mean of 40 ms, 40% over 35 ms): down with the first judged window
+  assert.equal(FIRE_OVER_MEAN_SHARE, 0.25);
+  const mix = run(fireGovStart(2), { ms: 2700, I: I30, dt: (k) => (k % 5 < 3 ? I30 : 50), cost: 0.5 });
+  assert.deepEqual(mix.did.map((d) => d.slice(1)), [["overload", 1]]);
+  assert.ok(mix.g.last.dt > FIRE_OVER_MS && mix.g.last.over >= 0.35 && mix.g.last.over < FIRE_OVER_SHARE);
+  // Low Power Mode with one 300 ms stall a second (a mean of 42 ms, 3% over): not the rule's, the level stays
+  const stall = run(fireGovStart(2), { ms: 12000, I: I30, dt: (k) => (k % 30 === 29 ? 300 : I30), cost: 0.5 });
+  assert.ok(!stall.did.some((d) => d[1] === "overload" || d[1] === "down"));
+  assert.equal(stall.g.level, 2);
+});
+
+test("fire governor: the probe blames the level when every frame stays slow but 15% shorter one level down", () => {
+  // 30 a second at the top level (33 ms, under FIRE_OVER_MS), 37 a second one level down (27 ms), 30 again after:
+  // every frame slow (over 25 ms) in all three seconds, so the slow share never "went"
+  const at = (ms) => () => ms;
+  const start = runTo(fireGovStart(3), { ms: 6000, I: I30, dt: at(33), cost: 0.5 }, (g) => g.probing === 1);
+  assert.equal(start.g.probing, 1);
+  assert.ok(Math.abs(start.g.probeDt - 33) < 1e-9 && start.g.probeLate === 1);
+  const test1 = runTo(start.g, { t0: start.t, ms: 3000, I: 27, dt: at(27), cost: 0.5 }, (g) => g.probing === 2);
+  assert.ok(Math.abs(test1.g.probeTestDt - 27) < 1e-9 && test1.g.probeTestLate === 1);
+  const after = runTo(test1.g, { t0: test1.t, ms: 3000, I: I30, dt: at(33), cost: 0.5 }, (g) => g.probing === 0);
+  assert.equal(after.g.level, 2);
+  assert.equal(after.did.at(-1)[1], "down");
+  assert.equal(after.g.fails[3], 1);
+  // 31 ms in the test (6% shorter): the level stays, the next probe waits twice as long
+  const t2 = runTo(start.g, { t0: start.t, ms: 3000, I: 31, dt: at(31), cost: 0.5 }, (g) => g.probing === 2);
+  const no = runTo(t2.g, { t0: t2.t, ms: 3000, I: I30, dt: at(33), cost: 0.5 }, (g) => g.probing === 0);
+  assert.equal(no.g.level, 3);
+  assert.equal(no.did.at(-1)[1], "probe-no");
+  // 27 ms in the test and still 27 after (the page got faster on its own): not the fire, the level stays
+  const t3 = runTo(start.g, { t0: start.t, ms: 3000, I: 27, dt: at(27), cost: 0.5 }, (g) => g.probing === 2);
+  const same = runTo(t3.g, { t0: t3.t, ms: 3000, I: 27, dt: at(27), cost: 0.5 }, (g) => g.probing === 0);
+  assert.equal(same.g.level, 3);
+});
+
+test("fire governor: the probe blames the level when the slow frames all but went, and were slow again after", () => {
+  // half the frames slow at the start; one in ten during the test (a fifth of the share); one in five after, at 26 ms
+  // (slow, but the mean frame barely longer, so only this rule can blame the level)
+  const half = (k) => (k % 2 ? 2 * I60 : I60);
+  const start = runTo(fireGovStart(3), { ms: 6000, dt: half, cost: 0.5 }, (g) => g.probing === 1);
+  assert.ok(start.g.probeLate > 0.45 && start.g.probeLate < 0.55, `start ${start.g.probeLate}`);
+  const test1 = runTo(start.g, { t0: start.t, ms: 3000, dt: (k) => (k % 10 ? I60 : 2 * I60), cost: 0.5 }, (g) => g.probing === 2);
+  assert.ok(test1.g.probeTestLate <= 0.25 * start.g.probeLate, `test ${test1.g.probeTestLate}`);
+  const fifth = (k) => (k % 5 ? I60 : 26);
+  const after = runTo(test1.g, { t0: test1.t, ms: 3000, dt: fifth, cost: 0.5 }, (g) => g.probing === 0);
+  assert.ok(after.g.last.slow >= 0.15 && after.g.last.slow < 0.75 * start.g.probeLate, `after ${after.g.last.slow}`);
+  assert.ok(after.g.last.dt < 1.1 * test1.g.probeTestDt, "the mean frame alone would not blame it");
+  assert.equal(after.g.level, 2);
+  assert.equal(after.did.at(-1)[1], "down");
+  // still one in ten after (the slowness went on its own): the level stays
+  const calm = runTo(test1.g, { t0: test1.t, ms: 3000, dt: (k) => (k % 10 ? I60 : 2 * I60), cost: 0.5 }, (g) => g.probing === 0);
+  assert.equal(calm.g.level, 3);
+  assert.equal(calm.did.at(-1)[1], "probe-no");
+});
+
 test("fire governor: steps up after 4 calm windows, 8 s after a step down, never to a level stepped down from twice", () => {
   const up = run(fireGovStart(2), { ms: 7000, cost: 0.5 });
   assert.equal(up.g.level, 3);
@@ -281,6 +385,21 @@ test("fire flare: amount, x, burst and decay are clamped; heat follows the burn 
   assert.equal(burstCount(0.14, 0.14, false), 110);
   assert.equal(burstCount(0.001, 0.14, true), Math.round(54 * 0.6));
   assert.equal(burstCount(9, 0.14, false), 220);
+  // half at levels 0 and 1, whole at 2 and 3
+  assert.equal(burstCount(0.14, 0.14, false, 3), 110);
+  assert.equal(burstCount(0.14, 0.14, true, 2), 54);
+  assert.equal(burstCount(0.14, 0.14, true, 1), 27);
+  assert.equal(burstCount(0.14, 0.14, false, 0), 55);
+  // no burst while a level is tested, or after a window with 30% slow frames or more
+  assert.equal(BURST_SKIP_SLOW, 0.3);
+  const last = (slow) => ({ duty: 0.1, late: slow, slow, over: 0, cost: 1, dt: 20 });
+  assert.equal(burstSkip({ probing: 0, last: null }), false);
+  assert.equal(burstSkip({ probing: 1, last: null }), true);
+  assert.equal(burstSkip({ probing: 2, last: last(0) }), true);
+  assert.equal(burstSkip({ probing: 0, last: last(0.29) }), false);
+  assert.equal(burstSkip({ probing: 0, last: last(0.3) }), true);
+  const fx = readFileSync(new URL("../app/(swarm)/swarm/burns/_components/FireField.tsx", import.meta.url), "utf8");
+  assert.match(fx, /burst = pin === null && burstSkip\(gov\) \? 0 : burstCount\(step, rate, phone, level\);/);
   assert.equal(burstPower(0, 0.14), 0.6);
   assert.equal(burstPower(9, 0.14), 1.6);
   assert.equal(sparkCap(true, 3), 170);

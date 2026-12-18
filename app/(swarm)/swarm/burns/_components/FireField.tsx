@@ -8,6 +8,7 @@ import {
   FIRE_STILL,
   burstCount,
   burstPower,
+  burstSkip,
   emberDpr,
   emberRate,
   fireDrawEvery,
@@ -880,7 +881,8 @@ function createEngine(host: HTMLDivElement, cvF: HTMLCanvasElement, cvE: HTMLCan
       flare = flareAmount(step, rate);
       fx = flareX(rnd());
       if (mode === "2d" && field) heatFlare(field, flare, fx);
-      burst = burstCount(step, rate, phone);
+      // the burst is half at levels 0 and 1, and none (the glow only) while a level is tested or the frames are slow
+      burst = pin === null && burstSkip(gov) ? 0 : burstCount(step, rate, phone, level);
       burstPow = burstPower(step, rate);
       force = true;
     },

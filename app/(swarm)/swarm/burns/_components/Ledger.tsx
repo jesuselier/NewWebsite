@@ -31,10 +31,9 @@ export default function Ledger() {
           Block by block
         </h2>
         <p className="p-meta">
-          <span className="js-only">
-            Last <span className="lg-n6">6</span>
-            <span className="lg-n4">4</span> blocks
-          </span>
+          {/* no count: the rows fill one a block from the first, 6 at most (4 on phones), so a count would be wrong
+              at first, and two counts for CSS to pick from read as "6 4" in the plain text */}
+          <span className="js-only">Newest first</span>
           <span className="no-js">{`Block ${blockText(head.block)}, ${stamp(head.ts)}`}</span>
         </p>
       </header>

@@ -144,7 +144,10 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
-      assert.ok(pitchFaces.has(line), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
+      // the burns page declares the pitch's Hanken lines again at 400 800 beside its τ face at that range (a range face
+      // wins every weight in it, so the Latin letters need one too: Dec 18 review); the same files and ranges
+      const widened = f.endsWith("/burns/_components/burns.css") ? line.replace("font-weight:400 800;", "font-weight:400;") : line;
+      assert.ok(pitchFaces.has(widened), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
     }
   }
 });

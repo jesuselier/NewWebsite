@@ -13,7 +13,7 @@ export const HOW: { term: string; text: string }[] = [
   },
   {
     term: "The pool tax",
-    text: "Each block, each non-root pool holding more than 1,000,000 rao of TAO gives up a share of its TAO set by PoolLiquidityTaxBps (1,800 is 18% a year), and that TAO is burned. The page works it out from each pool's SubnetTAO: within 44 rao of the chain's own figure for a block. Each subnet's total since the start is modelled from its pool at the tax's start, at each UTC day's first block and at the newest read.",
+    text: "Each block, each non-root pool holding more than 1,000,000 rao of TAO gives up a share of its TAO set by PoolLiquidityTaxBps (1,800 is 18% a year), and that TAO is burned. The page works it out from each pool's SubnetTAO: within 44 rao of the chain's own figure when worked from that block's pools. A new block's split in the ledger uses the newest pools the page has read, so it can differ a little from the chain's. Each subnet's total since the start is modelled from its pool's TAO at the tax's start, at blocks 7,200 apart after it, and at the newest read.",
   },
   {
     term: "Other burns",

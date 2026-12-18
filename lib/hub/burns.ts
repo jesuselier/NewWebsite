@@ -144,6 +144,17 @@ export function midnightStep(midnight: number, block: number, tsBefore: number, 
 }
 
 /**
+ * A guess past the chain's head (asked a minute after midnight, a guess made late by the slots skipped since the known
+ * day can be a block not made yet): the next block to read is the head, from `chain_getHeader` read in the same turn,
+ * when it is under the guess; null otherwise (the read fails as before).
+ */
+export function pastHeadStep(block: number, header: unknown): number | null {
+  const n = header && typeof header === "object" ? (header as { number?: unknown }).number : undefined;
+  const h = typeof n === "string" && /^0x[0-9a-f]{1,12}$/i.test(n) ? parseInt(n, 16) : Number.NaN;
+  return Number.isSafeInteger(h) && h >= 1 && h < block ? h : null;
+}
+
+/**
  * One UTC day's entry (hub-burns-day-v1, and the committed seed, lib/hub/burnsDaySeed.ts): the day's first block, its
  * time and hash, the counters there and at the block before it (burned and thisBlock null before runtime 508, the
  * 2026-12-16 entry, kept for its AlphaBurned), and every subnet's AlphaBurned at the first block with its registration
@@ -358,9 +369,11 @@ export function windowLabel(r: Rates): string {
 
 /**
  * Today, UTC: the counter now less today's row. Without today's row (not read yet), from the newest row before `now`,
- * labelled with that row's real start ("Since Dec 17, 00:00 UTC").
+ * labelled with that row's real start ("Since Dec 17, 00:00 UTC"). Not `live` (the server's HTML, which readers
+ * without JavaScript and crawlers may see the next day, and the browser before its first block): the date instead of
+ * "Today" ("Dec 17, UTC"), which stays true.
  */
-export function today(rows: readonly DayRow[], now: CounterAt): { tao: number; minted: number; ofMinted: number | null; label: string; from: { date: string; block: number; ts: number } } | null {
+export function today(rows: readonly DayRow[], now: CounterAt, live = true): { tao: number; minted: number; ofMinted: number | null; label: string; from: { date: string; block: number; ts: number } } | null {
   const all = withStart(rows).filter((r) => r[1] <= now.block);
   if (!all.length) return null;
   const date = utcDate(now.ts);
@@ -373,7 +386,7 @@ export function today(rows: readonly DayRow[], now: CounterAt): { tao: number; m
     tao,
     minted,
     ofMinted: minted > 0 ? tao / minted : null,
-    label: own && a.ts - midnightOf(date) < 60_000 ? "Today, UTC" : `Since ${dayLabel(a.ts)}, ${clock(a.ts)} UTC`,
+    label: own && a.ts - midnightOf(date) < 60_000 ? (live ? "Today, UTC" : `${dayLabel(a.ts)}, UTC`) : `Since ${dayLabel(a.ts)}, ${clock(a.ts)} UTC`,
     from: { date: row[0], block: a.block, ts: a.ts },
   };
 }
@@ -387,13 +400,17 @@ export function sinceStart(now: CounterAt): { tao: number; minted: number; ofMin
 
 // ---------- the hero
 
-/** The total as the hero shows it: the integer with separators, the decimals (2 under 10,000 τ, 1 under 100,000, else none), and its digit count (data-digits). */
-export function heroParts(t: number): { int: string; frac: string; digits: number } {
+/**
+ * The total as the hero shows it: the integer with separators, the decimals (2 under 10,000 τ, 1 under 100,000, else
+ * none), and the length of the two together (`len`: the number's size, burns.css --n), so "9,999.99" and "12,345.6",
+ * both 8 characters, show at one size.
+ */
+export function heroParts(t: number): { int: string; frac: string; len: number } {
   const d = t < 1e4 ? 2 : t < 1e5 ? 1 : 0;
   const s = num(t, d);
   const i = s.indexOf(".");
   const int = i < 0 ? s : s.slice(0, i);
-  return { int, frac: i < 0 ? "" : s.slice(i), digits: int.replace(/\D/g, "").length };
+  return { int, frac: i < 0 ? "" : s.slice(i), len: s.length };
 }
 
 /** The next milestone above `t` (TAO) of 1, 2 and 5 times a power of ten, and the one at or below it. */
@@ -429,23 +446,32 @@ export type DayBar = {
   blocks: number;
   /** "20:41" when the day starts after midnight (the counter's first day), else null. */
   fromClock: string | null;
-  /** True for today (still burning, measured to `now`). */
+  /** "00:03": yesterday measured to `now`, in the hour after midnight before today's row is in (see dayBars); else null. */
+  toClock: string | null;
+  /** True for today (still burning, measured to `now`), and for yesterday while it is measured to `now`. */
   open: boolean;
 };
 
+/** How long after a UTC midnight yesterday may be shown to `now` while today's first block is not read yet. */
+export const DAY_LATE_MS = 3_600_000;
+
 /**
  * One bar per UTC day that has its row and the next day's row (or, for today, `now`): a day whose row or whose next
- * row is not in yet (the archive held it back) is left out rather than shown with two days in it. Oldest first.
+ * row is not in yet (the archive held it back) is left out rather than shown with two days in it. Oldest first. In
+ * the hour after midnight, before today's row is read (the server reads a day's first block a minute or two after it),
+ * yesterday is not dropped: it is measured to `now` and says so ("to 00:03"), a few minutes of today in it at most.
  */
 export function dayBars(rows: readonly DayRow[], now: CounterAt): DayBar[] {
   const all = withStart(rows).filter((r) => r[1] <= now.block);
   const byDate = new Map(all.map((r) => [r[0], r]));
   const todayDate = utcDate(now.ts);
+  const newest = all.length ? all[all.length - 1][0] : "";
   const out: DayBar[] = [];
   for (const r of all) {
     const date = r[0];
-    const open = date === todayDate;
-    const next = open ? null : byDate.get(nextDate(date));
+    const next = date === todayDate ? null : byDate.get(nextDate(date));
+    const late = !next && date !== todayDate && date === newest && nextDate(date) === todayDate && now.ts - midnightOf(todayDate) < DAY_LATE_MS;
+    const open = date === todayDate || late;
     if (!open && !next) continue;
     const a = rowAt(r);
     // the next row holds the counters before its block; `now` the counters after its own, so it counts
@@ -458,6 +484,7 @@ export function dayBars(rows: readonly DayRow[], now: CounterAt): DayBar[] {
       minted: taoOf(e.issued - a.issued),
       blocks: e.block - a.block,
       fromClock: a.ts - midnightOf(date) >= 60_000 ? clock(a.ts) : null,
+      toClock: late ? clock(now.ts) : null,
       open,
     });
   }
@@ -534,6 +561,13 @@ export function sources(burnedNow: bigint, poolTaxRao: bigint, nowBlock: number)
     otherPerBlock: blocks > 0 ? taoOf(other) / blocks : null,
   };
 }
+
+/**
+ * The pool tax's first taxed block and its time (Timestamp.Now), read on the archive (Dec 18, 2026: block 9,737,501,
+ * hash 0x29663b1f3b592a67fd7f11d3cd52522c81f15d4230b3eb78523077f79d5dcdc3, Dec 16, 2026 at 20:53:00 UTC; the start pools' block
+ * 9,737,500, lib/hub/poolTaxStart.ts, is 12 s before it).
+ */
+export const POOL_TAX_FIRST = { block: 9_737_501, ts: 1_797_454_380_000 } as const;
 
 /** The Pool tax panel: the rate (bps a year), the pools it takes from, their TAO, its first taxed block. */
 export function poolTaxFacts(head: Pick<BurnsHead, "subnets" | "bps" | "block">, rates: readonly PoolTaxRate[] = POOL_TAX_RATES): { bps: number; pools: number; poolTao: number; firstBlock: number | null; setAt: number | null } {

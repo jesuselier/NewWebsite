@@ -7586,3 +7586,53 @@ counted. A day the archive could not read in time is left out until read. The fi
 
 **Open.** Ember's pill alternative for the top bar (a wider "Burns" pill with the logo reduced to its mark under 480 px)
 if Jesus prefers it to the tile; keep or drop Alpha burned.
+
+**Fix stage, Dec 18, 2026** (after two reviews of Build C; every blocker and major fixed, the minors and nits below):
+
+- *Fonts (blocker).* The τ face (Hanken Grotesk, 400 800, U+03C4) won the match for 500 and 700, so the Latin letters at
+  those weights fell back to Arial. burns.css now declares the pitch's Latin and latin-ext Hanken files again at 400 800
+  (the same files, both variable with a wght axis of 100 to 900, the same unicode ranges as swarm.css): no new download.
+  Chrome's platform fonts per element now read Hanken Grotesk for the hero number (700), the trio (700), the tiles
+  (700), the headings (700), the sublines (500) and the names (600) at 360, 390, 440 and 1,440. tests/hub-guards.test.mjs
+  accepts only that widening of the pitch's lines; tests/hub-burns-page.test.mjs fails when a declared Hanken weight
+  has no Latin face.
+- *Fire governor (major).* lib/hub/charts/fireGovernor.ts: a window whose rAF intervals are 75% over 35 ms, or 25% over
+  with a mean over 35 ms, steps down whatever the cost (the GPU's time; a fixed 35 ms because frameInterval reads 20 a
+  second as a 30 Hz display); the probe also steps down when the slow share all but went (a quarter or less) and came
+  back to a probe's share, or when the frames were 15% shorter one level down and 10% longer after; no step up while a
+  window is over. The block burst is half at levels 0 and 1, and none (the glow only) while a level is tested or after
+  a window 30% slow. SwiftShader, `next start`, 40 s: at 1,440 px 3 to 2 at 4.0 s, 2 to 1 at 9.0 s, 1 to 0 at 14.2 s,
+  42.1 frames a second (the review's 18.8 at level 3), p50 16.7 ms; at 440 px DSF 3 level 3, 55.3 a second (44.5); at
+  440 px with the CPU at 4x, level 2, 52.8 a second. The block frames' worst: 116 ms at 1,440, 50 ms at 440.
+- *Hub top bar (major).* quick-find.css: the logo 108 px at 425 and under, 92 px at 413 and under, 88 px from 375 to 389
+  with Join Swarm's sides at 10 px, 6 px gaps from 375 to 399 (on header.side: hub.css's own .side gap comes later in
+  the bundle and won, and Menu shrank to 39 px at 375 in the first try), the hex mark only under 375. Measured at 344,
+  360, 375, 390, 393, 402, 414, 430 and 440: every control 44 px wide, the wordmark from 375, no horizontal scroll.
+- *Hero size (major).* The number is sized by its formatted length (`--n`, `calc(152vw / var(--n))`, at most 184 px), so
+  9,999.99 and 10,000.0 (both 8 characters) are one size. At 360 px: 7 characters 78.2 px, 8 at 68.4 px, 9 at 60.8 px,
+  all inside the 328 px column.
+- *Days at midnight (major).* GET /swarm/api/burns/days keeps an answer an hour only when its rows reach today's UTC
+  date, 30 s otherwise (lib/hub/sources-burns-days.ts daysCache); the browser asks 90 s after midnight by the chain's
+  clock, with `?d=` and the date (its own CDN entry; the handler reads no query). A search guess past the chain's head
+  steps back to the head in the same archive turn (chain_getHeader, burns.ts pastHeadStep); a day not made yet fails
+  and is not kept. Just after midnight, before the new day's row, the chart shows the day before "to" the newest block
+  (DAY_LATE_MS, an hour at most). The alpha handed out is the newest date's and the newest two dates in a row.
+- *Minors.* No-JS Today, UTC reads the head's date ("Dec 17, UTC"); the ledger meta is "Newest first" (no count); How
+  before "All N subnets" in Pool tax by subnet and Alpha burned (focus order); the bar's logo 44 px tall; the hub's
+  "All burns" link a 48 px tall hit area at every width (the link answers 20 px above and below its middle at 768,
+  1,024 and 1,440); Pool tax 4 tiles (First block with its UTC time, Dec 16, 20:53 UTC, read on the archive: block
+  9,737,501); Alpha's third tile spans the row on phones, its rows have share bars from 600 px; Minted a day has its $
+  line; subnet names wrap under 340 px instead of cutting; the fuse has an aria-valuetext; the day chart's reference
+  label moved to a key above the bars; Sources lost its legend (the tiles' dots are the key); the Alpha "so far" tile
+  names its date until the browser's own read is of today; the pool tax How text says how the ledger's split can differ
+  and where the per-subnet model is sampled.
+- *Tests added.* The governor's new rules (each caught by a mutant), the burst, the past-head search and a day not
+  made yet, daysCache, the alpha pair, midnightStep with the block before at midnight, alphaInTao (SN28's 60,098.052430703
+  α on Dec 16 is 1,032.618115619 τ at 9,744,748), POOL_TAX_FIRST, the font faces, url-encoded gold, the sitemap's /burns.
+- *Not changed.* The opt-in `window.__burnsFx` hook stays (nothing on the site sets it; the timing harness needs it).
+  Sparks over the trio: the trio is inside the shield box, where sparks are drawn at 30%. A trailing space before an
+  inline element (the trio's "53.3 τ", the day key) reports one system glyph in Chrome's platform fonts: a space, no
+  visible letter.
+- *ISR units* (brotli 11, this build): the hub 251,031 B (31 units, 2,921 B left) and 126,128 B RSC (16 units, 4,944 B
+  left); the hub's change here is CSS only, in its own chunks (the same stylesheet links). The burns page 21,542 B
+  (3 units) and 12,912 B RSC (2 units).

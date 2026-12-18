@@ -35,21 +35,27 @@ export default function AlphaBurned() {
   const pools = useBurns((s) => s.pools);
   const alpha = useBurns((s) => s.alpha);
   const rest = useBurns((s) => s.rest);
+  const on = useBurns((s) => s.on);
   const view = useMemo(() => {
     const subnets = subnetsNow(head, pools, alpha);
     const now = { subnets };
     const day = alphaDay(days, now);
     if (!day) return null;
     const nowRows: AlphaRow[] = alpha ? subnets.map((s) => [s[0], s[1], s[4]] as const) : headAlphaRows(head);
-    const todayDate = utcDate(alpha ? rest.ts : head.ts);
+    // the alpha read's date, or the head entry's before it (the read runs once the panel is near)
+    const todayDate = utcDate(alpha ? alpha.ts : head.ts);
     const today = alphaToday(days, todayDate, nowRows, now);
+    // "Today" only when the alpha is the chain's day now, in the browser: the server's HTML (read the next day too)
+    // and the head's alpha after a UTC midnight name their date
+    const todayK = on && todayDate === utcDate(rest.ts) ? "Today so far in τ" : `${dayLabel(midnightOf(todayDate))} so far in τ`;
     // The alpha rows are read at each UTC day's own first block (2026-12-16's too, before the counter's start), so the
     // day is whole even where the TAO rows start later.
     const label = `${dayLabel(midnightOf(day.date))}, UTC`;
-    return { day, today, label };
-  }, [head, days, pools, alpha, rest]);
+    const max = day.rows.reduce((m, r) => Math.max(m, r.tao ?? 0), 0);
+    return { day, today, todayK, label, max };
+  }, [head, days, pools, alpha, rest, on]);
   if (!view) return null;
-  const { day, today, label } = view;
+  const { day, today, todayK, label, max } = view;
   const top = day.rows.slice(0, TOP);
   return (
     <section className="panel full bs-alpha" aria-labelledby="burns-alpha">
@@ -66,13 +72,14 @@ export default function AlphaBurned() {
           <dl className="tiles bs-t3">
             <Tile k="In τ at today's prices" v={tau(day.tao, 2)} u="τ" />
             <Tile k="Subnets burning" v={String(day.subnets)} />
-            {today ? <Tile k="Today so far in τ" v={tau(today.tao, 2)} u="τ" /> : null}
+            {today ? <Tile k={todayK} v={tau(today.tao, 2)} u="τ" /> : null}
           </dl>
           {top.length ? (
             <>
               <div className="sn-hd sn-hd-a" aria-hidden="true">
                 <span />
                 <span>Subnet</span>
+                <span>Burned</span>
                 <span>α burned</span>
                 <span>In τ now</span>
               </div>
@@ -86,6 +93,10 @@ export default function AlphaBurned() {
                       <span className="sn-nm">{r.name}</span>
                       <span className="sn-id">SN{r.netuid}</span>
                     </span>
+                    {/* the share bar, as Pool tax by subnet's: by the TAO value, the largest full */}
+                    <span className="sn-track" aria-hidden="true">
+                      <i className="sn-fill" style={{ transform: `scaleX(${Math.max(0.004, max > 0 ? (r.tao ?? 0) / max : 0).toFixed(4)})` }} />
+                    </span>
                     <span className="sn-v">
                       {tau(r.alpha, 0)} <span className="sn-u">α</span>
                     </span>
@@ -95,6 +106,18 @@ export default function AlphaBurned() {
               </ol>
             </>
           ) : null}
+          {/* the header's How icon comes before the All table's button in the focus order, as on screen */}
+          <div className="c-more">
+            <HowTo
+              items={[
+                { term: "α burned", text: "AlphaAssets.AlphaBurned at the next UTC day's first block less at this day's: the burn UID's incentive, add_stake_burn buybacks and burn_alpha." },
+                { term: "In τ now", text: "The alpha at the pool's price now: SubnetTAO over SubnetAlphaIn." },
+                { term: "Left out", text: "A subnet registered inside the day, and a counter that fell." },
+                { term: "So far", text: "From the day's first block to the newest alpha read." },
+                { term: "Bars", text: "Each subnet's TAO value, the largest full." },
+                { term: "Not TAO", text: "Alpha burned is not part of TotalTaoBurned." },
+              ]}
+            />
           {day.rows.length > TOP ? (
             <details className="bs-more">
               <summary>{`All ${day.rows.length} subnets`}</summary>
@@ -125,16 +148,6 @@ export default function AlphaBurned() {
               </div>
             </details>
           ) : null}
-          <div className="c-more">
-            <HowTo
-              items={[
-                { term: "α burned", text: "AlphaAssets.AlphaBurned at the next UTC day's first block less at this day's: the burn UID's incentive, add_stake_burn buybacks and burn_alpha." },
-                { term: "In τ now", text: "The alpha at the pool's price now: SubnetTAO over SubnetAlphaIn." },
-                { term: "Left out", text: "A subnet registered inside the day, and a counter that fell." },
-                { term: "Today so far", text: "From today's first block to the newest alpha read." },
-                { term: "Not TAO", text: "Alpha burned is not part of TotalTaoBurned." },
-              ]}
-            />
           </div>
         </div>
       </div>

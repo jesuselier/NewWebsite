@@ -36,7 +36,7 @@ export default function BurnRate() {
             <Tile k="A block" v={tau4(r.perBlock)} u="τ" s={dollars(r.perBlock)} usd />
             <Tile k="An hour" v={tau(r.anHour, 1)} u="τ" s={dollars(r.anHour)} usd />
             <Tile k="A year at this rate" v={compactTao(r.aYear)} u="τ" s={price ? compactUsd(r.aYear * price) : ""} usd />
-            <Tile k="Minted a day" v={tau(r.mintedADay, 0)} u="τ" />
+            <Tile k="Minted a day" v={tau(r.mintedADay, 0)} u="τ" s={dollars(r.mintedADay)} usd />
           </dl>
           {burnShare !== null ? (
             <div className="split">

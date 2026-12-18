@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { blockText, clock, dayLabel, poolTaxFacts, rateText, type HeadSubnet } from "@/lib/hub/burns";
+import { POOL_TAX_FIRST, blockText, poolTaxFacts, rateText, stamp, type HeadSubnet } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import { useBurns } from "./burnsStore";
 import { Tile, compactTao } from "./Tiles";
@@ -12,7 +12,6 @@ import { Tile, compactTao } from "./Tiles";
  */
 export default function PoolTax() {
   const head = useBurns((s) => s.init.head);
-  const poolTax = useBurns((s) => s.init.poolTax);
   const pools = useBurns((s) => s.pools);
   const facts = useMemo(() => {
     const subnets: HeadSubnet[] = [...pools.tao].map(([n, t]) => [n, null, t.toString(), "0", "0", "", ""] as const);
@@ -30,12 +29,14 @@ export default function PoolTax() {
       </header>
       <div className="p-body">
         <div className="c-body">
-          <dl className="tiles bs-t3">
+          {/* four tiles, two by two: the first block and when it was are one tile */}
+          <dl className="tiles bs-t2">
             <Tile k="Rate" v={rateText(facts.bps).replace(" a year", "")} u="a year" />
             <Tile k="Pools taxed" v={String(facts.pools)} />
             <Tile k="TAO in pools" v={compactTao(facts.poolTao)} u="τ" />
-            {facts.firstBlock !== null ? <Tile k="First block" v={blockText(facts.firstBlock)} /> : null}
-            {poolTax ? <Tile k="Started" v={dayLabel(poolTax.from.ts)} s={`${clock(poolTax.from.ts)} UTC`} /> : null}
+            {facts.firstBlock !== null ? (
+              <Tile k="First block" v={blockText(facts.firstBlock)} s={facts.firstBlock === POOL_TAX_FIRST.block ? stamp(POOL_TAX_FIRST.ts) : undefined} />
+            ) : null}
           </dl>
           <div className="c-more">
             <HowTo
@@ -43,7 +44,7 @@ export default function PoolTax() {
                 { term: "Rate", text: "PoolLiquidityTaxBps: basis points of each pool's TAO a year, burned a little each block." },
                 { term: "Pools taxed", text: "Non-root pools holding more than 1,000,000 rao of TAO." },
                 { term: "TAO in pools", text: "SubnetTAO summed over the non-root subnets." },
-                { term: "First block", text: "The first block the tax was taken in." },
+                { term: "First block", text: "The first block the tax was taken in, and its UTC time." },
               ]}
             />
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { blockText, dayBars, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
+import { blockText, dayBars, dayLabel, midnightOf, nextDate, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import TableView from "../../hub/_components/charts/TableView";
 import { atOf, useBurns } from "./burnsStore";
@@ -32,8 +32,13 @@ function tipX(e: PointerEvent<HTMLDivElement>): number {
   return w > 200 ? Math.min(Math.max(x, 90), w - 90) : x;
 }
 
+/** The day after a bar's day, "Dec 18" (a bar measured past its own midnight says to when). */
+function nextDayLabel(b: DayBar): string {
+  return dayLabel(midnightOf(nextDate(b.date)));
+}
+
 function xLabel(b: DayBar): string {
-  return b.fromClock ? `from ${b.fromClock}` : b.open ? "so far" : "";
+  return b.toClock ? `to ${b.toClock}` : b.fromClock ? `from ${b.fromClock}` : b.open ? "so far" : "";
 }
 
 /**
@@ -77,19 +82,21 @@ export default function ByDay() {
       <div className="p-body">
         <div className="c-body">
           <div className="dc" data-seen={seen ? "" : undefined}>
+            {/* the reference line's key, over the plot: on the line it sat on the newest full days' bar tops (each
+                full day is close to the rate) and on their value labels */}
+            {ref !== null ? (
+              <p className="dc-key" aria-hidden="true">
+                <i className="dc-key-l" />
+                A day at this rate <b className="num">{tau(ref, 0)} τ</b>
+              </p>
+            ) : null}
             <div className="dc-plot" ref={plot} onPointerLeave={() => setTip(null)} aria-hidden="true">
               {ticks.map((v) => (
                 <div key={v} className={v === 0 ? "dc-g base" : "dc-g"} style={{ bottom: `${(v / top) * 100}%` }}>
                   <span>{tau(v, 0)}</span>
                 </div>
               ))}
-              {ref !== null ? (
-                <div className="dc-ref" style={{ bottom: `${(ref / top) * 100}%` }}>
-                  <span>
-                    A day at this rate <b>{tau(ref, 0)} τ</b>
-                  </span>
-                </div>
-              ) : null}
+              {ref !== null ? <div className="dc-ref" style={{ bottom: `${(ref / top) * 100}%` }} /> : null}
               <div className="dc-bars">
                 {bars.map((b, i) => (
                   <div
@@ -114,7 +121,7 @@ export default function ByDay() {
                   <p className="tip-v">{tau(hb.tao, 2)} τ burned</p>
                   <p className="tip-n">
                     {hb.label}
-                    {hb.fromClock ? ` from ${hb.fromClock} UTC` : hb.open ? " so far, UTC" : ", UTC"}
+                    {hb.toClock ? ` to ${nextDayLabel(hb)}, ${hb.toClock} UTC` : hb.fromClock ? ` from ${hb.fromClock} UTC` : hb.open ? " so far, UTC" : ", UTC"}
                   </p>
                   <div className="tip-rows">
                     <p className="tip-r nokey">
@@ -147,7 +154,8 @@ export default function ByDay() {
                 { term: "A day", text: "TotalTaoBurned at the first block of the next UTC day less at the first block of this one." },
                 { term: "Today", text: "From today's first block to the newest block." },
                 { term: "Dec 16", text: "From the counter's first block, 9,737,441, at 20:41 UTC." },
-                { term: "A day at this rate", text: "The burn rate panel's day." },
+                { term: "A day at this rate", text: "The burn rate panel's day: the line across the bars." },
+                { term: "To a time", text: "Just after a UTC midnight, before the new day's first block is read, the day before is shown to the newest block." },
               ]}
             />
             <TableView

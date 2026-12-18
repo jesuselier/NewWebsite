@@ -23,7 +23,9 @@ export default function Sources() {
   const recycled = useBurns((s) => s.recycled);
   const split = useMemo(() => {
     if (!init.poolTax) return null;
-    const tax = taxSince(init, segs, pools, Math.max(rest.block, pools.block)).total;
+    // the pool tax to the block the burned total is at, so Other (the total less the tax) never dips when the pools
+    // read is newer than the counters
+    const tax = taxSince(init, segs, pools, rest.block).total;
     return sources(rest.burned, tax, rest.block);
   }, [init, segs, pools, rest]);
   if (!split) return null;
@@ -52,21 +54,12 @@ export default function Sources() {
             />
             {recycled > BigInt(0) ? <Tile k="Recycled" v={tau(taoOf(recycled), 2)} u="τ" /> : null}
           </dl>
+          {/* the tiles' dots are the bar's key */}
           <div className="split">
             <div className="split-bar" role="img" aria-label={`Pool tax ${pct(taxShare)}, other burns ${pct(1 - taxShare)}`}>
               <span style={{ flexGrow: taxShare, background: POOL }} />
               <span style={{ flexGrow: 1 - taxShare, background: OTHER }} />
             </div>
-            <p className="split-k">
-              <span>
-                <i className="sw" style={{ background: POOL }} aria-hidden="true" />
-                Pool tax
-              </span>
-              <span>
-                <i className="sw" style={{ background: OTHER }} aria-hidden="true" />
-                Other burns
-              </span>
-            </p>
           </div>
           <div className="c-more">
             <HowTo

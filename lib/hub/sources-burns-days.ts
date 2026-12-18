@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { cached } from "./cached";
 import { DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, histRpc, sized } from "./sources";
 import { BURNS_DAY_SEED } from "./burnsDaySeed";
-import { COUNTER_START, DAY_BEFORE_KEYS, MIDNIGHT_TURNS, dayEntryOf, dayKeys, datesBetween, midnightGuess, midnightOf, midnightStep, rowOfEntry, utcDate, type BurnsDayEntry, type BurnsDays, type DayRow } from "./burns";
+import { COUNTER_START, DAY_BEFORE_KEYS, MIDNIGHT_TURNS, dayEntryOf, dayKeys, datesBetween, midnightGuess, midnightOf, midnightStep, nextDate, pastHeadStep, rowOfEntry, utcDate, type BurnsDayEntry, type BurnsDays, type DayRow } from "./burns";
 import type { StorageSet } from "./burnsLive";
 import { NET_NETUIDS } from "./supply";
 
@@ -17,7 +17,9 @@ import { NET_NETUIDS } from "./supply";
 //                      (DAY_BEFORE_KEYS), about 3 KB
 // The days up to the committed seed (lib/hub/burnsDaySeed.ts, scripts/build-burns-seed.mjs) are never looked up. A new
 // day is found on the archive by lib/hub/burns.ts midnightGuess and midnightStep from the newest day this instance has
-// (the seed's at first): each step one historical read of the guess and the block before it, at most MIDNIGHT_TURNS,
+// (the seed's at first): each step one historical read of the guess and the block before it, at most MIDNIGHT_TURNS
+// (a guess past the chain's head steps to the head, read in the same turn: pastHeadStep; a step past it, the day not
+// made yet, fails),
 // each in the archive queue the hub's day blocks use (sources.ts archiveTurn: one read at a time, NET_PASS_BLOCKS a
 // minute, none for NET_PAUSE_MS after a -32004). Held back (Deferred) or failed, it throws inside the cached function,
 // so nothing is cached, and that day is left out of the chart until a later render or ask reads it. The entries are
@@ -44,12 +46,21 @@ async function readBurnsDay(date: string): Promise<BurnsDayEntry> {
   const midnight = midnightOf(date);
   if (!(midnight > COUNTER_START.ts)) throw new Error(`burns day ${date}: before the counter`);
   let block = midnightGuess(midnight, knownBefore(midnight));
+  /** the chain's head when a guess went past it: no step goes beyond it */
+  let top = Infinity;
   for (let turn = 1; turn <= MIDNIGHT_TURNS; turn++) {
     const b = block;
-    const step = await archiveTurn(`burns day ${date} (block ${b})`, async () => {
+    const step = await archiveTurn(`burns day ${date} (block ${b})`, async (): Promise<{ entry: BurnsDayEntry | null; head?: number; next: ReturnType<typeof midnightStep> }> => {
       const rpc = histRpc(DAY_BUDGET_MS);
       const [hashes] = (await rpc.batch([["chain_getBlockHash", [[b - 1, b]]]])) as [unknown];
-      if (!Array.isArray(hashes) || hashes.length !== 2 || hashes.some((h) => typeof h !== "string")) throw new Error(`burns day ${date}: no hash for block ${b}`);
+      if (!Array.isArray(hashes) || hashes.length !== 2) throw new Error(`burns day ${date}: no hash for block ${b}`);
+      if (hashes.some((h) => typeof h !== "string")) {
+        // past the head: step back to it (Dec 18 review: a guess a few blocks late, a minute after midnight)
+        const [header] = (await rpc.batch([["chain_getHeader", []]])) as [unknown];
+        const head = pastHeadStep(b, header);
+        if (head === null) throw new Error(`burns day ${date}: no hash for block ${b}`);
+        return { entry: null, head, next: { found: false, next: head } };
+      }
       const [before, at] = (await rpc.batch([
         ["state_queryStorageAt", [DAY_BEFORE_KEYS, hashes[0]]],
         ["state_queryStorageAt", [dayKeys(NET_NETUIDS), hashes[1]]],
@@ -58,8 +69,14 @@ async function readBurnsDay(date: string): Promise<BurnsDayEntry> {
       if (entry.block !== b) throw new Error(`burns day ${date}: read block ${entry.block} for ${b}`);
       return { entry, next: midnightStep(midnight, b, entry.tsBefore, entry.ts) };
     });
-    if (step.next.found) return sized("burnsday", step.entry);
-    block = step.next.next;
+    if (step.head !== undefined) top = Math.min(top, step.head);
+    const next = step.next;
+    if (next.found) {
+      if (step.entry) return sized("burnsday", step.entry);
+      break;
+    }
+    block = next.next;
+    if (block > top) throw new Error(`burns day ${date}: block ${block} not made yet (head ${top})`);
   }
   throw new Error(`burns day ${date}: the first block not found in ${MIDNIGHT_TURNS} reads`);
 }
@@ -100,7 +117,11 @@ function burnsDay(date: string): Promise<BurnsDayEntry | null> {
   return p;
 }
 
-/** The days the page and the route hand out: every row (the counter start first), and the alpha of the newest 2 dates. */
+/**
+ * The days the page and the route hand out: every row (the counter start first), and the alpha of the newest date and
+ * of the newest two dates in a row (the Alpha panel's full day, lib/hub/burns.ts newestAlphaDay): two dates, or three
+ * when a day is missing between the newest and the pair before it.
+ */
 export function burnsDaysOf(entries: readonly BurnsDayEntry[]): BurnsDays {
   const sorted = [...entries].sort((a, b) => a.block - b.block);
   const rows: DayRow[] = [[utcDate(COUNTER_START.ts), COUNTER_START.block, COUNTER_START.ts, COUNTER_START.burned, COUNTER_START.issued]];
@@ -108,9 +129,32 @@ export function burnsDaysOf(entries: readonly BurnsDayEntry[]): BurnsDays {
     const r = rowOfEntry(e);
     if (r && r[0] !== rows[0][0]) rows.push(r);
   }
+  const withAlpha = sorted.filter((x) => x.alpha.length);
+  const byDate = new Map(withAlpha.map((e) => [e.date, e]));
+  const keep = withAlpha.slice(-1);
+  for (let i = withAlpha.length - 1; i >= 0; i--) {
+    const pair = byDate.get(nextDate(withAlpha[i].date));
+    if (pair) {
+      keep.push(withAlpha[i], pair);
+      break;
+    }
+  }
   const alpha: BurnsDays["alpha"] = {};
-  for (const e of sorted.filter((x) => x.alpha.length).slice(-2)) alpha[e.date] = e.alpha;
+  for (const e of keep.sort((a, b) => a.block - b.block)) alpha[e.date] = e.alpha;
   return { v: 1, rows, alpha };
+}
+
+/** GET /swarm/api/burns/days's CDN cache when its rows reach today's UTC date: an hour, and a day more stale while it asks again. */
+export const DAYS_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";
+/** And when they do not yet (just after a UTC midnight, the new day's first block not read): 30 s, no stale answer. */
+export const DAYS_CACHE_SHORT = "public, s-maxage=30";
+/**
+ * The route's Cache-Control for an answer at `now` (ms). Dec 18 review: an answer from a minute after midnight, without
+ * the new day, was kept an hour, and every page open then asked again and got it, so Today, UTC waited an hour.
+ */
+export function daysCache(days: Pick<BurnsDays, "rows">, now: number): string {
+  const newest = days.rows.length ? days.rows[days.rows.length - 1][0] : "";
+  return newest >= utcDate(now) ? DAYS_CACHE : DAYS_CACHE_SHORT;
 }
 
 /**

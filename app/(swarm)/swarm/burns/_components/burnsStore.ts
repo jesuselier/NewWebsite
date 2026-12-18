@@ -47,7 +47,9 @@ import { flareBlock } from "./FireField";
 //   read at once;
 // - TAO's price from our own endpoint (lib/hub/burnsPrice.ts), at load and then 120 s apart while visible;
 // - the UTC day rows from /swarm/api/burns/days only when the newest one is older than today's UTC date (once a load,
-//   once more when a UTC midnight passes with the page open).
+//   once more when a UTC midnight passes with the page open), from 90 s after midnight by the chain's clock (the server
+//   reads a new day's first block a minute after it at the soonest), with ?d= and that date: each date is its own CDN
+//   entry, so an answer kept from before midnight is never the one that comes back.
 // The counter shown never runs backwards (nextShown: the larger of the shown and the read). A new block is staged as
 // FireField's flareBlock orders it: the flare in frame 0, the hero (`hero`) in frame 1, the ledger, the fuse and today's
 // coal (`mid`, `ledger`) in frame 2, the other tiles (`rest`) when the browser is idle.
@@ -87,8 +89,8 @@ export type PoolsNow = {
  */
 export type TaxSeg = { from: number; bps: number; tao: ReadonlyMap<number, bigint> };
 
-/** The alpha read: each netuid's SubnetAlphaIn and AlphaBurned (rao) at about block `block`. */
-export type AlphaNow = { block: number; rows: ReadonlyMap<number, { alphaIn: bigint; burned: bigint }> };
+/** The alpha read: each netuid's SubnetAlphaIn and AlphaBurned (rao) at about block `block` (its time `ts`). */
+export type AlphaNow = { block: number; ts: number; rows: ReadonlyMap<number, { alphaIn: bigint; burned: bigint }> };
 
 export type BurnsState = {
   init: BurnsInit;
@@ -221,6 +223,8 @@ const ASK_TIMEOUT_MS = 10_000;
 /** A day-rows ask that failed, or came back without today, is asked again after this long at the soonest. */
 const DAYS_AGAIN_MS = 120_000;
 const DAYS_PATH = "/swarm/api/burns/days";
+/** A new UTC date's rows are asked this long after its midnight at the soonest (the route reads from a minute after). */
+const DAYS_AFTER_MS = 90_000;
 const LEDGER_ROWS = 6;
 
 type Rpc = { result?: unknown; error?: unknown };
@@ -328,7 +332,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     });
     if (visible() && blk.block - poolsAt >= POOLS_AFTER) void readPools();
     if (near && visible() && blk.block - alphaAt >= ALPHA_AFTER) void readAlphaNow();
-    checkDays(utcDate(blk.ts));
+    checkDays(utcDate(blk.ts - DAYS_AFTER_MS));
   };
 
   // ---- the pools: the next block's tax and each subnet's span
@@ -358,10 +362,11 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     if (alphaBusy || !alive) return;
     alphaBusy = true;
     const at = shown ? shown.number : init.head.block;
+    const ts = shown ? shown.ts : init.head.ts;
     alphaAt = at;
     try {
       const rows = readAlpha(await rpc("state_queryStorageAt", [alphaKeys(allNetuids)]), allNetuids);
-      if (alive && rows) store.set({ alpha: { block: at, rows: new Map(rows.map(([n, a, b]) => [n, { alphaIn: a, burned: b }])) } });
+      if (alive && rows) store.set({ alpha: { block: at, ts, rows: new Map(rows.map(([n, a, b]) => [n, { alphaIn: a, burned: b }])) } });
     } catch {
       // kept: the server's numbers stay
     } finally {
@@ -375,7 +380,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     if (asked.has(today) || newestDate(store.get().days) >= today) return;
     asked.add(today);
     const later = () => setTimeout(() => asked.delete(today), DAYS_AGAIN_MS);
-    ask(DAYS_PATH, { headers: { accept: "application/json" } })
+    ask(`${DAYS_PATH}?d=${today}`, { headers: { accept: "application/json" } })
       .then((raw) => {
         const days = daysOf(raw);
         if (alive && days && newestDate(days) > newestDate(store.get().days)) store.set({ days });
@@ -507,7 +512,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     void readPools();
     void readPrice();
     if (near) void readAlphaNow();
-    checkDays(utcDate(Date.now()));
+    checkDays(utcDate(Date.now() - DAYS_AFTER_MS));
   };
   const onVis = () => {
     if (!alive) return;

@@ -386,8 +386,18 @@ test("the burns page's entries: the head at a day, each UTC day kept for good, n
 test("GET /swarm/api/burns/days: force-dynamic, its own CDN cache, the day reads only", () => {
   const route = read("app/(swarm)/swarm/api/burns/days/route.ts");
   assert.match(route, /export const dynamic = "force-dynamic";/);
-  assert.match(route, /const DAYS_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";/);
-  assert.match(route, /"Cache-Control": DAYS_CACHE/);
+  // an hour (and a day stale) once the rows reach today's UTC date, 30 s before (lib/hub/sources-burns-days.ts daysCache)
+  assert.match(route, /"Cache-Control": daysCache\(body, Date\.now\(\)\)/);
+  assert.ok(!/request|searchParams|headers\(\)/.test(route.slice(route.indexOf("export async function GET"))), "the handler reads no query");
+  const days = read("lib/hub/sources-burns-days.ts");
+  assert.match(days, /export const DAYS_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";/);
+  assert.match(days, /export const DAYS_CACHE_SHORT = "public, s-maxage=30";/);
+  // the browser asks with the date, 90 s after midnight by the chain's clock
+  const store = read("app/(swarm)/swarm/burns/_components/burnsStore.ts");
+  assert.match(store, /ask\(`\$\{DAYS_PATH\}\?d=\$\{today\}`/);
+  assert.match(store, /const DAYS_AFTER_MS = 90_000;/);
+  assert.match(store, /checkDays\(utcDate\(blk\.ts - DAYS_AFTER_MS\)\)/);
+  assert.match(store, /checkDays\(utcDate\(Date\.now\(\) - DAYS_AFTER_MS\)\)/);
 });
 
 test("no burns page text states a cadence: not the hub's, not its own", async () => {

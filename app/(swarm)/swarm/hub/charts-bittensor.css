@@ -577,8 +577,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 }
 .bt-burn-go a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--swarm-hive); }
 .bt-burn-go a:hover::after { background: var(--swarm-text); }
-/* phones and touch screens: a 44 px hit area around the link, where it is drawn */
-@media (max-width: 640px), (pointer: coarse) { .bt-burn-go a::before { content: ""; position: absolute; inset: -16px -8px; } }
+/* a 48 px tall hit area around the link, where it is drawn, at every width (Dec 18 review: 16 px tall at 768 px and
+   up, where a touch laptop or a tablet in a window still taps it; at 768, 1,024 and 1,440 px the link answers 20 px above
+   and below its middle, Dec 18 harness) */
+.bt-burn-go a::before { content: ""; position: absolute; inset: -16px -8px; }
 /* Stake flow: four tiles in one row from a 600 px panel body (In and out a little wider for its two values), two by
    two under it; the window toggle at the right of the tiles' row, under them on phones */
 .bt-flow .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }

@@ -24,7 +24,8 @@ export default function BySubnet() {
   const rest = useBurns((s) => s.rest);
   const rows = useMemo<Row[]>(() => {
     if (!init.poolTax) return [];
-    const by = taxSince(init, segs, pools, Math.max(rest.block, pools.block)).by;
+    // to the block the burned total is at (Sources does the same), so the rows add up to its pool tax
+    const by = taxSince(init, segs, pools, rest.block).by;
     return init.head.subnets
       .filter((s) => s[0] !== 0)
       .map((s) => ({
@@ -85,6 +86,16 @@ export default function BySubnet() {
               </li>
             ))}
           </ol>
+          {/* the header's How icon comes before the All table's button in the focus order, as on screen */}
+          <div className="c-more">
+            <HowTo
+              items={[
+                { term: "Since", text: "The pool liquidity tax taken from the subnet's pool since the tax's first block, modelled from its pool's TAO at the tax's start, at blocks 7,200 apart after it, and at the newest read." },
+                { term: "A day now", text: "The tax on the pool as it is now, times 7,200 blocks." },
+                { term: "Pool", text: "SubnetTAO: the TAO in the subnet's pool." },
+                { term: "Logos and names", text: "From each subnet's identity on chain." },
+              ]}
+            />
           <details className="bs-more">
             <summary>{`All ${rows.length} subnets`}</summary>
             <div className="bs-all-wrap" role="region" aria-label="Pool tax by subnet, every pool" tabIndex={0}>
@@ -115,15 +126,6 @@ export default function BySubnet() {
               </table>
             </div>
           </details>
-          <div className="c-more">
-            <HowTo
-              items={[
-                { term: "Since", text: "The pool liquidity tax taken from the subnet's pool since the tax's first block, modelled from each pool's TAO." },
-                { term: "A day now", text: "The tax on the pool as it is now, times 7,200 blocks." },
-                { term: "Pool", text: "SubnetTAO: the TAO in the subnet's pool." },
-                { term: "Logos and names", text: "From each subnet's identity on chain." },
-              ]}
-            />
           </div>
         </div>
       </div>

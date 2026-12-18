@@ -42,6 +42,7 @@ import {
 import {
   BLOCKS_A_DAY,
   COUNTER_START,
+  DAY_LATE_MS,
   blocksSinceStart,
   dayBars,
   etaText,
@@ -271,10 +272,12 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
   assert.equal(t.label, "Today, UTC");
   assert.equal(t.minted, 3156.5);
   const bars = dayBars(ROWS, HEAD);
-  assert.deepEqual(bars.map((b) => [b.date, b.label, b.tao, b.blocks, b.fromClock, b.open]), [
-    ["2026-12-16", "Dec 16", 139.407363758, 995, "20:41", false],
-    ["2026-12-17", "Dec 17", 950.614376693, 6313, null, true],
+  assert.deepEqual(bars.map((b) => [b.date, b.label, b.tao, b.blocks, b.fromClock, b.toClock, b.open]), [
+    ["2026-12-16", "Dec 16", 139.407363758, 995, "20:41", null, false],
+    ["2026-12-17", "Dec 17", 950.614376693, 6313, null, null, true],
   ]);
+  // the server's HTML (not live) names the date, which stays true the next day
+  assert.equal(today(ROWS, HEAD, false).label, "Dec 17, UTC");
   // the bars add up to the counter
   assert.equal(Math.round(bars.reduce((a, b) => a + b.tao, 0) * 1e9), 1_090_021_740_451);
   // without today's row, Today is from the newest row there is, and says so
@@ -284,6 +287,16 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
   // and the day whose next row is missing is left out rather than shown with two days in it
   const tomorrow = { ...HEAD, block: HEAD.block + 7200, ts: HEAD.ts + 86_400_000 };
   assert.deepEqual(dayBars(ROWS, tomorrow).map((b) => b.date), ["2026-12-16"]);
+  // except in the hour after midnight, before today's row is read: yesterday to now, and it says to when
+  const m18 = Date.UTC(2026, 11, 18);
+  const justAfter = { ...HEAD, block: 9_745_640, ts: m18 + 150_000, burned: HEAD.burned + 150_000_000_000n };
+  const late = dayBars(ROWS, justAfter);
+  assert.deepEqual(late.map((b) => [b.date, b.toClock, b.open]), [["2026-12-16", null, false], ["2026-12-17", "00:02", true]]);
+  assert.equal(late[1].blocks, 9_745_640 + 1 - ROWS[1][1]);
+  assert.deepEqual(dayBars(ROWS, { ...justAfter, ts: m18 + DAY_LATE_MS }).map((b) => b.date), ["2026-12-16"]);
+  // with today's row in, yesterday closes at it and today opens
+  const row18 = ["2026-12-18", 9_745_629, m18, String(HEAD.burned + 140_000_000_000n), String(HEAD.issued + 3_000_000_000_000n)];
+  assert.deepEqual(dayBars([...ROWS, row18], justAfter).map((b) => [b.date, b.toClock, b.open]), [["2026-12-16", null, false], ["2026-12-17", null, false], ["2026-12-18", null, true]]);
 });
 
 test("the rate window: the newest row a day of blocks back, else the counter start, both ends counted", () => {
@@ -324,9 +337,12 @@ test("where it comes from: the counter less the pool tax, the rest at least 0, o
 });
 
 test("the hero: digits and decimals, the next milestone of 1, 2 and 5, the time to it", () => {
-  assert.deepEqual(heroParts(1090.021740451), { int: "1,090", frac: ".02", digits: 4 });
-  assert.deepEqual(heroParts(12_345.67), { int: "12,345", frac: ".7", digits: 5 });
-  assert.deepEqual(heroParts(1_234_567.8), { int: "1,234,568", frac: "", digits: 7 });
+  assert.deepEqual(heroParts(1090.021740451), { int: "1,090", frac: ".02", len: 8 });
+  // passing 10,000 τ keeps the length, so the number keeps its size (burns.css sizes it by --n, the length)
+  assert.deepEqual(heroParts(9_999.994), { int: "9,999", frac: ".99", len: 8 });
+  assert.deepEqual(heroParts(12_345.67), { int: "12,345", frac: ".7", len: 8 });
+  assert.deepEqual(heroParts(123_456.7), { int: "123,457", frac: "", len: 7 });
+  assert.deepEqual(heroParts(1_234_567.8), { int: "1,234,568", frac: "", len: 9 });
   assert.deepEqual(milestone(1090.02), { next: 2000, from: 1000, progress: milestone(1090.02).progress });
   assert.ok(Math.abs(milestone(1090.02).progress - 0.09002) < 1e-9);
   assert.equal(milestone(2000).next, 5000);
