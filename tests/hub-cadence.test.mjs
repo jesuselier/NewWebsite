@@ -80,7 +80,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   assert.match(live, /cached\(readChain, \["hub-live-alpha-v1"\], \{ revalidate: CHAIN_EVERY_MS \/ 1000,/);
   const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
   assert.match(route, /export const dynamic = "force-dynamic";/);
-  assert.match(route, /const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";/);
+  assert.match(route, /const LIVE_CACHE = "public, s-maxage=20, stale-while-revalidate=60";/);
   const hubFiles = readdirSync(new URL(`${HUB}/`, root), { recursive: true }).filter((f) => /\.tsx?$/.test(f));
   assert.ok(hubFiles.length > 20);
   for (const f of hubFiles) assert.ok(!/sources-live/.test(read(`${HUB}/${f}`)), `${f} imports the live endpoint's reads`);

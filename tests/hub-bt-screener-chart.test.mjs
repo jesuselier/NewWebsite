@@ -107,7 +107,7 @@ test("history route: validated netuid and range, cached per subnet and range, pa
   assert.match(src, /if \(!\/\^\[1-9\]\\d\{0,4\}\$\/\.test\(raw\) \|\| \(range !== "1d" && range !== "1w"\)\) return json\(400/);
   assert.match(src, /const KEEP: Record<ChartRange, number> = \{ "1d": 300, "1w": 1800 \};/);
   assert.match(src, /public, s-maxage=\$\{keep\}, stale-while-revalidate=\$\{keep \* 2\}/);
-  assert.match(src, /"public, s-maxage=10"/);
+  assert.match(src, /"public, s-maxage=180"/);
   assert.match(src, /const BUDGET_MS = 9_000;/);
   assert.match(src, /after\(\(\) => got\.rest\)/);
   // the browser asks our route only, never a node

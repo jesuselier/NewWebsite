@@ -587,7 +587,7 @@ test("11 readShorters: complete in time; a part at the deadline that finishes af
   assert.equal(p.answer.wallets.find((w) => w.k === W1).free[0], null);
   assert.ok(p.answer.wallets.filter((w) => w.free[0] !== null).length >= 1);
   assert.ok(slow.seen.waits.length === 1 && slow.seen.waits[0] <= 30);
-  assert.equal(shortersResponse(p).headers["Cache-Control"], "public, s-maxage=10");
+  assert.equal(shortersResponse(p).headers["Cache-Control"], "public, s-maxage=180");
   await p.rest;
   assert.equal(done, 12, "every entry's read ends after the answer (route.ts after())");
 
@@ -604,7 +604,7 @@ test("11 readShorters: complete in time; a part at the deadline that finishes af
     assert.equal(f.kind, "ok");
     assert.equal(f.fallback, true);
     assert.equal(f.answer, r.answer);
-    assert.equal(shortersResponse(f).headers["Cache-Control"], "public, s-maxage=10", "an earlier answer is kept briefly");
+    assert.equal(shortersResponse(f).headers["Cache-Control"], "public, s-maxage=180", "an earlier answer is kept briefly");
     const down = await readShorters(deps(over).d, { waitMs: 50, last: null });
     assert.equal(down.kind, "down");
   }
@@ -623,7 +623,7 @@ test("12 the route: GET only, no parameters, headers for complete, partial and 5
   assert.deepEqual(ok.headers, { ...base, "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1200" });
   assert.deepEqual(JSON.parse(ok.body), FX.answer);
   const part = shortersResponse({ kind: "ok", answer: { ...FX.answer, complete: false }, fallback: false, rest: Promise.resolve() });
-  assert.deepEqual(part.headers, { ...base, "Cache-Control": "public, s-maxage=10" });
+  assert.deepEqual(part.headers, { ...base, "Cache-Control": "public, s-maxage=180" });
   // what the browser accepts: the answer's shape, numbers where numbers go
   assert.deepEqual(parseShortersAnswer(JSON.parse(ok.body)), FX.answer);
   assert.deepEqual(parseShortersAnswer(JSON.parse(JSON.stringify(SYN))), SYN);

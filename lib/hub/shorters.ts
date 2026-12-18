@@ -884,6 +884,6 @@ export function shortersResponse(r: ShortersResult): { status: number; body: str
   return {
     status: 200,
     body: JSON.stringify(r.answer),
-    headers: { ...base, "Cache-Control": keep ? "public, s-maxage=600, stale-while-revalidate=1200" : "public, s-maxage=10" },
+    headers: { ...base, "Cache-Control": keep ? "public, s-maxage=600, stale-while-revalidate=1200" : "public, s-maxage=180" },
   };
 }

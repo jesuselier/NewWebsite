@@ -41,6 +41,6 @@ export async function GET(request: Request, ctx: { params: Promise<{ netuid: str
   return json(
     200,
     { netuid, range, complete: got.complete, points: got.blocks, t: s.t, p: s.p, b: s.blocks },
-    got.complete ? `public, s-maxage=${keep}, stale-while-revalidate=${keep * 2}` : "public, s-maxage=10",
+    got.complete ? `public, s-maxage=${keep}, stale-while-revalidate=${keep * 2}` : "public, s-maxage=180",
   );
 }

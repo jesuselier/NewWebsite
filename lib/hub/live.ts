@@ -25,11 +25,11 @@ import type { CoinMark, SourceId } from "./types";
  * /swarm/api/* back to joinswarm.ai). */
 export const LIVE_PATH = "/swarm/api/hub/live";
 /** How often a visible tab asks (the endpoint's CDN copy lives as long: Cache-Control s-maxage=5). */
-export const LIVE_POLL_MS = 5_000;
+export const LIVE_POLL_MS = 20_000;
 /** A request with no answer by then is given up (and counts as a failure). */
 export const LIVE_TIMEOUT_MS = 8_000;
 /** After 1, 2, 3, 4 or more failures in a row, the next ask waits this long; the last numbers stay on screen. */
-export const LIVE_BACKOFF_MS = [10_000, 20_000, 40_000, 60_000] as const;
+export const LIVE_BACKOFF_MS = [30_000, 40_000, 60_000, 60_000] as const;
 
 /** When the next ask goes out after `errors` failures in a row (0: the normal cadence). */
 export function nextPollIn(errors: number): number {
