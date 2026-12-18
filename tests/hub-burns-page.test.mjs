@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { POOL_TAX_RATES } from "../lib/hub/subnetFlows.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -76,7 +77,7 @@ test("title and description: exact, short enough for a result page, no banned or
   assert.equal(title, "Bittensor Burn Tracker: TAO Burned | Swarm Data Hub");
   assert.equal(
     description,
-    "Free Bittensor burn tracker: total TAO burned, burn rate, share of minted TAO burned, burns by UTC day, the pool tax by subnet and alpha burned by subnet.",
+    "Free Bittensor burn tracker: how much TAO has been burned since the v508 upgrade, the burn rate, the pool liquidity tax by subnet and alpha burned.",
   );
   assert.ok(title.length <= 60, `title ${title.length}`);
   assert.ok(description.length <= 155, `description ${description.length}`);
@@ -113,14 +114,14 @@ test("the h1, the panel titles and the How text hold no cadence word, no banned 
   // the closing How (HowBurns.tsx: HOW, the plain answers, and CHAIN, the nested Chain details) and every panel's own How
   const how = read(`${COMP}HowBurns.tsx`);
   const pairs = [...how.matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)];
-  assert.equal(pairs.length, 16, "7 plain answers and 9 chain details");
+  assert.equal(pairs.length, 18, "9 plain answers and 9 chain details");
   for (const f of PANELS) for (const m of read(f).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)) pairs.push(m);
   assert.ok(pairs.length > 28, `${pairs.length} How items in all`);
   for (const m of pairs) texts.push(m[1], m[2]);
   for (const h of [...howList("HOW"), ...howList("CHAIN")]) if (h.link) texts.push(h.link.text);
   // what the video panel and the How show, read from their sources (JSX text and the tiles' labels)
   const shown = [...(await shownText(`${COMP}VideoPanel.tsx`)), ...(await shownText(`${COMP}HowBurns.tsx`))];
-  for (const t of ["How the burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "Pool tax", "Pool tax share", "of TAO burned"]) {
+  for (const t of ["How the TAO burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "Pool tax", "Pool tax share", "of TAO burned"]) {
     assert.ok(shown.includes(t), t);
   }
   texts.push(...shown);
@@ -247,7 +248,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
   const src = read(`${COMP}HowBurns.tsx`);
   const plain = howList("HOW");
   const chain = howList("CHAIN");
-  assert.equal(plain.length, 7);
+  assert.equal(plain.length, 9);
   assert.equal(chain.length, 9);
   // the plain answers: no storage name, no unit only the chain uses, no code; each a short question and at most 3 short
   // sentences (its link counted as one), none over 25 words (Dec 18 reviews: a 45 word sentence was too long)
@@ -265,7 +266,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
   }
   // Jesus's bathtub first, in plain words, as he said it ("can still fill up"), with a link up to his video
   const why = plain[0];
-  assert.equal(why.term, "Why is TAO being burned?");
+  assert.equal(why.term, "Why is Bittensor burning TAO?");
   assert.ok(/bathtub/.test(why.text) && /faucet/.test(why.text) && /drain/.test(why.text) && /burned/.test(why.text), why.text);
   assert.deepEqual(why.link, { href: "#burns-video", text: "Jesus explains it in the video at the top" });
   assert.match(read(`${COMP}VideoPanel.tsx`), /<section className="panel bs-vid" id="burns-video" aria-labelledby="burns-vid">/);
@@ -286,7 +287,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
     assert.doesNotMatch(t, /[\u2013\u2014\u200B-\u200D\u2060\uFEFF]/, term);
   }
   // both disclosures closed, the nested one inside the first; never the hub's .how grid
-  assert.match(src, /<details className="bs-how">\s*<summary>How the burn works<\/summary>/);
+  assert.match(src, /<details className="bs-how">\s*<summary>How the TAO burn works<\/summary>/);
   assert.match(src, /<details className="bs-chain">\s*<summary>Chain details<\/summary>/);
   assert.ok(src.indexOf('className="bs-chain"') > src.indexOf('className="bs-how"'));
   for (const [tag] of src.matchAll(/<details\b[^>]*>/g)) assert.doesNotMatch(tag, /\bopen\b/, tag);
@@ -302,6 +303,40 @@ test("How the burn works: plain answers first, the chain's names only in the nes
     assert.doesNotMatch(body, /white-space:\s*(?:nowrap|pre)\b/, `${sel.trim()}: nowrap`);
   }
   assert.match(css, /\.bs-how code \{[^}]*font: 500 \.9em\/1 var\(--swarm-font-mono\);[^}]*overflow-wrap: anywhere;/);
+});
+
+// ---------- Dec 18, 2026, SEO wording: the How states the pool liquidity tax's rate as static text ("18% a year", and
+// "1,800 is 18% a year" in Chain details), so it is checked against the chain's rate table here. The pins are the rates
+// the copy was written for: when root sets a new rate and its row lands in POOL_TAX_RATES (lib/hub/subnetFlows.ts), this
+// fails until HowBurns.tsx says the new rate and the pins move with it. The description names no rate at all.
+const COPY_RATES = 1;
+const COPY_BPS = 1800;
+
+test("every rate the How states is POOL_TAX_RATES's rate now, and the description names none", () => {
+  const distinct = new Set(POOL_TAX_RATES.map((r) => r.bps)).size;
+  const latest = POOL_TAX_RATES.reduce((a, r) => (r.setAt > a.setAt ? r : a)).bps;
+  const fix = "update the rate in HowBurns.tsx (HOW and CHAIN), then COPY_RATES and COPY_BPS here";
+  assert.equal(distinct, COPY_RATES, `POOL_TAX_RATES holds ${distinct} distinct rates, the How was written for ${COPY_RATES}: ${fix}`);
+  assert.equal(latest, COPY_BPS, `POOL_TAX_RATES's rate now is ${latest} bps, the How was written for ${COPY_BPS}: ${fix}`);
+  const pct = latest / 100;
+  const said = (items) => items.map((h) => [h.term, h.text, h.link ? h.link.text : ""].join(" ")).join("\n");
+  const plain = said(howList("HOW"));
+  const chain = said(howList("CHAIN"));
+  const yearly = (text) => [...text.matchAll(/(\d+(?:\.\d+)?)% a year/g)];
+  // each list states the rate at least once (so a reworded rate never slips past), and every statement is the rate now
+  assert.ok(yearly(plain).length >= 1, "the plain answers state the rate");
+  assert.ok(yearly(chain).length >= 1, "Chain details state the rate");
+  for (const m of [...yearly(plain), ...yearly(chain)]) assert.equal(Number(m[1]), pct, `"${m[0]}" is not ${pct}% a year`);
+  // the basis points with their percent: "1,800 is 18% a year"
+  const bpsForms = [...`${plain}\n${chain}`.matchAll(/(\d{1,3}(?:,\d{3})+|\d+) is (\d+(?:\.\d+)?)% a year/g)];
+  assert.ok(bpsForms.length >= 1, "Chain details give the basis points");
+  for (const m of bpsForms) {
+    assert.equal(Number(m[1].replace(/,/g, "")), latest, `"${m[0]}": ${latest} bps`);
+    assert.equal(Number(m[2]), pct, `"${m[0]}": ${pct}%`);
+  }
+  // the page's description (and its title) carry no rate, so they never go stale when root changes the tax
+  assert.doesNotMatch(constant("DESCRIPTION"), /%/);
+  assert.doesNotMatch(constant("TITLE"), /%/);
 });
 
 test("the video panel: the browser's own player, our own file, nothing loaded before play, no autoplay", async () => {

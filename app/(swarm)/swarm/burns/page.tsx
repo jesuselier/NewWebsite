@@ -29,10 +29,12 @@ export const revalidate = 86400;
 // the subnet names), the day rows and the hub's day blocks DAY_WAIT_MS (15 s) each at most, the rest in after().
 export const maxDuration = 60;
 
-// No cadence word in either (tests/hub-seo.test.mjs CADENCE bans "live" and "daily"), no dash
+// No cadence word in either (tests/hub-seo.test.mjs CADENCE bans "live" and "daily"), no dash. The description (Dec 18,
+// 2026) uses the words people search for: how much TAO has been burned, the burn rate, the pool liquidity tax (the
+// chain's own name for it); no rate in it, so it never goes stale when root changes the tax
 const TITLE = "Bittensor Burn Tracker: TAO Burned | Swarm Data Hub";
 const DESCRIPTION =
-  "Free Bittensor burn tracker: total TAO burned, burn rate, share of minted TAO burned, burns by UTC day, the pool tax by subnet and alpha burned by subnet.";
+  "Free Bittensor burn tracker: how much TAO has been burned since the v508 upgrade, the burn rate, the pool liquidity tax by subnet and alpha burned.";
 const KEYWORDS = "Bittensor burn tracker, TAO burned, Bittensor burn, pool liquidity tax, alpha burn, subnet burns";
 // The page's share card, drawn in code (design-lab/landing/burns-og: the fire shader at a fixed time, the Swarm logo and
 // the wordmark in HTML fonts), with no numbers on it, since they would go stale

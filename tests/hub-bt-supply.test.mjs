@@ -1146,7 +1146,7 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
   assert.ok(sec.indexOf("<SumPanel ") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
   assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
   // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
-  // and the burns page's link for the key's "All burns" (Dec 17, 2026)
+  // and the burns page's link for the key's "Burn tracker" (Dec 17, 2026; "All burns" until Dec 18)
   assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} burnsHref=\{props\.burnsHref\} \/>/);
   const panel = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/SupplyPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /id="supply"/);
@@ -1201,8 +1201,8 @@ test("the pool tax burn's key links to the burns page in both keys, τ and $ (De
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet
   assert.match(live, /function BurnKey\(\{ line, href \}: \{ line: BurnKeyLine; href: string \}\)/);
-  assert.match(live, /\)\)\}\s*<li className="bt-burn-go">\s*<a href=\{href\}>All burns<\/a>\s*<\/li>\s*<\/ul>/);
-  assert.equal((live.match(/All burns/g) || []).length, 1, "one link, in BurnKey");
+  assert.match(live, /\)\)\}\s*<li className="bt-burn-go">\s*<a href=\{href\}>Burn tracker<\/a>\s*<\/li>\s*<\/ul>/);
+  assert.equal((live.match(/>Burn tracker</g) || []).length, 1, "one link, in BurnKey");
   // the τ key and the $ key (the τ line when there is no dollar line) each render BurnKey with the link
   assert.ok(live.includes("{burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));
   assert.ok(live.includes("{burnUsd ? <BurnKey line={burnUsd} href={burnsHref} /> : burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));

@@ -1,36 +1,49 @@
 import { Fragment } from "react";
 
 /**
- * "How the burn works": the page's one closing disclosure, closed, text only (CONTENT.md item 47). Dec 18, 2026, Jesus:
- * the old list ("How these numbers work") was "kinda overlapping on text" and "doesn't look easy to understand": it was
- * written in chain storage names, on a two column grid that its items alternated into, so the left column was a thin
- * strip and SubtensorModule.TotalTaoBurned ran out of it into the text beside it. Now one column (burns.css .bs-how):
- * short questions with plain answers first (HOW: no storage names, no rao, no bps), then a nested closed "Chain details"
- * with the precise notes (CHAIN), where a name in backticks shows as code in the page's mono font and wraps anywhere.
- * No numbers beyond the ones the panels show, no cadence, no dash. A server component: it ships as HTML only.
+ * "How the TAO burn works": the page's one closing disclosure, closed, text only (CONTENT.md item 47). Dec 18, 2026,
+ * Jesus: the old list ("How these numbers work") was "kinda overlapping on text" and "doesn't look easy to understand":
+ * it was written in chain storage names, on a two column grid that its items alternated into, so the left column was a
+ * thin strip and SubtensorModule.TotalTaoBurned ran out of it into the text beside it. Now one column (burns.css
+ * .bs-how): short questions with plain answers first (HOW: no storage names, no rao, no bps), then a nested closed
+ * "Chain details" with the precise notes (CHAIN), where a name in backticks shows as code in the page's mono font and
+ * wraps anywhere. No numbers beyond the ones the panels show and the 21 million cap, no cadence, no dash. Every "18% a
+ * year" here is POOL_TAX_RATES's rate (lib/hub/subnetFlows.ts; tests/hub-burns-page.test.mjs fails when root sets a new
+ * one until this copy follows). A server component: it ships as HTML only.
  */
 export type HowItem = { term: string; text: string; link?: { href: string; text: string } };
 
 /**
- * The plain answers, for anyone who follows crypto: why TAO burns (Jesus's bathtub, first, with a link up to his video),
- * how much, what the total counts, the top numbers, alpha, what is not a burn, and where the numbers come from. Each a
- * question of 40 characters or less and at most three sentences of 25 words or less (tests/hub-burns-page.test.mjs);
- * the lists and the precise notes live in CHAIN.
+ * The plain answers, for anyone who follows crypto, asked the way people search (Dec 18, 2026): why Bittensor burns TAO
+ * (Jesus's bathtub, first, with a link up to his video), the pool liquidity tax, how much TAO has been burned, whether
+ * TAO is deflationary now, whether max supply is now below 21 million, the top numbers, alpha, what is not a burn, and
+ * where the numbers come from. The 21 million answer is v508's RemovalMode, Burn: it destroys TAO without lowering
+ * TotalIssuance, so the schedule counts burned TAO as issued and the halvings do not move (HUB-NOTES.md "RemovalMode
+ * and the supply line"). Each a question of 40 characters or less and at most three sentences of 25 words or less
+ * (tests/hub-burns-page.test.mjs); the lists and the precise notes live in CHAIN.
  */
 export const HOW: HowItem[] = [
   {
-    term: "Why is TAO being burned?",
+    term: "Why is Bittensor burning TAO?",
     text: "Think of each subnet as a bathtub: the TAO in its pool is the water, and its emissions are the faucet. Some tubs stayed full with the faucet off, so Bittensor opened a drain, and the TAO going down it is burned.",
     // the video panel's id (VideoPanel.tsx) as a literal: a value imported from a client module is only a reference here
     link: { href: "#burns-video", text: "Jesus explains it in the video at the top" },
   },
   {
-    term: "How much does the drain take?",
-    text: "The drain is the pool tax: each subnet pool except root pays 18% a year on its TAO, taken a little in each block. A subnet with strong emissions can still fill up, while one with little or none slowly empties.",
+    term: "What is the pool liquidity tax?",
+    text: "The drain is the pool liquidity tax: each subnet pool except root pays 18% a year on its TAO, taken a little in each block. A subnet with strong emissions can still fill up, while one with little or none slowly empties.",
   },
   {
-    term: "What does the total count?",
-    text: "Only burns since Bittensor's v508 upgrade on Dec 16, 2026, 20:41 UTC, when the chain began counting them. Most are the pool tax; the rest are transaction fees, lending charges and a few rarer actions.",
+    term: "How much TAO has been burned?",
+    text: "The total at the top counts burns since Bittensor's v508 upgrade on Dec 16, 2026, 20:41 UTC, when the chain began counting them. Most are the pool tax; the rest are transaction fees, lending charges and a few rarer actions.",
+  },
+  {
+    term: "Is TAO deflationary now?",
+    text: "Not while the burn is smaller than the new TAO minted. “Of TAO minted” at the top compares a day of burns with a day of new TAO.",
+  },
+  {
+    term: "Is max supply now below 21 million?",
+    text: "Burned TAO still counts as issued, so the chain never mints it again: at most 21 million less the TAO burned can ever exist. The halvings do not move.",
   },
   {
     term: "What do the numbers at the top mean?",
@@ -123,7 +136,7 @@ function List({ items }: { items: HowItem[] }) {
 export default function HowBurns() {
   return (
     <details className="bs-how">
-      <summary>How the burn works</summary>
+      <summary>How the TAO burn works</summary>
       <div className="bs-how-in">
         <List items={HOW} />
         <details className="bs-chain">

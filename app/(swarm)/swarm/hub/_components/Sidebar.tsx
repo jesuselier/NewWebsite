@@ -55,7 +55,8 @@ function Socials() {
  * The burns page (Dec 17, 2026, joinswarm.ai/burns) is a page of its own, so its link is set apart from the section links:
  * a row under the search in the sidebar, a 44 px tile after the logo in the top bar (hub.css places it before the
  * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
- * carries only the links' words.
+ * carries only the links' words: "Burns" on the tile, and in the Menu "Burn tracker" (Dec 18, 2026), the words people
+ * search for the page.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -85,7 +86,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <p className="side-note">{DISCLAIMER}</p>
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
         <a className="menu-burns" href={links.burns}>
-          Burns
+          Burn tracker
         </a>
         <SectionLinks />
         <Socials />
