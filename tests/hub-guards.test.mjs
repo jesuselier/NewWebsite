@@ -85,6 +85,9 @@ const LINK_HOSTS = new Set([
   // Bittensor's official site as its identity in the page's JSON-LD (page.tsx, about: sameAs, Dec 16, 2026): named
   // there only, never read and never shown as a link
   "www.bittensor.com",
+  // Polkadot.js Apps, the open source block explorer (Dec 18, 2026, Jesus chose "Show it on our page" for Block by
+  // block): the burns page links a block there (lib/hub/burnsBlock.ts polkadotBlockUrl); a link, never read or loaded
+  "polkadot.js.org",
 ]);
 // Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
 const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
@@ -201,6 +204,9 @@ const PURE = [
   "burnsLive", "burns", "burnsSeed", "burnsDaySeed",
   // the burns page's TAO price from the hub's own endpoint (Build C)
   "burnsPrice",
+  // Block by block's detail (Dec 18, 2026): a block's pool tax by subnet from its parent's pools, the reads' cache and
+  // the Polkadot.js link
+  "burnsBlock",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
