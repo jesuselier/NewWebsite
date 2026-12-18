@@ -10,24 +10,32 @@ const POOL = "var(--b-pool)";
 const OTHER = "var(--b-other)";
 
 /**
- * Where it comes from: TotalTaoBurned since the counter's start split into the pool tax (the model, carried to the
- * newest block) and the rest, each with its share, the tax on the next block (exact from the pools read) and the other
- * burns' average a block (Ember's sublines, a graft); a Recycled tile only when TotalTaoRecycled is above 0; and the
- * two-colour split bar.
+ * TotalTaoBurned since the counter's start split into the pool tax (the model, carried to the newest block) and the
+ * rest, with their shares; null before the pool tax. Where it comes from shows it, and the video panel the tax's share.
  */
-export default function Sources() {
+export function useSplit(): ReturnType<typeof sources> | null {
   const init = useBurns((s) => s.init);
   const segs = useBurns((s) => s.segs);
   const pools = useBurns((s) => s.pools);
   const rest = useBurns((s) => s.rest);
-  const recycled = useBurns((s) => s.recycled);
-  const split = useMemo(() => {
+  return useMemo(() => {
     if (!init.poolTax) return null;
     // the pool tax to the block the burned total is at, so Other (the total less the tax) never dips when the pools
     // read is newer than the counters
     const tax = taxSince(init, segs, pools, rest.block).total;
     return sources(rest.burned, tax, rest.block);
   }, [init, segs, pools, rest]);
+}
+
+/**
+ * Where it comes from: the split (useSplit), each part with its share, the tax on the next block (exact from the pools
+ * read) and the other burns' average a block (Ember's sublines, a graft); a Recycled tile only when TotalTaoRecycled is
+ * above 0; and the two-colour split bar.
+ */
+export default function Sources() {
+  const pools = useBurns((s) => s.pools);
+  const recycled = useBurns((s) => s.recycled);
+  const split = useSplit();
   if (!split) return null;
   const taxShare = split.taxShare ?? 0;
   return (

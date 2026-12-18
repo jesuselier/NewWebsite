@@ -14,7 +14,7 @@ const files = (dir, re) =>
     .filter((f) => re.test(f))
     .map((f) => dir + f);
 const TSX = files(COMP, /\.tsx?$/);
-const PANELS = ["Ledger", "BurnRate", "ByDay", "BySubnet", "Sources", "PoolTax", "AlphaBurned"].map((n) => `${COMP}${n}.tsx`);
+const PANELS = ["VideoPanel", "Ledger", "BurnRate", "ByDay", "BySubnet", "Sources", "PoolTax", "AlphaBurned"].map((n) => `${COMP}${n}.tsx`);
 
 // hub-seo.test.mjs's lists: never these words, and (in the title, description, h1, panel titles and How text) no
 // cadence word at all
@@ -79,15 +79,17 @@ test("the h1, the panel titles and the How text hold no cadence word, no banned 
     assert.ok(m, `${f}: a panel title`);
     texts.push(m[1]);
   }
-  // the closing How (HowBurns.tsx HOW) and every panel's own How
+  // the closing How (HowBurns.tsx: HOW, the plain answers, and CHAIN, the nested Chain details) and every panel's own How
   const how = read(`${COMP}HowBurns.tsx`);
   const pairs = [...how.matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)];
-  assert.equal(pairs.length, 8, "8 How items");
+  assert.equal(pairs.length, 16, "7 plain answers and 9 chain details");
   for (const f of PANELS) for (const m of read(f).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)) pairs.push(m);
-  assert.ok(pairs.length > 20, `${pairs.length} How items in all`);
+  assert.ok(pairs.length > 28, `${pairs.length} How items in all`);
   for (const m of pairs) texts.push(m[1], m[2]);
-  assert.match(how, /<summary[^>]*>[\s\S]*?How these numbers work[\s\S]*?<\/summary>/);
-  texts.push("How these numbers work");
+  for (const t of ["How the burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:18", "Watch on X", "Pool tax", "Of TAO burned"]) {
+    assert.ok(how.includes(`>${t}<`) || read(`${COMP}VideoPanel.tsx`).includes(t), t);
+    texts.push(t);
+  }
   for (const t of texts) {
     assert.doesNotMatch(t, CADENCE, t);
     assert.doesNotMatch(t, BANNED, t);
@@ -202,4 +204,144 @@ test("the gold on the page is the logo and the one Join Swarm button: the bar's 
   assert.match(client, /data-cta/);
   assert.match(stripCss(read(`${COMP}burns.css`)), /\.burns \.cta-price \.now\.gold \{ color: var\(--swarm-text\); \}/);
   for (const f of [...PANELS, `${COMP}Hero.tsx`]) assert.doesNotMatch(read(f), /btn-gold|--swarm-gold/, f);
+});
+
+// ---------- Dec 18, 2026, Jesus: "how do these numbers work on the burn site is kinda overlapping on text. doens't look
+// easy to understand / can u simplify? so ppl can understand, include a video to my explanation?"
+
+test("How the burn works: plain answers first, the chain's names only in the nested Chain details, both closed", () => {
+  const src = read(`${COMP}HowBurns.tsx`);
+  // the module is TSX: its two lists are read from the source
+  const list = (name) => {
+    const at = src.indexOf(`export const ${name}: HowItem[] = [`);
+    assert.ok(at >= 0, name);
+    const body = src.slice(at, src.indexOf("\n];\n", at));
+    return [...body.matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)].map((m) => ({ term: m[1], text: m[2] }));
+  };
+  const plain = list("HOW");
+  const chain = list("CHAIN");
+  assert.equal(plain.length, 7);
+  assert.equal(chain.length, 9);
+  // the plain answers: no storage name, no unit only the chain uses, no code; each a short question and 1 to 3 sentences
+  for (const { term, text } of plain) {
+    assert.doesNotMatch(`${term} ${text}`, /`|\brao\b|\bbps\b|SubtensorModule|TotalTao|SubnetTAO|SubnetAlphaIn|PoolLiquidityTaxBps|AlphaAssets|AlphaBurned|AlphaRecycled|RemovalMode|TotalIssuance/, term);
+    assert.ok(term.length <= 40, `${term}: a short question`);
+    const sentences = text.split(/(?<=[.?!])\s+(?=[\u201cA-Z])/).length;
+    assert.ok(sentences >= 1 && sentences <= 3, `${term}: ${sentences} sentences`);
+  }
+  // Jesus's bathtub, in plain words
+  const why = plain.find((h) => h.term === "Why is there a pool tax?");
+  assert.ok(why && /bathtub/.test(why.text) && /faucet/.test(why.text) && /drain/.test(why.text) && /burned/.test(why.text));
+  // the chain details keep the precise notes, each name as code
+  const all = chain.map((h) => h.text).join(" ");
+  for (const name of ["SubtensorModule.TotalTaoBurned", "RemovalMode", "TotalTaoRecycled", "PoolLiquidityTaxBps", "SubnetTAO", "AlphaAssets.AlphaBurned", "AlphaRecycled", "SubtensorModule.TotalIssuance"]) {
+    assert.ok(all.includes(`\`${name}\``), name);
+  }
+  for (const fact of ["1,000,000 rao", "1,800 is 18% a year", "44 rao", "8,283,784", "9,737,441", "9,737,501", "7,200 blocks"]) assert.ok(all.includes(fact), fact);
+  // the claims the page makes in neither list: no first hour figures (not read by the page), no cadence, no dash
+  for (const { term, text } of [...plain, ...chain]) {
+    assert.doesNotMatch(`${term} ${text}`, /first hour|\b150\b|\b44 TAO\b/i, term);
+    assert.doesNotMatch(`${term} ${text}`, /[\u2013\u2014\u200B-\u200D\u2060\uFEFF]/, term);
+  }
+  // both disclosures closed, the nested one inside the first; never the hub's .how grid
+  assert.match(src, /<details className="bs-how">\s*<summary>How the burn works<\/summary>/);
+  assert.match(src, /<details className="bs-chain">\s*<summary>Chain details<\/summary>/);
+  assert.ok(src.indexOf('className="bs-chain"') > src.indexOf('className="bs-how"'));
+  for (const [tag] of src.matchAll(/<details\b[^>]*>/g)) assert.doesNotMatch(tag, /\bopen\b/, tag);
+  assert.doesNotMatch(src, /className="(?:[^"]*\s)?how(?:\s[^"]*)?"/, "not the hub's .how");
+  // one readable column, and the code names wrap
+  const css = stripCss(read(`${COMP}burns.css`));
+  assert.match(css, /\.bs-how-in \{ max-width: 68ch;/);
+  assert.doesNotMatch(css, /\.bs-how[^{]*\{[^}]*grid-template-columns/, "no columns in the How");
+  assert.match(css, /\.bs-how code \{[^}]*font: 500 \.9em\/1 var\(--swarm-font-mono\);[^}]*overflow-wrap: anywhere;/);
+});
+
+test("the video panel: the browser's own player, our own file, nothing loaded before play, no autoplay", () => {
+  const src = read(`${COMP}VideoPanel.tsx`);
+  const tags = [...src.matchAll(/<video\b[\s\S]*?\/>/g)].map((m) => m[0]);
+  assert.equal(tags.length, 1, "one video");
+  const v = tags[0];
+  for (const attr of [/\bcontrols\b/, /\bplaysInline\b/, /\bpreload="none"/, /\bposter=\{VIDEO_POSTER\}/, /\bsrc=\{VIDEO_SRC\}/, /\bwidth=\{1280\}/, /\bheight=\{720\}/]) assert.match(v, attr);
+  assert.match(v, /aria-label="Jesus Martinez explains Bittensor's pool tax with a bathtub"/);
+  assert.doesNotMatch(v, /autoPlay|autoplay|\bloop\b|\bmuted\b/i);
+  assert.doesNotMatch(src, /\.play\(|autoPlay|<iframe|<script|<source\b/i);
+  assert.match(src, /export const VIDEO_SRC = "\/brand\/swarm\/video\/tao-pool-tax-bathtub\.mp4";/);
+  assert.match(src, /export const VIDEO_POSTER = "\/brand\/swarm\/video\/tao-pool-tax-bathtub-poster\.webp";/);
+  // the post on X: one plain link in a new tab, never a load
+  assert.match(src, /export const VIDEO_POST = "https:\/\/x\.com\/JesusMartinez\/status\/2133342010111082552";/);
+  assert.match(src, /<a className="btn-out bv-x" href=\{VIDEO_POST\} target="_blank" rel="noopener">/);
+  // the first panel under the fire
+  const client = read(`${COMP}BurnsClient.tsx`);
+  assert.match(client, /<Hero \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<Ledger \/>/);
+  // no gold in the panel, its player or its link
+  const css = stripCss(read(`${COMP}burns.css`));
+  const block = css.slice(css.indexOf(".bs-vid {"), css.indexOf(".lg {"));
+  assert.ok(block.length > 200);
+  assert.doesNotMatch(block, /gold|#F5C542|#D99A1E/i);
+  assert.doesNotMatch(stripJs(src), /gold/i);
+});
+
+test("the video files: an mp4 under 12 MB with its moov before its mdat, and a 1280 by 720 WebP poster", () => {
+  const mp4 = readFileSync(new URL("public/brand/swarm/video/tao-pool-tax-bathtub.mp4", root));
+  assert.ok(mp4.length > 1_000_000 && mp4.length < 12 * 1024 * 1024, `${mp4.length} B`);
+  const boxes = [];
+  for (let i = 0; i + 8 <= mp4.length; ) {
+    let size = mp4.readUInt32BE(i);
+    const type = mp4.toString("latin1", i + 4, i + 8);
+    if (size === 1) size = Number(mp4.readBigUInt64BE(i + 8));
+    if (size === 0) size = mp4.length - i;
+    assert.ok(size >= 8, `box ${type} at ${i}`);
+    boxes.push(type);
+    i += size;
+  }
+  assert.equal(boxes[0], "ftyp");
+  assert.ok(boxes.includes("moov") && boxes.includes("mdat"), boxes.join(" "));
+  assert.ok(boxes.indexOf("moov") < boxes.indexOf("mdat"), `moov first for a quick start: ${boxes.join(" ")}`);
+  const webp = readFileSync(new URL("public/brand/swarm/video/tao-pool-tax-bathtub-poster.webp", root));
+  assert.equal(webp.toString("ascii", 0, 4), "RIFF");
+  assert.equal(webp.toString("ascii", 8, 12), "WEBP");
+  assert.ok(webp.length < 100_000, `${webp.length} B`);
+  // VP8 (lossy): the frame's size at bytes 26 to 29, 14 bits each
+  assert.equal(webp.toString("ascii", 12, 16), "VP8 ");
+  assert.equal(webp.readUInt16LE(26) & 0x3fff, 1280);
+  assert.equal(webp.readUInt16LE(28) & 0x3fff, 720);
+});
+
+test("no burns file loads anything from X: no x.com, twitter.com or twimg.com but the one link, no frame, no outside script", () => {
+  const all = [...TSX, `${BURNS}page.tsx`, ...files(COMP, /\.css$/)];
+  const hits = [];
+  for (const f of all) for (const m of read(f).matchAll(/(?:https?:)?\/\/(?:[a-z0-9-]+\.)*(?:x|twitter|twimg)\.com\b[^"'\s)]*/gi)) hits.push(`${f}: ${m[0]}`);
+  assert.deepEqual(hits, [`${COMP}VideoPanel.tsx: https://x.com/JesusMartinez/status/2133342010111082552`]);
+  for (const f of all) {
+    assert.doesNotMatch(read(f), /<iframe|platform\.twitter|widgets\.js|<script\s+src=/i, f);
+  }
+});
+
+test("the built burns page: the video tag as the server sends it, and no X host but the link", (t) => {
+  const dir = new URL(".next/server/app/swarm/", root);
+  let html;
+  try {
+    html = readFileSync(new URL("burns.html", dir), "utf8");
+  } catch {
+    t.skip("no build output (.next/server/app/swarm/burns.html): run npm run build first");
+    return;
+  }
+  const tags = [...html.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(tags.length, 1, "one video");
+  const v = tags[0];
+  for (const attr of [/ controls=""/, / playsInline=""/i, / preload="none"/, / poster="\/brand\/swarm\/video\/tao-pool-tax-bathtub-poster\.webp"/, / src="\/brand\/swarm\/video\/tao-pool-tax-bathtub\.mp4"/, / width="1280"/, / height="720"/]) {
+    assert.match(v, attr, v);
+  }
+  assert.doesNotMatch(v, /autoplay|loop|muted/i);
+  // nothing from X is loaded: no src, poster, srcset or link element points there, and the one anchor is the post (the
+  // JSON-LD's sameAs names Jesus's profile, from the pitch's structured data: a name, not a load)
+  const X = String.raw`(?:\b(?:x|twitter)\.com|twimg\.com)`;
+  assert.doesNotMatch(html, new RegExp(String.raw`\b(?:src|srcset|poster|data|action)=["'][^"']*${X}`, "i"));
+  assert.doesNotMatch(html, new RegExp(String.raw`<link\b[^>]*${X}`, "i"));
+  const anchors = [...html.matchAll(new RegExp(String.raw`<a\b[^>]*href="([^"]*${X}[^"]*)"`, "gi"))].map((m) => m[1]);
+  assert.deepEqual(anchors, ["https://x.com/JesusMartinez/status/2133342010111082552"]);
+  assert.doesNotMatch(html, /<iframe|twimg|platform\.twitter/i);
+  // both disclosures closed in the HTML
+  for (const [tag] of html.matchAll(/<details\b[^>]*class="bs-(?:how|chain)"[^>]*>/g)) assert.doesNotMatch(tag, /\bopen\b/, tag);
+  assert.equal((html.match(/<details\b[^>]*class="bs-(?:how|chain)"/g) || []).length, 2);
 });

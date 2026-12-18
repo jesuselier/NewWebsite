@@ -7636,3 +7636,19 @@ if Jesus prefers it to the tile; keep or drop Alpha burned.
 - *ISR units* (brotli 11, this build): the hub 251,031 B (31 units, 2,921 B left) and 126,128 B RSC (16 units, 4,944 B
   left); the hub's change here is CSS only, in its own chunks (the same stylesheet links). The burns page 21,542 B
   (3 units) and 12,912 B RSC (2 units).
+
+**Video and How, Dec 18, 2026.** Jesus's 1:18 bathtub video is the first panel under the fire, before Block by block:
+a native `<video controls playsinline preload="none">` at 1280 x 720 with a WebP poster, self hosted at
+/brand/swarm/video/tao-pool-tax-bathtub.mp4 (9,545,213 B, H.264 and AAC, moov ahead of mdat; the poster 37,498 B).
+Nothing of it loads until play is pressed and nothing comes from X: the panel's one link, Watch on X, opens his post in
+a new tab. Phones stack the video over the title, the byline and two tiles (Pool tax a year and Of TAO burned, from the
+store the other panels read; VideoPanel shares Sources' split through useSplit); from 900 px the video takes 7 of 12
+columns, at most 720 px wide, with the labels beside it. No gold. How the burn works overlapped because it carried the
+hub's `.how` grid plus a 200 px term column from 900 px, so terms and answers ran into each other. It is now one column
+at most 68ch wide: seven short questions, each answered in one to three plain sentences (the bathtub, the faucet and the
+drain, what the top numbers mean, what is not a burn), then a nested closed Chain details with the storage names, rao,
+the 1,800 bps and the first taxed block, the names in mono that wrap anywhere. Checked on `next start` at 320, 360, 375,
+390, 440 (DSF 3), 768, 1,024, 1,300, 1,440 and 1,920 px with both disclosures open: no text boxes overlap, nothing
+overflows, no horizontal scroll, no new host. The video played past 2 s with and without JavaScript (one same origin
+206 for the file). ISR (brotli 11): burns 22,903 B HTML (3 units) and 13,750 B RSC (2 units), the hub at 31 and 16 units
+as before.
