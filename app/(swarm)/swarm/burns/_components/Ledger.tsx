@@ -42,11 +42,12 @@ export default function Ledger() {
   const head = useBurns((s) => s.init.head);
   const newest = useBurns((s) => s.mid.block);
   const poolsBy = useBurns((s) => s.pools.by);
-  const reads = useBlockReads(head.subnets);
+  const reads = useBlockReads();
   const [open, setOpen] = useState<number | null>(null);
   const [held, setHeld] = useState<readonly Blk[] | null>(null);
   const focusTo = useRef<number | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const names = useMemo(() => new Map(head.subnets.map((s) => [s[0], { name: s[5], logoV: s[6] }] as const)), [head.subnets]);
   const pools = useMemo(() => [...poolsBy.values()].filter((r) => r > ZERO).length, [poolsBy]);
   const rows = (held ?? ledger).slice(0, SLOTS);
@@ -54,15 +55,13 @@ export default function Ledger() {
   const pending = held && held.length ? Math.max(0, newest - held[0].block) : 0;
 
   // after a close by Escape or "+N new": the focus goes back to the block's number, or to the newest row's when the
-  // block left the list
+  // block left the list or its row is hidden (a phone shows 4)
   useEffect(() => {
     const want = focusTo.current;
     if (want === null || open !== null) return;
     focusTo.current = null;
-    const t = tableRef.current;
-    if (!t) return;
-    const btn = t.querySelector<HTMLButtonElement>(`button.lg-b[data-block="${want}"]`) ?? t.querySelector<HTMLButtonElement>("button.lg-b");
-    btn?.focus();
+    const shown = [...(tableRef.current?.querySelectorAll<HTMLButtonElement>("button.lg-b") ?? [])].filter((x) => x.offsetParent !== null);
+    (shown.find((x) => x.dataset.block === String(want)) ?? shown[0])?.focus();
   }, [open, held]);
 
   /** The newest block known: the chain's, or before the first one, the clock's guess from the head's time. */
@@ -78,6 +77,9 @@ export default function Ledger() {
       close(null);
       return;
     }
+    // the panel beside (two columns, burns.css) keeps the row's height as it was closed: the grid's --lg-row
+    const panel = panelRef.current;
+    if (open === null && panel && panel.parentElement) panel.parentElement.style.setProperty("--lg-row", `${panel.offsetHeight}px`);
     setOpen(block);
     setHeld(rows);
     reads.open(block, newestNow());
@@ -86,6 +88,11 @@ export default function Ledger() {
     if ((e.target as Element).closest("button, a")) return;
     toggle(block);
   };
+  /** Retry: the read starts and its button leaves, so the focus goes to the block's number (it stays, and names it). */
+  const retry = (block: number) => {
+    reads.retry(block, newestNow());
+    tableRef.current?.querySelector<HTMLButtonElement>(`button.lg-b[data-block="${block}"]`)?.focus();
+  };
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Escape" || open === null) return;
     e.preventDefault();
@@ -93,7 +100,7 @@ export default function Ledger() {
   };
 
   return (
-    <section className="panel bs-ledger half" aria-labelledby="burns-ledger" onKeyDown={onKey}>
+    <section className="panel bs-ledger half" aria-labelledby="burns-ledger" onKeyDown={onKey} ref={panelRef}>
       <header className="p-head">
         <h2 className="p-title" id="burns-ledger">
           Block by block
@@ -163,7 +170,7 @@ export default function Ledger() {
                           names={names}
                           pools={pools}
                           pending={pending}
-                          onRetry={() => reads.retry(b.block, newestNow())}
+                          onRetry={() => retry(b.block)}
                           onNewest={() => close(b.block)}
                         />
                       ) : null}
@@ -188,7 +195,10 @@ export default function Ledger() {
                   term: "A block's subnets",
                   text: "Tap a block number. Each subnet's pool tax in that block, from its pool as the block before left it plus that block's emission, by the chain's own rule. Older blocks open the link alone.",
                 },
-                { term: "Polkadot.js", text: "The open source block explorer: the block's extrinsics and events, on the same public node." },
+                {
+                  term: "Polkadot.js",
+                  text: "The open source block explorer: the block's extrinsics and events, on the same public node. Its pool tax events are each subnet's sum over its epoch, at the block that ends it, not one block's tax.",
+                },
               ]}
             />
           </div>

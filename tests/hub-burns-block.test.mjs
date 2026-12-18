@@ -14,8 +14,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { Twox128 } from "@polkadot-api/substrate-bindings";
-import { BURNS_HTTP, BURNS_WSS, POOL_TAX_FLOOR, liveKeys, nextBlockTax, netuidOf, readLive, uintLE } from "../lib/hub/burnsLive.ts";
-import { BlockReads, KEEP_BLOCKS, POLKADOT_APPS, blockBurnOf, blockReadKeys, polkadotBlockUrl, readBlockBurn, topOf } from "../lib/hub/burnsBlock.ts";
+import { BURNS_HTTP, BURNS_WSS, MAP, POOL_TAX_FLOOR, liveKeys, nextBlockTax, netuidOf, readLive, subnetKey, uintLE } from "../lib/hub/burnsLive.ts";
+import {
+  BlockReads,
+  KEEP_BLOCKS,
+  KEYS_PAGE,
+  MICRO_RAO,
+  POLKADOT_APPS,
+  apportion,
+  blockBurnOf,
+  blockReadKeys,
+  netuidsOfKeys,
+  polkadotBlockUrl,
+  readBlockBurn,
+  shownOf,
+  topOf,
+} from "../lib/hub/burnsBlock.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -25,6 +39,20 @@ const NEW_FILES = [`${COMP}BlockDetail.tsx`, `${COMP}Ledger.tsx`, "lib/hub/burns
 const BIG0 = BigInt(0);
 const abs = (x) => (x < BIG0 ? -x : x);
 const hex = (u8) => `0x${Buffer.from(u8).toString("hex")}`;
+
+/** NetworksAdded's keys of some netuids, as state_getKeysPaged gives them (the prefix and the u16, in key order). */
+const addedKeys = (netuids) => [...netuids].sort((a, b) => (subnetKey("", a) < subnetKey("", b) ? -1 : 1)).map((n) => subnetKey(MAP.networksAdded, n));
+
+/** A node for readBlockBurn from a fixture block: the parent's hash, its NetworksAdded keys and its exact answer. */
+function nodeOf(blk, calls = [], keys = addedKeys(blk.netuids)) {
+  return async (method, params) => {
+    calls.push([method, params]);
+    if (method === "chain_getBlockHash") return params[0] === blk.block - 1 ? blk.parentHash : null;
+    if (method === "state_getKeysPaged") return params[3] === blk.parentHash && params[0] === MAP.networksAdded ? keys : [];
+    if (method === "state_queryStorageAt") return params[1] === blk.parentHash ? blk.parentAnswer : [];
+    throw new Error(method);
+  };
+}
 
 /** PendingPoolLiquidityTax's value: (start_block u64, tao u64, alpha u64), little endian. */
 const pendingOf = (v) => ({ start: Number(uintLE(`0x${v.slice(2, 18)}`)), tao: uintLE(`0x${v.slice(18, 34)}`), alpha: uintLE(`0x${v.slice(34, 50)}`) });
@@ -124,6 +152,11 @@ test("root and the pools at or under the floor are never taxed; the order is lar
   assert.equal(at.by.length, burn.by.length - 1);
   // the same rule as the page's own model (nextBlockTax at 2: after the block's emission and chain buys)
   assert.equal(burn.tax, nextBlockTax({ bps: r.bps, pools: r.pools }, 2).total);
+  // root is never counted, even when a read hands it a pool (as the largest of them all)
+  const big = pools.reduce((m, p) => (p.tao > m.tao ? p : m), pools[0]);
+  const withRoot = blockBurnOf({ ...r, pools: [{ ...big, netuid: 0, tao: big.tao * BigInt(10), alpha: big.alpha * BigInt(10) }, ...r.pools] }, blk.block);
+  assert.ok(!withRoot.by.some(([n]) => n === 0), "no root");
+  assert.deepEqual(withRoot, burn);
 });
 
 test("blockBurnOf: only the parent's exact read, never a pools-only read or another block's", () => {
@@ -165,16 +198,57 @@ test("topOf: the first five and the rest, which add up to the block's tax", () =
   assert.deepEqual(tie.top, [[3, BigInt(5)]]);
 });
 
-test("the shown numbers add up at the shown precision: five subnets and the rest to the pool tax, to 6 places", () => {
+test("the shown numbers add up at the shown precision: five subnets and the rest to the pool tax, the rest's table to its line", () => {
+  const half = MICRO_RAO / BigInt(2);
   for (const blk of fx.blocks) {
     const burn = blockBurnOf(readLive(blk.parentAnswer, blk.netuids), blk.block);
     const t = topOf(burn.by, 5);
-    const six = (rao) => Number((Number(rao) / 1e9).toFixed(6));
-    const parts = [...t.top.map(([, r]) => six(r)), six(t.moreRao)];
-    const sum = parts.reduce((a, b) => a + b, 0);
-    assert.ok(Math.abs(sum - six(burn.tax)) <= 3e-6 + 1e-12, `${blk.block}: ${sum} against ${six(burn.tax)}`);
-    // and to the row's 4 places
-    assert.equal((Number(burn.tax) / 1e9).toFixed(4), sum.toFixed(4));
+    const sh = shownOf(burn, 5);
+    // the pool tax: the block's total rounded half up at the 6th place
+    assert.equal(sh.tax, (burn.tax + half) / MICRO_RAO);
+    // the six shown parts add up to it exactly, and the rest's table to the rest's line
+    assert.equal(sh.top.reduce((a, [, u]) => a + u, BIG0) + sh.moreUnits, sh.tax);
+    assert.equal(sh.rest.reduce((a, [, u]) => a + u, BIG0), sh.moreUnits);
+    assert.deepEqual(sh.top.map(([n]) => n), t.top.map(([n]) => n));
+    assert.equal(sh.more, t.more);
+    assert.deepEqual(sh.rest.map(([n]) => n), burn.by.slice(5).map(([n]) => n));
+    // each part within one unit (0.000001 τ) of its exact value: its floor or one more
+    const within = (u, rao) => assert.ok(u * MICRO_RAO <= rao + MICRO_RAO - BigInt(1) && u * MICRO_RAO + MICRO_RAO > rao, `${u} for ${rao}`);
+    sh.top.forEach(([, u], i) => within(u, t.top[i][1]));
+    within(sh.moreUnits, t.moreRao);
+    sh.rest.forEach(([, u], i) => within(u, burn.by[5 + i][1]));
+    // as text at 6 places, the way the detail writes them: equal
+    const six = (u) => Number(u) / 1e6;
+    const sum = [...sh.top.map(([, u]) => six(u)), six(sh.moreUnits)].reduce((a, b) => a + b, 0);
+    assert.equal(sum.toFixed(6), six(sh.tax).toFixed(6));
+    // and the row's 4 places agree with the pool tax
+    assert.equal((Number(burn.tax) / 1e9).toFixed(4), six(sh.tax).toFixed(4));
+  }
+});
+
+test("apportion: the parts add up to the rounded total, each its floor or one more, the largest remainders first", () => {
+  const u = MICRO_RAO;
+  const R = (...xs) => xs.map((x) => BigInt(x));
+  // rounded alone, 13,580,500 + 13,163,500 rao would show 0.013581 + 0.013164 = 0.026745 against a total of 0.026744
+  assert.deepEqual(apportion(R(13_580_500, 13_163_500), u), { total: BigInt(26_744), parts: R(13_581, 13_163) });
+  // the larger remainder takes the unit; a tie goes to the earlier part
+  assert.deepEqual(apportion(R(1_400, 1_700, 1_400), u), { total: BigInt(5), parts: R(2, 2, 1) });
+  assert.deepEqual(apportion(R(1_500, 1_500), u), { total: BigInt(3), parts: R(2, 1) });
+  // exact parts stay as they are; nothing, nothing
+  assert.deepEqual(apportion(R(2_000, 3_000), u), { total: BigInt(5), parts: R(2, 3) });
+  assert.deepEqual(apportion([], u), { total: BIG0, parts: [] });
+  // a given total: the floor or the ceiling of the sum
+  assert.deepEqual(apportion(R(1_400, 1_700, 1_400), u, BigInt(4)), { total: BigInt(4), parts: R(1, 2, 1) });
+  assert.deepEqual(apportion(R(1_400, 1_700, 1_400), u, BigInt(5)), { total: BigInt(5), parts: R(2, 2, 1) });
+  // a total out of reach: each part on its own
+  assert.deepEqual(apportion(R(1_400, 1_700), u, BigInt(9)), { total: BigInt(3), parts: R(1, 2) });
+  // many small parts (the rest's table): within a unit each, and to the total
+  const parts = Array.from({ length: 135 }, (_, i) => BigInt(1_000 + ((i * 7919) % 997)));
+  const sum = parts.reduce((a, b) => a + b, BIG0);
+  for (const total of [sum / u, sum / u + BigInt(1)]) {
+    const a = apportion(parts, u, total);
+    assert.equal(a.parts.reduce((x, y) => x + y, BIG0), total);
+    a.parts.forEach((p, i) => assert.ok(p === parts[i] / u || p === parts[i] / u + BigInt(1)));
   }
 });
 
@@ -188,28 +262,27 @@ test("polkadotBlockUrl: Polkadot.js Apps on the page's own public node, at the b
   assert.equal(u.hash, "#/explorer/query/1");
 });
 
-test("readBlockBurn: the parent's hash, then one exact read at it, from the page's own node; two calls, never a batch", async () => {
+test("readBlockBurn: the parent's hash, its subnets, then one exact read at it, from the page's own node; single calls, never a batch", async () => {
   for (const blk of fx.blocks) {
     const calls = [];
-    const rpc = async (method, params) => {
-      calls.push([method, params]);
-      if (method === "chain_getBlockHash") return params[0] === blk.block - 1 ? blk.parentHash : null;
-      if (method === "state_queryStorageAt") return params[1] === blk.parentHash ? blk.parentAnswer : [];
-      throw new Error(method);
-    };
-    const burn = await readBlockBurn(rpc, blk.block, blk.netuids.filter((n) => n !== 0));
+    const burn = await readBlockBurn(nodeOf(blk, calls), blk.block);
     assert.deepEqual(burn, blockBurnOf(readLive(blk.parentAnswer, blk.netuids), blk.block));
-    assert.deepEqual(calls.map(([m]) => m), ["chain_getBlockHash", "state_queryStorageAt"]);
+    assert.deepEqual(calls.map(([m]) => m), ["chain_getBlockHash", "state_getKeysPaged", "state_queryStorageAt"]);
     assert.deepEqual(calls[0][1], [blk.block - 1]);
-    assert.deepEqual(calls[1][1][0], liveKeys(blk.netuids, "exact"));
-    assert.equal(calls[1][1][0].length, 6 + 5 * (blk.netuids.length - 1), "6 values and 5 a non-root subnet");
+    assert.deepEqual(calls[1][1], [MAP.networksAdded, KEYS_PAGE, null, blk.parentHash]);
+    const subnets = blk.netuids.filter((n) => n !== 0).sort((a, b) => a - b);
+    assert.deepEqual(calls[2][1], [liveKeys(subnets, "exact"), blk.parentHash]);
+    assert.equal(calls[2][1][0].length, 6 + 5 * subnets.length, "6 values and 5 a non-root subnet");
   }
-  // failures throw: no hash, a pruned state (the node's error), a read of another block
+  // failures throw: no hash, no subnets, a pruned state (the node's error), a read of another block, no block
   const blk = fx.blocks[0];
-  await assert.rejects(readBlockBurn(async () => null, blk.block, blk.netuids));
-  await assert.rejects(readBlockBurn(async (m) => (m === "chain_getBlockHash" ? blk.parentHash : Promise.reject(new Error("State already discarded"))), blk.block, blk.netuids));
-  await assert.rejects(readBlockBurn(async (m) => (m === "chain_getBlockHash" ? blk.parentHash : blk.parentAnswer), blk.block + 1, blk.netuids));
-  await assert.rejects(readBlockBurn(async () => blk.parentHash, 0, blk.netuids));
+  await assert.rejects(readBlockBurn(async () => null, blk.block));
+  await assert.rejects(readBlockBurn(nodeOf(blk, [], []), blk.block), /no subnets/);
+  await assert.rejects(readBlockBurn(nodeOf(blk, [], [MAP.networksAdded + "0000"]), blk.block), /no subnets/, "root alone");
+  await assert.rejects(readBlockBurn(nodeOf(blk, [], ["0x1234"]), blk.block), /no subnets/, "a key of another map");
+  await assert.rejects(readBlockBurn(async (m) => (m === "chain_getBlockHash" ? blk.parentHash : m === "state_getKeysPaged" ? addedKeys(blk.netuids) : Promise.reject(new Error("State already discarded"))), blk.block));
+  await assert.rejects(readBlockBurn(nodeOf(blk), blk.block + 1));
+  await assert.rejects(readBlockBurn(nodeOf(blk), 0));
   // the browser's HTTP node is the page's own (lib/hub/burnsLive.ts), and the detail asks nowhere else
   assert.equal(BURNS_HTTP, "https://lite.chain.opentensor.ai:443");
   const detail = read(`${COMP}BlockDetail.tsx`);
@@ -217,6 +290,44 @@ test("readBlockBurn: the parent's hash, then one exact read at it, from the page
   assert.match(detail, /credentials: "omit",\s*referrerPolicy: "no-referrer",/);
   assert.equal((detail.match(/fetch\(/g) || []).length, 1);
   for (const [, host] of detail.matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) assert.fail(`BlockDetail names ${host}`);
+});
+
+test("a subnet registered after the page's render is counted: the subnets come from the block's parent, not the page", async () => {
+  const blk = fx.blocks[1];
+  const newest = Math.max(...blk.netuids);
+  const full = blockBurnOf(readLive(blk.parentAnswer, blk.netuids), blk.block);
+  assert.ok(full.by.some(([n]) => n === newest), `SN${newest} is taxed in the fixture`);
+  // the read takes no list from the page (the server's, up to a day old): it asks the parent's own and counts the newest
+  const calls = [];
+  const burn = await readBlockBurn(nodeOf(blk, calls), blk.block);
+  assert.ok(burn.by.some(([n]) => n === newest));
+  assert.ok(calls[2][1][0].includes(subnetKey(MAP.subnetTao, newest)));
+  assert.deepEqual(burn, full);
+  // a netuid in the list with no pool in the answer (dissolved, or not yet seeded) is left out, not an error
+  const more = await readBlockBurn(nodeOf(blk, [], addedKeys([...blk.netuids, newest + 1])), blk.block);
+  assert.deepEqual(more, full);
+  // a full page asks the next one from its last key, one call at a time
+  const pageCalls = [];
+  const many = Array.from({ length: KEYS_PAGE }, (_, i) => subnetKey(MAP.networksAdded, i));
+  const paged = async (m, p) => {
+    pageCalls.push([m, p]);
+    if (m === "chain_getBlockHash") return blk.parentHash;
+    if (m === "state_getKeysPaged") return p[2] === null ? many : addedKeys([KEYS_PAGE + 1]);
+    return blk.parentAnswer;
+  };
+  await readBlockBurn(paged, blk.block);
+  assert.deepEqual(pageCalls.map(([m]) => m), ["chain_getBlockHash", "state_getKeysPaged", "state_getKeysPaged", "state_queryStorageAt"]);
+  assert.equal(pageCalls[2][1][2], many[KEYS_PAGE - 1]);
+  assert.ok(pageCalls[3][1][0].includes(subnetKey(MAP.subnetTao, KEYS_PAGE + 1)));
+  // netuidsOfKeys: NetworksAdded's keys only
+  assert.deepEqual(netuidsOfKeys(addedKeys([0, 1, 140])), [0, 1, 140]);
+  assert.equal(netuidsOfKeys(null), null);
+  assert.equal(netuidsOfKeys([subnetKey(MAP.subnetTao, 3)]), null);
+  assert.deepEqual(netuidsOfKeys([]), []);
+  // the detail passes no list of its own: each read is the block's
+  const detail = read(`${COMP}BlockDetail.tsx`);
+  assert.match(detail, /new BlockReads\(\(block\) => readBlockBurn\(httpRpc, block\)\)/);
+  assert.match(read(`${COMP}Ledger.tsx`), /const reads = useBlockReads\(\);/);
 });
 
 test("BlockReads: each block read once and kept, one read in flight, a failure kept until Retry, an old block never asked", async () => {
@@ -275,7 +386,7 @@ test("BlockReads: each block read once and kept, one read in flight, a failure k
   assert.equal(reads.asked, 5);
   assert.ok(changes >= 5 && reads.version() === changes, `${changes} changes`);
   off();
-  assert.ok(KEEP_BLOCKS >= 300 && KEEP_BLOCKS <= 800, "inside what the public nodes keep (about 900 on Dec 18, 2026)");
+  assert.ok(KEEP_BLOCKS >= 100 && KEEP_BLOCKS <= 256, "inside what every public node keeps (one keeps about 256 blocks, Dec 18, 2026)");
 });
 
 test("the ledger's block number: a button with aria-expanded and aria-controls on its detail's row, one open at a time", () => {
@@ -313,7 +424,11 @@ test("the detail: labels and numbers, the Polkadot.js link in a new tab, Retry a
   assert.match(src, /export const TOP = 5;/);
   assert.match(src, /<ScreenerLogo netuid=\{netuid\} name=\{name \|\| `SN\$\{netuid\}`\} logo=\{nm && nm\.logoV \? nm\.logoV : null\} \/>/);
   assert.match(src, /<span className="sn-id">SN\{netuid\}<\/span>/);
-  assert.match(src, /\{tau\(taoOf\(rao\), 6\)\}/);
+  // τ to 6 places from shownOf's units (the parts add up to the shown total); the row's 4 when the block was not read
+  assert.match(src, /\{six\(units\)\}/);
+  assert.match(src, /const parts = burn \? shownOf\(burn, TOP\) : null;/);
+  assert.match(src, /const taxText = parts \? six\(parts\.tax\) : tau4\(taoOf\(tax\)\);/);
+  assert.doesNotMatch(src, /tau\(taoOf\(/, "no 6 place amount from a model");
   // the +N new button keeps its box at 0 (hidden, not removed), so a block arriving moves nothing
   assert.match(src, /className=\{pending > 0 \? "btn-out lg-q" : "btn-out lg-q lg-q-off"\}/);
   assert.match(read(`${COMP}burns.css`), /\.lg-q-off \{ visibility: hidden; \}/);

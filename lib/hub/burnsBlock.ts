@@ -6,19 +6,22 @@
 // PoolLiquidityTaxed summary per subnet when its epoch runs (start_block to end_block), so a block's own split by subnet
 // is in no event: it is worked out here from the parent block's pools by the chain's own rule.
 //
-// The read: the parent block's hash (chain_getBlockHash), then one state_queryStorageAt at that hash of
-// liveKeys(netuids, "exact") (SubnetTAO, SubnetAlphaIn, SubnetTaoInEmission, SubnetAlphaInEmission and SubnetExcessTao
-// of every non-root subnet, and PoolLiquidityTaxBps), then nextBlockTax(snap, 2): the pool after this block's emission
-// and chain buys, matched_burns at the floor. Against the chain's own per-block amounts (PendingPoolLiquidityTax at the
-// block less at its parent, and the summary events of a flushed epoch) it matched to 0 rao on all 140 pools
-// (tests/hub-burns-block.test.mjs, its fixture captured from the lite node); SubnetTAO alone was off by up to 5 rao a
-// pool. Two requests, one call each, to the node the page already reads (lib/hub/burnsLive.ts BURNS_HTTP).
+// The read, three single calls to the node the page already reads (lib/hub/burnsLive.ts BURNS_HTTP), all at the parent:
+// its hash (chain_getBlockHash), its subnets (state_getKeysPaged of NetworksAdded, about 10 KB, so a subnet registered
+// after the server's render is counted too), then one state_queryStorageAt of liveKeys(netuids, "exact") (SubnetTAO,
+// SubnetAlphaIn, SubnetTaoInEmission, SubnetAlphaInEmission and SubnetExcessTao of every non-root subnet, and
+// PoolLiquidityTaxBps), then nextBlockTax(snap, 2): the pool after this block's emission and chain buys, matched_burns
+// at the floor. Against the chain's own per-block amounts (PendingPoolLiquidityTax at the block less at its parent, and
+// the summary events of a flushed epoch): the fixture's two blocks within 1 rao on every subnet
+// (tests/hub-burns-block.test.mjs, captured from the lite node), and over 60 live blocks on Dec 18, 2026 the block
+// totals within 1 rao and a subnet within about 50 rao, far under the 1,000 rao of the 6th place shown. SubnetTAO alone
+// was off by up to 5 rao a pool.
 //
 // The full block (its extrinsics and events) is a plain link to Polkadot.js Apps, the open source explorer, on the
 // same public node the page subscribes to: a link, never loaded by the page.
 //
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
-import { BURNS_WSS, liveKeys, nextBlockTax, readLive, type LiveRead } from "./burnsLive.ts";
+import { BURNS_WSS, MAP, liveKeys, netuidOf, nextBlockTax, readLive, type LiveRead } from "./burnsLive.ts";
 
 /** Polkadot.js Apps, the open source block explorer (a link only). */
 export const POLKADOT_APPS = "https://polkadot.js.org/apps/";
@@ -29,10 +32,11 @@ export function polkadotBlockUrl(block: number): string {
 }
 
 /**
- * Blocks behind the newest whose parent's state the public nodes still hold, with room to spare (both kept about 900
- * on Dec 18, 2026): an older row is not asked, and its detail links to the explorer alone.
+ * Blocks behind the newest whose parent's state every public node still holds: an older row is not asked, and its
+ * detail links to the explorer alone. Both hosts spread requests over several nodes, and one of them keeps about 256
+ * blocks (Dec 18, 2026: 6 of 6 reads answered up to 256 blocks back, 1 of 6 at 300 with "State already discarded").
  */
-export const KEEP_BLOCKS = 600;
+export const KEEP_BLOCKS = 250;
 
 /** One block's pool tax: the rate, the total and each taxed subnet's TAO (rao), largest first. */
 export type BlockBurn = { block: number; bps: number; tax: bigint; by: readonly (readonly [netuid: number, rao: bigint])[] };
@@ -60,6 +64,66 @@ export function topOf(by: BlockBurn["by"], n: number): { top: BlockBurn["by"]; m
   return { top, more: Math.max(0, by.length - k), moreRao };
 }
 
+/** Rao in one unit of the detail's 6th place (0.000001 τ). */
+export const MICRO_RAO = BigInt(1000);
+
+/**
+ * Parts (rao) in whole units that add up to a total: each part its floor, then one unit more to the parts with the
+ * largest remainders (ties: the earlier part) until they reach `total`, by default the parts' sum rounded half up. With
+ * that total, or the floor or the ceiling of the exact sum, each part stays its floor or one more: within a unit of
+ * its exact value. A total out of reach (never, from those) leaves each part rounded half up on its own.
+ */
+export function apportion(parts: readonly bigint[], unit: bigint, total?: bigint): { total: bigint; parts: bigint[] } {
+  const zero = BigInt(0);
+  const half = unit / BigInt(2);
+  let sum = zero;
+  for (const p of parts) sum += p;
+  const want = total ?? (sum + half) / unit;
+  const out = parts.map((p) => p / unit);
+  let floors = zero;
+  for (const u of out) floors += u;
+  const k = want - floors;
+  if (k < zero || k > BigInt(parts.length)) {
+    const own = parts.map((p) => (p + half) / unit);
+    return { total: own.reduce((a, b) => a + b, zero), parts: own };
+  }
+  const order = parts.map((p, i) => [p % unit, i] as const).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] > b[0] ? -1 : 1));
+  for (let j = 0; j < Number(k); j++) out[order[j][1]] += BigInt(1);
+  return { total: want, parts: out };
+}
+
+/** What the detail shows of a read block, in units of the 6th place: the pool tax, the top subnets, the rest and each of them. */
+export type BlockShown = {
+  tax: bigint;
+  top: (readonly [netuid: number, units: bigint])[];
+  more: number;
+  moreUnits: bigint;
+  rest: (readonly [netuid: number, units: bigint])[];
+};
+
+/**
+ * A block's shown numbers, so what the reader sees adds up: the top `n` and the rest's line to the shown pool tax (the
+ * block's total rounded half up), and the rest's table to the rest's line; each within one unit of its exact value.
+ */
+export function shownOf(burn: BlockBurn, n: number, unit: bigint = MICRO_RAO): BlockShown {
+  const t = topOf(burn.by, n);
+  const six = apportion([...t.top.map(([, r]) => r), t.moreRao], unit);
+  const moreUnits = six.parts[t.top.length];
+  const restBy = burn.by.slice(t.top.length);
+  const rest = apportion(
+    restBy.map(([, r]) => r),
+    unit,
+    moreUnits,
+  );
+  return {
+    tax: six.total,
+    top: t.top.map(([netuid], i) => [netuid, six.parts[i]] as const),
+    more: t.more,
+    moreUnits,
+    rest: restBy.map(([netuid], i) => [netuid, rest.parts[i]] as const),
+  };
+}
+
 /** A JSON-RPC call (one method, its params) to the page's node; resolves the result or throws. */
 export type Rpc = (method: string, params: unknown[]) => Promise<unknown>;
 
@@ -68,13 +132,44 @@ export function blockReadKeys(netuids: readonly number[]): string[] {
   return liveKeys(netuids, "exact");
 }
 
-/** Reads a block's pool tax: its parent's hash, then the parent's exact pools at that hash. Throws when either fails. */
-export async function readBlockBurn(rpc: Rpc, block: number, netuids: readonly number[]): Promise<BlockBurn> {
+/** state_getKeysPaged's page size for NetworksAdded (the most a node gives; netuids are u16, about 140 on Dec 18, 2026). */
+export const KEYS_PAGE = 1000;
+
+/** The netuids of one state_getKeysPaged page of NetworksAdded (each key its prefix and a u16), or null when malformed. */
+export function netuidsOfKeys(page: unknown): number[] | null {
+  if (!Array.isArray(page)) return null;
+  const re = new RegExp(`^${MAP.networksAdded}[0-9a-f]{4}$`, "i");
+  const out: number[] = [];
+  for (const k of page) {
+    if (typeof k !== "string" || !re.test(k)) return null;
+    out.push(netuidOf(k));
+  }
+  return out;
+}
+
+/**
+ * Reads a block's pool tax at its parent: the parent's hash, its subnets (NetworksAdded, so one registered after the
+ * page's render is counted), then their exact pools at that hash. One call at a time; throws when any fails.
+ */
+export async function readBlockBurn(rpc: Rpc, block: number): Promise<BlockBurn> {
   if (!Number.isSafeInteger(block) || block < 1) throw new Error("burns: no such block");
   const hash = await rpc("chain_getBlockHash", [block - 1]);
   if (typeof hash !== "string" || !/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error("burns: no parent hash");
-  const answer = await rpc("state_queryStorageAt", [blockReadKeys(netuids), hash]);
-  const burn = blockBurnOf(readLive(answer, netuids), block);
+  const netuids: number[] = [];
+  let start: string | null = null;
+  // a full page means more keys: at most 66 pages of u16 netuids (one in practice)
+  for (let page = 0; page < 66; page++) {
+    const keys = await rpc("state_getKeysPaged", [MAP.networksAdded, KEYS_PAGE, start, hash]);
+    const got = netuidsOfKeys(keys);
+    if (!got) throw new Error("burns: no subnets at the parent");
+    netuids.push(...got);
+    if (got.length < KEYS_PAGE) break;
+    start = (keys as string[])[got.length - 1];
+  }
+  const subnets = netuids.filter((n) => n !== 0).sort((a, b) => a - b);
+  if (!subnets.length) throw new Error("burns: no subnets at the parent");
+  const answer = await rpc("state_queryStorageAt", [blockReadKeys(subnets), hash]);
+  const burn = blockBurnOf(readLive(answer, subnets), block);
   if (!burn) throw new Error("burns: no pools at the parent");
   return burn;
 }

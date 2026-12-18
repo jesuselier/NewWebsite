@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import type { HeadSubnet } from "@/lib/hub/burns";
-import { blockText, taoOf, tau } from "@/lib/hub/burns";
-import { BlockReads, polkadotBlockUrl, readBlockBurn, topOf, type BlockView } from "@/lib/hub/burnsBlock";
+import { blockText, taoOf, tau, tau4 } from "@/lib/hub/burns";
+import { BlockReads, MICRO_RAO, polkadotBlockUrl, readBlockBurn, shownOf, type BlockView } from "@/lib/hub/burnsBlock";
 import { BURNS_HTTP, rpcBody } from "@/lib/hub/burnsLive";
 import ScreenerLogo from "../../hub/_components/ScreenerLogo";
 import type { Blk } from "./burnsStore";
@@ -41,19 +40,27 @@ async function httpRpc(method: string, params: unknown[]): Promise<unknown> {
 }
 
 /**
- * The ledger's block reads (lib/hub/burnsBlock.ts BlockReads): made once, for the head's subnets, and subscribed to, so
- * the ledger redraws when a read lands. Nothing is read until a row is opened.
+ * The ledger's block reads (lib/hub/burnsBlock.ts BlockReads): made once and subscribed to, so the ledger redraws when a
+ * read lands. Nothing is read until a row is opened; each read takes its subnets from the block's parent, so a subnet
+ * newer than the server's render is counted too.
  */
-export function useBlockReads(subnets: readonly HeadSubnet[]): BlockReads {
-  const [reads] = useState(() => {
-    const netuids = subnets.map((s) => s[0]).filter((n) => n !== 0);
-    return new BlockReads((block) => readBlockBurn(httpRpc, block, netuids));
-  });
+export function useBlockReads(): BlockReads {
+  const [reads] = useState(() => new BlockReads((block) => readBlockBurn(httpRpc, block)));
   useSyncExternalStore(reads.subscribe, reads.version, reads.version);
   return reads;
 }
 
 type Name = { name: string; logoV: string };
+
+/** Units of the 6th place (lib/hub/burnsBlock.ts shownOf) as τ to 6 places. */
+function six(units: bigint): string {
+  return tau(Number(units) / 1e6, 6);
+}
+
+/** Rao to the 6th place, rounded half up as shownOf rounds the pool tax. */
+function sixOf(rao: bigint): string {
+  return six((rao + MICRO_RAO / BigInt(2)) / MICRO_RAO);
+}
 
 /** A subnet's logo, name and "SN n", as Pool tax by subnet shows them. */
 function SubnetName({ netuid, nm }: { netuid: number; nm: Name | undefined }) {
@@ -96,19 +103,23 @@ type Props = {
  * A block's detail, under its row in Block by block (Dec 18, 2026, Jesus chose "Show it on our page"): labels and
  * numbers only. The block's pool tax and other burns, its top 5 subnets by TAO burned (logo, name, SN n, a bar to the
  * largest, τ to 6 places), one line for the rest with their sum (it opens the table of them), and the full block in
- * Polkadot.js. While the read is out, quiet placeholders at the rows' own height; when it fails, the line for all
- * the pools and the link, with Retry when asking again can help. The "+N new" button keeps its place at the top right
- * (hidden, not removed, at 0), so a block arriving never moves anything.
+ * Polkadot.js. The shown parts add up to the shown pool tax (shownOf). While the read is out, quiet placeholders at the
+ * loaded rows' own height, so the numbers land without a jump; when it fails or the block is too old to read, the
+ * row's own numbers at the row's 4 places (the newest pools' model, not the block's), the line for all the pools and
+ * the link, with Retry when asking again can help. The "+N new" button keeps its place at the top right (hidden, not
+ * removed, at 0), so a block arriving never moves anything.
  */
 export default function BlockDetail({ b, view, names, pools, pending, onRetry, onNewest }: Props) {
   const burn = view.kind === "ok" ? view.burn : null;
   const tax = burn ? burn.tax : b.tax;
   const other = b.thisBlock > tax ? b.thisBlock - tax : ZERO;
   const wait = view.kind === "wait";
-  const parts = burn ? topOf(burn.by, TOP) : null;
-  const rest = burn ? burn.by.slice(TOP) : [];
-  const max = parts && parts.top.length ? taoOf(parts.top[0][1]) : 0;
+  const parts = burn ? shownOf(burn, TOP) : null;
+  const max = parts && parts.top.length ? Number(parts.top[0][1]) : 0;
   const n = Math.min(pending, MAX_NEW);
+  // a read block: its own numbers to 6 places; else the row's, at the row's 4
+  const taxText = parts ? six(parts.tax) : tau4(taoOf(tax));
+  const otherText = parts ? sixOf(other) : tau4(taoOf(other));
   return (
     <div className="lg-d" data-state={view.kind} aria-busy={wait}>
       <div className="lg-dh">
@@ -118,14 +129,14 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
               <i className="sw lg-sw-p" aria-hidden="true" />
               Pool tax τ
             </dt>
-            <dd>{wait ? <i className="lg-ph lg-ph-n" aria-hidden="true" /> : tau(taoOf(tax), 6)}</dd>
+            <dd>{wait ? <i className="lg-ph lg-ph-n" aria-hidden="true" /> : taxText}</dd>
           </div>
           <div>
             <dt>
               <i className="sw lg-sw-o" aria-hidden="true" />
               Other τ
             </dt>
-            <dd>{wait ? <i className="lg-ph lg-ph-n" aria-hidden="true" /> : tau(taoOf(other), 6)}</dd>
+            <dd>{wait ? <i className="lg-ph lg-ph-n" aria-hidden="true" /> : otherText}</dd>
           </div>
         </dl>
         <button type="button" className={pending > 0 ? "btn-out lg-q" : "btn-out lg-q lg-q-off"} onClick={onNewest}>
@@ -137,14 +148,14 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
       {parts ? (
         <>
           <ol className="lg-sn" aria-label="Pool tax by subnet in this block">
-            {parts.top.map(([netuid, rao]) => (
+            {parts.top.map(([netuid, units]) => (
               <li key={netuid} className="lg-sr">
                 <SubnetName netuid={netuid} nm={names.get(netuid)} />
                 <span className="lg-tr" aria-hidden="true">
-                  <i className="sn-fill" style={{ transform: `scaleX(${Math.max(0.004, max > 0 ? taoOf(rao) / max : 0).toFixed(4)})` }} />
+                  <i className="sn-fill" style={{ transform: `scaleX(${Math.max(0.004, max > 0 ? Number(units) / max : 0).toFixed(4)})` }} />
                 </span>
                 <span className="lg-sv">
-                  {tau(taoOf(rao), 6)}
+                  {six(units)}
                   <span className="sr-only"> τ</span>
                 </span>
               </li>
@@ -155,7 +166,7 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
               <summary>
                 <span className="lg-rk">{`${parts.more} more ${parts.more === 1 ? "subnet" : "subnets"}`}</span>
                 <span className="lg-sv">
-                  {tau(taoOf(parts.moreRao), 6)}
+                  {six(parts.moreUnits)}
                   <span className="sr-only"> τ</span>
                 </span>
               </summary>
@@ -170,7 +181,7 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
                     </tr>
                   </thead>
                   <tbody>
-                    {rest.map(([netuid, rao], i) => {
+                    {parts.rest.map(([netuid, units], i) => {
                       const nm = names.get(netuid);
                       return (
                         <tr key={netuid}>
@@ -179,7 +190,7 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
                             {nm && nm.name ? `${nm.name} ` : ""}
                             <span className="sn-id">SN{netuid}</span>
                           </th>
-                          <td>{tau(taoOf(rao), 6)}</td>
+                          <td>{six(units)}</td>
                         </tr>
                       );
                     })}
@@ -195,6 +206,7 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
             <div key={i} className="lg-sr">
               <i className="lg-ph lg-ph-lg" />
               <i className="lg-ph lg-ph-nm" />
+              <i className="lg-ph lg-ph-tr" />
               <i className="lg-ph lg-ph-n" />
             </div>
           ))}
@@ -207,7 +219,7 @@ export default function BlockDetail({ b, view, names, pools, pending, onRetry, o
         <p className="lg-rest">
           <span className="lg-rk">{`${pools} ${pools === 1 ? "subnet" : "subnets"}`}</span>
           <span className="lg-sv">
-            {tau(taoOf(b.tax), 6)}
+            {tau4(taoOf(b.tax))}
             <span className="sr-only"> τ</span>
           </span>
         </p>
