@@ -34,7 +34,7 @@ export const HOW: HowItem[] = [
   },
   {
     term: "What do the numbers at the top mean?",
-    text: "The first figure under the total (“Today, UTC” or a date) is what has burned since 00:00 UTC that day. “A day” is a full day of burns at the pace of the last day or two. “Of TAO minted” sets that against a day of new TAO.",
+    text: "“Today, UTC” (or a date) is the burn since 00:00 UTC that day, and “A day” is a full day at the recent pace. “Of TAO minted” compares a day of burns with a day of new TAO. “Next” is the next round number for the total, and about how long until it gets there.",
   },
   {
     term: "What is alpha burned?",

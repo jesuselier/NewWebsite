@@ -7637,7 +7637,7 @@ if Jesus prefers it to the tile; keep or drop Alpha burned.
   left); the hub's change here is CSS only, in its own chunks (the same stylesheet links). The burns page 21,542 B
   (3 units) and 12,912 B RSC (2 units).
 
-**Video and How, Dec 18, 2026.** Jesus's 1:18 bathtub video is the first panel under the fire, before Block by block:
+**Video and How, Dec 18, 2026.** Jesus's bathtub video (77.8 s, shown as 1:17) is the first panel under the fire, before Block by block:
 a native `<video controls playsinline preload="none">` at 1280 x 720 with a WebP poster, self hosted at
 /brand/swarm/video/tao-pool-tax-bathtub.mp4 (9,545,213 B, H.264 and AAC, moov ahead of mdat; the poster 37,498 B).
 Nothing of it loads until play is pressed and nothing comes from X: the panel's one link, Watch on X, opens his post in
