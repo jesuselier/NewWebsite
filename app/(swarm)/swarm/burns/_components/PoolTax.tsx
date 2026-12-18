@@ -7,8 +7,9 @@ import { useBurns } from "./burnsStore";
 import { Tile, compactTao } from "./Tiles";
 
 /**
- * The pool tax (runtime 508): its rate (PoolLiquidityTaxBps, as the chain reads it now), the pools it takes from (non-root
- * pools above the 1e6 rao floor) and their TAO (from the newest pools read), its first taxed block and when it started.
+ * The pool liquidity tax (runtime 508; titled by the chain's own name since Dec 18, 2026, the words people search): its
+ * rate (PoolLiquidityTaxBps, as the chain reads it now), the pools it takes from (non-root pools above the 1e6 rao
+ * floor) and their TAO (from the newest pools read), its first taxed block and when it started.
  */
 export default function PoolTax() {
   const head = useBurns((s) => s.init.head);
@@ -21,7 +22,7 @@ export default function PoolTax() {
     <section className="panel half" aria-labelledby="burns-tax">
       <header className="p-head">
         <h2 className="p-title" id="burns-tax">
-          Pool tax
+          Pool liquidity tax
         </h2>
         <p className="p-meta">
           <span>Runtime 508</span>

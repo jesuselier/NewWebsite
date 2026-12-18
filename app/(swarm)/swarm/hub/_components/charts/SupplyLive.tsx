@@ -78,8 +78,8 @@ function tileValue(t: SupplyTile) {
 
 /**
  * The pool tax burn's line of the key (Dec 17, 2026, lib/hub/charts/supply.ts burnKey): its lead, then label and value
- * pairs in the legend's type, no mark (nothing of it is drawn on the chart), and last a link to the burns page (its
- * arrow drawn by charts-bittensor.css).
+ * pairs in the legend's type, no mark (nothing of it is drawn on the chart), and last a link to the burns page, "Burn
+ * tracker" (Dec 18, 2026: the words people search; its arrow drawn by charts-bittensor.css).
  */
 function BurnKey({ line, href }: { line: BurnKeyLine; href: string }) {
   return (
@@ -94,7 +94,7 @@ function BurnKey({ line, href }: { line: BurnKeyLine; href: string }) {
         </li>
       ))}
       <li className="bt-burn-go">
-        <a href={href}>All burns</a>
+        <a href={href}>Burn tracker</a>
       </li>
     </ul>
   );

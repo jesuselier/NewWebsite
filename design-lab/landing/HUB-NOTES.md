@@ -7669,3 +7669,76 @@ hosts. Separately, at 320 px the Block by block table fits its panel (a containe
 `next start` at 320 to 1,920 px: no text overlaps, no sideways scroll, the link lands the whole video under the bar with
 and without JavaScript, the video plays inline with one same origin 206. ISR (brotli 11): burns 22,901 B HTML (3 units)
 and 13,729 B RSC (2 units); the hub 31 and 16 units as before.
+
+## Dec 18, 2026: Burns SEO wording
+
+**Asked.** Jesus approved the burns page's search wording on Dec 18, 2026 ("yes do it", the 21 million question
+included). Copy only: no new route, host, data read or public file; the page stays ISR at a day and the hub at 10
+minutes, and martinezaccess.com, /join and the privacy page are untouched.
+
+- *Description.* Now "Free Bittensor burn tracker: how much TAO has been burned since the v508 upgrade, the burn rate,
+  the pool liquidity tax by subnet and alpha burned." (147 characters). It leads with what people type: how much TAO
+  has been burned, the burn rate, the pool liquidity tax. It names no rate, so it never goes stale when root changes
+  the tax (a test rejects any % in it). The title stays "Bittensor Burn Tracker: TAO Burned | Swarm Data Hub"; the
+  JSON-LD WebPage description follows the same constant.
+- *How questions.* The disclosure is "How the TAO burn works" and its questions read as searches: Why is Bittensor
+  burning TAO? (the bathtub and the video link, unchanged), What is the pool liquidity tax?, How much TAO has been
+  burned?, then two new ones. Is TAO deflationary now? Not while the burn is smaller than the new TAO minted, which the
+  hero's Of TAO minted compares. Is max supply now below 21 million? Burned TAO still counts as issued, so at most 21
+  million less the TAO burned can ever exist, and the halvings do not move. That answer rests on "RemovalMode and the
+  supply line" (Dec 17, Pool tax burn): in v508 RemovalMode is Burn, which destroys TAO without lowering TotalIssuance
+  and adds it to TotalTaoBurned, so the 21M schedule counts burned TAO as issued. Nine plain answers and nine chain
+  details, all within the How limits as written (no text was cut to fit); the dl and dt markup and the CSS are as
+  before.
+- *Pool liquidity tax.* The chain's name (PoolLiquidityTaxBps) and the searchers' words, so the two panel titles say it:
+  "Pool liquidity tax" and "Pool liquidity tax by subnet" (its table's region name and caption too). The tiles' "Pool
+  tax" labels, the ledger's column and Ledger.tsx are unchanged. Both titles sit on one line at 375, 440 and 1,440 px;
+  at 320 px "Pool liquidity tax by subnet" wraps to two clean lines beside the info button, with no overflow, clipping
+  or overlap with its meta line.
+- *Burn tracker anchors.* The hub's links to the page say what it is: the phone Menu's first row reads "Burn tracker"
+  (the 44 px top bar tile keeps "Burns") and the Supply panel key's link reads "Burn tracker" (was "All burns"). At 320,
+  375 and 440 px both stay on one line; the Menu row is 44 px tall as before, and the key's items sit on the same rows
+  as with the old words put back; the key link's hit area stays 48 px tall and grows 20 px wider.
+- *18% guard.* The How states the rate as text ("18% a year" in the plain answer, "1,800 is 18% a year" in Chain
+  details). tests/hub-burns-page.test.mjs checks every "N% a year" and "N,NNN is N% a year" in HOW and CHAIN against
+  POOL_TAX_RATES's rate now (bps over 100), and pins the rates the copy was written for (COPY_RATES one distinct rate,
+  COPY_BPS 1,800, at the top of the test file), so a new rate row fails it until the copy and the pins move. Any other
+  percent in either list, in any form, fails too ("19 percent a year", "19% yearly", "(19% a yr)"), so a second rate
+  cannot slip in beside the right one. It does not watch the chain: when root sets a new rate, the seed script's
+  poolTaxCanary (scripts/build-netday-seed.mjs) flags it and refuses to run until the row is added, and only then does
+  this test ask for the copy. Mutants that fail it: a 900 bps row, 900 then back to 1,800, 19% in the answer, 1,900 in
+  Chain details, and each of the three other forms above.
+- *21 million guard.* The max supply answer is true only while RemovalMode is Burn (Recycle would lower TotalIssuance
+  too). A test pins lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE to Burn beside that answer, so switching the constant
+  fails until the answer is revisited; the seed script's canary already refuses to run when the chain's mode differs.
+  The answer reads "the TAO burned", the total the hero and the answer above it count since v508, when burned TAO
+  started counting as issued.
+- *Skipped, not in this change, and why.* The title: Jesus kept it; it already holds "Bittensor Burn Tracker" and "TAO
+  Burned" in 51 characters, and Google often rewrites titles anyway. An h2 and h3 restructure of the How: a dt cannot
+  hold a heading, so it would replace the dl and dt list and its CSS, the one column How made on Dec 18 after Jesus
+  found the old one overlapping, and Google indexes the text in a closed details either way. A captions track for the
+  video: its captions are burned into the picture, so a default track would draw a second set; it would also need a new
+  public/ file, served on the other host too, and the transcript fails the word rules (it says "every", "live" and
+  "best"). ?block= URLs: reading ?block= on the server (searchParams) would make /burns dynamic with no ISR, and
+  hub-guards forbid searchParams; the block taps being built need no URL, and pages per block would be thin pages split
+  from /burns. FAQ or HowTo markup: Google stopped showing FAQ rich results for all sites on May 7, 2026 and removed
+  HowTo rich results in Sept 2023, and the hub tests ban FAQPage. IndexNow: as far as we know Google does not use it,
+  and it needs a key route and a new outbound host, api.indexnow.org, which is Jesus's call.
+- *Review fixes, same day.* The guards above (any other percent, the 21 million pin), HowBurns.tsx's comment corrected
+  (the test follows POOL_TAX_RATES, not the chain), the How test's rate fact built from COPY_BPS, and the Supply key's
+  link counted once in SupplyLive.tsx with its comments left out (a second link in a string or an attribute fails).
+  Left for Jesus: scoping the 21 million answer in its own words ("Since v508, burned TAO counts as issued, ..."), the
+  "Of TAO minted" sentence that the deflationary answer repeats from the top numbers answer, and the lone "subnet" on
+  the second line of "Pool liquidity tax by subnet" at 320 px. Left as is: ", every pool" and ", every subnet" in the
+  two tables' region names (not a cadence, there before this change) and old panel names in code comments.
+- *Checks.* lint clean; build with the route rows unchanged (`○ /swarm/burns 1d 1y`, `○ /swarm/hub 10m 1y`) and the
+  manifest at 86,400 and 600 (expire 31,536,000); tsc clean; 1,031 tests pass, 1,032 after the review fixes (the 21
+  million pin), with the same route rows and manifest on their rebuild. Screenshots on `next start` without
+  JavaScript at 320, 375, 440 (DPR 3) and 1,440 px.
+- *ISR units* (brotli 11, this build): burns 23,149 B HTML (3 units, 1,427 B left) and 13,903 B RSC (2 units, 2,481 B
+  left). The same output with the old words put back and the two new answers cut is 22,997 B and 13,814 B, so the
+  change adds 1,213 raw bytes (152 B brotli) to the HTML and 691 (89 B) to the RSC. The hub 249,568 B HTML (31 units,
+  4,384 B left) and 126,107 B RSC (16 units, 4,965 B left), 20 and 7 raw bytes more.
+  The review fixes change tests, comments and these notes only: on their rebuild the burns page's How is byte for byte
+  the same and its HTML the same raw size (136,093 B; 23,119 B brotli on that build's data, 3 units), its RSC 13,934 B
+  (2 units), and the hub 249,536 B HTML (31 units) and 126,045 B RSC (16 units).

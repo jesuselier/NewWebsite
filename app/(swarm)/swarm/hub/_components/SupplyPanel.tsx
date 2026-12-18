@@ -59,7 +59,7 @@ export default async function SupplyPanel({
   /** The section's one TAO price (BittensorSection taoUsd), or null without one. */
   taoUsd: TaoUsd | null;
   renderedAt: number;
-  /** The burns page (lib/hub/links.ts hubLinks burns): the key's "All burns" link. */
+  /** The burns page (lib/hub/links.ts hubLinks burns): the key's "Burn tracker" link. */
   burnsHref: string;
 }) {
   const st = d && d.staking ? d.staking : null;

@@ -12,9 +12,9 @@ const ZERO = BigInt(0);
 type Row = { netuid: number; name: string; logoV: string; since: number; aDay: number; pool: number };
 
 /**
- * Pool tax by subnet (Ember's ranked list, a graft, in place of Inferno's treemap): each subnet's pool tax since the
- * tax began, the server's figure to the head entry carried to the newest block with the pools the browser reads
- * (burnsStore.ts taxSince), and its day at the pool now. The top 10 with the subnet's logo (our logo route) and an
+ * Pool liquidity tax by subnet (Ember's ranked list, a graft, in place of Inferno's treemap): each subnet's pool tax
+ * since the tax began, the server's figure to the head entry carried to the newest block with the pools the browser
+ * reads (burnsStore.ts taxSince), and its day at the pool now. The top 10 with the subnet's logo (our logo route) and an
  * ember bar; every subnet in the closed table under them. Works without JavaScript and on phones.
  */
 export default function BySubnet() {
@@ -45,7 +45,7 @@ export default function BySubnet() {
     <section className="panel full" aria-labelledby="burns-subnets">
       <header className="p-head">
         <h2 className="p-title" id="burns-subnets">
-          Pool tax by subnet
+          Pool liquidity tax by subnet
         </h2>
         <p className="p-meta">
           <span>{`${rows.length} pools, since ${stamp(init.poolTax.from.ts)}`}</span>
@@ -98,9 +98,9 @@ export default function BySubnet() {
             />
           <details className="bs-more">
             <summary>{`All ${rows.length} subnets`}</summary>
-            <div className="bs-all-wrap" role="region" aria-label="Pool tax by subnet, every pool" tabIndex={0}>
+            <div className="bs-all-wrap" role="region" aria-label="Pool liquidity tax by subnet, every pool" tabIndex={0}>
               <table className="bs-all">
-                <caption className="sr-only">Pool tax by subnet since the tax began, a day at the pool now, and the pool, in TAO</caption>
+                <caption className="sr-only">Pool liquidity tax by subnet since the tax began, a day at the pool now, and the pool, in TAO</caption>
                 <thead>
                   <tr>
                     <th scope="col">#</th>

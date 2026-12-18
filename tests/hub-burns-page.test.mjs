@@ -4,6 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { POOL_TAX_RATES } from "../lib/hub/subnetFlows.ts";
+import { POOL_TAX_REMOVAL_MODE } from "../lib/hub/poolBurn.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -63,6 +65,11 @@ function howList(name) {
 /** Sentences, split where a sentence ends and the next starts with a capital, a digit or an opening quote. */
 const sentences = (text) => text.split(/(?<=[.?!])\s+(?=[\u201c\u2018"'A-Z0-9])/);
 
+// The pool liquidity tax's rates the How's static text was written for (Dec 18, 2026): one distinct rate, 1,800 bps,
+// that is "18% a year". The rate guard below checks them against POOL_TAX_RATES.
+const COPY_RATES = 1;
+const COPY_BPS = 1800;
+
 const page = read(`${BURNS}page.tsx`);
 const constant = (name) => {
   const m = new RegExp(`const ${name} =\\s*"([^"]*)";`).exec(page);
@@ -76,7 +83,7 @@ test("title and description: exact, short enough for a result page, no banned or
   assert.equal(title, "Bittensor Burn Tracker: TAO Burned | Swarm Data Hub");
   assert.equal(
     description,
-    "Free Bittensor burn tracker: total TAO burned, burn rate, share of minted TAO burned, burns by UTC day, the pool tax by subnet and alpha burned by subnet.",
+    "Free Bittensor burn tracker: how much TAO has been burned since the v508 upgrade, the burn rate, the pool liquidity tax by subnet and alpha burned.",
   );
   assert.ok(title.length <= 60, `title ${title.length}`);
   assert.ok(description.length <= 155, `description ${description.length}`);
@@ -113,14 +120,14 @@ test("the h1, the panel titles and the How text hold no cadence word, no banned 
   // the closing How (HowBurns.tsx: HOW, the plain answers, and CHAIN, the nested Chain details) and every panel's own How
   const how = read(`${COMP}HowBurns.tsx`);
   const pairs = [...how.matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)];
-  assert.equal(pairs.length, 16, "7 plain answers and 9 chain details");
+  assert.equal(pairs.length, 18, "9 plain answers and 9 chain details");
   for (const f of PANELS) for (const m of read(f).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)) pairs.push(m);
   assert.ok(pairs.length > 28, `${pairs.length} How items in all`);
   for (const m of pairs) texts.push(m[1], m[2]);
   for (const h of [...howList("HOW"), ...howList("CHAIN")]) if (h.link) texts.push(h.link.text);
   // what the video panel and the How show, read from their sources (JSX text and the tiles' labels)
   const shown = [...(await shownText(`${COMP}VideoPanel.tsx`)), ...(await shownText(`${COMP}HowBurns.tsx`))];
-  for (const t of ["How the burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "Pool tax", "Pool tax share", "of TAO burned"]) {
+  for (const t of ["How the TAO burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "Pool tax", "Pool tax share", "of TAO burned"]) {
     assert.ok(shown.includes(t), t);
   }
   texts.push(...shown);
@@ -243,11 +250,11 @@ test("the gold on the page is the logo and the one Join Swarm button: the bar's 
 // ---------- Dec 18, 2026, Jesus: "how do these numbers work on the burn site is kinda overlapping on text. doens't look
 // easy to understand / can u simplify? so ppl can understand, include a video to my explanation?"
 
-test("How the burn works: plain answers first, the chain's names only in the nested Chain details, both closed", () => {
+test("How the TAO burn works: plain answers first, the chain's names only in the nested Chain details, both closed", () => {
   const src = read(`${COMP}HowBurns.tsx`);
   const plain = howList("HOW");
   const chain = howList("CHAIN");
-  assert.equal(plain.length, 7);
+  assert.equal(plain.length, 9);
   assert.equal(chain.length, 9);
   // the plain answers: no storage name, no unit only the chain uses, no code; each a short question and at most 3 short
   // sentences (its link counted as one), none over 25 words (Dec 18 reviews: a 45 word sentence was too long)
@@ -265,7 +272,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
   }
   // Jesus's bathtub first, in plain words, as he said it ("can still fill up"), with a link up to his video
   const why = plain[0];
-  assert.equal(why.term, "Why is TAO being burned?");
+  assert.equal(why.term, "Why is Bittensor burning TAO?");
   assert.ok(/bathtub/.test(why.text) && /faucet/.test(why.text) && /drain/.test(why.text) && /burned/.test(why.text), why.text);
   assert.deepEqual(why.link, { href: "#burns-video", text: "Jesus explains it in the video at the top" });
   assert.match(read(`${COMP}VideoPanel.tsx`), /<section className="panel bs-vid" id="burns-video" aria-labelledby="burns-vid">/);
@@ -278,7 +285,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
   for (const name of ["SubtensorModule.TotalTaoBurned", "RemovalMode", "TotalTaoRecycled", "PoolLiquidityTaxBps", "SubnetTAO", "AlphaAssets.AlphaBurned", "AlphaRecycled", "SubtensorModule.TotalIssuance"]) {
     assert.ok(all.includes(`\`${name}\``), name);
   }
-  for (const fact of ["1,000,000 rao", "1,800 is 18% a year", "44 rao", "8,283,784", "9,737,441", "9,737,501", "7,200 blocks"]) assert.ok(all.includes(fact), fact);
+  for (const fact of ["1,000,000 rao", `${COPY_BPS.toLocaleString("en-US")} is ${COPY_BPS / 100}% a year`, "44 rao", "8,283,784", "9,737,441", "9,737,501", "7,200 blocks"]) assert.ok(all.includes(fact), fact);
   // the claims the page makes in neither list: no first hour figures (not read by the page), no cadence, no dash
   for (const { term, text, link } of [...plain, ...chain]) {
     const t = `${term} ${text} ${link ? link.text : ""}`;
@@ -286,7 +293,7 @@ test("How the burn works: plain answers first, the chain's names only in the nes
     assert.doesNotMatch(t, /[\u2013\u2014\u200B-\u200D\u2060\uFEFF]/, term);
   }
   // both disclosures closed, the nested one inside the first; never the hub's .how grid
-  assert.match(src, /<details className="bs-how">\s*<summary>How the burn works<\/summary>/);
+  assert.match(src, /<details className="bs-how">\s*<summary>How the TAO burn works<\/summary>/);
   assert.match(src, /<details className="bs-chain">\s*<summary>Chain details<\/summary>/);
   assert.ok(src.indexOf('className="bs-chain"') > src.indexOf('className="bs-how"'));
   for (const [tag] of src.matchAll(/<details\b[^>]*>/g)) assert.doesNotMatch(tag, /\bopen\b/, tag);
@@ -302,6 +309,60 @@ test("How the burn works: plain answers first, the chain's names only in the nes
     assert.doesNotMatch(body, /white-space:\s*(?:nowrap|pre)\b/, `${sel.trim()}: nowrap`);
   }
   assert.match(css, /\.bs-how code \{[^}]*font: 500 \.9em\/1 var\(--swarm-font-mono\);[^}]*overflow-wrap: anywhere;/);
+});
+
+// ---------- Dec 18, 2026, SEO wording: the How states the pool liquidity tax's rate as static text ("18% a year", and
+// "1,800 is 18% a year" in Chain details), so it is checked against the chain's rate table below. It does not watch the
+// chain: when root sets a new rate, the seed script's poolTaxCanary flags it and refuses to run until the row is added;
+// once that row lands in POOL_TAX_RATES (lib/hub/subnetFlows.ts), the test fails until HowBurns.tsx says the new rate and
+// the pins (COPY_RATES and COPY_BPS, at the top of this file) move with it. The description names no rate at all.
+
+test("every rate the How states is POOL_TAX_RATES's rate now, and the description names none", () => {
+  const distinct = new Set(POOL_TAX_RATES.map((r) => r.bps)).size;
+  const latest = POOL_TAX_RATES.reduce((a, r) => (r.setAt > a.setAt ? r : a)).bps;
+  const fix = "update the rate in HowBurns.tsx (HOW and CHAIN), then COPY_RATES and COPY_BPS at the top of this file";
+  assert.equal(distinct, COPY_RATES, `POOL_TAX_RATES holds ${distinct} distinct rates, the How was written for ${COPY_RATES}: ${fix}`);
+  assert.equal(latest, COPY_BPS, `POOL_TAX_RATES's rate now is ${latest} bps, the How was written for ${COPY_BPS}: ${fix}`);
+  const pct = latest / 100;
+  const said = (items) => items.map((h) => [h.term, h.text, h.link ? h.link.text : ""].join(" ")).join("\n");
+  const plain = said(howList("HOW"));
+  const chain = said(howList("CHAIN"));
+  const yearly = (text) => [...text.matchAll(/(\d+(?:\.\d+)?)% a year/g)];
+  // each list states the rate at least once (so a reworded rate never slips past), and every statement is the rate now
+  assert.ok(yearly(plain).length >= 1, "the plain answers state the rate");
+  assert.ok(yearly(chain).length >= 1, "Chain details state the rate");
+  for (const m of [...yearly(plain), ...yearly(chain)]) assert.equal(Number(m[1]), pct, `"${m[0]}" is not ${pct}% a year`);
+  // and no other percent at all, in any form ("19 percent a year", "19% yearly", "(19% a yr)"): every percent in either
+  // list is the rate written as "N% a year". A percent that is not the rate (100%, say) means widening this check first.
+  const anyPct = (text) => [...text.matchAll(/\d+(?:[.,]\d+)?\s*(?:%|per\s*cent\b)/gi)];
+  assert.equal(anyPct(plain).length, yearly(plain).length, `a percent in the plain answers that is not "N% a year": ${anyPct(plain).map((m) => m[0]).join(", ")}`);
+  assert.equal(anyPct(chain).length, yearly(chain).length, `a percent in Chain details that is not "N% a year": ${anyPct(chain).map((m) => m[0]).join(", ")}`);
+  // the basis points with their percent: "1,800 is 18% a year"
+  const bpsForms = [...`${plain}\n${chain}`.matchAll(/(\d{1,3}(?:,\d{3})+|\d+) is (\d+(?:\.\d+)?)% a year/g)];
+  assert.ok(bpsForms.length >= 1, "Chain details give the basis points");
+  for (const m of bpsForms) {
+    assert.equal(Number(m[1].replace(/,/g, "")), latest, `"${m[0]}": ${latest} bps`);
+    assert.equal(Number(m[2]), pct, `"${m[0]}": ${pct}%`);
+  }
+  // the page's description (and its title) carry no rate, so they never go stale when root changes the tax
+  assert.doesNotMatch(constant("DESCRIPTION"), /%/);
+  assert.doesNotMatch(constant("TITLE"), /%/);
+});
+
+// The 21 million answer is true only while RemovalMode is Burn: Burn destroys TAO without lowering TotalIssuance, so the
+// schedule counts burned TAO as issued; Recycle would lower TotalIssuance too, so that TAO would not count as issued
+// (HUB-NOTES.md "RemovalMode and the supply line"). The seed script's poolTaxCanary refuses to run when the chain's mode
+// differs from POOL_TAX_REMOVAL_MODE; this ties that constant to the answer, so a switch fails here until it is revisited.
+test("the 21 million answer holds only in Burn mode: POOL_TAX_REMOVAL_MODE is still Burn", () => {
+  const issued = howList("HOW").filter((h) => /21 million|counts as issued/.test(h.text));
+  assert.equal(issued.length, 1, "one plain answer says burned TAO counts as issued");
+  assert.equal(issued[0].term, "Is max supply now below 21 million?");
+  assert.match(issued[0].text, /^Burned TAO still counts as issued, so the chain never mints it again/);
+  assert.equal(
+    POOL_TAX_REMOVAL_MODE,
+    "Burn",
+    `lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE is ${POOL_TAX_REMOVAL_MODE}: outside Burn mode burned TAO no longer counts as issued, so revisit "Is max supply now below 21 million?" in HowBurns.tsx (and supply.ts burnHow), then this pin`,
+  );
 });
 
 test("the video panel: the browser's own player, our own file, nothing loaded before play, no autoplay", async () => {
