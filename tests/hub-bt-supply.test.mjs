@@ -1202,7 +1202,10 @@ test("the pool tax burn's key links to the burns page in both keys, τ and $ (De
   // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet
   assert.match(live, /function BurnKey\(\{ line, href \}: \{ line: BurnKeyLine; href: string \}\)/);
   assert.match(live, /\)\)\}\s*<li className="bt-burn-go">\s*<a href=\{href\}>Burn tracker<\/a>\s*<\/li>\s*<\/ul>/);
-  assert.equal((live.match(/>Burn tracker</g) || []).length, 1, "one link, in BurnKey");
+  // the words once in the code, its comments left out (BurnKey's doc comment names them too): a second link, as JSX text,
+  // a {"Burn tracker"} string or an attribute, fails
+  const liveCode = live.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+  assert.equal((liveCode.match(/Burn tracker/g) || []).length, 1, "one link, in BurnKey");
   // the τ key and the $ key (the τ line when there is no dollar line) each render BurnKey with the link
   assert.ok(live.includes("{burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));
   assert.ok(live.includes("{burnUsd ? <BurnKey line={burnUsd} href={burnsHref} /> : burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}"));

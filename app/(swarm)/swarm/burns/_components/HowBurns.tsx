@@ -8,8 +8,12 @@ import { Fragment } from "react";
  * .bs-how): short questions with plain answers first (HOW: no storage names, no rao, no bps), then a nested closed
  * "Chain details" with the precise notes (CHAIN), where a name in backticks shows as code in the page's mono font and
  * wraps anywhere. No numbers beyond the ones the panels show and the 21 million cap, no cadence, no dash. Every "18% a
- * year" here is POOL_TAX_RATES's rate (lib/hub/subnetFlows.ts; tests/hub-burns-page.test.mjs fails when root sets a new
- * one until this copy follows). A server component: it ships as HTML only.
+ * year" here is static text for POOL_TAX_RATES's rate (lib/hub/subnetFlows.ts), and the only percent in either list:
+ * tests/hub-burns-page.test.mjs fails once a new rate's row is added to POOL_TAX_RATES, until this copy and its pins
+ * follow. It does not watch the chain: when root sets a new rate, the seed script's poolTaxCanary
+ * (scripts/build-netday-seed.mjs) is what flags it, and refuses to run until that row is added. The 21 million answer
+ * holds only while RemovalMode is Burn, so the same test file pins lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE beside it.
+ * A server component: it ships as HTML only.
  */
 export type HowItem = { term: string; text: string; link?: { href: string; text: string } };
 
