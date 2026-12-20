@@ -10,7 +10,7 @@ import { logoSrc, monogram, monogramSlot } from "@/lib/hub/bittensorScreener";
  * the browser never calls the subnet's own host. The subnet's monogram disc is always drawn; a logo sits over it on a
  * light backing with a light ring and fades in once it has loaded, so a slow logo shows the monogram, never an empty
  * circle, and a dark logo stays visible on the dark row. Without a logo on chain, or when the route answers its 1 px
- * "no logo" image (or fails), the monogram stays alone. Decorative (alt=""): the row's text names the subnet. Lazy, so
+ * "no logo" image (or fails), the monogram stays alone. Its alt is the subnet's name (Dec 20, 2026: Bing counts alt="" as missing); the wrapper is aria-hidden, so screen readers still read the name once, from the row. Lazy, so
  * the rows behind "Show all" fetch nothing until they show.
  */
 export default function ScreenerLogo({ netuid, name, logo }: { netuid: number; name: string; logo: string | null }) {
@@ -40,7 +40,7 @@ export default function ScreenerLogo({ netuid, name, logo }: { netuid: number; n
         decoding="async"
         width={16}
         height={16}
-        alt=""
+        alt={name}
         onError={() => setState("none")}
         onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")}
       />

@@ -57,7 +57,8 @@ import { useChartWidth } from "./useChartWidth";
 import type { BubbleFieldProps } from "./BubbleField";
 
 /** What a big subnet tile shows in its logo slot: our own cached logo route (or none), over a monogram disc. */
-export type Mark = { src: string | null; letter: string; slot: number };
+/** alt: the subnet's name (Dec 20, 2026: Bing counts alt="" as missing; the layer is aria-hidden, so screen readers still skip it). */
+export type Mark = { src: string | null; letter: string; slot: number; alt: string };
 
 /** Plots under 600 px are phones: the tiles too small to see merge into one "Other N" tile. */
 export const PHONE_W = 600;
@@ -179,7 +180,7 @@ function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: 
           decoding="async"
           width={64}
           height={64}
-          alt=""
+          alt={mark.alt}
           onError={() => setState("none")}
           onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")}
         />
@@ -685,7 +686,7 @@ export function SubnetHeatmapBody({
   const marks = useMemo(
     () =>
       new Map<string, Mark>(
-        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? logoSrc(it.netuid, it.logo) : null, letter: monogram(it.name), slot: monogramSlot(it.netuid) }]),
+        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? logoSrc(it.netuid, it.logo) : null, letter: monogram(it.name), slot: monogramSlot(it.netuid), alt: it.name }]),
       ),
     [items],
   );
