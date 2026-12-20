@@ -28,7 +28,8 @@
 //   reads 20 frames a second as a 30 Hz display (it returns at most 33.3 ms). A whole window, not four frames: a
 //   block's update and its burst take one to three long frames, which must not count. Low Power Mode's 30 a second
 //   (33.3 ms) stays under it; a fire that only reaches 15 there steps down, which is right.
-import { FULL_DRAW_GAP_MS, frameInterval, pingCost } from "./bubbleGovernor.ts";
+// frameTiming.ts, not bubbleGovernor.ts: a module with no imports, so the burns page never loads the Bubbles' code
+import { FULL_DRAW_GAP_MS, frameInterval, pingCost } from "./frameTiming.ts";
 
 export { frameInterval, pingCost };
 

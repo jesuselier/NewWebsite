@@ -22,42 +22,16 @@
 //   next frame's loop counts the loop's own work only (pingCost). A half-rate tier is kept only while a drag at every
 //   frame would fit too (GESTURE_DUTY), and a desktop's first frames after a start are not overload evidence (Dec 17,
 //   2026 review).
-import { H_STEP } from "./bubbles.ts";
+// The frame timing shared with the burns page's fire (H_STEP, the display intervals, FULL_DRAW_GAP_MS, frameInterval
+// and pingCost) lives in frameTiming.ts, a module with no imports, and is exported here as before (Dec 20, 2026).
+import { DISPLAY_MS, FULL_DRAW_GAP_MS, H_STEP, frameInterval, median, pingCost } from "./frameTiming.ts";
 
-/** The display intervals the estimate snaps to (ms): 120, 60 and 30 Hz. */
-export const DISPLAY_MS = [1000 / 120, 1000 / 60, 1000 / 30] as const;
+export { DISPLAY_MS, FULL_DRAW_GAP_MS, frameInterval, pingCost };
+
 /** The longest physics time one frame may run (s): a frame after a stall catches up at most this much. */
 export const MAX_FRAME_S = 1 / 15;
 /** Visible motion is never drawn less often than this (ms between draws): about 30 a second. */
 export const MIN_DRAW_GAP_MS = 1000 / 30 + 0.5;
-/**
- * A calm field at a full tier draws at most this often (ms between draws): about 60 a second, every frame at 60 Hz and
- * every second frame at 120 Hz. A drift of 3 to 40 px a second moves under 0.7 px a draw at 60 a second, and the
- * governor judges a 120 Hz screen as it judges a 60 Hz one (Dec 16, 2026 review: at 120 Hz a 4 ms frame read as a
- * half-busy main thread, and the field lost resolution on a fast phone). A drag, a fling, easing and fading draw every
- * frame.
- */
-export const FULL_DRAW_GAP_MS = 1000 / 60 + 0.5;
-
-const median = (a: readonly number[]): number => {
-  if (!a.length) return NaN;
-  const s = [...a].sort((x, y) => x - y);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-
-/**
- * The display's frame interval (ms): the median of the recent rAF deltas (a stall or a 0 left out), snapped to 120, 60
- * or 30 Hz when within 10% of one, and never longer than 30 Hz: no screen is slower, so longer deltas are the page's
- * own slow frames (a slow phone's 40 ms frames at 60 Hz are not a 25 Hz screen). `fallback` (60 Hz) until there are 4.
- */
-export function frameInterval(deltas: readonly number[], fallback = 1000 / 60): number {
-  const d = deltas.filter((x) => x >= 2 && x <= 250);
-  if (d.length < 4) return fallback;
-  const m = median(d);
-  for (const I of DISPLAY_MS) if (Math.abs(m - I) <= 0.1 * I) return I;
-  return Math.min(m, 1000 / 30);
-}
 
 /**
  * One frame's physics: the rAF delta (ms) snapped to the nearest whole number of display frames `I` when within 30% of
@@ -262,21 +236,6 @@ export function govStart(tiers: number, t = 0, tier = 0, settle = false): GovSta
     last: null,
     did: "",
   };
-}
-
-/**
- * A drawn frame's cost from its MessageChannel ping, posted at the end of the frame's loop (the message arrives once the
- * browser has rendered the frame): the loop's own `work` (ms), plus the time from the end of the frame's last loop
- * callback (the other field's, when it ran after this one's) to the message at `now`. A message that arrives after the
- * next frame's loop has run (`lastLoop.ts` is no longer the ping's frame `pingTs`) also timed the wait for that frame, a
- * frame interval or more that is not this frame's rendering: the cost is then the loop's own work only, as where there
- * is no MessageChannel (Dec 16, 2026 verify: a browser that delivered every ping late would read each frame as a frame
- * or more, a duty near 1, and a fast iPhone would step down).
- */
-export function pingCost(work: number, pingAt: number, pingTs: number, now: number, lastLoop: { ts: number; end: number }): number {
-  const own = Math.max(0, work);
-  if (lastLoop.ts !== pingTs) return own;
-  return own + Math.max(0, now - Math.max(pingAt, lastLoop.end));
 }
 
 /** The loop started again (in view, the tab shown, a resize): the next GOV_QUIET_MS are not judged, a probe ends. */
