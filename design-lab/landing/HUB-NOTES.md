@@ -7742,3 +7742,25 @@ minutes, and martinezaccess.com, /join and the privacy page are untouched.
   The review fixes change tests, comments and these notes only: on their rebuild the burns page's How is byte for byte
   the same and its HTML the same raw size (136,093 B; 23,119 B brotli on that build's data, 3 units), its RSC 13,934 B
   (2 units), and the hub 249,536 B HTML (31 units) and 126,045 B RSC (16 units).
+
+## Dec 20, 2026: Fewer bytes for the same page (audit items 2, 3 and 6)
+
+**Asked.** The site speed audit's safe byte cuts, with nothing a reader sees changed. No new route, host or data read;
+the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /join and the privacy page are untouched.
+
+- *Shorter path data.* linePath and areaPath (lib/hub/viz/marks.ts pathPen), the DCA wash and invested step, the
+  sentiment dots and the screener's 7D line write the first point absolute and the rest as relative steps in tenths
+  from the previous rounded point ("M0,10v-9l10 1v8z"). Read back, every point is the old builders' point exactly
+  (tests/hub-bytes on the TAO, BTC and Fear & Greed fixtures, edge cases and 20,000 random lines).
+- *Six digits where nothing shown moves.* `<data value>` carries six significant digits, never fewer than the whole
+  part (format.ts dataValue); the perps' open interest and volume and the stake flow days go at six digits (sig6),
+  except a value whose own figure would read differently (26950.047 is "$27.0K", 26950 "$26.9K" in binary) or, failing
+  that, the whole set. The 1H to 1M changes, market caps, pool TAO and emission shares stay whole: weighted "Other"
+  tiles, the $ mode and the live price formula read them.
+- *Sent once.* TAO vs BTC and TAO DCA take TAO's daily closes from TAO price's rows in the browser (each checked on the
+  server, else sent whole); BTC and today's open candle as before. Stake flow sends days as columns and 30D as 90D's
+  last 30.
+- *Bytes* (served hub, the same data): HTML 2,024,702 to 1,903,847 raw, 371,476 to 330,084 brotli 3, 249,024 to
+  231,047 brotli 11; RSC 620,704 to 585,758 raw, 164,021 to 156,191 brotli 3. The audit expected about 53.9 KB brotli
+  3; item 3 saves less because of the values kept whole. Every text node and number in the HTML is the same, and every
+  path draws the same points.

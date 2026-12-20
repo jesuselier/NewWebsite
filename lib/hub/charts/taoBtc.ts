@@ -116,6 +116,32 @@ export function taoBtcSeries(candles: Candle[], taoAsOf: number, btc: BtcDay[], 
   return pre.length ? { d0, tao, btc: bt, h0 } : { d0, tao, btc: bt };
 }
 
+/**
+ * The series as the page sends it (Dec 20, 2026): without TAO's closes when the TAO price view's own day rows give each
+ * one back (taoBtcFromDays), so TAO's daily closes travel once; else the series as it is (`tao` with it).
+ */
+export type TaoBtcWire = { d0: number; btc: (number | null)[]; h0?: number; tao?: (number | null)[] };
+
+/**
+ * The series back from the page's data: TAO's close on each day with a BTC close is the TAO price view's row that opens
+ * at that day's UTC midnight (`days`: [days after t0, o, h, l, c, v], oldest first, as the server made them; never the
+ * live rows, so today's open candle stays out, as taoBtcSeries leaves it).
+ */
+export function taoBtcFromDays(w: TaoBtcWire, t0: number, days: readonly (readonly number[])[]): TaoBtcSeries {
+  if (w.tao) return w as TaoBtcSeries;
+  const close = new Map<number, number>();
+  if (t0 % DAY_MS === 0) for (const r of days) if (Number.isInteger(r[0])) close.set(t0 / DAY_MS + r[0], r[4]);
+  const tao = w.btc.map((b, i) => (b === null ? null : (close.get(w.d0 + i) ?? null)));
+  return w.h0 === undefined ? { d0: w.d0, tao, btc: w.btc } : { d0: w.d0, tao, btc: w.btc, h0: w.h0 };
+}
+
+/** The series for the page: TAO's closes left out when taoBtcFromDays gives every one back exactly, else whole. */
+export function taoBtcWire(s: TaoBtcSeries, t0: number, days: readonly (readonly number[])[]): TaoBtcWire {
+  const { tao, ...rest } = s;
+  const back = taoBtcFromDays(rest, t0, days).tao;
+  return back.length === tao.length && back.every((x, i) => Object.is(x, tao[i])) ? rest : s;
+}
+
 /** One day of the ratio: its UTC day number, the two closes (or the live mids), TAO in BTC, and the 200D average of
  * the ratio at that day (null before 200 days; today's live point takes yesterday's). `early`: a seed day before
  * Hyperliquid listed TAO (MEXC spot closes). */

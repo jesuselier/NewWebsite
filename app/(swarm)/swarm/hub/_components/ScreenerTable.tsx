@@ -33,7 +33,7 @@ import {
   type ScreenerUnit,
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
-import { num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
+import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
 import { inServerOrder, liveScreenerItems, liveTaoUsd } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
@@ -559,7 +559,7 @@ function Flow({ value, rate }: { value: FlowValue; rate: number | null }) {
   if (value === null || !Number.isFinite(value)) return <span className="num na">n/a</span>;
   return (
     <span className={`chg ${flowDir(value)}`}>
-      <data value={String(value)} className="num">
+      <data value={dataValue(value)} className="num">
         {moneyText("flow1d", value, rate)}
       </data>
     </span>
@@ -573,7 +573,7 @@ function Change({ value }: { value: HistoryChange }) {
   if (c.dir === "new") return <span className="scr-new">new</span>;
   return (
     <span className={`chg ${c.dir}`}>
-      <data value={String(value)} className="num">
+      <data value={dataValue(value as number)} className="num">
         {c.text}
       </data>
     </span>

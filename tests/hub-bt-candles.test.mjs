@@ -2,6 +2,7 @@
 // lib/hub/charts/taoPrice.ts, on the real Dec 2, 2026 TAO daily candles (tests/fixtures/hub).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { pathCommands, pathPoints } from "./hub-path-points.mjs";
 import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, closeAverages, highestClose, indexAtOrAfter, lastCross, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
 import {
   AVG_LABELS,
@@ -314,12 +315,17 @@ test("50D and 200D lines: drawn on 90D, 1Y and ALL only, never on 30D; solid pat
         assert.equal(taoTableRows(candles, range, true, avgs)[0].length, 6, "30D: no average columns");
       } else {
         assert.deepEqual(lines.map((n) => n.c), ["tao-a50", "tao-a200"], `${w} ${range}`);
-        assert.ok(lines.every((n) => /^M[\d.,]+(L[\d.,]+)+(M[\d.,]+(L[\d.,]+)*)*$/.test(n.d)), `${w} ${range}: plain line paths`);
+        // straight segments only (moves and lines, read back from the short form): the first run has a line
+        const plain = (d) => {
+          const c = pathCommands(d);
+          return c.length > 1 && c[0].c === "M" && c[1].c === "L" && c.every((p) => p.c === "M" || p.c === "L");
+        };
+        assert.ok(lines.every((n) => plain(n.d)), `${w} ${range}: plain line paths`);
         // drawn under the price marks, inside the price pane
         const first = m.nodes.findIndex((n) => /^tao-a/.test(n.c ?? ""));
         const marks = m.nodes.findIndex((n) => /m-wick|viz-price|m-hollow|m-down/.test(n.c ?? ""));
         assert.ok(first < marks, `${w} ${range}: lines under the price`);
-        const ys = lines.flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((x) => Number(x[2])));
+        const ys = lines.flatMap((n) => pathPoints(n.d).map((p) => p[1]));
         assert.ok(ys.every((y) => y >= 0 && y <= (w < 600 ? 318 : 462)), `${w} ${range}: inside the figure`);
         assert.equal(taoTableRows(candles, range, true, avgs)[0].length, 8, `${range}: the 50D and 200D columns`);
       }
@@ -381,7 +387,7 @@ test("B2 review: the price axis stretches to hold the average lines when the pri
       const m = layoutTaoPrice({ candles: synth, range, halving: FIRST_HALVING, partial: false, avgs }, w);
       const lines = m.nodes.filter((n) => n.t === "path" && /^tao-a(50|200)$/.test(n.c));
       assert.equal(lines.length, 2, `${w} ${range}`);
-      const ys = lines.flatMap((n) => [...n.d.matchAll(/[ML]([\d.]+),(-?[\d.]+)/g)].map((x) => Number(x[2])));
+      const ys = lines.flatMap((n) => pathPoints(n.d).map((p) => p[1]));
       // inside the price pane (22 to 362 px, 242 on phones), the highest average near its top
       assert.ok(ys.every((y) => y >= 22 - 0.5 && y <= bottom + 0.5), `${w} ${range}: ${Math.min(...ys)} to ${Math.max(...ys)}`);
       assert.ok(Math.min(...ys) <= 22 + (bottom - 22) * 0.1, `${w} ${range}: the axis reaches the averages`);

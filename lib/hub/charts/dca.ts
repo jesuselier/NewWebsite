@@ -8,7 +8,7 @@
 import { DAY_MS } from "../candles.ts";
 import { compact, direction, num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
 import { axisUsd, linTicks, linear, tickCountFor, timeTicks } from "../viz/scale.ts";
-import { linePath, r1, textWidth } from "../viz/marks.ts";
+import { linePath, pathPen, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type KeyName, type SvgNode } from "../viz/model.ts";
 import { utcDate } from "./taoPrice.ts";
 import type { DcaEvery, DcaResult } from "../dca";
@@ -379,22 +379,31 @@ export function layoutDca(r: DcaResult, width: number): ChartModel {
   // the wash between the lines, then the invested step, then the value over both
   const wash: Record<1 | -1, string> = { 1: "", [-1]: "" };
   for (const run of profitRuns(pts)) {
-    const path = [...run.top, ...[...run.bot].reverse()].map(([d, v], i) => `${i ? "L" : "M"}${r1(X(d))},${r1(Y(v))}`).join("");
-    wash[run.s] += `${path}Z`;
+    const pen = pathPen();
+    [...run.top, ...[...run.bot].reverse()].forEach(([d, v], i) => (i ? pen.line(X(d), Y(v)) : pen.move(X(d), Y(v))));
+    pen.close();
+    wash[run.s] += pen.d();
   }
   if (wash[1]) nodes.push({ t: "path", d: wash[1], c: "w-long" });
   if (wash[-1]) nodes.push({ t: "path", d: wash[-1], c: "w-short" });
-  let step = "";
+  const step = pathPen();
   let level: number | null = null;
+  let y = 0;
   for (const p of pts) {
     if (!(p.invested > 0)) continue;
-    const x = r1(X(p.day));
-    const y = r1(Y(p.invested));
-    if (level === null) step += `M${x},${y}`;
-    else if (p.invested !== level) step += `H${x}V${y}`;
+    const x = X(p.day);
+    if (level === null) step.move(x, Y(p.invested));
+    else if (p.invested !== level) {
+      step.line(x, y);
+      step.line(x, Y(p.invested));
+    }
+    y = Y(p.invested);
     level = p.invested;
   }
-  if (step) nodes.push({ t: "path", d: `${step}H${r1(X(pts[n - 1].day))}`, c: "dca-inv" });
+  if (level !== null) {
+    step.line(X(pts[n - 1].day), y);
+    nodes.push({ t: "path", d: step.d(), c: "dca-inv" });
+  }
   const line = linePath(pts.map((p) => (p.value === null ? null : [X(p.day), Y(p.value)])));
   if (line) nodes.push({ t: "path", d: line, c: "viz-line s-price" });
   let end = n - 1;

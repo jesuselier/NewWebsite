@@ -185,3 +185,22 @@ export function utcClock(ms: number): string {
   const d = new Date(ms);
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
 }
+
+// ---------- shorter numbers for the page's data (Dec 20, 2026)
+
+/** Six significant digits: more than any cell or tile shows (at most 6, "2225.24%"), and the client props stay small
+ * (8619.428093679 -> 8619.43, 0.13326461403630674 -> 0.133265). null for null or a value that is not finite. */
+export function sig6(x: number | null): number | null {
+  return x === null || !Number.isFinite(x) ? null : Number(x.toPrecision(6));
+}
+
+/**
+ * A number for <data value> (machines, never shown): six significant digits, never fewer than its whole part has
+ * (32179.767811797876 -> "32179.8", 1234567.89 -> "1234568"); whole numbers as they are. The text beside it is made
+ * from the full value, so what a reader sees never changes.
+ */
+export function dataValue(x: number): string {
+  if (Number.isInteger(x) || !Number.isFinite(x) || Math.abs(x) >= 1e21) return String(x);
+  const whole = Math.abs(x) >= 1 ? Math.floor(Math.log10(Math.abs(x))) + 1 : 0;
+  return String(Number(x.toPrecision(Math.max(6, whole))));
+}

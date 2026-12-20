@@ -7,9 +7,10 @@ import {
   layoutFlowBars,
   layoutFlowDays,
   stakeFlowAnswer,
+  stakeFlowFromWire,
   stakeFlowTiles,
   type FlowWin,
-  type StakeFlowView,
+  type StakeFlowWire,
 } from "@/lib/hub/charts/stakeFlow";
 import { liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
@@ -21,8 +22,9 @@ import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
 export type StakeFlowProps = {
-  /** The four windows' views, the server's (lib/hub/charts/stakeFlow.ts stakeFlowViews). */
-  views: Record<FlowWin, StakeFlowView>;
+  /** The four windows' views, the server's (lib/hub/charts/stakeFlow.ts stakeFlowViews), as the page sends them
+   * (stakeFlowWire: the daily windows' days as columns, 30D as 90D's last days). */
+  views: StakeFlowWire;
   /** The section's TAO price and when it was read (0: the chain's oracle), for the Net flow's dollars. */
   taoUsd: { px: number; at: number } | null;
   /** Root's share of all stake in the snapshot (the Root TAO tile's sub), null when unknown. */
@@ -38,7 +40,8 @@ export type StakeFlowProps = {
  * A window that is not whole (30D and 90D while the archive's day blocks fill) is shown in the toggle but never offered,
  * so no tile reads n/a; the first window is 1D, else the first whole one (firstFlowWindow).
  */
-export default function StakeFlow({ views, taoUsd, rootShare, title }: StakeFlowProps) {
+export default function StakeFlow({ views: wire, taoUsd, rootShare, title }: StakeFlowProps) {
+  const views = useMemo(() => stakeFlowFromWire(wire), [wire]);
   const first = firstFlowWindow(views);
   const [win, setWin] = useState<FlowWin>(first);
   const options = FLOW_WINDOWS.map((w) => ({ value: w, label: w, disabled: w !== first && !views[w].ok }));

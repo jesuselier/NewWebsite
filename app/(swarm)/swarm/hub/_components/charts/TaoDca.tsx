@@ -2,7 +2,7 @@
 
 import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { DAY_MS } from "@/lib/hub/candles";
-import { DCA_EVERY, dcaRangeOptions, parseAmount, pickRange, runDca, utcDayOf, type DcaChoice, type DcaNow, type DcaResult, type DcaSeries } from "@/lib/hub/dca";
+import { DCA_EVERY, dcaFromDays, dcaRangeOptions, parseAmount, pickRange, runDca, utcDayOf, type DcaChoice, type DcaNow, type DcaResult, type DcaWire } from "@/lib/hub/dca";
 import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
 import { livePrice } from "@/lib/hub/live";
 import { emptyModel } from "@/lib/hub/viz/model";
@@ -14,6 +14,7 @@ import Legend from "./Legend";
 import Seg from "./Seg";
 import StatTiles, { TileUnit, type StatTile } from "./StatTiles";
 import TableView from "./TableView";
+import type { TaoDay } from "./TaoPrice";
 
 const EVERY_OPTIONS = DCA_EVERY.map((e) => ({ value: e, label: EVERY_LABEL[e] }));
 /** The live price's band the tiles keep room for: a tick inside it never widens a tile or moves a chip. */
@@ -21,8 +22,13 @@ const ROOM_BAND = [0.9, 1, 1.1];
 
 export type TaoDcaProps = {
   /** The TAO price panel's daily closes, as day numbers and closes (lib/hub/dca.ts dcaSeries), with the seed's MEXC spot
-   * closes before Hyperliquid's first candle put in front (withEarly; h0 is Hyperliquid's first day). */
-  series: DcaSeries;
+   * closes before Hyperliquid's first candle put in front (withEarly; h0 is Hyperliquid's first day). Sent as dcaWire
+   * has it (Dec 20, 2026): its first day and length alone when the closes are the TAO price panel's `days`. */
+  series: DcaWire;
+  /** The TAO price panel's rows and their first candle's time (TaoPrice's `t0` and `days`, the same array): the closes
+   * dcaFromDays takes when `series` has none. */
+  t0: number;
+  days: TaoDay[];
   /** The server's current TAO price and its read time (dcaNow: the marks' mid, else the latest close); the live TAO
    * mid replaces it once newer (lib/hub/live.ts livePrice), as it does the TAO price panel's Now. */
   now: DcaNow;
@@ -39,7 +45,8 @@ export type TaoDcaProps = {
  * lib/hub/charts/dca.ts. Today's buy and every value follow Hyperliquid's live TAO mid; each live figure keeps room for
  * its text across a 10% move of the price (StatTile.room), so a tick never moves the panel. Never gold.
  */
-export default function TaoDca({ series, now: served, title }: TaoDcaProps) {
+export default function TaoDca({ series: wire, t0, days, now: served, title }: TaoDcaProps) {
+  const series = useMemo(() => dcaFromDays(wire, t0, days), [wire, t0, days]);
   const hl = useLiveMids();
   const now = useMemo(() => livePrice("TAO", served, hl) ?? served, [served, hl]);
   const stored = useDca();

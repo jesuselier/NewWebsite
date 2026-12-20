@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { subpaths } from "./hub-path-points.mjs";
 import { gunzipSync } from "node:zlib";
 import { parseCandles } from "../lib/hub/candles.ts";
 import { monthOpens } from "../lib/hub/cycle.ts";
@@ -201,7 +202,8 @@ test("layout: a dot a day in its class colour, one path per class, extremes draw
       for (const d of dots) {
         assert.match(d.c, /^snt-dots snt-c[0-4] snt-r[1-4]$/);
         assert.ok(!/NaN|Infinity/.test(d.d));
-        count += (d.d.match(/M/g) || []).length;
+        // a dot is a moveto and a zero-length line (written short: "m dx dy h0"; read back as absolute points)
+        count += subpaths(d.d);
       }
       assert.equal(count, n, "one dot a day");
       for (const node of m.nodes) assert.ok(!/NaN/.test(JSON.stringify(node)), JSON.stringify(node).slice(0, 80));

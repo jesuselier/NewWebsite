@@ -8,6 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { pathPoints, subpaths } from "./hub-path-points.mjs";
 import { HistoricalBudget, builderFromMetadata, createRpc, historicalBudgetAt, isHistoricalBudget } from "../lib/hub/chain.ts";
 import { NET_SUBNET_ITEMS, readNetAt } from "../lib/hub/bittensorReader.ts";
 import { historyBlocks } from "../lib/hub/btHistory.ts";
@@ -800,8 +801,8 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     const wide = W >= 480;
     const line = m.nodes.filter((n) => n.t === "path" && n.c === "viz-price");
     assert.equal(line.length, 1);
-    assert.equal((line[0].d.match(/M/g) || []).length, 1, `${W}: the line is never cut`);
-    assert.equal((line[0].d.match(/L/g) || []).length, 52, `${W}: 53 points`);
+    assert.equal(subpaths(line[0].d), 1, `${W}: the line is never cut`);
+    assert.equal(pathPoints(line[0].d).length, 53, `${W}: 53 points`);
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-wash").length, 1);
     const proj = m.nodes.filter((n) => n.c === "bt-sup-proj");
     assert.equal(proj.length, 1);
@@ -907,7 +908,7 @@ test("supply chart, τ: the drop's words clear of every other label, every thres
     const today = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref" && n.x1 === n.x2);
     const refs = m.nodes.filter((n) => n.t === "line" && n.c === "viz-ref" && n.y1 === n.y2);
     const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
-    const pts = line.d.replace(/^M/, "").split("L").map((p) => p.split(",").map(Number));
+    const pts = pathPoints(line.d);
     for (const d of drop) {
       const a = box(d);
       assert.ok(a.r + 4 <= today.x1 - 6 + 0.11, `${W}: "${d.s}" before Today`);
@@ -967,8 +968,8 @@ test("supply panel: a cold cache shows the whole seeded line; Net issued 30D lef
     assert.equal(how.find((h) => h.term === "Net issued window").text, "from block 9,511,200, not read yet");
     const m = layoutSupply(bare, 390);
     const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
-    assert.equal((line.d.match(/M/g) || []).length, 1);
-    assert.equal((line.d.match(/L/g) || []).length, 52);
+    assert.equal(subpaths(line.d), 1);
+    assert.equal(pathPoints(line.d).length, 53);
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-proj").length, 1, "the schedule from the snapshot");
     assert.equal(supplyTable(bare).rows.length, 53 + 2);
   }
@@ -1111,8 +1112,8 @@ test("supply in $: the toggle's tiles, How, table and chart, at $184.25 (the Dec
   for (const W of [1000, 760, 324]) {
     const m = layoutSupplyUsd(v, usd, PX, W);
     const line = m.nodes.find((n) => n.t === "path" && n.c === "viz-price");
-    assert.equal((line.d.match(/M/g) || []).length, 1);
-    assert.equal((line.d.match(/L/g) || []).length, 46);
+    assert.equal(subpaths(line.d), 1);
+    assert.equal(pathPoints(line.d).length, 47);
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-proj").length, 1);
     assert.ok(m.nodes.filter((n) => n.c === "viz-grid").length >= 2, "dollar gridlines");
     assert.equal(m.nodes.filter((n) => n.c === "bt-sup-step").length, 0, "the steps are not minting");
@@ -1345,7 +1346,7 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   assert.ok(m.nodes.some((n) => n.c === "viz-gap"));
   assert.equal(m.nodes.filter((n) => n.t === "rect" && /^m-(long|short)$/.test(n.c)).length, 28);
   const rootLine = m.nodes.find((n) => n.c === "viz-line s-cat1");
-  assert.ok((rootLine.d.match(/M/g) || []).length >= 2, "root's line breaks at the gap, never interpolated");
+  assert.ok(subpaths(rootLine.d) >= 2, "root's line breaks at the gap, never interpolated");
   // nothing read (a cold cache): the plan's counts, no check that did not run
   const cold = windowView("90D", { ...net, days: [] }, null, null);
   assert.equal(cold.net, null);

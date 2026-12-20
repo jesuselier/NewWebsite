@@ -255,11 +255,12 @@ test("panel: TAO price's BTC view since Dec 16, 2026, the page's own reads (no n
   // no panel of its own: the TAO price panel's BTC view ("Tao vs btc ... should be a toggle in Tao price section")
   assert.ok(!/<TaoBtcPanel|id="taobtc"|title="TAO vs BTC"/.test(bt));
   assert.ok(!existsSync(new URL("../app/(swarm)/swarm/hub/_components/TaoBtcPanel.tsx", import.meta.url)));
-  assert.match(bt, /^ {6}<TaoPanel tao=\{props\.tao\} btc=\{props\.btc\} series=\{taoBtc\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>$/m);
+  assert.match(bt, /^ {6}<TaoPanel tao=\{props\.tao\} btc=\{props\.btc\} series=\{taoBtc\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>$/m);
   // the series is the section's (HashLanding is told whether the view is offered); TAO and BTC now, lib/hub/live.ts
   assert.match(bt, /const taoBtc =\s*props\.tao\.ok && props\.btc\.ok\s*\? taoBtcSeries\(/);
   assert.match(bt, /const pair = marks\.ok \? pairNow\(marks\.data\.coins, marks\.asOf\) : null;/);
-  assert.match(bt, /btc=\{series \? \{ series, now: pair, title: "TAO price in BTC" \} : null\}/);
+  // sent without TAO's closes when the USD view's days give them back (taoBtcWire, Dec 20, 2026)
+  assert.match(bt, /btc=\{series \? \{ series: taoBtcWire\(series, rows\.t0, rows\.days\), now: pair, title: "TAO price in BTC" \} : null\}/);
   assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /<BittensorSection bittensor=\{bittensor\} tao=\{tao\} marks=\{marks\} bthist=\{bthist\}[^>]* btc=\{btc\} /);
   // the age note follows the read that turns old first, TAO's candles or BTC's closes (taoBtcAge, the B2 review), in the BTC view
   assert.match(bt, /const btcAge = series && tao\.ok && btc\.ok \? taoBtcAge\(tao\.asOf, btc\.asOf\) : null;/);

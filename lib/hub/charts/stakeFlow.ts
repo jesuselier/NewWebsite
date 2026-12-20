@@ -579,3 +579,114 @@ export function layoutFlowDays(days: FlowDay[], width: number): ChartModel {
   });
   return { w: W, h: H, nodes, hits, hitMode: "x", crosshair: { y0: m.t, y1: H - m.b } };
 }
+
+// ---------- the views as the page sends them (Dec 20, 2026)
+
+/**
+ * A window's days as columns, oldest first: one array a FlowDay field (rootGap null on a day without one), not one
+ * object a day, so the field names travel once.
+ */
+export type FlowDayCols = {
+  from: number[];
+  to: number[];
+  fromTs: number[];
+  ts: number[];
+  net: (number | null)[];
+  inflow: (number | null)[];
+  outflow: (number | null)[];
+  root: (number | null)[];
+  rootGap: (number | null)[];
+  compared: number[];
+};
+
+/** A view as the page sends it: its days as columns, or `{ tail: n }`, the last n days of the 90D view's. */
+export type StakeFlowViewWire = Omit<StakeFlowView, "days"> & { days: FlowDayCols | { tail: number } | null };
+export type StakeFlowWire = Record<FlowWin, StakeFlowViewWire>;
+
+/** Six significant digits; null and a value that is not finite as they are. */
+const short6 = (x: number | null): number | null => (x === null || !Number.isFinite(x) ? x : Number(x.toPrecision(6)));
+const same = (x: number | null, y: number | null): boolean => Object.is(x, y);
+
+function toCols(days: FlowDay[], round: boolean): FlowDayCols {
+  const f = round ? short6 : (x: number | null) => x;
+  return {
+    from: days.map((d) => d.from),
+    to: days.map((d) => d.to),
+    fromTs: days.map((d) => d.fromTs),
+    ts: days.map((d) => d.ts),
+    net: days.map((d) => f(d.net)),
+    inflow: days.map((d) => f(d.inflow)),
+    outflow: days.map((d) => f(d.outflow)),
+    root: days.map((d) => f(d.root)),
+    rootGap: days.map((d) => (d.rootGap === undefined ? null : f(d.rootGap))),
+    compared: days.map((d) => d.compared),
+  };
+}
+
+function fromCols(c: FlowDayCols): FlowDay[] {
+  return c.ts.map((ts, i) => {
+    const d: FlowDay = { from: c.from[i], to: c.to[i], fromTs: c.fromTs[i], ts, net: c.net[i], inflow: c.inflow[i], outflow: c.outflow[i], root: c.root[i], compared: c.compared[i] };
+    const gap = c.rootGap[i];
+    if (gap !== null) d.rootGap = gap;
+    return d;
+  });
+}
+
+/**
+ * The daily chart as it draws, at a phone's height and the wide one. Its y and its texts depend only on the height and
+ * the days, its x only on the width and those texts, so these two widths stand for every width.
+ */
+function daysDrawn(days: FlowDay[]): string {
+  return JSON.stringify([layoutFlowDays(days, 300), layoutFlowDays(days, 1000)]);
+}
+
+function sameDays(a: FlowDay[], b: FlowDay[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((d, i) => {
+      const e = b[i];
+      return (
+        d.from === e.from && d.to === e.to && d.fromTs === e.fromTs && d.ts === e.ts && d.compared === e.compared &&
+        same(d.net, e.net) && same(d.inflow, e.inflow) && same(d.outflow, e.outflow) && same(d.root, e.root) &&
+        same(d.rootGap ?? null, e.rootGap ?? null) && (d.rootGap === undefined) === (e.rootGap === undefined)
+      );
+    })
+  );
+}
+
+/** A window's days as columns: to six significant digits when the chart draws the same from them, else as they are. */
+function dayCols(days: FlowDay[]): FlowDayCols {
+  const short = toCols(days, true);
+  return daysDrawn(fromCols(short)) === daysDrawn(days) ? short : toCols(days, false);
+}
+
+/**
+ * The views for the page (Dec 20, 2026): each daily window's days as columns (dayCols: net, inflow, outflow, root and
+ * root gaps to six significant digits where the chart reads the same), and 30D as the last days of 90D whenever they
+ * are the same days (both windows end at the newest day block) and draw the same. Everything else as it is: the totals,
+ * the bars, the table and How to read this (the tiles' TAO and their live dollars come from the totals, at full
+ * precision). The browser turns it back with stakeFlowFromWire.
+ */
+export function stakeFlowWire(views: Record<FlowWin, StakeFlowView>): StakeFlowWire {
+  const cols = (v: StakeFlowView): StakeFlowViewWire => ({ ...v, days: v.days ? dayCols(v.days) : null });
+  const out = { "1D": cols(views["1D"]), "7D": cols(views["7D"]), "30D": cols(views["30D"]), "90D": cols(views["90D"]) } satisfies StakeFlowWire;
+  const d30 = views["30D"].days;
+  const d90 = views["90D"].days;
+  const w90 = out["90D"].days;
+  if (d30 && d30.length && d90 && w90 && !("tail" in w90) && d30.length <= d90.length && sameDays(d30, d90.slice(-d30.length))) {
+    const tail = fromCols(w90).slice(-d30.length);
+    if (daysDrawn(tail) === daysDrawn(d30)) out["30D"] = { ...out["30D"], days: { tail: d30.length } };
+  }
+  return out;
+}
+
+/** The views back from the page's data (stakeFlowWire): each window's days as FlowDay objects again. */
+export function stakeFlowFromWire(wire: StakeFlowWire): Record<FlowWin, StakeFlowView> {
+  const w90 = wire["90D"].days;
+  const days90 = w90 && !("tail" in w90) ? fromCols(w90) : null;
+  const back = (v: StakeFlowViewWire): StakeFlowView => {
+    const d = v.days;
+    return { ...v, days: d === null ? null : "tail" in d ? (days90 ? days90.slice(-d.tail) : null) : fromCols(d) };
+  };
+  return { "1D": back(wire["1D"]), "7D": back(wire["7D"]), "30D": back(wire["30D"]), "90D": back(wire["90D"]) };
+}

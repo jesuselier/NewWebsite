@@ -47,7 +47,7 @@ test("the order: announcements, TAO price, heatmap, screener, Sum of prices, Sta
   }
   // each panel rendered once, nothing after TAO DCA but the section's end
   for (const [, el] of ORDER) assert.equal(section.split(el).length, 2, `${el.trim()} once`);
-  assert.match(section, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
+  assert.match(section, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
   // the jump bar first, the announcements the first panel
   assert.ok(section.indexOf("<BtJump ") < section.indexOf("<Announcements "));
 });
@@ -79,7 +79,7 @@ test("the chips: five at most, in page order, each landing on what it says", () 
 test("the switch's place: in TAO price's header, only with the chart, BTC disabled without BTC's closes", () => {
   assert.match(section, /head=\{candles && last \? <TaoSwitch btc=\{series !== null\} \/> : undefined\}/);
   assert.match(section, /<TaoShell\s+id="tao"\s+title="TAO price"\s+source="tao"/);
-  assert.match(section, /btc=\{series \? \{ series, now: pair, title: "TAO price in BTC" \} : null\}/);
+  assert.match(section, /btc=\{series \? \{ series: taoBtcWire\(series, rows\.t0, rows\.days\), now: pair, title: "TAO price in BTC" \} : null\}/);
   // the header slot: right after the title, in the panel's own head
   assert.match(read(`${C}PanelShell.tsx`), /<\/h3>\s*\{props\.head\}/);
   assert.match(read(`${C}charts/ChartPanel.tsx`), /head=\{props\.head\}/);
@@ -150,7 +150,7 @@ function views({ view, range }) {
 }
 
 const USD = { t0: 1, days: [[0, 1, 2, 0.5, 1.5, 10]], asOf: 2, partial: false, halving: { ts: 3, block: 4 }, mark: null, title: "TAO price" };
-const BTC = { series: { days: [[0, 0.003]], d0: 5 }, now: { tao: 300, btc: 100000, at: 6, taoPrev: null, btcPrev: null }, title: "TAO price in BTC" };
+const BTC = { series: { d0: 5, tao: [300], btc: [100000] }, now: { tao: 300, btc: 100000, at: 6, taoPrev: null, btcPrev: null }, title: "TAO price in BTC" };
 
 test("the views: USD by default with TAO's candles; BTC with the TAO/BTC series and the mids, what TAO vs BTC's panel had", () => {
   const usd = renderToStaticMarkup(React.createElement(views({ view: "usd" }).default, { usd: USD, btc: BTC }));
@@ -166,6 +166,13 @@ test("the views: USD by default with TAO's candles; BTC with the TAO/BTC series 
   assert.deepEqual(b.series, BTC.series);
   assert.deepEqual(b.now, BTC.now);
   assert.equal(b.title, "TAO price in BTC");
+  // a series sent without TAO's closes (lib/hub/charts/taoBtc.ts taoBtcWire, Dec 20, 2026) takes them from the USD
+  // view's own days: the row opening at each day's UTC midnight, on the days BTC has a close
+  const day = candles.DAY_MS;
+  const usd2 = { ...USD, t0: 5 * day, days: [[0, 1, 2, 0.5, 1.5, 10], [1, 1.5, 2, 1, 1.75, 10], [2, 1.75, 2, 1, 1.9, 10]] };
+  const wire = { d0: 5, btc: [100000, null, 90000] };
+  const derived = propsOf(renderToStaticMarkup(React.createElement(views({ view: "btc" }).default, { usd: usd2, btc: { ...BTC, series: wire } })), "TaoBtc");
+  assert.deepEqual(derived.series, { d0: 5, tao: [1.5, null, 1.9], btc: [100000, null, 90000] });
   assert.equal(p.btcDown, undefined, "no note while the BTC view can show");
   // without BTC's closes the BTC view cannot show: USD stays, and its How to read this says why (the disabled BTC
   // option's reason, which is otherwise only the switch's title, a pointer's)

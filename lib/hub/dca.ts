@@ -86,6 +86,37 @@ export function withEarly(hl: DcaSeries, early: { d0: number; c: readonly (numbe
   return { d0: early.d0, c: [...head, ...hl.c], h0: hl.d0 };
 }
 
+/**
+ * The series as the page sends it (Dec 20, 2026): its first day, its length and h0 alone when the TAO price view's own
+ * day rows give every close back (dcaFromDays), so TAO's daily closes travel once; else the series as it is.
+ */
+export type DcaWire = { d0: number; n: number; h0?: number } | DcaSeries;
+
+/**
+ * The series back from the page's data: each day's close is the TAO price view's first row on that UTC day (`days`:
+ * [days after t0, o, h, l, c, v], oldest first, as the server made them, today's open candle included as dcaSeries
+ * has it), null when that close is not a price or no row falls on the day.
+ */
+export function dcaFromDays(w: DcaWire, t0: number, days: readonly (readonly number[])[]): DcaSeries {
+  if ("c" in w) return w;
+  const c: (number | null)[] = new Array(w.n).fill(null);
+  const seen = new Set<number>();
+  for (const r of days) {
+    const i = utcDayOf(t0 + r[0] * DAY_MS) - w.d0;
+    if (i < 0 || i >= w.n || seen.has(i)) continue;
+    seen.add(i);
+    c[i] = okPx(r[4]) ? r[4] : null;
+  }
+  return w.h0 === undefined ? { d0: w.d0, c } : { d0: w.d0, c, h0: w.h0 };
+}
+
+/** The series for the page: its closes left out when dcaFromDays gives every one back exactly, else whole. */
+export function dcaWire(s: DcaSeries, t0: number, days: readonly (readonly number[])[]): DcaWire {
+  const w = s.h0 === undefined ? { d0: s.d0, n: s.c.length } : { d0: s.d0, n: s.c.length, h0: s.h0 };
+  const back = dcaFromDays(w, t0, days).c;
+  return back.every((x, i) => Object.is(x, s.c[i])) ? w : s;
+}
+
 /** The close of a UTC day, or null without a candle that day. */
 export function closeOn(s: DcaSeries, day: number): number | null {
   const i = day - s.d0;
