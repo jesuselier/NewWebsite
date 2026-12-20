@@ -45,7 +45,7 @@ export default function ShortsHeatmap({ items }: { items: ShortsMapItem[] }) {
   const marks = useMemo(
     () =>
       new Map<string, Mark>(
-        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? logoSrc(it.netuid, it.logo) : null, letter: monogram(it.name ?? `SN${it.netuid}`), slot: monogramSlot(it.netuid) }]),
+        items.map((it) => [`sn${it.netuid}`, { src: it.logo ? logoSrc(it.netuid, it.logo) : null, letter: monogram(it.name ?? `SN${it.netuid}`), slot: monogramSlot(it.netuid), alt: it.name ?? `SN${it.netuid}` }]),
       ),
     [items],
   );
