@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { TAO_DEFAULT_RANGE, type TaoRange } from "@/lib/hub/candles";
-import { taoBtcDown } from "@/lib/hub/charts/taoBtc";
+import { taoBtcDown, taoBtcFromDays, type TaoBtcWire } from "@/lib/hub/charts/taoBtc";
 import type { SourceId } from "@/lib/hub/types";
 import { BTC_ANCHORS, pickTaoView, useTaoView, type TaoCur } from "../taoViewStore";
 import ChartPanel, { type ChartPanelProps } from "./ChartPanel";
@@ -63,15 +63,18 @@ export function TaoShell({ btcAge, ...props }: ChartPanelProps & { btcAge: { sou
  * says why (`btcDown`, the switch's disabled BTC option's reason). Only the view shown is rendered, so the server HTML
  * holds the USD view alone and the page keeps one figure, one table and one How to read this. Each view sits in a box
  * of its own (display: contents, so the figure's layout is the panel's) whose class scopes its CSS: tao-p for USD, tb-p
- * for BTC (each its panel's class before the merge).
+ * for BTC (each its panel's class before the merge). The BTC view's TAO closes come from the USD view's own days
+ * (Dec 20, 2026: taoBtcFromDays, the server's rows, never the live ones), so the page sends them once.
  */
-export default function TaoView({ usd, btc }: { usd: Own<TaoPriceProps>; btc: Own<TaoBtcProps> | null }) {
+export default function TaoView({ usd, btc }: { usd: Own<TaoPriceProps>; btc: (Own<Omit<TaoBtcProps, "series">> & { series: TaoBtcWire }) | null }) {
   const chosen = useTaoView();
   const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
-  if (chosen === "btc" && btc) {
+  const wire = btc ? btc.series : null;
+  const series = useMemo(() => (wire ? taoBtcFromDays(wire, usd.t0, usd.days) : null), [wire, usd.t0, usd.days]);
+  if (chosen === "btc" && btc && series) {
     return (
       <div className="tao-v tb-p" data-v="btc">
-        <TaoBtc {...btc} range={range} onRange={setRange} />
+        <TaoBtc {...btc} series={series} range={range} onRange={setRange} />
       </div>
     );
   }

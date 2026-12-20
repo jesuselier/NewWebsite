@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DAY, axisNum, axisPct, axisUsd, linTicks, linear, niceStep, stepDecimals, tickCountFor, timeTicks } from "../lib/hub/viz/scale.ts";
 import { areaPath, barPath, fitText, linePath, overlaps, placeLabels, textWidth } from "../lib/hub/viz/marks.ts";
 import { emptyModel, pickHit, stepHit, tipText } from "../lib/hub/viz/model.ts";
+import { pathKey } from "./hub-path-points.mjs";
 
 test("niceStep rounds up to 1, 2, 2.5, 5 or 10 x 10^k", () => {
   assert.equal(niceStep(1492.7), 2000);
@@ -86,8 +87,14 @@ test("barPath: rounded data end, square baseline, radius min(4, len / 2, thick /
 });
 
 test("line and area paths: gaps stay gaps, never interpolated", () => {
-  assert.equal(linePath([[0, 1], [10, 2.04], null, [20, 3], [30, 4]]), "M0,1L10,2M20,3L30,4");
-  assert.equal(areaPath([[0, 1], [10, 2], null, [20, 3]], 10), "M0,10L0,1L10,2L10,10Z");
+  // written short since Dec 20, 2026 (each run's first point absolute, the rest relative to the rounded point before),
+  // drawing exactly the points of the absolute form it replaced
+  const line = linePath([[0, 1], [10, 2.04], null, [20, 3], [30, 4]]);
+  assert.equal(line, "M0,1l10 1M20,3l10 1");
+  assert.equal(pathKey(line), pathKey("M0,1L10,2M20,3L30,4"));
+  const area = areaPath([[0, 1], [10, 2], null, [20, 3]], 10);
+  assert.equal(area, "M0,10v-9l10 1v8z");
+  assert.equal(pathKey(area), pathKey("M0,10L0,1L10,2L10,10Z"));
 });
 
 test("textWidth and fitText: mono 0.6 em, body 0.56 em, rounded up; an ellipsis when too long", () => {

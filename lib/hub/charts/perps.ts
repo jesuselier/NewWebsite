@@ -7,7 +7,7 @@
 // accrued, shown a year (x 8,760), the way the hub has always written it: positive when longs pay shorts.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
-import { compactUsd, num, utcTime } from "../format.ts";
+import { compactUsd, num, sig6, utcTime } from "../format.ts";
 import { barPath, r1, textWidth } from "../viz/marks.ts";
 import { linear } from "../viz/scale.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
@@ -149,6 +149,34 @@ export function perpsSummary(rows: PerpRow[]): PerpsSummary {
   }
   const rateOf = (coin: string) => rows.find((r) => r.coin === coin)?.rate ?? null;
   return { n: rows.length, oi, nOi, vol, nVol, nRate, weighted: wOi > 0 ? wSum / wOi : null, negative, positive, btc: rateOf("BTC"), eth: rateOf("ETH") };
+}
+
+/**
+ * Everything the view shows from its rows, as one string: the tiles' texts (PerpsView), How to read this, the table and
+ * the chart with its summary at a phone's width and a wide one. The chart's geometry depends on open interest only
+ * through its texts (the bars are funding rates), so these two widths stand for every width.
+ */
+function perpsShown(rows: PerpRow[]): string {
+  const s = perpsSummary(rows);
+  const ratio = s.oi > 0 ? num(s.vol / s.oi, 2) : null;
+  const at = (w: number) => [layoutPerps(rows, w), perpsAnswer(rows, s, w)];
+  return JSON.stringify([perpsHow(s, 0), ratio, fundingTone(s.weighted), perpsTable(rows, 0).rows, at(324), at(1000)]);
+}
+
+/**
+ * The rows as the page sends them (Dec 20, 2026): open interest and 24 hour volume to six significant digits (sig6,
+ * "2158017982.833895" was 17 digits for a figure shown as "$2.16B"). A value whose own cell would read another way
+ * at six digits (26950.004 is "$27.0K", 26950 is "$26.9K" in binary) keeps every digit; then, if any text, tile or
+ * chart the view draws still reads differently from the full values (perpsShown), the rows as they are. Order and
+ * rates unchanged.
+ */
+export function perpRowsForPage(rows: PerpRow[]): PerpRow[] {
+  const keep = (x: number | null) => {
+    const short = sig6(x);
+    return compactUsd(short) === compactUsd(x) ? short : x;
+  };
+  const short = rows.map((r) => ({ ...r, oi: keep(r.oi), vol: keep(r.vol) }));
+  return perpsShown(short) === perpsShown(rows) ? short : rows;
 }
 
 /** The perps the chart draws at a width: the largest by open interest that have a rate. */

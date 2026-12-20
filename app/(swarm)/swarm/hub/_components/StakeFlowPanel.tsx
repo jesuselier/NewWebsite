@@ -1,4 +1,4 @@
-import { stakeFlowViews } from "@/lib/hub/charts/stakeFlow";
+import { stakeFlowViews, stakeFlowWire } from "@/lib/hub/charts/stakeFlow";
 import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
 import { lastGood } from "@/lib/hub/sources";
 import { getSubnetRecent } from "@/lib/hub/sources-subnets";
@@ -17,7 +17,8 @@ const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so
  * chain flow and root change; 0 new requests), secondary the archive's day blocks (`btnet`, hub-bt-net-day-v1 and v2: 30D
  * and 90D, Root TAO 30D and root's share 30 days back). The read gets at most WAIT_MS more than the page's own sources
  * (capped.ts), else this instance's last good answer, as the screener. Tiles, the window toggle, the chart, the table
- * and How to read this are the client part (charts/StakeFlow.tsx); only the Net flow's dollars move live.
+ * and How to read this are the client part (charts/StakeFlow.tsx); only the Net flow's dollars move live. The views go
+ * to the browser as stakeFlowWire has them (Dec 20, 2026: the daily windows' days as columns, 30D as 90D's last days).
  */
 export default async function StakeFlowPanel({
   d,
@@ -64,7 +65,7 @@ export default async function StakeFlowPanel({
       width="full"
       className="bt-flow"
     >
-      {views ? <StakeFlow views={views} taoUsd={taoUsd} rootShare={rootShare} title="Stake flow" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "480px" }} />}
+      {views ? <StakeFlow views={stakeFlowWire(views)} taoUsd={taoUsd} rootShare={rootShare} title="Stake flow" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "480px" }} />}
     </ChartPanel>
   );
 }

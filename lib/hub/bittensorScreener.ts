@@ -18,10 +18,11 @@
 // A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
 // (MONEY_COLS, moneyText); the changes stay changes of the TAO price and say so in their headers ("1D τ", colLabel).
 import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type SubnetRecent } from "./bittensorRecent.ts";
-import { compact, compactAmount, compactUsd, direction, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
+import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
 import { tradeCosts } from "./tradeCost.ts";
+import { linePath } from "./viz/marks.ts";
 import type { HistoryChange } from "./btHistory";
 import type { Identities } from "./bittensorIdentity";
 import type { SubnetRow } from "./types";
@@ -463,12 +464,6 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   });
 }
 
-/** Six significant digits: more than any cell or tile shows (at most 6, "2225.24%"), and the client props stay small
- * (8619.428093679 -> 8619.43, 0.13326461403630674 -> 0.133265). */
-function sig6(x: number | null): number | null {
-  return x === null || !Number.isFinite(x) ? null : Number(x.toPrecision(6));
-}
-
 function value(r: ScreenerItem, key: ColKey): number | null {
   const v = r[key];
   // "new" and n/a sort last, like every missing value
@@ -537,17 +532,11 @@ export function weekSpark(
   const hi = Math.max(...vals);
   const x = (i: number) => ((t[i] - t0) / span) * SPARK_W;
   const y = (v: number) => (hi === lo ? SPARK_H / 2 : SPARK_INSET + ((hi - v) / (hi - lo)) * (SPARK_H - 2 * SPARK_INSET));
-  let d = "";
-  let pen = false;
-  for (let i = start; i <= last; i++) {
-    const v = at(i);
-    if (v === null) {
-      pen = false;
-      continue;
-    }
-    d += `${pen ? "L" : "M"}${r1(x(i))} ${r1(y(v))}`;
-    pen = true;
-  }
+  // the line's points on the 1/10 px grid, written short (lib/hub/viz/marks.ts linePath: absolute first, then relative)
+  const d = linePath(Array.from({ length: last - start + 1 }, (_, k) => {
+    const v = at(start + k);
+    return v === null ? null : [x(start + k), y(v)];
+  }));
   return { d, dir: c.dir };
 }
 
@@ -555,11 +544,6 @@ function closestIndex(t: number[], target: number): number {
   let best = 0;
   for (let i = 1; i < t.length; i++) if (Math.abs(t[i] - target) < Math.abs(t[best] - target)) best = i;
   return best;
-}
-
-/** One decimal, no trailing ".0" (path data stays short: it is in the HTML once per row). */
-function r1(v: number): string {
-  return String(Math.round(v * 10) / 10);
 }
 
 /** A column's sort in its own first direction (the phone select's choice). */

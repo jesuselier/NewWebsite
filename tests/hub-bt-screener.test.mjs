@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pathPoints, subpaths } from "./hub-path-points.mjs";
 import {
   RANGE_MARGIN,
   RANGE_POINTS,
@@ -303,7 +304,7 @@ test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, in t
   const up = [5, 5, 5, 100, 110, 90, 120, 130];
   const s = weekSpark(up, t, 3, 0.3);
   assert.equal(s.dir, "up", "130 vs 100 at the 1W block: 1W +30.00%");
-  const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+  const pts = pathPoints(s.d);
   assert.equal(pts.length, 5, "the 1W block, two daily samples, the head and now: nothing before the window");
   assert.equal(pts[0][0], 0);
   assert.equal(pts.at(-1)[0], SPARK_W);
@@ -318,11 +319,11 @@ test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, in t
   assert.equal(weekSpark([1, 1, 1, 100, 1, 1, 1, 99], t, 3, -0.01).dir, "down");
   assert.equal(weekSpark([1, 1, 1, 100000, 1, 1, 1, 100004], t, 3, 0.00004).dir, "flat");
   // a missing reading breaks the line (never interpolated)
-  assert.equal((weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3, 0.3).d.match(/M/g) || []).length, 2);
+  assert.equal(subpaths(weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3, 0.3).d), 2);
   // one equal price all week: a level line through the middle, muted
   const level = weekSpark([1, 1, 1, 7, 7, 7, 7, 7], t, 3, 0);
   assert.equal(level.dir, "flat");
-  assert.ok(level.d.split(/[ML]/).filter(Boolean).every((p) => Number(p.split(" ")[1]) === SPARK_H / 2));
+  assert.ok(pathPoints(level.d).every((p) => p[1] === SPARK_H / 2));
   // no 1W block on the frame: the point closest to 7 days before now (index 3 here)
   assert.equal(weekSpark(up, t, null, 0.3).d, s.d);
   // nothing to draw: fewer than two readings in the window, no history, a frame that does not match
@@ -355,7 +356,7 @@ test("Last 7 days: the line's colour is the 1W cell's direction (changeCell), an
     const w1 = 109_367_616 / then - 1;
     const s = weekSpark(m, t, 1, w1);
     assert.equal(s.dir, changeCell(w1).dir, `1W reading ${then}`);
-    const pts = s.d.split(/[ML]/).filter(Boolean).map((p) => p.split(" ").map(Number));
+    const pts = pathPoints(s.d);
     assert.equal(pts[0][0], 0, "starts at the 1W block");
     assert.equal(pts.at(-1)[0], SPARK_W, "ends now");
     assert.ok(s.d.length < 120, "a short path: it is in the HTML once per row");

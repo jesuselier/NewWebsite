@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pathPoints, subpaths } from "./hub-path-points.mjs";
 import { PRICE_RANGES, PRICE_UNIT, hourTicks, layoutSubnetPrice, parseRangeAnswer, priceAnswer, priceRows } from "../lib/hub/bittensorChart.ts";
 
 const T = [1_796_322_576_001, 1_796_326_176_000, 1_796_329_776_000, 1_796_333_376_000];
@@ -18,7 +19,7 @@ test("chart: one price line in the range's direction (teal up, coral down) over 
   const paths = m.nodes.filter((n) => n.t === "path");
   assert.deepEqual(paths.map((n) => n.c), ["w-long", "viz-line s-up"], "the last reading is above the first: teal");
   const lines = paths.filter((n) => n.c.startsWith("viz-line"));
-  assert.equal((lines[0].d.match(/[ML]/g) || []).length, 4);
+  assert.equal(pathPoints(lines[0].d).length, 4);
   assert.equal(m.nodes.find((n) => n.t === "circle").c, "m-up ring2");
   // the same readings reversed in time end lower: coral
   const down = layoutSubnetPrice({ t: T, p: [...P].reverse(), range: "1d" }, 1000);
@@ -39,18 +40,18 @@ test("chart: one price line in the range's direction (teal up, coral down) over 
 test("chart: a missing reading or a long wait between readings is a gap, never bridged", () => {
   const line = (m) => m.nodes.find((n) => n.t === "path" && n.c.startsWith("viz-line")).d;
   const withNull = layoutSubnetPrice({ t: T, p: [P[0], null, P[2], P[3]], range: "1d" }, 800);
-  assert.equal((line(withNull).match(/M/g) || []).length, 2, "the line restarts after the gap");
+  assert.equal(subpaths(line(withNull)), 2, "the line restarts after the gap");
   assert.equal(withNull.hits[1].tip.value, "No reading");
   // the first reading has no neighbour: a dot, so it is never an invisible one-point line
   assert.equal(withNull.nodes.filter((n) => n.t === "circle" && n.r === 2.5).length, 1);
   // a block that did not load is absent from the route's answer: the 2-hour step breaks the hourly line
   const absent = layoutSubnetPrice({ t: [T[0], T[2], T[3]], p: [P[0], P[2], P[3]], range: "1d" }, 800);
-  assert.equal((line(absent).match(/M/g) || []).length, 2);
+  assert.equal(subpaths(line(absent)), 2);
   // the stretch without readings is a muted band (labelled "No data" when wide enough)
   assert.equal(absent.nodes.filter((n) => n.c === "viz-gap").length, 1);
   // the same spacing is fine for 1W (6-hourly)
   const week = layoutSubnetPrice({ t: [T[0], T[2], T[3]], p: [P[0], P[2], P[3]], range: "1w" }, 800);
-  assert.equal((line(week).match(/M/g) || []).length, 1);
+  assert.equal(subpaths(line(week)), 1);
   assert.equal(week.nodes.filter((n) => n.c === "viz-gap").length, 0);
   // 1M: the 30D anchor read, then 9 days the archive read missed, then daily readings: the band says "No data"
   const day = 86_400_000;

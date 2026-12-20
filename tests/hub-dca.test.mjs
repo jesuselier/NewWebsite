@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pathCommands } from "./hub-path-points.mjs";
 import { DAY_MS, sliceRange } from "../lib/hub/candles.ts";
 import { signedPct } from "../lib/hub/format.ts";
 import {
@@ -419,9 +420,11 @@ test("chart: value against invested, a step per buy, a wash split where they cro
     assert.ok(!/NaN|null,"c"|Infinity/.test(json), `NaN at ${w}`);
     assert.ok(!/gold|dash/i.test(json));
     const step = mdl.nodes.find((n) => n.c === "dca-inv");
-    assert.equal((step.d.match(/V/g) || []).length, 52, "a riser at each buy after the first");
+    // (the path's points read back from its short form: a riser is a segment straight up, x unchanged)
+    const cmds = pathCommands(step.d);
+    assert.equal(cmds.filter((p, i) => i > 0 && p.c === "L" && p.x === cmds[i - 1].x && p.y !== cmds[i - 1].y).length, 52, "a riser at each buy after the first");
     const value = mdl.nodes.find((n) => n.c === "viz-line s-price");
-    assert.equal((value.d.match(/L/g) || []).length, 364);
+    assert.equal(pathCommands(value.d).filter((p) => p.c === "L").length, 364);
     for (const n of mdl.nodes) if (n.t === "text") assert.ok(n.x >= 0 && n.x <= mdl.w, `${n.s} at ${n.x}`);
     // a live price moves the last point, never the figure's size
     assert.equal(layoutDca(runDca(series, { px: markPx * 3, at: asOf }, DCA_DEFAULT), w).h, mdl.h);
@@ -454,8 +457,11 @@ test("panel wiring: the section's last panel (Jesus, Dec 16, 2026: \"Tao DCA sho
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   // after every other panel of the section, right before the section closes
   for (const tag of ["<TaoPanel ", "<SumPanel ", "<StakingPanel ", "<DeregPanel "]) assert.ok(bt.indexOf(tag) < bt.indexOf("<DcaPanel "), tag);
-  assert.match(bt, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
-  assert.match(bt, /<DcaPanel tao=\{props\.tao\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>/);
+  assert.match(bt, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
+  assert.match(bt, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>/);
+  // the closes travel once (Dec 20, 2026): TAO price's own rows, the same array, and the series without them when they
+  // give it back (dcaWire)
+  assert.match(bt, /<TaoDca series=\{rows \? dcaWire\(series, rows\.t0, rows\.days\) : series\} t0=\{rows \? rows\.t0 : 0\} days=\{rows \? rows\.days : \[\]\} now=\{now\} title="TAO DCA" \/>/);
   // with the seed's MEXC closes before Hyperliquid's first candle put in front (Dec 15, 2026; tests/hub-pxhist.test.mjs)
   assert.match(bt, /const series = tao\.ok \? withEarly\(dcaSeries\(tao\.data\.candles\), \{ d0: EARLY_D0, c: EARLY_TAO \}\) : null;/);
   assert.match(bt, /dcaNow\(coin && marks\.ok \? \{ px: shownPx\(coin\), asOf: marks\.asOf \} : null, series, tao\.asOf\)/);

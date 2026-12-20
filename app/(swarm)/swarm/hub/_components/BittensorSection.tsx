@@ -5,8 +5,8 @@ import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
 import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
 import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
-import { taoBtcAge, taoBtcSeries, type TaoBtcSeries } from "@/lib/hub/charts/taoBtc";
-import { dcaNow, dcaSeries, withEarly } from "@/lib/hub/dca";
+import { taoBtcAge, taoBtcSeries, taoBtcWire, type TaoBtcSeries } from "@/lib/hub/charts/taoBtc";
+import { dcaNow, dcaSeries, dcaWire, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
@@ -140,6 +140,9 @@ export default function BittensorSection(props: {
     props.tao.ok && props.btc.ok
       ? taoBtcSeries(props.tao.data.candles, props.tao.asOf, props.btc.data.days, props.btc.asOf, { d0: EARLY_D0, tao: EARLY_TAO, btc: EARLY_BTC })
       : null;
+  // TAO price's day rows, made once: its USD view, its BTC view's TAO closes and TAO DCA's closes all read this one
+  // array, so the page sends TAO's daily closes once (Dec 20, 2026)
+  const taoDays = taoRows(props.tao);
   return (
     // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
     // shows them (the TAO perp panel did until it was removed, Dec 15, 2026). The heading names the search phrase
@@ -149,7 +152,7 @@ export default function BittensorSection(props: {
       <BtJump present={props.announcements.length ? ["announcements", ...BT_CHIPS] : BT_CHIPS} />
       {/* the news first, the section's overview (Dec 16, 2026): absent without posts */}
       <Announcements posts={props.announcements} />
-      <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} marks={props.marks} renderedAt={renderedAt} />
+      <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
       <HashLanding btc={taoBtc !== null} />
       {/* the subnets under the price (Jesus, Dec 16, 2026): the heatmap, the screener's rows under it, then their prices added up */}
       <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
@@ -185,9 +188,26 @@ export default function BittensorSection(props: {
       <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />
       <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
       {/* the calculator last (Jesus, Dec 16, 2026: "Tao DCA should be last") */}
-      <DcaPanel tao={props.tao} marks={props.marks} renderedAt={renderedAt} />
+      <DcaPanel tao={props.tao} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
     </Section>
   );
+}
+
+/**
+ * TAO's daily candles as the TAO price panel draws them: MEXC spot's from the committed seed in front of Hyperliquid's
+ * (withEarlyCandles, `h0` Hyperliquid's first candle's open time, or null), volumes whole, and the rows the browser gets,
+ * days after the first candle (`t0`). One object for the section (Dec 20, 2026): TaoView and TaoDca get the same `days`
+ * array, which the page then sends once. null without candles.
+ */
+type TaoRows = { candles: Candle[]; h0: number | null; t0: number; days: TaoDay[] };
+
+function taoRows(tao: SourceResult<TaoCandles>): TaoRows | null {
+  if (!tao.ok) return null;
+  const joined = withEarlyCandles(tao.data.candles, { d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL });
+  const candles: Candle[] = joined.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]);
+  if (!candles.length) return null;
+  const t0 = candles[0][0];
+  return { candles, h0: joined.h0, t0, days: candles.map(([t, o, h, l, c, v]): TaoDay => [(t - t0) / DAY_MS, o, h, l, c, v]) };
 }
 
 /**
@@ -210,6 +230,7 @@ function TaoPanel({
   tao,
   btc,
   series,
+  rows,
   marks,
   renderedAt,
 }: {
@@ -217,13 +238,12 @@ function TaoPanel({
   btc: SourceResult<BtcDaily>;
   /** The BTC view's days (BittensorSection's taoBtc), or null when that view is not offered. */
   series: TaoBtcSeries | null;
+  /** The candles and their rows (BittensorSection's taoRows), or null without candles. */
+  rows: TaoRows | null;
   marks: SourceResult<MarksData>;
   renderedAt: number;
 }) {
-  const joined = tao.ok
-    ? withEarlyCandles(tao.data.candles, { d0: EARLY_D0, o: EARLY_TAO_OPEN, h: EARLY_TAO_HIGH, l: EARLY_TAO_LOW, c: EARLY_TAO, v: EARLY_TAO_VOL })
-    : null;
-  const candles: Candle[] | null = joined ? joined.candles.map(([t, o, h, l, c, v]) => [t, o, h, l, c, Math.round(v)]) : null;
+  const candles = rows ? rows.candles : null;
   const last = candles && candles.length ? candles[candles.length - 1] : null;
   const coin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   // the mid, the price the live mids keep current (shownPx), against the mark 24 hours ago
@@ -248,19 +268,19 @@ function TaoPanel({
       head={candles && last ? <TaoSwitch btc={series !== null} /> : undefined}
       btcAge={btcAge}
     >
-      {candles && last ? (
+      {rows && last ? (
         <TaoView
           usd={{
-            t0: candles[0][0],
-            days: candles.map(([t, o, h, l, c, v]): TaoDay => [(t - candles[0][0]) / DAY_MS, o, h, l, c, v]),
-            h0: joined && joined.h0 !== null ? (joined.h0 - candles[0][0]) / DAY_MS : undefined,
+            t0: rows.t0,
+            days: rows.days,
+            h0: rows.h0 !== null ? (rows.h0 - rows.t0) / DAY_MS : undefined,
             partial: last[0] + DAY_MS > (tao.ok ? tao.asOf : 0),
             asOf: tao.ok ? tao.asOf : 0,
             halving: { ts: FIRST_HALVING.ts, block: FIRST_HALVING.block },
             mark,
             title: "TAO price",
           }}
-          btc={series ? { series, now: pair, title: "TAO price in BTC" } : null}
+          btc={series ? { series: taoBtcWire(series, rows.t0, rows.days), now: pair, title: "TAO price in BTC" } : null}
         />
       ) : (
         <Empty height={560} />
@@ -276,7 +296,18 @@ function TaoPanel({
  * renders $100 every week over 1Y; the browser keeps the reader's choice and follows the live TAO mid
  * (charts/TaoDca.tsx, lib/hub/dca.ts).
  */
-function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; marks: SourceResult<MarksData>; renderedAt: number }) {
+function DcaPanel({
+  tao,
+  rows,
+  marks,
+  renderedAt,
+}: {
+  tao: SourceResult<TaoCandles>;
+  /** The TAO price panel's rows (BittensorSection's taoRows): the browser takes the closes from them (dcaWire). */
+  rows: TaoRows | null;
+  marks: SourceResult<MarksData>;
+  renderedAt: number;
+}) {
   // the days before Hyperliquid listed TAO from the committed seed (lib/hub/taoEarly.ts, MEXC spot closes from Mar 4,
   // 2023), put in front here on the server so ALL reaches back (Jesus, Dec 15, 2026); the browser gets one series
   const series = tao.ok ? withEarly(dcaSeries(tao.data.candles), { d0: EARLY_D0, c: EARLY_TAO }) : null;
@@ -293,7 +324,11 @@ function DcaPanel({ tao, marks, renderedAt }: { tao: SourceResult<TaoCandles>; m
       width="full"
       className="dca-p"
     >
-      {series && now ? <TaoDca series={series} now={now} title="TAO DCA" /> : <Empty height={640} />}
+      {series && now ? (
+        <TaoDca series={rows ? dcaWire(series, rows.t0, rows.days) : series} t0={rows ? rows.t0 : 0} days={rows ? rows.days : []} now={now} title="TAO DCA" />
+      ) : (
+        <Empty height={640} />
+      )}
     </ChartPanel>
   );
 }

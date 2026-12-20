@@ -3,13 +3,14 @@
 // strings, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only
 // from the hub's pure modules by .ts path.
 //
-// Dots: one path per class of zero-length round-capped segments ("M x,y h0"), so a year of days is five short paths,
-// not 365 circles (the server renders three widths). Neutral is drawn first and the extremes last, so where dots
-// overlap the extremes stay on top. The colours are the five --snt-* steps in charts-sentiment.css.
+// Dots: one path per class of zero-length round-capped segments ("M x,y h0", then "m dx dy h0" from dot to dot,
+// marks.ts pathPen), so a year of days is five short paths, not 365 circles (the server renders three widths). Neutral
+// is drawn first and the extremes last, so where dots overlap the extremes stay on top. The colours are the five
+// --snt-* steps in charts-sentiment.css.
 import { DAY_MS } from "../candles.ts";
 import { FNG_CLASSES, type FngClass, type SentimentDay } from "../fng.ts";
 import { num, usdPrice } from "../format.ts";
-import { linePath, r1, textWidth } from "../viz/marks.ts";
+import { linePath, pathPen, r1, textWidth } from "../viz/marks.ts";
 import { axisUsd, linear, timeTicks } from "../viz/scale.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
 import { priceTicks, utcDate } from "./taoPrice.ts";
@@ -142,8 +143,13 @@ export function layoutSentiment(input: SentimentInput, width: number): ChartMode
   const r = dotRadius(dayPx);
   const size = r >= 3.5 ? "snt-r4" : r >= 2.75 ? "snt-r3" : r >= 2.25 ? "snt-r2" : "snt-r1";
   for (const k of CLASS_DRAW_ORDER) {
-    let d = "";
-    for (const day of S) if (day[3] === k) d += `M${r1(x(day[0]))},${r1(y(day[1]))}h0`;
+    const pen = pathPen();
+    for (const day of S) {
+      if (day[3] !== k) continue;
+      pen.hop(x(day[0]), y(day[1]));
+      pen.dot();
+    }
+    const d = pen.d();
     if (d) nodes.push({ t: "path", d, c: `snt-dots snt-c${k} ${size}`, k: `c${k}` });
   }
   // x ticks: days, months or years at their own date, kept inside the plot (at most 4 on phones: on 1Y the quarters,

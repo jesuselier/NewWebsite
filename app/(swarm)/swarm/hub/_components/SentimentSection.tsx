@@ -1,6 +1,6 @@
 import { DAY_MS } from "@/lib/hub/candles";
 import { ethBtcDown, ethBtcSeries, type EthNow } from "@/lib/hub/charts/ethBtc";
-import { perpRows } from "@/lib/hub/charts/perps";
+import { perpRows, perpRowsForPage } from "@/lib/hub/charts/perps";
 import { SNT_VIEWS } from "@/lib/hub/charts/sntViews";
 import { recordClose, type PriceAt } from "@/lib/hub/cycle";
 import { fngTiles, joinDays, packDays, type BtcDaily, type FngData } from "@/lib/hub/fng";
@@ -96,8 +96,9 @@ export default async function SentimentSection({
   const days = btc.ok ? liveBtcDays(joined, partial, btc.asOf, mid) : joined;
   const daysAt = days !== joined && mid ? mid.t : btc.ok ? btc.asOf : 0;
 
-  // ---------- Perps: every listed perp but TAO's with its funding rate, largest open interest first
-  const perps = marks.ok && rates.ok ? perpRows(marks.data.coins, rates.data.rates) : null;
+  // ---------- Perps: every listed perp but TAO's with its funding rate, largest open interest first (its open interest
+  // and volume sent to six significant digits where nothing shown changes, perpRowsForPage)
+  const perps = marks.ok && rates.ok ? perpRowsForPage(perpRows(marks.data.coins, rates.data.rates)) : null;
   const perpsAsOf = perps && rates.ok ? rates.asOf : null;
 
   // ---------- ETH/BTC: completed days both reads have; ETH and BTC now from the marks (with their marks 24 hours ago)

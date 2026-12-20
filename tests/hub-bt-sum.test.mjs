@@ -4,6 +4,7 @@
 // right after it, and three sums decoded by hand from raw state_call answers).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { subpaths } from "./hub-path-points.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "../lib/hub/bittensorReader.ts";
@@ -229,7 +230,7 @@ test("a day the archive did not answer: no sum, never interpolated; the table sa
   assert.match(sumAnswer(s), /; 3 days have no reading\.$/);
   const m = layoutSumPrices(s.points, 1000);
   const line = m.nodes.find((n) => n.t === "path" && n.c.startsWith("viz-line"));
-  assert.equal(line.d.match(/M/g).length, 2, "two runs, nothing drawn across the missing days");
+  assert.equal(subpaths(line.d), 2, "two runs, nothing drawn across the missing days");
   const bands = m.nodes.filter((n) => n.t === "rect" && n.c === "viz-gap");
   assert.equal(bands.length, 1);
   assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "No data"));
@@ -259,7 +260,7 @@ test("layoutSumPrices: right axis, one hit per point, the newest last with its t
     assert.ok(m.nodes.every((n) => (n.t === "line" ? n.x1 >= 0 && n.x2 <= w : true)));
     const line = m.nodes.find((n) => n.t === "path" && n.c.startsWith("viz-line"));
     assert.equal(line.c, "viz-line s-down", "down over the 30 days: coral, never gold");
-    assert.equal(line.d.match(/M/g).length, 1, "every day read: one unbroken line");
+    assert.equal(subpaths(line.d), 1, "every day read: one unbroken line");
   }
   const m = layoutSumPrices(s.points, 1000);
   assert.deepEqual(m.hits.at(-1).tip, {
