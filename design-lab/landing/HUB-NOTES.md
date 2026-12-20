@@ -7764,3 +7764,14 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
   231,047 brotli 11; RSC 620,704 to 585,758 raw, 164,021 to 156,191 brotli 3. The audit expected about 53.9 KB brotli
   3; item 3 saves less because of the values kept whole. Every text node and number in the HTML is the same, and every
   path draws the same points.
+
+## Dec 20, 2026: subnet logo alt text, lazy heatmap logos, burns without the Bubbles' code
+
+- *Alt text.* The screener's, subnet heatmap's and shorts heatmap's logos carry the subnet's name as alt (Bing's site
+  scan counted alt="" as missing). Their layers stay aria-hidden.
+- *Lazy heatmap logos* (speed audit item 1). HeatLogo's image is loading="lazy": a phone at the top of the hub no
+  longer fetches about 110 logos it cannot see, and the head loses about 108 image preload tags. The hydration check
+  skips a lazy image that has not started (no currentSrc). Without JavaScript the browser loads them at once.
+- *Burns without the Bubbles' code* (item 4). H_STEP and the frame timing (DISPLAY_MS, FULL_DRAW_GAP_MS, frameInterval,
+  pingCost) moved to lib/hub/charts/frameTiming.ts, a module with no imports; bubbleGovernor.ts and bubbles.ts export
+  them as before. The burns page's fire no longer pulls in the Bubbles' physics, the heatmap or the coin logo list.

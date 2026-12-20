@@ -10,6 +10,7 @@ import { GAP, SMALL, changeTexts, fitLabel, heatStep, labelWidth, type HeatSteps
 import { direction, signedPct } from "../format.ts";
 import { CG_LOGOS, COIN_LOGO_DIR, COIN_LOGOS } from "../coinLogos.ts";
 import type { BubbleTier } from "./bubbleView.ts";
+import { H_STEP } from "./frameTiming.ts";
 
 // ---------- seeds
 
@@ -434,11 +435,8 @@ export type Body = {
 
 export type World = { W: number; H: number; t: number; bodies: Body[]; reduced: boolean };
 
-/**
- * The physics step, s: the longest one step may be. The loop splits each frame's time into equal steps no longer than
- * this (lib/hub/charts/bubbleGovernor.ts stepPlan: two at 60 Hz, four at 30 Hz, one at 120 Hz).
- */
-export const H_STEP = 1 / 120;
+/** The physics step, s (frameTiming.ts H_STEP, shared with the loop's timing): exported here as before. */
+export { H_STEP };
 /**
  * The motion, px and s at a 384 px field (the way home scaled by the field's short side, the wander only down: a taller
  * field never wanders more, see homeAt): each bubble

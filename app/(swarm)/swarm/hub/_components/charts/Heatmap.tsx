@@ -153,8 +153,10 @@ function ViewSwitch({ view, onChange }: { view: HeatView; onChange: (v: HeatView
 /**
  * A tile's logo: our own route's 64 px WebP on a light backing, which fades in once loaded. Nothing shows while it
  * loads (no placeholder letter that a logo then replaces); a tile whose logo is missing (no image, the route's 1 px "no
- * logo" answer, or an error) shows its monogram disc instead. Loaded at once, not lazily: the tiles are the panel.
- * Decorative: the tile's tooltip and the table name it.
+ * logo" answer, or an error) shows its monogram disc instead. Lazy since Dec 20, 2026 (speed audit): the subnet and
+ * shorts heatmaps sit far below the first screen on a phone, and an eager image also put a preload tag in the head;
+ * the hydration check below skips a deferred lazy image (no currentSrc yet). Its alt is the subnet's name; the layer
+ * is aria-hidden, and the tile's tooltip and the table name it.
  */
 function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: CSSProperties; on: boolean }) {
   const [state, setState] = useState<"wait" | "on" | "none">(mark.src ? "wait" : "none");
@@ -177,6 +179,7 @@ function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: 
           ref={ref}
           className={`hm-img${state === "on" ? " on" : ""}`}
           src={mark.src}
+          loading="lazy"
           decoding="async"
           width={64}
           height={64}
