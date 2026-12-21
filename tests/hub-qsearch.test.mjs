@@ -389,10 +389,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the Burns link, before the sections", () => {
+test("the sidebar: the search right after the logo, then the Burns and Gamma links, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's height kept, reduced motion", () => {

@@ -38,7 +38,9 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     .map((f) => `lib/hub/${f}`);
   // the burns page's entries (Dec 17, 2026) are a day or kept for good, read by the burns page and its days route only
   const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts",
-    "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts", "lib/hub/sources-trend.ts"];
+    "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts", "lib/hub/sources-trend.ts",
+    // the gamma page's (Dec 21, 2026), read by that page only: an hour, six hours, and a UTC day kept for good
+    "lib/hub/sources-gamma.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
@@ -286,7 +288,8 @@ test("Jesus, Dec 16, 2026: no definition or component copy states the page's cad
     ...readdirSync(new URL(`${HUB}/`, root), { recursive: true }).map((f) => `${HUB}/${f}`),
     ...readdirSync(new URL("lib/hub/", root), { recursive: true }).map((f) => `lib/hub/${f}`),
     "app/(swarm)/layout.tsx",
-  ].filter((f) => /\.tsx?$/.test(f));
+    // (the quiz's questions, Dec 21, 2026, are facts such as Bitcoin's block time, not the page's cadence)
+  ].filter((f) => /\.tsx?$/.test(f) && !f.endsWith("lib/hub/smartQuestions.ts"));
   assert.ok(files.length > 100, `${files.length} files`);
   const { default: ts } = await import("typescript");
   const bad = [];

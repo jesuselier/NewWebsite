@@ -1,0 +1,175 @@
+/* The gamma page (joinswarm.ai/gamma, Dec 21, 2026): a number on a blue glow and the hub's panel kit (hub.css,
+   viz-tokens.css). One hue, the hub's blue ramp: bright is spent (and a day's bar), its dark step is bought and not
+   spent yet. Never gold here but the logo's core and the one Join Swarm button on screen (hub.css .join-side and
+   .btn-gold). Phones first: 16 px sides, 44 px targets, nothing wider than the screen. */
+.gam {
+  --pad: 56px;
+  --g-hi: var(--viz-seq-5); --g-lo: var(--viz-seq-1);
+  --ga-h: 64px;
+  --ga-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  min-height: 100vh;
+  background: var(--swarm-ground);
+}
+@media (max-width: 1023px) { .gam { --pad: 32px; --ga-h: 56px; } }
+@media (max-width: 640px) { .gam { --pad: 16px; } }
+
+/* ---------- the bar ---------- */
+.ga-bar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: var(--ga-h);
+  padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
+  background: var(--swarm-ground); border-bottom: 1px solid var(--swarm-line);
+}
+.ga-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
+.ga-logo img { width: 160px; height: auto; }
+.ga-tag {
+  display: inline-flex; align-items: center; height: 28px; margin-left: 12px; padding-left: 20px;
+  border-left: 1px solid var(--swarm-line); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text);
+}
+.ga-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.ga-back { gap: 8px; text-decoration: none; white-space: nowrap; }
+.ga-back::before {
+  content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--ga-back) center / contain no-repeat; mask: var(--ga-back) center / contain no-repeat;
+}
+.ga-s { display: none; }
+.ga-bar .ga-join { height: 44px; width: auto; margin-top: 0; padding: 0 18px; font-size: 15px; }
+@media (max-width: 1023px) {
+  .ga-logo img { width: 120px; }
+  .ga-tag { display: none; }
+  .ga-bar .ga-join { padding: 0 14px; font-size: 14px; }
+}
+@media (max-width: 640px) { .ga-l { display: none; } .ga-s { display: inline; } .ga-back { padding: 0 12px; gap: 6px; } }
+@media (max-width: 359px) { .ga-logo img { width: 104px; } .ga-bar .ga-join, .ga-back { padding: 0 10px; } }
+@media (forced-colors: active) { .ga-back::before { forced-color-adjust: none; background: ButtonText; } }
+
+/* ---------- the headline ---------- */
+.gh { position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid var(--swarm-line); }
+.gh-glow {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 90% at 50% 0%, rgb(87 157 226 / .20), rgb(52 93 137 / .09) 45%, transparent 75%);
+}
+.gh-in { display: flex; flex-direction: column; align-items: center; max-width: 760px; margin: 0 auto; padding: 72px var(--pad) 56px; text-align: center; }
+.gh-h1 { font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); text-wrap: balance; }
+.gh-n { margin-top: 14px; font: 700 clamp(64px, 11vw, 120px)/1 var(--swarm-font-body); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; }
+.gh-m { width: min(520px, 100%); margin-top: 28px; }
+.gh-mt { height: 8px; border-radius: 4px; background: var(--g-lo); overflow: hidden; }
+.gh-mt > i { display: block; height: 100%; background: var(--g-hi); border-right: 2px solid var(--swarm-ground); }
+.gh-mk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 12px; font: 500 14px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.gh-mk b { margin-left: 2px; font-weight: 600; color: var(--swarm-text); }
+.ga-key { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
+.ga-key.spent { background: var(--g-hi); }
+.ga-key.left { background: var(--g-lo); }
+.gh-trio { display: flex; justify-content: center; margin: 30px 0 0; }
+.gh-trio > div { padding: 0 28px; border-left: 1px solid var(--swarm-line); }
+.gh-trio > div:first-child { border-left: 0; }
+.gh-trio dt { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.gh-trio dd { margin: 4px 0 0; font: 700 24px/1.15 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; }
+.gh-what { max-width: 46ch; margin-top: 30px; font: 400 16px/1.5 var(--swarm-font-body); color: var(--swarm-text); text-wrap: balance; }
+.gh-at { margin-top: 12px; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+@media (max-width: 640px) {
+  .gh-in { padding-top: 40px; padding-bottom: 36px; }
+  .gh-h1 { font-size: 19px; }
+  .gh-n { margin-top: 10px; font-size: min(72px, 19vw); }
+  .gh-m { margin-top: 22px; }
+  .gh-mk { font-size: 13px; }
+  .gh-trio { width: 100%; margin-top: 24px; }
+  .gh-trio > div { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .gh-trio dt { font-size: 12px; }
+  .gh-trio dd { font-size: 20px; }
+  .gh-what { margin-top: 24px; font-size: 15px; }
+}
+
+/* ---------- the panels: the hub's kit, a 1200 px column ---------- */
+.ga-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 8px max(var(--pad), env(safe-area-inset-left, 0px)); }
+.ga-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 32px; }
+@media (max-width: 640px) { .ga-grid { gap: 12px; margin-top: 20px; } }
+
+/* bought by day: a bar per UTC day in CSS percentages, so the server's HTML draws it */
+.gd { margin-top: 20px; }
+.gd-plot { position: relative; height: 280px; margin-left: 52px; }
+.gd-g { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--viz-grid); }
+.gd-g.base { border-top-color: var(--viz-axis); }
+.gd-g span { position: absolute; right: calc(100% + 10px); top: -8px; font: 500 12px/16px var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--viz-tick); }
+.gd-bars, .gd-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.gd-bars { position: absolute; inset: 0; z-index: 1; }
+.gd-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.gd-col > i { display: block; width: calc(100% - 2px); max-width: 24px; min-height: 1px; border-radius: 4px 4px 0 0; background: var(--g-hi); }
+.gd-col > span { position: absolute; left: 50%; padding-bottom: 6px; transform: translateX(-50%); font: 600 12px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--viz-label); white-space: nowrap; }
+.gd-bars:hover .gd-col:not(.on) > i { opacity: .55; }
+.gd-x { height: 18px; margin: 10px 0 0 52px; }
+.gd-x > div { position: relative; }
+.gd-x b { position: absolute; left: 50%; transform: translateX(-50%); font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--viz-tick); white-space: nowrap; }
+.gd-x .phone { display: none; }
+.gd-tip { top: 8px; max-width: 200px; transform: translateX(-50%); pointer-events: none; }
+@media (max-width: 640px) {
+  .gd-plot { height: 220px; margin-left: 42px; }
+  .gd-g span { right: calc(100% + 8px); font-size: 11px; }
+  .gd-x { margin-left: 42px; }
+  .gd-x b { font-size: 11px; }
+  .gd-x .wide { display: none; }
+  .gd-x .phone { display: block; }
+  .gd [data-far] { display: none; }
+  /* the newest day's date ends at the plot's edge, where a thin bar leaves it no room to centre */
+  .gd-x > div:last-child:nth-child(n+15) b { left: auto; right: 0; transform: none; }
+  .gd-col > i { border-radius: 2px 2px 0 0; }
+}
+@media (forced-colors: active) { .gd-col > i, .gs-t, .gs-t > i, .gh-mt, .gh-mt > i, .ga-key { forced-color-adjust: none; } }
+
+/* gamma by subnet */
+.gs-k { display: flex; gap: 16px; margin-top: 4px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs { width: 100%; margin-top: 10px; border-collapse: collapse; font: 500 14px/1.25 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+.gs :is(th, td) { padding: 0 0 0 20px; text-align: right; white-space: nowrap; }
+.gs :is(th, td):first-child { padding-left: 0; text-align: left; }
+.gs thead th { height: 30px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs tbody :is(th, td) { height: 48px; border-top: 1px solid var(--swarm-line); }
+.gs .gs-bar { width: 40%; text-align: left; }
+.gs-n { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.gs-nm { min-width: 0; font: 600 15px/1.25 var(--swarm-font-body); }
+.gs-id { font: 500 12px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs-t { display: block; height: 8px; border-radius: 4px; background: var(--g-lo); overflow: hidden; }
+.gs-t > i { display: block; height: 100%; background: var(--g-hi); }
+.gs :is(.gs-sp, .gs-us, .gs-wk) { color: var(--swarm-text-muted); }
+.gs-lg { position: relative; display: flex; flex: none; width: 28px; height: 28px; }
+.gs-lg :is(.scr-logo, .scr-mono, .scr-lw) { flex: none; width: 28px; height: 28px; border-radius: 8px; }
+.gs-lg .scr-lw { position: relative; }
+.gs-lg .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgb(238 235 228 / .55); object-fit: cover; }
+.gs-lg .scr-logo.on { opacity: 1; }
+html:not([data-js]) .gs-lg .scr-logo { opacity: 1; }
+.gs-lg .scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 12px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }
+.gs-lg .scr-mono[data-s="1"] { background: var(--viz-cat-1); color: var(--viz-on-fill-light); }
+.gs-lg .scr-mono[data-s="2"] { background: var(--viz-cat-2); }
+.gs-lg .scr-mono[data-s="3"] { background: var(--viz-cat-3); color: var(--viz-on-fill-light); }
+.gs-lg .scr-mono[data-s="4"] { background: var(--viz-cat-4); }
+.gs-lg .scr-mono[data-s="5"] { background: var(--viz-cat-5); }
+.gs-lg .scr-mono[data-s="6"] { background: var(--viz-cat-6); }
+.gam .snt-all { width: 100%; min-height: 44px; margin-top: 12px; }
+html:not([data-js]) .gam .snt-all { display: none; }
+/* phones: the name, bought and 7 days on one line, the bar under them */
+@media (max-width: 767px) {
+  .gs :is(.gs-sp, .gs-us), .gs thead .gs-bar { display: none; }
+  .gs, .gs tbody { display: block; }
+  .gs thead { display: block; }
+  .gs tr { display: grid; grid-template-columns: minmax(0, 1fr) 76px 68px; align-items: center; column-gap: 8px; }
+  .gs :is(th, td) { padding: 0; }
+  .gs thead th { height: auto; padding-bottom: 6px; }
+  .gs tbody tr { padding: 10px 0 12px; border-top: 1px solid var(--swarm-line); }
+  .gs tbody :is(th, td) { height: auto; border-top: 0; }
+  .gs tbody .gs-bar { grid-row: 2; grid-column: 1 / -1; width: auto; margin-top: 8px; padding-left: 40px; }
+  .gs-nm { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* ---------- the closing: how it works, the CTA, the footer ---------- */
+.ga-how { margin-top: 48px; border-top: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
+.ga-how summary { display: flex; align-items: center; gap: 10px; min-height: 52px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; list-style: none; border-radius: 10px; }
+.ga-how summary::-webkit-details-marker { display: none; }
+.ga-how summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
+.ga-how[open] > summary::before { transform: rotate(45deg); }
+.ga-how summary:hover { color: var(--swarm-text); }
+.ga-how dl { max-width: 68ch; margin: 0; padding: 4px 0 24px; }
+.ga-how dl > div + div { margin-top: 18px; }
+.ga-how dt { font: 600 16px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
+.ga-how dd { margin: 4px 0 0; font: 400 15px/1.6 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ga-wrap .cta-panel { margin-top: 40px; }
+.ga-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--swarm-line); font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ga-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--swarm-text); font-weight: 600; text-decoration: none; }
+.ga-foot a:hover { text-decoration: underline; }

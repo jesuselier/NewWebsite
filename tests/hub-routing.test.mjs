@@ -68,10 +68,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "burns", "swarm/hub", "swarm/burns", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "burns", "gamma", "smart", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub", "join/x", "joinx", "burns/x", "burnsx", "burn", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "smart/x", "smarts", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -103,13 +103,17 @@ test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm
   assert.deepEqual(rewrites.fallback, []);
 });
 
-test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/api and /swarm/coins redirects", () => {
+test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/gamma, /swarm/smart, /swarm/api and /swarm/coins redirects", () => {
   assert.deepEqual(redirects.filter(isSite), [
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm/hub", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the burns page (Dec 17, 2026) is joinswarm.ai's only
     { source: "/swarm/burns", has: SITE, destination: "https://www.joinswarm.ai/burns", permanent: false },
+    // and the gamma page (Dec 21, 2026)
+    { source: "/swarm/gamma", has: SITE, destination: "https://www.joinswarm.ai/gamma", permanent: false },
+    // and the quiz
+    { source: "/swarm/smart", has: SITE, destination: "https://www.joinswarm.ai/smart", permanent: false },
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
@@ -152,4 +156,16 @@ test("joinswarm.ai/burns (Dec 17, 2026): the burns page, one public URL, on join
   assert.deepEqual([...redirects, ...before, ...rewrites.afterFiles].filter((r) => r.source === "/burns" && !isSwarm(r)), []);
   // the days route stays at its own path on both hosts' rules: /swarm/api/:path* covers it on martinezaccess.com
   assert.ok(redirects.some((r) => isSite(r) && r.source === "/swarm/api/:path*"));
+});
+
+for (const [path, what] of [["gamma", "the gamma page"], ["smart", "the quiz"]]) test(`joinswarm.ai/${path} (Dec 21, 2026): ${what}, one public URL, on joinswarm.ai only`, () => {
+  const before = rewrites.beforeFiles;
+  const rule = before.find((r) => r.source === `/${path}`);
+  assert.deepEqual(rule, { source: `/${path}`, has: SWARM, destination: `/swarm/${path}` });
+  assert.ok(before.indexOf(rule) < before.length - 1, "before the 404 catch-all");
+  assert.deepEqual(redirects.filter((r) => r.source.includes(path)), [
+    { source: `/swarm/${path}`, has: SITE, destination: `https://www.joinswarm.ai/${path}`, permanent: false },
+    { source: `/swarm/${path}`, has: SWARM, destination: `/${path}`, permanent: true },
+  ]);
+  assert.deepEqual([...redirects, ...before, ...rewrites.afterFiles].filter((r) => r.source === `/${path}` && !isSwarm(r)), []);
 });

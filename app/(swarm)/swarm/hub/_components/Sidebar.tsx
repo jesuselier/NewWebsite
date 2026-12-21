@@ -64,6 +64,8 @@ function Socials() {
  * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
  * carries only the links' words: "Burns" on the tile, and in the Menu "Burn tracker" (Dec 18, 2026), the words people
  * search for the page.
+ * The gamma page (Dec 21, 2026, joinswarm.ai/gamma) follows it the same way, a row in the sidebar and "Gamma tracker" in
+ * the Menu; under 1,024 px the top bar has no room for a second tile, so there it is in the Menu alone.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -76,6 +78,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <QuickFind />
       <a className="burns-side" href={links.burns}>
         Burns
+      </a>
+      <a className="burns-side gamma-side" href={links.gamma}>
+        Gamma
       </a>
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks />
@@ -94,6 +99,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
         <a className="menu-burns" href={links.burns}>
           Burn tracker
+        </a>
+        <a className="menu-burns menu-gamma" href={links.gamma}>
+          Gamma tracker
         </a>
         <SectionLinks />
         <Socials />

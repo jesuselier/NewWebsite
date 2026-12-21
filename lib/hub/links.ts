@@ -14,10 +14,10 @@ export const SOCIAL = {
 export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
 
 /**
- * `hub` and `burns` (Dec 17, 2026): the hub and the burns page link to each other. On joinswarm.ai they are / and
- * /burns (host rewrites in next.config.ts), on previews their files' paths.
+ * `hub`, `burns` (Dec 17, 2026) and `gamma` (Dec 21, 2026): the hub and its pages link to each other. On joinswarm.ai
+ * they are /, /burns and /gamma (host rewrites in next.config.ts), on previews their files' paths.
  */
-export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; hub: string; burns: string };
+export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; hub: string; burns: string; gamma: string };
 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
@@ -28,9 +28,10 @@ export function hubLinks(env: string | undefined): HubLinks {
       refunds: "/swarm-site/refunds.html",
       hub: "/swarm/hub",
       burns: "/swarm/burns",
+      gamma: "/swarm/gamma",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns" };
+  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns", gamma: "/gamma" };
 }
 
 /**
