@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
   TREND_DEFINITIONS,
+  TREND_GAP_MS,
   TREND_HOUR,
   TREND_HOURS,
   TREND_KEEP_MS,
@@ -26,6 +27,7 @@ import {
   packHour,
   sortMoves,
   stepTrend,
+  trendFits,
   trendMoves,
   trendOrder,
   trendPlan,
@@ -129,6 +131,10 @@ test("gaps: the closest reading to an hour before stands in, within a quarter of
   assert.equal(trendMoves(series([1, null, 1, 1, 1, 1, 1, 1.1]), reg()).h1.length, 1);
   // nothing between 10 and 100 minutes back
   assert.deepEqual(trendMoves(series([1, null, null, null, null, null, null, null, null, null, 1.1]), reg()).h1, []);
+  // the same quarter for the server's readings and the browser's live prices
+  assert.deepEqual([44, 45, 60, 75, 76].map((m) => trendFits(HOUR, 0, m * MIN)), [false, true, true, true, false]);
+  assert.equal(trendFits(HOUR, undefined, HOUR), false);
+  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], anchorTs\[k\], bt\.t\) \? live : \[\]/);
   // the readings' order does not matter, and a block read twice counts once
   const s = series([...flat(7), 1.06, 1.04, 1.07]);
   assert.deepEqual(trendMoves([...s, s[3], s[7]].reverse(), reg()), trendMoves(s, reg()));
@@ -216,6 +222,29 @@ test("when it moved: just now, minutes, hours", () => {
   assert.equal(moveAge(now - 9 * HOUR, now), "9 h ago");
 });
 
+test("a page opened after a move started never says it just happened: '<12 min ago', from the reading before", () => {
+  // the server's newest reading is 12 minutes old when the page opens, and the first live price is past 5%
+  const T = 1_000 * MIN;
+  const [m] = stepTrend([], [[7, 0.06]], T + 12 * MIN, T);
+  assert.deepEqual(m, { netuid: 7, at: T + 12 * MIN, ch: 0.06, on: true, from: T });
+  assert.equal(moveAge(m.at, T + 12 * MIN, m.from), "<12 min ago");
+  // a reload a minute later says one minute more, never less
+  const [again] = stepTrend([], [[7, 0.06]], T + 13 * MIN, T);
+  assert.equal(moveAge(again.at, T + 13 * MIN, again.from), "<13 min ago");
+  assert.equal(moveAge(m.at, T + 59.5 * MIN, m.from), "<1 h ago");
+  assert.equal(moveAge(m.at, T + 61 * MIN, m.from), "<2 h ago");
+  // while the page is open the prices are seconds apart: the time is known
+  assert.deepEqual(stepTrend([], [[7, 0.06]], T + 12_000, T), [{ netuid: 7, at: T + 12_000, ch: 0.06, on: true }]);
+  assert.deepEqual(stepTrend([], [[7, 0.06]], T + TREND_GAP_MS, T)[0].from, undefined);
+  // it grows and ends as any move, and the server's reading of it takes over with the next copy
+  const grown = stepTrend([m], [[7, 0.08]], T + 13 * MIN, T + 12 * MIN);
+  assert.deepEqual(grown, [{ ...m, ch: 0.08 }]);
+  const server = [{ netuid: 7, at: T + 6 * MIN, ch: 0.07, on: true }];
+  const both = [{ ...server[0], ch: 0.08 }];
+  assert.deepEqual(mergeTrend(server, T + 20 * MIN, grown), both, "the server's own time for it, the larger size");
+  assert.deepEqual(mergeTrend(server, T + 11 * MIN, grown), both, "whichever read last");
+});
+
 // ---------- the blocks read, and the cache
 
 test("the plan: 28 whole hours of 6 readings and the hour still filling, from the same blocks whatever the head", () => {
@@ -294,12 +323,12 @@ test("the view: the frame switch, one table, the live prices through the server'
   assert.match(src, /Moves over 5%, newest first/);
   // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit
   assert.match(src, /if \(bt && bt !== cur\.bt && bt\.block > block && bt\.t > readAt\)/);
-  assert.match(src, /rowClass\(i, m\.at > readAt\)/);
+  assert.match(src, /rowClass\(i, m\.at > readAt && m\.from === undefined\)/);
   assert.match(read(`${HUB}_components/SentimentSection.tsx`), /const times = readings\.map\(\(r\) => r\.ts\);[\s\S]*readAt: Math\.max\(\.\.\.times\),/);
   assert.match(src, /stepTrend\(/);
   assert.match(src, /<a className="trd-sub" href="#screener" onClick=\{\(e\) => go\(e, m\.netuid\)\}>/);
   assert.match(src, /<th scope="row">/);
-  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{utcTime\(m\.at\)\}>/);
+  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{m\.from === undefined \? utcTime\(m\.at\) : /);
   // every row is in the HTML: only a class says which wait behind Show all
   assert.ok(!/\.slice\(/.test(src), "no row is left out of the HTML");
   assert.ok(!/dangerouslySetInnerHTML|localStorage/.test(src));

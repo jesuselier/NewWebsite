@@ -5,7 +5,7 @@ import { moneyText, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { RecentKey } from "@/lib/hub/bittensorRecent";
 import { utcTime } from "@/lib/hub/format";
 import { liveScreenerItems, type LiveChain } from "@/lib/hub/live";
-import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, stepTrend, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
+import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
 import { useNow } from "../clock";
 import { useLiveChain } from "../liveData";
 import { quickGo } from "../quickFindStore";
@@ -32,6 +32,7 @@ export type TrendingViewProps = {
   renderedAt: number;
 };
 
+const SPAN_MS = Object.fromEntries(TREND_SPANS.map((s) => [s.key, s.ms])) as Record<TrendKey, number>;
 const SPAN_OPTIONS = TREND_SPANS.map((s) => ({ value: s.key, label: s.label }));
 
 /** A row past the first TREND_ROWS (TREND_ROWS_PHONE on a phone) waits behind Show all; a move seen live lights up. */
@@ -40,7 +41,8 @@ function rowClass(i: number, isNew: boolean): string | undefined {
   return c || undefined;
 }
 
-type Seen = { served: TrendMoves; bt: LiveChain | null; now: TrendMoves };
+/** `t`: the newest reading's time so far, the server's or a live one. */
+type Seen = { served: TrendMoves; bt: LiveChain | null; t: number; now: TrendMoves };
 
 /** The windows' moves after a step each; the same object when neither changed. */
 function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => TrendMove[]): TrendMoves {
@@ -53,7 +55,8 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
  * Trending (Dec 21, 2026), the first view of the hub's second panel: the subnets that moved more than 5% within 1H or
  * 4H over the last day, one row each, the newest move on top. The server renders its readings' moves; each live chain
  * price then goes through the same rule (stepTrend), so a subnet that passes 5% while the page is open goes to the top
- * at once, its row lit for a moment. The page's next copy replaces the server's part (mergeTrend). The first ten rows
+ * at once, its row lit for a moment; one that started between the server's newest reading and the page's opening says
+ * "<12 min ago" and is not lit. The page's next copy replaces the server's part (mergeTrend). The first ten rows
  * show (eight on a phone, about as tall as the Perps view), the rest behind Show all (all of them without JavaScript). A
  * subnet's name opens its row in the screener.
  */
@@ -65,21 +68,24 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
   const live = useMemo(() => liveScreenerItems(items, block, bt, anchorTs), [items, block, bt, anchorTs]);
 
   // the moves so far: the server's, then every newer live price's, kept across renders (each price counts once)
-  const [seen, setSeen] = useState<Seen>({ served: moves, bt: null, now: moves });
+  const [seen, setSeen] = useState<Seen>({ served: moves, bt: null, t: readAt, now: moves });
   let cur = seen;
-  if (cur.served !== moves) cur = { served: moves, bt: null, now: each(cur.now, (m, k) => mergeTrend(moves[k], readAt, m)) };
+  if (cur.served !== moves) cur = { served: moves, bt: null, t: Math.max(cur.t, readAt), now: each(cur.now, (m, k) => mergeTrend(moves[k], readAt, m)) };
   if (bt && bt !== cur.bt && bt.block > block && bt.t > readAt) {
+    const prev = cur.t;
     cur = {
       ...cur,
       bt,
+      t: Math.max(prev, bt.t),
       now: each(cur.now, (m, k) =>
         stepTrend(
           m,
-          live.flatMap((it) => {
+          (trendFits(SPAN_MS[k], anchorTs[k], bt.t) ? live : []).flatMap((it) => {
             const ch = it[k];
             return typeof ch === "number" ? [[it.netuid, ch] as const] : [];
           }),
           bt.t,
+          prev,
         ),
       ),
     };
@@ -128,7 +134,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
             <tbody>
               {rows.map(({ m, it }, i) => (
                 // a new move is a new row, so it lights up again
-                <tr key={`${m.netuid}:${m.at}`} className={rowClass(i, m.at > readAt)}>
+                <tr key={`${m.netuid}:${m.at}`} className={rowClass(i, m.at > readAt && m.from === undefined)}>
                   <th scope="row">
                     <a className="trd-sub" href="#screener" onClick={(e) => go(e, m.netuid)}>
                       <ScreenerLogo netuid={m.netuid} name={it.name} logo={it.logo} />
@@ -144,8 +150,8 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                   <td className="n trd-x num">{it.marketCapTao === null ? "" : moneyText("marketCapTao", it.marketCapTao, null)}</td>
                   <td className="n trd-x num">{it.vol24h === null ? "" : moneyText("vol24h", it.vol24h, null)}</td>
                   <td className="n">
-                    <time dateTime={new Date(m.at).toISOString()} title={utcTime(m.at)}>
-                      {moveAge(m.at, now)}
+                    <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? utcTime(m.at) : `${utcTime(m.from)} to ${utcTime(m.at)}`}>
+                      {moveAge(m.at, now, m.from)}
                     </time>
                   </td>
                 </tr>
@@ -168,7 +174,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
               { term: "Trending", text: "subnets whose price moved over 5% within the time frame, up or down, in the last day" },
               { term: "Order", text: "the newest move on top, one row a subnet" },
               { term: "Move", text: "the largest change while the move lasts; it ends back under 3%" },
-              { term: "Moved", text: "when the change passed 5%" },
+              { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
               { term: "Price", text: "each subnet's alpha price in TAO; MCap and Vol 24h as in the Subnet screener" },
               { term: "Readings since", text: utcTime(since) },
               { term: "Macro", text: "Fed and BLS schedules, Eastern times in UTC" },

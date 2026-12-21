@@ -7855,7 +7855,9 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *The view* (charts/TrendingView.tsx): Subnet (a tap opens its screener row), Move, Price, Moved; MCap and Vol 24h from
   a 700 px body. 10 rows, 8 on a phone (about the Perps view's height), then Show all; every row is in the HTML and shows
   without JavaScript. A subnet that passes 5% while the page is open goes to the top at the next live price and lights
-  up for a moment (still with reduced motion); a move the server already had never lights up.
+  up for a moment (still with reduced motion). One that started between the server's newest reading and the page's
+  opening (or while the tab was away) reads "<12 min ago", never "Just now", and is not lit: the browser cannot know more.
+  A page left with old prices stops adding moves once they are over a quarter of the window off (trendFits).
 - *The readings* (lib/hub/sources-trend.ts): every subnet's price each 50 blocks (about 10 minutes) over 28 hours and
   the hour still filling, plus the screener's own archive read (head, 1H, 4H) and the snapshot. Public nodes only, never
   the archive: they answered every recent block and 93 in 100 a day back; a missing block is a gap the rule reads across.

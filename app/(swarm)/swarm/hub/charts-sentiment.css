@@ -210,6 +210,7 @@ html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
   .trd { font-size: 13px; }
   .trd th, .trd td { padding: 0 6px; }
   .trd .n { width: 72px; }
+  .trd .n:last-child { width: 80px; }
   .trd-sub { gap: 8px; }
   /* the subnet's number under its name, as in the screener */
   .trd-nm { flex-direction: column; gap: 1px; }

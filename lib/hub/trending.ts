@@ -28,12 +28,18 @@ export const TREND_SPANS = [
 export type TrendKey = (typeof TREND_SPANS)[number]["key"];
 /** Moves that started longer ago than this leave the list. */
 export const TREND_KEEP_MS = 86_400_000;
+/** Live prices further apart than this do not say when a move between them started. */
+export const TREND_GAP_MS = 120_000;
 /** Rows shown before "Show all", and on a phone. */
 export const TREND_ROWS = 10;
 export const TREND_ROWS_PHONE = 8;
 
-/** A subnet's newest move: when it started (ms), its largest change (a fraction, signed), and whether it still lasts. */
-export type TrendMove = { netuid: number; at: number; ch: number; on: boolean };
+/**
+ * A subnet's newest move: when it started (ms: the first reading past 5%), its largest change (a fraction, signed), and
+ * whether it still lasts. `from`: the browser's reading before was over TREND_GAP_MS older (the page was just opened, or
+ * the tab was away), so all that is known is that it started after `from`.
+ */
+export type TrendMove = { netuid: number; at: number; ch: number; on: boolean; from?: number };
 export type TrendMoves = Record<TrendKey, TrendMove[]>;
 
 /** Every subnet's price at one block. */
@@ -119,9 +125,10 @@ export function sortMoves(moves: TrendMove[]): TrendMove[] {
 /**
  * The moves after one more reading at `t`: `changes` is each subnet's change over the window at that reading (a subnet
  * without one keeps the move it has). Moves that started over TREND_KEEP_MS before `t` leave. The same array when
- * nothing changed.
+ * nothing changed. `prev`: the live price's reading before, for a new move's `from`.
  */
-export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid: number, ch: number]>, t: number): TrendMove[] {
+export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid: number, ch: number]>, t: number, prev?: number): TrendMove[] {
+  const since = prev !== undefined && t - prev > TREND_GAP_MS ? { from: prev } : {};
   const by = new Map<number, TrendMove>();
   for (const m of moves) if (m.at > t - TREND_KEEP_MS) by.set(m.netuid, m);
   let changed = by.size !== moves.length;
@@ -132,7 +139,7 @@ export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid
     const going = m !== undefined && m.on && m.ch > 0 === ch > 0;
     let next = m;
     if (going) next = size < TREND_REARM ? { ...m, on: false } : size > Math.abs(m.ch) ? { ...m, ch } : m;
-    else if (size > TREND_MIN) next = { netuid, at: t, ch, on: true };
+    else if (size > TREND_MIN) next = { netuid, at: t, ch, on: true, ...since };
     else if (m && m.on) next = { ...m, on: false };
     if (next && next !== m) {
       by.set(netuid, next);
@@ -142,8 +149,13 @@ export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid
   return changed ? sortMoves([...by.values()]) : moves;
 }
 
-/** A reading may stand for "one window earlier" when it is at most this share of the window off. */
-const REF_SLACK = 0.25;
+/**
+ * Whether a price at `then` stands for one window (`ms`) before `now`: at most a quarter of the window off. The
+ * browser's rule too, so a page left with old prices never calls an hour and a half "1H".
+ */
+export function trendFits(ms: number, then: number | undefined, now: number): boolean {
+  return then !== undefined && Math.abs(now - then - ms) <= ms / 4;
+}
 
 /**
  * Both windows' moves from the readings (any order, gaps allowed): each reading against the one closest to a window
@@ -161,7 +173,7 @@ export function trendMoves(readings: TrendReading[], registeredAt: ReadonlyMap<n
     for (let i = 1; i < rs.length; i++) {
       const want = rs[i].ts - span.ms;
       while (j + 1 < i && Math.abs(rs[j + 1].ts - want) <= Math.abs(rs[j].ts - want)) j++;
-      if (Math.abs(rs[j].ts - want) > span.ms * REF_SLACK) continue;
+      if (!trendFits(span.ms, rs[j].ts, rs[i].ts)) continue;
       const changes: [number, number][] = [];
       for (const [netuid, reg] of registeredAt) {
         if (rs[j].block < reg) continue;
@@ -178,23 +190,29 @@ export function trendMoves(readings: TrendReading[], registeredAt: ReadonlyMap<n
 
 /**
  * The moves on screen when the page's next copy arrives (`served`, whose newest reading is at `servedAt`): the server's,
- * but a move the browser saw start before the server's readings did keeps its earlier time and its larger size, and one
- * it saw after the server's newest reading stays. A move the server's readings do not have goes.
+ * a move both have with the earlier of its two times and the larger of its two sizes, and one the browser alone saw
+ * after the server's newest reading. Any other move the server's readings do not have goes.
  */
 export function mergeTrend(served: TrendMove[], servedAt: number, seen: TrendMove[]): TrendMove[] {
   const by = new Map(served.map((m) => [m.netuid, m]));
   for (const c of seen) {
     const s = by.get(c.netuid);
-    if (c.at > servedAt) by.set(c.netuid, c);
-    else if (s && s.on && c.on && s.ch > 0 === c.ch > 0 && c.at < s.at) by.set(c.netuid, { ...s, at: c.at, ch: Math.abs(c.ch) > Math.abs(s.ch) ? c.ch : s.ch });
+    // one move, seen by both: the earlier time, the larger size
+    if (s && s.on && c.on && s.ch > 0 === c.ch > 0) by.set(c.netuid, { ...(c.at < s.at ? c : s), ch: Math.abs(c.ch) > Math.abs(s.ch) ? c.ch : s.ch });
+    else if (c.at > servedAt) by.set(c.netuid, c);
   }
   return sortMoves([...by.values()]);
 }
 
 // ---------- words
 
-/** When a move started: "Just now", "12 min ago", "3 h ago" (a move leaves the list after a day). */
-export function moveAge(at: number, now: number): string {
+/** When a move started: "Just now", "12 min ago", "3 h ago" (a move leaves the list after a day); "<12 min ago" when only
+ * the reading before it is known (`from`). */
+export function moveAge(at: number, now: number, from?: number): string {
+  if (from !== undefined) {
+    const most = Math.max(1, Math.ceil((now - from) / 60_000));
+    return most < 60 ? `<${most} min ago` : `<${Math.ceil(most / 60)} h ago`;
+  }
   const min = Math.floor(Math.max(0, now - at) / 60_000);
   if (min < 1) return "Just now";
   return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ago`;
