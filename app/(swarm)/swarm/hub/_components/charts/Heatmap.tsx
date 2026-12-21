@@ -48,8 +48,7 @@ import { pickHit } from "@/lib/hub/viz/model";
 import { useCoinGecko } from "../coinStore";
 import { useLiveChain, useLiveMids } from "../liveData";
 import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
-import SubnetDetail, { prefetchSubnetDetail, usePrefetchNear } from "../LazySubnetDetail";
-import type { Daily, TaoUsd } from "../SubnetDetail";
+import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
 import HowTo, { ChartMore, type HowItem } from "./HowTo";
 import Seg from "./Seg";
@@ -167,6 +166,7 @@ function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: 
           className={`hm-img${state === "on" ? " on" : ""}`}
           src={mark.src}
           loading="lazy"
+          fetchPriority="low"
           decoding="async"
           width={64}
           height={64}
@@ -650,9 +650,6 @@ export function SubnetHeatmapBody({
   const [live, setLive] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
-  // a subnet's detail is its own chunk (LazySubnetDetail.tsx): fetched when the browser is idle once the heatmap comes
-  // within a screen of the view, or at once when a press, a touch, a mouse or focus reaches it
-  usePrefetchNear(wrap);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
   const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
   // the tiles' places, kept between the chain's live prices (the areas are the served market caps: heatmap.ts
@@ -754,10 +751,6 @@ export function SubnetHeatmapBody({
     <div
       className="hm-body"
       ref={wrap}
-      onPointerDown={prefetchSubnetDetail}
-      onTouchStart={prefetchSubnetDetail}
-      onMouseEnter={prefetchSubnetDetail}
-      onFocus={prefetchSubnetDetail}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open !== null && !e.defaultPrevented) {
           e.preventDefault();

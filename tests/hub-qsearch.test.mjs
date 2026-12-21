@@ -329,7 +329,7 @@ test("the search: results only while open, from the store, nothing fetched or st
 });
 
 test("the results (Results): subnets, then Open the screener always last, one highlighted row, the screener's formats", () => {
-  const { Results } = load("QuickFind.tsx", { "./quickFindStore": store, "./ScreenerLogo": load("ScreenerLogo.tsx"), "./LazySubnetDetail": load("LazySubnetDetail.tsx") });
+  const { Results } = load("QuickFind.tsx", { "./quickFindStore": store, "./ScreenerLogo": load("ScreenerLogo.tsx") });
   const render = (found, active, none) =>
     renderToStaticMarkup(React.createElement(Results, { list: "L", found, active, none, optId: (i) => `L-${i}`, onPick: () => {}, onHover: () => {} }));
   const options = (html) => [...html.matchAll(/<li id="(L-\d+)" role="option" aria-selected="(true|false)" class="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]]);
@@ -365,7 +365,7 @@ test("the results (Results): subnets, then Open the screener always last, one hi
 });
 
 test("the server's markup: a field and links that work without JavaScript, no subnet in it, nothing open", () => {
-  const QuickFind = load("QuickFind.tsx", { "./quickFindStore": store, "./ScreenerLogo": load("ScreenerLogo.tsx"), "./LazySubnetDetail": load("LazySubnetDetail.tsx") }).default;
+  const QuickFind = load("QuickFind.tsx", { "./quickFindStore": store, "./ScreenerLogo": load("ScreenerLogo.tsx") }).default;
   publishQuickRows(rows);
   const html = renderToStaticMarkup(React.createElement(QuickFind));
   publishQuickRows([]);

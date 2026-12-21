@@ -41,8 +41,7 @@ import Seg from "./charts/Seg";
 import { useLiveChain, useLiveMids } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
-import SubnetDetail, { prefetchSubnetDetail, usePrefetchNear } from "./LazySubnetDetail";
-import type { Daily, TaoUsd } from "./SubnetDetail";
+import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
 import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
 import { setUnit, useUnit } from "./unitStore";
@@ -198,9 +197,6 @@ export default function ScreenerTable({
   // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
   // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
   const tableRef = useRef<HTMLTableElement>(null);
-  // a row's detail is its own chunk (LazySubnetDetail.tsx): fetched when the browser is idle once the table comes within
-  // a screen of the view, or at once when a press, a touch, a mouse or focus reaches it
-  usePrefetchNear(tableRef);
   const [span, setSpan] = useState(SCR_COLUMNS.length + 1);
   useLayoutEffect(() => {
     const table = tableRef.current;
@@ -367,19 +363,7 @@ export default function ScreenerTable({
           </span>
         </div>
       </div>
-      <div
-        className="scr-wrap"
-        role="region"
-        aria-label="Subnet screener, scrolls sideways"
-        tabIndex={0}
-        onFocus={(e) => {
-          prefetchSubnetDetail();
-          keepHeaderInView(e);
-        }}
-        onPointerDown={prefetchSubnetDetail}
-        onTouchStart={prefetchSubnetDetail}
-        onMouseEnter={prefetchSubnetDetail}
-      >
+      <div className="scr-wrap" role="region" aria-label="Subnet screener, scrolls sideways" tabIndex={0} onFocus={keepHeaderInView}>
         <table className="scr-x" ref={tableRef}>
           <caption className="sr-only">{`Bittensor subnets, sorted by ${active.option}, ${sortWords(sort.dir).toLowerCase()}${unit === "usd" ? `, amounts in US dollars at ${usdPrice(usd)} per TAO` : ""}${findCaption(searching, count)}`}</caption>
           <thead>

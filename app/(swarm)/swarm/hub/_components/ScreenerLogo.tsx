@@ -37,6 +37,7 @@ export default function ScreenerLogo({ netuid, name, logo }: { netuid: number; n
         className={`scr-logo${state === "on" ? " on" : ""}`}
         src={logoSrc(netuid, logo)}
         loading="lazy"
+        fetchPriority="low"
         decoding="async"
         width={16}
         height={16}
