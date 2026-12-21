@@ -7775,3 +7775,16 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *Burns without the Bubbles' code* (item 4). H_STEP and the frame timing (DISPLAY_MS, FULL_DRAW_GAP_MS, frameInterval,
   pingCost) moved to lib/hub/charts/frameTiming.ts, a module with no imports; bubbleGovernor.ts and bubbles.ts export
   them as before. The burns page's fire no longer pulls in the Bubbles' physics, the heatmap or the coin logo list.
+
+## Dec 21, 2026: burns day seed through Dec 21
+
+- The page as served showed Burned by day only to Dec 18 ("Since Dec 19" held two days): the committed seed stopped at
+  Dec 17, and a render finds about one new day on the archive within DAY_WAIT_MS (each day a turn in the paced archive
+  queue), so a build two or more days after the seed ships without the newest days for a day. The browser filled them
+  in from /swarm/api/burns/days, but Google, readers without JavaScript and the first paint did not.
+- scripts/build-burns-seed.mjs refreshed lib/hub/burnsDaySeed.ts: 2026-12-16 to 2026-12-21 (blocks 9,731,239, 9,738,436,
+  9,745,629, 9,752,829, 9,760,029, 9,767,229; the canary at the head read 0 rao off; 8 archive reads, 20 s apart).
+  The built page lists every day, Dec 16 from 20:41 to Dec 21 so far.
+- tests/hub-burns-sources.test.mjs: the research's checks read the seed's first two days (RESEARCH); the stand-in chain
+  starts at the seed's newest day and the loader tests use the days after it (dayAfter), so a later refresh keeps them
+  passing. Refresh the seed again before a deploy two or more days after its newest day.

@@ -26,6 +26,10 @@ const B = await import("../lib/hub/burns.ts");
 const { KEY, MAP, netuidOf, subnetKey, alphaBurnedKey } = await import("../lib/hub/burnsLive.ts");
 const { BURNS_SEED, BURNS_SEED_META } = await import("../lib/hub/burnsSeed.ts");
 const { BURNS_DAY_SEED } = await import("../lib/hub/burnsDaySeed.ts");
+/** The research's two days (2026-12-16 and 2026-12-17): the seed always starts with them; later refreshes add days. */
+const RESEARCH = BURNS_DAY_SEED.slice(0, 2);
+/** The seed's newest day: the stand-in chain starts there, so the loader tests read the days after any seed. */
+const NEWEST = BURNS_DAY_SEED.at(-1);
 const { burnSince, burnSinceBySubnet, pointOfRows } = await import("../lib/hub/poolBurn.ts");
 const { POOL_TAX_START_META, POOL_TAX_START_POOLS } = await import("../lib/hub/poolTaxStart.ts");
 const { NET_DAY_SEED } = await import("../lib/hub/netDaySeed.ts");
@@ -47,15 +51,19 @@ const le = (v, bytes) => {
   return out;
 };
 
-// ---------- a stand-in chain for the day loader: block times from 9,738,436 (2026-12-17 00:00:00 UTC) on, 12 s apart,
-// two slots missed at 9,741,000 (so a guess a day of blocks on lands 24 s late and the search needs a second turn)
-const D17 = { block: 9_738_436, ts: 1_797_465_600_000 };
+// ---------- a stand-in chain for the day loader: block times from the seed's newest day's first block (at its 00:00:00
+// UTC) on, 12 s apart, two slots missed 2,564 blocks on (so a guess a day of blocks on lands 24 s late and the search
+// needs a second turn). Dates and blocks below are relative to it, so a seed refresh moves the tests along.
+const A = NEWEST.block;
+const D17 = { block: A, ts: B.midnightOf(NEWEST.date) };
+/** The date `n` days after the seed's newest. */
+const dayAfter = (n) => { let d = NEWEST.date; for (let i = 0; i < n; i++) d = B.nextDate(d); return d; };
 /** Slots skipped from a later block on (the past-head test), and the stand-in's head (blocks past it have no hash). */
 const late = { from: Infinity, ms: 0 };
 let headAt = Infinity;
-const tsOf = (b) => D17.ts + (b - D17.block) * 12_000 + (b >= 9_741_000 ? 24_000 : 0) + (b >= late.from ? late.ms : 0);
-const burnedAt = (b) => 2_000_000_000_000n + BigInt(b - 9_745_000) * 140_000_000n;
-const issuedAt = (b) => 11_841_000_000_000_000n + BigInt(b - 9_745_000) * 500_000_000n;
+const tsOf = (b) => D17.ts + (b - D17.block) * 12_000 + (b >= A + 2_564 ? 24_000 : 0) + (b >= late.from ? late.ms : 0);
+const burnedAt = (b) => 2_000_000_000_000n + BigInt(b - A - 6_564) * 140_000_000n;
+const issuedAt = (b) => 11_841_000_000_000_000n + BigInt(b - A - 6_564) * 500_000_000n;
 const hashOf = (b) => `0x${b.toString(16).padStart(64, "0")}`;
 const blockOfHash = (h) => parseInt(h.slice(2), 16);
 /** Every POST to the stand-in: [host, method]. */
@@ -189,7 +197,17 @@ test("the midnight search: the seed script's reads find 9,738,436 for 2026-12-17
 });
 
 test("the committed day seed: the research's reads at 9,738,436, each day's first block, the counters before it", () => {
-  assert.deepEqual(BURNS_DAY_SEED.map((e) => [e.date, e.block]), [["2026-12-16", 9_731_239], ["2026-12-17", 9_738_436]]);
+  assert.deepEqual(RESEARCH.map((e) => [e.date, e.block]), [["2026-12-16", 9_731_239], ["2026-12-17", 9_738_436]]);
+  // every later day follows the one before it, its counters at or above the day before's
+  for (let i = 1; i < BURNS_DAY_SEED.length; i++) {
+    const [p, e] = [BURNS_DAY_SEED[i - 1], BURNS_DAY_SEED[i]];
+    assert.equal(e.date, B.nextDate(p.date), `${e.date} follows ${p.date}`);
+    assert.ok(e.block > p.block && e.block - p.block <= 7_200, `${e.date}: ${e.block - p.block} blocks after ${p.date}`);
+    if (i > 1) {
+      assert.equal(BigInt(e.burned) - BigInt(e.burnedBefore), BigInt(e.thisBlock), `${e.date}: the block's burn`);
+      assert.ok(BigInt(e.burnedBefore) >= BigInt(p.burned), `${e.date}: TotalTaoBurned never falls`);
+    }
+  }
   const s = FX.startReads["9738436"];
   const d17 = BURNS_DAY_SEED[1];
   assert.equal(d17.hash, s.hash);
@@ -211,8 +229,9 @@ test("the committed day seed: the research's reads at 9,738,436, each day's firs
   assert.equal(BURNS_DAY_SEED[0].burned, null);
   assert.equal(BURNS_DAY_SEED[0].burnedBefore, null);
   assert.equal(B.rowOfEntry(BURNS_DAY_SEED[0]), null);
-  // the rows the page and the route hand out: the counter start, then 2026-12-17's
-  const days = burnsDaysOf(BURNS_DAY_SEED);
+  // the rows the page and the route hand out: the counter start, then 2026-12-17's (then one a later day)
+  assert.equal(burnsDaysOf(BURNS_DAY_SEED).rows.length, BURNS_DAY_SEED.length);
+  const days = burnsDaysOf(RESEARCH);
   assert.deepEqual(days.rows, [
     ["2026-12-16", 9_737_441, 1_797_453_660_000, "0", "11837650058664507"],
     ["2026-12-17", 9_738_436, 1_797_465_600_000, "139407363758", "11838147558664507"],
@@ -221,39 +240,40 @@ test("the committed day seed: the research's reads at 9,738,436, each day's firs
 });
 
 test("the day loader: the seed's days with no lookup, a refused read and a held-back one never kept, then the day read", async () => {
-  const D18 = B.midnightOf("2026-12-18");
+  const D18 = B.midnightOf(dayAfter(1));
+  const SEED_ROWS = BURNS_DAY_SEED.length;
   stub.lookups.length = 0;
-  // to 2026-12-17: the seed answers, nothing looked up or read
+  // to the seed's newest day: the seed answers, nothing looked up or read
   const seedOnly = await getBurnsDays(D18 - 1);
-  assert.equal(seedOnly.rows.length, 2);
+  assert.equal(seedOnly.rows.length, SEED_ROWS);
   assert.equal(dayLookups().length, 0);
   assert.equal(posts.length, 0);
-  // 2026-12-18 with the archive refusing (-32004): looked up, read once, refused, nothing kept
+  // the next day with the archive refusing (-32004): looked up, read once, refused, nothing kept
   archive = "refuse";
   const refused = await getBurnsDays(D18 + 3_600_000, 5_000);
-  assert.equal(refused.rows.length, 2);
-  assert.deepEqual(dayLookups().map((l) => l.args), [["2026-12-18"]]);
+  assert.equal(refused.rows.length, SEED_ROWS);
+  assert.deepEqual(dayLookups().map((l) => l.args), [[dayAfter(1)]]);
   assert.equal(posts.length, 1, "the first call of the first turn");
   // right after: the queue holds new reads back (Deferred) for NET_PAUSE_MS, so no POST, and nothing kept either: the
   // date is looked up again on every render (a Data Cache hit would answer it), with no retry delay of its own
   archive = "ok";
   const held = await getBurnsDays(D18 + 3_600_000, 5_000);
-  assert.equal(held.rows.length, 2);
+  assert.equal(held.rows.length, SEED_ROWS);
   assert.equal(dayLookups().length, 2);
   assert.equal(posts.length, 1, "no read while the archive's pause lasts");
   // after the pause: the search, two turns (the guess lands 24 s late), each the block before and the block
   offset += NET_PAUSE_MS + 1_000;
   const got = await getBurnsDays(D18 + 3_600_000, 10_000);
-  const first = 9_745_634;
-  assert.ok(tsOf(first - 1) < D18 && tsOf(first) >= D18, "the stand-in's first block of 2026-12-18");
-  assert.deepEqual(got.rows.at(-1), ["2026-12-18", first, tsOf(first), String(burnedAt(first - 1)), String(issuedAt(first - 1))]);
+  const first = A + 7_198;
+  assert.ok(tsOf(first - 1) < D18 && tsOf(first) >= D18, "the stand-in's first block of the next day");
+  assert.deepEqual(got.rows.at(-1), [dayAfter(1), first, tsOf(first), String(burnedAt(first - 1)), String(issuedAt(first - 1))]);
   assert.equal(dayLookups().length, 3);
   const turns = posts.slice(1);
   assert.deepEqual(turns.map((p) => p[1]), ["chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt", "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt"]);
   assert.ok(posts.every(([h]) => h === "archive.chain.opentensor.ai"), "the day reads go to the archive only");
-  // the newest 2 dates' alpha: 2026-12-17's and 2026-12-18's (SN7 the stand-in's one subnet)
-  assert.deepEqual(Object.keys(got.alpha), ["2026-12-17", "2026-12-18"]);
-  assert.deepEqual(got.alpha["2026-12-18"], [[7, 1000, String(5_000_000_000n + BigInt(first))]]);
+  // the newest 2 dates' alpha: the seed's newest day's and the next day's (SN7 the stand-in's one subnet)
+  assert.deepEqual(Object.keys(got.alpha), [NEWEST.date, dayAfter(1)]);
+  assert.deepEqual(got.alpha[dayAfter(1)], [[7, 1000, String(5_000_000_000n + BigInt(first))]]);
   // kept: the next render neither looks it up nor reads it
   const again = await getBurnsDays(D18 + 3_600_000);
   assert.deepEqual(again.rows, got.rows);
@@ -262,20 +282,20 @@ test("the day loader: the seed's days with no lookup, a refused read and a held-
 });
 
 test("the day loader: a Data Cache hit answers with no read; a failed read waits DAY_RETRY_MS before the next try", async () => {
-  const D19 = B.midnightOf("2026-12-19");
-  const entry = { date: "2026-12-19", block: 9_752_834, ts: D19, hash: hashOf(9_752_834), burned: "3000", thisBlock: "1", issued: "5000", balances: "2000", tsBefore: D19 - 12_000, burnedBefore: "2999", issuedBefore: "4999", alpha: [] };
-  stub.store.set(entryKey(["hub-burns-day-v1"], ["2026-12-19"]), entry);
+  const D19 = B.midnightOf(dayAfter(2));
+  const entry = { date: dayAfter(2), block: A + 14_398, ts: D19, hash: hashOf(A + 14_398), burned: "3000", thisBlock: "1", issued: "5000", balances: "2000", tsBefore: D19 - 12_000, burnedBefore: "2999", issuedBefore: "4999", alpha: [] };
+  stub.store.set(entryKey(["hub-burns-day-v1"], [dayAfter(2)]), entry);
   const before = posts.length;
   const hit = await getBurnsDays(D19 + 60_000);
-  assert.deepEqual(hit.rows.at(-1), ["2026-12-19", 9_752_834, D19, "2999", "4999"]);
+  assert.deepEqual(hit.rows.at(-1), [dayAfter(2), A + 14_398, D19, "2999", "4999"]);
   assert.equal(posts.length, before);
-  // 2026-12-20: the archive fails (not a refusal): no row, and no new lookup until DAY_RETRY_MS has passed
-  const D20 = B.midnightOf("2026-12-20");
+  // the day after: the archive fails (not a refusal): no row, and no new lookup until DAY_RETRY_MS has passed
+  const D20 = B.midnightOf(dayAfter(3));
   archive = "fail";
   offset += 120_000;
   const looked = dayLookups().length;
   const failed = await getBurnsDays(D20 + 60_000);
-  assert.equal(failed.rows.at(-1)[0], "2026-12-19");
+  assert.equal(failed.rows.at(-1)[0], dayAfter(2));
   assert.equal(dayLookups().length, looked + 1);
   await getBurnsDays(D20 + 60_000);
   assert.equal(dayLookups().length, looked + 1, "waiting out DAY_RETRY_MS");
@@ -283,7 +303,7 @@ test("the day loader: a Data Cache hit answers with no read; a failed read waits
   archive = "ok";
   const later = await getBurnsDays(D20 + 60_000, 10_000);
   assert.equal(dayLookups().length, looked + 2);
-  assert.equal(later.rows.at(-1)[0], "2026-12-20");
+  assert.equal(later.rows.at(-1)[0], dayAfter(3));
   // the route's rows hold no dash and no "n/a"
   assert.ok(!/[\u2013\u2014]|n\/a/.test(JSON.stringify(later)));
 });
@@ -291,18 +311,18 @@ test("the day loader: a Data Cache hit answers with no read; a failed read waits
 test("the day loader: a guess past the chain's head steps back to it in the same turn; a day not made yet is not kept", async () => {
   // ten slots skipped since 2026-12-20's first block: the 12 s guess for 2026-12-21 is ten blocks late, and a minute
   // after midnight the head is five blocks past it (Dec 18 review: the read failed, and the day waited DAY_RETRY_MS)
-  const D21 = B.midnightOf("2026-12-21");
-  const d20 = 9_760_034;
-  assert.equal(tsOf(d20), B.midnightOf("2026-12-20"), "the stand-in's first block of 2026-12-20");
-  late.from = 9_765_000;
+  const D21 = B.midnightOf(dayAfter(4));
+  const d20 = A + 21_598;
+  assert.equal(tsOf(d20), B.midnightOf(dayAfter(3)), "the stand-in's first block three days after the seed");
+  late.from = A + 26_564;
   late.ms = 120_000;
-  const first = 9_767_224;
+  const first = A + 28_788;
   assert.ok(tsOf(first - 1) < D21 && tsOf(first) === D21);
   headAt = first + 5;
   offset += 10 * 60_000;
   const before = posts.length;
   const got = await getBurnsDays(D21 + 60_000, 10_000);
-  assert.deepEqual(got.rows.at(-1).slice(0, 3), ["2026-12-21", first, D21]);
+  assert.deepEqual(got.rows.at(-1).slice(0, 3), [dayAfter(4), first, D21]);
   assert.deepEqual(posts.slice(before).map((p) => p[1]), [
     "chain_getBlockHash", "chain_getHeader",
     "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt",
@@ -310,20 +330,20 @@ test("the day loader: a guess past the chain's head steps back to it in the same
   ]);
   // 2026-12-22 asked while the head is still before its midnight: the step past the head fails, nothing kept, and the
   // day is read once the chain has it (after DAY_RETRY_MS)
-  const D22 = B.midnightOf("2026-12-22");
+  const D22 = B.midnightOf(dayAfter(5));
   const first22 = first + 7_200;
   assert.equal(tsOf(first22), D22);
   headAt = first22 - 4;
   offset += 10 * 60_000;
   const at = posts.length;
   const early = await getBurnsDays(D22 + 60_000, 10_000);
-  assert.equal(early.rows.at(-1)[0], "2026-12-21");
+  assert.equal(early.rows.at(-1)[0], dayAfter(4));
   assert.deepEqual(posts.slice(at).map((p) => p[1]), ["chain_getBlockHash", "chain_getHeader", "chain_getBlockHash", "state_queryStorageAt", "state_queryStorageAt"]);
   assert.equal(daysCache(early, D22 + 60_000), DAYS_CACHE_SHORT, "an answer without today: 30 s at the CDN");
   headAt = Infinity;
   offset += DAY_RETRY_MS + 1_000;
   const later = await getBurnsDays(D22 + 60_000, 10_000);
-  assert.deepEqual(later.rows.at(-1).slice(0, 2), ["2026-12-22", first22]);
+  assert.deepEqual(later.rows.at(-1).slice(0, 2), [dayAfter(5), first22]);
   assert.equal(daysCache(later, D22 + 60_000), DAYS_CACHE);
   late.from = Infinity;
   late.ms = 0;
@@ -332,7 +352,7 @@ test("the day loader: a guess past the chain's head steps back to it in the same
 test("the days route's CDN cache: an hour once the rows reach today's UTC date, 30 s before; the newest two days in a row keep their alpha", () => {
   assert.equal(DAYS_CACHE, "public, s-maxage=3600, stale-while-revalidate=86400");
   assert.equal(DAYS_CACHE_SHORT, "public, s-maxage=30");
-  const days = burnsDaysOf(BURNS_DAY_SEED);
+  const days = burnsDaysOf(RESEARCH);
   const D17 = B.midnightOf("2026-12-17");
   assert.equal(daysCache(days, D17 + 3_600_000), DAYS_CACHE);
   assert.equal(daysCache(days, D17 + 86_400_000 + 30_000), DAYS_CACHE_SHORT, "30 s after the next midnight");
@@ -358,7 +378,7 @@ test("alpha valued at the head's pool price: SN28's 60,098.052430703 α on 2026-
   assert.equal(B.alphaInTao(60_098_052_430_703n, BigInt(s28[2]), BigInt(s28[3])), 1032.618115619);
   assert.equal(B.alphaInTao(1n, 0n, 5n), null);
   assert.equal(B.alphaInTao(1n, 5n, 0n), null);
-  const a = B.alphaDay(burnsDaysOf(BURNS_DAY_SEED), h);
+  const a = B.alphaDay(burnsDaysOf(RESEARCH), h);
   assert.equal(a.date, "2026-12-16");
   assert.deepEqual(a.rows[0], { netuid: 28, name: "SN28", logoV: "", alpha: 60098.052430703, tao: 1032.618115619 });
   assert.equal(a.subnets, 86);
@@ -440,8 +460,8 @@ test("alpha deltas: growth only, a netuid registered again in between or missing
   const start = [[1, 100, "1000"], [2, 200, "5000"], [3, 300, "7000"], [4, null, "10"]];
   const end = [[1, 100, "1500"], [2, 9_000_000, "6000"], [3, 300, "6000"], [4, null, "10"], [5, 9_100_000, "99"]];
   assert.deepEqual(B.alphaDeltas(start, end), new Map([[1, 500n]]));
-  // the committed days: 2026-12-16 is the newest full day, every delta positive, none re-registered
-  const days = burnsDaysOf(BURNS_DAY_SEED);
+  // the research's days: 2026-12-16 is the newest full day, every delta positive, none re-registered
+  const days = burnsDaysOf(RESEARCH);
   assert.equal(B.newestAlphaDay(days.alpha), "2026-12-16");
   const d = B.alphaDeltas(days.alpha["2026-12-16"], days.alpha["2026-12-17"]);
   assert.ok(d.size >= 50, `${d.size} subnets burned alpha`);
