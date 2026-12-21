@@ -3,7 +3,6 @@ import { marketCoins } from "@/lib/hub/market";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
 import { trendMoves, type TrendReading } from "@/lib/hub/trending";
 import type { BittensorData, BtHistory, MarksData, SourceResult } from "@/lib/hub/types";
-import MacroTable from "./charts/MacroTable";
 import TrendingView, { type TrendingViewProps } from "./charts/TrendingView";
 import MarketHeatmap from "./MarketHeatmap";
 import PanelShell from "./PanelShell";
@@ -49,8 +48,8 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
  *
  * Trending subnets (Dec 21, 2026, in the place of Fear & Greed; alone in its panel since the Perps and ETH/BTC tabs
  * went, Jesus, the same day): the subnets whose price moved over 5% within 1H or 4H, newest move first (trending above,
- * charts/TrendingView.tsx), live in the browser, with the macro calendar (MacroTable) under it. The sidebar and the
- * phone menu link straight to it (Sidebar.tsx). Every definition is in the info disclosures and the footer's Sources
+ * charts/TrendingView.tsx), live in the browser. The sidebar and the phone menu link straight to it (Sidebar.tsx). The
+ * macro calendar is the heatmap panel's (MarketHeatmap.tsx). Every definition is in the info disclosures and the footer's Sources
  * and method.
  */
 export default async function SentimentSection({
@@ -90,9 +89,6 @@ export default async function SentimentSection({
             <TrendingView {...trend} />
           </figure>
         ) : null}
-        <div className="snt-mac">
-          <MacroTable renderedAt={renderedAt} />
-        </div>
       </PanelShell>
     </Section>
   );

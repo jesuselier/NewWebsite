@@ -119,9 +119,20 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
   .hm .mv-tb :is(th, td):first-child { padding-left: 6px; }
 }
 
+/* under the crypto heatmap (Jesus, Dec 21, 2026: "put us macro under the crypto bubbles"): the lists, then the macro
+   calendar (charts-sentiment.css .mac); beside them, in the room they leave free, once the body is 1,030 px or wider
+   (its table needs about 340 px) */
+.hm .hm-under { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hm .hm-mac { container-type: inline-size; min-width: 0; margin-top: 18px; }
+@container (max-width: 599px) { .hm .hm-mac { margin-top: 16px; } }
+@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); column-gap: 16px; } }
+/* one list alone (Dec 21, 2026: every perp of $10M+ down, so no Gainers): it takes the whole of its row, and the macro
+   calendar comes right beside it from a 700 px body, so no list's empty half is left between them */
+.hm .hm-under .mv:has(> .mv-l:only-child) { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 16px; } }
 /* the table view takes the figure's place while open (as hub.css does for .c-plot), the open subnet's detail and the
-   Gainers and Losers lists too */
-.hm .c-body:has(details.tv[open]) :is(.hm-fig, .hm-d, .mv) { display: none; }
+   Gainers and Losers lists too (the crypto heatmap's with the macro calendar beside them) */
+.hm .c-body:has(details.tv[open]) :is(.hm-fig, .hm-d, .hm-under, .mv) { display: none; }
 /* a row's name (SN120, BTC) stays on one line: hub.css lets table cells break anywhere */
 .hm .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 

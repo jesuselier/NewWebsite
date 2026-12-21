@@ -1,5 +1,5 @@
-/* Market sentiment: Trending subnets (SentimentSection.tsx, charts/TrendingView.tsx; the crypto heatmap over it has its
-   own file, charts-heatmap.css) and the macro calendar under it (charts/MacroTable.tsx).
+/* Market sentiment: Trending subnets (SentimentSection.tsx, charts/TrendingView.tsx) and the macro calendar
+   (charts/MacroTable.tsx) of the crypto heatmap over it, whose own file is charts-heatmap.css.
    Shared chart classes live in hub.css ("charts"); every class here starts with snt-, trd- (Trending) or mac- (the macro
    calendar), or is scoped under .snt, so no other section's file can clash with it. */
 
@@ -23,11 +23,10 @@
   font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
 }
 
-/* the macro calendar under Trending subnets (MacroTable.tsx), at the body's inset: a head (its name, then its sources
-   linked, a .c-src line) and a three-column table in the table view's style; the In column has a fixed width, so the
-   countdown never moves a column */
-.snt-mac { padding: 0 20px 20px; }
-@media (max-width: 640px) { .snt-mac { padding: 0 16px 16px; } }
+/* the macro calendar (MacroTable.tsx), in the Crypto heatmap panel (charts-heatmap.css .hm-mac places it): a head (its
+   name, then its sources linked, a .c-src line) and a three-column table in the table view's style; the In column has a
+   fixed width, so the countdown never moves a column. The Gainers and Losers lists' row heights (30 px, then 32 px), so
+   the tables beside each other line up. Its widths follow its own box (.hm-mac is a container) */
 .mac { max-width: 640px; }
 .mac-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .mac-t { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
@@ -39,8 +38,8 @@
   width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--swarm-line); border-radius: 12px;
   overflow: hidden; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums;
 }
-.mac-tb th, .mac-tb td { padding: 7px 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; vertical-align: top; color: var(--swarm-text); }
-.mac-tb thead th { padding: 8px 10px; background: var(--swarm-surface-raised); font-weight: 600; color: var(--swarm-text-muted); white-space: nowrap; }
+.mac-tb th, .mac-tb td { padding: 7.7px 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; vertical-align: top; color: var(--swarm-text); }
+.mac-tb thead th { padding-block: 6.7px; background: var(--swarm-surface-raised); font-weight: 600; color: var(--swarm-text-muted); white-space: nowrap; }
 .mac-tb tbody th { font-weight: 600; }
 .mac-tb tbody tr:last-child > * { border-bottom: 0; }
 .mac-tb .n { text-align: right; white-space: nowrap; }
@@ -49,7 +48,7 @@
 .mac-in { display: inline-block; min-width: 8.5ch; text-align: right; }
 @container (max-width: 599px) { .mac { max-width: none; } }
 @container (max-width: 439px) {
-  .mac-tb th, .mac-tb td { padding: 7px 6px; }
+  .mac-tb th, .mac-tb td { padding-inline: 6px; }
   .mac-tb th:first-child, .mac-tb td:first-child { padding-left: 8px; }
   .mac-tb th:last-child, .mac-tb td:last-child { padding-right: 8px; }
   .mac-p { display: block; margin-left: 0; }

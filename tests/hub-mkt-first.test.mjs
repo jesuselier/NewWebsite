@@ -1,7 +1,7 @@
 // The crypto heatmap first (Jesus, Dec 17, 2026): "put crypto heatmap at the top, fear & greed index at the bottom /
 // Then Tao price, subnet heatmap, etc." The Market sentiment section's two panels swap: the Crypto heatmap is the
-// page's first panel, Trending subnets (since Dec 21, 2026, in Fear & Greed's place, with the macro table under it) comes
-// after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
+// page's first panel, Trending subnets (since Dec 21, 2026, in Fear & Greed's place; the macro table went into the
+// heatmap's panel the same day) comes after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
 // The section keeps its id, title and sidebar entry (design-lab/landing/HUB-NOTES.md, "Dec 17, 2026: Crypto heatmap
 // first").
 import test from "node:test";
@@ -36,11 +36,11 @@ test("Market sentiment: the crypto heatmap first, then the Trending panel, nothi
   // nothing between the section's head and the heatmap but a comment, and nothing after the Trending panel
   assert.match(sentiment.slice(sec, hm), /^<Section\s[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
   assert.match(sentiment, /<\/PanelShell>\s*<\/Section>/);
-  // the Trending panel: a link to the old one still lands on it, the subnets, then the macro table under them
+  // the Trending panel: a link to the old one still lands on it, the subnets alone (the macro table is the heatmap's)
   assert.match(sentiment, /aliases=\{\["sentiment-btc"\]\}/);
   const list = once(sentiment, /<TrendingView\s+\{\.\.\.trend\}\s*\/>/, "the subnets");
-  const mac = once(sentiment, /<div\s+className="snt-mac"\s*>/, "the macro table");
-  assert.ok(trend < list && list < mac && mac < end);
+  assert.ok(trend < list && list < end);
+  assert.ok(!/<MacroTable\b/.test(sentiment), "the macro table left the Trending panel");
   // the heatmap is the panel of that id
   assert.match(read(`${C}MarketHeatmap.tsx`), /\bid="crypto-heatmap"/);
 });

@@ -333,6 +333,8 @@ export type MarketHeatmapProps = {
   /** When the marks were read (ms): live mids read after it move the prices, changes and colours. */
   asOf: number;
   title: string;
+  /** What shares the lists' row under the figure: the macro calendar (MacroTable), made once by the server's panel. */
+  macro?: ReactNode;
 };
 
 /**
@@ -413,14 +415,15 @@ function MoverList({
  * The crypto heatmap (Market sentiment): every perp listed on Hyperliquid's main market with 24H volume, by
  * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
  * size, the largest move of a perp with MOVER_MIN_VOL_USD or more of 24h volume) with the size toggle on their row (it
- * names the size, so no unit line), the figure, then the Gainers and Losers 24H lists (the same floor); How to read
- * this and the table under it, from the icons in the header. Tile area: 24h volume by default, or open interest (the
+ * names the size, so no unit line), the figure, then the Gainers and Losers 24H lists (the same floor) with the macro
+ * calendar beside them, under them in a narrower body (`macro`, Dec 21, 2026); How to read this and the table under it,
+ * from the icons in the header. Tile area: 24h volume by default, or open interest (the
  * server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is newer than
  * the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks). The lists' members
  * and order are fixed when the coins arrive (the first render, then each page refresh) from the prices shown then;
  * between refreshes only their numbers move.
  */
-export function MarketHeatmapBody({ coins: served, listed, asOf, title }: MarketHeatmapProps) {
+export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }: MarketHeatmapProps) {
   const hl = useLiveMids();
   const coins = useMemo(() => liveMarketCoins(served, asOf, hl), [served, asOf, hl]);
   const readAt = hl && hl.t > asOf ? hl.t : asOf;
@@ -497,6 +500,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
     },
     { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
+    { term: "US macro", text: "Fed and BLS schedules, Eastern times in UTC" },
     // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the
     // perps until CoinGecko's list arrives or while it cannot be read
     ...(view === "bubbles"
@@ -567,12 +571,15 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
         }}
         bubblesWait={!coinField && cg.status !== "down"}
       />
-      {lists.order.up.length || lists.order.down.length ? (
-        <div className="mv">
-          <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />
-          <MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />
-        </div>
-      ) : null}
+      <div className="hm-under">
+        {lists.order.up.length || lists.order.down.length ? (
+          <div className="mv">
+            <MoverList id="mv-up-t" title="Gainers 24H" rows={gainers} members={lists.order.up.length} />
+            <MoverList id="mv-down-t" title="Losers 24H" rows={losers} members={lists.order.down.length} />
+          </div>
+        ) : null}
+        {macro ? <div className="hm-mac">{macro}</div> : null}
+      </div>
       <ChartMore how={<HowTo items={how} />} table={table} />
     </div>
   );

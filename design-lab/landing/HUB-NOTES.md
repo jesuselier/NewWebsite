@@ -7889,3 +7889,16 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *What left*: the Perps view (8 h funding, open interest), the ETH/BTC view, the tab row, their code, footer lines,
   tests and ETH fixture, and Hyperliquid's ETH daily candle read. Hyperliquid's coin marks (the tape, the heatmap, TAO)
   and BTC daily closes (TAO price's BTC view) stay.
+
+## Dec 21, 2026: US macro under the crypto heatmap
+
+- *Asked* (Jesus, Dec 21): "put us macro under the crypto bubbles". The macro calendar (next Fed decision, next US CPI)
+  left the Trending subnets panel for the Crypto heatmap's, in Tiles and Bubbles alike; its line in How to read this went
+  with it. Trending subnets is the list alone.
+- *Its place* (charts/Heatmap.tsx .hm-under, charts-heatmap.css): under the figure and its legend, beside the Gainers and
+  Losers lists, in the room they left empty, from a 1,030 px panel body (a 1,400 px window), so the page is about 150 px
+  shorter there; under the two lists in anything narrower, phones too. The table view hides it with the lists.
+- *One list alone*: on a day with every perp of $10M+ down there is no Gainers list, and Losers kept its half with an
+  empty half beside it. A list alone now takes its whole row, with the macro calendar right beside it from a 700 px body.
+- *Rows*: the macro table's rows are the lists' heights (30 px, then 32 px), so the tables line up; on a phone its When
+  head no longer sits 4 px right of its dates.
