@@ -7940,3 +7940,84 @@ folded. The panel on a phone went from 2,045 to 1,348 px, on a desktop from 1,60
 Bittensor section above has settled: /#attention ended 728 px too far on a phone and 421 on a desktop. HashLanding now
 lands both, as it does the Bittensor panels and Trending. Exact at 320, 440, 820, 1024, 1440 and 1920 px (/#exchanges is
 near the page's end, so on a wide window it stops where the page does).
+
+## Dec 21, 2026: Gamma page
+
+*Asked* (Jesus, Dec 21): "maybe we can build a joinswarm.ai/gamma and track gamma purchases on bittensor?" It lives at
+joinswarm.ai/gamma (`app/(swarm)/swarm/gamma`), linked from the hub's sidebar under Burns and from the phone's Menu.
+
+**What gamma is** (the chain's own metadata, runtime 508): prepaid credit for one subnet's services, 1 gamma = $1 =
+10^9 raw units, made only by burning that subnet's alpha: with TAO (`mint_gamma`), with staked alpha
+(`mint_gamma_with_stake`), or by a subnet that puts part of its own emissions into another subnet's gamma. Transfers
+keep the total; spending burns it.
+
+**How it is counted.** Bought = held (GammaDeposits + GammaBalances) + spent (GammaSpent), summed over every key of the
+three maps at one block (about 1,560 keys, 2 to 3 POSTs of values). A day is the difference between its first block and
+the next day's. When a subnet leaves the chain its entries leave too, so the headline is the first day's readings plus
+each day's increases (`gammaAll`), never a drop. Storage cannot tell a person's purchase from a subnet's; both count, and
+the page says so. "Users" are the keys that have spent gamma.
+
+**The art** (Jesus, Dec 21: "gamma site should have some sort of art like the burn site did"). A reactor core under the
+number, in the blue a real one glows under water, its rods hexagons (Swarm's shape). `lib/hub/charts/gammaShader.ts` (one
+WebGL quad: rays step across a field of hexagonal rods; haze, shafts, motes over it), `_components/GammaField.tsx` (the
+engine). A rise in the total sends a ring of light over the rods; the glow is brighter when the last 7 days beat the days
+before (0.85 to 1.2). The burns fire's governor sets the quality; half the frames are drawn except while a ring runs. Cost
+on a software renderer, per frame at the starting level on a 440 px phone: about 6 times the fire's, at half its rate.
+Reduced motion: one still frame. No JavaScript or WebGL: the CSS glow alone. The words sit in a dark box (`shield.ts`, moved
+out of fireShader.ts so neither page loads the other's shader): 5.5 to 1 or better at 320 to 1440 px, measured on the
+brightest pixel behind each line. The share picture is the same shader (render.mjs).
+
+**The count starts on Nov 20, 2026, and the page says so.** Until a runtime upgrade that day the chain had no GammaSpent
+map, and a deposit's value had a second account before its balance (spec 492). The first backfill misread those days (a
+total of $361 billion); the decoder now accepts only the exact value lengths in use and throws on any other. Gamma bought
+and spent before the upgrade is on no record a block can be asked for. An outside count of Dec 17 (an X post, from events)
+is about $50K higher in both bought and spent, all of it in November: its December figure, $298K, is within 1% of ours. Counting
+those first days would mean reading about 80,000 blocks' events; not done.
+
+**Where the days come from.** `lib/hub/gammaDaySeed.ts`, written by `node scripts/build-gamma-seed.mjs` (one archive read
+of the three maps a day, paced under the archive's limit; a rerun reads only what is missing). A later day is read once by
+the page and kept for good (`hub-gamma-day-v1`).
+
+**How fresh it is.** Jesus: "we can't update it more often than daily? for gamma?" The saved page is an hour old at most:
+the hub alone uses about 184,800 of the plan's 200,000 ISR writes a month, and this page at 10 minutes would add about
+20,000. So the open page asks `/swarm/api/gamma` for newer numbers, once at the start and every two minutes while its tab
+is visible; the CDN keeps each answer two minutes, so it runs at most about 720 times a day per region however many are
+reading, and spends no ISR write. The total, the day's bar and the subnets change together and always add up.
+
+**What it shows.** One number, its spent and unspent parts, today, 7 days, users; bought by day (a tooltip names the
+subnet most was bought on: one subnet can make a day, as on Dec 19, when SN53 was $115K of $131K, and one key alone has
+spent $115K there);
+the subnets ranked, ten rows and a button. Blue is the hub's own ramp, gold only on the one Join Swarm button. Share
+picture: `design-lab/landing/gamma-og`.
+
+## Dec 21, 2026: the quiz
+
+*Asked* (Jesus, Dec 21): "something like smartestcountry.com where we do quizzes on crypto different topics,
+joinswarm.ai/smart", topics "general crypto would be great, Bitcoin, Bittensor, Trading", instead of a country "what do
+you hold? but include all the crypto's on coingecko", and then "make the quiz website multiplayer. Like someone else needs
+to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/smart`).
+
+- *The game*: pick a coin, pick a topic, then "Find an opponent" (whoever else is searching, the same topic first) or
+  "Challenge a friend" (a link, joinswarm.ai/smart#CODE). Nothing starts until a second player is there. Both get the same
+  five questions at the same moment, 15 seconds each, and see both answers and one plain sentence of why. A right answer
+  is 100 points and up to 100 more for speed. Most points wins; two questions in a row without an answer and that player
+  has left. A rematch asks new questions.
+- *The match* (`lib/hub/smartMatch.ts`, pure; `/swarm/api/smart`, posts only): the server holds the questions, the clock
+  and the score. A browser is sent the question it is on, and the right answer once it has answered. Everything but the
+  answers is worked out from the start time, so nothing ticks on the server.
+- *The store* (`lib/hub/smartStore.ts`): a match has to live somewhere both servers can see, which this site did not have.
+  It is a small Redis added from Vercel's Storage page (Upstash for Redis, free plan, 500,000 commands a month; a game
+  takes 70 to 100, so about 5,000 games). Vercel sets KV_REST_API_URL and KV_REST_API_TOKEN, read at build and by the
+  route: after adding the store, deploy once. Without it, or past the free limit, the page says the quiz is taking a break
+  and nothing is charged. A match holds two coin ids, two random tokens and the answers, and is gone in half an hour.
+- *Locally*: `redis-server --port 6390`, then `node scripts/smart-store-local.mjs`, which answers as Upstash does.
+- *Strangers*: a player is a coin and a score. Only the coin's id travels, and the other browser takes its name from
+  CoinGecko; a coin typed by hand shows as "Mystery coin". Nobody can put words on another player's screen.
+- *The questions* (`lib/hub/smartQuestions.ts`): 18 a topic, facts that do not go out of date. The Bittensor chain settings
+  (360 block tempo, 18% owner cut, 256 seats) were read from the chain on Dec 21; the halving's and dynamic TAO's dates
+  checked on the web. To add one, add a row: the right answer comes first and the server shuffles.
+- *The coins*: eight tiles with our own logo files, and a search over everything CoinGecko lists, asked by the visitor's
+  browser only as they type. A coin without a file of ours shows its first letter: CoinGecko's images are never loaded.
+- *The score picture* (`smartCard.ts`) is drawn in the player's browser: who beat whom, both scores. On a phone the share
+  sheet takes the picture and the words; elsewhere "Post on X" and "Save the picture".
+- *Not built*: a ranking of coins by wins. The same store could keep it: Jesus's call.

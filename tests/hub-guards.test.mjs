@@ -39,14 +39,23 @@ const CG_NAMED = new Set([
   "app/(swarm)/swarm/hub/_components/MarketHeatmap.tsx",
   "app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx",
   "app/(swarm)/swarm/hub/_components/charts/BubbleField.tsx",
+  // and the quiz's coin search (Jesus, Dec 21, 2026: "include all the crypto's on coingecko"), asked by the visitor's browser
+  "lib/hub/smart.ts",
+  "app/(swarm)/swarm/smart/page.tsx",
+  "app/(swarm)/swarm/smart/_components/CoinPick.tsx",
+  "app/(swarm)/swarm/smart/_components/HowSmart.tsx",
+  // the other player's coin gets its name the same way, from its id (Jesus, Dec 21, 2026: the quiz takes two)
+  "app/(swarm)/swarm/smart/_components/useCoin.ts",
+  "lib/hub/smartMatch.ts",
 ]);
 
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
   for (const f of files) {
     const text = read(f);
     const path = f.replace(/\\/g, "/");
-    // (BNB's CoinGecko id, "binancecoin", in the coin logos' manifest is data, not the exchange; anywhere else it counts)
-    const scan = path === "lib/hub/coinLogos.ts" ? text.replace(/"binancecoin"/g, "") : text;
+    // (BNB's CoinGecko id, "binancecoin", in the coin logos' manifest and the quiz's coin tiles is data, not the exchange;
+    // anywhere else it counts)
+    const scan = path === "lib/hub/coinLogos.ts" || path === "lib/hub/smart.ts" ? text.replace(/"binancecoin"/g, "") : text;
     assert.ok(
       !/taostats|coinpaprika|defillama|coinglass|binance|bybit|tao\.app|taomarketcap/i.test(scan),
       `${f} names an excluded source`,
@@ -54,7 +63,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
-    if (/swarm\/(?:hub|burns)|lib\/hub/.test(f)) {
+    if (/swarm\/(?:hub|burns|gamma|smart)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
@@ -111,7 +120,7 @@ test("every host a Swarm source names is an allowed data host or link host; data
 
 test("CoinGecko (approved Dec 17, 2026 for the crypto Bubbles only): its API named in one module, read only by the coin store, by a dynamic import; its image host never in the hub", () => {
   const api = files.filter((f) => /api\.coingecko\.com/.test(read(f)));
-  assert.deepEqual(api.map((f) => f.replace(/\\/g, "/")), ["lib/hub/coingecko.ts"]);
+  assert.deepEqual(api.map((f) => f.replace(/\\/g, "/")), ["lib/hub/coingecko.ts", "lib/hub/smart.ts"]);
   // the images are baked into our own files by scripts/refresh-coin-logos.mjs: the browser never loads one from CoinGecko
   for (const f of files) assert.ok(!/coin-images\.coingecko\.com|assets\.coingecko\.com/.test(read(f)), `${f} names CoinGecko's image host`);
   // the module's run-time users: the coin store alone, with import() (its own chunk, loaded with the first request)
@@ -205,6 +214,10 @@ const PURE = [
   // Block by block's detail (Dec 18, 2026): a block's pool tax by subnet from its parent's pools, the reads' cache and
   // the Polkadot.js link
   "burnsBlock",
+  // the gamma page (Dec 21, 2026): the reader, decoder and numbers, and the committed days (generated data)
+  "gamma", "gammaDaySeed",
+  // the quiz (Dec 21, 2026): what both sides know, its questions, and the match (server only on the page: hub-smart.test)
+  "smart", "smartQuestions", "smartMatch",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

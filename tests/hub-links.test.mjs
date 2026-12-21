@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { SOCIAL, hubLinks, withCampaign } from "../lib/hub/links.ts";
 
 test("production and local builds link the clean joinswarm.ai paths", () => {
-  const want = { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns" };
+  const want = { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns", gamma: "/gamma" };
   assert.deepEqual(hubLinks("production"), want);
   assert.deepEqual(hubLinks(undefined), want);
   assert.deepEqual(hubLinks("development"), want);
@@ -17,6 +17,7 @@ test("preview deployments link the pitch at /swarm and the legal files", () => {
     refunds: "/swarm-site/refunds.html",
     hub: "/swarm/hub",
     burns: "/swarm/burns",
+    gamma: "/swarm/gamma",
   });
 });
 

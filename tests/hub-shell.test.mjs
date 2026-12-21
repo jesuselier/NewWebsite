@@ -382,7 +382,7 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // one in the phone menu, first, above the sections
   assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
   // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
-  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<SectionLinks \/>/);
+  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<SectionLinks \/>/);
   // Menu's accessible name stays its text: under 440 px the text is visually hidden, never removed
   assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -395,4 +395,8 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   const links = read("lib/hub/links.ts");
   assert.match(links, /burns: "\/burns"/);
   assert.match(links, /burns: "\/swarm\/burns"/);
+  // the gamma page's row (Dec 21, 2026) is the sidebar's alone: under 1,024 px the top bar has room for one tile
+  assert.equal((sidebar.match(/gamma-side/g) || []).length, 1);
+  assert.match(css, /@media \(max-width: 1023px\) \{ \.gamma-side \{ display: none; \} \}/);
+  assert.ok(css.indexOf(".gamma-side { display: none; }") > css.lastIndexOf(".burns-side {"), "after the tile's own rule");
 });
