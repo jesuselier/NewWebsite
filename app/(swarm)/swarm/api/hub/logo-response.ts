@@ -5,11 +5,11 @@
 // 2026, review: the tiles, the screener and the bubbles asked for the same missing logo again within one visit). Not a
 // route itself (only route.ts files are).
 //
-// Revalidation (Dec 20, 2026, speed audit): a logo and the "no logo" image carry a strong ETag, a hash of their bytes,
-// and a request whose If-None-Match names it gets a 304 with no body (revalidated), so a visitor back after a day checks
-// about 130 logos with empty answers instead of downloading them all again. The cache times stay exactly as they are,
-// never immutable: ?v= is a hash of the logo's URL on chain, not of the image, so a new image at the same URL must still
-// reach the browser within a day.
+// Revalidation (Dec 20, 2026, speed audit): a logo and the "no logo" image carry a strong ETag, a hash of their bytes, so
+// Vercel's CDN can answer a visitor back after a day with an empty 304 instead of the image (about 130 logos). The route
+// itself never answers 304 (Dec 21 review: how the CDN would treat a function's 304 was not verified). The cache times
+// stay exactly as they are, never immutable: ?v= is a hash of the logo's URL on chain, not of the image, so a new image
+// at the same URL must still reach the browser within a day.
 
 import { createHash } from "node:crypto";
 
@@ -26,31 +26,6 @@ export function etagOf(bytes: Uint8Array): string {
   return `"${createHash("sha256").update(bytes).digest("base64url").slice(0, 22)}"`;
 }
 const NO_LOGO_TAG = etagOf(NO_LOGO);
-
-/**
- * Whether an If-None-Match header names `etag`: "*" (any current copy), or a list of entity tags compared weakly (a W/
- * prefix on either side is ignored), as RFC 9110 has it for If-None-Match.
- */
-export function noneMatch(header: string | null, etag: string): boolean {
-  if (!header) return false;
-  if (header.trim() === "*") return true;
-  const want = etag.replace(/^W\//, "");
-  for (const m of header.matchAll(/(?:W\/)?"[^"]*"/g)) if (m[0].replace(/^W\//, "") === want) return true;
-  return false;
-}
-
-/**
- * An answer as a 304 when the browser's copy is this one (its If-None-Match names the answer's ETag): no body, the same
- * Cache-Control, ETag and security headers, no Content-Type. Anything else (a 404, another copy, no If-None-Match) is
- * the answer itself.
- */
-export function revalidated(answer: Response, ifNoneMatch: string | null): Response {
-  const tag = answer.headers.get("ETag");
-  if (answer.status !== 200 || !tag || !noneMatch(ifNoneMatch, tag)) return answer;
-  const headers = new Headers(answer.headers);
-  headers.delete("Content-Type");
-  return new Response(null, { status: 304, headers });
-}
 
 /** Not something this route serves: 404. */
 export function missing(): Response {
