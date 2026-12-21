@@ -34,7 +34,7 @@ import {
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
-import { inServerOrder, liveScreenerItems, liveTaoUsd } from "@/lib/hub/live";
+import { inServerOrder, liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
 import Seg from "./charts/Seg";
@@ -150,8 +150,11 @@ export default function ScreenerTable({
     return out;
   }, [recent]);
   const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
-  // the quick search reads these rows (no copy) while its results are open; none once the table goes
-  useEffect(() => publishQuickRows(items), [items]);
+  // the quick search reads these rows (no copy) while its results are open; none once the table goes. Far from the
+  // screen this panel keeps its last chain read (liveStore.ts PanelGate) while the search stays live: with the rows go
+  // their read and the same derivation for a newer one
+  const itemsAt = useCallback((now: LiveChain | null) => liveScreenerItems(served, block, now, anchorTs), [served, block, anchorTs]);
+  useEffect(() => publishQuickRows(items, bt, itemsAt), [items, bt, itemsAt]);
   useEffect(() => () => publishQuickRows([]), []);
   // a column reads n/a only when its read is missing altogether
   const recentGone = recent === null;

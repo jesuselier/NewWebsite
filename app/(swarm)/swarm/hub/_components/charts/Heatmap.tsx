@@ -15,6 +15,7 @@ import {
   SUBNET_STEPS,
   SUBNET_WINDOWS,
   edgeWords,
+  heatGeometryCache,
   layoutHeatmap,
   marketAnswer,
   marketOtherWords,
@@ -66,11 +67,14 @@ export const PHONE_W = 600;
 const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
 
 /**
- * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, never in the page's first load:
- * `warm` fetches it a second after the page has loaded once a heatmap's switch is within a screen of the view, or when
- * the pointer or focus reaches the switch, so it is there before the tap (Dec 16, 2026: on a phone the pointer reaches
- * the switch only with the tap, and the first switch waited for the fetch). Never rendered on the server (the server's view is Tiles), so nothing is preloaded. A failed
- * fetch (a dropped connection, or a deploy since the page loaded: old chunk names are gone) costs the panel nothing:
+ * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, never in the page's first load.
+ * `warm` fetches it on intent only (Dec 20, 2026, speed audit): a mouse entering a heatmap's switch, a press or a touch
+ * starting on it, or focus reaching it; and at once on a visit whose stored choice is Bubbles (ViewSwitch). A finger's
+ * press comes before its click, so the fetch starts with the tap, and until it lands the tiles stay, in the height the
+ * field will take (HeatFigure's Suspense). Before, it was fetched a second after the load once a switch was within a
+ * screen of the view (Dec 16, 2026), which on a phone was every visit (the crypto heatmap's switch is in the first
+ * screen): about 21 KB that most readers never use. Never rendered on the server (the server's view is Tiles), so
+ * nothing is preloaded. A failed fetch (a dropped connection, or a deploy since the page loaded: old chunk names are gone) costs the panel nothing:
  * FieldBoundary shows the tiles and the heatmap's switch goes back to Tiles for this page (Dec 16, 2026 review: one
  * failed fetch replaced the whole hub with "This page couldn't load"). The stored choice stays, so a reload or the next
  * visit tries Bubbles again. A press on Bubbles now asks again too, but Turbopack's runtime keeps a failed chunk for the
@@ -115,36 +119,18 @@ class FieldBoundary extends Component<{ fallback: ReactNode; onFail: () => void;
 /** A tile that can be a bubble: a size and a reading (or a "new" subnet's text). */
 const bubbleable = (t: HeatTile) => Number.isFinite(t.size) && t.size > 0 && (!!t.text || (typeof t.change === "number" && Number.isFinite(t.change)));
 
-/** The View switch (Tiles | Bubbles), first in a heatmap's controls; hidden without JavaScript (charts-heatmap.css). */
+/**
+ * The View switch (Tiles | Bubbles), first in a heatmap's controls; hidden without JavaScript (charts-heatmap.css). It
+ * fetches the Bubbles chunk on intent (`warm`): a mouse entering it, a press or a touch starting on it, focus reaching
+ * it; and at once when the stored choice is Bubbles (viewStore.ts: `view` is "bubbles" from the render after
+ * hydration), so a returning Bubbles reader's chunk loads beside the rest of the page instead of after the field asks.
+ */
 function ViewSwitch({ view, onChange }: { view: HeatView; onChange: (v: HeatView) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // the Bubbles chunk, fetched once the switch is within a screen of the view and the page has loaded (a second later,
-  // after the page's own work)
   useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver !== "function") return;
-    let timer = 0;
-    const later = () => {
-      timer = window.setTimeout(warm, 1000);
-    };
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        if (document.readyState === "complete") later();
-        else window.addEventListener("load", later, { once: true });
-      },
-      { rootMargin: "100% 0px" },
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      window.clearTimeout(timer);
-      window.removeEventListener("load", later);
-    };
-  }, []);
+    if (view === "bubbles") warm();
+  }, [view]);
   return (
-    <div className="hm-view" ref={ref} onPointerEnter={warm} onFocus={warm}>
+    <div className="hm-view" onMouseEnter={warm} onPointerDown={warm} onTouchStart={warm} onFocus={warm}>
       <Seg label="View" options={HEAT_VIEWS} value={view} onChange={onChange} />
     </div>
   );
@@ -180,6 +166,7 @@ function HeatLogo({ mark, size, style, on }: { mark: Mark; size: number; style: 
           className={`hm-img${state === "on" ? " on" : ""}`}
           src={mark.src}
           loading="lazy"
+          fetchPriority="low"
           decoding="async"
           width={64}
           height={64}
@@ -453,9 +440,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
+  // the tiles' places, kept between the live mids' prices (they move a tile's change and colour, never its volume or
+  // open interest, so never its area: heatmap.ts heatGeometry); each layout fills and labels them again
+  const [geometry] = useState(heatGeometryCache);
   const layout = useCallback(
-    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by) }),
-    [tiles, by],
+    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by), geometry }),
+    [tiles, by, geometry],
   );
   const stats = useMemo(() => marketStats(coins, by), [coins, by]);
   const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
@@ -662,6 +652,9 @@ export function SubnetHeatmapBody({
   const detail = useRef<HTMLDivElement>(null);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
   const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
+  // the tiles' places, kept between the chain's live prices (the areas are the served market caps: heatmap.ts
+  // heatGeometry); each layout fills and labels them again
+  const [geometry] = useState(heatGeometryCache);
   const layout = useCallback(
     (w: number) =>
       layoutHeatmap(tiles, w, {
@@ -670,8 +663,9 @@ export function SubnetHeatmapBody({
         merge: w < PHONE_W,
         selected: openItem ? `sn${openItem.netuid}` : null,
         otherWords: subnetOtherWords(shown),
+        geometry,
       }),
-    [tiles, shown, win.label, openItem],
+    [tiles, shown, win.label, openItem, geometry],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
   // the Gainers and Losers lists (B4, Dec 15, 2026): members and order from the server's rows, as the screener sorts

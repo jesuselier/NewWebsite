@@ -1,10 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ageNote, showAgeNote } from "@/lib/hub/freshness";
 import type { SourceId } from "@/lib/hub/types";
 import { pageLoadedAt, useNow } from "./clock";
-import { useLiveAsOf } from "./liveStore";
+import { PanelGateContext, createPanelGate, useLiveAsOf } from "./liveStore";
+import { watchNear } from "./nearScreen";
 
 /** "ok": the panel has data (of any age); "unavailable": the server has never had data for it. */
 export type PanelState = "ok" | "unavailable";
@@ -49,10 +50,20 @@ type Props = {
  * the server's read and the live numbers that keep the source current, liveStore.ts), the header adds one small muted
  * note, "updated 12 min ago" (data-age="old"), and nothing else changes. Only a panel the server has never had data
  * for is covered, at full height (no layout shift, the icons too), by its "Unavailable" line.
+ * Live numbers far from the screen (Dec 20, 2026, speed audit): the panel's gate (liveStore.ts PanelGate) holds what
+ * every reader inside it shows, the age note here too, so its numbers and its note always come from one live answer.
+ * nearScreen.ts tells the gate when the panel comes near the screen or goes far; far, nothing in it redraws on the live
+ * poll's answers, and it catches up in one update before it shows.
  */
 export default function PanelShell(props: Props) {
   const now = useNow();
-  const liveAt = useLiveAsOf(props.source);
+  const ref = useRef<HTMLElement>(null);
+  const [gate] = useState(createPanelGate);
+  useEffect(() => {
+    const el = ref.current;
+    return el ? watchNear(el, gate.setNear) : undefined;
+  }, [gate]);
+  const liveAt = useLiveAsOf(props.source, gate);
   const live = props.liveAge === false ? null : liveAt;
   const asOf = props.asOf === null ? null : live !== null && live > props.asOf ? live : props.asOf;
   const state: PanelState = asOf === null ? "unavailable" : "ok";
@@ -60,36 +71,39 @@ export default function PanelShell(props: Props) {
   const old = asOf !== null && showAgeNote(props.source, asOf, props.renderedAt, now === null ? props.renderedAt : pageLoadedAt(), now ?? props.renderedAt);
   const titleId = `${props.id}-t`;
   return (
-    <section
-      className={`panel${props.className ? ` ${props.className}` : ""}`}
-      id={props.id}
-      data-state={state}
-      data-age={old ? "old" : undefined}
-      aria-labelledby={titleId}
-    >
-      {props.aliases?.map((a) => (
-        <span key={a} id={a} className="p-alias" aria-hidden="true" />
-      ))}
-      <div className="p-head">
-        <h3 className="p-title" id={titleId}>
-          {props.title}
-        </h3>
-        {props.head}
-        {props.src ? <p className="p-meta p-src">{props.src}</p> : null}
-        {old && asOf !== null ? (
-          <p className="p-meta">
-            <span className="p-age">{ageNote(asOf, now)}</span>
+    <PanelGateContext value={gate}>
+      <section
+        ref={ref}
+        className={`panel${props.className ? ` ${props.className}` : ""}`}
+        id={props.id}
+        data-state={state}
+        data-age={old ? "old" : undefined}
+        aria-labelledby={titleId}
+      >
+        {props.aliases?.map((a) => (
+          <span key={a} id={a} className="p-alias" aria-hidden="true" />
+        ))}
+        <div className="p-head">
+          <h3 className="p-title" id={titleId}>
+            {props.title}
+          </h3>
+          {props.head}
+          {props.src ? <p className="p-meta p-src">{props.src}</p> : null}
+          {old && asOf !== null ? (
+            <p className="p-meta">
+              <span className="p-age">{ageNote(asOf, now)}</span>
+            </p>
+          ) : null}
+        </div>
+        <div className="p-body" aria-hidden={state === "unavailable" ? true : undefined}>
+          {props.children}
+        </div>
+        {state === "unavailable" ? (
+          <p className="p-msg" role="status">
+            {props.unavailableText}
           </p>
         ) : null}
-      </div>
-      <div className="p-body" aria-hidden={state === "unavailable" ? true : undefined}>
-        {props.children}
-      </div>
-      {state === "unavailable" ? (
-        <p className="p-msg" role="status">
-          {props.unavailableText}
-        </p>
-      ) : null}
-    </section>
+      </section>
+    </PanelGateContext>
   );
 }

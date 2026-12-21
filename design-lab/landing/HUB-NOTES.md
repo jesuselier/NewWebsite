@@ -7776,6 +7776,59 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
   pingCost) moved to lib/hub/charts/frameTiming.ts, a module with no imports; bubbleGovernor.ts and bubbles.ts export
   them as before. The burns page's fire no longer pulls in the Bubbles' physics, the heatmap or the coin logo list.
 
+## Dec 20, 2026: Bubbles on intent, logo ETags, lower priority for lazy logos (audit items 5 and 7)
+
+- *Bubbles code on intent* (item 5). The View switch fetches the Bubbles chunk only when a mouse enters it, a press or
+  a touch starts on it, or focus reaches it, and at once when the stored choice is Bubbles (Heatmap.tsx ViewSwitch).
+  Before, it was fetched a second after the load whenever a switch was within a screen, which on a phone was every
+  visit. Until the chunk lands the tiles stay, in the field's height. Phone, Fast 4G, 4x CPU: a first tap on the
+  subnet heatmap's Bubbles waits for the code (the tiles, then the bubbles), the field 0.75, 1.48 and 1.56 s after
+  the tap in three runs against 0.33 and 0.45 s when the code was already there (Dec 21 review: the chunk took 0.3 s
+  in a quiet run and up to 1 s in a busy one); the crypto heatmap's waits for CoinGecko's answer as before. The
+  trade-off stands: fetching it once a switch is in view would fetch it on every phone visit again.
+- *Logo ETags* (item 7). A logo and the 1 x 1 "no logo" image carry a strong ETag, a SHA-256 of their bytes
+  (logo-response.ts etagOf), for Vercel's CDN to revalidate a browser's copy with an empty 304. The route itself
+  never answers 304 (Dec 21 review: a function's 304 at the CDN was not verified, and in the worst case could have
+  been stored as the logo). The cache times are unchanged and never immutable: ?v= hashes the logo's URL, not the image.
+- *Lower priority for lazy logos*: the screener's and the heatmaps' logos are fetchPriority="low", so the Bubbles
+  chunk asked on a first tap does not wait behind about 70 logos coming into view (Dec 21 review: 2.1 s in one run).
+- *Dropped after review (Dec 21): a subnet's detail on demand* (item 10). Splitting SubnetDetail into its own chunk
+  saved about 3.8 KB brotli but made a first open on a slow link show empty blocks for about 2 s (behind the logos),
+  scrolled the heatmap's detail by its placeholder's height, and one failed chunk load (Turbopack keeps a failed chunk
+  for the page's life) would have left every detail "Unavailable" until a reload. The quick search and the shorter
+  wallets were not split either: their server HTML must stay and their tap-only parts are small.
+
+## Dec 20, 2026: Far panels hold still, the multiples' columns without a forced layout, heatmap places kept (audit items 12, 8 and 9)
+
+- *Far panels hold still* (item 12). Each panel reads the live numbers through its own gate (liveStore.ts PanelGate,
+  handed down by PanelShell). One IntersectionObserver with a screen of margin above and below (nearScreen.ts) says
+  when a panel is near. Far from the view, the panel keeps the numbers it last showed, its "updated" note with them,
+  and nothing in it redraws. When it comes near, every number in it moves to the newest answer in one update. A jump
+  is caught before the frame that draws it: the scroll event of a link, a jump bar chip, the quick search's landing,
+  scrollIntoView or scrollTo, and hashchange for an address typed by hand, each mark an on-screen far panel near at
+  once. A far reading counts only if it was taken after the panel turned near: the observer's near dates from its
+  reading, a jump's from its event (Dec 21 review: dated by the observer's task, a near and a far that a busy phone's
+  late task brought together left the panel live off screen until it came near and left again). The header, the
+  sidebar, the sections' Updated stamps and the quick search stay live. The quick search gets the screener's rows
+  remade at the newest chain read when the screener is far. A subnet's detail is drawn inside its panel, so it moves
+  with the panel and is current whenever it can be seen. Printing shows every panel current. The poll, its answers
+  and the server HTML are unchanged.
+- *The multiples' columns* (item 8). SubnetMultiples works out its columns from the width it already measures, by the
+  stylesheet's rule (5 from an 880 px panel body, else 2; smCols). It no longer reads the grid's computed columns,
+  which forced a layout of the whole page inside the hydration task. tests/hub-runtime pins the numbers to
+  charts-bittensor.css and hub.css. A body less than half a pixel over 879 px can read 2 columns where the grid shows
+  5; only which cells draw the axis labels would differ.
+- *Heatmap places kept* (item 9). heatGeometry (lib/hub/charts/heatmap.ts) places the tiles from their sizes, the
+  width and the phone rule alone, and each heatmap keeps the last six. A live price changes a tile's change and
+  colour, never its area, so a tick reuses the places and fills, labels (fitted again) and tooltips are made fresh.
+- *Measured.* Phone at the top of the hub, 30 s idle, median of 3 runs (base f529c46, before 7f95a8b, after): script
+  1.16 s, 0.93 s, 0.39 s; long tasks 6 (106 to 340 ms), 5 (106 to 577 ms), 4 (51 to 97 ms); DOM changes 1,554,
+  1,122, 742, of which off screen 880, 711, 43 (the panels within a screen of the view). Load trace, phone, 4x CPU:
+  base has one forced layout of 218 and 266 ms (2 runs) from the multiples' read; after, none. Heatmap layout per
+  tick, real fixtures: phone 408 px, perps 2.04 to 0.07 ms and subnets 0.82 to 0.33 ms; desktop unchanged (placing
+  is cheap there). Jumps to a far panel (sidebar link, jump bar chip, address bar hash, phone hash, quick search
+  landing): every one showed current numbers in the first frame it was on screen.
+
 ## Dec 21, 2026: burns day seed through Dec 21
 
 - The page as served showed Burned by day only to Dec 18 ("Since Dec 19" held two days): the committed seed stopped at
