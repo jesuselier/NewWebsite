@@ -24,9 +24,7 @@ const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 /**
  * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark (and mid, when its book has one),
  * 24 hour volume and open interest:
- * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap and the Trending panel's Perps view (open
- * interest, volume and mark; its funding rates are perpRates below, from the same answer) read this one entry
- * (hub-marks-v5).
+ * the TAO "Now" and the Bittensor section's USD figures, and the crypto heatmap read this one entry (hub-marks-v5).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
  * (never guessed: no oracle price stands in for a mark). A dayNtlVlm or openInterest that cannot be read is kept as
  * null (only the heatmap needs them, so one bad field never takes away a perp's mark). `listed` counts every listed
@@ -90,31 +88,3 @@ export function parseAllMids(raw: unknown): Record<string, number> {
 
 /** A mid as Hyperliquid writes it: a decimal string ("47901.5"); a number is taken as it is. */
 const n2 = (v: unknown): number => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v) ? Number(v) : typeof v === "number" ? v : NaN);
-
-/** A perp's funding rate for the hour being accrued, a fraction an hour (0.0000125 = 0.00125% an hour). */
-export type PerpRate = [coin: string, hourly: number];
-
-/**
- * The same `metaAndAssetCtxs` answer (the marks read, hub-marks-v5) -> each listed perp's funding rate for the hour
- * being accrued, by its own name, in the answer's order: the Trending panel's Perps view (Dec 15, 2026), at no new
- * request. Only a signed decimal is taken ("-0.0000034"; a finite number as it is); a perp whose rate cannot be read, a
- * delisted perp and a name the marks would not show are left out, never guessed. Never throws (the marks are what
- * fails a read): a changed format gives fewer rows, and the view says how many it has. About 3.5 KB for 179 perps.
- */
-export function perpRates(raw: unknown): PerpRate[] {
-  if (!Array.isArray(raw) || raw.length !== 2) return [];
-  const [meta, ctxs] = raw;
-  if (!isObj(meta) || !Array.isArray(meta.universe) || !Array.isArray(ctxs) || meta.universe.length !== ctxs.length) return [];
-  const out: PerpRate[] = [];
-  const seen = new Set<string>();
-  meta.universe.forEach((u: unknown, i: number) => {
-    const c = ctxs[i];
-    if (!isObj(u) || u.isDelisted === true || typeof u.name !== "string" || !PERP_NAME.test(u.name) || seen.has(u.name) || !isObj(c)) return;
-    const f = c.funding;
-    const rate = typeof f === "string" && /^-?\d+(\.\d+)?$/.test(f) ? Number(f) : typeof f === "number" ? f : NaN;
-    if (!Number.isFinite(rate)) return;
-    seen.add(u.name);
-    out.push([u.name, rate]);
-  });
-  return out;
-}

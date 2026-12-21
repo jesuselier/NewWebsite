@@ -26,11 +26,9 @@ export const DESIGN = {
 export type ChartFigureProps = {
   /** Unique on the page, e.g. "snt-f" or "sm-51": prefixes the svg's title, desc and clip ids. */
   id: string;
-  /** The chart's question (svg <title>) and answer sentence (svg <desc>). A chart that draws other rows at some widths
-   * (the Perps view: 10 on a phone, 12 wider) gives the answer as a function of the width its layout is given, so each
-   * drawn svg's summary tells what that svg shows. */
+  /** The chart's question (svg <title>) and answer sentence (svg <desc>). */
   question: string;
-  answer: string | ((width: number) => string);
+  answer: string;
   /**
    * The pure layout at a width (lib/hub/charts/*.ts), closed over the chart's data and controls. Keep it stable
    * (useCallback / useMemo on its inputs): the model is recomputed when it or the width changes.
@@ -69,7 +67,6 @@ const TAP_SLOP = 10;
  */
 export default function ChartFigure(props: ChartFigureProps) {
   const { id, question, answer, layout } = props;
-  const say = (w: number) => (typeof answer === "function" ? answer(w) : answer);
   const design = Array.isArray(props.design) ? props.design : DESIGN[(props.design as keyof typeof DESIGN | undefined) ?? "full"];
   const [ref, width] = useChartWidth<HTMLDivElement>();
   const model = useMemo(() => (width === null ? null : layout(width)), [layout, width]);
@@ -243,11 +240,11 @@ export default function ChartFigure(props: ChartFigureProps) {
       }
     >
       {model ? (
-        <ChartSvg model={model} ids={`${id}-x`} question={question} answer={say(model.w)} hit={shown} focusBox={via === "key" && model.hitMode !== "x"} />
+        <ChartSvg model={model} ids={`${id}-x`} question={question} answer={answer} hit={shown} focusBox={via === "key" && model.hitMode !== "x"} />
       ) : (
         <>
           {design.map((w, i) => (
-            <ChartSvg key={i} model={layout(w)} ids={`${id}-v${i + 1}`} question={question} answer={say(w)} className={`cv-${i + 1}`} />
+            <ChartSvg key={i} model={layout(w)} ids={`${id}-v${i + 1}`} question={question} answer={answer} className={`cv-${i + 1}`} />
           ))}
         </>
       )}

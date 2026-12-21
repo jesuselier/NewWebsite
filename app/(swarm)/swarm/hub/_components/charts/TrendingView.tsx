@@ -52,12 +52,12 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
 }
 
 /**
- * Trending (Dec 21, 2026), the first view of the hub's second panel: the subnets that moved more than 5% within 1H or
+ * Trending (Dec 21, 2026), the hub's second panel: the subnets that moved more than 5% within 1H or
  * 4H over the last day, one row each, the newest move on top. The server renders its readings' moves; each live chain
  * price then goes through the same rule (stepTrend), so a subnet that passes 5% while the page is open goes to the top
  * at once, its row lit for a moment; one that started between the server's newest reading and the page's opening says
  * "<12 min ago" and is not lit. The page's next copy replaces the server's part (mergeTrend). The first ten rows
- * show (eight on a phone, about as tall as the Perps view), the rest behind Show all (all of them without JavaScript). A
+ * show (eight on a phone), the rest behind Show all (all of them without JavaScript). A
  * subnet's name opens its row in the screener.
  */
 export default function TrendingView({ moves, items, block, readAt, anchorTs, since, renderedAt }: TrendingViewProps) {

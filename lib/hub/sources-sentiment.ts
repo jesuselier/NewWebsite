@@ -1,30 +1,26 @@
 import "server-only";
-import { cache } from "react";
 import { cached } from "./cached";
 import { parseCandles } from "./candles";
 import { btcDays, type BtcDaily } from "./btcDaily";
-import { ETH_FROM, type EthDaily } from "./charts/ethBtc";
 import { hlInfo, settle, sized } from "./sources";
 import type { SourceResult } from "./types";
 
-// Hyperliquid's BTC and ETH daily closes (the Trending panel's ETH/BTC view, TAO price's BTC view), read on the server
-// and cached like every other hub source (lib/hub/sources.ts: one unstable_cache entry each, shared by every visitor and
-// every regeneration; visitors never call Hyperliquid themselves):
+// Hyperliquid's BTC daily closes (TAO price's BTC view), read on the server and cached like every other hub source
+// (lib/hub/sources.ts: one unstable_cache entry, shared by every visitor and every regeneration; visitors never call
+// Hyperliquid themselves):
 //
 //   key                  what                                                every    size
 //   hub-hl-btc-1d-v3     candleSnapshot BTC 1d, traded days (1 POST)           1 h      about 22 KB ([day, close]; one
 //                        entry per UTC day, "2026-12-14", so a new day starts a fresh read)
-//   hub-hl-eth-1d-v1     candleSnapshot ETH 1d from Feb 26, 2023, traded days  1 h      about 23 KB ([day, close]; Dec 15,
-//                        2026; one entry per UTC day, as BTC's)
 //
-// (hub-fng-v1, alternative.me's Fear & Greed readings, is not read since Dec 21, 2026: Trending took that tab's place.)
+// (Not read since Dec 21, 2026: hub-fng-v1, alternative.me's Fear & Greed readings, whose tab Trending replaced, and
+// hub-hl-eth-1d-v1, ETH's daily closes, whose ETH/BTC tab went the same day.)
 //
 // Hyperliquid answers up to 5,000 daily candles in one request (2,298 on Dec 3, 2026), weight about 60 an hour. Its BTC
 // series starts Aug 19, 2020, but the candles before Feb 26, 2023 have no volume (filled in, source unnamed), so btcDays
-// keeps traded days only (1,377 on Dec 3, 2026). ETH's read starts at Feb 26, 2023 (1,389 candles on Dec 15, 2026):
-// weight 20 plus 1 per 60 candles, about 43 an hour (44 if Hyperliquid rounds up), under 1 a minute. Failure: as in
-// sources.ts, a failed refresh keeps the last good entry (its asOf), with no entry the loader falls back to this
-// instance's last good answer, and with neither it answers { ok: false }.
+// keeps traded days only (1,377 on Dec 3, 2026). Failure: as in sources.ts, a failed refresh keeps the last good entry
+// (its asOf), with no entry the loader falls back to this instance's last good answer, and with neither it answers
+// { ok: false }.
 
 // keyed by the UTC day too (its argument, which the read itself never uses): the first render of a day starts a new
 // entry, so yesterday's close is in within about 10 minutes of 00:00 UTC (the page's revalidate; a minute until Dec 15,
@@ -58,45 +54,4 @@ export function getBtcDaily(): Promise<SourceResult<BtcDaily>> {
     },
     "btc-1d",
   );
-}
-
-// ETH's daily closes (Dec 15, 2026: the ETH/BTC view), read as BTC's: hourly, one entry per UTC
-// day with yesterday's entry standing in for a failed first read of a new day. Only the traded days are kept (btcDays:
-// a candle with volume), from Feb 26, 2023, the day Hyperliquid's ETH and BTC candles start to trade, so the request
-// never asks for the 920 filled-in days before it.
-const ethCached = cached(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async (_day: string): Promise<{ data: EthDaily; asOf: number }> => {
-    const now = Date.now();
-    const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "ETH", interval: "1d", startTime: ETH_FROM, endTime: now } }, undefined, 15_000);
-    return sized("eth-1d", { data: { days: btcDays(parseCandles(raw)) }, asOf: now });
-  },
-  ["hub-hl-eth-1d-v1"],
-  { revalidate: 3600, tags: ["hub-sentiment"] },
-);
-
-/**
- * Hyperliquid's ETH perpetual daily closes from Feb 26, 2023 (traded days). One read per page render (React cache): the
- * page starts it alongside its own sources (page.tsx) and the ETH/BTC view (SentimentSection.tsx)
- * awaits the same read, so its hourly refresh runs beside the page's other reads instead of after them (review, Dec 15,
- * 2026: it started only once they were in, up to 15 s, 30 s with yesterday's key, past the 45 s history budget).
- */
-export const getEthDaily = cache(
-  (): Promise<SourceResult<EthDaily>> =>
-    settle(
-      "sentiment",
-      "Hyperliquid",
-      () => {
-        const now = new Date();
-        const day = now.toISOString().slice(0, 10);
-        const prev = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-        return ethCached(day).catch(() => ethCached(prev));
-      },
-      "eth-1d",
-    ),
-);
-
-/** Starts the ETH/BTC view's read at the top of the page render, so it runs alongside the page's own sources. */
-export function preloadEthDaily(): void {
-  void getEthDaily();
 }

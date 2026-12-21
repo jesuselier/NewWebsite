@@ -359,8 +359,8 @@ export function taoBtcTable(points: RatioDay[], range: TaoBtcRange): { caption: 
 
 /**
  * The panel's age note (PanelShell): it follows the read that turns clearly old first, each at its own source's age
- * (freshness.ts AGE_NOTE_AFTER: TAO's 5 minute candles after 30 minutes, the hourly BTC closes after 3 hours, as the
- * ETH/BTC view), and says that read's own time. While the BTC refresh keeps failing the ratio history, its
+ * (freshness.ts AGE_NOTE_AFTER: TAO's 5 minute candles after 30 minutes, the hourly BTC closes after 3
+ * hours), and says that read's own time. While the BTC refresh keeps failing the ratio history, its
  * 200D average, correlation and volatility stop at BTC's last day, so the note must not follow TAO alone (Dec 14, 2026
  * B2 review).
  */

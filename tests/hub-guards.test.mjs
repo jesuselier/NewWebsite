@@ -209,7 +209,7 @@ const PURE = [
 ];
 
 test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
-  assert.ok(PURE.includes("charts/perps") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  assert.ok(PURE.includes("charts/taoPrice") && PURE.includes("charts/dereg"), "every chart layout is listed");
   // the burns fire's modules (Dec 17, 2026) are chart modules: pure, by the listing above, once they are in
   for (const f of ["charts/fireShader", "charts/fireFallback", "charts/fireGovernor"]) {
     if (existsSync(new URL(`lib/hub/${f}.ts`, root))) assert.ok(PURE.includes(f), `${f} is pure`);

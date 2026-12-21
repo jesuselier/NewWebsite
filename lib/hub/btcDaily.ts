@@ -1,7 +1,7 @@
-// Hyperliquid's daily closes as the hub keeps them (the ETH/BTC view, TAO price's BTC view). Pure: its only run-time
+// Hyperliquid's BTC daily closes as the hub keeps them (TAO price's BTC view). Pure: its only run-time
 // import is the hub's own pure candle module, by its .ts path (the tests load it with Node's type stripping).
 //
-// btcDays runs INSIDE the cached reads (hub-hl-btc-1d-v3 and hub-hl-eth-1d-v1 in lib/hub/sources-sentiment.ts); its
+// btcDays runs INSIDE the cached read (hub-hl-btc-1d-v3 in lib/hub/sources-sentiment.ts); its
 // output is what the cache holds.
 import { DAY_MS } from "./candles.ts";
 import type { Candle } from "./types";

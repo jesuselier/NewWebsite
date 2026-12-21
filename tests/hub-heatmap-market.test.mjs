@@ -6,11 +6,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { parseMarks, perpRates } from "../lib/hub/hyperliquid.ts";
+import { parseMarks } from "../lib/hub/hyperliquid.ts";
 import { marketCoins, perThousand, thousandPerps } from "../lib/hub/market.ts";
 
 const RAW_TEXT = gunzipSync(readFileSync(new URL("./fixtures/hub/hl-meta-ctxs-2026-12-04.json.gz", import.meta.url))).toString("utf8");
 const RAW = JSON.parse(RAW_TEXT);
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const READ_AT = Date.parse("2026-12-04T05:28:01.788Z");
 const MARKS = parseMarks(RAW);
 const COINS = marketCoins(MARKS.coins);
@@ -49,7 +50,7 @@ test("the read: 235 perps in the universe, 56 delisted, every one of the 179 lis
   assert.ok(!MARKS.coins.some((c) => delisted.has(c.coin)));
 });
 
-test("hub-marks-v5 stays small: every listed perp with its funding rate in about 26 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
+test("hub-marks-v5 stays small: every listed perp in about 22 KB (the answer is 73 KB; the Data Cache refuses 2 MB)", () => {
   const bytes = JSON.stringify({ data: MARKS, asOf: READ_AT }).length;
   // 19,328 before the mids (Dec 7, 2026: the heatmap and TAO show the mid, as the browser's live mids are); 22,352 with
   // TAO's small perp context (v4, Dec 14, 2026: the TAO perp panel, 113 bytes); 22,239 again since that panel went
@@ -57,12 +58,12 @@ test("hub-marks-v5 stays small: every listed perp with its funding rate in about
   assert.equal(bytes, 22_239);
   assert.deepEqual(Object.keys(MARKS).sort(), ["coins", "listed"]);
   assert.ok(bytes < 50_000);
-  // the entry as marksCached stores it (lib/hub/sources.ts): the marks, the read time and every listed perp's funding
-  // rate for the Trending panel's Perps view (Dec 15, 2026, 3,507 bytes for 179 rates on this answer); this shape is
-  // hub-marks-v5's (Dec 16, 2026)
-  const stored = JSON.stringify({ data: MARKS, asOf: READ_AT, perps: perpRates(RAW) }).length;
-  assert.equal(stored, 25_755);
-  assert.ok(stored < 50_000);
+  // the entry as marksCached stores it (lib/hub/sources.ts): the marks and the read time, one request, no funding rate
+  // since the Perps tab went (Dec 21, 2026)
+  const src = read("lib/hub/sources.ts");
+  assert.match(src, /return sized\("marks", \{ data: parseMarks\(raw\), asOf \}\);/);
+  assert.match(src, /\["hub-marks-v5"\]/);
+  assert.equal((src.match(/type: "metaAndAssetCtxs"/g) || []).length, 1, "one metaAndAssetCtxs request");
   assert.deepEqual(Object.keys(MARKS.coins[0]).sort(), ["coin", "dayNtlVlm", "markPx", "midPx", "openInterest", "prevDayPx"]);
   assert.ok(MARKS.coins.every((c) => c.midPx > 0), "every listed perp had a mid on Dec 4");
 });

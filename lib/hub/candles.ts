@@ -49,7 +49,7 @@ export function parseCandles(raw: unknown): Candle[] {
 // Render time (Bittensor section): ranges, stats, the candle-or-line rule and the halving lookup. Pure, no DOM.
 
 /** The TAO price and TAO vs BTC panels' ranges and their default: one set for both (Jesus, Dec 15, 2026: "tao price & tao
- * vs btc should be the same"; lib/hub/charts/taoBtc.ts takes these). 1Y as TAO DCA and ETH/BTC open on. */
+ * vs btc should be the same"; lib/hub/charts/taoBtc.ts takes these). 1Y as TAO DCA opens on. */
 export type TaoRange = "30D" | "90D" | "1Y" | "ALL";
 export const TAO_RANGES: TaoRange[] = ["30D", "90D", "1Y", "ALL"];
 export const TAO_DEFAULT_RANGE: TaoRange = "1Y";

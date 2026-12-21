@@ -355,8 +355,8 @@ test("page and sections: the h1 only, index and title only, every definition in 
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
-  // (Dec 21, 2026: Trending's first, in Fear & Greed's place, then its panel's other views and the macro calendar)
-  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.TREND_DEFINITIONS, \.\.\.SENTIMENT_DEFINITIONS, \.\.\.MACRO_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
+  // (Dec 21, 2026: Trending's first, in Fear & Greed's place, then the macro calendar under it)
+  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.TREND_DEFINITIONS, \.\.\.MACRO_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
   // the Whale tracker's group left with it (Dec 15, 2026): Bittensor is the second group, titled as its section's
   // heading (Dec 16, 2026: "Bittensor subnet analytics"), while the sidebar keeps "Bittensor" (below)
   assert.match(page, /\{ title: "Bittensor subnet analytics", items: bittensorDefinitions\(/);

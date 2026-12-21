@@ -1,13 +1,12 @@
 // Hyperliquid's BTC daily closes as the hub keeps them (lib/hub/btcDaily.ts, the entry hub-hl-btc-1d-v3 in
-// lib/hub/sources-sentiment.ts), on the real Dec 3, 2026 read (tests/fixtures/hub, 21:47 UTC), and the Trending panel's
-// Perps and ETH/BTC lines in Sources and method. (Fear & Greed, tested here until Dec 21, 2026, went for Trending.)
+// lib/hub/sources-sentiment.ts), on the real Dec 3, 2026 read (tests/fixtures/hub, 21:47 UTC). (Fear & Greed, tested
+// here until Dec 21, 2026, went for Trending: tests/hub-trending.test.mjs.)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseCandles } from "../lib/hub/candles.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
-import { SENTIMENT_DEFINITIONS } from "../lib/hub/definitions.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
 const DAY = 86_400_000;
@@ -32,11 +31,6 @@ test("the BTC entry is small: the closes alone, about 20 KB", () => {
   assert.ok(btc < 25_000 && btc > 15_000, `btc ${btc}`);
   const src = readFileSync(new URL("../lib/hub/sources-sentiment.ts", import.meta.url), "utf8");
   assert.match(src, /sized\("btc-1d", \{ data: \{ days: btcDays\(parseCandles\(raw\)\) \}, asOf: now \}\)/);
-});
-
-test("Sources and method lines: plain words, no dashes", () => {
-  assert.deepEqual(SENTIMENT_DEFINITIONS.map((d) => d.term), ["Funding", "Perps totals", "ETH/BTC"]);
-  for (const d of SENTIMENT_DEFINITIONS) assert.ok(!/[–—]/.test(d.text) && d.text.length < 140, d.text);
 });
 
 test("Fear & Greed is off the hub (Jesus, Dec 21, 2026): no reading, no chart, no word of it in what the page shows", () => {

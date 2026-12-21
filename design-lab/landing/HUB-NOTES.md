@@ -7874,3 +7874,18 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *Checked*: tests/hub-trending.test.mjs runs the rule on 163 real readings of Dec 20 and 21 against a slow second
   working of it, subnet by subnet. In a browser at 440, 320 and 1440 px: no overflow, no errors, the old link, both
   frames, Show all, a tap on a name, no JavaScript, and a made-up 20% jump in one subnet's live price (on top, lit).
+
+## Dec 21, 2026: Trending subnets alone in its panel, and its sidebar shortcut
+
+- *Asked* (Jesus, Dec 21): "take off perps tab and eth/btc / trending subnets should be a shortcut on the left side".
+- *The panel*: Trending subnets has the panel under the crypto heatmap to itself: its name is the panel's title, no tab
+  row, "Bittensor chain" as its source, the US macro table still under it. If the chain does not answer, the panel says
+  so and shows no numbers.
+- *The shortcut*: "Trending subnets" in the left sidebar, right after Market sentiment (whose panels it is one of), and
+  in the phone's Menu, which is the same list (Sidebar.tsx NAV). It lights while that panel is the one being read.
+- *A link straight to it* (/#trending, and the old /#sentiment-btc): HashLanding.tsx now lands it again once the page
+  runs, as it does the Bittensor panels. The crypto heatmap above settles while the page loads, and the link ended about
+  250 px low at 700 px wide.
+- *What left*: the Perps view (8 h funding, open interest), the ETH/BTC view, the tab row, their code, footer lines,
+  tests and ETH fixture, and Hyperliquid's ETH daily candle read. Hyperliquid's coin marks (the tape, the heatmap, TAO)
+  and BTC daily closes (TAO price's BTC view) stay.

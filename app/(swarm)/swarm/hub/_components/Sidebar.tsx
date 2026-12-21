@@ -4,7 +4,7 @@ import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 import QuickFind from "./QuickFind";
 
-/** The sections in page order (the nav, the scrollspy through data-spy, the footer's Sources and method groups). */
+/** The sections in page order (the nav below, the footer's Sources and method groups). */
 export const SECTIONS = [
   { id: "sentiment", label: "Market sentiment" },
   { id: "bittensor", label: "Bittensor" },
@@ -12,10 +12,17 @@ export const SECTIONS = [
   EXCHANGES_SECTION,
 ] as const;
 
+/** Trending subnets' own shortcut (Jesus, Dec 21, 2026: "trending subnets should be a shortcut on the left side"): a panel
+ * of Market sentiment (SentimentSection.tsx), not a section, so its link follows that one's, in page order. */
+const TRENDING = { id: "trending", label: "Trending subnets" } as const;
+
+/** The nav's links, in page order (the scrollspy reads its targets from them). */
+const NAV = [SECTIONS[0], TRENDING, ...SECTIONS.slice(1)];
+
 function SectionLinks() {
   return (
     <ul className="nav-list">
-      {SECTIONS.map((s) => (
+      {NAV.map((s) => (
         <li key={s.id}>
           <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
             <span className="nav-t">{s.label}</span>

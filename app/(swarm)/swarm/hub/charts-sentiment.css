@@ -1,67 +1,34 @@
-/* Market sentiment: the Trending panel (SentimentSection.tsx; its views charts/TrendingView.tsx, charts/PerpsView.tsx
-   and charts/EthBtcView.tsx, layouts in lib/hub/charts/perps.ts and ethBtc.ts).
+/* Market sentiment: Trending subnets (SentimentSection.tsx, charts/TrendingView.tsx; the crypto heatmap over it has its
+   own file, charts-heatmap.css) and the macro calendar under it (charts/MacroTable.tsx).
    Shared chart classes live in hub.css ("charts"); every class here starts with snt-, trd- (Trending) or mac- (the macro
    calendar), or is scoped under .snt, so no other section's file can clash with it. */
 
-/* the shown view's source: in the header, left of the info and table icons, while the
-   panel body is 600 px or wider; otherwise the body's first line. When the data is clearly old the header's age note
-   sits right under them in the same corner, so nothing moves (charts-heatmap.css, the same rule) */
-.snt-src { margin: 0 0 10px; }
-@container (min-width: 600px) {
-  .panel.snt .snt-src { position: absolute; z-index: 1; top: 20px; right: 108px; margin: 0; }
-  .panel.snt[data-age="old"] .snt-src { top: 12px; }
-}
-@container hubmain (min-width: 602px) {
-  .panel.snt[data-age="old"] > .p-head > .p-meta { position: absolute; z-index: 1; top: 30px; right: 108px; }
-}
-@media (pointer: coarse) {
-  .panel.snt .snt-src, .panel.snt[data-age="old"] > .p-head > .p-meta { right: 128px; }
-}
-/* phones (Dec 14, 2026): the source sits under the title, in the header's own height (the title row is the 44 px icons'
+/* the sidebar's shortcut and a shared link land the panel under the phones' 56 px top bar, a little air over it (.sec's
+   own margins) */
+.panel.snt, .panel.snt .p-alias { scroll-margin-top: 16px; }
+@media (max-width: 1023px) { .panel.snt, .panel.snt .p-alias { scroll-margin-top: 72px; } }
+
+/* phones (Dec 14, 2026): the source sits under the title, in the header's own height (the title row is the 44 px icon's
    height); an age note still takes the header's next line */
 @media (max-width: 640px) {
   .panel.snt > .p-head { padding-bottom: 4px; }
   .panel.snt > .p-head > .p-title { align-items: flex-start; }
-  .panel.snt .snt-src, .panel.snt[data-age="old"] .snt-src { position: absolute; z-index: 1; top: 36px; right: auto; left: 16px; margin: 0; }
+  .panel.snt > .p-head > .p-src { position: absolute; z-index: 1; top: 36px; left: 16px; margin: 0; }
 }
-
-/* five tiles (Dec 14, 2026; the hub's cap is five a panel), the Perps and ETH/BTC views'. One row on a wide panel;
-   below 880 px two tiles share the first row and three the second (a six-column grid), compact on phones */
-.snt .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@container (max-width: 879px) {
-  .snt .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .snt .tiles[data-n="5"] > .tile { grid-column: span 2; }
-  .snt .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
-}
-/* phones: the tiles' second lines are in How to read this, and the tiles sit a little closer */
-@container (max-width: 439px) {
-  .snt .tile-s { display: none; }
-  .snt .tiles { gap: 6px; }
-  .snt .tile { padding-top: 8px; padding-bottom: 9px; }
-}
-.snt .tile-n { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; white-space: normal; }
-@container (max-width: 439px) { .snt .tile-n { gap: 3px 6px; } }
-/* a live value's room (StatTile.room, the Perps and ETH/BTC views) stays one grid cell: as a flex row its invisible
-   copies took lines of their own and made the ETH/BTC tiles 60 px taller (Dec 15, 2026) */
-.snt .tile-nr { display: inline-grid; }
-.snt .tile-ck { font-size: 12px; }
-/* the keys, then the unit and the range toggle on one row at the right (on phones the keys take a line, the unit and
-   the toggle the next, the toggle at the right end) */
-.snt-capbar { display: flex; align-items: center; gap: 12px 16px; margin-left: auto; }
-@container (max-width: 599px) {
-  .snt .c-bar { margin-top: 10px; row-gap: 6px; }
-  .snt-capbar { flex-basis: 100%; justify-content: space-between; margin-left: 0; }
-}
-/* phones: the toggle's buttons narrow to fit beside the unit, never below a 44 px target */
-@container (max-width: 439px) { .snt-capbar .seg button { min-width: 44px; padding: 0 9px; } }
-/* what the view shows, in a few words: ETH in BTC, Trending's rule */
+/* what the list shows, in a few words, beside the switch */
 .snt-cap { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+/* no move in the time frame: its own line in the list's place */
+.snt-down {
+  display: flex; align-items: center; justify-content: center; min-height: 220px; padding: 24px 0; text-align: center;
+  font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
+}
 
-/* the macro calendar under the chart (MacroTable.tsx; under every view since Dec 15, 2026, .snt-mac): a head (its name,
-   then its sources linked, a .c-src line) and a three-column table in the table view's style; the In column has a fixed
-   width, so the countdown never moves a column. It makes way for the shown view's table view, as the chart does
-   (the views' rules below) */
-.mac { margin-top: 18px; max-width: 640px; }
+/* the macro calendar under Trending subnets (MacroTable.tsx), at the body's inset: a head (its name, then its sources
+   linked, a .c-src line) and a three-column table in the table view's style; the In column has a fixed width, so the
+   countdown never moves a column */
+.snt-mac { padding: 0 20px 20px; }
+@media (max-width: 640px) { .snt-mac { padding: 0 16px 16px; } }
+.mac { max-width: 640px; }
 .mac-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .mac-t { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .mac-src a { position: relative; color: inherit; text-decoration: underline; text-decoration-color: var(--swarm-line); text-underline-offset: 3px; }
@@ -80,7 +47,7 @@
 .mac-w { white-space: nowrap; }
 .mac-p { margin-left: 4px; color: var(--swarm-text-muted); white-space: nowrap; }
 .mac-in { display: inline-block; min-width: 8.5ch; text-align: right; }
-@container (max-width: 599px) { .mac { max-width: none; margin-top: 16px; } }
+@container (max-width: 599px) { .mac { max-width: none; } }
 @container (max-width: 439px) {
   .mac-tb th, .mac-tb td { padding: 7px 6px; }
   .mac-tb th:first-child, .mac-tb td:first-child { padding-left: 8px; }
@@ -88,103 +55,19 @@
   .mac-p { display: block; margin-left: 0; }
 }
 
-/* a time series: the crosshair does the pointing, so hover never dims the dots */
-.c-plot.snt-ts.is-hover .m:not(.on) { opacity: 1; }
-
 /* a table's Show all: under it, a 44 px button; without JavaScript no button */
 .snt-all { margin-top: 12px; }
 html:not([data-js]) .snt-all { display: none; }
-/* without JavaScript a range button cannot switch (Trending's and ETH/BTC's): the checked one stays as the label of
-   the range drawn, the others go, as in the Bittensor section (charts-bittensor.css; review, Dec 15, 2026) */
+/* without JavaScript the time frame cannot switch: the checked button stays as the label of the frame shown, the other
+   goes, as in the Bittensor section (charts-bittensor.css; review, Dec 15, 2026) */
 html:not([data-js]) .snt .seg button[aria-checked="false"] { display: none; }
 html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
-
-/* ---------- the views (Dec 15, 2026: SentimentSection.tsx, charts/SntTabs.tsx, lib/hub/charts/sntViews.ts) ----------
-   The panel switches in place between Trending, Perps and ETH/BTC. Tabs first in the body at every width (native
-   radios in labels, the Bittensor jump links' underline look, 44 px targets), then the views stacked in one grid cell:
-   each one visibility: hidden but the checked one's, so the cell is as tall as the tallest view (a switch never moves
-   the page or the macro calendar under it), a hidden view still lays its chart out at the panel's width, and it takes
-   no pointer, no tab stop and no screen reader time. The title's spans and each view's source line follow the checked
-   radio. Without :has() (older browsers) the tabs are hidden and Trending shows alone. One
-   rule set per view id below, always in lists of :has() selectors only (a list with one selector a browser cannot
-   read is dropped whole); tests/hub-sentiment-views.test.mjs keeps them in step with SNT_VIEWS. A view shows only in a
-   panel with data: under the Unavailable cover the body stays hidden. */
-.snt-sw { display: none; margin: 4px 20px 0; }
-.snt-tabs { display: flex; align-items: stretch; gap: 4px; height: 44px; min-width: 0; box-shadow: inset 0 -1px var(--swarm-line); }
-.snt-tab {
-  position: relative; display: inline-flex; flex: none; align-items: center; height: 44px; min-width: 44px; padding: 0 12px;
-  box-sizing: border-box; border-bottom: 2px solid transparent; font: 600 14px/1 var(--swarm-font-body);
-  color: var(--swarm-text-muted); white-space: nowrap; cursor: pointer;
-}
-.snt-tab:first-child { padding-left: 2px; }
-.snt-tab > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.snt-tab:hover { color: var(--swarm-text); }
-/* a 320 px phone (a 288 px body): tabs a little tighter, so the labels still fit */
-@container (max-width: 299px) {
-  .snt-tab { padding: 0 9px; }
-  .snt-tab:first-child { padding-left: 2px; }
-}
-.snt-vs { display: grid; }
-.snt-vs > .snt-v { grid-area: 1 / 1; min-width: 0; padding-bottom: 0; }
-.snt-vs > .snt-v:not([data-v="trend"]), .snt-t:not([data-v="trend"]) { display: none; }
-/* the macro calendar under every view, at the body's inset */
-.snt-mac { padding: 0 20px 20px; }
-@media (max-width: 640px) {
-  .snt-sw { margin: 2px 16px 0; }
-  .snt-mac { padding: 0 16px 16px; }
-}
-/* the first thing in a view (its tiles) sits 10 px under the tabs, 8 on phones */
-.snt-vs > .snt-v.c-body { padding-top: 10px; }
-@media (max-width: 640px) { .snt-vs > .snt-v.c-body { padding-top: 8px; } }
-/* a view whose read failed: its own Unavailable line in its place (the other views keep their numbers) */
-.snt-down {
-  display: flex; align-items: center; justify-content: center; min-height: 360px; padding: 24px 0; text-align: center;
-  font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted);
-}
-@supports selector(:has(*)) {
-  .snt-sw { display: block; }
-  .snt-vs > .snt-v:not([data-v="trend"]) { display: flex; }
-  .snt-vs > .snt-v { visibility: hidden; }
-  .snt-t { display: none; }
-  .snt-tab:has(> input:checked) { color: var(--swarm-text); border-bottom-color: var(--swarm-text); }
-  .snt-tab:has(> input:focus-visible) { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
-  @media (forced-colors: active) { .snt-tab:has(> input:checked) { border-bottom-color: CanvasText; } }
-  /* the checked view, in a panel with data */
-  .snt[data-state="ok"]:has(#snt-r-trend:checked) .snt-vs > .snt-v[data-v="trend"],
-  .snt[data-state="ok"]:has(#snt-r-perps:checked) .snt-vs > .snt-v[data-v="perps"],
-  .snt[data-state="ok"]:has(#snt-r-ethbtc:checked) .snt-vs > .snt-v[data-v="ethbtc"] { visibility: visible; }
-  /* the title follows the checked view */
-  .snt:has(#snt-r-trend:checked) .snt-t[data-v="trend"],
-  .snt:has(#snt-r-perps:checked) .snt-t[data-v="perps"],
-  .snt:has(#snt-r-ethbtc:checked) .snt-t[data-v="ethbtc"] { display: inline; }
-  /* a hidden view's open How to read this or table takes no room in the shared cell (it is as it was on return) */
-  .snt:not(:has(#snt-r-trend:checked)) .snt-v[data-v="trend"] details[open] > :not(summary),
-  .snt:not(:has(#snt-r-perps:checked)) .snt-v[data-v="perps"] details[open] > :not(summary),
-  .snt:not(:has(#snt-r-ethbtc:checked)) .snt-v[data-v="ethbtc"] details[open] > :not(summary) { display: none; }
-  /* the shown view's table open: the macro calendar makes way, as the chart does */
-  .snt:has(#snt-r-trend:checked):has(.snt-v[data-v="trend"] details.tv[open]) .snt-mac,
-  .snt:has(#snt-r-perps:checked):has(.snt-v[data-v="perps"] details.tv[open]) .snt-mac,
-  .snt:has(#snt-r-ethbtc:checked):has(.snt-v[data-v="ethbtc"] details.tv[open]) .snt-mac { display: none; }
-}
-
-/* ETH/BTC's 200D average: a 1 px reference line under the ratio (TAO vs BTC's own look) */
-.c-svg .snt-a200 { fill: none; stroke: var(--viz-ref); stroke-width: 1px; stroke-linejoin: round; stroke-linecap: round; }
-
-/* the Perps table: a perp's name never breaks inside the word (the table view's text cells may break anywhere, hub.css
-   .tv; on a phone "HYPE" read "HYP" over "E"). The table scrolls in its own .tv-wrap, as the crypto heatmap's does
-   (charts-heatmap.css .hm, the same rule; review, Dec 15, 2026) */
-.snt-v[data-v="perps"] .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
 /* ---------- Trending (Dec 21, 2026: charts/TrendingView.tsx, lib/hub/trending.ts) ----------
    The time frame switch with the rule beside it, then the table: a row a subnet, 44 px, the newest move on top. The
    number columns are as wide as their longest text and the subnet's name takes the rest, so a live price never moves a
    column. On phones the market cap and the volume go (the screener has them, one tap on the name away). */
 .snt .trd-bar { margin-top: 0; justify-content: flex-start; }
-/* a table already, so no table icon: the info icon takes its place at the header's end, the source line beside it */
-.panel.snt .snt-v[data-v="trend"] details.how > .p-tool { right: 14px; }
-@media (max-width: 640px) { .panel.snt .snt-v[data-v="trend"] details.how > .p-tool { right: 10px; } }
-@container (min-width: 600px) { .panel.snt:not([data-age="old"]) .snt-v[data-v="trend"] .snt-src { right: 70px; } }
-@media (min-width: 641px) and (pointer: coarse) { .panel.snt:not([data-age="old"]) .snt-v[data-v="trend"] .snt-src { right: 78px; } }
 .trd {
   width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 0; table-layout: fixed;
   font: 500 14px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text);
@@ -218,17 +101,12 @@ html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
   .trd-nm .scr-sn { font-size: 11px; }
 }
 @container (max-width: 339px) { .trd .trd-w { display: none; } }
-/* past the first ten (eight on a phone, so the panel is as tall as the Perps view): behind Show all, every row without
-   JavaScript, and out of the shared cell while another view shows */
+/* past the first ten (eight on a phone): behind Show all, every row without JavaScript */
 .trd-few { display: none; }
 html[data-js] .trd:not([data-all]) .trd-more { display: none; }
 @container (max-width: 599px) {
   .trd-few { display: inline-flex; }
   html[data-js] .trd:not([data-all]) .trd-more9 { display: none; }
-}
-@supports selector(:has(*)) {
-  .snt:not(:has(#snt-r-trend:checked)) .trd-more { display: none; }
-  @container (max-width: 599px) { .snt:not(:has(#snt-r-trend:checked)) .trd-more9 { display: none; } }
 }
 /* a move that starts while the page is open: its row lights up for a moment */
 @keyframes trd-new { from { background: var(--swarm-surface-raised); } to { background: transparent; } }
