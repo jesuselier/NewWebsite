@@ -48,16 +48,18 @@
 /* the light on its own: before the art starts, and without JavaScript or WebGL */
 .gh-glow {
   position: absolute; inset: 0; z-index: -2; pointer-events: none; transition: opacity 1.4s ease;
-  background: radial-gradient(55% 46% at 50% 100%, rgb(87 157 226 / .5), rgb(45 116 190 / .2) 45%, transparent 100%);
+  background: radial-gradient(60% 34% at 50% 78%, rgb(87 157 226 / .5), rgb(45 116 190 / .2) 45%, transparent 100%);
 }
 .gh-glow:has(+ .gh-art[data-on]) { opacity: 0; }
 .gh-art { position: absolute; bottom: 0; left: 0; z-index: -1; display: block; width: 100%; height: 82%; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
 .gh-art[data-on] { opacity: 1; }
 html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
-@media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art, .gh-n { transition: none; } }
 .gh-in { display: flex; flex-direction: column; align-items: center; max-width: 760px; margin: 0 auto; padding: clamp(36px, 7vh, 72px) var(--pad) 0; text-align: center; }
 .gh-h1 { font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); text-wrap: balance; }
-.gh-n { margin-top: 14px; font: 700 clamp(64px, 11vw, 120px)/1 var(--swarm-font-body); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; }
+.gh-n { margin-top: 14px; font: 700 clamp(64px, 11vw, 120px)/1 var(--swarm-font-body); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; font-variant-numeric: tabular-nums; transition: color 1.6s ease, text-shadow 1.6s ease; }
+/* more was bought: the total rolls up, lit from the core */
+.gh-n.hot { color: #FFFFFF; text-shadow: 0 0 34px rgb(87 157 226 / .75); transition: none; }
 .gh-m { width: min(520px, 100%); margin-top: 28px; }
 .gh-mt { height: 8px; border-radius: 4px; background: var(--g-lo); overflow: hidden; }
 .gh-mt > i { display: block; height: 100%; background: var(--g-hi); border-right: 2px solid var(--swarm-ground); }

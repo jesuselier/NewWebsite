@@ -237,7 +237,7 @@ test("the page: ISR at an hour, its own entries only, the share card in place, n
   assert.match(read("app/(swarm)/swarm/sitemap.xml/route.ts"), /\{ path: "\/gamma" \}/);
 });
 
-test("the art: blue only, the rods under the words on every screen, brighter when more is bought", () => {
+test("the art: blue only, its core on the centre line midway under the words, brighter when more is bought", () => {
   // every colour the shader can draw is a mix of two neighbours of the ramp: blue leads in all of them, never gold
   for (const hex of A.GAMMA_RAMP) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -246,14 +246,27 @@ test("the art: blue only, the rods under the words on every screen, brighter whe
   assert.deepEqual([...A.GAMMA_RAMP_AT].sort((a, b) => a - b), [...A.GAMMA_RAMP_AT]);
   assert.equal(A.GAMMA_LEVELS.length, FIRE_LEVELS.length, "the governor's levels");
   for (let i = 1; i < A.GAMMA_LEVELS.length; i++) assert.ok(A.GAMMA_LEVELS[i].scale > A.GAMMA_LEVELS[i - 1].scale && A.GAMMA_LEVELS[i].steps > A.GAMMA_LEVELS[i - 1].steps);
+  assert.ok(A.GAMMA_LEVELS.every((l) => l.steps <= Number(/for\(int i=0;i<(\d+);i\+\+\)\{\s*if\(float\(i\)>=uSteps\)/.exec(A.GAMMA_FS)[1])), "the loop holds the best level's steps");
   for (const u of A.GAMMA_UNIFORMS) assert.match(A.GAMMA_FS, new RegExp(`uniform [^;]*\\b${u}\\b`), u);
-  for (const [w, h, below] of [[320, 532, 250], [440, 610, 380], [820, 738, 440], [1366, 584, 250], [1440, 685, 357], [2560, 738, 400]]) {
-    const [F, horizon, high, far] = A.gammaCam(w, h, below);
-    assert.ok(horizon >= 200 && horizon <= Math.min(400, below + 14), `${w}: ${horizon}`);
-    assert.ok(horizon - (high * F) / far > 40, `${w}: the core's middle is on the screen`);
+  // Jesus, Dec 21, 2026: "on phone the gamma website isn't centered". A rod's height and light come from its distance to
+  // the core alone, and the climbing light from the distance to the centre line, so left mirrors right
+  assert.match(A.GAMMA_FS, /vec2 px=vec2\(\(v\.x-\.5\)\*uCss\.x,/);
+  const rod = /vec2 rod\(vec2 c\)\{([\s\S]*?)\n\}?return/.exec(A.GAMMA_FS)[1];
+  assert.match(rod, /^float d=mix\(hexd\(c\),length\(c\),\.25\);/);
+  assert.doesNotMatch(rod.replace(/hexd\(c(?:-k\.xy)?\)|length\(c\)/g, ""), /\bc\b|h12/, "no rod knows its side or has a height of its own");
+  assert.doesNotMatch(/float n=vn[^;]*;/.exec(A.GAMMA_FS)[0], /g\.x|px\.x/, "the climbing light reads the distance only");
+  for (const [w, below] of [[320, 250], [375, 250], [440, 380], [820, 440], [1366, 250], [1440, 319], [2560, 400]]) {
+    const cam = A.gammaCam(w, below);
+    const [, core] = cam;
+    assert.ok(core >= 105 && core <= below * 0.5, `${w}: the core stands ${core} px over the foot, ${below} px under the words`);
+    const [x, z] = A.gammaFloor(cam, 0, core);
+    assert.ok(x === 0 && Math.abs(z) < 0.5, `${w}: a touch on the core falls on its rod`);
+    const [l, r] = [A.gammaFloor(cam, -100, 40), A.gammaFloor(cam, 100, 40)];
+    assert.ok(l[0] === -r[0] && l[0] < 0 && l[1] === r[1] && l[1] < 0, "a touch falls where the finger is");
   }
-  assert.equal(A.gammaScale(2, 440, 3), 1.125);
-  assert.equal(A.gammaScale(2, 1440, 2), 0.75);
+  assert.ok(A.GAMMA_BEAT >= 2, "far under any flashing");
+  assert.equal(A.gammaScale(2, 440, 3), 0.8 * 1.5);
+  assert.equal(A.gammaScale(2, 1440, 2), 0.8);
   assert.equal(A.gammaGlow(Array(10).fill(5)), 1, "too few days to say");
   assert.equal(A.gammaGlow(Array(20).fill(5)), 1);
   assert.equal(A.gammaGlow([...Array(20).fill(5), ...Array(7).fill(500)]), 1.2);
@@ -261,5 +274,6 @@ test("the art: blue only, the rods under the words on every screen, brighter whe
   const field = read(`${COMP}GammaField.tsx`);
   assert.match(field, /aria-hidden="true"/);
   assert.match(field, /prefers-reduced-motion: reduce/);
+  assert.match(field, /addEventListener\("pointerdown", touch, \{ passive: true \}\)/, "a touch never holds up a scroll");
   assert.doesNotMatch(field, /fireShader/, "the fire's own shader stays off this page");
 });
