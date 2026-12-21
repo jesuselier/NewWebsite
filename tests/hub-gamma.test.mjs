@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Storage } from "@polkadot-api/substrate-bindings";
 import * as G from "../lib/hub/gamma.ts";
+import { FIRE_LEVELS } from "../lib/hub/charts/fireGovernor.ts";
 import { axisSteps, dayTicks } from "../lib/hub/charts/gammaDays.ts";
+import * as A from "../lib/hub/charts/gammaShader.ts";
 import { GAMMA_DAY_SEED } from "../lib/hub/gammaDaySeed.ts";
 import { datesBetween, midnightOf } from "../lib/hub/burns.ts";
 
@@ -233,4 +235,31 @@ test("the page: ISR at an hour, its own entries only, the share card in place, n
   assert.match(page, /swarm-gamma-og-1200x630\.png/);
   assert.doesNotMatch(read(`${COMP}gamma.css`).replace(/\/\*[\s\S]*?\*\//g, ""), /--swarm-gold|#F5C542/i);
   assert.match(read("app/(swarm)/swarm/sitemap.xml/route.ts"), /\{ path: "\/gamma" \}/);
+});
+
+test("the art: blue only, the rods under the words on every screen, brighter when more is bought", () => {
+  // every colour the shader can draw is a mix of two neighbours of the ramp: blue leads in all of them, never gold
+  for (const hex of A.GAMMA_RAMP) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    assert.ok(b >= g && g >= r, hex);
+  }
+  assert.deepEqual([...A.GAMMA_RAMP_AT].sort((a, b) => a - b), [...A.GAMMA_RAMP_AT]);
+  assert.equal(A.GAMMA_LEVELS.length, FIRE_LEVELS.length, "the governor's levels");
+  for (let i = 1; i < A.GAMMA_LEVELS.length; i++) assert.ok(A.GAMMA_LEVELS[i].scale > A.GAMMA_LEVELS[i - 1].scale && A.GAMMA_LEVELS[i].steps > A.GAMMA_LEVELS[i - 1].steps);
+  for (const u of A.GAMMA_UNIFORMS) assert.match(A.GAMMA_FS, new RegExp(`uniform [^;]*\\b${u}\\b`), u);
+  for (const [w, h, below] of [[320, 532, 250], [440, 610, 380], [820, 738, 440], [1366, 584, 250], [1440, 685, 357], [2560, 738, 400]]) {
+    const [F, horizon, high, far] = A.gammaCam(w, h, below);
+    assert.ok(horizon >= 200 && horizon <= Math.min(400, below + 14), `${w}: ${horizon}`);
+    assert.ok(horizon - (high * F) / far > 40, `${w}: the core's middle is on the screen`);
+  }
+  assert.equal(A.gammaScale(2, 440, 3), 1.125);
+  assert.equal(A.gammaScale(2, 1440, 2), 0.75);
+  assert.equal(A.gammaGlow(Array(10).fill(5)), 1, "too few days to say");
+  assert.equal(A.gammaGlow(Array(20).fill(5)), 1);
+  assert.equal(A.gammaGlow([...Array(20).fill(5), ...Array(7).fill(500)]), 1.2);
+  assert.equal(A.gammaGlow([...Array(20).fill(5), ...Array(7).fill(0)]), 0.85);
+  const field = read(`${COMP}GammaField.tsx`);
+  assert.match(field, /aria-hidden="true"/);
+  assert.match(field, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(field, /fireShader/, "the fire's own shader stays off this page");
 });

@@ -7957,6 +7957,16 @@ the next day's. When a subnet leaves the chain its entries leave too, so the hea
 each day's increases (`gammaAll`), never a drop. Storage cannot tell a person's purchase from a subnet's; both count, and
 the page says so. "Users" are the keys that have spent gamma.
 
+**The art** (Jesus, Dec 21: "gamma site should have some sort of art like the burn site did"). A reactor core under the
+number, in the blue a real one glows under water, its rods hexagons (Swarm's shape). `lib/hub/charts/gammaShader.ts` (one
+WebGL quad: rays step across a field of hexagonal rods; haze, shafts, motes over it), `_components/GammaField.tsx` (the
+engine). A rise in the total sends a ring of light over the rods; the glow is brighter when the last 7 days beat the days
+before (0.85 to 1.2). The burns fire's governor sets the quality; half the frames are drawn except while a ring runs. Cost
+on a software renderer, per frame at the starting level on a 440 px phone: about 6 times the fire's, at half its rate.
+Reduced motion: one still frame. No JavaScript or WebGL: the CSS glow alone. The words sit in a dark box (`shield.ts`, moved
+out of fireShader.ts so neither page loads the other's shader): 5.5 to 1 or better at 320 to 1440 px, measured on the
+brightest pixel behind each line. The share picture is the same shader (render.mjs).
+
 **The count starts on Nov 20, 2026, and the page says so.** Until a runtime upgrade that day the chain had no GammaSpent
 map, and a deposit's value had a second account before its balance (spec 492). The first backfill misread those days (a
 total of $361 billion); the decoder now accepts only the exact value lengths in use and throws on any other. Gamma bought

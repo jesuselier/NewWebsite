@@ -1,4 +1,4 @@
-/* The gamma page (joinswarm.ai/gamma, Dec 21, 2026): a number on a blue glow and the hub's panel kit (hub.css,
+/* The gamma page (joinswarm.ai/gamma, Dec 21, 2026): a number over a glowing core and the hub's panel kit (hub.css,
    viz-tokens.css). One hue, the hub's blue ramp: bright is spent (and a day's bar), its dark step is bought and not
    spent yet. Never gold here but the logo's core and the one Join Swarm button on screen (hub.css .join-side and
    .btn-gold). Phones first: 16 px sides, 44 px targets, nothing wider than the screen. */
@@ -43,12 +43,19 @@
 @media (forced-colors: active) { .ga-back::before { forced-color-adjust: none; background: ButtonText; } }
 
 /* ---------- the headline ---------- */
-.gh { position: relative; isolation: isolate; overflow: hidden; border-bottom: 1px solid var(--swarm-line); }
+/* the first screen, as the burns page's: the words over the core (GammaField.tsx), which takes 250 px or more under them */
+.gh { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(600px, calc(100svh - var(--ga-h)), 900px); padding-bottom: 250px; border-bottom: 1px solid var(--swarm-line); }
+/* the light on its own: before the art starts, and without JavaScript or WebGL */
 .gh-glow {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(60% 90% at 50% 0%, rgb(87 157 226 / .20), rgb(52 93 137 / .09) 45%, transparent 75%);
+  position: absolute; inset: 0; z-index: -2; pointer-events: none; transition: opacity 1.4s ease;
+  background: radial-gradient(55% 46% at 50% 100%, rgb(87 157 226 / .5), rgb(45 116 190 / .2) 45%, transparent 100%);
 }
-.gh-in { display: flex; flex-direction: column; align-items: center; max-width: 760px; margin: 0 auto; padding: 72px var(--pad) 56px; text-align: center; }
+.gh-glow:has(+ .gh-art[data-on]) { opacity: 0; }
+.gh-art { position: absolute; bottom: 0; left: 0; z-index: -1; display: block; width: 100%; height: 82%; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
+.gh-art[data-on] { opacity: 1; }
+html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
+@media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art { transition: none; } }
+.gh-in { display: flex; flex-direction: column; align-items: center; max-width: 760px; margin: 0 auto; padding: clamp(36px, 7vh, 72px) var(--pad) 0; text-align: center; }
 .gh-h1 { font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); text-wrap: balance; }
 .gh-n { margin-top: 14px; font: 700 clamp(64px, 11vw, 120px)/1 var(--swarm-font-body); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; }
 .gh-m { width: min(520px, 100%); margin-top: 28px; }
@@ -65,9 +72,9 @@
 .gh-trio dt { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
 .gh-trio dd { margin: 4px 0 0; font: 700 24px/1.15 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; }
 .gh-what { max-width: 46ch; margin-top: 30px; font: 400 16px/1.5 var(--swarm-font-body); color: var(--swarm-text); text-wrap: balance; }
-.gh-at { margin-top: 12px; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.gh-at { margin-top: 12px; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: #A5A199; }
 @media (max-width: 640px) {
-  .gh-in { padding-top: 40px; padding-bottom: 36px; }
+  .gh-in { padding-top: 36px; }
   .gh-h1 { font-size: 19px; }
   .gh-n { margin-top: 10px; font-size: min(72px, 19vw); }
   .gh-m { margin-top: 22px; }

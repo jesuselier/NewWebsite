@@ -33,7 +33,7 @@ const OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "Swarm Bittensor gamma tracker: a lit hexagon among blue ones",
+  alt: "Swarm gamma tracker: gamma bought and spent on Bittensor, over a glowing blue hexagon core",
 };
 
 export const metadata: Metadata = {
