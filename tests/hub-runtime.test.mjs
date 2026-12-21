@@ -283,6 +283,39 @@ test("near the screen: a jump that lands on a far panel marks it near at its scr
   off();
 });
 
+test("near the screen: the observer's near counts from its reading's time, so a later far reading in a late task still applies", () => {
+  // a busy phone: the observer's task runs frames after its readings (a fling past a panel's zone)
+  const w = nearWindow();
+  const a = panel(5000);
+  const told = [];
+  w.mod.watchNear(a, (n) => told.push(n));
+  w.now = 1;
+  w.read(a, false, 1);
+  // both readings in one task at 30: near at 10, far again at 20
+  w.now = 30;
+  w.ios[0].cb([
+    { target: a, isIntersecting: true, time: 10 },
+    { target: a, isIntersecting: false, time: 20 },
+  ]);
+  assert.deepEqual(told, [false, true, false]);
+  // the far reading in a later task: near read at 10 and run at 15, far read at 12 and run at 20
+  const b = panel(5000);
+  const toldB = [];
+  w.mod.watchNear(b, (n) => toldB.push(n));
+  w.read(b, false, 1);
+  w.now = 45;
+  w.read(b, true, 40);
+  w.now = 50;
+  w.read(b, false, 42);
+  assert.deepEqual(toldB, [false, true, false]);
+  // a jump's own near (`check`) is stamped when it ran: a far reading taken before it is still out of date
+  b.rect = { top: 40, bottom: 440, height: 400 };
+  w.now = 60;
+  w.fire("scroll");
+  w.read(b, false, 59);
+  assert.deepEqual(toldB, [false, true, false, true]);
+});
+
 test("near the screen: printing shows every panel's newest numbers, then each panel goes back to what its place says", () => {
   const w = nearWindow({ height: 800 });
   const els = [panel(0), panel(1200), panel(2000), panel(-1500)];

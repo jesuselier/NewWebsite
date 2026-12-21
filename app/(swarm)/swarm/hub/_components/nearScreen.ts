@@ -21,10 +21,17 @@ const watched = new Map<Element, Watch>();
 let io: IntersectionObserver | null = null;
 let ro: ResizeObserver | null = null;
 
-function set(w: Watch, near: boolean): void {
+/**
+ * `at` is when the panel last turned near, on the page's clock (performance.now(), as an observer's reading's time):
+ * now for `check` (its place read at once), the reading's own time for the observer. A far reading taken before `at`
+ * is out of date. An observer's task can run frames after its readings (a busy phone) and bring a near and a later far
+ * together, or the far in a later task; stamped with the task's time, that far would read as out of date and the
+ * panel would stay live off screen until it came near and left again.
+ */
+function set(w: Watch, near: boolean, at = performance.now()): void {
   if (w.near === near) return;
   w.near = near;
-  if (near) w.at = performance.now();
+  if (near) w.at = at;
   w.onNear(near);
 }
 
@@ -42,7 +49,7 @@ function onEntries(entries: IntersectionObserverEntry[]): void {
   for (const e of entries) {
     const w = watched.get(e.target);
     if (!w) continue;
-    if (e.isIntersecting) set(w, true);
+    if (e.isIntersecting) set(w, true, e.time);
     // a far reading taken before `check` marked the panel near (its task can come a frame late) is out of date
     else if (e.time >= w.at) set(w, false);
   }
