@@ -1,4 +1,4 @@
-// The macro calendar under the Trending panel's views (lib/hub/macro.ts, charts/MacroTable.tsx): the next FOMC rate
+// The macro calendar under the crypto heatmap (lib/hub/macro.ts, charts/MacroTable.tsx): the next FOMC rate
 // decision and the next US CPI release. Every stored UTC instant is checked against the official schedules' own Eastern
 // dates and times with Intl's America/New_York (daylight time Mar 14 to Nov 7, 2027 moves the UTC hour), the list
 // covers all of 2027, and a test fails once fewer than 2 future events of either kind remain, so the list is renewed
@@ -11,7 +11,7 @@
 //   BLS (www.bls.gov/schedule/news_release/cpi.htm): CPI at 8:30 a.m. on the dates below, each for the month before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { CPI_PAGE, FOMC_PAGE, MACRO_DEFINITIONS, MACRO_EVENTS, countdown, macroClock, macroName, macroWhen, nextMacro, upcoming } from "../lib/hub/macro.ts";
 
 const at = (iso) => Date.parse(iso);
@@ -171,4 +171,34 @@ test("facts only: schedules linked, no forecasts or previous values, plain words
     assert.ok(!/[–—]/.test(d.text) && d.text.length < 140, d.text);
     assert.ok(!/locked in|forever|for life|lifetime|coming soon/i.test(d.text), d.text);
   }
+});
+
+test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): in the crypto heatmap's panel, under the figure", (t) => {
+  const HUB = "app/(swarm)/swarm/hub/";
+  // made once by the server's panel and handed to the client body, so the live prices' renders never make it again
+  assert.match(read(`${HUB}_components/MarketHeatmap.tsx`), /macro=\{<MacroTable renderedAt=\{renderedAt\} \/>\}/);
+  const src = read(`${HUB}_components/charts/Heatmap.tsx`);
+  const body = src.slice(src.indexOf("export function MarketHeatmapBody"), src.indexOf("export function SubnetHeatmapBody"));
+  const order = ["<HeatFigure", '<div className="hm-under">', '<div className="mv">', '<div className="hm-mac">{macro}</div>', "<ChartMore how={<HowTo items={how} />} table={table} />"].map((x) => body.indexOf(x));
+  assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join(", "));
+  assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, Eastern times in UTC" \}/);
+  // beside the lists where the body has the room, under them on a phone; its own box sets its compact widths
+  const css = read(`${HUB}charts-heatmap.css`);
+  assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); column-gap: 16px; } }"));
+  // no Gainers (every perp of $10M+ down) or no Losers: the calendar right beside the one list, never past an empty half
+  assert.ok(css.includes("@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 16px; } }"));
+  assert.ok(css.includes(".hm .hm-under .mv:has(> .mv-l:only-child) { grid-template-columns: minmax(0, 1fr); }"));
+  assert.match(css, /\.hm \.hm-mac \{ container-type: inline-size;/);
+  assert.match(css, /\.hm \.c-body:has\(details\.tv\[open\]\) :is\(\.hm-fig, \.hm-d, \.hm-under, \.mv\) \{ display: none; \}/);
+  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
+  if (!existsSync(file)) {
+    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+    return;
+  }
+  const html = readFileSync(file, "utf8").replace(/<script[^]*?<\/script>/g, "");
+  const at = (x) => {
+    assert.equal(html.split(x).length, 2, `${x} once`);
+    return html.indexOf(x);
+  };
+  assert.ok(at('id="crypto-heatmap"') < at('id="mv-down-t"') && at('id="mv-down-t"') < at('id="mac-t"') && at('id="mac-t"') < at('id="trending"'));
 });

@@ -177,7 +177,6 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
               { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
               { term: "Price", text: "each subnet's alpha price in TAO; MCap and Vol 24h as in the Subnet screener" },
               { term: "Readings since", text: utcTime(since) },
-              { term: "Macro", text: "Fed and BLS schedules, Eastern times in UTC" },
             ]}
           />
         }

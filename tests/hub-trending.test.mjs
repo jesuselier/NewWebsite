@@ -347,14 +347,15 @@ test("CSS: rows wait behind Show all only with JavaScript; the lit row is still 
   assert.ok(!/gold|#F5C542/i.test(css));
 });
 
-test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc'), the macro calendar under it", () => {
+test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc'; the macro calendar went under the crypto heatmap)", () => {
   const src = read(`${HUB}_components/SentimentSection.tsx`);
   assert.ok(!/^["']use client["']/.test(src), "a server component");
   const at = (x) => {
     assert.ok(src.includes(x), x);
     return src.indexOf(x);
   };
-  assert.ok(at('title="Trending subnets"') < at("<TrendingView {...trend} />") && at("<TrendingView {...trend} />") < at("<MacroTable renderedAt={renderedAt} />"));
+  assert.ok(at('title="Trending subnets"') < at("<TrendingView {...trend} />"));
+  assert.ok(!/<MacroTable\b|term: "Macro"/.test(src + read(`${HUB}_components/charts/TrendingView.tsx`)));
   assert.match(src, /src="Bittensor chain"\s+source="bittensor"/);
   assert.match(src, /<figure className="c-body" aria-labelledby="trending-t">/);
   // without the chain's snapshot the panel says so, as every Bittensor panel does

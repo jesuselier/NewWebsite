@@ -2,6 +2,7 @@ import { marketCoins, type MarketCoin } from "@/lib/hub/market";
 import type { MarksData, SourceResult } from "@/lib/hub/types";
 import ChartPanel from "./charts/ChartPanel";
 import { MarketHeatmapBody } from "./charts/Heatmap";
+import MacroTable from "./charts/MacroTable";
 import LiveClock from "./LiveClock";
 
 const DOWN = "Unavailable. Hyperliquid's perp marks could not be read, so no perps are shown.";
@@ -26,6 +27,9 @@ function compactCoin(c: MarketCoin): MarketCoin {
  * client body's (charts/Heatmap.tsx). The Bubbles view alone shows CoinGecko's largest coins by market cap instead
  * (Dec 17, 2026), read by the browser when it is shown (coinStore.ts); the field's legend names CoinGecko and its time,
  * while this source line, the stat tiles, the lists and the section's Updated stamp stay Hyperliquid's perps.
+ * The macro calendar (MacroTable, its own sources linked in its head) is under the figure, beside the Gainers and Losers
+ * lists where the panel is wide enough and under them where it is not (Jesus, Dec 21, 2026: "put us macro under the
+ * crypto bubbles"); until then it was under Trending subnets.
  */
 export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResult<MarksData>; renderedAt: number }) {
   const m = marks.ok ? marks : null;
@@ -48,7 +52,7 @@ export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResu
           <p className="p-meta hm-src">
             Hyperliquid perps, <LiveClock source="marks" at={m.asOf} />
           </p>
-          <MarketHeatmapBody coins={coins.map(compactCoin)} listed={m.data.listed} asOf={m.asOf} title="Crypto heatmap" />
+          <MarketHeatmapBody coins={coins.map(compactCoin)} listed={m.data.listed} asOf={m.asOf} title="Crypto heatmap" macro={<MacroTable renderedAt={renderedAt} />} />
         </>
       ) : (
         <div className="hm-empty" aria-hidden="true" />
