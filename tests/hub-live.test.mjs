@@ -130,12 +130,12 @@ test("merge: the newer mids and the newer block win, part by part; nothing newer
   assert.deepEqual(liveAsOf({ hl: null, bt: null }), {});
 });
 
-test("cadence: every 5 s, 8 s to answer, then 10, 20, 40 and 60 s after failures in a row", () => {
+test("cadence: every 20 s, 8 s to answer, then 30, 40 and 60 s after failures in a row", () => {
   assert.equal(LIVE_PATH, "/swarm/api/hub/live");
-  assert.equal(LIVE_POLL_MS, 5_000);
+  assert.equal(LIVE_POLL_MS, 20_000);
   assert.equal(LIVE_TIMEOUT_MS, 8_000);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map(nextPollIn), [5_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]);
-  assert.deepEqual([...LIVE_BACKOFF_MS], [10_000, 20_000, 40_000, 60_000]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map(nextPollIn), [20_000, 30_000, 40_000, 60_000, 60_000, 60_000, 60_000]);
+  assert.deepEqual([...LIVE_BACKOFF_MS], [30_000, 40_000, 60_000, 60_000]);
 });
 
 // ---------- Hyperliquid: the crypto heatmap, TAO, BTC
@@ -547,7 +547,7 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached onc
   const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
   assert.match(route, /export const runtime = "nodejs";/);
   assert.match(route, /export const dynamic = "force-dynamic";/);
-  assert.match(route, /const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";/);
+  assert.match(route, /const LIVE_CACHE = "public, s-maxage=20, stale-while-revalidate=60";/);
   assert.match(route, /"X-Content-Type-Options": "nosniff"/);
   assert.match(route, /import \{ getLive \} from "@\/lib\/hub\/sources-live";/);
   const src = read("lib/hub/sources-live.ts");

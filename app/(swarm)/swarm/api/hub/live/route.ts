@@ -12,8 +12,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** The CDN's copy: 5 s, then served while a new one is fetched (30 s more at most). */
-const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";
+/** The CDN's copy: 20 s, then served while a new one is fetched (60 s more at most). Dec 18, 2026: slowed from 5 s to save Vercel CPU. */
+const LIVE_CACHE = "public, s-maxage=20, stale-while-revalidate=60";
 
 export async function GET(): Promise<Response> {
   const body = await getLive();
@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
     status: none ? 503 : 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": none ? "public, s-maxage=5" : LIVE_CACHE,
+      "Cache-Control": none ? "public, s-maxage=20" : LIVE_CACHE,
       "X-Content-Type-Options": "nosniff",
     },
   });
