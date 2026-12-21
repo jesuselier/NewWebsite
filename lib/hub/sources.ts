@@ -10,7 +10,7 @@ import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only), the day-block loader (sources-net.ts) and the
 // shorter wallets' loader (sources-shorters.ts) reach the chain reader through this module.
 export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, historicalBudgetAt, latestBuilder, limitedPost, type Builder } from "./chain";
-import { INFO_URL, parseMarks, perpRates, type PerpRate } from "./hyperliquid";
+import { INFO_URL, parseMarks } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
 import { NET_PAUSE_MS, takeNetRead } from "./supply";
@@ -49,12 +49,11 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 // each of them past its 10 minutes (stored during the last render, which ended at least 10 minutes before) and reads
 // it again, so a regeneration's numbers are as fresh as before; there are 10 times fewer of them.
 // Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, every 10
-// minutes), plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
-// together; ETH's since Dec 15, 2026, the Trending panel's ETH/BTC view) and the live mids (sources-live.ts,
-// allMids every 5 s: 24 a minute per instance refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept
-// under 50% because Vercel egress IPs are shared; about 53, 4.4%, while the page regenerated every minute). The Perps
-// view's funding rates come with the marks above (no request of their own). A 429 is never retried inside a refresh.
-// Peak, unchanged: the minute after a deploy, every entry read at once, 20 + 37 + 59 + 43 + 24, about 183 (15%).
+// minutes), plus the BTC daily candles (sources-sentiment.ts, hourly: about 59 an hour, 1 a minute; ETH's went with the
+// ETH/BTC view on Dec 21, 2026) and the live mids (sources-live.ts, allMids every 5 s: 24 a minute per instance
+// refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept under 50% because Vercel egress IPs are
+// shared; about 53, 4.4%, while the page regenerated every minute). A 429 is never retried inside a refresh.
+// Peak: the minute after a deploy, every entry read at once, 20 + 37 + 59 + 24, about 140 (12%).
 // Gone (Dec 15, 2026): TAO's funding history (the TAO perp panel's, 29 requests and about 880 weight a day), and then
 // the whale read, once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7):
 // 150 clearinghouseState a minute (300) and the hourly whale list (HLP's vaultDetails, 20, and the leaderboard file),
@@ -104,60 +103,22 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 
 // ---------- Marks: one metaAndAssetCtxs request (weight 20) every 10 minutes (a minute until Dec 15, 2026), the main
 // dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps;
-// with their funding rates the entry is 25,755 bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the
-// answer itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap
-// (MarketHeatmap.tsx) and the Trending panel's Perps view (each perp's funding rate, `perps` below) read this one
-// entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
+// the entry is 22,239 bytes on Dec 4, 2026 and 21,858 on Dec 14, the weight table above; the answer itself is about
+// 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap (MarketHeatmap.tsx) read this
+// one entry. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
-// v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel. v5 (Dec 16, 2026): without
-// it (the panel went on Dec 15) and with every perp's funding rate (`perps`, the Perps view). A v4 entry written by the
-// deployment before (main, Dec 16) has no `perps`, and with the entry kept 10 minutes the Perps view would have said
-// "Unavailable until the next Hyperliquid read." for up to that long after the deploy; and main's TAO perp panel never
-// meets an entry without taoPerp, should the two deployments share the Data Cache. A new key starts cold: the build's
-// prerender fills it, and if that first read fails, the marks' readers fall back to this instance's last good answer
-// (settle), else read Unavailable until the next regeneration's read.
+// v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel, gone on Dec 15. v5 (Dec 16)
+// was without it and, until Dec 21, 2026, with every perp's funding rate (`perps`) for the Perps view, which went that
+// day: an entry that still has the field reads the same, so the key stays.
 const marksCached = cached(
-  async (): Promise<MarksEntry> => {
+  async (): Promise<{ data: MarksData; asOf: number }> => {
     const asOf = Date.now();
     const raw = await hlInfo({ type: "metaAndAssetCtxs" });
-    return sized("marks", { data: parseMarks(raw), asOf, perps: perpRates(raw) });
+    return sized("marks", { data: parseMarks(raw), asOf });
   },
   ["hub-marks-v5"],
   // the page's revalidate (page.tsx): never shorter, or the page regenerates as often as this entry
   { revalidate: 600, tags: ["hub-marks"] },
-);
-
-/**
- * The marks entry. `perps` (Dec 15, 2026, the Trending panel's Perps view): every listed perp's funding rate for
- * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
- * weight. Every hub-marks-v5 entry has it (v5 since Dec 16, 2026: under v4, an entry written before the field would have
- * been served for up to 10 minutes after a deploy, now that the entry is kept that long). An entry without it still
- * fails as "not-built" in getPerpRates, as a guard: the view then says it waits for the next read, never that
- * Hyperliquid did not answer.
- */
-type MarksEntry = { data: MarksData; asOf: number; perps?: PerpRate[] };
-
-/** One read of the marks entry per page render, shared by getMarks and getPerpRates. */
-const marksEntry = cache((): Promise<MarksEntry> => marksCached());
-
-/** Every listed perp's funding rate for the hour, from the marks read (its time is the marks' time). */
-export type PerpRates = { rates: PerpRate[] };
-
-/** The Perps view's funding rates: the marks entry's own (no request of its own), with the marks' read time. */
-export const getPerpRates = cache(
-  (): Promise<SourceResult<PerpRates>> =>
-    settle(
-      "marks",
-      "Hyperliquid",
-      async () => {
-        const e = await marksEntry();
-        // an entry written before the field: Hyperliquid answered, the rates come with the next read
-        if (!Array.isArray(e.perps)) throw Object.assign(new Error("hyperliquid: the marks entry predates the funding rates"), { name: "NotBuilt" });
-        if (!e.perps.length) throw new Error("hyperliquid: the marks read has no funding rates");
-        return { data: { rates: e.perps }, asOf: e.asOf };
-      },
-      "perp-rates",
-    ),
 );
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
@@ -222,12 +183,12 @@ export async function settle<T>(
       return prev;
     }
     console.error(`[hub] ${id} unavailable: ${e && e.message}`);
-    return { ok: false, source, reason: e && e.name === "BadData" ? "bad-data" : e && e.name === "NotBuilt" ? "not-built" : "unreachable" };
+    return { ok: false, source, reason: e && e.name === "BadData" ? "bad-data" : "unreachable" };
   }
 }
 
 /** Hyperliquid's perp marks (every listed perp on the main dex), once per page render. */
-export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksEntry(), "marks"));
+export const getMarks = cache((): Promise<SourceResult<MarksData>> => settle("marks", "Hyperliquid", () => marksCached(), "marks"));
 
 /** TAO perpetual daily candles since listing. */
 export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {

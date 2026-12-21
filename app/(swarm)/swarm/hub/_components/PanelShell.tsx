@@ -12,9 +12,7 @@ export type PanelState = "ok" | "unavailable";
 
 type Props = {
   id: string;
-  /** The title: a short text, or (a panel whose views switch in place, the Trending panel's) one span per view,
-   * only the shown one displayed. */
-  title: ReactNode;
+  title: string;
   source: SourceId;
   /** When the data was read (ms), or null when the server had none. */
   asOf: number | null;

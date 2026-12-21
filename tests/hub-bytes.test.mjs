@@ -2,8 +2,8 @@
 // - chart paths written short (lib/hub/viz/marks.ts pathPen, linePath, areaPath): the absolute points read back from
 //   the new path data are exactly the old builders' points (the old builders are copied here as they were), on real
 //   fixture series and on the edge cases (negative, zero-length, a single point, gaps, values on a rounding half);
-// - long decimals to six significant digits where nothing shown changes (format.ts sig6 and dataValue, the perps'
-//   open interest and volume, the stake flow's days);
+// - long decimals to six significant digits where nothing shown changes (format.ts sig6 and dataValue, the stake
+//   flow's days);
 // - data sent once: TAO's daily closes ride in the TAO price view's rows only (taoBtcWire, dcaWire), and the stake
 //   flow's days go as columns with 30D as 90D's last days (stakeFlowWire).
 import test from "node:test";
@@ -12,14 +12,12 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles, withEarlyCandles } from "../lib/hub/candles.ts";
 import { areaPath, linePath } from "../lib/hub/viz/marks.ts";
-import { compactUsd, dataValue, sig6 } from "../lib/hub/format.ts";
+import { dataValue, sig6 } from "../lib/hub/format.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
 import { dcaSeries, dcaFromDays, dcaWire, withEarly, runDca, DCA_DEFAULT } from "../lib/hub/dca.ts";
 import { layoutDca } from "../lib/hub/charts/dca.ts";
 import { taoBtcFromDays, taoBtcSeries, taoBtcWire } from "../lib/hub/charts/taoBtc.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "../lib/hub/taoEarly.ts";
-import { parseMarks, perpRates } from "../lib/hub/hyperliquid.ts";
-import { fundingTone, layoutPerps, perpRows, perpRowsForPage, perpsAnswer, perpsHow, perpsSummary, perpsTable } from "../lib/hub/charts/perps.ts";
 import { layoutFlowDays, stakeFlowFromWire, stakeFlowViews, stakeFlowWire } from "../lib/hub/charts/stakeFlow.ts";
 import { netPlan, parseNetDaySeed } from "../lib/hub/supply.ts";
 import { NET_DAY_SEED, NET_DAY_SEED_META } from "../lib/hub/netDaySeed.ts";
@@ -213,52 +211,6 @@ test("sig6 and dataValue: six significant digits, never fewer than a number's wh
     const src = read(`app/(swarm)/swarm/hub/_components/${f}`);
     assert.ok(/<data value=\{dataValue\(/.test(src) && !/<data value=\{String\(/.test(src), f);
   }
-});
-
-const META = gz("hl-meta-ctxs-2026-12-14.json.gz");
-
-/** Every text the Perps view shows, at every width a reader can have. */
-function perpsEverything(rows) {
-  const s = perpsSummary(rows);
-  return JSON.stringify([
-    [240, 324, 480, 599, 600, 760, 1000, 1400].map((w) => [layoutPerps(rows, w), perpsAnswer(rows, s, w)]),
-    perpsHow(s, 1),
-    perpsTable(rows, 1),
-    [compactUsd(s.oi), compactUsd(s.vol), s.oi > 0 ? (s.vol / s.oi).toFixed(2) : null, fundingTone(s.weighted), s.weighted === null ? null : (s.weighted * 8760 * 100).toFixed(2)],
-  ]);
-}
-
-test("perps: open interest and volume go to six significant digits, and every tile, table row and chart reads the same", () => {
-  const rows = perpRows(parseMarks(META).coins, perpRates(META));
-  const page = perpRowsForPage(rows);
-  assert.notEqual(page, rows, "rounded");
-  assert.equal(page.length, rows.length);
-  for (let i = 0; i < rows.length; i++) {
-    assert.equal(page[i].coin, rows[i].coin, "the same order");
-    assert.equal(page[i].rate, rows[i].rate, "rates as they are");
-    assert.equal(page[i].oi, sig6(rows[i].oi));
-    assert.equal(page[i].vol, sig6(rows[i].vol));
-  }
-  assert.equal(perpsEverything(page), perpsEverything(rows));
-  assert.ok(JSON.stringify(page).length < JSON.stringify(rows).length * 0.85, `${JSON.stringify(page).length} of ${JSON.stringify(rows).length}`);
-  // a value whose six digits would show another figure ($1.12M at full precision, $1.13M at 1.12500M; 26950.004 is
-  // "$27.0K", 26950 "$26.9K" in binary): that value keeps every digit, the rest go to six
-  const flip = [1124999.99, 1124999.999, 11249999.9, 112499.999].find((v) => compactUsd(v) !== compactUsd(sig6(v)));
-  assert.ok(flip !== undefined, "a value that shows differently at six digits");
-  assert.notEqual(compactUsd(26950.004), compactUsd(sig6(26950.004)), "the binary tie the Dec 14 meta held (MOODENG volume)");
-  const odd = [rows[0], { coin: "ZZZ", oi: flip, vol: 26950.004, rate: 0.00001 }, ...rows.slice(1)];
-  const oddPage = perpRowsForPage(odd);
-  assert.notEqual(oddPage, odd, "still rounded");
-  assert.equal(oddPage[1].oi, flip, "the flipping open interest whole");
-  assert.equal(oddPage[1].vol, 26950.004, "the flipping volume whole");
-  assert.equal(oddPage[0].oi, sig6(rows[0].oi), "the others at six digits");
-  assert.equal(perpsEverything(oddPage), perpsEverything(odd));
-  // no cell flips but a total does (three of 374999.997 show "$375K" each either way; their sum reads $1.12M in full,
-  // $1.13M at six digits): every row keeps every digit
-  const third = [374999.997, 374999.9997, 3749999.97].find((v) => compactUsd(v) === compactUsd(sig6(v)) && compactUsd(3 * v) !== compactUsd(3 * sig6(v)));
-  assert.ok(third !== undefined, "a total that shows differently at six digits");
-  const sum = ["A", "B", "C"].map((coin) => ({ coin, oi: third, vol: 1, rate: 0.00001 }));
-  assert.equal(perpRowsForPage(sum), sum);
 });
 
 /** The committed net-day seed at its own head: 30D and 90D whole (tests/hub-bt-netday-seed.test.mjs). */

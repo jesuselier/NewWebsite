@@ -2,9 +2,8 @@
 
 /**
  * Which freshness bands a panel uses (lib/hub/freshness.ts), one per cached source in lib/hub/sources.ts:
- * marks (Hyperliquid's perp marks: the TAO "Now", the crypto heatmap and, with each perp's funding rate, the Trending
- * panel's Perps view), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices
- * from the archive node), sentiment (the BTC and ETH daily closes, the ETH/BTC view's, lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake
+ * marks (Hyperliquid's perp marks: the TAO "Now" and the crypto heatmap), tao (TAO daily candles), bittensor (the 5-minute chain snapshot), bthist (30 days of alpha prices
+ * from the archive node), sentiment (the BTC daily closes, TAO price's BTC view's, lib/hub/sources-sentiment.ts), btroot (the hourly root metagraph read: how concentrated root stake
  * is), btnet (the archive's day blocks for Supply and Stake flow, lib/hub/supply.ts: a new one a day). The whale read
  * ("whales") went with its last reader, the TAO perp panel (Dec 15, 2026).
  */
@@ -16,7 +15,7 @@ export type SourceId = "marks" | "tao" | "bittensor" | "bthist" | "sentiment" | 
  * Loaders never throw: a source with no good entry at all comes back as SourceFail.
  */
 export type SourceOk<T> = { ok: true; data: T; asOf: number; source: string };
-export type SourceFail = { ok: false; source: string; reason: "unreachable" | "bad-data" | "not-built" };
+export type SourceFail = { ok: false; source: string; reason: "unreachable" | "bad-data" };
 export type SourceResult<T> = SourceOk<T> | SourceFail;
 
 // ---------------------------------------------------------------------------------------------------------------

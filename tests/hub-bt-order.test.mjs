@@ -291,20 +291,22 @@ test("the store: USD on the server; a pick tells every reader; USD again names #
 /**
  * HashLanding run once, as a browser would run it: the fragment, the time since navigation (ms), the TAO price panel's
  * top in the window when the effect runs (the browser's own landing put it there, or not), the window's height and
- * whether the panel offers its BTC view. Returns the views set, the addresses written, the scrolls made.
+ * whether the panel offers its BTC view; `within` is the part of the page the anchors are in. Returns the views set, the addresses written, the scrolls made.
  */
-function landing({ hash, now, top, offered = true, height = 956 }) {
+function landing({ hash, now, top, offered = true, height = 956, within = "#bittensor" }) {
   const out = { views: [], addresses: [], scrolls: 0 };
   const el = {
-    closest: (sel) => (sel === "#bittensor" ? {} : null),
+    closest: (sel) => (sel.split(", ").includes(within) ? {} : null),
     getBoundingClientRect: () => ({ top }),
     scrollIntoView: () => {
       out.scrolls++;
       top = 112;
     },
   };
-  // TAO price and its two aliases; anything else is not on the page
+  // TAO price and its two aliases, and Trending subnets with its own; anything else is not on the page
   const ids = new Map([
+    ["trending", el],
+    ["sentiment-btc", el],
     ["tao", el],
     ["taobtc", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
     ["taoperp", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
@@ -367,6 +369,13 @@ test("old anchors: #taobtc and #taoperp land on #tao with the BTC view, on a slo
   // TAO price's own anchor: USD, landed in time, untouched late
   assert.deepEqual(landing({ hash: "#tao", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 1 });
   assert.deepEqual(landing({ hash: "#tao", now: 7_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
+  // Trending subnets, above the section (the sidebar's shortcut, Dec 21, 2026), and its old anchor: the same landing,
+  // the address untouched; a panel anywhere else on the page is left to the browser
+  for (const hash of ["#trending", "#sentiment-btc"]) {
+    assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 1 }, hash);
+    assert.deepEqual(landing({ hash, now: 7_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 0 }, hash);
+    assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#sentiment" }), { views: [], addresses: [], scrolls: 0 }, hash);
+  }
   // an anchor not on the page, or none
   assert.deepEqual(landing({ hash: "#whales", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
   assert.deepEqual(landing({ hash: "", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });

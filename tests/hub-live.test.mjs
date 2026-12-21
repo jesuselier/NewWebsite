@@ -602,13 +602,10 @@ test("first paint and live poll on one price: the mid on the server too; the TAO
   assert.match(tiles, /\.tile-du \{ white-space: nowrap; \}/);
   assert.match(tiles, /\.tile-dn \{ display: inline-grid; justify-items: end; \}\n\.tile-dn > \* \{ grid-area: 1 \/ 1; \}\n\.tile-dg \{ visibility: hidden; user-select: none; \}/);
   assert.match(tiles, /\.tile-d:has\(\.tile-du\) \{ flex-direction: column; align-items: flex-start; \}/);
-  // the heatmap and sentiment headers: on desktop the age note sits over the chart's top edge, beside the source
-  // line, so its arrival moves nothing below it
+  // the heatmaps' headers: on desktop the age note sits over the chart's top edge, beside the source line, so its
+  // arrival moves nothing below it (Trending's source is in the header itself, PanelShell's src, the note beside it)
   // (TAO vs BTC's own corner rule went with its panel, Dec 16, 2026: it is TAO price's BTC view, whose header holds the
   // USD or BTC switch, the note at the header's right end; tests/hub-bt-order.test.mjs)
-  for (const [f, cls] of [["charts-heatmap.css", "hm"], ["charts-sentiment.css", "snt"]]) {
-    const css = read(`app/(swarm)/swarm/hub/${f}`);
-    assert.match(css, new RegExp(`\\.panel\\.${cls}\\[data-age="old"\\] > \\.p-head > \\.p-meta \\{ position: absolute;`), f);
-  }
+  assert.match(read("app/(swarm)/swarm/hub/charts-heatmap.css"), /\.panel\.hm\[data-age="old"\] > \.p-head > \.p-meta \{ position: absolute;/);
   assert.ok(!/\.panel\.tb-p\b/.test(read("app/(swarm)/swarm/hub/charts-bittensor.css")), "no panel has the tb-p class now");
 });

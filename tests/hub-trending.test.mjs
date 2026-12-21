@@ -7,7 +7,7 @@
 // had are gaps).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
   TREND_DEFINITIONS,
@@ -338,13 +338,70 @@ test("CSS: rows wait behind Show all only with JavaScript; the lit row is still 
   const css = read(`${HUB}charts-sentiment.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more \{ display: none; \}/);
   assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more9 \{ display: none; \}/);
-  // elsewhere a row goes only while another view is on (it takes no room in the shared cell)
-  for (const [, sel] of css.matchAll(/([^{}]*\.trd-more9?)\s*\{ display: none; \}/g)) {
-    assert.ok(/html\[data-js\]/.test(sel) || /:not\(:has\(#snt-r-trend:checked\)\)/.test(sel), sel.trim());
-  }
+  for (const [, sel] of css.matchAll(/([^{}]*\.trd-more9?)\s*\{ display: none; \}/g)) assert.match(sel, /html\[data-js\]/, "never without JavaScript");
+  // the time frame's buttons are a label of the frame shown without JavaScript, as in the Bittensor section
+  assert.match(css, /html:not\(\[data-js\]\) \.snt \.seg button\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(css, /html:not\(\[data-js\]\) \.snt \.seg button \{ pointer-events: none; cursor: default; \}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.trd-new > \* \{ animation: none; \} \}/);
   assert.match(css, /\.trd-sub \{[^}]*height: 44px;/, "a 44 px target");
   assert.ok(!/gold|#F5C542/i.test(css));
+});
+
+test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc'), the macro calendar under it", () => {
+  const src = read(`${HUB}_components/SentimentSection.tsx`);
+  assert.ok(!/^["']use client["']/.test(src), "a server component");
+  const at = (x) => {
+    assert.ok(src.includes(x), x);
+    return src.indexOf(x);
+  };
+  assert.ok(at('title="Trending subnets"') < at("<TrendingView {...trend} />") && at("<TrendingView {...trend} />") < at("<MacroTable renderedAt={renderedAt} />"));
+  assert.match(src, /src="Bittensor chain"\s+source="bittensor"/);
+  assert.match(src, /<figure className="c-body" aria-labelledby="trending-t">/);
+  // without the chain's snapshot the panel says so, as every Bittensor panel does
+  assert.match(src, /if \(!bittensor\.ok\) return null;/);
+  assert.match(src, /const asOf = trend && bittensor\.ok \? bittensor\.asOf : null;/);
+  assert.match(src, /unavailableText="Unavailable\. The Bittensor chain did not answer, so no numbers are shown\."/);
+  // nothing of the two tabs is left: no switch, no view, no read of their own
+  const root = new URL("../", import.meta.url);
+  for (const f of ["lib/hub/charts/perps.ts", "lib/hub/charts/ethBtc.ts", "lib/hub/charts/sntViews.ts", ...["PerpsView", "EthBtcView", "SntTabs"].map((c) => `${HUB}_components/charts/${c}.tsx`)]) {
+    assert.ok(!existsSync(new URL(f, root)), f);
+  }
+  const noComments = (x) => x.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+  for (const dir of ["lib/hub/", HUB]) {
+    for (const f of readdirSync(new URL(dir, root), { recursive: true })) {
+      if (/\.(ts|tsx|css)$/.test(f)) assert.ok(!/ETH\/BTC|ethBtc|snt-(?:tab|v|vs|r|t)\b|perpRates|getEthDaily|hub-hl-eth/.test(noComments(read(dir + f))), dir + f);
+    }
+  }
+});
+
+test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): the sidebar and the phone menu link to the panel, right after Market sentiment", () => {
+  const side = read(`${HUB}_components/Sidebar.tsx`);
+  assert.match(side, /const TRENDING = \{ id: "trending", label: "Trending subnets" \} as const;/);
+  assert.match(side, /const NAV = \[SECTIONS\[0\], TRENDING, \.\.\.SECTIONS\.slice\(1\)\];/);
+  assert.match(side, /\{NAV\.map\(\(s\) => \(\s*<li key=\{s\.id\}>\s*<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
+  assert.equal((side.match(/<SectionLinks \/>/g) || []).length, 2, "one list, in the sidebar and in the menu");
+  // it lands under the phones' top bar, as a section does
+  const css = read(`${HUB}charts-sentiment.css`);
+  assert.match(css, /\.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 16px; \}/);
+  assert.match(css, /@media \(max-width: 1023px\) \{ \.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 72px; \} \}/);
+});
+
+test("the built hub (when present): the shortcut in both navs, one Trending panel, no Perps or ETH/BTC tab", (t) => {
+  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
+  if (!existsSync(file)) {
+    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+    return;
+  }
+  const html = readFileSync(file, "utf8");
+  const labels = [...html.matchAll(/<a class="nav-it" href="#([^"]+)" data-spy="([^"]+)"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => {
+    assert.equal(m[1], m[2]);
+    assert.ok(html.includes(` id="${m[1]}"`), `#${m[1]} is on the page`);
+    return m[3];
+  });
+  const nav = ["Market sentiment", "Trending subnets", "Bittensor", "The Attention Cycle", "Exchanges I use"];
+  assert.deepEqual(labels, [...nav, ...nav]);
+  assert.equal(html.split(' id="trending"').length, 2);
+  assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
 });
 
 test("Sources and method: two plain lines, no dashes, no cadence", () => {

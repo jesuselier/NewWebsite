@@ -1,7 +1,7 @@
 // The crypto heatmap first (Jesus, Dec 17, 2026): "put crypto heatmap at the top, fear & greed index at the bottom /
 // Then Tao price, subnet heatmap, etc." The Market sentiment section's two panels swap: the Crypto heatmap is the
-// page's first panel, the tabbed panel (Trending since Dec 21, 2026, Fear & Greed until then; Perps, ETH/BTC and the
-// macro table under them) comes after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
+// page's first panel, Trending subnets (since Dec 21, 2026, in Fear & Greed's place, with the macro table under it) comes
+// after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
 // The section keeps its id, title and sidebar entry (design-lab/landing/HUB-NOTES.md, "Dec 17, 2026: Crypto heatmap
 // first").
 import test from "node:test";
@@ -28,20 +28,19 @@ const once = (src, s, what) => {
 };
 
 test("Market sentiment: the crypto heatmap first, then the Trending panel, nothing else in the section", () => {
-  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{heatAt \?\? time\.asOf\}\s+live=\{heatAt !== null \? "marks" : undefined\}\s*>/, "the section");
+  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{heatAt \?\? asOf\}\s+live=\{heatAt !== null \? "marks" : undefined\}\s*>/, "the section");
   const hm = once(sentiment, /<MarketHeatmap\s+marks=\{marks\}\s+renderedAt=\{renderedAt\}\s*\/>/, "the crypto heatmap");
-  const trend = once(sentiment, /<PanelShell\s+id=\{PANEL_ID\}/, "the Trending panel");
+  const trend = once(sentiment, /<PanelShell\s+id="trending"/, "the Trending panel");
   const end = once(sentiment, "</Section>", "the section's end");
   assert.ok(sec < hm && hm < trend && trend < end, "the section, the crypto heatmap, the Trending panel, the end");
   // nothing between the section's head and the heatmap but a comment, and nothing after the Trending panel
   assert.match(sentiment.slice(sec, hm), /^<Section\s[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
   assert.match(sentiment, /<\/PanelShell>\s*<\/Section>/);
-  // the Trending panel: its id (a link to the old one still lands on it), tabs, the views and the macro table under them
-  assert.match(sentiment, /const PANEL_ID = "trending";/);
+  // the Trending panel: a link to the old one still lands on it, the subnets, then the macro table under them
   assert.match(sentiment, /aliases=\{\["sentiment-btc"\]\}/);
-  const tabs = once(sentiment, /<SntTabs\s+views=\{SNT_VIEWS\}\s*\/>/, "the tabs");
+  const list = once(sentiment, /<TrendingView\s+\{\.\.\.trend\}\s*\/>/, "the subnets");
   const mac = once(sentiment, /<div\s+className="snt-mac"\s*>/, "the macro table");
-  assert.ok(trend < tabs && tabs < mac && mac < end);
+  assert.ok(trend < list && list < mac && mac < end);
   // the heatmap is the panel of that id
   assert.match(read(`${C}MarketHeatmap.tsx`), /\bid="crypto-heatmap"/);
 });
@@ -98,5 +97,5 @@ test("Market sentiment's Updated stamp follows the crypto heatmap, its first pan
   assert.match(sentiment, /const heatAt = marks\.ok && marketCoins\(marks\.data\.coins\)\.length \? marks\.asOf : null;/);
   assert.match(read(`${C}MarketHeatmap.tsx`), /asOf=\{m && coins\.length \? m\.asOf : null\}/);
   assert.match(read(`${C}MarketHeatmap.tsx`), /const coins = m \? marketCoins\(m\.data\.coins\) : \[\];/);
-  assert.match(sentiment, /<PanelShell\s+id=\{PANEL_ID\}[\s\S]*?asOf=\{time\.asOf\}/);
+  assert.match(sentiment, /<PanelShell\s+id="trending"[\s\S]*?asOf=\{asOf\}/);
 });

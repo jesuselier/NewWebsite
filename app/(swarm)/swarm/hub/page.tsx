@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { heatViewScript } from "@/lib/hub/charts/bubbleView";
-import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, SENTIMENT_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
+import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
 import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { pageTaoMark } from "@/lib/hub/freshness";
 import { hubLinks } from "@/lib/hub/links";
@@ -10,7 +10,7 @@ import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
 import { getBtNet } from "@/lib/hub/sources-net";
 import { getAnnouncements } from "@/lib/hub/sources-discord";
-import { getBtcDaily, preloadEthDaily } from "@/lib/hub/sources-sentiment";
+import { getBtcDaily } from "@/lib/hub/sources-sentiment";
 import { preloadScreener, preloadShorts } from "@/lib/hub/sources-subnets";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
 import { TREND_DEFINITIONS } from "@/lib/hub/trending";
@@ -48,8 +48,7 @@ export const revalidate = 600;
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
 // to 25 s normally; block reads left running after it end by 55 s). The Trending panel reads its new prices (15 s
-// at most, the rest after the render) and ETH's daily closes (hourly, 15 s at most, 30 with yesterday's key) alongside
-// them too: started below, awaited in SentimentSection. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
+// at most, the rest after the render) alongside them too: started below, awaited in SentimentSection. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
 // 2026.)
 export const maxDuration = 60;
 
@@ -152,9 +151,6 @@ export default async function HubPage() {
   void bittensorRead.then((b) => getTrendReadings(b.ok ? b.data.network.block : null));
   // Bittensor announcements (Discord, every 10 minutes; none without the bot token or when Discord fails), with the rest
   const announceRead = getAnnouncements();
-  // the ETH/BTC view's daily closes (hourly) start now; SentimentSection awaits the same read (React cache) once the
-  // page's sources are in, so it never starts only then
-  preloadEthDaily();
   const [marks, tao, bittensor, bthist, btc] = await Promise.all([
     getMarks(),
     getTaoCandles(),
@@ -175,7 +171,7 @@ export default async function HubPage() {
   const taoMark = pageTaoMark(taoCoin && marks.ok ? { px: shownPx(taoCoin), asOf: marks.asOf } : null, oracle ? oracle.usd : null, renderedAt);
   // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
   const method = [
-    { title: SECTIONS[0].label, items: [...TREND_DEFINITIONS, ...SENTIMENT_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
+    { title: SECTIONS[0].label, items: [...TREND_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
     // the section's heading, not its sidebar label (the sidebar and menu keep "Bittensor")
     { title: "Bittensor subnet analytics", items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
     { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
@@ -199,7 +195,7 @@ export default async function HubPage() {
           <div className="intro">
             <h1>Swarm data hub: Bittensor analytics</h1>
           </div>
-          <SentimentSection bittensor={bittensor} bthist={bthist} btc={btc} marks={marks} renderedAt={renderedAt} />
+          <SentimentSection bittensor={bittensor} bthist={bthist} marks={marks} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} />
           <AttentionSection />
           {/* before the CTA, so the CTA stays the page's close right above the footer: after it, the CTA's button sat

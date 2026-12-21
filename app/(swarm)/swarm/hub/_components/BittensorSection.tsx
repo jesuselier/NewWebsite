@@ -98,7 +98,7 @@ export default function BittensorSection(props: {
   btroot: SourceResult<BtRoot>;
   /** The archive's day blocks (hub-bt-net-day-v1 and v2, the committed seed first), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
-  /** BTC's daily closes (the ETH/BTC view's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
+  /** BTC's daily closes (hub-hl-btc-1d-v3), for TAO price's BTC view. */
   btc: SourceResult<BtcDaily>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
@@ -215,8 +215,8 @@ function taoRows(tao: SourceResult<TaoCandles>): TaoRows | null {
  * control in the header (charts/TaoView.tsx), USD first. Before Hyperliquid's first TAO candle (Feb 19, 2024) the
  * candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on), put in front here on the
  * server as TAO DCA's closes are (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"); the browser gets
- * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the ETH/BTC
- * panel's BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: reads the page already makes,
+ * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the hourly
+ * BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: reads the page already makes,
  * no new request. The days both have go to the browser as two close columns (`series`, lib/hub/charts/taoBtc.ts
  * taoBtcSeries, made by the section, which also tells HashLanding whether the view is offered), the seed's MEXC
  * TAO/USDT and BTC/USDT closes in front (Jesus, Dec 15, 2026: "same for TAO BTC"), so ALL reaches back and the 200D
