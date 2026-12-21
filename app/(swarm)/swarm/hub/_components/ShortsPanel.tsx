@@ -160,6 +160,7 @@ export default async function ShortsPanel({
           {any ? (
             <ShortsTable
               rows={shortsRows(data, names)}
+              total={data.total}
               caption={`Open shorts by value now, at block ${num(data.block)}`}
               wallets={topShorters(data, SHORTERS_TOP).map((t) => t.owner)}
             />

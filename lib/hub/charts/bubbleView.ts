@@ -1,7 +1,7 @@
 // The heatmaps' View switch (Jesus, Dec 16, 2026: "A good idea could be having a toggle on the heat map & when you press
 // it make it into one of those bubblemaps with the bubbles moving, you can move them around"): Tiles (the treemap, the
-// default, the server's) or Bubbles (a field of drifting circles the reader can drag and fling, charts/BubbleField.tsx,
-// loaded only when chosen). What the switch needs before the Bubbles code loads: its options, the stored choice's
+// server's, and the subnet heatmap's default) or Bubbles (a field of drifting circles the reader can drag and fling,
+// charts/BubbleField.tsx, its own chunk; the crypto heatmap's default since Dec 21, 2026). What the switch needs before the Bubbles code loads: its options, the stored choice's
 // parse, the tiers by width and the How to read this text. Pure and small: it is in the page's first chunk.
 import { MOVER_ROWS, heatHeights } from "./heatmap.ts";
 import { utcTime } from "../format.ts";
@@ -12,12 +12,15 @@ export type HeatView = "tiles" | "bubbles";
 export const HEAT_VIEW_KEYS = { mkt: "swarm-hub-view-mkt-v1", sn: "swarm-hub-view-sn-v1" } as const;
 export type HeatKind = keyof typeof HEAT_VIEW_KEYS;
 
-/** A stored choice: "bubbles" only for exactly that, anything else (nothing, an old value) the default, Tiles. */
-export function parseHeatView(s: string | null): HeatView {
-  return s === "bubbles" ? "bubbles" : "tiles";
+/** What each heatmap opens on when this browser has stored no choice: the crypto one Bubbles, the subnet one Tiles. */
+export const HEAT_VIEW_DEFAULTS: Record<HeatKind, HeatView> = { mkt: "bubbles", sn: "tiles" };
+
+/** A stored choice: exactly "tiles" or "bubbles"; anything else (nothing, an old value) is that heatmap's default. */
+export function parseHeatView(s: string | null, kind: HeatKind): HeatView {
+  return s === "tiles" || s === "bubbles" ? s : HEAT_VIEW_DEFAULTS[kind];
 }
 
-/** The switch's options, Tiles first (the default). */
+/** The switch's options, Tiles first. */
 export const HEAT_VIEWS: { value: HeatView; label: string }[] = [
   { value: "tiles", label: "Tiles" },
   { value: "bubbles", label: "Bubbles" },
@@ -50,7 +53,7 @@ export const BUBBLE_R_MIN = 20;
  * The desktop field's height (plot 880 px and wider): half the plot's width, at least 560 and at most 640 px, so a 1,000
  * to 1,520 px plot gets 560 to 640 and the field with its legend and the panel's controls fits a 1440 by 900 window
  * with room to spare. Tablets and phones keep the tiles' height. charts-heatmap.css reserves the same height
- * (clamp(560px, 50cqw - 20px, 640px), its container 40 px wider than the plot) while a stored Bubbles loads.
+ * (clamp(560px, 50cqw - 20px, 640px), its container 40 px wider than the plot) while Bubbles loads.
  */
 export const BUBBLE_DESK_H = [560, 640] as const;
 
@@ -153,16 +156,17 @@ export const COIN_AD_HOW = "the BTCC bubble is an ad, not a coin: no number, til
 export const COIN_DOWN_HOW = "CoinGecko's list could not be read in this browser, so the Bubbles show Hyperliquid's perps as the tiles do; it is asked again while Bubbles is shown";
 
 /**
- * The page's inline script (hub page.tsx, before the panels): marks <html data-hv> with each heatmap whose stored view is
- * Bubbles ("mkt", "sn", or both), before the first paint, so charts-heatmap.css can hold the taller desktop field's
- * height while the server's tiles wait for hydration and the Bubbles code (no jump when it swaps in). viewStore.ts keeps
- * the mark in step with the switch afterwards. It reads localStorage only, inside try (a blocked storage marks nothing),
- * and writes nothing but that attribute. Without JavaScript nothing is marked and the tiles show as they always have.
+ * The page's inline script (hub page.tsx, before the panels): marks <html data-hv> with each heatmap that opens on
+ * Bubbles ("mkt", "sn", or both: the stored choice, else HEAT_VIEW_DEFAULTS), before the first paint, so
+ * charts-heatmap.css can hold the taller desktop field's height while the server's tiles wait for hydration and the
+ * Bubbles code (no jump when it swaps in). viewStore.ts keeps the mark in step with the switch afterwards. It reads
+ * localStorage only, inside try (a blocked storage reads as no choice), and writes nothing but that attribute. Without JavaScript nothing is marked and the tiles show as they always have.
  */
 export function heatViewScript(): string {
-  const keys = (Object.keys(HEAT_VIEW_KEYS) as HeatKind[]).map((k) => `[${JSON.stringify(k)},${JSON.stringify(HEAT_VIEW_KEYS[k])}]`).join(",");
+  const keys = JSON.stringify((Object.keys(HEAT_VIEW_KEYS) as HeatKind[]).map((k) => [k, HEAT_VIEW_KEYS[k], HEAT_VIEW_DEFAULTS[k]]));
   return (
-    `(function(){try{var v=[],k=[${keys}],i;for(i=0;i<k.length;i++)if(localStorage.getItem(k[i][1])==="bubbles")v.push(k[i][0]);` +
-    `if(v.length)document.documentElement.setAttribute("data-hv",v.join(" "))}catch(e){}})();`
+    `(function(){var v=[],k=${keys},i,s;for(i=0;i<k.length;i++){s=null;try{s=localStorage.getItem(k[i][1])}catch(e){}` +
+    `if((s==="tiles"||s==="bubbles"?s:k[i][2])==="bubbles")v.push(k[i][0])}` +
+    `if(v.length)document.documentElement.setAttribute("data-hv",v.join(" "))})();`
   );
 }

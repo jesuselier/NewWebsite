@@ -17,8 +17,8 @@ import type { CgField } from "@/lib/hub/coingecko";
 // The crypto Bubbles' coins (Jesus, Dec 17, 2026: "put top 100 coins by market cap only on crypto bubblemaps"): CoinGecko's
 // markets list, read by this browser while the crypto heatmap shows Bubbles, never on the server, so the page and its
 // cache entries are unchanged. The request's URL, the parse, the rule for what is left out and the tiles are
-// lib/hub/coingecko.ts, loaded with the first request (a chunk of its own: a reader who never picks Bubbles never loads
-// it, and CoinGecko is never asked). When to ask and what each answer does are lib/hub/coinAsk.ts (pure, tested); this
+// lib/hub/coingecko.ts, loaded with the first request (a chunk of its own: a reader who keeps the crypto heatmap on
+// Tiles never loads it, and CoinGecko is never asked). When to ask and what each answer does are lib/hub/coinAsk.ts (pure, tested); this
 // file holds the page's one state and does the fetch. The heatmap's body reads it (useCoinGecko). The request carries no
 // cookie and no referrer (CoinGecko learns only that a browser asked, as for any public API).
 

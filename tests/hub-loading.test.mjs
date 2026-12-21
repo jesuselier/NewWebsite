@@ -134,7 +134,7 @@ test("logo ETag: strong, from the bytes, on a logo and on the 1 x 1 no-logo answ
 
 // ---------- the Bubbles chunk on intent
 
-test("the Bubbles chunk is fetched on intent only: a mouse, press, touch or focus on the switch, or a stored Bubbles choice", () => {
+test("the Bubbles chunk is fetched on intent only: a mouse, press, touch or focus on the switch, or a heatmap that opens on Bubbles", () => {
   const hm = code(`${C}charts/Heatmap.tsx`);
   const sw = hm.slice(hm.indexOf("function ViewSwitch("), hm.indexOf("function HeatLogo("));
   // nothing after the load any more (an observer, then a timer a second after the load event)
@@ -142,7 +142,7 @@ test("the Bubbles chunk is fetched on intent only: a mouse, press, touch or focu
   assert.ok(!/setTimeout\(warm/.test(hm) && !/IntersectionObserver/.test(hm.slice(0, hm.indexOf("function HeatLogo("))));
   assert.ok(sw.includes('<div className="hm-view" onMouseEnter={warm} onPointerDown={warm} onTouchStart={warm} onFocus={warm}>'));
   assert.match(sw, /useEffect\(\(\) => \{\s*if \(view === "bubbles"\) warm\(\);\s*\}, \[view\]\);/);
-  assert.equal((sw.match(/\bwarm\b/g) || []).length, 5, "the stored choice and the four intents");
+  assert.equal((sw.match(/\bwarm\b/g) || []).length, 5, "the view it opens on and the four intents");
   // warm is the one loader; the lazy view, its Suspense fallback (the tiles) and the boundary stay as they were
   assert.match(hm, /const warm = \(\) => \{\s*loadField\(\)\.catch\(/);
   assert.equal((hm.match(/(?<!typeof )import\("\.\/BubbleField"\)/g) || []).length, 1, "one fetch of the chunk");

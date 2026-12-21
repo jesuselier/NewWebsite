@@ -68,12 +68,12 @@ const pct = (x: number) => `${Math.round(x * 100000) / 1000}%`;
 
 /**
  * The Bubbles view (charts/BubbleField.tsx and its engine) is a chunk of its own, never in the page's first load.
- * `warm` fetches it on intent only (Dec 20, 2026, speed audit): a mouse entering a heatmap's switch, a press or a touch
- * starting on it, or focus reaching it; and at once on a visit whose stored choice is Bubbles (ViewSwitch). A finger's
+ * `warm` fetches it on intent (Dec 20, 2026, speed audit): a mouse entering a heatmap's switch, a press or a touch
+ * starting on it, or focus reaching it; and at once when a heatmap opens on Bubbles (ViewSwitch), which the crypto one
+ * does unless this browser stored Tiles (Dec 21, 2026: viewStore.ts). A finger's
  * press comes before its click, so the fetch starts with the tap, and until it lands the tiles stay, in the height the
  * field will take (HeatFigure's Suspense). Before, it was fetched a second after the load once a switch was within a
- * screen of the view (Dec 16, 2026), which on a phone was every visit (the crypto heatmap's switch is in the first
- * screen): about 21 KB that most readers never use. Never rendered on the server (the server's view is Tiles), so
+ * screen of the view (Dec 16, 2026). Never rendered on the server (the server's view is Tiles), so
  * nothing is preloaded. A failed fetch (a dropped connection, or a deploy since the page loaded: old chunk names are gone) costs the panel nothing:
  * FieldBoundary shows the tiles and the heatmap's switch goes back to Tiles for this page (Dec 16, 2026 review: one
  * failed fetch replaced the whole hub with "This page couldn't load"). The stored choice stays, so a reload or the next
@@ -122,8 +122,9 @@ const bubbleable = (t: HeatTile) => Number.isFinite(t.size) && t.size > 0 && (!!
 /**
  * The View switch (Tiles | Bubbles), first in a heatmap's controls; hidden without JavaScript (charts-heatmap.css). It
  * fetches the Bubbles chunk on intent (`warm`): a mouse entering it, a press or a touch starting on it, focus reaching
- * it; and at once when the stored choice is Bubbles (viewStore.ts: `view` is "bubbles" from the render after
- * hydration), so a returning Bubbles reader's chunk loads beside the rest of the page instead of after the field asks.
+ * it; and at once when the heatmap opens on Bubbles (viewStore.ts: `view` is "bubbles" from the render after hydration:
+ * the crypto heatmap's default, or a stored choice), so the chunk loads beside the rest of the page instead of after the
+ * field asks.
  */
 function ViewSwitch({ view, onChange }: { view: HeatView; onChange: (v: HeatView) => void }) {
   useEffect(() => {
@@ -289,7 +290,7 @@ export function HeatFigure({
     // the plot inside is the focusable, labelled control (role group, arrow keys); this wrapper only adds click and Enter.
     // data-hk names the heatmap for charts-heatmap.css: while html[data-hv] says its stored view is Bubbles (the page's
     // inline script, then viewStore.ts), a desktop-wide figure holds the taller field's height from the first paint. Only
-    // when the field will mount (a tile with a reading): a stored Bubbles with none keeps the tiles at their own height
+    // when the field will mount (a tile with a reading): Bubbles with none keeps the tiles at their own height
     <div className="hm-fig" ref={ref} onClick={onClick} onKeyDown={onKeyDown} data-hk={bubbles && fieldable ? bubbles.kind : undefined}>
       {asBubbles && bubbles && width !== null ? (
         // the tiles stay while the Bubbles chunk loads (in the height the field will take, so nothing moves when it
@@ -500,7 +501,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
     },
     { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
-    { term: "US macro", text: "Fed and BLS schedules, Eastern times in UTC" },
+    { term: "US macro", text: "Fed and BLS schedules, in US Eastern time" },
     // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the
     // perps until CoinGecko's list arrives or while it cannot be read
     ...(view === "bubbles"

@@ -1,30 +1,31 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { HEAT_VIEW_KEYS, parseHeatView, type HeatKind, type HeatView } from "@/lib/hub/charts/bubbleView";
+import { HEAT_VIEW_DEFAULTS, HEAT_VIEW_KEYS, parseHeatView, type HeatKind, type HeatView } from "@/lib/hub/charts/bubbleView";
 
 // Each heatmap's Tiles or Bubbles choice (Jesus, Dec 16, 2026), kept in this browser's localStorage under its own key
 // (HEAT_VIEW_KEYS) so it survives a reload and the page's refresh; nothing is sent anywhere. unitStore.ts's pattern:
 // every read and write is inside try/catch (a private window or blocked storage throws, and the choice then holds for
-// this page only). The server and hydration render Tiles (getServerSnapshot), so a reader who chose Bubbles sees the
-// tiles until hydration has run. On tablets and phones the field has the tiles' height; on desktop it is taller, and
-// html[data-hv] (set from storage by the page's inline script, bubbleView.ts heatViewScript, before the first paint, and
+// this page only). With nothing stored each heatmap opens on its own default (HEAT_VIEW_DEFAULTS: the crypto one Bubbles
+// since Dec 21, 2026, the subnet one Tiles). The server and hydration render Tiles for both (getServerSnapshot), so every
+// number is in the page's HTML and the tiles show until the field is ready. On tablets and phones the field has the tiles' height; on desktop it is taller, and
+// html[data-hv] (set by the page's inline script, bubbleView.ts heatViewScript, before the first paint, and
 // kept in step here by markViews) lets charts-heatmap.css hold that height from the start, so nothing moves when the
 // field swaps in.
 
-type Store = { key: string; listeners: Set<() => void>; picked: HeatView | null };
+type Store = { kind: HeatKind; key: string; listeners: Set<() => void>; picked: HeatView | null };
 
 const stores: Record<HeatKind, Store> = {
-  mkt: { key: HEAT_VIEW_KEYS.mkt, listeners: new Set(), picked: null },
-  sn: { key: HEAT_VIEW_KEYS.sn, listeners: new Set(), picked: null },
+  mkt: { kind: "mkt", key: HEAT_VIEW_KEYS.mkt, listeners: new Set(), picked: null },
+  sn: { kind: "sn", key: HEAT_VIEW_KEYS.sn, listeners: new Set(), picked: null },
 };
 
 function readStore(s: Store): HeatView {
   if (s.picked) return s.picked;
   try {
-    return parseHeatView(window.localStorage.getItem(s.key));
+    return parseHeatView(window.localStorage.getItem(s.key), s.kind);
   } catch {
-    return "tiles";
+    return HEAT_VIEW_DEFAULTS[s.kind];
   }
 }
 
@@ -86,7 +87,7 @@ export function dropHeatView(which: HeatKind): void {
   s.listeners.forEach((l) => l());
 }
 
-/** The crypto heatmap's choice: "tiles" (the default) or "bubbles". */
+/** The crypto heatmap's view: "bubbles" (the default) or "tiles" (the server's, and hydration's). */
 export function useMarketView(): HeatView {
   return useSyncExternalStore(subscribeMkt, readMkt, () => "tiles");
 }

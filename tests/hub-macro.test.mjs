@@ -125,12 +125,21 @@ test("nextMacro: one row of each kind, soonest first; a passed event gives its r
   assert.deepEqual(rows("2027-12-10T13:30:00Z"), []);
 });
 
-test("When (UTC) and In: the table's words", () => {
+test("When (ET) and In: the table's words, US Eastern whatever the season (Dec 21, 2026; UTC before)", () => {
   const jan = MACRO_EVENTS.find((e) => e.kind === "fomc" && e.at === at("2027-01-27T19:00:00Z"));
-  assert.equal(macroWhen(jan.at), "Wed Jan 27, 19:00");
-  assert.equal(macroClock(jan.press), "19:30");
-  assert.equal(macroWhen(at("2027-01-13T13:30:00Z")), "Wed Jan 13, 13:30");
-  assert.equal(macroWhen(at("2027-03-10T13:30:00Z")), "Wed Mar 10, 13:30");
+  assert.equal(macroWhen(jan.at), "Wed Jan 27, 2:00 PM");
+  assert.equal(macroClock(jan.press), "2:30 PM");
+  assert.equal(macroWhen(at("2027-01-13T13:30:00Z")), "Wed Jan 13, 8:30 AM");
+  assert.equal(macroWhen(at("2027-03-10T13:30:00Z")), "Wed Mar 10, 8:30 AM");
+  // every event reads as its source prints it, summer and winter: the statement at 2:00 PM, its press conference at
+  // 2:30 PM, CPI at 8:30 AM, on the Eastern date, with plain spaces only (engines differ in the one before AM and PM)
+  for (const e of MACRO_EVENTS) {
+    const when = macroWhen(e.at);
+    assert.match(when, e.kind === "fomc" ? /^Wed [A-Z][a-z]{2} \d{1,2}, 2:00 PM$/ : /^(Mon|Tue|Wed|Thu|Fri) [A-Z][a-z]{2} \d{1,2}, 8:30 AM$/, when);
+    assert.equal(`${when.split(" ")[1]} ${parseInt(when.split(" ")[2], 10)}`, new Date(`${eastern(e.at).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }));
+    if (e.press !== undefined) assert.equal(macroClock(e.press), "2:30 PM");
+  }
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/MacroTable.tsx"), /<th scope="col">When \(ET\)<\/th>/);
   assert.equal(macroName(jan), "FOMC rate decision");
   assert.equal(macroName(cpi.find((e) => e.ref === "Dec")), "US CPI (Dec)");
   // the countdown: two units at most, minutes padded under a day
@@ -181,7 +190,7 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
   const body = src.slice(src.indexOf("export function MarketHeatmapBody"), src.indexOf("export function SubnetHeatmapBody"));
   const order = ["<HeatFigure", '<div className="hm-under">', '<div className="mv">', '<div className="hm-mac">{macro}</div>', "<ChartMore how={<HowTo items={how} />} table={table} />"].map((x) => body.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join(", "));
-  assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, Eastern times in UTC" \}/);
+  assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, in US Eastern time" \}/);
   // beside the lists where the body has the room, under them on a phone; its own box sets its compact widths
   const css = read(`${HUB}charts-heatmap.css`);
   assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); column-gap: 16px; } }"));

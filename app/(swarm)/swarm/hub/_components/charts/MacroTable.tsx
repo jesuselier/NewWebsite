@@ -6,7 +6,7 @@ import { useNow } from "../clock";
 /**
  * The macro calendar in the Crypto heatmap panel, under its figure (MarketHeatmap.tsx, charts/Heatmap.tsx .hm-mac): the
  * next FOMC rate decision (its statement time, the press conference on the same row) and the next US CPI release,
- * soonest first, with a countdown. Three columns, Event, When (UTC), In; the sources (the Fed's and the BLS's own
+ * soonest first, with a countdown. Three columns, Event, When (ET), In; the sources (the Fed's and the BLS's own
  * schedules) linked in its head. Fixed facts (lib/hub/macro.ts): nothing is read. The server HTML and hydration count
  * from the page's render time; after that the shared clock (clock.ts useNow, every 30 s and on return to the tab) moves
  * the countdown, and a passed event gives its row to the next one of its kind. The In column has a fixed width that
@@ -37,7 +37,7 @@ export default function MacroTable({ renderedAt }: { renderedAt: number }) {
         <thead>
           <tr>
             <th scope="col">Event</th>
-            <th scope="col">When (UTC)</th>
+            <th scope="col">When (ET)</th>
             <th scope="col" className="n">
               In
             </th>

@@ -83,7 +83,7 @@ test("a shared link to a Bittensor panel lands again, instantly, after load (smo
   const land = read(`${HUB}_components/HashLanding.tsx`);
   assert.match(land, /decodeURIComponent\(location\.hash\.slice\(1\)\)/);
   assert.match(land, /try \{[\s\S]*?decodeURIComponent[\s\S]*?\} catch \{\s*return;\s*\}/, "a malformed fragment never throws in the effect");
-  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor, #trending"\)\) return;/, "only for a panel of this section, or Trending subnets right above it");
+  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor, #trending, #attention, #exchanges"\)\) return;/, "only for a panel of this section, Trending subnets right above it, or the two sections under it");
   assert.match(land, /if \(document\.readyState === "complete"\) afterLoad\(\);\s*else addEventListener\("load", afterLoad, \{ once: true \}\);/);
   assert.match(land, /raf = requestAnimationFrame\(\(\) => \{\s*raf = requestAnimationFrame\(land\);/, "two frames after load");
   assert.match(land, /el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);

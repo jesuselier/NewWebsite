@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import vm from "node:vm";
 import { heatHeights } from "../lib/hub/charts/heatmap.ts";
-import { BUBBLE_DESK_H, BUBBLE_TIERS, HEAT_VIEW_KEYS, bubbleHeight, bubbleHow, bubbleTier, heatViewScript } from "../lib/hub/charts/bubbleView.ts";
+import { BUBBLE_DESK_H, BUBBLE_TIERS, HEAT_VIEW_KEYS, bubbleHeight, bubbleHow, bubbleTier, heatViewScript, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   AREA_RULE,
   CAP_LEAD,
@@ -414,15 +414,24 @@ function runScript(store, throws = false) {
   return { hv: attrs.get("data-hv") ?? null, calls };
 }
 
-test("the stored view marks <html> before the first paint, and the CSS holds the desktop field's height", () => {
+test("the view each heatmap opens on marks <html> before the first paint, and the CSS holds the desktop field's height", () => {
   const { mkt, sn } = HEAT_VIEW_KEYS;
   assert.equal(runScript({ [mkt]: "bubbles", [sn]: "bubbles" }).hv, "mkt sn");
   assert.equal(runScript({ [sn]: "bubbles", [mkt]: "tiles" }).hv, "sn");
   assert.equal(runScript({ [mkt]: "bubbles" }).hv, "mkt");
-  const none = runScript({ [mkt]: "Bubbles", [sn]: "x" });
-  assert.equal(none.hv, null);
-  assert.deepEqual(none.calls, [], "nothing written without a stored Bubbles");
-  assert.equal(runScript({}, true).hv, null, "a blocked storage marks nothing and throws nothing");
+  // nothing stored, an old value or a blocked storage: each heatmap's default, the crypto one Bubbles (Dec 21, 2026)
+  assert.equal(runScript({}).hv, "mkt");
+  assert.equal(runScript({ [mkt]: "Bubbles", [sn]: "x" }).hv, "mkt");
+  assert.equal(runScript({}, true).hv, "mkt", "a blocked storage reads as no choice and throws nothing");
+  const tiles = runScript({ [mkt]: "tiles" });
+  assert.equal(tiles.hv, null, "a stored Tiles is kept");
+  assert.deepEqual(tiles.calls, [], "nothing written while both show Tiles");
+  // the script and the store read a stored value the same way
+  for (const m of [undefined, "tiles", "bubbles", "x", ""])
+    for (const s of [undefined, "tiles", "bubbles", "x", ""]) {
+      const want = [["mkt", m], ["sn", s]].filter(([k, v]) => parseHeatView(v ?? null, k) === "bubbles").map(([k]) => k).join(" ");
+      assert.equal(runScript({ ...(m === undefined ? {} : { [mkt]: m }), ...(s === undefined ? {} : { [sn]: s }) }).hv ?? "", want, `${m} ${s}`);
+    }
   assert.ok(runScript({ [mkt]: "bubbles" }).calls.every((k) => k === "data-hv"), "it writes nothing but data-hv");
   assert.ok(!/[\u2013\u2014]/.test(heatViewScript()));
   // in the page before the panels (an inline script runs before what follows it is parsed and painted)

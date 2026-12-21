@@ -185,16 +185,17 @@ export function ShortWallets({ wallets, rows, children }: { wallets: string[]; r
 
 /**
  * A row of one of the 10 largest shorters: its server cells, lifted while its wallet is open (sh-on, every row of that
- * wallet), and the detail row after it when it is the row the wallet was opened from.
+ * wallet), and the detail row after it when it is the row the wallet was opened from. `more`: the row waits behind the
+ * table's button (ShortsFold.tsx), except while its wallet is open under it, so folding the table never hides what is open.
  */
-export function WalletRow({ w, n, children }: { w: number; n: number; children: ReactNode }) {
+export function WalletRow({ w, n, more, children }: { w: number; n: number; more: boolean; children: ReactNode }) {
   const { host } = useHost();
   const on = host !== null && host.w === w;
   const here = on && host.n === n;
   const row = useMemo(() => ({ w, n }), [w, n]);
   return (
     <Row.Provider value={row}>
-      <tr className={on ? "sh-on" : undefined}>{children}</tr>
+      <tr className={[on ? "sh-on" : "", more && !here ? "r-more" : ""].filter(Boolean).join(" ") || undefined}>{children}</tr>
       {here ? (
         <tr className="sh-dr">
           <td colSpan={10}>

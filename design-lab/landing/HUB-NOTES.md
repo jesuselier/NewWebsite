@@ -7902,3 +7902,41 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
   empty half beside it. A list alone now takes its whole row, with the macro calendar right beside it from a 700 px body.
 - *Rows*: the macro table's rows are the lists' heights (30 px, then 32 px), so the tables line up; on a phone its When
   head no longer sits 4 px right of its dates.
+
+## Dec 21, 2026: five changes Jesus picked ("perfect do all of them")
+
+**1. US macro in Eastern time.** The table says "When (ET)", "Wed Jan 13, 8:30 AM" and "press 2:30 PM" (UTC, 24 hour
+before). The events stay stored as UTC instants; `lib/hub/macro.ts` formats them with Intl's America/New_York from its
+parts, so the server's text is the browser's whatever the reader's zone. The test reads every event through mid December
+2027: each statement 2:00 PM, each press conference 2:30 PM, each CPI 8:30 AM. Checked at 320 to 1920 px, no overflow.
+
+**2. The crypto heatmap opens on Bubbles.** `bubbleView.ts` HEAT_VIEW_DEFAULTS: crypto Bubbles, subnets Tiles. A stored
+choice wins, so a reader who picked Tiles keeps Tiles; a blocked storage reads as no choice. The server HTML, hydration
+and a page without JavaScript stay on Tiles, so every number is in the HTML and the tiles show until the field is ready.
+
+| headless Chrome, CoinGecko answered from the fixture in 300 ms | Tiles shown | Bubbles shown | layout shift |
+| --- | --- | --- | --- |
+| phone 440 | 0.1 s | 1.3 s | 0 |
+| phone 440, 4x CPU slowdown | 0.2 s | 3.4 s | 0 |
+| desktop 1440 | 0.1 s | 1.4 s | 0 |
+
+What it costs, now for every first visit instead of only readers who chose Bubbles: the Bubbles chunk, CoinGecko's list
+(about 47 KB gzip, from CoinGecko, not Vercel) and 31 coin logos on a phone or 101 on a desktop, kept a year by the
+browser. No server read, cache entry or ISR write is added. The slowed phone's blocking time went from 0.9 to 1.2 s.
+**So every visitor's browser now contacts api.coingecko.com** (its IP address and user agent reach CoinGecko; no cookie,
+no referrer), and every visitor sees the BTCC ad bubble. The privacy page does not name CoinGecko and was not changed:
+Jesus's call.
+
+**3. The share picture.** "Bittensor, trending subnets" and "Crypto, bubbles and heatmap" (it said BTC sentiment, which
+left with Fear & Greed). A new file name, `swarm-hub-og-2-1200x630.png`, so X and others fetch it fresh; the old file
+stays for posts already shared.
+
+**4. Subnet shorts shows 8 rows, then a button** (SHORTS_FIRST, charts/ShortsFold.tsx, the screener's own `.more`
+rules). "Show top 25" while more shorts are open than the table lists (107 today), "Show all N" otherwise. Every row is in
+the HTML and shows without JavaScript. A wallet opened past row 8 stays on screen, with its breakdown, when the list is
+folded. The panel on a phone went from 2,045 to 1,348 px, on a desktop from 1,608 to 1,086.
+
+**5. Links to /#attention and /#exchanges land.** They were left to the browser, whose smooth scroll aims before the
+Bittensor section above has settled: /#attention ended 728 px too far on a phone and 421 on a desktop. HashLanding now
+lands both, as it does the Bittensor panels and Trending. Exact at 320, 440, 820, 1024, 1440 and 1920 px (/#exchanges is
+near the page's end, so on a wide window it stops where the page does).

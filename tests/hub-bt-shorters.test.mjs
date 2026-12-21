@@ -733,7 +733,7 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
   assert.match(detail, /<details className="sh-lim sh-whow">/);
   assert.match(detail, /How to read this wallet/);
   assert.match(table, /<OwnerButton w=\{r\.w\} text=\{r\.owner\} \/>/);
-  assert.match(table, /<WalletRow key=\{r\.key\} w=\{r\.w\} n=\{r\.n\}>/);
+  assert.match(table, /<WalletRow key=\{r\.key\} w=\{r\.w\} n=\{r\.n\} more=\{more\}>/);
   assert.match(table, /<ShortWallets wallets=\{wallets\} rows=\{hosts\}>/);
   assert.match(panel, /wallets=\{topShorters\(data, SHORTERS_TOP\)\.map\(\(t\) => t\.owner\)\}/);
 });
