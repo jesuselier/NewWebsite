@@ -298,7 +298,7 @@ test("near the screen: the observer's near counts from its reading's time, so a 
     { target: a, isIntersecting: false, time: 20 },
   ]);
   assert.deepEqual(told, [false, true, false]);
-  // the far reading in a later task: near read at 10 and run at 15, far read at 12 and run at 20
+  // the far reading in a later task: near read at 40 and run at 45, far read at 42 and run at 50
   const b = panel(5000);
   const toldB = [];
   w.mod.watchNear(b, (n) => toldB.push(n));
