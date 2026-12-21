@@ -65,12 +65,12 @@ export type BubbleFieldProps = {
 /**
  * The Bubbles view (Jesus, Dec 16, 2026): the heatmap's tiles as circles on a dark field, each dark inside with a rim
  * in its tile's colour, sized by its move (lib/hub/charts/bubbles.ts sizeRule), drifting, colliding, and dragged or
- * flung with a mouse, a pen or a finger. Loaded only when a reader picks Bubbles (React.lazy in Heatmap.tsx), never
+ * flung with a mouse, a pen or a finger. Loaded only while Bubbles is the view (React.lazy in Heatmap.tsx), never
  * rendered on the server. The plot is one tab stop like the tiles' (arrows step through the bubbles, largest first,
  * with the tooltip and an aria-live line; Enter opens a subnet; Escape lets go), then the ad link (crypto only). On
  * tablets and phones the field and its legend have the tiles' height, so switching views moves nothing below; on
  * desktop the field is taller (bubbleView.ts bubbleHeight, Dec 16, 2026: "it should expand a bit") and holds 100, and
- * charts-heatmap.css holds its height while a stored Bubbles loads. A bubble's weight follows the field's size rule
+ * charts-heatmap.css holds its height while Bubbles loads. A bubble's weight follows the field's size rule
  * (bubbles.ts sizeRule: small moves scaled up when a few large ones would leave the field empty). The canvas is drawn
  * by the engine (charts/bubbleDraw.ts), never by a React render.
  */

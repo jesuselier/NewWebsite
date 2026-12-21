@@ -132,6 +132,14 @@ function endsCell(s: BtShort, data: BtShorts): ShortRow["ends"] {
   return { text: utcDay(estUtc(from, data.block, data.ts)) };
 }
 
+/** The rows that show before the table's button is pressed (Dec 21, 2026); the rest wait behind it (charts/ShortsFold.tsx). */
+export const SHORTS_FIRST = 8;
+
+/** The button's words: "Show all 14"; "Show top 25" when more shorts are open than the table lists. */
+export function shortsMoreWords(rows: number, total: number): string {
+  return total > rows ? `Show top ${num(rows)}` : `Show all ${num(rows)}`;
+}
+
 /**
  * The table's rows: the SHORTS_ROWS largest shorts by value now (all of them were viewed and quoted, VIEW_MAX >=
  * SHORTS_ROWS, so no cell is empty): Subnet, Owner, Value, P&L (or "No quote" when the runtime refused the quote),

@@ -82,7 +82,7 @@ test("the built hub (when present): the crypto heatmap is the first panel, Trend
   const heads = [...main.matchAll(/<(h[1-3])\b([^>]*)>/g)].map((m) => [m[1], m[2].match(/\bid="([^"]+)"/)?.[1]].filter(Boolean).join(" "));
   assert.deepEqual(heads.slice(0, 5), ["h1", "h2 sentiment-h", "h3 crypto-heatmap-t", "h3 trending-t", "h2 bittensor-h"]);
   assert.match(heads[5], /^h3 /, "a Bittensor panel's h3 next");
-  // the crypto heatmap's figure (the one a stored Bubbles view reserves its height for) before the Trending panel, which
+  // the crypto heatmap's figure (the one the Bubbles view reserves its height for) before the Trending panel, which
   // keeps the old anchor
   assert.ok(main.indexOf('<div class="hm-fig" data-hk="mkt">') < main.indexOf('id="trending"'));
   assert.equal(main.split('id="sentiment-btc"').length, 2);

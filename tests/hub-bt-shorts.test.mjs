@@ -7,11 +7,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { gunzipSync } from "node:zlib";
+import ts from "typescript";
 import { AccountId } from "@polkadot-api/substrate-bindings";
 import { ARCHIVE_BATCH_MAX, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { BLOCK_MS, MAX_CALLS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
-import { END_WINDOW_BLOCKS, capUsed, fullestCap, limitText, nameSn, nameSnText, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
+import * as shortsLayout from "../lib/hub/charts/shorts.ts";
+import { END_WINDOW_BLOCKS, SHORTS_FIRST, capUsed, fullestCap, limitText, nameSn, nameSnText, shortsHow, shortsLimits, shortsMoreWords, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
+import * as format from "../lib/hub/format.ts";
+import * as shortsLib from "../lib/hub/shorts.ts";
+import * as shorters from "../lib/hub/shorters.ts";
 import { SHORTS_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
@@ -894,4 +900,57 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   // How to read this and the table view open under the footnote with a rule between them
   assert.match(mine, /\.bt-shorts \.c-more:has\(> details\[open\]\) \{ margin-top: 14px; border-top: 1px solid var\(--swarm-line\); \}/);
   assert.ok(!/gold|#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i.test(mine.replace(/\/\*[\s\S]*?\*\//g, "")), "colours only through the hub's tokens");
+});
+
+// ---------- 15. The short list (Dec 21, 2026: 25 rows were two phone screens): 8 rows, then a button
+
+/** ShortsTable.tsx with its real client parts (ShortWallet.tsx, ShortsFold.tsx), rendered with react-dom/server; `on`
+ * opens the fold (a state that starts true), as after a press of the button. */
+function renderTable(props, on = false) {
+  const require = createRequire(import.meta.url);
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const libs = { "@/lib/hub/charts/shorts": shortsLayout, "@/lib/hub/format": format, "@/lib/hub/shorts": shortsLib, "@/lib/hub/shorters": shorters };
+  const load = (file, deps) => {
+    const { outputText } = ts.transpileModule(read(`app/(swarm)/swarm/hub/_components/charts/${file}`), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+    });
+    const mod = { exports: {} };
+    new Function("require", "module", "exports", outputText)((s) => (s in deps ? deps[s] : s in libs ? libs[s] : require(s)), mod, mod.exports);
+    return mod.exports;
+  };
+  const fold = load("ShortsFold.tsx", { react: { ...React, useState: (init) => [init === false ? on : init, () => {}] } });
+  const table = load("ShortsTable.tsx", { "./ShortWallet": load("ShortWallet.tsx", {}), "./ShortsFold": fold }).default;
+  return renderToStaticMarkup(React.createElement(table, props));
+}
+
+test("15 the short list: the 8 largest first, the rest marked and behind one button; every row is in the server HTML", () => {
+  const row = (i) => ({ key: `k${i}`, subnet: { name: `Net ${i}`, sn: `SN${i}` }, owner: `5abc...${i}`, value: `${100 - i}`, pnl: { text: "+1.00", tone: "up" }, collateral: "1", rate: "1%", entry: "0.1", price: "0.1", opened: "Dec 1", ends: { text: "Dec 30" }, ...(i === 10 ? { w: 0, n: 10 } : {}) });
+  const rows = Array.from({ length: SHORTS_ROWS }, (_, i) => row(i));
+  const props = { rows, total: 40, caption: "Open shorts", wallets: ["5W"] };
+  const html = renderTable(props);
+  const body = [...html.slice(html.indexOf("<tbody>")).matchAll(/<tr(?: class="([^"]*)")?>/g)].map((m) => m[1] ?? "");
+  assert.equal(SHORTS_FIRST, 8);
+  assert.equal(body.length, SHORTS_ROWS, "every row, hidden by CSS only");
+  assert.ok(body.slice(0, SHORTS_FIRST).every((c) => c === "") && body.slice(SHORTS_FIRST).every((c) => c === "r-more"), body.join(","));
+  // the screener's own rules: hidden only while JavaScript runs and the box is not open; no button without JavaScript
+  assert.ok(html.startsWith('<div class="more"><div class="scr-wrap sh-wrap"'));
+  const css = read("app/(swarm)/swarm/hub/hub.css");
+  assert.ok(css.includes("html[data-js] .more:not(.open) .r-more { display: none; }"));
+  assert.ok(read("app/(swarm)/swarm/hub/charts-sentiment.css").includes("html:not([data-js]) .snt-all { display: none; }"));
+  // the button names what it shows: the table holds the 25 largest, so "all" only when that is every open short
+  assert.match(html, /<button type="button" class="btn-out snt-all" aria-expanded="false" aria-controls="sh-x">Show top 25<\/button>/);
+  assert.match(html, /<table class="sh-x" id="sh-x">/);
+  assert.equal(shortsMoreWords(25, 25), "Show all 25");
+  assert.equal(shortsMoreWords(12, 12), "Show all 12");
+  const open = renderTable(props, true);
+  assert.ok(open.startsWith('<div class="more open">'));
+  assert.match(open, /aria-expanded="true" aria-controls="sh-x">Show fewer<\/button>/);
+  // 8 shorts or fewer: the table alone
+  const few = renderTable({ ...props, rows: rows.slice(0, SHORTS_FIRST), total: SHORTS_FIRST });
+  assert.ok(!/r-more|<button|class="more"/.test(few));
+  // a wallet opened from a row past the first 8 keeps that row (and the breakdown under it) on screen when folded
+  const wallet = read("app/(swarm)/swarm/hub/_components/charts/ShortWallet.tsx");
+  assert.ok(wallet.includes('<tr className={[on ? "sh-on" : "", more && !here ? "r-more" : ""].filter(Boolean).join(" ") || undefined}>{children}</tr>'));
+  assert.match(read(FILES.panel), /total=\{data\.total\}/);
 });

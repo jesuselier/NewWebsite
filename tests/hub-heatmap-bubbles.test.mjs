@@ -23,7 +23,7 @@ import {
   marketTiles,
   subnetTiles,
 } from "../lib/hub/charts/heatmap.ts";
-import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, BUBBLE_DESK_H, bubbleHeight, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, BUBBLE_DESK_H, HEAT_VIEW_DEFAULTS, bubbleHeight, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   CAP_LEAD,
   H_STEP,
@@ -732,16 +732,20 @@ test("rims: coral for a fall, teal for a rise, lighter for a bigger move, a grey
   for (let i = 0; i < 7; i++) assert.ok(css.includes(`.hm .bb-k.bb-s${i} { fill: var(--bb-s${i}); }`), `bb-s${i}`);
 });
 
-test("the View switch: Tiles first and the default; only exactly \"bubbles\" stored reads as Bubbles", () => {
+test("the View switch: Tiles first; the crypto heatmap opens on Bubbles, the subnet one on Tiles, a stored choice kept", () => {
   assert.deepEqual(HEAT_VIEWS.map((v) => [v.value, v.label]), [
     ["tiles", "Tiles"],
     ["bubbles", "Bubbles"],
   ]);
-  for (const s of [null, "", "Bubbles", "x", "tiles"]) assert.equal(parseHeatView(s), "tiles", String(s));
-  assert.equal(parseHeatView("bubbles"), "bubbles");
+  assert.deepEqual({ ...HEAT_VIEW_DEFAULTS }, { mkt: "bubbles", sn: "tiles" });
+  for (const kind of ["mkt", "sn"]) {
+    for (const s of [null, "", "Bubbles", "x"]) assert.equal(parseHeatView(s, kind), HEAT_VIEW_DEFAULTS[kind], `${kind} ${s}`);
+    for (const s of ["tiles", "bubbles"]) assert.equal(parseHeatView(s, kind), s, `${kind} ${s}`);
+  }
   assert.deepEqual({ ...HEAT_VIEW_KEYS }, { mkt: "swarm-hub-view-mkt-v1", sn: "swarm-hub-view-sn-v1" });
   const store = code(`${HUB}_components/viewStore.ts`);
   assert.equal(store.match(/useSyncExternalStore\(subscribe\w*, read\w*, \(\) => "tiles"\)/g)?.length, 2, "the server and hydration render Tiles");
+  assert.equal(store.match(/return HEAT_VIEW_DEFAULTS\[s\.kind\];/g)?.length, 1, "a blocked storage reads as no choice");
   // every localStorage access inside a try block
   const lines = store.split("\n");
   lines.forEach((l, i) => {
@@ -778,7 +782,7 @@ test("no JavaScript: no switch, the tiles as they were", () => {
   assert.ok(hm.includes('<p className="c-unit">Area: market cap</p>'));
 });
 
-test("the Bubbles code is its own chunk, loaded only when chosen; client files say so", () => {
+test("the Bubbles code is its own chunk, loaded only while Bubbles is the view; client files say so", () => {
   const hm = read(`${C}Heatmap.tsx`);
   assert.ok(hm.includes('fieldLoad = import("./BubbleField").catch('));
   assert.ok(hm.includes("const field = { View: lazy(loadField) };"));

@@ -51,7 +51,7 @@ test("joinswarm.ai/tao lands with the Bittensor section's top at its scroll marg
   const land = read("app/(swarm)/swarm/hub/_components/HashLanding.tsx");
   assert.match(land, /^"use client";/);
   // only an anchor inside the Bittensor section or the Trending subnets panel above it, at once, never animated
-  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor, #trending"\)\) return;/);
+  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor, #trending, #attention, #exchanges"\)\) return;/);
   assert.match(land, /el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);
   // never after the reader scrolls, clicks or presses a key, nor after the page's first 5 seconds
   assert.match(land, /const events = \["wheel", "touchstart", "keydown", "mousedown"\] as const;/);

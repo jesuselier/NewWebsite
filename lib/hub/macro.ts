@@ -2,9 +2,9 @@
 // countdown. Fixed public facts, nothing is read at run time (no data host, no cache entry, no Hyperliquid weight).
 // Pure: no run-time imports (the tests load it with Node's type stripping).
 //
-// Every time is stored as a UTC instant. The sources publish US Eastern times, and daylight time moves the UTC hour
-// (Mar 14 and Nov 7, 2027), so each instant was converted from its Eastern date and time; tests/hub-macro.test.mjs
-// checks every one against America/New_York with Intl and fails once fewer than 2 future events of a kind remain, so
+// Every time is stored as a UTC instant and shown in US Eastern time, as the sources publish it (Dec 21, 2026; in UTC
+// before). Daylight time moves the UTC hour (Mar 14 and Nov 7, 2027), so each instant was converted from its Eastern
+// date and time; tests/hub-macro.test.mjs checks every one against America/New_York with Intl and fails once fewer than 2 future events of a kind remain, so
 // the list is renewed before it runs out.
 //
 // FOMC: the Federal Reserve's meeting calendar (FOMC_PAGE, fetched Dec 14, 2026): 2026 Dec 8 to 9; 2027 Jan 26 to 27,
@@ -75,19 +75,32 @@ export function nextMacro(events: readonly MacroEvent[], now: number): MacroEven
   return out.sort((a, b) => a.at - b.at);
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const hm = (d: Date) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+/** US Eastern, whatever the reader's own zone. Only the parts are used: engines differ in the space before AM and PM,
+ * and the server's text has to be the browser's. */
+const EASTERN = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
-/** "Wed Jan 27, 19:00" (UTC). */
-export function macroWhen(ms: number): string {
-  const d = new Date(ms);
-  return `${DAYS[d.getUTCDay()]} ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${hm(d)}`;
+function eastern(ms: number): Record<string, string> {
+  return Object.fromEntries(EASTERN.formatToParts(ms).map((p) => [p.type, p.value]));
 }
 
-/** "19:30" (UTC time of day). */
+/** "Wed Jan 27, 2:00 PM" (US Eastern). */
+export function macroWhen(ms: number): string {
+  const p = eastern(ms);
+  return `${p.weekday} ${p.month} ${p.day}, ${p.hour}:${p.minute} ${p.dayPeriod}`;
+}
+
+/** "2:30 PM" (US Eastern time of day). */
 export function macroClock(ms: number): string {
-  return hm(new Date(ms));
+  const p = eastern(ms);
+  return `${p.hour}:${p.minute} ${p.dayPeriod}`;
 }
 
 /** Time left, two units at most: "44d 18h", "5h 07m", "42m", "<1m"; "0m" once the time has come. */
@@ -112,5 +125,5 @@ export function macroName(e: MacroEvent): string {
 export const MACRO_DEFINITIONS: { term: string; text: string }[] = [
   { term: "FOMC rate decision", text: "From the Federal Reserve's meeting calendar: the statement at 2:00 p.m. ET on the meeting's last day, the press conference at 2:30." },
   { term: "US CPI", text: "From the BLS release schedule, at 8:30 a.m. ET; the month in brackets is the month the prices are for." },
-  { term: "When, In", text: "Eastern times converted to UTC; In counts down to the statement or the release." },
+  { term: "When, In", text: "US Eastern time (ET); In counts down to the statement or the release." },
 ];

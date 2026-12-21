@@ -129,7 +129,7 @@ test("a shared link to the retired panel's anchor opens TAO price's BTC view, wh
   // #bittensor, instant, before the reader moves) runs on the new target
   assert.match(
     land,
-    /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor, #trending"\)\) return;/,
+    /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor, #trending, #attention, #exchanges"\)\) return;/,
   );
   // still landing: the first LAND_MS, or later (a slow phone) with the panel's top on screen, where the browser put it
   assert.match(land, /const top = el\.getBoundingClientRect\(\)\.top;\s*const here = performance\.now\(\) <= LAND_MS \|\| \(top >= 0 && top < innerHeight\);/);

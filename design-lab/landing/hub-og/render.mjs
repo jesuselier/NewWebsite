@@ -13,7 +13,7 @@ const fonts = await page.evaluate(async () => [
 ].map(f => f.length));
 if (fonts.some(n => !n)) throw new Error('kit fonts did not load');
 await page.waitForTimeout(300);
-const out = fileURLToPath(new URL('../../../public/brand/swarm/social/swarm-hub-og-1200x630.png', import.meta.url));
+const out = fileURLToPath(new URL('../../../public/brand/swarm/social/swarm-hub-og-2-1200x630.png', import.meta.url));
 await page.locator('#card').screenshot({ path: out });
 await browser.close();
 console.log(`rendered ${out}`);

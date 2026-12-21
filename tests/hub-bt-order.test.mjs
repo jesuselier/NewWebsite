@@ -303,10 +303,12 @@ function landing({ hash, now, top, offered = true, height = 956, within = "#bitt
       top = 112;
     },
   };
-  // TAO price and its two aliases, and Trending subnets with its own; anything else is not on the page
+  // TAO price and its two aliases, Trending subnets with its own, and the two sections under Bittensor; anything else is not on the page
   const ids = new Map([
     ["trending", el],
     ["sentiment-btc", el],
+    ["attention", el],
+    ["exchanges", el],
     ["tao", el],
     ["taobtc", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
     ["taoperp", { closest: el.closest, getBoundingClientRect: el.getBoundingClientRect }],
@@ -375,6 +377,12 @@ test("old anchors: #taobtc and #taoperp land on #tao with the BTC view, on a slo
     assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 1 }, hash);
     assert.deepEqual(landing({ hash, now: 7_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 0 }, hash);
     assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#sentiment" }), { views: [], addresses: [], scrolls: 0 }, hash);
+  }
+  // the two sections under it (Dec 21, 2026: /#attention ended 420 to 730 px low, the whole Bittensor section settling
+  // above it): the same landing
+  for (const hash of ["#attention", "#exchanges"]) {
+    assert.deepEqual(landing({ hash, now: 1_000, top: -656, within: hash }), { views: [], addresses: [], scrolls: 1 }, hash);
+    assert.deepEqual(landing({ hash, now: 7_000, top: -656, within: hash }), { views: [], addresses: [], scrolls: 0 }, hash);
   }
   // an anchor not on the page, or none
   assert.deepEqual(landing({ hash: "#whales", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
