@@ -44,7 +44,9 @@ const CG_NAMED = new Set([
   "app/(swarm)/swarm/smart/page.tsx",
   "app/(swarm)/swarm/smart/_components/CoinPick.tsx",
   "app/(swarm)/swarm/smart/_components/HowSmart.tsx",
-  "app/(swarm)/swarm/smart/_components/SmartGame.tsx",
+  // the other player's coin gets its name the same way, from its id (Jesus, Dec 21, 2026: the quiz takes two)
+  "app/(swarm)/swarm/smart/_components/useCoin.ts",
+  "lib/hub/smartMatch.ts",
 ]);
 
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
@@ -214,8 +216,8 @@ const PURE = [
   "burnsBlock",
   // the gamma page (Dec 21, 2026): the reader, decoder and numbers, and the committed days (generated data)
   "gamma", "gammaDaySeed",
-  // the quiz (Dec 21, 2026): its rules and its questions
-  "smart", "smartQuestions",
+  // the quiz (Dec 21, 2026): what both sides know, its questions, and the match (server only on the page: hub-smart.test)
+  "smart", "smartQuestions", "smartMatch",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

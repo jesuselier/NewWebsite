@@ -1,100 +1,152 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  SMART_ROUND,
-  SMART_SECONDS,
-  SMART_TOPICS,
-  smartRound,
-  smartScore,
-  smartShareText,
-  smartTally,
-  type SmartAnswer,
-  type SmartAsk,
-  type SmartCoin,
-  type SmartTopic,
-} from "@/lib/hub/smart";
-import { SWARM_ORIGIN } from "@/lib/swarm";
+import { useEffect, useRef, useState } from "react";
+import { SMART_CODE, SMART_COIN_ID, SMART_TOPICS, topicName, type SmartCoin, type SmartTopic, type SmartView } from "@/lib/hub/smart";
 import CoinPick, { CoinMark } from "./CoinPick";
-import { smartCard } from "./smartCard";
+import SmartPlay from "./SmartPlay";
+import { useCoin } from "./useCoin";
+import { SEARCH_MS, SmartError, keptSeat, smartPost, useMatch, type Seat, type Way } from "./useMatch";
 
 const SEEN = "swarm-smart-seen-v1";
-const SHARE_URL = `${SWARM_ORIGIN}/smart`;
-
-function readSeen(): Set<string> {
+function readSeen(topic: SmartTopic): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(SEEN) || "[]");
-    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.startsWith(`${topic}-`)) : [];
   } catch {
-    return new Set();
+    return [];
   }
 }
 
-function keepSeen(round: readonly SmartAsk[], topic: SmartTopic) {
-  try {
-    const seen = readSeen();
-    // a topic played right through starts again
-    if (round.some((a) => seen.has(a.id))) for (const id of [...seen]) if (id.startsWith(`${topic}-`)) seen.delete(id);
-    for (const a of round) seen.add(a.id);
-    localStorage.setItem(SEEN, JSON.stringify([...seen]));
-  } catch {
-    // private mode: a second round may repeat a question
-  }
-}
-
-type Play = { topic: SmartTopic; round: SmartAsk[]; at: number; given: SmartAnswer[] };
+const TROUBLE = {
+  gone: "That game is over. Start a new one.",
+  taken: "That game already has two players. Start your own.",
+  closed: "The quiz is taking a break. Try again later.",
+} as const;
 
 /**
- * The quiz: what do you hold, a topic, five questions of 15 seconds, the score. All of it runs in the browser: nobody
- * signs up, and no answer or coin is sent anywhere (the coin search asks CoinGecko, and says no more than what is typed).
+ * The quiz: what do you hold, a topic, then a second player, found among those searching or invited with a link; five
+ * questions together, and who won. Nobody can play alone (Jesus, Dec 21, 2026). `open`: whether the server has the store
+ * the matches live in.
  */
-export default function SmartGame() {
+export default function SmartGame({ open }: { open: boolean }) {
+  const match = useMatch();
+  const { seat, view, send, leave, resume, setTrouble } = match;
   const [coin, setCoin] = useState<SmartCoin | null>(null);
-  const [play, setPlay] = useState<Play | null>(null);
+  const [topic, setTopic] = useState<SmartTopic>("crypto");
+  const [invite, setInvite] = useState<{ code: string; view: SmartView } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rival = useCoin(invite ? invite.view.them : null);
+
+  // a friend's link, or a match this tab was in before a reload
+  const first = useRef(true);
+  useEffect(() => {
+    if (!first.current || !open) return;
+    first.current = false;
+    const code = location.hash.slice(1).toUpperCase();
+    const kept = keptSeat();
+    if (kept && (!SMART_CODE.test(code) || code === kept.code)) {
+      void resume(kept).then(() => setCoin((c) => c ?? kept.coin));
+      return;
+    }
+    if (!SMART_CODE.test(code)) return;
+    smartPost({ do: "see", code })
+      .then((r) => (r.view.state === "wait" ? setInvite({ code, view: r.view }) : setTrouble(r.view.state === "gone" ? "gone" : "taken")))
+      .catch((e) => setTrouble(e instanceof SmartError && e.status === 410 ? "gone" : "closed"));
+  }, [open, resume, setTrouble]);
+
+  // a link pasted into this same tab changes only the address: start over with it
+  const idle = open && !seat;
+  useEffect(() => {
+    if (!idle) return;
+    const changed = () => {
+      if (SMART_CODE.test(location.hash.slice(1).toUpperCase())) location.reload();
+    };
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, [idle]);
+
+  const enter = async (way: Way, c: SmartCoin, t: SmartTopic, code?: string) => {
+    if (busy) return;
+    setBusy(true);
+    const id = SMART_COIN_ID.test(c.id) ? c.id : "";
+    const seen = readSeen(t);
+    const next: Omit<Seat, "code" | "token"> = { way, coin: { ...c, id }, topic: t, seen, since: performance.now() };
+    try {
+      await send(code ? { do: "join", code, coin: id } : { do: way === "find" ? "find" : "new", topic: t, coin: id, seen }, next);
+    } catch (e) {
+      leave(e instanceof SmartError && e.status === 410 ? "taken" : "closed");
+    }
+    setInvite(null);
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    setBusy(false);
+  };
+  const pick = (c: SmartCoin) => {
+    setCoin(c);
+    setTrouble(null);
+    if (invite) void enter("guest", c, invite.view.topic, invite.code);
+  };
+
   const top = useRef<HTMLDivElement>(null);
-  const step = !coin ? "hold" : !play ? "topic" : play.at < SMART_ROUND ? `q${play.at}` : "done";
+  const step = seat && view ? `${seat.code}-${view.state === "wait" ? "wait" : "on"}` : !coin ? "hold" : "topic";
   // each step starts at its heading, for the eye and for a screen reader (not the first one, on load)
   const last = useRef(step);
   useEffect(() => {
     if (last.current === step) return;
     last.current = step;
-    const h = top.current?.querySelector<HTMLElement>("[data-head]");
-    h?.focus({ preventScroll: true });
+    top.current?.querySelector<HTMLElement>("[data-head]")?.focus({ preventScroll: true });
     if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView();
   }, [step]);
 
-  const start = (topic: SmartTopic) => {
-    const round = smartRound(topic, readSeen(), Math.random);
-    keepSeen(round, topic);
-    setPlay({ topic, round, at: 0, given: [] });
-  };
-  const answer = useCallback((a: SmartAnswer) => setPlay((p) => (p && p.given.length === p.at ? { ...p, given: [...p.given, a] } : p)), []);
-  const next = () => setPlay((p) => p && { ...p, at: p.at + 1 });
-
+  const say = open ? match.trouble : "closed";
   return (
     <div className="sm-panel" ref={top}>
-      {!coin ? (
+      {say && !seat ? (
+        <p className="sm-note" role="status">
+          {TROUBLE[say]}
+        </p>
+      ) : null}
+      {seat && view && view.state !== "wait" && view.state !== "gone" ? (
+        <SmartPlay match={match} seat={seat} view={view} fresh={() => leave()} />
+      ) : seat && view ? (
+        <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => leave()} friend={() => { leave(); void enter("link", seat.coin, seat.topic); }} />
+      ) : !coin || busy ? (
         <>
+          {invite ? (
+            <p className="sm-for sm-dare">
+              <CoinMark coin={rival} />
+              <span>
+                {rival.id ? `A ${rival.sym} holder` : "Someone"} challenges you on {topicName(invite.view.topic)}
+              </span>
+            </p>
+          ) : null}
           <h2 className="sm-h" data-head="" tabIndex={-1}>
             What do you hold?
           </h2>
-          <CoinPick onPick={setCoin} />
+          <CoinPick onPick={pick} />
         </>
-      ) : !play ? (
+      ) : (
         <>
-          <h2 className="sm-h" data-head="" tabIndex={-1}>
+          <h2 className="sm-h" data-head="" tabIndex={-1} id="sm-topic">
             Pick a topic
           </h2>
-          <ul className="sm-topics">
+          <ul className="sm-topics" aria-labelledby="sm-topic">
             {SMART_TOPICS.map((t) => (
               <li key={t.id}>
-                <button type="button" onClick={() => start(t.id)}>
+                <button type="button" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}>
                   <b>{t.name}</b>
                   <span>{t.line}</span>
                 </button>
               </li>
             ))}
           </ul>
+          <div className="sm-acts">
+            <button type="button" className="sm-go" disabled={!open} onClick={() => void enter("find", coin, topic)}>
+              Find an opponent
+            </button>
+            <button type="button" className="sm-alt" disabled={!open} onClick={() => void enter("link", coin, topic)}>
+              Challenge a friend
+            </button>
+          </div>
           <p className="sm-for">
             <CoinMark coin={coin} />
             <span>Playing for {coin.sym}</span>
@@ -103,130 +155,74 @@ export default function SmartGame() {
             </button>
           </p>
         </>
-      ) : play.at < SMART_ROUND ? (
-        <Question key={play.at} ask={play.round[play.at]} n={play.at} given={play.given[play.at]} onAnswer={answer} onNext={next} />
-      ) : (
-        <Result coin={coin} play={play} again={() => start(play.topic)} topics={() => setPlay(null)} />
       )}
     </div>
   );
 }
 
-function Question({ ask, n, given, onAnswer, onNext }: { ask: SmartAsk; n: number; given?: SmartAnswer; onAnswer: (a: SmartAnswer) => void; onNext: () => void }) {
-  const from = useRef(0);
-  const nextRef = useRef<HTMLButtonElement>(null);
-  const open = !given;
+/** Nobody has joined yet: the link to send, or the search. */
+function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop: () => void; friend: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const [slow, setSlow] = useState<"" | "slow" | "none">("");
+  const search = seat.way === "find";
   useEffect(() => {
-    if (!open) {
-      nextRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    from.current = performance.now();
-    const bell = setTimeout(() => onAnswer({ pick: null, ms: SMART_SECONDS * 1000 }), SMART_SECONDS * 1000);
-    return () => clearTimeout(bell);
-  }, [open, onAnswer]);
-  // an event's own time is on performance.now()'s clock
-  const pick = (i: number, at: number) => {
-    if (open) onAnswer({ pick: i, ms: at - from.current });
-  };
-  const verdict = given ? (given.pick === ask.right ? "Right" : given.pick === null ? "Time ran out" : "Not quite") : "";
-  return (
-    <>
-      <p className="sm-n">
-        <span>
-          Question {n + 1} of {SMART_ROUND}
-        </span>
-      </p>
-      <div className="sm-clock" aria-hidden="true">
-        <i style={{ animationDuration: `${SMART_SECONDS}s`, animationPlayState: open ? "running" : "paused" }} />
-      </div>
-      <h2 className="sm-q" data-head="" tabIndex={-1}>
-        {ask.q}
-      </h2>
-      <ul className="sm-answers">
-        {ask.answers.map((a, i) => (
-          <li key={a}>
-            <button type="button" aria-disabled={!open} data-is={given ? (i === ask.right ? "right" : i === given.pick ? "wrong" : "rest") : undefined} onClick={(e) => pick(i, e.timeStamp)}>
-              {a}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="sm-why" role="status">
-        {given ? (
-          <p>
-            <b>{verdict}.</b> {ask.why}
-          </p>
-        ) : null}
-      </div>
-      {given ? (
-        <button type="button" className="sm-go" ref={nextRef} onClick={onNext}>
-          {n + 1 < SMART_ROUND ? "Next question" : "See my score"}
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-function Result({ coin, play, again, topics }: { coin: SmartCoin; play: Play; again: () => void; topics: () => void }) {
-  const { topic, round, given } = play;
-  const score = smartScore(round, given);
-  const right = round.map((a, i) => given[i]?.pick === a.right);
-  const [card, setCard] = useState<{ url: string; file: File } | null>(null);
-  const marks = right.join();
-  useEffect(() => {
-    let gone = false;
-    let url = "";
-    void smartCard(coin, topic, smartScore(round, given), marks.split(",").map((m) => m === "true")).then((blob) => {
-      if (!blob || gone) return;
-      url = URL.createObjectURL(blob);
-      setCard({ url, file: new File([blob], "swarm-smart.png", { type: "image/png" }) });
-    });
+    if (!search) return;
+    const been = performance.now() - seat.since;
+    const a = setTimeout(() => setSlow("slow"), 25_000 - been);
+    const b = setTimeout(() => setSlow("none"), SEARCH_MS - been);
     return () => {
-      gone = true;
-      if (url) URL.revokeObjectURL(url);
+      clearTimeout(a);
+      clearTimeout(b);
     };
-  }, [coin, topic, round, given, marks]);
-  const text = smartShareText(coin, topic, score);
-  const onX = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SHARE_URL)}`;
-  const withPicture = !!card && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [card.file] });
+  }, [search, seat.since]);
+  const url = `${location.origin}${location.pathname}#${seat.code}`;
+  const text = `I hold ${seat.coin.sym}. Think your bag is smarter? Play me on ${topicName(seat.topic)}:`;
+  const share = typeof navigator.share === "function";
+  const copy = () =>
+    navigator.clipboard
+      ?.writeText(url)
+      .then(() => setCopied(true))
+      .catch(() => null);
   return (
     <>
       <p className="sm-n">
-        <span>{SMART_TOPICS.find((t) => t.id === topic)!.name}</span>
+        <span>{topicName(seat.topic)}</span>
       </p>
-      <h2 className="sm-score" data-head="" tabIndex={-1}>
-        {score.right} of {SMART_ROUND}
+      <h2 className="sm-h" data-head="" tabIndex={-1}>
+        {search ? (slow === "none" ? "Nobody is here yet" : "Looking for an opponent") : "Send your friend this link"}
       </h2>
-      <p className="sm-grade">
-        {score.grade}. {smartTally(score)}.
+      {search ? null : <input className="sm-url" readOnly aria-label="The link to your game" value={url.replace(/^https?:\/\/(www\.)?/, "")} onFocus={(e) => e.target.select()} />}
+      {slow === "none" ? null : (
+        <div className="sm-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
+      <p className="sm-wait2" role="status">
+        {lost ? "Reconnecting" : search ? (slow ? "Invite a friend with a link instead." : "The game starts when someone joins.") : "The game starts when they join. Keep this page open."}
       </p>
-      <div className="sm-card">
-        {card ? (
-          // the picture just drawn in this browser
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={card.url} alt={`${coin.sym} holder, ${score.right} of ${SMART_ROUND} right`} width={1200} height={630} />
-        ) : null}
-      </div>
       <div className="sm-acts">
-        {withPicture ? (
-          <button type="button" className="sm-go" onClick={() => void navigator.share({ files: [card!.file], text: `${text} ${SHARE_URL}` }).catch(() => null)}>
-            Share my score
-          </button>
-        ) : null}
-        <a className={withPicture ? "sm-alt" : "sm-go"} href={onX} target="_blank" rel="noopener noreferrer">
-          Post on X
-        </a>
-        {card && !withPicture ? (
-          <a className="sm-alt" href={card.url} download="swarm-smart.png">
-            Save the picture
-          </a>
-        ) : null}
-        <button type="button" className="sm-alt" onClick={again}>
-          Play again
-        </button>
-        <button type="button" className="sm-alt" onClick={topics}>
-          New topic
+        {search ? (
+          slow ? (
+            <button type="button" className="sm-go" onClick={friend}>
+              Challenge a friend
+            </button>
+          ) : null
+        ) : (
+          <>
+            {share ? (
+              <button type="button" className="sm-go" onClick={() => void navigator.share({ text, url }).catch(() => null)}>
+                Send the link
+              </button>
+            ) : null}
+            <button type="button" className={share ? "sm-alt" : "sm-go"} onClick={copy}>
+              {copied ? "Copied" : "Copy the link"}
+            </button>
+          </>
+        )}
+        <button type="button" className="sm-alt" onClick={stop}>
+          {slow === "none" ? "Back" : "Cancel"}
         </button>
       </div>
     </>

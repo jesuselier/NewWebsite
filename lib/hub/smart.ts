@@ -1,7 +1,8 @@
-// The quiz's rules (joinswarm.ai/smart, Dec 21, 2026): what you hold, a topic, five questions against the clock, a score
-// for that coin's holders. Pure: no DOM, no fetch, no clock (the page passes the time and the randomness), so the tests
-// play it. Nothing about a player leaves the browser.
-import { SMART_QUESTIONS, type SmartRow, type SmartTopic } from "./smartQuestions.ts";
+// The quiz (joinswarm.ai/smart, Dec 21, 2026; Jesus: "maybe make the quiz multiplayer, like someone else needs to connect
+// for it to work"): what both the browser and the server know. Two players, each for the coin they hold, get the same five
+// questions at the same moment. Pure: no DOM, no fetch, no clock. The questions and the match's rules are the server's
+// (smartMatch.ts): the browser is only ever sent the question it is on, and the right answer once it has answered.
+import type { SmartTopic } from "./smartQuestions.ts";
 
 export type { SmartTopic };
 
@@ -30,64 +31,90 @@ export const SMART_COINS: readonly SmartCoin[] = [
   { id: "hyperliquid", sym: "HYPE", name: "Hyperliquid" },
 ];
 
-/** One question as asked: its four answers in the order shown, which is right, and why. `id` names it for `seen`. */
-export type SmartAsk = { id: string; q: string; answers: string[]; right: number; why: string };
+/** What a player's browser posts to SMART_API. `coin` is a CoinGecko id, or "" for one typed by hand. */
+export type SmartPost =
+  | { do: "new"; topic: SmartTopic; coin: string; seen: string[] }
+  | { do: "find"; topic: SmartTopic; coin: string; seen: string[]; code?: string; token?: string }
+  | { do: "join"; code: string; coin: string }
+  | { do: "see"; code: string; token?: string }
+  | { do: "go"; code: string; token: string }
+  | { do: "answer"; code: string; token: string; n: number; pick: number }
+  | { do: "again"; code: string; token: string };
 
-/** A player's answer: the button pressed (null when time ran out) and the milliseconds it took. */
-export type SmartAnswer = { pick: number | null; ms: number };
+export const SMART_API = "/swarm/api/smart";
+/** A match's code, as in joinswarm.ai/smart#K7X2MQ: no vowels, so no words, and no look-alikes. */
+export const SMART_CODE = /^[BCDFGHJKMNPQRSTVWXZ2-9]{6}$/;
 
-function shuffled<T>(list: readonly T[], random: () => number): T[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.min(i, Math.floor(random() * (i + 1)));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
+/** A CoinGecko id, as a player may send one. */
+export const SMART_COIN_ID = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 
-function ask(id: string, [q, right, a, b, c, why]: SmartRow, random: () => number): SmartAsk {
-  const answers = shuffled([right, a, b, c], random);
-  return { id, q, answers, right: answers.indexOf(right), why };
-}
+/** One player's answer to a settled question: the button (null: none in time), right or not, its time and points. */
+export type SmartGiven = { pick: number | null; ok: boolean; ms: number; points: number };
+/** The question on now: `right` and `why` once this player has answered. `open` and `close` are on the server's clock. */
+export type SmartNow = { n: number; id: string; q: string; answers: string[]; open: number; close: number; you: number | null; them: boolean; right: number | null; why: string | null };
+/** A settled question, both answers shown. */
+export type SmartPast = { n: number; id: string; q: string; answers: string[]; right: number; why: string; you: SmartGiven; them: SmartGiven };
 
-/** Five questions of a topic, those not in `seen` first, so a second round is a new one until the topic runs out. */
-export function smartRound(topic: SmartTopic, seen: ReadonlySet<string>, random: () => number): SmartAsk[] {
-  const all = SMART_QUESTIONS[topic].map((row, i) => ({ id: `${topic}-${i}`, row }));
-  const order = shuffled(all, random).sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)));
-  return order.slice(0, SMART_ROUND).map(({ id, row }) => ask(id, row, random));
-}
+/**
+ * A match as one player may see it. wait: nobody has joined; meet: both are here, the first has yet to see it; play; done;
+ * gone: closed or expired.
+ */
+export type SmartView = {
+  state: "wait" | "meet" | "play" | "done" | "gone";
+  /** the server's clock, ms */
+  now: number;
+  topic: SmartTopic;
+  /** whether this player opened the match (it starts when their browser sees the other) */
+  host: boolean;
+  /** the coins' ids; null: nobody there yet */
+  you: string | null;
+  them: string | null;
+  /** when the last question settled (done), ms */
+  at: number;
+  cur: SmartNow | null;
+  last: SmartPast | null;
+  /** every settled question's answers, in order */
+  rows: { you: SmartGiven; them: SmartGiven }[];
+  /** done early: this side stopped answering */
+  left: "you" | "them" | "both" | null;
+  /** the other player has asked for another game */
+  again: boolean;
+};
+
+/** The server's answer to a post: the match (a search may move to another one) and this player's token for it. */
+export type SmartReply = { code: string; token: string; view: SmartView };
 
 /** 100 points for a right answer and up to 100 more for speed (full at once, none at the bell): 1,000 is perfect. */
-export function smartPoints(a: SmartAsk, given: SmartAnswer): number {
-  if (given.pick !== a.right) return 0;
-  const left = 1 - Math.min(1, Math.max(0, given.ms / (SMART_SECONDS * 1000)));
-  return 100 + Math.round(100 * left);
+export function smartPoints(ok: boolean, ms: number): number {
+  if (!ok) return 0;
+  return 100 + Math.round(100 * (1 - Math.min(1, Math.max(0, ms / (SMART_SECONDS * 1000)))));
 }
 
-export type SmartScore = { right: number; points: number; seconds: number; grade: string };
+export type SmartScore = { right: number; points: number };
+export const smartSum = (given: readonly SmartGiven[]): SmartScore => ({ right: given.filter((g) => g.ok).length, points: given.reduce((a, g) => a + g.points, 0) });
 
-const GRADES = ["Rough round", "Warming up", "Getting there", "Solid", "Sharp", "Perfect round"];
-
-export function smartScore(round: readonly SmartAsk[], given: readonly SmartAnswer[]): SmartScore {
-  let right = 0;
-  let points = 0;
-  let ms = 0;
-  round.forEach((a, i) => {
-    const g = given[i] ?? { pick: null, ms: SMART_SECONDS * 1000 };
-    if (g.pick === a.right) right++;
-    points += smartPoints(a, g);
-    ms += Math.min(SMART_SECONDS * 1000, Math.max(0, g.ms));
-  });
-  return { right, points, seconds: Math.round(ms / 1000), grade: GRADES[right] };
+/** Who won: more points, or the one who stayed. */
+export function smartWon(view: Pick<SmartView, "rows" | "left">): "win" | "loss" | "tie" {
+  if (view.left === "them") return "win";
+  if (view.left === "you") return "loss";
+  const d = smartSum(view.rows.map((r) => r.you)).points - smartSum(view.rows.map((r) => r.them)).points;
+  return d > 0 ? "win" : d < 0 ? "loss" : "tie";
 }
 
-/** "845 points in 21 seconds" */
-export const smartTally = (s: SmartScore) => `${s.points.toLocaleString("en-US")} points in ${s.seconds} second${s.seconds === 1 ? "" : "s"}`;
+/** A coin its holder typed by hand, or one CoinGecko would not name for us: a stranger's words are never shown. */
+export const MYSTERY: SmartCoin = { id: "", sym: "Mystery coin", name: "Mystery coin" };
+
+export const topicName = (topic: SmartTopic) => SMART_TOPICS.find((t) => t.id === topic)!.name;
 
 /** The words of a shared score. */
-export function smartShareText(coin: SmartCoin, topic: SmartTopic, s: SmartScore): string {
-  const name = SMART_TOPICS.find((t) => t.id === topic)!.name;
-  return `I hold ${coin.sym} and got ${s.right} of ${SMART_ROUND} right on ${name} (${s.points.toLocaleString("en-US")} points). Can your bag beat mine?`;
+export function smartShareText(me: SmartCoin, them: SmartCoin, topic: SmartTopic, view: Pick<SmartView, "rows" | "left">): string {
+  const n = (v: number) => v.toLocaleString("en-US");
+  const a = n(smartSum(view.rows.map((r) => r.you)).points);
+  const b = n(smartSum(view.rows.map((r) => r.them)).points);
+  const other = !them.id ? "a mystery bag" : them.id === me.id ? `another ${them.sym} bag` : them.sym;
+  const won = smartWon(view);
+  const what = won === "win" ? `My ${me.sym} bag beat ${other}, ${a} to ${b},` : won === "loss" ? `${other[0].toUpperCase()}${other.slice(1)} beat my ${me.sym} bag, ${b} to ${a},` : `My ${me.sym} bag tied with ${other} at ${a}`;
+  return `${what} on ${topicName(topic)}. How smart is yours?`;
 }
 
 /** CoinGecko's public coin search, asked by the visitor's own browser: every coin it lists, its largest first. */
@@ -109,4 +136,13 @@ export function parseCoinSearch(raw: unknown, max = 8): SmartCoin[] {
     if (out.length === max) break;
   }
   return out;
+}
+
+/** CoinGecko's row for one coin by its id: how the other player's coin gets its name, from CoinGecko and not from them. */
+export const CG_COIN_URL = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=";
+
+/** That row -> the coin, or MYSTERY when there is none by exactly that id. */
+export function parseCoinRow(raw: unknown, id: string): SmartCoin {
+  const row = Array.isArray(raw) ? raw.find((c) => c?.id === id) : null;
+  return row ? (parseCoinSearch({ coins: [row] })[0] ?? MYSTERY) : MYSTERY;
 }

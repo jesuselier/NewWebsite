@@ -7993,18 +7993,31 @@ picture: `design-lab/landing/gamma-og`.
 ## Dec 21, 2026: the quiz
 
 *Asked* (Jesus, Dec 21): "something like smartestcountry.com where we do quizzes on crypto different topics,
-joinswarm.ai/smart", topics "general crypto would be great, Bitcoin, Bittensor, Trading", and instead of a country "what do
-you hold? but include all the crypto's on coingecko". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/smart`).
+joinswarm.ai/smart", topics "general crypto would be great, Bitcoin, Bittensor, Trading", instead of a country "what do
+you hold? but include all the crypto's on coingecko", and then "make the quiz website multiplayer. Like someone else needs
+to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/smart`).
 
-- *The game* (`lib/hub/smart.ts`, `SmartGame.tsx`): pick a coin, pick a topic, five questions of 15 seconds, one plain
-  sentence of why after each, the score. A right answer is 100 points and up to 100 more for speed. A new round asks the
-  topic's unseen questions first (their ids are kept in the browser's own storage).
+- *The game*: pick a coin, pick a topic, then "Find an opponent" (whoever else is searching, the same topic first) or
+  "Challenge a friend" (a link, joinswarm.ai/smart#CODE). Nothing starts until a second player is there. Both get the same
+  five questions at the same moment, 15 seconds each, and see both answers and one plain sentence of why. A right answer
+  is 100 points and up to 100 more for speed. Most points wins; two questions in a row without an answer and that player
+  has left. A rematch asks new questions.
+- *The match* (`lib/hub/smartMatch.ts`, pure; `/swarm/api/smart`, posts only): the server holds the questions, the clock
+  and the score. A browser is sent the question it is on, and the right answer once it has answered. Everything but the
+  answers is worked out from the start time, so nothing ticks on the server.
+- *The store* (`lib/hub/smartStore.ts`): a match has to live somewhere both servers can see, which this site did not have.
+  It is a small Redis added from Vercel's Storage page (Upstash for Redis, free plan, 500,000 commands a month; a game
+  takes 70 to 100, so about 5,000 games). Vercel sets KV_REST_API_URL and KV_REST_API_TOKEN, read at build and by the
+  route: after adding the store, deploy once. Without it, or past the free limit, the page says the quiz is taking a break
+  and nothing is charged. A match holds two coin ids, two random tokens and the answers, and is gone in half an hour.
+- *Locally*: `redis-server --port 6390`, then `node scripts/smart-store-local.mjs`, which answers as Upstash does.
+- *Strangers*: a player is a coin and a score. Only the coin's id travels, and the other browser takes its name from
+  CoinGecko; a coin typed by hand shows as "Mystery coin". Nobody can put words on another player's screen.
 - *The questions* (`lib/hub/smartQuestions.ts`): 18 a topic, facts that do not go out of date. The Bittensor chain settings
   (360 block tempo, 18% owner cut, 256 seats) were read from the chain on Dec 21; the halving's and dynamic TAO's dates
-  checked on the web. To add one, add a row: the right answer comes first and the page shuffles.
+  checked on the web. To add one, add a row: the right answer comes first and the server shuffles.
 - *The coins*: eight tiles with our own logo files, and a search over everything CoinGecko lists, asked by the visitor's
   browser only as they type. A coin without a file of ours shows its first letter: CoinGecko's images are never loaded.
-- *The score picture* (`smartCard.ts`) is drawn in the player's browser. On a phone the share sheet takes the picture and
-  the words; elsewhere "Post on X" and "Save the picture".
-- *Nothing is stored or sent*, so there is no ranking of coins against each other. That needs a small database, a cost and
-  a privacy line: Jesus's call.
+- *The score picture* (`smartCard.ts`) is drawn in the player's browser: who beat whom, both scores. On a phone the share
+  sheet takes the picture and the words; elsewhere "Post on X" and "Save the picture".
+- *Not built*: a ranking of coins by wins. The same store could keep it: Jesus's call.

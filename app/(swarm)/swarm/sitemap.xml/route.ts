@@ -1,3 +1,4 @@
+import { smartOpen } from "@/lib/hub/smartStore";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import pages from "@/lib/swarm-pages.json";
 
@@ -5,12 +6,13 @@ import pages from "@/lib/swarm-pages.json";
 // live data, so it has no honest lastmod and gets none. The static pages (the pitch at /join and the legal pages) and
 // their dates come from lib/swarm-pages.json, which scripts/build-swarm-site.mjs updates only when a page really changes.
 // The burns page (/burns, Dec 17, 2026) and the gamma page (/gamma, Dec 21, 2026) are chain data too: no lastmod either.
+// The quiz (/smart) is listed once the store its games live in is set up.
 export const dynamic = "force-static";
 
 type Entry = { path: string; lastmod?: string };
 
 export function GET() {
-  const entries: Entry[] = [{ path: "/" }, { path: "/burns" }, { path: "/gamma" }, { path: "/smart" }, ...pages.filter((p) => p.path !== "/")];
+  const entries: Entry[] = [{ path: "/" }, { path: "/burns" }, { path: "/gamma" }, ...(smartOpen ? [{ path: "/smart" }] : []), ...pages.filter((p) => p.path !== "/")];
   const urls = entries
     .map((p) => `<url>\n<loc>${SWARM_ORIGIN}${p.path}</loc>\n${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>\n` : ""}</url>`)
     .join("\n");

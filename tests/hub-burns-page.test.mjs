@@ -215,7 +215,7 @@ test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a 
 
 test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
   const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
-  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \{ path: "\/smart" \}, \.\.\.pages/);
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \.\.\.pages/);
   assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
   const pages = JSON.parse(read("lib/swarm-pages.json"));
   assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");

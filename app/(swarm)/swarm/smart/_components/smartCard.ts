@@ -1,8 +1,9 @@
 import { coinMark } from "@/lib/hub/charts/bubbles";
-import { SMART_ROUND, SMART_TOPICS, smartTally, type SmartCoin, type SmartScore, type SmartTopic } from "@/lib/hub/smart";
+import { SMART_ROUND, topicName, type SmartCoin, type SmartTopic } from "@/lib/hub/smart";
 
-// The picture of a score, 1200 x 630, drawn in the player's own browser (nothing is sent anywhere): the coin, the topic,
-// the score and the address. Swarm's ground, type and hexagons; the five questions are five cells, lit for a right one.
+// The picture of a match, 1200 x 630, drawn in the player's own browser (it is sent nowhere): who beat whom, both scores,
+// the topic and the address. Swarm's ground, type and hexagons; each player's five questions are five cells, lit for a
+// right one.
 const W = 1200;
 const H = 630;
 const INK = "#0B0B0D";
@@ -35,7 +36,9 @@ function fit(g: CanvasRenderingContext2D, text: string, font: (px: number) => st
   while (g.measureText(text).width > max && (p -= 2) > 16);
 }
 
-export async function smartCard(coin: SmartCoin, topic: SmartTopic, score: SmartScore, right: readonly boolean[]): Promise<Blob | null> {
+export type CardSide = { coin: SmartCoin; points: number; right: readonly boolean[] };
+
+export async function smartCard(topic: SmartTopic, won: "win" | "loss" | "tie", me: CardSide, them: CardSide): Promise<Blob | null> {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -44,8 +47,9 @@ export async function smartCard(coin: SmartCoin, topic: SmartTopic, score: Smart
   const head = (px: number) => `600 ${px}px Unbounded, "Unbounded Fallback", sans-serif`;
   const body = (px: number, w = 600) => `${w} ${px}px "Hanken Grotesk", "Hanken Fallback", sans-serif`;
   await Promise.all([document.fonts.load(head(60)), document.fonts.load(body(40)), document.fonts.load(body(40, 700))]).catch(() => null);
-  const mark = coinMark(`cg:${coin.id}`, coin.sym);
-  const [swarm, logo] = await Promise.all([image("/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg"), mark.src ? image(mark.src) : null]);
+  const sides = [me, them];
+  const marks = sides.map((s) => coinMark(`cg:${s.coin.id}`, s.coin.sym));
+  const [swarm, ...logos] = await Promise.all([image("/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg"), ...marks.map((m) => (m.src ? image(m.src) : null))]);
   g.fillStyle = INK;
   g.fillRect(0, 0, W, H);
   // a faint hive behind it
@@ -56,59 +60,70 @@ export async function smartCard(coin: SmartCoin, topic: SmartTopic, score: Smart
       hex(g, col * 82 + (row % 2) * 41, row * 71, 40);
       g.stroke();
     }
-  if (swarm) g.drawImage(swarm, 68, 52, 196, 60);
+  if (swarm) g.drawImage(swarm, 56, 44, 196, 60);
   g.textBaseline = "alphabetic";
   g.textAlign = "right";
   g.font = body(28);
   g.fillStyle = MUTED;
-  g.fillText("joinswarm.ai/smart", W - 72, 92);
-  g.textAlign = "left";
-  // what they hold
-  const y = 232;
-  if (logo) {
+  g.fillText("joinswarm.ai/smart", W - 60, 84);
+  // who beat whom
+  const name = (s: CardSide) => (s.coin.id || !s.coin.sym.includes(" ") ? s.coin.sym : "Mystery");
+  g.textAlign = "center";
+  g.fillStyle = BONE;
+  const title = `${name(me)} ${won === "win" ? "beat" : won === "loss" ? "lost to" : "tied"} ${name(them)}`;
+  fit(g, title, head, 84, W - 140);
+  g.fillText(title, W / 2, 232);
+  // each side: the coin, the points, the five cells
+  sides.forEach((s, k) => {
+    const x = k === 0 ? 318 : 882;
+    const up = won === "tie" || (won === "win") === (k === 0);
+    const points = s.points.toLocaleString("en-US");
+    g.font = head(88);
+    g.textAlign = "left";
+    const wide = g.measureText(points).width;
+    const from = x - (84 + 24 + wide) / 2;
     g.save();
     g.beginPath();
-    g.arc(108, y - 14, 36, 0, 2 * Math.PI);
-    g.fillStyle = BONE;
+    g.arc(from + 42, 356, 42, 0, 2 * Math.PI);
+    g.fillStyle = logos[k] ? BONE : "#2A2A2F";
     g.fill();
     g.clip();
-    g.drawImage(logo, 72, y - 50, 72, 72);
+    if (logos[k]) g.drawImage(logos[k], from, 314, 84, 84);
     g.restore();
-  }
-  const x = logo ? 164 : 72;
-  g.fillStyle = BONE;
-  const who = `${coin.sym} holder`;
-  fit(g, who, (p) => body(p, 700), 48, W - x - 72);
-  g.fillText(who, x, y);
-  // the score
-  g.font = head(150);
-  g.fillText(`${score.right}/${SMART_ROUND}`, 64, 420);
-  g.font = body(40, 700);
-  g.fillText(SMART_TOPICS.find((t) => t.id === topic)!.name, 72, 498);
-  g.font = body(30);
-  g.fillStyle = MUTED;
-  g.fillText(smartTally(score), 72, 546);
-  // five cells
-  right.forEach((ok, i) => {
-    const px = 700 + (i % 3) * 156 + (i > 2 ? 78 : 0);
-    const py = i > 2 ? 438 : 303;
-    hex(g, px, py, 76);
-    g.fillStyle = ok ? LIT : "rgba(238,235,228,.05)";
-    g.fill();
-    g.lineWidth = 5;
-    g.strokeStyle = ok ? LIT : "#3A3A40";
-    g.stroke();
-    if (ok) {
+    if (!logos[k]) {
+      g.fillStyle = BONE;
+      g.font = body(38, 700);
+      g.textAlign = "center";
+      g.fillText(marks[k].letter, from + 42, 370);
+      g.textAlign = "left";
+      g.font = head(88);
+    }
+    g.fillStyle = up ? BONE : MUTED;
+    g.fillText(points, from + 84 + 24, 388);
+    for (let i = 0; i < SMART_ROUND; i++) {
+      const ok = !!s.right[i];
+      const px = x + (i - 2) * 76;
+      hex(g, px, 482, 38);
+      g.fillStyle = ok ? LIT : "rgba(238,235,228,.05)";
+      g.fill();
+      g.lineWidth = 3;
+      g.strokeStyle = ok ? LIT : "#3A3A40";
+      g.stroke();
+      if (!ok) continue;
       g.beginPath();
-      g.moveTo(px - 26, py + 2);
-      g.lineTo(px - 7, py + 21);
-      g.lineTo(px + 28, py - 18);
-      g.lineWidth = 11;
+      g.moveTo(px - 13, 483);
+      g.lineTo(px - 3, 493);
+      g.lineTo(px + 14, 473);
+      g.lineWidth = 6;
       g.lineCap = "round";
       g.lineJoin = "round";
       g.strokeStyle = INK;
       g.stroke();
     }
   });
+  g.textAlign = "center";
+  g.font = body(32);
+  g.fillStyle = MUTED;
+  g.fillText(topicName(topic), W / 2, 580);
   return new Promise((done) => c.toBlob(done, "image/png"));
 }
