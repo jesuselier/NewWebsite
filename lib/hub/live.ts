@@ -3,7 +3,7 @@
 // 2026); between those refreshes the browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live)
 // every LIVE_POLL_MS while the tab is visible, for the fast numbers only: Hyperliquid's mid of every perp and every
 // subnet's alpha price at the chain's newest finalized block. Everything else (volume, open interest, the archive's
-// anchors and flows, Fear & Greed) keeps coming from the page's refresh.
+// anchors and flows) keeps coming from the page's refresh.
 //
 // This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
 // the server uses (change24h, priceChange, sumOfPrices, sumChange), so a live tile and a server-rendered tile can never
@@ -18,7 +18,6 @@ import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
 import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
 import type { EmissionInput } from "./charts/emission";
-import type { SentimentDay } from "./fng";
 import type { CoinMark, SourceId } from "./types";
 
 /** The live endpoint, on our own origin (served at joinswarm.ai only: on the other site's host next.config.ts sends
@@ -169,9 +168,8 @@ export function liveTaoMark(mark: TaoMark | null, hl: LiveMids | null): TaoMark 
 
 /**
  * A perp's price at the live mid with the mid's read time, once the mid was read after the server's price
- * (`server.at`); else the server's price, unchanged (null when the server has none and no mid has come). The BTC cycle
- * tiles' "now" (lib/hub/cycle.ts): the time moves on even when the price does not, since it picks the day and the
- * month.
+ * (`server.at`); else the server's price, unchanged (null when the server has none and no mid has come). TAO DCA's
+ * price now: the time moves on even when the price does not.
  */
 export function livePrice(coin: string, server: { px: number; at: number } | null, hl: LiveMids | null): { px: number; at: number } | null {
   const px = hl ? hl.mids.get(coin) : undefined;
@@ -246,15 +244,6 @@ export function liveTaoDays(days: DayCandle[], t0: number, partial: boolean, asO
   if (t0 + last[0] * DAY_MS !== Math.floor(hl.t / DAY_MS) * DAY_MS || px === last[4]) return days;
   const [d, o, h, l, , v] = last;
   return [...days.slice(0, -1), [d, o, Math.max(h, px), Math.min(l, px), px, v]];
-}
-
-/** The sentiment chart's last BTC close at the live BTC mid, while that day (UTC) is today's and still open. */
-export function liveBtcDays(days: SentimentDay[], partial: boolean, asOf: number, hl: LiveMids | null): SentimentDay[] {
-  const px = hl ? hl.mids.get("BTC") : undefined;
-  const last = days.length ? days[days.length - 1] : null;
-  if (!hl || px === undefined || !partial || !last || !(hl.t > asOf)) return days;
-  if (last[0] !== Math.floor(hl.t / DAY_MS) || px === last[1]) return days;
-  return [...days.slice(0, -1), [last[0], px, last[2], last[3]]];
 }
 
 // ---------- the chain: the screener, the subnet heatmap, the Sum of subnet prices

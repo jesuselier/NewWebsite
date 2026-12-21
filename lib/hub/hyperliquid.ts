@@ -24,7 +24,7 @@ const PERP_NAME = /^(?=.*[A-Z0-9])[A-Za-z0-9]{1,20}$/;
 /**
  * `POST /info {type:"metaAndAssetCtxs"}` (the main dex) -> every listed perp's mark (and mid, when its book has one),
  * 24 hour volume and open interest:
- * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap and the Fear & Greed panel's Perps view (open
+ * the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap and the Trending panel's Perps view (open
  * interest, volume and mark; its funding rates are perpRates below, from the same answer) read this one entry
  * (hub-marks-v5).
  * Paired by position in the answer, then used by name, never by index. A delisted perp is skipped, and so is a row without a finite positive markPx and prevDayPx or a plain name
@@ -96,7 +96,7 @@ export type PerpRate = [coin: string, hourly: number];
 
 /**
  * The same `metaAndAssetCtxs` answer (the marks read, hub-marks-v5) -> each listed perp's funding rate for the hour
- * being accrued, by its own name, in the answer's order: the Fear & Greed panel's Perps view (Dec 15, 2026), at no new
+ * being accrued, by its own name, in the answer's order: the Trending panel's Perps view (Dec 15, 2026), at no new
  * request. Only a signed decimal is taken ("-0.0000034"; a finite number as it is); a perp whose rate cannot be read, a
  * delisted perp and a name the marks would not show are left out, never guessed. Never throws (the marks are what
  * fails a read): a changed format gives fewer rows, and the view says how many it has. About 3.5 KB for 179 perps.

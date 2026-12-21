@@ -50,7 +50,7 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 // it again, so a regeneration's numbers are as fresh as before; there are 10 times fewer of them.
 // Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, every 10
 // minutes), plus the BTC and ETH daily candles (sources-sentiment.ts, hourly: about 59 and 43 an hour, under 2 a minute
-// together; ETH's since Dec 15, 2026, the Fear & Greed panel's ETH/BTC view) and the live mids (sources-live.ts,
+// together; ETH's since Dec 15, 2026, the Trending panel's ETH/BTC view) and the live mids (sources-live.ts,
 // allMids every 5 s: 24 a minute per instance refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept
 // under 50% because Vercel egress IPs are shared; about 53, 4.4%, while the page regenerated every minute). The Perps
 // view's funding rates come with the marks above (no request of their own). A 429 is never retried inside a refresh.
@@ -106,7 +106,7 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
 // dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps;
 // with their funding rates the entry is 25,755 bytes on Dec 4, 2026 and 25,482 on Dec 14, the weight table above; the
 // answer itself is about 73 KB): the TAO "Now" and the Bittensor section's USD figures, the crypto heatmap
-// (MarketHeatmap.tsx) and the Fear & Greed panel's Perps view (each perp's funding rate, `perps` below) read this one
+// (MarketHeatmap.tsx) and the Trending panel's Perps view (each perp's funding rate, `perps` below) read this one
 // entry, at no extra weight. The Attention Cycle reads nothing (fixed facts only).
 // asOf is the time the request was sent (the marks are at least that new).
 // v4 (Dec 14, 2026) also kept TAO's perp context (MarksData.taoPerp) for the TAO perp panel. v5 (Dec 16, 2026): without
@@ -128,7 +128,7 @@ const marksCached = cached(
 );
 
 /**
- * The marks entry. `perps` (Dec 15, 2026, the Fear & Greed panel's Perps view): every listed perp's funding rate for
+ * The marks entry. `perps` (Dec 15, 2026, the Trending panel's Perps view): every listed perp's funding rate for
  * the hour, from the same answer (lib/hub/hyperliquid.ts perpRates, about 3.5 KB), so the view costs no request and no
  * weight. Every hub-marks-v5 entry has it (v5 since Dec 16, 2026: under v4, an entry written before the field would have
  * been served for up to 10 minutes after a deploy, now that the entry is kept that long). An entry without it still

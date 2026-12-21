@@ -22,7 +22,7 @@ import {
   utcDate,
 } from "@/lib/hub/charts/taoPrice";
 import { direction, num, signedPct, usdPrice } from "@/lib/hub/format";
-import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/cycle";
+import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/monthOpen";
 import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
 import type { Candle } from "@/lib/hub/types";
 import { useLiveMids } from "../liveData";
@@ -218,7 +218,7 @@ export default function TaoPrice(props: TaoPriceProps) {
             },
             { label: words.change, value: tiles ? signedPct(tiles.change, 1) : null, tone: change === "flat" ? undefined : change },
             { label: words.high, value: tiles ? usdPrice(tiles.high) : null },
-            // the open it is measured from under it, as the Bitcoin sentiment panel's This month (final review fixes, Dec
+            // the open it is measured from under it, as the BTC cycle tiles' This month (final review fixes, Dec
             // 15, 2026: the open was only in How to read this)
             {
               label: "This month",

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   ETH_BTC_DEFAULT,
+  ETH_BTC_RANGES,
   ETH_BTC_KEYS,
   ETH_BTC_UNIT,
   ethBtcAnswer,
@@ -15,10 +16,10 @@ import {
   layoutEthBtc,
   liveEthBtc,
   volText,
+  type EthBtcRange,
   type EthBtcSeries,
   type EthNow,
 } from "@/lib/hub/charts/ethBtc";
-import { SENTIMENT_RANGES, type SentimentRange } from "@/lib/hub/charts/sentiment";
 import { DAY_MS } from "@/lib/hub/candles";
 import { direction, signedPct, usdPrice, utcDay } from "@/lib/hub/format";
 import { useLiveMids } from "../liveData";
@@ -39,7 +40,7 @@ export type EthBtcViewProps = {
   title: string;
 };
 
-const RANGE_OPTIONS = SENTIMENT_RANGES.map((r) => ({ value: r, label: r }));
+const RANGE_OPTIONS = ETH_BTC_RANGES.map((r) => ({ value: r, label: r }));
 
 /** A change's colour, none when it rounds to 0 at the shown decimals. */
 function tone(x: number | null, decimals: number): "up" | "down" | undefined {
@@ -59,10 +60,10 @@ function room(text: string): string {
 }
 
 /**
- * ETH/BTC (Dec 15, 2026), the Fear & Greed panel's third view, dashboard style: five tiles (the ratio now with its 24H
+ * ETH/BTC (Dec 15, 2026), the Trending panel's third view, dashboard style: five tiles (the ratio now with its 24H
  * chip and ETH's USD price; its change since the UTC close 30 and 365 days before today; the ratio against its
  * 200D average; how far it is from its highest daily ratio of the past year; ETH's 30D volatility with BTC's under
- * it), then the keys with the unit and the range toggle (3M, 1Y, ALL, as the Fear & Greed chart's), then the figure:
+ * it), then the keys with the unit and the range toggle (3M, 1Y, ALL), then the figure:
  * the daily ratio and its 200D average, today's point at the live mids. The tiles that read the price now follow
  * Hyperliquid's live mids every few seconds; the high and the volatility are of completed days only. Never gold.
  */
@@ -73,7 +74,7 @@ export default function EthBtcView(props: EthBtcViewProps) {
   const stats = useMemo(() => ethBtcStats(days, pair), [days, pair]);
   // the server's own numbers: the room every live value keeps, so a tick never widens a tile or moves its chip
   const served = useMemo(() => ethBtcStats(days, props.now), [days, props.now]);
-  const [range, setRange] = useState<SentimentRange>(ETH_BTC_DEFAULT);
+  const [range, setRange] = useState<EthBtcRange>(ETH_BTC_DEFAULT);
   const points = useMemo(() => ethRangePoints(days, stats, range), [days, stats, range]);
   const layout = useCallback((w: number) => layoutEthBtc(points, w), [points]);
   const answer = useMemo(() => ethBtcAnswer(points, stats, range), [points, stats, range]);

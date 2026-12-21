@@ -4,7 +4,7 @@ import { CPI_PAGE, FOMC_PAGE, MACRO_EVENTS, countdown, macroClock, macroName, ma
 import { useNow } from "../clock";
 
 /**
- * The macro calendar under the Fear & Greed chart (never above it, so the chart stays at the panel's top): the
+ * The macro calendar under the Trending panel's views (never above them, so the shown view stays at the panel's top): the
  * next FOMC rate decision (its statement time, the press conference on the same row) and the next US CPI release,
  * soonest first, with a countdown. Three columns, Event, When (UTC), In; the sources (the Fed's and the BLS's own
  * schedules) linked in its head. Fixed facts (lib/hub/macro.ts): nothing is read. The server HTML and hydration count

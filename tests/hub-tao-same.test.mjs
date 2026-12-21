@@ -46,7 +46,7 @@ import {
 import { DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
 import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
-import { btcDays } from "../lib/hub/fng.ts";
+import { btcDays } from "../lib/hub/btcDaily.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "../lib/hub/taoEarly.ts";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 

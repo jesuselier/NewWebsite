@@ -38,12 +38,8 @@ export function barPath(x0: number, y: number, len: number, thick: number, dir: 
 export type PathPen = {
   /** A new subpath at (x, y), absolute. */
   move(x: number, y: number): void;
-  /** A new subpath at (x, y), relative to the current point (dots in a row: `m` and a zero-length `h0`). */
-  hop(x: number, y: number): void;
   /** A straight line to (x, y). */
   line(x: number, y: number): void;
-  /** A zero-length segment at the current point (a dot with round caps). */
-  dot(): void;
   /** Closes the subpath (the current point goes back to its start). */
   close(): void;
   /** The path data so far. */
@@ -103,18 +99,7 @@ export function pathPen(): PathPen {
   };
   return {
     move,
-    hop(x, y) {
-      if (!d) return move(x, y);
-      const tx = Math.round(x * 10);
-      const ty = Math.round(y * 10);
-      // a bare pair after `m` is a relative line, so a line may follow it without its own command
-      nums("m", tx - cx, ty - cy);
-      open = "l";
-      cx = sx = tx;
-      cy = sy = ty;
-    },
     line: to,
-    dot: () => nums("h", 0),
     close() {
       d += "z";
       open = "z";

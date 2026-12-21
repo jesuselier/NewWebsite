@@ -126,7 +126,7 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
 /* the source, next to the data: in the header left of the info and table icons while the panel body is 600 px or
-   wider; otherwise the body's first line (as the Fear & Greed panel does). When the data is clearly old the header's
+   wider; otherwise the body's first line (as the Trending panel does). When the data is clearly old the header's
    age note sits right under it in the same corner (hubmain 602 px = this full-width panel's body at 600 px), so the
    source never drops into the body and nothing below moves (Dec 7, 2026) */
 .hm .hm-src { margin: 0 0 10px; }

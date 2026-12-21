@@ -1,4 +1,4 @@
-// Perps (Dec 15, 2026): the Fear & Greed panel's second view, Hyperliquid's main dex at the marks read (every 10
+// Perps (Dec 15, 2026): the Trending panel's second view, Hyperliquid's main dex at the marks read (every 10
 // minutes; hub-marks-v5: every listed perp's mark, 24 hour volume and open interest, and since Dec 15 its funding rate
 // for the hour, lib/hub/hyperliquid.ts perpRates), no request of its own, TAO's perp left out. Five tiles (open
 // interest and 24 hour volume over every listed perp, the funding rate weighted by open interest, BTC's funding with
@@ -191,7 +191,7 @@ function payer(rate: number): string {
 }
 
 /**
- * The chart at a width (398 px tall, 278 on a phone, the Fear & Greed chart's own heights, so a switch of view keeps
+ * The chart at a width (398 px tall, 278 on a phone, ETH/BTC's own heights, so a switch of view keeps
  * the panel's height): one row per perp, largest open interest first, its name (and its open interest on a wide plot)
  * at the left, a bar from zero to its funding rate a year, in the long token when longs pay and the short token when
  * shorts pay, its rate at the bar's end, and the resting rate (10.95% a year) as a thin neutral line across the rows.

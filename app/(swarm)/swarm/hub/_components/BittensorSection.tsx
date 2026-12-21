@@ -1,5 +1,5 @@
 import { DEREG_WATCH, FIRST_HALVING, taoUsdFor } from "@/lib/hub/bittensor";
-import { changesByNetuid, screenerRow, topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
+import { topSeries, type HistoryAnchor, type SnapshotRef } from "@/lib/hub/btHistory";
 import { DAY_MS, withEarlyCandles } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
@@ -13,7 +13,7 @@ import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
 import { pairNow } from "@/lib/hub/live";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
-import type { BtcDaily } from "@/lib/hub/fng";
+import type { BtcDaily } from "@/lib/hub/btcDaily";
 import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult, TaoCandles } from "@/lib/hub/types";
 import type { BtNet } from "@/lib/hub/supply";
 import type { Announcement } from "@/lib/hub/discord";
@@ -33,7 +33,7 @@ import type { TaoDay } from "./charts/TaoPrice";
 import TaoView, { TaoShell, TaoSwitch } from "./charts/TaoView";
 import PanelShell from "./PanelShell";
 import Screener, { ScreenerHow } from "./Screener";
-import { screenerData } from "./screenerData";
+import { screenerData, subnetRows } from "./screenerData";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
 import ShortsPanel from "./ShortsPanel";
@@ -98,7 +98,7 @@ export default function BittensorSection(props: {
   btroot: SourceResult<BtRoot>;
   /** The archive's day blocks (hub-bt-net-day-v1 and v2, the committed seed first), for Supply, Stake flow and Staking's Basket index 30D. */
   btnet: SourceResult<BtNet>;
-  /** BTC's daily closes (the Bitcoin sentiment panel's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
+  /** BTC's daily closes (the ETH/BTC view's, hub-hl-btc-1d-v3), for TAO price's BTC view. */
   btc: SourceResult<BtcDaily>;
   /** The page's TAO/USD price from Hyperliquid (lib/hub/freshness.ts pageTaoMark), or null for the chain's oracle. */
   taoMark: number | null;
@@ -118,10 +118,8 @@ export default function BittensorSection(props: {
   // the archive history at any age (the last good one the server has): its panels, the screener's 1W, 1M and Last 7
   // days, and the heatmap's 1W always show it
   const hist = props.bthist.ok ? props.bthist.data : null;
-  const byNetuid = hist && snapshot ? changesByNetuid(hist, snapshot) : null;
-  // one array for the screener and the heatmap, so their shared data (screenerData.ts) is computed once per render
-  const rows = d ? d.subnets.map((r) => screenerRow(r, byNetuid ? byNetuid.get(r.netuid) : undefined)) : null;
-  const histAsOf = byNetuid && props.bthist.ok ? props.bthist.asOf : null;
+  // one array for the screener, the heatmap and Trending, so their shared data (screenerData.ts) is computed once per render
+  const { rows, histAsOf } = subnetRows(bittensor, props.bthist);
   // the Emission share panel's input, and from it a subnet detail's TAO a day (its share of what the chain pays all
   // subnets a day, the panel's table number) with its USD at that panel's one TAO price (rounded as the panel has it)
   const emission = d ? compactEmission(emissionInput(d, tao ? tao.usd : null)) : null;
@@ -217,7 +215,7 @@ function taoRows(tao: SourceResult<TaoCandles>): TaoRows | null {
  * control in the header (charts/TaoView.tsx), USD first. Before Hyperliquid's first TAO candle (Feb 19, 2024) the
  * candles are MEXC spot's from the committed seed (lib/hub/taoEarly.ts, Mar 4, 2023 on), put in front here on the
  * server as TAO DCA's closes are (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"); the browser gets
- * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the Bitcoin sentiment
+ * one series and `h0`, Hyperliquid's first day. The BTC view stands on the same TAO candles, the ETH/BTC
  * panel's BTC daily closes (hub-hl-btc-1d-v3) and the marks' TAO and BTC mids for now: reads the page already makes,
  * no new request. The days both have go to the browser as two close columns (`series`, lib/hub/charts/taoBtc.ts
  * taoBtcSeries, made by the section, which also tells HashLanding whether the view is offered), the seed's MEXC

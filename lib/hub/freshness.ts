@@ -18,8 +18,8 @@ const HOUR = 60 * MIN;
 /**
  * Per source: from this age on, the panel's header carries the muted "updated 12 min ago" note (its numbers and colours
  * stay exactly as they are). Several times each source's cache window, so the note never shows in normal running:
- * the marks, the TAO candles and the chain snapshot are read every 10 minutes, the archive history, the sentiment
- * readings and the root metagraph every hour.
+ * the marks, the TAO candles and the chain snapshot are read every 10 minutes, the archive history, the BTC
+ * and ETH daily closes and the root metagraph every hour.
  * Since Dec 15, 2026 (the page regenerates every 10 minutes, not every minute) the oldest a number gets in normal
  * running is its data's age at render (up to its cache window: 10 minutes for the three above, an hour for the hourly
  * ones) plus the copy's age on screen (up to 10 minutes of revalidate, plus STALE_MARGIN_MS before the ask, the

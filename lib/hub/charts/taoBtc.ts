@@ -20,7 +20,7 @@ import { axisNum, linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
 import { AVG_NEW, AVG_RANGES, SOURCE_EARLY, priceTicks, utcDate } from "./taoPrice.ts";
-import type { BtcDay } from "../fng";
+import type { BtcDay } from "../btcDaily";
 import type { Candle } from "../types";
 
 /** The TAO price panel's own ranges and default (lib/hub/candles.ts), so the two panels cannot drift apart. */
@@ -78,7 +78,7 @@ const okClose = (x: unknown): x is number => typeof x === "number" && Number.isF
 /**
  * The two cached daily series -> the days both have, completed only: a day counts once it had ended when each series
  * was read (TAO's candles every 5 minutes, BTC's closes hourly), so a close is never the price at a read. BTC days are
- * traded days (fng.ts btcDays). With `early`, every day before Hyperliquid's first TAO candle that the seed has comes
+ * traded days (btcDaily.ts btcDays). With `early`, every day before Hyperliquid's first TAO candle that the seed has comes
  * first, with the seed's own TAO and BTC closes (one exchange, one day, never Hyperliquid's BTC beside MEXC's TAO);
  * from that first candle on, Hyperliquid's only (it wins on any overlap; each day once). null when no day is shared.
  */
@@ -360,7 +360,7 @@ export function taoBtcTable(points: RatioDay[], range: TaoBtcRange): { caption: 
 /**
  * The panel's age note (PanelShell): it follows the read that turns clearly old first, each at its own source's age
  * (freshness.ts AGE_NOTE_AFTER: TAO's 5 minute candles after 30 minutes, the hourly BTC closes after 3 hours, as the
- * Bitcoin sentiment panel), and says that read's own time. While the BTC refresh keeps failing the ratio history, its
+ * ETH/BTC view), and says that read's own time. While the BTC refresh keeps failing the ratio history, its
  * 200D average, correlation and volatility stop at BTC's last day, so the note must not follow TAO alone (Dec 14, 2026
  * B2 review).
  */

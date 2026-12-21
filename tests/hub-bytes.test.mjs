@@ -11,10 +11,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles, withEarlyCandles } from "../lib/hub/candles.ts";
-import { areaPath, linePath, pathPen } from "../lib/hub/viz/marks.ts";
+import { areaPath, linePath } from "../lib/hub/viz/marks.ts";
 import { compactUsd, dataValue, sig6 } from "../lib/hub/format.ts";
-import { btcDays, joinDays, parseFng } from "../lib/hub/fng.ts";
-import { layoutSentiment } from "../lib/hub/charts/sentiment.ts";
+import { btcDays } from "../lib/hub/btcDaily.ts";
 import { dcaSeries, dcaFromDays, dcaWire, withEarly, runDca, DCA_DEFAULT } from "../lib/hub/dca.ts";
 import { layoutDca } from "../lib/hub/charts/dca.ts";
 import { taoBtcFromDays, taoBtcSeries, taoBtcWire } from "../lib/hub/charts/taoBtc.ts";
@@ -24,7 +23,7 @@ import { fundingTone, layoutPerps, perpRows, perpRowsForPage, perpsAnswer, perps
 import { layoutFlowDays, stakeFlowFromWire, stakeFlowViews, stakeFlowWire } from "../lib/hub/charts/stakeFlow.ts";
 import { netPlan, parseNetDaySeed } from "../lib/hub/supply.ts";
 import { NET_DAY_SEED, NET_DAY_SEED_META } from "../lib/hub/netDaySeed.ts";
-import { pathCommands, pathKey, pathPoints, subpaths } from "./hub-path-points.mjs";
+import { pathKey, pathPoints, subpaths } from "./hub-path-points.mjs";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
@@ -67,30 +66,17 @@ function oldAreaPath(points, baseY) {
   return d;
 }
 
-/** The sentiment chart's dots as they were: "M x,y h0" each. */
-const oldDots = (points) => points.map(([x, y]) => `M${r1(x)},${r1(y)}h0`).join("");
-/** The new dots: the same pen moves the sentiment chart makes. */
-function newDots(points) {
-  const pen = pathPen();
-  for (const [x, y] of points) {
-    pen.hop(x, y);
-    pen.dot();
-  }
-  return pen.d();
-}
-
 /** Same points, command by command, in tenths; and the same px points as the old string printed them. */
 function sameDrawing(neu, old, label) {
   assert.equal(pathKey(neu), pathKey(old), label);
   assert.deepEqual(pathPoints(neu), pathPoints(old), label);
 }
 
-// ---------- real series: TAO and BTC daily closes, the Fear & Greed days, scaled as the charts scale them
+// ---------- real series: TAO and BTC daily closes, scaled as the charts scale them
 
 const { candles: TAO, asOf: TAO_AS_OF, markPx } = taoDec2();
 const BTC_CANDLES = parseCandles(gz("hl-btc-1d-2026-12-03.json.gz").candles);
 const BTC = btcDays(BTC_CANDLES);
-const JOINED = joinDays(parseFng(gz("fng-2026-12-03.json.gz")).days, BTC);
 
 /** A series in a box of a chart's width and height (y down), a null where a value is missing. */
 function scaled(values, w, h, top = 12) {
@@ -103,7 +89,7 @@ function scaled(values, w, h, top = 12) {
 /** A simple moving average with nulls before it has its days (the averages' leading gap). */
 const sma = (xs, n) => xs.map((_, i) => (i < n - 1 ? null : xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
 
-test("short paths: on real TAO, BTC and Fear & Greed series, the points read back are the old builders' points exactly", () => {
+test("short paths: on real TAO and BTC series, the points read back are the old builders' points exactly", () => {
   const taoCloses = TAO.map((k) => k[4]);
   const btcCloses = BTC.map(([, c]) => c);
   const series = {
@@ -113,7 +99,6 @@ test("short paths: on real TAO, BTC and Fear & Greed series, the points read bac
     btc200: sma(btcCloses, 200),
     // a gap every 37 days, never bridged
     taoGaps: taoCloses.map((c, i) => (i % 37 === 5 ? null : c)),
-    fng: JOINED.map((d) => d[2]),
   };
   let oldBytes = 0;
   let newBytes = 0;
@@ -132,12 +117,6 @@ test("short paths: on real TAO, BTC and Fear & Greed series, the points read bac
       oldBytes += oldAreaPath(pts, 12 + h).length;
       newBytes += area.length;
     }
-    // the sentiment chart's dots: every day a moveto and a zero-length segment, the same place as before
-    const dots = scaled(JOINED.map((d) => d[1]), w, h);
-    sameDrawing(newDots(dots), oldDots(dots), `dots at ${w}`);
-    assert.equal(subpaths(newDots(dots)), dots.length);
-    oldBytes += oldDots(dots).length;
-    newBytes += newDots(dots).length;
   }
   // and it is the point: the same drawing in about two thirds of the bytes
   assert.ok(newBytes < oldBytes * 0.8, `${newBytes} of ${oldBytes} bytes`);
@@ -163,8 +142,6 @@ test("short paths: edge cases draw exactly what the old builders drew", () => {
   for (const [name, pts] of Object.entries(cases)) {
     sameDrawing(linePath(pts), oldLinePath(pts), `line: ${name}`);
     sameDrawing(areaPath(pts, 10), oldAreaPath(pts, 10), `area: ${name}`);
-    const ok = pts.filter((p) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]));
-    sameDrawing(newDots(ok), oldDots(ok), `dots: ${name}`);
   }
   // the exact text of the simple ones: nothing, a lone point as before, one relative segment
   assert.equal(linePath([]), "");
@@ -202,23 +179,7 @@ test("short paths: 20,000 random polylines (seeded) draw exactly the old points"
   }
 });
 
-test("short paths in the charts: the sentiment dots and the DCA value line land on their hits' points, every day", () => {
-  for (const w of [324, 760, 1000]) {
-    for (const range of ["1Y", "ALL"]) {
-      const m = layoutSentiment({ days: JOINED, range, partial: true }, w);
-      // each hit's dot (r1 of the day's x and close's y, as the old "M x,y h0" wrote it) is where its class's path moves
-      const byClass = new Map();
-      for (const h of m.hits) {
-        const k = h.dots[0].c.slice(-1);
-        if (!byClass.has(k)) byClass.set(k, []);
-        byClass.get(k).push([h.cx * 10, h.cy * 10].map(Math.round));
-      }
-      for (const n of m.nodes.filter((x) => x.k && /^c\d$/.test(x.k))) {
-        const moves = pathCommands(n.d).filter((p) => p.c === "M").map((p) => [p.x, p.y]);
-        assert.deepEqual(moves, byClass.get(n.k[1]), `${range} at ${w}: class ${n.k}`);
-      }
-    }
-  }
+test("short paths in the charts: the DCA value line lands on its hits' points, every day", () => {
   const series = dcaSeries(TAO);
   const r = runDca(series, { px: markPx, at: TAO_AS_OF }, DCA_DEFAULT);
   for (const w of [240, 324, 760, 1000]) {

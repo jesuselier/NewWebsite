@@ -1,5 +1,6 @@
-// The Fear & Greed panel's views (Dec 15, 2026; Jesus: "on fear & greed index part you should have a toggle there to go
-// to some other key analytics, but not have people have to scroll down to do so"): the tabs and the CSS that switches
+// The Trending panel's views (Dec 15, 2026, when the first was Fear & Greed; Jesus: "you should have a toggle there to go
+// to some other key analytics, but not have people have to scroll down to do so"; Dec 21, 2026: Trending in Fear &
+// Greed's place, its own rule in tests/hub-trending.test.mjs): the tabs and the CSS that switches
 // the views (lib/hub/charts/sntViews.ts, charts/SntTabs.tsx, SentimentSection.tsx, charts-sentiment.css), the Perps
 // view on the real marks read of Dec 14, 2026 (tests/fixtures/hub/hl-meta-ctxs-2026-12-14.json.gz, funding included;
 // lib/hub/hyperliquid.ts perpRates, lib/hub/charts/perps.ts), and the ETH/BTC view on Hyperliquid's ETH daily candles
@@ -10,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseCandles } from "../lib/hub/candles.ts";
-import { btcDays } from "../lib/hub/fng.ts";
+import { btcDays } from "../lib/hub/btcDaily.ts";
 import { parseMarks, perpRates } from "../lib/hub/hyperliquid.ts";
 import { SNT_VIEWS } from "../lib/hub/charts/sntViews.ts";
 import { direction } from "../lib/hub/format.ts";
@@ -61,15 +62,14 @@ const words = (s) => s.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).le
 
 // ---------- the views and their switch
 
-test("views: at most five, Fear & Greed first, ids letters only and unique, labels short", () => {
+test("views: at most five, Trending first, ids letters only and unique, labels short", () => {
   assert.ok(SNT_VIEWS.length >= 2 && SNT_VIEWS.length <= 5);
-  assert.equal(SNT_VIEWS[0].id, "fng");
-  assert.equal(SNT_VIEWS[0].label, "Fear & Greed");
-  assert.deepEqual(SNT_VIEWS.map((v) => v.id), ["fng", "perps", "ethbtc"]);
+  assert.deepEqual(SNT_VIEWS[0], { id: "trend", label: "Trending", title: "Trending subnets" });
+  assert.deepEqual(SNT_VIEWS.map((v) => v.id), ["trend", "perps", "ethbtc"]);
   assert.equal(new Set(SNT_VIEWS.map((v) => v.id)).size, SNT_VIEWS.length);
   for (const v of SNT_VIEWS) {
     assert.match(v.id, /^[a-z]+$/);
-    assert.ok(words(v.label) <= 3 && (!v.short || words(v.short) === 1), v.label);
+    assert.ok(words(v.label) === 1 && words(v.title ?? v.label) <= 3, v.label);
   }
 });
 
@@ -80,8 +80,7 @@ test("tabs: native radios in labels, the first checked by the server, nothing re
   assert.match(tabs, /<div className="snt-tabs" role="radiogroup" aria-label="View">/);
   assert.match(tabs, /<label className="snt-tab" key=\{v\.id\}>/);
   assert.match(tabs, /<input type="radio" name="snt-view" id=\{`snt-r-\$\{v\.id\}`\} value=\{v\.id\} defaultChecked=\{i === 0\} autoComplete="off" \/>/);
-  // the short label is for sight only; the full one stays for screen readers
-  assert.match(tabs, /<span className="snt-tl">\{v\.label\}<\/span>\s*<span className="snt-tsh" aria-hidden="true">/);
+  assert.match(tabs, /<span>\{v\.label\}<\/span>/);
 });
 
 test("section: tabs first, the views stacked in one cell, the macro calendar under every view, the title following", () => {
@@ -105,11 +104,10 @@ test("section: tabs first, the views stacked in one cell, the macro calendar und
     last = i;
   }
   assert.match(src, /<span key=\{v\.id\} className="snt-t" data-v=\{v\.id\} id=\{`\$\{PANEL_ID\}-t-\$\{v\.id\}`\}>/);
-  assert.match(src, /const PANEL_ID = "sentiment-btc";/);
-  // the macro calendar left the Fear & Greed chart (it would show under one view only)
-  assert.ok(!/MacroTable/.test(read(`${HUB}_components/charts/SentimentChart.tsx`).replace(/\/\/.*$|\/\*[\s\S]*?\*\/|^\s*\*.*$/gm, "")));
+  assert.match(src, /\{v\.title \?\? v\.label\}/);
+  assert.match(src, /const PANEL_ID = "trending";/);
   // the page stays static: the views' reads are cached loaders, nothing request-time
-  assert.match(src, /await Promise\.all\(\[getPerpRates\(\), getEthDaily\(\)\]\)/);
+  assert.match(src, /await Promise\.all\(\[getPerpRates\(\), getEthDaily\(\), trending\(bittensor, bthist, renderedAt\)\]\)/);
   // a panel title may be one span per view
   assert.match(read(`${HUB}_components/PanelShell.tsx`), /\n  title: ReactNode;\n/);
 });
@@ -119,7 +117,7 @@ test("CSS: one rule set per view id, in step with SNT_VIEWS, :has() only inside 
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const sup = code.indexOf("@supports selector(:has(*)) {");
   assert.ok(sup > 0);
-  // every :has() rule sits in the @supports block (an older browser keeps Fear & Greed alone, tabs hidden)
+  // every :has() rule sits in the @supports block (an older browser keeps Trending alone, tabs hidden)
   const before = code.slice(0, sup);
   assert.ok(!/:has\(/.test(before.replace(/\.panel:has[^{]*\{[^}]*\}/g, "")), "no view :has() rule outside @supports");
   const block = code.slice(sup);
@@ -145,8 +143,6 @@ test("CSS: one rule set per view id, in step with SNT_VIEWS, :has() only inside 
   assert.match(block, /\.snt-vs > \.snt-v \{ visibility: hidden; \}/);
   // tab targets: 44 px
   assert.match(code, /\.snt-tab \{[^}]*height: 44px; min-width: 44px;/);
-  // the full labels on every phone the hub is built for (a 320 px phone's body is 288 px): "F&G" only below that
-  assert.match(code, /@container \(max-width: 269px\) \{\s*\.snt-tl \{ position: absolute;/);
   // a live value's room stays one grid cell, never a wrapping row of invisible copies
   assert.match(code, /\.snt \.tile-nr \{ display: inline-grid; \}/);
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(code));
@@ -238,7 +234,7 @@ test("perps: totals and funding from the marks read (Dec 14, 2026)", () => {
   assert.equal(yearPct(null), "n/a");
 });
 
-test("perps chart: the largest perps by open interest, a bar each from zero, the Fear & Greed chart's heights", () => {
+test("perps chart: the largest perps by open interest, a bar each from zero, one height a width", () => {
   const rows = perpRows(parseMarks(META).coins, perpRates(META));
   for (const [w, n, h] of [
     [1000, PERPS_TOP.wide, 398],

@@ -68,7 +68,7 @@ const DATA_HOSTS = new Set([
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
-  "api.alternative.me", // Fear & Greed readings (lib/hub/fng.ts FNG_URL)
+  // api.alternative.me (the Fear & Greed readings) went with that tab (Dec 21, 2026)
   // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
   // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
   "discord.com",
@@ -80,7 +80,6 @@ const DATA_HOSTS = new Set([
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
   "www.youtube.com", "x.com", "whop.com", "t.whop.tw", // links and the Whop pixel
-  "alternative.me", // the index's own page, linked from How to read this (its terms ask for attribution)
   "www.federalreserve.gov", "www.bls.gov", // the macro calendar's official schedules (lib/hub/macro.ts), linked; never read
   // Bittensor's official site as its identity in the page's JSON-LD (page.tsx, about: sameAs, Dec 16, 2026): named
   // there only, never read and never shown as a link
@@ -106,11 +105,8 @@ test("every host a Swarm source names is an allowed data host or link host; data
   }
   for (const h of DATA_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer read: drop it from DATA_HOSTS`);
   for (const h of REFERRAL_HOSTS) assert.ok(seen.has(h), `${h} is allowed but no longer linked: drop it from REFERRAL_HOSTS`);
-  // alternative.me's readings come only through the server-only sentiment loader
-  assert.ok(read("lib/hub/sources-sentiment.ts").startsWith('import "server-only";'));
-  for (const f of files.filter((x) => /\.(tsx?|mjs)$/.test(x))) {
-    if (/api\.alternative\.me/.test(read(f))) assert.equal(f.replace(/\\/g, "/"), "lib/hub/fng.ts", `${f} names the alternative.me API`);
-  }
+  // the Trending panel's loaders are server-only
+  for (const f of ["lib/hub/sources-sentiment.ts", "lib/hub/sources-trend.ts"]) assert.ok(read(f).startsWith('import "server-only";'), f);
 });
 
 test("CoinGecko (approved Dec 17, 2026 for the crypto Bubbles only): its API named in one module, read only by the coin store, by a dynamic import; its image host never in the hub", () => {
@@ -168,9 +164,11 @@ test("the fetching module is server-only and is never imported by a client compo
 // type-only import.
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
-  "candles", "btHistory", "fng", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
+  "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
   "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
-  "cycle", "macro", "dca",
+  "monthOpen", "macro", "dca",
+  // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
+  "trending",
   // chain track, B1 (Dec 14, 2026)
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
@@ -211,7 +209,7 @@ const PURE = [
 ];
 
 test("pure hub modules import nothing at run time but other pure hub modules, by .ts path", () => {
-  assert.ok(PURE.includes("charts/sentiment") && PURE.includes("charts/dereg"), "every chart layout is listed");
+  assert.ok(PURE.includes("charts/perps") && PURE.includes("charts/dereg"), "every chart layout is listed");
   // the burns fire's modules (Dec 17, 2026) are chart modules: pure, by the listing above, once they are in
   for (const f of ["charts/fireShader", "charts/fireFallback", "charts/fireGovernor"]) {
     if (existsSync(new URL(`lib/hub/${f}.ts`, root))) assert.ok(PURE.includes(f), `${f} is pure`);
