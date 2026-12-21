@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 // The TAO price panel's view (Jesus, Dec 16, 2026: "Tao vs btc on mobile and desktop should be a toggle in Tao price
 // section instead of having its own section"): USD, the TAO price chart, or BTC, the TAO vs BTC chart that was a panel
 // of its own until then. One choice for the page, shared by the switch in the panel's header and the panel's body
-// (charts/TaoView.tsx). Nothing remembers it: a reload opens on USD again, as the Fear & Greed panel's tabs do. The
+// (charts/TaoView.tsx). Nothing remembers it: a reload opens on USD again, as the Trending panel's tabs do. The
 // server and hydration render USD (getServerSnapshot); a link to an old anchor of the BTC chart (BTC_ANCHORS) opens the
 // BTC view once the page runs (HashLanding.tsx), and the address keeps #taobtc while the BTC view is shown.
 

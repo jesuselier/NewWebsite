@@ -1,4 +1,4 @@
-// The macro calendar under the Fear & Greed chart (lib/hub/macro.ts, charts/MacroTable.tsx): the next FOMC rate
+// The macro calendar under the Trending panel's views (lib/hub/macro.ts, charts/MacroTable.tsx): the next FOMC rate
 // decision and the next US CPI release. Every stored UTC instant is checked against the official schedules' own Eastern
 // dates and times with Intl's America/New_York (daylight time Mar 14 to Nov 7, 2027 moves the UTC hour), the list
 // covers all of 2027, and a test fails once fewer than 2 future events of either kind remain, so the list is renewed

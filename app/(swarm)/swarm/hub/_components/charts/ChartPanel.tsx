@@ -6,7 +6,7 @@ import { ChartMore } from "./HowTo";
 export type ChartPanelProps = {
   /** The panel's id (anchor, and the prefix of its title's id: `${id}-t`, which labels the panel and the figure). */
   id: string;
-  /** The header title, sentence case, e.g. "Bitcoin sentiment". */
+  /** The header title, sentence case, e.g. "Subnet heatmap". */
   title: string;
   /** The PRIMARY source: the panel's age note and Unavailable cover (no data at all) follow it. */
   source: SourceId;

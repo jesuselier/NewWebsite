@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
-import { btcDays } from "../lib/hub/fng.ts";
+import { btcDays } from "../lib/hub/btcDaily.ts";
 import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import {
   AVG_DAYS, TAO_BTC_DAYS, TAO_BTC_DEFAULT, TAO_BTC_KEYS, TAO_BTC_RANGES, coef, dailyReturns, layoutTaoBtc, rangePoints, ratioDays, ratioText,

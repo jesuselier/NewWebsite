@@ -2,13 +2,25 @@ import { cache } from "react";
 import { hiddenCols, screenerItems, type ColKey } from "@/lib/hub/bittensorScreener";
 import { anchorTimes } from "@/lib/hub/bittensorRecent";
 import { flowsOn, type FlowWindow } from "@/lib/hub/subnetFlows";
-import { changesByNetuid, historyFrame, type SnapshotRef } from "@/lib/hub/btHistory";
+import { changesByNetuid, historyFrame, screenerRow, type SnapshotRef } from "@/lib/hub/btHistory";
 import type { ScreenerRow } from "@/lib/hub/screener";
+import type { BittensorData, BtHistory, SourceResult } from "@/lib/hub/types";
 import type { Identities } from "@/lib/hub/bittensorIdentity";
 import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
 import { getBittensor, getBtHistory, lastGood } from "@/lib/hub/sources";
 import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
 import { WAIT_MS, capped } from "./capped";
+
+/**
+ * The screener's rows (the snapshot's subnets with the history's 7D and 30D; null without a snapshot) and when that
+ * history was read. Once per render for the page's own two reads (React cache), so Trending, the Subnet screener and
+ * the Subnet heatmap hand screenerData the same array and share its one computation.
+ */
+export const subnetRows = cache((bittensor: SourceResult<BittensorData>, bthist: SourceResult<BtHistory>): { rows: ScreenerRow[] | null; histAsOf: number | null } => {
+  if (!bittensor.ok) return { rows: null, histAsOf: null };
+  const by = bthist.ok ? changesByNetuid(bthist.data, { data: bittensor.data, ts: bittensor.asOf }) : null;
+  return { rows: bittensor.data.subnets.map((r) => screenerRow(r, by ? by.get(r.netuid) : undefined)), histAsOf: by && bthist.ok ? bthist.asOf : null };
+});
 
 /**
  * The screener's items from the page's rows (the 5-minute snapshot with the history's 7D and 30D) plus, from the

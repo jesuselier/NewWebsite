@@ -448,7 +448,7 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @media (max-width: 1023px) { #bittensor .panel, #bittensor .p-alias, #bittensor details.tv { scroll-margin-top: 112px; } }
 
 /* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the
-   first row and the gate, Staked and Hold half of root the second (a six-column grid, as the Fear & Greed panel) */
+   first row and the gate, Staked and Hold half of root the second (a six-column grid, as the Trending panel's views) */
 .bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @container (max-width: 879px) {
   .bt-stake .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }

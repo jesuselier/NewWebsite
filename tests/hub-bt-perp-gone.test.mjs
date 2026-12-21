@@ -162,5 +162,5 @@ test("a shared link to the retired panel's anchor opens TAO price's BTC view, wh
   assert.match(read(`${HUB}_components/PanelShell.tsx`), /\{props\.aliases\?\.map\(\(a\) => \(\s*<span key=\{a\} id=\{a\} className="p-alias" aria-hidden="true" \/>\s*\)\)\}/);
   for (const f of CODE) assert.ok(!/id="taobtc"|id=\{?["'`]taobtc/.test(read(f)), f);
   for (const f of CODE) assert.ok(!/id="taoperp"|id=\{?["'`]taoperp/.test(read(f)), f);
-  assert.equal(CODE.filter((f) => /aliases=\{/.test(read(f))).length, 2, "TaoShell sets them, ChartPanel passes them on");
+  assert.equal(CODE.filter((f) => /aliases=\{/.test(read(f))).length, 3, "TaoShell sets them, ChartPanel passes them on; the Trending panel's own (its id until Dec 21, 2026)");
 });

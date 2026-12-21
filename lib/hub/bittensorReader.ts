@@ -358,10 +358,11 @@ export async function readRecentRaw(
 
 /**
  * One fixed block: its hash (one POST), then its time and prices (one POST: the time is a fast storage read, the
- * price call the slow part). Throws when any part is missing, so nothing partial is cached.
+ * price call the slow part). Throws when any part is missing, so nothing partial is cached. `known`: the block's hash,
+ * when the caller has read it already (Trending asks for all of its blocks' hashes in one POST).
  */
-export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number): Promise<{ ts: unknown; prices: unknown }> {
-  const [hash] = await blockHashes(rpc, [block]);
+export async function readBlockRaw(rpc: ReaderRpc, b: Builder, block: number, known?: string | null): Promise<{ ts: unknown; prices: unknown }> {
+  const hash = known ?? (await blockHashes(rpc, [block]))[0];
   if (!hash) throw new ReadError(`no hash for block ${block}`);
   const now = b.buildStorage("Timestamp", "Now");
   const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");

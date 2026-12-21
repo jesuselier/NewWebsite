@@ -25,7 +25,6 @@ import {
   LIVE_TIMEOUT_MS,
   inServerOrder,
   liveAsOf,
-  liveBtcDays,
   liveEmission,
   liveMarketCoins,
   livePrice,
@@ -209,21 +208,7 @@ test("TAO: Now and its 24H chip at the live mid, against the same mark 24 hours 
   assert.equal(liveTaoDays(days, t0, true, today + 60_000, mid(156)), days, "the same close");
 });
 
-test("BTC: the sentiment chart's open day takes the live BTC mid; earlier days and the index never move", () => {
-  const day = Math.floor(MIDS_AT / DAY_MS);
-  const days = [
-    [day - 1, 47000, 20, 0],
-    [day, 47500, 22, 0],
-  ];
-  const hl = decoded({ t: MIDS_AT, mids: { BTC: 47901.5 } }, null).hl;
-  assert.deepEqual(liveBtcDays(days, true, MIDS_AT - 60_000, hl), [days[0], [day, 47901.5, 22, 0]]);
-  assert.equal(liveBtcDays(days, false, MIDS_AT - 60_000, hl), days);
-  assert.equal(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl).length, 1);
-  assert.deepEqual(liveBtcDays(days.slice(0, 1), true, MIDS_AT - 60_000, hl), days.slice(0, 1), "the last joined day is not today's");
-  assert.equal(liveBtcDays(days, true, MIDS_AT + 1, hl), days, "read before the closes");
-});
-
-test("BTC cycle tiles: BTC now is the live mid with its read time once newer; the server's price until then", () => {
+test("livePrice: a perp's live mid with its read time once newer (TAO DCA's price now); the server's price until then", () => {
   const server = { px: 47911.5, at: MIDS_AT - 60_000 };
   const hl = decoded({ t: MIDS_AT, mids: { BTC: 47901.5 } }, null).hl;
   assert.deepEqual(livePrice("BTC", server, hl), { px: 47901.5, at: MIDS_AT });
@@ -232,7 +217,7 @@ test("BTC cycle tiles: BTC now is the live mid with its read time once newer; th
   assert.equal(livePrice("BTC", server, decoded({ t: MIDS_AT, mids: { ETH: 1 } }, null).hl), server, "no BTC mid in it");
   assert.deepEqual(livePrice("BTC", null, hl), { px: 47901.5, at: MIDS_AT }, "no server price: the mid");
   assert.equal(livePrice("BTC", null, null), null);
-  // the same price read later still moves the time (it picks the day and the month)
+  // the same price read later still moves the time
   const later = decoded({ t: MIDS_AT + 5_000, mids: { BTC: 47911.5 } }, null).hl;
   assert.deepEqual(livePrice("BTC", server, later), { px: 47911.5, at: MIDS_AT + 5_000 });
 });
@@ -588,7 +573,8 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
     "charts/TaoBtc.tsx": /liveTaoBtc\(props\.now, hl\)/,
     "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
-    "charts/SentimentChart.tsx": /livePrice\("BTC", cycle\.now, hl\)[\s\S]*liveBtcDays\(served, partial, btcAsOf, hl\)/,
+    "charts/TaoDca.tsx": /livePrice\("TAO", served, hl\)/,
+    "charts/TrendingView.tsx": /const bt = useLiveChain\(\);[\s\S]*liveScreenerItems\(items, block, bt, anchorTs\)[\s\S]*stepTrend\(/,
     "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
     "SubnetDetail.tsx": /const mids = useLiveMids\(\);[\s\S]*liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, mids\)[\s\S]*liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, mids\)/,
   };

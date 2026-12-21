@@ -368,7 +368,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-svg .t-lab { font-size: 12px; fill: var(--viz-label); }
 /* a column header or axis caption, 1 to 3 words, sentence case */
 .c-svg .t-cap { font-size: 12px; fill: var(--viz-tick); }
-/* a coin's name heading its row: the Perps view's (lib/hub/charts/perps.ts, which comes with the Fear & Greed tabs) */
+/* a coin's name heading its row: the Perps view's (lib/hub/charts/perps.ts, in the Trending panel) */
 .c-svg .t-coin { font-size: 13px; font-weight: 600; fill: var(--viz-label); }
 /* a signed amount in its side's colour ("-$283M" coral, "+$2.23M" teal) */
 .c-svg .t-pos { font-size: 12px; font-weight: 600; fill: var(--viz-long); }

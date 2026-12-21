@@ -16,7 +16,7 @@ const page = read(`${HUB}page.tsx`);
 
 const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
-  "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus BTC Fear and Greed.";
+  "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus trending subnets.";
 const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
 const H1 = "Swarm data hub: Bittensor analytics";
 const H2 = "Bittensor subnet analytics";
@@ -119,7 +119,7 @@ test("the hub adds its site name in its own copy of the graph; the shared struct
   assert.doesNotMatch(body, /\.(?:push|splice|unshift|sort|reverse)\(|Object\.assign\(/, "no mutation");
 });
 
-test("the Fear & Greed panel's h3 reads as words: a space between its view titles, never drawn", () => {
+test("the Trending panel's h3 reads as words: a space between its view titles, never drawn", () => {
   const src = read(`${HUB}_components/SentimentSection.tsx`);
   assert.match(src, /title=\{SNT_VIEWS\.flatMap\(\(v, i\) => \[\s*i > 0 \? " " : null,\s*<span key=\{v\.id\} className="snt-t"/);
   // the page's h1 breaks evenly on two lines
@@ -164,9 +164,9 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
   assert.ok(html.includes(group), "the footer's Bittensor group: its title, then Covers, then Source");
   // the sidebar's and menu's label is still the one word
   assert.ok((html.match(/<span class="nav-t">Bittensor<\/span>/g) || []).length >= 1);
-  // the Fear & Greed panel's h3: its three view titles as words, a space apart
-  const snt = one(/<h3 class="p-title" id="sentiment-btc-t">([\s\S]*?)<\/h3>/g, "Fear & Greed h3")[1];
-  assert.equal(amp(snt.replace(/<[^>]+>/g, "")), "Fear & Greed Perps ETH/BTC");
+  // the Trending panel's h3: its three view titles as words, a space apart
+  const snt = one(/<h3 class="p-title" id="trending-t">([\s\S]*?)<\/h3>/g, "Trending h3")[1];
+  assert.equal(amp(snt.replace(/<[^>]+>/g, "")), "Trending subnets Perps ETH/BTC");
 
   const ld = JSON.parse(one(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, "JSON-LD")[1]);
   assert.equal(ld["@context"], "https://schema.org");

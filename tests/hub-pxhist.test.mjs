@@ -12,7 +12,7 @@ import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
 import { DCA_RANGES, addMonths, dcaRangeOptions, dcaSeries, runDca, withEarly } from "../lib/hub/dca.ts";
 import { DCA_SOURCE, DCA_SOURCE_EARLY, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
-import { btcDays } from "../lib/hub/fng.ts";
+import { btcDays } from "../lib/hub/btcDaily.ts";
 import { TAO_BTC_RANGES, layoutTaoBtc, rangePoints, ratioDays, taoBtcAnswer, taoBtcHow, taoBtcSeries, taoBtcStats, taoBtcTable } from "../lib/hub/charts/taoBtc.ts";
 import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";

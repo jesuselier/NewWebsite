@@ -1,0 +1,328 @@
+// Trending subnets (Jesus, Dec 21, 2026: "take off Fear & Greed tab and instead replace that section w/ a trending tab
+// that puts % moves on subnets on Bittensor / So if a subnet moves more than 5% in a certain time frame it plops it up &
+// it has the most recent subnet move on the top"): the rule (lib/hub/trending.ts), the blocks read and how the cache
+// keeps them, the view (charts/TrendingView.tsx) and its loader (sources-trend.ts). The real data is every subnet's
+// price at 163 blocks about 10 minutes apart from Dec 20, 15:44 UTC, and the chain snapshot at block 9,773,447 (Dec 21,
+// 2026, 20:43 UTC), read from the public node (tests/fixtures/hub/bt-trend-2026-12-21.json.gz; 9 blocks it no longer
+// had are gaps).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import {
+  TREND_DEFINITIONS,
+  TREND_HOUR,
+  TREND_HOURS,
+  TREND_KEEP_MS,
+  TREND_MIN,
+  TREND_REARM,
+  TREND_ROWS,
+  TREND_ROWS_PHONE,
+  TREND_SPANS,
+  TREND_STEP,
+  hourBlocks,
+  mergeTrend,
+  moveAge,
+  packHour,
+  sortMoves,
+  stepTrend,
+  trendMoves,
+  trendOrder,
+  trendPlan,
+  unpackHour,
+} from "../lib/hub/trending.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const HUB = "app/(swarm)/swarm/hub/";
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+const FX = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/bt-trend-2026-12-21.json.gz", import.meta.url))).toString("utf8"));
+const px = (list) => list.map(([n, rao]) => [n, rao / 1e9]);
+const READINGS = [
+  ...FX.readings.map(([block, ts, prices]) => ({ block, ts, prices: px(prices) })),
+  { block: FX.head, ts: FX.headTs, prices: px(FX.headPrices) },
+];
+const REGISTERED = new Map(FX.subnets.map(([n, , at]) => [n, at]));
+const SPAN = Object.fromEntries(TREND_SPANS.map((s) => [s.key, s.ms]));
+
+/** Readings of one subnet every 10 minutes from t = 0: `prices[i]`, null for a missing reading. */
+const series = (prices, netuid = 7) =>
+  prices.flatMap((p, i) => (p === null ? [] : [{ block: 1000 + 50 * i, ts: i * 10 * MIN, prices: [[netuid, p]] }]));
+const reg = (netuid = 7, at = 1) => new Map([[netuid, at]]);
+const flat = (n, p = 1) => Array.from({ length: n }, () => p);
+
+// ---------- the rule
+
+test("the frames: over 5% within 1H (first) or 4H, kept a day, 10 rows before Show all, 8 on a phone", () => {
+  assert.equal(TREND_MIN, 0.05);
+  assert.equal(TREND_REARM, 0.03);
+  assert.deepEqual(TREND_SPANS.map((s) => [s.key, s.ms, s.label]), [["h1", HOUR, "1H"], ["h4", 4 * HOUR, "4H"]]);
+  assert.equal(TREND_KEEP_MS, 24 * HOUR);
+  assert.deepEqual([TREND_ROWS, TREND_ROWS_PHONE], [10, 8]);
+});
+
+test("a move starts at the first reading past 5%, either way; exactly 5% is not a move", () => {
+  const at = (p) => trendMoves(series([...flat(7), p]), reg()).h1;
+  assert.deepEqual(at(1.0499), []);
+  assert.deepEqual(at(0.9501), []);
+  assert.deepEqual(stepTrend([], [[7, 0.05], [8, -0.05]], 0), []);
+  const up = at(1.0501);
+  assert.equal(up.length, 1);
+  assert.deepEqual({ netuid: up[0].netuid, at: up[0].at, on: up[0].on }, { netuid: 7, at: 70 * MIN, on: true });
+  assert.ok(Math.abs(up[0].ch - 0.0501) < 1e-12);
+  assert.ok(at(0.9499)[0].ch < -0.05);
+});
+
+test("a move keeps its start and its largest change until it is back under 3%; hovering around 5% is one move", () => {
+  // 1 for an hour, then 6%, 4%, 7%, 3.5%, 5.5% above the hour before: one move from the first
+  const hover = trendMoves(series([...flat(7), 1.06, 1.04, 1.07, 1.035, 1.055]), reg()).h1;
+  assert.equal(hover.length, 1);
+  assert.equal(hover[0].at, 70 * MIN);
+  assert.ok(Math.abs(hover[0].ch - 0.07) < 1e-12);
+  assert.equal(hover[0].on, true);
+  // back under 3%: over, but still listed; a new 5% is a new move, with its own time and size
+  const over = trendMoves(series([...flat(7), 1.06, 1.02]), reg()).h1[0];
+  assert.deepEqual({ at: over.at, on: over.on }, { at: 70 * MIN, on: false });
+  assert.ok(Math.abs(over.ch - 0.06) < 1e-12);
+  const again = trendMoves(series([...flat(7), 1.06, 1.02, 1.055]), reg()).h1;
+  assert.equal(again.length, 1, "one row a subnet: its newest move");
+  assert.equal(again[0].at, 90 * MIN);
+  assert.ok(Math.abs(again[0].ch - 0.055) < 1e-12);
+});
+
+test("a turn past 5% the other way is a new move; a turn short of it ends the old one", () => {
+  const up = [{ netuid: 7, at: 0, ch: 0.08, on: true }];
+  assert.deepEqual(stepTrend(up, [[7, -0.06]], 10), [{ netuid: 7, at: 10, ch: -0.06, on: true }]);
+  assert.deepEqual(stepTrend(up, [[7, -0.04]], 10), [{ netuid: 7, at: 0, ch: 0.08, on: false }]);
+  assert.equal(stepTrend(up, [[7, 0.05]], 10), up, "nothing changed: the same array");
+  assert.equal(stepTrend(up, [], 10), up, "a subnet without a change keeps its move");
+  assert.equal(stepTrend(up, [[7, Number.NaN]], 10), up);
+});
+
+test("the newest move is on top; at the same time the larger one first; a day later it is gone", () => {
+  let m = stepTrend([], [[1, 0.06], [2, -0.2], [3, 0.01]], HOUR);
+  assert.deepEqual(m.map((x) => x.netuid), [2, 1], "the same time: the larger move first");
+  m = stepTrend(m, [[3, 0.051]], 2 * HOUR);
+  assert.deepEqual(m.map((x) => x.netuid), [3, 2, 1], "the newest on top, however small");
+  // an old move that grows keeps its place: the order is when it started
+  m = stepTrend(m, [[2, -0.5]], 3 * HOUR);
+  assert.deepEqual(m.map((x) => x.netuid), [3, 2, 1]);
+  assert.deepEqual(sortMoves(m), m);
+  assert.deepEqual(stepTrend(m, [], HOUR + TREND_KEEP_MS).map((x) => x.netuid), [3]);
+  assert.deepEqual(stepTrend(m, [], 2 * HOUR + TREND_KEEP_MS), []);
+});
+
+test("a price from before a subnet's registration is never used; a subnet not on the list never shows", () => {
+  const s = series([...flat(7), 2]);
+  assert.equal(trendMoves(s, reg(7, 1000)).h1.length, 1);
+  assert.deepEqual(trendMoves(s, reg(7, 1200)).h1, [], "the hour before belonged to another subnet");
+  assert.deepEqual(trendMoves(s, reg(8)).h1, []);
+  assert.deepEqual(trendMoves([], reg()), { h1: [], h4: [] });
+  // a price of zero (a subnet that has not started) is not a change of anything
+  assert.deepEqual(trendMoves(series([...flat(7, 0), 2]), reg()).h1, []);
+});
+
+test("gaps: the closest reading to an hour before stands in, within a quarter of the hour; past that, no change", () => {
+  // the reading 60 minutes before is missing: the ones at 50 or 70 minutes stand in
+  assert.equal(trendMoves(series([1, null, 1, 1, 1, 1, 1, 1.1]), reg()).h1.length, 1);
+  // nothing between 10 and 100 minutes back
+  assert.deepEqual(trendMoves(series([1, null, null, null, null, null, null, null, null, null, 1.1]), reg()).h1, []);
+  // the readings' order does not matter, and a block read twice counts once
+  const s = series([...flat(7), 1.06, 1.04, 1.07]);
+  assert.deepEqual(trendMoves([...s, s[3], s[7]].reverse(), reg()), trendMoves(s, reg()));
+});
+
+test("the real day: every move checks out against the prices, none is missed, the newest first", () => {
+  const moves = trendMoves(READINGS, REGISTERED);
+  assert.equal(moves.h1.length, 18);
+  assert.equal(moves.h4.length, 29);
+  // the top of each list, with the numbers as the table writes them
+  const row = (m) => `SN${m.netuid} ${(m.ch * 100).toFixed(2)} ${new Date(m.at).toISOString().slice(5, 16)}`;
+  assert.deepEqual(moves.h1.slice(0, 4).map(row), ["SN132 5.26 12-21T20:43", "SN140 10.68 12-21T20:34", "SN78 -8.53 12-21T20:04", "SN133 -7.32 12-21T19:54"]);
+  assert.deepEqual(moves.h4.slice(0, 2).map(row), ["SN141 -5.47 12-21T20:34", "SN132 7.39 12-21T20:24"]);
+  const byTs = new Map(READINGS.map((r) => [r.ts, new Map(r.prices)]));
+  for (const { key, ms } of TREND_SPANS) {
+    const list = moves[key];
+    assert.equal(new Set(list.map((m) => m.netuid)).size, list.length, "one row a subnet");
+    for (let i = 1; i < list.length; i++) assert.ok(list[i - 1].at >= list[i].at, "newest first");
+    // the change of `netuid` at reading `r`, worked out here the slow way
+    const change = (netuid, r) => {
+      const want = r.ts - ms;
+      const ref = READINGS.filter((x) => x.ts < r.ts).sort((a, b) => Math.abs(a.ts - want) - Math.abs(b.ts - want) || b.ts - a.ts)[0];
+      if (!ref || Math.abs(ref.ts - want) > ms / 4 || ref.block < REGISTERED.get(netuid)) return null;
+      const now = byTs.get(r.ts).get(netuid);
+      const then = byTs.get(ref.ts).get(netuid);
+      return now > 0 && then > 0 ? now / then - 1 : null;
+    };
+    const has = new Map(list.map((m) => [m.netuid, m]));
+    for (const netuid of REGISTERED.keys()) {
+      const all = READINGS.map((r) => [r.ts, change(netuid, r)]).filter(([t, c]) => c !== null && t > FX.headTs - TREND_KEEP_MS);
+      const past = all.filter(([, c]) => Math.abs(c) > TREND_MIN);
+      const m = has.get(netuid);
+      if (!m) {
+        // not listed: it never passed 5%, or only at the end of a move that started more than a day ago
+        const tail = past.length ? all.filter(([t]) => t <= past.at(-1)[0]) : [];
+        assert.ok(tail.every(([, c]) => Math.abs(c) >= TREND_REARM && c > 0 === past[0][1] > 0), `SN${netuid} ${key}: moved, and not listed`);
+        continue;
+      }
+      assert.ok(past.length > 0, `SN${netuid} ${key}: listed, and never moved`);
+      // it passed 5% at the move's time, never before in the same move, and its largest change is one of the readings'
+      const start = all.find(([t]) => t === m.at);
+      assert.ok(start && Math.abs(start[1]) > TREND_MIN && start[1] > 0 === m.ch > 0, `SN${netuid} ${key}: its start`);
+      assert.ok(all.some(([t, c]) => t >= m.at && Math.abs(c - m.ch) < 1e-9), `SN${netuid} ${key}: its size`);
+      assert.ok(past.every(([t, c]) => t < m.at || Math.abs(c) <= Math.abs(m.ch) + 1e-9), `SN${netuid} ${key}: the largest`);
+    }
+  }
+});
+
+test("server and browser: the snapshot's prices through either path give the same list", () => {
+  const before = trendMoves(READINGS.slice(0, -1), REGISTERED);
+  const full = trendMoves(READINGS, REGISTERED);
+  const head = READINGS.at(-1);
+  for (const { key, ms } of TREND_SPANS) {
+    const ref = READINGS.slice(0, -1).reduce((a, r) => (Math.abs(r.ts - (head.ts - ms)) <= Math.abs(a.ts - (head.ts - ms)) ? r : a));
+    const then = new Map(ref.prices);
+    const changes = head.prices.filter(([n]) => REGISTERED.has(n) && ref.block >= REGISTERED.get(n) && then.get(n) > 0).map(([n, p]) => [n, p / then.get(n) - 1]);
+    assert.deepEqual(stepTrend(before[key], changes, head.ts), full[key], key);
+  }
+});
+
+test("the page's next copy: a move seen live keeps its earlier time and larger size, a newer one stays, the rest is the server's", () => {
+  const T = 1_000 * MIN;
+  const served = [
+    { netuid: 1, at: T, ch: 0.06, on: true },
+    { netuid: 2, at: T - HOUR, ch: -0.09, on: false },
+  ];
+  const seen = [
+    { netuid: 9, at: T + MIN, ch: 0.07, on: true }, // after the server's newest reading: stays, on top
+    { netuid: 1, at: T - 8 * MIN, ch: 0.065, on: true }, // the same move, seen start 8 minutes earlier
+    { netuid: 2, at: T - 2 * HOUR, ch: -0.2, on: false }, // over: the server's
+    { netuid: 5, at: T - 3 * HOUR, ch: 0.3, on: true }, // not in the server's readings: goes
+  ];
+  assert.deepEqual(mergeTrend(served, T, seen), [seen[0], { netuid: 1, at: T - 8 * MIN, ch: 0.065, on: true }, served[1]]);
+  assert.deepEqual(mergeTrend(served, T, []), served);
+});
+
+test("when it moved: just now, minutes, hours", () => {
+  const now = 10 * HOUR;
+  assert.equal(moveAge(now, now), "Just now");
+  assert.equal(moveAge(now + 5_000, now), "Just now", "a clock a little behind");
+  assert.equal(moveAge(now - 59_000, now), "Just now");
+  assert.equal(moveAge(now - MIN, now), "1 min ago");
+  assert.equal(moveAge(now - 59 * MIN, now), "59 min ago");
+  assert.equal(moveAge(now - 119 * MIN, now), "1 h ago");
+  assert.equal(moveAge(now - 9 * HOUR, now), "9 h ago");
+});
+
+// ---------- the blocks read, and the cache
+
+test("the plan: 28 whole hours of 6 readings and the hour still filling, from the same blocks whatever the head", () => {
+  const plan = trendPlan(FX.head);
+  assert.equal(TREND_HOUR / TREND_STEP, 6);
+  assert.equal(plan.hours.length, TREND_HOURS);
+  assert.ok(plan.hours.every((h) => h % TREND_HOUR === 0));
+  assert.deepEqual([plan.hours[0], plan.hours.at(-1), plan.open], [9_773_100, 9_765_000, [9_773_400]]);
+  assert.deepEqual(hourBlocks(9_773_100), [9_773_100, 9_773_150, 9_773_200, 9_773_250, 9_773_300, 9_773_350]);
+  // the list's day and the 4 hours before it are inside
+  assert.ok(TREND_HOURS * TREND_HOUR * 12_000 >= TREND_KEEP_MS + SPAN.h4);
+  for (let head = 9_773_000; head < 9_773_700; head++) {
+    const p = trendPlan(head);
+    assert.ok(p.open.length <= 5 && p.open.every((b) => b <= head - 10), String(head));
+    assert.equal(p.hours.length, TREND_HOURS);
+    const all = [...p.hours.flatMap(hourBlocks), ...p.open].sort((a, b) => a - b);
+    for (let i = 1; i < all.length; i++) assert.equal(all[i] - all[i - 1], TREND_STEP, "no hole between the hours and the open one");
+    assert.ok(head - all.at(-1) < TREND_STEP + 10);
+  }
+  for (const bad of [0, 100, Number.NaN, 1.5]) assert.equal(trendPlan(bad), null);
+});
+
+test("the order to read in: the last hour, then one an hour over the whole day, then the rest, each block once", () => {
+  const plan = trendPlan(FX.head);
+  const order = trendOrder(plan);
+  assert.equal(order.length, TREND_HOURS * 6 + plan.open.length);
+  assert.equal(new Set(order).size, order.length);
+  assert.deepEqual(order.slice(0, 6), [9_773_400, 9_773_350, 9_773_300, 9_773_250, 9_773_200, 9_773_150]);
+  const coarse = order.slice(6, 6 + TREND_HOURS);
+  assert.ok(coarse.every((b) => b % TREND_HOUR === 0) && coarse.at(-1) === plan.hours.at(-1));
+  // a pass of 80 on a cold start already has the whole day an hour apart, enough for both frames
+  const cold = new Set(order.slice(0, 80));
+  const some = trendMoves(READINGS.filter((r) => cold.has(r.block) || r.block === FX.head), REGISTERED);
+  assert.ok(some.h1.length >= 10 && some.h4.length >= 20, `${some.h1.length}, ${some.h4.length}`);
+});
+
+test("an hour as the cache keeps it: the readings come back the same, a missing one stays missing, about 7.5 KB", () => {
+  const by = new Map(READINGS.map((r) => [r.block, r]));
+  let whole = 0;
+  for (const hour of trendPlan(FX.head).hours) {
+    const got = hourBlocks(hour).map((b) => by.get(b) ?? null);
+    const packed = packHour(got);
+    const text = JSON.stringify(packed);
+    assert.ok(text.length < 8_000, `${text.length} bytes`);
+    const back = unpackHour(hour, JSON.parse(text));
+    assert.deepEqual(back, got.filter(Boolean).map((r) => ({ ...r, prices: [...r.prices].sort((a, b) => a[0] - b[0]) })));
+    if (back.length === 6) whole++;
+  }
+  assert.ok(whole >= 15, `${whole} whole hours`);
+  assert.deepEqual(packHour([null, { block: 1, ts: 5, prices: [[2, 0.5]] }]), { ts: [null, 5], n: [2], p: [null, [500_000_000]] });
+});
+
+test("the loader: public nodes only (never the archive), one entry an hour kept for good, never in the way of the page", () => {
+  const src = read("lib/hub/sources-trend.ts");
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  assert.ok(src.startsWith('import "server-only";'));
+  assert.match(code, /createRpc\(\{ urls: \[BT_RPC, BT_RPC_FALLBACK\],/);
+  assert.ok(!/archive/i.test(code), "the archive's budget is the screener's, Stake flow's and the burns page's");
+  assert.match(code, /\["hub-bt-prices-hour-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-prices-hour"\] \}/);
+  // the cached function reads nothing itself: an hour goes in whole, from this instance's own readings, or not at all
+  assert.match(code, /if \(!blocks\.every\(\(b\) => memo\.has\(b\) \|\| missed\.has\(b\)\) \|\| got\.filter\(Boolean\)\.length < HOUR_MIN\) throw new NotYet\(hour\);/);
+  // the page waits a limited time, the rest goes on after it
+  assert.match(code, /const WAIT_MS = 15_000;/);
+  assert.match(code, /after\(\(\) => job\);/);
+  // the read starts with the chain snapshot, beside the page's other reads
+  assert.match(read(`${HUB}page.tsx`), /getTrendReadings\(b\.ok \? b\.data\.network\.block : null\)/);
+});
+
+// ---------- the view
+
+test("the view: the frame switch, one table, the live prices through the server's own rule, a name opens its screener row", () => {
+  const src = read(`${HUB}_components/charts/TrendingView.tsx`);
+  assert.match(src, /^"use client";/);
+  assert.match(src, /useState<TrendKey>\("h1"\)/);
+  assert.match(src, /<Seg label="Time frame" options=\{SPAN_OPTIONS\} value=\{key\} onChange=\{setKey\} \/>/);
+  assert.match(src, /Moves over 5%, newest first/);
+  // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit
+  assert.match(src, /if \(bt && bt !== cur\.bt && bt\.block > block && bt\.t > readAt\)/);
+  assert.match(src, /rowClass\(i, m\.at > readAt\)/);
+  assert.match(read(`${HUB}_components/SentimentSection.tsx`), /const times = readings\.map\(\(r\) => r\.ts\);[\s\S]*readAt: Math\.max\(\.\.\.times\),/);
+  assert.match(src, /stepTrend\(/);
+  assert.match(src, /<a className="trd-sub" href="#screener" onClick=\{\(e\) => go\(e, m\.netuid\)\}>/);
+  assert.match(src, /<th scope="row">/);
+  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{utcTime\(m\.at\)\}>/);
+  // every row is in the HTML: only a class says which wait behind Show all
+  assert.ok(!/\.slice\(/.test(src), "no row is left out of the HTML");
+  assert.ok(!/dangerouslySetInnerHTML|localStorage/.test(src));
+});
+
+test("CSS: rows wait behind Show all only with JavaScript; the lit row is still with reduced motion; never gold", () => {
+  const css = read(`${HUB}charts-sentiment.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more \{ display: none; \}/);
+  assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more9 \{ display: none; \}/);
+  // elsewhere a row goes only while another view is on (it takes no room in the shared cell)
+  for (const [, sel] of css.matchAll(/([^{}]*\.trd-more9?)\s*\{ display: none; \}/g)) {
+    assert.ok(/html\[data-js\]/.test(sel) || /:not\(:has\(#snt-r-trend:checked\)\)/.test(sel), sel.trim());
+  }
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.trd-new > \* \{ animation: none; \} \}/);
+  assert.match(css, /\.trd-sub \{[^}]*height: 44px;/, "a 44 px target");
+  assert.ok(!/gold|#F5C542/i.test(css));
+});
+
+test("Sources and method: two plain lines, no dashes, no cadence", () => {
+  assert.deepEqual(TREND_DEFINITIONS.map((d) => d.term), ["Trending subnets", "Move"]);
+  for (const d of TREND_DEFINITIONS) {
+    assert.ok(d.text.length < 170 && !/[–—]/.test(d.text) && !/forever|lifetime|coming soon|n\/a/i.test(d.text), d.text);
+  }
+  assert.match(TREND_DEFINITIONS[0].text, /5%/);
+  assert.match(TREND_DEFINITIONS[1].text, /3%/);
+});

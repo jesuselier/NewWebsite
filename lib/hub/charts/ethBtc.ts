@@ -1,9 +1,9 @@
-// ETH/BTC (Dec 15, 2026): the Fear & Greed panel's third view, ETH priced in BTC from Hyperliquid's ETH daily closes
+// ETH/BTC (Dec 15, 2026): the Trending panel's third view, ETH priced in BTC from Hyperliquid's ETH daily closes
 // (hub-hl-eth-1d-v1, lib/hub/sources-sentiment.ts, hourly) over the BTC daily closes the panel already reads
 // (hub-hl-btc-1d-v3), and the live mids (hub-live-mids-v1) for today. Five tiles (the ratio now with its 24H change
 // and ETH's USD price; its change since the close 30 and 365 days before today; the ratio against its 200D
 // average; how far below its highest daily ratio of the past year it is; ETH's 30D volatility with BTC's), the chart
-// (the daily ratio and its 200D average, 3M, 1Y and ALL as the Fear & Greed chart, the last point live), its table,
+// (the daily ratio and its 200D average, 3M, 1Y and ALL, the last point live), its table,
 // How to read this and the svg's hidden summary. The same rules as TAO vs BTC (charts/taoBtc.ts): completed UTC days
 // only, a ratio of two closes of the same day and venue, a missing anchor day reads n/a, never another day's.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
@@ -13,20 +13,22 @@ import { num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
-import { SENTIMENT_RANGE_DAYS, type SentimentRange } from "./sentiment.ts";
 import { priceTicks, utcDate } from "./taoPrice.ts";
-import type { BtcDay } from "../fng";
+import type { BtcDay } from "../btcDaily";
 import type { LiveMids } from "../live";
 
 /** The first day the read asks for: Feb 26, 2023, Hyperliquid's first ETH and BTC daily candles with volume (the days
- * before it are filled in, with no volume; fng.ts btcDays keeps traded days only). */
+ * before it are filled in, with no volume; btcDaily.ts btcDays keeps traded days only). */
 export const ETH_FROM = Date.UTC(2023, 1, 26);
 
 /** Hyperliquid's ETH daily closes, traded days, oldest first: [UTC day number, close]. */
 export type EthDaily = { days: BtcDay[] };
 
-/** The ranges: the Fear & Greed chart's own (3M, 1Y, ALL), so one panel's toggles read alike. */
-export const ETH_BTC_DEFAULT: SentimentRange = "1Y";
+/** The ranges, and the days in each, counted back from the latest day (that day is day 1). ALL: every day. */
+export type EthBtcRange = "3M" | "1Y" | "ALL";
+export const ETH_BTC_RANGES: EthBtcRange[] = ["3M", "1Y", "ALL"];
+export const ETH_BTC_RANGE_DAYS: Record<EthBtcRange, number> = { "3M": 90, "1Y": 365, ALL: Infinity };
+export const ETH_BTC_DEFAULT: EthBtcRange = "1Y";
 /** The ratio change tile's windows, in days before today: two columns, so a change like "+10.5%" fits the tile on a
  * 320 px phone and in a fifth of a 1080 px panel (three did not, Dec 15, 2026). */
 export const CHANGE_DAYS = [30, 365] as const;
@@ -39,7 +41,7 @@ export const YEAR_DAYS = 365;
 /** The legend keys and the unit over the chart. */
 export const ETH_BTC_KEYS = { ratio: "ETH/BTC", avg: "200D avg" } as const;
 export const ETH_BTC_UNIT = "ETH in BTC";
-/** Below this plot width the chart is the phone variant (the Fear & Greed chart's own). */
+/** Below this plot width the chart is the phone variant. */
 export const ETH_BTC_PHONE_W = 600;
 
 /**
@@ -226,8 +228,8 @@ export function volText(x: number | null | undefined): string {
  * day. A price read before the last completed day ended adds no point: a close is never dropped for an older price,
  * and a day never shows twice.
  */
-export function ethRangePoints(days: EthBtcDay[], s: EthBtcStats, range: SentimentRange): EthBtcDay[] {
-  const n = SENTIMENT_RANGE_DAYS[range];
+export function ethRangePoints(days: EthBtcDay[], s: EthBtcStats, range: EthBtcRange): EthBtcDay[] {
+  const n = ETH_BTC_RANGE_DAYS[range];
   const from = Number.isFinite(n) ? s.today - n : -Infinity;
   const out = days.filter((d) => d.day >= from);
   const last = days.length ? days[days.length - 1] : null;
@@ -236,12 +238,12 @@ export function ethRangePoints(days: EthBtcDay[], s: EthBtcStats, range: Sentime
 }
 
 /** What a range is called in the table's caption and the svg's summary. */
-function rangeSpan(points: EthBtcDay[], range: SentimentRange): string {
+function rangeSpan(points: EthBtcDay[], range: EthBtcRange): string {
   return range === "3M" ? "the last 90 days" : range === "1Y" ? "the past year" : points.length ? `since ${utcDate(points[0].day * DAY_MS)}` : "every day";
 }
 
 /** The svg's hidden summary (its desc, never shown): one sentence from the range's own numbers. */
-export function ethBtcAnswer(points: EthBtcDay[], s: EthBtcStats, range: SentimentRange): string {
+export function ethBtcAnswer(points: EthBtcDay[], s: EthBtcStats, range: EthBtcRange): string {
   if (!points.length) return "No ETH/BTC days in this range.";
   const a = points[0];
   const b = points[points.length - 1];
@@ -251,7 +253,7 @@ export function ethBtcAnswer(points: EthBtcDay[], s: EthBtcStats, range: Sentime
 }
 
 /** The table view: one row a day, newest first (day, ETH close, BTC close, ratio, 200D average); today's at the mids. */
-export function ethBtcTable(points: EthBtcDay[], range: SentimentRange): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
+export function ethBtcTable(points: EthBtcDay[], range: EthBtcRange): { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] } {
   return {
     caption: `ETH and BTC daily closes in US dollars on Hyperliquid, ETH in BTC and its 200 day average, ${rangeSpan(points, range)}, newest first; today at the live mids`,
     columns: [{ label: "Day (UTC)" }, { label: "ETH", numeric: true }, { label: "BTC", numeric: true }, { label: "ETH/BTC", numeric: true }, { label: ETH_BTC_KEYS.avg, numeric: true }],
@@ -282,7 +284,7 @@ export function ethBtcHow(days: EthBtcDay[], s: EthBtcStats): { term: string; te
 }
 
 /**
- * The chart at a width (398 px tall, 278 on a phone: the Fear & Greed chart's own heights, so a switch of view keeps
+ * The chart at a width (398 px tall, 278 on a phone: the Perps chart's heights, so a switch of view keeps
  * the panel's height): a right axis of round ratios, date ticks under the plot, the 200D average as a 1 px reference
  * line, the ratio as the 1.5 px cream price line with an end dot (the last point live). Solid lines that differ by
  * colour and weight, never dashes. One crosshair hit a day: the ratio, its change on the day before, the two prices and

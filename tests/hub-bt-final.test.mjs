@@ -147,7 +147,7 @@ test("V10: without JavaScript a switch shows only its chosen option, and it is n
 
 // ---------- V15: TAO price's This month
 
-test("V15: TAO price's This month carries the open it is measured from, as Bitcoin sentiment's", () => {
+test("V15: TAO price's This month carries the open it is measured from", () => {
   assert.match(read(`${HUB}/_components/charts/TaoPrice.tsx`), /label: "This month",[\s\S]{0,200}sub: month !== null && open \? `open \$\{usdPrice\(open\[1\]\)\}` : undefined/);
 });
 

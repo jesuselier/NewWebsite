@@ -4,7 +4,14 @@
 
 export type Definition = { term: string; text: string };
 
-/** The Crypto heatmap's lines (Market sentiment, after Fear & Greed's own, lib/hub/fng.ts). */
+/** The Trending panel's other two views, Perps and ETH/BTC (Trending's own lines: lib/hub/trending.ts). */
+export const SENTIMENT_DEFINITIONS: Definition[] = [
+  { term: "Funding", text: "Each perp's Hyperliquid funding rate for the hour, x 8,760 a year; positive: longs pay shorts." },
+  { term: "Perps totals", text: "Open interest (size x mark) and 24h volume over every listed main market perp but TAO, as of the page's last refresh." },
+  { term: "ETH/BTC", text: "ETH daily close over BTC daily close, same UTC day, Hyperliquid perps (traded days from Feb 26, 2023); today at the live mids." },
+];
+
+/** The Crypto heatmap's lines (Market sentiment, after the Trending panel's). */
 export const MARKET_DEFINITIONS: Definition[] = [
   { term: "Heatmap source", text: "Hyperliquid public API: perps on the main market, by Hyperliquid's own names; volume and open interest as of the page's last refresh, prices every 5 seconds while the page is open." },
   { term: "Perps", text: "Every listed perp with 24h volume; a k perp (kPEPE) trades 1,000 of the token, its price per 1,000." },

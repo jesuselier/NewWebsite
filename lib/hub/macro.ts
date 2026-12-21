@@ -1,4 +1,4 @@
-// The macro calendar under the Fear & Greed chart: the next Fed rate decision and the next US CPI release, each with a
+// The macro calendar under the Trending panel's views: the next Fed rate decision and the next US CPI release, each with a
 // countdown. Fixed public facts, nothing is read at run time (no data host, no cache entry, no Hyperliquid weight).
 // Pure: no run-time imports (the tests load it with Node's type stripping).
 //

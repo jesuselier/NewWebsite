@@ -58,7 +58,7 @@ test("hub-marks-v5 stays small: every listed perp with its funding rate in about
   assert.deepEqual(Object.keys(MARKS).sort(), ["coins", "listed"]);
   assert.ok(bytes < 50_000);
   // the entry as marksCached stores it (lib/hub/sources.ts): the marks, the read time and every listed perp's funding
-  // rate for the Fear & Greed panel's Perps view (Dec 15, 2026, 3,507 bytes for 179 rates on this answer); this shape is
+  // rate for the Trending panel's Perps view (Dec 15, 2026, 3,507 bytes for 179 rates on this answer); this shape is
   // hub-marks-v5's (Dec 16, 2026)
   const stored = JSON.stringify({ data: MARKS, asOf: READ_AT, perps: perpRates(RAW) }).length;
   assert.equal(stored, 25_755);

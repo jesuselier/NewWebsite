@@ -7841,3 +7841,34 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - tests/hub-burns-sources.test.mjs: the research's checks read the seed's first two days (RESEARCH); the stand-in chain
   starts at the seed's newest day and the loader tests use the days after it (dayAfter), so a later refresh keeps them
   passing. Refresh the seed again before a deploy two or more days after its newest day.
+
+## Dec 21, 2026: Trending subnets in Fear & Greed's place
+
+- *Asked* (Jesus, Dec 21): "Let's take off Fear & Greed tab and instead replace that section w/ a trending tab that puts
+  % moves on subnets on Bittensor / So if a subnet moves more than 5% in a certain time frame it plops it up & it has the
+  most recent subnet move on the top". The tabbed panel under the crypto heatmap is now Trending (first), Perps, ETH/BTC.
+- *The rule* (lib/hub/trending.ts, one function for the server's readings and the browser's live prices): a move starts
+  at the first reading where the change over the window, 1H (shown first) or 4H, passes 5% either way; its size is the
+  largest change while it lasts; it ends once the change is back under 3% (a price hovering at 5% is one move, not one
+  every few minutes) or passes 5% the other way (a new move). One row a subnet, its newest move; the list is by when the
+  move started, newest on top, and looks back a day. Prices from before a subnet's registration are never used.
+- *The view* (charts/TrendingView.tsx): Subnet (a tap opens its screener row), Move, Price, Moved; MCap and Vol 24h from
+  a 700 px body. 10 rows, 8 on a phone (about the Perps view's height), then Show all; every row is in the HTML and shows
+  without JavaScript. A subnet that passes 5% while the page is open goes to the top at the next live price and lights
+  up for a moment (still with reduced motion); a move the server already had never lights up.
+- *The readings* (lib/hub/sources-trend.ts): every subnet's price each 50 blocks (about 10 minutes) over 28 hours and
+  the hour still filling, plus the screener's own archive read (head, 1H, 4H) and the snapshot. Public nodes only, never
+  the archive: they answered every recent block and 93 in 100 a day back; a missing block is a gap the rule reads across.
+  hub-bt-prices-hour-v1 keeps a whole hour's 6 readings for good (about 7.5 KB, a finalized block never changes). By the
+  hour, not the block, for Vercel's Hobby quotas: 28 lookups a render on a cold instance (about 120,000 reads a month of
+  1,000,000, against 730,000 by the block) and one write an hour (about 730 a month). A render
+  waits 15 s at most, the rest goes on after it; a build reads 80 blocks, the last hour and then one an hour first, so
+  the first page after a deploy may date an older move by up to an hour, until the readings are in.
+- *What left*: the Fear & Greed chart and tiles, the three BTC cycle tiles (Since halving, From record close, This
+  month), alternative.me (its host is off the allowed list) and their code and fixture. lib/hub/fng.ts is now btcDaily.ts
+  (Hyperliquid's daily closes, for TAO price's BTC view and ETH/BTC), cycle.ts is monthOpen.ts (TAO price's This month).
+  Kept: the Perps and ETH/BTC views and the US macro table. The panel's id is `trending`; #sentiment-btc still lands on
+  it. The meta description ends "plus trending subnets"; the share image is as it was (it says "BTC sentiment").
+- *Checked*: tests/hub-trending.test.mjs runs the rule on 163 real readings of Dec 20 and 21 against a slow second
+  working of it, subnet by subnet. In a browser at 440, 320 and 1440 px: no overflow, no errors, the old link, both
+  frames, Show all, a tap on a name, no JavaScript, and a made-up 20% jump in one subnet's live price (on top, lit).
