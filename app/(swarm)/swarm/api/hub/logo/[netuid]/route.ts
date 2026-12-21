@@ -1,7 +1,7 @@
 import { cached } from "@/lib/hub/cached";
 import { LOGO_BUDGET_MS, fetchLogo, logoImage, siteIcon } from "@/lib/hub/bittensorLogo";
 import { getSubnetIdentities } from "@/lib/hub/sources-subnets";
-import { failures, logoAnswer, missing, noLogo } from "../../logo-response";
+import { failures, logoAnswer, missing, noLogo, revalidated } from "../../logo-response";
 
 // A subnet's logo for the screener, the subnet heatmap's tiles and both Bubbles fields: looks up ONLY this netuid's
 // on-chain identity (never a URL from the request: the page's ?v= is a cache version, not read here), fetches its logo
@@ -11,7 +11,8 @@ import { failures, logoAnswer, missing, noLogo } from "../../logo-response";
 // CDN): the page shows the monogram instead, and the visitor's console shows no failed request. A netuid that is not
 // one is a 404. Served at /swarm/api/hub/... because next.config.ts sends every other new joinswarm.ai path to the 404
 // page. The image is cached for a day per netuid and URLs (a new URL on chain is a new entry), in the Data Cache, at
-// the CDN and in the browser.
+// the CDN and in the browser; after that day a browser that still holds the same bytes gets an empty 304 (Dec 20, 2026:
+// the answer's ETag, logo-response.ts revalidated).
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,8 +49,14 @@ const logoCached = cached(
   { revalidate: 86400, tags: ["hub-bt-logo"] },
 );
 
-export async function GET(_request: Request, ctx: { params: Promise<{ netuid: string }> }): Promise<Response> {
-  const { netuid: raw } = await ctx.params;
+export async function GET(request: Request, ctx: { params: Promise<{ netuid: string }> }): Promise<Response> {
+  const { netuid } = await ctx.params;
+  // the browser's copy, when its If-None-Match names this answer's ETag: a 304 with no body (only that header is read)
+  return revalidated(await answer(netuid), request.headers.get("if-none-match"));
+}
+
+/** This netuid's answer: its logo, the "no logo" image, or a 404. */
+async function answer(raw: string): Promise<Response> {
   if (!/^[1-9]\d{0,4}$/.test(raw) || Number(raw) > 65535) return missing();
   const ids = await getSubnetIdentities();
   const id = ids.ok && Object.hasOwn(ids.data, raw) ? ids.data[raw] : undefined;

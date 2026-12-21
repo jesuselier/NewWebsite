@@ -304,6 +304,8 @@ function table() {
     "./Num": load("Num.tsx", {}),
     "./ScreenerLogo": load("ScreenerLogo.tsx", {}),
     "./SubnetDetail": { default: () => null },
+    // the detail's loader (LazySubnetDetail.tsx, Dec 20, 2026): the real one; the detail itself is never drawn on the server
+    "./LazySubnetDetail": load("LazySubnetDetail.tsx", {}),
     "./costStore": { setOpenCost: () => {} },
     // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server
     "./quickFindStore": load("quickFindStore.ts", {}),

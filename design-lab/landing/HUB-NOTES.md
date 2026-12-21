@@ -7775,3 +7775,26 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *Burns without the Bubbles' code* (item 4). H_STEP and the frame timing (DISPLAY_MS, FULL_DRAW_GAP_MS, frameInterval,
   pingCost) moved to lib/hub/charts/frameTiming.ts, a module with no imports; bubbleGovernor.ts and bubbles.ts export
   them as before. The burns page's fire no longer pulls in the Bubbles' physics, the heatmap or the coin logo list.
+
+## Dec 20, 2026: Bubbles on intent, logo revalidation, a subnet's detail on demand (audit items 5, 7 and 10)
+
+- *Bubbles code on intent* (item 5). The View switch fetches the Bubbles chunk only when a mouse enters it, a press or
+  a touch starts on it, or focus reaches it, and at once when the stored choice is Bubbles (Heatmap.tsx ViewSwitch).
+  Before, it was fetched a second after the load whenever a switch was within a screen, which on a phone was every
+  visit. Until the chunk lands the tiles stay, in the field's height. Phone, Fast 4G, 4x CPU: a first tap on the
+  subnet heatmap's Bubbles waits about 0.4 s for the code (the tiles, then the bubbles); the crypto heatmap's waits
+  for CoinGecko's answer as before.
+- *Logo revalidation* (item 7). A logo and the 1 x 1 "no logo" image carry a strong ETag, a SHA-256 of their bytes
+  (logo-response.ts etagOf). An If-None-Match that names it (alone, in a list, as W/, or *) gets a 304 with no body and
+  the same Cache-Control, ETag and security headers. The cache times are unchanged and never immutable: ?v= hashes the
+  logo's URL, not the image. Not yet checked: whether Vercel's CDN answers the 304 itself for its cached copies.
+- *A subnet's detail on demand* (item 10). SubnetDetail.tsx and bittensorChart.ts are a chunk of their own
+  (LazySubnetDetail.tsx): fetched when the browser is idle once the screener's table or the subnet heatmap is within a
+  screen of the view, and at once on a press, touch, mouse or focus there, or when the quick search opens. A detail
+  whose code is here opens directly; one opened before that shows the hub's empty blocks under the detail's id, then
+  the detail. The quick search and the shorter wallets stay as they were: their server HTML (the field, the sheet, the
+  owners) must stay, and their tap-only parts are small (the results list about 0.7 KB gzip; the wallet frame about
+  1.4 KB, its breakdown already a chunk of its own).
+- *Measured* (phone at the top of the hub, first 10 s, against this morning's main): 35 to 33 requests, 735 to 711 KB,
+  scripts 268 to 244 KB; total blocking time 1,071 ms (3 runs) to 842 ms (6 runs), noisy. Hub first-load JS 782,810 to
+  775,289 B raw (240,337 to 237,501 gzip); the detail's chunk is 9,414 B raw (3,837 brotli). Burns unchanged.

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
 import { changeCell, findWords, logoSrc, moneyText } from "@/lib/hub/bittensorScreener";
+import { prefetchSubnetDetail } from "./LazySubnetDetail";
 import ScreenerLogo from "./ScreenerLogo";
 import { isSlashKey, parseQuick, quickGo, quickMatches, quickStep, useQuickRows, type QuickRow } from "./quickFindStore";
 import "../quick-find.css";
@@ -90,6 +91,8 @@ export default function QuickFind() {
     }
     // in the tap's own handler, so iOS opens the keyboard
     input.focus({ preventScroll: true });
+    // a choice opens a subnet's detail (LazySubnetDetail.tsx): its code, if not here yet, while the reader types
+    prefetchSubnetDetail();
     chose.current = false;
     closedByPointer.current = false;
     setText("");
@@ -274,6 +277,7 @@ export default function QuickFind() {
             placeDrop();
             setHi(0);
             setWhere("desk");
+            prefetchSubnetDetail();
           }}
           onBlur={() => setWhere((w) => (w === "desk" ? null : w))}
           onKeyDown={(e) => onKey(e, "desk")}
