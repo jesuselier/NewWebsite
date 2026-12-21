@@ -30,7 +30,9 @@ function load(file, deps = {}) {
   return mod.exports;
 }
 
-const store = load("quickFindStore.ts");
+// the live store (liveStore.ts): the quick search reads the newest chain read from it (Dec 20, 2026)
+const liveStore = load("liveStore.ts");
+const store = load("quickFindStore.ts", { "./liveStore": liveStore });
 const { LAND_DETAIL, LAND_ROOM, QUICK_MAX, goFind, isSlashKey, landPlan, onQuickGo, parseQuick, publishQuickRows, quickGo, quickKey, quickMatches, quickRowsNow, quickStep, subscribeRows, typingIn } = store;
 const fx = JSON.parse(read("tests/fixtures/hub/bt-heatmap-items-2026-12-04.json"));
 const rows = fx.items.map((it) => ({ priceTao: null, ...it }));
@@ -256,8 +258,12 @@ test("landing (landPlan): the panel's head with the row when both fit, else the 
 test("the screener's wiring: its live rows to the store, choices back, the row shown, opened, landed and marked", () => {
   const src = read(`${DIR}ScreenerTable.tsx`);
   assert.match(src, /import \{ goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo \} from "\.\/quickFindStore";/);
-  // the same live array the table draws, on each change (an effect: never per key press of the quick search)
-  assert.match(src, /useEffect\(\(\) => publishQuickRows\(items\), \[items\]\);/);
+  // the same live array the table draws, on each change (an effect: never per key press of the quick search), with the
+  // chain read it is at and the table's own derivation for a newer read (Dec 20, 2026: the panel keeps its last read
+  // far from the screen while the quick search stays live)
+  assert.match(src, /useEffect\(\(\) => publishQuickRows\(items, bt, itemsAt\), \[items, bt, itemsAt\]\);/);
+  assert.match(src, /const items = useMemo\(\(\) => liveScreenerItems\(served, block, bt, anchorTs\), \[served, block, bt, anchorTs\]\);/);
+  assert.match(src, /const itemsAt = useCallback\(\(now: LiveChain \| null\) => liveScreenerItems\(served, block, now, anchorTs\), \[served, block, anchorTs\]\);/);
   assert.match(src, /useEffect\(\(\) => \(\) => publishQuickRows\(\[\]\), \[\]\);/);
   // a choice: the screener's search as goFind says, from the table as drawn and the text the quick search last set
   assert.match(src, /drawn\.current = \{ rows: sorted, find, all \};/);

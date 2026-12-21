@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { findAt, findFold, findKey, rowOnScreen, screenerFold, type ScreenerItem } from "@/lib/hub/bittensorScreener";
+import type { LiveChain, LiveData } from "@/lib/hub/live";
+import { readLive, subscribeLive } from "./liveStore";
 
 // The quick subnet search (Jesus, Dec 16, 2026: "a tab on the top so i can just search subnets really fast if I need
 // to or on the side that takes me to the subnet screener"): the sidebar's field from 1,024 px, the top bar's search
@@ -102,15 +104,30 @@ export function isSlashKey(e: {
 }
 
 // ---------- the screener's rows ----------
+// The screener draws its rows at the chain read its panel last showed: far from the screen a panel keeps its last live
+// numbers (liveStore.ts PanelGate, Dec 20, 2026), while the quick search, outside the panels, stays live. So with its
+// rows the screener hands over the read they are at (`at`) and its own way to make them at another read (`again`, its
+// live derivation): the search gets the screener's own array while that read is the newest, else the screener's rows
+// at the newest read, made once per read.
 
 const NONE: readonly QuickRow[] = [];
 let rows: readonly QuickRow[] = NONE;
+let at: LiveChain | null = null;
+let again: ((bt: LiveChain | null) => readonly QuickRow[]) | null = null;
+/** The rows made at a newer read than the screener's, and that read. */
+let made: { bt: LiveChain | null; rows: readonly QuickRow[] } | null = null;
 const rowListeners = new Set<() => void>();
 
-/** The screener's live rows (ScreenerTable.tsx, each time they change; NONE when it goes). */
-export function publishQuickRows(next: readonly QuickRow[]): void {
-  if (next === rows) return;
+/**
+ * The screener's live rows (ScreenerTable.tsx, each time they change; NONE when it goes), with the chain read they are
+ * at and how to make them at another one (none: these rows, whatever the read).
+ */
+export function publishQuickRows(next: readonly QuickRow[], drawnAt: LiveChain | null = null, makeAt: ((bt: LiveChain | null) => readonly QuickRow[]) | null = null): void {
+  if (next === rows && drawnAt === at && makeAt === again) return;
   rows = next;
+  at = drawnAt;
+  again = makeAt;
+  made = null;
   rowListeners.forEach((l) => l());
 }
 
@@ -122,13 +139,31 @@ export function subscribeRows(listener: () => void): () => void {
   };
 }
 const subscribeNone = (): (() => void) => () => {};
-/** The rows as last published (the screener's own array). */
-export const quickRowsNow = (): readonly QuickRow[] => rows;
+/** Follows the rows and the live chain read. */
+function subscribeRowsLive(listener: () => void): () => void {
+  const offRows = subscribeRows(listener);
+  const offLive = subscribeLive(listener);
+  return () => {
+    offRows();
+    offLive();
+  };
+}
+/** The rows at the newest chain read: the screener's own array when it drew that read (or published no way to make
+ * others), else its rows made at that read (the same array until a newer read or new rows). */
+export const quickRowsNow = (): readonly QuickRow[] => {
+  if (!again) return rows;
+  const live = readLive();
+  const bt = live ? ((live.data as LiveData).bt ?? null) : null;
+  if (bt === at) return rows;
+  if (!made || made.bt !== bt) made = { bt, rows: again(bt) };
+  return made.rows;
+};
 const serverRows = (): readonly QuickRow[] => NONE;
 
-/** The screener's rows; `live`: follow their changes (only while the results show, so a closed search never redraws). */
+/** The screener's rows at the newest chain read; `live`: follow their changes (only while the results show, so a
+ * closed search never redraws). */
 export function useQuickRows(live: boolean): readonly QuickRow[] {
-  return useSyncExternalStore(live ? subscribeRows : subscribeNone, quickRowsNow, serverRows);
+  return useSyncExternalStore(live ? subscribeRowsLive : subscribeNone, quickRowsNow, serverRows);
 }
 
 // ---------- a choice, sent to the screener ----------

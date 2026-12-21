@@ -161,6 +161,13 @@ export type HeatOptions = {
    * tiles shows its size (the shorts heatmap, Dec 17, 2026: a tile's TAO). Default: its weighted change.
    */
   otherSized?: boolean;
+  /**
+   * Where the tiles go, kept between layouts (heatGeometryCache): the places are a function of the sizes, the width
+   * and `merge` alone, so a layout whose tiles only changed their change and tooltip (a live price) reuses them and
+   * only fills, labels (fitted again: a change's text can widen) and tooltips are made again. Without it, each layout
+   * places the tiles itself.
+   */
+  geometry?: HeatGeometryCache;
 };
 
 /** A logo's place in model units: its tile's key, top-left corner and side. */
@@ -363,36 +370,81 @@ function weightedChange(tiles: Pick<HeatTile, "size" | "change">[]): number | nu
 }
 
 /**
+ * Where a heatmap's tiles go at a width: which of the drawn tiles keep a place of their own (`own`, their indexes in
+ * the input order) and which merge into the Other tile (`merged`, phones), and the places (`rects`: index i is own[i],
+ * own.length the Other tile). A function of the drawn tiles' sizes, the width and `merge` only.
+ */
+export type HeatGeometry = { own: number[]; merged: number[]; otherSize: number; rects: Map<number, Box> };
+
+/** Places kept between layouts (HeatOptions.geometry): the last few, by sizes, width and merge. */
+export type HeatGeometryCache = Map<string, HeatGeometry>;
+/** The resized and the server's design widths of one figure fit (a tick only asks again for the one on screen). */
+const GEOMETRY_KEEP = 6;
+
+/** A cache for HeatOptions.geometry (one per heatmap). */
+export function heatGeometryCache(): HeatGeometryCache {
+  return new Map();
+}
+
+/** The tiles' places for these sizes (in the input order) in `box`; with `merge`, the phone rule (keepCount). */
+export function heatGeometry(sizes: number[], box: Box, merge: boolean): HeatGeometry {
+  // the tiles that keep their own place: all of them, or on phones the largest that can be seen
+  let own = sizes.map((_, i) => i);
+  let merged: number[] = [];
+  if (merge && sizes.length > 1) {
+    const k = keepCount(sizes, box);
+    if (k < sizes.length) {
+      const bySize = [...own].sort((a, b) => sizes[b] - sizes[a] || a - b);
+      const keep = new Set(bySize.slice(0, k));
+      merged = own.filter((i) => !keep.has(i));
+      own = own.filter((i) => keep.has(i));
+    }
+  }
+  const otherSize = merged.reduce((s, i) => s + sizes[i], 0);
+  const values = [...own.map((i) => sizes[i]), ...(merged.length ? [otherSize] : [])];
+  const rects = new Map<number, Box>();
+  for (const r of squarify(values, box, merged.length ? own.length : undefined)) rects.set(r.i, r);
+  return { own, merged, otherSize, rects };
+}
+
+/** heatGeometry, through `cache` when there is one. */
+function placesOf(sizes: number[], box: Box, merge: boolean, cache: HeatGeometryCache | undefined): HeatGeometry {
+  if (!cache) return heatGeometry(sizes, box, merge);
+  const key = `${box.w}x${box.h}${merge ? "m" : ""}:${sizes.join(",")}`;
+  const kept = cache.get(key);
+  if (kept) {
+    // the newest last, so the oldest goes first
+    cache.delete(key);
+    cache.set(key, kept);
+    return kept;
+  }
+  const made = heatGeometry(sizes, box, merge);
+  cache.set(key, made);
+  if (cache.size > GEOMETRY_KEEP) cache.delete(cache.keys().next().value as string);
+  return made;
+}
+
+/**
  * The heatmap at a width: tiles (fill by step, the label lines that fit, clipped to the tile), the selected tile's
  * outline, the legend strip under the tiles, one hit per drawn tile in the input order (rank order; then Other), and
  * the logos' places. With `merge`, the tiles too small to see become one "Other N" tile in the bottom right corner,
- * filled by their size weighted change and given a thin inner edge (never mistaken for a flat tile).
+ * filled by their size weighted change and given a thin inner edge (never mistaken for a flat tile). The places come
+ * from heatGeometry (kept in `opts.geometry` between layouts when given); everything drawn on them is made each time.
  */
 export function layoutHeatmap(tiles: HeatTile[], width: number, opts: HeatOptions): HeatModel {
   const w = Math.max(240, Math.round(width));
   const { tiles: th, legend: lh } = heatHeights(w);
   const box: Box = { x: 0, y: 0, w, h: th };
   const drawn = tiles.filter((t) => Number.isFinite(t.size) && t.size > 0);
-  // the tiles that keep their own place: all of them, or on phones the largest that can be seen
-  let own = drawn;
-  let merged: HeatTile[] = [];
-  if (opts.merge && drawn.length > 1) {
-    const k = keepCount(
-      drawn.map((t) => t.size),
-      box,
-    );
-    if (k < drawn.length) {
-      const order = new Map(drawn.map((t, i) => [t.key, i]));
-      const bySize = [...drawn].sort((a, b) => b.size - a.size || (order.get(a.key) as number) - (order.get(b.key) as number));
-      const keep = new Set(bySize.slice(0, k).map((t) => t.key));
-      own = drawn.filter((t) => keep.has(t.key));
-      merged = drawn.filter((t) => !keep.has(t.key));
-    }
-  }
-  const otherSize = merged.reduce((s, t) => s + t.size, 0);
-  const values = [...own.map((t) => t.size), ...(merged.length ? [otherSize] : [])];
-  const rects = new Map<number, Box>();
-  for (const r of squarify(values, box, merged.length ? own.length : undefined)) rects.set(r.i, r);
+  const places = placesOf(
+    drawn.map((t) => t.size),
+    box,
+    !!opts.merge,
+    opts.geometry,
+  );
+  const own = places.own.map((i) => drawn[i]);
+  const merged = places.merged.map((i) => drawn[i]);
+  const { otherSize, rects } = places;
 
   const nodes: SvgNode[] = [];
   const clips: ClipDef[] = [];

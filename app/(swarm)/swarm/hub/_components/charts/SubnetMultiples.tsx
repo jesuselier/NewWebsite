@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { SubnetSeries } from "@/lib/hub/btHistory";
 import { layoutMultiple, relative, sharedScale, type MultiplesScale } from "@/lib/hub/charts/multiples";
 import { utcDay } from "@/lib/hub/format";
@@ -27,6 +27,22 @@ const CELL_DESIGN = [182, 334, 140] as const;
 const CELL_COLS = [5, 2, 2] as const;
 
 /**
+ * The grid's columns at its measured width, by the stylesheet's own rule (charts-bittensor.css .sm: 5 columns, 2 under
+ * `@container (max-width: 879px)` on the panel body, the size container): the body is the grid plus the figure's side
+ * padding (hub.css .c-body, 20 px a side; 16 px under a 641 px window, where the body is far under 880 px anyway).
+ * Worked out from the width the chart already measures, never read back from the page: reading the grid's computed
+ * columns after the exact-width charts swapped in was a forced layout of the whole page, 188 ms at 4x CPU inside the
+ * hydration task (Dec 20, 2026, speed audit). The width is whole pixels (clientWidth), so a body less than half a
+ * pixel over 879 px can read 2 columns where the grid shows 5: only which cells draw the axis labels differs.
+ * tests/hub-runtime.test.mjs pins these numbers to the stylesheets.
+ */
+export const SM_FIVE_FROM = 880;
+export const SM_BODY_SIDES = 40;
+export function smCols(gridW: number): 5 | 2 {
+  return gridW + SM_BODY_SIDES >= SM_FIVE_FROM ? 5 : 2;
+}
+
+/**
  * Largest subnets, 30 days (BUILD-SPEC 7.6): ten small multiples on one shared % scale, a synced crosshair (hovering
  * or stepping through one panel moves every panel to that reading, and every header shows that day's change and
  * price), gridline labels in the first column only. Each panel is its own tab stop (arrows step the days).
@@ -34,15 +50,10 @@ const CELL_COLS = [5, 2, 2] as const;
 export default function SubnetMultiples({ t, series, title, summary }: SubnetMultiplesProps) {
   const scale = useMemo(() => sharedScale(series, t), [series, t]);
   const [grid, gridW] = useChartWidth<HTMLDivElement>();
-  const [cols, setCols] = useState<number | null>(null);
+  // the server's variants follow their design widths (CELL_COLS); the exact-width cells, the grid's columns at its width
+  const cols = gridW === null ? null : smCols(gridW);
   const [active, setActive] = useState<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const el = grid.current;
-    if (!el || gridW === null) return;
-    const n = getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length;
-    setCols(n > 0 ? n : null);
-  }, [grid, gridW]);
   // the tooltip card only where there is room for it beside the plot; phones read the headers
   const tips = gridW === null || gridW >= 560;
   return (

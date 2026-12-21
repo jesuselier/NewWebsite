@@ -15,6 +15,7 @@ import {
   SUBNET_STEPS,
   SUBNET_WINDOWS,
   edgeWords,
+  heatGeometryCache,
   layoutHeatmap,
   marketAnswer,
   marketOtherWords,
@@ -439,9 +440,12 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title }: Market
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
+  // the tiles' places, kept between the live mids' prices (they move a tile's change and colour, never its volume or
+  // open interest, so never its area: heatmap.ts heatGeometry); each layout fills and labels them again
+  const [geometry] = useState(heatGeometryCache);
   const layout = useCallback(
-    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by) }),
-    [tiles, by],
+    (w: number) => layoutHeatmap(tiles, w, { steps: MARKET_STEPS, caption: "24H change", merge: w < PHONE_W, logos: false, otherWords: marketOtherWords(by), geometry }),
+    [tiles, by, geometry],
   );
   const stats = useMemo(() => marketStats(coins, by), [coins, by]);
   const answer = useMemo(() => marketAnswer(coins, by), [coins, by]);
@@ -651,6 +655,9 @@ export function SubnetHeatmapBody({
   usePrefetchNear(wrap);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
   const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
+  // the tiles' places, kept between the chain's live prices (the areas are the served market caps: heatmap.ts
+  // heatGeometry); each layout fills and labels them again
+  const [geometry] = useState(heatGeometryCache);
   const layout = useCallback(
     (w: number) =>
       layoutHeatmap(tiles, w, {
@@ -659,8 +666,9 @@ export function SubnetHeatmapBody({
         merge: w < PHONE_W,
         selected: openItem ? `sn${openItem.netuid}` : null,
         otherWords: subnetOtherWords(shown),
+        geometry,
       }),
-    [tiles, shown, win.label, openItem],
+    [tiles, shown, win.label, openItem, geometry],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
   // the Gainers and Losers lists (B4, Dec 15, 2026): members and order from the server's rows, as the screener sorts

@@ -7798,3 +7798,31 @@ the hub stays ISR at 10 minutes and burns at a day, and martinezaccess.com, /joi
 - *Measured* (phone at the top of the hub, first 10 s, against this morning's main): 35 to 33 requests, 735 to 711 KB,
   scripts 268 to 244 KB; total blocking time 1,071 ms (3 runs) to 842 ms (6 runs), noisy. Hub first-load JS 782,810 to
   775,289 B raw (240,337 to 237,501 gzip); the detail's chunk is 9,414 B raw (3,837 brotli). Burns unchanged.
+
+## Dec 20, 2026: Far panels hold still, the multiples' columns without a forced layout, heatmap places kept (audit items 12, 8 and 9)
+
+- *Far panels hold still* (item 12). Each panel reads the live numbers through its own gate (liveStore.ts PanelGate,
+  handed down by PanelShell). One IntersectionObserver with a screen of margin above and below (nearScreen.ts) says
+  when a panel is near. Far from the view, the panel keeps the numbers it last showed, its "updated" note with them,
+  and nothing in it redraws. When it comes near, every number in it moves to the newest answer in one update. A jump
+  is caught before the frame that draws it: the scroll event of a link, a jump bar chip, the quick search's landing,
+  scrollIntoView or scrollTo, and hashchange for an address typed by hand, each mark an on-screen far panel near at
+  once. The header, the sidebar, the sections' Updated stamps and the quick search stay live. The quick search gets
+  the screener's rows remade at the newest chain read when the screener is far. A subnet's detail is drawn inside its
+  panel, so it moves with the panel and is current whenever it can be seen. Printing shows every panel current. The
+  poll, its answers and the server HTML are unchanged.
+- *The multiples' columns* (item 8). SubnetMultiples works out its columns from the width it already measures, by the
+  stylesheet's rule (5 from an 880 px panel body, else 2; smCols). It no longer reads the grid's computed columns,
+  which forced a layout of the whole page inside the hydration task. tests/hub-runtime pins the numbers to
+  charts-bittensor.css and hub.css. A body less than half a pixel over 879 px can read 2 columns where the grid shows
+  5; only which cells draw the axis labels would differ.
+- *Heatmap places kept* (item 9). heatGeometry (lib/hub/charts/heatmap.ts) places the tiles from their sizes, the
+  width and the phone rule alone, and each heatmap keeps the last six. A live price changes a tile's change and
+  colour, never its area, so a tick reuses the places and fills, labels (fitted again) and tooltips are made fresh.
+- *Measured.* Phone at the top of the hub, 30 s idle, median of 3 runs (base f529c46, before 7f95a8b, after): script
+  1.16 s, 0.93 s, 0.39 s; long tasks 6 (106 to 340 ms), 5 (106 to 577 ms), 4 (51 to 97 ms); DOM changes 1,554,
+  1,122, 742, of which off screen 880, 711, 43 (the panels within a screen of the view). Load trace, phone, 4x CPU:
+  base has one forced layout of 218 and 266 ms (2 runs) from the multiples' read; after, none. Heatmap layout per
+  tick, real fixtures: phone 408 px, perps 2.04 to 0.07 ms and subnets 0.82 to 0.33 ms; desktop unchanged (placing
+  is cheap there). Jumps to a far panel (sidebar link, jump bar chip, address bar hash, phone hash, quick search
+  landing): every one showed current numbers in the first frame it was on screen.
