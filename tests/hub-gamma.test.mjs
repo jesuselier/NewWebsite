@@ -57,6 +57,12 @@ test("totals: held is deposits and balances, spent its own, a key counted once",
   const t = G.gammaTotals(REAL);
   assert.deepEqual(t.rows, [[4, 4929, 3000, 2], [22, 125, 0, 0]]);
   assert.equal(t.users, 2);
+  // a spend alone never moves what was bought, whatever it does to the two parts' own rounding (block 9,774,555)
+  const u64 = (n) => `0x${[...Array(8)].map((_, i) => Number((n >> BigInt(8 * i)) & 255n).toString(16).padStart(2, "0")).join("")}`;
+  const spentKey = REAL.find((e) => e.map === "spent").key;
+  const balanceKey = `${G.GAMMA_MAPS.balances}${spentKey.slice(G.GAMMA_MAPS.spent.length, G.GAMMA_MAPS.spent.length + 4)}${"00".repeat(48)}`;
+  const at = (held, spent) => G.gammaTotals([{ map: "balances", key: balanceKey, value: u64(held) }, { map: "spent", key: spentKey, value: u64(spent) }]).rows;
+  for (const moved of [0n, 1n, 400_000n, 600_000n, 1_500_000n]) assert.equal(G.boughtOf(at(5_300_000n - moved, 2_500_000n + moved)), 7, `${moved}`);
 });
 
 test("readGamma: pages of keys, then the values at the same block; a key without its value throws", async () => {

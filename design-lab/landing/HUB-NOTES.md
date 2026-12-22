@@ -7993,6 +7993,11 @@ soft light drifting over it, and one wave (three rings, each lower) runs when th
 page up to now, so it rolls the number and sends no wave. A purchase is therefore seen up to about two minutes after it: the
 chain has no single total to listen to. The tap's ring went too, so a wave always means a purchase.
 
+**Checking it by hand.** Each purchase is a `SubtensorModule.GammaMinted` event in its own block. The total rises in that
+block and no other: halving the range between two readings finds it. On Dec 22, 2026: block 9,774,552, SN64, $31.996 (the
+event says 31.996345643) and block 9,774,533, SN24, $8.252. The same trace found the total moving by $0.001 with no purchase
+(block 9,774,555): held and spent were rounded apart, so a spend could move their sum. They are now rounded once.
+
 **The count starts on Nov 20, 2026, and the page says so.** Until a runtime upgrade that day the chain had no GammaSpent
 map, and a deposit's value had a second account before its balance (spec 492). The first backfill misread those days (a
 total of $361 billion); the decoder now accepts only the exact value lengths in use and throws on any other. Gamma bought
