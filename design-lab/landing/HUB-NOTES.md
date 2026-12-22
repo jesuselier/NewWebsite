@@ -8041,6 +8041,7 @@ to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/s
   takes 70 to 100, so about 5,000 games). Vercel sets KV_REST_API_URL and KV_REST_API_TOKEN, read at build and by the
   route: after adding the store, deploy once. Without it, or past the free limit, the page says the quiz is taking a break
   and nothing is charged. A match holds two coin ids, two random tokens and the answers, and is gone in half an hour.
+  Jesus added the store on Dec 22, 2026, and the deploy after it opened the quiz.
 - *Locally*: `redis-server --port 6390`, then `node scripts/smart-store-local.mjs`, which answers as Upstash does.
 - *Strangers*: a player is a coin and a score. Only the coin's id travels, and the other browser takes its name from
   CoinGecko; a coin typed by hand shows as "Mystery coin". Nobody can put words on another player's screen.
