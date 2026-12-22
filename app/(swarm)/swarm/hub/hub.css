@@ -58,6 +58,7 @@
 .soc a:hover { color: var(--swarm-text); border-color: var(--swarm-hive); }
 .soc a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 .soc .ic { display: block; }
+.soc a.soc-q { width: auto; padding: 0 14px; font: 500 14px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap; }
 .side-note { font: 400 13px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); }
 
 /* Join Swarm in the sidebar or top bar. Outline by default (and always without JavaScript, when the CTA's button is the
@@ -87,6 +88,9 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
   .side-nav { margin-top: 32px; padding-left: 21px; }
   .join-side { height: 52px; width: 100%; margin-top: 24px; }
   .side-soc { margin-top: 24px; }
+  /* the quiz takes what the icons leave, so the row ends where Join Swarm does */
+  .side-soc li:last-child { flex: 1; }
+  .side-soc a.soc-q { width: 100%; }
   .side-note { margin-top: auto; padding-top: 24px; }
   .menu-btn, .menu { display: none; }
 }
@@ -109,6 +113,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .menu .nav-list { padding-left: 21px; }
 .menu .soc { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
 .menu .soc a { width: 44px; height: 44px; }
+.menu .soc a.soc-q { width: auto; }
 
 /* ---------- the burns page's link (Dec 17, 2026, joinswarm.ai/burns; Sidebar.tsx) ----------
    A page of its own, set apart from the section links: a row under the search in the sidebar, a 44 px tile after the

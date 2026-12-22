@@ -395,6 +395,13 @@ test("the sidebar: the search right after the logo, then the Burns and Gamma lin
   assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<nav className="side-nav"/);
 });
 
+test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {
+  const side = read(`${DIR}Sidebar.tsx`);
+  assert.match(side, /<li>\s*<a className="soc-q" href=\{quiz\}>\s*Quiz\s*<\/a>\s*<\/li>\s*<\/ul>/);
+  assert.equal((side.match(/links\.smart/g) || []).length, 2, "the sidebar and the Menu");
+  assert.equal((side.match(/<Socials quiz=\{links\.smart\} \/>/g) || []).length, 2);
+});
+
 test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's height kept, reduced motion", () => {
   const css = read("app/(swarm)/swarm/hub/quick-find.css");
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
