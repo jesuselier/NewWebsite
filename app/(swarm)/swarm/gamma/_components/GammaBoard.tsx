@@ -54,6 +54,7 @@ export default function GammaBoard({ init, children }: { init: GammaView; childr
     <>
       <GammaHero view={view} />
       <div className="ga-wrap">
+        <p className="ga-what">Gamma is prepaid credit for a subnet&rsquo;s services. Each $1 is made by burning $1 of that subnet&rsquo;s token.</p>
         <div className="ga-grid">
           <GammaDays bars={view.bars} names={view.names} />
           <GammaSubnets rows={view.rows} />

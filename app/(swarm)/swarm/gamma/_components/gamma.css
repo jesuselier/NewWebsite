@@ -5,6 +5,7 @@
 .gam {
   --pad: 56px;
   --g-hi: var(--viz-seq-5); --g-lo: var(--viz-seq-1);
+  --g-hot: #F1F9FF; --g-ice: #A6D2FA; --g-text: #DCEBFA; --g-mut: #9FB4CB;
   --ga-h: 64px;
   --ga-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   min-height: 100vh;
@@ -54,42 +55,80 @@
 .gh-art { position: absolute; bottom: 0; left: 0; z-index: -1; display: block; width: 100%; height: 82%; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
 .gh-art[data-on] { opacity: 1; }
 html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
-@media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art, .gh-n { transition: none; } }
-.gh-in { display: flex; flex-direction: column; align-items: center; max-width: 760px; margin: 0 auto; padding: clamp(36px, 7vh, 72px) var(--pad) 0; text-align: center; }
-.gh-h1 { font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); text-wrap: balance; }
-.gh-n { margin-top: 14px; font: 700 clamp(64px, 11vw, 120px)/1 var(--swarm-font-body); letter-spacing: -.03em; color: var(--swarm-text); white-space: nowrap; font-variant-numeric: tabular-nums; transition: color 1.6s ease, text-shadow 1.6s ease; }
-/* more was bought: the total rolls up, lit from the core */
-.gh-n.hot { color: #FFFFFF; text-shadow: 0 0 34px rgb(87 157 226 / .75); transition: none; }
-.gh-m { width: min(520px, 100%); margin-top: 28px; }
-.gh-mt { height: 8px; border-radius: 4px; background: var(--g-lo); overflow: hidden; }
-.gh-mt > i { display: block; height: 100%; background: var(--g-hi); border-right: 2px solid var(--swarm-ground); }
-.gh-mk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 12px; font: 500 14px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
-.gh-mk b { margin-left: 2px; font-weight: 600; color: var(--swarm-text); }
-.ga-key { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
-.ga-key.spent { background: var(--g-hi); }
-.ga-key.left { background: var(--g-lo); }
-.gh-trio { display: flex; justify-content: center; margin: 30px 0 0; }
-.gh-trio > div { padding: 0 28px; border-left: 1px solid var(--swarm-line); }
-.gh-trio > div:first-child { border-left: 0; }
-.gh-trio dt { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
-.gh-trio dd { margin: 4px 0 0; font: 700 24px/1.15 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; }
-.gh-what { max-width: 46ch; margin-top: 30px; font: 400 16px/1.5 var(--swarm-font-body); color: var(--swarm-text); text-wrap: balance; }
-.gh-at { margin-top: 12px; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: #A5A199; }
-@media (max-width: 640px) {
-  .gh-in { padding-top: 36px; }
-  .gh-h1 { font-size: 19px; }
-  .gh-n { margin-top: 10px; font-size: min(72px, 19vw); }
-  .gh-m { margin-top: 22px; }
-  .gh-mk { font-size: 13px; }
-  .gh-trio { width: 100%; margin-top: 24px; }
-  .gh-trio > div { flex: 1 1 0; min-width: 0; padding: 0 6px; }
-  .gh-trio dt { font-size: 12px; }
-  .gh-trio dd { font-size: 20px; }
-  .gh-what { margin-top: 24px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art, .gh-n, .gh-int, .gh-dec, .gh-mt > i, .gh-ms { transition: none; } .gh-pip::after { animation: none; } }
+.gh-in { display: flex; flex-direction: column; align-items: center; padding: clamp(36px, 7vh, 72px) var(--pad) 0; text-align: center; }
+
+/* set as the burns page's hero is (burns.css .bh-*), its words lit by this page's own light: ice for the total, paler to
+   bluer from its digits to its sign, and no warm white anywhere over the blue */
+.gh-pill {
+  display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px;
+  border: 1px solid rgb(87 157 226 / .36); border-radius: 10px; background: rgb(11 11 13 / .6);
+  font: 500 11px/1 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--g-text); white-space: nowrap;
 }
+.gh-pip { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--g-hi); }
+.gh-pip::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--g-hi); opacity: 0; animation: gh-pip 2.4s ease-out infinite; }
+@keyframes gh-pip { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+.gh-sep { flex: none; width: 1px; height: 12px; background: rgb(87 157 226 / .36); }
+.gh-h1 { margin-top: 22px; font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--g-text); text-wrap: balance; }
+
+/* the total: 19vw at 8 characters, scaled by 8 / n for other lengths (--n, heroParts in lib/hub/burns.ts) */
+.gh-n {
+  --n: 8;
+  display: flex; align-items: baseline; justify-content: center; margin-top: 10px;
+  font: 700 min(168px, calc(152vw / var(--n)))/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
+  color: var(--g-hot); white-space: nowrap; transition: text-shadow 1.6s ease;
+}
+.gh-int, .gh-dec { transition: color 1.6s ease; }
+.gh-dec { color: var(--g-ice); }
+/* more was bought: the total rolls up, lit from the core */
+.gh-n.hot { text-shadow: 0 0 .4em rgb(87 157 226 / .7); transition: none; }
+.gh-n.hot .gh-int, .gh-n.hot .gh-dec { color: #FFFFFF; transition: none; }
+.gh-tau { margin-left: .1em; font-size: .4em; font-weight: 600; letter-spacing: 0; color: var(--g-hi); }
+.gh-since {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 10px;
+  margin-top: 10px; font: 500 14px/1.3 var(--swarm-font-body); color: var(--g-mut);
+}
+.gh-usd { font: 600 26px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--g-text); }
+
+.gh-trio { display: flex; justify-content: center; margin: 26px 0 0; }
+.gh-trio > div { padding: 0 28px; border-left: 1px solid rgb(87 157 226 / .26); }
+.gh-trio > div:first-child { border-left: 0; }
+.gh-trio dt { font: 500 13px/1.3 var(--swarm-font-body); color: var(--g-mut); white-space: nowrap; }
+.gh-trio dd { margin: 4px 0 0; font: 700 24px/1.15 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--g-text); white-space: nowrap; }
+.gh-trio dd small { font-size: .62em; font-weight: 600; color: var(--g-mut); }
+
+/* how much of it is spent; the spark has no width, so nothing reaches past the screen */
+.gh-m { width: min(440px, 100%); margin-top: 28px; }
+.gh-mk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font: 500 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--g-mut); }
+.gh-mk b { font-weight: 700; color: var(--g-text); }
+.gh-mt { position: relative; height: 4px; margin-top: 10px; border-radius: 2px; background: rgb(166 210 250 / .16); }
+.gh-mt > i { position: absolute; inset: 0; border-radius: 2px; background: linear-gradient(90deg, #164A85, #579DE2 70%, #A6D2FA); transform-origin: 0 50%; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+.gh-ms { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; transition: left .9s cubic-bezier(.2, .8, .2, 1); }
+.gh-ms::before, .gh-ms::after { content: ""; position: absolute; top: 50%; left: 0; border-radius: 50%; }
+.gh-ms::before { width: 22px; height: 22px; margin: -11px 0 0 -11px; background: radial-gradient(circle, rgb(166 210 250 / .8), rgb(45 116 190 / .4) 45%, rgb(45 116 190 / 0) 70%); }
+.gh-ms::after { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--g-hot); }
+@media (max-width: 640px) {
+  .gh-in { padding-top: clamp(28px, 4.5vh, 48px); }
+  .gh-pill { letter-spacing: .18em; }
+  .gh-h1 { margin-top: 18px; font-size: 19px; }
+  .gh-n { margin-top: 8px; letter-spacing: -.04em; }
+  .gh-since { margin-top: 6px; font-size: 13px; }
+  .gh-usd { font-size: 21px; }
+  .gh-trio { width: 100%; margin-top: 22px; }
+  .gh-trio > div { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+  .gh-trio dt { font-size: 12px; white-space: normal; }
+  .gh-trio dd { font-size: 19px; }
+  .gh-m { margin-top: 22px; }
+}
+@media (max-width: 359px) { .gh-pill { letter-spacing: .08em; } }
 
 /* ---------- the panels: the hub's kit, a 1200 px column ---------- */
 .ga-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 8px max(var(--pad), env(safe-area-inset-left, 0px)); }
+.ga-key { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
+.ga-key.spent { background: var(--g-hi); }
+.ga-key.left { background: var(--g-lo); }
+/* what gamma is, in one sentence: most readers have not met the word */
+.ga-what { max-width: 46ch; margin: 28px auto 0; font: 400 16px/1.5 var(--swarm-font-body); color: var(--swarm-text); text-align: center; text-wrap: balance; }
 .ga-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 32px; }
 @media (max-width: 640px) { .ga-grid { gap: 12px; margin-top: 20px; } }
 

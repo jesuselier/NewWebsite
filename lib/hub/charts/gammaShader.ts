@@ -6,10 +6,12 @@
 //
 // One full-screen quad. The camera looks down at the floor, the core's rod in the exact middle of the screen, and every
 // rod's height and light depend only on its distance from the core, so left and right are mirror images at every moment
-// (only the small sparks are not). A ray steps from cell to cell (uSteps at most, the governor's level) until it meets a
+// (only the mist and the small sparks drift freely). A ray steps from cell to cell (uSteps at most, the governor's level) until it meets a
 // rod: a dark glass top with a lit rim, or a side lit from its upper edge. Every GAMMA_BEAT seconds the core sends out a
-// ring; a purchase sends a taller one (uPulse, seconds since), and a touch one of its own from where it fell (uTap).
-// Light climbs from the core up the centre line. The rounded box uSh keeps the page's words on a dark ground. Output is
+// ring; a new block and a purchase send a taller one (uPulse, seconds since), and a touch one of its own from where it fell (uTap).
+// Light climbs from the core up the centre line, and a thinner mist of it off the floor, as soft at its edges as the
+// burns page's flames, so the floor melts into the dark under the words and has no edge there (Jesus, Dec 22, 2026: "it's
+// the color on the text and the way it blends with the fire"). The rounded box uSh keeps the words on a dark ground. Output is
 // premultiplied alpha, so the page's own ground shows where there is no light.
 
 /** The glow's colours, dimmest first: the hub's blue ramp carried down to the page's ground and up to white. */
@@ -43,7 +45,7 @@ export const GAMMA_TAPS = 3;
 
 /**
  * Uniforms: uCss the canvas's CSS size (px); uT the time (s); uGlow the light's strength (gammaGlow); uPulse seconds since
- * the last purchase's ring began (large when none); uSteps the cells a ray may cross; uCam the camera (gammaCam); uTap the
+ * the last block's or purchase's ring began (large when none); uSteps the cells a ray may cross; uCam the camera (gammaCam); uTap the
  * last touches (place on the floor, seconds since); uSh the dark box behind the words (centre and half sizes, 0 to 1, y up).
  */
 export const GAMMA_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -68,9 +70,11 @@ float bump(float g){return smoothstep(0.,.32,g)*(1.-smoothstep(.36,1.4,g));}
 vec2 rod(vec2 c){float d=mix(hexd(c),length(c),.25);
 float w=bump(mod(uT-d*.2,${f3(GAMMA_BEAT)}));
 float p=bump(uPulse-d*.11)*exp(-d*.03);
-float h=max(1.3*w*exp(-d*.06),1.9*p),l=max(1.3*uGlow*w*exp(-d*.075),1.6*p);
+// the light thins out towards the screen's sides, so the floor ends in the dark and not at an edge
+float R=uCss.x*.5*uCam.w/uCam.x,far=exp(-d*d*1.15/(R*R));
+float h=max(1.3*w*exp(-d*.06),1.9*p),l=max(1.35*uGlow*w*far,1.4*p*sqrt(far));
 for(int i=0;i<${GAMMA_TAPS};i++){vec3 k=uTap[i];if(k.z<3.){float e=hexd(c-k.xy);float q=bump(k.z-e*.14)*exp(-e*.12);h=max(h,1.5*q);l=max(l,1.45*q);}}
-return vec2(.3+h,l+uGlow*(.4*exp(-d*.13)+.7*exp(-d*d*.6)));}
+return vec2(.3+h,l+uGlow*(.34*far*exp(-d*.07)+.5*exp(-d*d*.6)));}
 // a rod's top at l from its middle, in light b; w is a pixel's width there
 float top(vec2 l,float b,float w){vec3 a=abs(vec3(l.x,.5*l.x+.8660254*l.y,-.5*l.x+.8660254*l.y));
 float rim=smoothstep(.45-max(.05,2.3*w),.475,max(a.x,max(a.y,a.z)));
@@ -78,16 +82,17 @@ return b*(.1+1.05*rim+.24*exp(-dot(l,l)*9.))+.04*rim;}
 void main(){
 vec2 px=vec2((v.x-.5)*uCss.x,v.y*uCss.y);
 float F=uCam.x,cy=uCam.y,k=uCam.z,z0=uCam.w,H=k*z0;
-// behind the words, and at the canvas's top, no light: nothing is drawn there at all
+// behind the words, and at the canvas's top, no light: nothing is drawn there at all. The floor comes up out of that dark
+// slowly (lamp); the light rising off it reaches nearer to the words (air)
 vec2 s=(v-uSh.xy)/uSh.zw;s*=s;
-float lamp=smoothstep(.75,2.8,dot(s,s))*smoothstep(1.,.8,v.y);
-if(lamp<.004){gl_FragColor=vec4(0.);return;}
+float e4=dot(s,s),top1=smoothstep(1.,.8,v.y),air=smoothstep(.8,3.4,e4)*top1,lamp=smoothstep(.9,6.5,e4)*top1;
+if(air<.004){gl_FragColor=vec4(0.);return;}
 vec3 rd=vec3(px.x/F,(px.y-cy)/F-k,1.);
 float L=0.;
 if(rd.y<-.05){
 // the highest a rod stands: rays start there, so none is spent on empty air
 float TOP=1.65+.6*step(uPulse,4.)+.2*step(min(uTap[0].z,min(uTap[1].z,uTap[2].z)),3.);
-float t=(H-TOP)/-rd.y,lit=0.;vec2 d=rd.xz;L=-1.;
+float t=(H-TOP)/-rd.y,lit=0.,edge=0.;vec2 d=rd.xz;L=-1.;
 for(int i=0;i<16;i++){
 if(float(i)>=uSteps)break;
 vec2 p=d*(t+.0006)-vec2(0.,z0);vec4 c=cell(p);vec2 r=rod(c.zw);float h=min(r.x,TOP);lit=r.y;
@@ -99,26 +104,33 @@ float dt=max(min(o.x,min(o.y,o.z)),0.)+.0006;
 if(y<h){L=lit*(.12+1.15*exp(-(h-y)*1.7));break;}
 if(y+rd.y*dt<h){
 float th=(H-h)/-rd.y;L=top(d*th-vec2(0.,z0)-c.zw,lit,th/F);break;}
+// a ray that only just clears a rod's far edge takes some of that edge's light: no stairs along it
+edge=max(edge,lit*1.1*(1.-smoothstep(0.,1.8*t/F,y+rd.y*dt-h)));
 t+=dt;}
 // out of steps: the ray was over rods at rest, so it falls on one of those
 if(L<0.){float th=(H-.3)/-rd.y;vec4 c=cell(d*th-vec2(0.,z0));L=top(c.xy,rod(c.zw).y,th/F);}
+L=max(L,edge)*lamp;
 }
 // the core's own light, in rods from its middle: a halo, and plasma climbing the centre line
 vec2 g=vec2(px.x,px.y-cy)*z0/F;
 float beat=bump(mod(uT,${f3(GAMMA_BEAT)})),ax=abs(g.x),up=max(g.y,0.);
 float r=length(g*vec2(1.,g.y>0.?.8:1.25));
-L+=uGlow*((.2+.4*beat)*exp(-r*r*.45)+(.26+.14*beat)*exp(-r*.36));
+L+=air*uGlow*((.16+.2*beat)*exp(-r*r*.45)+(.24+.1*beat)*exp(-r*.36));
 float n=vn(vec2(ax*1.6-uT*.35,up*.7-uT*2.3))*.6+vn(vec2(ax*3.2-uT*.5,up*1.5-uT*3.7))*.4;
 float bw=.5+.13*up;
-L+=uGlow*(.8+.5*beat)*exp(-ax*ax/(bw*bw))*smoothstep(-.4,.5,g.y)*exp(-up*.17)*smoothstep(.2,.74,n+.3*exp(-up*.5));
+L+=air*uGlow*(.7+.3*beat)*exp(-ax*ax/(bw*bw))*smoothstep(-.4,.5,g.y)*exp(-up*.17)*smoothstep(.2,.74,n+.3*exp(-up*.5));
+// and thinner, wider, off the floor around it, as soft at its edges as a flame
+vec2 m1=vec2(g.x*.5+.9*(vn(vec2(g.x*.45+7.,up*.4-uT*.9))-.5),up*.3-uT*.95);
+float mist=vn(m1)*.62+vn(m1*2.3+vec2(4.,-uT*.7))*.38,mw=2.2+.42*up;
+L+=air*uGlow*(.5+.3*beat)*exp(-ax*ax/(mw*mw))*smoothstep(-1.2,1.6,g.y)*exp(-up*.12)*smoothstep(.3,.86,mist);
 for(int j=0;j<2;j++){
 float f=float(j),sz=40.+26.*f;
 vec2 m=vec2(px.x+8.*sin(uT*.6+px.y*.014+f*2.),px.y-uT*(38.+22.*f))/sz+f*17.3;
 vec2 id=floor(m),u=fract(m)-.5;float a=h12(id);
 u-=(vec2(h12(id+3.1),h12(id+8.7))-.5)*.7;
-L+=uGlow*smoothstep(.45,1.,a)*exp(-dot(u,u)*sz*sz*.16/(1.+f*1.4))*1.6*(.6+.4*sin(uT*3.+a*50.))*exp(-ax*.14-up*.09)*smoothstep(-3.,1.,g.y);
+L+=air*uGlow*smoothstep(.45,1.,a)*exp(-dot(u,u)*sz*sz*.16/(1.+f*1.4))*1.6*(.6+.4*sin(uT*3.+a*50.))*exp(-ax*.14-up*.05)*smoothstep(-3.,1.,g.y);
 }
-L=1.-exp(-L*lamp*1.35);
+L=1.-exp(-L*1.35);
 vec3 col=ramp(clamp(L*1.12,0.,1.));
 col+=(h12(gl_FragCoord.xy)-.5)/255.;
 col=max(col,0.);

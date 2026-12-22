@@ -2,14 +2,15 @@ import "server-only";
 import { after } from "next/server";
 import { cache } from "react";
 import { cached } from "./cached";
-import { BT_RPC, BT_RPC_FALLBACK, DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, builderFor, createRpc, histRpc, sized } from "./sources";
+import { BT_RPC, BT_RPC_FALLBACK, DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, builderFor, createRpc, histRpc, hlInfo, sized } from "./sources";
 import { readIdentitiesRaw } from "./bittensorReader";
 import { buildIdentities } from "./bittensorIdentity";
 import { logoVersion } from "./bittensorScreener";
 import { chainText, cleanName } from "./bittensor";
+import { parseCandles } from "./candles";
 import { datesBetween, midnightGuess, midnightOf, midnightStep, utcDate } from "./burns";
-import { blockTime, gammaView, readGamma, type GammaDay, type GammaHead, type GammaNames, type GammaView } from "./gamma";
-import { GAMMA_DAY_SEED } from "./gammaDaySeed";
+import { GAMMA_SINCE, blockTime, gammaView, readGamma, type GammaDay, type GammaHead, type GammaNames, type GammaPrices, type GammaView } from "./gamma";
+import { GAMMA_DAY_SEED, GAMMA_TAO_SEED } from "./gammaDaySeed";
 
 // The gamma page's server data (joinswarm.ai/gamma, Dec 21, 2026; design-lab/landing/HUB-NOTES.md "Dec 21, 2026: Gamma
 // page"). The page (app/(swarm)/swarm/gamma/page.tsx, revalidate 3600) reads only these entries:
@@ -18,6 +19,7 @@ import { GAMMA_DAY_SEED } from "./gammaDaySeed";
 //   hub-gamma-names-v1  the subnets' names and logo versions, SubnetIdentitiesV3 at the head       6 h      about 5 KB
 //   hub-gamma-day-v1    one UTC day's first block and the gamma there, by date                     never    about 1 KB
 //                       (a finalized block never changes)
+//   hub-gamma-tao-v1    TAO's price as one UTC day began, by date: Hyperliquid's daily candle's open       never    a number
 // The days up to the committed seed (lib/hub/gammaDaySeed.ts, scripts/build-gamma-seed.mjs) are never looked up. A new
 // day's first block is found on the head node from the blocks' own times (blockTime: no historical work), and only its
 // gamma maps are read on the archive, one turn in the queue the hub's day blocks and the burns days use (sources.ts
@@ -128,6 +130,40 @@ async function getGammaDays(upTo: number): Promise<GammaDay[]> {
   return dates.map((d) => dayMemo.get(d)).filter((d): d is GammaDay => !!d);
 }
 
+const taoOpenCached = cached(
+  async (date: string): Promise<number> => {
+    const t = midnightOf(date);
+    const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval: "1d", startTime: t, endTime: Date.now() } });
+    const open = parseCandles(raw).find((c) => c[0] === t)?.[1];
+    if (!open || !(open > 0)) throw new Error(`no TAO candle for ${date}`);
+    return open;
+  },
+  ["hub-gamma-tao-v1"],
+  { revalidate: false, tags: ["hub-gamma-tao"] },
+);
+
+/** This instance's TAO prices by date: the seed's, then each read or cache hit. */
+const taoMemo: Record<string, number> = { ...GAMMA_TAO_SEED };
+let taoRetryAt = 0;
+
+/** TAO's price as each UTC day up to `upTo` (ms) began; a day whose price does not read takes the day before's (taoPriceAt). */
+async function gammaPrices(upTo: number): Promise<GammaPrices> {
+  const missing = datesBetween(GAMMA_SINCE, utcDate(upTo)).filter((d) => !(d in taoMemo));
+  if (missing.length && Date.now() >= taoRetryAt) {
+    await Promise.all(
+      missing.map(async (d) => {
+        try {
+          taoMemo[d] = await taoOpenCached(d);
+        } catch (error) {
+          taoRetryAt = Date.now() + DAY_RETRY_MS;
+          console.warn(`[hub] gamma TAO price ${d} not read: ${(error as Error)?.message}`);
+        }
+      }),
+    );
+  }
+  return { ...taoMemo };
+}
+
 let headMemo: GammaHead | null = null;
 let namesMemo: GammaNames = {};
 
@@ -140,8 +176,8 @@ async function gammaNames(): Promise<GammaNames> {
   return namesMemo;
 }
 
-/** The page's data: the head, the UTC days before it and the subnets' names; the newest committed day if no head reads. */
-export const getGamma = cache(async (): Promise<{ head: GammaHead; days: GammaDay[]; names: GammaNames }> => {
+/** The page's numbers, from the head, the UTC days before it, TAO's prices and the subnets' names; the newest committed day if no head reads. */
+export const getGamma = cache(async (): Promise<GammaView> => {
   const [head, names] = await Promise.all([
     gammaHeadCached().catch((error) => {
       console.error(`[hub] gamma head: ${(error as Error)?.message}; ${headMemo ? `serving block ${headMemo.block}` : "serving the newest day"}`);
@@ -150,14 +186,19 @@ export const getGamma = cache(async (): Promise<{ head: GammaHead; days: GammaDa
     gammaNames(),
   ]);
   if (!headMemo || head.block > headMemo.block) headMemo = head;
-  return { head: headMemo, days: await getGammaDays(headMemo.ts), names };
+  return viewAt(headMemo, names);
 });
+
+async function viewAt(head: GammaHead, names: GammaNames): Promise<GammaView> {
+  const [days, prices] = await Promise.all([getGammaDays(head.ts), gammaPrices(head.ts)]);
+  return gammaView(head, days, names, prices);
+}
 
 /** The page's numbers at the head of this moment, past the hour's entry: the endpoint's (api/gamma). Throws if it fails. */
 export async function getGammaNow(): Promise<GammaView> {
   const [head, names] = await Promise.all([readGammaHead(), gammaNames()]);
   if (!headMemo || head.block > headMemo.block) headMemo = head;
-  return gammaView(head, await getGammaDays(head.ts), names);
+  return viewAt(head, names);
 }
 
 /** The newest committed day as a head, for an instance whose first read fails. */

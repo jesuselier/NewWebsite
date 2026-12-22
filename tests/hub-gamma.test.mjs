@@ -8,7 +8,7 @@ import * as G from "../lib/hub/gamma.ts";
 import { FIRE_LEVELS } from "../lib/hub/charts/fireGovernor.ts";
 import { axisSteps, dayTicks } from "../lib/hub/charts/gammaDays.ts";
 import * as A from "../lib/hub/charts/gammaShader.ts";
-import { GAMMA_DAY_SEED } from "../lib/hub/gammaDaySeed.ts";
+import { GAMMA_DAY_SEED, GAMMA_TAO_SEED } from "../lib/hub/gammaDaySeed.ts";
 import { datesBetween, midnightOf } from "../lib/hub/burns.ts";
 
 const root = new URL("../", import.meta.url);
@@ -158,15 +158,49 @@ test("the committed days: every UTC day once, from the first whole day of the co
   }
 });
 
+test("the total in TAO: each day at the price it began with, so a day that is over never changes and the total only grows", () => {
+  const prices = { "2026-11-20": 200, "2026-12-01": 100, "2026-12-02": 50 };
+  assert.deepEqual(["2026-11-01", "2026-11-20", "2026-11-30", "2026-12-01", "2026-12-09"].map((d) => G.taoPriceAt(prices, d)), [200, 200, 200, 100, 50]);
+  assert.throws(() => G.taoPriceAt({}, "2026-12-01"), /no TAO price/);
+  const days = [day("2026-12-01", [[1, 2_000_000, 0, 0]]), day("2026-12-02", [[1, 3_000_000, 0, 0]])];
+  const at = (held, more) => G.gammaView({ ts: midnightOf("2026-12-02") + 9000, block: 7, users: 1, rows: [[1, held, 0, 0]] }, days, {}, { ...prices, ...more });
+  // $2,000 before the first reading at 200, $1,000 on Dec 1 at 100, $500 on Dec 2 so far at 50
+  const v = at(3_500_000);
+  assert.deepEqual([v.block, v.tao, v.bars.map((b) => b.tao)], [7, 30, [10, 10]]);
+  assert.ok(at(3_500_001).tao > v.tao);
+  assert.equal(at(3_500_000, { "2026-12-03": 9999 }).tao, v.tao, "a later price changes nothing before it");
+  // the committed prices: one for every day of the count up to the newest committed day
+  assert.deepEqual(Object.keys(GAMMA_TAO_SEED), datesBetween(G.GAMMA_SINCE, GAMMA_DAY_SEED.at(-1).date));
+  assert.ok(Object.values(GAMMA_TAO_SEED).every((p) => p > 20 && p < 5000));
+  assert.match(read("lib/hub/sources-gamma.ts"), /\["hub-gamma-tao-v1"\],\s*\{ revalidate: false, tags: \["hub-gamma-tao"\] \}/);
+});
+
+test("the headline is set as the burns page's: block, h1, TAO, dollars and since, three numbers, the bar last", () => {
+  const hero = read(`${COMP}GammaHero.tsx`);
+  const jsx = hero.slice(hero.indexOf('className="gh-in"'));
+  const order = ["gh-pill", "gh-h1", "gh-n", "gh-since", "gh-trio", "gh-mk", "gh-mt"].map((c) => jsx.indexOf(`className="${c}"`));
+  assert.ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), `${order}`);
+  assert.doesNotMatch(jsx, /Counted from|as of/, "Jesus, Dec 22: the counted from is unnecessary, just put a since");
+  assert.match(jsx, /<span>since \{dayLabel\(midnightOf\(GAMMA_SINCE\)\)\}<\/span>/);
+  // its words are lit by the page's own blue: no warm white in the headline
+  const css = read(`${COMP}gamma.css`);
+  const part = css.slice(css.indexOf(".gh-pill {"), css.indexOf("/* ---------- the panels"));
+  assert.ok(part.length > 2000);
+  assert.doesNotMatch(part, /--swarm-text/);
+  const live = read(`${COMP}useLiveBlock.ts`);
+  assert.match(live, /visibilityState === "visible"/);
+  assert.match(live, /Math\.max\(b, n\)/, "the block never counts back");
+});
+
 test("an open page's newer numbers: a whole, newer answer only; the endpoint and the browser keep one pace", () => {
   const days = [day("2026-12-20", [[1, 1000, 0, 0]]), day("2026-12-21", [[1, 2000, 0, 0]])];
-  const at = (ts, held) => G.gammaView({ ts: midnightOf("2026-12-21") + ts, block: 1, users: 3, rows: [[1, held, 500, 3]] }, days, { 1: ["One", ""] });
+  const at = (ts, held) => G.gammaView({ ts: midnightOf("2026-12-21") + ts, block: 1, users: 3, rows: [[1, held, 500, 3]] }, days, { 1: ["One", ""] }, { "2026-11-20": 200 });
   const shown = at(1000, 2000);
   assert.deepEqual([shown.bought, shown.spent, shown.users, shown.names, shown.rows.length, shown.bars.length], [2500, 500, 3, { 1: "One" }, 1, 2]);
   const sent = JSON.parse(JSON.stringify(at(2000, 9000)));
   assert.equal(G.newerView(sent, shown), sent);
   assert.equal(sent.bought, sent.rows[0].bought, "the parts add up");
-  for (const bad of [null, "x", {}, [], at(1000, 2000), at(500, 9000), { ...sent, rows: [] }, { ...sent, bars: sent.bars.slice(1) }, { ...sent, bought: null }, { ...sent, names: null }])
+  for (const bad of [null, "x", {}, [], at(1000, 2000), at(500, 9000), { ...sent, rows: [] }, { ...sent, bars: sent.bars.slice(1) }, { ...sent, bought: null }, { ...sent, tao: undefined }, { ...sent, block: null }, { ...sent, names: null }])
     assert.equal(G.newerView(bad, shown), null);
   const route = read("app/(swarm)/swarm/api/gamma/route.ts");
   assert.equal(G.GAMMA_PATH, "/swarm/api/gamma");
@@ -194,7 +228,8 @@ test("the page's words: no dash, no banned word, no cadence; title and descripti
     const visit = (n) => {
       if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isJsxText(n)) && !/^\s*[a-z@./"-]*\s*$/.test(n.text)) {
         assert.doesNotMatch(n.text, BANNED, `${f}: ${n.text}`);
-        assert.doesNotMatch(n.text, CADENCE, `${f}: ${n.text}`);
+        // the pill's one word over the chain's newest block, which the browser hears itself (Jesus, Dec 22: "with the live block on the top")
+        if (!(f.endsWith("GammaHero.tsx") && n.text === "Live")) assert.doesNotMatch(n.text, CADENCE, `${f}: ${n.text}`);
       }
       ts.forEachChild(n, visit);
     };
@@ -208,7 +243,7 @@ test("the page's words: no dash, no banned word, no cadence; title and descripti
 
 test("how gamma works: short questions, plain answers", () => {
   const items = [...read(`${COMP}HowGamma.tsx`).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)];
-  assert.equal(items.length, 8);
+  assert.equal(items.length, 9);
   for (const [, term, text] of items) {
     assert.ok(term.length <= 40, term);
     const sentences = text.split(/(?<=[.?!])\s+(?=[A-Z0-9])/);

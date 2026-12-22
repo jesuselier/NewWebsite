@@ -240,6 +240,22 @@ export function gammaAll(days: readonly GammaDay[], head: Pick<GammaHead, "ts" |
   return { bought, spent };
 }
 
+// ---- the same in TAO (Jesus, Dec 22, 2026: "put the amount in TAO"). The chain prices gamma in dollars only, so each UTC
+// day's purchases are turned into TAO at TAO's price as that day began: a day that is over never changes again, and the
+// total only grows. (At the price of the moment instead, it would fall whenever TAO rose.)
+
+/** TAO's dollar price at 00:00 UTC, by date. */
+export type GammaPrices = Readonly<Record<string, number>>;
+
+/** The price `date` began with; the nearest day's before it when that one is not in, else the first there is. */
+export function taoPriceAt(prices: GammaPrices, date: string): number {
+  const dates = Object.keys(prices).sort();
+  const at = dates.filter((d) => d <= date).at(-1) ?? dates[0];
+  if (!at) throw new GammaData("no TAO price");
+  return prices[at];
+}
+const taoOfMills = (mills: number, prices: GammaPrices, date: string): number => dollars(mills) / taoPriceAt(prices, date);
+
 /** The spent part of what was bought, 0 to 100, with one decimal. */
 export const spentPct = (t: { bought: number; spent: number }): number => (t.bought > 0 ? Math.round(Math.min(1, t.spent / t.bought) * 1000) / 10 : 0);
 
@@ -267,21 +283,28 @@ export function gammaTable(head: GammaHead, days: readonly GammaDay[], names: Ga
 
 /** Everything the page shows, for the server's HTML and the browser's newer answers alike; amounts in mills. */
 export type GammaView = {
-  /** when the chain was read (ms) */
+  /** the block the chain was read at, and its time (ms) */
+  block: number;
   at: number;
   users: number;
   bought: number;
   spent: number;
-  bars: GammaBar[];
+  /** what was bought, in TAO: each day's at the price it began with */
+  tao: number;
+  bars: (GammaBar & { tao: number })[];
   rows: GammaTableRow[];
   /** names of the subnets the bars' tooltips can show */
   names: Record<number, string>;
 };
 
-export function gammaView(head: GammaHead, days: readonly GammaDay[], names: GammaNames): GammaView {
-  const bars = gammaBars(days, head);
+export function gammaView(head: GammaHead, days: readonly GammaDay[], names: GammaNames, prices: GammaPrices): GammaView {
+  const bars = gammaBars(days, head).map((b) => ({ ...b, tao: taoOfMills(b.bought, prices, b.from) }));
+  const all = gammaAll(days, head);
+  // what the first reading already held was bought on the count's first day
+  const before = all.bought - bars.reduce((a, b) => a + b.bought, 0);
+  const tao = bars.reduce((a, b) => a + b.tao, taoOfMills(before, prices, GAMMA_SINCE));
   const shown = bars.flatMap((b) => (b.top && names[b.top[0]] ? [[b.top[0], names[b.top[0]][0]] as const] : []));
-  return { at: head.ts, users: head.users, ...gammaAll(days, head), bars, rows: gammaTable(head, days, names), names: Object.fromEntries(shown) };
+  return { block: head.block, at: head.ts, users: head.users, ...all, tao, bars, rows: gammaTable(head, days, names), names: Object.fromEntries(shown) };
 }
 
 /** The newest numbers for an open page (app/(swarm)/swarm/api/gamma), and how often the browser and the CDN ask (s). */
@@ -293,7 +316,7 @@ export function newerView(raw: unknown, shown: GammaView): GammaView | null {
   const v = raw as GammaView | null;
   if (typeof v !== "object" || v === null || !Array.isArray(v.bars) || !Array.isArray(v.rows)) return null;
   if (typeof v.names !== "object" || v.names === null) return null;
-  if (![v.at, v.users, v.bought, v.spent].every((x) => Number.isFinite(x) && x >= 0)) return null;
+  if (![v.block, v.at, v.users, v.bought, v.spent, v.tao].every((x) => Number.isFinite(x) && x >= 0)) return null;
   // fewer days than the page already shows: an instance that has not read them yet
   if (v.at <= shown.at || !v.rows.length || v.bars.length < shown.bars.length) return null;
   return v;
