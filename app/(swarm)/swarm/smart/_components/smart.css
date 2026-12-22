@@ -1,10 +1,36 @@
-/* The quiz (joinswarm.ai/smart, Dec 21, 2026): one panel in the middle of the page, one thing to do at a time. The bar,
+/* The quiz (joinswarm.ai/smart, Dec 21, 2026): the IQ curve, and one panel under it, one thing to do at a time. The bar,
    the closing and the footer are the gamma page's (gamma.css). A right answer is the hub's up teal and a wrong one its
    down red, each with its word beside it; gold stays on the Join Swarm button alone. */
-.sm { display: flex; flex-direction: column; align-items: center; padding: 56px max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); background: radial-gradient(70% 420px at 50% 0, rgb(6 159 166 / .13), transparent 75%); }
-.sm-h1 { font: 600 clamp(28px, 5vw, 52px)/1.1 var(--swarm-font-display); letter-spacing: -.03em; color: var(--swarm-text); text-align: center; text-wrap: balance; }
-.sm-sub { margin-top: 14px; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
-.sm-panel { width: min(680px, 100%); margin-top: 32px; padding: 28px; scroll-margin-top: calc(var(--ga-h) + 12px); border: 1px solid var(--swarm-line); border-radius: 28px; background: var(--swarm-surface, #111113); }
+.sm { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding: 48px max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); background: radial-gradient(60% 560px at 50% 60px, rgb(104 84 255 / .24), transparent 75%), radial-gradient(460px 380px at calc(50% + min(440px, 46vw)) 330px, rgb(25 206 212 / .17), transparent 75%); }
+.sm-h1 { font: 600 clamp(32px, 10vw, 68px)/1.04 var(--swarm-font-display); letter-spacing: -.045em; color: var(--swarm-text); text-align: center; text-wrap: balance; }
+.sm-sub { margin-top: 16px; font: 500 18px/1.4 var(--swarm-font-body); color: #B9B5AA; text-align: center; text-wrap: balance; }
+
+/* the IQ curve (SmartCurve.tsx): the line and its color are here without JavaScript; the canvas lies over them, with room
+   above the line for a coin and its number */
+.sm-curve { --up: 86px; position: relative; flex: none; width: min(1040px, calc(100% + 2 * var(--pad))); height: 330px; margin-top: 2px; pointer-events: none; }
+.sm-curve svg { position: absolute; inset: var(--up) 0 34px; display: block; width: 100%; height: calc(100% - var(--up) - 34px); overflow: visible; filter: drop-shadow(0 0 14px rgb(104 84 255 / .6)); }
+.sm-curve canvas { position: absolute; inset: 0 0 34px; display: block; width: 100%; height: calc(100% - 34px); -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.sm-iqs { position: absolute; inset: auto 0 6px; height: 20px; }
+.sm-iqs span { position: absolute; transform: translateX(-50%); font: 600 15px/20px var(--swarm-font-body); font-variant-numeric: tabular-nums; color: #A29E93; white-space: nowrap; }
+.sm-iqs span:last-child { color: #BFF7F2; }
+/* a game: the curve is the scoreboard, and the headline makes way */
+.sm:has(.sm-curve[data-on]) .sm-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sm:has(.sm-curve[data-on]) { padding-top: 14px; }
+
+.sm-panel { width: min(680px, 100%); margin-top: 12px; padding: 28px; scroll-margin-top: calc(var(--ga-h) + 12px); border: 1px solid #2B2A36; border-radius: 28px; background: linear-gradient(#15141C, #101013 180px); box-shadow: 0 -24px 90px -30px rgb(104 84 255 / .38); }
+/* the leaderboard, once a coin has one */
+.sm-board { width: min(680px, 100%); margin-top: 32px; padding: 0 28px; }
+.sm-board table { width: 100%; margin-top: 10px; border-collapse: collapse; font: 600 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+.sm-board :is(th, td) { height: 58px; padding: 0 0 0 16px; border-top: 1px solid var(--swarm-line); text-align: right; font-weight: 600; }
+.sm-board tr > :first-child { padding-left: 0; text-align: left; }
+.sm-board thead :is(th) { height: 34px; border: 0; font-size: 14px; color: var(--swarm-text-muted); }
+.sm-board tbody th > span { display: flex; align-items: center; gap: 12px; }
+.sm-board tbody td { color: var(--swarm-text-muted); }
+.sm-board tbody td:last-child { font-size: 20px; font-weight: 700; color: var(--swarm-text); }
+.sm-board tbody tr:first-child td:last-child { color: #BFF7F2; }
+.sm-board .sm-rank { width: 1.4em; color: var(--swarm-text-muted); }
+.sm-board tr[data-mine] b::after { content: "Yours"; margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--swarm-text-muted); }
+
 .sm-panel :is(h2):focus { outline: none; }
 .sm-h { font: 600 22px/1.25 var(--swarm-font-body); color: var(--swarm-text); }
 .sm-panel button, .sm-panel a, .sm-find input { font-family: var(--swarm-font-body); }
@@ -14,13 +40,14 @@
 /* the coins */
 .sm-coins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .sm-panel .sm-coins { margin-top: 18px; }
-.sm-coin { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 16px 6px 14px; border: 1px solid var(--swarm-line); border-radius: 18px; background: rgb(238 235 228 / .03); color: var(--swarm-text); transition: background .15s ease, border-color .15s ease; }
+.sm-coin { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 18px 6px 14px; border: 1px solid #2B2A36; border-radius: 20px; background: linear-gradient(rgb(122 92 255 / .1), rgb(238 235 228 / .02)); color: var(--swarm-text); transition: background .15s ease, border-color .15s ease; }
 .sm-coin b { margin-top: 8px; font-size: 16px; font-weight: 700; line-height: 1.2; }
 .sm-coin span:last-child { max-width: 100%; overflow: hidden; font-size: 13px; line-height: 1.3; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
 /* a light plate: the round logos cover it, the bare dark marks (ETH, XRP) stand on it */
 .sm-logo, .sm-mono { flex: none; width: 34px; height: 34px; border-radius: 50%; }
 .sm-logo { background: #EEEBE4; object-fit: cover; }
 .sm-mono { display: inline-flex; align-items: center; justify-content: center; background: #2A2A2F; font: 700 14px/1 var(--swarm-font-body); color: var(--swarm-text); }
+.sm-coin .sm-logo { width: 46px; height: 46px; }
 .sm-find { margin-top: 14px; }
 .sm-find input { width: 100%; height: 52px; padding: 0 18px; border: 1px solid var(--swarm-line); border-radius: 16px; background: transparent; font-size: 16px; color: var(--swarm-text); }
 .sm-find input::placeholder { color: var(--swarm-text-muted); opacity: 1; }
@@ -34,9 +61,8 @@
 .sm-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sm-panel .sm-topics { margin-top: 18px; }
 .sm-topics button[aria-pressed="true"] { border-color: var(--swarm-text); background: rgb(238 235 228 / .1); }
-.sm-topics button { display: block; width: 100%; min-height: 96px; padding: 18px 20px; border: 1px solid var(--swarm-line); border-radius: 18px; background: rgb(238 235 228 / .03); color: var(--swarm-text); text-align: left; transition: background .15s ease, border-color .15s ease; }
+.sm-topics button { display: block; width: 100%; min-height: 68px; padding: 14px 20px; border: 1px solid var(--swarm-line); border-radius: 18px; background: rgb(238 235 228 / .03); color: var(--swarm-text); text-align: left; transition: background .15s ease, border-color .15s ease; }
 .sm-topics b { display: block; font-size: 19px; font-weight: 700; line-height: 1.25; }
-.sm-topics span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--swarm-text-muted); }
 .sm-for { display: flex; align-items: center; gap: 10px; margin-top: 18px; font: 500 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .sm-link { min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--swarm-text); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -72,6 +98,7 @@
 .sm-bar .them[data-in] span:not(.sm-mono) { color: var(--swarm-text); }
 .sm-next { min-height: 1.4em; margin-top: 10px; font: 600 15px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .sm-n { font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sm-n + .sm-h { margin-top: 8px; }
 .sm-clock { height: 6px; margin-top: 16px; border-radius: 3px; background: rgb(238 235 228 / .08); overflow: hidden; }
 .sm-clock i { display: block; height: 100%; border-radius: 3px; background: var(--swarm-text); transform-origin: 0 50%; animation: sm-clock linear forwards; }
 @keyframes sm-clock { to { transform: scaleX(0); } }
@@ -93,8 +120,11 @@
 .sm-why b { color: var(--swarm-text); }
 
 /* the score */
-.sm-score { margin-top: 10px; font: 600 clamp(48px, 9vw, 72px)/1.05 var(--swarm-font-display); letter-spacing: -.04em; color: var(--swarm-text); }
-.sm-grade { margin-top: 10px; font: 400 17px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.sm-score { margin-top: 8px; font: 600 clamp(34px, 7vw, 48px)/1.05 var(--swarm-font-display); letter-spacing: -.04em; color: var(--swarm-text); }
+.sm-iq { display: flex; align-items: baseline; gap: 14px; margin-top: 14px; }
+.sm-iq b { font: 600 clamp(72px, 20vw, 116px)/.95 var(--swarm-font-display); letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: #BFF7F2; background: linear-gradient(100deg, #8F7BFF, #4AC9E6 55%, #D8FFFA); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sm-iq span { font: 600 19px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
+.sm-grade { margin-top: 12px; font: 400 17px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .sm-card { margin-top: 20px; aspect-ratio: 1200 / 630; border: 1px solid var(--swarm-line); border-radius: 16px; overflow: hidden; }
 .sm-card img { display: block; width: 100%; height: auto; }
 .sm-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
@@ -106,14 +136,17 @@
   .sm-go:hover { background: #fff; }
 }
 @media (max-width: 640px) {
-  .sm { padding-top: 32px; }
-  .sm-sub { margin-top: 10px; font-size: 15px; }
-  .sm-panel { margin-top: 22px; padding: 18px; border-radius: 24px; }
+  .sm { padding-top: 34px; }
+  .sm-curve { --up: 66px; height: 224px; margin-top: 8px; }
+  .sm-iqs span { font-size: 13px; }
+  .sm-panel { margin-top: 8px; padding: 18px; border-radius: 24px; }
+  .sm-coin .sm-logo { width: 42px; height: 42px; }
+  .sm-board { margin-top: 28px; padding: 0 2px; }
   .sm-coins { gap: 8px; }
   .sm-coin { padding: 14px 4px 12px; border-radius: 16px; }
   .sm-coin b { font-size: 15px; }
   .sm-coin span:last-child { font-size: 12px; }
-  .sm-topics button { min-height: 104px; padding: 16px; }
+  .sm-topics button { min-height: 64px; padding: 14px 16px; }
   .sm-topics b { font-size: 17px; }
   .sm-q { min-height: 2.5em; margin-top: 18px; font-size: 22px; }
   .sm-answers { grid-template-columns: minmax(0, 1fr); }
@@ -122,4 +155,4 @@
 }
 @media (max-width: 359px) { .sm-topics { grid-template-columns: minmax(0, 1fr); } .sm-topics button { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { .sm-clock i { animation-timing-function: steps(15, end); } .sm-panel * { transition: none; } .sm-dots i { animation: none; opacity: .6; } }
-@media (forced-colors: active) { .sm-clock i { background: CanvasText; } }
+@media (forced-colors: active) { .sm-clock i { background: CanvasText; } .sm-iq b { -webkit-text-fill-color: CanvasText; } }

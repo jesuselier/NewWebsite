@@ -8052,7 +8052,7 @@ to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/s
   browser only as they type. A coin without a file of ours shows its first letter: CoinGecko's images are never loaded.
 - *The score picture* (`smartCard.ts`) is drawn in the player's browser: who beat whom, both scores. On a phone the share
   sheet takes the picture and the words; elsewhere "Post on X" and "Save the picture".
-- *Not built*: a ranking of coins by wins. The same store could keep it: Jesus's call.
+- *A ranking of coins*: added on Dec 22, 2026 ("the quiz's curve and leaderboard" below).
 
 ## Dec 22, 2026: Burns and Gamma side by side
 
@@ -8065,3 +8065,26 @@ says burns it should say gamma next to it".
 - *The burns and gamma pages' bars* hold the same pair (`hub/_components/PageTabs.tsx`, `hub/page-tabs.css`), at every width,
   the open one underlined in its own colour. The quiz shares the gamma page's bar and keeps its own name there.
 - Measured at 234 widths from 320 to 1,440 px on the hub, burns and gamma: one row, no overlap, 44 px targets, inside the gutters.
+
+## Dec 22, 2026: the quiz's curve and leaderboard
+
+*Asked* (Jesus): "can we make the website more visually appealing", "like to people that might think they have a higher IQ or
+their community might be of higher IQ" (the quiz page), then "we should also have a leaderboard once people start playing
+games". On the line under the headline ("Two holders. Five questions. You both start at 100."): "really unnecessary slop", so
+it is gone, and so is the small line under each topic.
+
+- *The curve* (`smart/_components/SmartCurve.tsx`, `curve.ts`): an IQ bell curve from 55 to 145, filled with Swarm's
+  honeycomb, brighter toward the smart end. Before a game the coins glide along it, so none has a place on it. Your coin
+  stands at 100; in a game both coins move with every answer. The line, its fill and the numbers are in the server's HTML;
+  the canvas pauses off screen and in a hidden tab, and reduced motion gets one still.
+- *Crypto IQ* (`smartIq` in `lib/hub/smart.ts`): the points on that scale. 0 points is 55, 1,000 is 145, and everybody
+  starts at 100. The page says it is a game and not a real IQ test. It leads the result, the shared words and the score
+  picture (`smartCard.ts`, now the same curve with both coins on it). The link picture is redrawn too (`smart-og/`).
+- *The leaderboard* (`lib/hub/smartBoard.ts`, `SmartBoard.tsx`): each coin's average crypto IQ over its players' finished
+  games, the ten highest. It shows itself once a coin has three games; until then there is nothing on the page. A game counts
+  once for each player's coin, when either of them first sees it finished; one that a player left does not count, nor does a
+  coin typed by hand. The store keeps two numbers a coin and nothing about a player, and these do stay. Names come from our
+  own list of about 1,400 coins (`public/tier-list-assets/coins-index.json`), never from a player's browser.
+- *Its cost*: a GET on the quiz's route, kept a minute by the CDN, so a crowd costs one command a minute; a player who has just
+  finished reads it fresh. A game costs about seven more commands.
+- *Known*: one person can play both sides in two windows and lift a coin. Nothing stops that yet.

@@ -1,9 +1,10 @@
 import { SmartNo, parseSmartPost, smartPlay } from "@/lib/hub/smartMatch";
-import { smartOpen, smartRun } from "@/lib/hub/smartStore";
+import { smartLeaders, smartOpen, smartRun } from "@/lib/hub/smartStore";
 
 // The two-player quiz's one endpoint (joinswarm.ai/smart, Dec 21, 2026): a player's post in, what that player may see of
-// the match out (lib/hub/smartMatch.ts). Posts only, never cached. A match that is over or taken answers 410 with the
-// reason in one word, a store that is missing, full or slow 503, and the page says so in plain words.
+// the match out (lib/hub/smartMatch.ts), never cached. A match that is over or taken answers 410 with the reason in one
+// word, a store that is missing, full or slow 503, and the page says so in plain words. A GET is the leaderboard
+// (lib/hub/smartBoard.ts), the same for everyone.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,18 @@ function tooMany(request: Request): boolean {
 
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, max-age=0", "X-Content-Type-Options": "nosniff" } });
+
+/**
+ * The leaderboard, kept a minute by the CDN, so a crowd costs the store one command a minute. A page that has just finished
+ * a game asks with its code in the address, which the CDN has not kept, and so sees that game counted.
+ */
+export async function GET(request: Request): Promise<Response> {
+  if (!smartOpen) return reply(503, { no: "closed" });
+  if (tooMany(request)) return reply(429, { no: "slow" });
+  const rows = await smartLeaders().catch(() => null);
+  if (!rows) return reply(503, { no: "store" });
+  return new Response(JSON.stringify({ rows }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=600", "X-Content-Type-Options": "nosniff" } });
+}
 
 export async function POST(request: Request): Promise<Response> {
   if (!smartOpen) return reply(503, { no: "closed" });

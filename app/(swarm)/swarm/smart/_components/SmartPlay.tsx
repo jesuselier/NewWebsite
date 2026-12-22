@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { SMART_ROUND, SMART_SECONDS, smartShareText, smartSum, smartWon, topicName, type SmartCoin, type SmartGiven, type SmartNow, type SmartPast, type SmartView } from "@/lib/hub/smart";
+import { SMART_ROUND, SMART_SECONDS, smartIq, smartShareText, smartSum, smartWon, topicName, type SmartCoin, type SmartGiven, type SmartNow, type SmartPast, type SmartView } from "@/lib/hub/smart";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import { CoinMark } from "./CoinPick";
 import { smartCard } from "./smartCard";
-import { useCoin } from "./useCoin";
 import type { Seat, useMatch } from "./useMatch";
 
 const SEEN = "swarm-smart-seen-v1";
@@ -20,12 +19,11 @@ function keepSeen(id: string) {
   }
 }
 
-type Props = { match: ReturnType<typeof useMatch>; seat: Seat; view: SmartView; fresh: () => void };
+type Props = { match: ReturnType<typeof useMatch>; seat: Seat; view: SmartView; them: SmartCoin; fresh: () => void };
 
 /** A match with both players in it: who is playing, the five questions, how it ended. The server's clock runs it. */
-export default function SmartPlay({ match, seat, view, fresh }: Props) {
+export default function SmartPlay({ match, seat, view, them, fresh }: Props) {
   const { send, serverNow, lost } = match;
-  const them = useCoin(view.them);
   const [t, setT] = useState(view.now);
   const [tapped, setTapped] = useState<{ q: string; pick: number } | null>(null);
   const on = view.state === "play" || (view.state === "done" && t < view.at + 4000);
@@ -168,7 +166,7 @@ function Asked({ q, live, past, tapped, name, now, onAnswer, children }: { q: Sm
   );
 }
 
-const oks = (rows: readonly SmartGiven[]) => rows.map((r) => r.ok);
+const iqOf = (rows: readonly SmartGiven[]) => smartIq(smartSum(rows).points, rows.length);
 
 function Result({ match, seat, view, them, fresh }: { match: Props["match"]; seat: Seat; view: SmartView; them: SmartCoin; fresh: () => void }) {
   const me = seat.coin;
@@ -187,7 +185,7 @@ function Result({ match, seat, view, them, fresh }: { match: Props["match"]; sea
     let gone = false;
     let url = "";
     const s = still.current;
-    void smartCard(s.topic, smartWon(s.view), { coin: s.me, points: smartSum(s.view.rows.map((r) => r.you)).points, right: oks(s.view.rows.map((r) => r.you)) }, { coin: s.them, points: smartSum(s.view.rows.map((r) => r.them)).points, right: oks(s.view.rows.map((r) => r.them)) }).then((blob) => {
+    void smartCard(s.topic, smartWon(s.view), { coin: s.me, iq: iqOf(s.view.rows.map((r) => r.you)) }, { coin: s.them, iq: iqOf(s.view.rows.map((r) => r.them)) }).then((blob) => {
       if (!blob || gone) return;
       url = URL.createObjectURL(blob);
       setCard({ url, file: new File([blob], "swarm-smart.png", { type: "image/png" }) });
@@ -219,6 +217,10 @@ function Result({ match, seat, view, them, fresh }: { match: Props["match"]; sea
       <h2 className="sm-score" data-head="" tabIndex={-1}>
         {won === "win" ? "You win" : won === "loss" ? "You lose" : "It's a tie"}
       </h2>
+      <p className="sm-iq">
+        <b>{smartIq(you.points, rows.length)}</b>
+        <span>Your crypto IQ</span>
+      </p>
       <p className="sm-grade">
         {view.left === "them" ? `${name} left the game. ` : view.left === "you" ? "You stopped answering. " : ""}
         {you.points.toLocaleString("en-US")} to {other.points.toLocaleString("en-US")} points. {you.right} of {SMART_ROUND} right.

@@ -10,11 +10,11 @@ export const SMART_ROUND = 5;
 /** Seconds a question stays open. */
 export const SMART_SECONDS = 15;
 
-export const SMART_TOPICS: readonly { id: SmartTopic; name: string; line: string }[] = [
-  { id: "crypto", name: "General crypto", line: "Wallets, chains, big moments" },
-  { id: "bitcoin", name: "Bitcoin", line: "Where it all began" },
-  { id: "bittensor", name: "Bittensor", line: "TAO, subnets, alpha" },
-  { id: "trading", name: "Trading", line: "Longs, shorts, risk" },
+export const SMART_TOPICS: readonly { id: SmartTopic; name: string }[] = [
+  { id: "crypto", name: "General crypto" },
+  { id: "bitcoin", name: "Bitcoin" },
+  { id: "bittensor", name: "Bittensor" },
+  { id: "trading", name: "Trading" },
 ];
 
 /** The coin a player holds: its id (CoinGecko's, which names its logo file of ours, charts/bubbles.ts coinMark), symbol and name. */
@@ -93,6 +93,14 @@ export function smartPoints(ok: boolean, ms: number): number {
 export type SmartScore = { right: number; points: number };
 export const smartSum = (given: readonly SmartGiven[]): SmartScore => ({ right: given.filter((g) => g.ok).length, points: given.reduce((a, g) => a + g.points, 0) });
 
+/**
+ * A player's place on the IQ curve (Jesus, Dec 22, 2026: the quiz for people who think they, or their community, have the
+ * higher IQ). Everyone starts at 100; each question moves them from 9 down (a miss) to 9 up (right at once), so five
+ * questions end between 55 and 145, three steps of 15 either side. The points decide who won; this only places them.
+ */
+export const SMART_IQ = [55, 70, 85, 100, 115, 130, 145] as const;
+export const smartIq = (points: number, asked: number = SMART_ROUND): number => Math.round(100 - 9 * asked + 0.09 * points);
+
 /** Who won: more points, or the one who stayed. */
 export function smartWon(view: Pick<SmartView, "rows" | "left">): "win" | "loss" | "tie" {
   if (view.left === "them") return "win";
@@ -109,12 +117,13 @@ export const topicName = (topic: SmartTopic) => SMART_TOPICS.find((t) => t.id ==
 /** The words of a shared score. */
 export function smartShareText(me: SmartCoin, them: SmartCoin, topic: SmartTopic, view: Pick<SmartView, "rows" | "left">): string {
   const n = (v: number) => v.toLocaleString("en-US");
-  const a = n(smartSum(view.rows.map((r) => r.you)).points);
+  const mine = smartSum(view.rows.map((r) => r.you)).points;
+  const a = n(mine);
   const b = n(smartSum(view.rows.map((r) => r.them)).points);
   const other = !them.id ? "a mystery bag" : them.id === me.id ? `another ${them.sym} bag` : them.sym;
   const won = smartWon(view);
   const what = won === "win" ? `My ${me.sym} bag beat ${other}, ${a} to ${b},` : won === "loss" ? `${other[0].toUpperCase()}${other.slice(1)} beat my ${me.sym} bag, ${b} to ${a},` : `My ${me.sym} bag tied with ${other} at ${a}`;
-  return `${what} on ${topicName(topic)}. How smart is yours?`;
+  return `Crypto IQ ${smartIq(mine, view.rows.length)}. ${what} on ${topicName(topic)}. How smart is yours?`;
 }
 
 /** CoinGecko's public coin search, asked by the visitor's own browser: every coin it lists, its largest first. */

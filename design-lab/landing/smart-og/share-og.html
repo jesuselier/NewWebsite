@@ -3,74 +3,73 @@
 <head>
 <meta charset="utf-8">
 <title>Swarm quiz share image (1200x630 source)</title>
-<!-- Source for public/brand/swarm/social/swarm-smart-og-1200x630.png, the share card of joinswarm.ai/smart (Dec 21, 2026).
-     Rendered in Chrome by render.mjs at exactly 1200x630, device scale 1. The hub card's layout (../hub-og/share-og.html):
-     ink ground, the Hive Core mark as the one lit cell with the only gold, Unbounded 600 / JetBrains Mono 500, all real
-     HTML text. The hub's up teal fills some cells around the mark, as
-     the right answers' cells on a player's own score picture. -->
+<!-- Source for public/brand/swarm/social/swarm-smart-og-1200x630.png, the share card of joinswarm.ai/smart (redrawn Dec 22,
+     2026). Rendered in Chrome by render.mjs at exactly 1200x630, device scale 1. The quiz page's own IQ curve, its hive lit
+     toward the smart end, and one place there still open: no coin is put at a score on it. The curve's numbers are
+     app/(swarm)/swarm/smart/_components/curve.ts's; keep the two alike. -->
 <link rel="stylesheet" href="../brand/swarm/swarm-tokens.css">
 <style>
   @font-face { font-family: "Unbounded"; font-weight: 600; src: url("../../../public/swarm-site/fonts/unbounded-latin.woff2") format("woff2"); }
   @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url("../../../public/swarm-site/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
   html, body { margin: 0; background: #0B0B0D; }
-  .card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: var(--swarm-ground); }
-  #field { position: absolute; inset: 0; }
-  .mark { position: absolute; width: 300px; height: 300px; left: calc(var(--cx) - 150px); top: calc(var(--cy) - 150px); }
-  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 600px; }
-  .pill {
-    position: absolute; left: 0; top: 123px; margin: 0; display: inline-flex; align-items: center; gap: 12px;
-    font: 500 17px/1 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--swarm-text);
-    border: 1px solid var(--swarm-line); border-radius: 10px; padding: 12px 13px 12px 15px; background: var(--swarm-ground);
-  }
-  .pill::before { content: ""; width: 12px; height: 13px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M9 1.2 16.4 5.5v9L9 18.8 1.6 14.5v-9Z' fill='none' stroke='%2355555B' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat; }
-  .h { position: absolute; left: -4px; top: 224px; margin: 0; font: 600 74px/1.08 var(--swarm-font-display); letter-spacing: -.035em; color: var(--swarm-text); }
-  .meta { position: absolute; left: 0; top: 431px; margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; font: 500 21px/1.2 var(--swarm-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--swarm-text-muted); }
-  .meta b { font-weight: 500; color: var(--swarm-text); }
-  .url { position: absolute; right: 56px; bottom: 44px; margin: 0; font: 500 17px/1 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
+  .card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: radial-gradient(700px 520px at 50% 45%, rgb(104 84 255 / .3), transparent 75%), radial-gradient(420px 400px at 89% 84%, rgb(25 206 212 / .26), transparent 75%), #0B0B0D; }
+  canvas { position: absolute; inset: 0; }
+  .logo { position: absolute; left: 48px; top: 36px; width: 196px; }
+  .url { position: absolute; right: 60px; top: 58px; margin: 0; font: 500 19px/1 var(--swarm-font-mono); letter-spacing: .08em; color: var(--swarm-text-muted); }
+  .h { position: absolute; left: 0; right: 0; top: 128px; margin: 0; text-align: center; font: 600 76px/1 var(--swarm-font-display); letter-spacing: -.045em; color: var(--swarm-text); }
+  .iq { position: absolute; top: 580px; transform: translateX(-50%); font: 500 19px/1 var(--swarm-font-mono); color: #A29E93; }
+  .iq:last-of-type { color: #BFF7F2; }
 </style>
 </head>
 <body class="swarm">
-<div class="card" id="card" style="--cx: 918px; --cy: 315px;">
-  <svg id="field" width="1200" height="630" aria-hidden="true"></svg>
-  <img class="mark" src="../brand/swarm/logo/swarm-mark.svg" alt="">
-  <div class="copy">
-    <p class="pill">Crypto quiz</p>
-    <h1 class="h">How smart<br>is your bag?</h1>
-    <ul class="meta">
-      <li><b>Bitcoin</b> · Bittensor · Trading</li>
-      <li><b>Two players</b> · five questions</li>
-    </ul>
-  </div>
-  <p class="url">joinswarm.ai</p>
+<div class="card" id="card">
+  <canvas width="1200" height="630"></canvas>
+  <img class="logo" src="../../../public/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="">
+  <p class="url">joinswarm.ai/smart</p>
+  <h1 class="h">How smart is your bag?</h1>
 </div>
 <script>
-  // The kit's honeycomb: pointy-top hex outlines in #1C1C21 on the mark's own grid (cell radius 20u, columns 39u apart,
-  // rows 33.775u apart, odd rows offset by half a column; the mark draws its lit cell and six #55555B neighbours).
-  // The mark is 300px wide over a 150u viewBox span, so 1u = 2px. Cells fade toward the edges and away from the copy.
-  const card = document.getElementById('card'), svg = document.getElementById('field');
-  const cs = getComputedStyle(card), cx = parseFloat(cs.getPropertyValue('--cx')), cy = parseFloat(cs.getPropertyValue('--cy'));
-  const u = 2, r = 20 * u, dx = 39 * u, dy = 33.775 * u;
-  const hex = (x, y) => [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 180 * (60 * k - 90); return `${(x + r * Math.cos(a)).toFixed(2)},${(y + r * Math.sin(a)).toFixed(2)}`; }).join(' ');
-  const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  let out = '';
-  for (let j = -6; j <= 6; j++) {
-    for (let i = -14; i <= 6; i++) {
-      const x = cx + (i + (Math.abs(j) % 2 ? 0.5 : 0)) * dx, y = cy + j * dy;
-      const isMark = (j === 0 && Math.abs(i) <= 1) || (Math.abs(j) === 1 && (i === -1 || i === 0));
-      if (isMark) continue; // the mark draws these seven
-      const d = Math.hypot((x - cx) / 1.25, y - cy);
-      const edge = 1 - sm(260, 640, d);                // fade with distance from the core
-      const copy = sm(470, 760, x);                     // stay off the copy column
-      const a = edge * (0.25 + 0.75 * copy);
-      if (a < 0.04) continue;
-      // the right answers' teal in some cells, brighter near the mark
-      const k = Math.abs((i * 7 + j * 13 + 90) % 5);
-      const blue = copy > 0.55 && k < 3 && !(x > 940 && y > 530) ? ['#069FA6', '#12696E', '#185457'][k] : null;
-      if (blue) { out += `<polygon points="${hex(x, y)}" fill="${blue}" fill-opacity="${(0.62 * a * edge).toFixed(3)}" stroke="${blue}" stroke-width="1.5" stroke-linejoin="round" opacity="${a.toFixed(3)}"/>`; continue; }
-      out += `<polygon points="${hex(x, y)}" fill="none" stroke="#1C1C21" stroke-width="1.5" stroke-linejoin="round" opacity="${a.toFixed(3)}"/>`;
+  const [LEFT, WIDE, TOP, BASE, EDGE, R] = [30, 1140, 262, 556, 0.065, 9];
+  const STOPS = [[0, 38, 52, 104], [0.32, 58, 88, 214], [0.5, 122, 92, 255], [0.68, 74, 138, 255], [0.84, 25, 206, 212], [1, 216, 255, 250]];
+  const iqX = (iq) => EDGE + ((iq - 55) / 90) * (1 - 2 * EDGE);
+  const bell = (x) => Math.exp(-(((55 + ((x - EDGE) / (1 - 2 * EDGE)) * 90 - 100) / 15) ** 2) / 2);
+  const ink = (x, a = 1) => {
+    const i = Math.max(1, STOPS.findIndex((s) => s[0] >= Math.min(1, Math.max(0, x))));
+    const [p, q] = [STOPS[i - 1], STOPS[i]], k = Math.min(1, Math.max(0, (x - p[0]) / (q[0] - p[0])));
+    return `rgba(${[1, 2, 3].map((c) => Math.round(p[c] + (q[c] - p[c]) * k)).join(",")},${a})`;
+  };
+  const noise = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const g = document.querySelector("canvas").getContext("2d");
+  const H = BASE - TOP, dx = R * Math.sqrt(3);
+  for (let row = 0; ; row++) {
+    const y = H - R * 0.7 - row * R * 1.5;
+    if (y < R * 0.6) break;
+    for (let col = 0; col * dx < WIDE + dx; col++) {
+      const x = col * dx + (row % 2) * (dx / 2), top = H - H * bell(x / WIDE);
+      if (y - R * 0.55 < top) continue;
+      const near = 1 - Math.min(1, (y - top) / (H * 0.75));
+      g.beginPath();
+      for (let i = 0; i < 6; i++) g.lineTo(LEFT + x + R * 0.86 * Math.cos((Math.PI / 3) * i - Math.PI / 2), TOP + y + R * 0.86 * Math.sin((Math.PI / 3) * i - Math.PI / 2));
+      g.fillStyle = ink(x / WIDE, Math.min(1, 1.1 * (0.1 + 0.34 * near + 1.15 * Math.max(0, x / WIDE - 0.6)) * (0.35 + 0.95 * noise(row * 97 + col))));
+      g.fill();
     }
   }
-  svg.innerHTML = out;
+  const line = g.createLinearGradient(LEFT, 0, LEFT + WIDE, 0);
+  for (const [at] of STOPS) line.addColorStop(at, ink(at));
+  g.beginPath();
+  for (let i = 0; i <= 240; i++) g.lineTo(LEFT + (WIDE * i) / 240, BASE - H * bell(i / 240));
+  Object.assign(g, { strokeStyle: line, lineWidth: 4.5, shadowColor: "rgba(122,92,255,.9)", shadowBlur: 24 });
+  g.stroke();
+  // the open place at the smart end
+  const [cx, cy, cr] = [LEFT + WIDE * iqX(145), BASE - H * bell(iqX(145)) - 56, 46];
+  Object.assign(g, { fillStyle: "#EEEBE4", shadowColor: "rgba(25,206,212,.95)", shadowBlur: 44 });
+  g.beginPath(); g.arc(cx, cy, cr, 0, 2 * Math.PI); g.fill();
+  const card = document.getElementById("card");
+  for (const n of [55, 70, 85, 100, 115, 130, 145]) card.insertAdjacentHTML("beforeend", `<span class="iq" style="left:${LEFT + WIDE * iqX(n)}px">IQ ${n}</span>`);
+  document.fonts.load("600 50px Unbounded").then(() => {
+    Object.assign(g, { fillStyle: "#0B0B0D", shadowBlur: 0, font: "600 50px Unbounded", textAlign: "center", textBaseline: "alphabetic" });
+    g.fillText("?", cx, cy + 18);
+  });
 </script>
 </body>
 </html>
