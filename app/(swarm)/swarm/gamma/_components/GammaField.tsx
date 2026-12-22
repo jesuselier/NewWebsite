@@ -2,19 +2,18 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { fireDrawEvery, fireDrawLevel, fireGovFrame, fireGovQuiet, fireGovStart, fireHalf, fireStartLevel, frameInterval, pingCost } from "@/lib/hub/charts/fireGovernor";
-import { GAMMA_FS, GAMMA_LEVELS, GAMMA_STILL_T, GAMMA_UNIFORMS, GAMMA_VS, gammaCam, gammaScale } from "@/lib/hub/charts/gammaShader";
+import { GAMMA_FS, GAMMA_LEVELS, GAMMA_STILL_T, GAMMA_TAPS, GAMMA_UNIFORMS, GAMMA_VS, gammaCam, gammaFloor, gammaScale } from "@/lib/hub/charts/gammaShader";
 import { fireShield } from "@/lib/hub/charts/shield";
 
-// The gamma page's art behind the headline (Dec 21, 2026): the glowing core of gammaShader.ts, aria-hidden and never hit
-// by the pointer. It starts after the first paint, when the browser is idle; until then, without JavaScript or WebGL
-// and after a lost context, the glow in gamma.css (.gh-glow) stands alone. The burns page's governor sets its quality
-// from the real frame rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame.
-// More gamma bought (`bought` rises) sends a ring of light over the rods; so does the start.
+// The gamma page's art behind the headline (Dec 21, 2026): the core and its floor of gammaShader.ts, aria-hidden. It
+// starts after the first paint, when the browser is idle; until then, without JavaScript or WebGL and after a lost
+// context, the glow in gamma.css (.gh-glow) stands alone. The burns page's governor sets its quality from the real frame
+// rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame. More gamma bought
+// (`bought` rises) sends a tall ring over the floor, as does the start; a touch or a click on the floor sends one from
+// where it fell. The canvas itself takes no pointer: the headline's section hears it, and a scroll that starts there
+// still scrolls.
 
 type Uniforms = Partial<Record<(typeof GAMMA_UNIFORMS)[number], WebGLUniformLocation | null>>;
-/** Seconds a ring takes to cross the rods. */
-const RING_S = 3;
-
 type Engine = { ring(): void; glow(v: number): void; end(): void };
 
 export default function GammaField({ bought, glow, words }: { bought: number; glow: number; words: RefObject<HTMLElement | null> }) {
@@ -56,12 +55,15 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
   let U: Uniforms = {};
   let W = 0;
   let H = 0;
-  let cam = gammaCam(1, 1, 0);
+  let cam = gammaCam(1, 0);
   let shield: readonly number[] = [0.5, 1.2, 0.35, 0.3];
   let gov = fireGovStart(fireStartLevel(window.innerWidth), now());
   let level = fireDrawLevel(gov);
   let T = GAMMA_STILL_T;
   let ringAt = GAMMA_STILL_T + 0.4;
+  /** the last touches: where on the floor, and when */
+  const taps = Array.from({ length: GAMMA_TAPS }, () => ({ x: 0, z: 0, at: -99 }));
+  let tapped = 0;
   let glow = glow0;
   let glowTo = glow0;
   let onScreen = true;
@@ -119,6 +121,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
     gl!.uniform1f(U.uT ?? null, still ? GAMMA_STILL_T : T % 3600);
     gl!.uniform1f(U.uGlow ?? null, glow);
     gl!.uniform1f(U.uPulse ?? null, still || T < ringAt ? 99 : T - ringAt);
+    gl!.uniform3fv(U.uTap ?? null, taps.flatMap((k) => [k.x, k.z, still ? 99 : Math.min(99, T - k.at)]));
     gl!.uniform1f(U.uSteps ?? null, GAMMA_LEVELS[level].steps);
     gl!.uniform4f(U.uCam ?? null, ...cam);
     gl!.uniform4f(U.uSh ?? null, shield[0], shield[1], shield[2], shield[3]);
@@ -131,7 +134,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
     H = box.height;
     if (text) {
       shield = fireShield(box, text);
-      cam = gammaCam(W, H, box.bottom - text.bottom);
+      cam = gammaCam(W, box.bottom - text.bottom);
     }
     size();
   }
@@ -145,8 +148,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
       acc += gap;
     }
     const I = frameInterval(gaps);
-    // the water moves slowly: half the frames do, and all of them while a ring runs
-    const drawn = ++since >= fireDrawEvery(I) * (T - ringAt < RING_S ? 1 : 2);
+    const drawn = ++since >= fireDrawEvery(I);
     if (drawn) {
       since = 0;
       const t0 = now();
@@ -188,6 +190,15 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
       if (mq.matches) draw(true);
     }
   }
+  /** A touch under the words: a ring from there. */
+  const touch = (e: PointerEvent) => {
+    if (!raf) return;
+    const box = cv.getBoundingClientRect();
+    const y = box.bottom - e.clientY;
+    if (y < 0 || e.clientY < (wordsOf()?.getBoundingClientRect().bottom ?? 0)) return;
+    const [x, z] = gammaFloor(cam, e.clientX - box.left - box.width / 2, y);
+    taps[tapped++ % GAMMA_TAPS] = { x, z, at: T };
+  };
   const lost = (e: Event) => {
     e.preventDefault();
     stop();
@@ -215,6 +226,8 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
   ro.observe(cv);
   const text = wordsOf();
   if (text) ro.observe(text);
+  const section = cv.parentElement;
+  section?.addEventListener("pointerdown", touch, { passive: true });
   cv.addEventListener("webglcontextlost", lost);
   cv.addEventListener("webglcontextrestored", back);
   document.addEventListener("visibilitychange", sync);
@@ -231,6 +244,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
       stop();
       io.disconnect();
       ro.disconnect();
+      section?.removeEventListener("pointerdown", touch);
       cv.removeEventListener("webglcontextlost", lost);
       cv.removeEventListener("webglcontextrestored", back);
       document.removeEventListener("visibilitychange", sync);
