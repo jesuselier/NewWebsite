@@ -8045,7 +8045,7 @@ to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/s
 - *Locally*: `redis-server --port 6390`, then `node scripts/smart-store-local.mjs`, which answers as Upstash does.
 - *Strangers*: a player is a coin and a score. Only the coin's id travels, and the other browser takes its name from
   CoinGecko; a coin typed by hand shows as "Mystery coin". Nobody can put words on another player's screen.
-- *The questions* (`lib/hub/smartQuestions.ts`): 18 a topic, facts that do not go out of date. The Bittensor chain settings
+- *The questions* (`lib/hub/smartQuestions.ts`): 43 to 46 a topic since Dec 22 (18 at first), facts that do not go out of date. The Bittensor chain settings
   (360 block tempo, 18% owner cut, 256 seats) were read from the chain on Dec 21; the halving's and dynamic TAO's dates
   checked on the web. To add one, add a row: the right answer comes first and the server shuffles.
 - *The coins*: eight tiles with our own logo files, and a search over everything CoinGecko lists, asked by the visitor's
@@ -8085,6 +8085,18 @@ it is gone, and so is the small line under each topic.
   once for each player's coin, when either of them first sees it finished; one that a player left does not count, nor does a
   coin typed by hand. The store keeps two numbers a coin and nothing about a player, and these do stay. Names come from our
   own list of about 1,400 coins (`public/tier-list-assets/coins-index.json`), never from a player's browser.
+- *The message on X* (`smartShareText`; Jesus: "format the x message better. like real formatting"): lines, not a sentence. The
+  crypto IQ, who beat whom, a row of squares a player (green right, red wrong, black no answer), then the question and the link.
+- *Easy to hard* (Jesus: "make sure there's variety in the questions, some harder some easier"): 178 questions, each marked 1
+  (any holder), 2 (a keen one) or 3 (few). A round is one easy, two medium and two hard, in that order. The same two players
+  get seven games in a topic before a question comes back, and then it is the one asked longest ago. New rows go at the end
+  of a topic: a question's id is its place. The tests hold the counts and that the right answer is not the longest one.
+- *A rematch nobody takes* (Jesus: "if someone doesn't accept the rematch then it doesn't let me refresh the page I get
+  stuck"): the one who asked was shown the friend's link and a reload brought the wait back. Now it says it is waiting for the
+  opponent, gives up after 30 seconds ("No rematch this time"), and a reload goes to the start page, as it does from a search.
+  Leaving a wait closes that seat on the server, so nobody sits down to a player who has gone. A reload still returns to a
+  game that is on, and to a friend's link that is waiting.
+- *Short phones*: in a game the curve is lower on a short screen, so all four answers are in view.
 - *Its cost*: a GET on the quiz's route, kept a minute by the CDN, so a crowd costs one command a minute; a player who has just
   finished reads it fresh. A game costs about seven more commands.
 - *Known*: one person can play both sides in two windows and lift a coin. Nothing stops that yet.

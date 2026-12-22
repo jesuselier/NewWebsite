@@ -1,5 +1,5 @@
 import { coinMark } from "@/lib/hub/charts/bubbles";
-import { SMART_IQ, topicName, type SmartCoin, type SmartTopic } from "@/lib/hub/smart";
+import { SMART_IQ, smartTitle, topicName, type SmartCoin, type SmartTopic } from "@/lib/hub/smart";
 import { CURVE_STOPS, apart, bell, cell, curveRgb, hive, iqX } from "./curve";
 
 // The picture of a match, 1200 x 630, drawn in the player's own browser (it is sent nowhere): who beat whom, and both on
@@ -62,9 +62,8 @@ export async function smartCard(topic: SmartTopic, won: "win" | "loss" | "tie", 
   g.textAlign = "center";
   g.fillText(topicName(topic), W / 2, 80);
   // who beat whom
-  const name = (s: CardSide) => (s.coin.id || !s.coin.sym.includes(" ") ? s.coin.sym : "Mystery");
   g.fillStyle = BONE;
-  const title = `${name(me)} ${won === "win" ? "beat" : won === "loss" ? "lost to" : "tied"} ${name(them)}`;
+  const title = smartTitle(me.coin, them.coin, won);
   fit(g, title, head, 88, W - 140);
   g.fillText(title, W / 2, 196);
   // the curve, its hive and its scale

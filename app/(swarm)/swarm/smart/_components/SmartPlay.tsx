@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SMART_ROUND, SMART_SECONDS, smartIq, smartShareText, smartSum, smartWon, topicName, type SmartCoin, type SmartGiven, type SmartNow, type SmartPast, type SmartView } from "@/lib/hub/smart";
+import { SMART_ROUND, SMART_SECONDS, smartIq, smartShareText, smartSum, smartTitle, smartWon, topicName, type SmartCoin, type SmartGiven, type SmartNow, type SmartPast, type SmartView } from "@/lib/hub/smart";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import { CoinMark } from "./CoinPick";
 import { smartCard } from "./smartCard";
@@ -10,8 +10,8 @@ function keepSeen(id: string) {
   try {
     const v = JSON.parse(localStorage.getItem(SEEN) || "[]");
     const seen = new Set<string>(Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
-    // a topic played right through starts again
-    if (seen.has(id)) for (const x of [...seen]) if (x.startsWith(`${id.split("-")[0]}-`)) seen.delete(x);
+    // the latest last: a question comes round again only after the others of its kind
+    seen.delete(id);
     seen.add(id);
     localStorage.setItem(SEEN, JSON.stringify([...seen]));
   } catch {
@@ -56,6 +56,18 @@ export default function SmartPlay({ match, seat, view, them, fresh }: Props) {
     }
   };
 
+  // a first player who is not back to start the game: the second one gets a way out
+  const held = view.state === "meet" && !view.host;
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => setStuck(true), 5000);
+    return () => {
+      clearTimeout(timer);
+      setStuck(false);
+    };
+  }, [held]);
+
   const me = seat.coin;
   const same = them.id === me.id;
   const name = !them.id ? "Mystery" : them.sym;
@@ -76,8 +88,15 @@ export default function SmartPlay({ match, seat, view, them, fresh }: Props) {
           <Player coin={them} label={same ? "Them" : "Opponent"} />
         </div>
         <p className="sm-count" role="status">
-          {cur ? (left > 3 ? "Get ready" : `Starts in ${left}`) : view.host ? "Get ready" : `Waiting for them to come back`}
+          {cur ? (left > 3 ? "Get ready" : `Starts in ${left}`) : view.host ? "Get ready" : "Waiting for them to come back"}
         </p>
+        {stuck ? (
+          <div className="sm-acts">
+            <button type="button" className="sm-alt" onClick={fresh}>
+              Leave
+            </button>
+          </div>
+        ) : null}
       </>
     );
   }
@@ -204,9 +223,8 @@ function Result({ match, seat, view, them, fresh }: { match: Props["match"]; sea
       match.leave("gone");
     }
   };
-  const url = `${SWARM_ORIGIN}/smart`;
-  const text = smartShareText(me, them, topic, view);
-  const onX = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  const text = smartShareText(me, them, view, `${SWARM_ORIGIN}/smart`);
+  const onX = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
   const withPicture = !!card && !!navigator.canShare?.({ files: [card.file] });
   const name = !them.id || them.id === me.id ? "Your opponent" : them.sym;
   return (
@@ -229,7 +247,7 @@ function Result({ match, seat, view, them, fresh }: { match: Props["match"]; sea
         {card ? (
           // the picture just drawn in this browser
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={card.url} alt={`${me.sym} ${you.points}, ${them.sym} ${other.points}`} width={1200} height={630} />
+          <img src={card.url} alt={`${smartTitle(me, them, won)}. Crypto IQ ${smartIq(you.points, rows.length)} to ${smartIq(other.points, rows.length)}.`} width={1200} height={630} />
         ) : null}
       </div>
       {view.again ? (
@@ -247,7 +265,7 @@ function Result({ match, seat, view, them, fresh }: { match: Props["match"]; sea
           Post on X
         </a>
         {withPicture ? (
-          <button type="button" className="sm-alt" onClick={() => void navigator.share({ files: [card!.file], text: `${text} ${url}` }).catch(() => null)}>
+          <button type="button" className="sm-alt" onClick={() => void navigator.share({ files: [card!.file], text }).catch(() => null)}>
             Share the picture
           </button>
         ) : card ? (

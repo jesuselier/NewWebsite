@@ -138,6 +138,8 @@
 @media (max-width: 640px) {
   .sm { padding-top: 34px; }
   .sm-curve { --up: 66px; height: 224px; margin-top: 8px; }
+  /* in a game on a short phone the curve gives way, so the four answers are on the screen while the clock runs */
+  .sm-curve[data-on] { height: clamp(140px, 100svh - 576px, 224px); }
   .sm-iqs span { font-size: 13px; }
   .sm-panel { margin-top: 8px; padding: 18px; border-radius: 24px; }
   .sm-coin .sm-logo { width: 42px; height: 42px; }
@@ -150,6 +152,7 @@
   .sm-topics b { font-size: 17px; }
   .sm-q { min-height: 2.5em; margin-top: 18px; font-size: 22px; }
   .sm-answers { grid-template-columns: minmax(0, 1fr); }
+  .sm-answers button { min-height: clamp(50px, 50px + (100svh - 690px) * .2, 58px); }
   .sm-acts > * { flex: 1 1 calc(50% - 5px); padding: 0 12px; }
   .sm-acts > .sm-go { flex-basis: 100%; }
 }

@@ -63,14 +63,19 @@ async function meet(s, topic = "bitcoin") {
 const see = (s, p) => s.play({ do: "see", code: p.code, token: p.token }).then((r) => r.view);
 const answer = (s, p, v, ok) => s.play({ do: "answer", code: p.code, token: p.token, n: v.cur.n, pick: ok ? v.cur.answers.indexOf(s.rightOf(v.cur.id)) : (v.cur.answers.indexOf(s.rightOf(v.cur.id)) + 1) % 4 }).then((r) => r.view);
 
-test("four topics, three rounds or more each; every question has four different short answers and a reason", () => {
+test("four topics, 40 questions or more each; every question has four different short answers, a reason and a level", () => {
   assert.deepEqual(Object.keys(SMART_QUESTIONS), Q.SMART_TOPICS.map((t) => t.id));
   const asked = new Set();
   for (const [topic, rows] of Object.entries(SMART_QUESTIONS)) {
-    assert.ok(rows.length >= 3 * Q.SMART_ROUND, `${topic}: ${rows.length}`);
+    // easy and hard ones both (Jesus, Dec 22, 2026: "make sure there's variety in the questions, some harder some easier")
+    const of = [1, 2, 3].map((n) => rows.filter((r) => r[6] === n).length);
+    assert.ok(rows.length >= 40 && of[0] >= 10 && of[1] >= 14 && of[2] >= 14, `${topic}: ${of}`);
+    // the longest answer is no hint
+    const longest = rows.filter((r) => r.slice(2, 5).every((a) => a.length < r[1].length)).length;
+    assert.ok(longest / rows.length < 0.36, `${topic}: the right answer is the longest in ${longest} of ${rows.length}`);
     for (const row of rows) {
-      assert.equal(row.length, 6, row[0]);
-      const [q, ...rest] = row;
+      assert.ok(row.length === 7 && [1, 2, 3].includes(row[6]), row[0]);
+      const [q, ...rest] = row.slice(0, 6);
       const answers = rest.slice(0, 4);
       assert.ok(q.endsWith("?") && q.length <= 80, q);
       assert.ok(!asked.has(q), `asked twice: ${q}`);
@@ -78,7 +83,7 @@ test("four topics, three rounds or more each; every question has four different 
       assert.equal(new Set(answers.map((a) => a.toLowerCase())).size, 4, q);
       for (const a of answers) assert.ok(a.length > 0 && a.length <= 40, `${q}: ${a}`);
       assert.ok(rest[4].endsWith(".") && rest[4].length <= 90, rest[4]);
-      for (const t of row) {
+      for (const t of row.slice(0, 6)) {
         assert.doesNotMatch(t, /[\u2013\u2014]/, `a dash: ${t}`);
         assert.doesNotMatch(t, /\bcurrently\b|\btoday\b|right now|#1|\bbest performing\b|guarantee|should (?:buy|sell)/i, t);
       }
@@ -86,12 +91,13 @@ test("four topics, three rounds or more each; every question has four different 
   }
 });
 
-test("a round: five of the topic, the unseen first, the right answer where the shuffle put it", () => {
+test("a round: five of the topic, easy to hard, the unseen first, the right answer where the shuffle put it", () => {
   const bank = new Map(SMART_QUESTIONS.bitcoin.map((r) => [r[0], r]));
   const places = [0, 0, 0, 0];
   for (let s = 0; s < 200; s++) {
     const round = M.smartRound("bitcoin", new Set(), M.seeded(s));
     assert.equal(new Set(round.map((a) => a.id)).size, Q.SMART_ROUND);
+    assert.deepEqual(round.map((a) => bank.get(a.q)[6]), [1, 2, 2, 3, 3]);
     for (const a of round) {
       const row = bank.get(a.q);
       assert.equal(a.answers[a.right], row[1]);
@@ -100,8 +106,15 @@ test("a round: five of the topic, the unseen first, the right answer where the s
     }
   }
   for (const n of places) assert.ok(n > 190 && n < 310, `the right answer's place: ${places}`);
-  const seen = new Set(SMART_QUESTIONS.bitcoin.map((_, i) => `bitcoin-${i}`).slice(0, 13));
-  assert.ok(M.smartRound("bitcoin", seen, M.seeded(1)).every((a) => !seen.has(a.id)), "13 of 18 seen: the other five");
+  // seven games without a question twice, in every topic; then those asked longest ago
+  for (const topic of Object.keys(SMART_QUESTIONS)) {
+    const seen = [];
+    for (let g = 0; g < 7; g++) seen.push(...M.smartRound(topic, new Set(seen), M.seeded(g)).map((a) => a.id));
+    assert.equal(new Set(seen).size, 35, topic);
+    const all = SMART_QUESTIONS[topic].map((_, i) => `${topic}-${i}`);
+    const easy = all.filter((id, i) => SMART_QUESTIONS[topic][i][6] === 1);
+    assert.equal(M.smartRound(topic, new Set(all), M.seeded(3))[0].id, easy[0], topic);
+  }
 });
 
 test("a match: nothing happens alone; both get the same questions, and it moves on when both have answered", async () => {
@@ -224,6 +237,26 @@ test("the search: strangers meet, on the same topic first, never in two matches,
   assert.equal((await u.play({ do: "find", topic: "bitcoin", coin: "b", seen: [] })).view.state, "wait");
 });
 
+test("a rematch nobody takes: the one who asked can leave, and the other cannot sit down to an empty seat", async () => {
+  const s = store();
+  const pair = await meet(s);
+  await playOut(s, pair, 5);
+  const next = await s.play({ do: "again", code: pair.a.code, token: pair.a.token });
+  assert.equal(next.view.state, "wait");
+  assert.equal((await see(s, pair.b)).again, true);
+  assert.equal((await s.play({ do: "quit", code: next.code, token: next.token })).view.state, "gone");
+  await assert.rejects(s.play({ do: "again", code: pair.b.code, token: pair.b.token }), /gone/);
+  // a stranger, or the second player, cannot close a game; nor can the first one a game that has its two
+  const two = await meet(s);
+  for (const token of ["ab".repeat(16), two.b.token]) await assert.rejects(s.play({ do: "quit", code: two.a.code, token }), /gone/);
+  assert.equal((await s.play({ do: "quit", code: two.a.code, token: two.a.token })).view.state, "play");
+  // a search that was left is offered to nobody
+  const gone = await s.play({ do: "find", topic: "bitcoin", coin: "bittensor", seen: [] });
+  await s.play({ do: "quit", code: gone.code, token: gone.token });
+  const alone = await s.play({ do: "find", topic: "bitcoin", coin: "ethereum", seen: [] });
+  assert.equal(alone.view.state, "wait");
+});
+
 test("another game: the same two, new questions, whoever asks first", async () => {
   const s = store();
   const { a, b } = await meet(s);
@@ -333,18 +366,32 @@ test("only well-formed posts are read", () => {
 
 test("the score and its words", () => {
   assert.deepEqual([Q.smartPoints(true, 0), Q.smartPoints(true, 7500), Q.smartPoints(true, 15_000), Q.smartPoints(false, 0)], [200, 150, 100, 0]);
-  const row = (a, b) => ({ you: { pick: 0, ok: a > 0, ms: 0, points: a }, them: { pick: 0, ok: b > 0, ms: 0, points: b } });
-  const [tao, eth] = [Q.SMART_COINS[4], Q.SMART_COINS[1]];
   // the crypto IQ: all wrong is the scale's one end, all right at once its other, half the points its middle
   assert.deepEqual([Q.smartIq(0), Q.smartIq(500), Q.smartIq(1000)], [Q.SMART_IQ[0], 100, Q.SMART_IQ.at(-1)]);
   // and it starts at 100, before the first question
   assert.equal(Q.smartIq(0, 0), 100);
-  const none = Array(4).fill(row(0, 0));
-  const say = (a, b, them = eth, left = null) => Q.smartShareText(tao, them, "crypto", { rows: [row(a, b), ...none], left });
-  assert.equal(say(1000, 150), "Crypto IQ 145. My TAO bag beat ETH, 1,000 to 150, on General crypto. How smart is yours?");
-  assert.equal(say(0, 150), "Crypto IQ 55. ETH beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
-  assert.equal(say(150, 150, tao), "Crypto IQ 69. My TAO bag tied with another TAO bag at 150 on General crypto. How smart is yours?");
-  assert.equal(say(0, 150, Q.MYSTERY), "Crypto IQ 55. A mystery bag beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
+  // a shared score is laid out in lines, the squares first so that the two rows stand under each other
+  const [tao, eth] = [Q.SMART_COINS[4], Q.SMART_COINS[1]];
+  const given = (points) => ({ pick: points === null ? null : 0, ok: points > 0, ms: 0, points: points ?? 0 });
+  const say = (a, b, them = eth, left = null) => Q.smartShareText(tao, them, { rows: a.map((p, i) => ({ you: given(p), them: given(b[i]) })), left }, "https://www.joinswarm.ai/smart");
+  const [good, bad] = [[200, 200, 0, 180, 200], [150, 0, 0, 0, null]];
+  assert.equal(
+    say(good, bad),
+    `My crypto IQ: 125 🧠
+
+TAO beat ETH
+🟩🟩🟥🟩🟩 TAO 125
+🟩🟥🟥🟥⬛ ETH 69
+
+How smart is your bag?
+https://www.joinswarm.ai/smart`,
+  );
+  const lines = (...a) => say(...a).split("\n");
+  assert.deepEqual([lines(bad, good)[0], lines(bad, good)[2]], ["My crypto IQ: 69 🧠", "TAO lost to ETH"]);
+  assert.equal(lines(good, good, tao)[2], "TAO tied TAO");
+  assert.deepEqual(lines(bad, good, Q.MYSTERY).slice(2, 5), ["TAO lost to Mystery", "🟩🟥🟥🟥⬛ TAO 69", "🟩🟩🟥🟩🟩 Mystery 125"]);
+  // whoever stayed won; nobody answered anything
+  assert.deepEqual(lines([], [], eth, "them").slice(2, 5), ["TAO beat ETH", "TAO 100", "ETH 100"]);
 });
 
 test("the coins: eight tiles with our own logo files; CoinGecko's answers are read safely", () => {

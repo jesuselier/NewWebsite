@@ -39,7 +39,8 @@ export type SmartPost =
   | { do: "see"; code: string; token?: string }
   | { do: "go"; code: string; token: string }
   | { do: "answer"; code: string; token: string; n: number; pick: number }
-  | { do: "again"; code: string; token: string };
+  | { do: "again"; code: string; token: string }
+  | { do: "quit"; code: string; token: string };
 
 export const SMART_API = "/swarm/api/smart";
 /** A match's code, as in joinswarm.ai/smart#K7X2MQ: no vowels, so no words, and no look-alikes. */
@@ -114,16 +115,19 @@ export const MYSTERY: SmartCoin = { id: "", sym: "Mystery coin", name: "Mystery 
 
 export const topicName = (topic: SmartTopic) => SMART_TOPICS.find((t) => t.id === topic)!.name;
 
-/** The words of a shared score. */
-export function smartShareText(me: SmartCoin, them: SmartCoin, topic: SmartTopic, view: Pick<SmartView, "rows" | "left">): string {
-  const n = (v: number) => v.toLocaleString("en-US");
-  const mine = smartSum(view.rows.map((r) => r.you)).points;
-  const a = n(mine);
-  const b = n(smartSum(view.rows.map((r) => r.them)).points);
-  const other = !them.id ? "a mystery bag" : them.id === me.id ? `another ${them.sym} bag` : them.sym;
-  const won = smartWon(view);
-  const what = won === "win" ? `My ${me.sym} bag beat ${other}, ${a} to ${b},` : won === "loss" ? `${other[0].toUpperCase()}${other.slice(1)} beat my ${me.sym} bag, ${b} to ${a},` : `My ${me.sym} bag tied with ${other} at ${a}`;
-  return `Crypto IQ ${smartIq(mine, view.rows.length)}. ${what} on ${topicName(topic)}. How smart is yours?`;
+const short = (c: SmartCoin) => (c.id || !c.sym.includes(" ") ? c.sym : "Mystery");
+
+/** "XRP beat TAO": the score picture's headline, and the shared words'. */
+export const smartTitle = (me: SmartCoin, them: SmartCoin, won: "win" | "loss" | "tie"): string => `${short(me)} ${won === "win" ? "beat" : won === "loss" ? "lost to" : "tied"} ${short(them)}`;
+
+/**
+ * A shared score, laid out in lines (Jesus, Dec 22, 2026: "format the x message better. like real formatting"): the crypto
+ * IQ, who beat whom, a row of squares a player (right, wrong, no answer) and the question with the link under it.
+ */
+export function smartShareText(me: SmartCoin, them: SmartCoin, view: Pick<SmartView, "rows" | "left">, link: string): string {
+  const row = (coin: SmartCoin, given: SmartGiven[]) => `${given.map((r) => (r.ok ? "🟩" : r.pick === null ? "⬛" : "🟥")).join("")} ${short(coin)} ${smartIq(smartSum(given).points, given.length)}`.trim();
+  const mine = view.rows.map((r) => r.you);
+  return [`My crypto IQ: ${smartIq(smartSum(mine).points, mine.length)} 🧠`, "", smartTitle(me, them, smartWon(view)), row(me, mine), row(them, view.rows.map((r) => r.them)), "", "How smart is your bag?", link].join("\n");
 }
 
 /** CoinGecko's public coin search, asked by the visitor's own browser: every coin it lists, its largest first. */
