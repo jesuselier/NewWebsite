@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SMART_CODE, SMART_COIN_ID, SMART_TOPICS, topicName, type SmartCoin, type SmartTopic, type SmartView } from "@/lib/hub/smart";
+import { SMART_CODE, SMART_COIN_ID, SMART_TOPICS, smartIq, smartSum, smartWon, topicName, type SmartCoin, type SmartTopic, type SmartView } from "@/lib/hub/smart";
 import CoinPick, { CoinMark } from "./CoinPick";
+import SmartBoard from "./SmartBoard";
+import SmartCurve from "./SmartCurve";
 import SmartPlay from "./SmartPlay";
 import { useCoin } from "./useCoin";
 import { SEARCH_MS, SmartError, keptSeat, smartPost, useMatch, type Seat, type Way } from "./useMatch";
@@ -35,7 +37,7 @@ export default function SmartGame({ open }: { open: boolean }) {
   const [topic, setTopic] = useState<SmartTopic>("crypto");
   const [invite, setInvite] = useState<{ code: string; view: SmartView } | null>(null);
   const [busy, setBusy] = useState(false);
-  const rival = useCoin(invite ? invite.view.them : null);
+  const rival = useCoin(invite ? invite.view.them : (view?.them ?? null));
 
   // a friend's link, or a match this tab was in before a reload
   const first = useRef(true);
@@ -98,65 +100,77 @@ export default function SmartGame({ open }: { open: boolean }) {
   }, [step]);
 
   const say = open ? match.trouble : "closed";
+  const playing = !!seat && !!view && view.state !== "wait" && view.state !== "gone";
+  const mine = seat?.coin ?? coin;
+  const iq = (k: "you" | "them") => (playing ? smartIq(smartSum(view.rows.map((r) => r[k])).points, view.rows.length) : 100);
   return (
-    <div className="sm-panel" ref={top}>
-      {say && !seat ? (
-        <p className="sm-note" role="status">
-          {TROUBLE[say]}
-        </p>
-      ) : null}
-      {seat && view && view.state !== "wait" && view.state !== "gone" ? (
-        <SmartPlay match={match} seat={seat} view={view} fresh={() => leave()} />
-      ) : seat && view ? (
-        <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => leave()} friend={() => { leave(); void enter("link", seat.coin, seat.topic); }} />
-      ) : !coin || busy ? (
-        <>
-          {invite ? (
-            <p className="sm-for sm-dare">
-              <CoinMark coin={rival} />
-              <span>
-                {rival.id ? `A ${rival.sym} holder` : "Someone"} challenges you on {topicName(invite.view.topic)}
-              </span>
-            </p>
-          ) : null}
-          <h2 className="sm-h" data-head="" tabIndex={-1}>
-            What do you hold?
-          </h2>
-          <CoinPick onPick={pick} />
-        </>
-      ) : (
-        <>
-          <h2 className="sm-h" data-head="" tabIndex={-1} id="sm-topic">
-            Pick a topic
-          </h2>
-          <ul className="sm-topics" aria-labelledby="sm-topic">
-            {SMART_TOPICS.map((t) => (
-              <li key={t.id}>
-                <button type="button" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}>
-                  <b>{t.name}</b>
-                  <span>{t.line}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="sm-acts">
-            <button type="button" className="sm-go" disabled={!open} onClick={() => void enter("find", coin, topic)}>
-              Find an opponent
-            </button>
-            <button type="button" className="sm-alt" disabled={!open} onClick={() => void enter("link", coin, topic)}>
-              Challenge a friend
-            </button>
-          </div>
-          <p className="sm-for">
-            <CoinMark coin={coin} />
-            <span>Playing for {coin.sym}</span>
-            <button type="button" className="sm-link" onClick={() => setCoin(null)}>
-              Change
-            </button>
+    <>
+      <SmartCurve
+        you={mine && !busy ? { coin: mine, iq: iq("you") } : null}
+        them={playing ? { coin: rival, iq: iq("them") } : null}
+        waiting={!!seat && !playing}
+        on={playing}
+        won={playing && view.state === "done" && smartWon(view) === "win"}
+      />
+      <div className="sm-panel" ref={top}>
+        {say && !seat ? (
+          <p className="sm-note" role="status">
+            {TROUBLE[say]}
           </p>
-        </>
-      )}
-    </div>
+        ) : null}
+        {playing ? (
+          <SmartPlay match={match} seat={seat} view={view} them={rival} fresh={() => leave()} />
+        ) : seat && view ? (
+          <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => leave()} friend={() => { leave(); void enter("link", seat.coin, seat.topic); }} />
+        ) : !coin || busy ? (
+          <>
+            {invite ? (
+              <p className="sm-for sm-dare">
+                <CoinMark coin={rival} />
+                <span>
+                  {rival.id ? `A ${rival.sym} holder` : "Someone"} challenges you on {topicName(invite.view.topic)}
+                </span>
+              </p>
+            ) : null}
+            <h2 className="sm-h" data-head="" tabIndex={-1}>
+              What do you hold?
+            </h2>
+            <CoinPick onPick={pick} />
+          </>
+        ) : (
+          <>
+            <h2 className="sm-h" data-head="" tabIndex={-1} id="sm-topic">
+              Pick a topic
+            </h2>
+            <ul className="sm-topics" aria-labelledby="sm-topic">
+              {SMART_TOPICS.map((t) => (
+                <li key={t.id}>
+                  <button type="button" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}>
+                    <b>{t.name}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="sm-acts">
+              <button type="button" className="sm-go" disabled={!open} onClick={() => void enter("find", coin, topic)}>
+                Find an opponent
+              </button>
+              <button type="button" className="sm-alt" disabled={!open} onClick={() => void enter("link", coin, topic)}>
+                Challenge a friend
+              </button>
+            </div>
+            <p className="sm-for">
+              <CoinMark coin={coin} />
+              <span>Playing for {coin.sym}</span>
+              <button type="button" className="sm-link" onClick={() => setCoin(null)}>
+                Change
+              </button>
+            </p>
+          </>
+        )}
+      </div>
+      {open && (!playing || view.state === "done") ? <SmartBoard after={playing ? seat.code : ""} mine={mine?.id || null} /> : null}
+    </>
   );
 }
 

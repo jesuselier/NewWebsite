@@ -6,6 +6,7 @@
 //   z      the start, ms, set when the first player's browser sees the second (they may have been in another app)
 //   a0..a4, b0..b4   the answers, "button|ms"; the first one written stays (HSETNX)
 //   n      the code of the game after it
+//   r      1 once a finished game has been counted for the leaderboard (smartBoard.ts)
 // Everything else (which question is on, when the next one opens, who left, the score) is worked out from those and the
 // time, so no two writes can disagree and nothing has to tick. All times are the server's.
 //
@@ -15,6 +16,7 @@
 //
 // Pure but for `run`, which sends commands to the store (smartStore.ts; the tests pass their own), and `random`.
 import { SMART_CODE, SMART_COIN_ID, SMART_ROUND, SMART_SECONDS, SMART_TOPICS, smartPoints, type SmartGiven, type SmartPast, type SmartPost, type SmartReply, type SmartTopic, type SmartView } from "./smart.ts";
+import { SMART_BOARD, boardAdd } from "./smartBoard.ts";
 import { SMART_QUESTIONS, type SmartRow } from "./smartQuestions.ts";
 
 export type SmartRun = (commands: (string | number)[][]) => Promise<unknown[]>;
@@ -253,6 +255,19 @@ async function again(d: SmartDeps, code: string, token: string): Promise<SmartRe
   return join((await load(d, code)).n);
 }
 
+/** A game played to its end goes on the leaderboard, once, whoever's ask is first; one that somebody left does not. */
+async function count(d: SmartDeps, code: string, m: Match, view: SmartView): Promise<void> {
+  if (view.state !== "done" || view.left || m.r) return;
+  try {
+    const [first] = await d.run([["HSETNX", key(code), "r", "1"]]);
+    if (first !== 1) return;
+    const adds = (["you", "them"] as const).flatMap((k) => boardAdd(view[k], view.rows.map((r) => r[k])));
+    if (adds.length) await d.run(adds.map(([field, n]) => ["HINCRBY", SMART_BOARD, field, n]));
+  } catch {
+    // the player's own answer matters more than the count
+  }
+}
+
 /** One post from a player's browser -> the answer it gets. Throws SmartNo for a match that is over, taken or not theirs. */
 export async function smartPlay(d: SmartDeps, p: SmartPost): Promise<SmartReply> {
   switch (p.do) {
@@ -271,7 +286,9 @@ export async function smartPlay(d: SmartDeps, p: SmartPost): Promise<SmartReply>
       const m = await load(d, p.code);
       const me = sideOf(m, p.token);
       if (p.token && !me) throw new SmartNo("gone");
-      return { code: p.code, token: p.token ?? "", view: smartView(m, me, d.now()) };
+      const view = smartView(m, me, d.now());
+      await count(d, p.code, m, view);
+      return { code: p.code, token: p.token ?? "", view };
     }
     case "go": {
       const m = await load(d, p.code);
@@ -299,7 +316,9 @@ export async function smartPlay(d: SmartDeps, p: SmartPost): Promise<SmartReply>
           if (first === 1) m[field] = value;
         }
       }
-      return { code: p.code, token: p.token, view: smartView(m, me, d.now()) };
+      const view = smartView(m, me, d.now());
+      await count(d, p.code, m, view);
+      return { code: p.code, token: p.token, view };
     }
   }
 }

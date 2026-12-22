@@ -31,7 +31,7 @@ const OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "Swarm. How smart is your bag? Two players, five questions on crypto, Bitcoin, Bittensor and trading.",
+  alt: "Swarm. How smart is your bag? An IQ curve from 55 to 145, with an open place at IQ 145.",
 };
 
 export const metadata: Metadata = {
@@ -78,7 +78,6 @@ export default function SmartPage() {
           <h1 className="sm-h1" id="smart-h1">
             How smart is your bag?
           </h1>
-          <p className="sm-sub">Two players. Five questions. Fifteen seconds each.</p>
           <SmartGame open={smartOpen} />
           <noscript>
             <p className="sm-sub">The quiz needs JavaScript.</p>

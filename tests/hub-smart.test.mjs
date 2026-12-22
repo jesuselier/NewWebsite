@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import * as Q from "../lib/hub/smart.ts";
 import * as M from "../lib/hub/smartMatch.ts";
+import * as B from "../lib/hub/smartBoard.ts";
 import { SMART_QUESTIONS } from "../lib/hub/smartQuestions.ts";
 import { coinMark } from "../lib/hub/charts/bubbles.ts";
 
@@ -35,8 +36,14 @@ function store() {
       for (let i = 0; i < a.length; i += 2) h.v[a[i]] = String(a[i + 1]);
       return a.length / 2;
     }
+    if (c === "HINCRBY") {
+      const h = e ?? { v: {}, until: Infinity };
+      s.db.set(k, h);
+      return Number((h.v[a[0]] = String(Number(h.v[a[0]] ?? 0) + a[1])));
+    }
     throw new Error(c);
   };
+  s.board = () => ({ ...live(B.SMART_BOARD)?.v });
   const random = M.seeded(7);
   s.play = (p) => M.smartPlay({ run: async (cs) => cs.map(one), now: () => s.t, random }, M.parseSmartPost(p));
   s.rightOf = (id) => {
@@ -263,6 +270,55 @@ test("a game costs the store about 100 commands", async () => {
   assert.ok(s.n < 110, `${s.n}`);
 });
 
+/** The whole of a match: a right on `good` of the questions, b on none. */
+async function playOut(s, { a, b }, good) {
+  let v = await see(s, a);
+  while (v.state === "play") {
+    s.t = v.cur.open + 3000;
+    await answer(s, a, v, v.cur.n < good);
+    await answer(s, b, v, false);
+    v = await see(s, a);
+  }
+  return v;
+}
+
+test("the leaderboard: a finished game counts once for each coin, one that was left for none", async () => {
+  const s = store();
+  const pair = await meet(s);
+  assert.deepEqual(s.board(), {});
+  const v = await playOut(s, pair, 5);
+  assert.deepEqual([v.state, v.rows.map((r) => r.you.ok)], ["done", Array(5).fill(true)]);
+  const iq = Q.smartIq(Q.smartSum(v.rows.map((r) => r.you)).points, 5);
+  const want = { "bittensor|n": "1", "bittensor|q": String(iq), "ethereum|n": "1", "ethereum|q": "55" };
+  assert.deepEqual(s.board(), want);
+  // however often either of them asks again
+  for (const p of [pair.a, pair.b, pair.b, pair.a]) await see(s, p);
+  assert.deepEqual(s.board(), want);
+  // one player leaves: over, and not counted
+  const t = store();
+  const left = await meet(t);
+  t.t += 10 * 60_000;
+  const over = await see(t, left.a);
+  assert.ok(over.state === "done" && over.left, JSON.stringify(over).slice(0, 200));
+  assert.deepEqual(t.board(), {});
+  // a coin typed by hand has no id, and no row
+  assert.deepEqual(B.boardAdd("", []), []);
+  assert.deepEqual(B.boardAdd(null, []), []);
+});
+
+test("the leaderboard's rows: from the third game, named by us, the highest average first", () => {
+  const names = { a: { sym: "A", name: "Aa" }, b: { sym: "B", name: "Bb" }, c: { sym: "C", name: "Cc" }, d: { sym: "D", name: "Dd" } };
+  const named = (id) => names[id] ?? null;
+  const raw = ["a|n", "3", "a|q", "301", "b|n", "9", "b|q", "1080", "c|n", "2", "c|q", "290", "d|n", "6", "d|q", "602", "spam|n", "50", "spam|q", "7250"];
+  const rows = B.boardRows(raw, named);
+  assert.deepEqual(rows, [{ id: "b", sym: "B", name: "Bb", iq: 120, games: 9 }, { id: "d", sym: "D", name: "Dd", iq: 100.3, games: 6 }, { id: "a", sym: "A", name: "Aa", iq: 100.3, games: 3 }]);
+  // Upstash may answer with an object; nothing yet is no rows
+  assert.deepEqual(B.boardRows({ "a|n": "3", "a|q": "301" }, named), [rows[2]]);
+  for (const none of [[], null, {}, ["a|n", "3"], ["a|n", "x", "a|q", "1"]]) assert.deepEqual(B.boardRows(none, named), []);
+  const many = Array.from({ length: 30 }, (_, i) => [`c${i}|n`, "3", `c${i}|q`, String(300 + i)]).flat();
+  assert.equal(B.boardRows(many, (id) => ({ sym: id, name: id })).length, B.BOARD_ROWS);
+});
+
 test("only well-formed posts are read", () => {
   const code = "K7X2MQ";
   const token = "ab".repeat(16);
@@ -279,11 +335,16 @@ test("the score and its words", () => {
   assert.deepEqual([Q.smartPoints(true, 0), Q.smartPoints(true, 7500), Q.smartPoints(true, 15_000), Q.smartPoints(false, 0)], [200, 150, 100, 0]);
   const row = (a, b) => ({ you: { pick: 0, ok: a > 0, ms: 0, points: a }, them: { pick: 0, ok: b > 0, ms: 0, points: b } });
   const [tao, eth] = [Q.SMART_COINS[4], Q.SMART_COINS[1]];
-  const say = (a, b, them = eth, left = null) => Q.smartShareText(tao, them, "crypto", { rows: [row(a, b)], left });
-  assert.equal(say(1000, 150), "My TAO bag beat ETH, 1,000 to 150, on General crypto. How smart is yours?");
-  assert.equal(say(0, 150), "ETH beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
-  assert.equal(say(150, 150, tao), "My TAO bag tied with another TAO bag at 150 on General crypto. How smart is yours?");
-  assert.equal(say(0, 150, Q.MYSTERY), "A mystery bag beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
+  // the crypto IQ: all wrong is the scale's one end, all right at once its other, half the points its middle
+  assert.deepEqual([Q.smartIq(0), Q.smartIq(500), Q.smartIq(1000)], [Q.SMART_IQ[0], 100, Q.SMART_IQ.at(-1)]);
+  // and it starts at 100, before the first question
+  assert.equal(Q.smartIq(0, 0), 100);
+  const none = Array(4).fill(row(0, 0));
+  const say = (a, b, them = eth, left = null) => Q.smartShareText(tao, them, "crypto", { rows: [row(a, b), ...none], left });
+  assert.equal(say(1000, 150), "Crypto IQ 145. My TAO bag beat ETH, 1,000 to 150, on General crypto. How smart is yours?");
+  assert.equal(say(0, 150), "Crypto IQ 55. ETH beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
+  assert.equal(say(150, 150, tao), "Crypto IQ 69. My TAO bag tied with another TAO bag at 150 on General crypto. How smart is yours?");
+  assert.equal(say(0, 150, Q.MYSTERY), "Crypto IQ 55. A mystery bag beat my TAO bag, 150 to 0, on General crypto. How smart is yours?");
 });
 
 test("the coins: eight tiles with our own logo files; CoinGecko's answers are read safely", () => {
@@ -299,12 +360,12 @@ test("the coins: eight tiles with our own logo files; CoinGecko's answers are re
   for (const raw of [[], null, { error: 1 }, [{ id: "other", symbol: "x", name: "y" }]]) assert.equal(Q.parseCoinRow(raw, "pepe"), Q.MYSTERY);
 });
 
-test("the page: two players only, no dash, posts to our own endpoint, the questions kept from the browser", () => {
+test("the page: two players only, no filler line, no dash, posts to our own endpoint, the questions kept from the browser", () => {
   const files = [`${PAGE}page.tsx`, ...readdirSync(new URL(`${PAGE}_components/`, root)).map((f) => `${PAGE}_components/${f}`)];
   for (const f of files) assert.doesNotMatch(read(f), /[\u2013\u2014]|taostats|martinezaccess|coming soon|lifetime/i, f);
   const asks = files.filter((f) => /\bfetch\(|sendBeacon|XMLHttpRequest|WebSocket|EventSource/.test(read(f))).map((f) => f.split("/").at(-1));
-  assert.deepEqual(asks.sort(), ["CoinPick.tsx", "useCoin.ts", "useMatch.ts"]);
-  for (const [f, what] of [["CoinPick.tsx", /fetch\(CG_SEARCH_URL \+ encodeURIComponent\(q\), \{ signal: ctl\.signal, credentials: "omit", referrerPolicy: "no-referrer" \}\)/], ["useCoin.ts", /fetch\(CG_COIN_URL \+ encodeURIComponent\(id!\), \{ signal: ctl\.signal, credentials: "omit", referrerPolicy: "no-referrer" \}\)/], ["useMatch.ts", /fetch\(SMART_API, \{ method: "POST"/]]) {
+  assert.deepEqual(asks.sort(), ["CoinPick.tsx", "SmartBoard.tsx", "useCoin.ts", "useMatch.ts"]);
+  for (const [f, what] of [["CoinPick.tsx", /fetch\(CG_SEARCH_URL \+ encodeURIComponent\(q\), \{ signal: ctl\.signal, credentials: "omit", referrerPolicy: "no-referrer" \}\)/], ["useCoin.ts", /fetch\(CG_COIN_URL \+ encodeURIComponent\(id!\), \{ signal: ctl\.signal, credentials: "omit", referrerPolicy: "no-referrer" \}\)/], ["useMatch.ts", /fetch\(SMART_API, \{ method: "POST"/], ["SmartBoard.tsx", /fetch\(after \? `\$\{SMART_API\}\?after=\$\{after\}` : SMART_API, \{ signal/]]) {
     const text = read(`${PAGE}_components/${f}`);
     assert.match(text, what, f);
     assert.equal((text.match(/\bfetch\(/g) || []).length, 1, f);
@@ -316,6 +377,8 @@ test("the page: two players only, no dash, posts to our own endpoint, the questi
   assert.match(read("app/(swarm)/swarm/sitemap.xml/route.ts"), /smartOpen \? \[\{ path: "\/smart" \}\]/);
   assert.match(read(`${PAGE}page.tsx`), /smartOpen \? \{\} : \{ robots: \{ index: false \} \}/);
   const page = read(`${PAGE}page.tsx`);
+  // Jesus, Dec 22, 2026, on "Two holders. Five questions." under the headline: "really unnecessary slop"
+  assert.doesNotMatch(files.map(read).join("\n"), /Two holders|start at 100/);
   const constant = (name) => new RegExp(`const ${name} =\\s*"([^"]*)";`).exec(page)[1];
   assert.ok(constant("TITLE").length <= 60 && constant("DESCRIPTION").length <= 155, `${constant("DESCRIPTION").length}`);
   const png = readFileSync(new URL("public/brand/swarm/social/swarm-smart-og-1200x630.png", root));
