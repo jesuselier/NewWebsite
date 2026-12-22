@@ -1,0 +1,41 @@
+/* Burns | Gamma in the burns and gamma pages' bars (PageTabs.tsx, Dec 22, 2026). The marks are hub.css's --burns-flame
+   and --gamma-mark. From 768 px a mark beside each name; under that the hub's own tile, the mark over the name, with no
+   border, so the bar stays quiet. The line under the open one sits on the bar's own bottom line. */
+.pt { position: relative; display: flex; flex: none; align-self: stretch; margin-left: 8px; padding-left: 10px; }
+.pt::before { content: ""; position: absolute; top: 50%; left: 0; width: 1px; height: 28px; margin-top: -14px; background: var(--swarm-line); }
+.pt a {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px;
+  font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; transition: color .16s ease;
+}
+.pt a:hover, .pt [aria-current] { color: var(--swarm-text); }
+.pt a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--burns-flame) center / contain no-repeat; }
+.pt .pt-gamma::before { background-image: var(--gamma-mark); }
+.pt [aria-current]::after { content: ""; position: absolute; right: 12px; bottom: -1px; left: 12px; height: 2px; border-radius: 2px; background: #FF7B3A; }
+.pt .pt-gamma[aria-current]::after { background: #579DE2; }
+.pt a:focus-visible { outline-offset: -4px; }
+
+@media (max-width: 767px) {
+  .pt { margin-left: 0; padding-left: 0; }
+  .pt::before { display: none; }
+  .pt a { flex-direction: column; gap: 3px; width: 46px; padding: 0; font-size: 11px; }
+  .pt a::before { width: 12px; height: 16px; }
+  .pt [aria-current]::after { right: 7px; left: 7px; }
+}
+/* the bar on phones, one row down to 320 px: the logo gives up the width the tabs need, only its hex mark shows under
+   425 px (the link keeps its "Swarm" name), and under 360 px "Hub" is its arrow alone, the word visually hidden */
+@media (max-width: 640px) {
+  header.pt-bar > :first-child { flex: 0 1 120px; min-width: 0; }
+  header.pt-bar > :first-child img { width: 100%; }
+  header.pt-bar > :last-child { flex: none; }
+}
+@media (max-width: 424px) {
+  header.pt-bar > :first-child { flex: none; width: 36px; overflow: hidden; }
+  header.pt-bar > :first-child img { width: 120px; max-width: none; }
+}
+@media (max-width: 374px) { header.pt-bar .join-side { padding: 0 10px; } }
+@media (max-width: 359px) {
+  header.pt-bar, header.pt-bar > :last-child { gap: 6px; }
+  header.pt-bar .btn-out { width: 44px; padding: 0; }
+  header.pt-bar .btn-out span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (forced-colors: active) { .pt [aria-current]::after { background: Highlight; } }

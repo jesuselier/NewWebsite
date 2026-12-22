@@ -14,9 +14,9 @@ const ROLL_MS = 800;
  * bar near the bottom"): the pill with the chain's block, the h1, everything bought since the count began in TAO, its
  * dollars, three key numbers, and how much of it is spent, over the core and its floor (GammaField.tsx). The server
  * renders the numbers of its own reading, whose block and time the pill names; the browser puts the chain's newest block
- * there. A new block sends a ring out from the core, and so does a rise of the total, which rolls up to its new value.
+ * there. When gamma is bought (`buys`, GammaBoard.tsx) a wave runs over the floor; the total rolls up to its new value.
  */
-export default function GammaHero({ view }: { view: GammaView }) {
+export default function GammaHero({ view, buys }: { view: GammaView; buys: number }) {
   const { users, bought, spent, tao, bars } = view;
   const live = useLiveBlock();
   const block = Math.max(live ?? 0, view.block);
@@ -70,7 +70,7 @@ export default function GammaHero({ view }: { view: GammaView }) {
   return (
     <section className="gh" aria-labelledby="gamma-h1">
       <div className="gh-glow" aria-hidden="true" />
-      <GammaField block={live ?? 0} bought={bought} glow={gammaGlow(bars.filter((b) => !b.open).map((b) => b.bought / b.days))} words={words} />
+      <GammaField buys={buys} glow={gammaGlow(bars.filter((b) => !b.open).map((b) => b.bought / b.days))} words={words} />
       <div className="gh-in" ref={words}>
         <p className="gh-pill">
           {live ? (

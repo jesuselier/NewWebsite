@@ -114,7 +114,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
    A page of its own, set apart from the section links: a row under the search in the sidebar, a 44 px tile after the
    logo in the top bar, the first link in the Menu. The flame (ember to orange with a pale core, never gold) and the
    arrow are drawn here, in this static file, so the hub's HTML carries only the links' words. */
-.side { --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E"); }
+.side, .pt { --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E"); }
 .burns-side, .menu-burns { color: var(--swarm-text); text-decoration: none; }
 .burns-side::before, .menu-burns::before { content: ""; flex: none; background: var(--burns-flame) center / contain no-repeat; }
 @media (min-width: 1024px) {
@@ -132,20 +132,19 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
   .burns-side:hover::after { background: var(--swarm-text); }
 }
 @media (min-width: 1024px) and (pointer: coarse) { .burns-side { height: 44px; } }
-/* the top bar: logo, Burns, search, Join Swarm, Menu (the tile comes after the search in the HTML, so order puts it
-   before); under 440 px Menu is a three line icon whose name stays "Menu" (.menu-t, visually hidden) */
+/* the top bar: logo, Burns, Gamma, search, Join Swarm, Menu (the tiles come after the search in the HTML, so order puts
+   them before); under 520 px Menu is a three line icon whose name stays "Menu" (.menu-t, visually hidden) */
 @media (max-width: 1023px) {
   .side-logo { order: -2; }
   .burns-side {
     order: -1; display: inline-flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    width: 44px; height: 44px; border: 1px solid var(--swarm-line); border-radius: 18px; background: var(--swarm-ground);
-    font: 600 11px/1 var(--swarm-font-body);
+    width: 44px; height: 44px; border-radius: 14px; font: 600 11px/1 var(--swarm-font-body);
   }
   .burns-side::before { width: 12px; height: 16px; }
-  .burns-side:hover { border-color: var(--swarm-hive); }
+  .burns-side:hover { background: var(--swarm-surface-raised); }
 }
-@media (max-width: 439px) {
-  .side .menu-btn { width: 44px; padding: 0; }
+@media (max-width: 519px) {
+  .side .menu-btn { flex: none; width: 44px; padding: 0; }
   .menu-btn .menu-t { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .menu-btn::before {
     content: ""; width: 18px; height: 12px;
@@ -159,10 +158,12 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 /* the Menu's first link, above the section links, its flame in their marker's gutter */
 .menu-burns { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 4px; border-bottom: 1px solid var(--swarm-line); font: 600 15px/1.2 var(--swarm-font-body); }
 .menu-burns::before { width: 12px; height: 16px; }
-/* the gamma page's links (Dec 21, 2026, joinswarm.ai/gamma): the burns page's row and menu link, with a blue gamma */
-.side { --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* the gamma page's links (Dec 21, 2026, joinswarm.ai/gamma): the burns page's row, tile and menu link, with a blue
+   gamma; the tile beside Burns since Dec 22, 2026, down to 360 px (under that the Menu alone). The two tiles have no
+   border, as the same pair in the burns and gamma pages' bars (page-tabs.css) */
+.side, .pt { --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .gamma-side::before, .menu-gamma::before { background-image: var(--gamma-mark); }
-@media (max-width: 1023px) { .gamma-side { display: none; } }
+@media (max-width: 359px) { .gamma-side { display: none; } }
 
 /* ---------- main column ---------- */
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }

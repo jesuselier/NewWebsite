@@ -288,18 +288,19 @@ test("the art: blue only, its core on the centre line midway under the words, br
   assert.match(A.GAMMA_FS, /vec2 px=vec2\(\(v\.x-\.5\)\*uCss\.x,/);
   const rod = /vec2 rod\(vec2 c\)\{([\s\S]*?)\n\}?return/.exec(A.GAMMA_FS)[1];
   assert.match(rod, /^float d=mix\(hexd\(c\),length\(c\),\.25\);/);
-  assert.doesNotMatch(rod.replace(/hexd\(c(?:-k\.xy)?\)|length\(c\)/g, ""), /\bc\b|h12/, "no rod knows its side or has a height of its own");
+  assert.doesNotMatch(rod.replace(/hexd\(c\)|length\(c\)/g, ""), /\bc\b|h12/, "no rod knows its side or has a height of its own");
   assert.doesNotMatch(/float n=vn[^;]*;/.exec(A.GAMMA_FS)[0], /g\.x|px\.x/, "the climbing light reads the distance only");
   for (const [w, below] of [[320, 250], [375, 250], [440, 380], [820, 440], [1366, 250], [1440, 319], [2560, 400]]) {
     const cam = A.gammaCam(w, below);
     const [, core] = cam;
     assert.ok(core >= 105 && core <= below * 0.5, `${w}: the core stands ${core} px over the foot, ${below} px under the words`);
-    const [x, z] = A.gammaFloor(cam, 0, core);
-    assert.ok(x === 0 && Math.abs(z) < 0.5, `${w}: a touch on the core falls on its rod`);
-    const [l, r] = [A.gammaFloor(cam, -100, 40), A.gammaFloor(cam, 100, 40)];
-    assert.ok(l[0] === -r[0] && l[0] < 0 && l[1] === r[1] && l[1] < 0, "a touch falls where the finger is");
   }
-  assert.ok(A.GAMMA_BEAT >= 2, "far under any flashing");
+  // Jesus, Dec 22, 2026: "the gamma animation should only happen once it identifies a new purchase and at the start". A
+  // rod's height reads the wave's own clock and never the time, so between waves the floor stands still
+  assert.ok(A.GAMMA_BEAT >= 1, "one ring a second at most, for three rings: far under any flashing");
+  assert.doesNotMatch(rod, /uT\b/);
+  assert.match(rod, /wave\(uPulse-/);
+  assert.doesNotMatch(A.GAMMA_FS, /mod\(uT/);
   assert.equal(A.gammaScale(2, 440, 3), 0.8 * 1.5);
   assert.equal(A.gammaScale(2, 1440, 2), 0.8);
   assert.equal(A.gammaGlow(Array(10).fill(5)), 1, "too few days to say");
@@ -309,6 +310,11 @@ test("the art: blue only, its core on the centre line midway under the words, br
   const field = read(`${COMP}GammaField.tsx`);
   assert.match(field, /aria-hidden="true"/);
   assert.match(field, /prefers-reduced-motion: reduce/);
-  assert.match(field, /addEventListener\("pointerdown", touch, \{ passive: true \}\)/, "a touch never holds up a scroll");
+  assert.doesNotMatch(field, /pointerdown|touch|block/i, "no touch and no block sends a wave");
+  assert.equal((field.match(/waveAt = /g) || []).length, 2, "the start's and a purchase's");
+  assert.match(field, /if \(more\) engine\.current\?\.wave\(\);/);
+  const board = read(`${COMP}GammaBoard.tsx`);
+  assert.match(board, /if \(!first && next\.bought > shown\.current\.bought\) setBuys\(\(n\) => n \+ 1\);/, "a rise of the total, but not the first answer's");
+  assert.equal((board.match(/setBuys\(/g) || []).length, 1);
   assert.doesNotMatch(field, /fireShader/, "the fire's own shader stays off this page");
 });

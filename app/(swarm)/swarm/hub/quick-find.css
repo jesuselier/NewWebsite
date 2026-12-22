@@ -66,20 +66,19 @@
     -webkit-mask: var(--qf-glass) center / contain no-repeat; mask: var(--qf-glass) center / contain no-repeat;
   }
 }
-/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, search, Join Swarm, Menu) down to 320 px, and
-   the SWARM wordmark at every iPhone width from 375 px (Dec 18, 2026, the Burns tile in it; measured every width from
-   344 to 440): the logo is 108 px wide at 425 px and under (120 above), 92 px at 413 px and under; from 375 to 399 px
-   the gaps are 6 px, and from 375 to 389 px the logo is 88 px and Join Swarm's sides 10 px; under 375 px only its hex
-   mark shows (the link keeps its "Swarm" name), the rest of the logo clipped. The gap is set on header.side: hub.css's
-   own .side gap (8 px under 1,024 px) comes later in the bundle and would win, and Menu then shrank to 39 px at 375 */
-@media (max-width: 425px) { .side .side-logo img { width: 108px; min-width: 0; } }
-@media (max-width: 413px) { .side .side-logo img { width: 92px; } }
-@media (min-width: 375px) and (max-width: 399px) { header.side { gap: 6px; } }
-@media (min-width: 375px) and (max-width: 389px) { .side .side-logo img { width: 88px; } .side .join-side { padding: 0 10px; } }
-@media (max-width: 374px) {
-  .side .side-logo { width: 36px; overflow: hidden; }
+/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, Gamma, search, Join Swarm, Menu) down to 320 px.
+   Since the Gamma tile (Dec 22, 2026) the wordmark takes what the five buttons leave it, 88 to 108 px, down to 425 px;
+   under that only the logo's hex mark shows (the link keeps its "Swarm" name). The gaps are 6 px under 460 px and from
+   375 to 389 px, 4 px from 360 to 374 px, and Join Swarm's sides are 10 px under 390 px. The gap is set on header.side:
+   hub.css's own .side gap (8 px under 1,024 px) comes later in the bundle and would win */
+@media (max-width: 519px) { .side .side-logo { flex: 0 1 108px; min-width: 0; } .side .side-logo img { width: 100%; min-width: 0; } }
+@media (min-width: 425px) and (max-width: 459px) { header.side { gap: 6px; } }
+@media (max-width: 424px) {
+  .side .side-logo { flex: none; width: 36px; overflow: hidden; }
   .side .side-logo img { width: 120px; max-width: none; }
 }
+@media (max-width: 389px) { header.side { gap: 6px; } .side .join-side { padding: 0 10px; } }
+@media (min-width: 360px) and (max-width: 374px) { header.side { gap: 4px; } }
 
 /* The sheet: an auto popover over the whole window (Escape closes it), shown only while open (the browser's own
    display: none for a closed popover is never overridden, and a browser without popovers never shows it: the button
