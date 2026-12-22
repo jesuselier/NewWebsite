@@ -18,7 +18,7 @@ const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
   "Free Bittensor analytics: TAO price, subnet screener and heatmap, stake flow, subnet shorts, emission share, supply and halving, plus trending subnets.";
 const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
-const H1 = "Swarm data hub: Bittensor analytics";
+const H1 = "Bittensor analytics";
 const H2 = "Bittensor subnet analytics";
 const COVERS_TEXT =
   "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA.";

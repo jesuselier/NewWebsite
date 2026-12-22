@@ -2,13 +2,17 @@
 
 import { useEffect } from "react";
 import { withCampaign } from "@/lib/hub/links";
+import { growIn } from "../../hub/_components/growIn";
 
 /**
  * The page's small behaviours, as the hub's HubClient and the burns page's BurnsClient have them: the gold hand-off
  * (html[data-cta] is "in" while the closing CTA's gold button is on screen, so the bar's Join Swarm turns to the outline
- * style), and the campaign and affiliate parameters on the Join Swarm links. Draws nothing.
+ * style), the campaign and affiliate parameters on the Join Swarm links, and the bars that grow in as they come into
+ * view. Draws nothing.
  */
 export default function GammaPageLife() {
+  useEffect(() => growIn(".gd-plot, .gs tbody tr"), []);
+
   useEffect(() => {
     const html = document.documentElement;
     const seen = new Set<Element>();

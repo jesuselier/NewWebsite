@@ -9,6 +9,10 @@
 
 .swarm {
   color-scheme: dark;
+  /* the hub's pages set their labels brighter than the kit's #8E8A80 (Dec 22, 2026: easier to read, 7.6:1 on the panel) */
+  --swarm-text-muted: #A9A498;
+  /* the selected button of a segmented control and an open icon's chip: grey, with the cream label (12.0:1) */
+  --swarm-chip: #2A2A30;
 
   /* ---------- surfaces (aliases of the brand tokens, so charts can be read on their own) ---------- */
   --viz-ground: #0B0B0D;           /* page; charts never sit on it directly */
@@ -18,8 +22,8 @@
   /* ---------- 6. chrome and ink ---------- */
   --viz-grid: #232328;             /* gridlines: 1px solid hairline, horizontal only (1.21:1, recessive). = --swarm-line */
   --viz-axis: #3F3F46;             /* the zero line / baseline a bar grows from (1.80:1). Never #55555B (hex outlines only) */
-  --viz-tick: #8E8A80;             /* tick labels, axis titles, legend text, units, source line (5.47:1). = --swarm-text-muted */
-  --viz-tick-wash: #A09C92;        /* tick-size words on a 10% wash: a step's words under the supply line (5.44:1 on the wash, 6.88:1 here) */
+  --viz-tick: #A9A498;             /* tick labels, axis titles, legend text, units, source line (7.6:1). = --swarm-text-muted */
+  --viz-tick-wash: #B3AEA3;        /* tick-size words on a 10% wash: a step's words under the supply line (a step lighter than the ticks) */
   --viz-label: #EEEBE4;            /* direct labels, end labels, tooltip values (15.83:1). = --swarm-text */
   --viz-crosshair: #8E8A80;        /* the 1px vertical hover line that snaps to the nearest X */
   --viz-tooltip-bg: #16161A;       /* tooltip card */

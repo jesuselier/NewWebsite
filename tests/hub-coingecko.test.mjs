@@ -558,11 +558,11 @@ test("the page: CoinGecko only while Bubbles is shown, the tiles until it answer
   assert.ok(!/coinsOn \? null : <Seg/.test(hm));
   // the subnet heatmap is untouched: one useCoinGecko, in the crypto heatmap's body
   assert.equal(hm.match(/useCoinGecko\(/g)?.length, 1);
-  // the panel's source line stays Hyperliquid's perps, as main's server markup (the stat tiles and lists under it are
-  // the perps'); the field names CoinGecko and its time on its legend line, and in its canvas summary
+  // the panel's source line stays Hyperliquid's perps (the stat tiles and lists under it are the perps'; its time is the
+  // page's Updated stamp since Dec 22, 2026); the field names CoinGecko and its time on its legend line, and in its canvas summary
   assert.ok(!existsSync(new URL(`../${HUB}_components/MarketSource.tsx`, import.meta.url)));
   const mh = read(`${HUB}_components/MarketHeatmap.tsx`);
-  assert.ok(/<p className="p-meta hm-src">\s*Hyperliquid perps, <LiveClock source="marks" at=\{m\.asOf\} \/>\s*<\/p>/.test(mh));
+  assert.ok(/<p className="p-meta hm-src">Hyperliquid perps<\/p>/.test(mh));
   assert.ok(!/from "\.\/coinStore"|useCoin/.test(mh));
   const bf = read(`${C}BubbleField.tsx`);
   assert.ok(bf.includes("return note && note.length ? `${a} Source: ${note[0]}.` : a;"));

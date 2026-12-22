@@ -343,15 +343,18 @@ test("info and table: native details whose summaries are labelled icon buttons i
 
 test("page and sections: the h1 only, index and title only, every definition in the footer's Sources and method", () => {
   const page = read(`${HUB}page.tsx`);
-  // the name, then the search phrase (Dec 16, 2026: "Bittensor analytics"), one h1
-  assert.match(page, /<div className="intro">\s*<h1>Swarm data hub: Bittensor analytics<\/h1>\s*<\/div>/);
+  // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
+  assert.match(page, /<div className="intro">\s*<h1>Bittensor analytics<\/h1>\s*<Updated \{\.\.\.headAt\(marks, bittensor\)\} \/>\s*<\/div>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
   assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
   assert.match(section, /<h2 className="sec-t" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   // the stamp is absolute; with `live` it moves to the live numbers' read time once they are newer (LiveClock.tsx)
-  assert.match(section, /<p className="sec-upd">Updated \{props\.live \? <LiveClock source=\{props\.live\} at=\{props\.updated\} \/> : utcClock\(props\.updated\)\}<\/p>/);
+  assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : utcClock\(at\)\}<\/p>/);
+  assert.match(section, /<Updated at=\{props\.updated\} live=\{props\.live\} \/>/);
+  // the first section's heading is for the outline and screen readers: the page's title is right above it
+  assert.match(section, /\{props\.quiet \? \(\s*<h2 className="sr-only" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
   // the definitions moved, whole: every section's list, grouped under the section names, in one closed details

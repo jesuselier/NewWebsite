@@ -63,7 +63,7 @@ export default function GammaHero({ view, buys }: { view: GammaView; buys: numbe
   const today = bars.at(-1);
   const week = bars.length >= 7 && bars.slice(-7).every((b) => b.days === 1) ? bars.slice(-7).reduce((a, b) => a + b.tao, 0) : null;
   const figures = [
-    today?.open && today.days === 1 ? { k: "Today, UTC", v: tau(today.tao, 1), tau: true } : null,
+    today?.open && today.days === 1 ? { k: "Bought today", v: tau(today.tao, 1), tau: true } : null,
     week !== null ? { k: "Last 7 days", v: tau(week, 0), tau: true } : null,
     users > 0 ? { k: "Users", v: users.toLocaleString("en-US"), tau: false } : null,
   ].filter((x) => x !== null);

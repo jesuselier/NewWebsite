@@ -21,7 +21,8 @@ import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
-import SentimentSection from "./_components/SentimentSection";
+import { Updated } from "./_components/Section";
+import SentimentSection, { headAt } from "./_components/SentimentSection";
 import Sidebar, { SECTIONS } from "./_components/Sidebar";
 import "./hub.css";
 import "./viz-tokens.css";
@@ -191,9 +192,11 @@ export default async function HubPage() {
       <div className="hub" id="top">
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
-          {/* the title only: the disclaimer is in the footer and the sidebar. "Bittensor analytics" for search (Dec 16, 2026) */}
+          {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
+              disclaimer is in the footer and the sidebar */}
           <div className="intro">
-            <h1>Swarm data hub: Bittensor analytics</h1>
+            <h1>Bittensor analytics</h1>
+            <Updated {...headAt(marks, bittensor)} />
           </div>
           <SentimentSection bittensor={bittensor} bthist={bthist} marks={marks} renderedAt={renderedAt} />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} />

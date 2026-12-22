@@ -25,8 +25,9 @@ function guessNewest(block: number, ts: number): number {
 
 /**
  * Block by block (Ember's ledger, a graft): the newest blocks as the chain gives them, each with what it burned
- * (TaoBurnedThisBlock), its pool tax and the rest. The server renders the head entry's block; the browser adds each new
- * block at the top, up to 6 (4 on phones), and holds the empty slots' height so nothing under the panel moves. Without
+ * (TaoBurnedThisBlock), its pool tax and the rest. The server renders the head entry's block; the browser reads the ones
+ * before the newest once the panel is near (burnsStore.ts), so it opens filled, and adds each new block at the top, up to
+ * 6 (4 on phones); it holds the empty slots' height so nothing under the panel moves. Without
  * JavaScript only the head's row shows, with its time in the meta, and its block number links to Polkadot.js.
  *
  * Each block number opens that block's detail under its row (BlockDetail, Dec 18, 2026): one open at a time, the
@@ -47,7 +48,6 @@ export default function Ledger() {
   const [held, setHeld] = useState<readonly Blk[] | null>(null);
   const focusTo = useRef<number | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
   const names = useMemo(() => new Map(head.subnets.map((s) => [s[0], { name: s[5], logoV: s[6] }] as const)), [head.subnets]);
   const pools = useMemo(() => [...poolsBy.values()].filter((r) => r > ZERO).length, [poolsBy]);
   const rows = (held ?? ledger).slice(0, SLOTS);
@@ -77,9 +77,6 @@ export default function Ledger() {
       close(null);
       return;
     }
-    // the panel beside (two columns, burns.css) keeps the row's height as it was closed: the grid's --lg-row
-    const panel = panelRef.current;
-    if (open === null && panel && panel.parentElement) panel.parentElement.style.setProperty("--lg-row", `${panel.offsetHeight}px`);
     setOpen(block);
     setHeld(rows);
     reads.open(block, newestNow());
@@ -100,14 +97,14 @@ export default function Ledger() {
   };
 
   return (
-    <section className="panel bs-ledger half" aria-labelledby="burns-ledger" onKeyDown={onKey} ref={panelRef}>
+    <section className="panel bs-ledger full" aria-labelledby="burns-ledger" onKeyDown={onKey}>
       <header className="p-head">
         <h2 className="p-title" id="burns-ledger">
           Block by block
         </h2>
         <p className="p-meta">
-          {/* no count: the rows fill one a block from the first, 6 at most (4 on phones), so a count would be wrong
-              at first, and two counts for CSS to pick from read as "6 4" in the plain text */}
+          {/* no count: 6 rows at most and 4 on phones, and two counts for CSS to pick from read as "6 4" in the plain
+              text */}
           <span className="js-only">Newest first</span>
           <span className="no-js">{`Block ${blockText(head.block)}, ${stamp(head.ts)}`}</span>
         </p>

@@ -327,7 +327,8 @@ test("Jesus, Dec 16, 2026: the built page (HTML, RSC and segments) states no cad
   for (const f of files) {
     const body = readFileSync(new URL(f, dir), "utf8");
     // the page's own text only: the JSON payload escapes quotes, the HTML its apostrophes
-    const text = body.replace(/\\"/g, '"').replace(/&#x27;/g, "'");
+    // and not how long ago a subnet moved, which can happen to be "10 min ago" (Trending subnets)
+    const text = body.replace(/\\"/g, '"').replace(/&#x27;/g, "'").replace(/\b\d+ min ago\b/g, "ago");
     for (const re of CADENCE) {
       const m = re.exec(text);
       if (m) bad.push(`${f}: ${JSON.stringify(text.slice(Math.max(0, m.index - 60), m.index + 40))}`);

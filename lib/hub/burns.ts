@@ -368,10 +368,10 @@ export function windowLabel(r: Rates): string {
 }
 
 /**
- * Today, UTC: the counter now less today's row. Without today's row (not read yet), from the newest row before `now`,
+ * Burned today (a UTC day): the counter now less today's row. Without today's row (not read yet), from the newest row before `now`,
  * labelled with that row's real start ("Since Dec 17, 00:00 UTC"). Not `live` (the server's HTML, which readers
  * without JavaScript and crawlers may see the next day, and the browser before its first block): the date instead of
- * "Today" ("Dec 17, UTC"), which stays true.
+ * "today" ("Burned Dec 17"), which stays true.
  */
 export function today(rows: readonly DayRow[], now: CounterAt, live = true): { tao: number; minted: number; ofMinted: number | null; label: string; from: { date: string; block: number; ts: number } } | null {
   const all = withStart(rows).filter((r) => r[1] <= now.block);
@@ -386,7 +386,7 @@ export function today(rows: readonly DayRow[], now: CounterAt, live = true): { t
     tao,
     minted,
     ofMinted: minted > 0 ? tao / minted : null,
-    label: own && a.ts - midnightOf(date) < 60_000 ? (live ? "Today, UTC" : `${dayLabel(a.ts)}, UTC`) : `Since ${dayLabel(a.ts)}, ${clock(a.ts)} UTC`,
+    label: own && a.ts - midnightOf(date) < 60_000 ? (live ? "Burned today" : `Burned ${dayLabel(a.ts)}`) : `Since ${dayLabel(a.ts)}, ${clock(a.ts)} UTC`,
     from: { date: row[0], block: a.block, ts: a.ts },
   };
 }
@@ -413,14 +413,14 @@ export function heroParts(t: number): { int: string; frac: string; len: number }
   return { int, frac: i < 0 ? "" : s.slice(i), len: s.length };
 }
 
-/** The next milestone above `t` (TAO) of 1, 2 and 5 times a power of ten, and the one at or below it. */
-export function milestone(t: number): { next: number; from: number; progress: number } {
+/** The next milestone above `t` (TAO) of 1, 2 and 5 times a power of ten, and how much of it is burned, counted from 0. */
+export function milestone(t: number): { next: number; progress: number } {
   const x = Math.max(t, 0);
   const series = (k: number) => [1 * 10 ** k, 2 * 10 ** k, 5 * 10 ** k];
   for (let k = Math.floor(Math.log10(Math.max(x, 1))); ; k++) {
     const [a, b, c] = series(k);
-    const [next, from] = a > x ? [a, 5 * 10 ** (k - 1)] : b > x ? [b, a] : c > x ? [c, b] : [0, 0];
-    if (next > 0) return { next, from, progress: Math.min(1, Math.max(0, (x - from) / (next - from))) };
+    const next = a > x ? a : b > x ? b : c > x ? c : 0;
+    if (next > 0) return { next, progress: Math.min(1, x / next) };
   }
 }
 

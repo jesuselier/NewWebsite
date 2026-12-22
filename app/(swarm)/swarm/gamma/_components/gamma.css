@@ -18,7 +18,7 @@
 .ga-bar {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: var(--ga-h);
   padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
-  background: var(--swarm-ground); border-bottom: 1px solid var(--swarm-line);
+  border-bottom: 1px solid var(--swarm-line);
 }
 .ga-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
 .ga-logo img { width: 160px; height: auto; }
@@ -45,7 +45,7 @@
 
 /* ---------- the headline ---------- */
 /* the first screen, as the burns page's: the words over the core (GammaField.tsx), which takes 250 px or more under them */
-.gh { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(600px, calc(100svh - var(--ga-h)), 900px); padding-bottom: 250px; border-bottom: 1px solid var(--swarm-line); }
+.gh { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(600px, calc(100svh - var(--ga-h)), 900px); padding-bottom: 250px; }
 /* the light on its own: before the art starts, and without JavaScript or WebGL */
 .gh-glow {
   position: absolute; inset: 0; z-index: -2; pointer-events: none; transition: opacity 1.4s ease;
@@ -54,6 +54,11 @@
 .gh-glow:has(+ .gh-art[data-on]) { opacity: 0; }
 .gh-art { position: absolute; bottom: 0; left: 0; z-index: -1; display: block; width: 100%; height: 82%; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
 .gh-art[data-on] { opacity: 1; }
+/* the floor goes dark at its near end, so the art melts into the page instead of ending at a line (Dec 22, 2026) */
+.gh::after {
+  content: ""; position: absolute; right: 0; bottom: 0; left: 0; z-index: -1; height: 150px; pointer-events: none;
+  background: linear-gradient(180deg, rgb(11 11 13 / 0), rgb(11 11 13 / .55) 55%, var(--swarm-ground));
+}
 html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 @media (prefers-reduced-motion: reduce) { .gh-glow, .gh-art, .gh-n, .gh-int, .gh-dec, .gh-mt > i, .gh-ms { transition: none; } .gh-pip::after { animation: none; } }
 .gh-in { display: flex; flex-direction: column; align-items: center; padding: clamp(36px, 7vh, 72px) var(--pad) 0; text-align: center; }
@@ -112,11 +117,11 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
   .gh-pill { letter-spacing: .18em; }
   .gh-h1 { margin-top: 18px; font-size: 19px; }
   .gh-n { margin-top: 8px; letter-spacing: -.04em; }
-  .gh-since { margin-top: 6px; font-size: 13px; }
+  .gh-since { margin-top: 6px; }
   .gh-usd { font-size: 21px; }
   .gh-trio { width: 100%; margin-top: 22px; }
   .gh-trio > div { flex: 1 1 0; min-width: 0; padding: 0 8px; }
-  .gh-trio dt { font-size: 12px; white-space: normal; }
+  .gh-trio dt { white-space: normal; }
   .gh-trio dd { font-size: 19px; }
   .gh-m { margin-top: 22px; }
 }
@@ -151,9 +156,8 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gd-tip { top: 8px; max-width: 200px; transform: translateX(-50%); pointer-events: none; }
 @media (max-width: 640px) {
   .gd-plot { height: 220px; margin-left: 42px; }
-  .gd-g span { right: calc(100% + 8px); font-size: 11px; }
+  .gd-g span { right: calc(100% + 8px); }
   .gd-x { margin-left: 42px; }
-  .gd-x b { font-size: 11px; }
   .gd-x .wide { display: none; }
   .gd-x .phone { display: block; }
   .gd [data-far] { display: none; }
@@ -164,16 +168,16 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 @media (forced-colors: active) { .gd-col > i, .gs-t, .gs-t > i, .gh-mt, .gh-mt > i, .ga-key { forced-color-adjust: none; } }
 
 /* gamma by subnet */
-.gs-k { display: flex; gap: 16px; margin-top: 4px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs-k { display: flex; gap: 16px; margin-top: 4px; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .gs { width: 100%; margin-top: 10px; border-collapse: collapse; font: 500 14px/1.25 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
 .gs :is(th, td) { padding: 0 0 0 20px; text-align: right; white-space: nowrap; }
 .gs :is(th, td):first-child { padding-left: 0; text-align: left; }
-.gs thead th { height: 30px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs thead th { height: 30px; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .gs tbody :is(th, td) { height: 48px; border-top: 1px solid var(--swarm-line); }
 .gs .gs-bar { width: 40%; text-align: left; }
 .gs-n { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .gs-nm { min-width: 0; font: 600 15px/1.25 var(--swarm-font-body); }
-.gs-id { font: 500 12px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gs-id { font: 500 13px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .gs-t { display: block; height: 8px; border-radius: 4px; background: var(--g-lo); overflow: hidden; }
 .gs-t > i { display: block; height: 100%; background: var(--g-hi); }
 .gs :is(.gs-sp, .gs-us, .gs-wk) { color: var(--swarm-text-muted); }
@@ -183,13 +187,17 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gs-lg .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgb(238 235 228 / .55); object-fit: cover; }
 .gs-lg .scr-logo.on { opacity: 1; }
 html:not([data-js]) .gs-lg .scr-logo { opacity: 1; }
-.gs-lg .scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 12px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }
-.gs-lg .scr-mono[data-s="1"] { background: var(--viz-cat-1); color: var(--viz-on-fill-light); }
-.gs-lg .scr-mono[data-s="2"] { background: var(--viz-cat-2); }
-.gs-lg .scr-mono[data-s="3"] { background: var(--viz-cat-3); color: var(--viz-on-fill-light); }
-.gs-lg .scr-mono[data-s="4"] { background: var(--viz-cat-4); }
-.gs-lg .scr-mono[data-s="5"] { background: var(--viz-cat-5); }
-.gs-lg .scr-mono[data-s="6"] { background: var(--viz-cat-6); }
+/* a subnet without a logo: its letter on grey, so the blue in the list is the gamma's alone */
+.gs-lg .scr-mono { display: inline-flex; align-items: center; justify-content: center; background: #2A2A30; font: 700 12px/1 var(--swarm-font-body); color: var(--swarm-text); }
+/* bars grow in once as they come into view (hub/_components/growIn.ts, hub.css grow-x and grow-y) */
+.gd-col > i { transform-origin: 50% 100%; }
+.gs-t { transform-origin: 0 50%; }
+[data-grow="wait"] .gs-t { scale: 0 1; }
+[data-grow="wait"] .gd-col > i { scale: 1 0; }
+[data-grow="wait"] .gd-col > span { opacity: 0; }
+[data-grow="go"] .gs-t { animation: grow-x .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+[data-grow="go"] .gd-col > i { animation: grow-y .8s cubic-bezier(.2, .8, .2, 1) calc(var(--i, 0) * 25ms) backwards; }
+[data-grow="go"] .gd-col > span { animation: grow-in .4s ease .7s backwards; }
 .gam .snt-all { width: 100%; min-height: 44px; margin-top: 12px; }
 html:not([data-js]) .gam .snt-all { display: none; }
 /* phones: the name, bought and 7 days on one line, the bar under them */

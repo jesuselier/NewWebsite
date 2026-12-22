@@ -41,10 +41,17 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
   };
 }
 
+/** The page title's Updated stamp: the crypto heatmap's time, live with its marks, else the chain snapshot's. */
+export function headAt(marks: SourceResult<MarksData>, bittensor: SourceResult<BittensorData>): { at: number | null; live?: "marks" } {
+  const heatAt = marks.ok && marketCoins(marks.data.coins).length ? marks.asOf : null;
+  return heatAt !== null ? { at: heatAt, live: "marks" } : { at: bittensor.ok ? bittensor.asOf : null };
+}
+
 /**
  * Market sentiment, the hub's first section: two full-width panels, the Crypto heatmap (MarketHeatmap.tsx, Hyperliquid's
- * marks, its own state; Jesus, Dec 17, 2026: "put crypto heatmap at the top"), then Trending subnets. The section's
- * Updated stamp is the heatmap's; the heatmap names its own read's time in its source line.
+ * marks, its own state; Jesus, Dec 17, 2026: "put crypto heatmap at the top"), then Trending subnets. Its heading is for
+ * screen readers only since Dec 22, 2026: the page's title line right above the heatmap carries the Updated stamp, which
+ * is the heatmap's (headAt).
  *
  * Trending subnets (Dec 21, 2026, in the place of Fear & Greed; alone in its panel since the Perps and ETH/BTC tabs
  * went, Jesus, the same day): the subnets whose price moved over 5% within 1H or 4H, newest move first (trending above,
@@ -65,11 +72,8 @@ export default async function SentimentSection({
 }) {
   const trend = await trending(bittensor, bthist, renderedAt);
   const asOf = trend && bittensor.ok ? bittensor.asOf : null;
-  // the section's Updated stamp follows the crypto heatmap, its first panel (Dec 17, 2026), live with the heatmap's own
-  // source line; the Trending panel's time when the heatmap has no data
-  const heatAt = marks.ok && marketCoins(marks.data.coins).length ? marks.asOf : null;
   return (
-    <Section id="sentiment" title="Market sentiment" updated={heatAt ?? asOf} live={heatAt !== null ? "marks" : undefined}>
+    <Section id="sentiment" title="Market sentiment" updated={null} quiet>
       {/* the crypto heatmap first, the page's first panel (Jesus, Dec 17, 2026) */}
       <MarketHeatmap marks={marks} renderedAt={renderedAt} />
       <PanelShell

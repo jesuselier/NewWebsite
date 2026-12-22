@@ -16,7 +16,10 @@ const files = (dir, re) =>
     .filter((f) => re.test(f))
     .map((f) => dir + f);
 const TSX = files(COMP, /\.tsx?$/);
-const PANELS = ["VideoPanel", "Ledger", "BurnRate", "ByDay", "BySubnet", "Sources", "PoolTax", "AlphaBurned"].map((n) => `${COMP}${n}.tsx`);
+// the six panels in page order (Dec 22, 2026: they were eight; the pool tax's facts moved into Where it comes from, and
+// the subnets' two lists into one panel with a switch), and AlphaBurned.tsx, that panel's second list
+const PANELS = ["VideoPanel", "BurnRate", "ByDay", "BySubnet", "Sources", "Ledger"].map((n) => `${COMP}${n}.tsx`);
+const PARTS = [...PANELS, `${COMP}AlphaBurned.tsx`];
 
 // hub-seo.test.mjs's lists: never these words, and (in the title, description, h1, panel titles and How text) no
 // cadence word at all
@@ -121,13 +124,13 @@ test("the h1, the panel titles and the How text hold no cadence word, no banned 
   const how = read(`${COMP}HowBurns.tsx`);
   const pairs = [...how.matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)];
   assert.equal(pairs.length, 18, "9 plain answers and 9 chain details");
-  for (const f of PANELS) for (const m of read(f).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)) pairs.push(m);
+  for (const f of PARTS) for (const m of read(f).matchAll(/term: "([^"]+)",\s*text: "([^"]+)"/g)) pairs.push(m);
   assert.ok(pairs.length > 28, `${pairs.length} How items in all`);
   for (const m of pairs) texts.push(m[1], m[2]);
   for (const h of [...howList("HOW"), ...howList("CHAIN")]) if (h.link) texts.push(h.link.text);
   // what the video panel and the How show, read from their sources (JSX text and the tiles' labels)
   const shown = [...(await shownText(`${COMP}VideoPanel.tsx`)), ...(await shownText(`${COMP}HowBurns.tsx`))];
-  for (const t of ["How the TAO burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "Pool tax", "Pool tax share", "of TAO burned"]) {
+  for (const t of ["How the TAO burn works", "Chain details", "Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X"]) {
     assert.ok(shown.includes(t), t);
   }
   texts.push(...shown);
@@ -154,7 +157,7 @@ test("the page's sources: no 'n/a', no banned word, no dash, never the hub's n/a
 });
 
 test("at most 5 tiles a panel", () => {
-  for (const f of PANELS) {
+  for (const f of PARTS) {
     const n = (read(f).match(/<Tile\b/g) || []).length;
     assert.ok(n <= 5, `${f}: ${n} tiles`);
   }
@@ -244,7 +247,7 @@ test("the gold on the page is the logo and the one Join Swarm button: the bar's 
   const client = read(`${COMP}BurnsClient.tsx`);
   assert.match(client, /data-cta/);
   assert.match(stripCss(read(`${COMP}burns.css`)), /\.burns \.cta-price \.now\.gold \{ color: var\(--swarm-text\); \}/);
-  for (const f of [...PANELS, `${COMP}Hero.tsx`]) assert.doesNotMatch(read(f), /btn-gold|--swarm-gold/, f);
+  for (const f of [...PARTS, `${COMP}Hero.tsx`]) assert.doesNotMatch(read(f), /btn-gold|--swarm-gold/, f);
 });
 
 // ---------- Dec 18, 2026, Jesus: "how do these numbers work on the burn site is kinda overlapping on text. doens't look
@@ -383,17 +386,17 @@ test("the video panel: the browser's own player, our own file, nothing loaded be
   // labels and numbers only: no text the panel shows ends a sentence or runs to 6 words (the player's name is its
   // aria-label, not shown text)
   const shown = await shownText(`${COMP}VideoPanel.tsx`);
-  assert.ok(shown.length >= 7, shown.join(" | "));
+  assert.deepEqual(shown, ["Why TAO is burning", "Jesus Martinez · 1:17", "Watch on X", "(opens in a new tab)"]);
   for (const t of shown) {
     assert.doesNotMatch(t, /[.!?]$/, `a sentence in the panel: ${t}`);
     assert.ok(t.replace(/[()]/g, "").split(/\s+/).filter(Boolean).length < 6, `too long for a label: ${t}`);
   }
-  // the share is named: the pool tax's share of TAO burned, never a bare "Of TAO burned" under the hero's "Of TAO minted"
-  assert.match(src, /<Tile k="Pool tax share" v=\{pct\(share\)\} s="of TAO burned" \/>/);
-  assert.doesNotMatch(src, /k="Of TAO burned"/);
-  // the first panel under the fire
+  // no numbers beside the video: the ones that were there are in Where it comes from
+  assert.doesNotMatch(src, /<Tile\b|useBurns|"use client"/);
+  // the first panel under the fire and its light, then the other five: the rate, the days, the subnets, the sources, the
+  // blocks
   const client = read(`${COMP}BurnsClient.tsx`);
-  assert.match(client, /<Hero \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<Ledger \/>/);
+  assert.match(client, /<Hero \/>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="bh-spill" aria-hidden="true" \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<BurnRate \/>\s*<ByDay \/>\s*<BySubnet \/>\s*<Sources \/>\s*<Ledger \/>\s*<\/div>/);
   // no gold in the panel, its player or its link
   const css = stripCss(read(`${COMP}burns.css`));
   const block = css.slice(css.indexOf(".bs-vid {"), css.indexOf(".lg {"));

@@ -15,6 +15,9 @@
 // - the prototype added its base glow and its flare glow as colours on top of the ramp, which moved orange pixels
 //   towards gold (an orange plus a flare's orange read 36 from the gold in RGB). Both now raise the ramp coordinate
 //   instead, so a glow is a hotter colour of the same ramp.
+// The flames' foot cools to the ramp's second stop, #5C1608, over the canvas's lowest 12% (Dec 22, 2026), so the fire
+// stands on an ember bed that goes on under the hero (fire.css .fire-fx::after, burns.css .bh-spill) instead of ending
+// white-hot at a hard line.
 // The spec's ramp and spark tints also each had one stop under the test's 60 RGB from the gold: #FFA772 (57.5, and 54
 // at 73% of the way from #FF7B3A) became #FF9E78, and the spark tint #FF9A55 (48) became #FF8E5E, the nearest colours
 // that keep 60 or more on every 1% mix with their neighbours.
@@ -118,6 +121,7 @@ float c=smoothstep(.0,.6,k);
 float top=1.-smoothstep(.55,1.,uv.y);
 c+=max(0.,exp(-uv.y*3.2)-.04)*.088*uHeat*top*(1.-c);
 c+=uFlare*.30*exp(-pow((x-uFX)*2.2,2.))*pow(1.-uv.y,3.)*(.75-.45*c);
+c=mix(.26,c,smoothstep(0.,.12,uv.y));
 vec3 col=ramp(c);
 gl_FragColor=vec4(col,clamp(max(col.r,max(col.g,col.b)),0.,1.));
 }`;
