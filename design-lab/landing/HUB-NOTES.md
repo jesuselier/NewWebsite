@@ -8065,6 +8065,8 @@ says burns it should say gamma next to it".
 - *The burns and gamma pages' bars* hold the same pair (`hub/_components/PageTabs.tsx`, `hub/page-tabs.css`), at every width,
   the open one underlined in its own colour. The quiz shares the gamma page's bar and keeps its own name there.
 - Measured at 234 widths from 320 to 1,440 px on the hub, burns and gamma: one row, no overlap, 44 px targets, inside the gutters.
+- *The quiz's link* (Jesus: "on a smaller section, don't put it on the main sections"): a small "Quiz" beside the
+  YouTube and X icons, at the bottom of the sidebar and of the phone's Menu. No tile, no row, no section link.
 
 ## Dec 22, 2026: the quiz's curve and leaderboard
 

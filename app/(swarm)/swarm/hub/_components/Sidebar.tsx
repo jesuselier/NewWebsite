@@ -33,8 +33,11 @@ function SectionLinks() {
   );
 }
 
-/** The social links as icons (each link carries its name for screen readers and as a tooltip). */
-function Socials() {
+/**
+ * The social links as icons (each link carries its name for screen readers and as a tooltip), and the quiz (joinswarm.ai/smart)
+ * beside them: a small link, not a row or a tile (Jesus, Dec 22, 2026: "on a smaller section, don't put it on the main sections").
+ */
+function Socials({ quiz }: { quiz: string }) {
   return (
     <ul className="soc">
       {[
@@ -47,6 +50,11 @@ function Socials() {
           </a>
         </li>
       ))}
+      <li>
+        <a className="soc-q" href={quiz}>
+          Quiz
+        </a>
+      </li>
     </ul>
   );
 }
@@ -94,7 +102,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <span className="menu-t">Menu</span>
       </button>
       <div className="side-soc">
-        <Socials />
+        <Socials quiz={links.smart} />
       </div>
       <p className="side-note">{DISCLAIMER}</p>
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
@@ -105,7 +113,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
           Gamma tracker
         </a>
         <SectionLinks />
-        <Socials />
+        <Socials quiz={links.smart} />
       </nav>
     </header>
   );
