@@ -30,6 +30,7 @@
   --hot: #FFF6EE; --peach: #FFD7B5; --warm: #F1E2D3; --warm-mut: #BBA898;
   --b-pool: #EE6A2C; --b-other: #A8452E; --b-net: #2A2A30;
   --bb-h: 64px;
+  --fire-foot: 72px; /* FIRE_FOOT in fireShader.ts: the room under the flames, behind the first panel */
   --burns-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --burns-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 10 10 4M5.5 4H10v4.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   min-height: 100vh;
@@ -74,12 +75,12 @@ html[data-js] .burns .no-js { display: none; }
 /* ---------- the furnace: the hero (Inferno) ---------- */
 .bh {
   position: relative; isolation: isolate; overflow: hidden;
-  height: clamp(600px, calc(100svh - var(--bb-h)), 900px);
+  height: calc(clamp(600px, 100svh - var(--bb-h), 900px) + var(--fire-foot));
   background: var(--swarm-ground);
 }
-@media (max-width: 1023px) { .bh { height: clamp(640px, calc(100svh - var(--bb-h)), 960px); } }
+@media (max-width: 1023px) { .bh { height: calc(clamp(640px, 100svh - var(--bb-h), 960px) + var(--fire-foot)); } }
 /* No JavaScript, no flames: the hero holds its numbers and the hearth's glow, not a screen of empty dark. */
-html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
+html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(--fire-foot)); }
 .bh-in {
   position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: clamp(36px, 8vh, 84px) var(--pad) 0;
@@ -168,14 +169,15 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
   .bh-fuse { margin-top: 22px; }
 }
 
-/* the fire's light on the page (Dec 22, 2026): the flames used to stop at a hard, white-hot line. Their foot now cools to
-   an ember red (fireShader.ts, fire.css) that goes on under the hero and fades out behind the first panel. Static paint. */
+/* the fire's light on the page (Dec 22, 2026): the flames used to stop at a hard, white-hot line. The hero now goes on
+   --fire-foot lower, under the first panel (pulled up by as much), and the heat cools there, to the ember red this glow
+   starts with. The flames above are as they were (fireShader.ts). Static paint. */
 .bh-spill { position: relative; height: 0; pointer-events: none; }
 .bh-spill::before {
   content: ""; position: absolute; top: 0; right: 0; left: 0; height: 480px;
   background: linear-gradient(180deg, #5C1608, rgba(92, 22, 8, .7) 36px, rgba(92, 22, 8, .36) 100px, rgba(92, 22, 8, .14) 200px, rgba(92, 22, 8, .04) 330px, rgba(92, 22, 8, 0));
 }
-.bh-spill + .bs-wrap { position: relative; }
+.bh-spill + .bs-wrap { position: relative; margin-top: calc(-1 * var(--fire-foot)); }
 
 /* ---------- the panels: the hub's kit, a 1200 px column ---------- */
 .bs-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); }

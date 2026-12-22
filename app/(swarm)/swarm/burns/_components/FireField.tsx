@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { FIRE_FS, FIRE_RAMP, FIRE_UNIFORMS, FIRE_VS, SPARK_TINTS, fireBase, fireShield, fireUnit, hexRgb } from "@/lib/hub/charts/fireShader";
+import { FIRE_FOOT, FIRE_FS, FIRE_RAMP, FIRE_UNIFORMS, FIRE_VS, SPARK_TINTS, fireBase, fireShield, fireUnit, hexRgb } from "@/lib/hub/charts/fireShader";
 import { heatCell, heatField, heatFlare, heatFloor, heatStep, heatStill, type HeatField } from "@/lib/hub/charts/fireFallback";
 import {
   FIRE_LEVELS,
@@ -383,6 +383,7 @@ function createEngine(host: HTMLDivElement, cvF: HTMLCanvasElement, cvE: HTMLCan
     c.uniform1f(U.uOct ?? null, FIRE_LEVELS[fireLv].oct);
     c.uniform1f(U.uUnit ?? null, fireUnit(FW));
     c.uniform1f(U.uBase ?? null, fireBase(FW));
+    c.uniform1f(U.uFoot ?? null, FIRE_FOOT);
     c.uniform4f(U.uSh ?? null, sh[0], sh[1], sh[2], sh[3]);
     c.drawArrays(c.TRIANGLE_STRIP, 0, 4);
   }
@@ -441,7 +442,7 @@ function createEngine(host: HTMLDivElement, cvF: HTMLCanvasElement, cvE: HTMLCan
       const gw = Math.ceil(Math.max(1, FW) / cell) + 2;
       const gh = Math.ceil(Math.max(1, FH) / cell) + 1;
       if (fresh || !field || field.gw !== gw || field.gh !== gh) {
-        field = heatField(FW, FH, cell, heatFloor(FH), 0x2545f491);
+        field = heatField(FW, FH, cell, heatFloor(FH - FIRE_FOOT) + FIRE_FOOT, 0x2545f491);
         field.heatK = heat;
         cvF.width = field.gw - 2;
         cvF.height = field.gh;
@@ -504,14 +505,14 @@ function createEngine(host: HTMLDivElement, cvF: HTMLCanvasElement, cvE: HTMLCan
     ph[i] = rnd() * 6.283;
     if (k === 0) {
       px[i] = rnd() * W;
-      py[i] = H - rnd() * FH * 0.35;
+      py[i] = H - FIRE_FOOT - rnd() * (FH - FIRE_FOOT) * 0.35;
       vx[i] = (rnd() - 0.5) * 10;
       vy[i] = -(32 + rnd() * 58);
       life[i] = 3.2 + rnd() * 4.3;
       size[i] = 0.7 + rnd() * 1.5;
     } else {
       px[i] = W * fx + (rnd() - 0.5) * Math.min(W * 0.5, 340);
-      py[i] = H - 20 - rnd() * FH * 0.25;
+      py[i] = H - FIRE_FOOT - 20 - rnd() * (FH - FIRE_FOOT) * 0.25;
       vx[i] = (rnd() - 0.5) * 120;
       vy[i] = -(200 + rnd() * 380 * power);
       life[i] = 1.5 + rnd() * 1.9;

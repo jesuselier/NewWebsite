@@ -8131,9 +8131,11 @@ screen readers, and the heatmap's source line no longer repeats the time.
 **The look.** The brand kit says no gradients; these are the exceptions, and there are no others:
 - *One light from above*: a panel's edge is lighter at the top and its header catches a little of it. The plots keep the flat
   surface, since their label plates are painted in it.
-- *The fire goes on into the page*: it ended white-hot at a hard line. The shader now cools the flames' foot to #5C1608, the
-  hero's last pixels are that red whatever draws the fire, and the page starts with it and fades behind the first panel. On
-  gamma the floor goes dark instead.
+- *The fire goes on into the page*: it ended white-hot at a hard line. The hero now goes on 72 px under the flames' foot,
+  behind the first panel (`FIRE_FOOT`, `--fire-foot`), and only there does the heat cool, to #5C1608, which the page starts
+  with and fades. The flames above are the same pixels as before. The first try cooled the flames' own lowest 12% and took
+  their white heat away (Jesus: "why did u tame the flames so much"): leave the fire itself alone. On gamma the floor goes
+  dark instead.
 - *Bars grow in* once, when they come into view (`growIn.ts`). Nothing is marked for a reader who asked for less motion or
   has no JavaScript, so their bars are just there. Scroll timelines were tried first: a panel's `overflow: hidden` makes it
   its own scroller, and a bar tied to the scroll sits half grown whenever the reader stops.

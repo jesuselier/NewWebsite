@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FIRE_FS, FIRE_RAMP, FIRE_RAMP_AT } from "../lib/hub/charts/fireShader.ts";
+import { FIRE_FOOT, FIRE_FS, FIRE_RAMP, FIRE_RAMP_AT } from "../lib/hub/charts/fireShader.ts";
 import { growIn } from "../app/(swarm)/swarm/hub/_components/growIn.ts";
 
 const root = new URL("../", import.meta.url);
@@ -45,12 +45,22 @@ test("no box inside a panel's box: a stat tile has no background, border or padd
   for (const [, body] of tiles.replace(/@media \(forced-colors[\s\S]*$/, "").matchAll(/(?:^|[\s}])\.tile \{([^}]*)\}/g)) assert.doesNotMatch(body, /background|border|padding/);
 });
 
-test("the fire goes on into the page: its foot, the ember bed and the glow under the hero are one red", () => {
-  const [red] = [FIRE_RAMP[1]];
-  assert.equal(red, "#5C1608");
-  // the shader's last rows are the ramp at exactly that stop, whatever the flames and a block's flare do above them
-  assert.ok(FIRE_FS.includes(`c=mix(${String(FIRE_RAMP_AT[1]).replace(/^0/, "")},c,smoothstep(0.,.12,uv.y));\nvec3 col=ramp(c);`));
-  assert.match(fire, /\.fire-fx::after \{[^}]*linear-gradient\(180deg, rgba\(92, 22, 8, 0\), [^;]*, #5C1608\);/);
+test("the fire goes on into the page under its foot, and the flames themselves are never cooled", () => {
+  assert.equal(FIRE_RAMP[1], "#5C1608");
+  // the shader cools only the rows under the foot (px.y below 0), down to the ramp at exactly that stop; with no room
+  // under it (uFoot 0, the share image) the fire is whole
+  assert.ok(FIRE_FS.includes("vec2 px=vec2(v.x*uCss.x,v.y*uCss.y-uFoot);"));
+  assert.ok(FIRE_FS.includes(`if(px.y<0.)c=mix(${String(FIRE_RAMP_AT[1]).replace(/^0/, "")},c,smoothstep(0.,1.,v.y*uCss.y/uFoot));\nvec3 col=ramp(c);`));
+  assert.equal(FIRE_FS.split("mix(.26").length, 2);
+  // the room is the same in the engine and the page: the hero is that much taller and the panels come up by as much
+  assert.match(burns, new RegExp(`--fire-foot: ${FIRE_FOOT}px;`));
+  assert.match(burns, /\.bh-spill \+ \.bs-wrap \{ position: relative; margin-top: calc\(-1 \* var\(--fire-foot\)\); \}/);
+  assert.equal(burns.match(/clamp\([^;]*\) \+ var\(--fire-foot\)\);/g)?.length, 2);
+  assert.equal(fire.match(/height: calc\(\(100% - var\(--fire-foot\)\) \* 0\.(?:64|76) \+ var\(--fire-foot\)\);/g)?.length, 2);
+  // the hero's last row and the glow under it are that one red; the overlay stays under the foot
+  const over = /\.fire-fx::after \{([^}]*)\}/.exec(fire)[1];
+  assert.match(over, /linear-gradient\(180deg, rgba\(92, 22, 8, 0\), [^;]*, #5C1608\);/);
+  assert.ok(Number(/height: (\d+)px/.exec(over)[1]) < FIRE_FOOT);
   assert.match(burns, /\.bh-spill::before \{[^}]*linear-gradient\(180deg, #5C1608, [^;]*, rgba\(92, 22, 8, 0\)\);/);
 });
 
