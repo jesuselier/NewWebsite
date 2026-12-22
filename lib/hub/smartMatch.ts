@@ -61,16 +61,20 @@ export function seeded(seed: number): () => number {
 
 export type SmartAsk = { id: string; q: string; answers: string[]; right: number; why: string };
 
+/** How hard each question of a round is: an easy start, then harder. With these, half the points (IQ 100) is about par. */
+export const SMART_CLIMB = [1, 2, 2, 3, 3] as const;
+
 function ask(id: string, [q, right, a, b, c, why]: SmartRow, random: () => number): SmartAsk {
   const answers = shuffled([right, a, b, c], random);
   return { id, q, answers, right: answers.indexOf(right), why };
 }
 
-/** Five questions of a topic, those not in `seen` first, so another game is a new one until the topic runs out. */
+/** Five questions of a topic, easy to hard, those not in `seen` first, then the ones seen longest ago (`seen` in order). */
 export function smartRound(topic: SmartTopic, seen: ReadonlySet<string>, random: () => number): SmartAsk[] {
   const all = SMART_QUESTIONS[topic].map((row, i) => ({ id: `${topic}-${i}`, row }));
-  const order = shuffled(all, random).sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)));
-  return order.slice(0, SMART_ROUND).map(({ id, row }) => ask(id, row, random));
+  const when = new Map([...seen].map((id, i) => [id, i + 1]));
+  const order = shuffled(all, random).sort((a, b) => (when.get(a.id) ?? 0) - (when.get(b.id) ?? 0));
+  return SMART_CLIMB.map((level) => order.splice(order.findIndex((x) => x.row[6] === level), 1)[0]).map(({ id, row }) => ask(id, row, random));
 }
 
 const roundOf = (m: Match) => smartRound(m.t as SmartTopic, new Set(m.x ? m.x.split(",") : []), seeded(Number(m.s)));
@@ -246,9 +250,9 @@ async function again(d: SmartDeps, code: string, token: string): Promise<SmartRe
     return got;
   };
   if (m.n) return join(m.n);
-  // every question of the games so far goes to the back; a topic played right through starts again
+  // every question of the games so far goes to the back, the latest last
   const past = [...(m.x ? m.x.split(",") : []), ...roundOf(m).map((q) => q.id)];
-  const seen = new Set(past).size >= SMART_QUESTIONS[m.t as SmartTopic].length ? past.slice(-SMART_ROUND) : [...new Set(past)];
+  const seen = [...new Set(past.reverse())].reverse();
   const next = await open(d, m.t as SmartTopic, coin, seen, false);
   const [first] = await d.run([["HSETNX", key(code), "n", me + next.code]]);
   if (first === 1) return next;
@@ -282,6 +286,17 @@ export async function smartPlay(d: SmartDeps, p: SmartPost): Promise<SmartReply>
     }
     case "again":
       return again(d, p.code, p.token);
+    // the first player stops waiting: the seat is closed, so nobody sits down to a player who has gone
+    case "quit": {
+      const m = await load(d, p.code);
+      if (sideOf(m, p.token) !== "a") throw new SmartNo("gone");
+      if (!m.b) {
+        const [first] = await d.run([["HSETNX", key(p.code), "b", "x"]]);
+        if (first === 1) m.b = "x";
+        else return smartPlay(d, { do: "see", code: p.code, token: p.token });
+      }
+      return { code: p.code, token: p.token, view: smartView(m, "a", d.now()) };
+    }
     case "see": {
       const m = await load(d, p.code);
       const me = sideOf(m, p.token);
@@ -350,6 +365,7 @@ export function parseSmartPost(raw: unknown): SmartPost | null {
       return code ? { do: "see", code, ...(token ? { token } : {}) } : null;
     case "go":
     case "again":
+    case "quit":
       return code && token ? { do: p.do, code, token } : null;
     case "answer": {
       const n = int(p.n, SMART_ROUND);

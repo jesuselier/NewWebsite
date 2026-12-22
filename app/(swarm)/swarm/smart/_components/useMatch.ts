@@ -8,15 +8,17 @@ import { SMART_API, type SmartCoin, type SmartPost, type SmartReply, type SmartT
 /** How this player came to the match: by searching, by a link of theirs or a friend's, or by asking for another game. */
 export type Way = "find" | "link" | "guest" | "again";
 export type Seat = { code: string; token: string; way: Way; coin: SmartCoin; topic: SmartTopic; seen: string[]; since: number };
-/** gone: over, or taken by someone else; closed: the quiz cannot run now. */
-export type Trouble = "gone" | "taken" | "closed" | null;
+/** gone: over; taken: by someone else; alone: the other player took no rematch, or left it; closed: the quiz cannot run now. */
+export type Trouble = "gone" | "taken" | "alone" | "closed" | null;
 
 const KEEP = "swarm-smart-seat-v1";
 /** A search gives up after this long, ms; a rematch nobody takes, too. */
 export const SEARCH_MS = 120_000;
-export const AGAIN_MS = 45_000;
+const AGAIN_MS = 30_000;
 /** A stranger who was there and does not start within this long has left: search again. */
 const NO_SHOW_MS = 9000;
+/** Someone who asked for a rematch gets a little longer to be back for it. */
+const AGAIN_SHOW_MS = 15_000;
 
 export class SmartError extends Error {
   constructor(
@@ -58,7 +60,7 @@ function wait(v: SmartView, seat: Seat, t: number, here: number): number | null 
   switch (v.state) {
     case "wait":
       if (seat.way === "find") return been > SEARCH_MS ? null : 2000;
-      if (seat.way === "again") return been > AGAIN_MS ? null : 2000;
+      if (seat.way === "again") return 2000;
       return been < 60_000 ? 2000 : been < 300_000 ? 3000 : been < 1_500_000 ? 6000 : null;
     case "meet":
       return v.host ? 0 : 1200;
@@ -85,6 +87,7 @@ export function useMatch() {
   const serverNow = useCallback(() => performance.now() + clock.current.skew, []);
   const seatNow = useRef<Seat | null>(null);
   const newest = useRef(0);
+  const waits = useRef(false);
 
   const leave = useCallback((why: Trouble = null) => {
     seatNow.current = null;
@@ -94,6 +97,12 @@ export function useMatch() {
     setLost(false);
     setTrouble(why);
   }, []);
+  /** Leaves on the player's own wish. A first seat still waiting for its second player is closed on the server too. */
+  const quit = useCallback((why: Trouble = null) => {
+    const s = seatNow.current;
+    if (s && waits.current) void smartPost({ do: "quit", code: s.code, token: s.token }).catch(() => null);
+    leave(why);
+  }, [leave]);
 
   /** Posts, and takes in the answer: a new view, and maybe a new match. */
   const send = useCallback(async (post: SmartPost, next?: Omit<Seat, "code" | "token">): Promise<SmartView | null> => {
@@ -116,6 +125,7 @@ export function useMatch() {
       setSeat(s);
     } else if (r.view.now < newest.current) return null;
     newest.current = r.view.now;
+    waits.current = r.view.state === "wait";
     setLost(false);
     setTrouble(null);
     setView(r.view);
@@ -152,6 +162,8 @@ export function useMatch() {
       if (busy || over || seatNow.current !== seat) return;
       // it starts once its first player is looking; until then the tab's title calls them
       if (view.state === "meet" && view.host && document.hidden) return;
+      const alone = seat.way !== "again" ? false : view.state === "wait" ? performance.now() - seat.since > AGAIN_MS : view.state === "meet" && !view.host && performance.now() - met.current > AGAIN_SHOW_MS;
+      if (alone) return quit("alone");
       busy = true;
       const noShow = view.state === "meet" && !view.host && seat.way === "find" && performance.now() - met.current > NO_SHOW_MS;
       const search = { do: "find", topic: seat.topic, coin: seat.coin.id, seen: seat.seen } as const;
@@ -181,9 +193,12 @@ export function useMatch() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [seat, view, send, leave, serverNow]);
+  }, [seat, view, send, leave, quit, serverNow]);
 
-  /** Back to a kept seat after a reload. */
+  /**
+   * Back to a kept seat after a reload. Only a game that is on, or a friend's link still waiting for its friend: a search
+   * and a rematch nobody has taken end with the reload (Jesus, Dec 22, 2026: "it doesn't let me refresh the page I get stuck").
+   */
   const resume = useCallback(
     async (s: Seat) => {
       seatNow.current = { ...s, since: performance.now() };
@@ -191,12 +206,13 @@ export function useMatch() {
       setSeat(mine);
       try {
         const v = await send({ do: "see", code: s.code, token: s.token });
-        if (v?.state === "done" || v?.state === "gone") leave();
+        const alone = v?.state === "wait" || (v?.state === "meet" && !v.host);
+        if (v?.state === "done" || v?.state === "gone" || (alone && (s.way === "find" || s.way === "again"))) quit();
       } catch {
         if (seatNow.current === mine) leave();
       }
     },
-    [send, leave],
+    [send, leave, quit],
   );
-  return { seat, view, trouble, lost, send, leave, resume, serverNow, setTrouble };
+  return { seat, view, trouble, lost, send, leave, quit, resume, serverNow, setTrouble };
 }

@@ -22,6 +22,7 @@ function readSeen(topic: SmartTopic): string[] {
 const TROUBLE = {
   gone: "That game is over. Start a new one.",
   taken: "That game already has two players. Start your own.",
+  alone: "No rematch this time. Find someone new.",
   closed: "The quiz is taking a break. Try again later.",
 } as const;
 
@@ -32,7 +33,7 @@ const TROUBLE = {
  */
 export default function SmartGame({ open }: { open: boolean }) {
   const match = useMatch();
-  const { seat, view, send, leave, resume, setTrouble } = match;
+  const { seat, view, send, leave, quit, resume, setTrouble } = match;
   const [coin, setCoin] = useState<SmartCoin | null>(null);
   const [topic, setTopic] = useState<SmartTopic>("crypto");
   const [invite, setInvite] = useState<{ code: string; view: SmartView } | null>(null);
@@ -119,9 +120,9 @@ export default function SmartGame({ open }: { open: boolean }) {
           </p>
         ) : null}
         {playing ? (
-          <SmartPlay match={match} seat={seat} view={view} them={rival} fresh={() => leave()} />
+          <SmartPlay match={match} seat={seat} view={view} them={rival} fresh={() => quit()} />
         ) : seat && view ? (
-          <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => leave()} friend={() => { leave(); void enter("link", seat.coin, seat.topic); }} />
+          <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => quit()} friend={() => { quit(); void enter("link", seat.coin, seat.topic); }} />
         ) : !coin || busy ? (
           <>
             {invite ? (
@@ -179,6 +180,7 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
   const [copied, setCopied] = useState(false);
   const [slow, setSlow] = useState<"" | "slow" | "none">("");
   const search = seat.way === "find";
+  const again = seat.way === "again";
   useEffect(() => {
     if (!search) return;
     const been = performance.now() - seat.since;
@@ -190,7 +192,7 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
     };
   }, [search, seat.since]);
   const url = `${location.origin}${location.pathname}#${seat.code}`;
-  const text = `I hold ${seat.coin.sym}. Think your bag is smarter? Play me on ${topicName(seat.topic)}:`;
+  const text = `I hold ${seat.coin.sym}. Think your bag is smarter?\n\n1v1 me on ${topicName(seat.topic)}:`;
   const share = typeof navigator.share === "function";
   const copy = () =>
     navigator.clipboard
@@ -203,9 +205,9 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
         <span>{topicName(seat.topic)}</span>
       </p>
       <h2 className="sm-h" data-head="" tabIndex={-1}>
-        {search ? (slow === "none" ? "Nobody is here yet" : "Looking for an opponent") : "Send your friend this link"}
+        {search ? (slow === "none" ? "Nobody is here yet" : "Looking for an opponent") : again ? "Waiting for your opponent" : "Send your friend this link"}
       </h2>
-      {search ? null : <input className="sm-url" readOnly aria-label="The link to your game" value={url.replace(/^https?:\/\/(www\.)?/, "")} onFocus={(e) => e.target.select()} />}
+      {search || again ? null : <input className="sm-url" readOnly aria-label="The link to your game" value={url.replace(/^https?:\/\/(www\.)?/, "")} onFocus={(e) => e.target.select()} />}
       {slow === "none" ? null : (
         <div className="sm-dots" aria-hidden="true">
           <i />
@@ -214,7 +216,7 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
         </div>
       )}
       <p className="sm-wait2" role="status">
-        {lost ? "Reconnecting" : search ? (slow ? "Invite a friend with a link instead." : "The game starts when someone joins.") : "The game starts when they join. Keep this page open."}
+        {lost ? "Reconnecting" : search ? (slow ? "Invite a friend with a link instead." : "The game starts when someone joins.") : again ? "The rematch starts when they accept." : "The game starts when they join. Keep this page open."}
       </p>
       <div className="sm-acts">
         {search ? (
@@ -223,7 +225,7 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
               Challenge a friend
             </button>
           ) : null
-        ) : (
+        ) : again ? null : (
           <>
             {share ? (
               <button type="button" className="sm-go" onClick={() => void navigator.share({ text, url }).catch(() => null)}>
