@@ -12,7 +12,8 @@ export type Seat = { code: string; token: string; way: Way; coin: SmartCoin; top
 export type Trouble = "gone" | "taken" | "alone" | "closed" | null;
 
 const KEEP = "swarm-smart-seat-v1";
-/** A search gives up after this long, ms; a rematch nobody takes, too. */
+/** A search says that it has found nobody after this long, ms, and gives up after this long; a rematch nobody takes, too. */
+export const SLOW_MS = 30_000;
 export const SEARCH_MS = 120_000;
 const AGAIN_MS = 30_000;
 /** A stranger who was there and does not start within this long has left: search again. */
@@ -59,7 +60,8 @@ function wait(v: SmartView, seat: Seat, t: number, here: number): number | null 
   const been = here - seat.since;
   switch (v.state) {
     case "wait":
-      if (seat.way === "find") return been > SEARCH_MS ? null : 2000;
+      // a player going to another topic is not kept waiting
+      if (seat.way === "find") return v.topic !== seat.topic ? 0 : been > SEARCH_MS ? null : 2000;
       if (seat.way === "again") return 2000;
       return been < 60_000 ? 2000 : been < 300_000 ? 3000 : been < 1_500_000 ? 6000 : null;
     case "meet":
@@ -131,6 +133,14 @@ export function useMatch() {
     setView(r.view);
     return r.view;
   }, [leave]);
+
+  /** A search goes on in another topic: the next ask, at once, closes the old place and takes one there. */
+  const move = useCallback((topic: SmartTopic, seen: string[]) => {
+    const s = seatNow.current;
+    if (s?.way !== "find" || !waits.current) return;
+    seatNow.current = { ...s, topic, seen, since: performance.now() };
+    setSeat(seatNow.current);
+  }, []);
 
   // when the other player turned up, on this page's clock
   const met = useRef(0);
@@ -214,5 +224,5 @@ export function useMatch() {
     },
     [send, leave, quit],
   );
-  return { seat, view, trouble, lost, send, leave, quit, resume, serverNow, setTrouble };
+  return { seat, view, trouble, lost, send, leave, quit, move, resume, serverNow, setTrouble };
 }

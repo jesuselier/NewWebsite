@@ -206,17 +206,17 @@ test("a player who leaves: two questions without an answer end it for the one wh
   assert.deepEqual([done.state, done.left, Q.smartWon(done)], ["done", "both", "tie"]);
 });
 
-test("the search: strangers meet, on the same topic first, never in two matches, never in one that was left", async () => {
+test("the search: strangers meet on the same topic, never in two matches, never in one that was left", async () => {
   const s = store();
   const find = (topic, coin, me) => s.play({ do: "find", topic, coin, seen: [], ...(me && { code: me.code, token: me.token }) });
   const a = await find("trading", "bitcoin");
   assert.equal(a.view.state, "wait");
   s.t += 2000;
   assert.deepEqual([(await find("trading", "bitcoin", a)).code, s.db.size], [a.code, 2], "still waiting, in its own match");
-  const b = await find("crypto", "solana");
-  assert.deepEqual([b.code, b.view.state, b.view.topic, b.view.them], [a.code, "meet", "trading", "bitcoin"], "nobody on crypto: the one waiting on trading");
+  const b = await find("trading", "solana");
+  assert.deepEqual([b.code, b.view.state, b.view.topic, b.view.them], [a.code, "meet", "trading", "bitcoin"]);
   assert.equal((await find("trading", "bitcoin", a)).view.state, "meet");
-  assert.equal((await find("crypto", "dogecoin")).view.state, "wait", "a match is taken once");
+  assert.equal((await find("trading", "dogecoin")).view.state, "wait", "a match is taken once");
   // two at the same moment, each with a match of its own: the later goes to the earlier, whose match it is
   const t = store();
   const c = await t.play({ do: "find", topic: "bitcoin", coin: "a", seen: [] });
@@ -224,8 +224,9 @@ test("the search: strangers meet, on the same topic first, never in two matches,
   t.t += 5;
   const d = await t.play({ do: "find", topic: "bitcoin", coin: "b", seen: [] });
   assert.notEqual(c.code, d.code);
-  t.db.set("q:crypto", { v: `${c.code}|${c.view.now}`, until: t.t + 7000 });
+  t.db.set("q:bitcoin", { v: `${c.code}|${c.view.now}`, until: t.t + 7000 });
   assert.equal((await t.play({ do: "find", topic: "bitcoin", coin: "a", seen: [], code: c.code, token: c.token })).code, c.code, "the earlier stays");
+  assert.equal(t.db.get("q:bitcoin").v.split("|")[0], c.code);
   const moved = await t.play({ do: "find", topic: "bitcoin", coin: "b", seen: [], code: d.code, token: d.token });
   assert.deepEqual([moved.code, moved.view.state], [c.code, "meet"]);
   assert.equal(t.db.get(`m:${d.code}`).v.b, "x", "and has closed its own");
@@ -235,6 +236,41 @@ test("the search: strangers meet, on the same topic first, never in two matches,
   await u.play({ do: "find", topic: "bitcoin", coin: "a", seen: [] });
   u.t += (M.QUEUE_S + 1) * 1000;
   assert.equal((await u.play({ do: "find", topic: "bitcoin", coin: "b", seen: [] })).view.state, "wait");
+});
+
+test("someone searching on another topic: named, not joined; the player who goes there meets them at once", async () => {
+  const s = store();
+  const find = (topic, coin, me) => s.play({ do: "find", topic, coin, seen: [], ...(me && { code: me.code, token: me.token }) });
+  const a = await find("bitcoin", "bitcoin");
+  assert.deepEqual([a.view.state, a.view.near], ["wait", null]);
+  s.t += 1000;
+  const b = await find("trading", "solana");
+  assert.deepEqual([b.view.state, b.view.topic, b.view.near], ["wait", "trading", "bitcoin"]);
+  assert.equal((await find("bitcoin", "bitcoin", a)).view.near, "trading", "each hears of the other");
+  s.t += 1000;
+  await find("crypto", "dogecoin");
+  assert.equal((await find("trading", "solana", b)).view.near, "bitcoin", "the one waiting longest");
+  // the earlier player goes to the later one
+  const went = await find("trading", "bitcoin", a);
+  assert.deepEqual([went.code, went.view.state, went.view.topic, went.view.them], [b.code, "meet", "trading", "solana"]);
+  assert.equal(s.db.get(`m:${a.code}`).v.b, "x", "its own place is closed");
+  assert.ok(!s.db.has("q:bitcoin") && !s.db.has("q:trading"), "and neither is offered to anybody else");
+  assert.equal((await find("trading", "solana", b)).view.state, "meet");
+  // the one waiting there has gone by then: a place of its own on that topic
+  const c = await find("bitcoin", "ripple");
+  const alone = await find("trading", "ripple", c);
+  assert.deepEqual([alone.code !== c.code, alone.view.state, alone.view.topic, alone.view.near], [true, "wait", "trading", "crypto"]);
+  // someone sat down at its own place first: that game it is
+  const d = await find("bitcoin", "a");
+  await find("bitcoin", "b");
+  const kept = await find("trading", "a", d);
+  assert.deepEqual([kept.code, kept.view.state, kept.view.topic], [d.code, "meet", "bitcoin"]);
+  // both go to the other at once: whoever is second finds the first at its own place
+  const t = store();
+  const go = (topic, me) => t.play({ do: "find", topic, coin: "", seen: [], ...(me && { code: me.code, token: me.token }) });
+  const [x, y] = [await go("bitcoin"), await go("trading")];
+  const [x2, y2] = [await go("trading", x), await go("bitcoin", y)];
+  assert.deepEqual([x2.code, x2.view.state, y2.code, y2.view.state], [y.code, "meet", y.code, "meet"]);
 });
 
 test("a rematch nobody takes: the one who asked can leave, and the other cannot sit down to an empty seat", async () => {

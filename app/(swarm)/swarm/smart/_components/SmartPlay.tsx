@@ -88,7 +88,7 @@ export default function SmartPlay({ match, seat, view, them, fresh }: Props) {
           <Player coin={them} label={same ? "Them" : "Opponent"} />
         </div>
         <p className="sm-count" role="status">
-          {cur ? (left > 3 ? "Get ready" : `Starts in ${left}`) : view.host ? "Get ready" : "Waiting for them to come back"}
+          {cur ? (left > 3 ? "Get ready" : `Starts in ${left}`) : stuck ? "Waiting for them to come back" : "Get ready"}
         </p>
         {stuck ? (
           <div className="sm-acts">
