@@ -7970,6 +7970,24 @@ about 8 times the pixels, since a hexagon's edge needs them and a flame's does n
 JavaScript or WebGL: the CSS glow alone. No light at all is drawn behind the words (`shield.ts`). The share picture is the
 same shader (render.mjs).
 
+**Set as the burns page** (Jesus, Dec 22: "it's the color on the text and the way it blends with the fire", "put the
+amount in TAO and replicate the formatting from the burn page, the dollar amount under it", "the counted from is unnecessary,
+just put a since", "the bar near the bottom", "with the live block on the top"). The same order and sizes as the burns hero:
+the pill, the h1, the total in τ, its dollars since Nov 20, three numbers, the bar with a spark. Its words were the site's
+warm white over a blue light; now they are lit by the page's own blue (`--g-hot`, `--g-ice`, `--g-text`, `--g-mut` in
+gamma.css), as the burns page's are by its fire. The floor thins out towards the sides and the words, and a soft mist rises
+off it, so nothing ends at an edge. The sentence that says what gamma is moved under the hero.
+
+**The total in TAO.** The chain prices gamma in dollars only. Each UTC day's purchases are divided by TAO's price as that
+day began (Hyperliquid's daily candle's open: `GAMMA_TAO_SEED`, then `hub-gamma-tao-v1`, one small POST a day, kept for
+good), so a finished day never changes and the total only grows; at the price of the moment it would fall whenever TAO rose.
+With each day's mean price instead the total was 0.8% lower on Dec 22 (3,709 against 3,737 τ).
+
+**The live block.** `useLiveBlock.ts`: the browser hears System.Number from the public node, as the burns page does, at no
+server cost; each new block moves the pill and sends a tall ring. The totals still come from `/swarm/api/gamma`: reading every
+gamma entry at each block in every browser would be about 1,560 keys each time. Until the chain is heard the pill names the
+reading's own block and time, which is also what the page says without JavaScript.
+
 **The count starts on Nov 20, 2026, and the page says so.** Until a runtime upgrade that day the chain had no GammaSpent
 map, and a deposit's value had a second account before its balance (spec 492). The first backfill misread those days (a
 total of $361 billion); the decoder now accepts only the exact value lengths in use and throws on any other. Gamma bought

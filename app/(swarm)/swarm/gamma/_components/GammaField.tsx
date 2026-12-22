@@ -8,24 +8,25 @@ import { fireShield } from "@/lib/hub/charts/shield";
 // The gamma page's art behind the headline (Dec 21, 2026): the core and its floor of gammaShader.ts, aria-hidden. It
 // starts after the first paint, when the browser is idle; until then, without JavaScript or WebGL and after a lost
 // context, the glow in gamma.css (.gh-glow) stands alone. The burns page's governor sets its quality from the real frame
-// rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame. More gamma bought
-// (`bought` rises) sends a tall ring over the floor, as does the start; a touch or a click on the floor sends one from
-// where it fell. The canvas itself takes no pointer: the headline's section hears it, and a scroll that starts there
+// rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame. A new block
+// and more gamma bought send a tall ring over the floor, as does the start; a touch or a click on the floor sends one
+// from where it fell. The canvas itself takes no pointer: the headline's section hears it, and a scroll that starts there
 // still scrolls.
 
 type Uniforms = Partial<Record<(typeof GAMMA_UNIFORMS)[number], WebGLUniformLocation | null>>;
 type Engine = { ring(): void; glow(v: number): void; end(): void };
 
-export default function GammaField({ bought, glow, words }: { bought: number; glow: number; words: RefObject<HTMLElement | null> }) {
+export default function GammaField({ block, bought, glow, words }: { block: number; bought: number; glow: number; words: RefObject<HTMLElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Engine | null>(null);
-  const seen = useRef({ bought, glow });
+  const seen = useRef({ block, bought, glow });
   useEffect(() => {
-    const more = bought > seen.current.bought;
-    seen.current = { bought, glow };
+    // the first block heard is no news: the start's own ring is on its way
+    const more = bought > seen.current.bought || (seen.current.block > 0 && block > seen.current.block);
+    seen.current = { block: Math.max(block, seen.current.block), bought, glow };
     engine.current?.glow(glow);
     if (more) engine.current?.ring();
-  }, [bought, glow]);
+  }, [block, bought, glow]);
   useEffect(() => {
     let idle = 0;
     let timer = 0;

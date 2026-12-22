@@ -32,8 +32,12 @@ export const HOW: { term: string; text: string }[] = [
     text: "On Nov 20, 2026, when the chain began to record spent gamma. What was bought and used up in the first days before that isn't in the total.",
   },
   {
+    term: "How is the TAO amount worked out?",
+    text: "Gamma is priced in dollars. Each day's purchases are turned into TAO at the price TAO began that day with, so days that are over never change.",
+  },
+  {
     term: "Where do the numbers come from?",
-    text: "Straight from the Bittensor chain: the gamma each key holds, plus the gamma it has spent. A day's total is the difference between its first block and the next day's.",
+    text: "Straight from the Bittensor chain: the gamma each key holds, plus the gamma it has spent. A day's total is the difference between its first block and the next day's. TAO's price is Hyperliquid's.",
   },
 ];
 

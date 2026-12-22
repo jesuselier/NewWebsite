@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
-import { gammaView } from "@/lib/hub/gamma";
 import { hubLinks } from "@/lib/hub/links";
 import { getGamma } from "@/lib/hub/sources-gamma";
 import { SWARM_ORIGIN } from "@/lib/swarm";
@@ -74,14 +73,14 @@ function now() {
 
 export default async function GammaPage() {
   const renderedAt = now();
-  const { head, days, names } = await getGamma();
+  const view = await getGamma();
   const links = hubLinks(process.env.VERCEL_ENV);
   return (
     <div className="gam">
       <GammaBarTop links={links} />
       <main>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(head.ts) }} />
-        <GammaBoard init={gammaView(head, days, names)}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.at) }} />
+        <GammaBoard init={view}>
           <HowGamma />
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <footer className="ga-foot">
