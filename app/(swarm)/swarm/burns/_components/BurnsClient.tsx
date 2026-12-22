@@ -2,19 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { withCampaign } from "@/lib/hub/links";
-import AlphaBurned from "./AlphaBurned";
+import { growIn } from "../../hub/_components/growIn";
 import BurnRate from "./BurnRate";
 import { BurnsCtx, BurnsStore, startChain, type BurnsInit } from "./burnsStore";
 import ByDay from "./ByDay";
 import BySubnet from "./BySubnet";
 import Hero from "./Hero";
 import Ledger from "./Ledger";
-import PoolTax from "./PoolTax";
 import Sources from "./Sources";
 import VideoPanel from "./VideoPanel";
 
 /**
- * The burns page's numbers, from the hero to the Alpha panel, with Jesus's video first under the fire: one store (burnsStore.ts) made once from the server's
+ * The burns page's numbers, from the hero to the ledger, with Jesus's video first under the fire: one store (burnsStore.ts) made once from the server's
  * data (`init`, the only thing that crosses from the server), then moved by the chain after hydration (startChain).
  * Every panel renders the same on the server and in the browser's first render, so the HTML carries the head entry's
  * numbers for readers without JavaScript.
@@ -25,20 +24,27 @@ import VideoPanel from "./VideoPanel";
 export default function BurnsClient({ init }: { init: BurnsInit }) {
   const [store] = useState(() => new BurnsStore(init));
 
-  // the chain: the socket, the pools, the price and the day rows; the alpha only while its panel is near the view
+  // the chain: the socket, the pools, the price and the day rows; the alpha only while its list shows near the view (a
+  // hidden list never intersects), the ledger's older blocks once its panel is near
   useEffect(() => {
     const chain = startChain(store);
-    const panel = document.querySelector(".bs-alpha");
-    let io: IntersectionObserver | null = null;
-    if (panel && typeof IntersectionObserver !== "undefined") {
-      io = new IntersectionObserver((e) => chain.alphaNear(e.some((x) => x.isIntersecting)), { rootMargin: "100% 0px" });
-      io.observe(panel);
-    }
+    const ios: IntersectionObserver[] = [];
+    const watch = (selector: string, near: (v: boolean) => void) => {
+      const el = document.querySelector(selector);
+      if (!el || typeof IntersectionObserver === "undefined") return;
+      const io = new IntersectionObserver((e) => near(e[e.length - 1].isIntersecting), { rootMargin: "100% 0px" });
+      io.observe(el);
+      ios.push(io);
+    };
+    watch(".bs-alpha", chain.alphaNear);
+    watch(".bs-ledger", chain.ledgerNear);
     return () => {
-      io?.disconnect();
+      for (const io of ios) io.disconnect();
       chain.stop();
     };
   }, [store]);
+
+  useEffect(() => growIn(".split-bar, .dc-plot, .sn-list"), []);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -95,16 +101,16 @@ export default function BurnsClient({ init }: { init: BurnsInit }) {
   return (
     <BurnsCtx.Provider value={store}>
       <Hero />
+      {/* the fire's light on the page under it (burns.css) */}
+      <div className="bh-spill" aria-hidden="true" />
       <div className="bs-wrap">
         <div className="bs-grid">
           <VideoPanel />
-          <Ledger />
           <BurnRate />
           <ByDay />
           <BySubnet />
           <Sources />
-          <PoolTax />
-          <AlphaBurned />
+          <Ledger />
         </div>
       </div>
     </BurnsCtx.Provider>

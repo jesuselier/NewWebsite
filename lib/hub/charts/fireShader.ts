@@ -15,6 +15,10 @@
 // - the prototype added its base glow and its flare glow as colours on top of the ramp, which moved orange pixels
 //   towards gold (an orange plus a flare's orange read 36 from the gold in RGB). Both now raise the ramp coordinate
 //   instead, so a glow is a hotter colour of the same ramp.
+// The fire has room under its foot (Dec 22, 2026): the canvas goes on FIRE_FOOT px lower, behind the first panel, and
+// only there does the white-hot base cool, to the ramp's second stop #5C1608, which the page goes on with (fire.css
+// .fire-fx::after, burns.css .bh-spill). It used to end at a hard white line. Everything above the foot is as it was:
+// cooling the flames themselves was tried first and took their heat away (Jesus: "why did u tame the flames so much").
 // The spec's ramp and spark tints also each had one stop under the test's 60 RGB from the gold: #FFA772 (57.5, and 54
 // at 73% of the way from #FF7B3A) became #FF9E78, and the spark tint #FF9A55 (48) became #FF8E5E, the nearest colours
 // that keep 60 or more on every 1% mix with their neighbours.
@@ -83,7 +87,8 @@ export const FIRE_VS = "attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl
 /**
  * The fragment shader. Uniforms: uCss the canvas's CSS size (px); uT the time (s); uHeat the height envelope (fireHeat);
  * uFlare the block flare (0 to 1.25) and uFX its x (0 to 1); uOct the fbm octaves (3 to 5); uUnit the tongue width
- * (fireUnit, CSS px); uBase the resting flame height (fireBase); uSh the shield ellipse (fireShield: centre x, y and
+ * (fireUnit, CSS px); uBase the resting flame height (fireBase); uFoot the room under the flames (FIRE_FOOT, CSS px; 0
+ * for a picture that ends at the foot, as the share image does); uSh the shield ellipse (fireShield: centre x, y and
  * radii, in the canvas's 0 to 1 space with y up).
  */
 export const FIRE_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -92,7 +97,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;
-uniform vec2 uCss;uniform float uT,uHeat,uFlare,uFX,uOct,uUnit,uBase;uniform vec4 uSh;
+uniform vec2 uCss;uniform float uT,uHeat,uFlare,uFX,uOct,uUnit,uBase,uFoot;uniform vec4 uSh;
 float h12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 return mix(mix(h12(i),h12(i+vec2(1.,0.)),u.x),mix(h12(i+vec2(0.,1.)),h12(i+vec2(1.,1.)),u.x),u.y);}
@@ -100,7 +105,8 @@ float fbm(vec2 p){float s=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);
 for(int i=0;i<5;i++){if(float(i)>=uOct)break;s+=a*vn(p);p=m*p;a*=.5;}return s;}
 ${glslRamp()}
 void main(){
-vec2 uv=v;vec2 p=uv*uCss/uUnit;float t=uT;
+float fh=uCss.y-uFoot;vec2 px=vec2(v.x*uCss.x,v.y*uCss.y-uFoot);vec2 p=px/uUnit;float t=uT;
+vec2 uv=vec2(v.x,max(px.y,0.)/fh);
 float w=vn(p*.5+vec2(0.,-t*.25))+.5*vn(p*1.05+vec2(4.,-t*.42));
 vec2 r=p+vec2((w-.75)*.85,0.);
 float n=fbm(r*vec2(1.9,1.)+vec2(0.,-t*1.3));
@@ -112,18 +118,22 @@ env+=uFlare*.62*exp(-pow((x-uFX)*3.,2.));
 float y=uv.y/max(env,.08);
 float k=f*1.62-y*1.05-.27;
 k+=(1.-smoothstep(0.,.1,uv.y))*.2*(.4+f);
-vec2 d=(uv-uSh.xy)/uSh.zw;k-=(1.-smoothstep(.55,1.35,length(d)))*.45;
+vec2 d=(v-uSh.xy)/uSh.zw;k-=(1.-smoothstep(.55,1.35,length(d)))*.45;
 k-=smoothstep(.82,1.,uv.y)*.6;
 float c=smoothstep(.0,.6,k);
 float top=1.-smoothstep(.55,1.,uv.y);
 c+=max(0.,exp(-uv.y*3.2)-.04)*.088*uHeat*top*(1.-c);
 c+=uFlare*.30*exp(-pow((x-uFX)*2.2,2.))*pow(1.-uv.y,3.)*(.75-.45*c);
+if(px.y<0.)c=mix(.26,c,smoothstep(0.,1.,v.y*uCss.y/uFoot));
 vec3 col=ramp(c);
 gl_FragColor=vec4(col,clamp(max(col.r,max(col.g,col.b)),0.,1.));
 }`;
 
 /** The fragment shader's uniforms, in the order the engine looks them up. */
-export const FIRE_UNIFORMS = ["uCss", "uT", "uHeat", "uFlare", "uFX", "uOct", "uUnit", "uBase", "uSh"] as const;
+export const FIRE_UNIFORMS = ["uCss", "uT", "uHeat", "uFlare", "uFX", "uOct", "uUnit", "uBase", "uFoot", "uSh"] as const;
+
+/** How far the canvas goes on under the flames' foot, CSS px: fire.css --fire-foot, the hero's extra height. */
+export const FIRE_FOOT = 72;
 
 /** The tongue width (CSS px) for a canvas `w` CSS px wide: an eighth of it, at least 105 and at most 190. */
 export function fireUnit(w: number): number {

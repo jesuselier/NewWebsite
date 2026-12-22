@@ -28,7 +28,7 @@ const once = (src, s, what) => {
 };
 
 test("Market sentiment: the crypto heatmap first, then the Trending panel, nothing else in the section", () => {
-  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{heatAt \?\? asOf\}\s+live=\{heatAt !== null \? "marks" : undefined\}\s*>/, "the section");
+  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{null\}\s+quiet\s*>/, "the section");
   const hm = once(sentiment, /<MarketHeatmap\s+marks=\{marks\}\s+renderedAt=\{renderedAt\}\s*\/>/, "the crypto heatmap");
   const trend = once(sentiment, /<PanelShell\s+id="trending"/, "the Trending panel");
   const end = once(sentiment, "</Section>", "the section's end");
@@ -46,12 +46,12 @@ test("Market sentiment: the crypto heatmap first, then the Trending panel, nothi
 });
 
 test("the page: the h1, Market sentiment, then Bittensor; the section keeps its id, title and sidebar entry", () => {
-  const h1 = once(page, "<h1>Swarm data hub: Bittensor analytics</h1>", "the h1");
+  const h1 = once(page, "<h1>Bittensor analytics</h1>", "the h1");
   const snt = once(page, /<SentimentSection\s/, "Market sentiment");
   const bt = once(page, /<BittensorSection\s/, "Bittensor");
   assert.ok(h1 < snt && snt < bt);
-  // only the intro's end between the h1 and the section
-  assert.match(page.slice(h1, snt), /^<h1>[^<]*<\/h1>\s*<\/div>\s*$/);
+  // only the Updated stamp and the intro's end between the h1 and the section
+  assert.match(page.slice(h1, snt), /^<h1>[^<]*<\/h1>\s*<Updated [^>]*\/>\s*<\/div>\s*$/);
   assert.match(read(`${C}Sidebar.tsx`), /\{\s*id: "sentiment",\s*label: "Market sentiment"\s*\},\s*\{\s*id: "bittensor",\s*label: "Bittensor"\s*\},/);
   // the stored view's mark is set before the panels, whatever their order
   assert.ok(page.indexOf("heatViewScript()") < page.indexOf('<main className="main"'));
@@ -91,10 +91,13 @@ test("the built hub (when present): the crypto heatmap is the first panel, Trend
   assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 1);
 });
 
-test("Market sentiment's Updated stamp follows the crypto heatmap, its first panel, live like the heatmap's own time", () => {
+test("the page's Updated stamp follows the crypto heatmap, its first panel, live with its marks, and is said once", () => {
   // the heatmap's time when it shows (the same rule as MarketHeatmap's: marks read and at least one coin), live with the
   // marks source; the Trending panel's time when it does not. The Trending panel keeps its own
   assert.match(sentiment, /const heatAt = marks\.ok && marketCoins\(marks\.data\.coins\)\.length \? marks\.asOf : null;/);
+  assert.match(sentiment, /return heatAt !== null \? \{ at: heatAt, live: "marks" \} : \{ at: bittensor\.ok \? bittensor\.asOf : null \};/);
+  assert.match(page, /<Updated \{\.\.\.headAt\(marks, bittensor\)\} \/>/);
+  assert.ok(!/LiveClock/.test(read(`${C}MarketHeatmap.tsx`)), "no second clock in the panel under it");
   assert.match(read(`${C}MarketHeatmap.tsx`), /asOf=\{m && coins\.length \? m\.asOf : null\}/);
   assert.match(read(`${C}MarketHeatmap.tsx`), /const coins = m \? marketCoins\(m\.data\.coins\) : \[\];/);
   assert.match(sentiment, /<PanelShell\s+id="trending"[\s\S]*?asOf=\{asOf\}/);

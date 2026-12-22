@@ -8106,3 +8106,41 @@ it is gone, and so is the small line under each topic.
 - *Its cost*: a GET on the quiz's route, kept a minute by the CDN, so a crowd costs one command a minute; a player who has just
   finished reads it fresh. A game costs about seven more commands.
 - *Known*: one person can play both sides in two windows and lift a coin. Nothing stops that yet.
+
+## Dec 22, 2026: the clean-up and the slicker look
+
+Jesus: "what sort of clarity upgrades can we do to make the website look sleeker & like the burn section look cleaner more
+professional", then, on the mockups, "ok good. any cool visual upgrades we can do to make it look slicker".
+
+**Burns, six panels for eight.** The video (its tiles gone), Burn rate, Burned by day, Burned by subnet, Where it comes from,
+Block by block. Burn rate says its answer in a sentence over the bar ("28.9% of the new TAO made each day is burned"), then a
+block, an hour, a day and a year. The pool tax and the alpha are one panel with a switch, eight rows each; without JavaScript
+both lists show under their own names (`data-off`, not the `hidden` attribute, which the reset hides for everybody). The pool
+tax's facts are under the split bar in Where it comes from (`PoolTax.tsx` is gone). Block by block opens filled: once it is
+near, the browser reads the blocks before the newest one itself (`burnsStore.ts` `fillLedger`).
+
+**The hero** says each thing once: the block's number is in the pill only, the bar to the next round number starts at zero and
+reads "6,234 of 10,000 τ", and the three figures are "Burned today", "Burned a day" and "Of new TAO".
+
+**Every page.** Small words are 13 px and brighter (`--swarm-text-muted` #A9A498, 7:1, set in `viz-tokens.css`; the join page
+keeps the kit's). A stat tile has no box of its own, an icon has none either, and a chosen button is dark grey
+(`--swarm-chip`), so the numbers are the brightest thing on a panel. On burns and gamma a subnet without a logo has its letter
+on grey. The hub opens with one line, "Bittensor analytics" and its Updated time; Market sentiment's own heading is there for
+screen readers, and the heatmap's source line no longer repeats the time.
+
+**The look.** The brand kit says no gradients; these are the exceptions, and there are no others:
+- *One light from above*: a panel's edge is lighter at the top and its header catches a little of it. The plots keep the flat
+  surface, since their label plates are painted in it.
+- *The fire goes on into the page*: it ended white-hot at a hard line. The hero now goes on 72 px under the flames' foot,
+  behind the first panel (`FIRE_FOOT`, `--fire-foot`), and only there does the heat cool, to #5C1608, which the page starts
+  with and fades. The flames above are the same pixels as before. The first try cooled the flames' own lowest 12% and took
+  their white heat away (Jesus: "why did u tame the flames so much"): leave the fire itself alone. On gamma the floor goes
+  dark instead.
+- *Bars grow in* once, when they come into view (`growIn.ts`). Nothing is marked for a reader who asked for less motion or
+  has no JavaScript, so their bars are just there. Scroll timelines were tried first: a panel's `overflow: hidden` makes it
+  its own scroller, and a bar tied to the scroll sits half grown whenever the reader stops.
+- *Dark glass* on the bars that stick over the page, solid for a reader who asked for less transparency.
+- *Pages fade* into each other (`@view-transition`), in browsers that have it.
+
+Measured on a 440 px phone with a CPU slowed four times, the new touches on and off: burns and gamma stay at 60 frames a
+second, and the hub drops the same few frames either way. Burns is 4,164 px tall there; it was 5,122.

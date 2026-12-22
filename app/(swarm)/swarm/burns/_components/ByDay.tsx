@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { blockText, dayBars, dayLabel, midnightOf, nextDate, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import TableView from "../../hub/_components/charts/TableView";
@@ -106,6 +106,7 @@ export default function ByDay() {
                     onPointerEnter={(e) => setTip({ i, x: tipX(e) })}
                   >
                     <div className="coal" style={{ height: `${(b.tao / top) * 100}%` }}>
+                      <i className="coal-b" style={{ "--i": Math.max(0, i - bars.length + PHONE) } as CSSProperties} />
                       <span className="coal-v">{tau(b.tao, 0)}</span>
                     </div>
                   </div>

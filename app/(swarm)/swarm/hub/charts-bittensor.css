@@ -387,7 +387,6 @@ html:not([data-js]) .dca-fix { display: block; }
    keep the room of their widest text for value and chip alike (StatTile.room), so whether the chip fits is the same on
    every tick and a tick never moves it under the value */
 @container (max-width: 599px) { .dca-p .tile-v > .tile-nr { flex-basis: auto; } }
-@container (max-width: 439px) { .dca-p .tiles { gap: 6px; } }
 /* a body under 320 px (phones under 354 px): 18 px values and 8 px sides, as stat-tiles.css under 300 px, so "$99,918"
    and "$999.99" fit a third of the row */
 @container (max-width: 319px) {
@@ -455,7 +454,6 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .bt-stake .tiles[data-n="5"] > .tile { grid-column: span 2; }
   .bt-stake .tiles[data-n="5"] > .tile:nth-child(-n + 2) { grid-column: span 3; }
 }
-@container (max-width: 439px) { .bt-stake .tiles { gap: 6px; } }
 /* without the hourly root read Hold half of root is left out: four tiles in a row, two by two below 880 px */
 .bt-stake .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 879px) { .bt-stake .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -633,7 +631,6 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .bt-shorts .c-body > .c-top > .tiles[data-n="5"] > .tile:nth-child(n + 4) { grid-column: span 3; }
   .bt-shorts .c-body > .c-top > .tiles[data-n="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-@container (max-width: 439px) { .bt-shorts .tiles { gap: 6px; } }
 /* Fullest cap: a long name wraps inside its tile, its SN number kept whole (as Deregistration watch's Next out) */
 .bt-shorts .sh-cap { white-space: normal; overflow-wrap: anywhere; }
 .bt-shorts .sh-cap .tile-u { white-space: nowrap; }
@@ -816,7 +813,7 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
   .bt-shorts .sh-wd .tiles[data-n="5"] > .tile:nth-child(n) { grid-column: auto; }
 }
 @container (max-width: 599px) {
-  .bt-shorts .sh-wd .tiles[data-n] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .bt-shorts .sh-wd .tiles[data-n] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 12px; }
   .bt-shorts .sh-wd .tiles[data-n] > .tile:nth-child(n) { grid-column: auto; }
   .bt-shorts .sh-wd .tiles[data-n] > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .sh-wd .tile-v { font-size: 18px; }

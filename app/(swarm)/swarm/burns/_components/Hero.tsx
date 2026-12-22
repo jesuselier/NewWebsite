@@ -47,7 +47,7 @@ export default function Hero() {
   const decRef = useRef<HTMLSpanElement>(null);
 
   const rates = useMemo(() => rateWindow(days.rows, atOf(rest)), [days, rest]);
-  // "Today, UTC" once the chain is live here; the date in the server's HTML, which may be read the next day
+  // "Burned today" once the chain is live here; the date in the server's HTML, which may be read the next day
   const day = useMemo(() => today(days.rows, atOf(rest), on), [days, rest, on]);
   const ofMinted = rates && rates.ofMinted !== null ? rates.ofMinted : sinceStart(atOf(rest)).ofMinted;
   const total = taoOf(hero.burned);
@@ -136,7 +136,7 @@ export default function Hero() {
             </span>
           </p>
           <p className="bh-chip" key={flare} data-on={on ? "" : undefined} aria-hidden={on ? undefined : true}>
-            +{tau4(taoOf(hero.thisBlock))} τ <span className="bh-chip-m">in block {blockText(hero.block)}</span>
+            +{tau4(taoOf(hero.thisBlock))} τ <span className="bh-chip-m">this block</span>
           </p>
           <dl className="bh-trio">
             {day ? (
@@ -149,7 +149,7 @@ export default function Hero() {
             ) : null}
             {rates ? (
               <div>
-                <dt>A day</dt>
+                <dt>Burned a day</dt>
                 <dd>
                   {tau(rates.aDay, 0)} <small>τ</small>
                 </dd>
@@ -157,7 +157,7 @@ export default function Hero() {
             ) : null}
             {ofMinted !== null ? (
               <div>
-                <dt>Of TAO minted</dt>
+                <dt>Of new TAO</dt>
                 <dd>{pct(ofMinted)}</dd>
               </div>
             ) : null}
@@ -165,7 +165,7 @@ export default function Hero() {
           <div className="bh-fuse">
             <p className="bh-fk">
               <span>
-                Next <b>{next} τ</b>
+                <b>{tau(midTotal, 0)}</b> of {next} τ
               </span>
               <span className="bh-eta">{eta ?? ""}</span>
             </p>
@@ -173,7 +173,7 @@ export default function Hero() {
               className="bh-ft"
               role="progressbar"
               aria-label={`To ${next} τ`}
-              aria-valuemin={fuse.from}
+              aria-valuemin={0}
               aria-valuemax={fuse.next}
               aria-valuenow={Math.round(midTotal * 100) / 100}
               aria-valuetext={`${tau(midTotal, 0)} of ${next} τ${eta ? `, ${eta}` : ""}`}

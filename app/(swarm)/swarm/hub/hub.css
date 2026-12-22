@@ -1,5 +1,6 @@
 /* The Swarm data hub. Inside the Swarm kit only (docs/swarm-brand.md): ink ground, 1px #232328 rules, radius 28 panels,
-   18 buttons, 10 chips, no shadows, no gradients. Gold only on the logo's core cell, ONE gold button per view (the
+   18 buttons, 10 chips, no drop shadows. One light source, from above (Dec 22, 2026, Jesus: "make it look slicker"): a
+   panel's edge and its header catch it (.panel), and nothing else in the kit has a gradient. Gold only on the logo's core cell, ONE gold button per view (the
    sidebar or top-bar Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number per view (the
    sale price in the CTA's; the TAO price "Now" is the Bittensor view's highlighted number in text colour, never gold);
    gold is never a chart mark, fill, line or key.
@@ -41,8 +42,29 @@
 .lab { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--swarm-text); }
 .mut { color: var(--swarm-text-muted); }
 
+/* ---------- shared by the hub, burns, gamma and quiz pages (Dec 22, 2026) ----------
+   Going from one to another fades instead of flashing (a cross-document view transition, CSS only; a browser without it
+   just loads the page), the bar staying put. The bars that stick over the page are dark glass. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+.pt-bar { view-transition-name: swarm-bar; }
+.side, .bb, .ga-bar { background: var(--swarm-ground); }
+@media (prefers-reduced-transparency: no-preference) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .bb, .ga-bar { background: rgb(11 11 13 / .74); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
+    @media (max-width: 1023px) { .side { background: rgb(11 11 13 / .74); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); } }
+  }
+}
+/* a button gives a little under the finger */
+.join-side, .btn-out, .seg button { transition: background-color .16s ease, color .16s ease, border-color .16s ease, scale .12s ease; }
+:is(.join-side, .btn-out, .seg button):active { scale: .97; }
+/* bars grow in once as they come into view (burns.css, gamma.css; growIn.ts starts them) */
+@keyframes grow-x { from { scale: 0 1; } }
+@keyframes grow-y { from { scale: 1 0; } }
+@keyframes grow-in { from { opacity: 0; } }
+
 /* ---------- sidebar (>= 1024) and top bar (< 1024): one element, two layouts ---------- */
-.side { position: sticky; top: 0; z-index: 20; background: var(--swarm-ground); }
+.side { position: sticky; top: 0; z-index: 20; }
 .side-logo { display: block; flex: none; border-radius: 10px; }
 .side-logo img { width: 160px; min-width: 120px; height: auto; }
 .nav-list { display: flex; flex-direction: column; }
@@ -67,7 +89,6 @@
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   border: 1px solid var(--swarm-line); border-radius: 18px; background: var(--swarm-ground); color: var(--swarm-text);
   font: 600 16px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap;
-  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
 }
 .join-side:hover { border-color: var(--swarm-hive); }
 html[data-js] .join-side { background: var(--swarm-gold); border-color: var(--swarm-gold); color: var(--swarm-on-gold); }
@@ -78,7 +99,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .btn-out {
   display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 16px;
   border: 1px solid var(--swarm-line); border-radius: 18px; background: var(--swarm-ground); color: var(--swarm-text);
-  font: 600 14px/1 var(--swarm-font-body); cursor: pointer; transition: border-color .16s ease;
+  font: 600 14px/1 var(--swarm-font-body); cursor: pointer;
 }
 .btn-out:hover { border-color: var(--swarm-hive); }
 
@@ -174,11 +195,12 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
 
-/* the page title only: no intro line (the disclaimer is in the footer and the sidebar) */
-.intro { margin-top: 28px; }
-/* balanced (Dec 16, 2026): on two lines the title breaks after "Swarm data hub:" (768 to 1,024 px left "analytics"
-   alone on the second line); one line stays one line */
+/* the page's title and its one "Updated" stamp on a line, then the first panel (Dec 22, 2026): no intro line (the
+   disclaimer is in the footer and the sidebar), and the first section's own heading is for screen readers (Section.tsx) */
+.intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 28px; }
 .intro h1 { font: 700 32px/1.15 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
+.intro + .sec { margin-top: 18px; }
+@media (max-width: 640px) { .intro { margin-top: 20px; } .intro h1 { font-size: 20px; } .intro + .sec { margin-top: 12px; } }
 
 .sec { margin-top: 56px; scroll-margin-top: 16px; }
 /* a section head is its title and one "Updated" stamp, nothing else */
@@ -211,7 +233,10 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .meth-g dl { padding-top: 10px; }
 
 /* ---------- panels ---------- */
-.panel { position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; overflow: hidden; }
+/* glass: a thin edge that is lighter at the top and fades down the sides, and a soft light over the header only, so the
+   plots under it stay on the flat --viz-surface their label plates use. Two static backgrounds, no blur, no layer. */
+.panel { position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; border: 1px solid transparent; border-radius: 28px; overflow: hidden;
+  background: linear-gradient(180deg, #19191D, var(--swarm-surface) 88px) padding-box, linear-gradient(180deg, #44444D, #26262C 72px, #1E1E23) border-box; }
 /* an old anchor kept on the panel that took its place (PanelShell `aliases`): an empty box at the panel's top edge, so
    the browser lands a link to it as one to the panel (its scroll margin is the panel's) */
 .p-alias { position: absolute; top: 0; left: 0; width: 0; height: 0; }
@@ -220,7 +245,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .p-title { font: 700 22px/1.25 var(--swarm-font-body); letter-spacing: -.01em; color: var(--swarm-text); }
 /* only a panel whose data is clearly old has a meta line: one muted age note ("updated 12 min ago"); the age of the data
    never changes a number's or a mark's colour */
-.p-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--swarm-text-muted); }
+.p-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; row-gap: 4px; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--swarm-text-muted); }
 .p-meta > span { white-space: pre; }
 /* a header source label (PanelShell src): kept at the right with the age note, which follows it when the data is old */
 .p-head > .p-src { margin-left: auto; }
@@ -238,47 +263,46 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
    where their content opens; their summaries are these icon buttons, placed in the header against the .panel
    (position: relative; nothing positioned in between: .p-body is a size container, which is not a containing block).
    With JavaScript off they work the same. Info left of table; the header keeps their room free only when they exist.
-   32 px buttons (a 40 px hit area), the cream chip while open, as the segmented control's selected button. */
+   32 px buttons (a 40 px hit area) with no box (Dec 22, 2026), the grey chip under the pointer and while open, as the
+   segmented control's selected button. */
 .p-tool {
-  position: absolute; z-index: 2; top: 12px; right: 14px;
+  position: absolute; z-index: 2; top: 12px; right: 12px;
   display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
-  border: 1px solid var(--swarm-line); border-radius: 10px; background: var(--swarm-ground); color: var(--swarm-text-muted);
+  border: 0; border-radius: 10px; background: transparent; color: var(--swarm-text-muted);
   list-style: none; cursor: pointer;
 }
 .p-tool::-webkit-details-marker { display: none; }
 .p-tool::after { content: ""; position: absolute; inset: -4px; }
 .p-tool .ic { display: block; flex: none; }
-.p-tool:hover { color: var(--swarm-text); border-color: var(--swarm-hive); }
-details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swarm-text); color: var(--swarm-ground); }
+@media (hover: hover) { .p-tool:hover { background: var(--swarm-surface-raised); color: var(--swarm-text); } }
+details[open] > .p-tool { background: var(--swarm-chip); color: var(--swarm-text); }
 .p-tool:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-.panel:has(.p-body details.tv) details.how > .p-tool { right: 52px; }
-.panel:has(.p-body .p-tool) > .p-head { padding-right: 60px; }
-.panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 98px; }
+.panel:has(.p-body details.tv) details.how > .p-tool { right: 46px; }
+.panel:has(.p-body .p-tool) > .p-head { padding-right: 58px; }
+.panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 92px; }
 /* phones: the title's row is the icons' height and keeps their room; the meta takes the whole next line */
 @media (max-width: 640px) {
-  .p-tool { right: 10px; }
-  .panel:has(.p-body details.tv) details.how > .p-tool { right: 46px; }
   .p-title { display: flex; align-items: center; min-height: 32px; }
   .p-meta { flex-basis: 100%; }
   .panel:has(.p-body .p-tool) > .p-head, .panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 12px; }
-  .panel:has(.p-body .p-tool) .p-title { margin-right: 40px; }
-  .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 76px; }
 }
-@media (forced-colors: active) { details[open] > .p-tool { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; } }
-/* phones and touch screens: the info and table icons are 44 px targets */
+@media (forced-colors: active) { details[open] > .p-tool { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+/* phones and touch screens: the info and table icons are 44 px targets, side by side, the last icon's drawing on the
+   content's right edge */
 @media (max-width: 640px), (pointer: coarse) {
-  .p-tool { top: 8px; width: 44px; height: 44px; border-radius: 12px; }
+  .p-tool { top: 8px; right: 2px; width: 44px; height: 44px; border-radius: 12px; }
   .p-tool::after { inset: 0; }
-  .panel:has(.p-body details.tv) details.how > .p-tool { right: 60px; }
+  .panel:has(.p-body details.tv) details.how > .p-tool { right: 46px; }
   .p-title { min-height: 44px; }
-  .panel:has(.p-body .p-tool) .p-title { margin-right: 52px; }
-  .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 102px; }
+  .panel:has(.p-body .p-tool) .p-title { margin-right: 40px; }
+  .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 84px; }
 }
 @media (min-width: 641px) and (pointer: coarse) {
-  .p-tool { right: 14px; }
-  .panel:has(.p-body details.tv) details.how > .p-tool { right: 64px; }
-  .panel:has(.p-body .p-tool) > .p-head { padding-right: 66px; }
-  .panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 116px; }
+  .p-tool { right: 6px; }
+  .panel:has(.p-body details.tv) details.how > .p-tool { right: 50px; }
+  .panel:has(.p-body .p-tool) .p-title, .panel:has(.p-body details.how):has(.p-body details.tv) .p-title { margin-right: 0; }
+  .panel:has(.p-body .p-tool) > .p-head { padding-right: 58px; }
+  .panel:has(.p-body details.how):has(.p-body details.tv) > .p-head { padding-right: 102px; }
 }
 
 /* ---------- charts (BUILD-SPEC section 5): one class vocabulary for every chart panel ----------
@@ -295,21 +319,22 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-body { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 4px 20px 20px; }
 /* the one unit or key a chart needs, right over the plot */
 .c-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; }
-.c-unit { font: 500 12px/1.3 var(--swarm-font-body); color: var(--viz-tick); }
+.c-unit { font: 500 13px/1.3 var(--swarm-font-body); color: var(--viz-tick); }
 /* a panel's source line (a name and a count), in the unit's place */
-.c-src { margin: 0; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.c-src { margin: 0; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .c-slot { margin-top: 14px; }
 /* the first thing in the body (the tiles, else the controls or the plot) starts at the body's inset */
 .c-body > :first-child { margin-top: 0; }
-@media (max-width: 640px) { .c-body { padding: 2px 16px 16px; } .p-title { font-size: 18px; } }
+@media (max-width: 640px) { .c-body { padding: 8px 16px 16px; } .p-title { font-size: 18px; } }
 
-/* segmented control (coin switch, TAO range): a radiogroup of buttons; the selected one is the cream chip */
+/* segmented control (coin switch, TAO range): a radiogroup of buttons; the selected one is the grey chip with the
+   cream label (Dec 22, 2026: the cream chip was the brightest thing on every panel) */
 .seg { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-ground); }
 .seg button { position: relative; min-width: 48px; height: 30px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--swarm-text-muted); font: 600 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; cursor: pointer; }
 .seg button::after { content: ""; position: absolute; inset: -7px -2px; }
 .seg button:hover { color: var(--swarm-text); }
-.seg button[aria-checked="true"] { background: var(--swarm-text); color: var(--swarm-ground); }
+.seg button[aria-checked="true"] { background: var(--swarm-chip); color: var(--swarm-text); }
 .seg button:disabled { color: var(--swarm-text-muted); opacity: .5; cursor: not-allowed; }
 .seg button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 /* an option's shorter label (SegOption.short: "Vol" for Volume) on narrow panels; screen readers keep the full one */
@@ -326,7 +351,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 }
 
 /* legend: keys mirror the marks (rect for bars, line for lines, dot or ring for dots), text in tick colour */
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--viz-tick); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--viz-tick); }
 /* an item moves to a new line first; only an item wider than the whole line wraps its own words (phones) */
 .legend li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .legend b { font-weight: 500; color: var(--viz-label); }
@@ -448,7 +473,7 @@ details[open] > .p-tool { background: var(--swarm-text); border-color: var(--swa
 .c-body:has(details.tv[open]) .tv-wrap { max-height: 560px; }
 /* "How to read this": one line per definition, method or scope note, two columns (one in narrow panels) */
 .how dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 24px; margin: 0 0 4px; }
-.how dt { font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.how dt { font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .how dd { margin: 2px 0 0; font: 500 14px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
 .how dd .num, .how dd b { font-weight: 700; color: var(--swarm-text); }
 @container (max-width: 879px) { .how dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -39,8 +39,10 @@ import { flareBlock } from "./FireField";
 //   PoolLiquidityTaxBps, SubtensorModule.TotalIssuance, TotalTaoRecycled, RemovalMode) on the public node;
 // - the pools (SubnetTAO of each non-root subnet) over HTTP at load, then after 25 blocks while the tab is visible: the
 //   tax of the next block (nextBlockTax, pools only, within 44 rao of the chain) and each subnet's span since the head;
-// - the alpha read (SubnetAlphaIn and AlphaBurned) when the Alpha panel comes within a viewport, and after 25 blocks
-//   while it stays there;
+// - the alpha read (SubnetAlphaIn and AlphaBurned) when the alpha list is chosen and within a viewport, and after 25
+//   blocks while it stays there;
+// - the ledger's older blocks (the 8 live keys at each) once its panel is within a viewport, so it opens filled: one
+//   call for their hashes and one each, asked once a block;
 // - when the socket does not open within 5 s or closes: the same 8 keys over HTTP, 12 s apart, and the socket tried
 //   again after 5, 15 and 60 s (internal only, never stated on the page);
 // - a hidden tab closes the socket and stops every read; visible again, the socket reopens and the pools and price are
@@ -226,6 +228,8 @@ const DAYS_PATH = "/swarm/api/burns/days";
 /** A new UTC date's rows are asked this long after its midnight at the soonest (the route reads from a minute after). */
 const DAYS_AFTER_MS = 90_000;
 const LEDGER_ROWS = 6;
+/** A hole in the ledger (a hidden tab slept through blocks) is filled again after this long at the soonest. */
+const LEDGER_AGAIN_MS = 60_000;
 
 type Rpc = { result?: unknown; error?: unknown };
 
@@ -250,10 +254,10 @@ function daysOf(raw: unknown): BurnsDays | null {
 }
 
 /**
- * Starts the chain reads for a store (BurnsClient, after hydration). Returns the stop function and the Alpha panel's
- * switch (true while it is within a viewport).
+ * Starts the chain reads for a store (BurnsClient, after hydration). Returns the stop function and the switches of the
+ * alpha list and the ledger (true while each is within a viewport).
  */
-export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (near: boolean) => void } {
+export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (near: boolean) => void; ledgerNear: (near: boolean) => void } {
   const init = store.get().init;
   const netuids = init.head.subnets.map((s) => s[0]).filter((n) => n !== 0);
   const allNetuids = init.head.subnets.map((s) => s[0]);
@@ -273,6 +277,8 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
   let near = false;
   let alphaAt = -Infinity;
   let alphaBusy = false;
+  let ledgerNear = false;
+  let ledgerAt = -Infinity;
   let id = 1;
   const asked = new Set<string>();
   const ctls = new Set<AbortController>();
@@ -327,6 +333,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
         if (blk.block > c.mid.block || fresh) {
           const ledger = fresh ? [blk] : [blk, ...c.ledger.filter((b) => b.block < blk.block)].slice(0, LEDGER_ROWS);
           store.set({ mid: blk, ledger });
+          void fillLedger();
         }
       } else if (blk.block > c.rest.block || fresh) store.set({ rest: blk });
     });
@@ -371,6 +378,31 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
       // kept: the server's numbers stay
     } finally {
       alphaBusy = false;
+    }
+  };
+
+  // ---- the ledger's older blocks: the ones missing under the newest, each from its own state
+  const fillLedger = async () => {
+    const st = store.get();
+    if (!st.on || !ledgerNear || !alive || !visible() || Date.now() - ledgerAt < LEDGER_AGAIN_MS) return;
+    const newest = st.mid.block;
+    const have = new Set(st.ledger.map((b) => b.block));
+    const missing = Array.from({ length: LEDGER_ROWS - 1 }, (_, i) => newest - 1 - i).filter((n) => !have.has(n));
+    if (!missing.length) return;
+    ledgerAt = Date.now();
+    try {
+      const hashes = await rpc("chain_getBlockHash", [missing]);
+      if (!Array.isArray(hashes)) return;
+      const reads = await Promise.all(hashes.map((h) => (typeof h === "string" ? rpc("state_queryStorageAt", [liveKeys([], "head"), h]).then((r) => readLive(r), () => null) : null)));
+      if (!alive) return;
+      const c = store.get();
+      const by = new Map(c.ledger.map((b) => [b.block, b]));
+      for (const r of reads) {
+        if (r && r.number < c.mid.block && !by.has(r.number)) by.set(r.number, { block: r.number, ts: r.ts, burned: r.burned, issued: r.issued ?? c.rest.issued, thisBlock: r.thisBlock, tax: c.pools.tax });
+      }
+      store.set({ ledger: [...by.values()].sort((a, b) => b.block - a.block).slice(0, LEDGER_ROWS) });
+    } catch {
+      // kept: the rows fill as blocks come
     }
   };
 
@@ -532,6 +564,10 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
       near = v;
       const at = shown ? shown.number : init.head.block;
       if (v && alive && visible() && at - alphaAt >= ALPHA_AFTER) void readAlphaNow();
+    },
+    ledgerNear: (v: boolean) => {
+      ledgerNear = v;
+      if (v) void fillLedger();
     },
   };
 }

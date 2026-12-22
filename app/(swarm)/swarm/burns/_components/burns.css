@@ -30,6 +30,7 @@
   --hot: #FFF6EE; --peach: #FFD7B5; --warm: #F1E2D3; --warm-mut: #BBA898;
   --b-pool: #EE6A2C; --b-other: #A8452E; --b-net: #2A2A30;
   --bb-h: 64px;
+  --fire-foot: 72px; /* FIRE_FOOT in fireShader.ts: the room under the flames, behind the first panel */
   --burns-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --burns-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 10 10 4M5.5 4H10v4.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   min-height: 100vh;
@@ -47,7 +48,7 @@ html[data-js] .burns .no-js { display: none; }
 .bb {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: var(--bb-h);
   padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
-  background: var(--swarm-ground); border-bottom: 1px solid var(--swarm-line);
+  border-bottom: 1px solid var(--swarm-line);
 }
 .bb-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
 .bb-logo img { width: 160px; height: auto; }
@@ -74,12 +75,12 @@ html[data-js] .burns .no-js { display: none; }
 /* ---------- the furnace: the hero (Inferno) ---------- */
 .bh {
   position: relative; isolation: isolate; overflow: hidden;
-  height: clamp(600px, calc(100svh - var(--bb-h)), 900px);
+  height: calc(clamp(600px, 100svh - var(--bb-h), 900px) + var(--fire-foot));
   background: var(--swarm-ground);
 }
-@media (max-width: 1023px) { .bh { height: clamp(640px, calc(100svh - var(--bb-h)), 960px); } }
+@media (max-width: 1023px) { .bh { height: calc(clamp(640px, 100svh - var(--bb-h), 960px) + var(--fire-foot)); } }
 /* No JavaScript, no flames: the hero holds its numbers and the hearth's glow, not a screen of empty dark. */
-html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
+html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(--fire-foot)); }
 .bh-in {
   position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: clamp(36px, 8vh, 84px) var(--pad) 0;
@@ -121,11 +122,10 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 }
 .bh-usd { font: 600 26px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--warm); }
 
-/* the newest block's burn: a chip that pops in with each block (its key replays it) */
+/* the newest block's burn: a line that pops in with each block (its key replays it) */
 .bh-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-top: 12px; padding: 0 10px;
-  border: 1px solid rgba(255, 123, 58, .4); border-radius: 10px; background: rgba(11, 11, 13, .72);
-  font: 600 14px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--peach); white-space: nowrap;
+  display: flex; align-items: baseline; gap: 6px; margin-top: 6px;
+  font: 600 14px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--peach); white-space: nowrap;
   visibility: hidden;
 }
 .bh-chip[data-on] { visibility: visible; animation: bh-chip .5s cubic-bezier(.2, .8, .3, 1); }
@@ -148,6 +148,10 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .bh-fs { position: absolute; inset: 0; pointer-events: none; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
 .bh-fs::before, .bh-fs::after { content: ""; position: absolute; top: 50%; left: 0; border-radius: 50%; }
 .bh-fs::before { width: 22px; height: 22px; margin: -11px 0 0 -11px; background: radial-gradient(circle, rgba(255, 158, 120, .85), rgba(232, 86, 28, .35) 45%, rgba(232, 86, 28, 0) 70%); animation: bh-fz .19s steps(2) infinite alternate; }
+@media (prefers-reduced-motion: no-preference) {
+  .bh-ft > i { animation: grow-x 1.1s cubic-bezier(.2, .8, .2, 1) .15s backwards; }
+  .bh-fs { animation: grow-in .5s ease .9s backwards; }
+}
 .bh-fs::after { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--hot); }
 @keyframes bh-fz { from { opacity: .55; transform: scale(.85); } to { opacity: 1; transform: scale(1.15); } }
 
@@ -155,29 +159,41 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
   .bh-pill { letter-spacing: .18em; }
   .bh-h1 { margin-top: 18px; font-size: 19px; }
   .bh-n { margin-top: 8px; letter-spacing: -.04em; }
-  .bh-since { min-height: 26px; margin-top: 6px; font-size: 13px; }
+  .bh-since { min-height: 26px; margin-top: 6px; }
   .bh-usd { font-size: 21px; }
-  .bh-chip { margin-top: 10px; font-size: 13px; }
+  .bh-chip { margin-top: 4px; }
   .bh-trio { width: 100%; margin-top: 22px; }
   .bh-trio > div { flex: 1 1 0; min-width: 0; padding: 0 8px; }
-  .bh-trio dt { font-size: 12px; white-space: normal; }
+  .bh-trio dt { white-space: normal; }
   .bh-trio dd { font-size: 19px; }
   .bh-fuse { margin-top: 22px; }
 }
+
+/* the fire's light on the page (Dec 22, 2026): the flames used to stop at a hard, white-hot line. The hero now goes on
+   --fire-foot lower, under the first panel (pulled up by as much), and the heat cools there, to the ember red this glow
+   starts with. The flames above are as they were (fireShader.ts). Static paint. */
+.bh-spill { position: relative; height: 0; pointer-events: none; }
+.bh-spill::before {
+  content: ""; position: absolute; top: 0; right: 0; left: 0; height: 480px;
+  background: linear-gradient(180deg, #5C1608, rgba(92, 22, 8, .7) 36px, rgba(92, 22, 8, .36) 100px, rgba(92, 22, 8, .14) 200px, rgba(92, 22, 8, .04) 330px, rgba(92, 22, 8, 0));
+}
+.bh-spill + .bs-wrap { position: relative; margin-top: calc(-1 * var(--fire-foot)); }
 
 /* ---------- the panels: the hub's kit, a 1200 px column ---------- */
 .bs-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); }
 .bs-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
 .bs-grid > .panel { grid-column: span 12; }
-@media (min-width: 1024px) { .bs-grid > .half { grid-column: span 6; } }
 @media (max-width: 640px) { .bs-grid { gap: 12px; margin-top: 32px; } }
-/* two columns: while a block's detail is open, the panel beside Block by block (Burn rate) keeps the height the row had
-   (--lg-row, set by Ledger.tsx as it opens) rather than stretching to the open ledger's */
-@media (min-width: 1024px) { .bs-grid:has(.lg-open) > .bs-ledger + .half { align-self: start; min-height: var(--lg-row, auto); } }
-
-/* two or three tiles a row (the hub's are three), two on phones; at most five a panel */
+/* two, three or four tiles a row (the hub's are three), two on phones; at most five a panel. Four: a hairline between
+   them and one over the row */
 .tiles.bs-t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tiles.bs-t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles.bs-t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--swarm-line); }
+.bs-t4 > .tile + .tile { padding-left: 20px; border-left: 1px solid var(--swarm-line); }
+@container (max-width: 719px) {
+  .tiles.bs-t4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .bs-t4 > .tile:nth-child(odd) { padding-left: 0; border-left: 0; }
+}
 @container (max-width: 439px) {
   .tiles.bs-t3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiles.bs-t3 > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -188,21 +204,30 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .tile-d { align-self: center; }
 .bs-dot { border-radius: 2px; }
 
-/* a bar of two parts: what is minted a day (burned, net new), the pool tax and other burns */
+/* the burn rate in one sentence, over its bar */
+.br-lead { font: 600 20px/1.35 var(--swarm-font-body); color: var(--swarm-text); text-wrap: balance; }
+.br-lead b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--e6); }
+@media (max-width: 640px) { .br-lead { font-size: 18px; } }
+/* the pool liquidity tax's facts under the split bar: a label and its number, one line, one each on phones */
+.bs-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--swarm-line); font: 500 14px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.bs-facts b { font-weight: 600; color: var(--swarm-text); }
+@container (max-width: 439px) { .bs-facts { flex-direction: column; } .bs-facts > span { display: flex; justify-content: space-between; } }
+
+/* a bar of two parts: the new TAO a day (burned, added to supply), the pool tax and other burns */
 .split { margin-top: 16px; }
 .split-bar { display: flex; gap: 2px; height: 24px; }
 .split-bar > span { min-width: 4px; border-radius: 4px; }
-.split-k { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; font: 500 12px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.split-k { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 8px; font: 500 13px/1.35 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .split-k b { font-weight: 600; color: var(--swarm-text); }
 .sw { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
 .seg-burn { background: linear-gradient(90deg, var(--e3), var(--e5)); }
 .seg-net { background: var(--b-net); }
-@media (forced-colors: active) { .split-bar > span, .sw, .coal, .sn-fill, .bh-ft > i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .split-bar > span, .sw, .coal-b, .sn-fill, .bh-ft > i { forced-color-adjust: none; } }
 
 /* ---------- the video (Dec 18, 2026, Jesus: "include a video to my explanation"): his bathtub explainer, our own file,
-   the first panel under the fire. Phones: the video across the panel, then the labels. From 900 px: the video at 7/12
-   of the panel (about 680 px at the panel's 1200, so never a 675 px tall block), the labels beside it, centred on the
-   video's height with the link to the post right under the tiles. The 16:9 box is set before the poster loads (width,
+   the first panel under the fire. Phones: the video across the panel, then its title. From 900 px: the video at 7/12
+   of the panel (about 680 px at the panel's 1200, so never a 675 px tall block), the title, the byline and the link to the
+   post beside it, centred on the video's height. The 16:9 box is set before the poster loads (width,
    height and aspect-ratio), so nothing moves. The browser's own controls. No gold. The How's link lands it under the
    sticky bar. ---------- */
 .bs-vid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; scroll-margin-top: calc(var(--bb-h) + 16px); }
@@ -233,7 +258,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .lg > * > tr > :is(th, td) { height: 36px; padding: 0 0 0 10px; border-top: 1px solid var(--swarm-line); text-align: left; white-space: nowrap; color: var(--swarm-text-muted); }
 .lg > * > tr > :is(th, td):first-child { padding-left: 0; }
 .lg > * > tr > .n { text-align: right; }
-.lg > thead > tr > th { height: 28px; border-top: 0; font: 500 12px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.lg > thead > tr > th { height: 28px; border-top: 0; font: 500 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* a row is a tap target (Dec 18, 2026): 44 px, its number a button */
 .lg > tbody > .lg-row > :is(th, td) { height: 44px; }
 .lg > tbody > tr > th { font-weight: 500; color: var(--swarm-text); }
@@ -246,9 +271,9 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 /* phones: the number headers may take two lines when the row needs the room (the 10 digit blocks from 10,000,000),
    so the last column (Other τ) is never cut by the panel's edge */
 @container (max-width: 439px) {
-  .lg { font-size: 11.5px; }
+  .lg { font-size: 12px; }
   .lg > * > tr > :is(th, td) { padding-left: 6px; }
-  .lg > thead > tr > th { font-size: 11px; }
+  .lg > thead > tr > th { font-size: 12px; }
   .lg > thead > tr > th.n { white-space: normal; }
 }
 /* a 320 px phone: the five columns and the chevron in the c-body's 254 px (252 at 9 digit blocks, measured Dec 18, 2026);
@@ -290,7 +315,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .lg-d { padding: 8px 12px 10px; border: 1px solid var(--swarm-line); border-radius: 16px; background: var(--swarm-ground); }
 .lg-dh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
 .lg-sum { display: flex; gap: 6px 18px; margin: 0; }
-.lg-sum dt { display: flex; align-items: center; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.lg-sum dt { display: flex; align-items: center; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
 .lg-sum dd { min-height: 20px; margin: 3px 0 0; font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); white-space: nowrap; }
 .lg-sw-p { background: var(--b-pool); }
 .lg-sw-o { background: var(--b-other); }
@@ -358,24 +383,28 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .dc-g span { position: absolute; right: calc(100% + 10px); top: -8px; font: 500 12px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--viz-tick); }
 .dc-ref { position: absolute; left: 0; right: 0; z-index: 2; height: 0; border-top: 1px solid var(--warm-mut); pointer-events: none; }
 /* the line's key over the plot, right aligned, a short solid line before it */
-.dc-key { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 14px 46px; font: 500 12px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--warm-mut); }
+.dc-key { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 14px 46px; font: 500 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--warm-mut); }
 .dc-key b { font-weight: 600; color: var(--swarm-text); }
 .dc-key-l { flex: none; width: 16px; height: 0; border-top: 1px solid var(--warm-mut); }
 .dc-bars, .dc-x { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .dc-bars { position: absolute; inset: 0; z-index: 1; }
 .dc-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
 .coal {
-  position: relative; width: min(56%, 40px); min-height: 2px; border-radius: 4px 4px 0 0;
-  background: linear-gradient(to top, #4A1207 0%, var(--e2) 30%, var(--e4) 72%, var(--e5) 92%, var(--e6) 100%);
+  position: relative; width: min(56%, 40px); min-height: 2px;
   transition: height .9s cubic-bezier(.2, .8, .2, 1);
 }
-.coal::before {
+/* the coal itself, apart from its number, so it can grow in while the number keeps its shape */
+.coal-b {
+  position: absolute; inset: 0; border-radius: 4px 4px 0 0; transform-origin: 50% 100%;
+  background: linear-gradient(to top, #4A1207 0%, var(--e2) 30%, var(--e4) 72%, var(--e5) 92%, var(--e6) 100%);
+}
+.coal-b::before {
   content: ""; position: absolute; left: -26px; right: -26px; bottom: -14px; z-index: -1; height: calc(100% + 34px); border-radius: 40%;
   background: radial-gradient(50% 60% at 50% 70%, rgba(232, 86, 28, .28), rgba(134, 35, 13, .12) 55%, rgba(17, 17, 20, 0) 75%); pointer-events: none;
 }
-.coal::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 4px 4px 0 0; background: var(--hot); opacity: .85; }
-.today .coal::before { background: radial-gradient(50% 60% at 50% 70%, rgba(255, 123, 58, .42), rgba(170, 48, 14, .16) 55%, rgba(17, 17, 20, 0) 75%); }
-.dc[data-seen] .today .coal::before { animation: bh-breathe 2.6s ease-in-out infinite alternate; }
+.coal-b::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 4px 4px 0 0; background: var(--hot); opacity: .85; }
+.today .coal-b::before { background: radial-gradient(50% 60% at 50% 70%, rgba(255, 123, 58, .42), rgba(170, 48, 14, .16) 55%, rgba(17, 17, 20, 0) 75%); }
+.dc[data-seen] .today .coal-b::before { animation: bh-breathe 2.6s ease-in-out infinite alternate; }
 @keyframes bh-breathe { from { opacity: .55; } to { opacity: 1; } }
 .coal-v { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); font: 600 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); white-space: nowrap; }
 .dc-fut i { width: 4px; height: 4px; margin-bottom: -2px; border-radius: 50%; background: var(--viz-axis); }
@@ -386,22 +415,21 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 @media (max-width: 640px) {
   .dc-plot { height: 230px; margin-left: 38px; }
   .dc-key { margin-left: 38px; }
-  .dc-g span { right: calc(100% + 8px); font-size: 11px; }
+  .dc-g span { right: calc(100% + 8px); font-size: 12px; }
   .dc-x { margin-left: 38px; }
-  .dc-x > div { font-size: 11px; }
-  .coal::before { left: -16px; right: -16px; }
+  .coal-b::before { left: -16px; right: -16px; }
   .dc [data-far] { display: none; }
 }
 
 /* ---------- the ranked subnet lists (Ember's), with the subnets' logos ---------- */
 .sn-hd, .sn-row { display: grid; grid-template-columns: 28px minmax(140px, 220px) minmax(0, 1fr) 104px 124px; align-items: center; column-gap: 14px; }
-.sn-hd { min-height: 28px; margin-top: 4px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sn-hd { min-height: 32px; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .sn-hd > span:nth-child(n+4) { text-align: right; }
 .sn-row { min-height: 48px; border-top: 1px solid var(--swarm-line); }
 .sn-hd-a, .sn-a .sn-row { grid-template-columns: 28px minmax(140px, 220px) minmax(0, 1fr) 124px 124px; }
 .sn-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 600 15px/1.25 var(--swarm-font-body); color: var(--swarm-text); }
 .sn-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-id { flex: none; font: 500 12px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.sn-id { flex: none; font: 500 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .sn-track { position: relative; height: 8px; border-radius: 4px; background: var(--swarm-surface-raised); overflow: hidden; }
 .sn-fill { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(90deg, var(--e3), var(--e5)); transform-origin: 0 50%; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
 .sn-v, .sn-p { text-align: right; font: 500 14px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -433,13 +461,28 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: 220px; }
 .sn-lg .scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); object-fit: cover; }
 .sn-lg .scr-lw .scr-logo.on { opacity: 1; }
 html:not([data-js]) .sn-lg .scr-lw .scr-logo { opacity: 1; }
-.sn-lg .scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 12px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }
-.sn-lg .scr-mono[data-s="1"] { background: var(--viz-cat-1); color: var(--viz-on-fill-light); }
-.sn-lg .scr-mono[data-s="2"] { background: var(--viz-cat-2); }
-.sn-lg .scr-mono[data-s="3"] { background: var(--viz-cat-3); color: var(--viz-on-fill-light); }
-.sn-lg .scr-mono[data-s="4"] { background: var(--viz-cat-4); }
-.sn-lg .scr-mono[data-s="5"] { background: var(--viz-cat-5); }
-.sn-lg .scr-mono[data-s="6"] { background: var(--viz-cat-6); }
+/* a subnet without a logo: its letter on grey, so the only warm colour in a list is what was burned */
+.sn-lg .scr-mono { display: inline-flex; align-items: center; justify-content: center; background: var(--b-net); font: 700 12px/1 var(--swarm-font-body); color: var(--swarm-text); }
+
+/* bars grow in once as they come into view (hub/_components/growIn.ts, hub.css grow-x and grow-y), a list row by row and
+   the days from left to right */
+.split-bar { transform-origin: 0 50%; }
+.split-bar[data-grow="wait"], [data-grow="wait"] .sn-fill { scale: 0 1; }
+[data-grow="wait"] .coal-b { scale: 1 0; }
+[data-grow="wait"] .coal-v { opacity: 0; }
+.split-bar[data-grow="go"] { animation: grow-x .9s cubic-bezier(.2, .8, .2, 1) backwards; }
+[data-grow="go"] .sn-fill { animation: grow-x .9s cubic-bezier(.2, .8, .2, 1) calc(var(--i, 0) * 50ms) backwards; }
+[data-grow="go"] .coal-b { animation: grow-y .8s cubic-bezier(.2, .8, .2, 1) calc(var(--i, 0) * 60ms) backwards; }
+[data-grow="go"] .coal-v { animation: grow-in .4s ease calc(var(--i, 0) * 60ms + .45s) backwards; }
+
+/* Burned by subnet's switch (Seg) and its two lists: the one not chosen is hidden, both show without JavaScript */
+.bs-sw { margin-left: auto; }
+.bs-when { margin-bottom: 6px; }
+.bs-pane > .tiles { margin: 12px 0 16px; }
+.bs-pane-t { margin-bottom: 4px; font: 600 16px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+html[data-js] .bs-pane[data-off] { display: none; }
+html:not([data-js]) .bs-pane + .bs-pane { margin-top: 28px; }
+@media (max-width: 640px) { .bs-sw { flex-basis: 100%; margin: 4px 0 6px; } }
 
 /* the closed "All N subnets" tables */
 .bs-more { margin-top: 12px; border-top: 1px solid var(--swarm-line); }

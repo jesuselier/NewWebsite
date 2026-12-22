@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type PointerEvent } from "react";
+import { useState, type CSSProperties, type PointerEvent } from "react";
 import { gammaShort, gammaUsd, type GammaBar } from "@/lib/hub/gamma";
 import { axisSteps, dayTicks } from "@/lib/hub/charts/gammaDays";
 import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
@@ -55,7 +55,7 @@ export default function GammaDays({ bars: all, names }: { bars: GammaBar[]; name
               <div className="gd-bars">
                 {bars.map((b, i) => (
                   <div key={b.from} className={tip?.i === i ? "gd-col on" : "gd-col"} data-far={far(i)} onPointerEnter={(e) => setTip({ i, x: tipX(e) })}>
-                    <i style={{ height: `${(b.bought / top) * 100}%` }} />
+                    <i style={{ height: `${(b.bought / top) * 100}%`, "--i": i } as CSSProperties} />
                     {i === peak ? <span style={{ bottom: `${(b.bought / top) * 100}%` }}>{gammaShort(b.bought)}</span> : null}
                   </div>
                 ))}

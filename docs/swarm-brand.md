@@ -29,7 +29,7 @@ All tokens are in `/brand/swarm/swarm-tokens.css` as `--swarm-*` custom properti
 - Ink-first: background `#0B0B0D`, text `#EEEBE4`, muted `#8E8A80`.
 - Gold `#F5C542` is the signal: the core cell, ONE primary button per view, one highlighted number. Text on gold is `#141416`. Never a gold section background.
 - Grey `#55555B` is for hex outlines only, never text.
-- No gradients except the core cell's radial gradient and its soft glow. No drop shadows; borders are 1px `#232328`.
+- No gradients except the core cell's radial gradient and its soft glow. No drop shadows; borders are 1px `#232328`. (The data pages have a few exceptions since Dec 22, 2026: `design-lab/landing/HUB-NOTES.md`, "the clean-up and the slicker look".)
 - Fonts (all Google Fonts):
   - Unbounded 600 for headlines (uppercase only for short title cards; +0.06em tracking when uppercase).
   - JetBrains Mono 500 for labels, tickers, prices and percentages (labels uppercase, +0.32em tracking).

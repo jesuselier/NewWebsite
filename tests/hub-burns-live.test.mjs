@@ -269,7 +269,7 @@ test("the counter start: TotalTaoBurned did not exist at 9,737,440, so the first
 test("Today, UTC and the day bars: the research's 139.407363758 and 950.614376693 TAO", () => {
   const t = today(ROWS, HEAD);
   assert.equal(t.tao, 950.614376693);
-  assert.equal(t.label, "Today, UTC");
+  assert.equal(t.label, "Burned today");
   assert.equal(t.minted, 3156.5);
   const bars = dayBars(ROWS, HEAD);
   assert.deepEqual(bars.map((b) => [b.date, b.label, b.tao, b.blocks, b.fromClock, b.toClock, b.open]), [
@@ -277,7 +277,7 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
     ["2026-12-17", "Dec 17", 950.614376693, 6313, null, null, true],
   ]);
   // the server's HTML (not live) names the date, which stays true the next day
-  assert.equal(today(ROWS, HEAD, false).label, "Dec 17, UTC");
+  assert.equal(today(ROWS, HEAD, false).label, "Burned Dec 17");
   // the bars add up to the counter
   assert.equal(Math.round(bars.reduce((a, b) => a + b.tao, 0) * 1e9), 1_090_021_740_451);
   // without today's row, Today is from the newest row there is, and says so
@@ -343,14 +343,15 @@ test("the hero: digits and decimals, the next milestone of 1, 2 and 5, the time 
   assert.deepEqual(heroParts(12_345.67), { int: "12,345", frac: ".7", len: 8 });
   assert.deepEqual(heroParts(123_456.7), { int: "123,457", frac: "", len: 7 });
   assert.deepEqual(heroParts(1_234_567.8), { int: "1,234,568", frac: "", len: 9 });
-  assert.deepEqual(milestone(1090.02), { next: 2000, from: 1000, progress: milestone(1090.02).progress });
-  assert.ok(Math.abs(milestone(1090.02).progress - 0.09002) < 1e-9);
+  // the share of the next milestone, counted from 0 ("6,213 of 10,000 τ" fills 62% of the bar)
+  assert.deepEqual(milestone(1090.02), { next: 2000, progress: 1090.02 / 2000 });
+  assert.ok(Math.abs(milestone(6213).progress - 0.6213) < 1e-9);
   assert.equal(milestone(2000).next, 5000);
   assert.equal(milestone(4999.9).next, 5000);
-  assert.deepEqual([milestone(5000).next, milestone(5000).from], [10_000, 5000]);
+  assert.deepEqual(milestone(5000), { next: 10_000, progress: 0.5 });
   assert.equal(milestone(9999).next, 10_000);
-  assert.deepEqual([milestone(10_000).next, milestone(10_000).from], [20_000, 10_000]);
-  assert.deepEqual([milestone(0).next, milestone(0).from], [1, 0.5]);
+  assert.deepEqual(milestone(10_000), { next: 20_000, progress: 0.5 });
+  assert.deepEqual(milestone(0), { next: 1, progress: 0 });
   // at the window's rate (0.149 TAO a block) the 2,000 mark is 6,101 blocks, about 20 hours, off
   assert.equal(etaText(2000 - 1090.021740451, 0.149154589552682), "about 20 h");
   assert.equal(etaText(1, 0.149), "about 1 min");

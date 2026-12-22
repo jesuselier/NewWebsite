@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { alphaDay, alphaToday, dayLabel, headAlphaRows, midnightOf, tau, utcDate, type AlphaRow, type BurnsHead, type HeadSubnet } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import ScreenerLogo from "../../hub/_components/ScreenerLogo";
 import { useBurns, type AlphaNow, type PoolsNow } from "./burnsStore";
 import { Tile } from "./Tiles";
 
-const TOP = 10;
+const TOP = 8;
 
 /**
  * The subnets as the newest reads have them: the head entry's, with each pool's TAO from the newest pools read and each
@@ -23,20 +23,29 @@ function subnetsNow(head: BurnsHead, pools: PoolsNow, alpha: AlphaNow | null): H
   });
 }
 
+export type AlphaView = {
+  day: NonNullable<ReturnType<typeof alphaDay>>;
+  today: ReturnType<typeof alphaToday>;
+  todayK: string;
+  label: string;
+  max: number;
+};
+
 /**
  * Alpha burned (from the research): each subnet's AlphaAssets.AlphaBurned over the newest full UTC day (the burn UID's
  * incentive, add_stake_burn buybacks, burn_alpha), valued in TAO at the pool's price now; today so far from the newest
  * alpha read. A subnet registered inside the day and a fall in the counter are left out (lib/hub/burns.ts alphaDeltas).
- * The browser reads the alpha only while this panel is within a screen of the view (BurnsClient).
+ * The browser reads the alpha only while its list shows and is within a screen of the view (BurnsClient). Null before the
+ * first full day.
  */
-export default function AlphaBurned() {
+export function useAlphaDay(): AlphaView | null {
   const head = useBurns((s) => s.init.head);
   const days = useBurns((s) => s.days);
   const pools = useBurns((s) => s.pools);
   const alpha = useBurns((s) => s.alpha);
   const rest = useBurns((s) => s.rest);
   const on = useBurns((s) => s.on);
-  const view = useMemo(() => {
+  return useMemo(() => {
     const subnets = subnetsNow(head, pools, alpha);
     const now = { subnets };
     const day = alphaDay(days, now);
@@ -54,103 +63,97 @@ export default function AlphaBurned() {
     const max = day.rows.reduce((m, r) => Math.max(m, r.tao ?? 0), 0);
     return { day, today, todayK, label, max };
   }, [head, days, pools, alpha, rest, on]);
-  if (!view) return null;
+}
+
+/** The alpha list of Burned by subnet (BySubnet.tsx): the day's three figures, the top 8, every subnet in the closed table. */
+export default function AlphaBurned({ view }: { view: AlphaView }) {
   const { day, today, todayK, label, max } = view;
   const top = day.rows.slice(0, TOP);
   return (
-    <section className="panel full bs-alpha" aria-labelledby="burns-alpha">
-      <header className="p-head">
-        <h2 className="p-title" id="burns-alpha">
-          Alpha burned
-        </h2>
-        <p className="p-meta">
-          <span>{label}</span>
-        </p>
-      </header>
-      <div className="p-body">
-        <div className="c-body">
-          <dl className="tiles bs-t3">
-            <Tile k="In τ at today's prices" v={tau(day.tao, 2)} u="τ" />
-            <Tile k="Subnets burning" v={String(day.subnets)} />
-            {today ? <Tile k={todayK} v={tau(today.tao, 2)} u="τ" /> : null}
-          </dl>
-          {top.length ? (
-            <>
-              <div className="sn-hd sn-hd-a" aria-hidden="true">
-                <span />
-                <span>Subnet</span>
-                <span>Burned</span>
-                <span>α burned</span>
-                <span>In τ now</span>
-              </div>
-              <ol className="sn-list sn-a">
-                {top.map((r) => (
-                  <li key={r.netuid} className="sn-row">
-                    <span className="sn-lg">
-                      <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logoV || null} />
-                    </span>
-                    <span className="sn-name">
-                      <span className="sn-nm">{r.name}</span>
-                      <span className="sn-id">SN{r.netuid}</span>
-                    </span>
-                    {/* the share bar, as Pool tax by subnet's: by the TAO value, the largest full */}
-                    <span className="sn-track" aria-hidden="true">
-                      <i className="sn-fill" style={{ transform: `scaleX(${Math.max(0.004, max > 0 ? (r.tao ?? 0) / max : 0).toFixed(4)})` }} />
-                    </span>
-                    <span className="sn-v">
-                      {tau(r.alpha, 0)} <span className="sn-u">α</span>
-                    </span>
-                    <span className="sn-v">{r.tao !== null ? <>{tau(r.tao, 2)} <span className="sn-u">τ</span></> : null}</span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : null}
-          {/* the header's How icon comes before the All table's button in the focus order, as on screen */}
-          <div className="c-more">
-            <HowTo
-              items={[
-                { term: "α burned", text: "AlphaAssets.AlphaBurned at the next UTC day's first block less at this day's: the burn UID's incentive, add_stake_burn buybacks and burn_alpha." },
-                { term: "In τ now", text: "The alpha at the pool's price now: SubnetTAO over SubnetAlphaIn." },
-                { term: "Left out", text: "A subnet registered inside the day, and a counter that fell." },
-                { term: "So far", text: "From the day's first block to the newest alpha read." },
-                { term: "Bars", text: "Each subnet's TAO value, the largest full." },
-                { term: "Not TAO", text: "Alpha burned is not part of TotalTaoBurned." },
-              ]}
-            />
-          {day.rows.length > TOP ? (
-            <details className="bs-more">
-              <summary>{`All ${day.rows.length} subnets`}</summary>
-              <div className="bs-all-wrap" role="region" aria-label="Alpha burned by subnet, every subnet" tabIndex={0}>
-                <table className="bs-all bs-all-a">
-                  <caption className="sr-only">Alpha burned by subnet over the day, and its value in TAO now</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">#</th>
-                      <th scope="col">Subnet</th>
-                      <th scope="col">α burned</th>
-                      <th scope="col">In τ now</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {day.rows.map((r, i) => (
-                      <tr key={r.netuid}>
-                        <td>{i + 1}</td>
-                        <th scope="row">
-                          {r.name} <span className="sn-id">SN{r.netuid}</span>
-                        </th>
-                        <td>{tau(r.alpha, 2)}</td>
-                        <td>{r.tao !== null ? tau(r.tao, 4) : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          ) : null}
+    <>
+      <p className="p-meta bs-when">
+        <span>{label}</span>
+      </p>
+      <dl className="tiles bs-t3">
+        <Tile k="In τ at today's prices" v={tau(day.tao, 2)} u="τ" />
+        <Tile k="Subnets burning" v={String(day.subnets)} />
+        {today ? <Tile k={todayK} v={tau(today.tao, 2)} u="τ" /> : null}
+      </dl>
+      {top.length ? (
+        <>
+          <div className="sn-hd sn-hd-a" aria-hidden="true">
+            <span />
+            <span>Subnet</span>
+            <span />
+            <span>α burned</span>
+            <span>In τ now</span>
           </div>
-        </div>
+          <ol className="sn-list sn-a">
+            {top.map((r, i) => (
+              <li key={r.netuid} className="sn-row" style={{ "--i": i } as CSSProperties}>
+                <span className="sn-lg">
+                  <ScreenerLogo netuid={r.netuid} name={r.name} logo={r.logoV || null} />
+                </span>
+                <span className="sn-name">
+                  <span className="sn-nm">{r.name}</span>
+                  <span className="sn-id">SN{r.netuid}</span>
+                </span>
+                {/* the share bar, as Pool tax by subnet's: by the TAO value, the largest full */}
+                <span className="sn-track" aria-hidden="true">
+                  <i className="sn-fill" style={{ transform: `scaleX(${Math.max(0.004, max > 0 ? (r.tao ?? 0) / max : 0).toFixed(4)})` }} />
+                </span>
+                <span className="sn-v">
+                  {tau(r.alpha, 0)} <span className="sn-u">α</span>
+                </span>
+                <span className="sn-v">{r.tao !== null ? <>{tau(r.tao, 2)} <span className="sn-u">τ</span></> : null}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {/* the header's How icon comes before the All table's button in the focus order, as on screen */}
+      <div className="c-more">
+        <HowTo
+          items={[
+            { term: "α burned", text: "AlphaAssets.AlphaBurned at the next UTC day's first block less at this day's: the burn UID's incentive, add_stake_burn buybacks and burn_alpha." },
+            { term: "In τ now", text: "The alpha at the pool's price now: SubnetTAO over SubnetAlphaIn." },
+            { term: "Left out", text: "A subnet registered inside the day, and a counter that fell." },
+            { term: "So far", text: "From the day's first block to the newest alpha read." },
+            { term: "Bars", text: "Each subnet's TAO value, the largest full." },
+            { term: "Not TAO", text: "Alpha burned is not part of TotalTaoBurned." },
+          ]}
+        />
+      {day.rows.length > TOP ? (
+        <details className="bs-more">
+          <summary>{`All ${day.rows.length} subnets`}</summary>
+          <div className="bs-all-wrap" role="region" aria-label="Alpha burned by subnet, every subnet" tabIndex={0}>
+            <table className="bs-all bs-all-a">
+              <caption className="sr-only">Alpha burned by subnet over the day, and its value in TAO now</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Subnet</th>
+                  <th scope="col">α burned</th>
+                  <th scope="col">In τ now</th>
+                </tr>
+              </thead>
+              <tbody>
+                {day.rows.map((r, i) => (
+                  <tr key={r.netuid}>
+                    <td>{i + 1}</td>
+                    <th scope="row">
+                      {r.name} <span className="sn-id">SN{r.netuid}</span>
+                    </th>
+                    <td>{tau(r.alpha, 2)}</td>
+                    <td>{r.tao !== null ? tau(r.tao, 4) : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
       </div>
-    </section>
+    </>
   );
 }
