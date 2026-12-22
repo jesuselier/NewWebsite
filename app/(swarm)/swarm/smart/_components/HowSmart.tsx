@@ -1,6 +1,6 @@
 /** "How the quiz works": closed, text only, short questions and plain answers. A server component. */
 export const HOW: { term: string; text: string }[] = [
-  { term: "How do I play?", text: "It takes two. Send a friend your link, or search and play whoever else is waiting. You both get the same five questions at the same time." },
+  { term: "How do I play?", text: "It takes two. Send a friend your link, or search for someone on the same topic. You both get the same five questions at the same time." },
   { term: "How does scoring work?", text: "A right answer is worth 100 points, plus up to 100 more for speed. Most points wins." },
   { term: "What is crypto IQ?", text: "Your place on the curve. Everyone starts at 100. A fast right answer moves you up by as much as 9, and a miss moves you down 9, so a perfect game is 145. It's a game, not a real IQ test." },
   { term: "How does the leaderboard work?", text: "Every finished game adds both players' crypto IQ to their coin. The leaderboard shows each coin's average, from its third game on." },

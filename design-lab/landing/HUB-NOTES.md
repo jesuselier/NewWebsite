@@ -8028,7 +8028,7 @@ joinswarm.ai/smart", topics "general crypto would be great, Bitcoin, Bittensor, 
 you hold? but include all the crypto's on coingecko", and then "make the quiz website multiplayer. Like someone else needs
 to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/smart`).
 
-- *The game*: pick a coin, pick a topic, then "Find an opponent" (whoever else is searching, the same topic first) or
+- *The game*: pick a coin, pick a topic, then "Find an opponent" (whoever else is searching on that topic) or
   "Challenge a friend" (a link, joinswarm.ai/smart#CODE). Nothing starts until a second player is there. Both get the same
   five questions at the same moment, 15 seconds each, and see both answers and one plain sentence of why. A right answer
   is 100 points and up to 100 more for speed. Most points wins; two questions in a row without an answer and that player
@@ -8096,6 +8096,10 @@ it is gone, and so is the small line under each topic.
   opponent, gives up after 30 seconds ("No rematch this time"), and a reload goes to the start page, as it does from a search.
   Leaving a wait closes that seat on the server, so nobody sits down to a player who has gone. A reload still returns to a
   game that is on, and to a friend's link that is waiting.
+- *Nobody on this topic* (Jesus: "if someone is on a different game mode and u can't find someone to match with after 30
+  seconds it should tell you"): a search used to join whoever waited on any topic and play theirs. Now it stays on the topic
+  picked. After 30 seconds the page says that nobody is there right now, and if someone is searching on another topic it names
+  it with a button to go and play them ("Play Trading"). Both keep searching meanwhile, and both are told.
 - *Short phones*: in a game the curve is lower on a short screen, so all four answers are in view.
 - *Its cost*: a GET on the quiz's route, kept a minute by the CDN, so a crowd costs one command a minute; a player who has just
   finished reads it fresh. A game costs about seven more commands.

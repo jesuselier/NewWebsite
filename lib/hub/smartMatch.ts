@@ -132,6 +132,7 @@ export function smartView(m: Match, me: Side | null, now: number): SmartView {
     rows: [],
     left: null,
     again: false,
+    near: null,
   };
   if (view.state !== "play" || !me) return view;
   const { turns, over, left } = smartTurns(m, now);
@@ -209,32 +210,38 @@ async function sit(d: SmartDeps, code: string, coin: string): Promise<SmartReply
   return { code, token, view: smartView(m, "b", d.now()) };
 }
 
-/** A search's one step, asked again every 2 s by the page while it waits. */
+/**
+ * A search's one step, asked again every 2 s by the page while it waits. It joins someone on the same topic; one who waits on
+ * another is only named (`near`), and the player goes to them by asking with that topic (their own match is of the old one).
+ */
 async function find(d: SmartDeps, topic: SmartTopic, coin: string, seen: readonly string[], mine?: { code: string; token: string }): Promise<SmartReply> {
   const [raw, own] = await d.run([["MGET", ...TOPICS.map(queue)], ...(mine ? [["HGETALL", key(mine.code)]] : [])]);
   const m = mine ? hash(own) : null;
   const side = mine && m ? sideOf(m, mine.token) : null;
   if (mine && m && side && (m.b || side === "b")) return { ...mine, view: smartView(m, side, d.now()) };
-  const since = m && side ? Number(m.c) : Infinity;
+  const moving = !!m && !!side && m.t !== topic;
+  const since = m && side && !moving ? Number(m.c) : Infinity;
   const waiting = (raw as (string | null)[])
     .map((v, i) => ({ topic: TOPICS[i], code: v?.split("|")[0] ?? "", at: Number(v?.split("|")[1]) }))
-    // of two who search at once, the later one (then the later code) goes to the other
-    .filter((w) => SMART_CODE.test(w.code) && w.code !== mine?.code && (w.at < since || (w.at === since && w.code < mine!.code)))
-    .sort((a, b) => Number(b.topic === topic) - Number(a.topic === topic) || a.at - b.at);
-  for (const w of waiting) {
-    if (mine && side) {
-      const [closed] = await d.run([["HSETNX", key(mine.code), "b", "x"]]);
-      // someone sat down here first: play them
-      if (closed !== 1) return { ...mine, view: smartView(await load(d, mine.code), side, d.now()) };
-    }
-    const got = await sit(d, w.code, coin);
-    await d.run([["DEL", queue(w.topic)]]);
-    if (got) return got;
-    return open(d, topic, coin, seen, true);
+    .filter((w) => SMART_CODE.test(w.code) && w.code !== mine?.code)
+    .sort((a, b) => a.at - b.at);
+  const near = waiting.find((w) => w.topic !== topic)?.topic ?? null;
+  const still = (r: SmartReply): SmartReply => ({ ...r, view: { ...r.view, near } });
+  // of two who search at once, the later one (then the later code) goes to the other
+  const them = waiting.find((w) => w.topic === topic && (w.at < since || (w.at === since && w.code < mine!.code)));
+  if (mine && m && side && (them || moving)) {
+    const [closed] = await d.run([["HSETNX", key(mine.code), "b", "x"], ["DEL", queue(m.t as SmartTopic)]]);
+    // someone sat down here first: play them
+    if (closed !== 1) return { ...mine, view: smartView(await load(d, mine.code), side, d.now()) };
   }
-  if (!mine || !m || !side) return open(d, topic, coin, seen, true);
+  if (them) {
+    const got = await sit(d, them.code, coin);
+    await d.run([["DEL", queue(topic)]]);
+    if (got) return got;
+  }
+  if (them || moving || !mine || !m || !side) return still(await open(d, topic, coin, seen, true));
   await d.run([["SET", queue(topic), `${mine.code}|${m.c}`, "EX", QUEUE_S]]);
-  return { ...mine, view: smartView(m, side, d.now()) };
+  return still({ ...mine, view: smartView(m, side, d.now()) });
 }
 
 /** Another game with the same player: whoever asks first opens it, the other's ask joins it. */
@@ -291,7 +298,8 @@ export async function smartPlay(d: SmartDeps, p: SmartPost): Promise<SmartReply>
       const m = await load(d, p.code);
       if (sideOf(m, p.token) !== "a") throw new SmartNo("gone");
       if (!m.b) {
-        const [first] = await d.run([["HSETNX", key(p.code), "b", "x"]]);
+        // and out of the search, whose place another searcher there takes again within 2 s
+        const [first] = await d.run([["HSETNX", key(p.code), "b", "x"], ["DEL", queue(m.t as SmartTopic)]]);
         if (first === 1) m.b = "x";
         else return smartPlay(d, { do: "see", code: p.code, token: p.token });
       }

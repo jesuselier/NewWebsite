@@ -80,6 +80,8 @@ export type SmartView = {
   left: "you" | "them" | "both" | null;
   /** the other player has asked for another game */
   again: boolean;
+  /** while searching: the topic of the one waiting longest on another topic */
+  near: SmartTopic | null;
 };
 
 /** The server's answer to a post: the match (a search may move to another one) and this player's token for it. */

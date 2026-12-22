@@ -7,7 +7,7 @@ import SmartBoard from "./SmartBoard";
 import SmartCurve from "./SmartCurve";
 import SmartPlay from "./SmartPlay";
 import { useCoin } from "./useCoin";
-import { SEARCH_MS, SmartError, keptSeat, smartPost, useMatch, type Seat, type Way } from "./useMatch";
+import { SEARCH_MS, SLOW_MS, SmartError, keptSeat, smartPost, useMatch, type Seat, type Way } from "./useMatch";
 
 const SEEN = "swarm-smart-seen-v1";
 function readSeen(topic: SmartTopic): string[] {
@@ -33,7 +33,7 @@ const TROUBLE = {
  */
 export default function SmartGame({ open }: { open: boolean }) {
   const match = useMatch();
-  const { seat, view, send, leave, quit, resume, setTrouble } = match;
+  const { seat, view, send, leave, quit, move, resume, setTrouble } = match;
   const [coin, setCoin] = useState<SmartCoin | null>(null);
   const [topic, setTopic] = useState<SmartTopic>("crypto");
   const [invite, setInvite] = useState<{ code: string; view: SmartView } | null>(null);
@@ -122,7 +122,7 @@ export default function SmartGame({ open }: { open: boolean }) {
         {playing ? (
           <SmartPlay match={match} seat={seat} view={view} them={rival} fresh={() => quit()} />
         ) : seat && view ? (
-          <Waiting key={seat.code} seat={seat} lost={match.lost} stop={() => quit()} friend={() => { quit(); void enter("link", seat.coin, seat.topic); }} />
+          <Waiting key={seat.code} seat={seat} near={view.near} lost={match.lost} go={(t) => { setTopic(t); move(t, readSeen(t)); }} stop={() => quit()} friend={() => { quit(); void enter("link", seat.coin, seat.topic); }} />
         ) : !coin || busy ? (
           <>
             {invite ? (
@@ -176,15 +176,17 @@ export default function SmartGame({ open }: { open: boolean }) {
 }
 
 /** Nobody has joined yet: the link to send, or the search. */
-function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop: () => void; friend: () => void }) {
+function Waiting({ seat, near, lost, go, stop, friend }: { seat: Seat; near: SmartTopic | null; lost: boolean; go: (t: SmartTopic) => void; stop: () => void; friend: () => void }) {
   const [copied, setCopied] = useState(false);
   const [slow, setSlow] = useState<"" | "slow" | "none">("");
   const search = seat.way === "find";
   const again = seat.way === "again";
+  // someone searching on another topic: said once this one has had its 30 seconds (Jesus, Dec 22, 2026)
+  const other = search && slow === "slow" && near !== seat.topic ? near : null;
   useEffect(() => {
     if (!search) return;
     const been = performance.now() - seat.since;
-    const a = setTimeout(() => setSlow("slow"), 25_000 - been);
+    const a = setTimeout(() => setSlow("slow"), SLOW_MS - been);
     const b = setTimeout(() => setSlow("none"), SEARCH_MS - been);
     return () => {
       clearTimeout(a);
@@ -205,7 +207,7 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
         <span>{topicName(seat.topic)}</span>
       </p>
       <h2 className="sm-h" data-head="" tabIndex={-1}>
-        {search ? (slow === "none" ? "Nobody is here yet" : "Looking for an opponent") : again ? "Waiting for your opponent" : "Send your friend this link"}
+        {search ? (slow ? `Nobody on ${topicName(seat.topic)} right now` : "Looking for an opponent") : again ? "Waiting for your opponent" : "Send your friend this link"}
       </h2>
       {search || again ? null : <input className="sm-url" readOnly aria-label="The link to your game" value={url.replace(/^https?:\/\/(www\.)?/, "")} onFocus={(e) => e.target.select()} />}
       {slow === "none" ? null : (
@@ -216,14 +218,21 @@ function Waiting({ seat, lost, stop, friend }: { seat: Seat; lost: boolean; stop
         </div>
       )}
       <p className="sm-wait2" role="status">
-        {lost ? "Reconnecting" : search ? (slow ? "Invite a friend with a link instead." : "The game starts when someone joins.") : again ? "The rematch starts when they accept." : "The game starts when they join. Keep this page open."}
+        {lost ? "Reconnecting" : search ? (other ? `Someone is waiting on ${topicName(other)}.` : slow === "slow" ? "Still looking. You can also challenge a friend." : slow ? "Challenge a friend, or try again later." : "The game starts when someone joins.") : again ? "The rematch starts when they accept." : "The game starts when they join. Keep this page open."}
       </p>
       <div className="sm-acts">
         {search ? (
           slow ? (
-            <button type="button" className="sm-go" onClick={friend}>
-              Challenge a friend
-            </button>
+            <>
+              {other ? (
+                <button type="button" className="sm-go" onClick={() => go(other)}>
+                  Play {topicName(other)}
+                </button>
+              ) : null}
+              <button type="button" className={other ? "sm-alt" : "sm-go"} onClick={friend}>
+                Challenge a friend
+              </button>
+            </>
           ) : null
         ) : again ? null : (
           <>
