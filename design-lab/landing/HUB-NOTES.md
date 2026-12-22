@@ -7944,7 +7944,7 @@ near the page's end, so on a wide window it stops where the page does).
 ## Dec 21, 2026: Gamma page
 
 *Asked* (Jesus, Dec 21): "maybe we can build a joinswarm.ai/gamma and track gamma purchases on bittensor?" It lives at
-joinswarm.ai/gamma (`app/(swarm)/swarm/gamma`), linked from the hub's sidebar under Burns and from the phone's Menu.
+joinswarm.ai/gamma (`app/(swarm)/swarm/gamma`), linked from the hub's sidebar and top bar beside Burns, from the phone's Menu and from the burns page's bar.
 
 **What gamma is** (the chain's own metadata, runtime 508): prepaid credit for one subnet's services, 1 gamma = $1 =
 10^9 raw units, made only by burning that subnet's alpha: with TAO (`mint_gamma`), with staked alpha
@@ -7960,11 +7960,9 @@ the page says so. "Users" are the keys that have spent gamma.
 **The art** (Jesus, Dec 21: "gamma site should have some sort of art like the burn site did"; then, once it was live: "on
 phone the gamma website isn't centered. Make it satisfying to see like the burn one"). The words were centred to the pixel in
 Chrome and in WebKit; the first art was not: rods of random heights, its brightest patch left of the middle, half the frames.
-Now a glowing core stands on the page's centre line, midway between the words and the foot, and the floor of hexagons
-(Swarm's shape) around it rises and settles in rings, one every 2.4 s. A rod's height and light depend only on its distance
-from the core, so left mirrors right at every moment (a test holds the shader to that; only the sparks are free). More
-gamma bought sends a taller ring while the total rolls up and lights; a touch on the floor sends one from the finger, and
-never holds up a scroll. `lib/hub/charts/gammaShader.ts` (one WebGL quad), `_components/GammaField.tsx` (the engine), the
+Now a glowing core stands on the page's centre line, midway between the words and the foot, on a low hill of hexagons
+(Swarm's shape). A rod's height and light depend only on its distance from the core, so left mirrors right at every moment (a
+test holds the shader to that; only the mist and the sparks are free). `lib/hub/charts/gammaShader.ts` (one WebGL quad), `_components/GammaField.tsx` (the engine), the
 burns fire's governor for the quality. Cost on a software renderer at a phone's size: 1.3 times the fire's per pixel, and
 about 8 times the pixels, since a hexagon's edge needs them and a flame's does not. Reduced motion: one still frame. No
 JavaScript or WebGL: the CSS glow alone. No light at all is drawn behind the words (`shield.ts`). The share picture is the
@@ -7984,9 +7982,21 @@ good), so a finished day never changes and the total only grows; at the price of
 With each day's mean price instead the total was 0.8% lower on Dec 22 (3,709 against 3,737 τ).
 
 **The live block.** `useLiveBlock.ts`: the browser hears System.Number from the public node, as the burns page does, at no
-server cost; each new block moves the pill and sends a tall ring. The totals still come from `/swarm/api/gamma`: reading every
+server cost; each new block moves the pill. The totals still come from `/swarm/api/gamma`: reading every
 gamma entry at each block in every browser would be about 1,560 keys each time. Until the chain is heard the pill names the
 reading's own block and time, which is also what the page says without JavaScript.
+
+**When the floor moves** (Jesus, Dec 22: "the gamma animation should only happen once it identifies a new purchase and at the
+start"). Before that a ring ran every 2.4 s, with every block and from every touch. Now the floor stands still, with only the
+soft light drifting over it, and one wave (three rings, each lower) runs when the page opens and each time an answer of
+`/swarm/api/gamma` holds more bought than the one before (`buys` in GammaBoard.tsx). The first answer only brings the saved
+page up to now, so it rolls the number and sends no wave. A purchase is therefore seen up to about two minutes after it: the
+chain has no single total to listen to. The tap's ring went too, so a wave always means a purchase.
+
+**Checking it by hand.** Each purchase is a `SubtensorModule.GammaMinted` event in its own block. The total rises in that
+block and no other: halving the range between two readings finds it. On Dec 22, 2026: block 9,774,552, SN64, $31.996 (the
+event says 31.996345643) and block 9,774,533, SN24, $8.252. The same trace found the total moving by $0.001 with no purchase
+(block 9,774,555): held and spent were rounded apart, so a spend could move their sum. They are now rounded once.
 
 **The count starts on Nov 20, 2026, and the page says so.** Until a runtime upgrade that day the chain had no GammaSpent
 map, and a deposit's value had a second account before its balance (spec 492). The first backfill misread those days (a
@@ -8042,3 +8052,15 @@ to connect for it to work". It lives at joinswarm.ai/smart (`app/(swarm)/swarm/s
 - *The score picture* (`smartCard.ts`) is drawn in the player's browser: who beat whom, both scores. On a phone the share
   sheet takes the picture and the words; elsewhere "Post on X" and "Save the picture".
 - *Not built*: a ranking of coins by wins. The same store could keep it: Jesus's call.
+
+## Dec 22, 2026: Burns and Gamma side by side
+
+*Asked* (Jesus): "there should be a gamma tab next to burns on the main swarm site" and "on the burn site at the top where it
+says burns it should say gamma next to it".
+
+- *The hub's top bar* (under 1,024 px) has a Gamma tile beside Burns; before, Gamma was in the Menu alone there. The two tiles
+  lost their border so "Gamma" has room. The bar gives up the word SWARM under 425 px (the hex mark stays) and the word Menu
+  under 520 px (three lines). Under 360 px a second tile does not fit: the Menu alone. The desktop sidebar already had both.
+- *The burns and gamma pages' bars* hold the same pair (`hub/_components/PageTabs.tsx`, `hub/page-tabs.css`), at every width,
+  the open one underlined in its own colour. The quiz shares the gamma page's bar and keeps its own name there.
+- Measured at 234 widths from 320 to 1,440 px on the hub, burns and gamma: one row, no overlap, 44 px targets, inside the gutters.

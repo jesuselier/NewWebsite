@@ -64,8 +64,9 @@ function Socials() {
  * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
  * carries only the links' words: "Burns" on the tile, and in the Menu "Burn tracker" (Dec 18, 2026), the words people
  * search for the page.
- * The gamma page (Dec 21, 2026, joinswarm.ai/gamma) follows it the same way, a row in the sidebar and "Gamma tracker" in
- * the Menu; under 1,024 px the top bar has no room for a second tile, so there it is in the Menu alone.
+ * The gamma page (Dec 21, 2026, joinswarm.ai/gamma) follows it the same way: a row in the sidebar, "Gamma tracker" in the
+ * Menu and, since Dec 22, 2026, a tile beside Burns in the top bar (Jesus: "There should be a gamma tab next to burns on
+ * the main swarm site"). Under 360 px, where a second tile does not fit, the Menu alone.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -88,7 +89,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <a className="join-side" href={links.join} data-join="">
         Join Swarm
       </a>
-      {/* under 440 px a three line icon (hub.css), its name still "Menu" */}
+      {/* under 520 px a three line icon (hub.css), its name still "Menu" */}
       <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">
         <span className="menu-t">Menu</span>
       </button>

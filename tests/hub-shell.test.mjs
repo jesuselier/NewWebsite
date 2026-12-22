@@ -383,10 +383,10 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
   // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
   assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<SectionLinks \/>/);
-  // Menu's accessible name stays its text: under 440 px the text is visually hidden, never removed
+  // Menu's accessible name stays its text: under 520 px the text is visually hidden, never removed
   assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /@media \(max-width: 439px\) \{[^@]*\.menu-btn \.menu-t \{ position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0 0 0 0\)/);
+  assert.match(css, /@media \(max-width: 519px\) \{[^@]*\.menu-btn \.menu-t \{ position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0 0 0 0\)/);
   assert.ok(!/\.menu-t \{[^}]*display: none/.test(css), "the name is never display: none");
   // the flame is a picture, not a gold one, and the tile a 44 px target on phones
   assert.ok(!/--swarm-gold|#F5C542/i.test(css.match(/--burns-flame:[^;]*;/)[0]), "no gold in the flame");
@@ -395,8 +395,24 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   const links = read("lib/hub/links.ts");
   assert.match(links, /burns: "\/burns"/);
   assert.match(links, /burns: "\/swarm\/burns"/);
-  // the gamma page's row (Dec 21, 2026) is the sidebar's alone: under 1,024 px the top bar has room for one tile
+  // the gamma page's row and, since Dec 22, 2026, its tile beside Burns ("There should be a gamma tab next to burns on the
+  // main swarm site"): the Burns link's own class, hidden only where a second tile does not fit
   assert.equal((sidebar.match(/gamma-side/g) || []).length, 1);
-  assert.match(css, /@media \(max-width: 1023px\) \{ \.gamma-side \{ display: none; \} \}/);
+  assert.equal((css.match(/\.gamma-side \{ display: none; \}/g) || []).length, 1);
+  assert.match(css, /@media \(max-width: 359px\) \{ \.gamma-side \{ display: none; \} \}/);
   assert.ok(css.indexOf(".gamma-side { display: none; }") > css.lastIndexOf(".burns-side {"), "after the tile's own rule");
+});
+
+test("Burns and Gamma side by side at the top of both pages (Dec 22, 2026), the open one marked; the quiz keeps its name", () => {
+  const tabs = read(`${HUB}_components/PageTabs.tsx`);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*</);
+  assert.ok(!/use client/.test(tabs), "plain links, no script");
+  const SW = HUB.replace(/hub\/$/, "");
+  assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : <PageTabs links=\{links\} here="gamma" \/>\}/);
+  assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);
+  // the marks are the hub's, drawn once, and no gold
+  const css = read(`${HUB}page-tabs.css`);
+  assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt \{ --burns-flame:[\s\S]*\.side, \.pt \{ --gamma-mark:/);
 });

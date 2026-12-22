@@ -1,14 +1,17 @@
 // The gamma page's art (joinswarm.ai/gamma; Jesus, Dec 21, 2026: "gamma site should have some sort of art like the burn
 // site did", then "on phone the gamma website isn't centered, make it satisfying to see like the burn one"): a glowing
-// core on the page's centre line, and around it a floor of hexagons, Swarm's own shape, that rises and settles in rings.
+// core on the page's centre line on a low hill of hexagons, Swarm's own shape, that rises and settles in a wave of rings
+// when gamma is bought.
 // Pure: strings, numbers and small maths, no DOM; the engine is app/(swarm)/swarm/gamma/_components/GammaField.tsx and
 // the share image design-lab/landing/gamma-og/render.mjs.
 //
 // One full-screen quad. The camera looks down at the floor, the core's rod in the exact middle of the screen, and every
 // rod's height and light depend only on its distance from the core, so left and right are mirror images at every moment
 // (only the mist and the small sparks drift freely). A ray steps from cell to cell (uSteps at most, the governor's level) until it meets a
-// rod: a dark glass top with a lit rim, or a side lit from its upper edge. Every GAMMA_BEAT seconds the core sends out a
-// ring; a new block and a purchase send a taller one (uPulse, seconds since), and a touch one of its own from where it fell (uTap).
+// rod: a dark glass top with a lit rim, or a side lit from its upper edge. The floor stands still. One wave, three rings
+// each lower than the last, runs over it from the core when the page starts and when gamma is bought (uPulse, seconds
+// since), and at no other time (Jesus, Dec 22, 2026: "the gamma animation should only happen once it identifies a new
+// purchase and at the start"); the light over it drifts softly in between.
 // Light climbs from the core up the centre line, and a thinner mist of it off the floor, as soft at its edges as the
 // burns page's flames, so the floor melts into the dark under the words and has no edge there (Jesus, Dec 22, 2026: "it's
 // the color on the text and the way it blends with the fire"). The rounded box uSh keeps the words on a dark ground. Output is
@@ -38,15 +41,13 @@ function glslRamp(): string {
 
 export const GAMMA_VS = "attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}";
 
-/** Seconds from one ring to the next: slow enough to rest the eye on, far under any flashing. */
-export const GAMMA_BEAT = 2.4;
-/** The floor's touches kept at once. */
-export const GAMMA_TAPS = 3;
+/** Seconds from one ring of a wave to the next, far under any flashing; and how long a whole wave takes to leave the floor. */
+export const GAMMA_BEAT = 1.1;
+export const GAMMA_WAVE_S = 8;
 
 /**
  * Uniforms: uCss the canvas's CSS size (px); uT the time (s); uGlow the light's strength (gammaGlow); uPulse seconds since
- * the last block's or purchase's ring began (large when none); uSteps the cells a ray may cross; uCam the camera (gammaCam); uTap the
- * last touches (place on the floor, seconds since); uSh the dark box behind the words (centre and half sizes, 0 to 1, y up).
+ * the last wave began (large when none); uSteps the cells a ray may cross; uCam the camera (gammaCam); uSh the dark box behind the words (centre and half sizes, 0 to 1, y up).
  */
 export const GAMMA_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -54,7 +55,7 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;
-uniform vec2 uCss;uniform float uT,uGlow,uPulse,uSteps;uniform vec4 uCam,uSh;uniform vec3 uTap[${GAMMA_TAPS}];
+uniform vec2 uCss;uniform float uT,uGlow,uPulse,uSteps;uniform vec4 uCam,uSh;
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(h12(i),h12(i+vec2(1.,0.)),f.x),mix(h12(i+vec2(0.,1.)),h12(i+1.),f.x),f.y);}
@@ -66,15 +67,14 @@ return dot(h.xy,h.xy)<dot(h.zw,h.zw)?vec4(h.xy,p-h.xy):vec4(h.zw,p-h.zw);}
 float hexd(vec2 p){p=abs(p);return max(p.x,.5*p.x+.8660254*p.y);}
 // a ring passing: up quickly, down slowly (g: seconds since it arrived)
 float bump(float g){return smoothstep(0.,.32,g)*(1.-smoothstep(.36,1.4,g));}
-// the rod at c: its height and its light; where rings meet, the tallest and the brightest stand
+float wave(float g){return max(bump(g),max(.62*bump(g-${f3(GAMMA_BEAT)}),.34*bump(g-${f3(2 * GAMMA_BEAT)})));}
+// the rod at c: its height and its light
 vec2 rod(vec2 c){float d=mix(hexd(c),length(c),.25);
-float w=bump(mod(uT-d*.2,${f3(GAMMA_BEAT)}));
-float p=bump(uPulse-d*.11)*exp(-d*.03);
+float p=wave(uPulse-d*.12)*exp(-d*.03);
 // the light thins out towards the screen's sides, so the floor ends in the dark and not at an edge
 float R=uCss.x*.5*uCam.w/uCam.x,far=exp(-d*d*1.15/(R*R));
-float h=max(1.3*w*exp(-d*.06),1.9*p),l=max(1.35*uGlow*w*far,1.4*p*sqrt(far));
-for(int i=0;i<${GAMMA_TAPS};i++){vec3 k=uTap[i];if(k.z<3.){float e=hexd(c-k.xy);float q=bump(k.z-e*.14)*exp(-e*.12);h=max(h,1.5*q);l=max(l,1.45*q);}}
-return vec2(.3+h,l+uGlow*(.34*far*exp(-d*.07)+.5*exp(-d*d*.6)));}
+float h=max(.75*exp(-d*d*.09),1.9*p),l=1.4*p*sqrt(far);
+return vec2(.3+h,max(l,uGlow*(.5*far*exp(-d*.06)+.5*exp(-d*d*.22))));}
 // a rod's top at l from its middle, in light b; w is a pixel's width there
 float top(vec2 l,float b,float w){vec3 a=abs(vec3(l.x,.5*l.x+.8660254*l.y,-.5*l.x+.8660254*l.y));
 float rim=smoothstep(.45-max(.05,2.3*w),.475,max(a.x,max(a.y,a.z)));
@@ -91,7 +91,7 @@ vec3 rd=vec3(px.x/F,(px.y-cy)/F-k,1.);
 float L=0.;
 if(rd.y<-.05){
 // the highest a rod stands: rays start there, so none is spent on empty air
-float TOP=1.65+.6*step(uPulse,4.)+.2*step(min(uTap[0].z,min(uTap[1].z,uTap[2].z)),3.);
+float TOP=1.06+1.15*step(uPulse,${f3(GAMMA_WAVE_S)});
 float t=(H-TOP)/-rd.y,lit=0.,edge=0.;vec2 d=rd.xz;L=-1.;
 for(int i=0;i<16;i++){
 if(float(i)>=uSteps)break;
@@ -113,7 +113,7 @@ L=max(L,edge)*lamp;
 }
 // the core's own light, in rods from its middle: a halo, and plasma climbing the centre line
 vec2 g=vec2(px.x,px.y-cy)*z0/F;
-float beat=bump(mod(uT,${f3(GAMMA_BEAT)})),ax=abs(g.x),up=max(g.y,0.);
+float beat=wave(uPulse),ax=abs(g.x),up=max(g.y,0.);
 float r=length(g*vec2(1.,g.y>0.?.8:1.25));
 L+=air*uGlow*((.16+.2*beat)*exp(-r*r*.45)+(.24+.1*beat)*exp(-r*.36));
 float n=vn(vec2(ax*1.6-uT*.35,up*.7-uT*2.3))*.6+vn(vec2(ax*3.2-uT*.5,up*1.5-uT*3.7))*.4;
@@ -137,7 +137,7 @@ col=max(col,0.);
 gl_FragColor=vec4(col,clamp(max(col.r,max(col.g,col.b)),0.,1.));
 }`;
 
-export const GAMMA_UNIFORMS = ["uCss", "uT", "uGlow", "uPulse", "uSteps", "uCam", "uSh", "uTap"] as const;
+export const GAMMA_UNIFORMS = ["uCss", "uT", "uGlow", "uPulse", "uSteps", "uCam", "uSh"] as const;
 
 export type GammaCam = [number, number, number, number];
 
@@ -150,12 +150,6 @@ export function gammaCam(w: number, below: number): GammaCam {
   const phone = w < 700;
   const F = phone ? 620 : 1000;
   return [F, Math.min(phone ? 230 : 250, Math.max(105, below * 0.47)), phone ? 0.82 : 0.7, F / (phone ? 36 : 50)];
-}
-
-/** Where a touch at `x` px from the centre line and `y` px over the canvas's foot falls on the floor, in rods from the core. */
-export function gammaFloor([F, cy, k, z0]: GammaCam, x: number, y: number): [number, number] {
-  const t = (k * z0 - 0.3) / Math.max(0.05, k - (y - cy) / F);
-  return [(x / F) * t, t - z0];
 }
 
 /** How bright the core is: 1 at the usual pace, up to 1.2 when the last 7 days beat the days before, down to 0.85. */

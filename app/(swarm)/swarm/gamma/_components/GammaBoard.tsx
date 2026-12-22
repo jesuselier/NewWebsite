@@ -10,16 +10,19 @@ import GammaSubnets from "./GammaSubnets";
  * The page's numbers. The server's HTML carries them whole (the saved page's, read by crawlers and without JavaScript);
  * the open page then asks our own endpoint for newer ones, once at the start and again GAMMA_EVERY_S after each answer
  * while the tab is visible, and swaps all three parts at once, so they always add up. An answer that fails, is older or
- * is not whole changes nothing.
+ * is not whole changes nothing. A total that rises while the page is open is a new purchase and counts one in `buys`,
+ * which sends the art's wave; the first answer only brings the saved page up to now, so it never does.
  */
 export default function GammaBoard({ init, children }: { init: GammaView; children: ReactNode }) {
   const [view, setView] = useState(init);
+  const [buys, setBuys] = useState(0);
   const shown = useRef(init);
   useEffect(() => {
     const every = GAMMA_EVERY_S * 1000;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asked = -Infinity;
     let busy = false;
+    let heard = false;
     const ctl = new AbortController();
     const plan = () => {
       clearTimeout(timer);
@@ -32,7 +35,10 @@ export default function GammaBoard({ init, children }: { init: GammaView; childr
       try {
         const res = await fetch(GAMMA_PATH, { signal: ctl.signal, credentials: "omit" });
         const next = res.ok ? newerView(await res.json(), shown.current) : null;
+        const first = !heard;
+        heard ||= res.ok;
         if (next && !ctl.signal.aborted) {
+          if (!first && next.bought > shown.current.bought) setBuys((n) => n + 1);
           shown.current = next;
           setView(next);
         }
@@ -52,7 +58,7 @@ export default function GammaBoard({ init, children }: { init: GammaView; childr
   }, []);
   return (
     <>
-      <GammaHero view={view} />
+      <GammaHero view={view} buys={buys} />
       <div className="ga-wrap">
         <p className="ga-what">Gamma is prepaid credit for a subnet&rsquo;s services. Each $1 is made by burning $1 of that subnet&rsquo;s token.</p>
         <div className="ga-grid">

@@ -100,7 +100,9 @@ export function gammaTotals(entries: readonly { map: GammaMap; key: string; valu
       }
     }
   }
-  const rows = [...by].map(([n, r]): GammaRow => [n, Number(r.held / MILL_UNITS), Number(r.spent / MILL_UNITS), r.keys.size]);
+  // held and spent add up to what was bought, rounded once: rounded apart, a spend alone could move their sum by a mill
+  // and look like a purchase (seen Dec 22, 2026, block 9,774,555)
+  const rows = [...by].map(([n, r]): GammaRow => [n, Number((r.held + r.spent) / MILL_UNITS) - Number(r.spent / MILL_UNITS), Number(r.spent / MILL_UNITS), r.keys.size]);
   return { rows: rows.sort((a, b) => b[1] + b[2] - a[1] - a[2] || a[0] - b[0]), users: all.size };
 }
 

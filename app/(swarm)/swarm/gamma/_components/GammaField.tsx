@@ -2,31 +2,29 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { fireDrawEvery, fireDrawLevel, fireGovFrame, fireGovQuiet, fireGovStart, fireHalf, fireStartLevel, frameInterval, pingCost } from "@/lib/hub/charts/fireGovernor";
-import { GAMMA_FS, GAMMA_LEVELS, GAMMA_STILL_T, GAMMA_TAPS, GAMMA_UNIFORMS, GAMMA_VS, gammaCam, gammaFloor, gammaScale } from "@/lib/hub/charts/gammaShader";
+import { GAMMA_FS, GAMMA_LEVELS, GAMMA_STILL_T, GAMMA_UNIFORMS, GAMMA_VS, gammaCam, gammaScale } from "@/lib/hub/charts/gammaShader";
 import { fireShield } from "@/lib/hub/charts/shield";
 
 // The gamma page's art behind the headline (Dec 21, 2026): the core and its floor of gammaShader.ts, aria-hidden. It
 // starts after the first paint, when the browser is idle; until then, without JavaScript or WebGL and after a lost
 // context, the glow in gamma.css (.gh-glow) stands alone. The burns page's governor sets its quality from the real frame
-// rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame. A new block
-// and more gamma bought send a tall ring over the floor, as does the start; a touch or a click on the floor sends one
-// from where it fell. The canvas itself takes no pointer: the headline's section hears it, and a scroll that starts there
-// still scrolls.
+// rate; it stops off screen and in a hidden tab, and under reduced motion draws one still frame. The floor's wave runs
+// once at the start and once for each rise of `buys` (GammaBoard.tsx), never otherwise; one that comes while the art is
+// off screen runs when it is back. The canvas takes no pointer.
 
 type Uniforms = Partial<Record<(typeof GAMMA_UNIFORMS)[number], WebGLUniformLocation | null>>;
-type Engine = { ring(): void; glow(v: number): void; end(): void };
+type Engine = { wave(): void; glow(v: number): void; end(): void };
 
-export default function GammaField({ block, bought, glow, words }: { block: number; bought: number; glow: number; words: RefObject<HTMLElement | null> }) {
+export default function GammaField({ buys, glow, words }: { buys: number; glow: number; words: RefObject<HTMLElement | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Engine | null>(null);
-  const seen = useRef({ block, bought, glow });
+  const seen = useRef({ buys, glow });
   useEffect(() => {
-    // the first block heard is no news: the start's own ring is on its way
-    const more = bought > seen.current.bought || (seen.current.block > 0 && block > seen.current.block);
-    seen.current = { block: Math.max(block, seen.current.block), bought, glow };
+    const more = buys > seen.current.buys;
+    seen.current = { buys, glow };
     engine.current?.glow(glow);
-    if (more) engine.current?.ring();
-  }, [block, bought, glow]);
+    if (more) engine.current?.wave();
+  }, [buys, glow]);
   useEffect(() => {
     let idle = 0;
     let timer = 0;
@@ -61,10 +59,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
   let gov = fireGovStart(fireStartLevel(window.innerWidth), now());
   let level = fireDrawLevel(gov);
   let T = GAMMA_STILL_T;
-  let ringAt = GAMMA_STILL_T + 0.4;
-  /** the last touches: where on the floor, and when */
-  const taps = Array.from({ length: GAMMA_TAPS }, () => ({ x: 0, z: 0, at: -99 }));
-  let tapped = 0;
+  let waveAt = GAMMA_STILL_T + 0.4;
   let glow = glow0;
   let glowTo = glow0;
   let onScreen = true;
@@ -121,8 +116,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
     gl!.uniform2f(U.uCss ?? null, W, H);
     gl!.uniform1f(U.uT ?? null, still ? GAMMA_STILL_T : T % 3600);
     gl!.uniform1f(U.uGlow ?? null, glow);
-    gl!.uniform1f(U.uPulse ?? null, still || T < ringAt ? 99 : T - ringAt);
-    gl!.uniform3fv(U.uTap ?? null, taps.flatMap((k) => [k.x, k.z, still ? 99 : Math.min(99, T - k.at)]));
+    gl!.uniform1f(U.uPulse ?? null, still || T < waveAt ? 99 : T - waveAt);
     gl!.uniform1f(U.uSteps ?? null, GAMMA_LEVELS[level].steps);
     gl!.uniform4f(U.uCam ?? null, ...cam);
     gl!.uniform4f(U.uSh ?? null, shield[0], shield[1], shield[2], shield[3]);
@@ -191,15 +185,6 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
       if (mq.matches) draw(true);
     }
   }
-  /** A touch under the words: a ring from there. */
-  const touch = (e: PointerEvent) => {
-    if (!raf) return;
-    const box = cv.getBoundingClientRect();
-    const y = box.bottom - e.clientY;
-    if (y < 0 || e.clientY < (wordsOf()?.getBoundingClientRect().bottom ?? 0)) return;
-    const [x, z] = gammaFloor(cam, e.clientX - box.left - box.width / 2, y);
-    taps[tapped++ % GAMMA_TAPS] = { x, z, at: T };
-  };
   const lost = (e: Event) => {
     e.preventDefault();
     stop();
@@ -227,16 +212,14 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
   ro.observe(cv);
   const text = wordsOf();
   if (text) ro.observe(text);
-  const section = cv.parentElement;
-  section?.addEventListener("pointerdown", touch, { passive: true });
   cv.addEventListener("webglcontextlost", lost);
   cv.addEventListener("webglcontextrestored", back);
   document.addEventListener("visibilitychange", sync);
   mq.addEventListener("change", sync);
   sync();
   return {
-    ring() {
-      ringAt = T;
+    wave() {
+      waveAt = T;
     },
     glow(v) {
       glowTo = v;
@@ -245,7 +228,6 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null, glow0: 
       stop();
       io.disconnect();
       ro.disconnect();
-      section?.removeEventListener("pointerdown", touch);
       cv.removeEventListener("webglcontextlost", lost);
       cv.removeEventListener("webglcontextrestored", back);
       document.removeEventListener("visibilitychange", sync);
