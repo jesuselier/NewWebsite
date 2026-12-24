@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Crypto Tier List | Swarm</title>
+<link rel="canonical" href="https://www.joinswarm.ai/tierlist">
+<!-- martinezaccess.com/tier-list since Dec 24, 2026: the tier list lives at joinswarm.ai/tierlist. A page and not a
+     redirect, because the list a visitor saved here is in this address's own storage: it goes along in the link's
+     fragment, which no server sees (engine.js importMovedList). Shared links (#share=) go along as they are. -->
+<script>
+(function () {
+  var to = /(^|\.)martinezaccess\.com$/.test(location.hostname) ? "https://www.joinswarm.ai/tierlist" : "/swarm/tierlist";
+  var hash = location.hash;
+  if (!hash) {
+    try {
+      var saved = localStorage.getItem("martinezAccessTierListState");
+      var state = saved && JSON.parse(saved);
+      if (state && state.coins && state.coins.length && saved.length < 60000) hash = "#moved=" + encodeURIComponent(saved);
+    } catch (e) {}
+  }
+  location.replace(to + location.search + hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0;url=https://www.joinswarm.ai/tierlist"></noscript>
+<style>body{margin:0;display:grid;min-height:100vh;place-items:center;background:#0B0B0D;color:#EEEBE4;font:600 18px/1.5 system-ui,sans-serif}a{color:inherit}</style>
+</head>
+<body>
+<p><a href="https://www.joinswarm.ai/tierlist">The tier list is at joinswarm.ai/tierlist</a></p>
+</body>
+</html>

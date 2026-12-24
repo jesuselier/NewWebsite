@@ -12,8 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Standalone browser app migrated from ClassyCrypto; syntax-checked with node --check.
-    "public/tier-list-assets/**",
+    // The tier list's browser script; syntax-checked with node --check.
+    "public/swarm/tier-list/**",
     // Standalone Swarm page and the design lab it is built from (scripts/build-swarm-site.mjs);
     // browser scripts, syntax-checked with node --check.
     "public/swarm-site/**",

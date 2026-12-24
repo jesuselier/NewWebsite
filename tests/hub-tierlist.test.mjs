@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const DIR = "app/(swarm)/swarm/tierlist/";
+const engine = read("public/swarm/tier-list/engine.js");
+const html = read(`${DIR}_components/TierList.tsx`);
+const css = read(`${DIR}_components/tierlist.css`);
+const code = engine.replace(/^\s*\/\/.*$/gm, "");
+
+test("the engine is a valid browser script and finds every element it asks for in the page", () => {
+  new vm.Script(engine);
+  const asked = [...new Set([...code.matchAll(/getElementById\('([A-Za-z]+)'\)/g)].map((m) => m[1]))];
+  assert.ok(asked.length > 20);
+  for (const id of asked) assert.match(html, new RegExp(`id="${id}"`), id);
+  for (const id of ["top-marketcap", "ai", "rwa", "gaming", "meme"]) {
+    assert.ok(html.includes(`id: "${id}"`), id);
+    assert.match(code, new RegExp(`['"]?${id}['"]?: \\[`), id);
+  }
+});
+
+test("everything it links, saves and prints says joinswarm.ai/tierlist, and its files are beside it", () => {
+  assert.match(code, /const CANONICAL_ORIGIN = 'https:\/\/www\.joinswarm\.ai\/tierlist';/);
+  assert.match(code, /const SITE_LABEL = 'joinswarm\.ai\/tierlist';/);
+  assert.match(code, /footerText\.textContent = SITE_LABEL;/);
+  assert.ok(!/martinez ?access/i.test(code), "no old name outside the comments");
+  for (const f of ["coins-index.json", "html2canvas.min.js"]) {
+    assert.ok(code.includes(`/swarm/tier-list/${f}`), f);
+    assert.ok(existsSync(new URL(`../public/swarm/tier-list/${f}`, import.meta.url)), f);
+  }
+  assert.match(read(`${DIR}_components/TierListLife.tsx`), /const ENGINE = "\/swarm\/tier-list\/engine\.js\?v=\d+";/);
+  // a visitor's own list never turns into "a shared tier list" on a refresh: sharing leaves the address bar alone
+  assert.ok(!/replaceState\([^)]*#share/.test(code));
+});
+
+test("the page and the picture use the same tier colours, none of them gold", () => {
+  const page = [...css.matchAll(/--t-([sabcdf]): (#[0-9A-F]{6});/g)].map((m) => [m[1].toUpperCase(), m[2]]);
+  assert.equal(page.length, 6);
+  for (const [t, c] of page) assert.match(code, new RegExp(`\\b${t}: \\{[^}]*${c}`), `${t} ${c}`);
+  assert.ok(!/swarm-gold|F5C542|D99A1E/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
+});
+
+test("nothing tiny: no words under 12 px, the fields 16 px or more", () => {
+  const sizes = [...css.matchAll(/(?:font: [^;]*?|font-size: )(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
+  assert.ok(sizes.length > 20 && Math.min(...sizes) >= 12, String(Math.min(...sizes)));
+  assert.match(css, /#coinInput \{[^}]*font: 400 17px/);
+});
+
+/** Runs the old address's page with a stand-in browser and says where it goes. */
+function moved({ hostname, hash = "", search = "", saved }) {
+  const page = read("public/tier-list-moved.html");
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  let to = "";
+  const location = { hostname, hash, search, replace: (u) => (to = u) };
+  vm.runInNewContext(script, { location, localStorage: { getItem: (k) => (k === "martinezAccessTierListState" ? (saved ?? null) : null) }, JSON, encodeURIComponent });
+  return to;
+}
+
+test("the old address: shared links and saved lists go along, to joinswarm.ai or the preview's own page", () => {
+  const host = "www.martinezaccess.com";
+  assert.equal(moved({ hostname: host }), "https://www.joinswarm.ai/tierlist");
+  assert.equal(moved({ hostname: host, hash: "#share=3~S%3ABTC", search: "?utm_source=x" }), "https://www.joinswarm.ai/tierlist?utm_source=x#share=3~S%3ABTC");
+  const saved = JSON.stringify({ coins: ["BTC"], tiers: { S: ["BTC"] } });
+  assert.equal(moved({ hostname: host, saved }), `https://www.joinswarm.ai/tierlist#moved=${encodeURIComponent(saved)}`);
+  assert.equal(moved({ hostname: host, saved: JSON.stringify({ coins: [] }) }), "https://www.joinswarm.ai/tierlist");
+  assert.equal(moved({ hostname: host, saved: "{broken" }), "https://www.joinswarm.ai/tierlist");
+  assert.equal(moved({ hostname: "x-git-y.vercel.app", saved }), `/swarm/tierlist#moved=${encodeURIComponent(saved)}`);
+  assert.equal(moved({ hostname: "martinezaccess.com.evil.example" }), "/swarm/tierlist");
+  const page = read("public/tier-list-moved.html");
+  assert.match(page, /<link rel="canonical" href="https:\/\/www\.joinswarm\.ai\/tierlist">/);
+  assert.match(page, /<noscript><meta http-equiv="refresh" content="0;url=https:\/\/www\.joinswarm\.ai\/tierlist"><\/noscript>/);
+});
+
+test("the page: its own address, card and credit, and no data read", () => {
+  const page = read(`${DIR}page.tsx`);
+  assert.match(page, /export const revalidate = 86400;/);
+  assert.match(page, /alternates: \{ canonical: "\/tierlist" \}/);
+  assert.ok(existsSync(new URL("../public/brand/swarm/social/swarm-tierlist-og-1200x630.png", import.meta.url)));
+  assert.match(page, /\{DISCLAIMER\} Coin logos and search from CoinGecko\./);
+  assert.ok(!/fetch\(/.test(page + html));
+});

@@ -389,10 +389,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the Burns and Gamma links, before the sections", () => {
+test("the sidebar: the search right after the logo, then the Burns, Gamma and Tier list links, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {
@@ -439,10 +439,10 @@ test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's 
   assert.match(code, /html:has\(\.qf-sheet:popover-open\) \{ overflow: hidden; scrollbar-gutter: stable; \}/);
   // tablets: the field and results a compact column
   assert.match(code, /@media \(min-width: 641px\) \{ \.qf-bar, \.qf-res \{ width: 100%; max-width: 672px; margin-inline: auto; \} \}/);
-  // the top bar fits down to 320 px with the Burns and Gamma tiles in it (Dec 22, 2026; measured 320 to 1,023 px): the
-  // wordmark takes what the buttons leave it down to 425 px, only its hex mark shows under that
-  assert.match(code, /@media \(max-width: 519px\) \{ \.side \.side-logo \{ flex: 0 1 108px; min-width: 0; \} \.side \.side-logo img \{ width: 100%; min-width: 0; \} \}/);
-  assert.match(code, /@media \(max-width: 424px\) \{\s*\.side \.side-logo \{ flex: none; width: 36px; overflow: hidden; \}\s*\.side \.side-logo img \{ width: 120px; max-width: none; \}\s*\}/);
+  // the top bar fits down to 320 px with the Burns, Gamma and, from 430 px, Tier list tiles in it (Dec 24, 2026): the
+  // wordmark takes what the buttons leave it down to 500 px, only its hex mark shows under that
+  assert.match(code, /@media \(max-width: 619px\) \{ \.side \.side-logo \{ flex: 0 1 120px; min-width: 0; \} \.side \.side-logo img \{ width: 100%; min-width: 0; \} \}/);
+  assert.match(code, /@media \(min-width: 430px\) and \(max-width: 459px\) \{ header\.side \{ gap: 5px; \} \}\s*@media \(max-width: 499px\) \{\s*\.side \.side-logo \{ flex: none; width: 36px; overflow: hidden; \}\s*\.side \.side-logo img \{ width: 120px; max-width: none; \}\s*\}/);
   assert.match(code, /@media \(max-width: 389px\) \{ header\.side \{ gap: 6px; \} \.side \.join-side \{ padding: 0 10px; \} \}/);
   assert.match(code, /@media \(min-width: 360px\) and \(max-width: 374px\) \{ header\.side \{ gap: 4px; \} \}/);
   // the "/" key: a filled cap with a visible edge, gone on touch screens with no keyboard

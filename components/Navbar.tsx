@@ -15,7 +15,7 @@ export default function Navbar() {
         <div className="nav-links">
           <Link href="/latest">Videos</Link>
           <Link href="/about">My story</Link>
-          <a href="/tier-list">Tier lists</a>
+          <a href="https://www.joinswarm.ai/tierlist">Tier list</a>
           <Link href="/connect" className="nav-contact">
             Get in touch
           </Link>

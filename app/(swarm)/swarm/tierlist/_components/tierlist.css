@@ -1,0 +1,261 @@
+/* The Crypto tier list (joinswarm.ai/tierlist, Dec 24, 2026). TierList.tsx is its HTML, public/swarm/tier-list/engine.js
+   runs it and adds the coins, the results, the messages and the dialogs, some of them straight under <body>, so the
+   tiers' colours sit on .swarm. The page's bar, footer and side padding are the gamma page's (gamma.css). No gold here
+   but the Swarm logo and Join Swarm. Phones first in size: 16 px words, 44 px targets, nothing under 12 px. */
+.swarm { --t-s: #A78BFA; --t-a: #5AA9F5; --t-b: #3CCFB4; --t-c: #F2A35E; --t-d: #F0735F; --t-f: #8F939C; --t-ink: #0B0B0D; --tl-pop: #1A1A1F; }
+.tier-s { --t: var(--t-s); } .tier-a { --t: var(--t-a); } .tier-b { --t: var(--t-b); }
+.tier-c { --t: var(--t-c); } .tier-d { --t: var(--t-d); } .tier-f { --t: var(--t-f); }
+.tl main { max-width: 1240px; margin: 0 auto; padding: 0 var(--pad); }
+
+/* ---------- the top: one title, the search, the coins ---------- */
+.tl-top { position: relative; isolation: isolate; padding: clamp(32px, 5vw, 60px) 0 28px; text-align: center; }
+/* the tiers' light behind the title, edge to edge, gone before the board */
+.tl-top::before {
+  content: ""; position: absolute; top: 0; bottom: -60px; left: 50%; z-index: -1; width: 100vw; margin-left: -50vw; pointer-events: none;
+  background:
+    radial-gradient(38% 52% at 28% 0%, rgb(167 139 250 / .3), transparent 100%),
+    radial-gradient(40% 58% at 54% 0%, rgb(90 169 245 / .24), transparent 100%),
+    radial-gradient(34% 48% at 78% 0%, rgb(60 207 180 / .2), transparent 100%);
+}
+.tl-top h1 { font: 600 clamp(28px, 7.4vw, 56px)/1.08 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
+.tl-sub { margin-top: 12px; font: 400 clamp(17px, 1.5vw, 19px)/1.4 var(--swarm-font-body); color: #CFCABF; }
+.tl-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; max-width: 640px; margin: 22px auto 0; padding: 12px 16px;
+  border: 1px solid rgb(167 139 250 / .45); border-radius: 18px; background: rgb(167 139 250 / .12); font: 400 16px/1.4 var(--swarm-font-body);
+}
+.tl-banner strong { font-weight: 600; }
+/* someone else's list: the list first; "Make your own" brings the coins back */
+.mode-verdict :is(.tl-add, .tl-sub), html:not([data-js]) .tl-add { display: none; }
+.search-wrapper { position: relative; z-index: 12; max-width: 560px; margin: 26px auto 0; }
+.search-wrapper > svg { position: absolute; top: 17px; left: 18px; width: 22px; height: 22px; fill: none; stroke: var(--swarm-text-muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+#coinInput {
+  width: 100%; height: 56px; padding: 0 84px 0 52px; border: 1px solid #34343B; border-radius: 28px; outline: 0; background: rgb(17 17 20 / .86);
+  font: 400 17px/1 var(--swarm-font-body); color: var(--swarm-text); transition: border-color .16s ease, box-shadow .16s ease;
+}
+#coinInput::placeholder { color: var(--swarm-text-muted); opacity: 1; }
+#coinInput:focus { border-color: var(--t-s); box-shadow: 0 0 0 4px rgb(167 139 250 / .2); }
+#coinInput.input-highlight { border-color: var(--t-d); }
+#addCoinBtn { position: absolute; top: 6px; right: 6px; height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--swarm-chip, #2A2A30); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); cursor: pointer; }
+#addCoinBtn:hover { background: #38383F; }
+#coinInput:placeholder-shown ~ #addCoinBtn { display: none; }
+.search-results {
+  position: absolute; top: calc(100% + 8px); right: 0; left: 0; display: none; max-height: 340px; overflow-y: auto; padding: 6px; text-align: left;
+  border: 1px solid #34343B; border-radius: 20px; background: var(--tl-pop); box-shadow: 0 24px 60px -20px #000;
+}
+.search-item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 14px; cursor: pointer; }
+.search-item:hover, .search-item:focus-visible { background: #26262C; }
+.search-item.no-results { color: var(--swarm-text-muted); cursor: default; }
+.search-logo { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: contain; }
+.search-name { font: 600 16px/1.25 var(--swarm-font-body); }
+.search-symbol { font: 400 14px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.coin-skeleton-logo, .coin-skeleton-text { background: #2A2A30; }
+
+.tl-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 20px; }
+.tl-chips button { height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; white-space: nowrap; transition: color .16s ease, background-color .16s ease; }
+.tl-chips button:hover { color: var(--swarm-text); }
+.tl-chips .tl-chip[aria-pressed="true"] { background: var(--swarm-chip, #2A2A30); color: var(--swarm-text); }
+.tl-chips .tl-all { min-width: 104px; color: #C9B8FF; }
+.tl-chips .tl-all:disabled { color: var(--swarm-text-muted); cursor: default; }
+.catalog-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; max-width: 960px; min-height: 178px; margin: 12px auto 0; }
+.catalog-coin { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 10px 4px 8px; border: 0; border-radius: 16px; background: none; cursor: pointer; transition: background-color .16s ease, scale .12s ease; }
+.catalog-coin:hover { background: rgb(255 255 255 / .06); }
+.catalog-coin:active { scale: .95; }
+.catalog-coin img { width: 44px; height: 44px; border-radius: 50%; object-fit: contain; transition: opacity .16s ease; }
+.cc-name { max-width: 100%; overflow: hidden; font: 500 13px/1.2 var(--swarm-font-body); color: #CFCABF; white-space: nowrap; text-overflow: ellipsis; }
+.catalog-coin.is-added img, .catalog-coin.is-added .cc-name { opacity: .38; }
+.catalog-coin.is-added::after {
+  content: ""; position: absolute; top: 21px; left: 50%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
+  background: var(--t-s) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='m6.5 11.3 3 3 6-6.4' fill='none' stroke='%230B0B0D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* a coin's own logo sits on a plain disc, a few very dark ones on a light one (engine.js logoToneFor) */
+.catalog-coin img, .coin-logo, .search-logo, .tp-logo { background: #2A2A30; }
+img[data-tone="dark"]:not(.is-monogram) { background: var(--swarm-text); }
+
+/* ---------- the board ---------- */
+.tl-board { display: grid; gap: 8px; outline: 0; }
+.tier-row {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); overflow: hidden; border: 1px solid var(--swarm-line); border-radius: 18px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t) 13%, var(--swarm-surface)), var(--swarm-surface) 62%);
+}
+.tier-label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 12px 8px; color: var(--t-ink); text-align: center;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--t) 78%, #fff), var(--t) 58%);
+}
+.tier-letter { font: 600 32px/1 var(--swarm-font-display); white-space: nowrap; }
+.degen-mode .tier-letter { font-size: 21px; }
+.tier-name { max-width: 100%; border-radius: 6px; font: 600 12px/1.2 var(--swarm-font-body); overflow-wrap: anywhere; cursor: pointer; }
+.tier-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tier-name-input { width: 104px !important; font-size: 16px !important; }
+.tier-content { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 92px; padding: 8px 12px; transition: background-color .16s ease; }
+.tier-content.drag-over { background: color-mix(in srgb, var(--t) 20%, transparent); box-shadow: inset 0 0 0 2px var(--t); }
+
+/* ---------- a coin ---------- */
+.coin {
+  position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; padding: 8px 4px 6px; border-radius: 14px; outline: 0;
+  color: var(--swarm-text); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: tl-in .28s cubic-bezier(.2, .9, .3, 1.2);
+}
+.coin:hover { background: rgb(255 255 255 / .07); }
+.coin-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.coin-text { max-width: 100%; overflow: hidden; font: 600 13px/1.15 var(--swarm-font-body); white-space: nowrap; text-overflow: ellipsis; }
+.coin-remove { position: absolute; top: 0; right: 0; z-index: 2; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0; border: 0; border-radius: 12px; background: #38383F; color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); cursor: pointer; opacity: 0; transition: opacity .12s ease; }
+.coin:hover .coin-remove, .coin:focus-visible .coin-remove, .coin-remove.confirm { opacity: 1; }
+.coin-remove.confirm { padding: 0 9px; background: var(--t-d); color: var(--t-ink); font-size: 12px; }
+.coin.dragging, .coin.drag-source { opacity: .35; }
+.coin.is-picking, .coin.keyboard-selected { background: rgb(167 139 250 / .18); box-shadow: inset 0 0 0 2px var(--t-s); }
+.coin.removing { animation: tl-out .24s ease-out forwards; pointer-events: none; }
+.coin.touch-dragging { z-index: 1000; background: var(--tl-pop); box-shadow: 0 18px 40px -10px #000, inset 0 0 0 2px var(--t-s); animation: none; pointer-events: none; will-change: left, top; }
+.coin.insert-before::before, .coin.insert-after::after { content: ""; position: absolute; top: 12%; z-index: 3; width: 3px; height: 76%; border-radius: 2px; background: var(--swarm-text); }
+.coin.insert-before::before { left: -4px; }
+.coin.insert-after::after { right: -4px; }
+.is-touch-dragging { user-select: none; -webkit-user-select: none; }
+@keyframes tl-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes tl-out { to { opacity: 0; transform: scale(.7); } }
+@keyframes tl-pop { from { opacity: 0; transform: translateY(8px); } }
+@keyframes confetti-burst { 0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; } 100% { transform: translate(var(--end-x), var(--end-y)) rotate(var(--spin)) scale(.5); opacity: 0; } }
+.confetti-particle { will-change: transform, opacity; }
+
+/* ---------- what to do with the list, once a coin is ranked ---------- */
+.tl-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; visibility: hidden; opacity: 0; transition: opacity .3s ease; }
+.has-ranked .tl-act { visibility: visible; opacity: 1; }
+.tl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--swarm-chip, #2A2A30);
+  font: 600 16px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; cursor: pointer; transition: background-color .16s ease, scale .12s ease;
+}
+.tl-btn:hover { background: #38383F; }
+.tl-btn:active { scale: .97; }
+.tl-btn:disabled { cursor: default; }
+.tl-main { background: var(--t-s); color: var(--t-ink); }
+.tl-main:hover { background: #BBA5FF; }
+.tl-danger { color: #FFA294; }
+.tl-more { width: 48px; padding: 0; }
+.tl-more svg { width: 24px; height: 24px; fill: currentColor; }
+.btn-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: tl-spin .8s linear infinite; }
+.btn-check svg { display: block; width: 18px; height: 18px; }
+@keyframes tl-spin { to { transform: rotate(360deg); } }
+.menu-wrap { position: relative; }
+.tl-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 50; display: grid; width: 250px; padding: 6px; border: 1px solid #34343B; border-radius: 20px; background: var(--tl-pop); box-shadow: 0 24px 60px -20px #000; animation: tl-pop .16s ease; }
+.menu-item { min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: none; font: 500 16px/1.2 var(--swarm-font-body); color: var(--swarm-text); text-align: left; cursor: pointer; }
+.menu-item:hover { background: #26262C; }
+.menu-item[aria-pressed="true"] { color: #C9B8FF; }
+.menu-item-danger { color: #FFA294; }
+.mode-review #submitBtn, .mode-verdict #submitBtn { display: none; }
+
+/* ---------- Unranked: docked at the foot of the screen while the board is on it ---------- */
+.tray-col { display: contents; }
+.tray { position: sticky; bottom: 0; z-index: 25; margin: 16px calc(-1 * var(--pad)) 0; padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #34343B; border-radius: 22px 22px 0 0; background: #17171B; box-shadow: 0 -24px 48px -20px #000; }
+body:not(.has-pool) .tray { display: none; }
+.tray-head { display: flex; align-items: center; gap: 10px; }
+.tray-head h2 { font: 600 16px/1 var(--swarm-font-body); }
+.count-pill { display: inline-grid; place-items: center; min-width: 28px; height: 26px; padding: 0 9px; border-radius: 13px; background: var(--swarm-chip, #2A2A30); font: 600 14px/1 var(--swarm-font-body); }
+.tl-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -4px -8px -4px auto; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--swarm-text-muted); cursor: pointer; }
+.tl-x:hover { color: var(--swarm-text); }
+.tl-x svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.coin-grid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; min-height: 84px; max-height: clamp(168px, 27vh, 252px); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; scrollbar-width: thin; }
+.tray.is-compact .coin-grid { max-height: 84px; }
+.tray.is-collapsed .coin-grid { display: none; }
+.tray.is-collapsed #trayToggle svg { transform: rotate(180deg); }
+.coin-grid.drag-over { background: #26262C; box-shadow: inset 0 0 0 2px var(--t-s); }
+.pool-empty-state { align-self: center; width: 100%; padding: 16px 8px; font: 400 15px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
+
+/* ---------- the tier picker ---------- */
+.tier-picker { position: absolute; z-index: 70; width: 372px; padding: 16px; border: 1px solid #3C3C44; border-radius: 24px; background: var(--tl-pop); box-shadow: 0 30px 80px -20px #000; animation: tl-pop .18s cubic-bezier(.2, .8, .3, 1); }
+.tp-head { display: flex; align-items: center; gap: 12px; }
+.tp-logo { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: contain; }
+.tp-id { display: grid; gap: 3px; min-width: 0; }
+.tp-id strong { font: 600 18px/1.1 var(--swarm-font-body); }
+.tp-id span { overflow: hidden; font: 400 14px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; text-overflow: ellipsis; }
+.tp-tiers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.pick { height: 56px; padding: 0; border: 0; border-radius: 14px; background: linear-gradient(155deg, color-mix(in srgb, var(--t) 78%, #fff), var(--t) 58%); font: 600 21px/1 var(--swarm-font-display); color: var(--t-ink); cursor: pointer; transition: scale .12s ease; }
+.pick:hover { scale: 1.06; }
+.pick:active { scale: .95; }
+.pick.is-current { box-shadow: 0 0 0 3px var(--tl-pop), 0 0 0 5px var(--swarm-text); }
+.degen-mode .pick { font-size: 13px; }
+.tp-foot { display: flex; gap: 8px; margin-top: 12px; }
+.tp-foot .tl-btn { flex: 1; height: 44px; padding: 0 12px; font-size: 15px; }
+
+/* ---------- messages and dialogs ---------- */
+#toastStack { position: fixed; top: 72px; left: 50%; z-index: 150; display: grid; justify-items: center; gap: 8px; width: min(440px, calc(100% - 32px)); transform: translateX(-50%); pointer-events: none; }
+.notification-toast, .undo-toast { display: flex; align-items: center; gap: 14px; padding: 13px 20px; border: 1px solid #3C3C44; border-radius: 22px; background: var(--tl-pop); box-shadow: 0 18px 44px -16px #000; font: 500 15px/1.35 var(--swarm-font-body); color: var(--swarm-text); opacity: 0; transform: translateY(-8px); transition: opacity .2s ease, transform .2s ease; pointer-events: auto; }
+.notification-toast.show, .undo-toast.visible { opacity: 1; transform: none; }
+.notification-toast.hiding, .undo-toast.hiding { opacity: 0; transform: translateY(-8px); }
+.notification-toast.error { border-color: var(--t-d); }
+.notification-toast.warning { border-color: var(--t-c); }
+.undo-toast-btn { min-height: 32px; margin: -4px -8px -4px 0; padding: 0 12px; border: 0; border-radius: 16px; background: var(--swarm-chip, #2A2A30); font: 600 15px/1 var(--swarm-font-body); color: #C9B8FF; cursor: pointer; }
+.confirm-modal-overlay, .help-modal-overlay { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .66); opacity: 0; transition: opacity .2s ease; }
+.help-modal-overlay:not(.visible) { display: none; }
+.confirm-modal-overlay.visible, .help-modal-overlay.visible { opacity: 1; }
+.confirm-modal-overlay.hiding { opacity: 0; }
+.confirm-modal, .help-modal { position: relative; width: min(440px, 100%); padding: 26px; border: 1px solid #3C3C44; border-radius: 26px; background: var(--tl-pop); }
+.confirm-modal-message { font: 500 17px/1.45 var(--swarm-font-body); }
+.confirm-modal-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.confirm-modal-btn { height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--swarm-chip, #2A2A30); font: 600 16px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
+.confirm-modal-btn.confirm { background: var(--t-s); color: var(--t-ink); }
+.confirm-modal-btn.confirm.danger { background: var(--t-d); }
+.share-fallback-input { width: 100%; height: 46px; margin-top: 14px; padding: 0 14px; border: 1px solid #3C3C44; border-radius: 14px; background: var(--swarm-ground); font: 400 16px/1 var(--swarm-font-body); color: var(--swarm-text); }
+.help-modal h2 { font: 600 22px/1.2 var(--swarm-font-display); }
+.help-close { position: absolute; top: 18px; right: 22px; }
+.help-steps { display: grid; gap: 12px; margin-top: 18px; padding-left: 22px; list-style: decimal; font: 400 16px/1.45 var(--swarm-font-body); }
+.help-steps li::marker { font-weight: 600; color: #C9B8FF; }
+.tl :is(button, .tier-name):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.coin:focus-visible { box-shadow: inset 0 0 0 2px var(--swarm-text); }
+
+/* the picture's letters sit in the middle of their boxes only if html2canvas can measure a line of text, which it does
+   with this tiny picture set inline (swarm.css makes every picture a block) */
+img[src^="data:image/gif;base64,R0lGOD"] { display: inline !important; }
+
+/* ---------- a computer: Unranked is a column beside the board (engine.js TRAY_SIDEBAR_QUERY) ---------- */
+@media (min-width: 1100px) {
+  .tl-work { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+  /* as tall as the board (its own coins don't count), so the tray inside can stick */
+  .tray-col { display: block; contain: size; }
+  .tray, body:not(.has-pool) .tray { position: sticky; top: 80px; bottom: auto; display: flex; flex-direction: column; max-height: min(100%, calc(100vh - 96px)); margin: 0; padding: 18px 14px 14px; border: 1px solid var(--swarm-line); border-radius: 22px; background: var(--swarm-surface); box-shadow: none; }
+  #trayToggle { display: none; }
+  .coin-grid, .tray.is-compact .coin-grid, .tray.is-collapsed .coin-grid { display: flex; flex: 1 1 auto; min-height: 120px; max-height: none; margin-top: 12px; }
+}
+/* big monitors: a wider board and larger coins */
+@media (min-width: 1700px) {
+  .tl main { max-width: 1600px; }
+  .tl-work { grid-template-columns: minmax(0, 1fr) 320px; }
+  .tier-row { grid-template-columns: 160px minmax(0, 1fr); }
+  .tier-content { min-height: 112px; }
+  .coin { width: 88px; }
+  .coin-logo { width: 60px; height: 60px; }
+  .coin-text { font-size: 15px; }
+}
+@media (hover: none) { .coin-remove { display: none; } .coin:hover, .catalog-coin:hover { background: none; } }
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+  /* one row to swipe, running off both edges, so the board stays near the top */
+  .catalog-grid { display: flex; gap: 2px; min-height: 86px; margin: 8px calc(-1 * var(--pad)) 0; padding: 0 calc(var(--pad) - 6px); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .catalog-grid::-webkit-scrollbar { display: none; }
+  .catalog-coin { flex: 0 0 76px; padding: 8px 3px 6px; scroll-snap-align: start; scroll-margin-left: calc(var(--pad) - 6px); }
+  .catalog-coin.is-added::after { top: 19px; }
+}
+@media (max-width: 640px) {
+  .tl-top { padding: 26px 0 16px; }
+  .tl-sub { margin-top: 8px; }
+  .search-wrapper { margin-top: 18px; }
+  .tl-chips { flex-wrap: nowrap; justify-content: flex-start; gap: 2px; margin: 12px calc(-1 * var(--pad)) 0; padding: 0 calc(var(--pad) - 4px); overflow-x: auto; scrollbar-width: none; }
+  .tl-chips::-webkit-scrollbar { display: none; }
+  .tl-chips button { padding: 0 13px; }
+  .tl-chips .tl-all { min-width: 0; margin-left: auto; padding-right: 4px; }
+  .tl-board { gap: 6px; }
+  .tier-row { grid-template-columns: 96px minmax(0, 1fr); border-radius: 16px; }
+  .tier-label { gap: 5px; padding: 8px 4px; }
+  .tier-letter { font-size: 26px; }
+  .degen-mode .tier-letter { font-size: 17px; }
+  .tier-name-input { width: 86px !important; }
+  .tier-content { gap: 0; min-height: 76px; padding: 4px 6px; }
+  .coin { width: 60px; gap: 5px; padding: 6px 2px 5px; }
+  .coin-logo { width: 40px; height: 40px; }
+  .coin-text { font-size: 12px; }
+  .coin-grid { min-height: 70px; }
+  .tray.is-compact .coin-grid { max-height: 70px; }
+  .tl-act { display: grid; grid-template-columns: 1fr 1fr 48px; }
+  .tl-main { grid-column: 1 / -1; }
+  .tl-btn { padding: 0 12px; }
+  /* the picker is a sheet at the thumb */
+  .tier-picker { position: fixed; top: auto !important; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 10px !important; width: auto; }
+}
+@media (forced-colors: active) { .tier-label, .pick { forced-color-adjust: none; } }

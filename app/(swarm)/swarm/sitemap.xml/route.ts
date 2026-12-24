@@ -12,7 +12,7 @@ export const dynamic = "force-static";
 type Entry = { path: string; lastmod?: string };
 
 export function GET() {
-  const entries: Entry[] = [{ path: "/" }, { path: "/burns" }, { path: "/gamma" }, ...(smartOpen ? [{ path: "/smart" }] : []), ...pages.filter((p) => p.path !== "/")];
+  const entries: Entry[] = [{ path: "/" }, { path: "/burns" }, { path: "/gamma" }, ...(smartOpen ? [{ path: "/smart" }] : []), { path: "/tierlist" }, ...pages.filter((p) => p.path !== "/")];
   const urls = entries
     .map((p) => `<url>\n<loc>${SWARM_ORIGIN}${p.path}</loc>\n${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>\n` : ""}</url>`)
     .join("\n");

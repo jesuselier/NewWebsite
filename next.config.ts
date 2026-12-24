@@ -41,6 +41,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/gamma", has: SITE_HOST, destination: "https://www.joinswarm.ai/gamma", permanent: false },
       // nor the quiz's (Dec 21, 2026)
       { source: "/swarm/smart", has: SITE_HOST, destination: "https://www.joinswarm.ai/smart", permanent: false },
+      // nor the tier list's (Dec 24, 2026), page and files
+      { source: "/swarm/tierlist", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
+      { source: "/swarm/tier-list/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
@@ -55,6 +58,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/burns", has: SWARM_HOST, destination: "/burns", permanent: true },
       { source: "/swarm/gamma", has: SWARM_HOST, destination: "/gamma", permanent: true },
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
+      { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
+      // the tool's old spelling, for anyone who types it here
+      { source: "/tier-list", has: SWARM_HOST, destination: "/tierlist", permanent: false },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
       // joinswarm.ai/tao, a short link to the hub's Bittensor section (Dec 14, 2026): temporary, so the section can move
       // or get its own page later; the browser keeps the #bittensor fragment from the Location header
@@ -72,6 +78,8 @@ const nextConfig: NextConfig = {
         { source: "/gamma", has: SWARM_HOST, destination: "/swarm/gamma" },
         // the quiz (Dec 21, 2026), the same way
         { source: "/smart", has: SWARM_HOST, destination: "/swarm/smart" },
+        // the tier list (Dec 24, 2026), the same way
+        { source: "/tierlist", has: SWARM_HOST, destination: "/swarm/tierlist" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
@@ -91,13 +99,14 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|burns$|gamma$|smart$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|burns$|gamma$|smart$|tierlist$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },
       ],
       afterFiles: [
-        { source: "/tier-list", destination: "/tier-list-assets/index.html" },
+        // The tier list moved to joinswarm.ai/tierlist (Dec 24, 2026): this page takes a visitor and their saved list there.
+        { source: "/tier-list", destination: "/tier-list-moved.html" },
         // Preview deployments show the Swarm pitch at /swarm and the hub at /swarm/hub (the two production hosts redirect both).
         { source: "/swarm", destination: "/swarm-site/index.html" },
       ],
