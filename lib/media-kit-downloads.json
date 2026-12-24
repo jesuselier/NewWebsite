@@ -1,12 +1,12 @@
 {
-  "zipSize": "21.6 MB",
+  "zipSize": "21.5 MB",
   "photos": [
     {
       "id": "studio",
       "width": 1920,
       "height": 1080,
       "format": "JPG",
-      "size": "314 KB"
+      "size": "301 KB"
     },
     {
       "id": "interview",
@@ -20,7 +20,7 @@
       "width": 1920,
       "height": 1080,
       "format": "JPG",
-      "size": "374 KB"
+      "size": "361 KB"
     },
     {
       "id": "city",
