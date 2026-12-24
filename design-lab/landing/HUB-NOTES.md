@@ -8144,3 +8144,23 @@ screen readers, and the heatmap's source line no longer repeats the time.
 
 Measured on a 440 px phone with a CPU slowed four times, the new touches on and off: burns and gamma stay at 60 frames a
 second, and the hub drops the same few frames either way. Burns is 4,164 px tall there; it was 5,122.
+
+## Dec 24, 2026: the tier list
+
+Jesus: "can you clean up my tier list from martinezaccess.com & make a tab on joinswarm.ai/tierlist w/ a better looking
+version of it". The tool moved to `app/(swarm)/swarm/tierlist` (joinswarm.ai/tierlist), a third tab beside Burns and
+Gamma and a tile in the hub's side panel.
+
+- *What a visitor does:* tap a coin, tap the tier it belongs in; or drag it. The coins are always on the page (Top 20 and
+  the other groups as chips, one search box), not behind a menu. Share on X, save the picture, copy the link.
+- *What went:* light mode, the command palette and most one-letter shortcuts. `/` still opens search, `Esc` closes, `?`
+  lists the keys.
+- *The picture* it saves says "My crypto tier list" with the Swarm logo and joinswarm.ai/tierlist.
+- *The engine* is still one plain script, `public/swarm/tier-list/engine.js`, over HTML the server writes
+  (`TierList.tsx`). Raise `?v=` in `TierListLife.tsx` when it changes.
+- *Old links keep working.* The old address is `public/tier-list-moved.html`: it forwards `#share=` links as they are and
+  passes a list saved there as `#moved=`. The page takes that out of the address bar in its first inline script, before
+  the analytics or the pixel read the address, and the engine keeps it only if this browser has no list here yet.
+- *Three tabs in a phone's bar:* the Hub button is an arrow up to 424 px and leaves at 389 px.
+- `swarm.css` makes every `img` a block, which moves the text in the saved picture (html2canvas measures with an inline
+  gif); `tierlist.css` puts that one gif back inline.

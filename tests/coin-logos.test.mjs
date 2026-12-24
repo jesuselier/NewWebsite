@@ -70,7 +70,7 @@ test("bundled fallbacks are valid and match the tool's Top 20 list", () => {
     assert.ok(!ids.has(coin.id), `duplicate ${coin.id}`);
     ids.add(coin.id);
   }
-  const script = readFileSync(new URL("../public/tier-list-assets/script.js", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../public/swarm/tier-list/engine.js", import.meta.url), "utf8");
   const block = /'top-marketcap': \[([\s\S]*?)\n\s*\]/.exec(script)?.[1] ?? "";
   const top = [...block.matchAll(/symbol: '([^']+)', name: '([^']+)', id: '([^']+)', image: '([^']+)'/g)].map(
     ([, symbol, name, id, image]) => ({ id, symbol, name, image }),
@@ -79,7 +79,7 @@ test("bundled fallbacks are valid and match the tool's Top 20 list", () => {
 });
 
 test("every curated coin in the tool uses a current CoinGecko logo", () => {
-  const script = readFileSync(new URL("../public/tier-list-assets/script.js", import.meta.url), "utf8");
+  const script = readFileSync(new URL("../public/swarm/tier-list/engine.js", import.meta.url), "utf8");
   const block = /const STATIC_CATEGORY_COINS = \{([\s\S]*?)\n\};/.exec(script)?.[1] ?? "";
   const entries = [...block.matchAll(/\{ symbol: '([^']+)', name: '[^']+', id: '([^']+)', image: '([^']+)'(?:, tone: '(dark|light)')? \}/g)];
   const lines = block.split("\n").filter((line) => line.includes("symbol:"));

@@ -9,8 +9,7 @@ const tiers = [
   { label: "C", slots: 2 },
 ];
 
-// The builder is a standalone document served through a rewrite, so these
-// links stay plain anchors rather than next/link.
+// The builder is on joinswarm.ai since Dec 24, 2026.
 export default function TierListFeature({ coins }: { coins: PreviewCoin[] }) {
   return (
     <section
@@ -29,7 +28,7 @@ export default function TierListFeature({ coins }: { coins: PreviewCoin[] }) {
             crypto tier list.
           </p>
           <div className={styles.actions}>
-            <a className={styles.primaryButton} href="/tier-list">
+            <a className={styles.primaryButton} href="https://www.joinswarm.ai/tierlist">
               Make a tier list <span aria-hidden="true">↗</span>
             </a>
             <span className={styles.toolNote}>
@@ -40,7 +39,7 @@ export default function TierListFeature({ coins }: { coins: PreviewCoin[] }) {
         <div data-reveal>
           <a
             className={styles.tierPreview}
-            href="/tier-list"
+            href="https://www.joinswarm.ai/tierlist"
             aria-label="Open the crypto tier-list builder"
           >
             <span className={styles.previewBar}>

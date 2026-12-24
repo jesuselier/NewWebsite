@@ -1,3 +1,7 @@
+// The Crypto tier list's engine: joinswarm.ai/tierlist (app/(swarm)/swarm/tierlist). Coins, dragging, the tier picker, the
+// saved list, share links and the shared picture. A plain browser script over the page's own HTML, moved here from
+// martinezaccess.com/tier-list on Dec 24, 2026 (design-lab/landing/HUB-NOTES.md); TierListLife.tsx loads it once the page is up.
+
 // Initial crypto coins - empty by default, users add via categories or search
 const defaultCoins = [];
 
@@ -6,7 +10,11 @@ const REVIEWER_X_HANDLE = 'jesusmartinez';
 
 // Canonical home of the site. share links must always point here, never at
 // localhost or a preview deployment
-const CANONICAL_ORIGIN = 'https://www.martinezaccess.com/tier-list';
+const CANONICAL_ORIGIN = 'https://www.joinswarm.ai/tierlist';
+const SITE_LABEL = 'joinswarm.ai/tierlist';
+
+// Where the list is saved in this browser
+const STATE_KEY = 'swarmTierListState';
 
 let coins = [...defaultCoins];
 let viewMode = 'builder'; // 'builder' | 'review' (submission link) | 'verdict' (published link)
@@ -63,12 +71,12 @@ function isValidTierName(tier) {
 // Single source of truth for tier letters, verdict labels, and export colors.
 // Names must stay ≤12 chars (the editable tier-name input cap).
 const TIER_LABELS = {
-    S: { letter: 'S', degenLetter: '100X', name: 'GENERATIONAL', degenName: 'NEVER SELL', color: '#72c99d', emoji: '🔥' },
-    A: { letter: 'A', degenLetter: '75X', name: 'STRONG BAG', degenName: 'SEND IT', color: '#a9cf82', emoji: '💎' },
-    B: { letter: 'B', degenLetter: '50X', name: 'SOLID', degenName: 'HODL', color: '#dccb8b', emoji: '📈' },
-    C: { letter: 'C', degenLetter: '25X', name: 'RETHINK', degenName: 'COPE', color: '#e0ad80', emoji: '📊' },
-    D: { letter: 'D', degenLetter: '10X', name: 'TRIM IT', degenName: 'DOWN BAD', color: '#df8f86', emoji: '📉' },
-    F: { letter: 'F', degenLetter: 'RUG', name: 'EXIT NOW', degenName: 'RUGGED', color: '#94a3ae', emoji: '🗑️' }
+    S: { letter: 'S', degenLetter: '100X', name: 'GENERATIONAL', degenName: 'NEVER SELL', color: '#A78BFA', emoji: '🔥' },
+    A: { letter: 'A', degenLetter: '75X', name: 'STRONG BAG', degenName: 'SEND IT', color: '#5AA9F5', emoji: '💎' },
+    B: { letter: 'B', degenLetter: '50X', name: 'SOLID', degenName: 'HODL', color: '#3CCFB4', emoji: '📈' },
+    C: { letter: 'C', degenLetter: '25X', name: 'RETHINK', degenName: 'COPE', color: '#F2A35E', emoji: '📊' },
+    D: { letter: 'D', degenLetter: '10X', name: 'TRIM IT', degenName: 'DOWN BAD', color: '#F0735F', emoji: '📉' },
+    F: { letter: 'F', degenLetter: 'RUG', name: 'EXIT NOW', degenName: 'RUGGED', color: '#8F939C', emoji: '🗑️' }
 };
 
 // Tier letter shown in the label column, respecting degen mode
@@ -392,11 +400,8 @@ const copyLinkBtn = document.getElementById('copyLinkBtn');
 const clearBtn = document.getElementById('clearBtn');
 const resetBtn = document.getElementById('resetBtn');
 const degenToggle = document.getElementById('degenToggle');
-const themeToggle = document.getElementById('themeToggle');
 const tierContents = document.querySelectorAll('.tier-content');
-const catalogEl = document.getElementById('catalog');
 const catalogGrid = document.getElementById('catalogGrid');
-const catalogTitle = document.getElementById('catalogTitle');
 const catalogAddAll = document.getElementById('catalogAddAll');
 const trayEl = document.getElementById('tray');
 const tierPickerEl = document.getElementById('tierPicker');
@@ -414,11 +419,10 @@ const tierElementCache = {};
 let searchTimeout;
 let selectedCoin = null;
 let isDegenMode = false;
-let isLightMode = false;
 let customTierNames = {}; // Store custom tier names set by user
 
 // Apply the current view mode to the page chrome: body class, banner,
-// pool heading, helper copy, and which primary action is visible
+// and which primary action is visible
 function applyViewMode() {
     document.body.classList.remove('mode-builder', 'mode-review', 'mode-verdict');
     document.body.classList.add(`mode-${viewMode}`);
@@ -426,23 +430,17 @@ function applyViewMode() {
     const banner = document.getElementById('modeBanner');
     const bannerText = document.getElementById('modeBannerText');
     const bannerCta = document.getElementById('modeBannerCta');
-    const poolTitle = document.getElementById('coinPoolTitle');
-    const helper = document.getElementById('tierHelper');
 
     if (viewMode === 'review') {
         if (banner) banner.hidden = false;
-        if (bannerText) bannerText.innerHTML = '<strong>Portfolio submission.</strong> Rank their coins from Unranked, then hit Share on X.';
+        if (bannerText) bannerText.innerHTML = '<strong>Someone wants their coins ranked.</strong> Put each one in a tier, then share it.';
         if (bannerCta) bannerCta.hidden = true;
-        if (poolTitle) poolTitle.textContent = 'Unranked coins';
-        if (helper) helper.innerHTML = '<strong>Time to judge.</strong> Drag the coins in Unranked onto verdict tiers, or tap a coin and pick its tier.';
     } else if (viewMode === 'verdict') {
         if (banner) banner.hidden = false;
-        if (bannerText) bannerText.innerHTML = '<strong>Shared tier list.</strong> These rankings were shared by their creator.';
+        if (bannerText) bannerText.innerHTML = '<strong>A shared tier list.</strong>';
         if (bannerCta) bannerCta.hidden = false;
-        if (poolTitle) poolTitle.textContent = 'Unranked coins';
     } else {
         if (banner) banner.hidden = true;
-        if (poolTitle) poolTitle.textContent = 'Unranked coins';
     }
 }
 
@@ -454,9 +452,12 @@ function init() {
     setupTierPicker();
     setupMenus();
     setupTray();
+    setButtonText(shareBtn, SHARE_LABEL);
 
     // Fire-and-forget: search works against the live API until this lands
     coinIndexReady = loadCoinIndex();
+
+    importMovedList();
 
     // Check for shared link first - if present, load from it instead of localStorage
     const sharedLinkLoaded = loadFromShareableLink();
@@ -464,8 +465,6 @@ function init() {
     if (!sharedLinkLoaded) {
         loadFromLocalStorage();
     }
-
-    applyTheme();
 
     if (!sharedLinkLoaded) {
         // Renders the unranked tray (and its empty state for first-time visitors)
@@ -590,181 +589,95 @@ function getDefaultTierName(tier) {
     return isDegenMode ? t.degenName : t.name;
 }
 
-// Reflect the theme on the page and the toggle. Dark is the default, matching
-// the rest of the site; light mode is opt-in and remembered.
-function applyTheme() {
-    document.body.classList.toggle('light-mode', isLightMode);
-    if (themeToggle) {
-        const label = isLightMode ? 'Switch to dark mode' : 'Switch to light mode';
-        themeToggle.setAttribute('aria-pressed', isLightMode ? 'true' : 'false');
-        themeToggle.setAttribute('aria-label', label);
-        themeToggle.title = label;
-    }
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.setAttribute('content', isLightMode ? '#e9eef2' : '#11171d');
-}
-
 // ============================================
-// CATALOG: browse curated categories and add coins in one tap
+// COIN PICKER: one row of coins per category, always open; a tap adds one
 // ============================================
-
-const CATEGORY_TITLES = {
-    'top-marketcap': 'Top 20 by market cap',
-    'ai': 'AI and machine learning',
-    'rwa': 'Real-world assets',
-    'gaming': 'Gaming',
-    'meme': 'Meme coins'
-};
 
 let openCatalogCategory = null;
 
 function setupCatalog() {
-    document.querySelectorAll('.chip[data-category]').forEach(chip => {
-        chip.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const category = chip.dataset.category;
-            if (openCatalogCategory === category) {
-                closeCatalog();
-            } else {
-                openCatalog(category);
-            }
-        });
+    document.querySelectorAll('.tl-chip[data-category]').forEach(chip => {
+        chip.addEventListener('click', () => openCatalog(chip.dataset.category));
     });
-
-    // Category switcher inside the catalog (shown on phones, where the
-    // catalog sheet covers the chips)
-    document.querySelectorAll('.catalog-tab[data-category]').forEach(tab => {
-        tab.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openCatalog(tab.dataset.category);
-        });
-    });
-
-    const closeBtn = document.getElementById('catalogClose');
-    if (closeBtn) closeBtn.addEventListener('click', () => closeCatalog(true));
     if (catalogAddAll) catalogAddAll.addEventListener('click', addAllFromCatalog);
-
-    // Click outside the catalog (and its chips) closes it
-    document.addEventListener('click', (e) => {
-        if (!openCatalogCategory) return;
-        if (e.target.closest('#catalog') || e.target.closest('.chip[data-category]')) return;
-        closeCatalog();
-    });
+    openCatalog('top-marketcap');
 }
 
 function openCatalog(category) {
     const list = STATIC_CATEGORY_COINS[category];
-    if (!list || !catalogEl) return;
+    if (!list || !catalogGrid) return;
     closeTierPicker();
     openCatalogCategory = category;
-    document.querySelectorAll('.chip[data-category]').forEach(chip => {
-        chip.setAttribute('aria-expanded', chip.dataset.category === category ? 'true' : 'false');
+    document.querySelectorAll('.tl-chip[data-category]').forEach(chip => {
+        chip.setAttribute('aria-pressed', chip.dataset.category === category ? 'true' : 'false');
     });
-    document.querySelectorAll('.catalog-tab[data-category]').forEach(tab => {
-        tab.setAttribute('aria-pressed', tab.dataset.category === category ? 'true' : 'false');
-    });
-    if (catalogTitle) catalogTitle.textContent = CATEGORY_TITLES[category] || 'Coins';
-    catalogEl.scrollTop = 0;
-    renderCatalog();
-    catalogEl.hidden = false;
-}
 
-function closeCatalog(returnFocus) {
-    if (!catalogEl || catalogEl.hidden) {
-        openCatalogCategory = null;
-        return;
-    }
-    const category = openCatalogCategory;
-    catalogEl.hidden = true;
-    openCatalogCategory = null;
-    document.querySelectorAll('.chip[data-category]').forEach(chip => chip.setAttribute('aria-expanded', 'false'));
-    if (returnFocus && category) {
-        document.querySelector(`.chip[data-category="${category}"]`)?.focus();
-    }
-}
-
-// Render the open category as a grid of add buttons
-function renderCatalog() {
-    const list = STATIC_CATEGORY_COINS[openCatalogCategory];
-    if (!list || !catalogGrid) return;
     const fragment = document.createDocumentFragment();
-    let remaining = 0;
-
     list.forEach(coin => {
         const symbol = coin.symbol.toUpperCase();
-        const added = coinSet.has(symbol) || coinExistsInDOM(symbol);
-        if (!added) remaining++;
-
-        if (!customCoinData[symbol]) {
-            customCoinData[symbol] = { logo: coin.image, name: coin.name, id: coin.id };
-        }
-
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `catalog-coin${added ? ' is-added' : ''}`;
+        btn.className = 'catalog-coin';
         btn.dataset.coin = symbol;
-        btn.setAttribute('aria-pressed', added ? 'true' : 'false');
-        btn.setAttribute('aria-label', added ? `${coin.name} (${symbol}) is in your list` : `Add ${coin.name} (${symbol})`);
+        btn.dataset.name = coin.name;
 
         const logo = document.createElement('img');
         logo.alt = '';
-        logo.loading = 'lazy';
         logo.decoding = 'async';
         logo.referrerPolicy = 'no-referrer';
         setLogoImage(logo, symbol, coin.image);
 
-        const text = document.createElement('span');
-        text.className = 'cc-text';
-        const sym = document.createElement('span');
-        sym.className = 'cc-sym';
-        sym.textContent = symbol;
         const name = document.createElement('span');
         name.className = 'cc-name';
         name.textContent = coin.name;
-        text.append(sym, name);
 
-        const state = document.createElement('span');
-        state.className = 'cc-state';
-        state.setAttribute('aria-hidden', 'true');
-        state.textContent = added ? '✓' : '+';
-
-        btn.append(logo, text, state);
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (coinSet.has(symbol) || coinExistsInDOM(symbol)) return;
-            addCoinFromCategory(symbol, coin);
-            renderCatalog();
+        btn.append(logo, name);
+        btn.addEventListener('click', () => {
+            addCoinFromCategory(symbol, coin, { quiet: true });
+            pickTierFor(symbol, btn);
         });
         fragment.appendChild(btn);
     });
-
     catalogGrid.innerHTML = '';
     catalogGrid.appendChild(fragment);
+    catalogGrid.scrollLeft = 0;
+    syncCatalog();
+}
 
+// A coin just tapped or searched for: ask for its tier right there. Closing the picker leaves it in Unranked.
+function pickTierFor(symbol, anchor) {
+    const coinEl = document.querySelector(`.coin[data-coin="${escapeSelector(symbol)}"]`);
+    if (coinEl) openTierPicker(coinEl, anchor);
+}
+
+// Which coins of the open category are already in the list
+function syncCatalog() {
+    if (!catalogGrid) return;
+    let remaining = 0;
+    catalogGrid.querySelectorAll('.catalog-coin').forEach(btn => {
+        const symbol = btn.dataset.coin;
+        const added = coinSet.has(symbol) || coinExistsInDOM(symbol);
+        if (!added) remaining++;
+        btn.classList.toggle('is-added', added);
+        btn.setAttribute('aria-label', added ? `${btn.dataset.name} (${symbol}), in your list. Pick its tier` : `Add ${btn.dataset.name} (${symbol})`);
+    });
     if (catalogAddAll) {
         catalogAddAll.disabled = remaining === 0;
         catalogAddAll.textContent = remaining === 0 ? 'All added' : `Add all ${remaining}`;
     }
 }
 
-function addAllFromCatalog(e) {
-    if (e) e.stopPropagation();
+function addAllFromCatalog() {
     const list = STATIC_CATEGORY_COINS[openCatalogCategory];
     if (!list) return;
     let added = 0;
     list.forEach(coin => {
-        const symbol = coin.symbol.toUpperCase();
-        if (coinSet.has(symbol) || coinExistsInDOM(symbol)) return;
-        if (addCoinFromCategory(symbol, coin, { quiet: true })) added++;
+        if (addCoinFromCategory(coin.symbol.toUpperCase(), coin, { quiet: true })) added++;
     });
-    renderCatalog();
-    if (added > 0) {
-        announceToScreenReader(`Added ${added} coins to Unranked`);
-        showNotification(`Added ${added} coin${added === 1 ? '' : 's'} to Unranked.`);
-    }
+    if (added > 0) announceToScreenReader(`Added ${added} coins to Unranked`);
 }
 
-// Add a coin from a category, search, or the palette to the user's list.
+// Add a coin from a category or the search to the user's list.
 // The coin lands in the Unranked tray. Returns true when it was added.
 function addCoinFromCategory(symbol, coinData, options = {}) {
     if (coinSet.has(symbol)) {
@@ -838,8 +751,8 @@ function updatePoolEmptyState() {
 
     if (poolCoins === 0) {
         const message = coins.length === 0
-            ? 'Search for a coin or browse a category above. New coins wait here until you rank them.'
-            : '<strong>Everything is ranked.</strong> Add more coins above, or drag one back here.';
+            ? 'Tap a coin above to add it.'
+            : 'Every coin is ranked.';
         if (!existing) {
             const empty = document.createElement('div');
             empty.className = 'pool-empty-state';
@@ -857,6 +770,7 @@ function updatePoolEmptyState() {
 
 function updatePoolCounts(poolCoins) {
     const count = typeof poolCoins === 'number' ? poolCoins : coinContainer.querySelectorAll('.coin').length;
+    document.body.classList.toggle('has-pool', count > 0); // a phone shows the tray only then (tierlist.css)
     const pill = document.getElementById('poolCount');
     if (pill && pill.textContent !== String(count)) {
         pill.textContent = count;
@@ -865,8 +779,6 @@ function updatePoolCounts(poolCoins) {
         void pill.offsetWidth; // restart the animation
         pill.classList.add('bump');
     }
-    const unranked = document.getElementById('unrankedTotal');
-    if (unranked) unranked.textContent = count;
 }
 
 // Create coin element
@@ -1065,9 +977,6 @@ function setupEventListeners() {
         });
     }
 
-    // Command palette wiring
-    setupCommandPalette();
-
     // Clear all tiers - move coins back to the Unranked tray
     clearBtn.addEventListener('click', () => {
         closeMenus();
@@ -1123,7 +1032,6 @@ function setupEventListeners() {
             coinSet = new Set();
             customCoinData = {};
             tierContents.forEach(tier => tier.innerHTML = '');
-            closeCatalog();
             renderCoins();
             saveToLocalStorage();
             showNotification('Started over. Add coins to build a new list.');
@@ -1132,11 +1040,6 @@ function setupEventListeners() {
 
     // Degen mode toggle
     degenToggle.addEventListener('click', toggleDegenMode);
-
-    // Theme toggle
-    if (themeToggle) {
-        themeToggle.addEventListener('click', toggleTheme);
-    }
 
     // Drop zones: a whole tier row (label included) and the whole Unranked tray
     const dropZones = [...document.querySelectorAll('.tier-row'), trayEl].filter(Boolean);
@@ -1167,7 +1070,7 @@ let coinIndexReady = Promise.resolve();
 
 async function loadCoinIndex() {
     try {
-        const res = await fetch('/tier-list-assets/coins-index.json');
+        const res = await fetch('/swarm/tier-list/coins-index.json');
         if (!res.ok) return;
         const raw = await res.json();
         if (!Array.isArray(raw)) return;
@@ -1186,7 +1089,7 @@ async function loadCoinIndex() {
 }
 
 // Search the local index. Results are shaped like CoinGecko API search hits
-// so displaySearchResults and the palette consume them unchanged.
+// so displaySearchResults consumes them unchanged.
 function searchCoinIndex(query, limit) {
     if (!coinIndex || !query) return [];
     const q = query.toLowerCase();
@@ -1405,10 +1308,10 @@ function addCoin() {
     // Also check the DOM (any tier or the tray), which is authoritative
     if (coinSet.has(coinSymbol) || document.querySelector(`.coin[data-coin="${escapeSelector(coinSymbol)}"]`)) {
         coinSet.add(coinSymbol);
-        showNotification(`${coinSymbol} is already on your list.`, 'warning');
         coinInput.value = '';
         selectedCoin = null;
-        flashCoin(coinSymbol);
+        coinInput.blur();
+        pickTierFor(coinSymbol, coinInput.parentElement);
         return;
     }
 
@@ -1446,16 +1349,8 @@ function addCoin() {
     if (!customCoinData[coinSymbol] || !customCoinData[coinSymbol].logo) {
         backfillMissingLogos([coinSymbol]);
     }
-    if (openCatalogCategory) renderCatalog();
-}
-
-// Briefly highlight a coin that is already on the board or in the tray
-function flashCoin(symbol) {
-    const el = document.querySelector(`.coin[data-coin="${escapeSelector(symbol)}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    el.classList.add('is-picking');
-    setTimeout(() => el.classList.remove('is-picking'), 1200);
+    coinInput.blur(); // a phone's keyboard makes room for the picker
+    pickTierFor(coinSymbol, coinInput.parentElement);
 }
 
 // Remove coin from the list
@@ -1509,7 +1404,6 @@ function removeCoin(coinSymbol) {
     }
 
     saveToLocalStorage();
-    if (openCatalogCategory) renderCatalog();
     showUndoToast(safeCoinName);
 }
 
@@ -1613,7 +1507,6 @@ function undoRemove() {
     }
 
     saveToLocalStorage();
-    if (openCatalogCategory) renderCatalog();
     announceToScreenReader(`${symbol} restored`);
     lastRemovedCoin = null;
     clearTimeout(undoTimeout);
@@ -1644,8 +1537,8 @@ function triggerSTierConfetti(targetElement) {
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
 
-    // Confetti colors (S-tier green + gold accents)
-    const colors = ['#22c55e', '#16a34a', '#ffd700', '#00f0ff', '#ff006e', '#ffffff'];
+    // Confetti colors (the S tier's violet and the tiers under it)
+    const colors = ['#A78BFA', '#C9B8FF', '#5AA9F5', '#3CCFB4', '#ffffff'];
 
     // Scale down particle count if we're getting close to the cap
     const headroom = MAX_CONCURRENT_CONFETTI_PARTICLES - activeParticles;
@@ -1913,7 +1806,7 @@ function placeCoin(coinEl, dropTarget) {
         : `${coinEl.dataset.coin} ranked ${dropTarget.dataset.tier}`);
 }
 
-// Move a coin with the tier picker or the palette ('pool' sends it back to Unranked)
+// Move a coin with the tier picker ('pool' sends it back to Unranked)
 function moveCoinTo(coinEl, tier) {
     const target = tier === 'pool' ? coinContainer : tierElementCache[tier]?.content;
     if (!coinEl || !target || coinEl.parentElement === target) return;
@@ -1969,7 +1862,6 @@ function handleDragStart(e) {
     draggedElement = e.currentTarget;
     autoScrollArmed = false;
     closeTierPicker();
-    closeCatalog();
     e.currentTarget.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     // SECURITY: Use text/plain with sanitized coin name instead of innerHTML
@@ -2058,7 +1950,6 @@ function beginTouchDrag() {
     draggedElement = coinEl;
     autoScrollArmed = false;
     closeTierPicker();
-    closeCatalog();
 
     // Create a visual clone for dragging
     touchClone = coinEl.cloneNode(true);
@@ -2233,6 +2124,7 @@ function handleCoinClick(e) {
 // ============================================
 
 let pickerCoin = null;
+let pickerAnchor = null; // what the picker opens beside: the coin itself, or the tile or search field it was added from
 
 function setupTierPicker() {
     if (!tierPickerEl) return;
@@ -2275,7 +2167,7 @@ function setupTierPicker() {
     // Clicking anywhere else closes it
     document.addEventListener('click', (e) => {
         if (!pickerCoin) return;
-        if (e.target.closest('#tierPicker') || e.target.closest('.coin') === pickerCoin) return;
+        if (e.target.closest('#tierPicker, .catalog-coin, .search-item') || e.target.closest('.coin') === pickerCoin) return;
         closeTierPicker();
     });
 
@@ -2285,12 +2177,12 @@ function setupTierPicker() {
     coinContainer.addEventListener('scroll', reposition, { passive: true });
 }
 
-function openTierPicker(coinEl) {
+function openTierPicker(coinEl, anchor = coinEl) {
     if (!tierPickerEl || !coinEl) return;
-    closeCatalog();
     closeMenus();
     if (pickerCoin && pickerCoin !== coinEl) pickerCoin.classList.remove('is-picking');
     pickerCoin = coinEl;
+    pickerAnchor = anchor;
     coinEl.classList.add('is-picking');
 
     const symbol = coinEl.dataset.coin;
@@ -2322,7 +2214,7 @@ function openTierPicker(coinEl) {
 
     // Keyboard and screen-reader users land on the first tier
     const first = tierPickerEl.querySelector('.pick:not(.is-current)');
-    if (first && (document.activeElement === coinEl || window.matchMedia('(hover: none)').matches)) {
+    if (first && (document.activeElement === anchor || window.matchMedia('(hover: none)').matches)) {
         first.focus({ preventScroll: true });
     }
 }
@@ -2334,7 +2226,7 @@ function closeTierPicker(returnFocus) {
     if (!tierPickerEl.hidden) tierPickerEl.hidden = true;
     if (coinEl) {
         coinEl.classList.remove('is-picking');
-        if (returnFocus && document.contains(coinEl)) coinEl.focus({ preventScroll: true });
+        if (returnFocus) (document.contains(pickerAnchor) ? pickerAnchor : coinEl).focus({ preventScroll: true });
     }
 }
 
@@ -2350,13 +2242,13 @@ function positionTierPicker() {
         tierPickerEl.style.top = '';
         return;
     }
-    const rect = pickerCoin.getBoundingClientRect();
+    const rect = pickerAnchor.getBoundingClientRect();
     const width = tierPickerEl.offsetWidth;
     const height = tierPickerEl.offsetHeight;
     const margin = 10;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const inTray = Boolean(pickerCoin.closest('#tray'));
+    const inTray = Boolean(pickerAnchor.closest('#tray'));
     let left;
     let top;
 
@@ -2431,7 +2323,7 @@ function closeMenus() {
     if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
-const TRAY_PREF_KEY = 'martinezAccessTierListTrayCollapsed';
+const TRAY_PREF_KEY = 'swarmTierListTrayCollapsed';
 
 function setupTray() {
     const toggle = document.getElementById('trayToggle');
@@ -2526,7 +2418,7 @@ function monogramPngDataUrl(symbol) {
     ctx.arc(64, 64, 64, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = `hsl(${hue}, 55%, 90%)`;
-    ctx.font = `700 ${label.length >= 3 ? 46 : 56}px Inter, Arial, sans-serif`;
+    ctx.font = `700 ${label.length >= 3 ? 46 : 56}px 'Hanken Grotesk', Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 64, 68);
@@ -2909,13 +2801,6 @@ function toggleDegenMode() {
     announceToScreenReader(isDegenMode ? 'Degen labels on' : 'Degen labels off');
 }
 
-// Toggle light and dark mode
-function toggleTheme() {
-    isLightMode = !isLightMode;
-    applyTheme();
-    saveToLocalStorage();
-}
-
 // Update tier letters and names for the current mode and custom names
 function updateTierLabels() {
     document.body.classList.toggle('degen-mode', isDegenMode);
@@ -2936,7 +2821,7 @@ function updateTierLabels() {
     });
 }
 
-// Update the tier count badges, the board status line, the first-run helper
+// Update the tier count badges, what the page shows for them
 // and the Unranked tray. Runs after every change (saveToLocalStorage calls it).
 function updateTierCounts() {
     const tiers = ['S', 'A', 'B', 'C', 'D', 'F'];
@@ -2954,12 +2839,9 @@ function updateTierCounts() {
         cached.content.classList.toggle('empty', count === 0);
     });
 
-    const totalEl = document.getElementById('tierSummaryTotal');
-    if (totalEl) totalEl.textContent = totalRanked;
-
-    // Helper: only once there are coins to rank and none are ranked yet
-    const helper = document.getElementById('tierHelper');
-    if (helper) helper.classList.toggle('visible', totalRanked === 0 && coins.length > 0);
+    // The page shows the actions once a coin is ranked (tierlist.css)
+    document.body.classList.toggle('has-ranked', totalRanked > 0);
+    syncCatalog();
 
     updatePoolEmptyState();
 }
@@ -2973,7 +2855,7 @@ function setButtonText(button, text) {
 }
 
 // ============================================
-// KEYBOARD SHORTCUTS, HELP MODAL, COMMAND PALETTE
+// KEYBOARD SHORTCUTS AND HELP
 // ============================================
 
 // Tier number keys 1-6 map to S/A/B/C/D/F in tier-list order
@@ -2986,27 +2868,17 @@ function isTypingTarget(target) {
 }
 
 function isAnyModalOpen() {
-    return document.querySelector('.help-modal-overlay.visible, .cmd-palette-overlay.visible, .confirm-modal-overlay.visible');
+    return document.querySelector('.help-modal-overlay.visible, .confirm-modal-overlay.visible');
 }
 
 function handleGlobalShortcut(e) {
-    // Cmd/Ctrl+K. command palette, overrides typing context
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        toggleCommandPalette();
-        return;
-    }
-
     // Esc closes whatever is open, topmost first
     if (e.key === 'Escape') {
         const helpOpen = document.getElementById('helpModal')?.classList.contains('visible');
-        const paletteOpen = document.getElementById('cmdPalette')?.classList.contains('visible');
         const menu = document.getElementById('moreMenu');
         if (helpOpen) { closeHelpModal(); e.preventDefault(); return; }
-        if (paletteOpen) { closeCommandPalette(); e.preventDefault(); return; }
         if (tierPickerEl && !tierPickerEl.hidden) { closeTierPicker(true); e.preventDefault(); return; }
         if (menu && !menu.hidden) { closeMenus(); document.getElementById('moreBtn')?.focus(); e.preventDefault(); return; }
-        if (openCatalogCategory) { closeCatalog(true); e.preventDefault(); return; }
         // Fall through. The coin keyboard handler manages its own Esc
     }
 
@@ -3037,30 +2909,13 @@ function handleGlobalShortcut(e) {
         }
     }
 
-    // Unmodified letter shortcuts
+    // / goes to the search
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-    switch (e.key) {
-        case '/':
-        case 's':
-            e.preventDefault();
-            coinInput?.focus();
-            coinInput?.select();
-            break;
-        case 'u':
-            if (lastRemovedCoin) {
-                e.preventDefault();
-                undoRemove();
-            }
-            break;
-        case 'e':
-            e.preventDefault();
-            exportAsImage();
-            break;
-        case 't':
-            e.preventDefault();
-            toggleTheme();
-            break;
+    if (e.key === '/') {
+        e.preventDefault();
+        coinInput?.focus();
+        coinInput?.select();
     }
 }
 
@@ -3088,363 +2943,68 @@ function closeHelpModal() {
     helpReturnFocus = null;
 }
 
-// ---------- Command palette ----------
+// A phone opens its own share sheet with the picture in it; a computer copies the picture and opens X
+const SHARES_NATIVELY = window.matchMedia('(hover: none)').matches && typeof navigator.canShare === 'function';
+const SHARE_LABEL = SHARES_NATIVELY ? 'Share' : 'Post on X';
 
-let cmdPaletteItems = [];
-let cmdPaletteActiveIndex = 0;
-// Where the pointer last moved over the results. Hover only picks a result
-// when the pointer really moves, so a mouse resting where the list opens
-// can't change which coin Enter or a number key ranks.
-let cmdPalettePointer = '';
-
-function toggleCommandPalette() {
-    const overlay = document.getElementById('cmdPalette');
-    if (!overlay) return;
-    if (overlay.classList.contains('visible')) closeCommandPalette();
-    else openCommandPalette();
+// The post: the ranking, then the link to it, cut to X's 280 characters (X counts every link as 23)
+function shareText() {
+    const encoded = encodeShareableData('v');
+    let url = buildShareUrl(encoded);
+    if (url.length > 2000) url = SITE_LABEL;
+    const header = 'My crypto tier list';
+    let summary = getTierSummary();
+    const budget = 280 - header.length - 4 - 'Rank yours: '.length - 23;
+    if (summary.length > budget) summary = summary.substring(0, budget - 1) + '…';
+    return `${header}\n\n${summary}\n\nRank yours: ${url}`;
 }
 
-function openCommandPalette() {
-    const overlay = document.getElementById('cmdPalette');
-    const input = document.getElementById('cmdPaletteInput');
-    if (!overlay || !input) return;
-    overlay.classList.add('visible');
-    overlay.setAttribute('aria-hidden', 'false');
-    closeTierPicker();
-    closeMenus();
-    closeCatalog();
-    input.value = '';
-    cmdPalettePointer = '';
-    renderCommandPaletteResults('');
-    setTimeout(() => input.focus(), 50);
+function saveBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `crypto-tier-list-${new Date().toISOString().slice(0, 10)}.jpg`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function closeCommandPalette() {
-    const overlay = document.getElementById('cmdPalette');
-    if (!overlay) return;
-    overlay.classList.remove('visible');
-    overlay.setAttribute('aria-hidden', 'true');
-}
-
-function setupCommandPalette() {
-    const overlay = document.getElementById('cmdPalette');
-    const input = document.getElementById('cmdPaletteInput');
-    const results = document.getElementById('cmdPaletteResults');
-    if (!overlay || !input || !results) return;
-
-    // Close on backdrop click
-    overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) closeCommandPalette();
-    });
-
-    // Keyboard nav inside the palette
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setCmdPaletteActive(cmdPaletteActiveIndex + 1);
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setCmdPaletteActive(cmdPaletteActiveIndex - 1);
-        } else if (e.key === 'Enter') {
-            e.preventDefault();
-            commitCommandPaletteSelection(null);
-        } else if (TIER_NUMBER_MAP[e.key]) {
-            e.preventDefault();
-            commitCommandPaletteSelection(TIER_NUMBER_MAP[e.key]);
-        }
-    });
-
-    // Debounced input for remote search
-    let debounceId = null;
-    input.addEventListener('input', () => {
-        const q = input.value.trim();
-        renderCommandPaletteResults(q);
-        if (q.length >= 2) {
-            clearTimeout(debounceId);
-            debounceId = setTimeout(() => fetchCommandPaletteRemote(q), 250);
-        }
-    });
-}
-
-function getLocalPaletteMatches(query) {
-    const q = query.toLowerCase();
-    // Flatten all static category coins, dedupe by symbol
-    const seen = new Set();
-    const matches = [];
-    for (const list of Object.values(STATIC_CATEGORY_COINS)) {
-        for (const coin of list) {
-            const sym = coin.symbol.toUpperCase();
-            if (seen.has(sym)) continue;
-            seen.add(sym);
-            if (!q || sym.toLowerCase().includes(q) || coin.name.toLowerCase().includes(q)) {
-                matches.push({
-                    symbol: sym,
-                    name: coin.name,
-                    id: coin.id,
-                    image: coin.image,
-                    source: 'local'
-                });
-            }
-        }
-    }
-
-    // Top up from the search index for coverage beyond the curated lists
-    if (q && matches.length < 8) {
-        for (const coin of searchCoinIndex(q, 8)) {
-            if (matches.length >= 8) break;
-            if (seen.has(coin.symbol)) continue;
-            seen.add(coin.symbol);
-            matches.push({
-                symbol: coin.symbol,
-                name: coin.name,
-                id: coin.id,
-                image: coin.large,
-                source: 'local'
-            });
-        }
-    }
-
-    return matches.slice(0, 8);
-}
-
-function createPaletteLogo(coin) {
-    const img = document.createElement('img');
-    img.alt = '';
-    img.referrerPolicy = 'no-referrer';
-    img.decoding = 'async';
-    setLogoImage(img, coin.symbol, coin.image);
-    return img;
-}
-
-function renderCommandPaletteResults(query) {
-    const results = document.getElementById('cmdPaletteResults');
-    if (!results) return;
-    results.innerHTML = '';
-
-    const matches = getLocalPaletteMatches(query);
-    cmdPaletteItems = matches;
-    cmdPaletteActiveIndex = 0;
-
-    if (matches.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'cmd-palette-empty';
-        empty.textContent = query.length >= 2 ? 'Searching…' : 'Type at least 2 characters.';
-        results.appendChild(empty);
-        return;
-    }
-
-    matches.forEach((coin, idx) => results.appendChild(createPaletteItem(coin, idx)));
-}
-
-function createPaletteItem(coin, idx) {
-    const item = document.createElement('div');
-    item.className = 'cmd-palette-item' + (idx === cmdPaletteActiveIndex ? ' active' : '');
-    item.dataset.index = idx;
-    item.setAttribute('role', 'option');
-
-    item.appendChild(createPaletteLogo(coin));
-
-    const info = document.createElement('div');
-    info.className = 'cmd-palette-info';
-    const name = document.createElement('span');
-    name.className = 'cmd-palette-name';
-    name.textContent = coin.name;
-    const sym = document.createElement('span');
-    sym.className = 'cmd-palette-symbol';
-    sym.textContent = coin.symbol;
-    info.appendChild(name);
-    info.appendChild(sym);
-    item.appendChild(info);
-
-    item.addEventListener('mousemove', (e) => {
-        const at = `${e.screenX},${e.screenY}`;
-        if (at === cmdPalettePointer) return;
-        cmdPalettePointer = at;
-        if (idx !== cmdPaletteActiveIndex) setCmdPaletteActive(idx);
-    });
-    item.addEventListener('click', () => {
-        cmdPaletteActiveIndex = idx;
-        commitCommandPaletteSelection(null);
-    });
-    return item;
-}
-
-async function fetchCommandPaletteRemote(query) {
-    try {
-        const response = await rateLimitedFetch(
-            `https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(query)}`
-        );
-        if (!response.ok) return;
-        const data = await response.json();
-        if (!data.coins || data.coins.length === 0) return;
-
-        // Merge with local matches. dedupe by symbol
-        const existingSymbols = new Set(cmdPaletteItems.map(c => c.symbol));
-        const remote = data.coins.slice(0, 8).map(c => ({
-            symbol: c.symbol.toUpperCase(),
-            name: c.name,
-            id: c.id,
-            image: c.large || c.thumb || '',
-            source: 'remote'
-        })).filter(c => !existingSymbols.has(c.symbol));
-
-        // Only re-render if the query still matches the input (racy typing)
-        const input = document.getElementById('cmdPaletteInput');
-        if (!input || input.value.trim() !== query) return;
-
-        cmdPaletteItems = [...cmdPaletteItems, ...remote].slice(0, 12);
-        const results = document.getElementById('cmdPaletteResults');
-        if (!results) return;
-        // Re-render list preserving active index
-        const active = cmdPaletteActiveIndex;
-        renderCommandPaletteList();
-        setCmdPaletteActive(active);
-    } catch (_) {
-        // Silent. the local matches are already shown
-    }
-}
-
-function renderCommandPaletteList() {
-    const results = document.getElementById('cmdPaletteResults');
-    if (!results) return;
-    results.innerHTML = '';
-    if (cmdPaletteItems.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'cmd-palette-empty';
-        empty.textContent = 'No matches.';
-        results.appendChild(empty);
-        return;
-    }
-    cmdPaletteItems.forEach((coin, idx) => results.appendChild(createPaletteItem(coin, idx)));
-}
-
-function setCmdPaletteActive(index) {
-    if (cmdPaletteItems.length === 0) return;
-    const n = cmdPaletteItems.length;
-    cmdPaletteActiveIndex = ((index % n) + n) % n;
-    const results = document.getElementById('cmdPaletteResults');
-    if (!results) return;
-    Array.from(results.children).forEach(child => child.classList.remove('active'));
-    const active = results.querySelector(`[data-index="${cmdPaletteActiveIndex}"]`);
-    if (active) {
-        active.classList.add('active');
-        active.scrollIntoView({ block: 'nearest' });
-    }
-}
-
-function commitCommandPaletteSelection(targetTier) {
-    const coin = cmdPaletteItems[cmdPaletteActiveIndex];
-    if (!coin) return;
-
-    const symbol = sanitizeCoinName(String(coin.symbol || '').toUpperCase());
-    if (!symbol) return;
-
-    // Use the existing add flow. It handles sanitizing, dedupe and persistence
-    const isNew = !coinSet.has(symbol) && !coinExistsInDOM(symbol);
-    if (isNew) {
-        addCoinFromCategory(symbol, coin);
-    }
-
-    closeCommandPalette();
-
-    const coinEl = document.querySelector(`.coin[data-coin="${escapeSelector(symbol)}"]`);
-    if (targetTier && isValidTierName(targetTier)) {
-        if (coinEl) moveCoinTo(coinEl, targetTier);
-        showNotification(`${symbol} ranked ${getTierLetter(targetTier)}.`);
-    } else if (isNew) {
-        showNotification(`${symbol} added to Unranked.`);
-    } else {
-        showNotification(`${symbol} is already on your list.`, 'warning');
-        flashCoin(symbol);
-    }
-    if (openCatalogCategory) renderCatalog();
-}
-
-// Share to X (Twitter)
 async function shareToX() {
     setButtonLoading(shareBtn, 'Preparing…');
-
     try {
-        // Use the same export logic as exportAsImage
-        const { canvas, exportContainer } = await createExportCanvas();
+        const canvas = await exportCanvas();
+        const blob = await canvasBlob(canvas);
+        const text = shareText();
+        const file = new File([blob], 'crypto-tier-list.jpg', { type: 'image/jpeg' });
 
-        // Clean up the export container
-        document.body.removeChild(exportContainer);
-
-        // Convert canvas to blob (JPEG format)
-        canvas.toBlob(async (blob) => {
-
-            // Try to copy image to clipboard
-            let clipboardSuccess = false;
+        if (SHARES_NATIVELY && navigator.canShare({ files: [file] })) {
+            const share = () => navigator.share({ files: [file], text });
             try {
-                const item = new ClipboardItem({ 'image/jpeg': blob });
-                await navigator.clipboard.write([item]);
-                clipboardSuccess = true;
-                console.log('Image copied to clipboard');
-            } catch (err) {
-                console.log('Clipboard copy not supported or failed:', err);
-                // Fallback: download the image if clipboard fails
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                const timestamp = new Date().toISOString().slice(0, 10);
-                link.download = `martinez-access-tier-list-${timestamp}.jpg`;
-                link.href = url;
-                link.click();
-                URL.revokeObjectURL(url);
+                await share();
+            } catch (error) {
+                // The picture took longer than the tap stays valid for: one more tap opens the sheet
+                if (error.name === 'NotAllowedError') showConfirmModal('Your picture is ready.', () => share().catch(() => {}), { confirmLabel: 'Share' });
+                else if (error.name !== 'AbortError') throw error;
             }
+            resetButtonLoading(shareBtn, SHARE_LABEL);
+            return;
+        }
 
-            // Get tier list summary for tweet
-            const tierSummary = getTierSummary();
-
-            // Verdict link so the full review is one click away
-            const encoded = encodeShareableData('v');
-            const verdictUrl = buildShareUrl(encoded);
-            const includeLink = verdictUrl.length <= 2000;
-
-            // Build the post with the URL last and truncate only the summary.
-            // X counts every URL as 23 chars (t.co), so budget with that
-            const header = 'My crypto tier list';
-            const footer = includeLink
-                ? `Make your own tier list at martinezaccess.com/tier-list\n\n${verdictUrl}`
-                : 'Make your own tier list at martinezaccess.com/tier-list';
-            const footerTcoLength = includeLink
-                ? 'Make your own tier list at '.length + 23 + 2 + 23
-                : 'Make your own tier list at '.length + 23;
-            let summary = tierSummary;
-            const budget = 280 - header.length - 4 - footerTcoLength;
-            if (summary.length > budget) {
-                summary = summary.substring(0, Math.max(0, budget - 1)) + '…';
-            }
-            const tweetText = `${header}\n\n${summary}\n\n${footer}`;
-
-            // Keep the published verdict in the address bar
-            if (includeLink) {
-                window.history.replaceState(null, '', `#share=${encodeURIComponent(encoded)}`);
-            }
-
-            if (clipboardSuccess) {
-                // Show notification
-                showNotification('Image copied. Paste it into your post with Ctrl+V or Cmd+V.');
-            }
-
-            // Small delay before opening Twitter
-            await new Promise(resolve => setTimeout(resolve, 300));
-
-            // Open X with pre-filled tweet
-            // SECURITY: Use noopener to prevent reverse tabnabbing
-            const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
-            const twitterWindow = window.open(twitterUrl, '_blank', 'noopener,noreferrer');
-            if (twitterWindow) {
-                twitterWindow.opener = null;
-            }
-
-            setButtonSuccess(shareBtn, 'Opened X', 'Share on X');
-        }, 'image/jpeg', 0.95);
-
+        try {
+            // Browsers copy PNG pictures only
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvasBlob(canvas, 'image/png') })]);
+            showNotification('Picture copied. Paste it into your post.');
+        } catch (_) {
+            saveBlob(blob);
+            showNotification('Picture saved. Add it to your post.');
+        }
+        await new Promise(resolve => setTimeout(resolve, 300));
+        // SECURITY: noopener, so the new tab can't reach this one
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+        setButtonSuccess(shareBtn, 'Opened X', SHARE_LABEL);
     } catch (error) {
         console.error('Share failed:', error);
-        showNotification('Could not create the image. Please try again.', 'error');
-        resetButtonLoading(shareBtn, 'Share on X');
+        showNotification('Could not make the picture. Please try again.', 'error');
+        resetButtonLoading(shareBtn, SHARE_LABEL);
     }
 }
 
@@ -3465,7 +3025,7 @@ function getTierSummary() {
         }
     });
 
-    return summary.length > 0 ? summary.join('\n') : 'Check out this portfolio verdict!';
+    return summary.join('\n');
 }
 
 // Convert image URL to data URL using canvas with CORS proxy
@@ -3520,7 +3080,7 @@ function loadExportRenderer() {
                 script.remove();
                 reject(new Error('Image export could not load. Please try again.'));
             }
-            script.src = '/tier-list-assets/vendor/html2canvas.min.js';
+            script.src = '/swarm/tier-list/html2canvas.min.js';
             script.onload = () => {
                 clearTimeout(timeout);
                 if (typeof window.html2canvas === 'function') resolve();
@@ -3552,16 +3112,16 @@ async function createExportCanvas() {
     // producing a 3000px+ canvas that html2canvas struggles with on mobile.
     const MAX_COINS_PER_ROW_EXPORT = 15;
     const coinsForWidth = Math.min(maxCoinsInTier, MAX_COINS_PER_ROW_EXPORT);
-    const calculatedWidth = Math.max(1000, 140 + (coinsForWidth * 85));
+    const calculatedWidth = Math.max(1000, 190 + (coinsForWidth * 82));
 
-    // Export palette: the site's dark theme, whatever theme is on screen
-    const EXPORT_BG = '#11171d';
-    const EXPORT_ROW = '#161f28';
-    const EXPORT_LINE = 'rgba(211, 221, 228, 0.08)';
-    const EXPORT_INK = '#e6ecef';
-    const EXPORT_MUTED = '#9aaab7';
-    const EXPORT_TIER_INK = '#13202a';
-    const EXPORT_LOGO_BG = '#23313d';
+    // The page's own colours
+    const EXPORT_BG = '#0B0B0D';
+    const EXPORT_ROW = '#141417';
+    const EXPORT_LINE = '#232328';
+    const EXPORT_INK = '#EEEBE4';
+    const EXPORT_MUTED = '#A9A498';
+    const EXPORT_TIER_INK = '#0B0B0D';
+    const EXPORT_LOGO_BG = '#2A2A30';
 
     // Create export container matching website appearance
     const exportContainer = document.createElement('div');
@@ -3571,34 +3131,31 @@ async function createExportCanvas() {
         top: 0;
         width: ${calculatedWidth}px;
         background: ${EXPORT_BG};
-        padding: 22px 22px 16px;
-        font-family: 'Inter', Arial, sans-serif;
+        padding: 28px 28px 20px;
+        font-family: 'Hanken Grotesk', Arial, sans-serif;
     `;
 
     // Header so the exported image is self-explanatory when shared
     const exportHeader = document.createElement('div');
     exportHeader.style.cssText = `
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        padding: 0 2px 16px;
+        padding: 0 2px 20px;
     `;
     const exportTitle = document.createElement('div');
     exportTitle.style.cssText = `
-        font-size: 24px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
+        font-family: 'Unbounded', Arial, sans-serif;
+        font-size: 26px;
+        font-weight: 600;
         color: ${EXPORT_INK};
     `;
-    exportTitle.textContent = 'Crypto tier list';
-    const exportBrand = document.createElement('div');
-    exportBrand.style.cssText = `
-        font-size: 13px;
-        font-weight: 600;
-        letter-spacing: 0.16em;
-        color: ${EXPORT_MUTED};
-    `;
-    exportBrand.textContent = 'MARTINEZ ACCESS';
+    exportTitle.textContent = 'My crypto tier list';
+    const exportBrand = document.createElement('img');
+    exportBrand.src = '/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg';
+    exportBrand.alt = 'Swarm';
+    exportBrand.width = 160;
+    exportBrand.height = 49;
     exportHeader.appendChild(exportTitle);
     exportHeader.appendChild(exportBrand);
     exportContainer.appendChild(exportHeader);
@@ -3641,7 +3198,7 @@ async function createExportCanvas() {
             display: flex;
             width: 100%;
             margin-bottom: 6px;
-            border-radius: 10px;
+            border-radius: 14px;
             overflow: hidden;
             background: ${EXPORT_ROW};
             border: 1px solid ${EXPORT_LINE};
@@ -3650,8 +3207,8 @@ async function createExportCanvas() {
 
         const label = document.createElement('div');
         label.style.cssText = `
-            width: 112px;
-            min-width: 112px;
+            width: 128px;
+            min-width: 128px;
             background: ${tier.color};
             padding: 10px 8px;
             display: flex;
@@ -3663,9 +3220,9 @@ async function createExportCanvas() {
 
         const letterDiv = document.createElement('div');
         letterDiv.style.cssText = `
-            font-family: 'Inter', Arial, sans-serif;
-            font-size: ${tier.letter.length > 2 ? '24px' : '34px'};
-            font-weight: 800;
+            font-family: 'Unbounded', Arial, sans-serif;
+            font-size: ${tier.letter.length > 2 ? '22px' : '32px'};
+            font-weight: 600;
             white-space: nowrap;
             line-height: 1.1;
         `;
@@ -3673,11 +3230,11 @@ async function createExportCanvas() {
 
         const labelTextDiv = document.createElement('div');
         labelTextDiv.style.cssText = `
-            font-family: 'Inter', Arial, sans-serif;
-            font-size: 9px;
-            font-weight: 700;
-            line-height: 13px;
-            letter-spacing: 0.06em;
+            font-family: 'Hanken Grotesk', Arial, sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 14px;
+            letter-spacing: 0.02em;
             max-width: 100%;
             overflow-wrap: anywhere;
             text-align: center;
@@ -3717,7 +3274,7 @@ async function createExportCanvas() {
                 height: 52px;
                 object-fit: contain;
                 border-radius: 50%;
-                background: ${darkLogo ? '#e6ecef' : EXPORT_LOGO_BG};
+                background: ${darkLogo ? '#EEEBE4' : EXPORT_LOGO_BG};
             `;
             logo.src = imageCache[coinName];
             logo.alt = coinName;
@@ -3728,9 +3285,9 @@ async function createExportCanvas() {
             const text = document.createElement('div');
             text.style.cssText = `
                 color: ${EXPORT_INK};
-                font-family: 'Inter', Arial, sans-serif;
-                font-weight: 700;
-                font-size: 11px;
+                font-family: 'Hanken Grotesk', Arial, sans-serif;
+                font-weight: 600;
+                font-size: 13px;
                 line-height: 16px;
                 letter-spacing: 0.04em;
                 margin-top: 6px;
@@ -3756,12 +3313,12 @@ async function createExportCanvas() {
     `;
     const footerText = document.createElement('span');
     footerText.style.cssText = `
-        font-family: 'Inter', Arial, sans-serif;
-        font-size: 12px;
+        font-family: 'Hanken Grotesk', Arial, sans-serif;
+        font-size: 16px;
+        font-weight: 600;
         color: ${EXPORT_MUTED};
-        letter-spacing: 0.04em;
     `;
-    footerText.textContent = 'martinezaccess.com/tier-list';
+    footerText.textContent = SITE_LABEL;
     footer.appendChild(footerText);
     exportContainer.appendChild(footer);
 
@@ -3781,11 +3338,9 @@ async function createExportCanvas() {
     // Brief pause for rendering
     await new Promise(resolve => setTimeout(resolve, 100));
 
-    console.log('Creating canvas with', images.length, 'images...');
-
     // Use html2canvas - no CORS issues since we use data URLs
     const canvas = await html2canvas(exportContainer, {
-        backgroundColor: '#11171d',
+        backgroundColor: EXPORT_BG,
         scale: 2,
         logging: false,
         useCORS: false,
@@ -3794,8 +3349,6 @@ async function createExportCanvas() {
         removeContainer: false
     });
 
-    console.log('Canvas created:', canvas.width, 'x', canvas.height);
-
     if (canvas.width === 0 || canvas.height === 0) {
         throw new Error('Canvas has zero dimensions');
     }
@@ -3803,36 +3356,31 @@ async function createExportCanvas() {
     return { canvas, exportContainer };
 }
 
-// Export tier list as image
+async function exportCanvas() {
+    const { canvas, exportContainer } = await createExportCanvas();
+    exportContainer.remove();
+    return canvas;
+}
+
+function canvasBlob(canvas, type = 'image/jpeg') {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('No picture'))), type, 0.95);
+    });
+}
+
 async function exportAsImage() {
-    setButtonLoading(exportBtn, 'Exporting…');
-
+    if (document.querySelectorAll('.tier-content .coin').length === 0) {
+        showNotification('Rank a coin first.', 'warning');
+        return;
+    }
+    setButtonLoading(exportBtn, 'Saving…');
     try {
-        const { canvas, exportContainer } = await createExportCanvas();
-        document.body.removeChild(exportContainer);
-
-        canvas.toBlob((blob) => {
-            if (!blob) {
-                showNotification('Export failed. Please try again.', 'error');
-                resetButtonLoading(exportBtn, 'Export image');
-                return;
-            }
-
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const timestamp = new Date().toISOString().slice(0, 10);
-            link.download = `martinez-access-tier-list-${timestamp}.jpg`;
-            link.href = url;
-            link.click();
-            URL.revokeObjectURL(url);
-
-            setButtonSuccess(exportBtn, 'Saved', 'Export image');
-        }, 'image/jpeg', 0.95);
-
+        saveBlob(await canvasBlob(await exportCanvas()));
+        setButtonSuccess(exportBtn, 'Saved', 'Save picture');
     } catch (error) {
         console.error('Export failed:', error);
-        showNotification(`Export failed. ${error.message || 'Please try again.'}`, 'error');
-        resetButtonLoading(exportBtn, 'Export image');
+        showNotification('Could not make the picture. Please try again.', 'error');
+        resetButtonLoading(exportBtn, 'Save picture');
     }
 }
 
@@ -3860,7 +3408,6 @@ function actualSaveToLocalStorage() {
         customCoinData: customCoinData,
         customTierNames: customTierNames,
         isDegenMode: isDegenMode,
-        isLightMode: isLightMode,
         tiers: {}
     };
 
@@ -3882,7 +3429,6 @@ function actualSaveToLocalStorage() {
                 coins: coins.slice(-50), // Keep last 50 coins
                 customCoinData: {},
                 isDegenMode: isDegenMode,
-                isLightMode: isLightMode,
                 tiers: state.tiers
             };
             // Only keep customCoinData for coins we're keeping
@@ -3891,24 +3437,23 @@ function actualSaveToLocalStorage() {
                     trimmedState.customCoinData[coin] = customCoinData[coin];
                 }
             });
-            localStorage.setItem('martinezAccessTierListState', JSON.stringify(trimmedState));
+            localStorage.setItem(STATE_KEY, JSON.stringify(trimmedState));
         } else {
-            localStorage.setItem('martinezAccessTierListState', stateString);
+            localStorage.setItem(STATE_KEY, stateString);
         }
     } catch (error) {
         if (error.name === 'QuotaExceededError' || error.code === 22) {
             console.error('localStorage quota exceeded, clearing old data');
             // Try to clear and save minimal state
             try {
-                localStorage.removeItem('martinezAccessTierListState');
+                localStorage.removeItem(STATE_KEY);
                 const minimalState = {
                     coins: coins.slice(-20),
                     customCoinData: {},
                     isDegenMode: isDegenMode,
-                    isLightMode: isLightMode,
                     tiers: state.tiers
                 };
-                localStorage.setItem('martinezAccessTierListState', JSON.stringify(minimalState));
+                localStorage.setItem(STATE_KEY, JSON.stringify(minimalState));
             } catch (retryError) {
                 console.error('Failed to save even minimal state:', retryError);
             }
@@ -3918,8 +3463,23 @@ function actualSaveToLocalStorage() {
     }
 }
 
+// A list saved at martinezaccess.com/tier-list, the tool's old address, arrives once in the link's fragment
+// (public/tier-list-moved.html). It is kept only when this browser has no list here yet, and goes through the same
+// checks as any saved list (loadFromLocalStorage).
+function importMovedList() {
+    const moved = window.tlMoved; // taken out of the address bar by the page (tierlist/page.tsx TAKE_MOVED)
+    if (typeof moved !== 'string') return;
+    delete window.tlMoved;
+    try {
+        if (localStorage.getItem(STATE_KEY)) return;
+        const text = decodeURIComponent(moved);
+        const state = JSON.parse(text);
+        if (state && typeof state === 'object' && Array.isArray(state.coins)) localStorage.setItem(STATE_KEY, text);
+    } catch (_) {}
+}
+
 function loadFromLocalStorage() {
-    const savedState = localStorage.getItem('martinezAccessTierListState');
+    const savedState = localStorage.getItem(STATE_KEY);
 
     if (!savedState) return;
 
@@ -3979,11 +3539,6 @@ function loadFromLocalStorage() {
             updateTierLabels();
         }
 
-        // Restore theme preference (applied by applyTheme in init)
-        if (typeof state.isLightMode === 'boolean') {
-            isLightMode = state.isLightMode;
-        }
-
         // SECURITY: Restore and validate coins list
         if (Array.isArray(state.coins)) {
             coins = state.coins
@@ -4021,7 +3576,7 @@ function loadFromLocalStorage() {
     } catch (error) {
         console.error('Error loading saved state:', error);
         // SECURITY: Clear potentially corrupted data
-        localStorage.removeItem('martinezAccessTierListState');
+        localStorage.removeItem(STATE_KEY);
     }
 }
 
@@ -4034,7 +3589,7 @@ function loadFromLocalStorage() {
 // - Version 2 uses ~ as main separator
 // - Tiers: TIER:COIN1,COIN2|TIER:COIN (only non-empty tiers)
 // - d1 = degen mode on (omit if off)
-// - l1 = light mode on (omit if off)
+// - l1 = light mode in links made before Dec 24, 2026 (read and ignored)
 // - n = custom tier names (optional)
 
 // Encode tier list to compact URL format
@@ -4066,7 +3621,6 @@ function encodeShareableData(mode) {
     // Encode flags (only if true)
     const flags = [];
     if (isDegenMode) flags.push('d1');
-    if (isLightMode) flags.push('l1');
     if (flags.length > 0) {
         parts.push(flags.join(''));
     }
@@ -4291,7 +3845,7 @@ async function copyTextWithFallback(text) {
 // open a pre-filled tweet tagging the reviewer
 async function submitForReview() {
     if (coins.length === 0) {
-        showNotification('Add the coins you hold first.', 'warning');
+        showNotification('Add some coins first.', 'warning');
         return;
     }
 
@@ -4323,10 +3877,11 @@ async function submitForReview() {
         twitterWindow.opener = null;
     }
 
-    setButtonSuccess(submitBtn, 'Opened X', 'Submit for review');
+    setButtonSuccess(submitBtn, 'Opened X', 'Ask Jesus to rank them');
+    closeMenus();
     showNotification(copied
-        ? 'Post opened on X. The link is copied too, so you can DM it instead.'
-        : 'Post opened on X with your submission link in it.');
+        ? 'Post opened on X. The link is copied too.'
+        : 'Post opened on X.');
 }
 
 // Copy shareable link to clipboard
@@ -4367,19 +3922,12 @@ async function copyShareableLink() {
     if (copied) {
         setButtonSuccess(copyLinkBtn, 'Copied', 'Copy link');
         showNotification(mode === 's'
-            ? 'Link copied. Nothing is ranked yet, so it opens as a portfolio to rank.'
+            ? 'Link copied. Whoever opens it can rank these coins.'
             : 'Link to your tier list copied.');
     } else {
         // Last resort: show the URL in a dialog the user can copy manually
         resetButtonLoading(copyLinkBtn, 'Copy link');
         showShareLinkFallback(url);
-    }
-
-    // Reflect published verdicts in the address bar. Submission links are
-    // deliberately NOT put in the hash. reloading would drop the builder
-    // into review mode on their own portfolio.
-    if (mode === 'v') {
-        window.history.replaceState(null, '', `#share=${encodeURIComponent(encoded)}`);
     }
 }
 
@@ -4613,11 +4161,6 @@ function loadFromShareableLink() {
             isDegenMode = data.d;
         }
 
-        // Load light mode (applied by applyTheme in init)
-        if (typeof data.l === 'boolean') {
-            isLightMode = data.l;
-        }
-
         // Load custom tier names
         if (data.n && typeof data.n === 'object') {
             customTierNames = {};
@@ -4652,13 +4195,13 @@ function loadFromShareableLink() {
         // refresh re-imports from the hash that is still in the URL.
 
         showNotification(viewMode === 'review'
-            ? 'Portfolio submission loaded. Rank the coins in Unranked.'
+            ? 'Rank the coins in Unranked.'
             : 'Shared tier list loaded.');
 
         return true;
     } catch (error) {
         console.error('Error loading shared portfolio:', error);
-        showNotification('Failed to load shared portfolio.', 'error');
+        showNotification('That shared link is broken, so your own list is shown instead.', 'warning');
         window.history.replaceState(null, '', window.location.pathname);
         return false;
     }
@@ -4714,7 +4257,8 @@ function showNotification(message, type = 'success') {
 }
 
 // Initialize on load
-document.addEventListener('DOMContentLoaded', init);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
 
 // MEMORY: Cleanup function to prevent memory leaks
 function cleanup() {

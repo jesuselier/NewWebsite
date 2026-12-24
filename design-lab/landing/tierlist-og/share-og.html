@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swarm crypto tier list share image (1200x630 source)</title>
+<!-- Source for public/brand/swarm/social/swarm-tierlist-og-1200x630.png, the share card of joinswarm.ai/tierlist (Dec 24,
+     2026). Rendered in Chrome by render.mjs at exactly 1200x630, device scale 1. The six tiers in the page's own colours
+     (tierlist.css), hexagons where the coins go: no coin is shown, so nobody reads a ranking into it. -->
+<link rel="stylesheet" href="../brand/swarm/swarm-tokens.css">
+<style>
+  @font-face { font-family: "Unbounded"; font-weight: 600; src: url("../../../public/swarm-site/fonts/unbounded-latin.woff2") format("woff2"); }
+  html, body { margin: 0; background: #0B0B0D; }
+  .card { position: relative; width: 1200px; height: 630px; overflow: hidden; background: var(--swarm-ground); }
+  .card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(48% 60% at 22% 0%, rgb(167 139 250 / .34), transparent), radial-gradient(44% 56% at 60% 0%, rgb(90 169 245 / .24), transparent), radial-gradient(40% 56% at 92% 0%, rgb(60 207 180 / .2), transparent); }
+  .logo { position: absolute; left: 64px; top: 56px; width: 220px; }
+  .h { position: absolute; left: 64px; top: 208px; margin: 0; font: 600 78px/1.06 var(--swarm-font-display); letter-spacing: -.035em; color: var(--swarm-text); }
+  .board { position: absolute; top: 57px; right: 0; display: grid; gap: 12px; }
+  .row { display: flex; align-items: center; width: 592px; height: 76px; border-radius: 18px 0 0 18px; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, var(--t) 22%, #111114), #111114 90%); }
+  .row b { display: grid; place-items: center; width: 116px; height: 100%; margin-right: 22px; background: linear-gradient(155deg, color-mix(in srgb, var(--t) 78%, #fff), var(--t) 58%); font: 600 38px/1 var(--swarm-font-display); color: #0B0B0D; }
+  .row svg { width: 52px; height: 58px; margin-right: 12px; fill: color-mix(in srgb, var(--t) 26%, transparent); stroke: var(--t); stroke-width: 2; }
+</style>
+</head>
+<body class="swarm">
+<div class="card" id="card">
+  <img class="logo" src="../../../public/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="">
+  <h1 class="h">Crypto<br>tier list</h1>
+  <div class="board" id="board"></div>
+</div>
+<script>
+  document.getElementById("board").innerHTML = [["S", "#A78BFA", 4], ["A", "#5AA9F5", 6], ["B", "#3CCFB4", 5], ["C", "#F2A35E", 3], ["D", "#F0735F", 2], ["F", "#8F939C", 1]]
+    .map(([l, c, n]) => `<div class="row" style="--t:${c}"><b>${l}</b>${'<svg viewBox="0 0 52 58"><path d="M26 2 49 15v28L26 56 3 43V15Z"/></svg>'.repeat(n)}</div>`).join("");
+</script>
+</body>
+</html>

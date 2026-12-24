@@ -1,5 +1,5 @@
 import "server-only";
-import coins from "@/public/tier-list-assets/coins-index.json";
+import coins from "@/public/swarm/tier-list/coins-index.json";
 import { SMART_COINS } from "./smart";
 import { SMART_BOARD, boardRows, type BoardRow } from "./smartBoard";
 import type { SmartRun } from "./smartMatch";

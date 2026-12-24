@@ -1,12 +1,12 @@
 import type { HubLinks } from "@/lib/hub/links";
-import PageTabs from "../../hub/_components/PageTabs";
+import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 
 /**
- * The gamma page's bar, as the burns page's: the Swarm logo back to the hub, Burns and Gamma side by side (PageTabs; the
+ * The gamma and tier list pages' bar, as the burns page's: the Swarm logo back to the hub, the pages side by side (PageTabs; the
  * quiz, which shares this bar, passes its own `name` instead, shown on wide screens), the outline "Back to the hub" ("Hub" on phones) and Join Swarm, gold only while the closing CTA's gold button is off
  * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. A server component.
  */
-export default function GammaBarTop({ links, name }: { links: HubLinks; name?: string }) {
+export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab }) {
   return (
     <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
       <a className="ga-logo" href={links.hub}>
@@ -14,7 +14,7 @@ export default function GammaBarTop({ links, name }: { links: HubLinks; name?: s
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
-      {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here="gamma" />}
+      {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
       <nav className="ga-r" aria-label="Swarm">
         <a className="btn-out ga-back" href={links.hub}>
           <span className="ga-l">Back to the hub</span>

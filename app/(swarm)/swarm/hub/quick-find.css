@@ -66,14 +66,14 @@
     -webkit-mask: var(--qf-glass) center / contain no-repeat; mask: var(--qf-glass) center / contain no-repeat;
   }
 }
-/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, Gamma, search, Join Swarm, Menu) down to 320 px.
-   Since the Gamma tile (Dec 22, 2026) the wordmark takes what the five buttons leave it, 88 to 108 px, down to 425 px;
-   under that only the logo's hex mark shows (the link keeps its "Swarm" name). The gaps are 6 px under 460 px and from
-   375 to 389 px, 4 px from 360 to 374 px, and Join Swarm's sides are 10 px under 390 px. The gap is set on header.side:
+/* the top bar keeps one 56 px row with its 16 px gutters (logo, Burns, Gamma, Tier list from 430 px, search, Join Swarm,
+   Menu) down to 320 px. The wordmark takes what the buttons leave it down to 500 px; under that only the logo's hex
+   mark shows (the link keeps its "Swarm" name). The gaps are 5 px from 430 to 459 px (the Tier list tile, Dec 24,
+   2026), 6 px from 375 to 389 px, 4 px from 360 to 374 px, and Join Swarm's sides are 10 px under 390 px. The gap is set on header.side:
    hub.css's own .side gap (8 px under 1,024 px) comes later in the bundle and would win */
-@media (max-width: 519px) { .side .side-logo { flex: 0 1 108px; min-width: 0; } .side .side-logo img { width: 100%; min-width: 0; } }
-@media (min-width: 425px) and (max-width: 459px) { header.side { gap: 6px; } }
-@media (max-width: 424px) {
+@media (max-width: 619px) { .side .side-logo { flex: 0 1 120px; min-width: 0; } .side .side-logo img { width: 100%; min-width: 0; } }
+@media (min-width: 430px) and (max-width: 459px) { header.side { gap: 5px; } }
+@media (max-width: 499px) {
   .side .side-logo { flex: none; width: 36px; overflow: hidden; }
   .side .side-logo img { width: 120px; max-width: none; }
 }

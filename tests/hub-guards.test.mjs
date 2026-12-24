@@ -48,6 +48,8 @@ const CG_NAMED = new Set([
   "app/(swarm)/swarm/smart/_components/useCoin.ts",
   "lib/hub/smartBoard.ts",
   "lib/hub/smartMatch.ts",
+  // the tier list's credit line, as on its old page (Dec 24, 2026): its engine shows CoinGecko's logos and search
+  "app/(swarm)/swarm/tierlist/page.tsx",
 ]);
 
 test("no data source the hub may not show, no public env vars, no request-time APIs in the hub", () => {
@@ -64,7 +66,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
-    if (/swarm\/(?:hub|burns|gamma|smart)|lib\/hub/.test(f)) {
+    if (/swarm\/(?:hub|burns|gamma|smart|tierlist)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
