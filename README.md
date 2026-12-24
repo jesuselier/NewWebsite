@@ -1,6 +1,6 @@
 # Martinez Access
 
-Personal website for Jesus Martinez, creator of JM Crypto. Built with Next.js 16 App Router, React 19, and TypeScript. Production deploys from `main` to the Vercel project `new-website` at https://www.martinezaccess.com. The same project serves Swarm at https://www.joinswarm.ai (see below).
+Personal website for Jesus Martinez, creator of JM Crypto. Since December 24, 2026 its front page is the New Year offer for Swarm (below) and the personal homepage is at `/home`. Built with Next.js 16 App Router, React 19, and TypeScript. Production deploys from `main` to the Vercel project `new-website` at https://www.martinezaccess.com. The same project serves Swarm at https://www.joinswarm.ai (see below).
 
 ## Develop and verify
 
@@ -92,6 +92,10 @@ The opening portrait uses the edited city photograph with responsive CSS framing
 Check the disclosure with mouse and keyboard, all five stage buttons, keyboard activation, the next-stage wrap, responsive diagrams, the article and video links, and the footer anchor after changes.
 
 The tier-list teaser (`components/home/TierListFeature.tsx`) shows open S to C tiers and an Unranked row of real coin logos. It is a neutral example: no coin is ranked. The coins are the first six of the tool's Top 20 category, in the same order, and `tests/coin-logos.test.mjs` fails if the two lists drift apart. `lib/coin-logos.ts` asks CoinGecko's free `/coins/markets` endpoint for current logo URLs once a day, accepts only CoinGecko image hosts, and falls back to bundled URLs if the API is unavailable. Logos load straight from CoinGecko, as they do in the tool; `components/home/CoinLogo.tsx` removes a logo that fails so its monogram shows instead of a broken image.
+
+## The New Year offer
+
+`/` is `app/(funnel)/page.tsx`, one screen with its own root layout and stylesheet: open a BTCC account with Jesus's link, deposit, get a free month of Swarm. `lib/funnel.ts` holds every fact it states: the link and amounts (`OFFER`), the Telegram bot that checks the deposit (`BOT`: a placeholder shows until `href` is its https://t.me/ address) and the signal wins (`MEMBER_WIN` and `WINS`, files in `public/media/wins`). The year is drawn by `NewYearArt.tsx` from `lib/newYearShader.ts` over the words in the HTML, which stay when there is no JavaScript or WebGL. `node design-lab/landing/new-year-og/render.mjs http://127.0.0.1:<port>` renders its share image from the running page. To give `/` back to the personal homepage, delete `app/(funnel)`, move `app/(site)/home/page.tsx` to `app/(site)/page.tsx` and point the `/home` links in the navigation, footer, sitemap and redirect pages at `/`.
 
 ## Crypto tier lists
 

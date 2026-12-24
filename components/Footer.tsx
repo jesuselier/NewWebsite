@@ -15,7 +15,7 @@ export default function Footer() {
             Instagram
           </a>
           <Link href="/press-kit">Media kit</Link>
-          <Link href="/#attention-cycle">The Attention Cycle</Link>
+          <Link href="/home#attention-cycle">The Attention Cycle</Link>
         </nav>
         <div className="footer-meta">
           <span className="copyright">
