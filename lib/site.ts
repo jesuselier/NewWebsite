@@ -3,7 +3,7 @@ export const LINKS = {
   crypto: "https://www.youtube.com/@jm_crypto",
   x: "https://x.com/JesusMartinez",
   instagram: "https://www.instagram.com/jesusmartinezbuilds/",
-  email: "jesus@martinezaccess.com",
+  email: "jmcrypto@wealthgardenent.com",
   mediaKit: "/press-kit",
 };
 export const AUDIENCE = {
