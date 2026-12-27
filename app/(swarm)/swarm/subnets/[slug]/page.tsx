@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { hubLinks } from "@/lib/hub/links";
-import { getSubnetOverview, getSubnetPage } from "@/lib/hub/sources-subnet-pages";
+import { getSubnetPage } from "@/lib/hub/sources-subnet-pages";
 import { slugNetuid, storyLinks } from "@/lib/hub/subnetPages";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
@@ -19,15 +19,15 @@ import SubnetTiles from "../_components/SubnetTiles";
 import "../_components/subnets.css";
 
 // One subnet: joinswarm.ai/subnets/64-chutes. The number decides the page; an address with an old name goes to the new
-// one. Made on the first visit, then kept 10 minutes (ISR); the ones with a story are made at build.
+// one. Made on the first visit, then kept 10 minutes (ISR). None is made at build: a page throws when the chain does not
+// answer, so the last good copy stays up, and in a build that would stop the whole site's deploy (Dec 27, 2026).
 export const revalidate = 600;
 export const maxDuration = 60;
 
 type Props = { params: Promise<{ slug: string }> };
 
-export async function generateStaticParams() {
-  const view = await getSubnetOverview();
-  return view.items.filter((x) => x.own).map((x) => ({ slug: x.slug }));
+export function generateStaticParams(): { slug: string }[] {
+  return [];
 }
 
 async function load({ params }: Props) {

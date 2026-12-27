@@ -174,3 +174,9 @@ test("no cached function reads through another one: Next skips the Data Cache in
   assert.equal(parts.length, 4);
   for (const body of parts) assert.doesNotMatch(body, /\b(?:\w+Cached|getTrendReadings|getBittensor|getMarks|hoursSince|gather|readSince)\(/, body.slice(0, 80));
 });
+
+test("a build never waits on the chain for a subnet's page: none is made at build, and a failed read there would stop the deploy", () => {
+  const page = read("app/(swarm)/swarm/subnets/[slug]/page.tsx");
+  assert.match(page, /export function generateStaticParams\(\): \{ slug: string \}\[\] \{\s*return \[\];\s*\}/);
+  assert.match(page, /export const revalidate = 600;/);
+});
