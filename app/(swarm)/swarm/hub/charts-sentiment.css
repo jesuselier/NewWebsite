@@ -27,7 +27,8 @@
    name, then its sources linked, a .c-src line) and a three-column table in the table view's style; the In column has a
    fixed width, so the countdown never moves a column. The Gainers and Losers lists' row heights (30 px, then 32 px), so
    the tables beside each other line up. Its widths follow its own box (.hm-mac is a container) */
-.mac { max-width: 640px; }
+.mac { max-width: 640px; scroll-margin-top: 24px; }
+@media (max-width: 1023px) { .mac { scroll-margin-top: 80px; } }
 .mac-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .mac-t { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .mac-src a { position: relative; color: inherit; text-decoration: underline; text-decoration-color: var(--swarm-line); text-underline-offset: 3px; }

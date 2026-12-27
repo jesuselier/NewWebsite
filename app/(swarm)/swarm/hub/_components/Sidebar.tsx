@@ -16,20 +16,89 @@ export const SECTIONS = [
  * of Market sentiment (SentimentSection.tsx), not a section, so its link follows that one's, in page order. */
 const TRENDING = { id: "trending", label: "Trending subnets" } as const;
 
+/** What each section holds, in page order (Jesus, Dec 26, 2026: "i need an easier way to get to information ... right now
+ * it's quite long", "like a drop down on the side that's easy to view to go through the site"): the panels' own names. */
+const PANELS: Record<string, readonly { id: string; label: string }[] | undefined> = {
+  sentiment: [
+    { id: "crypto-heatmap", label: "Crypto heatmap" },
+    { id: "us-macro", label: "US macro" },
+  ],
+  bittensor: [
+    { id: "tao", label: "TAO price" },
+    { id: "subnet-heatmap", label: "Subnet heatmap" },
+    { id: "screener", label: "Subnet screener" },
+    { id: "sumprices", label: "Sum of subnet prices" },
+    { id: "flows", label: "Stake flow" },
+    { id: "shorts", label: "Subnet shorts" },
+    { id: "supply", label: "Supply and halving" },
+    { id: "staking", label: "Staking" },
+    { id: "subnets30d", label: "Largest subnets" },
+    { id: "emission", label: "Emission share" },
+    { id: "dereg", label: "Deregistration watch" },
+    { id: "dca", label: "TAO DCA" },
+  ],
+  attention: [
+    { id: "ac-cycle", label: "The cycle" },
+    { id: "ac-law", label: "The Law" },
+    { id: "ac-boom", label: "Pandemic gaming boom" },
+    { id: "ac-proof", label: "The 2021 proof" },
+  ],
+};
+
 /** The nav's links, in page order (the scrollspy reads its targets from them). */
 const NAV = [SECTIONS[0], TRENDING, ...SECTIONS.slice(1)];
 
-function SectionLinks() {
+/**
+ * The page's contents: a section with panels is a drop down of their links, one open at a time (`name`), and one without
+ * is a link. Native details, so it works without JavaScript; with it HubClient opens the section being read and marks
+ * its panel.
+ */
+function SectionLinks({ group }: { group: string }) {
   return (
     <ul className="nav-list">
-      {NAV.map((s) => (
-        <li key={s.id}>
-          <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
-            <span className="nav-t">{s.label}</span>
-          </a>
-        </li>
-      ))}
+      {NAV.map((s, i) => {
+        const panels = PANELS[s.id];
+        return (
+          <li key={s.id}>
+            {panels ? (
+              <details className="nav-g" name={group} open={i === 0}>
+                <summary className="nav-it">
+                  <span className="nav-t">{s.label}</span>
+                </summary>
+                <ul className="nav-sub">
+                  {panels.map((p) => (
+                    <li key={p.id}>
+                      <a className="nav-p" href={`#${p.id}`} data-spy={p.id}>
+                        {p.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
+                <span className="nav-t">{s.label}</span>
+              </a>
+            )}
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+/**
+ * Under 1,024 px, where the sidebar is a bar: a button at the foot of the screen that names the panel being read and
+ * opens the Menu there, under the thumb. HubClient writes the name and shows it once the page's first screen has gone by.
+ */
+export function HereButton() {
+  return (
+    <button type="button" className="here" popoverTarget="hub-menu" data-here-btn="">
+      <span className="menu-t">Go to a section. Now at </span>
+      <span className="here-t" data-here="">
+        Crypto heatmap
+      </span>
+    </button>
   );
 }
 
@@ -76,7 +145,8 @@ function Socials({ quiz }: { quiz: string }) {
  * Menu and, since Dec 22, 2026, a tile beside Burns in the top bar (Jesus: "There should be a gamma tab next to burns on
  * the main swarm site"). Under 360 px, where a second tile does not fit, the Menu alone. The tier list (Dec 24, 2026,
  * joinswarm.ai/tierlist) is the third, its tile from 430 px and the Menu alone under that. The subnet pages (Dec 26, 2026,
- * joinswarm.ai/subnets) are the fourth: a row in the sidebar and in the Menu.
+ * joinswarm.ai/subnets) are the fourth: a row in the sidebar and in the Menu. From 1,280 px the four are two by two, so
+ * the section drop downs under them have the room.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -100,7 +170,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         Subnets
       </a>
       <nav className="side-nav" aria-label="Hub sections">
-        <SectionLinks />
+        <SectionLinks group="nav-side" />
       </nav>
       <a className="join-side" href={links.join} data-join="">
         Join Swarm
@@ -126,7 +196,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <a className="menu-burns menu-subs" href={links.subnets}>
           All subnets
         </a>
-        <SectionLinks />
+        <SectionLinks group="nav-menu" />
         <Socials quiz={links.smart} />
       </nav>
     </header>
