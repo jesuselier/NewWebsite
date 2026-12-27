@@ -4,8 +4,10 @@ import { logoVersion } from "./bittensorScreener";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
-import { getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
+import { getHolders, getSubnetFacts } from "./sources-subnet-facts";
+import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { DAY, inUsd } from "./subnetCandles";
+import { factsOf, type Fact } from "./subnetFacts";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { buyCost, poolOf } from "./tradeCost";
@@ -86,20 +88,12 @@ export type SubnetPageView = {
   up: boolean;
   chart: { usd: ChartSet; tao: ChartSet };
   tiles: Tile[];
+  facts: Fact[];
   near: { n: number; name: string; slug: string; logo: string | null; place: string }[];
 };
 
-/** How far a subnet is from losing its place, in words: the chain removes the cheapest one when a new one signs up. */
-function removal(r: SubnetRow, total: number): Tile | null {
-  const label = "Risk of removal";
-  if (r.protectedDaysLeft !== null) return { label, text: "Protected", note: `New subnets can't be removed. ${Math.max(1, Math.round(r.protectedDaysLeft))} days left.` };
-  if (r.deregRank === null) return null;
-  const word = r.deregRank <= 5 ? "High" : r.deregRank <= total * 0.2 ? "Some" : "Low";
-  return { label, text: word, note: r.deregRank === 1 ? "The next to go when a new subnet joins." : `${r.deregRank - 1} others would go first.` };
-}
-
 export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageView | null> => {
-  const [got, recent] = await Promise.all([read(), getSubnetRecent()]);
+  const [got, recent, held, shorts] = await Promise.all([read(), getSubnetRecent(), getHolders(), getShorts()]);
   if (!got) throw new Error("subnet page: the chain snapshot is not there");
   const { rows, book, ids } = got;
   const i = rows.findIndex((r) => r.netuid === netuid);
@@ -112,10 +106,12 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const opened = book.opened(netuid);
   const flows = flowCells(recent.ok ? recent.data.flows : null, netuid, r.marketCapTao, r.registeredAt);
   const usd = book.taoUsd;
+  const holders = (held.ok && held.data.find((h) => h[0] === netuid)) || null;
+  const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
   const tiles: Tile[] = [];
   if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market size", tao: r.marketCapTao, note: i === 0 ? `The biggest of ${rows.length}` : `${ordinal(i + 1)} biggest of ${rows.length}` });
   if (r.started && flows.vol24hTao !== null) tiles.push({ label: "Traded in 24 hours", tao: flows.vol24hTao, note: "Everything bought and sold" });
-  if (r.started && typeof flows.flow7d === "number") tiles.push({ label: "Money in or out, 7 days", tao: flows.flow7d, signed: true, note: flows.flow7d >= 0 ? "More was put in than taken out" : "More was taken out than put in" });
+  if (r.started && holders) tiles.push({ label: "Wallets holding it", text: holders[1].toLocaleString("en-US"), note: "With at least one token" });
   if (r.started && r.emissionShare !== null) {
     const pct = r.emissionShare * 100;
     tiles.push({ label: "Share of new TAO", text: `${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%`, note: r.emissionOn ? "Of the TAO Bittensor makes for all subnets" : "Rewards are switched off for this one" });
@@ -123,8 +119,18 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const pool = r.started ? poolOf(r) : null;
   const cost = pool && usd ? buyCost(pool, 1000 / usd) : null;
   if (cost !== null) tiles.push({ label: "Cost to buy $1,000", text: `$${(cost * 1000).toFixed(cost * 1000 < 10 ? 2 : 0)}`, note: "Fee and price movement together" });
-  const risk = removal(r, rows.length);
-  if (risk) tiles.push(risk);
+  if (r.started && shorts.ok) {
+    const against = shorts.data.shorts.filter((x) => x.netuid === netuid);
+    const worth = against.reduce((sum, x) => sum + (x.valueTao ?? 0), 0);
+    if (against.length) tiles.push({ label: "Bets against it", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
+    else tiles.push({ label: "Bets against it", text: "None", note: "No open shorts on Bittensor" });
+  }
+  const flow = (v: number | "new" | "out" | null) => (typeof v === "number" ? v : null);
+  const ahead = r.deregRank === null ? null : r.deregRank - 1;
+  const facts =
+    raw && r.priceTao !== null
+      ? factsOf({ raw, holders, pool, price: r.priceTao, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), vol24h: flows.vol24hTao, ahead, protectedDays: r.protectedDaysLeft, total: rows.length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null })
+      : [];
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
   const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
@@ -147,6 +153,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     up: was === null || r.priceTao === null || r.priceTao >= was,
     chart: chartOf(points, book.rate, book.at),
     tiles,
+    facts,
     near: near.map(({ row, place }) => {
       const nm = nameOf(row);
       return { n: row.netuid, name: nm, slug: subnetSlug(row.netuid, nm), logo: logoOf(ids[row.netuid]), place };

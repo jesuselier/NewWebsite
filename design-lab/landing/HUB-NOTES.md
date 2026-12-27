@@ -8196,3 +8196,28 @@ in `app/(swarm)/swarm/subnets`. On the preview first: the overview and three wri
 - *Never read a cached function from inside another one* (`sources-candles.ts`): Next skips the Data Cache in there. The
   history is gathered at render and one entry for every 10 minutes hands it to the other pages: a page made on a cold
   server then asks the nodes for nothing (counted, Dec 27).
+
+## Dec 27, 2026: Subnet pages, what to know
+
+The owner's words: "the info on each subnet isn't nearly as useful". A subnet page now answers six questions, each one
+finding in a line with the bar behind it (`_components/SubnetFacts.tsx`, words and rules in `lib/hub/subnetFacts.ts`,
+readings in `lib/hub/sources-subnet-facts.ts`):
+
+- **Can the team sell?** The owner wallet's tokens, the part that is locked (`get_stake_availability_for_coldkeys`),
+  whether the lock has an end (`DecayingLock` set to false: none), what selling the free part would do to the price, and
+  the team's cut of new tokens (`SubnetEmissionWeights`). Only the owner wallet is read, never "all the team has".
+- **Can one wallet sink the price?** The most any other of the 8 biggest wallets could sell now, through the pool's own
+  formula (`sale`, checked against `sim_swap_alpha_for_tao`: 100,000 tokens of SN51 return 11,640 TAO in both). The fall
+  is the price after the sale, not the average price of the sale, which is about half of it.
+- **Is money coming in?** The flows the screener already has, one day and seven; a window its pool check left out is not
+  shown.
+- **How many new tokens are made?** 7,200 a day at one a block, in money, against what people hold.
+- **Who earns the miner rewards?** The latest round by wallet. Over half to one wallet reads "Watch this", unless the
+  subnet's own docs say one wallet collects for many people (`shared` in its story: Lium, Vanta), then that is said.
+- **Could it be removed?** Its place in the line, and what a token would be paid: the pool's TAO over what people hold
+  plus what the network owns (`TotalAlphaStaked` + `SubnetProtocolAlpha`).
+
+"Good sign" and "Watch this" follow fixed rules in `factsOf`, never a view on the price. Holders come from every
+validator's list of stakers in one call (11 MB, 6 s, once an hour for all subnets, kept as 8 wallets each); wallet
+addresses never reach the page. `getSubnetFacts` runs after `getHolders` and never inside it (no nested cache). The tiles
+swapped the 7-day money and the removal risk for wallets holding it and open shorts, so nothing is said twice.

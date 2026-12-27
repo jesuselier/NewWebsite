@@ -14,6 +14,7 @@ import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
+import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
 import "../_components/subnets.css";
@@ -118,6 +119,7 @@ export default async function SubnetPage(props: Props) {
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
+          {view.facts.length ? <SubnetFacts name={view.name} facts={view.facts} taoUsd={view.server.taoUsd} /> : null}
           {story ? (
             <section className="sy" aria-labelledby="sy-h">
               <h2 id="sy-h">What is {view.name}?</h2>

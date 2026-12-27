@@ -22,6 +22,8 @@ export type SubnetStory = {
   money?: string;
   /** The team or company, as it names itself. */
   team?: string;
+  /** Why one wallet may collect for many people here, when it can. */
+  shared?: string;
   links: { site?: string; docs?: string; github?: string; x?: string };
   checked: string;
   from: string[];
@@ -35,23 +37,26 @@ export const STORIES: Record<number, SubnetStory> = {
     what: "Vanta does prop trading, where a trader uses a firm's account instead of their own savings. Here the account is filled with practice money, and the ones who trade well, and stay inside the loss limits, earn real rewards.",
     who: "Traders who want to prove themselves without putting up a big account, and trading firms that run accounts under their own name.",
     earn: "On Vanta the miners are the traders. They send buy and sell orders, every order is checked against live market prices, and an account that breaks a loss limit is closed.",
-    money: "A trading firm that joins pays a sign up fee in Vanta's own token, and those tokens are destroyed.",
+    money: "Every trader pays a one time sign up fee. It is turned into Vanta's own token and destroyed. Of what an account earns, the trader keeps 80% and whoever recruited them gets 20%.",
+    shared: "On Vanta a trading firm can collect for all of its traders, so one wallet can stand for many people.",
     team: "Taoshi",
     links: { site: "https://www.vantanetwork.io", docs: "https://github.com/taoshidev/vanta-network/tree/main/docs", github: "https://github.com/taoshidev/vanta-network", x: "https://x.com/VantaNetworkSN8" },
-    checked: "2026-12-26",
-    from: ["https://github.com/taoshidev/vanta-network", "https://github.com/taoshidev/vanta-network/blob/main/docs/entity_miner.md"],
+    checked: "2026-12-27",
+    from: ["https://www.vantanetwork.io/rules", "https://www.vantanetwork.io/recruit", "https://github.com/taoshidev/vanta-network", "https://github.com/taoshidev/vanta-network/blob/main/docs/entity_miner.md"],
   },
   51: {
     name: "Lium",
     reg: 3966206,
-    line: "Rent the powerful computers AI runs on, by the hour.",
+    line: "Rent the powerful computers AI runs on, and pay by the second.",
     what: "Lium is a rental market for the powerful graphics computers that AI needs. Owners around the world list their machines, and anyone can rent one online.",
     who: "People, companies and AI programs that need a lot of computing power for a while, without buying the machine.",
-    earn: "Machine owners get a share of the rent, plus newly made Lium tokens. Every machine is tested again and again, and only the ones that pass are listed.",
-    money: "Renters pay for the hours they use, and the owner of the machine gets a share of it.",
+    earn: "Machine owners get 95% of the rent, plus newly made Lium tokens. Every machine is tested again and again, and only the ones that pass are listed.",
+    money: "Lium keeps 5% of every rental. Prices are shown by the hour and billed by the second.",
+    team: "Datura AI Corp",
+    shared: "Lium lets machine owners earn through Lium's own wallet, so one wallet can stand for many people.",
     links: { site: "https://lium.io", docs: "https://docs.lium.io", github: "https://github.com/Datura-ai/lium-io", x: "https://x.com/lium_io" },
-    checked: "2026-12-26",
-    from: ["https://github.com/Datura-ai/lium-io"],
+    checked: "2026-12-27",
+    from: ["https://docs.lium.io/providers/rewards/index.md", "https://docs.lium.io/providers/rewards/payouts.md", "https://docs.lium.io", "https://github.com/Datura-ai/lium-io"],
   },
   64: {
     name: "Chutes",
@@ -60,10 +65,10 @@ export const STORIES: Record<number, SubnetStory> = {
     what: "Chutes does AI inference, which means running an AI model each time someone asks it for an answer. A developer uploads an app, and Chutes finds the computers to run it.",
     who: "Developers who want an AI app online without buying or looking after hardware, and anyone who uses the apps already on it.",
     earn: "Miners lend Chutes their computers. They are paid mostly for how much computing time they provide.",
-    money: "Developers pay a one time setup fee for each app, then for the time it is running.",
+    money: "People add credit and pay for each request, at the rate of the AI model they pick. Running your own app costs a setup fee, then the time it is on.",
     links: { site: "https://chutes.ai", docs: "https://chutes.ai/docs", github: "https://github.com/chutesai/chutes", x: "https://x.com/chutes_ai" },
-    checked: "2026-12-26",
-    from: ["https://github.com/chutesai/chutes", "https://github.com/chutesai/chutes-miner"],
+    checked: "2026-12-27",
+    from: ["https://chutes.ai/pricing", "https://chutes.ai/network", "https://github.com/chutesai/chutes", "https://github.com/chutesai/chutes-miner"],
   },
 };
 

@@ -7,6 +7,7 @@ import {
 } from "../lib/hub/subnetCandles.ts";
 import { STORIES, slugNetuid, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
+import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
 import { axisTicks, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -179,4 +180,58 @@ test("a build never waits on the chain for a subnet's page: none is made at buil
   const page = read("app/(swarm)/swarm/subnets/[slug]/page.tsx");
   assert.match(page, /export function generateStaticParams\(\): \{ slug: string \}\[\] \{\s*return \[\];\s*\}/);
   assert.match(page, /export const revalidate = 600;/);
+});
+
+// ---------- what to know (Dec 27, 2026)
+const RAO = 1e9;
+const POOL = { alphaIn: 1586979.360023734, taoIn: 196459.169399393, price: 0.123794414, fee: 33 / 65535 };
+
+test("who holds it: one wallet's stakes with several validators are one holder; root is left out", () => {
+  const rows = foldHolders([
+    [["A", [[8, BigInt(5 * RAO)], [0, BigInt(9 * RAO)]]], ["B", [[8, BigInt(2 * RAO)]]]],
+    [["A", [[8, BigInt(4 * RAO)]]], ["C", [[8, BigInt(RAO / 2)], [64, BigInt(RAO)]]]],
+  ]);
+  assert.deepEqual(rows, [[8, 2, 12, 12, [["A", 9], ["B", 2], ["C", 1]]], [64, 1, 1, 1, [["C", 1]]]]);
+});
+
+test("a sale is priced as the chain prices it (sim_swap_alpha_for_tao on subnet 51, Dec 27, 2026: 100,000 tokens return 11,640.1 TAO)", () => {
+  const s = sale(POOL, 100_000);
+  close(s.tao, 11640.1, 2e-4);
+  close(1 - s.fall, (POOL.alphaIn / (POOL.alphaIn + 100_000)) ** 2, 1e-3);
+  assert.equal(sale(POOL, 0).fall, 0);
+});
+
+test("miner rewards by wallet: a wallet's machines count as one, the owner's held back part is not pay", () => {
+  assert.deepEqual(minersOf([30, 0, 50, 20], ["A", "B", "A", "C"], "O", 0), { paid: 2, top: 0.8, burned: 0 });
+  assert.deepEqual(minersOf([90, 10], ["O", "C"], "O", 0.9), { paid: 1, top: 1, burned: 0.9 });
+  assert.deepEqual(minersOf([], [], "O", 1), { paid: 0, top: 0, burned: 1 });
+});
+
+test("the findings: each from its own reading, none made up, plain words with no dashes", () => {
+  const raw = {
+    at: T0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 },
+    team: { total: 577_117, locked: 522_349, endless: true }, whale: 321_789, miners: { paid: 60, top: 0.923, burned: 0 },
+  };
+  const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, flow1d: 2600, flow7d: -300, vol24h: 28_000, ahead: 115, protectedDays: null, total: 145, shared: null };
+  const say = (w) => w.map((x) => (typeof x === "string" ? x : `<${x.tao.toFixed(2)}>`)).join("");
+  const by = (input) => Object.fromEntries(factsOf(input).map((f) => [f.key, { ...f, head: say(f.head), note: say(f.note) }]));
+  const f = by(all);
+  assert.deepEqual(Object.keys(f), ["team", "holders", "flow", "new", "miners", "removal"]);
+  assert.equal(f.team.head, "The team has locked 91% of its tokens");
+  assert.equal(f.team.tone, "good");
+  assert.equal(f.holders.head, "The biggest outside wallet could push the price down 31%");
+  assert.equal(f.holders.tone, "watch");
+  assert.equal(f.flow.head, "<300.00> more was taken out than put in this week");
+  assert.equal(f.miners.tone, "watch");
+  assert.equal(by({ ...all, shared: "Many people share it." }).miners.tone, undefined);
+  assert.equal(f.removal.head, "Unlikely for now. 115 others would go first");
+  for (const x of Object.values(f)) if (x.parts) close(x.parts.reduce((s, p) => s + p.share, 0), 1, 1e-9);
+  // missing readings leave their finding out
+  assert.deepEqual(Object.keys(by({ ...all, raw: { ...raw, team: null, split: null, miners: null, whale: null }, holders: null, flow1d: null, flow7d: null, ahead: null })), []);
+  assert.equal(by({ ...all, raw: { ...raw, miners: { paid: 0, top: 0, burned: 1 } } }).miners.head, "No miners are being paid right now");
+  assert.match(by({ ...all, ahead: null, protectedDays: 12.4 }).removal.head, /safe for 12 more days/);
+  assert.equal(by({ ...all, ahead: 0 }).removal.tone, "watch");
+  close(payout(94_722.86, 2_845_791, 558_320), 0.02783, 1e-3);
+  assert.deepEqual([0, 0.0004, 0.004, 0.254, 0.996, 1].map(pct), ["0%", "under 0.1%", "0.4%", "25%", "99.6%", "100%"]);
+  assert.doesNotMatch(JSON.stringify(Object.values(f)), /[\u2013\u2014]|n\/a|guarantee|undervalued/i);
 });

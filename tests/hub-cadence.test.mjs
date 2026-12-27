@@ -42,7 +42,9 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     // the gamma page's (Dec 21, 2026), read by that page only: an hour, six hours, and a UTC day kept for good
     "lib/hub/sources-gamma.ts",
     // the subnet pages' (Dec 26, 2026), read by those pages only: 10 minutes, or a finalized block kept for good
-    "lib/hub/sources-candles.ts"];
+    "lib/hub/sources-candles.ts",
+    // and what to know about a subnet (Dec 27, 2026): an hour each
+    "lib/hub/sources-subnet-facts.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
