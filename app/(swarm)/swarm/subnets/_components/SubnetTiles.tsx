@@ -3,7 +3,7 @@
 import { compact } from "@/lib/hub/format";
 import { useUnit } from "./unit";
 
-/** One tile: `tao` is an amount shown in the chosen unit (`signed`: with its plus or minus), else `text` as it is (`size`: its number, for a bar). */
+/** One tile: `tao` is an amount shown in the chosen unit (`signed`: with its plus or minus), else `text` as it is (`size`: its number, for a bar). `note` waits behind a tap (SubnetFacts.tsx). */
 export type Tile = { label: string; tao?: number; signed?: boolean; text?: string; size?: number; note: string };
 
 export default function SubnetTiles({ tiles, taoUsd }: { tiles: Tile[]; taoUsd: number | null }) {
@@ -20,7 +20,6 @@ export default function SubnetTiles({ tiles, taoUsd }: { tiles: Tile[]; taoUsd: 
         <div key={t.label}>
           <dt>{t.label}</dt>
           <dd className={t.signed && t.tao !== undefined ? (t.tao >= 0 ? "up" : "dn") : undefined}>{show(t)}</dd>
-          <dd className="st-note">{t.note}</dd>
         </div>
       ))}
     </dl>

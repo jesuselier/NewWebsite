@@ -142,7 +142,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const ahead = r.deregRank === null ? null : r.deregRank - 1;
   const facts =
     raw && r.priceTao !== null
-      ? factsOf({ raw, holders, pool, price: r.priceTao, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), vol24h: flows.vol24hTao, ahead, protectedDays: r.protectedDaysLeft, total: rows.length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null })
+      ? factsOf({ raw, holders, pool, price: r.priceTao, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, total: rows.length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null })
       : [];
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];

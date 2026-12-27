@@ -17,7 +17,7 @@ const ORDERS = [
 ] as const satisfies readonly { key: Order; label: string }[];
 const FIRST = 24;
 
-/** Every subnet as a card (a row on phones): what it is in one line, 30 days of candles, the price and today's change. */
+/** Every subnet as a card (a row on phones): 30 days of candles, the price and the past day, in the day's colour. The search also reads what each one says it is. */
 export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null }) {
   const unit = useUnit(hasUsd);
   const [order, setOrder] = useState<Order>("big");
@@ -56,11 +56,10 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
             const m = x[unit].sp[month]?.[2] ?? null;
             return (
               <li key={x.n}>
-                <a className="sc" href={`${base}/${x.slug}`}>
+                <a className="sc" data-dir={d === null ? undefined : d >= 0 ? "up" : "dn"} href={`${base}/${x.slug}`}>
                   <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
                   <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}</i></span>
                   <span className="sc-px"><b>{price(x)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}<em> past day</em></i>}</span>
-                  <span className={x.own ? "sc-line" : "sc-line theirs"}>{x.line ? (x.own ? x.line : `“${x.line}”`) : ""}</span>
                   <span className="sc-shape"><Shape shape={x[unit].shape} label={`${x.name}, 30 days${m === null ? "" : `: ${signedPct(m, 1)}`}`} /></span>
                   <span className="sc-month">{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>
                 </a>

@@ -1,8 +1,8 @@
 // What someone deciding on a subnet asks (Dec 27, 2026): can the team sell, can one wallet sink the price, is money
 // coming in, who gets the new tokens, does one miner take it all, what is left if it is removed. Each answer is one
-// finding in plain words with the bar behind it. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
+// number and one picture, in green, amber or red (his words: "simplified so I can quickly glance at info", "color
+// coded", "let the progress bar or graphic explain it"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
-import { compact } from "./format.ts";
 import type { Pool } from "./tradeCost.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
@@ -27,6 +27,8 @@ export type FactsRaw = {
 
 const BLOCKS_A_DAY = 7_200;
 const TOP = 8;
+/** From this part of the line on, removal is a long way off. */
+export const SAFE = 0.2;
 
 /** Every wallet's tokens per subnet, from each validator's list of who stakes with it. */
 export function foldHolders(lists: Iterable<Iterable<[wallet: string, stakes: [netuid: number, rao: bigint | number][]]>>): HolderRow[] {
@@ -74,21 +76,27 @@ export function payout(poolTao: number, held: number, network: number): number |
 
 /** A finding's words: text, or an amount of TAO shown in the visitor's unit (`px`: as a price). */
 export type Words = (string | { tao: number; px?: boolean })[];
-export type Part = { label: string; share: number; tone: "a" | "b" | "c" };
+/** good, mid, risk: green, amber, red on the page. Left out: a plain fact, with no good or bad side. */
+export type Tone = "good" | "mid" | "risk";
+/** `c`: "t" wears the finding's own colour, "g" is the rest, the others are three parts of equal standing. */
+export type Part = { label: string; share: number; c: "t" | "g" | "1" | "2" | "3" };
+/** One finding: a short label, one value and one picture of it. `note` waits behind a tap. */
 export type Fact = {
-  key: "team" | "holders" | "flow" | "new" | "miners" | "removal";
-  q: string;
-  /** good: a good sign. watch: worth knowing first. Absent: just a fact. */
-  tone?: "good" | "watch";
-  head: Words;
+  key: "team" | "holders" | "top10" | "flow" | "new" | "miners" | "removal";
+  label: string;
+  tone?: Tone;
+  value: Words;
+  /** The value as a number, for the bar when two subnets are side by side (null: words only). */
+  size: number | null;
+  /** A whole and its parts. */
   parts?: Part[];
-  /** Money in (plus) or out (minus) over each span, TAO. */
+  /** The price now (TAO) and the part of it that would go. */
+  drop?: { now: number; fall: number };
+  /** Tokens' worth in (plus) or out (minus) over each span, TAO. */
   flows?: { label: string; tao: number }[];
-  /** Two prices next to each other, TAO a token. */
-  levels?: { label: string; tao: number }[];
+  /** Its place in the line for removal: 0 is the next out, 1 the last. */
+  rank?: number;
   note: Words;
-  /** The finding as one short value, for two subnets side by side, and its size for the bar (null: words only). */
-  cell: { w: Words; x: number | null };
 };
 
 /** A share in words: "12%", "0.4%", "under 0.1%". */
@@ -107,7 +115,6 @@ export type FactsInput = {
   price: number;
   flow1d: number | null;
   flow7d: number | null;
-  vol24h: number | null;
   /** Others ahead of it in the line for removal (0: it is next); null: protected or not known. */
   ahead: number | null;
   protectedDays: number | null;
@@ -116,136 +123,125 @@ export type FactsInput = {
   shared: string | null;
 };
 
-export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahead, protectedDays, total, shared }: FactsInput): Fact[] {
+export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, protectedDays, total, shared }: FactsInput): Fact[] {
   const out: Fact[] = [];
   const { team, split } = raw;
 
   if (team && raw.held > 0) {
-    const cut = split ? (split.team > 0.0005 ? ` It gets ${pct(split.team)} of all new tokens.` : " It takes no cut of new tokens.") : "";
-    if (team.total < 1) out.push({ key: "team", q: "Can the team sell?", head: ["The team's main wallet holds none of its own token"], cell: { w: ["Holds none"], x: null }, note: [`Only the wallet that owns the subnet is counted.${cut}`] });
+    const cut = split && split.team > 0.0005 ? ` It gets ${pct(split.team)} of all new tokens.` : "";
+    if (team.total < 1) out.push({ key: "team", label: "Team tokens locked", value: ["None held"], size: null, note: [`The wallet that owns the subnet holds none of its token.${cut}`] });
     else {
       const lock = Math.min(1, team.locked / team.total);
-      const free = Math.max(0, team.total - team.locked);
-      const fall = pool ? sale(pool, free).fall : null;
+      const fall = pool ? sale(pool, Math.max(0, team.total - team.locked)).fall : null;
       out.push({
         key: "team",
-        q: "Can the team sell?",
-        tone: lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "watch" : undefined,
-        cell: { w: [pct(lock)], x: lock },
-        head: [lock < 0.005 ? "The team's wallet has no tokens locked" : `The team has locked ${pct(lock)} of its tokens`],
+        label: "Team tokens locked",
+        tone: lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "risk" : "mid",
+        value: [pct(lock)],
+        size: lock,
         parts: [
-          { label: `Locked ${compact(team.locked)}`, share: lock, tone: "a" },
-          { label: `Free to sell ${compact(free)}`, share: 1 - lock, tone: "b" },
+          { label: "Locked", share: lock, c: "t" },
+          { label: "Can sell", share: 1 - lock, c: "g" },
         ],
-        note: [
-          `The team's wallet holds ${pct(team.total / raw.held)} of all the tokens people own, worth `,
-          { tao: team.total * price },
-          `.${lock >= 0.005 ? ` Locked tokens can't be sold${team.endless ? ", and this lock has no end date set" : "; they unlock slowly over months"}.` : ""}${fall !== null ? ` Selling the free ones would push the price down about ${pct(fall)}.` : ""}${cut}`,
-        ],
+        note: [`Locked tokens can't be sold. The team holds ${pct(team.total / raw.held)} of all tokens, worth `, { tao: team.total * price }, `.${cut}`],
       });
     }
   }
 
-  if (holders && holders[2] > 0) {
-    const [, wallets, held, top10] = holders;
-    const own = team ? Math.min(1, team.total / held) : 0;
-    const others = Math.max(0, Math.min(1 - own, top10 / held - own));
-    const fall = pool && raw.whale !== null ? sale(pool, raw.whale).fall : null;
+  const fall = pool && raw.whale !== null ? sale(pool, raw.whale).fall : null;
+  if (fall !== null)
     out.push({
       key: "holders",
-      q: "Can one wallet sink the price?",
-      tone: fall === null ? undefined : fall >= 0.2 ? "watch" : fall < 0.1 ? "good" : undefined,
-      cell: fall !== null ? { w: [pct(fall)], x: fall } : { w: ["Not known"], x: null },
-      head: fall !== null ? [`The biggest outside wallet could push the price down ${pct(fall)}`] : [`The ten biggest wallets hold ${pct(top10 / held)}`],
+      label: "If the biggest wallet sells",
+      tone: fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good",
+      value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
+      size: fall,
+      drop: { now: price, fall },
+      note: ["How far the price would fall if the biggest wallet outside the team sold all it can at once, worth ", { tao: raw.whale! * price }, "."],
+    });
+  else if (holders && holders[2] > 0) {
+    const top = Math.min(1, holders[3] / holders[2]);
+    out.push({
+      key: "top10",
+      label: "Held by the 10 biggest wallets",
+      value: [pct(top)],
+      size: top,
       parts: [
-        { label: `Team ${pct(own)}`, share: own, tone: "a" },
-        { label: `Next biggest wallets ${pct(others)}`, share: others, tone: "b" },
-        { label: `Everyone else ${pct(1 - own - others)}`, share: 1 - own - others, tone: "c" },
+        { label: "Top 10", share: top, c: "t" },
+        { label: "Everyone else", share: 1 - top, c: "g" },
       ],
-      note: [
-        ...(fall !== null && raw.whale ? [`It could sell ${compact(raw.whale)} tokens today, worth `, { tao: raw.whale * price }, ". "] : []),
-        `${wallets.toLocaleString("en-US")} wallets hold at least one token.`,
-      ],
+      note: ["The ten biggest wallets' part of all the tokens people hold."],
     });
   }
 
-  const minted = raw.perBlock * BLOCKS_A_DAY;
   const spans = [
-    ...(flow1d !== null ? [{ label: "Past day", tao: flow1d }] : []),
-    ...(flow7d !== null ? [{ label: "Past 7 days", tao: flow7d }] : []),
+    ...(flow1d !== null ? [{ label: "24 hours", tao: flow1d }] : []),
+    ...(flow7d !== null ? [{ label: "7 days", tao: flow7d }] : []),
   ];
   if (spans.length) {
     const last = spans[spans.length - 1];
     out.push({
       key: "flow",
-      q: "Is money coming in?",
-      cell: { w: [last.tao >= 0 ? "+" : "-", { tao: Math.abs(last.tao) }, last.label === "Past day" ? " today" : ""], x: last.tao },
-      head: [{ tao: Math.abs(last.tao) }, last.tao >= 0 ? ` more was put in than taken out ${last.label === "Past day" ? "today" : "this week"}` : ` more was taken out than put in ${last.label === "Past day" ? "today" : "this week"}`],
-      ...(spans.length > 1 ? { flows: spans } : {}),
-      note: vol24h !== null ? [{ tao: vol24h }, " changed hands in the past day, counting every trade both ways."] : ["Everything people put in, minus everything they took out."],
+      label: "Token inflows",
+      tone: last.tao >= 0 ? "good" : "risk",
+      value: [last.tao >= 0 ? "+" : "-", { tao: Math.abs(last.tao) }, flow7d === null ? " today" : ""],
+      size: last.tao,
+      flows: spans,
+      note: ["What went into the token, minus what came out."],
     });
   }
 
-  if (split && minted > 0 && raw.held > 0) {
+  const minted = raw.perBlock * BLOCKS_A_DAY;
+  if (split && minted > 0 && raw.held > 0)
     out.push({
       key: "new",
-      q: "How many new tokens are made?",
-      cell: { w: [{ tao: minted * price }], x: minted * price },
-      head: ["About ", { tao: minted * price }, " of new tokens a day"],
-      parts: [
-        { label: `Team ${pct(split.team)}`, share: split.team, tone: "a" },
-        { label: `Miners ${pct(split.miners)}`, share: split.miners, tone: "b" },
-        { label: `Stakers ${pct(split.stakers)}`, share: split.stakers, tone: "c" },
-      ].filter((p) => p.share > 0.0005) as Part[],
-      note: [`${Math.round(minted).toLocaleString("en-US")} a day, which adds ${pct(minted / raw.held)} to what people own. Miners do the subnet's work. Stakers are the people holding the token. When either sells, someone has to take the other side for the price to hold.`],
+      label: "New tokens a day",
+      value: [{ tao: minted * price }],
+      size: minted * price,
+      parts: ([
+        { label: `Team ${pct(split.team)}`, share: split.team, c: "1" },
+        { label: `Miners ${pct(split.miners)}`, share: split.miners, c: "2" },
+        { label: `Stakers ${pct(split.stakers)}`, share: split.stakers, c: "3" },
+      ] satisfies Part[]).filter((p) => p.share > 0.0005),
+      note: [`Who gets the ${Math.round(minted).toLocaleString("en-US")} tokens made each day. Miners do the work, stakers hold the token.`],
     });
-  }
 
   if (raw.miners) {
     const { paid, top, burned } = raw.miners;
-    if (paid === 0 || burned >= 0.995) {
-      out.push({ key: "miners", q: "Who earns the miner rewards?", tone: "watch", cell: { w: ["Nobody paid"], x: null }, head: ["No miners are being paid right now"], note: ["Miners do the subnet's work. In the latest round none of them earned, so there may be little being produced."] });
-    } else {
-      const back = burned >= 0.005 ? ` The subnet also held back ${pct(burned)} of miner rewards.` : "";
+    if (paid === 0 || burned >= 0.995) out.push({ key: "miners", label: "Miner rewards", tone: "risk", value: ["Nobody paid"], size: null, note: ["Miners do the subnet's work. None of them earned in the latest round."] });
+    else {
+      const back = burned >= 0.005 ? ` The subnet also held back ${pct(burned)}.` : "";
       out.push({
         key: "miners",
-        q: "Who earns the miner rewards?",
-        tone: top > 0.5 ? (shared ? undefined : "watch") : paid >= 10 ? "good" : undefined,
-        cell: { w: [pct(top)], x: top },
-        head: [paid === 1 ? "One wallet gets all of the miner rewards" : top > 0.5 ? `One wallet gets ${pct(top)} of the miner rewards` : `${paid} wallets share the miner rewards`],
-        parts: [
-          { label: `Top wallet ${pct(top)}`, share: top, tone: "b" },
-          { label: `${paid - 1} ${paid === 2 ? "other" : "others"} ${pct(1 - top)}`, share: 1 - top, tone: "c" },
-        ].filter((p) => p.share > 0) as Part[],
-        note: [`Miners do the subnet's work and get paid in its token. ${paid === 1 ? "Only one wallet was" : `${paid} wallets were`} paid in the latest round.${top > 0.5 ? ` ${shared ?? "When one takes most of it, it is worth finding out who that is."}` : ""}${back}`],
+        label: "Miner rewards to one wallet",
+        tone: top > 0.5 ? (shared ? undefined : "risk") : paid >= 10 ? "good" : "mid",
+        value: [pct(top)],
+        size: top,
+        parts: ([
+          { label: "Top wallet", share: top, c: "t" },
+          { label: `${paid - 1} ${paid === 2 ? "other" : "others"}`, share: 1 - top, c: "g" },
+        ] satisfies Part[]).filter((p) => p.share > 0),
+        note: [`${top > 0.5 && shared ? shared : "Miners do the subnet's work. The more of them share the pay, the better."}${back}`],
       });
     }
   }
 
-  const back = pool ? payout(pool.taoIn, raw.held, raw.network) : null;
   if (protectedDays !== null || ahead !== null) {
-    const off = back !== null && price > 0 ? back / price - 1 : null;
-    const low = ahead !== null && ahead >= total * 0.2;
+    const back = pool ? payout(pool.taoIn, raw.held, raw.network) : null;
     const days = Math.max(1, Math.round(protectedDays ?? 0));
+    const [tone, word]: [Tone, string] =
+      protectedDays !== null ? ["good", "None yet"] : ahead === 0 ? ["risk", "Next out"] : ahead! < 5 ? ["risk", "High"] : ahead! >= total * SAFE ? ["good", "Low"] : ["mid", "Medium"];
     out.push({
       key: "removal",
-      q: "Could it be removed?",
-      cell: protectedDays !== null ? { w: [`Safe for ${days} ${days === 1 ? "day" : "days"}`], x: null } : { w: [String(ahead)], x: ahead },
-      tone: protectedDays !== null ? undefined : low ? "good" : ahead! < 5 ? "watch" : undefined,
-      head: [
-        protectedDays !== null
-          ? `Not yet. It is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}`
-          : ahead === 0
-            ? "It is the next to go when a new subnet joins"
-            : low
-              ? `Unlikely for now. ${ahead} others would go first`
-              : `Only ${ahead} ${ahead === 1 ? "other" : "others"} would go before it`,
-      ],
-      ...(back !== null && off !== null
-        ? { levels: [{ label: "Price now", tao: price }, { label: "If removed", tao: back }] }
-        : {}),
+      label: "Removal risk",
+      tone,
+      value: [word],
+      size: null,
+      ...(protectedDays === null ? { rank: Math.min(1, ahead! / Math.max(1, total - 1)) } : {}),
       note: [
-        `When Bittensor needs a place for a new subnet it removes the cheapest one, and splits the TAO in its pool between all the tokens.${off === null ? "" : ` Today that would pay back ${off < -0.005 ? `${pct(-off)} less than` : off > 0.005 ? `${pct(off)} more than` : "about the same as"} the price.`}`,
+        "Bittensor removes the cheapest subnet to make room for a new one. ",
+        protectedDays !== null ? `This one is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}.` : `${ahead} ${ahead === 1 ? "other" : "others"} would go before this one.`,
+        ...(back !== null ? [" If it were removed, each token would pay back about ", { tao: back, px: true }, "."] : []),
       ],
     });
   }

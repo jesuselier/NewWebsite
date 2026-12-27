@@ -19,6 +19,7 @@ import PriceNow from "../_components/PriceNow";
 import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
+import SubnetVideos from "../_components/SubnetVideos";
 import "../_components/subnets.css";
 
 // One subnet: joinswarm.ai/subnets/64-chutes. The number decides the page; an address with an old name goes to the new
@@ -144,7 +145,7 @@ export default async function SubnetPage(props: Props) {
             <Logo netuid={view.n} name={view.name} logo={view.logo} size={72} eager />
             <div className="sp-id">
               <h1>{view.name}</h1>
-              <p>Subnet {view.n} on Bittensor since {view.sinceText}</p>
+              <p>Bittensor subnet {view.n}</p>
               {sameNameAsUs(view.name) ? <p>Not the Swarm trading group. Another project with the same name.</p> : null}
             </div>
             <PriceNow netuid={view.n} server={view.server} opens={view.opens} />
@@ -152,23 +153,25 @@ export default async function SubnetPage(props: Props) {
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
-          {view.facts.length ? <SubnetFacts name={view.name} facts={view.facts} taoUsd={view.server.taoUsd} /> : null}
-          {story ? (
-            <section className="sy" aria-labelledby="sy-h">
-              <h2 id="sy-h">What is {view.name}?</h2>
-              <div className="sy-l">
-                <p className="sy-what">{story.what}</p>
-                {linkRow}
-              </div>
-              <dl>
-                <div><dt>Who uses it</dt><dd>{story.who}</dd></div>
-                <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div>
-                {story.money ? <div><dt>How it makes money</dt><dd>{story.money}</dd></div> : null}
-                {story.team ? <div><dt>Who runs it</dt><dd>{story.team}</dd></div> : null}
-              </dl>
+          {view.facts.length ? <SubnetFacts name={view.name} facts={view.facts} tiles={view.tiles} taoUsd={view.server.taoUsd} /> : null}
+          {story || linkRow ? (
+            <section className="sy" aria-label={`More about ${view.name}`}>
+              {linkRow}
+              {story ? (
+                <details className="hr">
+                  <summary><h2>What is {view.name}?</h2></summary>
+                  <dl className="sf-why">
+                    <div><dt>What it does</dt><dd>{story.what}</dd></div>
+                    <div><dt>Who uses it</dt><dd>{story.who}</dd></div>
+                    <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div>
+                    {story.money ? <div><dt>How it makes money</dt><dd>{story.money}</dd></div> : null}
+                    {story.team ? <div><dt>Who runs it</dt><dd>{story.team}</dd></div> : null}
+                  </dl>
+                </details>
+              ) : null}
             </section>
           ) : null}
-          {story ? null : linkRow}
+          {story?.videos ? <SubnetVideos name={view.name} videos={story.videos} /> : null}
           <SaleCta renderedAt={renderedAt} join={links.join} />
           <nav className="sp-next" aria-label="Next subnets by size">
             {view.near.map((x) => (

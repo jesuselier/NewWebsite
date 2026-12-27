@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
   CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
 } from "../lib/hub/subnetCandles.ts";
-import { STORIES, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
+import { STORIES, clock, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug, videoHref } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
 import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
 import { barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
@@ -214,37 +214,49 @@ test("the findings: each from its own reading, none made up, plain words with no
     at: T0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 },
     team: { total: 577_117, locked: 522_349, endless: true }, whale: 321_789, miners: { paid: 60, top: 0.923, burned: 0 },
   };
-  const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, flow1d: 2600, flow7d: -300, vol24h: 28_000, ahead: 115, protectedDays: null, total: 145, shared: null };
+  const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, flow1d: 2600, flow7d: -300, ahead: 115, protectedDays: null, total: 145, shared: null };
   const say = (w) => w.map((x) => (typeof x === "string" ? x : `<${x.tao.toFixed(2)}>`)).join("");
-  const by = (input) => Object.fromEntries(factsOf(input).map((f) => [f.key, { ...f, head: say(f.head), note: say(f.note) }]));
+  const by = (input) => Object.fromEntries(factsOf(input).map((f) => [f.key, { ...f, value: say(f.value), note: say(f.note) }]));
   const f = by(all);
-  assert.deepEqual(Object.keys(f), ["team", "holders", "flow", "new", "miners", "removal"]);
-  assert.equal(f.team.head, "The team has locked 91% of its tokens");
-  assert.equal(f.team.tone, "good");
-  assert.equal(f.holders.head, "The biggest outside wallet could push the price down 31%");
-  assert.equal(f.holders.tone, "watch");
-  assert.equal(f.flow.head, "<300.00> more was taken out than put in this week");
-  assert.equal(f.miners.tone, "watch");
+  assert.deepEqual(Object.values(f).map((x) => [x.label, x.value, x.tone]), [
+    ["Team tokens locked", "91%", "good"],
+    ["If the biggest wallet sells", "-31%", "risk"],
+    ["Token inflows", "-<300.00>", "risk"],
+    ["New tokens a day", "<891.32>", undefined],
+    ["Miner rewards to one wallet", "92%", "risk"],
+    ["Removal risk", "Low", "good"],
+  ]);
+  // a glance: a short label, a value and a picture; the words only behind the tap
+  for (const x of Object.values(f)) {
+    assert.ok(x.label.split(" ").length <= 5 && x.value.length <= 12, x.label);
+    assert.ok(x.parts || x.drop || x.flows || x.rank !== undefined, `${x.label} has its picture`);
+    if (x.parts) close(x.parts.reduce((s, p) => s + p.share, 0), 1, 1e-9);
+  }
+  close(f.removal.rank, 115 / 144, 1e-9);
+  // one wallet that collects for many people is a fact, not a warning
   assert.equal(by({ ...all, shared: "Many people share it." }).miners.tone, undefined);
-  assert.equal(f.removal.head, "Unlikely for now. 115 others would go first");
-  for (const x of Object.values(f)) if (x.parts) close(x.parts.reduce((s, p) => s + p.share, 0), 1, 1e-9);
+  assert.match(by({ ...all, shared: "Many people share it." }).miners.note, /^Many people share it\./);
   // missing readings leave their finding out
   assert.deepEqual(Object.keys(by({ ...all, raw: { ...raw, team: null, split: null, miners: null, whale: null }, holders: null, flow1d: null, flow7d: null, ahead: null })), []);
-  assert.equal(by({ ...all, raw: { ...raw, miners: { paid: 0, top: 0, burned: 1 } } }).miners.head, "No miners are being paid right now");
-  assert.match(by({ ...all, ahead: null, protectedDays: 12.4 }).removal.head, /safe for 12 more days/);
-  assert.equal(by({ ...all, ahead: 0 }).removal.tone, "watch");
+  assert.equal(by({ ...all, raw: { ...raw, miners: { paid: 0, top: 0, burned: 1 } } }).miners.value, "Nobody paid");
+  assert.match(by({ ...all, ahead: null, protectedDays: 12.4 }).removal.note, /safe for 12 more days/);
+  assert.deepEqual([0, 3, 12, 40].map((ahead) => [by({ ...all, ahead }).removal.value, by({ ...all, ahead }).removal.tone]), [["Next out", "risk"], ["High", "risk"], ["Medium", "mid"], ["Low", "good"]]);
   close(payout(94_722.86, 2_845_791, 558_320), 0.02783, 1e-3);
   assert.deepEqual([0, 0.0004, 0.004, 0.254, 0.996, 1].map(pct), ["0%", "under 0.1%", "0.4%", "25%", "99.6%", "100%"]);
   assert.doesNotMatch(JSON.stringify(Object.values(f)), /[\u2013\u2014]|n\/a|guarantee|undervalued/i);
+  // green, amber and red each come with their own mark and word, so nothing rests on the colour alone
+  const shown = read("app/(swarm)/swarm/subnets/_components/SubnetFacts.tsx");
+  assert.match(shown, /word: "Good"[\s\S]*word: "Okay"[\s\S]*word: "Watch"/);
+  assert.match(shown, /<summary>What these mean<\/summary>/);
 });
 
-test("two side by side: the address names both, each row is the two pages' own readings, a bar only says which number is bigger", () => {
+test("two side by side: the address names both, each row is the two pages' own readings, an answer wears its own page's colour", () => {
   assert.deepEqual(slugPair("51-vs-64"), [51, 64]);
   for (const bad of ["51-lium", "51-vs-", "0-vs-1", "51-vs-64-x", "51-vs-064", "vs"]) assert.equal(slugPair(bad), null, bad);
   const raw = { at: T0, held: 1e6, network: 1e4, perBlock: 1, split: { team: 0.1, stakers: 0.4, miners: 0.5 }, team: { total: 1e5, locked: 9e4, endless: true }, whale: 5e4, miners: { paid: 12, top: 0.2, burned: 0 } };
-  const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, flow1d: -20, flow7d: null, vol24h: 9, ahead: 40, protectedDays: null, total: 145, shared: null });
+  const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, flow1d: -20, flow7d: null, ahead: 40, protectedDays: null, total: 145, shared: null });
   assert.equal(facts.length, 6);
-  for (const f of facts) assert.ok(f.cell.w.length > 0, f.key);
+  for (const f of facts) assert.ok(f.value.length > 0, f.key);
   const a = { tiles: [{ label: "Market size", tao: 500 }, { label: "Wallets holding it", text: "900", size: 900 }], facts };
   const b = { tiles: [{ label: "Market size", tao: 100 }], facts: [] };
   const rows = compareRows(a, b);
@@ -254,7 +266,7 @@ test("two side by side: the address names both, each row is the two pages' own r
   ]);
   assert.deepEqual(rows.know.map((r) => r.b), rows.know.map(() => null), "a side without a reading says so, never a made up number");
   // one day only: the row is called this week, so the answer says today
-  assert.deepEqual(rows.know.find((r) => r.signed).a, { w: ["-", { tao: 20 }, " today"], x: -20 });
+  assert.deepEqual(rows.know.find((r) => r.label === "Token inflows this week").a, { w: ["-", { tao: 20 }, " today"], x: -20, tone: "risk" });
   assert.deepEqual(barsOf(500, 100), [1, 0.2]);
   assert.deepEqual(barsOf(-3, 1), [1, 1 / 3]);
   assert.deepEqual(barsOf(0, 0), [null, null]);
@@ -289,4 +301,18 @@ test("the share picture: the page's own numbers and the time, kept 10 minutes, a
   assert.match(read("app/(swarm)/swarm/subnets/[slug]/page.tsx"), /card\?t=\$\{Math\.floor\(view\.server\.at \/ 60_000\)\}/);
   assert.ok(sameNameAsUs("Swarm") && sameNameAsUs(" SWARM"));
   assert.ok(!sameNameAsUs("Swarm AI") && !sameNameAsUs("Lium"));
+});
+
+test("his videos: the long one opens at the subnet's own chapter, the Short as a Short, and only on a project that has one", () => {
+  assert.equal(videoHref({ id: "SZp2Qd1T-Mc", title: "x", secs: 771, at: 176 }), "https://www.youtube.com/watch?v=SZp2Qd1T-Mc&t=176s");
+  assert.equal(videoHref({ id: "vSsflZCKgSs", title: "x", secs: 40, short: true }), "https://www.youtube.com/shorts/vSsflZCKgSs");
+  assert.deepEqual([clock(176), clock(771), clock(40)], ["2:56", "12:51", "0:40"]);
+  for (const [n, s] of Object.entries(STORIES)) {
+    for (const v of s.videos ?? []) {
+      assert.match(v.id, /^[\w-]{11}$/, n);
+      assert.ok(v.title && v.secs > 0 && (v.at ?? 0) < v.secs, `${n} ${v.id}`);
+      assert.ok(!/\bmy\b|\bI('m| am|)\b|holding|bought|portfolio/i.test(v.title), `${v.title}: never a title about what he holds`);
+    }
+  }
+  assert.equal(STORIES[8].videos, undefined);
 });

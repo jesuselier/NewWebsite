@@ -110,6 +110,13 @@ test("every host a Swarm source names is an allowed data host or link host; data
   assert.doesNotMatch(read(TEAMS), /fetch\(|import\(|http:\/\/|wss?:/);
   for (const f of files) {
     if (f.replace(/\\/g, "/") === TEAMS) continue;
+    // the pictures of his own YouTube videos (approved Dec 26, 2026: each subnet's page shows his video about it), through
+    // our image route as on his other site: that one component, and nothing else there
+    if (f.endsWith("/subnets/_components/SubnetVideos.tsx")) {
+      assert.deepEqual([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]), ["i.ytimg.com"]);
+      assert.match(read(f), /import Image from "next\/image"/);
+      continue;
+    }
     // wss:// too (the burns page's browser socket, lib/hub/burnsLive.ts BURNS_WSS, Dec 17, 2026): a socket is a read
     for (const [, host] of read(f).matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
@@ -159,6 +166,8 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
+      // his font test on the subnet pages (Dec 27, 2026): two faces of their own, until he picks
+      if (f.endsWith("/subnets/_components/subnets.css") && /\/(bricolage-grotesque|host-grotesk)-latin\.woff2/.test(line)) continue;
       // the burns page declares the pitch's Hanken lines again at 400 800 beside its τ face at that range (a range face
       // wins every weight in it, so the Latin letters need one too: Dec 18 review); the same files and ranges
       const widened = f.endsWith("/burns/_components/burns.css") ? line.replace("font-weight:400 800;", "font-weight:400;") : line;

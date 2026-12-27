@@ -1,12 +1,12 @@
 // Two subnets side by side (Dec 27, 2026, joinswarm.ai/subnets/51-vs-64): the same readings their own pages show, one
-// row a question, with both answers and how big each is next to the other. Pure: worked out on the server. No row says
-// which one is better; a bar only says which number is bigger.
-import type { Fact, Words } from "./subnetFacts.ts";
+// row a question, with both answers and how big each is next to the other. Pure: worked out on the server. An answer
+// wears the colour it has on its own page; a bar only says which number is bigger.
+import type { Fact, Tone, Words } from "./subnetFacts.ts";
 import type { Unit } from "./subnetView.ts";
 
-/** One answer: its words, and its size for the bar (null: words only). */
-export type Cell = { w: Words; x: number | null };
-export type Row = { label: string; note?: string; a: Cell | null; b: Cell | null; /** Plus and minus wear up and down. */ signed?: boolean };
+/** One answer: its words, its size for the bar (null: words only), and its colour, when it has a good or bad side. */
+export type Cell = { w: Words; x: number | null; tone?: Tone };
+export type Row = { label: string; a: Cell | null; b: Cell | null; /** Plus and minus wear up and down. */ signed?: boolean };
 /** Price moves come in both units, as a coin's own price moves too. */
 export type Moves = Record<Unit, { label: string; a: number | null; b: number | null }[]>;
 
@@ -17,13 +17,13 @@ type Side = {
 
 /** The page's tiles, in the order shown: each label is the tile's own. */
 const TILES = ["Market size", "Traded in 24 hours", "Wallets holding it", "Share of new TAO", "Cost to buy $1,000", "Bets against it"] as const;
-const FACTS: readonly { key: Fact["key"]; label: string; note: string; signed?: boolean }[] = [
-  { key: "team", label: "Team's tokens locked", note: "Locked tokens can't be sold" },
-  { key: "holders", label: "Price drop if the biggest outside wallet sold", note: "The biggest wallet that isn't the team's" },
-  { key: "flow", label: "Money in or out this week", note: "Put in minus taken out", signed: true },
-  { key: "new", label: "New tokens made a day", note: "Worth at today's price" },
-  { key: "miners", label: "Miner rewards going to one wallet", note: "The top wallet's share in the latest round" },
-  { key: "removal", label: "Subnets that would be removed first", note: "Bittensor removes the cheapest to make room" },
+const FACTS: readonly { key: Fact["key"]; label: string }[] = [
+  { key: "team", label: "Team tokens locked" },
+  { key: "holders", label: "If the biggest wallet sells" },
+  { key: "flow", label: "Token inflows this week" },
+  { key: "new", label: "New tokens a day" },
+  { key: "miners", label: "Miner rewards to one wallet" },
+  { key: "removal", label: "Removal risk" },
 ];
 
 export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
@@ -32,11 +32,14 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
     if (!t) return null;
     return t.tao !== undefined ? { w: [{ tao: t.tao }], x: t.tao } : { w: [t.text ?? ""], x: t.size ?? null };
   };
-  const fact = (s: Side, key: Fact["key"]): Cell | null => s.facts.find((f) => f.key === key)?.cell ?? null;
+  const fact = (s: Side, key: Fact["key"]): Cell | null => {
+    const f = s.facts.find((x) => x.key === key);
+    return f ? { w: f.value, x: f.size, ...(f.tone ? { tone: f.tone } : {}) } : null;
+  };
   const any = (r: Row) => r.a !== null || r.b !== null;
   return {
     size: TILES.map((label): Row => ({ label, a: tile(a, label), b: tile(b, label) })).filter(any),
-    know: FACTS.map(({ key, label, note, signed }): Row => ({ label, note, signed, a: fact(a, key), b: fact(b, key) })).filter(any),
+    know: FACTS.map(({ key, label }): Row => ({ label, a: fact(a, key), b: fact(b, key) })).filter(any),
   };
 }
 

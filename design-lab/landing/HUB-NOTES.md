@@ -8256,3 +8256,22 @@ Approved Dec 26 ("ok all is good").
   (`lib/hub/fonts`, made from `public/swarm-site/fonts`; the renderer reads no WOFF2). The logo's cached reader moved from
   the logo route to `lib/hub/sources-logo.ts`, same key.
 - Subnet 124 is another project named Swarm: its page and picture say it is not the trading group (`sameNameAsUs`).
+- **His videos** (`SubnetVideos.tsx`, `videos` in the story): JM Crypto's own video and Short on the subnet, linked to
+  YouTube, the long one at the subnet's chapter. Lium has both, Chutes one, Vanta none, so it has no section. Never a
+  title about what he holds.
+
+## Dec 27, 2026: Subnet pages, read at a glance
+
+His words on the preview: "There's too much text ... simplified so I can quickly glance at info", "it should be color
+coded", "just let the progress bar or graphic explain it", "Is money coming in should just be token inflows".
+
+- Six tiles, each one label, one number, one picture, in green (good), amber (okay) or red (watch), with a mark and a
+  word for each colour. Purple is a plain fact with no good or bad side. The lines are in `lib/hub/subnetFacts.ts`:
+  team tokens locked (green from 50%), the price if the biggest wallet outside the team sells (green under 10%, red from
+  20%), token inflows over 7 days (green in, red out), new tokens a day and who gets them, miner rewards to one wallet
+  (green when 10 or more share and none has over half; red over half, unless its story says that wallet pays many
+  people), removal risk (green with a fifth of all subnets ahead of it, red with under five).
+- Every sentence moved behind "What these mean" and "What is Lium?", still in the page's HTML. 617 words became 238.
+- The side by side page has the same labels and colours, without its small print.
+- **Font test**, from his list: Bricolage Grotesque and Host Grotesk (SIL OFL) on the subnet pages only, set on `.sn`.
+  The rest of Swarm keeps Unbounded and Hanken Grotesk until he picks.

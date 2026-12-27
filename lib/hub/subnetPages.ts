@@ -5,6 +5,9 @@
 // quotes and named as theirs. Pure.
 import { safeHttpsUrl } from "./bittensorIdentity.ts";
 
+/** One of his YouTube videos: its own title, its length, and where in it this subnet comes up, when it has a chapter. */
+export type SubnetVideo = { id: string; title: string; secs: number; at?: number; short?: true };
+
 export type SubnetStory = {
   /** The name the team uses; the page's address is made from it, so it stays when the chain's name changes. */
   name: string;
@@ -25,6 +28,8 @@ export type SubnetStory = {
   /** Why one wallet may collect for many people here, when it can. */
   shared?: string;
   links: { site?: string; docs?: string; github?: string; x?: string };
+  /** JM Crypto's own videos that cover it, the long one first (lib/hub/subnetPages.ts videoHref). */
+  videos?: SubnetVideo[];
   checked: string;
   from: string[];
 };
@@ -54,6 +59,10 @@ export const STORIES: Record<number, SubnetStory> = {
     money: "Lium keeps 5% of every rental. Prices are shown by the hour and billed by the second.",
     team: "Datura AI Corp",
     shared: "Lium lets machine owners earn through Lium's own wallet, so one wallet can stand for many people.",
+    videos: [
+      { id: "SZp2Qd1T-Mc", title: "Bittensor Is Pumping & Revenue Is SOARING!", secs: 771, at: 176 },
+      { id: "vSsflZCKgSs", title: "LIUM VS GREEN COMPUTE: Follow the Miner Rewards", secs: 40, short: true },
+    ],
     links: { site: "https://lium.io", docs: "https://docs.lium.io", github: "https://github.com/Datura-ai/lium-io", x: "https://x.com/lium_io" },
     checked: "2026-12-27",
     from: ["https://docs.lium.io/providers/rewards/index.md", "https://docs.lium.io/providers/rewards/payouts.md", "https://docs.lium.io", "https://github.com/Datura-ai/lium-io"],
@@ -66,6 +75,7 @@ export const STORIES: Record<number, SubnetStory> = {
     who: "Developers who want an AI app online without buying or looking after hardware, and anyone who uses the apps already on it.",
     earn: "Miners lend Chutes their computers. They are paid mostly for how much computing time they provide.",
     money: "People add credit and pay for each request, at the rate of the AI model they pick. Running your own app costs a setup fee, then the time it is on.",
+    videos: [{ id: "SZp2Qd1T-Mc", title: "Bittensor Is Pumping & Revenue Is SOARING!", secs: 771 }],
     links: { site: "https://chutes.ai", docs: "https://chutes.ai/docs", github: "https://github.com/chutesai/chutes", x: "https://x.com/chutes_ai" },
     checked: "2026-12-27",
     from: ["https://chutes.ai/pricing", "https://chutes.ai/network", "https://github.com/chutesai/chutes", "https://github.com/chutesai/chutes-miner"],
@@ -77,6 +87,12 @@ export function storyOf(netuid: number, registeredAt: number): SubnetStory | nul
   const s = STORIES[netuid];
   return s && s.reg === registeredAt ? s : null;
 }
+
+/** Where a video opens: at this subnet's own chapter when it has one, a Short as a Short. */
+export const videoHref = (v: SubnetVideo): string => (v.short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}${v.at ? `&t=${v.at}s` : ""}`);
+
+/** 176: "2:56". */
+export const clock = (secs: number): string => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
 /** The addresses with a story: the ones the sitemap lists. */
 export function storyPaths(): string[] {

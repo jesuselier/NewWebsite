@@ -34,7 +34,7 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
   const groups: { title: string; rows: Row[] }[] = [
     { title: "Price", rows: moves[unit].map((m) => ({ label: m.label, signed: true, a: change(m.a), b: change(m.b) })) },
     { title: "Size", rows: size },
-    { title: "What to know", rows: know },
+    { title: "At a glance", rows: know },
   ];
   return (
     <>
@@ -80,7 +80,7 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
                   return (
                     <tr key={r.label}>
                       <Answer c="a" cell={r.a} part={pa} signed={r.signed} say={say} />
-                      <th scope="row">{r.label}{r.note ? <small>{r.note}</small> : null}</th>
+                      <th scope="row">{r.label}</th>
                       <Answer c="b" cell={r.b} part={pb} signed={r.signed} say={say} />
                     </tr>
                   );
@@ -97,7 +97,7 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
 function Answer({ c, cell, part, signed, say }: { c: "a" | "b"; cell: Cell | null; part: number | null; signed?: boolean; say: (w: Cell["w"]) => string }) {
   const dir = signed && cell?.x ? (cell.x > 0 ? "up" : "dn") : undefined;
   return (
-    <td data-c={c} className={dir}>
+    <td data-c={c} data-tone={cell?.tone} className={dir}>
       <b>{cell ? say(cell.w) : "Not known"}</b>
       {part === null ? null : <i aria-hidden="true" style={{ width: `${Math.max(part * 100, 1.5)}%` }} />}
     </td>
