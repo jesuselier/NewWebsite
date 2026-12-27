@@ -3,8 +3,8 @@
 import { compact } from "@/lib/hub/format";
 import { useUnit } from "./unit";
 
-/** One tile: `tao` is an amount shown in the chosen unit (`signed`: with its plus or minus), else `text` as it is. */
-export type Tile = { label: string; tao?: number; signed?: boolean; text?: string; note: string };
+/** One tile: `tao` is an amount shown in the chosen unit (`signed`: with its plus or minus), else `text` as it is (`size`: its number, for a bar). */
+export type Tile = { label: string; tao?: number; signed?: boolean; text?: string; size?: number; note: string };
 
 export default function SubnetTiles({ tiles, taoUsd }: { tiles: Tile[]; taoUsd: number | null }) {
   const unit = useUnit(taoUsd !== null);

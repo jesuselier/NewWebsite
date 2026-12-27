@@ -1,19 +1,11 @@
 "use client";
 
-import { compact } from "@/lib/hub/format";
-import type { Fact, Words } from "@/lib/hub/subnetFacts";
-import { priceText } from "@/lib/hub/subnetView";
-import { useUnit } from "./unit";
+import type { Fact } from "@/lib/hub/subnetFacts";
+import { useSay } from "./say";
 
 /** What someone deciding on a subnet asks, each answered in one line with the bar behind it. */
 export default function SubnetFacts({ name, facts, taoUsd }: { name: string; facts: Fact[]; taoUsd: number | null }) {
-  const unit = useUnit(taoUsd !== null);
-  const amount = (tao: number, px = false) => {
-    const v = unit === "usd" ? tao * taoUsd! : tao;
-    if (px) return priceText(v, unit);
-    return unit === "usd" ? `$${compact(v)}` : `${compact(v)} TAO`;
-  };
-  const say = (w: Words) => w.map((x) => (typeof x === "string" ? x : amount(x.tao, x.px))).join("");
+  const { amount, say } = useSay(taoUsd);
   return (
     <section className="sf" aria-labelledby="sf-h">
       <h2 id="sf-h">What to know about {name}</h2>

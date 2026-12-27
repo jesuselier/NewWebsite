@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { hubLinks } from "@/lib/hub/links";
-import { getSubnetPage } from "@/lib/hub/sources-subnet-pages";
-import { slugNetuid, storyLinks } from "@/lib/hub/subnetPages";
+import { getSubnetPage, getSubnetPair, type SubnetPairView } from "@/lib/hub/sources-subnet-pages";
+import { slugNetuid, slugPair, storyLinks } from "@/lib/hub/subnetPages";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
@@ -12,6 +12,8 @@ import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
+import Compare from "../_components/Compare";
+import Finder from "../_components/Finder";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
 import SubnetFacts from "../_components/SubnetFacts";
@@ -22,10 +24,14 @@ import "../_components/subnets.css";
 // One subnet: joinswarm.ai/subnets/64-chutes. The number decides the page; an address with an old name goes to the new
 // one. Made on the first visit, then kept 10 minutes (ISR). None is made at build: a page throws when the chain does not
 // answer, so the last good copy stays up, and in a build that would stop the whole site's deploy (Dec 27, 2026).
+// Two numbers are two subnets side by side (joinswarm.ai/subnets/51-vs-64, Dec 27, 2026), kept out of search: there are
+// ten thousand of them and each says what the two pages say.
 export const revalidate = 600;
 export const maxDuration = 60;
 
 type Props = { params: Promise<{ slug: string }> };
+
+const IMAGE = { url: "/brand/swarm/social/swarm-hub-og-2-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Swarm data hub" };
 
 export function generateStaticParams(): { slug: string }[] {
   return [];
@@ -37,22 +43,33 @@ async function load({ params }: Props) {
   return { slug, view: n === null ? null : await getSubnetPage(n) };
 }
 
+async function loadPair({ params }: Props): Promise<{ pair: [number, number]; view: SubnetPairView | null } | null> {
+  const pair = slugPair((await params).slug);
+  return pair && { pair, view: pair[0] === pair[1] ? null : await getSubnetPair(...pair) };
+}
+
 export async function generateMetadata(props: Props): Promise<Metadata> {
+  const two = await loadPair(props);
+  if (two?.view) {
+    const { a, b } = two.view;
+    const title = `${a.name} vs ${b.name}: Two Bittensor Subnets Side by Side | Swarm`;
+    const description = `${a.name} next to ${b.name}: price, size, locked tokens, money in and out, and who could sell.`;
+    return { title, description, robots: { index: false, follow: true }, openGraph: { siteName: "Swarm", type: "website", title, description, images: [IMAGE] }, twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [IMAGE] } };
+  }
   const { view } = await load(props);
   if (!view) return { title: "Subnet not found | Swarm", robots: { index: false } };
   const title = `${view.name} (Subnet ${view.n}): Price, Chart and What It Does | Swarm`;
   const description = view.story
     ? `${view.story.line} The ${view.name} token's live price, real candlestick chart and what the project does, in plain words.`
     : `${view.name} is Bittensor subnet ${view.n}. Its live price, real candlestick chart, market size and trading.`;
-  const image = { url: "/brand/swarm/social/swarm-hub-og-2-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Swarm data hub" };
   const url = `/subnets/${view.slug}`;
   return {
     title,
     description,
     alternates: { canonical: url },
     robots: { index: view.story !== null, follow: true, "max-image-preview": "large" },
-    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title, description, url, images: [image] },
-    twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [image] },
+    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title, description, url, images: [IMAGE] },
+    twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [IMAGE] },
   };
 }
 
@@ -86,9 +103,15 @@ function now() {
 
 export default async function SubnetPage(props: Props) {
   const renderedAt = now();
+  const links = hubLinks(process.env.VERCEL_ENV);
+  const two = await loadPair(props);
+  if (two?.view) return <PairPage view={two.view} links={links} renderedAt={renderedAt} />;
+  if (two) {
+    if (two.pair[0] === two.pair[1]) permanentRedirect(`${links.subnets}/${two.pair[0]}`);
+    notFound();
+  }
   const { slug, view } = await load(props);
   if (!view) notFound();
-  const links = hubLinks(process.env.VERCEL_ENV);
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
   const { story } = view;
   const out = story ? storyLinks(story) : view.links;
@@ -107,7 +130,10 @@ export default async function SubnetPage(props: Props) {
       <main className="sp" data-dir={view.up ? "up" : "dn"}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ ...view, line: story?.line ?? null }) }} />
         <div className="sn-in">
-          <a className="sp-back" href={links.subnets}>All subnets</a>
+          <div className="sp-nav">
+            <a className="sp-back" href={links.subnets}>All subnets</a>
+            <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" />
+          </div>
           <header className="sp-top">
             <Logo netuid={view.n} name={view.name} logo={view.logo} size={72} eager />
             <div className="sp-id">
@@ -150,6 +176,26 @@ export default async function SubnetPage(props: Props) {
             <a href={links.subnets}>All subnets</a>
           </footer>
         </div>
+      </main>
+      <SubnetLife live />
+    </div>
+  );
+}
+
+function PairPage({ view, links, renderedAt }: { view: SubnetPairView; links: ReturnType<typeof hubLinks>; renderedAt: number }) {
+  return (
+    <div className="gam sn">
+      <GammaBarTop links={links} here="subnets" />
+      <main className="sn-in vs">
+        <div className="sp-nav">
+          <a className="sp-back" href={links.subnets}>All subnets</a>
+        </div>
+        <Compare base={links.subnets} a={view.a} b={view.b} moves={view.moves} size={view.size} know={view.know} taoUsd={view.taoUsd} />
+        <SaleCta renderedAt={renderedAt} join={links.join} />
+        <footer className="ga-foot">
+          <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid.</p>
+          <a href={links.subnets}>All subnets</a>
+        </footer>
       </main>
       <SubnetLife live />
     </div>

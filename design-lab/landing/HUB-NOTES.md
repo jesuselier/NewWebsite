@@ -8235,3 +8235,18 @@ without JavaScript. Trending subnets and Exchanges I use stay plain links.
   the panel being read and opens the Menu from the bottom, under the thumb. It shows after the first screen and steps
   aside for the gold button at the end.
 - A new panel gets a line in PANELS; the built hub test checks that every link lands on an id that is there once.
+
+## Dec 27, 2026: Subnets, find one from any page and put two side by side
+
+Approved Dec 26 ("ok all is good").
+
+- **Finder** (`subnets/_components/Finder.tsx`, `finder.css`): a button in the bar of Burns, Gamma, Tier list and Subnets
+  that opens a native dialog; "/" opens it too. The names come from `/swarm/api/hub/subnets` when it is opened (or the
+  mouse reaches the button), never with the page. On phones it takes the place of the arrow back to the hub, which the
+  logo is as well; under 410 px the bar has no room for either, and the Subnets tab's own search is one tap away. The
+  hub keeps its quick search, which goes to the screener.
+- **Side by side** (`/subnets/51-vs-64`, the same route as a subnet's page, so no new rewrite): `lib/hub/subnetCompare.ts`
+  lays out the two pages' own readings, one row a question. The bars grow out from the middle on tracks of equal length,
+  so two bars compare true. No row says which one is better. Kept out of search (`noindex`): ten thousand pairs that say
+  what the two pages say.
+- The candle readings are whole for the 90 days up to Dec 27, 2026 (968 blocks, 145 subnets).

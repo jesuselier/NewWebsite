@@ -101,6 +101,12 @@ export function slugNetuid(slug: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** The two numbers a side by side address names ("51-vs-64"), or null. */
+export function slugPair(slug: string): [number, number] | null {
+  const m = /^([1-9]\d{0,4})-vs-([1-9]\d{0,4})$/.exec(slug);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
 /** A story's links, checked as the chain's are (https only), in the order they are shown. */
 export function storyLinks(s: SubnetStory): { label: string; href: string }[] {
   return [

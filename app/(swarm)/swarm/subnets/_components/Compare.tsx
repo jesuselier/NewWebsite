@@ -1,0 +1,105 @@
+"use client";
+
+import { signedPct } from "@/lib/hub/format";
+import { barsOf, type Cell, type Moves, type Row } from "@/lib/hub/subnetCompare";
+import type { Opens } from "@/lib/hub/subnetView";
+import Finder from "./Finder";
+import Logo from "./Logo";
+import Pick from "./Pick";
+import PriceNow from "./PriceNow";
+import { useSay } from "./say";
+import Shape from "./Shape";
+import { setUnit } from "./unit";
+
+export type Side = {
+  n: number;
+  name: string;
+  slug: string;
+  logo: string | null;
+  line: string | null;
+  own: boolean;
+  shape: { usd: string; tao: string };
+  server: { tao: number | null; taoUsd: number | null; at: number };
+  opens: { usd: Opens; tao: Opens };
+};
+const UNITS = [
+  { key: "usd", label: "Dollars" },
+  { key: "tao", label: "TAO" },
+] as const;
+
+/** Two subnets side by side: a card each, then one row a question, each side's bar growing out from the middle. */
+export default function Compare({ base, a, b, moves, size, know, taoUsd }: { base: string; a: Side; b: Side; moves: Moves; size: Row[]; know: Row[]; taoUsd: number | null }) {
+  const { unit, say } = useSay(taoUsd);
+  const change = (x: number | null): Cell | null => (x === null ? null : { w: [signedPct(x, 1)], x });
+  const groups: { title: string; rows: Row[] }[] = [
+    { title: "Price", rows: moves[unit].map((m) => ({ label: m.label, signed: true, a: change(m.a), b: change(m.b) })) },
+    { title: "Size", rows: size },
+    { title: "What to know", rows: know },
+  ];
+  return (
+    <>
+      <div className="vs-top">
+        <h1>
+          <span data-c="a">{a.name}</span> <i>vs</i> <span data-c="b">{b.name}</span>
+        </h1>
+        {taoUsd !== null ? <Pick label="Prices in" value={unit} options={UNITS} onPick={setUnit} /> : null}
+      </div>
+      <div className="vs-two">
+        {([["a", a, b], ["b", b, a]] as const).map(([c, x, other]) => (
+          <article key={c} data-c={c}>
+            <header>
+              <Logo netuid={x.n} name={x.name} logo={x.logo} size={48} eager />
+              <div>
+                <h2>{x.name}</h2>
+                <p>Subnet {x.n}</p>
+              </div>
+            </header>
+            <PriceNow netuid={x.n} server={x.server} opens={x.opens} />
+            <div className="vs-shape">
+              <Shape shape={x.shape[unit]} label={`${x.name}, 30 days of candles`} />
+            </div>
+            {x.line ? <p className={x.own ? "vs-line" : "vs-line theirs"}>{x.own ? x.line : <>&ldquo;{x.line}&rdquo;</>}</p> : null}
+            <div className="vs-go">
+              <a className="btn-out" href={`${base}/${x.slug}`}>See its page</a>
+              <Finder base={base} keep={{ n: other.n, name: other.name, side: c === "a" ? "b" : "a" }} label="Change" />
+            </div>
+          </article>
+        ))}
+      </div>
+      {groups.map((g) =>
+        g.rows.length ? (
+          <section key={g.title} className="vs-g" aria-label={g.title}>
+            <h2>{g.title}</h2>
+            <table>
+              <thead className="sr-only">
+                <tr><th scope="col">{a.name}</th><th scope="col">What</th><th scope="col">{b.name}</th></tr>
+              </thead>
+              <tbody>
+                {g.rows.map((r) => {
+                  const [pa, pb] = barsOf(r.a?.x ?? null, r.b?.x ?? null);
+                  return (
+                    <tr key={r.label}>
+                      <Answer c="a" cell={r.a} part={pa} signed={r.signed} say={say} />
+                      <th scope="row">{r.label}{r.note ? <small>{r.note}</small> : null}</th>
+                      <Answer c="b" cell={r.b} part={pb} signed={r.signed} say={say} />
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        ) : null,
+      )}
+    </>
+  );
+}
+
+function Answer({ c, cell, part, signed, say }: { c: "a" | "b"; cell: Cell | null; part: number | null; signed?: boolean; say: (w: Cell["w"]) => string }) {
+  const dir = signed && cell?.x ? (cell.x > 0 ? "up" : "dn") : undefined;
+  return (
+    <td data-c={c} className={dir}>
+      <b>{cell ? say(cell.w) : "Not known"}</b>
+      {part === null ? null : <i aria-hidden="true" style={{ width: `${Math.max(part * 100, 1.5)}%` }} />}
+    </td>
+  );
+}

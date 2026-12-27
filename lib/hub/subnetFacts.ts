@@ -87,6 +87,8 @@ export type Fact = {
   /** Two prices next to each other, TAO a token. */
   levels?: { label: string; tao: number }[];
   note: Words;
+  /** The finding as one short value, for two subnets side by side, and its size for the bar (null: words only). */
+  cell: { w: Words; x: number | null };
 };
 
 /** A share in words: "12%", "0.4%", "under 0.1%". */
@@ -120,7 +122,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
 
   if (team && raw.held > 0) {
     const cut = split ? (split.team > 0.0005 ? ` It gets ${pct(split.team)} of all new tokens.` : " It takes no cut of new tokens.") : "";
-    if (team.total < 1) out.push({ key: "team", q: "Can the team sell?", head: ["The team's main wallet holds none of its own token"], note: [`Only the wallet that owns the subnet is counted.${cut}`] });
+    if (team.total < 1) out.push({ key: "team", q: "Can the team sell?", head: ["The team's main wallet holds none of its own token"], cell: { w: ["Holds none"], x: null }, note: [`Only the wallet that owns the subnet is counted.${cut}`] });
     else {
       const lock = Math.min(1, team.locked / team.total);
       const free = Math.max(0, team.total - team.locked);
@@ -129,6 +131,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
         key: "team",
         q: "Can the team sell?",
         tone: lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "watch" : undefined,
+        cell: { w: [pct(lock)], x: lock },
         head: [lock < 0.005 ? "The team's wallet has no tokens locked" : `The team has locked ${pct(lock)} of its tokens`],
         parts: [
           { label: `Locked ${compact(team.locked)}`, share: lock, tone: "a" },
@@ -152,6 +155,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
       key: "holders",
       q: "Can one wallet sink the price?",
       tone: fall === null ? undefined : fall >= 0.2 ? "watch" : fall < 0.1 ? "good" : undefined,
+      cell: fall !== null ? { w: [pct(fall)], x: fall } : { w: ["Not known"], x: null },
       head: fall !== null ? [`The biggest outside wallet could push the price down ${pct(fall)}`] : [`The ten biggest wallets hold ${pct(top10 / held)}`],
       parts: [
         { label: `Team ${pct(own)}`, share: own, tone: "a" },
@@ -175,6 +179,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
     out.push({
       key: "flow",
       q: "Is money coming in?",
+      cell: { w: [last.tao >= 0 ? "+" : "-", { tao: Math.abs(last.tao) }, last.label === "Past day" ? " today" : ""], x: last.tao },
       head: [{ tao: Math.abs(last.tao) }, last.tao >= 0 ? ` more was put in than taken out ${last.label === "Past day" ? "today" : "this week"}` : ` more was taken out than put in ${last.label === "Past day" ? "today" : "this week"}`],
       ...(spans.length > 1 ? { flows: spans } : {}),
       note: vol24h !== null ? [{ tao: vol24h }, " changed hands in the past day, counting every trade both ways."] : ["Everything people put in, minus everything they took out."],
@@ -185,6 +190,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
     out.push({
       key: "new",
       q: "How many new tokens are made?",
+      cell: { w: [{ tao: minted * price }], x: minted * price },
       head: ["About ", { tao: minted * price }, " of new tokens a day"],
       parts: [
         { label: `Team ${pct(split.team)}`, share: split.team, tone: "a" },
@@ -198,13 +204,14 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
   if (raw.miners) {
     const { paid, top, burned } = raw.miners;
     if (paid === 0 || burned >= 0.995) {
-      out.push({ key: "miners", q: "Who earns the miner rewards?", tone: "watch", head: ["No miners are being paid right now"], note: ["Miners do the subnet's work. In the latest round none of them earned, so there may be little being produced."] });
+      out.push({ key: "miners", q: "Who earns the miner rewards?", tone: "watch", cell: { w: ["Nobody paid"], x: null }, head: ["No miners are being paid right now"], note: ["Miners do the subnet's work. In the latest round none of them earned, so there may be little being produced."] });
     } else {
       const back = burned >= 0.005 ? ` The subnet also held back ${pct(burned)} of miner rewards.` : "";
       out.push({
         key: "miners",
         q: "Who earns the miner rewards?",
         tone: top > 0.5 ? (shared ? undefined : "watch") : paid >= 10 ? "good" : undefined,
+        cell: { w: [pct(top)], x: top },
         head: [paid === 1 ? "One wallet gets all of the miner rewards" : top > 0.5 ? `One wallet gets ${pct(top)} of the miner rewards` : `${paid} wallets share the miner rewards`],
         parts: [
           { label: `Top wallet ${pct(top)}`, share: top, tone: "b" },
@@ -223,6 +230,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, vol24h, ahe
     out.push({
       key: "removal",
       q: "Could it be removed?",
+      cell: protectedDays !== null ? { w: [`Safe for ${days} ${days === 1 ? "day" : "days"}`], x: null } : { w: [String(ahead)], x: ahead },
       tone: protectedDays !== null ? undefined : low ? "good" : ahead! < 5 ? "watch" : undefined,
       head: [
         protectedDays !== null

@@ -5,9 +5,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
   CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
 } from "../lib/hub/subnetCandles.ts";
-import { STORIES, slugNetuid, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
+import { STORIES, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
 import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
+import { barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
+import { findNames } from "../lib/hub/subnetNames.ts";
 import { axisTicks, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -234,4 +236,45 @@ test("the findings: each from its own reading, none made up, plain words with no
   close(payout(94_722.86, 2_845_791, 558_320), 0.02783, 1e-3);
   assert.deepEqual([0, 0.0004, 0.004, 0.254, 0.996, 1].map(pct), ["0%", "under 0.1%", "0.4%", "25%", "99.6%", "100%"]);
   assert.doesNotMatch(JSON.stringify(Object.values(f)), /[\u2013\u2014]|n\/a|guarantee|undervalued/i);
+});
+
+test("two side by side: the address names both, each row is the two pages' own readings, a bar only says which number is bigger", () => {
+  assert.deepEqual(slugPair("51-vs-64"), [51, 64]);
+  for (const bad of ["51-lium", "51-vs-", "0-vs-1", "51-vs-64-x", "51-vs-064", "vs"]) assert.equal(slugPair(bad), null, bad);
+  const raw = { at: T0, held: 1e6, network: 1e4, perBlock: 1, split: { team: 0.1, stakers: 0.4, miners: 0.5 }, team: { total: 1e5, locked: 9e4, endless: true }, whale: 5e4, miners: { paid: 12, top: 0.2, burned: 0 } };
+  const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, flow1d: -20, flow7d: null, vol24h: 9, ahead: 40, protectedDays: null, total: 145, shared: null });
+  assert.equal(facts.length, 6);
+  for (const f of facts) assert.ok(f.cell.w.length > 0, f.key);
+  const a = { tiles: [{ label: "Market size", tao: 500 }, { label: "Wallets holding it", text: "900", size: 900 }], facts };
+  const b = { tiles: [{ label: "Market size", tao: 100 }], facts: [] };
+  const rows = compareRows(a, b);
+  assert.deepEqual(rows.size, [
+    { label: "Market size", a: { w: [{ tao: 500 }], x: 500 }, b: { w: [{ tao: 100 }], x: 100 } },
+    { label: "Wallets holding it", a: { w: ["900"], x: 900 }, b: null },
+  ]);
+  assert.deepEqual(rows.know.map((r) => r.b), rows.know.map(() => null), "a side without a reading says so, never a made up number");
+  // one day only: the row is called this week, so the answer says today
+  assert.deepEqual(rows.know.find((r) => r.signed).a, { w: ["-", { tao: 20 }, " today"], x: -20 });
+  assert.deepEqual(barsOf(500, 100), [1, 0.2]);
+  assert.deepEqual(barsOf(-3, 1), [1, 1 / 3]);
+  assert.deepEqual(barsOf(0, 0), [null, null]);
+  assert.deepEqual(barsOf(null, 4), [null, 1]);
+  const text = JSON.stringify(rows);
+  assert.ok(!/[\u2013\u2014]|better|winner|\bbuy\b/i.test(text), text);
+});
+
+test("the finder: a number's own subnet first, then names that start with the words; on every Swarm page's bar but the quiz's", () => {
+  const rows = [[51, "Lium"], [64, "Chutes"], [6, "Numinous"], [16, "BitAds"], [124, "Swarm"], [90, "64bit"]].map(([n, name]) => ({ n, name, slug: subnetSlug(n, name), logo: null }));
+  const at = (q) => findNames(rows, q).map((r) => r.n);
+  assert.deepEqual(at("64"), [64, 90]);
+  assert.deepEqual(at("sn 64"), [64, 90]);
+  assert.deepEqual(at("  LI "), [51]);
+  assert.deepEqual(at("m"), [51, 6, 124]);
+  assert.deepEqual(at("zzz"), []);
+  assert.equal(at("").length, rows.length);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : <Finder base=\{links\.subnets\} bar \/>\}/);
+  assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
+  const names = read("lib/hub/sources-subnet-pages.ts").match(/export async function getSubnetNames[\s\S]*?\n\}/)[0];
+  assert.ok(!/getCandleBook|read\(\)/.test(names), "the names need no candles");
+  assert.match(read("app/(swarm)/swarm/api/hub/subnets/route.ts"), /s-maxage=600, stale-while-revalidate=86400/);
 });
