@@ -385,7 +385,7 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // one in the phone menu, first, above the sections
   assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
   // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
-  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<a className="menu-burns menu-subs" href=\{links\.subnets\}>\s*All subnets\s*<\/a>\s*<SectionLinks \/>/);
+  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<a className="menu-burns menu-subs" href=\{links\.subnets\}>\s*All subnets\s*<\/a>\s*<SectionLinks group="nav-menu" \/>/);
   // Menu's accessible name stays its text: under 620 px the text is visually hidden, never removed
   assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");

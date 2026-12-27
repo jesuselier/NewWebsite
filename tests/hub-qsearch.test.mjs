@@ -478,7 +478,8 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   const side = html.slice(html.indexOf('<header class="side">'), html.indexOf("</header>", html.indexOf('<header class="side">')));
   assert.ok(side.includes('class="qf-field"') && side.includes('class="qf-sheet"'));
   assert.ok(!/SN\d|qf-opt|role="option"/.test(side), "no subnet in the sidebar");
-  assert.ok(side.length < 6000, `${side.length} B`);
+  // 8.6 KB since the section drop downs (Dec 27, 2026): 18 links, in the sidebar and in the Menu
+  assert.ok(side.length < 9000, `${side.length} B`);
   // still static ISR at 600 s
   const manifest = JSON.parse(readFileSync(new URL("../../../prerender-manifest.json", dir), "utf8"));
   assert.equal(manifest.routes["/swarm/hub"].initialRevalidateSeconds, 600);

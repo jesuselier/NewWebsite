@@ -8221,3 +8221,17 @@ readings in `lib/hub/sources-subnet-facts.ts`):
 validator's list of stakers in one call (11 MB, 6 s, once an hour for all subnets, kept as 8 wallets each); wallet
 addresses never reach the page. `getSubnetFacts` runs after `getHolders` and never inside it (no nested cache). The tiles
 swapped the 7-day money and the removal risk for wallets holding it and open shorts, so nothing is said twice.
+
+## Dec 27, 2026: The hub's sections as drop downs
+
+The owner's words: "i need an easier way to get to information ... right now it's quite long", "like a drop down on the
+side that's easy to view to go through the site". `Sidebar.tsx` PANELS lists what Market sentiment, Bittensor and The
+Attention Cycle hold, by the panels' own names; each is a native `details`, one open at a time (`name`), so it works
+without JavaScript. Trending subnets and Exchanges I use stay plain links.
+
+- **PC**: the list scrolls on its own between the page tiles (two by two from 1,280 px) and Join Swarm. HubClient opens
+  the section being read, marks its panel and keeps the mark in view.
+- **Phone**: the same list in the Menu, two columns, plus a button at the foot of the screen (`HereButton`) that names
+  the panel being read and opens the Menu from the bottom, under the thumb. It shows after the first screen and steps
+  aside for the gold button at the end.
+- A new panel gets a line in PANELS; the built hub test checks that every link lands on an id that is there once.
