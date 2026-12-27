@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
   CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
 } from "../lib/hub/subnetCandles.ts";
-import { STORIES, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
+import { STORIES, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
 import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
 import { barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
@@ -277,4 +277,16 @@ test("the finder: a number's own subnet first, then names that start with the wo
   const names = read("lib/hub/sources-subnet-pages.ts").match(/export async function getSubnetNames[\s\S]*?\n\}/)[0];
   assert.ok(!/getCandleBook|read\(\)/.test(names), "the names need no candles");
   assert.match(read("app/(swarm)/swarm/api/hub/subnets/route.ts"), /s-maxage=600, stale-while-revalidate=86400/);
+});
+
+test("the share picture: the page's own numbers and the time, kept 10 minutes, and a namesake says it is not us", () => {
+  const card = read("app/(swarm)/swarm/api/hub/subnet/[netuid]/card/route.tsx");
+  assert.match(card, /getSubnetOverview\(\)/);
+  assert.match(card, /timeZone: "America\/New_York"/);
+  assert.match(card, /s-maxage=600/);
+  assert.ok(!/request\.|searchParams|[\u2013\u2014]/.test(card), "nothing from the request but the number");
+  for (const f of ["unbounded-600", "hanken-grotesk-500", "hanken-grotesk-700"]) assert.ok(existsSync(new URL(`../lib/hub/fonts/${f}.ttf`, import.meta.url)), f);
+  assert.match(read("app/(swarm)/swarm/subnets/[slug]/page.tsx"), /card\?t=\$\{Math\.floor\(view\.server\.at \/ 60_000\)\}/);
+  assert.ok(sameNameAsUs("Swarm") && sameNameAsUs(" SWARM"));
+  assert.ok(!sameNameAsUs("Swarm AI") && !sameNameAsUs("Lium"));
 });

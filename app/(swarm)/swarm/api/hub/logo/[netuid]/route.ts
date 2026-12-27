@@ -1,5 +1,4 @@
-import { cached } from "@/lib/hub/cached";
-import { LOGO_BUDGET_MS, fetchLogo, logoImage, siteIcon } from "@/lib/hub/bittensorLogo";
+import { logoCached } from "@/lib/hub/sources-logo";
 import { getSubnetIdentities } from "@/lib/hub/sources-subnets";
 import { failures, logoAnswer, missing, noLogo } from "../../logo-response";
 
@@ -10,7 +9,7 @@ import { failures, logoAnswer, missing, noLogo } from "../../logo-response";
 // neither, or whose images cannot be fetched or read, gets a 1 x 1 transparent PNG (200, X-Logo: none, an hour at the
 // CDN): the page shows the monogram instead, and the visitor's console shows no failed request. A netuid that is not
 // one is a 404. Served at /swarm/api/hub/... because next.config.ts sends every other new joinswarm.ai path to the 404
-// page. The image is cached for a day per netuid and URLs (a new URL on chain is a new entry), in the Data Cache, at
+// page. The image (lib/hub/sources-logo.ts) is cached for a day per netuid and URLs (a new URL on chain is a new entry), in the Data Cache, at
 // the CDN and in the browser.
 
 export const runtime = "nodejs";
@@ -18,35 +17,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 const failed = failures();
-
-const logoCached = cached(
-  async (netuid: number, logo: string, web: string): Promise<{ type: string; b64: string }> => {
-    void netuid; // part of the cache key
-    // one budget for the whole chain (the route may run 15 s)
-    const signal = AbortSignal.timeout(LOGO_BUDGET_MS);
-    let last: unknown = null;
-    if (logo) {
-      try {
-        const { bytes, type } = await fetchLogo(logo, signal);
-        const img = await logoImage(bytes, type);
-        return { type: img.type, b64: Buffer.from(img.body).toString("base64") };
-      } catch (e) {
-        last = e;
-      }
-    }
-    if (web) {
-      try {
-        const img = await siteIcon(web, signal);
-        return { type: img.type, b64: Buffer.from(img.body).toString("base64") };
-      } catch (e) {
-        last = e;
-      }
-    }
-    throw last instanceof Error ? last : new Error("logo: none");
-  },
-  ["hub-bt-logo-v2"],
-  { revalidate: 86400, tags: ["hub-bt-logo"] },
-);
 
 export async function GET(_request: Request, ctx: { params: Promise<{ netuid: string }> }): Promise<Response> {
   const { netuid: raw } = await ctx.params;

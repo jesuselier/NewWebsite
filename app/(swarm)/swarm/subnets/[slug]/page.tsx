@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { hubLinks } from "@/lib/hub/links";
 import { getSubnetPage, getSubnetPair, type SubnetPairView } from "@/lib/hub/sources-subnet-pages";
-import { slugNetuid, slugPair, storyLinks } from "@/lib/hub/subnetPages";
+import { sameNameAsUs, slugNetuid, slugPair, storyLinks } from "@/lib/hub/subnetPages";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
@@ -63,13 +63,19 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ? `${view.story.line} The ${view.name} token's live price, real candlestick chart and what the project does, in plain words.`
     : `${view.name} is Bittensor subnet ${view.n}. Its live price, real candlestick chart, market size and trading.`;
   const url = `/subnets/${view.slug}`;
+  // its own picture with the price now (api/hub/subnet/[netuid]/card); a new address every time this page is made, so
+  // an app that keeps pictures by address shows the price of the day it was shared
+  const image =
+    view.server.tao !== null && view.server.taoUsd !== null
+      ? { url: `/swarm/api/hub/subnet/${view.n}/card?t=${Math.floor(view.server.at / 60_000)}`, width: 1200, height: 630, type: "image/png", alt: `${view.name}, Bittensor subnet ${view.n}: its price and 30 days of candles` }
+      : IMAGE;
   return {
     title,
     description,
     alternates: { canonical: url },
     robots: { index: view.story !== null, follow: true, "max-image-preview": "large" },
-    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title, description, url, images: [IMAGE] },
-    twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [IMAGE] },
+    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title, description, url, images: [image] },
+    twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [image] },
   };
 }
 
@@ -139,6 +145,7 @@ export default async function SubnetPage(props: Props) {
             <div className="sp-id">
               <h1>{view.name}</h1>
               <p>Subnet {view.n} on Bittensor since {view.sinceText}</p>
+              {sameNameAsUs(view.name) ? <p>Not the Swarm trading group. Another project with the same name.</p> : null}
             </div>
             <PriceNow netuid={view.n} server={view.server} opens={view.opens} />
             {story ? <p className="sp-line">{story.line}</p> : view.about ? <p className="sp-line theirs">&ldquo;{view.about}&rdquo; <i>In the team&rsquo;s own words</i></p> : null}

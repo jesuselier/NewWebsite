@@ -299,7 +299,7 @@ test("website icon and logo fetch: the guards stay in the code (each one, remove
   assert.match(site, /fetchLogo\(url, signal\)/);
   assert.match(site, /iconLinks\(html, page\.url\)\.slice\(0, ICON_TRIES\)/);
   // the route gives the whole chain one budget
-  const route = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
+  const route = read("lib/hub/sources-logo.ts");
   assert.match(route, /const signal = AbortSignal\.timeout\(LOGO_BUDGET_MS\);/);
   assert.match(route, /fetchLogo\(logo, signal\)/);
   assert.match(route, /siteIcon\(web, signal\)/);
@@ -367,7 +367,7 @@ test("?v=: the page's logo URL carries a version of the on-chain URL; the route 
   assert.match(read("app/(swarm)/swarm/hub/_components/ScreenerLogo.tsx"), /src=\{logoSrc\(netuid, logo\)\}/);
   const route = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
   assert.ok(!/request\.url|searchParams|nextUrl/.test(route.replace(/\/\/[^\n]*/g, "")));
-  assert.match(route, /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
+  assert.match(read("lib/hub/sources-logo.ts"), /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
   // the screener's logo field is the version or null, never a URL (no subnet host reaches the page)
   assert.match(read("lib/hub/bittensorScreener.ts"), /logo: id && \(id\.logo \|\| id\.web\) \? logoVersion\(\(id\.logo \|\| id\.web\) as string\) : null/);
 });

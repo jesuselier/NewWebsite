@@ -101,6 +101,10 @@ export function slugNetuid(slug: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** Another project on Bittensor uses the group's own name (subnet 124 on Dec 27, 2026): its page and its share picture say
+ * it is not ours. */
+export const sameNameAsUs = (name: string): boolean => /^swarm$/i.test(name.trim());
+
 /** The two numbers a side by side address names ("51-vs-64"), or null. */
 export function slugPair(slug: string): [number, number] | null {
   const m = /^([1-9]\d{0,4})-vs-([1-9]\d{0,4})$/.exec(slug);

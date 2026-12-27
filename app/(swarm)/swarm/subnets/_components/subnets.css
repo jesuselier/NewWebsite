@@ -290,8 +290,7 @@
 
 /* ---------- two side by side: a card each, then answers growing out from the middle ---------- */
 .sp-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
-.sp-nav .btn-out { gap: 9px; text-decoration: none; }
-.sp-nav .btn-out::before { content: ""; width: 14px; height: 12px; border: solid currentColor; border-width: 0 1.6px; background: linear-gradient(currentColor, currentColor) center / 1.6px 100% no-repeat; opacity: .8; }
+.sp-nav .btn-out { text-decoration: none; }
 .vs { --a: #A98AD0; --b: #5FA2EA; --a-bar: var(--viz-cat-2); --b-bar: #3F7DBF; }
 .vs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-top: 12px; }
 .vs-top h1 { margin: 0; font: 800 clamp(28px, 4.6vw, 58px)/1.08 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); overflow-wrap: anywhere; }

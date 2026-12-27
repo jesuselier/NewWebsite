@@ -8250,3 +8250,9 @@ Approved Dec 26 ("ok all is good").
   so two bars compare true. No row says which one is better. Kept out of search (`noindex`): ten thousand pairs that say
   what the two pages say.
 - The candle readings are whole for the 90 days up to Dec 27, 2026 (968 blocks, 145 subnets).
+- **Share picture** (`/swarm/api/hub/subnet/64/card`, 1200 x 630): name, price, 24 hours, 7 and 30 days, 30 daily
+  candles and the time, drawn by next/og from the overview's own readings. The page names it with the minute of its
+  prices (`?t=`), so an app that keeps pictures by address gets a new one. Fonts are the site's two as TTF
+  (`lib/hub/fonts`, made from `public/swarm-site/fonts`; the renderer reads no WOFF2). The logo's cached reader moved from
+  the logo route to `lib/hub/sources-logo.ts`, same key.
+- Subnet 124 is another project named Swarm: its page and picture say it is not the trading group (`sameNameAsUs`).
