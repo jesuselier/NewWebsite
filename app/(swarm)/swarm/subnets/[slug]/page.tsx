@@ -153,7 +153,7 @@ export default async function SubnetPage(props: Props) {
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
-          {view.facts.length ? <SubnetFacts name={view.name} facts={view.facts} tiles={view.tiles} taoUsd={view.server.taoUsd} /> : null}
+          {view.facts.length ? <SubnetFacts netuid={view.n} name={view.name} facts={view.facts} tiles={view.tiles} server={view.server} /> : null}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}

@@ -3,6 +3,7 @@
 import type { Fact, Part, Tone } from "@/lib/hub/subnetFacts";
 import { useSay } from "./say";
 import type { Tile } from "./SubnetTiles";
+import { useNow } from "./useNow";
 
 const TONES: { tone: Tone; word: string }[] = [
   { tone: "good", word: "Good" },
@@ -22,8 +23,10 @@ function Mark({ tone }: { tone: Tone }) {
 }
 
 /** What someone deciding on a subnet asks: a number, its colour and a picture each. The words are one tap away. */
-export default function SubnetFacts({ name, facts, tiles, taoUsd }: { name: string; facts: Fact[]; tiles: Tile[]; taoUsd: number | null }) {
-  const { amount, say } = useSay(taoUsd);
+export default function SubnetFacts({ netuid, name, facts, tiles, server }: { netuid: number; name: string; facts: Fact[]; tiles: Tile[]; server: { tao: number | null; taoUsd: number | null; at: number } }) {
+  // the same live price as the top of the page, so "Now" never disagrees with it
+  const live = useNow(netuid, server);
+  const { amount, say } = useSay(live.tao && live.usd !== null ? live.usd / live.tao : server.taoUsd);
   return (
     <section className="sf" aria-labelledby="sf-h">
       <header className="sf-top">
@@ -46,7 +49,7 @@ export default function SubnetFacts({ name, facts, tiles, taoUsd }: { name: stri
             {f.parts ? <Bar parts={f.parts} /> : null}
             {f.drop ? (
               <Bar
-                parts={[{ label: `After ${amount(f.drop.now * (1 - f.drop.fall), true)}`, share: 1 - f.drop.fall, c: "g" }, { label: `Now ${amount(f.drop.now, true)}`, share: f.drop.fall, c: "t" }]}
+                parts={[{ label: `After ${amount((live.tao ?? f.drop.now) * (1 - f.drop.fall), true)}`, share: 1 - f.drop.fall, c: "g" }, { label: `Now ${amount(live.tao ?? f.drop.now, true)}`, share: f.drop.fall, c: "t" }]}
                 ends
               />
             ) : null}
