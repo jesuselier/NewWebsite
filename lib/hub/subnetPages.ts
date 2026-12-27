@@ -31,8 +31,8 @@ export const STORIES: Record<number, SubnetStory> = {
   8: {
     name: "Vanta",
     reg: 1477264,
-    line: "Tests traders on practice money and pays the good ones.",
-    what: "Vanta gives traders an account filled with practice money and watches how they do. The ones who trade well, and stay inside the loss limits, earn real rewards.",
+    line: "Prop trading: traders prove themselves on practice money, then get paid.",
+    what: "Vanta does prop trading, where a trader uses a firm's account instead of their own savings. Here the account is filled with practice money, and the ones who trade well, and stay inside the loss limits, earn real rewards.",
     who: "Traders who want to prove themselves without putting up a big account, and trading firms that run accounts under their own name.",
     earn: "On Vanta the miners are the traders. They send buy and sell orders, every order is checked against live market prices, and an account that breaks a loss limit is closed.",
     money: "A trading firm that joins pays a sign up fee in Vanta's own token, and those tokens are destroyed.",
@@ -56,8 +56,8 @@ export const STORIES: Record<number, SubnetStory> = {
   64: {
     name: "Chutes",
     reg: 4531295,
-    line: "Runs AI apps online, so developers don't need their own computers.",
-    what: "Chutes is an online service that runs AI models and apps. A developer uploads an app, and Chutes finds the computers to run it.",
+    line: "AI inference: runs AI models online, on computers other people lend it.",
+    what: "Chutes does AI inference, which means running an AI model each time someone asks it for an answer. A developer uploads an app, and Chutes finds the computers to run it.",
     who: "Developers who want an AI app online without buying or looking after hardware, and anyone who uses the apps already on it.",
     earn: "Miners lend Chutes their computers. They are paid mostly for how much computing time they provide.",
     money: "Developers pay a one time setup fee for each app, then for the time it is running.",
