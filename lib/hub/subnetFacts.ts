@@ -152,7 +152,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
   if (fall !== null)
     out.push({
       key: "holders",
-      label: "If the biggest wallet sells",
+      label: "If biggest wallet sells",
       tone: fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good",
       value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
       size: fall,
@@ -163,7 +163,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
     const top = Math.min(1, holders[3] / holders[2]);
     out.push({
       key: "top10",
-      label: "Held by the 10 biggest wallets",
+      label: "Top 10 wallets hold",
       value: [pct(top)],
       size: top,
       parts: [
@@ -213,7 +213,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
       const back = burned >= 0.005 ? ` The subnet also held back ${pct(burned)}.` : "";
       out.push({
         key: "miners",
-        label: "Miner rewards to one wallet",
+        label: "Top miner's share",
         tone: top > 0.5 ? (shared ? undefined : "risk") : paid >= 10 ? "good" : "mid",
         value: [pct(top)],
         size: top,

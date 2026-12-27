@@ -220,10 +220,10 @@ test("the findings: each from its own reading, none made up, plain words with no
   const f = by(all);
   assert.deepEqual(Object.values(f).map((x) => [x.label, x.value, x.tone]), [
     ["Team tokens locked", "91%", "good"],
-    ["If the biggest wallet sells", "-31%", "risk"],
+    ["If biggest wallet sells", "-31%", "risk"],
     ["Token inflows", "-<300.00>", "risk"],
     ["New tokens a day", "<891.32>", undefined],
-    ["Miner rewards to one wallet", "92%", "risk"],
+    ["Top miner's share", "92%", "risk"],
     ["Removal risk", "Low", "good"],
   ]);
   // a glance: a short label, a value and a picture; the words only behind the tap

@@ -8265,7 +8265,7 @@ Approved Dec 26 ("ok all is good").
 His words on the preview: "There's too much text ... simplified so I can quickly glance at info", "it should be color
 coded", "just let the progress bar or graphic explain it", "Is money coming in should just be token inflows".
 
-- Six tiles, each one label, one number, one picture, in green (good), amber (okay) or red (watch), with a mark and a
+- Six tiles, each one label (four words at most), one number, one picture, in green (good), amber (okay) or red (watch), with a mark and a
   word for each colour. Purple is a plain fact with no good or bad side. The lines are in `lib/hub/subnetFacts.ts`:
   team tokens locked (green from 50%), the price if the biggest wallet outside the team sells (green under 10%, red from
   20%), token inflows over 7 days (green in, red out), new tokens a day and who gets them, miner rewards to one wallet

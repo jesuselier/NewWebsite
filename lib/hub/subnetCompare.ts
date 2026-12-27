@@ -19,10 +19,10 @@ type Side = {
 const TILES = ["Market size", "Traded in 24 hours", "Wallets holding it", "Share of new TAO", "Cost to buy $1,000", "Bets against it"] as const;
 const FACTS: readonly { key: Fact["key"]; label: string }[] = [
   { key: "team", label: "Team tokens locked" },
-  { key: "holders", label: "If the biggest wallet sells" },
+  { key: "holders", label: "If biggest wallet sells" },
   { key: "flow", label: "Token inflows this week" },
   { key: "new", label: "New tokens a day" },
-  { key: "miners", label: "Miner rewards to one wallet" },
+  { key: "miners", label: "Top miner's share" },
   { key: "removal", label: "Removal risk" },
 ];
 
