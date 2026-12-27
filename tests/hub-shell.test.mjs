@@ -385,7 +385,7 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // one in the phone menu, first, above the sections
   assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
   // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
-  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<SectionLinks \/>/);
+  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<a className="menu-burns menu-subs" href=\{links\.subnets\}>\s*All subnets\s*<\/a>\s*<SectionLinks \/>/);
   // Menu's accessible name stays its text: under 620 px the text is visually hidden, never removed
   assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -407,11 +407,14 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // the tier list's (Dec 24, 2026, "make a tab on joinswarm.ai/tierlist"), the same way, its tile from 430 px
   assert.equal((sidebar.match(/tiers-side/g) || []).length, 1);
   assert.match(css, /@media \(max-width: 429px\) \{ \.tiers-side \{ display: none; \} \}/);
+  // the subnet pages' (Dec 26, 2026), the same way, its tile from 620 px
+  assert.equal((sidebar.match(/subs-side/g) || []).length, 1);
+  assert.match(css, /@media \(max-width: 619px\) \{ \.subs-side \{ display: none; \} \}/);
 });
 
-test("Burns, Gamma and Tier list side by side at the top of all three pages (Dec 22 and 24, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages (Dec 22, 24 and 26, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
@@ -421,5 +424,5 @@ test("Burns, Gamma and Tier list side by side at the top of all three pages (Dec
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt \{ --burns-flame:[\s\S]*\.side, \.pt \{ --gamma-mark:[\s\S]*\.side, \.pt \{ --tiers-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt \{ --burns-flame:[\s\S]*\.side, \.pt \{ --gamma-mark:[\s\S]*\.side, \.pt \{ --tiers-mark:[\s\S]*\.side, \.pt \{ --subs-mark:/);
 });

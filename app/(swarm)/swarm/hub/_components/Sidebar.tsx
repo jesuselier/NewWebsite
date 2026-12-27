@@ -75,7 +75,8 @@ function Socials({ quiz }: { quiz: string }) {
  * The gamma page (Dec 21, 2026, joinswarm.ai/gamma) follows it the same way: a row in the sidebar, "Gamma tracker" in the
  * Menu and, since Dec 22, 2026, a tile beside Burns in the top bar (Jesus: "There should be a gamma tab next to burns on
  * the main swarm site"). Under 360 px, where a second tile does not fit, the Menu alone. The tier list (Dec 24, 2026,
- * joinswarm.ai/tierlist) is the third, its tile from 430 px and the Menu alone under that.
+ * joinswarm.ai/tierlist) is the third, its tile from 430 px and the Menu alone under that. The subnet pages (Dec 26, 2026,
+ * joinswarm.ai/subnets) are the fourth: a row in the sidebar and in the Menu.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -94,6 +95,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       </a>
       <a className="burns-side tiers-side" href={links.tierlist}>
         Tier list
+      </a>
+      <a className="burns-side subs-side" href={links.subnets}>
+        Subnets
       </a>
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks />
@@ -118,6 +122,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         </a>
         <a className="menu-burns menu-tiers" href={links.tierlist}>
           Tier list maker
+        </a>
+        <a className="menu-burns menu-subs" href={links.subnets}>
+          All subnets
         </a>
         <SectionLinks />
         <Socials quiz={links.smart} />

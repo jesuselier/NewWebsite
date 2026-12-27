@@ -195,6 +195,11 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .tiers-side::before, .menu-tiers::before { background-image: var(--tiers-mark); }
 @media (max-width: 1023px) { .tiers-side { width: 48px; } }
 @media (max-width: 429px) { .tiers-side { display: none; } }
+/* the subnet pages' links (Dec 26, 2026, joinswarm.ai/subnets): two candles; the tile from 620 px, the Menu alone under that */
+.side, .pt { --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E"); }
+.subs-side::before, .menu-subs::before { background-image: var(--subs-mark); }
+@media (max-width: 1023px) { .subs-side { width: 50px; } }
+@media (max-width: 619px) { .subs-side { display: none; } }
 
 /* ---------- main column ---------- */
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }

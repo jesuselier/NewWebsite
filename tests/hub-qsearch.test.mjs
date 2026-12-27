@@ -389,10 +389,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the Burns, Gamma and Tier list links, before the sections", () => {
+test("the sidebar: the search right after the logo, then the Burns, Gamma, Tier list and Subnets links, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<a className="burns-side subs-side" href=\{links\.subnets\}>\s*Subnets\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {

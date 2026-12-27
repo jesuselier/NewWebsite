@@ -1,0 +1,176 @@
+// The subnet pages (Dec 26, 2026, joinswarm.ai/subnets): their candles, their words and their addresses.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import {
+  CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
+} from "../lib/hub/subnetCandles.ts";
+import { STORIES, slugNetuid, storyLinks, storyOf, storyPaths, subnetSlug } from "../lib/hub/subnetPages.ts";
+import { chainLine } from "../lib/hub/bittensorIdentity.ts";
+import { axisTicks, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const T0 = Date.UTC(2026, 11, 20);
+const close = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} is not ${b}`);
+
+test("a candle opens at the last reading before it, closes at its own last, and reaches its highest and lowest reading", () => {
+  const pts = [[T0 - 600_000, 10, 0], [T0 + 600_000, 12, 5], [T0 + 1_200_000, 8, 9], [T0 + 1_800_000, 11, 12], [T0 + HOUR + 600_000, 13, 20]];
+  assert.deepEqual(foldCandles(pts, HOUR, T0, T0 + HOUR + 700_000), [
+    [T0, 10, 12, 8, 11, 12],
+    [T0 + HOUR, 11, 13, 11, 13, 8],
+  ]);
+});
+
+test("too few readings: no candle, never a made up one; the traded amount only when the counter was read", () => {
+  const step = 4 * HOUR;
+  const two = [[T0 + HOUR, 5, 1], [T0 + 2 * HOUR, 6, 2]];
+  assert.deepEqual(foldCandles(two, step, T0, T0 + 2 * DAY), []);
+  // a hole before the candle: it opens at its own first reading, not at an old one
+  const late = [[T0 - 9 * HOUR, 99, null], ...[1, 2, 3].map((h) => [T0 + h * HOUR, h, null])];
+  assert.deepEqual(foldCandles(late, step, T0, T0 + DAY), [[T0, 1, 3, 1, 3, null]]);
+  // the running candle shows from its first reading on
+  assert.equal(foldCandles(two, step, T0, T0 + 2 * HOUR).length, 1);
+  const r = CANDLE_RANGES.find((x) => x.key === "30d");
+  const some = Array.from({ length: MIN_CANDLES }, (_, i) => [T0 + i * r.step, 1, 1, 1, 1, null]);
+  assert.equal(enough(some, r), false, "a new subnet's days are not a month");
+  assert.equal(enough(Array.from({ length: 30 }, (_, i) => [T0 + i * r.step, 1, 1, 1, 1, null]), r), true);
+});
+
+test("dollars: each reading at TAO's own price then, none outside the hours known", () => {
+  const rate = [[T0, 200, 210], [T0 + HOUR, 210, 190]];
+  assert.equal(taoAt(rate, T0 - 1), null);
+  close(taoAt(rate, T0 + HOUR / 2), 205);
+  close(taoAt(rate, T0 + 1.5 * HOUR), 200);
+  assert.equal(taoAt(rate, T0 + 4 * HOUR), null);
+  assert.equal(taoAt([], T0), null);
+  assert.deepEqual(inUsd([[T0 - DAY, 1, null], [T0, 2, 3]], rate), [[T0, 400, 3]]);
+});
+
+test("where a span starts, and the overview's candle: against the reading at the start of the span, or nothing", () => {
+  const now = T0 + DAY;
+  const pts = [[T0 - 60_000, 10, null], [T0 + 5 * HOUR, 15, null], [T0 + 9 * HOUR, 8, null], [now, 12, null]];
+  assert.equal(openAt(pts, DAY, now), 10);
+  spanCandle(pts, DAY, now).forEach((x, i) => close(x, [0.5, -0.2, 0.2][i]));
+  // the span's start has no reading near it
+  const young = pts.slice(1);
+  assert.equal(openAt(young, DAY, now), null);
+  assert.equal(spanCandle(young, DAY, now), null);
+});
+
+test("the packed readings come back as they were", () => {
+  for (const p of [0.0012345, 0.05707, 1, 63.2]) close(unpackPrice(packPrice(p), 0), p, 5e-5);
+  assert.equal(unpackPrice(packPrice(null), 0), null);
+  for (const v of [0, 0.5, 1234.5, 9e5]) close(unpackVol(packVol(v), 0), v, 4e-3);
+  assert.equal(unpackVol(packVol(null), 0), null);
+  const c = Array.from({ length: 8 }, (_, i) => [T0 + i * DAY, 1 + i, 3 + i, i, 2 + i, null]);
+  c.splice(3, 1);
+  const s = unpackShape(packShape(c, DAY, 8, T0 + 7 * DAY));
+  assert.equal(s.length, 8);
+  assert.equal(s[3], null, "a day without a candle keeps its place, empty");
+  assert.ok(s[0][1] >= s[0][0] && s[0][2] <= s[0][0]);
+  assert.equal(packShape(c.slice(0, 5), DAY, 8, T0 + 7 * DAY), "");
+});
+
+test("the committed readings: in order, one string a subnet, none from before a subnet's registration", () => {
+  const seed = JSON.parse(read("lib/hub/subnetCandleSeed.json"));
+  const n = seed.t.length;
+  assert.ok(n > 20 && seed.b.length === n);
+  for (let i = 1; i < n; i++) assert.ok(seed.t[i] > seed.t[i - 1] && seed.b[i] > seed.b[i - 1]);
+  assert.equal(seed.b[n - 1], seed.head);
+  const ids = Object.keys(seed.p);
+  assert.ok(ids.length > 120);
+  for (const id of ids) {
+    assert.equal(seed.p[id].length, 3 * n, `SN${id}`);
+    const pts = seedPoints(seed, Number(id));
+    for (const [t, p] of pts) assert.ok(p > 0 && p < 100 && t >= (seed.open[id] ?? seed.reg[id])[1] - 60_000, `SN${id}`);
+  }
+  // the chain gives every new subnet the same starting price, days before anybody can trade it: a change is not counted from it
+  const late = Object.entries(seed.open).find(([id, [b]]) => b - seed.reg[id][0] > 3 * 7200 && b > seed.b[0]);
+  assert.ok(seedPoints(seed, Number(late[0]), 0).length > seedPoints(seed, Number(late[0])).length, `SN${late[0]}: none from before its trading opened`);
+});
+
+test("the stories: whole, dated, sourced, plain words, tied to the project that holds the number", () => {
+  const seed = JSON.parse(read("lib/hub/subnetCandleSeed.json"));
+  for (const [id, s] of Object.entries(STORIES)) {
+    assert.equal(s.reg, seed.reg[id][0], `SN${id}: the project registered at that block`);
+    assert.equal(storyOf(Number(id), s.reg), s);
+    assert.equal(storyOf(Number(id), s.reg + 1), null, "another project on the same number gets none of it");
+    assert.ok(s.line.split(" ").length <= 12, `SN${id}: ${s.line}`);
+    assert.match(s.checked, /^2026-\d\d-\d\d$/);
+    assert.ok(s.from.length > 0 && s.from.every((u) => u.startsWith("https://")));
+    assert.ok(storyLinks(s).length > 0);
+    const words = [s.name, s.line, s.what, s.who, s.earn, s.money ?? "", s.team ?? ""].join(" ");
+    assert.doesNotMatch(words, /[\u2013\u2014]|n\/a|coming soon|lifetime|forever|for life|locked in|guarantee|will (?:rise|grow|go up)|undervalued|\bbuy\b(?! and sell)/i, `SN${id}`);
+  }
+  assert.ok(storyPaths().includes("/subnets/64-chutes"));
+});
+
+test("addresses: the number decides, the name follows, safe for any name on chain", () => {
+  assert.equal(subnetSlug(64, "Chutes"), "64-chutes");
+  assert.equal(subnetSlug(51, "lium.io"), "51-lium-io");
+  assert.equal(subnetSlug(9, "ɑ ω <b>"), "9-b");
+  assert.equal(subnetSlug(9, "???"), "9");
+  assert.equal(slugNetuid("64-chutes"), 64);
+  assert.equal(slugNetuid("64"), 64);
+  for (const bad of ["0", "064", "chutes", "64chutes", "64-Chutes", "64-a/b", "-1", "", "123456"]) assert.equal(slugNetuid(bad), null, bad);
+  for (const name of ["Chutes", "???", "x".repeat(80), "a - b", "τemplar"]) assert.equal(slugNetuid(subnetSlug(7, name)), 7);
+});
+
+test("a team's own line from the chain is cleaned, and left out when it is a link or markup", () => {
+  assert.equal(chainLine("  GPU\u200b rental \n market \u2014 open to all "), "GPU rental market - open to all");
+  assert.equal(chainLine("see https://x.example for more"), null);
+  assert.equal(chainLine("<b>hello there</b> world"), null);
+  assert.equal(chainLine("short"), null);
+  assert.ok(chainLine("word ".repeat(80)).length <= 160);
+  assert.equal(chainLine(undefined), null);
+});
+
+test("what the pages draw from the readings, and how numbers read", () => {
+  const now = T0 + 40 * DAY;
+  const pts = Array.from({ length: 40 * 24 + 1 }, (_, i) => [T0 + i * HOUR, 0.05 + 0.01 * Math.sin(i / 20), i]);
+  const rate = Array.from({ length: 40 * 24 + 1 }, (_, i) => [T0 + i * HOUR, 200, 200]);
+  const { usd, tao } = chartOf(pts, rate, now);
+  assert.equal(tao["90d"], null, "40 days are not 90");
+  assert.ok(tao["30d"].length >= 60 && usd["30d"].length === tao["30d"].length);
+  close(usd["30d"][5][1], tao["30d"][5][1] * 200, 1e-3);
+  assert.equal(chartOf(pts, [], now).usd["7d"], null, "no dollar price, no dollar chart");
+  const o = overviewUnit(pts, now);
+  assert.equal(o.sp.length, 3);
+  assert.ok(o.sp.every((c) => c[0] >= 0 && c[1] <= 0 && c[2] <= c[0] && c[2] >= c[1]));
+  assert.equal(o.shape.length, 120);
+  assert.equal(priceText(10.614, "usd"), "$10.61");
+  assert.equal(priceText(0.057073, "tao"), "0.05707 TAO");
+  assert.equal(priceText(0.000123456, "tao", true), "0.0001235");
+  assert.deepEqual(["1st", "2nd", "3rd", "4th", "11th", "21st", "112th"], [1, 2, 3, 4, 11, 21, 112].map(ordinal));
+  const t = axisTicks(0.93, 1.42, 4);
+  assert.ok(t.length >= 3 && t.length <= 6 && t[0] >= 0.93 && t.at(-1) <= 1.4200001);
+  assert.deepEqual(axisTicks(1, 1, 4), []);
+});
+
+test("the pages: cached ten minutes, in the server's HTML, one address each, the unwritten ones kept out of search", () => {
+  const DIR = "app/(swarm)/swarm/subnets/";
+  const list = read(`${DIR}page.tsx`);
+  const one = read(`${DIR}[slug]/page.tsx`);
+  for (const src of [list, one]) {
+    assert.match(src, /export const revalidate = 600;/);
+    assert.match(src, /<GammaBarTop links=\{links\} here="subnets" \/>/);
+    assert.match(src, /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} \/>/);
+    assert.match(src, /\{DISCLAIMER\}/);
+  }
+  assert.match(list, /alternates: \{ canonical: "\/subnets" \}/);
+  assert.match(one, /alternates: \{ canonical: url \}/);
+  assert.match(one, /robots: \{ index: view\.story !== null, follow: true/);
+  assert.match(one, /if \(slug !== view\.slug\) permanentRedirect\(/);
+  assert.match(one, /rel="noopener nofollow"/);
+  const css = read(`${DIR}_components/subnets.css`);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /gold|F5C542/i);
+  for (const f of readdirSync(new URL(`../${DIR}_components`, import.meta.url))) assert.doesNotMatch(read(`${DIR}_components/${f}`), /[\u2013\u2014]/, f);
+  assert.ok(existsSync(new URL("../public/brand/swarm/social/swarm-hub-og-2-1200x630.png", import.meta.url)));
+});
+
+test("no cached function reads through another one: Next skips the Data Cache in there, and every hour would be read again", () => {
+  const src = read("lib/hub/sources-candles.ts");
+  const parts = src.split("= cached(").slice(1).map((x) => x.slice(0, x.indexOf('["hub-')));
+  assert.equal(parts.length, 4);
+  for (const body of parts) assert.doesNotMatch(body, /\b(?:\w+Cached|getTrendReadings|getBittensor|getMarks|hoursSince|gather|readSince)\(/, body.slice(0, 80));
+});

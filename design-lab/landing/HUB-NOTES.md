@@ -8167,3 +8167,32 @@ Gamma and a tile in the hub's side panel.
 
 martinezaccess.com's front page became the New Year offer the same day: see "The New Year offer" in the README. A Wins tab
 for joinswarm.ai was drawn up that day too and dropped before it went live (Jesus: "nah no wins tab for joinswarm").
+
+## Dec 26, 2026: Subnet pages
+
+Jesus: a page for every Bittensor subnet, "make unique", "and dont use the bad charts use actual candlesticks". A fourth tab, Subnets: `/subnets` (the overview) and one page a subnet (`/subnets/64-chutes`),
+in `app/(swarm)/swarm/subnets`. On the preview first: the overview and three written pages (Lium, Chutes, Vanta).
+
+- *The overview's picture* is one candle for every subnet, the biggest first: a body from its price 24 hours, 7 or 30 days
+  ago to now, wicks to the highest and lowest between. A body past the scale dissolves over the edge and is named with its
+  number. A computer shows all of them at once, a phone swipes. A span most subnets have no candle for yet is not offered.
+- *Candles are real or not there.* Each is made of prices read from the chain at fixed blocks (`lib/hub/subnetCandles.ts`
+  has the spacing): open is the last reading before it, close the last in it, high and low the highest and lowest. A
+  stretch without enough readings is a gap. In dollars every reading is multiplied by TAO's price at that hour first.
+  "How to read this chart" says that a jump between two readings does not show.
+- *A subnet's candles start when its trading opened* (FirstEmissionBlockNumber), not when it registered. The chain starts
+  every subnet at the same price and it can sit there for days with nobody able to buy: counted from it, one showed +467%
+  for a week in which it had fallen. One that has not opened has no price and no chart, and its page says so.
+- *Where the readings come from:* `subnetCandleSeed.json` (built by `scripts/build-candle-seed.mjs`, refresh it before a
+  deploy like the day data), then an hour at a time from the public node (`sources-candles.ts`), then Trending's readings
+  for the last day, then the snapshot. All of it cached; a page makes one lookup for the history.
+- *Words* are in `lib/hub/subnetPages.ts`: ours, from the team's own pages, with the sources and the day they were
+  checked, tied to the block the project registered at (a number that changes hands loses its story). A subnet without a
+  story shows the team's own line from the chain in quotes, and stays out of Google until it has one. Team links are
+  allowed only in that file and from the chain's identity.
+- *Labels* are for somebody who has never seen Bittensor: Market size, Money in or out, Share of new TAO, Cost to buy
+  $1,000, Risk of removal. No forecasts, no scores of our own.
+- *Four tabs on a phone:* the mark alone, the Hub button as an arrow, hidden under 410 px.
+- *Never read a cached function from inside another one* (`sources-candles.ts`): Next skips the Data Cache in there. The
+  history is gathered at render and one entry for every 10 minutes hands it to the other pages: a page made on a cold
+  server then asks the nodes for nothing (counted, Dec 27).

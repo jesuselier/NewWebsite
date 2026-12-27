@@ -352,6 +352,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
       registeredAt,
       protectedDaysLeft: protectionDaysLeft(block, registeredAt, immunityBlocks),
       started,
+      startBlock: started ? Number(first) : null,
       emissionOn: maps ? maps.emissionEnabled !== false : true,
       deregRank: null,
       thinPool: poolTao < THIN_POOL_TAO,

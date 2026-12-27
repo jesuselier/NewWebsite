@@ -40,7 +40,9 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts",
     "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts", "lib/hub/sources-trend.ts",
     // the gamma page's (Dec 21, 2026), read by that page only: an hour, six hours, and a UTC day kept for good
-    "lib/hub/sources-gamma.ts"];
+    "lib/hub/sources-gamma.ts",
+    // the subnet pages' (Dec 26, 2026), read by those pages only: 10 minutes, or a finalized block kept for good
+    "lib/hub/sources-candles.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
