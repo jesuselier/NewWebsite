@@ -261,7 +261,7 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
     collateral: "297.00",
     rate: "25.5%",
     opened: "Dec 16 16:25",
-    ends: { text: "Dec 23" },
+    ends: { text: "Dec 23, 2026" },
   });
   assert.deepEqual(sh.total, { value: "589.47", pnl: { text: "+3.72", tone: "up" }, collateral: "1,817.07" });
   const how = walletHow(v);
@@ -569,7 +569,7 @@ test("11 readShorters: complete in time; a part at the deadline that finishes af
   assert.ok(seen.entries.every(([b]) => b === 9_525_600));
   assert.equal(seen.now, 1);
   const res = shortersResponse(r);
-  assert.equal(res.headers["Cache-Control"], "public, s-maxage=600, stale-while-revalidate=1200");
+  assert.equal(res.headers["Cache-Control"], "private, no-store");
 
   // slow entries: the answer leaves them out at the deadline (complete: false, kept briefly), and the reads go on
   let done = 0;
@@ -587,7 +587,7 @@ test("11 readShorters: complete in time; a part at the deadline that finishes af
   assert.equal(p.answer.wallets.find((w) => w.k === W1).free[0], null);
   assert.ok(p.answer.wallets.filter((w) => w.free[0] !== null).length >= 1);
   assert.ok(slow.seen.waits.length === 1 && slow.seen.waits[0] <= 30);
-  assert.equal(shortersResponse(p).headers["Cache-Control"], "public, s-maxage=10");
+  assert.equal(shortersResponse(p).headers["Cache-Control"], "private, no-store");
   await p.rest;
   assert.equal(done, 12, "every entry's read ends after the answer (route.ts after())");
 
@@ -604,7 +604,7 @@ test("11 readShorters: complete in time; a part at the deadline that finishes af
     assert.equal(f.kind, "ok");
     assert.equal(f.fallback, true);
     assert.equal(f.answer, r.answer);
-    assert.equal(shortersResponse(f).headers["Cache-Control"], "public, s-maxage=10", "an earlier answer is kept briefly");
+    assert.equal(shortersResponse(f).headers["Cache-Control"], "private, no-store");
     const down = await readShorters(deps(over).d, { waitMs: 50, last: null });
     assert.equal(down.kind, "down");
   }
@@ -616,14 +616,14 @@ test("12 the route: GET only, no parameters, headers for complete, partial and 5
   const base = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" };
   const down = shortersResponse({ kind: "down" });
   assert.equal(down.status, 503);
-  assert.deepEqual(down.headers, { ...base, "Cache-Control": "public, s-maxage=30" });
+  assert.deepEqual(down.headers, { ...base, "Cache-Control": "private, no-store" });
   assert.deepEqual(JSON.parse(down.body), { error: "unavailable" });
   const ok = shortersResponse({ kind: "ok", answer: FX.answer, fallback: false, rest: Promise.resolve() });
   assert.equal(ok.status, 200);
-  assert.deepEqual(ok.headers, { ...base, "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1200" });
+  assert.deepEqual(ok.headers, { ...base, "Cache-Control": "private, no-store" });
   assert.deepEqual(JSON.parse(ok.body), FX.answer);
   const part = shortersResponse({ kind: "ok", answer: { ...FX.answer, complete: false }, fallback: false, rest: Promise.resolve() });
-  assert.deepEqual(part.headers, { ...base, "Cache-Control": "public, s-maxage=10" });
+  assert.deepEqual(part.headers, { ...base, "Cache-Control": "private, no-store" });
   // what the browser accepts: the answer's shape, numbers where numbers go
   assert.deepEqual(parseShortersAnswer(JSON.parse(ok.body)), FX.answer);
   assert.deepEqual(parseShortersAnswer(JSON.parse(JSON.stringify(SYN))), SYN);
@@ -647,10 +647,12 @@ test("12 the route: GET only, no parameters, headers for complete, partial and 5
   assert.match(code, /^export const runtime = "nodejs";$/m);
   assert.match(code, /^export const dynamic = "force-dynamic";$/m);
   assert.match(code, /^export const maxDuration = 60;$/m);
-  // GET with no argument: it never sees the request, so the query string cannot change the answer
-  assert.match(code, /^export async function GET\(\): Promise<Response> \{$/m);
+  // for members only since Dec 28, 2026: the request is asked one thing, whether it is a member's, before any read, so
+  // the query string cannot change the answer
+  assert.match(code, /^export async function GET\(request: NextRequest\): Promise<Response> \{\n  if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: \{ "Cache-Control": "private, no-store"/m);
+  assert.equal(code.match(/\brequest\b/g).length, 3, "the import's path, the argument, the one question");
   assert.deepEqual([...code.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map((m) => m[1]).sort(), ["GET", "dynamic", "maxDuration", "runtime"]);
-  assert.ok(!/request|searchParams|nextUrl|headers\(\)|cookies\(\)/i.test(code));
+  assert.ok(!/searchParams|nextUrl|headers\(\)|cookies\(\)/i.test(code));
   assert.match(code, /if \(r\.kind === "ok"\) after\(\(\) => r\.rest\);/);
   // served under /swarm/api/hub/ (next.config.ts sends other new paths to the 404 page), beside the logo and live routes
   assert.ok(readdirSync(new URL("app/(swarm)/swarm/api/hub/", root)).includes("shorters"));

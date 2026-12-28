@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { RECENT_SPANS, keepAnchors, spanFits } from "../lib/hub/bittensorRecent.ts";
+import { RECENT_SPANS, anchorTimes, hourAnchors, hourAt, keepAnchors, priceOf } from "../lib/hub/bittensorRecent.ts";
 import {
   BLANK_HIDES,
   CHANGE_COLS,
@@ -57,28 +57,57 @@ test("E1: the all-blank case: a 1H or 4H with no number on any subnet is hidden,
   assert.deepEqual(hiddenCols([]), ["h1", "h4"], "no rows at all: nothing to show in either");
 });
 
-test("E1: the server hides a column whose anchor will not fit its label within 15 minutes", () => {
+test("E1: the server hides a column whose anchor will not fit its label within 35 minutes", () => {
   const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
-  const anchorTs = { h1: recent.headTs - HOUR, h4: recent.headTs - 4 * HOUR };
-  // 15 minutes since Dec 15, 2026 (10 before): the page's next refresh comes about 11 minutes after its render (its
-  // 10 minute revalidate), so the look ahead covers a copy's whole time on screen
-  assert.equal(LAPSE_AHEAD_MS, 15 * 60_000);
-  // a fresh read: an hour old at the head, shown
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 5 * 60_000), []);
-  // the 1H anchor 1 hour 21 minutes before the snapshot: in 15 minutes past 1.5 hours, hidden now (before the live
-  // prices, measured later, would turn every cell n/a)
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 21 * 60_000), ["h1"]);
-  assert.ok(spanFits(HOUR, anchorTs.h1, recent.headTs + 21 * 60_000), "it still fits right now");
-  // the edge: 1 hour 14 minutes back still shows (89 minutes in 15), 1 hour 16 minutes back hides (91 minutes in 15),
-  // and a copy on screen for 11 minutes never reaches 1.5 hours on a column shown at its render
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 14 * 60_000), []);
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 16 * 60_000), ["h1"]);
-  assert.ok(spanFits(HOUR, anchorTs.h1, recent.headTs + 14 * 60_000 + 11 * 60_000), "shown at render: still a 1H 11 minutes later");
+  const at = (min) => recent.headTs + min * 60_000;
+  // the 1H's prices ten minutes apart since the anchor, as a page has them (hourAnchors)
+  const anchorTs = { h1: at(-60), h4: at(-240), hour: [at(-50), at(-40), at(-30), at(-20), at(-10)] };
+  // 35 minutes since Dec 28, 2026 (15 before): the page's next refresh comes about 31 minutes after its render, so the
+  // look ahead covers a copy's whole time on screen
+  assert.equal(LAPSE_AHEAD_MS, 35 * 60_000);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(5)), []);
+  // the last of them 10 minutes before the read: a 1H for 90 minutes less that, so it shows up to 44 minutes on
+  assert.deepEqual(hiddenCols(items, anchorTs, at(44)), []);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(46)), ["h1"]);
+  // the anchor alone (no later prices): an hour and 35 minutes back before the next refresh, so it hides
+  assert.deepEqual(hiddenCols(items, { ...anchorTs, hour: undefined }, at(5)), ["h1"]);
   // 4H has 2 hours of room
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 100 * 60_000), ["h1"]);
-  assert.deepEqual(hiddenCols(items, anchorTs, recent.headTs + 111 * 60_000), ["h1", "h4"]);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(80)), ["h1"]);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(86)), ["h1", "h4"]);
   // no times (the browser's live rows): only the all-blank rule
-  assert.deepEqual(hiddenCols(items, {}, recent.headTs + 10 * HOUR), []);
+  assert.deepEqual(hiddenCols(items, {}, at(600)), []);
+});
+
+test("the 1H's own prices: the reading nearest an hour before the rows, and the later ones the live price moves on to", () => {
+  const now = recent.headTs;
+  const own = recent.anchors.find((a) => a.key === "h1");
+  const list = (f) => own.prices.map(([n, p]) => [n, p * f]);
+  const reading = (min, f) => ({ block: recent.head - min * 5, ts: now - min * 60_000, prices: list(f) });
+  // the archive's read is 20 minutes old: its anchor is 80 minutes before the rows' prices, a reading 62 minutes before
+  const old = { ...recent, anchors: recent.anchors.map((a) => (a.key === "h1" ? { ...a, ts: now - 80 * 60_000, block: recent.head - 400 } : a)) };
+  const readings = [reading(92, 0.7), reading(62, 0.9), reading(52, 0.95), reading(51, 0.96), reading(12, 1.1), reading(-3, 9)];
+  const got = hourAnchors(old, readings, now);
+  const h1 = got.recent.anchors.find((a) => a.key === "h1");
+  assert.deepEqual([h1.block, h1.ts], [readings[1].block, readings[1].ts]);
+  // the ones after it, never two within five minutes of each other, none from after the rows
+  assert.deepEqual(got.hour.map((r) => r.ts), [readings[2].ts, readings[4].ts]);
+  assert.equal(got.recent.anchors.find((a) => a.key === "h4"), old.anchors.find((a) => a.key === "h4"), "4H and 1D stay the archive's");
+  // no reading and an anchor too old: as it was
+  const none = { ...recent, anchors: recent.anchors.map((a) => (a.key === "h1" ? { ...a, ts: now - 100 * 60_000 } : a)) };
+  assert.deepEqual(hourAnchors(none, [], now), { recent: none, hour: [] });
+
+  // the rows measure from it, and carry the later prices; live, 45 minutes on, the 1H is measured from the reading 12
+  // minutes before the page (57 minutes back), not from one an hour and 47 minutes old
+  const times = { ...anchorTimes(got.recent), hour: got.hour.map((r) => r.ts) };
+  const items = screenerItems({ rows, registeredAt: reg, recent: got.recent, ids: null, month: null, hour: got.hour, priceTs: now });
+  const row = items.find((r) => typeof r.h1 === "number" && r.hs);
+  assert.equal(row.hs.length, 2);
+  assert.deepEqual(hourAt(times, now), { i: -1, ts: readings[1].ts });
+  assert.deepEqual(hourAt(times, now + 45 * 60_000), { i: 1, ts: readings[4].ts });
+  const bt = { t: now + 45 * 60_000, block: recent.head + 225, prices: new Map(items.map((r) => [r.netuid, r.priceTao * 1.21])), list: [] };
+  const live = liveScreenerItems(items, recent.head, bt, times).find((r) => r.netuid === row.netuid);
+  const then = priceOf(own.prices, row.netuid) * 1.1;
+  assert.ok(Math.abs(live.h1 - ((row.priceTao * 1.21) / then - 1)) < 1e-6, `${live.h1}`);
 });
 
 test("E1: the last good anchor stands in while it fits its label, marked kept, with its own block and time", () => {
@@ -133,7 +162,7 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   assert.match(table, /const cols = useMemo\(\(\) => SCR_COLUMNS\.filter\(\(c\) => !hidden\.includes\(c\.key\)\), \[hidden\]\);/);
   assert.match(table, /const sort = hidden\.includes\(picked\.key\) \? SCR_DEFAULT_SORT : picked;/);
   const data = read("app/(swarm)/swarm/hub/_components/screenerData.ts");
-  assert.match(data, /hiddenCols\(items, anchorTimes\(ok \? ok\.data : null\), snapshot \? snapshot\.ts : null\)/);
+  assert.match(data, /hiddenCols\(items, anchors, snapshot \? snapshot\.ts : null\)/);
   assert.match(data, /flowOn\.d1 \? \[\] : \(\["flow1d"\] as const\)/);
   // the server keeps the last good read for step 2, under a new cache key for the new shape
   const src = read("lib/hub/sources-subnets.ts");

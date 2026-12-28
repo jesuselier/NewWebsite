@@ -108,6 +108,17 @@ test("wire: rao per alpha on the wire, the server's exact TAO price back in the 
   assert.equal(parseLiveWire({ v: 2, hl: wire.hl, bt: wire.bt }), null, "another version");
   assert.equal(parseLiveWire({ v: 1, hl: null, bt: null }), null);
   assert.equal(parseLiveWire("oops"), null);
+  // TAO's hourly candles ride with the mids: whole or not at all, and a bad list costs the mids nothing
+  const H = 3_600_000;
+  const t = Math.floor(MIDS_AT / H) * H;
+  const tao = [[t - H, 150, 156, 149, 155], [t, 155, 157, 152, 155.31]];
+  const withTao = (rows) => bad({ hl: { ...wire.hl, tao: rows } }).hl;
+  assert.deepEqual(withTao(tao).tao, tao);
+  assert.deepEqual(liveWire({ t: MIDS_AT, mids: { TAO: 1 }, tao }, null).hl.tao, tao);
+  for (const rows of [[], "x", [[t, 155, 150, 152, 155]], [tao[1], tao[0]], [[t, 1, 2, 1]], [[t, 1, 2, 0, 1]]]) {
+    assert.equal(withTao(rows).tao, undefined);
+    assert.equal(withTao(rows).mids.get("TAO"), 155.31);
+  }
 });
 
 test("merge: the newer mids and the newer block win, part by part; nothing newer gives the same object back", () => {
@@ -528,7 +539,7 @@ test("chain read: the finalized head's block, time and every price in 2 POSTs (3
   assert.equal(warm.length, 2, "the codecs are kept per runtime version");
 });
 
-test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached once for every instance, sent away from the main site", () => {
+test("endpoint: our own origin only, cached 5 s at the CDN, its reads in the instance's memory, sent away from the main site", () => {
   const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
   assert.match(route, /export const runtime = "nodejs";/);
   assert.match(route, /export const dynamic = "force-dynamic";/);
@@ -537,12 +548,11 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached onc
   assert.match(route, /import \{ getLive \} from "@\/lib\/hub\/sources-live";/);
   const src = read("lib/hub/sources-live.ts");
   assert.ok(src.startsWith('import "server-only";'));
-  // each entry's revalidate is its gate's window (liveReads.ts: 5 s and 12 s), and every request goes through the gate
-  assert.match(src, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);
-  assert.match(src, /cached\(readChain, \["hub-live-alpha-v1"\], \{ revalidate: CHAIN_EVERY_MS \/ 1000,/);
+  // no Data Cache entry (5 s and 12 s entries were about 730,000 cache writes a month): the gate keeps the last read
+  assert.ok(!/cached\(|unstable_cache/.test(src));
   assert.deepEqual([MIDS_EVERY_MS, CHAIN_EVERY_MS], [5_000, 12_000]);
   assert.match(src, /const \[hl, bt\] = await reads\.get\(\);/);
-  assert.equal((src.match(/midsCached\(\)|chainCached\(\)/g) || []).length, 2, "the entries are asked through the gate only");
+  assert.match(src, /liveReads<PriceList>\(\{\s*readMids,\s*readChain,/, "the sources are asked through the gate only");
   assert.match(src, /hlInfo\(\{ type: "allMids" \}/);
   assert.match(src, /urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
   // the browser asks our own path only, never a source's host, and never while the tab is hidden
@@ -580,14 +590,14 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);
   // the anchors' times reach both live screeners (a span past its window reads n/a)
-  assert.match(read("app/(swarm)/swarm/hub/_components/SubnetHeatmap.tsx"), /recentAnchors=\{anchorTimes\(data\.recent \? data\.recent\.data : null\)\}/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/SubnetHeatmap.tsx"), /recentAnchors=\{data\.anchors\}/);
   assert.match(read("app/(swarm)/swarm/hub/_components/screenerData.ts"), /priceTs: snapshot \? snapshot\.ts : null/);
 });
 
 test("first paint and live poll on one price: the mid on the server too; the TAO chip's unit never wraps alone", () => {
   // the page's TAO price and the heatmap's prices are the mid (shownPx), the price the live poll carries on: the
   // first live answer moves no number that the market did not move
-  assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /pageTaoMark\(taoCoin && marks\.ok \? \{ px: shownPx\(taoCoin\), asOf: marks\.asOf \}/);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /pageTaoMark\(taoCoin && marks\.ok \? \{ px: shownPx\(taoCoin\), asOf: marks\.asOf \}/);
   assert.match(read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx"), /const px = coin \? shownPx\(coin\) : null;/);
   assert.match(read("lib/hub/market.ts"), /const px = shownPx\(m\);/);
   // "+1.23% 24H": the number keeps the width of "+00.00%" (an invisible copy in the same grid cell) and the unit is

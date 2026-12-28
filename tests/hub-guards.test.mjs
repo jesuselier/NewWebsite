@@ -13,7 +13,7 @@ const files = [...walk("app/(swarm)/"), ...walk("lib/hub/")].filter((f) => /\.(t
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 
 test("hub files exist to scan", () => {
-  assert.ok(files.some((f) => f.endsWith("swarm/hub/page.tsx")));
+  assert.ok(files.some((f) => f.endsWith("swarm/hub/HubPage.tsx")));
   assert.ok(files.some((f) => f.endsWith("lib/hub/sources.ts")));
 });
 
@@ -66,7 +66,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
-    if (/swarm\/(?:hub|burns|gamma|smart|tierlist)|lib\/hub/.test(f)) {
+    if (/swarm\/(?:hub|burns|gamma|smart|tierlist|subnets)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
@@ -75,6 +75,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
 // The hosts a hub source may name. Data hosts: what the server reads (lib/hub only, never a page or a client file).
 // Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
 const DATA_HOSTS = new Set([
+  "taopill.ai", // subnet revenue, from their own page (lib/hub/revenue.ts); Jesus, Dec 28, 2026: "You can take gamma information and taopill"
   "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
   // stats-data.hyperliquid.xyz (the leaderboard file, the whale list) went with the whale read (Dec 15, 2026)
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
@@ -88,6 +89,10 @@ const DATA_HOSTS = new Set([
   // markets list, read by the browser while the Bubbles view is shown (lib/hub/coingecko.ts CG_MARKETS_URL; the test
   // below keeps it to that one module and that one reader)
   "api.coingecko.com",
+  // crypto's narratives on the price page (Dec 28, 2026: "Track AI Crypto market cap as a whole / Against other
+  // narratives maybe"; approved by Jesus): CoinMarketCap's categories, read by the server with a key of ours
+  // (lib/hub/sources-narratives.ts)
+  "pro-api.coinmarketcap.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -99,13 +104,33 @@ const LINK_HOSTS = new Set([
   // Polkadot.js Apps, the open source block explorer (Dec 18, 2026, Jesus chose "Show it on our page" for Block by
   // block): the burns page links a block there (lib/hub/burnsBlock.ts polkadotBlockUrl); a link, never read or loaded
   "polkadot.js.org",
+  // the narratives' source, credited with a link where they are shown (Dec 28, 2026)
+  "coinmarketcap.com",
 ]);
+// Whop, asked who is a Swarm member (Dec 28, 2026): the server only, and named in this one file only.
+const MEMBER_FILE = "lib/member/whop.ts";
+const MEMBER_HOSTS = ["api.whop.com", "docs.whop.com"];
 // Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
 const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
+  // the subnets' own sites and code (Dec 26, 2026), links a visitor may open: named in two pure files that read nothing
+  const TEAMS = ["lib/hub/subnetPages.ts", "lib/hub/subnetStories.ts"];
+  for (const f of TEAMS) assert.doesNotMatch(read(f), /fetch\(|import\(|http:\/\/|wss?:/);
   for (const f of files) {
+    if (TEAMS.includes(f.replace(/\\/g, "/"))) continue;
+    // the pictures of his own YouTube videos (approved Dec 26, 2026: each subnet's page shows his video about it), through
+    // our image route as on his other site: that one component, and nothing else there
+    if (f.endsWith("/subnets/_components/SubnetVideos.tsx")) {
+      assert.deepEqual([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]), ["i.ytimg.com"]);
+      assert.match(read(f), /import Image from "next\/image"/);
+      continue;
+    }
+    if (f.replace(/\\/g, "/") === MEMBER_FILE) {
+      assert.deepEqual([...new Set([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]))].sort(), MEMBER_HOSTS);
+      continue;
+    }
     // wss:// too (the burns page's browser socket, lib/hub/burnsLive.ts BURNS_WSS, Dec 17, 2026): a socket is a read
     for (const [, host] of read(f).matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
@@ -155,10 +180,7 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
-      // the burns page declares the pitch's Hanken lines again at 400 800 beside its τ face at that range (a range face
-      // wins every weight in it, so the Latin letters need one too: Dec 18 review); the same files and ranges
-      const widened = f.endsWith("/burns/_components/burns.css") ? line.replace("font-weight:400 800;", "font-weight:400;") : line;
-      assert.ok(pitchFaces.has(widened), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
+      assert.ok(pitchFaces.has(line), `${f}: @font-face differs from public/swarm-site/fonts.css: ${line.slice(0, 80)}`);
     }
   }
 });
@@ -177,7 +199,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "subnetLogos", "subnetFacts", "subnetWallets", "poolLiquidity", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
@@ -221,6 +243,10 @@ const PURE = [
   "gamma", "gammaDaySeed",
   // the quiz (Dec 21, 2026): what both sides know, its questions, and the match (server only on the page: hub-smart.test)
   "smart", "smartQuestions", "smartBoard", "smartMatch",
+  // the price page and the members' pages (Dec 28, 2026): TAO's candles, the narratives, whale watch, the live tape, the
+  // terminal. The browser runs tape and terminal, so they stay free of everything else (myWallet.ts also takes one hash
+  // function from @noble/hashes: hub-terminal.test)
+  "subnetCandles", "taoPrice", "narratives", "whales", "tape", "whaleNames", "terminal",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 
@@ -257,10 +283,11 @@ test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it
   // API routes that use lib/hub/sources.ts neither load nor ship it (fix round, Dec 16, 2026: it had been bundled into
   // /swarm/api/hub/live and two more)
   const users = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-net(?:\.ts)?"/.test(read(f)));
-  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/page.tsx", "lib/hub/sources-burns.ts"]);
-  // and lib/hub/sources-burns.ts is read by the burns page alone: the days route reads sources-burns-days.ts only
+  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/HubPage.tsx", "lib/hub/sources-burns.ts"]);
+  // and lib/hub/sources-burns.ts is read by the burns page and the price page (its head only, Dec 28, 2026): the days
+  // route reads sources-burns-days.ts only
   const burnsUsers = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-burns(?:\.ts)?"/.test(read(f)));
-  assert.deepEqual(burnsUsers.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/burns/page.tsx"]);
+  assert.deepEqual(burnsUsers.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/burns/page.tsx", "app/(swarm)/swarm/price/page.tsx", "lib/hub/sources-price.ts"]);
   assert.ok(!/netDaySeed|getBtNet|hub-bt-net-day/.test(read("lib/hub/sources.ts").replace(/\/\/.*$/gm, "")), "lib/hub/sources.ts holds none of the loader");
   const src = read("lib/hub/sources-net.ts");
   assert.ok(!/^import .*netDaySeed/m.test(src), "no static import of the seed");
@@ -319,7 +346,7 @@ test("the chart tokens are the validated palette, verbatim, and load after the h
   for (const pair of ["--viz-long: #35B4A7", "--viz-short: #C25E53", "--viz-surface: #111114", "--viz-cat-1: #5FA2EA", "--viz-other: #47474B", "--viz-ref: #8E8A80"]) {
     assert.ok(tokens.includes(pair), pair);
   }
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.ok(page.indexOf('import "./hub.css"') < page.indexOf('import "./viz-tokens.css"'));
   assert.ok(/id="viz-hatch-short"/.test(page), "the short-side hatch is drawn once");
 });

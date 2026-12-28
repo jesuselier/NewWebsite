@@ -478,7 +478,7 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
   assert.ok(loader.startsWith('import "server-only";'));
   assert.match(loader, /= cached\(\s*async \(\): Promise<\{ posts: RawPost\[\]; asOf: number \}>/);
   // 10 minutes since Dec 16, 2026 (60 s before): the page's revalidate, which an entry under it would lower
-  assert.match(loader, /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600, tags: \["hub-discord"\] \}/);
+  assert.match(loader, /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 1800, tags: \["hub-discord"\] \}/);
   assert.match(loader, /\["hub-discord-user-v1"\],\s*\{ revalidate: 86_400, tags: \["hub-discord"\] \}/);
   assert.ok(!/no-store|NEXT_PUBLIC/.test(loader));
   // the token is never an argument of a cached function (the arguments are part of the cache key)
@@ -495,7 +495,7 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
     assert.ok(!/gold|#F5C542|#D99A1E/i.test(text), `${f}: no gold`);
   }
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(read("app/(swarm)/swarm/hub/announce.css").replace(/\/\*[\s\S]*?\*\//g, "")));
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.match(page, /const announceRead = getAnnouncements\(\);/);
   assert.match(page, /items: bittensorDefinitions\(\{ announcements: announcements\.length > 0 \}\)/);
 });

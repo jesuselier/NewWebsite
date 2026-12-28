@@ -25,7 +25,7 @@ const COMPONENTS = walk(`${HUB}_components/`).filter((f) => f.endsWith(".tsx"));
  * (DiscordText.tsx, the one panel with prose, by Jesus's request, Dec 15, 2026; its panel, Announcements.tsx, keeps
  * every rule here). */
 const PROSE_OK = new Set(["SaleCta.tsx", "Sidebar.tsx", "Footer.tsx", "DiscordText.tsx"]);
-const PANEL_FILES = [`${HUB}page.tsx`, ...COMPONENTS.filter((f) => !PROSE_OK.has(basename(f)))];
+const PANEL_FILES = [`${HUB}HubPage.tsx`, ...COMPONENTS.filter((f) => !PROSE_OK.has(basename(f)))];
 const LIB = walk("lib/hub/").filter((f) => f.endsWith(".ts"));
 
 const words = (s) => s.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length;
@@ -296,7 +296,7 @@ test("stat tiles: never gold, real text, the delta chips in the long and short t
   assert.ok(!/@container \(max-width: (?:4[4-9]\d|[5-9]\d\d)px\) \{[^@]*\.tile-v \{ font-size: (?:1\d|2[0-3])px/.test(code), "no desktop-width panel gets a phone-size value");
   // missing data is the hub's muted n/a, never a dash
   assert.match(tsx, /<span className="tile-na">n\/a<\/span>/);
-  assert.ok(read(`${HUB}page.tsx`).includes('import "./stat-tiles.css"'), "page.tsx loads the tile CSS");
+  assert.ok(read(`${HUB}HubPage.tsx`).includes('import "./stat-tiles.css"'), "page.tsx loads the tile CSS");
 });
 
 test("chart panel: tiles after the header, no question / answer / footnote, the figure labelled by the panel title", () => {
@@ -342,7 +342,7 @@ test("info and table: native details whose summaries are labelled icon buttons i
 });
 
 test("page and sections: the h1 only, index and title only, every definition in the footer's Sources and method", () => {
-  const page = read(`${HUB}page.tsx`);
+  const page = read(`${HUB}HubPage.tsx`);
   // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
   assert.match(page, /<div className="intro">\s*<h1>Bittensor analytics<\/h1>\s*<Updated \{\.\.\.headAt\(marks, bittensor\)\} \/>\s*<\/div>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
@@ -370,7 +370,7 @@ test("page and sections: the h1 only, index and title only, every definition in 
   assert.match(foot, /<details className="defs meth" id="method">\s*<summary>Sources and method<\/summary>/);
   assert.match(foot, /<dt>\{d\.term\}<\/dt>\s*<dd>\{d\.text\}<\/dd>/);
   // the disclaimer: the footer and the sidebar, nowhere else
-  for (const f of [`${HUB}page.tsx`, ...COMPONENTS]) {
+  for (const f of [`${HUB}HubPage.tsx`, ...COMPONENTS]) {
     const text = read(f);
     const uses = /\bDISCLAIMER\b/.test(text) || /not financial advice/i.test(text);
     if (uses) assert.ok(/(?:Footer|Sidebar)\.tsx$/.test(f), `${f} shows the disclaimer`);
@@ -382,10 +382,10 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // one link in the sidebar (a row under the search on desktops, a flame tile in the top bar under 1,024 px)
   assert.equal((sidebar.match(/className="burns-side"/g) || []).length, 1, "one sidebar link");
   assert.match(sidebar, /<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>/);
-  // one in the phone menu, first, above the sections
+  // one in the phone menu, after the members' own pages (Dec 28, 2026), above the sections
   assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
   // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
-  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<SectionLinks \/>/);
+  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<MemberPages links=\{links\} \/>\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<a className="menu-burns menu-subs" href=\{links\.subnets\}>\s*All subnets\s*<\/a>\s*<SectionLinks group="nav-menu" \/>/);
   // Menu's accessible name stays its text: under 620 px the text is visually hidden, never removed
   assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -407,11 +407,16 @@ test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sideba
   // the tier list's (Dec 24, 2026, "make a tab on joinswarm.ai/tierlist"), the same way, its tile from 430 px
   assert.equal((sidebar.match(/tiers-side/g) || []).length, 1);
   assert.match(css, /@media \(max-width: 429px\) \{ \.tiers-side \{ display: none; \} \}/);
+  // the subnet pages' (Dec 26, 2026), the same way, its tile from 620 px
+  assert.equal((sidebar.match(/subs-side/g) || []).length, 1);
+  assert.match(css, /@media \(max-width: 619px\) \{ \.subs-side \{ display: none; \} \}/);
 });
 
-test("Burns, Gamma and Tier list side by side at the top of all three pages (Dec 22 and 24, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages (Dec 22, 24 and 26, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
+  // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
+  assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
@@ -421,5 +426,5 @@ test("Burns, Gamma and Tier list side by side at the top of all three pages (Dec
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt \{ --burns-flame:[\s\S]*\.side, \.pt \{ --gamma-mark:[\s\S]*\.side, \.pt \{ --tiers-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr \{ --burns-flame:[\s\S]*\.side, \.pt, \.pr \{ --gamma-mark:[\s\S]*\.side, \.pt \{ --tiers-mark:[\s\S]*\.side, \.pt \{ --subs-mark:/);
 });

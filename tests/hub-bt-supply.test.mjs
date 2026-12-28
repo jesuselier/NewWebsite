@@ -796,7 +796,7 @@ test("supply panel: five tiles at most, from the snapshot and the 30D day block 
 
 test("supply chart, τ: one unbroken line from genesis, the schedule after Today, thresholds, halvings and steps per width", () => {
   const v = supplyView(btNet(), NOW, 0.5);
-  for (const W of [1000, 760, 600, 599, 480, 479, 324]) {
+  for (const W of [1000, 760, 600, 599, 480, 479, 300]) {
     const m = layoutSupply(v, W);
     const wide = W >= 480;
     const line = m.nodes.filter((n) => n.t === "path" && n.c === "viz-price");
@@ -816,7 +816,7 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     for (const r of refs) assert.ok((texts.includes(r.label) || (W < 360 && texts.includes(r.short))) && texts.includes(r.tick), `${W}: ${r.label}`);
     // review, Dec 15, 2026: the thresholds read alike, every one short when any full one would reach Today
     assert.ok(refs.every((r) => texts.includes(r.label)) || refs.every((r) => texts.includes(r.short)), `${W}: ${texts}`);
-    if (W === 324) assert.ok(texts.includes("Halving 2") && !texts.includes("Halving 2 at 15.75M"), `${W}: ${texts}`);
+    if (W === 300) assert.ok(texts.includes("Halving 2") && !texts.includes("Halving 2 at 15.75M"), `${W}: ${texts}`);
     assert.equal(texts.includes("Halving 3 at 18.375M"), wide);
     // each label clear of its own line: the baseline 8 px over it (6 put the halo of "g" across the line), and clear of
     // Today (6 px before its rule, with the 4 px halo)
@@ -843,7 +843,7 @@ test("supply chart, τ: one unbroken line from genesis, the schedule after Today
     // its ring on the wash: one line from 760 px, two from 480 (540 before the 2 px search), two shorter under that
     const STEP_TEXT = /^(Recount|Root mint|Recount, no TAO burned|no TAO burned|no burn)$/;
     const words = texts.filter((t) => STEP_TEXT.test(t));
-    const dropWords = W >= 760 ? ["Recount, no TAO burned"] : W >= 480 ? ["Recount", "no TAO burned"] : ["Recount", "no burn"];
+    const dropWords = W > 480 ? ["Recount, no TAO burned"] : W >= 480 ? ["Recount", "no TAO burned"] : ["Recount", "no burn"];
     assert.deepEqual(words, W >= 600 ? [...dropWords, "Recount", "Root mint"] : dropWords, `${W}: ${words}`);
     // review, Dec 15, 2026: no step label on a threshold line (at 1440 px the Jul 2025 "Recount" sat on Halving 1's
     // line; it now goes under its ring, to the right): no line inside its text and halo, 11 px type
@@ -1197,7 +1197,7 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
 });
 
 test("the pool tax burn's key links to the burns page in both keys, τ and $ (Dec 17, 2026)", () => {
-  const page = readFileSync(new URL("../app/(swarm)/swarm/hub/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/(swarm)/swarm/hub/HubPage.tsx", import.meta.url), "utf8");
   assert.match(page, /<BittensorSection [^>]*burnsHref=\{links\.burns\} \/>/);
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet

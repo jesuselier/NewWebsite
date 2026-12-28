@@ -11,8 +11,9 @@
 //   BLS (www.bls.gov/schedule/news_release/cpi.htm): CPI at 8:30 a.m. on the dates below, each for the month before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { CPI_PAGE, FOMC_PAGE, MACRO_DEFINITIONS, MACRO_EVENTS, countdown, macroClock, macroName, macroWhen, nextMacro, upcoming } from "../lib/hub/macro.ts";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const at = (iso) => Date.parse(iso);
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -193,17 +194,18 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
   assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, in US Eastern time" \}/);
   // beside the lists where the body has the room, under them on a phone; its own box sets its compact widths
   const css = read(`${HUB}charts-heatmap.css`);
-  assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); column-gap: 16px; } }"));
+  assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 656px) minmax(0, 1fr); column-gap: 32px; } }"));
   // no Gainers (every perp of $10M+ down) or no Losers: the calendar right beside the one list, never past an empty half
-  assert.ok(css.includes("@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 16px; } }"));
+  assert.ok(css.includes("@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 32px; } }"));
   assert.ok(css.includes(".hm .hm-under .mv:has(> .mv-l:only-child) { grid-template-columns: minmax(0, 1fr); }"));
   assert.match(css, /\.hm \.hm-mac \{ container-type: inline-size;/);
   assert.match(css, /\.hm \.c-body:has\(details\.tv\[open\]\) :is\(\.hm-fig, \.hm-d, \.hm-under, \.mv\) \{ display: none; \}/);
-  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
-  if (!existsSync(file)) {
-    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
+  const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8").replace(/<script[^]*?<\/script>/g, "");
   const at = (x) => {
     assert.equal(html.split(x).length, 2, `${x} once`);

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type MouseEvent } from "react";
 import { moneyText, type ScreenerItem } from "@/lib/hub/bittensorScreener";
-import type { RecentKey } from "@/lib/hub/bittensorRecent";
+import { hourAt, type AnchorTimes } from "@/lib/hub/bittensorRecent";
 import { utcTime } from "@/lib/hub/format";
 import { liveScreenerItems, type LiveChain } from "@/lib/hub/live";
 import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
@@ -26,7 +26,7 @@ export type TrendingViewProps = {
    * server's, a later one was seen live. */
   readAt: number;
   /** When the 1H and 4H prices were read (bittensorRecent.ts anchorTimes). */
-  anchorTs: Partial<Record<RecentKey, number>>;
+  anchorTs: AnchorTimes;
   /** The oldest reading's time: the list looks back to here, at most a day. */
   since: number;
   renderedAt: number;
@@ -61,7 +61,8 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
  * subnet's name opens its row in the screener.
  */
 export default function TrendingView({ moves, items, block, readAt, anchorTs, since, renderedAt }: TrendingViewProps) {
-  const [key, setKey] = useState<TrendKey>("h1");
+  // it opens on the time frame that has moves to show
+  const [key, setKey] = useState<TrendKey>(moves.h1.length || !moves.h4.length ? "h1" : "h4");
   const [all, setAll] = useState(false);
   const bt = useLiveChain();
   const now = useNow() ?? renderedAt;
@@ -80,7 +81,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
       now: each(cur.now, (m, k) =>
         stepTrend(
           m,
-          (trendFits(SPAN_MS[k], anchorTs[k], bt.t) ? live : []).flatMap((it) => {
+          (trendFits(SPAN_MS[k], k === "h1" ? hourAt(anchorTs, bt.t).ts : anchorTs[k], bt.t) ? live : []).flatMap((it) => {
             const ch = it[k];
             return typeof ch === "number" ? [[it.netuid, ch] as const] : [];
           }),

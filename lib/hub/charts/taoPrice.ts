@@ -279,7 +279,7 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   const all = input.candles;
   const S = sliceRange(all, input.range);
   // the top margin holds the halving label
-  const m = { l: 4, r: phone ? 58 : 64, t: 22, b: 26 };
+  const m = { l: 4, r: phone ? 62 : 66, t: 22, b: 26 };
   const PH = phone ? 220 : 340;
   const VH = phone ? 36 : 60;
   const GAP = 14;

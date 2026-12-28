@@ -21,6 +21,7 @@ import {
   LIVE_KEYS,
   MAP,
   alphaBurnedKey,
+  emissionKeys,
   intLE,
   liveKeys,
   matchedBurns,
@@ -28,6 +29,7 @@ import {
   monotone,
   nextBlockTax,
   nextShown,
+  readEmissions,
   readLive,
   removalMode,
   spanTax,
@@ -359,4 +361,23 @@ test("the hero: digits and decimals, the next milestone of 1, 2 and 5, the time 
   assert.equal(etaText(10, 0), null);
   assert.equal(etaText(0, 0.1), null);
   for (const t of [windowLabel(rateWindow(ROWS, HEAD)), today(ROWS.slice(0, 1), HEAD).label, etaText(500, 0.1)]) assert.ok(!DASHES.test(t), t);
+});
+
+test("what emissions put in each pool: the chain's TAO and its buys, read for the burns page's gaining and losing pools", () => {
+  const b = Number(Object.keys(FX.exact)[0]);
+  const set = exactSet(b);
+  const nets = FX.netuids.filter((n) => n !== 0);
+  assert.equal(emissionKeys(nets).length, nets.length * 2);
+  const rows = readEmissions([set], nets);
+  assert.deepEqual(rows.map(([n]) => n), nets);
+  const all = readLive([set], FX.netuids).pools;
+  for (const [n, rao] of rows) {
+    const p = all.find((x) => x.netuid === n);
+    if (p) assert.equal(rao, p.taoIn + p.excess, `SN${n}`);
+  }
+  // the chain mints half a TAO a block and all of it ends up in the pools
+  const sum = Number(rows.reduce((a, [, rao]) => a + rao, 0n)) / 1e9;
+  assert.ok(Math.abs(sum - 0.5) < 0.001, String(sum));
+  assert.equal(readEmissions(null, nets), null);
+  assert.deepEqual(readEmissions([{ block: "0x1", changes: [] }], [1]), [[1, 0n]]);
 });

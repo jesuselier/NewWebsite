@@ -1,0 +1,17 @@
+# Twice an hour, asks the live site to look for new whale moves and tell Swarm's Discord (lib/hub/whaleAlerts.ts). Holds no
+# secret: the Discord address is in Vercel. Runs only from the default branch.
+name: Whale alerts
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: whale-alerts
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl --silent --show-error --fail --max-time 90 --retry 2 --retry-delay 20 https://www.joinswarm.ai/swarm/api/hub/whales/tick

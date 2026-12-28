@@ -17,7 +17,7 @@ const HUB = "app/(swarm)/swarm/hub/";
 /** The stylesheets the hub page loads, in order: the Swarm layout's, then the page's own imports. */
 function sheets() {
   const imports = (f, dir) => [...read(f).matchAll(/^import "\.\/([\w./-]+\.css)";$/gm)].map((m) => dir + m[1]);
-  return [...imports("app/(swarm)/layout.tsx", "app/(swarm)/"), ...imports(`${HUB}page.tsx`, HUB)];
+  return [...imports("app/(swarm)/layout.tsx", "app/(swarm)/"), ...imports(`${HUB}HubPage.tsx`, HUB)];
 }
 
 /** Every style rule as { media, selectors, body }, comments stripped, @media nesting kept, other at-rules marked. */
@@ -210,7 +210,7 @@ test("the centring rule: one source for the sidebar's width and the main column'
 });
 
 test("the hub has exactly two children, the sidebar and the main column, so nothing lands in the spacer", () => {
-  const page = read(`${HUB}page.tsx`);
+  const page = read(`${HUB}HubPage.tsx`);
   assert.match(page, /<div className="hub" id="top">\s*<Sidebar links=\{links\} \/>\s*<main className="main"[^>]*>[\s\S]*?<\/main>\s*<\/div>/);
   assert.match(read(`${HUB}_components/Sidebar.tsx`), /return \(\s*<header className="side">/);
 });

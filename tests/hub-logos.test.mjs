@@ -29,7 +29,8 @@ import {
   svgSize,
 } from "../lib/hub/bittensorIdentity.ts";
 import { LOGO_MAX_BYTES, PAGE_MAX_BYTES, logoImage, readBody } from "../lib/hub/bittensorLogo.ts";
-import { logoSrc, logoVersion } from "../lib/hub/bittensorScreener.ts";
+import { logoOf, logoSrc, logoVersion } from "../lib/hub/bittensorScreener.ts";
+import { KEPT_LOGOS } from "../lib/hub/subnetLogos.ts";
 import { CG_LOGOS, COIN_LOGOS, COIN_LOGO_DIR } from "../lib/hub/coinLogos.ts";
 import { AD_LOGO_DIR } from "../lib/hub/charts/bubbleAd.ts";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
@@ -299,10 +300,10 @@ test("website icon and logo fetch: the guards stay in the code (each one, remove
   assert.match(site, /fetchLogo\(url, signal\)/);
   assert.match(site, /iconLinks\(html, page\.url\)\.slice\(0, ICON_TRIES\)/);
   // the route gives the whole chain one budget
-  const route = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
+  const route = read("lib/hub/sources-logo.ts");
   assert.match(route, /const signal = AbortSignal\.timeout\(LOGO_BUDGET_MS\);/);
   assert.match(route, /fetchLogo\(logo, signal\)/);
-  assert.match(route, /siteIcon\(web, signal\)/);
+  assert.match(route, /siteIcon\(web, signal, px \?\? LOGO_PX\)/);
 });
 
 // ---------- the caps
@@ -365,11 +366,37 @@ test("?v=: the page's logo URL carries a version of the on-chain URL; the route 
   const hm = read("app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx");
   assert.match(hm, /src: it\.logo \? logoSrc\(it\.netuid, it\.logo\) : null/);
   assert.match(read("app/(swarm)/swarm/hub/_components/ScreenerLogo.tsx"), /src=\{logoSrc\(netuid, logo\)\}/);
-  const route = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts");
+  assert.equal(logoSrc(64, "0a1b2c3d", true), "/swarm/api/hub/logo/64/big?v=0a1b2c3d");
+  const route = ["logo/[netuid]/route.ts", "logo/[netuid]/big/route.ts", "serve-logo.ts"].map((f) => read(`app/(swarm)/swarm/api/hub/${f}`)).join("\n");
   assert.ok(!/request\.url|searchParams|nextUrl/.test(route.replace(/\/\/[^\n]*/g, "")));
-  assert.match(route, /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
+  assert.match(read("lib/hub/sources-logo.ts"), /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
   // the screener's logo field is the version or null, never a URL (no subnet host reaches the page)
-  assert.match(read("lib/hub/bittensorScreener.ts"), /logo: id && \(id\.logo \|\| id\.web\) \? logoVersion\(\(id\.logo \|\| id\.web\) as string\) : null/);
+  assert.match(read("lib/hub/bittensorScreener.ts"), /logo: logoOf\(r\.netuid, id\)/);
+  assert.equal(logoOf(64, { logo: "https://a.example/x.png", web: "https://b.example/" }), logoVersion("https://a.example/x.png"));
+  assert.equal(logoOf(64, { web: "https://b.example/" }), logoVersion("https://b.example/"));
+  assert.equal(logoOf(16, undefined), null, "one with no logo anywhere");
+});
+
+test("kept logos: our own WebP for each, tied to the block its subnet registered at and to its team's links", async () => {
+  const kept = JSON.parse(read("lib/hub/subnetLogos.json"));
+  assert.deepEqual(Object.keys(kept).map(Number), [...KEPT_LOGOS.keys()]);
+  assert.ok(KEPT_LOGOS.size > 130 && KEPT_LOGOS.has(4) && KEPT_LOGOS.has(51) && KEPT_LOGOS.has(64), "Targon, Lium, Chutes and nearly every other");
+  for (const [n, [reg, version, px, b64]] of Object.entries(kept)) {
+    const m = await sharp(Buffer.from(b64, "base64")).metadata();
+    assert.ok(px === 96 || px === 192, `SN${n}`);
+    assert.deepEqual([m.format, m.width, m.height], ["webp", px, px], `SN${n}`);
+    assert.ok(Number.isInteger(reg) && reg >= 0 && b64.length < 40_000, `SN${n}`);
+    assert.match(version, /^[0-9a-f]{8}$/);
+    assert.match(logoOf(Number(n), undefined), /^[0-9a-f]{8}$/);
+  }
+  // Targon's is the one its team has on the chain
+  assert.equal(kept["4"][1], logoVersion("https://www.manifold.inc/favicon.svg"));
+  const src = read("lib/hub/sources-logo.ts");
+  assert.match(src, /r\.registeredAt === reg/, "a number handed to a new subnet does not keep the old one's logo");
+  assert.match(src, /if \(copy\?\.now && copy\.px >= \(px \?\? LOGO_PX\)\) return ours;/, "a copy made from the links the chain has now needs no fetch");
+  assert.match(src, /catch \(error\) \{\s*if \(ours\) return ours;/);
+  // the pictures stay on the server
+  for (const f of ["lib/hub/bittensorScreener.ts", "lib/hub/subnetLogos.ts"]) assert.doesNotMatch(read(f), /subnetLogos\.json"/);
 });
 
 // ---------- the perps' logo files

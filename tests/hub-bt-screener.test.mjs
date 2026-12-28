@@ -1,6 +1,7 @@
 // Subnet screener, hub v3 (BUILD-SPEC 7.9): the 1H, 4H and 1D changes from the archive (lib/hub/bittensorRecent.ts),
 // the rows, sort and cells (lib/hub/bittensorScreener.ts). Fixture: the archive read of Dec 3, 2026 cut to 7 subnets,
 // with the same blocks read again with plain JSON-RPC (one subnet per call, no app codecs) as `verified`.
+import { KEPT_LOGOS } from "../lib/hub/subnetLogos.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -204,11 +205,11 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.equal(pool(185_211.100209164), 185_211.100209164);
   assert.equal(pool(Number.NaN), null);
   assert.equal(pool(undefined), null);
-  // every source missing: changes n/a, no logo, no links, the snapshot's own values stay
+  // every source missing: changes n/a, no logo but our own copy, no links, the snapshot's own values stay
   const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, month: null });
   for (const r of bare) {
     assert.deepEqual([r.h1, r.h4, r.d1, r.w1, r.m1], [null, null, null, null, null]);
-    assert.equal(r.logo, null);
+    assert.equal(r.logo, KEPT_LOGOS.has(r.netuid) ? logoVersion(`kept:${r.netuid}`) : null, "our own copy, or none");
     assert.equal(r.web, undefined);
   }
   assert.equal(bare.find((r) => r.netuid === 51).marketCapTao, 715799.8742884719);

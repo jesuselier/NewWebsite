@@ -1,0 +1,238 @@
+// The Swarm members' gate (Dec 28, 2026; Jesus: "How can we get the website by our whop subscription? Gate", "for the
+// analytics and hub it's gated"): who is signed in, what Whop is asked, and that no free page holds a member's numbers.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
+import { backTo, memberPath } from "../lib/member/paths.ts";
+import * as S from "../lib/member/session.ts";
+import { authorizeUrl, hasAccess, whoSignedIn } from "../lib/member/whop.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const ENV = { VERCEL_ENV: "production", WHOP_CLIENT_ID: "app_test", WHOP_CLIENT_SECRET: "not-a-real-one", WHOP_API_KEY: "test-key-a", WHOP_PRODUCT_IDS: "prod_one, prod_two" };
+const NOW = 1_800_000_000;
+const quiet = async (f) => {
+  const was = console.error;
+  console.error = () => {};
+  try {
+    return await f();
+  } finally {
+    console.error = was;
+  }
+};
+
+test("the settings: all four or none; without them production has no members at all", () => {
+  assert.deepEqual(S.whopSettings(ENV).products, ["prod_one", "prod_two"]);
+  for (const k of ["WHOP_CLIENT_ID", "WHOP_CLIENT_SECRET", "WHOP_API_KEY", "WHOP_PRODUCT_IDS"]) {
+    const env = { ...ENV, [k]: " " };
+    assert.equal(S.whopSettings(env), null, k);
+    assert.equal(S.memberKey(env), null, k);
+    assert.equal(S.pagesPass(env), null, k);
+    assert.equal(S.previewSwitch(env), false, `${k}: no open door in production`);
+  }
+  // a plan's or a page's id is not a product's
+  assert.equal(S.whopSettings({ ...ENV, WHOP_PRODUCT_IDS: "plan_abc, earlybirdvip" }), null);
+  // the preview's switch: only on a preview, and only until the settings are there
+  assert.equal(S.previewSwitch({ VERCEL_ENV: "preview" }), true);
+  assert.equal(S.previewSwitch({ ...ENV, VERCEL_ENV: "preview" }), false);
+  for (const v of ["production", "development", undefined]) assert.equal(S.previewSwitch({ VERCEL_ENV: v }), false, String(v));
+});
+
+test("the cookie: only what this server signed, for this use, and not from the preview", () => {
+  const key = S.memberKey(ENV);
+  const s = { u: "user_abc123", c: NOW };
+  const token = S.sealSession(key, s);
+  assert.deepEqual(S.readSession(key, token, NOW + 10), s);
+  const [body, sig] = token.split(".");
+  const forged = Buffer.from(JSON.stringify({ u: "user_other", c: NOW })).toString("base64url");
+  for (const bad of [undefined, "", ".", token.slice(0, -1), `${forged}.${sig}`, `${body}.`, `${body}.${"A".repeat(sig.length)}`, "x".repeat(5000), `${body}.${sig}.x`]) {
+    assert.equal(S.readSession(key, bad, NOW), null, String(bad).slice(0, 40));
+  }
+  // another key: a changed Whop key signs everyone out, and the preview's own signature opens nothing in production
+  assert.equal(S.readSession(S.memberKey({ ...ENV, WHOP_API_KEY: "test-key-b" }), token, NOW), null);
+  const preview = S.memberKey({ VERCEL_ENV: "preview" });
+  assert.equal(S.readSession(key, S.sealSession(preview, { u: "preview", c: NOW }), NOW), null);
+  assert.equal(S.readSession(null, token, NOW), null);
+  // a sign-in on its way is not a session
+  const flow = S.newFlow("/hub", NOW);
+  assert.equal(S.readSession(key, S.sealFlow(key, flow), NOW), null);
+  assert.deepEqual(S.readFlow(key, S.sealFlow(key, flow), NOW + 599), flow);
+  assert.equal(S.readFlow(key, S.sealFlow(key, flow), NOW + 601), null);
+  assert.equal(S.readFlow(key, token, NOW), null);
+  // odd contents, though signed
+  for (const bad of [{ u: "someone", c: NOW }, { u: "user_a" }, { u: "user_a", c: NOW + 9_999 }, { u: "user_a", c: NOW - S.STAY_S - 1 }, null, 7]) {
+    assert.equal(S.readSession(key, S.sealSession(key, bad), NOW), null, JSON.stringify(bad));
+  }
+});
+
+test("asked again every day; a cancelled member is out within a day, and Whop being down does not lock members out", () => {
+  const s = { u: "user_a", c: NOW };
+  assert.equal(S.recheckDue(s, NOW + S.DAY_S), false);
+  assert.equal(S.recheckDue(s, NOW + S.DAY_S + 1), true);
+  // after a try in vain: ten minutes' wait
+  assert.equal(S.recheckDue({ ...s, r: NOW + S.DAY_S + 1 }, NOW + S.DAY_S + 500), false);
+  assert.equal(S.recheckDue({ ...s, r: NOW + S.DAY_S + 1 }, NOW + S.DAY_S + 700), true);
+  assert.equal(S.stillGood(s, NOW + S.GRACE_S), true);
+  assert.equal(S.stillGood(s, NOW + S.GRACE_S + 1), false);
+  const proxy = read("proxy.ts");
+  assert.match(proxy, /if \(answer === "no"\) return clear\(NextResponse\.redirect\(/);
+  assert.match(proxy, /if \(!stillGood\(now, nowS\)\) return NextResponse\.next\(\);/);
+});
+
+test("the cookies: no script reads the real one, HTTPS and this host only", () => {
+  const [real, shown] = S.memberCookies(S.memberKey(ENV), { u: "user_a", c: NOW });
+  assert.equal(real.name, S.MEMBER_COOKIE);
+  assert.ok(real.name.startsWith("__Host-") && real.httpOnly && real.secure && real.path === "/" && !("domain" in real) && real.sameSite === "lax");
+  assert.deepEqual([shown.name, shown.value, shown.secure], ["swarm_in", "1", true]);
+  const flow = S.flowCookie(S.memberKey(ENV), S.newFlow("/hub", NOW));
+  assert.ok(flow.httpOnly && flow.secure && flow.maxAge === 600);
+  for (const c of [...S.goneCookies(), S.goneFlow()]) assert.equal(c.maxAge, 0);
+  // the cosmetic one opens nothing: nothing on the server reads it
+  for (const f of ["proxy.ts", "lib/member/request.ts", "app/(swarm)/swarm/api/hub/shorters/route.ts"]) assert.doesNotMatch(read(f), /SHOWN_COOKIE|swarm_in/);
+});
+
+test("the pages' addresses: which have a member version, and a sign-in only comes back to our own pages", () => {
+  for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"], ["/swarm/terminal", "terminal"], ["/whales", "whales"]]) {
+    assert.equal(memberPath(p, "PASS"), `/swarm/m/PASS/${to}`, p);
+  }
+  for (const p of ["/", "/burns", "/gamma", "/join", "/swarm/m/x/hub", "/subnets/../hub", "/subnets/0", "/subnets/64-Chutes", "/hubx", "/swarm/swarm/hub", "/subnets/scores/x"]) assert.equal(memberPath(p, "PASS"), null, p);
+  for (const ok of ["/", "/hub", "/burns", "/subnets/64-chutes", "/swarm/price"]) assert.equal(backTo(ok, "/hub"), ok);
+  for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "/hub?x=1", "/hub#x", "javascript:alert(1)", "/join", "", null, undefined, `/subnets/${"1-a".repeat(100)}`]) assert.equal(backTo(bad, "/hub"), "/hub", String(bad));
+});
+
+test("proxy.ts: runs for a member's cookie on the member addresses only, and the secret address is nobody's to ask for", async () => {
+  const src = read("proxy.ts");
+  const sources = [...src.matchAll(/source: "([^"]+)", has: \[\{ type: "cookie", key: "([^"]+)" \}\]/g)];
+  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/hub", "/subnets/:path*", "/swarm/hub", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/whales", "/terminal", "/whales"]);
+  for (const [, , key] of sources) assert.equal(key, S.MEMBER_COOKIE);
+  assert.match(src, /matcher: \[\s*"\/swarm\/m\/:path\*",/);
+  assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
+  assert.match(src, /out\.headers\.set\("Cache-Control", "private, no-cache, must-revalidate"\);/);
+  // the app's other site has no member pages, whatever cookie comes with the request
+  const host = new RegExp(/if \(!\/(.+)\/i\.test\(request\.headers\.get\("host"\) \?\? ""\)\) return NextResponse\.next\(\);/.exec(src)[1], "i");
+  for (const ok of ["www.joinswarm.ai", "joinswarm.ai", "localhost:3114", "new-website-abc.vercel.app"]) assert.ok(host.test(ok), ok);
+  for (const no of ["www.martinezaccess.com", "martinezaccess.com", "joinswarm.ai.evil.example", "xjoinswarm.ai", ""]) assert.ok(!host.test(no), no);
+  // every member page asks for the secret itself, is out of search, and is built or kept only under it
+  const M = "app/(swarm)/swarm/m/[pass]/";
+  const pages = readdirSync(new URL(M, root), { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith("page.tsx"));
+  assert.ok(pages.length >= 4);
+  for (const f of pages) {
+    const page = read(`${M}${f}`);
+    assert.match(page, /pass !== pagesPass\(process\.env\)/, f);
+    assert.match(page, /notFound\(\)/, f);
+    assert.match(page, /index: false, follow: false/, f);
+  }
+  const pass = S.pagesPass({ ...ENV, VERCEL_GIT_COMMIT_SHA: "a" });
+  assert.match(pass, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(pass, S.pagesPass({ ...ENV, VERCEL_GIT_COMMIT_SHA: "b" }), "a new one with every deployment");
+});
+
+test("signing in at Whop: its own page, state, nonce and PKCE; the id is all that is kept", async () => {
+  const flow = S.newFlow("/hub", NOW);
+  const u = new URL(authorizeUrl({ clientId: "app_test", redirectUri: "https://www.joinswarm.ai/swarm/api/member/back", state: flow.s, nonce: flow.n, challenge: S.challengeOf(flow.v) }));
+  assert.equal(u.origin + u.pathname, "https://api.whop.com/oauth/authorize");
+  assert.deepEqual(Object.fromEntries(u.searchParams), {
+    response_type: "code", client_id: "app_test", redirect_uri: "https://www.joinswarm.ai/swarm/api/member/back", scope: "openid",
+    state: flow.s, nonce: flow.n, code_challenge: createHash("sha256").update(flow.v).digest("base64url"), code_challenge_method: "S256",
+  });
+  assert.ok(flow.v.length >= 43 && flow.v.length <= 128, "a PKCE verifier's length");
+  const idToken = (nonce) => `x.${Buffer.from(JSON.stringify({ nonce })).toString("base64url")}.y`;
+  const p = { clientId: "app_test", clientSecret: "s", redirectUri: "https://www.joinswarm.ai/swarm/api/member/back", code: "c", verifier: flow.v, nonce: flow.n };
+  const whop = (nonce, sub, status = 200) => async (url, init) => {
+    assert.equal(init.redirect, "error");
+    if (url.endsWith("/oauth/token")) {
+      const body = JSON.parse(init.body);
+      assert.deepEqual([init.method, body.grant_type, body.code_verifier, body.redirect_uri], ["POST", "authorization_code", flow.v, p.redirectUri]);
+      return Response.json(status === 200 ? { access_token: "t", id_token: idToken(nonce) } : { error: "invalid_grant" }, { status });
+    }
+    assert.equal(url, "https://api.whop.com/oauth/userinfo");
+    assert.equal(init.headers.Authorization, "Bearer t");
+    return Response.json({ sub });
+  };
+  assert.equal(await whoSignedIn(p, whop(flow.n, "user_abc")), "user_abc");
+  await assert.rejects(whoSignedIn(p, whop("another", "user_abc")), /another sign-in/);
+  await assert.rejects(whoSignedIn(p, whop(flow.n, "admin")), /no user id/);
+  await assert.rejects(whoSignedIn(p, whop(flow.n, "user_abc", 400)), /400 invalid_grant/);
+});
+
+test("is this person a member: yes with any product, no only when Whop says no to all, never by a guess", async () => {
+  const whop = (by) => async (url, init) => {
+    assert.equal(init.headers.Authorization, "Bearer k");
+    const id = url.split("/").at(-1);
+    assert.equal(url, `https://api.whop.com/api/v1/users/user_a/access/${id}`);
+    const v = by[id];
+    if (v instanceof Error) throw v;
+    return typeof v === "number" ? new Response("{}", { status: v }) : Response.json({ has_access: v, access_level: v ? "customer" : "no_access" });
+  };
+  const ask = (by) => quiet(() => hasAccess("user_a", Object.keys(by), "k", whop(by)));
+  assert.equal(await ask({ prod_a: false, prod_b: true }), "yes");
+  assert.equal(await ask({ prod_a: false, prod_b: false }), "no");
+  assert.equal(await ask({ prod_a: new Error("down"), prod_b: true }), "yes");
+  assert.equal(await ask({ prod_a: 500, prod_b: false }), "down");
+  assert.equal(await ask({ prod_a: 401 }), "down", "our key refused is our fault, not theirs");
+  assert.equal(await ask({ prod_a: "yes" }), "down");
+  assert.equal(await ask({}), "down");
+});
+
+test("the sign-in's routes: nothing cached, sign out by a form only, the reasons in plain words", () => {
+  const R = "app/(swarm)/swarm/api/member/";
+  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "in", "out"]);
+  for (const r of ["in", "back", "out"]) assert.match(read(`${R}${r}/route.ts`), /"Cache-Control", "no-store"/, r);
+  assert.match(read(`${R}out/route.ts`), /export function POST\(/);
+  assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);
+  assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return go\(request, `\$\{lockedPage\(\)\}#try-again`\);/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/Sidebar.tsx"), /<form className="side-out" action=\{SIGN_OUT\} method="post">/);
+  const locked = read("app/(swarm)/swarm/_member/MembersPage.tsx");
+  for (const id of ["no-swarm", "try-again"]) assert.ok(locked.includes(`id="${id}"`), id);
+});
+
+test("no free page or open route reads what is for members", () => {
+  const A = "app/(swarm)/swarm/";
+  const walk = (d) => readdirSync(new URL(d, root), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : /\.tsx?$/.test(e.name) ? [`${d}${e.name}`] : []));
+  // everything a visitor's page is made of: each page and route outside m/, and every file they import, as far as it goes
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? new URL(spec, new URL(from, "file:///r/")).pathname.slice(3) : null;
+    if (!base) return null;
+    const b = decodeURIComponent(base);
+    return [b, `${b}.ts`, `${b}.tsx`].find((f) => /\.tsx?$/.test(f) && existsSync(new URL(f.split("/").map(encodeURIComponent).join("/"), root))) ?? null;
+  };
+  const get = (f) => read(f.split("/").map(encodeURIComponent).join("/"));
+  const starts = walk(A).filter((f) => /(?:page\.tsx|route\.tsx?)$/.test(f) && !f.includes("/m/[pass]/") && !f.endsWith("api/hub/shorters/route.ts"));
+  assert.ok(starts.length > 15, starts.join("\n"));
+  for (const start of starts) {
+    const code = get(start).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /getMember|getScores|getScoreboard|getSubnetPair|getSubnetFacts|getWhales|getShorters|HubPage/, start);
+    // and no view of a member's is rendered there with a member's numbers
+    assert.doesNotMatch(code, /_views\/(?:Scores|SubnetPair)|member=\{/, start);
+    for (const m of code.matchAll(/from "([^"]+)"/g)) {
+      const f = resolve(start, m[1]);
+      assert.ok(!f || !/hub\/HubPage\.tsx$|sources-shorters|sources-subnet-facts/.test(f), `${start} imports ${f}`);
+    }
+  }
+  assert.match(read(`${A}api/hub/shorters/route.ts`), /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403/);
+});
+
+test("the built free pages (when present) hold no member's numbers", (t) => {
+  if (!builtHub()) {
+    t.skip(NO_HUB);
+    return;
+  }
+  const dir = new URL("../.next/server/app/swarm/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => /^(?:hub|price|burns|gamma|tierlist|smart|subnets)\.(?:html|rsc)$/.test(f)).concat(["subnets/scores.html", "subnets/scores.rsc"]);
+  assert.ok(files.length >= 14, files.join(" "));
+  const pass = builtHub().pathname.split("/").at(-2);
+  for (const f of files) {
+    const body = readFileSync(new URL(f, dir), "utf8");
+    assert.ok(!body.includes(pass), `${f} names the member pages' address`);
+    assert.doesNotMatch(body, /\\?"(?:verdict|wallets|unlock|scoreRows)\\?":/, f);
+  }
+  // the locked door is small: what is inside in words, no data
+  assert.ok(readFileSync(new URL("hub.html", dir)).length < 90_000);
+});
+
+test("the lock carries its own drawing wherever it stands (Dec 28, 2026: a gray square on the subnets page)", () => {
+  const css = readFileSync(new URL("../app/(swarm)/swarm/_member/member.css", import.meta.url), "utf8");
+  assert.match(css, /\.mo-lock \{ --mo-lock: url\("data:image\/svg/);
+});

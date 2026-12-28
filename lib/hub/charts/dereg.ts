@@ -195,7 +195,7 @@ export function layoutDereg(input: { rows: DeregRow[]; next: DeregRow }, width: 
   const pctW = Math.max(...rows.map((r) => textWidth(vsNext(r, next), 12)), 40);
   const anyProtected = rows.some((r) => r.protectedDaysLeft !== null);
   const pre = (r: DeregRow) => `${r.rank !== null ? `#${r.rank} ` : ""}SN${r.netuid}`;
-  const preW = Math.max(...rows.map((r) => textWidth(pre(r), 11)));
+  const preW = Math.max(...rows.map((r) => textWidth(pre(r), 12)));
   const nameX = preW + 6;
   const protWords = (r: DeregRow) => `${protectionDays(r.protectedDaysLeft)}d`;
   // the ring before "11.7d": 7 px wide, then 5 px of air

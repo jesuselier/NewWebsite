@@ -123,7 +123,7 @@ export function macroName(e: MacroEvent): string {
 
 /** "Sources and method" in the footer, the macro calendar's lines. Plain words, no dashes. */
 export const MACRO_DEFINITIONS: { term: string; text: string }[] = [
-  { term: "FOMC rate decision", text: "From the Federal Reserve's meeting calendar: the statement at 2:00 p.m. ET on the meeting's last day, the press conference at 2:30." },
-  { term: "US CPI", text: "From the BLS release schedule, at 8:30 a.m. ET; the month in brackets is the month the prices are for." },
+  { term: "FOMC rate decision", text: "From the Federal Reserve's meeting calendar: the statement at 2:00 PM ET on the meeting's last day, the press conference at 2:30 PM." },
+  { term: "US CPI", text: "From the BLS release schedule, at 8:30 AM ET; the month in brackets is the month the prices are for." },
   { term: "When, In", text: "US Eastern time (ET); In counts down to the statement or the release." },
 ];

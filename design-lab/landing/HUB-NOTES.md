@@ -8167,3 +8167,304 @@ Gamma and a tile in the hub's side panel.
 
 martinezaccess.com's front page became the New Year offer the same day: see "The New Year offer" in the README. A Wins tab
 for joinswarm.ai was drawn up that day too and dropped before it went live (Jesus: "nah no wins tab for joinswarm").
+
+## Dec 26, 2026: Subnet pages
+
+Jesus: a page for every Bittensor subnet, "make unique", "and dont use the bad charts use actual candlesticks". A fourth tab, Subnets: `/subnets` (the overview) and one page a subnet (`/subnets/64-chutes`),
+in `app/(swarm)/swarm/subnets`. On the preview first: the overview and three written pages (Lium, Chutes, Vanta).
+
+- *The overview's picture* is one candle for every subnet, the biggest first: a body from its price 24 hours, 7 or 30 days
+  ago to now, wicks to the highest and lowest between. A body past the scale dissolves over the edge and is named with its
+  number. A computer shows all of them at once, a phone swipes. A span most subnets have no candle for yet is not offered.
+- *Candles are real or not there.* Each is made of prices read from the chain at fixed blocks (`lib/hub/subnetCandles.ts`
+  has the spacing): open is the last reading before it, close the last in it, high and low the highest and lowest. A
+  stretch without enough readings is a gap. In dollars every reading is multiplied by TAO's price at that hour first.
+  "How to read this chart" says that a jump between two readings does not show.
+- *A subnet's candles start when its trading opened* (FirstEmissionBlockNumber), not when it registered. The chain starts
+  every subnet at the same price and it can sit there for days with nobody able to buy: counted from it, one showed +467%
+  for a week in which it had fallen. One that has not opened has no price and no chart, and its page says so.
+- *Where the readings come from:* `subnetCandleSeed.json` (built by `scripts/build-candle-seed.mjs`, refresh it before a
+  deploy like the day data), then an hour at a time from the public node (`sources-candles.ts`), then Trending's readings
+  for the last day, then the snapshot. All of it cached; a page makes one lookup for the history.
+- *Words* are in `lib/hub/subnetPages.ts`: ours, from the team's own pages, with the sources and the day they were
+  checked, tied to the block the project registered at (a number that changes hands loses its story). A subnet without a
+  story shows the team's own line from the chain in quotes, and stays out of Google until it has one. Team links are
+  allowed only in that file and from the chain's identity.
+- *Labels* are for somebody who has never seen Bittensor: Market size, Money in or out, Share of new TAO, Cost to buy
+  $1,000, Risk of removal. No forecasts, no scores of our own.
+- *Four tabs on a phone:* the mark alone, the Hub button as an arrow, hidden under 410 px.
+- *Never read a cached function from inside another one* (`sources-candles.ts`): Next skips the Data Cache in there. The
+  history is gathered at render and one entry for every 10 minutes hands it to the other pages: a page made on a cold
+  server then asks the nodes for nothing (counted, Dec 27).
+
+## Dec 27, 2026: Subnet pages, what to know
+
+The owner's words: "the info on each subnet isn't nearly as useful". A subnet page now answers six questions, each one
+finding in a line with the bar behind it (`_components/SubnetFacts.tsx`, words and rules in `lib/hub/subnetFacts.ts`,
+readings in `lib/hub/sources-subnet-facts.ts`):
+
+- **Can the team sell?** The owner wallet's tokens, the part that is locked (`get_stake_availability_for_coldkeys`),
+  whether the lock has an end (`DecayingLock` set to false: none), what selling the free part would do to the price, and
+  the team's cut of new tokens (`SubnetEmissionWeights`). Only the owner wallet is read, never "all the team has".
+- **Can one wallet sink the price?** The most any other of the 8 biggest wallets could sell now, through the pool's own
+  formula (`sale`, checked against `sim_swap_alpha_for_tao`: 100,000 tokens of SN51 return 11,640 TAO in both). The fall
+  is the price after the sale, not the average price of the sale, which is about half of it.
+- **Is money coming in?** The flows the screener already has, one day and seven; a window its pool check left out is not
+  shown.
+- **How many new tokens are made?** 7,200 a day at one a block, in money, against what people hold.
+- **Who earns the miner rewards?** The latest round by wallet. Over half to one wallet reads "Watch this", unless the
+  subnet's own docs say one wallet collects for many people (`shared` in its story: Lium, Vanta), then that is said.
+- **Could it be removed?** Its place in the line, and what a token would be paid: the pool's TAO over what people hold
+  plus what the network owns (`TotalAlphaStaked` + `SubnetProtocolAlpha`).
+
+"Good sign" and "Watch this" follow fixed rules in `factsOf`, never a view on the price. Holders come from every
+validator's list of stakers in one call (11 MB, 6 s, once an hour for all subnets, kept as 8 wallets each); wallet
+addresses never reach the page. `getSubnetFacts` runs after `getHolders` and never inside it (no nested cache). The tiles
+swapped the 7-day money and the removal risk for wallets holding it and open shorts, so nothing is said twice.
+
+## Dec 27, 2026: The hub's sections as drop downs
+
+The owner's words: "i need an easier way to get to information ... right now it's quite long", "like a drop down on the
+side that's easy to view to go through the site". `Sidebar.tsx` PANELS lists what Market sentiment, Bittensor and The
+Attention Cycle hold, by the panels' own names; each is a native `details`, one open at a time (`name`), so it works
+without JavaScript. Trending subnets and Exchanges I use stay plain links.
+
+- **PC**: the list scrolls on its own between the page tiles (two by two from 1,280 px) and Join Swarm. HubClient opens
+  the section being read, marks its panel and keeps the mark in view.
+- **Phone**: the same list in the Menu, two columns, plus a button at the foot of the screen (`HereButton`) that names
+  the panel being read and opens the Menu from the bottom, under the thumb. It shows after the first screen and steps
+  aside for the gold button at the end.
+- A new panel gets a line in PANELS; the built hub test checks that every link lands on an id that is there once.
+
+## Dec 27, 2026: Subnets, find one from any page and put two side by side
+
+Approved Dec 26 ("ok all is good").
+
+- **Finder** (`subnets/_components/Finder.tsx`, `finder.css`): a button in the bar of Burns, Gamma, Tier list and Subnets
+  that opens a native dialog; "/" opens it too. The names come from `/swarm/api/hub/subnets` when it is opened (or the
+  mouse reaches the button), never with the page. On phones it takes the place of the arrow back to the hub, which the
+  logo is as well; under 410 px the bar has no room for either, and the Subnets tab's own search is one tap away. The
+  hub keeps its quick search, which goes to the screener.
+- **Side by side** (`/subnets/51-vs-64`, the same route as a subnet's page, so no new rewrite): `lib/hub/subnetCompare.ts`
+  lays out the two pages' own readings, one row a question. The bars grow out from the middle on tracks of equal length,
+  so two bars compare true. No row says which one is better. Kept out of search (`noindex`): ten thousand pairs that say
+  what the two pages say.
+- The candle readings are whole for the 90 days up to Dec 27, 2026 (968 blocks, 145 subnets).
+- **Share picture** (`/swarm/api/hub/subnet/64/card`, 1200 x 630): name, price, 24 hours, 7 and 30 days, 30 daily
+  candles and the time, drawn by next/og from the overview's own readings. The page names it with the minute of its
+  prices (`?t=`), so an app that keeps pictures by address gets a new one. Fonts are the site's two as TTF
+  (`lib/hub/fonts`, made from `public/swarm-site/fonts`; the renderer reads no WOFF2). The logo's cached reader moved from
+  the logo route to `lib/hub/sources-logo.ts`, same key.
+- Subnet 124 is another project named Swarm: its page and picture say it is not the trading group (`sameNameAsUs`).
+- **His videos** (`SubnetVideos.tsx`, `videos` in the story): JM Crypto's own video and Short on the subnet, linked to
+  YouTube, the long one at the subnet's chapter. Lium has both, Chutes one, Vanta none, so it has no section. Never a
+  title about what he holds.
+
+## Dec 27, 2026: Subnet pages, read at a glance
+
+His words on the preview: "There's too much text ... simplified so I can quickly glance at info", "it should be color
+coded", "just let the progress bar or graphic explain it", "Is money coming in should just be token inflows".
+
+- Six tiles, each one label (four words at most), one number, one picture, in green (good), amber (okay) or red (watch), with a mark and a
+  word for each colour. Purple is a plain fact with no good or bad side. The lines are in `lib/hub/subnetFacts.ts`:
+  team tokens locked (green from 50%), the price if the biggest wallet outside the team sells (green under 10%, red from
+  20%), token inflows over 7 days (green in, red out), new tokens a day and who gets them, miner rewards to one wallet
+  (green when 10 or more share and none has over half; red over half, unless its story says that wallet pays many
+  people), removal risk (green with a fifth of all subnets ahead of it, red with under five).
+- Every sentence moved behind "What these mean" and "What is Lium?", still in the page's HTML. 617 words became 238.
+- The side by side page has the same labels and colours, without its small print.
+- **Font test**, from his list: Bricolage Grotesque and Host Grotesk (SIL OFL) on the subnet pages only, set on `.sn`.
+  The rest of Swarm keeps Unbounded and Hanken Grotesk until he picks.
+
+## Dec 28, 2026: Subnet logos, trading terms
+
+- He asked for a logo on every subnet. 126 already had one (the chain's, else the site's icon). For 8 of the other 19 we
+  keep a copy (`lib/hub/subnetLogos.json`, `scripts/build-subnet-logos.mjs`): Hone, SN33, Graphite, Dojo, Ridges, Tag101,
+  Claims, TensorArx. A team's own logo on the chain still wins, and a copy is tied to its subnet's registration block.
+  No picture was found for hotfloat, coldev, Elenost and MANTIS (only the brand before them, or none) or for the seven
+  with no name of their own: they keep their letter.
+- 192 px versions (`logo/[netuid]/big`) for a page's own logo, the compare page and the share picture.
+- His words on the row under the chart: "Cost to buy $1,000 is useless", "Bets against it is useless, shorts would be more
+  appropriate", "Market cap, Volume instead". It reads Market cap, 24h volume, Holders, Emissions, Shorts.
+- "Removal risk for lium should be lowest because it's #1": the line is measured among the subnets that can be removed
+  (new ones are protected and are not in it), and the last in it reads Lowest.
+
+## Dec 28, 2026: Trade or hold
+
+- He asked for "some sort of score on whether or not it's a coin you should trade vs a long term hold coin", with
+  "inflation, revenue, etc." as factors, from "gamma information and taopill", and to "easily compare subnets scores, next
+  to each other the different metrics" with "color coded warnings". Then: "Chutes has been going down for ages. Really ugly
+  charts should not be holds."
+- `lib/hub/holdScore.ts` holds all of it, and the page prints its rules. Out of 100: revenue 30 (full when it pays for half
+  of the new tokens; half when it only began last month), 90-day price in dollars 20, inflation 15, team tokens locked 10,
+  biggest wallet 10, removal risk 10, token inflows over 7 days 5. 60 and up is a long-term hold, 40 to 59 in between,
+  under 40 a trade. Down 40% or more in 90 days is never a hold. Under 1,000 TAO in the pool, or one of the next five out,
+  is high risk whatever it scores.
+- On Dec 28 nearly every subnet made new tokens at about 38% a year; what told them apart was who pays for them.
+- Revenue is taopill's table (buybacks from tracked team wallets and gamma bought with TAO), read from their page twice a
+  day (`sources-revenue.ts`), with a committed copy to fall back on (`scripts/build-revenue-seed.mjs`) and their name and
+  link under the pages. Our own count of gamma agrees with theirs where gamma is all there is (Chutes $622K against $640K).
+- New chain entry `hub-bt-score-v1`, an hour: owners, new tokens, and what the owner and the big wallets can sell, for
+  every subnet at once.
+- `/subnets/scores` is the scoreboard: a row a subnet, every reading in its colour, sorted by any of them, and any few
+  picked to stand alone next to each other. A subnet's page opens "at a glance" with its score; the comparison and the
+  overview's cards carry it too.
+
+## Dec 28, 2026: One rulebook
+
+- He sent two posts "for design style": don't ask for "premium", start from an official design system, take its sizes,
+  spacing, contrast and touch targets, write one set of rules and never mix two scales. Apple's is the base (their iOS
+  text styles, 44 point controls, 4.5 to 1 contrast); the spacing steps are the ones IBM, Atlassian and Microsoft share.
+- The rules sit at the top of `subnets/_components/subnets.css`: text 13, 15, 17, 20, 28, 34, 48, 72; space 4, 8, 12, 16,
+  24, 32, 48, 64; corners 4, 8, 12, 16, 24 or a pill; weights 400, 600, 800; nothing to tap under 44. A test holds the
+  file to them. Four pages on a computer and a phone went from 38 text sizes to the eight above plus the shared parts, and
+  from 35% of the gaps on a 4 px grid to 98%.
+- The look: dark glass lit from its top edge on near black, colour as light behind it, the choice that is on in white.
+  From the first post's clip, in our own colours; colour still only means good, okay, watch or which subnet.
+- He asked if a third post's five galleries were useful. styles.refero.design is (style files of real products: Linear,
+  Raycast), cta.gallery and footer.design are for the Join Swarm box and the footer. The animated backgrounds
+  (scrollshaders.com) were left out: "the bubbles are quite laggy on mobile". So were ready-made templates: "make unique".
+- The Join Swarm box, the top bar and the footer are the hub's own and keep their sizes until he wants this on all of Swarm.
+- Found while checking every width from 360 px up, and fixed: on a tablet Join Swarm ran off the top bar (the way back is
+  its arrow alone from 641 to 1,023 px), and the score table was too wide under 1,100 px (it is cards there now).
+
+## Dec 28, 2026: The new font on every Swarm page (preview)
+
+Jesus, asked whether the rest of the Swarm site should get the subnet pages' font: "Yes, new font everywhere". Bricolage
+Grotesque (headings, tile values, the burns and gamma totals) and Host Grotesk (everything else) now come from the one place
+every page reads: `swarm.css` for the hub, burns, gamma, tier list, quiz and subnets, `public/brand/swarm/swarm-tokens.css`
+and `fonts.css` for /join and the legal pages (`node scripts/build-swarm-site.mjs`; `--refetch-fonts` downloads the files
+again). The numbers drawn on canvases, the quiz card, the tier list picture and the subnet share picture follow.
+martinezaccess.com keeps its own fonts. Words are unchanged everywhere, /join and the legal pages included.
+
+- Bricolage is about 30 percent narrower than Unbounded, so headings went up a size (hub 32 to 48, sections 26 to 34, the
+  quiz up to 88, /join up to 86) at weight 800: about the same width on the page as before.
+- Host Grotesk draws a hyphen 0.49 em long, which reads as a dash in "Multi-cycle". One 820 byte file holds Hanken's
+  short one and wins for that character. The τ comes from JetBrains Mono on every page now, not only on burns.
+- Its digits are 0.65 em (Hanken 0.56): `textWidth` and the heatmap's `labelWidth` count them so, and the TAO price tile
+  got a wider column so the day's move stays beside the price.
+
+## Dec 28, 2026: Every subnet in plain words (preview)
+
+Jesus: "You can now continue workflows on everything", "Concentrate work on the website". The other subnets' pages now say
+what each project is, as Lium, Chutes, Targon and Vanta do: 124 of 145 (`lib/hub/subnetStories.ts`).
+
+- Each one was read on the team's own site, docs or blog through web search on that team's domain (their sites are not
+  reachable from the build machine), then checked against its quotes. MANTIS and TensorArx were read directly.
+- What a team does not say is left out (`who`, `earn` are optional now), and unfinished work is called unfinished.
+- 21 have no page of the team's own that could be read, so they show the team's line from the chain, in quotes, as before:
+  5, 20, 29, 33, 44, 57, 59, 72, 73, 109, 115, 119, 130, 133, 138, 139, 140, 142, 143, 144, 145.
+- A site for adults (`quiet`, subnet 136) is described from its own line on the chain, without links, and is not offered to
+  search engines.
+- The website and code a team states on the chain fill in links a story does not name.
+
+## Dec 28, 2026: Apple's rules, for real (preview)
+
+Jesus, on the pictures of the look before this one: "Too many colors on the progress bars / 3 colors max", "It doesn't look
+like u took the Apple design notes, etc. from the post si linked", "For the comparison out a little checkmark with it
+highlighted if it beats the other subnets in that metric". Sizes and spacing had come from Apple (see "One rulebook"); the
+colors, the glass and the layout had not. The rules below are from Apple's Human Interface Guidelines (color, materials,
+layout, charts, gauges), read on developer.apple.com.
+
+- Three colors on every subnet page: Apple's dark green #30D158, orange #FF9230 and red #FF4245. Each means one thing
+  everywhere: good or up, okay, watch or down. Purple, blue, teal and coral are gone; a "Trade" verdict is gray, because a
+  token to trade is not a bad one. A test reads the hues in `subnets.css` and fails on a fourth. Join Swarm keeps its gold.
+- "Don't use Liquid Glass in the content layer": panels are one flat gray on near black, no edge, glow or gradient. Only
+  what you tap has the see-through gray.
+- One bar everywhere (`Meter`): five parts, longer is always better, and its length can't disagree with its color
+  (`levelOf`). The score is a ring. The nine tiles are one list with names, bars and values each lined up.
+- Comparing two (`aheadOf`): the better answer sits in a lit capsule with a green check and the other goes gray. Answers
+  that read the same, or one that is not known, get no check. Shorts has no better end, so it never has one. With two or
+  more picks on the scores page, the best of each column gets the same mark.
+- "Top miner's share" moved out of the scored list to the plain numbers; it was never part of the score.
+- Lowest text contrast measured at 12 widths from 320 to 1920: 4.96 to 1 (Apple asks for 4.5).
+
+## Dec 28, 2026: Whose the big wallets are, our own logos, Top 5 (preview)
+
+His words: "Biggest wallet you should confirm if it's a whale or team wallet / Because if it's locked it's not a big risk /
+Also if it is a team wallet and it's locked it should have an unlock schedule"; "Targon logo isn't there / Ur missing
+logos"; "Your 4 picks is also no good / Top 5 is better".
+
+- "Biggest wallets" on every subnet page (`Wallets.tsx`, rules in `lib/hub/subnetWallets.ts`): the three biggest, the
+  team's and the one that could sell the most. Each says whose it is, how much is locked (green) and how far the price
+  falls if it sells the rest. A wallet is the team's only when the chain says so: it owns the subnet or its main key, may
+  move the owner's money (an "Any" or "Transfer" proxy), or its public profile carries the subnet's site or name (that last
+  one is what the wallet says about itself). All of a team's wallets count as one. The rest: another subnet's team, an
+  exchange, the Opentensor Foundation, a validator, the top miner, else "Whale": nothing on the chain ties it to anyone.
+- "Team unlock schedule": a lock on Bittensor has no end date, or half of it unlocks every 90 days (the chain's
+  `UnlockRate`, 934,866 blocks, checked against six real locks). The first is five full green bars and "No unlock date",
+  with one line on what happens if the team starts it; the second is the real curve, a year ahead.
+- Locked tokens never counted in "If biggest whale sells" (was "biggest wallet") and still don't. New: a team lock that is
+  unlocking counts half in the score, and is orange at best.
+- Whose the wallets are is read once a day for all subnets (`hub-bt-who-v1`, about 25 POSTs); locks once an hour.
+- Our own copy of 134 logos (`subnetLogos.json`, 440 KB, server only; built by `scripts/build-subnet-logos.mjs`). The
+  small size is served from it at once, so a team's slow or dead server can't blank it; a team that changes its link on
+  the chain still gets its new logo. Eleven have none anywhere, on the chain, on their site or on other trackers: 16, 29,
+  59, 72, 73, 109, 123, 138, 143, 144, 145 (seven of them have no name yet either). They show a letter.
+- The scores page opens on the "Top 5" by score, side by side, the best of each column checked; no high-risk subnet stands
+  in it. "Show all" opens every score. Picked ones are headed "Side by side".
+
+## Dec 28, 2026: Whether a pool gains or loses, on the subnet pages and the burns page (preview)
+
+Jesus: "Leaking liquidity from the pool tax is also a good data point / If it's gaining or losing against emissions", then "Maybe throw that in the burn page".
+
+- The arithmetic is `lib/hub/poolLiquidity.ts` (pure). In: `SubnetTaoInEmission` plus `SubnetExcessTao` (the chain spends it on the subnet's token, so it lands in the same pool), a block x 7,200. Out: the pool tax, `SubnetTAO` x the block fraction of `PoolLiquidityTaxBps` x 7,200. The year compounds as the chain does, so no emissions at all reads -18%, the rate people know. Trades are not in it, and every How says so. Checked at block 9,818,815: 3,600 TAO a day in over all pools, 1,003 out, 56 of 145 pools gaining.
+- Colours: green when emissions cover the tax, orange when they cover at least half, red under half.
+- Subnet pages: a "Pool liquidity a year" row (the dollars in and out a day under it), a compare row, a column on the scoreboard, and 5 points of the score. Removal risk went from 10 points to 5 to make room: a pool that keeps growing is what keeps a subnet from removal. `hub-bt-score-v3` reads three more maps in the same POST.
+- Burns page: "Pools gaining or losing" (`PoolGain.tsx`) under Burned by subnet: how many pools lose and gain, the split bar, the eight that lose or gain the most, every pool in the closed table. In the server's HTML from the head entry (`hub-burns-head-v2`, same POSTs, two more maps); the browser then reads the emissions itself while the panel is near (`burnsStore.ts` `gainNear`), after 25 blocks as the alpha list does. The committed seed has no emissions, so the panel is left out when the page falls back to it.
+- The scoreboard's table fits its nine columns from 1,100 px (the verdict sits under the score), and is cards of two rows of four from 768 px.
+
+## Dec 28, 2026: Members (preview)
+
+Jesus: "How can we get the website by our whop subscription? / Gate"; "Maybe just have the page be a general Bittensor price watch kind of vibe and the rest of the info gated into the swarm subscription / So people can check burns gamma and Bittensor price which are general things but for the analytics and hub it's gated"; "The early bird is what I meant"; "I'd want the Bittensor price watch to look like the gamma, burn pages".
+
+- Free: the price page (now the front page of joinswarm.ai), burns, gamma, the quiz, the tier list, every subnet's own page with its price, chart and what it does. Members: the hub, scores, comparisons, biggest wallets and unlocks, whale watch, the terminal.
+- Sign in with Whop (`lib/member/whop.ts`, `lib/member/session.ts`, `proxy.ts`). Kept: the member's Whop user id, sealed in a cookie the page's scripts can't read. No name, email or token. Whop is asked again once a day whether the membership is active, so a cancelled one loses access by itself.
+- The page at an address is always the free one and holds none of the members' numbers. A member's request is shown the member version of the same address; that version has no address of its own that answers.
+- Vercel settings: `WHOP_CLIENT_ID`, `WHOP_CLIENT_SECRET`, `WHOP_API_KEY`, `WHOP_PRODUCT_IDS` (the products whose members get in, comma separated: early bird and monthly). Without them nobody gets in and the join box stays. On a preview the sign-in link opens the member view, so it can be looked at before the settings exist.
+- "Track AI Crypto market cap as a whole / Against other narratives maybe": CoinMarketCap's categories (`CMC_API_KEY`, free plan, 8 credits an hour). Without the key the committed reading is shown with its date, and the panel goes after a week.
+
+## Dec 28, 2026: Price page (preview)
+
+- The gamma page's headline and spacing on the subnet pages' gray panels. Its art (`lib/hub/charts/priceArt.ts`) is TAO's own last month as candlesticks standing on a floor of light, green or red with the day.
+- In order: the price now and the day's range, the TAO chart, AI crypto against other narratives, the ten biggest subnets, burned and gamma, the exchanges, what Swarm holds with one gold button.
+
+## Dec 28, 2026: Whale watch and the terminal (preview, members)
+
+"What about a tab where I can do whale watch / Top whale wallets that are moving or I might want to track"; "I say discord"; "I'd say at least 100k"; "For whale on each subnet I should be able to see top 10 wallets by clicking on it with the whale in question being highlighted"; "If it's team it should be labeled and do enough research to understand if it is"; "It would be cool if you could build a modular terminal section in the paid part where people can add and organize the different subnets, metrics they're looking at or for".
+
+- Moves (`lib/hub/whales.ts`, pure; read in `sources-whales.ts`): what a wallet holds now against a day, a week and a month ago, added up per wallet, $100,000 and up. Added or Sold when it traded with the pool; Sent, Received or Moved when the tokens only changed wallet. A move to a new wallet is never called a sale.
+- Labels (`whaleNames.ts`): a team only when the chain or the team's own site says so, "Likely team" when it is close but not proven, "Exchange" without naming which. Everything else is its address.
+- Following a wallet, and "My wallet" in the terminal, stay in the visitor's own browser: the address is asked for at the public node and never sent to this site.
+- Live trades (`tape.ts`, `tapeStore.ts`): the browser follows the chain's events at the public node, one socket a page, closed while the tab is hidden, and asks for the last 30 blocks once.
+- Discord (`whaleAlerts.ts`): a channel's webhook in `DISCORD_WHALE_WEBHOOK`. The live site only. `.github/workflows/whale-alerts.yml` asks the site to look twice an hour; a move is told once, and again only when it has doubled.
+- Terminal (`lib/hub/terminal.ts`, pure; `terminal/_components`): twelve kinds of tile, four screens (Trader, Whales, Long term, My own). Add, drag, resize, remove with undo; the layout is kept in the browser. On a phone the tiles are one column with Arrange.
+
+## Dec 28, 2026: Numbers a member can trade on, inside the free plan
+
+"We should have an easy way to update info, especially for the paid section it should be often enough people can use the info like a trading terminal".
+
+- Prices move by themselves on every page (`api/hub/live`). Its two reads were saved copies, a write each time, and the biggest drain on the hosting plan. They are now kept in each server instance's memory (`liveReads.ts`).
+- The slower numbers (scores, inflation, revenue, wallets) are made again every half hour. `tests/hub-cadence.test.mjs` fails on a saved copy that is made more often than that. Worst case about 156,000 of the 200,000 units a month.
+- The terminal's and whale watch's numbers come from `api/hub/desk/[page]` (members only, never stored by a browser or the network), so those two pages cost no writes. `KeepFresh` brings new numbers to a page that stays open.
+
+## Dec 28, 2026: The rules from the thread, and an audit (preview)
+
+Jesus sent ten design rules ("Do u think any of them are useful for us") and asked to "Do an audit, some refine work, stuff that's missing make sure to add".
+
+- One width (`--col`): every page starts and ends at the same edges as its bar. 1,328 px for reading pages, 1,560 for the hub, the terminal and the tier list.
+- Every table lights the row under the pointer.
+- One way to write a date: "Aug 7, 2026", "Dec 17, 21:03 UTC", "2:30 PM ET".
+- No boxes in boxes on the hub: the movers, macro and shorts tables and the top 10 grid stand on their panel, their words on its left and right edge. The gap between two lists went from 16 to 32 px, so a lit row never reaches the next list.
+- Color only where it means something: Sent, Received and Moved are plain, Added is green, Sold is red.
+- Found and fixed on the way: a subnet short now runs a year, so "Ends" says the year ("Dec 27, 2027"); the heatmaps' key says "No data", not "n/a"; Trending opens on 4H when nothing moved in the last hour, instead of an empty box; two tile titles were cut short in the terminal on a laptop.
+- Share pictures: the front page's is TAO's price now over 30 days of candles (`api/hub/tao/card`, drawn by the same `shareCard.tsx` as a subnet's). The hub, whale watch, the terminal, the scores and the subnet list each have their own card in the site's new font (`design-lab/landing/hub-og`); the old one said "Free crypto charts", which a members' page is not.
+- One number, one value: TAO's 24 hour change in the terminal is counted as on the front page, and the prices, changes and market caps on the front page and the subnet list move with the live feed like the pages they open (`SubnetRow.tsx`, `changeNow`).
+- A page is saved for up to half an hour, so its 24 hour low could miss a fall since then. The live feed now carries TAO's last 24 hourly candles (`liveReads.ts` `keptRead`, once a minute an instance, in memory): the low, the high and each TAO chart's newest candles are brought up to now in the browser (`taoPrice.ts` `withBars`, `dayRange`).
+- The bar fits a tablet held upright; the lock beside "Trade or hold scores" draws on every page; red numbers on a highlighted price row read clearly.
+- Not changed, on purpose: the burns fire, and the art on the price and gamma pages.
+
+## Dec 28, 2026: Newsletter box, Targon, two more videos (preview)
+
+- "It's mailchimp". `lib/newsletter.ts` and `api/hub/newsletter` add an address to the audience as pending: Mailchimp sends its own confirmation email, and nobody is added until they click it. This site stores and logs no address. Settings: `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`. The live site hides the box until both are there. Five tries in ten minutes a visitor; a hidden field catches bots; the answer never says whether an address was already on the list.
+- Targon (SN4) has a story, from its team's own readme and miner docs. A video carries its publish date (`on`) when shown. SN4 and SN53 got his interviews.

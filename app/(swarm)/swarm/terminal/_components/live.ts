@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { ChartData, Live, TermRow, TermView } from "@/lib/hub/terminal";
+import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
+import { useUnit } from "../../subnets/_components/unit";
+
+/** Every price now: the page's own until the live feed brings newer ones. */
+export function useNows(view: TermView): { usd: number | null; unit: "usd" | "tao"; at: number; live: (r: TermRow) => Live } {
+  const chain = useLiveChain();
+  const mids = useLiveMids();
+  const fresh = chain && chain.t > view.at ? chain : null;
+  const usd = (mids && mids.t > view.at ? mids.mids.get("TAO") : undefined) ?? view.taoUsd;
+  const unit = useUnit(usd !== null);
+  const at = fresh?.t ?? view.at;
+  return { usd, unit, at, live: (r) => ({ px: r.px === null ? null : (fresh?.prices.get(r.n) ?? r.px), usd, unit, at }) };
+}
+
+const KEEP_MS = 600_000;
+const got = new Map<number, { at: number; read: Promise<ChartData> }>();
+/** One chart's candles, asked once in ten minutes whichever tiles show them. */
+function chart(n: number): Promise<ChartData> {
+  const was = got.get(n);
+  if (was && Date.now() - was.at < KEEP_MS) return was.read;
+  const read = fetch(`/swarm/api/hub/chart/${n}`).then((r) => (r.ok ? (r.json() as Promise<ChartData>) : Promise.reject(new Error(String(r.status)))));
+  got.set(n, { at: Date.now(), read });
+  read.catch(() => got.delete(n));
+  return read;
+}
+export function useChart(n: number): ChartData | "wait" | "failed" {
+  const [state, setState] = useState<{ n: number; data: ChartData | "failed" } | null>(null);
+  useEffect(() => {
+    let on = true;
+    const ask = () => {
+      if (document.visibilityState !== "visible") return;
+      chart(n).then(
+        (data) => on && setState({ n, data }),
+        () => on && setState((was) => (was?.n === n && was.data !== "failed" ? was : { n, data: "failed" })),
+      );
+    };
+    ask();
+    const t = setInterval(ask, 60_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [n]);
+  return state?.n === n ? state.data : "wait";
+}

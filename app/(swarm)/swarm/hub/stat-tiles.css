@@ -1,5 +1,5 @@
 /* Stat tiles (_components/charts/StatTiles.tsx): the key numbers under a panel's header, whaletrades style. A small
-   muted label (at most 4 words, no colon) over one big bold value, and an optional chip. Values are Hanken Grotesk 700
+   muted label (at most 4 words, no colon) over one big bold value, and an optional chip. Values are Bricolage Grotesque 700
    with tabular figures. No box of their own (Dec 22, 2026: a box in every panel's box was the busiest thing on the page):
    the panel's surface and space between them, three to a row in every panel (compact on phones, still three in one row). Each tile is a two-row subgrid of the row (label, value), so the values of a row
    start level even when one label wraps on a phone or one tile has a chip.
@@ -16,8 +16,8 @@
 .tile-k { display: flex; align-items: center; gap: 6px; min-width: 0; font: 500 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
 .tile-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
 .tile-v {
-  display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: 4px 8px; margin: 0;
-  font: 700 26px/1.15 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--swarm-text);
+  display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: 4px 5px; margin: 0;
+  font: 700 26px/1.15 var(--swarm-font-display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--swarm-text);
 }
 .tile-n { white-space: nowrap; }
 .tile-na { color: var(--swarm-text-muted); }

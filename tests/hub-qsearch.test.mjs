@@ -6,12 +6,13 @@
 // SN4 rank 3, 404-GEN SN17, hoτfloaτ SN29, lium.io SN51, Tag101 SN101, TAOstatus SN104).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import * as screener from "../lib/hub/bittensorScreener.ts";
 import * as format from "../lib/hub/format.ts";
 import * as screenerCells from "../lib/hub/screener.ts";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const DIR = "app/(swarm)/swarm/hub/_components/";
@@ -389,10 +390,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the Burns, Gamma and Tier list links, before the sections", () => {
+test("the sidebar: the search right after the logo, then the members' pages, the Burns, Gamma, Tier list and Subnets links, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<MemberPages links=\{links\} \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<a className="burns-side subs-side" href=\{links\.subnets\}>\s*Subnets\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {
@@ -462,9 +463,9 @@ test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's 
 });
 
 test("built page: the search adds no subnet list to the HTML or the RSC payload, and the hub stays static", (t) => {
-  const dir = new URL("../.next/server/app/swarm/", import.meta.url);
-  if (!existsSync(new URL("hub.rsc", dir))) {
-    t.skip("no build output (.next/server/app/swarm/hub.rsc): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
   const rsc = readFileSync(new URL("hub.rsc", dir), "utf8");
@@ -478,8 +479,10 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   const side = html.slice(html.indexOf('<header class="side">'), html.indexOf("</header>", html.indexOf('<header class="side">')));
   assert.ok(side.includes('class="qf-field"') && side.includes('class="qf-sheet"'));
   assert.ok(!/SN\d|qf-opt|role="option"/.test(side), "no subnet in the sidebar");
-  assert.ok(side.length < 6000, `${side.length} B`);
-  // still static ISR at 600 s
-  const manifest = JSON.parse(readFileSync(new URL("../../../prerender-manifest.json", dir), "utf8"));
-  assert.equal(manifest.routes["/swarm/hub"].initialRevalidateSeconds, 600);
+  // 8.6 KB since the section drop downs (Dec 27, 2026): 18 links, in the sidebar and in the Menu; 9.3 KB with the
+  // members' pages (Dec 28, 2026)
+  assert.ok(side.length < 9600, `${side.length} B`);
+  // still static ISR at 1800 s
+  const manifest = JSON.parse(readFileSync(new URL("../.next/prerender-manifest.json", import.meta.url), "utf8"));
+  assert.equal(manifest.routes[`/swarm/m/${dir.pathname.split("/").at(-2)}/hub`].initialRevalidateSeconds, 1800);
 });

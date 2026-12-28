@@ -9,6 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 import {
   TREND_DEFINITIONS,
   TREND_GAP_MS,
@@ -134,7 +135,7 @@ test("gaps: the closest reading to an hour before stands in, within a quarter of
   // the same quarter for the server's readings and the browser's live prices
   assert.deepEqual([44, 45, 60, 75, 76].map((m) => trendFits(HOUR, 0, m * MIN)), [false, true, true, true, false]);
   assert.equal(trendFits(HOUR, undefined, HOUR), false);
-  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], anchorTs\[k\], bt\.t\) \? live : \[\]/);
+  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], k === "h1" \? hourAt\(anchorTs, bt\.t\)\.ts : anchorTs\[k\], bt\.t\) \? live : \[\]/);
   // the readings' order does not matter, and a block read twice counts once
   const s = series([...flat(7), 1.06, 1.04, 1.07]);
   assert.deepEqual(trendMoves([...s, s[3], s[7]].reverse(), reg()), trendMoves(s, reg()));
@@ -310,7 +311,7 @@ test("the loader: public nodes only (never the archive), one entry an hour kept 
   assert.match(code, /const WAIT_MS = 15_000;/);
   assert.match(code, /after\(\(\) => job\);/);
   // the read starts with the chain snapshot, beside the page's other reads
-  assert.match(read(`${HUB}page.tsx`), /getTrendReadings\(b\.ok \? b\.data\.network\.block : null\)/);
+  assert.match(read(`${HUB}HubPage.tsx`), /getTrendReadings\(b\.ok \? b\.data\.network\.block : null\)/);
 });
 
 // ---------- the view
@@ -318,7 +319,7 @@ test("the loader: public nodes only (never the archive), one entry an hour kept 
 test("the view: the frame switch, one table, the live prices through the server's own rule, a name opens its screener row", () => {
   const src = read(`${HUB}_components/charts/TrendingView.tsx`);
   assert.match(src, /^"use client";/);
-  assert.match(src, /useState<TrendKey>\("h1"\)/);
+  assert.match(src, /useState<TrendKey>\(moves\.h1\.length \|\| !moves\.h4\.length \? "h1" : "h4"\)/);
   assert.match(src, /<Seg label="Time frame" options=\{SPAN_OPTIONS\} value=\{key\} onChange=\{setKey\} \/>/);
   assert.match(src, /Moves over 5%, newest first/);
   // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit
@@ -379,8 +380,10 @@ test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut 
   const side = read(`${HUB}_components/Sidebar.tsx`);
   assert.match(side, /const TRENDING = \{ id: "trending", label: "Trending subnets" \} as const;/);
   assert.match(side, /const NAV = \[SECTIONS\[0\], TRENDING, \.\.\.SECTIONS\.slice\(1\)\];/);
-  assert.match(side, /\{NAV\.map\(\(s\) => \(\s*<li key=\{s\.id\}>\s*<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
-  assert.equal((side.match(/<SectionLinks \/>/g) || []).length, 2, "one list, in the sidebar and in the menu");
+  // a section without panels, as this shortcut, is a plain link; one with panels is a drop down (Dec 27, 2026)
+  assert.match(side, /\{NAV\.map\(\(s, i\) => \{/);
+  assert.match(side, /<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
+  assert.deepEqual([...side.matchAll(/<SectionLinks group="([^"]+)" \/>/g)].map((m) => m[1]), ["nav-side", "nav-menu"], "one list, in the sidebar and in the menu");
   // it lands under the phones' top bar, as a section does
   const css = read(`${HUB}charts-sentiment.css`);
   assert.match(css, /\.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 16px; \}/);
@@ -388,19 +391,31 @@ test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut 
 });
 
 test("the built hub (when present): the shortcut in both navs, one Trending panel, no Perps or ETH/BTC tab", (t) => {
-  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
-  if (!existsSync(file)) {
-    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
+  const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8");
   const labels = [...html.matchAll(/<a class="nav-it" href="#([^"]+)" data-spy="([^"]+)"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => {
     assert.equal(m[1], m[2]);
     assert.ok(html.includes(` id="${m[1]}"`), `#${m[1]} is on the page`);
     return m[3];
   });
-  const nav = ["Market sentiment", "Trending subnets", "Bittensor", "The Attention Cycle", "Exchanges I use"];
-  assert.deepEqual(labels, [...nav, ...nav]);
+  assert.deepEqual(labels, ["Trending subnets", "Exchanges I use", "Trending subnets", "Exchanges I use"]);
+  const groups = [...html.matchAll(/<summary class="nav-it"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(groups, ["Market sentiment", "Bittensor", "The Attention Cycle", "Market sentiment", "Bittensor", "The Attention Cycle"]);
+  // every link of a drop down lands on something that is on the page, once, and only the first drop down starts open
+  const panels = [...html.matchAll(/<a class="nav-p" href="#([^"]+)" data-spy="([^"]+)">([^<]+)<\/a>/g)];
+  assert.equal(panels.length, 36);
+  for (const [, href, spy, label] of panels) {
+    assert.equal(href, spy);
+    assert.equal(html.split(` id="${href}"`).length, 2, `#${href} (${label}) is on the page once`);
+  }
+  assert.deepEqual([...html.matchAll(/<details class="nav-g" name="([^"]+)"( open="")?>/g)].map((m) => [m[1], !!m[2]]), [
+    ["nav-side", true], ["nav-side", false], ["nav-side", false], ["nav-menu", true], ["nav-menu", false], ["nav-menu", false],
+  ]);
   assert.equal(html.split(' id="trending"').length, 2);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
 });

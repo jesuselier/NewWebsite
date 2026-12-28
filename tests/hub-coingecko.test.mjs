@@ -696,7 +696,7 @@ test("the legend's note: CoinGecko and its time right-aligned on the caption's l
 });
 
 test("the server is unchanged: no CoinGecko read in the page, its routes or the marks cache", () => {
-  for (const f of [`${HUB}page.tsx`, "lib/hub/market.ts", "lib/hub/hyperliquid.ts", "lib/hub/live.ts"]) {
+  for (const f of [`${HUB}HubPage.tsx`, "lib/hub/market.ts", "lib/hub/hyperliquid.ts", "lib/hub/live.ts"]) {
     assert.ok(!/coingecko/i.test(read(f)), f);
   }
 });

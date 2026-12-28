@@ -424,7 +424,7 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   assert.equal(r.entry, "0.02024");
   assert.equal(r.price, "0.01941");
   assert.equal(r.opened, "Dec 15 19:22");
-  assert.deepEqual(r.ends, { text: "Dec 22" });
+  assert.deepEqual(r.ends, { text: "Dec 22, 2026" });
   // a loss in the down tone, its sign kept: Liquidity SN77's second short
   assert.deepEqual(rows[3].pnl, { text: "-0.01", tone: "down" });
   // bitads SN16: 147.94% a year (its staker yield)
@@ -761,16 +761,16 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
 
 // ---------- 12. Static ISR
 
-test("12 the page stays static ISR at 600 s; the new files use no request-time API", () => {
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
-  assert.match(page, /^export const revalidate = 600;$/m);
+test("12 the page stays static ISR at 1800 s; the new files use no request-time API", () => {
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
+  assert.match(read("app/(swarm)/swarm/m/[pass]/hub/page.tsx"), /^export const revalidate = 1800;$/m);
   assert.match(page, /preloadShorts\(\);/);
   const banned = /no-store|\bheaders\(|\bcookies\(|\bconnection\(|\bdraftMode\(|searchParams/;
-  for (const f of [...Object.values(FILES), "app/(swarm)/swarm/hub/page.tsx", "lib/hub/sources-subnets.ts"]) {
+  for (const f of [...Object.values(FILES), "app/(swarm)/swarm/hub/HubPage.tsx", "lib/hub/sources-subnets.ts"]) {
     assert.ok(!banned.test(read(f)), `${f}: a request-time API`);
   }
   const src = read("lib/hub/sources-subnets.ts");
-  assert.match(src, /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600, tags: \["hub-bt-shorts"\] \}/);
+  assert.match(src, /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 1800, tags: \["hub-bt-shorts"\] \}/);
 });
 
 // ---------- 13. Isolation

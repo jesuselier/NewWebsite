@@ -21,11 +21,11 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 // (BUILD-SPEC section 6):
 //
 //   key                         what                                           every    Hyperliquid weight
-//   hub-marks-v5                metaAndAssetCtxs: every listed perp (25 KB)     10 min   20
+//   hub-marks-v5                metaAndAssetCtxs: every listed perp (25 KB)     30 min   20
 //                               and its funding rate (3.6 KB of it, Dec 15, 2026)
-//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             10 min   about 37 (20, and 1 per 60
+//   hub-hl-tao-1d-v1            candleSnapshot TAO 1d since listing             30 min   about 37 (20, and 1 per 60
 //                               (1,031 candles on Dec 15, 2026)                          candles answered)
-//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      10 min   0
+//   hub-bittensor-v3            chain snapshot (entrypoint, lite fallback)      30 min   0
 //   hub-bt-root-v1              root metagraph: stake concentration only        1 h      0
 //   hub-bt-history-v2           archive head, 30D, 7D and 1D anchor prices      1 h      0
 //   hub-bt-day-v1               one day block's alpha prices (archive node)     never    0
@@ -35,7 +35,7 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 //                               read in sources-net.ts, the page's alone)
 //   hub-bt-net-day-v2           the same with the Lending books, for the day      never    0
 //                               blocks from SHORTS_FROM_BLOCK on (Dec 16, 2026)
-//   hub-burns-head-v1           the burns page's head: burn counters, issuance,  a day    0
+//   hub-burns-head-v2           the burns page's head: burn counters, issuance,  a day    0
 //                               every subnet's pool and AlphaBurned (Dec 17, 2026;
 //                               sources-burns.ts, the burns page's alone)
 //   hub-burns-day-v1            one UTC day's first block: the burn counters     never    0
@@ -43,12 +43,12 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 //
 // Hyperliquid's weights (its API docs, Rate limits and user limits): 1,200 a minute per IP; candleSnapshot 20 plus 1
 // per 60 candles answered; allMids 2; every other info request the hub sends 20.
-// Dec 15, 2026: the 60 s and 5 minute entries are 10 minutes, the page's own revalidate (page.tsx: Next lowers the
+// Dec 28, 2026: these entries are half an hour (10 minutes since Dec 15, 60 s and 5 minutes before), the page's own revalidate (page.tsx: Next lowers the
 // page's revalidate to the shortest entry its render reads, so none may be shorter; only the page reads them, the
 // chain snapshot also the subnet chart's history route, whose 1D readings are an hour apart). A regeneration finds
-// each of them past its 10 minutes (stored during the last render, which ended at least 10 minutes before) and reads
+// each of them past its half hour (stored during the last render) and reads
 // it again, so a regeneration's numbers are as fresh as before; there are 10 times fewer of them.
-// Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, every 10
+// Per IP, steady state with the hub open around the clock: 2 + 3.7 here (a regeneration reads both, 20 + 37, now every 30
 // minutes), plus the BTC daily candles (sources-sentiment.ts, hourly: about 59 an hour, 1 a minute; ETH's went with the
 // ETH/BTC view on Dec 21, 2026) and the live mids (sources-live.ts, allMids every 5 s: 24 a minute per instance
 // refreshing them, unchanged): about 31 a minute, 2.6% of the limit (kept under 50% because Vercel egress IPs are
@@ -101,7 +101,7 @@ export async function hlInfo(body: Record<string, unknown>, budget?: AbortSignal
   return res.json();
 }
 
-// ---------- Marks: one metaAndAssetCtxs request (weight 20) every 10 minutes (a minute until Dec 15, 2026), the main
+// ---------- Marks: one metaAndAssetCtxs request (weight 20) every half hour (10 minutes until Dec 28, 2026), the main
 // dex. Every listed perp is kept with its name, mark, mark 24 hours ago, 24 hour volume and open interest (179 perps;
 // the entry is 22,239 bytes on Dec 4, 2026 and 21,858 on Dec 14, the weight table above; the answer itself is about
 // 73 KB): the TAO "Now" and the Bittensor section's USD figures and the crypto heatmap (MarketHeatmap.tsx) read this
@@ -118,11 +118,11 @@ const marksCached = cached(
   },
   ["hub-marks-v5"],
   // the page's revalidate (page.tsx): never shorter, or the page regenerates as often as this entry
-  { revalidate: 600, tags: ["hub-marks"] },
+  { revalidate: 1800, tags: ["hub-marks"] },
 );
 
 // ---------- TAO daily candles since listing (1 POST; 1,018 candles on Dec 2, 2026; one request covers up to about
-// 5,000), every 10 minutes (5 until Dec 15, 2026: the page's revalidate, page.tsx), about 50 KB.
+// 5,000), every half hour (10 minutes until Dec 28, 2026: the page's revalidate, page.tsx), about 50 KB.
 const taoCached = cached(
   async (): Promise<{ data: TaoCandles; asOf: number }> => {
     const now = Date.now();
@@ -130,7 +130,7 @@ const taoCached = cached(
     return sized("tao", { data: { candles: parseCandles(raw) }, asOf: now });
   },
   ["hub-hl-tao-1d-v1"],
-  { revalidate: 600, tags: ["hub-tao"] },
+  { revalidate: 1800, tags: ["hub-tao"] },
 );
 
 /**
@@ -195,7 +195,7 @@ export function getTaoCandles(): Promise<SourceResult<TaoCandles>> {
   return settle("tao", "Hyperliquid", () => taoCached(), "tao");
 }
 
-// ---------- Bittensor: one snapshot of the chain every 10 minutes (5 until Dec 15, 2026: the page's revalidate,
+// ---------- Bittensor: one snapshot of the chain every half hour (10 minutes until Dec 28, 2026: the page's revalidate,
 // page.tsx; the "5-minute snapshot" of older comments) (3 POSTs to the public node, at least 1 s apart, plus
 // the 454 KB metadata once per runtime upgrade per server instance). A busy or unreachable entrypoint is retried once on
 // the lite node; after that the last good snapshot stays (shown as it is), and a layout we cannot decode is
@@ -216,7 +216,7 @@ const bittensorCached = cached(
     return sized("bittensor", out);
   },
   ["hub-bittensor-v3"],
-  { revalidate: 600, tags: ["hub-bittensor"] },
+  { revalidate: 1800, tags: ["hub-bittensor"] },
 );
 
 // ---------- Root concentration (Dec 14, 2026, the Staking panel's "Hold half of root"): the root metagraph once an hour,

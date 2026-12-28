@@ -1,0 +1,242 @@
+// Candlesticks for every subnet (Dec 26, 2026; Jesus: "make unique", "use actual candlesticks";
+// design-lab/landing/HUB-NOTES.md "Dec 26, 2026: Subnet pages"). Pure: type-only imports.
+//
+// Source: the chain's own spot price of every subnet (SwapRuntimeApi.current_alpha_price_all) and its traded-TAO counter
+// (SubtensorModule.SubnetVolume) at blocks a fixed distance apart, never a price made up between two readings:
+//   every 50 blocks (10 minutes)  the last day or so
+//   every 300 blocks (an hour)    the last 7 days
+//   every 600 blocks (2 hours)    7 to 30 days back
+//   every 900 blocks (3 hours)    30 to 90 days back
+// A candle opens at the last reading before its start (the price at that moment), closes at the last reading in it, and
+// its high and low are the highest and lowest readings. A quick spike between two readings is therefore not in it, and
+// the page says so. A stretch without enough readings has no candle (a gap), and a subnet too young for a range has no
+// chart for it (a message instead). In dollars, every reading is multiplied by TAO's price at that time first
+// (Hyperliquid, hourly), so the high and low are of the dollar price, not of the TAO one.
+
+/** One reading of one subnet: time (ms), price (TAO), and the TAO traded so far (the chain's counter; null: not read). */
+export type Point = readonly [t: number, p: number, v: number | null];
+/** One candle: its start (ms), open, high, low, close, and what was traded in it in the same unit (null: not known). */
+export type SubCandle = [t: number, o: number, h: number, l: number, c: number, v: number | null];
+
+export const HOUR = 3_600_000;
+export const DAY = 86_400_000;
+
+export type RangeKey = "1d" | "7d" | "30d" | "90d";
+/** The chart's ranges: how far back, what one candle covers, and the words for both. */
+export const CANDLE_RANGES: readonly { key: RangeKey; label: string; span: number; step: number; each: string; words: string }[] = [
+  { key: "1d", label: "24 hours", span: DAY, step: HOUR, each: "1 hour", words: "the last 24 hours" },
+  { key: "7d", label: "7 days", span: 7 * DAY, step: 4 * HOUR, each: "4 hours", words: "the last 7 days" },
+  { key: "30d", label: "30 days", span: 30 * DAY, step: 12 * HOUR, each: "12 hours", words: "the last 30 days" },
+  { key: "90d", label: "90 days", span: 90 * DAY, step: DAY, each: "1 day", words: "the last 90 days" },
+];
+export const DEFAULT_RANGE: RangeKey = "30d";
+
+/** A finished candle of more than an hour needs this many readings of its own (the one at its open is extra); an hour's, one. */
+export const MIN_READS = 3;
+/** Fewer candles than this is not a chart. */
+export const MIN_CANDLES = 12;
+/** A reading older than this before the start of a candle of `step` ms is not its opening price. */
+export const candleReach = (step: number): number => Math.max(2.5 * HOUR, step * 0.35);
+/** The same for the start of a whole span: 2.5 hours for a day or a week, 4 for 30 days, 8 for 90. */
+export const spanReach = (span: number): number => Math.min(8 * HOUR, Math.max(2.5 * HOUR, span / 175));
+
+/** TAO's dollar price over time: hourly candles [start, open, close], oldest first. */
+export type TaoRate = readonly (readonly [t: number, o: number, c: number])[];
+
+/** TAO's dollar price at `t` (between an hour's open and close, by the clock), or null outside the hours known. */
+export function taoAt(rate: TaoRate, t: number): number | null {
+  let lo = 0;
+  let hi = rate.length - 1;
+  if (hi < 0 || t < rate[0][0]) return null;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (rate[mid][0] <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  const [t0, o, c] = rate[lo];
+  const x = (t - t0) / HOUR;
+  // the hour still running, and one missing hour after it
+  if (x > 2) return null;
+  return o + (c - o) * Math.min(1, x);
+}
+
+/** The points in dollars; a point at a time without a TAO price is left out. */
+export function inUsd(points: readonly Point[], rate: TaoRate): Point[] {
+  return points.flatMap(([t, p, v]): Point[] => {
+    const r = taoAt(rate, t);
+    return r === null ? [] : [[t, p * r, v]];
+  });
+}
+
+/**
+ * Candles of `step` ms (aligned to UTC) from the points, oldest first, for the time after `from`. `volUnit` gives the
+ * value of one TAO traded at a time (1 for TAO, the dollar price for dollars). A candle still running needs one reading.
+ */
+export function foldCandles(points: readonly Point[], step: number, from: number, now: number, volUnit: (t: number) => number | null = () => 1): SubCandle[] {
+  const out: SubCandle[] = [];
+  const first = Math.floor(from / step) * step;
+  const reach = candleReach(step);
+  let i = 0;
+  while (i < points.length && points[i][0] < first) i++;
+  for (let t = first; t <= now; t += step) {
+    const start = i;
+    while (i < points.length && points[i][0] < t + step) i++;
+    const own = points.slice(start, i);
+    const running = t + step > now;
+    if (own.length < (running || step <= HOUR ? 1 : MIN_READS)) continue;
+    const before = start > 0 && t - points[start - 1][0] <= reach ? points[start - 1] : null;
+    const open = before ? before[1] : own[0][1];
+    let h = open;
+    let l = open;
+    for (const [, p] of own) {
+      if (p > h) h = p;
+      if (p < l) l = p;
+    }
+    const last = own[own.length - 1];
+    // traded: the counter's rise from the reading at the open to the last one with a counter
+    let v0: number | null = null;
+    for (let k = start - 1; k >= 0 && v0 === null && t - points[k][0] <= reach; k--) v0 = points[k][2];
+    if (v0 === null) for (const x of own) if (v0 === null) v0 = x[2];
+    let v1: number | null = null;
+    for (const x of own) if (x[2] !== null) v1 = x[2];
+    const unit = volUnit(t + step / 2 < now ? t + step / 2 : last[0]);
+    const v = v0 !== null && v1 !== null && v1 >= v0 && unit !== null ? (v1 - v0) * unit : null;
+    out.push([t, open, h, l, last[1], v]);
+  }
+  return out;
+}
+
+/** The candles with the open one at the price now (a new one starts where the last ended); as they are when it is older. */
+export function withLive(c: readonly SubCandle[] | null, step: number, at: number, price: number | null): readonly SubCandle[] | null {
+  if (!c || !c.length || price === null) return c;
+  const t = Math.floor(at / step) * step;
+  const last = c[c.length - 1];
+  if (t < last[0]) return c;
+  if (t === last[0]) return [...c.slice(0, -1), [t, last[1], Math.max(last[2], price), Math.min(last[3], price), price, last[5]]];
+  return t - last[0] === step ? [...c, [t, last[4], Math.max(last[4], price), Math.min(last[4], price), price, null]] : c;
+}
+
+/** The price a span started at: the last reading at or before `now - span` (within the reach), or null. */
+export function openAt(points: readonly Point[], span: number, now: number): number | null {
+  const target = now - span;
+  let then: Point | null = null;
+  for (const x of points) {
+    if (x[0] > target) break;
+    then = x;
+  }
+  return then && target - then[0] <= spanReach(span) && then[1] > 0 ? then[1] : null;
+}
+
+/** One subnet's span as a single candle, in fractions of its opening price: [high, low, close]; null without the open. */
+export type SpanCandle = [h: number, l: number, c: number];
+export function spanCandle(points: readonly Point[], span: number, now: number): SpanCandle | null {
+  const target = now - span;
+  let open: Point | null = null;
+  let h = -Infinity;
+  let l = Infinity;
+  for (const x of points) {
+    if (x[0] <= target) open = x;
+    else {
+      if (x[1] > h) h = x[1];
+      if (x[1] < l) l = x[1];
+    }
+  }
+  if (!open || target - open[0] > spanReach(span) || !(open[1] > 0) || h === -Infinity) return null;
+  const o = open[1];
+  return [Math.max(h, o) / o - 1, Math.min(l, o) / o - 1, points[points.length - 1][1] / o - 1];
+}
+
+/** Whether the candles make a chart for the range: enough of them, and most of the range covered. */
+export function enough(candles: readonly SubCandle[], range: { span: number; step: number }): boolean {
+  return candles.length >= MIN_CANDLES && candles.length >= (range.span / range.step) * 0.5;
+}
+
+// ---------- small charts: a card's candles as text, 4 characters a candle (open, high, low, close on 64 levels)
+
+const A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+
+/** The candles' shape between their own lowest low and highest high; "" for fewer than 6. A gap keeps its place ("    "). */
+export function packShape(candles: readonly SubCandle[], step: number, slots: number, now: number): string {
+  if (candles.length < 6) return "";
+  const hi = Math.max(...candles.map((c) => c[2]));
+  const lo = Math.min(...candles.map((c) => c[3]));
+  const k = hi > lo ? 63 / (hi - lo) : 0;
+  const q = (x: number) => A[Math.round((x - lo) * k)];
+  const by = new Map(candles.map((c) => [c[0], c]));
+  const last = Math.floor(now / step) * step;
+  let s = "";
+  for (let i = slots - 1; i >= 0; i--) {
+    const c = by.get(last - i * step);
+    s += c ? q(c[1]) + q(c[2]) + q(c[3]) + q(c[4]) : "    ";
+  }
+  return s;
+}
+
+/** The packed candles again: levels 0 to 63, null for a gap. */
+export function unpackShape(s: string): ([o: number, h: number, l: number, c: number] | null)[] {
+  const out: ([number, number, number, number] | null)[] = [];
+  for (let i = 0; i + 3 < s.length; i += 4) {
+    const v = [A.indexOf(s[i]), A.indexOf(s[i + 1]), A.indexOf(s[i + 2]), A.indexOf(s[i + 3])] as [number, number, number, number];
+    out.push(v.some((x) => x < 0) ? null : v);
+  }
+  return out;
+}
+
+// ---------- the committed readings (lib/hub/subnetCandleSeed.json, scripts/build-candle-seed.mjs)
+
+/**
+ * `t`: the readings' times (ms), oldest first, `b`: their blocks. Per subnet, `p` holds 3 characters a reading (its
+ * price on a log scale, exact to 0.003%; "   ": none) and `v` 2 characters a reading (the TAO traded since the reading
+ * before, on a log scale, exact to 0.3%; "  ": not known), `c` the counter itself at the last one, TAO. `reg`: each
+ * subnet's registration, [block, time]; `open`: where its trading opened, for those it did in the last 91 days.
+ */
+export type CandleSeed = { head: number; t: number[]; b: number[]; p: Record<string, string>; v: Record<string, string>; c: Record<string, number>; reg: Record<string, [number, number]>; open: Record<string, [number, number]> };
+
+const P_MIN = Math.log(1e-7);
+const P_STEP = (Math.log(100) - P_MIN) / (64 ** 3 - 1);
+const V_MIN = Math.log(1e-3);
+const V_STEP = (Math.log(1e7) - V_MIN) / (64 ** 2 - 3);
+
+export function packPrice(p: number | null): string {
+  if (p === null || !(p > 0)) return "   ";
+  const n = Math.min(64 ** 3 - 1, Math.max(0, Math.round((Math.log(p) - P_MIN) / P_STEP)));
+  return A[n >> 12] + A[(n >> 6) & 63] + A[n & 63];
+}
+export function unpackPrice(s: string, i: number): number | null {
+  const a = A.indexOf(s[3 * i]);
+  if (a < 0 || s[3 * i] === undefined) return null;
+  return Math.exp(P_MIN + P_STEP * ((a << 12) | (A.indexOf(s[3 * i + 1]) << 6) | A.indexOf(s[3 * i + 2])));
+}
+/** 0 is its own value: nothing traded. */
+export function packVol(v: number | null): string {
+  if (v === null || v < 0) return "  ";
+  const n = v < 1e-3 ? 0 : 1 + Math.min(64 ** 2 - 3, Math.max(0, Math.round((Math.log(v) - V_MIN) / V_STEP)));
+  return A[n >> 6] + A[n & 63];
+}
+export function unpackVol(s: string, i: number): number | null {
+  const a = s[2 * i] === undefined ? -1 : A.indexOf(s[2 * i]);
+  if (a < 0) return null;
+  const n = (a << 6) | A.indexOf(s[2 * i + 1]);
+  return n === 0 ? 0 : Math.exp(V_MIN + V_STEP * (n - 1));
+}
+
+/**
+ * One subnet's points from the seed, the traded counter counted from the first reading. They start where its trading
+ * opened (often days after it registered): until then its price is the one the chain starts every subnet at, and nobody
+ * can buy or sell there, so a change counted from it is not a gain anyone could have had. None before trading opens.
+ */
+export function seedPoints(seed: CandleSeed, netuid: number, start: number | null = seed.open[netuid]?.[0] ?? null): Point[] {
+  const p = seed.p[netuid];
+  if (!p) return [];
+  const v = seed.v[netuid] ?? "";
+  const from = Math.max(seed.reg[netuid]?.[0] ?? 0, start ?? 0);
+  const out: Point[] = [];
+  let sum = 0;
+  for (let i = 0; i < seed.t.length; i++) {
+    const x = unpackPrice(p, i);
+    const dv = unpackVol(v, i);
+    sum += dv ?? 0;
+    if (x !== null && seed.b[i] >= from) out.push([seed.t[i], x, dv === null ? null : sum]);
+  }
+  return out;
+}

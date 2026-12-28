@@ -257,6 +257,20 @@ export function readAlpha(answer: unknown, netuids: readonly number[]): [netuid:
   return netuids.map((n) => [n, uintLE(got.get(subnetKey(MAP.alphaIn, n).toLowerCase())) ?? zero, uintLE(got.get(alphaBurnedKey(n).toLowerCase())) ?? zero]);
 }
 
+/** What emissions put in each pool a block: SubnetTaoInEmission, and SubnetExcessTao (the chain's own buys of the token). */
+export function emissionKeys(netuids: readonly number[]): string[] {
+  return netuids.flatMap((n) => [subnetKey(MAP.taoInEmission, n), subnetKey(MAP.excessTao, n)]);
+}
+
+/** The emissions read as [netuid, rao a block] rows; a missing value reads 0 (both are ValueQuery). */
+export function readEmissions(answer: unknown, netuids: readonly number[]): [netuid: number, rao: bigint][] | null {
+  const set = Array.isArray(answer) ? (answer[0] as StorageSet | undefined) : null;
+  if (!set || !Array.isArray(set.changes)) return null;
+  const got = mergeStorage(null, set);
+  const val = (k: string) => uintLE(got.get(k.toLowerCase())) ?? BigInt(0);
+  return netuids.map((n) => [n, val(subnetKey(MAP.taoInEmission, n)) + val(subnetKey(MAP.excessTao, n))]);
+}
+
 /** One JSON-RPC request body. */
 export function rpcBody(id: number, method: string, params: unknown[]): string {
   return JSON.stringify({ jsonrpc: "2.0", id, method, params });

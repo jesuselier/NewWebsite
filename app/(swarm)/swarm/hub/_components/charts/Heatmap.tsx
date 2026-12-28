@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { RecentKey } from "@/lib/hub/bittensorRecent";
+import type { AnchorTimes } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, logoSrc, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
 import { BUBBLE_AD_HOW, COIN_AD_HOW, COIN_DOWN_HOW, COIN_MOVER_WORDS, HEAT_VIEWS, bubbleHow, coinBubbleHow, coinHow, type HeatView } from "@/lib/hub/charts/bubbleView";
@@ -598,7 +598,7 @@ export type SubnetHeatmapProps = {
   /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
   recentAsOf: number | null;
   /** The 1H, 4H and 1D anchors' times (lib/hub/bittensorRecent.ts anchorTimes): live prices too far past one read n/a. */
-  recentAnchors: Partial<Record<RecentKey, number>>;
+  recentAnchors: AnchorTimes;
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;

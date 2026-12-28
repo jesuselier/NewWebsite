@@ -1,0 +1,48 @@
+/* The subnet finder (Finder.tsx, Dec 27, 2026): the button in the Swarm pages' bar and its dialog. The Swarm kit: raised
+   surface, 1 px line borders, no gold. The field is 16 px, so iOS Safari never zooms in on focus. */
+.fd-btn, .fd {
+  --fd-glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='6' cy='6' r='4.75' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --fd-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1L1 11' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.fd-btn { gap: 9px; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.fd-btn::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--fd-glass) center / contain no-repeat; mask: var(--fd-glass) center / contain no-repeat; }
+/* under 1,200 px the glass alone; on phones it takes the place of the arrow back to the hub, which the logo is too */
+@media (max-width: 1199px) {
+  header .fd-btn { width: 44px; padding: 0; }
+  header .fd-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 640px) { header:has(.fd-btn) :is(.ga-back, .bb-back) { display: none; } }
+/* a tablet held upright: the way back is its arrow alone, or Join Swarm runs off the screen */
+@media (min-width: 641px) and (max-width: 1023px) {
+  header:has(.fd-btn) :is(.ga-back, .bb-back) { width: 44px; padding: 0; }
+  header:has(.fd-btn) :is(.ga-back, .bb-back) span:not(:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+.fd { width: min(560px, 100vw); max-width: none; height: auto; max-height: none; margin: 0 auto; padding: 0; border: 0; background: none; color: var(--swarm-text); overflow: visible; }
+.fd::backdrop { background: rgb(5 5 7 / .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.fd-in { display: flex; flex-direction: column; height: min(640px, calc(var(--fd-vh, 100dvh) - 12vh)); margin-top: 9vh; border: 1px solid var(--swarm-line); border-radius: 26px; background: var(--swarm-surface); overflow: hidden; }
+.fd-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 14px 12px 24px; }
+.fd-top h2 { min-width: 0; margin: 0; font: 700 20px/1.2 var(--swarm-font-display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.fd-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 14px; background: none; color: var(--swarm-text-muted); cursor: pointer; }
+.fd-x::before { content: ""; display: block; width: 14px; height: 14px; margin: auto; background: currentColor; -webkit-mask: var(--fd-close) center / contain no-repeat; mask: var(--fd-close) center / contain no-repeat; }
+.fd-x:hover { background: var(--swarm-chip); color: var(--swarm-text); }
+.fd input {
+  flex: none; height: 52px; margin: 0 20px 14px; padding: 0 16px 0 46px; border: 1px solid var(--swarm-line); border-radius: 16px; appearance: none; -webkit-appearance: none;
+  background: var(--swarm-surface-raised); color: var(--swarm-text); font: 500 17px/1 var(--swarm-font-body);
+}
+.fd input::placeholder { color: var(--swarm-text-muted); opacity: 1; }
+.fd input:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 1px; }
+.fd-in { position: relative; }
+.fd-in::after { content: ""; position: absolute; top: 90px; left: 37px; width: 16px; height: 16px; pointer-events: none; background: var(--swarm-text-muted); -webkit-mask: var(--fd-glass) center / contain no-repeat; mask: var(--fd-glass) center / contain no-repeat; }
+.fd-res { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--swarm-line); }
+.fd-res > p { margin: 0; padding: 28px 24px; font: 400 16px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.fd-list { margin: 0; padding: 8px; list-style: none; }
+.fd-list a { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 14px; border-radius: 16px; color: var(--swarm-text); text-decoration: none; }
+.fd-list b { flex: 1 1 auto; min-width: 0; font: 600 17px/1.25 var(--swarm-font-body); overflow-wrap: anywhere; }
+.fd-list a > span:last-child { flex: none; font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.fd-list a:hover, .fd-list[data-typed]:not(:has(a:focus-visible)) li:first-child a { background: var(--swarm-chip); }
+.fd-list a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; background: var(--swarm-chip); }
+@media (max-width: 640px) {
+  .fd-in { height: calc(var(--fd-vh, 100dvh) - 20px); margin: 10px 10px 0; border-radius: 22px; }
+}
+@media (forced-colors: active) { .fd-btn::before, .fd-in::after, .fd-x::before { forced-color-adjust: none; background: ButtonText; } }

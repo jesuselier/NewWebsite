@@ -150,7 +150,7 @@ function start(cv: HTMLCanvasElement): Engine | null {
       img.src = mark.src;
     } else {
       p.fillStyle = "#EEEBE4";
-      p.font = '700 46px "Hanken Grotesk", sans-serif';
+      p.font = '700 46px "Host Grotesk", sans-serif';
       p.textAlign = "center";
       p.textBaseline = "middle";
       p.fillText(mark.letter, 48, 51);
@@ -281,7 +281,7 @@ function start(cv: HTMLCanvasElement): Engine | null {
       g!.drawImage(a.art, x - size, y - size, size * 2, size * 2);
       if (a.iq !== null) {
         g!.fillStyle = "#EEEBE4";
-        g!.font = `700 ${W < 700 ? 17 : 22}px "Hanken Grotesk", "Hanken Fallback", sans-serif`;
+        g!.font = `700 ${W < 700 ? 17 : 22}px "Host Grotesk", "Host Fallback", sans-serif`;
         g!.textAlign = "center";
         g!.fillText(String(Math.round(mq.matches ? a.iq : a.shown)), x, y - size - 9);
       }

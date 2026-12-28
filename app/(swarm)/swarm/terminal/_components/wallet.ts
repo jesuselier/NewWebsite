@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BURNS_HTTP, rpcBody } from "@/lib/hub/burnsLive";
+import { bytesOf, freeTao, stakesOf, walletAsks } from "@/lib/hub/myWallet";
+
+/** What a wallet holds: TAO that is not staked, and its stakes by subnet (0: TAO). */
+export type Held = { free: number; stakes: [n: number, tokens: number][] };
+
+/** Asked from the member's own browser, straight at Bittensor's public node: the address never comes to this site. */
+async function read(address: string): Promise<Held> {
+  const raw = bytesOf(address);
+  if (!raw) throw new Error("wallet: not an address");
+  const res = await fetch(BURNS_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${walletAsks(raw).map(([m, p], i) => rpcBody(i, m, p)).join(",")}]`, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`wallet: HTTP ${res.status}`);
+  const all = (await res.json()) as { id: number; result?: unknown; error?: unknown }[];
+  const [acc, stakes] = [0, 1].map((i) => all.find((x) => x.id === i));
+  if (!acc || !stakes || acc.error || stakes.error || typeof stakes.result !== "string") throw new Error("wallet: no answer");
+  return { free: freeTao(acc.result ?? null), stakes: stakesOf(stakes.result) };
+}
+
+const EVERY_MS = 120_000;
+export function useWallet(address: string | undefined): Held | "wait" | "failed" | null {
+  const [state, setState] = useState<{ address: string; held: Held | "failed" } | null>(null);
+  useEffect(() => {
+    if (!address) return;
+    let on = true;
+    const ask = () => {
+      if (document.visibilityState !== "visible") return;
+      read(address).then(
+        (held) => on && setState({ address, held }),
+        () => on && setState((was) => (was?.address === address && was.held !== "failed" ? was : { address, held: "failed" })),
+      );
+    };
+    ask();
+    const t = setInterval(ask, EVERY_MS);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      on = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  }, [address]);
+  return address ? (state?.address === address ? state.held : "wait") : null;
+}

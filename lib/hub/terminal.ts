@@ -1,0 +1,362 @@
+// The members' terminal (joinswarm.ai/terminal; Jesus, Dec 28, 2026: "It would be cool if you could build a modular
+// terminal section in the paid part where people can add and organize the different subnets, metrics they're looking at or
+// for"): the kinds of tiles, the numbers a watchlist can show, a layout as it is kept in the member's own browser, and the
+// sums behind the TAO tiles. Pure; the screen is app/(swarm)/swarm/terminal, the readings sources-terminal.ts.
+import type { Verdict } from "./holdScore.ts";
+import type { SubCandle } from "./subnetCandles.ts";
+import type { Tone } from "./subnetFacts.ts";
+
+// ---------- what the screen is given
+
+/** How far back a change is counted. The hour is in `TermRow.hour`, the others are in `TermRow.was`, in this order. */
+export const BACKS = [
+  { key: "h1", label: "1 hour", short: "1H" },
+  { key: "d1", label: "24 hours", short: "24H" },
+  { key: "d7", label: "7 days", short: "7D" },
+  { key: "d30", label: "30 days", short: "30D" },
+  { key: "d90", label: "90 days", short: "90D" },
+] as const;
+export type Back = (typeof BACKS)[number]["key"];
+/** The hour before the page was read, in steps: the page may be a while old when the price now is a minute old, and an
+ * hour's change must still be an hour's. */
+export const HOUR_STEPS = 6;
+export const STEP_MS = 600_000;
+
+/** The six readings of the score a watchlist can show, in the order of `TermRow.marks`. */
+export const MARKS = ["revenue", "inflation", "team", "holders", "pool", "removal"] as const;
+export type Mark = { /** To sort by. */ x: number | null; tone?: Tone; /** As the score has it. */ text: string };
+
+export type TermRow = {
+  n: number;
+  name: string;
+  slug: string;
+  logo: string | null;
+  /** Price, market cap, traded in 24 hours and what went in minus out over a day and a week, in TAO. */
+  px: number | null;
+  cap: number | null;
+  vol: number | null;
+  in1: number | null;
+  in7: number | null;
+  /** Its price a day, a week, 30 and 90 days before, in TAO and in dollars; null: not known, or it did not exist yet. */
+  was: { tao: (number | null)[]; usd: (number | null)[] };
+  /** Its price in TAO an hour before the page was read, and every STEP_MS since. */
+  hour: (number | null)[];
+  score: number | null;
+  verdict: Verdict | null;
+  marks: Mark[] | null;
+};
+
+/** TAO against its 20 weeks: the average of the last 20 weekly closes and their 21 week EMA. */
+export type Trend = { weeks: [t: number, close: number, avg: number | null, ema: number | null][]; avg: number; ema: number };
+/** TAO's change month by month, a row a year, January first; null: no trading, or still to come. */
+export type Months = { year: number; by: (number | null)[]; /** The whole year's. */ all: number | null }[];
+
+export type TermView = {
+  at: number;
+  taoUsd: number | null;
+  /** TAO's own, in dollars, as a row has them. */
+  taoWas: (number | null)[];
+  taoHour: (number | null)[];
+  rows: TermRow[];
+  trend: Trend | null;
+  months: Months;
+  /** The closes the running month and the running year are counted from. */
+  from: { month: number | null; year: number | null };
+};
+
+/** One chart's candles, from the terminal's own route: TAO (n 0) in dollars only, a subnet in both. */
+export type ChartRange = { key: string; label: string; step: number; each: string; words: string; every: number };
+export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> } };
+
+// ---------- the numbers a watchlist can show
+
+export type Live = { /** A subnet's price now in TAO, and TAO's in dollars. */ px: number | null; usd: number | null; unit: "usd" | "tao"; /** When that price is from. */ at: number };
+export type ColKind = "price" | "change" | "amount" | "signed" | "score" | "mark";
+export type ColKey = "price" | Back | "cap" | "vol" | "in1" | "in7" | "score" | (typeof MARKS)[number];
+export const COLS: readonly { key: ColKey; label: string; short: string; kind: ColKind }[] = [
+  { key: "price", label: "Price", short: "Price", kind: "price" },
+  ...BACKS.map((b) => ({ key: b.key, label: `${b.label} change`, short: b.short, kind: "change" as const })),
+  { key: "cap", label: "Market cap", short: "Mkt cap", kind: "amount" },
+  { key: "vol", label: "Volume, 24 hours", short: "Volume", kind: "amount" },
+  { key: "in1", label: "Token inflows, 24 hours", short: "Inflow 24H", kind: "signed" },
+  { key: "in7", label: "Token inflows, 7 days", short: "Inflow 7D", kind: "signed" },
+  { key: "score", label: "Trade or hold score", short: "Score", kind: "score" },
+  { key: "revenue", label: "Revenue a year", short: "Revenue", kind: "mark" },
+  { key: "inflation", label: "Inflation a year", short: "Inflation", kind: "mark" },
+  { key: "team", label: "Team tokens locked", short: "Team lock", kind: "mark" },
+  { key: "holders", label: "If biggest whale sells", short: "Whale sells", kind: "mark" },
+  { key: "pool", label: "Pool liquidity a year", short: "Pool", kind: "mark" },
+  { key: "removal", label: "Removal risk", short: "Removal", kind: "mark" },
+];
+const COL_KEYS = new Set<string>(COLS.map((c) => c.key));
+export const colOf = (key: ColKey) => COLS.find((c) => c.key === key)!;
+
+/** Which of the hour's prices is an hour old by now; null: the page is older than the hour it has. */
+export function hourStep(readAt: number, now: number): number | null {
+  const i = Math.floor((now - readAt) / STEP_MS + 0.5);
+  return i > HOUR_STEPS ? null : Math.max(0, i);
+}
+
+/** A row's change over one of BACKS, at the price now, in the chosen unit. */
+export function changeOf(r: TermRow, back: Back, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
+  let was: number | null = null;
+  if (back === "h1") {
+    const i = hourStep(view.at, live.at);
+    const [px, tao] = i === null ? [null, null] : [r.hour[i], view.taoHour[i]];
+    was = px === null ? null : live.unit === "usd" ? tao && px * tao : px;
+  } else was = (live.unit === "usd" ? r.was.usd : r.was.tao)[BACKS.findIndex((b) => b.key === back) - 1];
+  const now = live.px === null ? null : live.unit === "usd" ? (live.usd === null ? null : live.px * live.usd) : live.px;
+  return was && now !== null ? now / was - 1 : null;
+}
+
+/** The number a column sorts by. */
+export function sortValue(r: TermRow, key: ColKey, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
+  const kind = colOf(key).kind;
+  if (kind === "change") return changeOf(r, key as Back, live, view);
+  if (kind === "mark") return r.marks?.[MARKS.indexOf(key as (typeof MARKS)[number])]?.x ?? null;
+  if (key === "price") return live.px;
+  if (key === "cap") return r.cap === null || !r.px || live.px === null ? r.cap : (r.cap * live.px) / r.px;
+  return key === "score" ? r.score : r[key as "vol" | "in1" | "in7"];
+}
+
+/** Rows in a column's order, what is not known always last. */
+export function sortRows(rows: readonly TermRow[], key: ColKey, up: boolean, live: (r: TermRow) => Live, view: Pick<TermView, "at" | "taoHour">): TermRow[] {
+  return rows
+    .map((r) => [r, sortValue(r, key, live(r), view)] as const)
+    .sort((a, b) => (a[1] === null ? (b[1] === null ? 0 : 1) : b[1] === null ? -1 : up ? a[1] - b[1] : b[1] - a[1]))
+    .map(([r]) => r);
+}
+
+/** How many subnets rose more than TAO did: their price in TAO is higher than it was. */
+export function seasonOf(rows: readonly TermRow[], back: Exclude<Back, "h1">, px: (r: TermRow) => number | null): { beat: number; of: number } {
+  const i = BACKS.findIndex((b) => b.key === back) - 1;
+  let beat = 0;
+  let of = 0;
+  for (const r of rows) {
+    const was = r.was.tao[i];
+    const now = px(r);
+    if (!was || now === null) continue;
+    of++;
+    if (now > was) beat++;
+  }
+  return { beat, of };
+}
+/** What that share is called: three quarters either way, the usual line for an altcoin season. */
+export const seasonWord = (share: number): string => (share >= 0.75 ? "Subnet season" : share <= 0.25 ? "TAO season" : "No clear winner");
+
+// ---------- TAO's weeks and months
+
+const DAY = 86_400_000;
+/** The week a day belongs to, by the Monday it starts on (UTC; Jan 1, 1970 was a Thursday). */
+const weekOf = (t: number): number => Math.floor((t / DAY + 3) / 7);
+
+/** Weekly closes with their 20 week average and 21 week EMA. `days`: [start of the UTC day, close], oldest first; the last one may still be running. */
+export function trendOf(days: readonly (readonly [t: number, close: number])[], keep = 104): Trend | null {
+  const weeks: [number, number][] = [];
+  for (const [t, c] of days) {
+    const last = weeks.at(-1);
+    if (last && weekOf(last[0]) === weekOf(t)) last[1] = c;
+    else weeks.push([(weekOf(t) * 7 - 3) * DAY, c]);
+  }
+  if (weeks.length < 42) return null;
+  // an EMA begins as the average of its first 21 weeks
+  let ema = 0;
+  let sum = 0;
+  const out: Trend["weeks"] = weeks.map(([t, c], i) => {
+    sum += c - (i >= 20 ? weeks[i - 20][1] : 0);
+    if (i < 21) ema += c / 21;
+    else ema += (c - ema) * (2 / 22);
+    return [t, c, i >= 19 ? sum / 20 : null, i >= 20 ? ema : null];
+  });
+  const end = out[out.length - 1];
+  return { weeks: out.slice(-keep).map(([t, c, a, e]) => [t, r2(c), a && r2(a), e && r2(e)]), avg: r2(end[2]!), ema: r2(end[3]!) };
+}
+const r2 = (x: number): number => Number(x.toPrecision(5));
+
+/** Where the price stands against its band. */
+export const trendState = (usd: number, t: Pick<Trend, "avg" | "ema">): "above" | "inside" | "below" => (usd > Math.max(t.avg, t.ema) ? "above" : usd < Math.min(t.avg, t.ema) ? "below" : "inside");
+
+/** Each month's change, from one month's last close to the next one's (UTC). The first month has nothing to count from. */
+export function monthsOf(days: readonly (readonly [t: number, close: number])[]): { months: Months; from: TermView["from"] } {
+  const ends: [year: number, month: number, close: number][] = [];
+  for (const [t, c] of days) {
+    const d = new Date(t);
+    const [y, m] = [d.getUTCFullYear(), d.getUTCMonth()];
+    const last = ends.at(-1);
+    if (last && last[0] === y && last[1] === m) last[2] = c;
+    else ends.push([y, m, c]);
+  }
+  const years = new Map<number, (number | null)[]>();
+  ends.forEach(([y, m, c], i) => {
+    const by = years.get(y) ?? years.set(y, Array<number | null>(12).fill(null)).get(y)!;
+    by[m] = i ? c / ends[i - 1][2] - 1 : null;
+  });
+  const lastOf = (y: number) => ends.filter((e) => e[0] === y).at(-1)?.[2] ?? null;
+  const months = [...years].map(([year, by]) => {
+    const [from, to] = [lastOf(year - 1), lastOf(year)];
+    return { year, by, all: from && to ? to / from - 1 : null };
+  });
+  const now = ends.at(-1)?.[0] ?? 0;
+  return { months: months.reverse(), from: { month: ends.at(-2)?.[2] ?? null, year: lastOf(now - 1) } };
+}
+
+// ---------- the tiles
+
+export type TileKind = "chart" | "list" | "stats" | "tape" | "movers" | "moves" | "whales" | "teams" | "wallet" | "trend" | "months" | "season";
+/** A tile's size: columns out of 12, and rows. `min`: the least it still reads well at. */
+export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
+export const TILES: Readonly<Record<TileKind, Spec>> = {
+  chart: { name: "Price chart", line: "Candlesticks for TAO or any subnet", w: 7, h: 5, minW: 4, minH: 4 },
+  list: { name: "Watchlist", line: "Your subnets, your numbers", w: 5, h: 5, minW: 3, minH: 3 },
+  stats: { name: "One subnet", line: "Its key numbers in color", w: 4, h: 5, minW: 3, minH: 3 },
+  tape: { name: "Live trades", line: "Every trade as its block arrives", w: 4, h: 5, minW: 3, minH: 3 },
+  movers: { name: "Movers", line: "The biggest gains and falls", w: 4, h: 5, minW: 3, minH: 3 },
+  moves: { name: "Whale moves", line: "Every move over $100,000", w: 5, h: 5, minW: 4, minH: 3 },
+  whales: { name: "Biggest whales", line: "What each one holds and does", w: 6, h: 5, minW: 4, minH: 3 },
+  teams: { name: "Team wallets", line: "Which teams moved tokens out", w: 4, h: 5, minW: 3, minH: 3 },
+  wallet: { name: "My wallet", line: "What a wallet is worth now", w: 4, h: 5, minW: 3, minH: 3 },
+  trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
+  months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
+  season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
+};
+export const KINDS = Object.keys(TILES) as TileKind[];
+export const COLUMNS = 12;
+export const MAX_H = 10;
+export const MAX_TILES = 24;
+
+export type TileState = {
+  id: string;
+  kind: TileKind;
+  w: number;
+  h: number;
+  /** The subnet of a chart, a card or the trades; 0 is TAO, left out: all of them. */
+  n?: number;
+  /** A chart or a card that stays on its subnet when another is tapped in a list. */
+  pin?: true;
+  /** A watchlist's subnets (left out: the largest), its numbers, and its order. */
+  ns?: number[];
+  cols?: ColKey[];
+  sort?: ColKey;
+  up?: true;
+  back?: Back;
+  /** A wallet's public address. */
+  addr?: string;
+  /** How far back a chart goes. */
+  range?: string;
+};
+export type Layout = { v: 1; tiles: TileState[] };
+
+const between = (x: unknown, lo: number, hi: number, other: number): number => (typeof x === "number" && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : other);
+const isNet = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 10_000;
+
+/** A layout as it was kept, made safe: what this version doesn't know is dropped, never guessed. Null: nothing usable. */
+export function parseLayout(raw: unknown): Layout | null {
+  const list = (raw as { v?: unknown; tiles?: unknown } | null)?.tiles;
+  if ((raw as { v?: unknown } | null)?.v !== 1 || !Array.isArray(list)) return null;
+  const seen = new Set<string>();
+  const tiles = list.slice(0, MAX_TILES).flatMap((x: Record<string, unknown> | null): TileState[] => {
+    const kind = x?.kind as TileKind;
+    if (!x || !Object.hasOwn(TILES, kind)) return [];
+    const spec = TILES[kind];
+    let id = typeof x.id === "string" && /^[a-z0-9]{1,12}$/.test(x.id) ? x.id : "";
+    if (!id || seen.has(id)) id = freeId(seen);
+    seen.add(id);
+    const cols = Array.isArray(x.cols) ? [...new Set(x.cols.filter((c): c is ColKey => COL_KEYS.has(c as string)))] : [];
+    const ns = Array.isArray(x.ns) ? [...new Set(x.ns.filter((n): n is number => isNet(n) && n > 0))].slice(0, 200) : [];
+    return [{
+      id,
+      kind,
+      w: between(x.w, spec.minW, COLUMNS, spec.w),
+      h: between(x.h, spec.minH, MAX_H, spec.h),
+      ...(isNet(x.n) ? { n: x.n } : {}),
+      ...(x.pin === true ? { pin: true as const } : {}),
+      ...(ns.length ? { ns } : {}),
+      ...(cols.length ? { cols } : {}),
+      ...(COL_KEYS.has(x.sort as string) ? { sort: x.sort as ColKey } : {}),
+      ...(x.up === true ? { up: true as const } : {}),
+      ...(BACKS.some((b) => b.key === x.back) ? { back: x.back as Back } : {}),
+      ...(typeof x.addr === "string" && /^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(x.addr) ? { addr: x.addr } : {}),
+      ...(typeof x.range === "string" && /^(1d|7d|30d|90d|1y|all)$/.test(x.range) ? { range: x.range } : {}),
+    }];
+  });
+  return { v: 1, tiles };
+}
+
+function freeId(taken: ReadonlySet<string>): string {
+  for (let i = 1; ; i++) if (!taken.has(`t${i}`)) return `t${i}`;
+}
+
+const make = (tiles: Omit<TileState, "id">[]): Layout => ({ v: 1, tiles: tiles.map((t, i) => ({ id: `t${i + 1}`, ...t })) });
+export const WATCH_COLS: readonly ColKey[] = ["price", "d1", "d7", "vol"];
+/** The screens a member starts with: each one is theirs to change, and is kept as they leave it. */
+export const SCREENS = [
+  { key: "trader", label: "Trader" },
+  { key: "whales", label: "Whales" },
+  { key: "holder", label: "Long term" },
+  { key: "own", label: "My own" },
+] as const;
+export type ScreenKey = (typeof SCREENS)[number]["key"];
+export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
+  trader: make([
+    { kind: "chart", w: 7, h: 6, n: 0 },
+    { kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"] },
+    { kind: "tape", w: 4, h: 5 },
+    { kind: "movers", w: 4, h: 5, back: "d1" },
+    { kind: "moves", w: 4, h: 5 },
+  ]),
+  whales: make([
+    { kind: "moves", w: 7, h: 6 },
+    { kind: "tape", w: 5, h: 6 },
+    { kind: "whales", w: 7, h: 6 },
+    { kind: "teams", w: 5, h: 6 },
+  ]),
+  holder: make([
+    { kind: "list", w: 8, h: 6, cols: ["score", "d90", "revenue", "inflation", "team"], sort: "score" },
+    { kind: "stats", w: 4, h: 6, n: 64 },
+    { kind: "trend", w: 5, h: 5 },
+    { kind: "months", w: 7, h: 5 },
+    { kind: "season", w: 5, h: 4 },
+    { kind: "wallet", w: 7, h: 4 },
+  ]),
+  own: { v: 1, tiles: [] },
+};
+/** What is kept in the browser: the screen that is open, and every screen that was changed. */
+export type Saved = { v: 1; on: ScreenKey; screens: Partial<Record<ScreenKey, Layout>> };
+export const FRESH: Saved = { v: 1, on: "trader", screens: {} };
+export function parseSaved(text: string | null): Saved {
+  try {
+    const raw = JSON.parse(text ?? "null") as { v?: unknown; on?: unknown; screens?: Record<string, unknown> } | null;
+    if (raw?.v !== 1) return FRESH;
+    const screens: Saved["screens"] = {};
+    for (const { key } of SCREENS) {
+      const l = parseLayout(raw.screens?.[key]);
+      if (l) screens[key] = l;
+    }
+    return { v: 1, on: SCREENS.find((x) => x.key === raw.on)?.key ?? "trader", screens };
+  } catch {
+    return FRESH;
+  }
+}
+
+// ---------- changing a layout
+
+export const addTile = (l: Layout, kind: TileKind): Layout => {
+  if (l.tiles.length >= MAX_TILES) return l;
+  const { w, h } = TILES[kind];
+  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" ? { n: 64 } : {}) }] };
+};
+export const dropTile = (l: Layout, id: string): Layout => ({ v: 1, tiles: l.tiles.filter((t) => t.id !== id) });
+/** `next`: undefined takes an option away. */
+export const setTile = (l: Layout, id: string, next: Partial<TileState>): Layout =>
+  parseLayout({ v: 1, tiles: l.tiles.map((t) => (t.id === id ? { ...t, ...next, id } : t)) }) ?? l;
+/** A tile taken out and put where another one is. */
+export function moveTile(l: Layout, id: string, to: number): Layout {
+  const from = l.tiles.findIndex((t) => t.id === id);
+  const at = Math.min(l.tiles.length - 1, Math.max(0, to));
+  if (from < 0 || from === at) return l;
+  const tiles = [...l.tiles];
+  tiles.splice(at, 0, ...tiles.splice(from, 1));
+  return { v: 1, tiles };
+}
+/** A subnet tapped in a list: every chart and card that is not pinned goes to it. */
+export const lookAt = (l: Layout, n: number): Layout => ({ v: 1, tiles: l.tiles.map((t) => ((t.kind === "chart" || t.kind === "stats") && !t.pin ? { ...t, n } : t)) });

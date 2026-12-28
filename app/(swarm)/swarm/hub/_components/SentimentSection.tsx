@@ -1,4 +1,3 @@
-import { anchorTimes } from "@/lib/hub/bittensorRecent";
 import { marketCoins } from "@/lib/hub/market";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
 import { trendMoves, type TrendReading } from "@/lib/hub/trending";
@@ -35,7 +34,7 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
     items: data.items,
     block: network.block,
     readAt: Math.max(...times),
-    anchorTs: anchorTimes(recent),
+    anchorTs: data.anchors,
     since: Math.min(...times),
     renderedAt,
   };

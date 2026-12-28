@@ -876,14 +876,16 @@ export async function readShorters(deps: ShortersDeps, opts: { waitMs: number; l
   return { kind: "ok", answer, fallback: false, rest };
 }
 
-/** The route's headers: a complete answer kept at the CDN, a part (or an earlier answer) briefly, the 503 for 30 s. */
+/** The answer is a member's (Dec 28, 2026): no cache on the way may keep it for the next visitor. The reads behind it are cached. */
+const MEMBERS = "private, no-store";
+
+/** The route's answer and headers. */
 export function shortersResponse(r: ShortersResult): { status: number; body: string; headers: Record<string, string> } {
   const base = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" };
-  if (r.kind === "down") return { status: 503, body: JSON.stringify({ error: "unavailable" }), headers: { ...base, "Cache-Control": "public, s-maxage=30" } };
-  const keep = r.answer.complete && !r.fallback;
+  if (r.kind === "down") return { status: 503, body: JSON.stringify({ error: "unavailable" }), headers: { ...base, "Cache-Control": MEMBERS } };
   return {
     status: 200,
     body: JSON.stringify(r.answer),
-    headers: { ...base, "Cache-Control": keep ? "public, s-maxage=600, stale-while-revalidate=1200" : "public, s-maxage=10" },
+    headers: { ...base, "Cache-Control": MEMBERS },
   };
 }

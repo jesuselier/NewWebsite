@@ -14,10 +14,12 @@ export const SOCIAL = {
 export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
 
 /**
- * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `smart` (the quiz, Dec 22) and `tierlist` (Dec 24): the hub and its
- * pages link to each other. On joinswarm.ai they are /, /burns, /gamma, /smart and /tierlist (host rewrites in next.config.ts), on previews their files' paths.
+ * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `smart` (the quiz, Dec 22), `tierlist` (Dec 24) and `subnets` (Dec 26):
+ * the hub and its pages link to each other. Since Dec 28, 2026 `home` is the free price page and `hub` the members' hub
+ * (Jesus: "just have the page be a general Bittensor price watch ... and the rest of the info gated into the swarm
+ * subscription"); `whales` and `terminal` are the members' too. On joinswarm.ai they are /, /hub, /burns, /gamma, /smart, /tierlist and /subnets (host rewrites in next.config.ts), on previews their files' paths.
  */
-export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string };
+export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; home: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string; subnets: string; whales: string; terminal: string };
 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
@@ -26,15 +28,23 @@ export function hubLinks(env: string | undefined): HubLinks {
       terms: "/swarm-site/terms.html",
       privacy: "/swarm-site/privacy.html",
       refunds: "/swarm-site/refunds.html",
+      home: "/swarm/price",
       hub: "/swarm/hub",
       burns: "/swarm/burns",
       gamma: "/swarm/gamma",
       smart: "/swarm/smart",
       tierlist: "/swarm/tierlist",
+      subnets: "/swarm/subnets",
+      whales: "/swarm/whales",
+      terminal: "/swarm/terminal",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist" };
+  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", hub: "/hub", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal" };
 }
+
+/** Where "Sign in with Whop" starts, and the page it comes back to (lib/member). */
+export const signInHref = (to: string): string => `/swarm/api/member/in?to=${encodeURIComponent(to)}`;
+export const SIGN_OUT = "/swarm/api/member/out";
 
 /**
  * The Join Swarm link with the hub page's own campaign and affiliate parameters (utm_* and ?a=), so a campaign or

@@ -1,34 +1,45 @@
-// The hub's share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"): page.tsx points og:image and
-// twitter:image at a committed 1200x630 PNG rendered from design-lab/landing/hub-og/share-og.html.
+// The share cards (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"; Dec 28, 2026: the hub is for members, so no card
+// of a members' page may call it free): committed 1200x630 PNGs rendered from design-lab/landing/hub-og/share-og.html.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
-const page = readFileSync(new URL("../app/(swarm)/swarm/hub/page.tsx", import.meta.url), "utf8");
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const src = read("design-lab/landing/hub-og/share-og.html").replace(/<!--[\s\S]*?-->/g, "");
+const PAGES = { hub: "hub", whales: "whales", terminal: "terminal", scores: "subnets/scores", subnets: "subnets" };
 
-test("hub share card: page.tsx uses the Data Hub card, a 1200x630 PNG in public/, with alt text and no dashes", () => {
-  const url = page.match(/const OG_IMAGE = \{\s*url: "([^"]+)"/)?.[1];
-  assert.equal(url, "/brand/swarm/social/swarm-hub-og-2-1200x630.png");
-  const file = new URL(`../public${url}`, import.meta.url);
-  assert.ok(existsSync(file), "the card is committed");
-  const png = readFileSync(file);
-  assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
-  assert.equal(png.readUInt32BE(16), 1200, "width");
-  assert.equal(png.readUInt32BE(20), 630, "height");
-  assert.ok(png.length < 300_000, `small enough to fetch fast (${png.length} bytes)`);
-  const alt = page.match(/const OG_IMAGE = \{[\s\S]*?alt: "([^"]+)"/)?.[1] ?? "";
-  assert.match(alt, /^Swarm Data Hub/);
-  assert.doesNotMatch(alt, /[–—]/);
-  // it names what the hub shows (Dec 21, 2026: trending subnets; BTC sentiment and the whales are gone)
-  assert.match(alt, /trending subnets/);
-  assert.doesNotMatch(alt, /sentiment|whale/i);
-  assert.match(page, /openGraph: \{[^}]*images: \[OG_IMAGE\]/);
-  assert.match(page, /twitter: \{[^}]*images: \[OG_IMAGE\]/);
+for (const [card, at] of Object.entries(PAGES)) {
+  test(`share card ${card}: its page uses it, a 1200x630 PNG in public/, with alt text and no dashes`, () => {
+    const page = read(`app/(swarm)/swarm/${at}/page.tsx`);
+    const image = page.match(/const OG_IMAGE = \{[\s\S]*?\};/)[0];
+    const url = image.match(/url: "([^"]+)"/)[1];
+    assert.equal(url, `/brand/swarm/social/swarm-${card}-share-1200x630.png`);
+    const file = new URL(`../public${url}`, import.meta.url);
+    assert.ok(existsSync(file), "the card is committed");
+    const png = readFileSync(file);
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+    assert.equal(png.readUInt32BE(16), 1200, "width");
+    assert.equal(png.readUInt32BE(20), 630, "height");
+    assert.ok(png.length < 300_000, `small enough to fetch fast (${png.length} bytes)`);
+    assert.doesNotMatch(image, /[\u2013\u2014]/);
+    assert.match(page, /openGraph: \{[^}]*images: \[OG_IMAGE\]/);
+    assert.match(page, /twitter: \{[^}]*images: \[OG_IMAGE\]/);
+    // free only where it is
+    const words = src.match(new RegExp(`${card}: \\{ h: [^}]*\\}`))[0];
+    assert.match(words, card === "subnets" ? /who: "Free"/ : /who: "For Swarm members"/);
+    assert.ok(words.includes(`joinswarm.ai/${at}"`));
+  });
+}
+
+test("share cards: the site's own fonts, no gold but the mark's core", () => {
+  assert.match(src, /Bricolage Grotesque/);
+  assert.match(src, /Host Grotesk/);
+  assert.doesNotMatch(src, /swarm-gold|#F5C542|[\u2013\u2014]|Unbounded|free crypto charts/i);
 });
 
-test("hub share card: its source text is the card's text, set in the kit fonts, no gold but the mark's core", () => {
-  const src = readFileSync(new URL("../design-lab/landing/hub-og/share-og.html", import.meta.url), "utf8");
-  assert.match(src, /<h1 class="h">Swarm<br>Data Hub<\/h1>/);
-  assert.match(src, /<li><b>Bittensor<\/b> · trending subnets<\/li>\s*<li><b>Crypto<\/b> · bubbles and heatmap<\/li>/);
-  assert.doesNotMatch(src.replace(/<!--[\s\S]*?-->/g, ""), /swarm-gold|#F5C542|[–—]/i);
+test("the front page's share picture: TAO's price now, the page's own numbers, at a new address each time it is made", () => {
+  assert.match(read("app/(swarm)/swarm/price/page.tsx"), /tao\/card\?t=\$\{Math\.floor\(\(price\?\.at \?\? 0\) \/ 60_000\)\}/);
+  const card = read("app/(swarm)/swarm/api/hub/tao/card/route.ts");
+  assert.match(card, /getPrice\(\)/);
+  assert.ok(!/request|searchParams/i.test(card), "nothing from the request");
 });

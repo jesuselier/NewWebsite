@@ -1,0 +1,44 @@
+import type { HubLinks } from "@/lib/hub/links";
+import MemberTabs from "../../_member/MemberTabs";
+import GammaBarTop from "../../gamma/_components/GammaBarTop";
+import { DISCLAIMER } from "../../hub/_components/Footer";
+import "../../hub/hub.css";
+import "../../hub/viz-tokens.css";
+import "../../gamma/_components/gamma.css";
+import SubnetLife from "../../subnets/_components/SubnetLife";
+import "../../subnets/_components/subnets.css";
+import "../../whales/_components/whales.css";
+import TerminalDesk from "../_components/TerminalDesk";
+import "../_components/terminal.css";
+
+// The members' terminal (Dec 28, 2026). joinswarm.ai/terminal shows members this, and everyone else terminal/page.tsx.
+// Its numbers come after it (lib/hub/sources-desk.ts).
+export default function TerminalView({ links }: { links: HubLinks }) {
+  return (
+    <div className="gam sn wh tmv">
+      <GammaBarTop links={links} here="terminal" />
+      <main>
+        <div className="tm-in">
+          <header className="tm-title"><h1>Terminal</h1><MemberTabs links={links} here="terminal" /></header>
+          <TerminalDesk base={links.subnets} />
+          <details className="hr">
+            <summary>How to read this</summary>
+            <dl className="sf-why">
+              <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, pull its bottom right corner to resize it, and use the sliders to choose what it shows. Your screens are kept in this browser.</dd></div>
+              <div><dt>Follow a subnet</dt><dd>Tap a subnet in any list and the charts go to it, unless you told a chart to stay where it is.</dd></div>
+              <div><dt>TAO trend</dt><dd>The band runs between the average of the past 20 weeks and the 21-week EMA, an average that gives recent weeks more weight. Many traders call it an uptrend above the band and a downtrend below it.</dd></div>
+              <div><dt>Subnet season</dt><dd>How many subnets gained on TAO itself. Three in four or more is a subnet season, one in four or fewer a TAO season.</dd></div>
+              <div><dt>Team wallets</dt><dd>What left the wallets each team is known to own. Tokens that moved may have been sold, or paid to staff, or sent to another wallet.</dd></div>
+              <div><dt>My wallet</dt><dd>Your browser asks Bittensor&rsquo;s public node directly. Swarm never receives the address.</dd></div>
+            </dl>
+          </details>
+          <footer className="ga-foot">
+            <p>{DISCLAIMER} From the Bittensor chain and Hyperliquid.</p>
+            <a href={links.hub}>Swarm hub</a>
+          </footer>
+        </div>
+      </main>
+      <SubnetLife live />
+    </div>
+  );
+}

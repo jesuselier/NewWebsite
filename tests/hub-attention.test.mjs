@@ -338,7 +338,7 @@ test("cross-check: the AXS and GALA lows and highs the thesis states are CoinGec
   assert.equal(CROSS_CHECKED_ON, "2026-12-04");
 });
 
-test("no round trip (Jesus, Dec 4 2026): no later price, no percent, no decline, in the data, the charts or the sources", () => {
+test("no round trip (Jesus, Dec 4, 2026): no later price, no percent, no decline, in the data, the charts or the sources", () => {
   for (const { at, s } of displayed()) {
     if (at.startsWith("definition") && !/^definition (?:Pandemic boom|2021 proof|Multiple)/.test(at)) continue;
     // the invalidation line is the canon's, verbatim ("falling" margin debt is its tell, not a price)
@@ -427,7 +427,7 @@ test("the canon: the Law verbatim, attributed; the invalidation condition in one
   assert.equal(INVALIDATION_TELL, CANON_TELL);
   assert.equal(META_LINE, CANON_META);
   assert.ok(LAW_HOW.some((h) => h.text.includes(`"${META_LINE}"`)), "the Meta line, quoted whole");
-  assert.equal(`${LAW_BY.name}, ${LAW_BY.work}, ${LAW_BY.date}`, "Jesus Martinez, The Attention Cycle, Aug 7 2026");
+  assert.equal(`${LAW_BY.name}, ${LAW_BY.work}, ${LAW_BY.date}`, "Jesus Martinez, The Attention Cycle, Aug 7, 2026");
   const wrong = CYCLE_HOW.filter((h) => h.text.includes(INVALIDATION));
   assert.equal(wrong.length, 1, "one line carries what would prove it wrong");
   assert.ok(!/\n/.test(wrong[0].text));
@@ -444,14 +444,14 @@ test("the canon: the Law verbatim, attributed; the invalidation condition in one
   assert.ok(!/https?:\/\//.test(read(SECTION) + read("lib/hub/attention.ts")), "no URL in the section");
 });
 
-test("where each number comes from: the info lines name the thesis (Aug 7 2026), Newzoo as reported there, and closes or peaks", () => {
+test("where each number comes from: the info lines name the thesis (Aug 7, 2026), Newzoo as reported there, and closes or peaks", () => {
   const src = (how) => how.find((h) => h.term === "Source").text;
   assert.equal(
     src(proofHow()),
-    "Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7 2026: the thesis's verified data. Each start and peak is as the thesis states it: Activision's Feb 2019 price and peak close, Unity's IPO price and peak, the tokens' 2020 lows and 2021 highs.",
+    "Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7, 2026: the thesis's verified data. Each start and peak is as the thesis states it: Activision's Feb 2019 price and peak close, Unity's IPO price and peak, the tokens' 2020 lows and 2021 highs.",
   );
-  assert.match(src(boomHow()), /^Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7 2026: the thesis's verified data, and Newzoo's global games market forecasts as reported there\.$/);
-  assert.deepEqual(SRC_LABEL, { cycle: "Jesus Martinez, Aug 7 2026", boom: "Thesis, Newzoo", proof: "Thesis" });
+  assert.match(src(boomHow()), /^Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7, 2026: the thesis's verified data, and Newzoo's global games market forecasts as reported there\.$/);
+  assert.deepEqual(SRC_LABEL, { cycle: "Jesus Martinez, Aug 7, 2026", boom: "Thesis, Newzoo", proof: "Thesis" });
   // the start that is not a low says so (Unity's IPO price), and why Roblox has no multiple (a listing reference)
   const stocks = proofHow().find((h) => h.term === "Stocks").text;
   assert.match(stocks, /Unity starts at its IPO price, not at a low\./);
@@ -471,8 +471,8 @@ test("where each number comes from: the info lines name the thesis (Aug 7 2026),
       ["GALA", "6,123x", "$0.0001347 to $0.8248"],
     ],
   );
-  assert.deepEqual(proofTable()[1], ["Unity", "Stock", "$52 IPO price, Sep 2020", "$210.00 peak, Nov 18 2021", "4.04x, computed"]);
-  assert.deepEqual(proofTable()[4], ["GALA", "Token", "$0.0001347 2020 low, Dec 28 2020", "$0.8248 2021 high, Nov 25 2021", "6,123x"]);
+  assert.deepEqual(proofTable()[1], ["Unity", "Stock", "$52 IPO price, Sep 2020", "$210.00 peak, Nov 18, 2021", "4.04x, computed"]);
+  assert.deepEqual(proofTable()[4], ["GALA", "Token", "$0.0001347 2020 low, Dec 28, 2020", "$0.8248 2021 high, Nov 25, 2021", "6,123x"]);
   assert.deepEqual(
     boomTiles().map((t) => [t.label, t.pre ? `${t.pre} ${t.value}` : t.value, t.sub]),
     [
@@ -485,7 +485,7 @@ test("where each number comes from: the info lines name the thesis (Aug 7 2026),
   const how = Object.fromEntries(boomHow().map((h) => [h.term, h.text]));
   assert.match(how["2019, in a hole"], /Take-Two hit a two-year low of \$84\.41 in Feb 2019\./);
   assert.match(how["2020, attention arrives"], /League of Legends Worlds 2020 set a record on Riot's own average minute audience metric, 23\.0M \(record at the time\)\./);
-  assert.match(how["2021, the boom"], /Roblox, which listed on Mar 10 2021 at a \$45 reference, peaked at \$141\.60 on Nov 22 2021\./);
+  assert.match(how["2021, the boom"], /Roblox, which listed on Mar 10, 2021 at a \$45 reference, peaked at \$141\.60 on Nov 22, 2021\./);
   assert.match(how["2021, the boom"], /4\.04x its \$52 IPO price \(computed from those two prices\)/);
   // the boom: steps 1 to 3 in order, 2019 (in a hole), 2020 (attention arrives), 2021 (the boom)
   assert.deepEqual(
@@ -494,11 +494,11 @@ test("where each number comes from: the info lines name the thesis (Aug 7 2026),
   );
   assert.deepEqual(
     boomTable().map((r) => r[0]),
-    ["Feb 2019", "Feb 12 2019", "Feb 2019", "2019, mid-year", "2020, in five months", "2020", "Feb 12 2021", "Nov 18 2021", "Nov 22 2021"],
+    ["Feb 2019", "Feb 12, 2019", "Feb 2019", "2019, mid-year", "2020, in five months", "2020", "Feb 12, 2021", "Nov 18, 2021", "Nov 22, 2021"],
   );
   assert.equal(forecastAnswer(), "Newzoo cut its 2019 games forecast from $152.1B to $148.8B, then raised its 2020 forecast from $159.3B to $177.8B in five months, up $18.5B.");
   assert.equal(proofAnswer(), "The gaming tokens ran far further than the gaming stocks: GALA 6,123x, AXS 1,333x, SAND 290x, against Unity 4.04x, Activision 2.46x.");
-  assert.deepEqual(boomTable().at(-1), ["Nov 22 2021", "Roblox peak", "$141.60, after a direct listing on Mar 10 2021 at a $45 reference"]);
+  assert.deepEqual(boomTable().at(-1), ["Nov 22, 2021", "Roblox peak", "$141.60, after a direct listing on Mar 10, 2021 at a $45 reference"]);
 });
 
 test("labels: tiles at most 4 words with a second line of at most 6; captions, units, chart text and tips short", () => {
@@ -532,7 +532,7 @@ test("wrap and the date and price words", () => {
   // balanced: the same number of lines as a greedy wrap, the longest line as short as it can be
   assert.deepEqual(wrap("Capital buys the most levered expression", 34), ["Capital buys the most", "levered expression"]);
   assert.deepEqual(wrap("Narrative left for dead", 40), ["Narrative left for dead"]);
-  assert.equal(dateText("2021-11-06"), "Nov 6 2021");
+  assert.equal(dateText("2021-11-06"), "Nov 6, 2021");
   assert.equal(dateText("2019-02"), "Feb 2019");
   assert.equal(usdText({ usd: 42, approx: 0.5 }), "about $42");
   assert.equal(usdText({ usd: 45, decimals: 0 }), "$45");
@@ -764,7 +764,7 @@ test("shell: visible text runs are at most 6 words, except the one blockquote (t
   );
   assert.deepEqual(
     allowed.map((r) => r.text),
-    [THE_LAW, "Jesus Martinez, The Attention Cycle, Aug 7 2026"],
+    [THE_LAW, "Jesus Martinez, The Attention Cycle, Aug 7, 2026"],
   );
   const src = read(SECTION);
   assert.equal(src.match(/<blockquote\b/g).length, 1, "one blockquote");
@@ -828,7 +828,7 @@ test("no marks dependency: the section takes no props and reads nothing at run t
     ["./format.ts"],
   );
   assert.ok(!/hyperliquid|MarksCoin|markPx/i.test(lib));
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.match(page, /<AttentionSection \/>/);
   assert.ok(!/<AttentionSection\s+[a-z]/.test(page), "the page passes it nothing");
 });
@@ -854,7 +854,7 @@ test("the aperture mark: the canon's files, unchanged, as the section label at 2
 });
 
 test("the page: the section last, after Bittensor; the nav keeps indices 0 and 1 and appends it; its Sources and method lines", () => {
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   const at = (s) => page.indexOf(s);
   const tag = "<AttentionSection />";
   assert.ok(at("<BittensorSection ") > 0 && at(tag) > at("<BittensorSection ") && at(tag) < at("<Footer "), "after Bittensor, before the footer");

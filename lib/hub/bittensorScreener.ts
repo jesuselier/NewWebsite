@@ -17,10 +17,11 @@
 //
 // A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
 // (MONEY_COLS, moneyText); the changes stay changes of the TAO price and say so in their headers ("1D τ", colLabel).
-import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type SubnetRecent } from "./bittensorRecent.ts";
+import { RECENT_SPANS, hourAt, priceOf, recentChanges, spanFits, type AnchorTimes, type PriceReading, type SubnetRecent } from "./bittensorRecent.ts";
 import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
+import { KEPT_LOGOS } from "./subnetLogos.ts";
 import { tradeCosts } from "./tradeCost.ts";
 import { linePath } from "./viz/marks.ts";
 import type { HistoryChange } from "./btHistory";
@@ -79,6 +80,8 @@ export type ScreenerItem = {
    * the server's own formula. Absent when no change is a number.
    */
   a?: (number | null)[];
+  /** The later prices the 1H is measured from as the live price moves on (bittensorRecent.ts hourAnchors), in rao. */
+  hs?: (number | null)[];
   /** Alpha price at each point of the 30-day frame (the screener's `monthT`) in rao per alpha (whole numbers: the
    * chain's own unit, exact and about a third shorter than TAO decimals; monthPrices() turns them back into TAO);
    * null before the subnet's registration or in a gap. Absent without the history. */
@@ -303,10 +306,10 @@ export const BLANK_HIDES: readonly ("h1" | "h4")[] = ["h1", "h4"];
  * How far ahead the server looks when it renders: a 1H or 4H anchor that will no longer fit its label within this time
  * (the archive read has failed for a while) hides its column now, so the browser's live prices, measured later than the
  * page's snapshot, never turn a whole column n/a before the next refresh hides it. 15 minutes since Dec 15, 2026 (10
- * before): the next refresh now comes about 11 minutes after the render (the page's 10 minute revalidate), and a fresh
- * read's 1H anchor is about 65 minutes before the snapshot, so a column still shows until it is 75 minutes back.
+ * before): the next refresh now comes about 11 minutes after the render (the page's 10 minute revalidate). 35 since
+ * Dec 28, 2026: the page is made again every half hour, and its 1H has a price for every ten minutes of it (hourAnchors).
  */
-export const LAPSE_AHEAD_MS = 15 * 60_000;
+export const LAPSE_AHEAD_MS = 35 * 60_000;
 
 /**
  * The columns to hide: each of BLANK_HIDES whose every row has no number (n/a or "new"), or, given the anchors' times
@@ -316,12 +319,12 @@ export const LAPSE_AHEAD_MS = 15 * 60_000;
  */
 export function hiddenCols(
   items: Pick<ScreenerItem, "h1" | "h4">[],
-  anchorTs: Partial<Record<RecentKey, number>> = {},
+  anchorTs: AnchorTimes = {},
   nowTs: number | null = null,
 ): ColKey[] {
   return BLANK_HIDES.filter((k) => {
     const span = RECENT_SPANS.find((s) => s.key === k);
-    const t = anchorTs[k];
+    const t = k === "h1" && typeof nowTs === "number" ? hourAt(anchorTs, nowTs + LAPSE_AHEAD_MS).ts : anchorTs[k];
     if (span && typeof t === "number" && typeof nowTs === "number" && !spanFits(span.ms, t, nowTs + LAPSE_AHEAD_MS)) return true;
     return !items.some((it) => typeof it[k] === "number" && Number.isFinite(it[k]));
   });
@@ -392,6 +395,8 @@ export type ScreenerInput = {
    * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
    * absent. */
   priceTs?: number | null;
+  /** The later prices of the 1H (hourAnchors). */
+  hour?: readonly PriceReading[];
 };
 
 /** Rank by market cap, high to low, ties by netuid; subnets without a market cap get none. */
@@ -440,7 +445,7 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       rootProp: sig6(fl.rootProp),
       flow1d: typeof fl.flow1d === "number" ? sig6(fl.flow1d) : fl.flow1d,
       flow7d: typeof fl.flow7d === "number" ? sig6(fl.flow7d) : fl.flow7d,
-      logo: id && (id.logo || id.web) ? logoVersion((id.logo || id.web) as string) : null,
+      logo: logoOf(r.netuid, id),
     };
     // the anchor prices of the changes that are numbers (the same readings the server measured them from)
     const refs: (number | null)[] = [
@@ -454,6 +459,12 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     ];
     const a = refs.map((p) => (p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null));
     if (a.some((x) => x !== null)) item.a = a;
+    if (input.hour?.length && typeof item.h1 === "number") {
+      item.hs = input.hour.map((s) => {
+        const p = priceOf(s.prices, r.netuid);
+        return p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null;
+      });
+    }
     // the trade cost at the snapshot's own price and pool (never a live price)
     const tc = tradeCosts(r);
     if (tc) item.tc = [sig6(tc[0]) as number, sig6(tc[1]) as number, sig6(tc[2]) as number];
@@ -578,9 +589,16 @@ export function logoVersion(s: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-/** A subnet's logo on our own route (app/(swarm)/swarm/api/hub/logo/[netuid]), versioned by its URL on chain. */
-export function logoSrc(netuid: number, version: string): string {
-  return `/swarm/api/hub/logo/${netuid}?v=${version}`;
+/** The version of a subnet's logo: its URL on chain, else its website, else the copy we keep (subnetLogos.ts); null: none. */
+export function logoOf(netuid: number, id: { logo?: string; web?: string } | undefined): string | null {
+  const link = id?.logo || id?.web || (KEPT_LOGOS.has(netuid) ? `kept:${netuid}` : "");
+  return link ? logoVersion(link) : null;
+}
+
+/** A subnet's logo on our own route (app/(swarm)/swarm/api/hub/logo/[netuid]), versioned by its URL on chain; `big`:
+ * 192 px instead of 96, for the places that draw it at 48 CSS px or more. */
+export function logoSrc(netuid: number, version: string, big = false): string {
+  return `/swarm/api/hub/logo/${netuid}${big ? "/big" : ""}?v=${version}`;
 }
 
 /** A logo's stand-in (no logo on chain, or the logo route answered 404): the first letter or digit of the name, upper

@@ -16,9 +16,9 @@ const files = (dir, re) =>
     .filter((f) => re.test(f))
     .map((f) => dir + f);
 const TSX = files(COMP, /\.tsx?$/);
-// the six panels in page order (Dec 22, 2026: they were eight; the pool tax's facts moved into Where it comes from, and
+// the seven panels in page order (Dec 28, 2026: Pools gaining or losing is the new one; Dec 22, 2026: they were eight; the pool tax's facts moved into Where it comes from, and
 // the subnets' two lists into one panel with a switch), and AlphaBurned.tsx, that panel's second list
-const PANELS = ["VideoPanel", "BurnRate", "ByDay", "BySubnet", "Sources", "Ledger"].map((n) => `${COMP}${n}.tsx`);
+const PANELS = ["VideoPanel", "BurnRate", "ByDay", "BySubnet", "PoolGain", "Sources", "Ledger"].map((n) => `${COMP}${n}.tsx`);
 const PARTS = [...PANELS, `${COMP}AlphaBurned.tsx`];
 
 // hub-seo.test.mjs's lists: never these words, and (in the title, description, h1, panel titles and How text) no
@@ -174,38 +174,23 @@ test("'Live' is the browser's word: rendered only under `on`, which stays false 
   assert.match(hero, /\{on \? null : <span>\{` · \$\{stamp\(init\.head\.ts\)\}`\}<\/span>\}/);
 });
 
-test("the τ glyph: JetBrains Mono's greek file inside Hanken Grotesk, U+03C4 only", () => {
-  const css = read(`${COMP}burns.css`);
-  assert.match(
-    css,
-    /@font-face \{\s*font-family: "Hanken Grotesk";\s*font-style: normal;\s*font-weight: 400 800;\s*font-display: swap;\s*src: url\(\/swarm-site\/fonts\/jetbrains-mono-greek\.woff2\) format\("woff2"\);\s*unicode-range: U\+03C4;\s*\}/,
-  );
-  assert.ok(statSync(new URL("public/swarm-site/fonts/jetbrains-mono-greek.woff2", root)).size > 0);
-});
-
-test("burns.css: every Hanken Grotesk weight it declares has its Latin faces, the same files and ranges as swarm.css", () => {
-  // Dec 18 review: the τ face alone at 400 800 won the match for 500 and 700, and the Latin letters at those weights
-  // fell through to the system fallback (Arial on an iPhone)
-  const css = stripCss(read(`${COMP}burns.css`));
-  const swarm = stripCss(read("app/(swarm)/swarm.css"));
-  const faces = (text) => [...text.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((f) => /font-family:\s*["']Hanken Grotesk["']/.test(f));
-  const weight = (f) => /font-weight:\s*([^;]+);/.exec(f)[1].trim();
-  const range = (f) => /unicode-range:\s*([^;]+?)\s*;?\s*$/.exec(f.trim())[1].trim();
-  const file = (f) => /src:\s*url\(([^)]+)\)/.exec(f)[1];
-  const mine = faces(css);
-  assert.deepEqual([...new Set(mine.map(weight))], ["400 800"]);
-  for (const w of new Set(mine.map(weight))) {
-    const at = mine.filter((f) => weight(f) === w);
-    for (const name of ["hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2"]) {
-      const f = at.find((x) => file(x) === `/swarm-site/fonts/${name}`);
-      assert.ok(f, `${name} at ${w}`);
-      const theirs = faces(swarm).find((x) => file(x) === `/swarm-site/fonts/${name}`);
-      assert.ok(theirs, `swarm.css loads ${name}`);
-      assert.equal(range(f), range(theirs), `${name}: the same unicode range as swarm.css`);
-      assert.ok(statSync(new URL(`public/swarm-site/fonts/${name}`, root)).size > 0);
-    }
-    assert.ok(at.some((f) => /^U\+0000-00FF\b/.test(range(f))), `${w}: a face covers U+0000-00FF`);
+test("one typeface pair on every Swarm page (Jesus, Dec 28: \"Yes, new font everywhere\"), with a τ and a short hyphen of their own", () => {
+  const css = stripCss(read("app/(swarm)/swarm.css"));
+  const pitch = read("public/swarm-site/fonts.css");
+  assert.match(css, /--swarm-font-display: "Bricolage Grotesque", "Bricolage Fallback",/);
+  assert.match(css, /--swarm-font-body: "Host Grotesk", "Host Fallback",/);
+  // neither has a τ: JetBrains Mono's greek file fills it in, for that one character only
+  for (const family of ["Host Grotesk", "Bricolage Grotesque"]) {
+    const tau = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((f) => f.includes(`"${family}"`) && f.includes("jetbrains-mono-greek.woff2"));
+    assert.equal(tau.length, 1, family);
+    assert.match(tau[0], /unicode-range: U\+03C4;/);
   }
+  // Host Grotesk's own hyphen is as long as a dash: the short one is declared after it, so it wins (here and on /join)
+  for (const text of [css, pitch]) assert.ok(text.indexOf("hyphen.woff2") > text.indexOf("host-grotesk-latin.woff2") && text.includes("unicode-range:U+002D}"));
+  for (const f of ["jetbrains-mono-greek", "hyphen", "host-grotesk-latin", "bricolage-grotesque-latin"]) assert.ok(statSync(new URL(`public/swarm-site/fonts/${f}.woff2`, root)).size > 0, f);
+  // no page draws in the old pair, the join page and the drawn pictures included
+  for (const f of ["app/(swarm)/layout.tsx", "public/swarm-site/index.html", "public/swarm-site/core-glow.css", "public/swarm-site/legal.css", "public/swarm-site/fonts.css", "public/swarm-site/swarm-tokens.css", "public/swarm/tier-list/engine.js", "app/(swarm)/swarm/smart/_components/smartCard.ts", "app/(swarm)/swarm/smart/_components/SmartCurve.tsx", "app/(swarm)/swarm/api/hub/shareCard.tsx"])
+    assert.doesNotMatch(read(f), /Unbounded|Hanken|unbounded-|hanken-/, f);
 });
 
 test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a data URI is never an exception", () => {
@@ -218,7 +203,7 @@ test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a 
 
 test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
   const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
-  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \.\.\.pages/);
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
   assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
   const pages = JSON.parse(read("lib/swarm-pages.json"));
   assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");
@@ -393,10 +378,10 @@ test("the video panel: the browser's own player, our own file, nothing loaded be
   }
   // no numbers beside the video: the ones that were there are in Where it comes from
   assert.doesNotMatch(src, /<Tile\b|useBurns|"use client"/);
-  // the first panel under the fire and its light, then the other five: the rate, the days, the subnets, the sources, the
-  // blocks
+  // the first panel under the fire and its light, then the other six: the rate, the days, the subnets, the pools gaining
+  // or losing, the sources, the blocks
   const client = read(`${COMP}BurnsClient.tsx`);
-  assert.match(client, /<Hero \/>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="bh-spill" aria-hidden="true" \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<BurnRate \/>\s*<ByDay \/>\s*<BySubnet \/>\s*<Sources \/>\s*<Ledger \/>\s*<\/div>/);
+  assert.match(client, /<Hero \/>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="bh-spill" aria-hidden="true" \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<BurnRate \/>\s*<ByDay \/>\s*<BySubnet \/>\s*<PoolGain \/>\s*<Sources \/>\s*<Ledger \/>\s*<\/div>/);
   // no gold in the panel, its player or its link
   const css = stripCss(read(`${COMP}burns.css`));
   const block = css.slice(css.indexOf(".bs-vid {"), css.indexOf(".lg {"));

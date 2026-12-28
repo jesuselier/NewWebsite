@@ -675,7 +675,7 @@ test("the legend: layoutHeatmap's legend is the old code's, node for node (heatL
     if (anyNa) {
       const x = x0 + 7 * sw + NA_GAP;
       nodes.push({ t: "rect", x, y: ly, w: NA_W - 2, h: 10, rx: 2, c: "hm-k hm-na" });
-      nodes.push({ t: "text", x: r1(x + (NA_W - 2) / 2), y: ly + 24, s: "n/a", c: "t-tick", a: "middle" });
+      nodes.push({ t: "text", x: r1(x + NA_W - 2), y: ly + 24, s: "No data", c: "t-tick", a: "end" });
     }
     return nodes;
   };
@@ -801,6 +801,8 @@ test("the Bubbles code is its own chunk, loaded only while Bubbles is the view; 
 test("no new dependency; the new files import only React, the hub's own modules and their neighbours", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.deepEqual(Object.keys(pkg.dependencies), [
+    // the terminal's My wallet (Dec 28, 2026): an address checked and looked up in the visitor's own browser
+    "@noble/hashes",
     "@polkadot-api/metadata-builders",
     "@polkadot-api/substrate-bindings",
     "@vercel/analytics",

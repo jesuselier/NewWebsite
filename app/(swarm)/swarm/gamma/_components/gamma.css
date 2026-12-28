@@ -4,6 +4,8 @@
    .btn-gold). Phones first: 16 px sides, 44 px targets, nothing wider than the screen. */
 .gam {
   --pad: 56px;
+  /* one width for every page and its bar (Dec 28, 2026); the pages people work on (terminal, tier list) take the hub's 1560 */
+  --col: 1328px;
   --g-hi: var(--viz-seq-5); --g-lo: var(--viz-seq-1);
   --g-hot: #F1F9FF; --g-ice: #A6D2FA; --g-text: #DCEBFA; --g-mut: #9FB4CB;
   --ga-h: 64px;
@@ -17,7 +19,7 @@
 /* ---------- the bar ---------- */
 .ga-bar {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: var(--ga-h);
-  padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
+  padding: 0 max(var(--pad), env(safe-area-inset-right, 0px), (100% - var(--col)) / 2) 0 max(var(--pad), env(safe-area-inset-left, 0px), (100% - var(--col)) / 2);
   border-bottom: 1px solid var(--swarm-line);
 }
 .ga-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
@@ -74,13 +76,13 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gh-pip::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--g-hi); opacity: 0; animation: gh-pip 2.4s ease-out infinite; }
 @keyframes gh-pip { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 .gh-sep { flex: none; width: 1px; height: 12px; background: rgb(87 157 226 / .36); }
-.gh-h1 { margin-top: 22px; font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--g-text); text-wrap: balance; }
+.gh-h1 { margin-top: 22px; font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--g-text); text-wrap: balance; }
 
 /* the total: 19vw at 8 characters, scaled by 8 / n for other lengths (--n, heroParts in lib/hub/burns.ts) */
 .gh-n {
   --n: 8;
   display: flex; align-items: baseline; justify-content: center; margin-top: 10px;
-  font: 700 min(168px, calc(152vw / var(--n)))/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
+  font: 800 min(168px, calc(152vw / var(--n)))/1 var(--swarm-font-display); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
   color: var(--g-hot); white-space: nowrap; transition: text-shadow 1.6s ease;
 }
 .gh-int, .gh-dec { transition: color 1.6s ease; }
@@ -115,7 +117,7 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 @media (max-width: 640px) {
   .gh-in { padding-top: clamp(28px, 4.5vh, 48px); }
   .gh-pill { letter-spacing: .18em; }
-  .gh-h1 { margin-top: 18px; font-size: 19px; }
+  .gh-h1 { margin-top: 18px; font-size: 24px; }
   .gh-n { margin-top: 8px; letter-spacing: -.04em; }
   .gh-since { margin-top: 6px; }
   .gh-usd { font-size: 21px; }
@@ -128,7 +130,7 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 @media (max-width: 359px) { .gh-pill { letter-spacing: .08em; } }
 
 /* ---------- the panels: the hub's kit, a 1200 px column ---------- */
-.ga-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 8px max(var(--pad), env(safe-area-inset-left, 0px)); }
+.ga-wrap { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 8px max(var(--pad), env(safe-area-inset-left, 0px)); }
 .ga-key { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
 .ga-key.spent { background: var(--g-hi); }
 .ga-key.left { background: var(--g-lo); }

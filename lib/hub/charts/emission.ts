@@ -228,7 +228,7 @@ export function layoutEmission(input: EmissionInput, width: number): ChartModel 
   const max = Math.max(...bars.map((b) => b.r.share), 1e-12);
   const x0 = LW;
   const len = (v: number) => (v / max) * (W - LW - VW);
-  const snW = Math.max(...bars.map((b) => textWidth(b.sn, 11)), 0);
+  const snW = Math.max(...bars.map((b) => textWidth(b.sn, 12)), 0);
   const nodes: SvgNode[] = [];
   const hits: Hit[] = [];
   const usdRow = (tao: number) => {

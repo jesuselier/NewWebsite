@@ -122,7 +122,7 @@ export default async function BurnsPage() {
             <p>
               {DISCLAIMER} Chain data from Bittensor. TAO price from Hyperliquid.
             </p>
-            <a href={links.hub}>Back to the hub</a>
+            <a href={links.home}>Bittensor price</a>
           </footer>
         </div>
       </main>
