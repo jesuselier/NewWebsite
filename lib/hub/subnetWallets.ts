@@ -8,6 +8,7 @@
 // other is not called that.
 import { fallTone, pct, sale, type Tone } from "./subnetFacts.ts";
 import type { Pool } from "./tradeCost.ts";
+import { KNOWN } from "./whaleNames.ts";
 
 export type WalletKind = "team" | "likely" | "peer" | "exchange" | "foundation" | "validator" | "miner" | "chain" | "whale";
 /** One of the biggest wallets (all of the team's count as one); amounts in tokens. `of`: the subnet another team runs.
@@ -108,6 +109,13 @@ function holdWords(share: number, total: number, locked: number, fades: number):
   return `Owns ${pct(share)} of all tokens, ${part < 0.005 ? "nothing locked" : `${pct(part)} locked${fades / locked > 0.5 ? " but unlocking" : ""}`}`;
 }
 
+/** Who a whale is, once somebody has said so (whaleNames.ts), and the subnet they work with, in words. */
+function saidOf(kind: WalletKind, w: string, nameOf: (netuid: number) => string | null): { name: string | null; note: string | null } {
+  const k = kind === "whale" ? KNOWN[w] : undefined;
+  const net = k?.works === undefined ? null : nameOf(k.works);
+  return { name: k?.name ?? null, note: net ? `Works with ${net}` : null };
+}
+
 /** The rows of the page: whose it is, how much it has, how much of that is locked, and the price if it sold the rest. */
 export function walletRows(wallets: readonly BigWallet[], held: number, pool: Pool, nameOf: (netuid: number) => string | null): WalletRow[] {
   return wallets.map((w) => {
@@ -116,12 +124,14 @@ export function walletRows(wallets: readonly BigWallet[], held: number, pool: Po
     const share = held > 0 ? w.total / held : 0;
     // Jesus, Dec 28, 2026: "If it's root stakers it shouldn't be labeled red"
     const paid = w.kind === "chain";
+    const said = saidOf(w.kind, w.ws[0], nameOf);
+    const owns = holdWords(share, w.total, w.locked, w.fades);
     return {
       ws: w.ws,
-      who: w.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : KIND_WORDS[w.kind],
+      who: w.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : (said.name ?? KIND_WORDS[w.kind]),
       kind: w.kind,
       place: w.place,
-      words: paid ? "Kept for people staking TAO, paid out as they claim" : holdWords(share, w.total, w.locked, w.fades),
+      words: paid ? "Kept for people staking TAO, paid out as they claim" : said.note ? `${said.note}. ${owns}` : owns,
       locked: w.total > 0 ? Math.min(1, w.locked / w.total) : 0,
       share,
       fall,
@@ -132,7 +142,7 @@ export function walletRows(wallets: readonly BigWallet[], held: number, pool: Po
 
 /** One of a subnet's ten biggest wallets, one by one; amounts in tokens. */
 export type TopWallet = { w: string; kind: WalletKind; of: number | null; /** The name on its public profile. */ name: string | null; total: number; locked: number };
-export type TopRow = { w: string; kind: WalletKind; who: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone | null };
+export type TopRow = { w: string; kind: WalletKind; who: string; /** The subnet they work with, in words. */ note?: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone | null };
 
 /** What the members' own route answers with: one subnet's ten, and its token's price in TAO. */
 export type TopTen = { n: number; rows: TopRow[]; price: number };
@@ -142,7 +152,8 @@ export function topRows(top: readonly TopWallet[], held: number, pool: Pool, nam
   return top.map((t) => {
     const { fall } = sale(pool, Math.max(0, t.total - t.locked));
     const other = t.of === null ? null : nameOf(t.of);
-    const who = t.kind === "team" ? `${own} team` : t.kind === "likely" ? `Likely ${own} team` : t.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : (t.name ?? KIND_WORDS[t.kind]);
-    return { w: t.w, kind: t.kind, who, total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: t.kind === "chain" ? null : fallTone(fall) };
+    const said = saidOf(t.kind, t.w, nameOf);
+    const who = t.kind === "team" ? `${own} team` : t.kind === "likely" ? `Likely ${own} team` : t.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : (said.name ?? t.name ?? KIND_WORDS[t.kind]);
+    return { w: t.w, kind: t.kind, who, ...(said.note ? { note: said.note } : {}), total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: t.kind === "chain" ? null : fallTone(fall) };
   });
 }

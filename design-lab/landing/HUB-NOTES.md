@@ -8555,3 +8555,29 @@ paid" / "You can have a fun corner or something" / the crypto bubbles "near the 
   phone.
 - Checked: 68 page and width pairs from 320 to 820 px, guest and member; real taps at 360 and 440 px and clicks at 1,440; the
   hub, the Terminal and the price page in WebKit.
+
+## Dec 28, 2026: engy's biggest whale has a name
+
+Jesus, Dec 28, 2026: "Number one engy whale that's locked is algod (striker) he is working with the subnet so u can label that".
+
+- `lib/hub/whaleNames.ts` KNOWN: "Algod (Striker)", `works: 53`. The subnet's own page, the ten biggest, whale watch and the
+  Discord alerts read the name from there, with "Works with engy" beside it (the subnet's name as it is that day).
+- He stays a whale: his tokens are not in "Team tokens locked" or the team's unlock schedule, so the score is as it was.
+
+## Dec 28, 2026: a member's own names for wallets, and a tap on a move
+
+Jesus, Dec 28, 2026: "Add the ability to label a whale wallet" / "On whale moves if I click on an address it should show me
+holdings quickly / If I click on the subnet it should show me the subnet quickly".
+
+- Labels (`_member/labels.ts`, `LabelForm.tsx`; the rules in `lib/hub/whales.ts` labelsIn, withLabel, calledAs): up to 24
+  characters, kept in the member's own browser like the wallets they follow, never sent to the site. The name comes first
+  wherever the wallet is named: whale watch, the Terminal, the live trades, the ten biggest, a subnet's own page. Whale watch's
+  search finds it.
+- A move is two buttons (`whales/_components/Moves.tsx`): the subnet's opens the subnet, the rest of the row the wallet. Every
+  wallet with a move has its holdings in the page's answer (`WhaleView.movers`, 85 wallets, 2 KB of it packed), so they are there
+  at once.
+- The subnet's window (`SubnetCard.tsx`): price, market cap, volume, inflows and score from the same answer (`NetRow`), then its
+  candles and its ten biggest wallets, both asked for as the finger goes down. The live trades and the team moves open it too.
+  From a wallet's holdings the ten biggest open with that wallet lit up, as before.
+- The two members' answers are made from one reading of the chain when both are due (`sources-desk.ts` once). Their name in the
+  store went up to `desk2:`, so no old answer without `movers` is handed to the new page.

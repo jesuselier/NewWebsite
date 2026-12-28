@@ -116,7 +116,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
         {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{full ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}</> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
       </Window>
-      <Sheet view={whales} look={look} base={base} onLook={setLook} />
+      <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>

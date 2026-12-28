@@ -46,6 +46,10 @@ export type TermRow = {
   marks: Mark[] | null;
 };
 
+/** What a quick look at a subnet shows (whale watch's window). */
+export type NetRow = Pick<TermRow, "n" | "px" | "cap" | "vol" | "in1" | "was" | "score" | "verdict">;
+export const netRow = ({ n, px, cap, vol, in1, was, score, verdict }: TermRow): NetRow => ({ n, px, cap, vol, in1, was, score, verdict });
+
 /** TAO against its 20 weeks: the average of the last 20 weekly closes and their 21 week EMA. */
 export type Trend = { weeks: [t: number, close: number, avg: number | null, ema: number | null][]; avg: number; ema: number };
 /** TAO's change month by month, a row a year, January first; null: no trading, or still to come. */

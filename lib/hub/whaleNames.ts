@@ -11,6 +11,9 @@ export const KNOWN: Readonly<Record<string, Who>> = {
   "5HiveMEoWPmQmBAb8v63bKPcFhgTGCmST1TVZNvPHSTKFLCv": { kind: "bridge", name: "Tao Bridge", of: null },
   // the account of a contract on Bittensor's EVM (checked: its hash is this address); who runs it is not known
   "5DFJq8rizwbjpYFDLp5kEnsYyj8gAWj423nEmEDuKh66ZCy5": { kind: "contract", name: null, of: null },
+  // engy's biggest wallet (Jesus, Dec 28, 2026: "Number one engy whale that's locked is algod (striker) he is working with
+  // the subnet"). Still a whale: he works with the team, and his tokens are not counted as the team's.
+  "5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs": { kind: "whale", name: "Algod (Striker)", of: null, works: 53 },
 };
 
 /**

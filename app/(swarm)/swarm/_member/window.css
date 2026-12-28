@@ -26,7 +26,7 @@
 .tt li:first-child, .tt li[data-on], .tt li[data-on] + li { border-top-color: transparent; }
 .tt li > :is(div, button) { display: grid; grid-template: "n l v" auto "n b k" auto / 24px minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; width: calc(100% + 24px); margin: 0 -12px; padding: 12px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; }
 .tt button { cursor: pointer; transition: background-color .16s ease; }
-.tt li[data-on] > div { background: var(--on); color: var(--ink); }
+.tt li[data-on] > :is(div, button) { background: var(--on); color: var(--ink); }
 .tt-n { grid-area: n; align-self: start; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 .tt-l { grid-area: l; min-width: 0; }
 .tt-l b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 17px/1.3 var(--swarm-font-body); overflow-wrap: anywhere; }
@@ -40,11 +40,26 @@
 .tt-k { grid-area: k; font: 400 13px/1 var(--swarm-font-body); color: var(--up); }
 .tt li[data-on] :is(.tt-n, .tt-l i, .tt-v i, .tt-k) { color: #48484A; }
 .tt li[data-on] .tt-b { background: #C7C7CC; } .tt li[data-on] .tt-b > i { background: #636366; }
+.tt-l u { margin-left: 8px; color: var(--swarm-text); font-weight: 600; text-decoration: none; }
+.tt li[data-on] .tt-l u { color: var(--ink); }
+/* a member's own name for a wallet (LabelForm.tsx) */
+.lb-do { display: flex; flex: none; align-items: center; gap: 4px; }
+.lb-do > button:first-child, .lb button { height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ctl); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer; }
+.lb { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 12px 0 0; }
+.lb label { flex: 1 1 160px; min-width: 0; }
+.lb label span { display: block; margin-bottom: 8px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.lb input { width: 100%; height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); color: var(--swarm-text); font: 400 17px/1.3 var(--swarm-font-body); }
+.lb input::placeholder { color: var(--swarm-text-muted); }
+.lb input:focus { outline: 2px solid var(--swarm-text); outline-offset: 0; }
+.lb button[type="submit"] { background: var(--on); color: var(--ink); }
+.lb button:disabled { background: var(--ctl); color: var(--swarm-text-muted); cursor: default; }
+.lb .lb-off { background: none; color: var(--swarm-text-muted); }
+.tt .lb { margin: 4px 0 16px; }
 .tt-out { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 12px -12px 0; padding: 12px; border-radius: 12px; background: var(--on); }
 .tt-out > span:first-child { font: 600 17px/1.3 var(--swarm-font-body); color: #48484A; }
 .tt-out :is(b, strong) { color: var(--ink); } .tt-out .wh-who i { color: #48484A; }
 .tt-out strong { font: 800 17px/1.3 var(--swarm-font-display); white-space: nowrap; }
-@media (hover: hover) { .tt button:hover { background: var(--card-2); } }
+@media (hover: hover) { .tt li:not([data-on]) > button:hover { background: var(--card-2); } }
 
 @media (max-width: 767px) {
   .mw-sheet { width: 100vw; max-width: 100vw; max-height: 88dvh; margin: auto 0 0; border-radius: 24px 24px 0 0; }

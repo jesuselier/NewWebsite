@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { putReady, takeReady, type Ready } from "./ready";
 import { getTerminal, getWhaleView } from "./sources-subnet-pages";
-import type { TermView } from "./terminal";
+import { netRow, type NetRow, type TermView } from "./terminal";
 import { whaleAlerts, type AlertsRun } from "./whaleAlerts";
 import type { WhaleView } from "./whales";
 
@@ -13,21 +13,31 @@ import type { WhaleView } from "./whales";
 // the servers that come after (ready.ts), so nobody waits for the chain.
 
 export type TerminalDesk = { view: TermView; whales: WhaleView };
-export type WhalesDesk = { whales: WhaleView };
+export type WhalesDesk = { whales: WhaleView; rows: NetRow[] };
 export type DeskPage = "terminal" | "whales";
 
 /** An answer older than this is handed out all the same, and a newer one made right after. */
 const FRESH_MS = 600_000;
+/** The number goes up whenever the browser's side needs something an older answer does not have. */
+const readyDesk = (page: DeskPage) => `desk2:${page}`;
 const kept = new Map<DeskPage, Ready>();
 const making = new Map<DeskPage, Promise<Ready | null>>();
 const old = (r: Ready | null | undefined): boolean => !r || Date.now() - r.at >= FRESH_MS;
 
+/** Both pages are made of the same two readings: asked for at the same time, each is made once. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let on: Promise<T> | null = null;
+  return () => (on ??= read().finally(() => (on = null)));
+}
+const whalesNow = once(getWhaleView);
+const termNow = once(getTerminal);
+
 async function make(page: DeskPage): Promise<Ready | null> {
-  const [whales, view] = await Promise.all([getWhaleView(), page === "terminal" ? getTerminal() : null]);
+  const [whales, view] = await Promise.all([whalesNow(), termNow()]);
   if (!whales || (page === "terminal" && !view)) return null;
-  const next = { at: Date.now(), body: JSON.stringify(page === "terminal" ? { view, whales } : { whales }) };
+  const next = { at: Date.now(), body: JSON.stringify(page === "terminal" ? { view, whales } : ({ whales, rows: view?.rows.map(netRow) ?? [] } satisfies WhalesDesk)) };
   kept.set(page, next);
-  await putReady([{ name: `desk:${page}`, ...next }]);
+  await putReady([{ name: readyDesk(page), ...next }]);
   return next;
 }
 function again(page: DeskPage): Promise<Ready | null> {
@@ -47,7 +57,7 @@ function again(page: DeskPage): Promise<Ready | null> {
 export async function deskText(page: DeskPage): Promise<Ready | null> {
   let last = kept.get(page) ?? null;
   if (old(last)) {
-    const [ready] = await takeReady([`desk:${page}`]);
+    const [ready] = await takeReady([readyDesk(page)]);
     if (ready && ready.at > (last?.at ?? 0)) kept.set(page, (last = ready));
   }
   if (!last) return again(page);
@@ -58,8 +68,7 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
 /** Twice an hour (api/hub/whales/tick): both answers made again when they are old, and Discord told what is new. */
 export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" }> {
   const pages = ["terminal", "whales"] as const;
-  const have = await takeReady(pages.map((p) => `desk:${p}`));
-  const done = await Promise.all(pages.map((p, i) => (old(have[i]) ? again(p) : null)));
-  const view = await getWhaleView();
+  const have = await takeReady(pages.map(readyDesk));
+  const [view, ...done] = await Promise.all([whalesNow(), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
   return { desks: done.filter(Boolean).length, alerts: view ? await whaleAlerts(view) : "no answer from the chain" };
 }

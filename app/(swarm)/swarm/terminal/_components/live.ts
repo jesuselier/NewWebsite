@@ -27,6 +27,8 @@ function chart(n: number): Promise<ChartData> {
   read.catch(() => got.delete(n));
   return read;
 }
+/** On its way before it is needed. */
+export const warmChart = (n: number): void => void chart(n).catch(() => undefined);
 export function useChart(n: number): ChartData | "wait" | "failed" {
   const [state, setState] = useState<{ n: number; data: ChartData | "failed" } | null>(null);
   useEffect(() => {

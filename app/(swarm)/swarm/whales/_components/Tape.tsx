@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { addressStart, rawOfAddress, tapeFlow } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
+import { useLabels } from "../../_member/labels";
 import Pick from "../../subnets/_components/Pick";
 import { Net, usePrices } from "./bits";
 import { useTape } from "./tapeStore";
@@ -21,7 +22,8 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView
   const tape = useTape(view.codes);
   const { usd, amount } = usePrices(view);
   const [size, setSize] = useState<Size>("100");
-  const names = useMemo(() => new Map(Object.entries(view.who).flatMap(([w, x]) => (x.name ? [[rawOfAddress(w), x.name] as const] : []))), [view.who]);
+  const labels = useLabels();
+  const names = useMemo(() => new Map([...Object.entries(view.who).flatMap(([w, x]) => (x.name ? [[w, x.name] as const] : [])), ...Object.entries(labels)].map(([w, name]) => [rawOfAddress(w), name] as const)), [view.who, labels]);
   const min = Number(size) / (usd ?? 200);
   const mine = only ? tape.trades.filter((t) => t.n === only) : tape.trades;
   const shown = mine.filter((t) => t.tao >= min).slice(0, rows);

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { KIND_TAG, SPANS, flowOf, totalOf, type SpanKey, type Whale, type WhaleView } from "@/lib/hub/whales";
+import { useLabels } from "../../_member/labels";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
 import { Change, Owner, Star, usePrices } from "./bits";
@@ -22,12 +23,13 @@ export default function WhaleList({ view, span, rows = 20, search = true, onWhal
   const [find, setFind] = useState("");
   const [open, setOpen] = useState(false);
   const mine = useFollowed();
+  const labels = useLabels();
   const place = new Map(view.whales.map((x, i) => [x.w, i + 1]));
   const q = find.trim().toLowerCase();
   const worth = (x: Whale) => totalOf(x, price);
   const flow = (x: Whale) => flowOf(x, span, price);
   const list = view.whales
-    .filter((x) => (q ? `${x.w} ${view.who[x.w]?.name ?? ""} ${KIND_TAG[view.who[x.w]?.kind ?? "whale"]}`.toLowerCase().includes(q) : sort !== "mine" || mine.includes(x.w)))
+    .filter((x) => (q ? `${x.w} ${labels[x.w] ?? ""} ${view.who[x.w]?.name ?? ""} ${KIND_TAG[view.who[x.w]?.kind ?? "whale"]}`.toLowerCase().includes(q) : sort !== "mine" || mine.includes(x.w)))
     .map((x) => ({ x, tao: worth(x), by: flow(x) }))
     .filter((r) => (sort === "added" ? (r.by ?? 0) > 1 : sort === "sold" ? (r.by ?? 0) < -1 : true))
     .sort((a, b) => (sort === "added" ? b.by! - a.by! : sort === "sold" ? a.by! - b.by! : b.tao - a.tao));
@@ -57,7 +59,7 @@ export default function WhaleList({ view, span, rows = 20, search = true, onWhal
                   <span className="wh-by"><Change tao={by} amount={amount} /></span>
                   <strong>{amount(tao)}</strong>
                 </button>
-                <Star w={x.w} name={view.who[x.w]?.name ?? x.w.slice(0, 6)} />
+                <Star w={x.w} name={labels[x.w] ?? view.who[x.w]?.name ?? x.w.slice(0, 6)} />
               </li>
             ))}
           </ul>

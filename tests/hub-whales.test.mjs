@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { addressFrom, rawFrom } from "../lib/hub/ss58.ts";
 import { addressStart, bytesOfHex, mergeTrades, rawOfAddress, tapeFlow, tradesOf } from "../lib/hub/tape.ts";
+import { topRows, walletRows } from "../lib/hub/subnetWallets.ts";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "../lib/hub/whaleNames.ts";
 import * as W from "../lib/hub/whales.ts";
 
@@ -181,4 +182,49 @@ test("members only: the desk's numbers and the wallets ask who is there first, a
   assert.ok(!/DISCORD_WHALE_WEBHOOK/.test(tick));
   assert.match(read("lib/hub/whaleAlerts.ts"), /process\.env\.DISCORD_WHALE_WEBHOOK/);
   assert.ok(!/secret|token|webhook/i.test(read(".github/workflows/whale-alerts.yml").replace(/^\s*#.*$/gm, "")), "the workflow holds no secret");
+});
+
+test("engy's biggest whale by name, as someone who works with the subnet and not as its team", () => {
+  const w = "5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs";
+  assert.deepEqual(KNOWN[w], { kind: "whale", name: "Algod (Striker)", of: null, works: 53 });
+  const pool = { alphaIn: 1_250_000, taoIn: 41_000, price: 0.0326, fee: 0.0005 }, nameOf = (n) => (n === 53 ? "engy" : null);
+  const [row] = topRows([{ w, kind: "whale", of: null, name: null, total: 1_263_683, locked: 1_214_988 }], 4_403_800, pool, nameOf, "engy");
+  assert.deepEqual([row.who, row.note, row.kind], ["Algod (Striker)", "Works with engy", "whale"]);
+  const [big, other] = walletRows([{ ws: [w], kind: "whale", of: null, total: 1_263_683, locked: 1_214_988, fades: 0, place: 1 }, { ws: ["5other"], kind: "whale", of: null, total: 378_012, locked: 0, fades: 0, place: 2 }], 4_403_800, pool, nameOf);
+  assert.deepEqual([big.who, big.words, big.kind], ["Algod (Striker)", "Works with engy. Owns 29% of all tokens, 96% locked", "whale"]);
+  assert.equal(other.who, "Whale");
+});
+
+test("a member's own label comes first wherever a wallet is named, and what is known about it stays under it", () => {
+  const w = "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ", x = "5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs";
+  assert.deepEqual(W.calledAs(w, undefined, undefined), { name: "5GaTC…Dy3iJ", sub: null });
+  assert.deepEqual(W.calledAs(w, undefined, "Early buyer"), { name: "Early buyer", sub: "5GaTC…Dy3iJ" });
+  assert.deepEqual(W.calledAs(w, { kind: "exchange", name: null, of: null }, undefined), { name: "Exchange", sub: "5GaTC…Dy3iJ" });
+  assert.deepEqual(W.calledAs(w, { kind: "team", name: "Lium team", of: 51 }, "Mine"), { name: "Mine", sub: "Lium team · 5GaTC…Dy3iJ" });
+  const algod = { ...KNOWN[x], note: "Works with engy" };
+  assert.deepEqual(W.calledAs(x, algod, undefined), { name: "Algod (Striker)", sub: "Works with engy · 5GZJz…KSsBs" });
+  // kept tidy, one a wallet, an empty one takes it off, and nothing else that may be in there gets through
+  const one = W.withLabel({}, w, "  Early \n buyer  ");
+  assert.deepEqual(one, { [w]: "Early buyer" });
+  assert.deepEqual(W.withLabel(W.withLabel(one, x, "y".repeat(60)), w, " "), { [x]: "y".repeat(W.LABEL_MAX) });
+  assert.deepEqual(W.withLabel({}, "5other", "A name"), {});
+  assert.deepEqual([W.labelsIn(JSON.stringify({ [w]: "A", [x]: 5, bad: "B" })), W.labelsIn("[1]"), W.labelsIn("not json"), W.labelsIn(null)], [{ [w]: "A" }, {}, {}, {}]);
+  // they stay in the member's browser
+  const store = read("app/(swarm)/swarm/_member/labels.ts") + read("app/(swarm)/swarm/_member/LabelForm.tsx");
+  assert.ok(!/fetch\(|sendBeacon|XMLHttpRequest/.test(store) && store.includes("localStorage.setItem"));
+});
+
+test("a move's row: the wallet opens its holdings, the subnet opens the subnet, and both are in the page's answer already", () => {
+  const w = "app/(swarm)/swarm/whales/_components/";
+  const moves = read(`${w}Moves.tsx`);
+  assert.match(moves, /className="wh-mw" onClick=\{\(\) => onWallet\(m\[0\]\)\}/);
+  assert.match(moves, /className="wh-mn" onPointerDown=\{\(\) => warmNet\(m\[1\]\)\} onClick=\{\(\) => onNet\(m\[1\]\)\}/);
+  // every wallet of a move that is not among the biggest is kept with what it holds
+  const source = read("lib/hub/sources-whales.ts");
+  assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);
+  assert.match(source, /\.filter\(\(w\) => !big\.has\(w\)\)/);
+  assert.match(read(`${w}Sheet.tsx`), /view\.whales\.find\(\(x\) => x\.w === look\.w\) \?\? view\.movers\.find/);
+  assert.match(read("lib/hub/sources-desk.ts"), /\{ whales, rows: view\?\.rows\.map\(netRow\) \?\? \[\] \}/);
+  // a label stays in the member's browser
+  assert.ok(!/fetch\(|sendBeacon/.test(read("app/(swarm)/swarm/_member/labels.ts") + read("app/(swarm)/swarm/_member/LabelForm.tsx")));
 });

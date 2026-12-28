@@ -124,7 +124,7 @@ const words = (x: unknown): string => {
   }
 };
 
-type Store = { at: number; codes: TapeCodes; whales: Whale[]; moves: (Move[] | null)[]; teams: Group[]; team: TeamMove[]; names: [w: string, name: string][]; acts: [w: string, by: string[]][] };
+type Store = { at: number; codes: TapeCodes; whales: Whale[]; movers: Whale[]; moves: (Move[] | null)[]; teams: Group[]; team: TeamMove[]; names: [w: string, name: string][]; acts: [w: string, by: string[]][] };
 const walletsCached = cached(
   // `known`: which of the past days were read, so a reading without one is not kept in place of a whole one
   async (known: string): Promise<{ data: Store; asOf: number }> => {
@@ -142,7 +142,10 @@ const walletsCached = cached(
     const whales = whaleRows(top, by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds: holds.slice(0, 40) }));
     // an exchange's own wallets move for its customers, all day long
     const min = MOVE_USD / usd;
-    const moves = then.map((t) => (t ? movesOf(by, t, price, min).filter((m) => !HOUSE.has(m[0])).slice(0, 250).map(([w, n, d]): Move => [of(w), n, d]) : null));
+    const moved = then.map((t) => (t ? movesOf(by, t, price, min).filter((m) => !HOUSE.has(m[0])).slice(0, 250) : null));
+    const moves = moved.map((list) => list?.map(([w, n, d]): Move => [of(w), n, d]) ?? null);
+    const big = new Set(top);
+    const movers = whaleRows([...new Set(moved.flatMap((list) => list ?? []).map((m) => m[0]))].filter((w) => !big.has(w)), by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds: holds.slice(0, 20) }));
     const held = then.map((t) => groupOf(own, by, t, price));
     const team = teamMoves(new Map([...teams].map(([n, t]) => [n, [...t].map(rawFrom)])), by, then);
     const all = [...new Set([...whales.map((x) => x.w), ...moves.flatMap((m) => m ?? []).map((m) => m[0])])];
@@ -160,9 +163,9 @@ const walletsCached = cached(
     const code = (event: string) => b.buildEvent("SubtensorModule", event).location;
     const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1], swapped: code("StakeSwapped")[1] };
     const at = Date.now();
-    return sized("btwhales", { data: { at, codes, whales, moves, teams: held, team, names, acts }, asOf: at });
+    return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },
-  ["hub-bt-whales-v6"],
+  ["hub-bt-whales-v7"],
   { revalidate: 1800, tags: ["hub-bt-whales"] },
 );
 
@@ -179,7 +182,7 @@ export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number
   side = { price, usd: taoUsd ?? 200, then, teams };
   const r = await settle("bittensor", "Bittensor chain", () => walletsCached(then.map((t) => (t ? 1 : 0)).join("")), "bt-whales");
   if (!r.ok) return null;
-  const { at, codes, whales, moves, teams: held, team, names, acts } = r.data;
+  const { at, codes, whales, movers, moves, teams: held, team, names, acts } = r.data;
   const by = new Map([...teams].flatMap(([n, set]) => [...set].map((w): [string, number] => [w, n])));
   const name = new Map(names);
   const actors = new Map(acts);
@@ -188,7 +191,8 @@ export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number
     const called = (n: number) => nets.get(n)?.name ?? `Subnet ${n}`;
     const likely = LIKELY_TEAM[w];
     const team = by.get(w) ?? (actors.get(w) ?? []).flatMap((a) => by.get(a) ?? [])[0];
-    if (KNOWN[w]) who[w] = KNOWN[w];
+    const known = KNOWN[w];
+    if (known) who[w] = known.works === undefined ? known : { ...known, note: `Works with ${called(known.works)}` };
     else if (EXCHANGES.has(w)) who[w] = { kind: "exchange", name: null, of: null };
     else if (team !== undefined) who[w] = { kind: "team", name: `${called(team)} team`, of: team };
     else if (likely !== undefined) who[w] = { kind: "likely", name: `Likely ${called(likely)} team`, of: likely };
@@ -201,6 +205,7 @@ export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number
     codes,
     price: Object.fromEntries([...price].map(([n, p]) => [n, Number(p.toPrecision(6))])),
     whales,
+    movers,
     moves: Object.fromEntries(SPANS.map((s, i) => [s.key, moves[i] ?? null])) as WhaleView["moves"],
     teams: Object.fromEntries(SPANS.map((s, i) => [s.key, held[i]])) as WhaleView["teams"],
     team,

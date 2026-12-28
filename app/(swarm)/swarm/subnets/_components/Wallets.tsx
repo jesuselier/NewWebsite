@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { TopRow, Unlock, WalletRow } from "@/lib/hub/subnetWallets";
+import { useLabels } from "../../_member/labels";
 import TopTenList from "../../_member/TopTenList";
 import Window from "../../_member/Window";
 import Logo from "./Logo";
@@ -15,6 +16,7 @@ const whole = (x: number) => `${Math.round(x * 100)}%`;
     it with the whale in question being highlighted"). `price`: TAO a token. */
 export default function Wallets({ rows, top, price, net, unlock, taoUsd }: { rows: WalletRow[]; top: TopRow[]; price: number | null; net: { n: number; name: string; logo: string | null }; unlock: Unlock | null; taoUsd: number | null }) {
   const { say, amount } = useSay(taoUsd);
+  const labels = useLabels();
   const [mark, setMark] = useState<string[] | null>(null);
   if (!rows.length) return null;
   const opens = top.length > 0 && price !== null;
@@ -27,7 +29,7 @@ export default function Wallets({ rows, top, price, net, unlock, taoUsd }: { row
             const inside = (
               <>
                 <span className="sw-n">{r.place ?? ""}</span>
-                <span className="sw-l"><b>{r.who}</b><i>{r.words}</i></span>
+                <span className="sw-l"><b>{(r.ws.length === 1 ? labels[r.ws[0]] : undefined) ?? r.who}</b><i>{r.words}</i></span>
                 <span className="sw-b" data-tone={r.tone ?? undefined} aria-hidden="true"><i style={{ width: whole(r.locked) }} /></span>
                 <span className="sw-v"><strong>{r.tone === null ? (r.share < 0.01 ? "under 1%" : whole(r.share)) : r.fall < 0.0005 ? "0%" : r.fall < 0.01 ? "-0." + Math.max(1, Math.round(r.fall * 1000)) + "%" : `-${whole(r.fall)}`}</strong><i>{r.tone === null ? "of all tokens" : "if it sells"}</i></span>
               </>

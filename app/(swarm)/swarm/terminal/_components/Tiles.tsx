@@ -8,7 +8,7 @@ import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { withBars } from "@/lib/hub/taoPrice";
 import { BACKS, MARKS, TILES, WATCH_COLS, changeOf, colOf, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
-import { SPANS, shortWallet, type Move, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { SPANS, shortWallet, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveMids } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
@@ -98,7 +98,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return <Tape view={whales} only={t.n} rows={narrow ? 8 : 60} onNet={desk.focus} />;
-  if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 6 : 40} onMove={(m: Move) => desk.look(whales.whales.some((x) => x.w === m[0]) ? { w: m[0] } : { w: m[0], n: m[1] > 0 ? m[1] : undefined })} />;
+  if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 6 : 40} onWallet={(w) => desk.look({ w })} onNet={(n) => desk.look({ n })} />;
   if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 6 : 40} search={false} onWhale={(w) => desk.look({ w })} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
   if (t.kind === "wallet") return <WalletTile t={t} desk={desk} />;
