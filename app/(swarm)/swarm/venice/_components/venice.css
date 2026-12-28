@@ -95,6 +95,9 @@
 .vb-token .gd-plot { height: 260px; margin-top: 44px; }
 .vb-token .vb-flag { border-left-color: rgb(255 255 255 / .22); left: 0; }
 .vb-token .vb-flag b { left: 0; transform: none; border-radius: 0 8px 8px 0; color: var(--swarm-text); background: #2C2C2E; }
+.vb-usage .vb-stack { width: calc(100% - 1.5px); }
+/* 124 days on a phone: one shape, its bars too thin to stand apart */
+@media (max-width: 640px) { .vb-usage .vb-stack { width: calc(100% + 1px); margin-right: -1px; } .vb-usage .vb-stack > i:first-child { border-radius: 0; } }
 .vt { width: 100%; margin: 20px 0 0; border-collapse: collapse; font: 500 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .vt :is(th, td) { padding: 12px 0 12px 8px; border-top: 1px solid var(--swarm-line); text-align: right; }
 .vt tr > :first-child { padding-left: 0; text-align: left; }

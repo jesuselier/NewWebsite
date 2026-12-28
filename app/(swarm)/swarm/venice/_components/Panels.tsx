@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { usdPrice } from "@/lib/hub/format";
-import { dayLabel, midnightOf, usd } from "@/lib/hub/burns";
+import { dayLabel, midnightOf, usd, utcDate } from "@/lib/hub/burns";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { dayTicks } from "@/lib/hub/charts/gammaDays";
-import { BEFORE, MINT_POST, MINT_STEPS, REVENUE, SAID, VVV_RANGES, dateText, monthText, pct, short, tokenomics, txUrl, usdShort, vvvText, type Burn, type TokenMonth, type VeniceBar, type VeniceCharts, type VeniceMonth, type VeniceMonthly, type VeniceView, type VvvRange } from "@/lib/hub/venice";
+import { AI_TOKENS, BEFORE, MINT_POST, MINT_STEPS, REVENUE, SAID, VVV_RANGES, dateText, monthText, pct, short, tokenomics, txUrl, usdShort, vvvText, type Burn, type TokenMonth, type VeniceBar, type VeniceCharts, type VeniceMonth, type VeniceMonthly, type VeniceView, type VvvRange } from "@/lib/hub/venice";
 import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
 import Seg from "../../hub/_components/charts/Seg";
 import TableView from "../../hub/_components/charts/TableView";
@@ -360,6 +360,53 @@ export function Tokenomics({ view }: { view: VeniceView }) {
                 rows={[...all].reverse().map((m) => [`${monthText(m.m)}${m.open ? " so far" : ""}`, short(m.rate), pct(m.inflation), ...(m.next ? ["", "", ""] : [short(m.made), short(m.burned), short(m.made - m.burned)])])}
               />
             }
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** AI tokens Venice served each day, from its own chart. */
+export function Usage() {
+  const { from, t } = AI_TOKENS;
+  const days = t.map((v, i) => ({ d: utcDate(midnightOf(from) + i * 86_400_000), v }));
+  const last = days[days.length - 1];
+  const text = (v: number) => `${(v / 100).toFixed(2)}T`;
+  const cols = days.map(({ d, v }): Col => {
+    const day = dayLabel(midnightOf(d));
+    const month = d.endsWith("-01") ? day.split(" ")[0] : undefined;
+    return { key: d, parts: [{ v, tone: "hi" }], x: month, xPhone: month, tip: <Tip v={`${text(v)} AI tokens`} n={day} /> };
+  });
+  return (
+    <section className="panel full" aria-labelledby="ve-usage">
+      <header className="p-head">
+        <h2 className="p-title" id="ve-usage">
+          AI tokens a day
+        </h2>
+        <p className="p-meta">
+          <span>As Venice says</span>
+        </p>
+      </header>
+      <div className="p-body">
+        <div className="c-body">
+          <p className="vp-big">
+            <b>{(last.v / 100).toFixed(1)}T</b>
+            <span>
+              on {dayLabel(midnightOf(last.d))}, up {Math.round(last.v / t[0])}x since {dayLabel(midnightOf(from)).split(" ")[0]}
+            </span>
+          </p>
+          <Bars cols={cols} tick={(v) => (v ? `${v / 100}T` : "0")} least={1} className="vb-months vb-usage" />
+          <ChartMore
+            how={
+              <HowTo
+                items={[
+                  { term: "AI tokens", text: "The pieces of words AI models read and write. More of them a day means people use Venice more. They are not VVV." },
+                  { term: "The numbers", text: "Read off Venice's own chart, each day to about 0.01 trillion." },
+                ]}
+              />
+            }
+            table={<TableView caption="AI tokens Venice served by day" columns={[{ label: "Day" }, { label: "AI tokens", numeric: true }]} rows={[...days].reverse().map((x) => [dateText(x.d), text(x.v)])} />}
           />
         </div>
       </div>

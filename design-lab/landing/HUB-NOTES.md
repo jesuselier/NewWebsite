@@ -8660,3 +8660,6 @@ list, "This month in Venice".
 - The three cuts moved out of "New VVV and burned". `axisSteps(max, least)` takes a smaller top for a percent axis.
 - Also since the page went live: his explainer video at the foot, and `hub/_components/charts/useTip.ts`, shared by the
   Venice, Burns and Gamma bars, so a tapped bar's numbers stay on a phone until a tap elsewhere or a scroll.
+- **AI tokens a day** (`Usage`, `AI_TOKENS`): Jesus sent Venice's chart of the tokens it serves ("tokens per day"). The
+  picture has no numbers on its bars, so each day's top was measured against the gridlines (0.2T is 29.4 pixels, so about
+  0.01T a day). Only the totals are used. A newer chart from Venice means reading it again; the page never adds a day.

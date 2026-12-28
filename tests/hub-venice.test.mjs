@@ -189,6 +189,17 @@ test("tokenomics: the chain's own months since the launch, then only what Venice
   near(steps.at(-1).net, (1e6 - v.aDay * 365) / (v.head.supply - v.head.zero), 1e-9);
 });
 
+test("AI tokens a day: Venice's own chart, day by day to Dec 27, and never called VVV", () => {
+  const { from, t } = V.AI_TOKENS;
+  assert.deepEqual([from, t.length, t[0], t.at(-1)], ["2026-08-26", 124, 21, 313]);
+  assert.equal(new Date(midnightOf(from) + (t.length - 1) * DAY).toISOString().slice(0, 10), "2026-12-27");
+  // against the picture's own marks: 1T passed at the end of October, 2T in December
+  const on = (d) => t[(midnightOf(d) - midnightOf(from)) / DAY];
+  assert.ok(on("2026-10-31") > 100 && on("2026-10-25") < 90 && on("2026-12-07") > 195 && on("2026-11-30") < 195);
+  t.reduce((x, y) => (assert.ok(Number.isInteger(y) && Math.abs(y - x) < 40), y));
+  assert.match(read(`${COMP}Panels.tsx`), /They are not VVV\./);
+});
+
 test("a month in Venice: its own numbers, short names, and the burns made counted on the chain", () => {
   for (const { m, items } of V.SAID) {
     assert.match(m, /^20\d\d-\d\d$/);
