@@ -5,6 +5,7 @@ import { hubLinks } from "@/lib/hub/links";
 import { getMemberOverview } from "@/lib/hub/sources-subnet-pages";
 import { pagesPass } from "@/lib/member/session";
 import SubnetList from "../../../subnets/_views/SubnetList";
+import "../../../whales/_components/whales.css";
 
 // Reached only through proxy.ts, for a signed-in Swarm member (Dec 28, 2026). `pass` is the part of the address nobody
 // outside knows; any other one is a page that does not exist.

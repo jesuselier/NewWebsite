@@ -8,7 +8,7 @@ import LabelForm from "../../_member/LabelForm";
 import { useLabels } from "../../_member/labels";
 import Window from "../../_member/Window";
 import { Change, Net, Star, TaoMark, usePrices } from "./bits";
-import { SubnetCard, TopView, warmNet, type NetView } from "./SubnetCard";
+import { SubnetCard, TopView, warmNet, type Extra, type NetView } from "./SubnetCard";
 import { useLook, useNames } from "./useLook";
 
 /** What the window shows: a wallet, a subnet, or (both) that subnet's ten biggest wallets with the wallet lit up. */
@@ -20,8 +20,8 @@ export type Look = { w?: string; n?: number };
  * quickly / If I click on the subnet it should show me the subnet quickly"). A wallet that is not in the page's own lists is
  * read from the chain by the browser, and so is a pasted one, with its TAO (`whole`). `off`: the page's numbers did not come.
  */
-type Props = { view: NetView; rows: readonly NetRow[]; look: Look | null; base: string; onLook: (next: Look | null) => void; whole?: boolean; off?: boolean };
-export default function Sheet({ view: page, rows, look, base, onLook, whole, off }: Props) {
+type Props = { view: NetView; rows: readonly NetRow[]; look: Look | null; base: string; onLook: (next: Look | null) => void; whole?: boolean; off?: boolean; /** More about the subnet it shows. */ extra?: Extra };
+export default function Sheet({ view: page, rows, look, base, onLook, whole, off, extra }: Props) {
   const [from, setFrom] = useState<Look | null>(null);
   const close = useCallback(() => {
     setFrom(null);
@@ -48,7 +48,7 @@ export default function Sheet({ view: page, rows, look, base, onLook, whole, off
       ) : look?.n !== undefined && look.w ? (
         <TopView key={look.n} n={look.n} mark={[look.w]} view={view} base={base} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
       ) : look?.n !== undefined ? (
-        <SubnetCard key={look.n} n={look.n} row={rows.find((r) => r.n === look.n)} view={view} base={base} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
+        <SubnetCard key={look.n} n={look.n} row={rows.find((r) => r.n === look.n)} view={view} base={base} extra={extra} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
       ) : null}
     </Window>
   );

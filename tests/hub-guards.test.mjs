@@ -96,6 +96,9 @@ const DATA_HOSTS = new Set([
   // narratives maybe"; approved by Jesus): CoinMarketCap's categories, read by the server with a key of ours
   // (lib/hub/sources-narratives.ts)
   "pro-api.coinmarketcap.com",
+  // when each subnet's team last changed its public code (Dec 28, 2026: "go to the underlying resources for each subnet"):
+  // the projects' public feeds, asked by the half-hourly tick only (lib/hub/sources-code.ts)
+  "github.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -212,6 +215,8 @@ const PURE = [
   "trending",
   // the Portfolio's arithmetic (Dec 28, 2026)
   "bags",
+  // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
+  "glance", "codeFeed", "subnetX",
   // chain track, B1 (Dec 14, 2026)
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks

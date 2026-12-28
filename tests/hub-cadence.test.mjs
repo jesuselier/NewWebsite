@@ -45,6 +45,8 @@ test("every Data Cache entry the page's render reads is kept half an hour or lon
     "lib/hub/sources-gamma.ts",
     // the Venice page's (Dec 28, 2026), read by that page only: six hours, or a UTC day kept for good
     "lib/hub/sources-venice.ts",
+    // when each subnet's code last changed (Dec 28, 2026): the store's copy, an hour; GitHub itself is asked by the tick
+    "lib/hub/sources-code.ts",
     // the subnet pages' (Dec 26, 2026), read by those pages only: half an hour, or a finalized block kept for good
     "lib/hub/sources-candles.ts",
     // and what to know about a subnet (Dec 27, 2026): an hour each

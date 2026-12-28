@@ -4,6 +4,7 @@ import { logoOf } from "./bittensorScreener";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
+import { getCode } from "./sources-code";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
@@ -19,11 +20,15 @@ import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
 import { TAO_RANGES } from "./taoPrice";
-import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
+import { storyLinks, storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
 import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
+import { repoOf, type CodeSeen } from "./codeFeed";
+import { flagsOf, linkRow, whaleSums } from "./glance";
+import { xUrl } from "./subnetX";
+import type { SubnetIdentity } from "./bittensorIdentity";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
 import type { SubnetRow } from "./types";
@@ -47,6 +52,22 @@ const read = cache(async (): Promise<Read | null> => {
   const rows = bySize(snap.data.subnets);
   return { rows, book, ids: ids.ok ? ids.data : {}, asOf: snap.asOf };
 });
+
+type Link = { label: string; href: string };
+/** Where a subnet's own resources are: what its owner wrote on the chain and its X account, ours where a story names a better one. */
+function linksOf(r: SubnetRow, id: SubnetIdentity | undefined): Link[] {
+  const x = xUrl(r.netuid, r.registeredAt);
+  const chain = [["Website", id?.web], ["Code", id?.gh], ["X", x], ["Discord", id?.dc]].flatMap(([label, href]): Link[] => (label && href ? [{ label, href }] : []));
+  const story = storyOf(r.netuid, r.registeredAt);
+  return story ? storyLinks(story, chain) : chain;
+}
+const repoIn = (links: readonly Link[]): string | null => repoOf(links.find((l) => l.label === "Code")?.href);
+
+/** Every subnet's code project, for the tick that reads them. */
+export async function getRepos(): Promise<string[]> {
+  const got = await read();
+  return got ? got.rows.flatMap((r) => repoIn(linksOf(r, got.ids[r.netuid])) ?? []) : [];
+}
 
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
 
@@ -98,7 +119,7 @@ export type Overview = { items: OverviewItem[]; hasUsd: boolean; taoUsd: number 
 
 /** The list anyone may read: no score in it, not even one that is not shown (Dec 28, 2026: scores are for members). */
 export const getSubnetOverview = cache(async (): Promise<Overview> => {
-  const got = await read();
+  const [got, code] = await Promise.all([read(), getCode()]);
   if (!got) return { items: [], hasUsd: false, taoUsd: null, at: 0 };
   const { rows, book, ids } = got;
   return {
@@ -110,6 +131,8 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
       const points = book.points(r.netuid);
       const own = storyOf(r.netuid, r.registeredAt)?.line ?? null;
       const opened = book.opened(r.netuid);
+      const links = linksOf(r, ids[r.netuid]);
+      const seen = code[repoIn(links) ?? ""];
       return {
         n: r.netuid,
         name,
@@ -122,6 +145,8 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
         since: book.since(r.netuid, r.registeredAt),
         young: opened === null || book.at - opened < 30 * DAY,
         open: opened !== null,
+        links: linkRow(links),
+        ...(seen ? { code: seen } : {}),
         usd: overviewUnit(inUsd(points, book.rate), book.at, r.priceTao && book.taoUsd !== null ? r.priceTao * book.taoUsd : null),
         tao: overviewUnit(points, book.at, r.priceTao),
       };
@@ -129,10 +154,35 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
   };
 });
 
-/** The members' list: the same, with every score. */
+/** The members' list: the same, with every score and what stands out (glance.ts). */
 export async function getMemberOverview(): Promise<Overview> {
-  const [all, scores] = await Promise.all([getSubnetOverview(), getScores()]);
-  return { ...all, items: all.items.map((x) => { const s = scores.by.get(x.n); return s ? { ...x, score: [s.score, s.verdict] } : x; }) };
+  const [all, scores, got, recent, whales] = await Promise.all([getSubnetOverview(), getScores(), read(), getSubnetRecent(), getWhaleView().catch(() => null)]);
+  if (!got) return all;
+  const sums = whales && whaleSums(whales.moves["7d"], (n) => whales.price[n] ?? 0);
+  const size = got.rows.reduce((a, r) => a + (r.started ? (r.marketCapTao ?? 0) : 0), 0);
+  const rows = new Map(got.rows.map((r) => [r.netuid, r]));
+  const known = (v: number | "new" | "out" | null) => (typeof v === "number" ? Math.round(v) : null);
+  return {
+    ...all,
+    items: all.items.map((x) => {
+      const r = rows.get(x.n);
+      if (!r?.started) return x;
+      const s = scores.by.get(x.n);
+      const f = flowCells(recent.ok ? recent.data.flows : null, r.netuid, r.marketCapTao, r.registeredAt);
+      return {
+        ...x,
+        ...(s ? { score: [s.score, s.verdict] as [number, typeof s.verdict] } : {}),
+        sig: {
+          vol: f.vol24hTao === null ? null : Math.round(f.vol24hTao),
+          in1: known(f.flow1d),
+          in7: known(f.flow7d),
+          wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
+          em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
+          fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone }))) : [],
+        },
+      };
+    }),
+  };
 }
 
 /** Every subnet's name and address, the biggest first: the finder in the Swarm pages' bar. No candles read. */
@@ -161,7 +211,10 @@ export type SubnetPageView = {
   logo: string | null;
   story: SubnetStory | null;
   about: string | null;
-  links: { label: string; href: string }[];
+  /** Its website, code, X and Discord, those that are known. */
+  links: Link[];
+  /** When its code last changed. */
+  code: CodeSeen | null;
   sinceText: string;
   sinceDay: string;
   /** The day its trading opened, when that is less than the longest chart ago; null: it has not opened. */
@@ -204,6 +257,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const { rows, book, ids, i, r, flows, holders } = got;
   const name = nameOf(r);
   const id = ids[netuid];
+  const links = linksOf(r, id);
   const points = book.points(netuid);
   const since = book.since(netuid, r.registeredAt);
   const opened = book.opened(netuid);
@@ -226,10 +280,8 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     logo: logoOf(netuid, id),
     story: storyOf(netuid, r.registeredAt),
     about: id?.about ?? null,
-    links: [
-      ...(id?.web ? [{ label: "Website", href: id.web }] : []),
-      ...(id?.gh ? [{ label: "Code", href: id.gh }] : []),
-    ],
+    links,
+    code: (await getCode())[repoIn(links) ?? ""] ?? null,
     sinceText: monthYear(since),
     sinceDay: dayText(since),
     openDay: opened === null ? null : got.asOf - opened < 85 * DAY ? dayText(opened) : undefined,

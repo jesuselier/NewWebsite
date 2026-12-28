@@ -7,6 +7,7 @@ export type Show = { name: string; line: string; icon: ShowIcon };
 
 const SCORES: Show = { name: "Trade or hold scores", line: "Every subnet, scored out of 100", icon: "score" };
 const COMPARE: Show = { name: "Compare subnets", line: "Side by side, the winner checked", icon: "compare" };
+const SIGNALS: Show = { name: "What stands out", line: "Whales, inflows and warnings, listed", icon: "flow" };
 const WALLETS: Show = { name: "Biggest wallets", line: "Team or whale, and when tokens unlock", icon: "wallet" };
 const FLOW: Show = { name: "Stake flow", line: "Where TAO is moving", icon: "flow" };
 const SHORTS: Show = { name: "Subnet shorts", line: "Every open short, and who holds it", icon: "shorts" };
@@ -19,7 +20,7 @@ const TERMINAL: Show = { name: "Your terminal", line: "Build your own screen", i
 /** The tiles, for the pages that show what is inside. */
 export const TILES: Partial<Record<ShowKind, readonly Show[]>> = {
   hub: [TERMINAL, WHALES, SCORES, COMPARE, SCREENER, FLOW, SHORTS, MAPS],
-  subnets: [SCORES, COMPARE, WALLETS, SHORTS],
+  subnets: [SCORES, SIGNALS, COMPARE, WALLETS],
 };
 
 /** The rows, for the pages whose numbers are held back: each reading's own name, as the members' page has it. */

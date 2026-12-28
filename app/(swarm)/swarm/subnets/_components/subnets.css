@@ -37,9 +37,9 @@
   font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer; transition: background-color .16s ease, color .16s ease;
 }
 /* the hub's outline button, in the same gray as the choices */
-:is(.sn-in, .vs-go, .sp-nav, .sg, .sb) .btn-out { border-color: transparent; border-radius: 999px; background: var(--ctl); }
+:is(.sn-in, .vs-go, .sp-nav, .gl, .sb) .btn-out { border-color: transparent; border-radius: 999px; background: var(--ctl); }
 :is(.vs-go, .sp-nav) .btn-out { font-size: 15px; }
-:is(.sn-in, .vs-go, .sp-nav, .sg, .sb) .btn-out:hover { background: rgb(118 118 128 / .4); }
+:is(.sn-in, .vs-go, .sp-nav, .gl, .sb) .btn-out:hover { background: rgb(118 118 128 / .4); }
 .sn-pick button:hover { color: var(--swarm-text); }
 .pk-s { display: none; }
 @media (max-width: 424px) { .pk-l { display: none; } .pk-s { display: inline; } }
@@ -121,8 +121,11 @@
   .cf-plot { height: 300px; }
 }
 
-/* ---------- the cards ---------- */
-.sg { margin-top: var(--sec); }
+/* ---------- every subnet at a glance (Dec 28, 2026) ----------
+   One row each, two lines on a phone and columns on a wide screen, all from the same markup: .gl-mid is one line of the
+   row on a phone and is not there at all on a wide screen, so its parts are columns of their own. */
+.gl { margin-top: var(--sec); }
+.gam.sn .gl[data-member] { margin-top: 32px; }
 .sg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
 .sg-head h2 { margin: 0 auto 0 0; font: 800 var(--h2)/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
 .sg-find input {
@@ -131,49 +134,97 @@
 }
 .sg-find input::placeholder { color: var(--swarm-text-muted); opacity: 1; }
 .sg-find input:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-.sg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
-.sc {
-  display: grid; grid-template: "logo id px" auto "shape shape shape" 84px "month month month" auto / auto minmax(0, 1fr) auto; column-gap: 12px; height: 100%; padding: 16px;
-  border-radius: 24px; background: var(--card); color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease;
+.gl-chips { display: flex; gap: 8px; margin: 24px calc(-1 * var(--pad)) 0; padding: 4px var(--pad); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.gl-chips::-webkit-scrollbar { display: none; }
+.gl-chips button { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ctl); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer; transition: background-color .16s ease; }
+.gl-chips i { margin-left: 4px; font-style: normal; font-weight: 400; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.gl-chips button[aria-pressed="true"] { background: var(--on); color: var(--ink); } .gl-chips button[aria-pressed="true"] i { color: #48484A; }
+@media (hover: hover) { .gl-chips button:not([aria-pressed="true"]):hover { background: rgb(118 118 128 / .4); } }
+.gl-say { margin: 12px 0 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.gl :is(button, a):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.gl-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.gl-top { display: none; }
+.gl-r { position: relative; display: grid; align-items: center; border-top: 1px solid var(--line); isolation: isolate; font-variant-numeric: tabular-nums; }
+.gl-r:first-child { border-top: 0; }
+/* the whole row is the subnet's link; its own links lie over it */
+.gl-go { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; color: var(--swarm-text); text-decoration: none; }
+.gl-go::before { content: ""; position: absolute; inset: 0 -8px; z-index: -1; border-radius: 12px; transition: background-color .16s ease; }
+.gl-go::after { content: ""; position: absolute; inset: 0; }
+@media (hover: hover) { .gl-r:hover .gl-go::before { background: var(--card); } }
+.gl-id { min-width: 0; }
+.gl-id b { display: block; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
+.gl-id i { display: block; margin-top: 2px; font: 400 15px/1.2 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
+.gl-id em { margin-left: 4px; font-style: normal; }
+.gl-px { text-align: right; white-space: nowrap; }
+.gl-px b { display: block; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.gl-px i { display: block; margin-top: 2px; font: 400 15px/1.2 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.gl-px i.up { color: var(--up); } .gl-px i.dn { color: var(--dn); }
+.gl-sh { display: block; height: 40px; min-width: 0; }
+.gl-mid { font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; }
+.gl-mid b { font-weight: 600; } .gl-mid b:not([class]) { color: var(--swarm-text); }
+.gl-mid small { margin-right: 4px; font-size: 13px; }
+.gl-no { font-style: normal; color: var(--swarm-text-muted); }
+.gl-note i:not([class]) { font-style: normal; }
+/* its own site, code, X and Discord: always in the same place, a gap where there is none */
+.lk-all { position: absolute; }
+.lk { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 44px); }
+.lk a { display: grid; place-items: center; height: 44px; border-radius: 12px; color: var(--swarm-text-muted); transition: color .16s ease, background-color .16s ease; }
+@media (hover: hover) { .lk a:hover { background: var(--card-2); color: var(--swarm-text); } }
+/* in the window (whales/_components/SubnetCard.tsx) */
+.gl-ln { margin: 8px 0 0 -12px; } .gl-ln .lk a { color: var(--swarm-text); }
+.gl-ln .lk { width: 176px; }
+.gl-fl { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.gl-fl li { padding: 8px 12px; border-radius: 999px; background: var(--card-2); font: 600 13px/1 var(--swarm-font-body); color: var(--dn); }
+.sg-none { margin: 32px 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sg-all { display: flex; width: min(100%, 320px); height: 52px; margin: 24px auto 0; font-size: 17px; }
+
+@media (max-width: 1199px) {
+  .gl-r { grid-template: "go sh px" 44px "mid mid lk" 44px / minmax(0, 1fr) 72px minmax(88px, auto); column-gap: 12px; padding: 12px 0 4px; }
+  .gl-go { grid-area: go; } .gl-px { grid-area: px; } .gl-sh { grid-area: sh; }
+  .gl-mid { grid-area: 2 / 1 / 3 / 4; display: flex; align-items: center; gap: 4px 12px; min-width: 0; max-width: calc(100% - 172px); overflow: hidden; }
+  .gl-r > .lk { grid-area: 2 / 1 / 3 / 4; justify-self: end; margin-right: -12px; }
+  .gl-mid > :is(.gl-cap, .gl-w, .gl-code) { display: none; }
+  .gl[data-member] .gl-m30 { display: none; }
+  .gl-note { display: flex; align-items: baseline; gap: 4px; min-width: 0; overflow: hidden; } .gl-note > b { overflow: hidden; text-overflow: ellipsis; } .gl-note > i { flex: none; } .gl-note > .gl-no { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 }
-.sc .sn-logo { grid-area: logo; }
-.sc-id { grid-area: id; display: flex; flex-direction: column; gap: 4px; min-width: 0; align-self: center; }
-.sc-id b { overflow: hidden; font: 600 17px/1.2 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
-.sc-id i, .sc-px i { font: 400 15px/1.1 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.sc-px { grid-area: px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; align-self: center; font-variant-numeric: tabular-nums; }
-.sc-px b { font: 600 17px/1.2 var(--swarm-font-body); }
-.sc-px em { font-style: normal; font-weight: 400; color: var(--swarm-text-muted); }
-.sc-shape { grid-area: shape; display: block; min-width: 0; margin-top: 16px; }
-.sc-month { grid-area: month; margin-top: 12px; font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
-.sc-month { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
-.sc-month b { font-weight: 600; }
-.sc-score { display: inline-flex; align-items: center; gap: 8px; }
-@media (min-width: 768px) {
-  .sc-id .so-chip { display: none; }
-  /* the price in dollars is shorter than the line under it, so a long name can use that room */
-  .sg-list[data-unit="usd"] .sc[data-dir] .sc-id b { margin-right: -32px; }
+@media (max-width: 374px) { .gl-id em { display: none; } }
+@media (max-width: 359px) { .gl-mid > .gl-m30:not(:first-child) { display: none; } .gl-r { grid-template-columns: minmax(0, 1fr) 48px minmax(80px, auto); } }
+@media (max-width: 1023px) { .gl .sg-head > .sn-pick { order: 1; } }
+@media (min-width: 768px) and (max-width: 1199px) { .gl-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; } .gl-r:nth-child(2) { border-top: 0; } }
+@media (min-width: 1200px) {
+  .gl-top, .gl-r { --cols: minmax(0, 1fr) 104px 112px 72px 72px 88px 112px 176px; display: grid; grid-template-columns: var(--cols); column-gap: 24px; }
+  .gl[data-member] :is(.gl-top, .gl-r) { --cols: minmax(0, 1fr) 96px 104px 64px 80px 48px 88px 88px 104px 144px 176px; column-gap: 12px; }
+  .gl-r { min-height: 64px; }
+  .gl-mid { display: contents; } .gl-mid > * { font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; text-align: right; }
+  .gl-mid small { display: none; }
+  .gl-id em { display: none; }
+  .gl-mid > .gl-cap { color: var(--swarm-text); } .gl-mid > .gl-sc { text-align: center; }
+  .gl-note { padding-left: 12px; } .gl-mid > .gl-note { text-align: left; } .gl-note > :is(b, i) { display: block; } .gl-note > i:not(:first-child) { margin-top: 2px; font-size: 13px; }
+  .gl-top { align-items: center; min-height: 44px; margin-top: 12px; border-bottom: 1px solid var(--line); font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+  .gl-top > * { text-align: right; } .gl-top > :first-child { text-align: left; } .gl-top > [data-k="sh"], .gl-top > [data-k="score"], .gl-top > [data-k="ln"] { text-align: center; } .gl-top > [data-k="note"] { padding-left: 12px; text-align: left; }
+  .gl-top button { height: 44px; margin: 0 -4px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+  .gl-top button:hover, .gl-top button[aria-pressed="true"] { color: var(--swarm-text); } .gl-top button[aria-pressed="true"] { font-weight: 600; }
+  .gl-top button[aria-pressed="true"]::after { content: " \2193"; } .gl-top button[data-up]::after { content: " \2191"; }
+  .gl-list { margin-top: 0; }
+}
+/* less room: the size goes under the name, and the last code is in the window */
+@media (min-width: 1200px) and (max-width: 1399px) {
+  .gl[data-member] :is(.gl-top, .gl-r) { --cols: minmax(0, 1fr) 96px 88px 64px 48px 88px 88px 144px 176px; }
+  .gl[data-member] :is(.gl-cap, .gl-code, [data-k="cap"], [data-k="code"]) { display: none; } .gl[data-member] .gl-id em { display: inline; }
 }
 .sh { display: block; width: 100%; height: 100%; overflow: visible; }
 .sh-w { fill: none; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .sh-w.up { stroke: var(--up); } .sh-w.dn { stroke: var(--dn); }
 .sh-b.up { fill: var(--up); } .sh-b.dn { fill: var(--dn); }
-@media (hover: hover) { .sc:hover { background: var(--card-2); } }
-.sg-none { margin: 32px 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.sg-all { display: flex; width: min(100%, 320px); height: 52px; margin: 24px auto 0; font-size: 17px; }
 .sn-index ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 24px; margin: 0; padding: 0 0 24px; list-style: none; }
 .sn-index a { display: flex; gap: 12px; align-items: center; min-height: 44px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-decoration: none; overflow-wrap: anywhere; }
 .sn-index a:hover { text-decoration: underline; }
 .sn-index i { flex: none; min-width: 26px; font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 767px) {
   .sg-head { gap: 12px; }
-  .sg-head h2, .sg-find, .sg-find input { width: 100%; }
-  .sg-head .sn-pick { width: 100%; }
-  .sg-head .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
-  .sg-list { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 8px; }
-  /* one row each: the logo, the name, the candles, the price */
-  .sc { grid-template: "logo id shape px" 44px / auto minmax(0, 1fr) 84px minmax(96px, auto); align-items: center; padding: 16px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
-  .sc-shape { height: 44px; margin: 0; }
-  .sc-month { display: none; }
+  .sg-find, .sg-find input { width: 100%; }
+  .sg-head > .sn-pick { width: 100%; }
+  .sg-head > .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
 }
 
 /* ---------- one subnet ---------- */
@@ -457,6 +508,7 @@
 .sy { margin-top: 24px; }
 .sy .hr { margin-top: 16px; border-top: 0; }
 .sp-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.sp-code { margin: 8px 0 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .sp-links a { height: 48px; padding: 0 24px; font-size: 17px; text-decoration: none; }
 .sp-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 48px; }
 .sp-next a { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 16px; border-radius: 16px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
@@ -469,8 +521,8 @@
   .st { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 16px; }
   .st > div { padding: 16px; }
   .st > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .sp-links { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-  .sp-links a { width: 100%; padding: 0 8px; }
+  .sp-links { gap: 8px; } .sp-links li { flex: 1 1 auto; }
+  .sp-links a { width: 100%; min-width: 44px; padding: 0 8px; }
 }
 /* ---------- his videos about it (SubnetVideos.tsx): the long one and the Short at one height, side by side */
 .sv { margin-top: var(--sec); }
@@ -500,7 +552,6 @@
 }
 /* ---------- trade or hold (Dec 28, 2026): the score on a card, the scoreboard ---------- */
 .so-chip { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; min-width: 32px; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--card-2); font: 800 15px/1 var(--swarm-font-display); color: var(--v); font-variant-numeric: tabular-nums; }
-.sc-id .so-chip { margin-left: 8px; }
 
 .sn-tabs { display: inline-flex; gap: 4px; margin-top: 24px; padding: 4px; border-radius: 999px; background: var(--ctl); }
 .sn-tabs a { display: flex; align-items: center; height: 44px; padding: 0 24px; border-radius: 999px; font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-decoration: none; }

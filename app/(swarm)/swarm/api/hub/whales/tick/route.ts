@@ -1,11 +1,14 @@
 import { windClock } from "@/lib/hub/clock";
+import { codeTick } from "@/lib/hub/sources-code";
 import { deskTick } from "@/lib/hub/sources-desk";
 import { factsTick } from "@/lib/hub/sources-subnet-facts";
+import { getRepos } from "@/lib/hub/sources-subnet-pages";
 
 // Called every half hour by .github/workflows/whale-alerts.yml (Dec 28, 2026), or by a visit when that did not come
 // (lib/hub/clock.ts): makes the members' numbers again before
 // anyone asks for them (lib/hub/ready.ts), tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts) and
-// the members' phones about what they hold (lib/hub/bagAlerts.ts).
+// the members' phones about what they hold (lib/hub/bagAlerts.ts), and reads twice a day when each team last changed its
+// code (lib/hub/sources-code.ts).
 // Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +21,9 @@ export async function GET(): Promise<Response> {
   try {
     await windClock();
     const desk = await deskTick();
-    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until) }, { headers: HEAD });
+    // the teams' code last: none of the rest waits for GitHub
+    const code = getRepos().then((repos) => codeTick(repos, until)).catch(() => 0);
+    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });
