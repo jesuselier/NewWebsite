@@ -160,7 +160,8 @@ test("no question or answer lines: no .c-q, .c-a or .c-foot anywhere in the hub"
 
 test("no sentence above or below a plot: nothing over 6 words renders outside the info and table disclosures", () => {
   const long = new Set();
-  for (const f of PANEL_FILES) for (const t of jsxTexts(f)) if (!t.hidden && words(t.text) > 6) long.add(`${t.at}: "${t.text.slice(0, 70)}"`);
+  // PageTabs is the pages' names, one link each, never over a plot (six pages since Dec 28, 2026)
+  for (const f of PANEL_FILES.filter((x) => !x.endsWith("PageTabs.tsx"))) for (const t of jsxTexts(f)) if (!t.hidden && words(t.text) > 6) long.add(`${t.at}: "${t.text.slice(0, 70)}"`);
   assert.deepEqual([...long], [], "visible text over 6 words");
 });
 
@@ -373,7 +374,7 @@ test("page and sections: the h1 only, title and time only, no Sources and method
 test("the free pages from the hub: two by two in the sidebar, in the bar at the foot of a phone's screen (Dec 28, 2026)", () => {
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);
   assert.match(sidebar, /<nav className="pg" aria-label="Swarm pages">/);
-  for (const [cls, key, name] of [["price", "home", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["subs", "subnets", "Subnets"]]) {
+  for (const [cls, key, name] of [["price", "home", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["venice", "venice", "Venice"], ["subs", "subnets", "Subnets"]]) {
     assert.match(sidebar, new RegExp(`<a className="pg-${cls}" href=\\{links\\.${key}\\}>\\s*${name}\\s*</a>`), name);
   }
   assert.ok(!/popover|menu/i.test(sidebar.replace(/\/\*[\s\S]*?\*\//g, "")), "no menu: every page is in the bar at the foot");
@@ -393,6 +394,8 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   // five places at most, Apple's own limit: a visitor's four and More, a member's five with the rest behind the button at the
   // top (the look only: proxy.ts opens the members' pages)
   assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "trending", "terminal", "whales"\]\],/);
+  // Venice's burns are in both lists (Dec 28, 2026): the bar has its five
+  assert.equal(src.split('className="tb-venice" href={links.venice}').length, 3);
   assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
   assert.match(src, /className="tb-more" popoverTarget="tb-out"/);
   assert.match(src, /export function MoreButton\(\) \{\s*return \(\s*<button type="button" className="tb-menu" popoverTarget="tb-in">/);
@@ -410,11 +413,11 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*\{name \? null : <TabBar links=\{links\} here=\{here\} \/>\}/);
 });
 
-test("Burns, Gamma, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
   assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-venice" href=\{links\.venice\} aria-current=\{here === "venice" \? "page" : undefined\}>\s*Venice\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
@@ -432,7 +435,7 @@ test("Burns, Gamma, Subnets and Tier list side by side at the top of those pages
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
 
 test("the sidebar in a short window: the open part's list scrolls under its name, so all three parts stay on screen", () => {

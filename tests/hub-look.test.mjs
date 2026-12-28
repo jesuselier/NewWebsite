@@ -15,6 +15,7 @@ const hub = css("hub/hub.css");
 const tokens = css("hub/viz-tokens.css");
 const burns = css("burns/_components/burns.css");
 const gamma = css("gamma/_components/gamma.css");
+const venice = css("venice/_components/venice.css");
 const fire = css("burns/_components/fire.css");
 
 const lum = (hex) => {
@@ -86,7 +87,7 @@ test("the fade between pages: CSS only, and off for a reader who asked for less 
 });
 
 test("bars that grow in: held at zero only while marked, so without the script every bar is there", () => {
-  for (const [name, text] of [["burns.css", burns], ["gamma.css", gamma]]) {
+  for (const [name, text] of [["burns.css", burns], ["gamma.css", gamma], ["venice.css", venice]]) {
     for (const [, sel, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (/scale: (?:0 1|1 0)/.test(body)) assert.match(sel, /\[data-grow="wait"\]/, `${name}: ${sel.trim()}`);
     }

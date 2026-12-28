@@ -90,6 +90,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <a className="pg-gamma" href={links.gamma}>
           Gamma
         </a>
+        <a className="pg-venice" href={links.venice}>
+          Venice
+        </a>
         <a className="pg-subs" href={links.subnets}>
           Subnets
         </a>

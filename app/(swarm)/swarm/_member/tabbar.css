@@ -52,7 +52,7 @@ html { --tabbar: 0px; }
   --quiz-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.500 9a3.500 3.500 0 1 1 5.200 3c-1.100.7-1.700 1.300-1.700 2.700M12 18.500h.01'/%3E%3C/svg%3E");
   --more-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='19' cy='12' r='2'/%3E%3C/svg%3E");
 }
-.tb-price { --m: var(--price-mark); } .tb-burns { --m: var(--burns-flame); } .tb-gamma { --m: var(--gamma-mark); } .tb-subnets { --m: var(--subs-mark); } .tb-tiers { --m: var(--tiers-mark); }
+.tb-price { --m: var(--price-mark); } .tb-burns { --m: var(--burns-flame); } .tb-gamma { --m: var(--gamma-mark); } .tb-venice { --m: var(--venice-mark); } .tb-subnets { --m: var(--subs-mark); } .tb-tiers { --m: var(--tiers-mark); }
 .tb-portfolio { --m: var(--bag-mark); } .tb-hub { --m: var(--hub-mark); } .tb-terminal { --m: var(--term-mark); } .tb-whales { --m: var(--whale-mark); } .tb-trending { --m: var(--trend-mark); } .tb-scores { --m: var(--score-mark); } .tb-quiz { --m: var(--quiz-mark); } .tb-more { --m: var(--more-mark); }
 .tb :is(a, button)::before, .tb-sheet a[class]:not(.tb-join)::before { content: ""; flex: none; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
 .tb :is(.tb-price, .tb-burns, .tb-gamma, .tb-subnets)::before { height: 22px; margin: 1px 0; }

@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
       { source: "/swarm/burns", has: SITE_HOST, destination: "https://www.joinswarm.ai/burns", permanent: false },
       // nor the gamma page's (Dec 21, 2026), the same way
       { source: "/swarm/gamma", has: SITE_HOST, destination: "https://www.joinswarm.ai/gamma", permanent: false },
+      // nor the Venice page's (Dec 28, 2026)
+      { source: "/swarm/venice", has: SITE_HOST, destination: "https://www.joinswarm.ai/venice", permanent: false },
       // nor the quiz's (Dec 21, 2026)
       { source: "/swarm/smart", has: SITE_HOST, destination: "https://www.joinswarm.ai/smart", permanent: false },
       // nor the tier list's (Dec 24, 2026), page and files
@@ -66,6 +68,7 @@ const nextConfig: NextConfig = {
       { source: "/swarm/price", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/swarm/burns", has: SWARM_HOST, destination: "/burns", permanent: true },
       { source: "/swarm/gamma", has: SWARM_HOST, destination: "/gamma", permanent: true },
+      { source: "/swarm/venice", has: SWARM_HOST, destination: "/venice", permanent: true },
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
       { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
@@ -88,6 +91,8 @@ const nextConfig: NextConfig = {
         { source: "/burns", has: SWARM_HOST, destination: "/swarm/burns" },
         // the gamma page (Dec 21, 2026), the same way
         { source: "/gamma", has: SWARM_HOST, destination: "/swarm/gamma" },
+        // Venice AI's burns (Dec 28, 2026), the same way
+        { source: "/venice", has: SWARM_HOST, destination: "/swarm/venice" },
         // the quiz (Dec 21, 2026), the same way
         { source: "/smart", has: SWARM_HOST, destination: "/swarm/smart" },
         // the tier list (Dec 24, 2026), the same way
@@ -117,7 +122,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|hub$|whales$|terminal$|trending$|portfolio$|burns$|gamma$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|hub$|whales$|terminal$|trending$|portfolio$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

@@ -97,8 +97,8 @@ test("the pages' addresses: which have a member version, and a sign-in only come
   for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"], ["/swarm/terminal", "terminal"], ["/trending", "trending"], ["/swarm/trending", "trending"], ["/portfolio", "portfolio"]]) {
     assert.equal(memberPath(p, "PASS"), `/swarm/m/PASS/${to}`, p);
   }
-  for (const p of ["/", "/burns", "/gamma", "/join", "/swarm/m/x/hub", "/subnets/../hub", "/subnets/0", "/subnets/64-Chutes", "/hubx", "/swarm/swarm/hub", "/subnets/scores/x"]) assert.equal(memberPath(p, "PASS"), null, p);
-  for (const ok of ["/", "/hub", "/burns", "/subnets/64-chutes", "/swarm/price"]) assert.equal(backTo(ok, "/hub"), ok);
+  for (const p of ["/", "/burns", "/gamma", "/venice", "/join", "/swarm/m/x/hub", "/subnets/../hub", "/subnets/0", "/subnets/64-Chutes", "/hubx", "/swarm/swarm/hub", "/subnets/scores/x"]) assert.equal(memberPath(p, "PASS"), null, p);
+  for (const ok of ["/", "/hub", "/burns", "/venice", "/subnets/64-chutes", "/swarm/price"]) assert.equal(backTo(ok, "/hub"), ok);
   for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "/hub?x=1", "/hub#x", "javascript:alert(1)", "/join", "", null, undefined, `/subnets/${"1-a".repeat(100)}`]) assert.equal(backTo(bad, "/hub"), "/hub", String(bad));
 });
 
@@ -286,8 +286,8 @@ test("the built free pages (when present) hold no member's numbers", (t) => {
     return;
   }
   const dir = new URL("../.next/server/app/swarm/", import.meta.url);
-  const files = readdirSync(dir).filter((f) => /^(?:hub|price|burns|gamma|tierlist|smart|subnets)\.(?:html|rsc)$/.test(f)).concat(["subnets/scores.html", "subnets/scores.rsc"]);
-  assert.ok(files.length >= 14, files.join(" "));
+  const files = readdirSync(dir).filter((f) => /^(?:hub|price|burns|gamma|venice|tierlist|smart|subnets)\.(?:html|rsc)$/.test(f)).concat(["subnets/scores.html", "subnets/scores.rsc"]);
+  assert.ok(files.length >= 16, files.join(" "));
   const pass = builtHub().pathname.split("/").at(-2);
   for (const f of files) {
     const body = readFileSync(new URL(f, dir), "utf8");
