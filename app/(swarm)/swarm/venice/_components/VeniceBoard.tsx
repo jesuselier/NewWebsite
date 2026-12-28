@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { VeniceCharts, VeniceView } from "@/lib/hub/venice";
-import { Days, Ledger, Months, Price, Revenue, Said, Supply, Tokenomics } from "./Panels";
+import { Days, Ledger, Months, Price, Revenue, Said, Supply, Tokenomics, Usage } from "./Panels";
 import VeniceHero from "./VeniceHero";
 import { useVenice } from "./useVenice";
 
@@ -18,6 +18,7 @@ export default function VeniceBoard({ view, charts, children }: { view: VeniceVi
           <Said sales={now.sales} />
           <Days bars={now.bars} />
           <Tokenomics view={view} />
+          <Usage />
           <Revenue />
           <Months months={view.months} usdNow={now.usd} />
           <Supply months={view.months} />

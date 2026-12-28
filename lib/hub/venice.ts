@@ -48,6 +48,21 @@ export const REVENUE: readonly { d: string; usd: number; over: boolean; href: st
   { d: "2026-11-24", usd: 200e6, over: false, href: "https://x.com/ErikVoorhees/status/2125059544569274703", by: "Erik Voorhees on X" },
 ];
 
+/**
+ * AI tokens Venice served each UTC day, in hundredths of a trillion: Venice's own chart (Jesus sent it on Dec 28, 2026),
+ * each day's total read off its picture against its gridlines, to about 0.01T.
+ */
+export const AI_TOKENS: { from: string; t: readonly number[] } = {
+  from: "2026-08-26",
+  // prettier-ignore
+  t: [
+    21, 19, 19, 18, 20, 21, 21, 23, 23, 23, 21, 21, 21, 23, 23, 24, 23, 25, 25, 28, 30, 28, 27, 29, 23, 24, 30, 29, 29, 30, 28,
+    24, 25, 28, 27, 28, 27, 30, 26, 25, 28, 28, 29, 28, 38, 43, 44, 49, 57, 64, 64, 65, 66, 66, 72, 72, 75, 76, 78, 81, 85, 91,
+    95, 100, 106, 112, 109, 112, 122, 121, 122, 130, 135, 140, 130, 138, 134, 140, 142, 145, 138, 148, 159, 161, 160, 157, 152, 156, 155, 163, 172, 178, 172,
+    168, 171, 174, 182, 186, 187, 192, 187, 188, 186, 201, 191, 202, 202, 212, 204, 211, 223, 216, 219, 223, 219, 210, 212, 224, 228, 248, 248, 263, 276, 313,
+  ],
+};
+
 /** New VVV a year from each day on: the past ones as the chain minted them, the last three as Venice announced them. */
 export const MINT_STEPS: readonly { d: string; a: number }[] = [
   { d: "2025-01-28", a: 14e6 },
