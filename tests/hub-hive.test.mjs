@@ -42,6 +42,8 @@ test("the art: black and white, over before the words, its uniforms real, its pi
   assert.match(css, new RegExp(`\\.mp-hive \\{[^}]*height: calc\\(${HIVE_BOX} \\* var\\(--u\\)\\)`));
   assert.match(css, new RegExp(`\\.mp-door \\{[^}]*padding: calc\\(${HIVE_BOX} \\* var\\(--u\\) \\+ 12px\\)`));
   assert.match(css, new RegExp(`\\.mp-mark \\{[^}]*top: calc\\(${-HIVE_TOP} \\* var\\(--u\\)\\)`));
+  // both drawings lie over the page: neither may take the sign-in's taps (it did on Dec 28, 2026)
+  for (const art of ["mp-mark", "mp-hive"]) assert.match(css, new RegExp(`\\.${art} \\{[^}]*pointer-events: none;`), art);
   const glsl = HIVE_FS + SPARK_FS + SPARK_VS;
   for (const u of HIVE_UNIFORMS) assert.ok(glsl.includes(u), u);
   assert.ok(statSync(new URL(`public${HIVE_IMAGE}`, root)).size < 120_000);
