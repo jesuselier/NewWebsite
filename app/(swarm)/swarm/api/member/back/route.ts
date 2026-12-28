@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backUrl, lockedPage, nowS, siteOrigin } from "@/lib/member/request";
 import { FLOW_COOKIE, goneCookies, goneFlow, memberCookies, memberKey, readFlow, same, whopSettings } from "@/lib/member/session";
-import { errorNumber, hasAccess, whoSignedIn } from "@/lib/member/whop";
+import { errorNumber, memberNow, whoSignedIn } from "@/lib/member/whop";
 
 // Whop's answer to a sign-in (Dec 28, 2026). It counts only with the cookie ../in set in this same browser. Then two
 // questions on the server: who is this, and are they a Swarm member now? Yes: the member cookie, and back to the page they
@@ -16,11 +16,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
   if (!key || !set || !flow || !code || !state || !same(state, flow.s)) return go(request, `${lockedPage()}#try-again`);
-  let answer: Awaited<ReturnType<typeof hasAccess>>;
+  let answer: Awaited<ReturnType<typeof memberNow>>;
   let user: string;
   try {
-    user = await whoSignedIn({ clientId: set.clientId, clientSecret: set.clientSecret, redirectUri: backUrl(request), code, verifier: flow.v, nonce: flow.n });
-    answer = await hasAccess(user, set.products, set.apiKey);
+    const who = await whoSignedIn({ clientId: set.clientId, clientSecret: set.clientSecret, redirectUri: backUrl(request), code, verifier: flow.v, nonce: flow.n });
+    user = who.user;
+    answer = await memberNow({ ...who, products: set.products, apiKey: set.apiKey });
   } catch (error) {
     console.error(`[member] sign-in: ${(error as Error)?.message}`);
     return go(request, `${lockedPage()}#error-${errorNumber(error)}`);

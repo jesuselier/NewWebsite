@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 import { backTo, memberPath } from "../lib/member/paths.ts";
 import * as S from "../lib/member/session.ts";
-import { authorizeUrl, errorNumber, hasAccess, whoSignedIn } from "../lib/member/whop.ts";
+import { authorizeUrl, errorNumber, hasAccess, keyKind, keyWorks, memberNow, whoSignedIn } from "../lib/member/whop.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -151,7 +151,7 @@ test("signing in at Whop: its own page, state, nonce and PKCE; the id is all tha
     assert.equal(init.headers.Authorization, "Bearer t");
     return Response.json({ sub });
   };
-  assert.equal(await whoSignedIn(p, whop(flow.n, "user_abc")), "user_abc");
+  assert.deepEqual(await whoSignedIn(p, whop(flow.n, "user_abc")), { user: "user_abc", token: "t" });
   await assert.rejects(whoSignedIn(p, whop("another", "user_abc")), /another sign-in/);
   await assert.rejects(whoSignedIn(p, whop(flow.n, "admin")), /no user id/);
   await assert.rejects(whoSignedIn(p, whop(flow.n, "user_abc", 400)), /400 invalid_grant/);
@@ -188,9 +188,37 @@ test("is this person a member: yes with any product, no only when Whop says no t
   assert.equal(await ask({}), "down");
 });
 
+test("a refused API key keeps no member out: Whop is asked with their own sign-in too, and nobody else gets in", async () => {
+  // what Whop says to each of the two: the member's own token "t" and our key "k"
+  const whop = (own, ours) => async (url, init) => {
+    assert.match(url, /^https:\/\/api\.whop\.com\/api\/v1\/users\/user_a\/access\/prod_/);
+    const v = init.headers.Authorization === "Bearer t" ? own : (assert.equal(init.headers.Authorization, "Bearer k"), ours);
+    return typeof v === "number" ? new Response("{}", { status: v }) : Response.json({ has_access: v });
+  };
+  const ask = (own, ours) => quiet(() => memberNow({ user: "user_a", token: "t", products: ["prod_a", "prod_b"], apiKey: "k" }, whop(own, ours)));
+  for (const [own, ours, want] of [[true, 401, "yes"], [false, true, "yes"], [401, true, "yes"], [false, false, "no"], [false, 401, "no"], [403, false, "no"], [401, 401, "key"], [403, 403, "scope"], [500, 401, "key"], [500, 500, "down"], [401, 500, "down"]]) {
+    assert.equal(await ask(own, ours), want, `${own} ${ours}`);
+  }
+});
+
+test("the API key: found in whatever was pasted, and its check never tells any part of it", async () => {
+  const k = "apik_madeUp_A1_xyz";
+  for (const v of [k, ` ${k}\n`, `"${k}"`, `WHOP_API_KEY=${k}`, `WHOP_API_KEY="${k}"`, `Bearer ${k}`, `NEXT=app_x\nWHOP_API_KEY='${k}'\nWHOP_AGENT=user_x`]) assert.equal(S.whopKeyIn(v), k, v);
+  for (const v of ["other-key", '"other-key"', "WHOP_API_KEY=other-key", "Bearer other-key"]) assert.equal(S.whopKeyIn(v), "other-key", v);
+  assert.equal(S.whopKeyIn(undefined), "");
+  const works = (status) => quiet(() => keyWorks("prod_a", "k", async () => new Response("{}", { status })));
+  for (const [status, want] of [[200, "ok"], [404, "ok"], [401, "refused"], [403, "no permission"], [429, "no answer"], [503, "no answer"]]) assert.equal(await works(status), want, String(status));
+  assert.equal(await keyWorks("prod_a", "k", async () => { throw new Error("down"); }), "no answer");
+  assert.equal(await keyWorks("prod_a", "apik_\u2022\u2022"), "no answer", "a hidden key cannot even be sent");
+  for (const [v, want] of [[k, "api key"], ["apik_\u2022\u2022", "hidden key"], ["apik_******", "hidden key"], ["app_x", "client id"], ["prod_x", "product id"], ["biz_x", "account id"], ["ws_x", "webhook secret"], ["zzz", "something else"]]) assert.equal(keyKind(v), want);
+  const route = read("app/(swarm)/swarm/api/member/check/route.ts");
+  assert.match(route, /Response\.json\(set && key !== "ok" \? \{ key, looksLike: keyKind\(set\.apiKey\) \} : \{ key \}/);
+  assert.match(route, /s-maxage=300/);
+});
+
 test("the sign-in's routes: nothing cached, sign out by a form only, the reasons in plain words", () => {
   const R = "app/(swarm)/swarm/api/member/";
-  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "in", "out"]);
+  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "check", "in", "out"]);
   for (const r of ["in", "back", "out"]) assert.match(read(`${R}${r}/route.ts`), /"Cache-Control", "no-store"/, r);
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);

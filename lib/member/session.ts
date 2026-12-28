@@ -29,12 +29,18 @@ export type Flow = { s: string; v: string; n: string; t: string; x: number };
 
 type Env = Record<string, string | undefined>;
 
+/** The API key in a setting pasted with more than the key: quotes, "Bearer", or Whop's whole "WHOP_API_KEY=..." line. */
+export function whopKeyIn(value: string | undefined): string {
+  const v = value?.trim() ?? "";
+  return /apik_[^\s"'`,;]+/.exec(v)?.[0] ?? v.replace(/^(?:export\s+)?WHOP_API_KEY\s*=\s*/, "").replace(/^Bearer\s+/i, "").replace(/^["'`]|["'`]$/g, "").trim();
+}
+
 /** The Whop settings, or null while they are not all set (the gate then stays shut). `clientSecret` is null for an app Whop holds as "Public": the sign-in then rests on PKCE alone, as in Whop's own guide. */
 export type WhopSettings = { clientId: string; clientSecret: string | null; apiKey: string; products: string[] };
 export function whopSettings(env: Env): WhopSettings | null {
   const clientId = env.WHOP_CLIENT_ID?.trim();
   const clientSecret = env.WHOP_CLIENT_SECRET?.trim() || null;
-  const apiKey = env.WHOP_API_KEY?.trim();
+  const apiKey = whopKeyIn(env.WHOP_API_KEY);
   const products = (env.WHOP_PRODUCT_IDS ?? "").split(/[\s,]+/).filter((p) => /^prod_[A-Za-z0-9]+$/.test(p));
   return clientId && apiKey && products.length ? { clientId, clientSecret, apiKey, products } : null;
 }
