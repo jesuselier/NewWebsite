@@ -66,7 +66,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
-    if (/swarm\/(?:hub|burns|gamma|smart|tierlist|subnets)|lib\/hub/.test(f)) {
+    if (/swarm\/(?:hub|burns|gamma|venice|smart|tierlist|subnets)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
@@ -81,6 +81,9 @@ const DATA_HOSTS = new Set([
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
   "lite.chain.opentensor.ai",
   "archive.chain.opentensor.ai",
+  // Base's nodes for the Venice page (lib/hub/venice.ts, Dec 28, 2026), read by the server and by the open page
+  "mainnet.base.org",
+  "base-rpc.publicnode.com",
   // api.alternative.me (the Fear & Greed readings) went with that tab (Dec 21, 2026)
   // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
   // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
@@ -106,6 +109,10 @@ const LINK_HOSTS = new Set([
   "polkadot.js.org",
   // the narratives' source, credited with a link where they are shown (Dec 28, 2026)
   "coinmarketcap.com",
+  // the Venice page (Dec 28, 2026): each burn's transaction, where each revenue number was said, and Venice in the JSON-LD
+  "basescan.org",
+  "techcrunch.com",
+  "venice.ai",
 ]);
 // Whop, asked who is a Swarm member (Dec 28, 2026): the server only, and named in this one file only.
 const MEMBER_FILE = "lib/member/whop.ts";
@@ -243,6 +250,8 @@ const PURE = [
   "burnsBlock",
   // the gamma page (Dec 21, 2026): the reader, decoder and numbers, and the committed days (generated data)
   "gamma", "gammaDaySeed",
+  // the Venice page (Dec 28, 2026): the reader and numbers, and the committed days (generated data)
+  "venice", "veniceSeed",
   // the quiz (Dec 21, 2026): what both sides know, its questions, and the match (server only on the page: hub-smart.test)
   "smart", "smartQuestions", "smartBoard", "smartMatch",
   // the price page and the members' pages (Dec 28, 2026): TAO's candles, the narratives, whale watch, the live tape, the

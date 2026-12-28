@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "price" | "burns" | "gamma" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio";
+type TabKey = "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
@@ -17,6 +17,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
     price: { href: links.home, label: "Price" },
     burns: { href: links.burns, label: "Burns" },
     gamma: { href: links.gamma, label: "Gamma" },
+    venice: { href: links.venice, label: "Venice" },
     subnets: { href: links.subnets, label: "Subnets" },
     hub: { href: links.hub, label: "Hub" },
     terminal: { href: links.terminal, label: "Terminal" },
@@ -47,6 +48,9 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </nav>
       ))}
       <Sheet id="tb-out">
+        <a className="tb-venice" href={links.venice}>
+          Venice burns
+        </a>
         <a className="tb-hub" href={links.hub}>
           Swarm hub
         </a>
@@ -72,6 +76,9 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </a>
         <a className="tb-gamma" href={links.gamma}>
           Gamma
+        </a>
+        <a className="tb-venice" href={links.venice}>
+          Venice burns
         </a>
         <a className="tb-scores" href={`${links.subnets}/scores`}>
           Trade or hold

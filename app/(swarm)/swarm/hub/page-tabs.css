@@ -1,6 +1,6 @@
-/* Price | Burns | Gamma | Tier list | Subnets in those pages' bars from 1,024 px (PageTabs.tsx, Dec 22, 24 and 26, 2026); under
+/* Price | Burns | Gamma | Venice | Subnets | Tier list in those pages' bars from 1,024 px (PageTabs.tsx, Dec 22, 24 and 26, 2026); under
    that the pages are in the bar at the foot of the screen (_member/tabbar.css). The marks are hub.css's --price-mark,
-   --burns-flame, --gamma-mark, --tiers-mark and --subs-mark. The line under the open one sits on the bar's own bottom line. */
+   --burns-flame, --gamma-mark, --venice-mark, --tiers-mark and --subs-mark. The line under the open one sits on the bar's own bottom line. */
 .pt { position: relative; display: flex; flex: none; align-self: stretch; margin-left: 8px; padding-left: 10px; }
 .pt::before { content: ""; position: absolute; top: 50%; left: 0; width: 1px; height: 28px; margin-top: -14px; background: var(--swarm-line); }
 .pt a {
@@ -11,14 +11,18 @@
 .pt a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--burns-flame) center / contain no-repeat; }
 .pt .pt-price::before { background-image: var(--price-mark); }
 .pt .pt-gamma::before { background-image: var(--gamma-mark); }
+.pt .pt-venice::before { background-image: var(--venice-mark); }
 .pt .pt-tiers::before { background-image: var(--tiers-mark); }
 .pt .pt-subs::before { background-image: var(--subs-mark); }
-.pt [aria-current]::after { content: ""; position: absolute; right: 12px; bottom: -1px; left: 12px; height: 2px; border-radius: 2px; background: #FF7B3A; }
+.pt [aria-current]::after { content: ""; position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; border-radius: 2px; background: #FF7B3A; }
 .pt .pt-price[aria-current]::after { background: #F5F5F7; }
 .pt .pt-gamma[aria-current]::after { background: #579DE2; }
+.pt .pt-venice[aria-current]::after { background: #FF5A4A; }
 .pt .pt-tiers[aria-current]::after { background: #A78BFA; }
 .pt .pt-subs[aria-current]::after { background: #35B4A7; }
 .pt a:focus-visible { outline-offset: -4px; }
+/* six words and no marks where the bar is short (Dec 28, 2026) */
+@media (max-width: 1199px) { .pt a { padding: 0 10px; } .pt a::before { display: none; } }
 
 /* signed in, the tier list is in the Fun corner (Jesus, Dec 28, 2026: "it's just bloat on paid") */
 html[data-in] .pt-tiers:not([aria-current]) { display: none; }

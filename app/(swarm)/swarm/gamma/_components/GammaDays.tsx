@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties, type PointerEvent } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import { gammaShort, gammaUsd, type GammaBar } from "@/lib/hub/gamma";
 import { axisSteps, dayTicks } from "@/lib/hub/charts/gammaDays";
 import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
 import TableView from "../../hub/_components/charts/TableView";
+import { useTip } from "../../hub/_components/charts/useTip";
 
 /** Bars drawn: the newest 90 on wide screens, the newest 45 on phones (gamma.css hides the older ones). */
 const KEEP = 90;
@@ -24,7 +25,7 @@ function tipX(e: PointerEvent<HTMLDivElement>): number {
  */
 export default function GammaDays({ bars: all, names }: { bars: GammaBar[]; names: Record<number, string> }) {
   const bars = all.slice(-KEEP);
-  const [tip, setTip] = useState<{ i: number; x: number } | null>(null);
+  const { tip, setTip, plot } = useTip();
   if (!bars.length) return null;
   const { top, ticks } = axisSteps(Math.max(...bars.map((b) => b.bought)));
   const peak = bars.reduce((m, b, i) => (b.bought > bars[m].bought ? i : m), 0);
@@ -46,7 +47,7 @@ export default function GammaDays({ bars: all, names }: { bars: GammaBar[]; name
       <div className="p-body">
         <div className="c-body">
           <div className="gd">
-            <div className="gd-plot" onPointerLeave={() => setTip(null)} aria-hidden="true">
+            <div className="gd-plot" {...plot} aria-hidden="true">
               {ticks.map((v) => (
                 <div key={v} className={v === 0 ? "gd-g base" : "gd-g"} style={{ bottom: `${(v / top) * 100}%` }}>
                   <span>{gammaShort(v)}</span>

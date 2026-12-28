@@ -16,7 +16,9 @@
   .pg a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--price-mark) center / contain no-repeat; }
   .pg .pg-burns::before { background-image: var(--burns-flame); }
   .pg .pg-gamma::before { background-image: var(--gamma-mark); }
+  .pg .pg-venice::before { background-image: var(--venice-mark); }
   .pg .pg-subs::before { background-image: var(--subs-mark); }
+  .pg .pg-subs { grid-column: 1 / -1; }
   .pg a:hover { border-color: var(--swarm-hive); }
   /* the fun corner: small, under everything there is to read */
   .side > .fun { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }

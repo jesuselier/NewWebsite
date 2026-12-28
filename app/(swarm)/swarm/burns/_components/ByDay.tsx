@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { blockText, dayBars, dayLabel, midnightOf, nextDate, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import TableView from "../../hub/_components/charts/TableView";
+import { useTip } from "../../hub/_components/charts/useTip";
 import { atOf, useBurns } from "./burnsStore";
 
 /** Days drawn: 30 on wide screens, the last 10 on phones (burns.css hides the older ones). */
@@ -57,7 +58,7 @@ export default function ByDay() {
   const { top, ticks } = scale(Math.max(ref ?? 0, ...bars.map((b) => b.tao)));
   const future = Math.max(0, WEEK - bars.length);
   const plot = useRef<HTMLDivElement>(null);
-  const [tip, setTip] = useState<{ i: number; x: number } | null>(null);
+  const { tip, setTip, plot: tipOn } = useTip();
   const [seen, setSeen] = useState(false);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export default function ByDay() {
                 A day at this rate <b className="num">{tau(ref, 0)} τ</b>
               </p>
             ) : null}
-            <div className="dc-plot" ref={plot} onPointerLeave={() => setTip(null)} aria-hidden="true">
+            <div className="dc-plot" ref={plot} {...tipOn} aria-hidden="true">
               {ticks.map((v) => (
                 <div key={v} className={v === 0 ? "dc-g base" : "dc-g"} style={{ bottom: `${(v / top) * 100}%` }}>
                   <span>{tau(v, 0)}</span>
