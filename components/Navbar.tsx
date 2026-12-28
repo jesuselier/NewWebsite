@@ -3,7 +3,7 @@ export default function Navbar() {
   return (
     <header id="top" className="site-header">
       <nav className="container nav" aria-label="Main navigation">
-        <Link href="/" className="wordmark" aria-label="Martinez Access home">
+        <Link href="/home" className="wordmark" aria-label="Martinez Access home">
           <span className="brand-monogram">
             JM<span>.</span>
           </span>

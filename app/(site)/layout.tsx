@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { LINKS } from "@/lib/site";
+import { PERSON } from "@/lib/site";
 import "../globals.css";
 const inter = Inter({
   subsets: ["latin"],
@@ -44,21 +44,6 @@ export const metadata: Metadata = {
     ],
   },
 };
-const person = {
-  "@context": "https://schema.org",
-  "@type": "Person",
-  name: "Jesus Martinez",
-  url: "https://www.martinezaccess.com",
-  image: "https://www.martinezaccess.com/media/jesus-martinez-portrait.jpg",
-  jobTitle: "Creator of JM Crypto",
-  sameAs: [LINKS.crypto, LINKS.x, LINKS.instagram],
-  knowsAbout: [
-    "Cryptocurrency",
-    "Bittensor",
-    "Artificial intelligence",
-    "Digital assets",
-  ],
-};
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -70,7 +55,7 @@ export default function RootLayout({
         </a>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(person) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(PERSON) }}
         />
         <Navbar />
         <main id="main-content">{children}</main>

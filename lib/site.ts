@@ -6,6 +6,22 @@ export const LINKS = {
   email: "jmcrypto@wealthgardenent.com",
   mediaKit: "/press-kit",
 };
+/** The structured data of every page on martinezaccess.com. */
+export const PERSON = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Jesus Martinez",
+  url: "https://www.martinezaccess.com",
+  image: "https://www.martinezaccess.com/media/jesus-martinez-portrait.jpg",
+  jobTitle: "Creator of JM Crypto",
+  sameAs: [LINKS.crypto, LINKS.x, LINKS.instagram],
+  knowsAbout: [
+    "Cryptocurrency",
+    "Bittensor",
+    "Artificial intelligence",
+    "Digital assets",
+  ],
+};
 export const AUDIENCE = {
   checkedAt: "2026-09-23",
   checkedLabel: "September 23, 2026",

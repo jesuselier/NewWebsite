@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/latest", "/about", "/connect", "/press-kit"].map(
+  return ["", "/home", "/latest", "/about", "/connect", "/press-kit"].map(
     (path) => ({
       url: `https://www.martinezaccess.com${path}`,
-      lastModified: "2026-09-24",
+      lastModified: path === "" ? "2026-12-24" : "2026-09-24",
       changeFrequency: path === "" || path === "/latest" ? "daily" : "monthly",
       priority: path === "" ? 1 : 0.7,
     }),

@@ -8164,3 +8164,6 @@ Gamma and a tile in the hub's side panel.
 - *Three tabs in a phone's bar:* the Hub button is an arrow up to 424 px and leaves at 389 px.
 - `swarm.css` makes every `img` a block, which moves the text in the saved picture (html2canvas measures with an inline
   gif); `tierlist.css` puts that one gif back inline.
+
+martinezaccess.com's front page became the New Year offer the same day: see "The New Year offer" in the README. A Wins tab
+for joinswarm.ai was drawn up that day too and dropped before it went live (Jesus: "nah no wins tab for joinswarm").
