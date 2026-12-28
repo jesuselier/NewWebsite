@@ -44,11 +44,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../brand/swarm/icons/apple-touch-icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/unbounded/v12/Yq6F-LOTXCb04q32xlpat-6uR42XTqtG68b244rNgQ.woff2">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/hankengrotesk/v12/ieVn2YZDLWuGJpnzaiwFXS9tYtpd59A.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bricolagegrotesque/v10/3y9H6as8bTXq_nANBjzKo3IeZx8z6up5BeSl5jBNz_19PpbpMXuECpwUxJBOm_OJWiawA1Xp.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8-qxTOlOV.woff2">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&display=block">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@200..800&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300..800&family=JetBrains+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="../brand/swarm/swarm-tokens.css">
 <link rel="stylesheet" href="core-glow.css">
 <link rel="preload" href="lattice.js" as="script">
@@ -56,8 +56,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 <script>
 (function(){var d=document.documentElement,q=new URLSearchParams(location.search),r=q.get('reduce')==='1';try{r=r||matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}var t=q.has('t')?Math.max(0,parseFloat(q.get('t'))||0):null;d.classList.add('js');if(r)d.classList.add('reduce');if(t!==null)d.classList.add('frozen');
-/* the hero headline waits for Unbounded so it never shows in a fallback face; everything waits at most 0.8s */
-var f=document.fonts,ok=function(){d.classList.add('fonts-ok')},ready=new Promise(function(res){var go=function(){ok();res()};setTimeout(go,800);if(!f||!f.load){go();return}Promise.all([f.load('600 40px Unbounded'),f.load('400 18px "Hanken Grotesk"'),f.load('600 18px "Hanken Grotesk"'),f.load('500 12px "JetBrains Mono"')]).then(go,go)});
+/* the hero headline waits for Bricolage Grotesque so it never shows in a fallback face; everything waits at most 0.8s */
+var f=document.fonts,ok=function(){d.classList.add('fonts-ok')},ready=new Promise(function(res){var go=function(){ok();res()};setTimeout(go,800);if(!f||!f.load){go();return}Promise.all([f.load('800 40px "Bricolage Grotesque"'),f.load('400 18px "Host Grotesk"'),f.load('600 18px "Host Grotesk"'),f.load('500 12px "JetBrains Mono"')]).then(go,go)});
 window.SWARM={reduce:r,freeze:t,fontsReady:ready};
 /* a page opened at a #fragment (the hub's Join Swarm buttons open /join#checkout) jumps there instead of gliding down the
    whole page; the smooth scroll comes back once the page has loaded, for the page's own links */

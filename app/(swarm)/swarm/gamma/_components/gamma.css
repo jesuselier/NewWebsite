@@ -74,13 +74,13 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gh-pip::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--g-hi); opacity: 0; animation: gh-pip 2.4s ease-out infinite; }
 @keyframes gh-pip { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 .gh-sep { flex: none; width: 1px; height: 12px; background: rgb(87 157 226 / .36); }
-.gh-h1 { margin-top: 22px; font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--g-text); text-wrap: balance; }
+.gh-h1 { margin-top: 22px; font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--g-text); text-wrap: balance; }
 
 /* the total: 19vw at 8 characters, scaled by 8 / n for other lengths (--n, heroParts in lib/hub/burns.ts) */
 .gh-n {
   --n: 8;
   display: flex; align-items: baseline; justify-content: center; margin-top: 10px;
-  font: 700 min(168px, calc(152vw / var(--n)))/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
+  font: 800 min(168px, calc(152vw / var(--n)))/1 var(--swarm-font-display); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
   color: var(--g-hot); white-space: nowrap; transition: text-shadow 1.6s ease;
 }
 .gh-int, .gh-dec { transition: color 1.6s ease; }
@@ -115,7 +115,7 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 @media (max-width: 640px) {
   .gh-in { padding-top: clamp(28px, 4.5vh, 48px); }
   .gh-pill { letter-spacing: .18em; }
-  .gh-h1 { margin-top: 18px; font-size: 19px; }
+  .gh-h1 { margin-top: 18px; font-size: 24px; }
   .gh-n { margin-top: 8px; letter-spacing: -.04em; }
   .gh-since { margin-top: 6px; }
   .gh-usd { font-size: 21px; }

@@ -1,12 +1,13 @@
 /* Swarm legal pages (terms, privacy, refunds). Shared by all three.
-   Inside the Swarm kit: ink ground, no gold (there is no call to action here), Unbounded headings,
-   Hanken Grotesk body at 17px, JetBrains Mono labels, 1px #232328 lines, radius 28 panels, 10 chips. */
+   Inside the Swarm kit: ink ground, no gold (there is no call to action here), Bricolage Grotesque headings,
+   Host Grotesk body at 17px, JetBrains Mono labels, 1px #232328 lines, radius 28 panels, 10 chips. */
 
 :root { color-scheme: dark; --g: 32px; }
 @media (max-width: 640px) {
   :root { --g: max(16px, env(safe-area-inset-left, 0px)); }
 }
-@font-face { font-family: "Unbounded Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("Helvetica"); size-adjust: 130%; ascent-override: 77%; descent-override: 19%; line-gap-override: 0%; }
+@font-face { font-family: "Bricolage Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("Helvetica"); size-adjust: 100%; ascent-override: 93%; descent-override: 27%; line-gap-override: 0%; }
+@font-face { font-family: "Host Fallback"; src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue"), local("Helvetica"); size-adjust: 105.7%; ascent-override: 96%; descent-override: 29.8%; line-gap-override: 0%; }
 
 html, body { background: #0B0B0D; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 92px; }
@@ -52,7 +53,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 }
 .lg-head h1 {
   margin-top: 20px;
-  font: 600 clamp(30px, 4.2vw, 46px)/1.1 "Unbounded", "Unbounded Fallback", system-ui, sans-serif;
+  font: 800 clamp(38px, 5.4vw, 60px)/1.02 "Bricolage Grotesque", "Bricolage Fallback", system-ui, sans-serif;
   letter-spacing: -.025em; text-wrap: balance;
 }
 .lg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 22px; }
@@ -94,7 +95,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 
 /* ---------- numbered sections ---------- */
 .lg-sec { margin-top: 48px; padding-top: 40px; border-top: 1px solid var(--swarm-line); }
-.lg-sec h2 { font: 600 clamp(20px, 2vw, 24px)/1.25 "Unbounded", "Unbounded Fallback", system-ui, sans-serif; letter-spacing: -.02em; text-wrap: balance; }
+.lg-sec h2 { font: 800 clamp(25px, 2.5vw, 30px)/1.15 "Bricolage Grotesque", "Bricolage Fallback", system-ui, sans-serif; letter-spacing: -.02em; text-wrap: balance; }
 .lg-sec h2 .n { display: block; margin-bottom: 14px; font: 500 11px/1 var(--swarm-font-mono); letter-spacing: .12em; color: var(--swarm-text-muted); }
 .lg-sec h3 { margin-top: 28px; font: 600 17px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
 .lg-sec h2 + p, .lg-sec h2 + ul { margin-top: 18px; }

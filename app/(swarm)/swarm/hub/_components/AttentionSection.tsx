@@ -203,7 +203,7 @@ type Diagram = {
   texts: Txt[];
 };
 
-// average glyph width in em, a safe upper bound for Hanken Grotesk (measured: 0.44 for a 600 label, 0.48 for a 400 line)
+// average glyph width in em, a safe upper bound for Host Grotesk (measured: 0.47 at 400 and 600)
 const LABEL_EM = 0.5;
 const EX_EM = 0.5;
 

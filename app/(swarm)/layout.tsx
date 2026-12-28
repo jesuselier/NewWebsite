@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 // Fonts the first view waits for, preloaded like the pitch page (same self-hosted files, same browser cache). No mono
 // preload: the hub's only mono text is the Subnet screener's figures, far below the first view (swarm.css declares the
 // face with font-display swap, so it loads when the screener needs it).
-const FONTS = ["unbounded-latin.woff2", "hanken-grotesk-latin.woff2"];
+const FONTS = ["bricolage-grotesque-latin.woff2", "host-grotesk-latin.woff2"];
 
 /** The sale state when this HTML was rendered, for readers without JavaScript (the head script corrects everyone else). */
 function renderedSaleState() {

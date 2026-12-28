@@ -148,12 +148,15 @@ export function areaPath(points: ([number, number] | null)[], baseY: number): st
 }
 
 /**
- * Estimated width of a label in px, rounded up: JetBrains Mono advances 0.6 em per glyph; Hanken Grotesk averages
- * 0.56 em. Used to fit, truncate and de-collide labels in the layout (no DOM measuring).
+ * Estimated width of a label in px, rounded up: JetBrains Mono advances 0.6 em per glyph; Host Grotesk averages
+ * 0.56 em, its digits 0.65 em, its dots, commas, colons and spaces 0.3 em (measured: 0.52, 0.65, 0.22 and 0.31). Used to fit, truncate and de-collide labels in the layout (no DOM measuring).
  */
 export function textWidth(s: string, size: number, font: "mono" | "body" = "mono"): number {
   const n = Array.from(s).length;
-  return Math.ceil(n * size * (font === "mono" ? 0.6 : 0.56));
+  if (font === "mono") return Math.ceil(n * size * 0.6);
+  const digits = s.replace(/\D/g, "").length;
+  const thin = s.replace(/[^.,:\s]/g, "").length;
+  return Math.ceil((digits * 0.65 + thin * 0.3 + (n - digits - thin) * 0.56) * size);
 }
 
 /** Shortens a label to fit `maxPx` with an ellipsis ("…" is not a dash). */

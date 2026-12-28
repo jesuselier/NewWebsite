@@ -2418,7 +2418,7 @@ function monogramPngDataUrl(symbol) {
     ctx.arc(64, 64, 64, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = `hsl(${hue}, 55%, 90%)`;
-    ctx.font = `700 ${label.length >= 3 ? 46 : 56}px 'Hanken Grotesk', Arial, sans-serif`;
+    ctx.font = `700 ${label.length >= 3 ? 46 : 56}px 'Host Grotesk', Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 64, 68);
@@ -3132,7 +3132,7 @@ async function createExportCanvas() {
         width: ${calculatedWidth}px;
         background: ${EXPORT_BG};
         padding: 28px 28px 20px;
-        font-family: 'Hanken Grotesk', Arial, sans-serif;
+        font-family: 'Host Grotesk', Arial, sans-serif;
     `;
 
     // Header so the exported image is self-explanatory when shared
@@ -3145,9 +3145,9 @@ async function createExportCanvas() {
     `;
     const exportTitle = document.createElement('div');
     exportTitle.style.cssText = `
-        font-family: 'Unbounded', Arial, sans-serif;
-        font-size: 26px;
-        font-weight: 600;
+        font-family: 'Bricolage Grotesque', Arial, sans-serif;
+        font-size: 34px;
+        font-weight: 800;
         color: ${EXPORT_INK};
     `;
     exportTitle.textContent = 'My crypto tier list';
@@ -3220,9 +3220,9 @@ async function createExportCanvas() {
 
         const letterDiv = document.createElement('div');
         letterDiv.style.cssText = `
-            font-family: 'Unbounded', Arial, sans-serif;
-            font-size: ${tier.letter.length > 2 ? '22px' : '32px'};
-            font-weight: 600;
+            font-family: 'Bricolage Grotesque', Arial, sans-serif;
+            font-size: ${tier.letter.length > 2 ? '26px' : '38px'};
+            font-weight: 800;
             white-space: nowrap;
             line-height: 1.1;
         `;
@@ -3230,7 +3230,7 @@ async function createExportCanvas() {
 
         const labelTextDiv = document.createElement('div');
         labelTextDiv.style.cssText = `
-            font-family: 'Hanken Grotesk', Arial, sans-serif;
+            font-family: 'Host Grotesk', Arial, sans-serif;
             font-size: 11px;
             font-weight: 600;
             line-height: 14px;
@@ -3285,7 +3285,7 @@ async function createExportCanvas() {
             const text = document.createElement('div');
             text.style.cssText = `
                 color: ${EXPORT_INK};
-                font-family: 'Hanken Grotesk', Arial, sans-serif;
+                font-family: 'Host Grotesk', Arial, sans-serif;
                 font-weight: 600;
                 font-size: 13px;
                 line-height: 16px;
@@ -3313,7 +3313,7 @@ async function createExportCanvas() {
     `;
     const footerText = document.createElement('span');
     footerText.style.cssText = `
-        font-family: 'Hanken Grotesk', Arial, sans-serif;
+        font-family: 'Host Grotesk', Arial, sans-serif;
         font-size: 16px;
         font-weight: 600;
         color: ${EXPORT_MUTED};

@@ -8,7 +8,7 @@
    a signed number or a side may wear its colour too (teal --viz-long, coral --viz-div-neg-3 for text), always with its
    sign or word: sign and colour, never a triangle.
    Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
-   One sans (Hanken Grotesk) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
+   One sans (Host Grotesk; the stat values in Bricolage Grotesque) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
    screener's figures, as docs/swarm-brand.md line 35 allows for prices and percentages (charts-bittensor.css). */
 
 /* --side is the sidebar's width and --main-max the main column's cap (the 1560 px content plus its padding): the grid,
@@ -262,14 +262,14 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
 /* the page's title and its one "Updated" stamp on a line, then the first panel (Dec 22, 2026): no intro line (the
    disclaimer is in the footer and the sidebar), and the first section's own heading is for screen readers (Section.tsx) */
 .intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 28px; }
-.intro h1 { font: 700 32px/1.15 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
+.intro h1 { font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
 .intro + .sec { margin-top: 18px; }
-@media (max-width: 640px) { .intro { margin-top: 20px; } .intro h1 { font-size: 20px; } .intro + .sec { margin-top: 12px; } }
+@media (max-width: 640px) { .intro { margin-top: 20px; } .intro h1 { font-size: 24px; } .intro + .sec { margin-top: 12px; } }
 
 .sec { margin-top: 56px; scroll-margin-top: 16px; }
 /* a section head is its title and one "Updated" stamp, nothing else */
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 16px; }
-.sec-t { font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; }
+.sec-t { font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.02em; }
 .sec-upd { font: 500 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .grid > * { grid-column: span 12; }
@@ -777,10 +777,10 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
   .intro { margin-top: 22px; }
   /* 22 px, the section titles' size here (Dec 14, 2026: the Fear & Greed chart on a phone's first screen while it was
      the first panel, until Dec 17, 2026) */
-  .intro h1 { font-size: 22px; }
+  .intro h1 { font-size: 34px; }
   .sec { margin-top: 40px; }
   .intro + .sec { margin-top: 24px; }
-  .sec-t { font-size: 22px; }
+  .sec-t { font-size: 28px; }
   .sec-head { margin-bottom: 12px; }
   .p-head { min-height: 52px; padding: 10px 12px 8px 16px; }
 }

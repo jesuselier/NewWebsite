@@ -30,10 +30,10 @@ All tokens are in `/brand/swarm/swarm-tokens.css` as `--swarm-*` custom properti
 - Gold `#F5C542` is the signal: the core cell, ONE primary button per view, one highlighted number. Text on gold is `#141416`. Never a gold section background.
 - Grey `#55555B` is for hex outlines only, never text.
 - No gradients except the core cell's radial gradient and its soft glow. No drop shadows; borders are 1px `#232328`. (The data pages have a few exceptions since Dec 22, 2026: `design-lab/landing/HUB-NOTES.md`, "the clean-up and the slicker look".)
-- Fonts (all Google Fonts):
-  - Unbounded 600 for headlines (uppercase only for short title cards; +0.06em tracking when uppercase).
+- Fonts (all Google Fonts). Since Dec 28, 2026 every page of joinswarm.ai uses Bricolage Grotesque 800 for headlines and big numbers and Host Grotesk for the rest (Jesus: "Yes, new font everywhere"). The logo keeps its own letters, and so do the share pictures drawn before that day:
+  - Bricolage Grotesque 800 for headlines (was Unbounded 600; uppercase only for short title cards; +0.06em tracking when uppercase).
   - JetBrains Mono 500 for labels, tickers, prices and percentages (labels uppercase, +0.32em tracking).
-  - Hanken Grotesk 400 for paragraphs. Never set paragraphs in Unbounded.
+  - Host Grotesk 400 for paragraphs (was Hanken Grotesk). Never set paragraphs in Bricolage Grotesque.
 - Radius: 28px panels, 18px buttons and inputs, 10px chips. Page padding 56px desktop, 16px gutters on mobile.
 - No emoji in Swarm UI.
 

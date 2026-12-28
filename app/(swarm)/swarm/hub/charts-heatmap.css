@@ -69,7 +69,7 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 
 /* the Gainers and Losers 24H lists under the treemap (Heatmap.tsx MoverList): two compact tables side by side in the
    macro table's width (640 px), and side by side on phones too (Dec 14, 2026: stacked, two short lists left up to
-   128 px of empty rows between them and the panel grew by 450 px); the hub's table style (12 px Hanken Grotesk,
+   128 px of empty rows between them and the panel grew by 450 px); the hub's table style (12 px Host Grotesk,
    tabular figures, 1 px rules, a 12 px radius), teal and coral only on the signed change. Fixed row heights and column
    widths, and each list's box keeps the height of 5 rows, so a live change, or a row that leaves between refreshes,
    never moves anything; a short list ends early inside its box, and a list whose every member crossed zero keeps its

@@ -5,25 +5,6 @@
    page is the logo's core and the one Join Swarm button on screen (hub.css .join-side and .btn-gold); the CTA's price is
    in text colour on this page. No dashes in any line (the reference line is solid). */
 
-/* ---------- the τ: JetBrains Mono's τ inside Hanken Grotesk (Ember's fix), so the τ beside a number is never a
-   system fallback; the pitch's own greek file, at every weight the page uses ----------
-   A face whose weight is a range wins the match for every weight inside it, and only faces with that same weight
-   descriptor fill in the other characters: with the τ face alone at 400 800, every Latin letter at 500 or 700 (the hero
-   number, the trio, the tiles, the headings) fell through to the system fallback, Arial on an iPhone (Dec 18 review).
-   So the Latin and latin-ext files swarm.css already loads are declared here at the same 400 800: the same files (both
-   variable, their wght axis 100 to 900, so 500 and 700 are true weights), no new download, unicode ranges copied byte
-   for byte from swarm.css. tests/hub-burns-page.test.mjs fails when a Hanken weight has no Latin face. */
-@font-face {
-  font-family: "Hanken Grotesk";
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  src: url(/swarm-site/fonts/jetbrains-mono-greek.woff2) format("woff2");
-  unicode-range: U+03C4;
-}
-@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:400 800;font-display:swap;src:url(/swarm-site/fonts/hanken-grotesk-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
-@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:400 800;font-display:swap;src:url(/swarm-site/fonts/hanken-grotesk-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
-
 .burns {
   --pad: 56px;
   --e1: #86230D; --e2: #AA300E; --e3: #CB4012; --e4: #E8561C; --e5: #FF7B3A; --e6: #FF9E78;
@@ -98,7 +79,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 @keyframes bh-pip { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 .bh-sep { flex: none; width: 1px; height: 12px; background: rgba(255, 123, 58, .32); }
 
-.bh-h1 { margin-top: 22px; font: 600 26px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--warm); text-wrap: balance; }
+.bh-h1 { margin-top: 22px; font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--warm); text-wrap: balance; }
 
 /* the total: a white-hot integer, peach decimals, an ember τ; sized by the length of the text shown (--n, the
    integer and the decimals with their separators, heroParts in lib/hub/burns.ts): 19vw at 8 characters ("9,999.99" and
@@ -107,7 +88,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 .bh-n {
   --n: 8;
   display: flex; align-items: baseline; justify-content: center; margin-top: 10px;
-  font: 700 min(184px, calc(152vw / var(--n)))/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
+  font: 800 min(184px, calc(152vw / var(--n)))/1 var(--swarm-font-display); font-variant-numeric: tabular-nums; letter-spacing: -.045em;
   color: var(--hot); white-space: nowrap;
 }
 .bh-int, .bh-dec { transition: color 1.6s ease; }
@@ -157,7 +138,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 
 @media (max-width: 640px) {
   .bh-pill { letter-spacing: .18em; }
-  .bh-h1 { margin-top: 18px; font-size: 19px; }
+  .bh-h1 { margin-top: 18px; font-size: 24px; }
   .bh-n { margin-top: 8px; letter-spacing: -.04em; }
   .bh-since { min-height: 26px; margin-top: 6px; }
   .bh-usd { font-size: 21px; }

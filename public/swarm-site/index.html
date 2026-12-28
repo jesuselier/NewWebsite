@@ -42,8 +42,8 @@
 <meta name="twitter:image:alt" content="The Swarm wordmark and the words AI crypto trading beside one glowing gold hexagon in a dark honeycomb">
 <link rel="icon" type="image/png" sizes="32x32" href="/brand/swarm/icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/brand/swarm/icons/apple-touch-icon-180.png">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="/swarm-site/fonts/unbounded-latin.woff2">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="/swarm-site/fonts/hanken-grotesk-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/swarm-site/fonts/bricolage-grotesque-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/swarm-site/fonts/host-grotesk-latin.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/swarm-site/fonts/jetbrains-mono-latin.woff2">
 <link rel="stylesheet" href="/swarm-site/fonts.css">
 <link rel="stylesheet" href="/swarm-site/swarm-tokens.css">
@@ -53,8 +53,8 @@
 <script type="importmap">{"imports":{"three":"/swarm-site/vendor/three.module.min.js"}}</script>
 <script>
 (function(){var d=document.documentElement,q=new URLSearchParams(location.search),r=q.get('reduce')==='1';try{r=r||matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}var t=q.has('t')?Math.max(0,parseFloat(q.get('t'))||0):null;d.classList.add('js');if(r)d.classList.add('reduce');if(t!==null)d.classList.add('frozen');
-/* the hero headline waits for Unbounded so it never shows in a fallback face; everything waits at most 0.8s */
-var f=document.fonts,ok=function(){d.classList.add('fonts-ok')},ready=new Promise(function(res){var go=function(){ok();res()};setTimeout(go,800);if(!f||!f.load){go();return}Promise.all([f.load('600 40px Unbounded'),f.load('400 18px "Hanken Grotesk"'),f.load('600 18px "Hanken Grotesk"'),f.load('500 12px "JetBrains Mono"')]).then(go,go)});
+/* the hero headline waits for Bricolage Grotesque so it never shows in a fallback face; everything waits at most 0.8s */
+var f=document.fonts,ok=function(){d.classList.add('fonts-ok')},ready=new Promise(function(res){var go=function(){ok();res()};setTimeout(go,800);if(!f||!f.load){go();return}Promise.all([f.load('800 40px "Bricolage Grotesque"'),f.load('400 18px "Host Grotesk"'),f.load('600 18px "Host Grotesk"'),f.load('500 12px "JetBrains Mono"')]).then(go,go)});
 window.SWARM={reduce:r,freeze:t,fontsReady:ready};
 /* a page opened at a #fragment (the hub's Join Swarm buttons open /join#checkout) jumps there instead of gliding down the
    whole page; the smooth scroll comes back once the page has loaded, for the page's own links */

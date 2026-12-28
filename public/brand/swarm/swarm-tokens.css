@@ -15,10 +15,10 @@
   --swarm-gold-deep: #D99A1E;      /* core gradient outer stop, gold button hover */
   --swarm-on-gold: #141416;        /* text on gold fills (11:1) */
 
-  /* type: load Unbounded 600, JetBrains Mono 500, Hanken Grotesk 400 (all on Google Fonts) */
-  --swarm-font-display: "Unbounded", system-ui, sans-serif;
+  /* type: load Bricolage Grotesque 800, JetBrains Mono 500, Host Grotesk 400 and 600 (all on Google Fonts) */
+  --swarm-font-display: "Bricolage Grotesque", "Bricolage Fallback", system-ui, sans-serif;
   --swarm-font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --swarm-font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --swarm-font-body: "Host Grotesk", "Host Fallback", system-ui, sans-serif;
 
   /* spacing */
   --swarm-space-1: 4px;  --swarm-space-2: 8px;  --swarm-space-3: 16px;

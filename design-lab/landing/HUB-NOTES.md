@@ -8327,3 +8327,19 @@ coded", "just let the progress bar or graphic explain it", "Is money coming in s
 - The Join Swarm box, the top bar and the footer are the hub's own and keep their sizes until he wants this on all of Swarm.
 - Found while checking every width from 360 px up, and fixed: on a tablet Join Swarm ran off the top bar (the way back is
   its arrow alone from 641 to 1,023 px), and the score table was too wide under 1,100 px (it is cards there now).
+
+## Dec 28, 2026: The new font on every Swarm page (preview)
+
+Jesus, asked whether the rest of the Swarm site should get the subnet pages' font: "Yes, new font everywhere". Bricolage
+Grotesque (headings, tile values, the burns and gamma totals) and Host Grotesk (everything else) now come from the one place
+every page reads: `swarm.css` for the hub, burns, gamma, tier list, quiz and subnets, `public/brand/swarm/swarm-tokens.css`
+and `fonts.css` for /join and the legal pages (`node scripts/build-swarm-site.mjs`; `--refetch-fonts` downloads the files
+again). The numbers drawn on canvases, the quiz card, the tier list picture and the subnet share picture follow.
+martinezaccess.com keeps its own fonts. Words are unchanged everywhere, /join and the legal pages included.
+
+- Bricolage is about 30 percent narrower than Unbounded, so headings went up a size (hub 32 to 48, sections 26 to 34, the
+  quiz up to 88, /join up to 86) at weight 800: about the same width on the page as before.
+- Host Grotesk draws a hyphen 0.49 em long, which reads as a dash in "Multi-cycle". One 820 byte file holds Hanken's
+  short one and wins for that character. The τ comes from JetBrains Mono on every page now, not only on burns.
+- Its digits are 0.65 em (Hanken 0.56): `textWidth` and the heatmap's `labelWidth` count them so, and the TAO price tile
+  got a wider column so the day's move stays beside the price.

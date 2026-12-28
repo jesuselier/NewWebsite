@@ -12,7 +12,7 @@
    colour, never gold, and never muted for its age (its chip keeps its direction's colour). Five tiles in one row from
    a 640 px panel body, three over two under it, phones included (Dec 14, 2026; it was four, two by two on phones; the
    B2 review moved one row down from 880 px, so tablets keep the one row the four tiles had). */
-.tao-p .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tao-p .tiles[data-n="5"] { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); }
 @container (max-width: 639px) {
   .tao-p .tiles[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .tao-p .tiles[data-n="5"] > .tile { grid-column: span 2; }
@@ -126,7 +126,7 @@
 /* ---------- Subnet screener (BUILD-SPEC 7.9, hub v3: ScreenerTable.tsx, SubnetDetail.tsx) ----------
    One real table (.scr-x) at the density of Jesus's reference screener: 32 px rows under a 30 px header on a desktop,
    11 px headers, figures in JetBrains Mono 12 px (as in the reference; the kit's mono, tabular by design, which
-   docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Hanken
+   docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Host
    Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
    left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Flow 1D τ (Dec 14, 2026), Vol/Cap, Liquidity τ,
    Root Prop and the Last 7 days line. It fits whole from a 1,073 px table (a window of about 1,435 px and up: a 1,440 px

@@ -421,7 +421,7 @@ test("B2 review: the averages are solid and legible (2 px tick colour, 1 px refe
 
 test("B2 review: TAO price keeps one row of five tiles from a 640 px panel body, short labels under 880 px, one height at every range", () => {
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
-  assert.match(css, /\.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}\n@container \(max-width: 639px\) \{\n  \.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: minmax\(0, 1\.4fr\) repeat\(4, minmax\(0, 1fr\)\); \}\n@container \(max-width: 639px\) \{\n  \.tao-p \.tiles\[data-n="5"\] \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   const narrow = css.slice(css.indexOf("@container (max-width: 879px) {\n  .tao-p .tile-kl"));
   assert.match(narrow, /^@container \(max-width: 879px\) \{\n  \.tao-p \.tile-kl:has\(\+ \.tile-ks\) \{ position: absolute;[^}]+\}\n  \.tao-p \.tile-ks \{ display: inline; \}\n\}/);
   // every range's two labels are short ones ("All change" and "All high" on ALL since Dec 15, 2026), so none needs a

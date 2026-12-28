@@ -203,8 +203,8 @@ function padOf(w: number, h: number): number {
 }
 
 /**
- * Estimated advance of a label in px (Hanken Grotesk, semibold and bold): wide glyphs (CJK, emoji) 1 em, M, W and %
- * 0.86 em, other capitals 0.68 em, digits (tabular), $ and + 0.6 em, a minus 0.45 em, a dot, comma or space 0.3 em,
+ * Estimated advance of a label in px (Host Grotesk, semibold and bold): wide glyphs (CJK, emoji) 1 em, M, W and %
+ * 0.86 em, other capitals 0.68 em, digits (tabular) and $ 0.65 em, + 0.6 em, a minus 0.34 em, a dot or comma 0.24 em, a space 0.31 em,
  * anything else 0.56 em. Rounded up; on the generous side, so a label that fits here fits on screen (labels are also
  * clipped to their tile).
  */
@@ -214,9 +214,11 @@ export function labelWidth(s: string, size: number): number {
     const cp = ch.codePointAt(0) as number;
     if (cp >= 0x1100 && (cp <= 0x115f || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60) || cp >= 0x1f300)) em += 1;
     else if (/[A-Z%]/.test(ch)) em += ch === "M" || ch === "W" || ch === "%" ? 0.86 : 0.68;
-    else if (/[0-9$+]/.test(ch)) em += 0.6;
-    else if (/[.,: '|]/.test(ch)) em += 0.3;
-    else if (ch === "-") em += 0.45;
+    else if (/[0-9$]/.test(ch)) em += 0.65;
+    else if (ch === "+") em += 0.6;
+    else if (/[.,:']/.test(ch)) em += 0.24;
+    else if (/[ |]/.test(ch)) em += 0.31;
+    else if (ch === "-") em += 0.34;
     else em += 0.56;
   }
   return Math.ceil(em * size);

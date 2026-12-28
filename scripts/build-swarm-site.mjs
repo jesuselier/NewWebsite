@@ -1,7 +1,7 @@
 // Builds the static joinswarm.ai page in public/swarm-site/ from the design lab copy in
 // design-lab/landing/a-core-glow/. next.config.ts serves it at /join on joinswarm.ai (the data hub is at /), with the
 // legal pages, and /welcome, where the page's embedded Whop checkout (checkout.js) sends buyers when they finish.
-// Usage: node scripts/build-swarm-site.mjs [--refetch]
+// Usage: node scripts/build-swarm-site.mjs [--refetch | --refetch-fonts]
 // Fonts and Three.js are fetched once into public/swarm-site/{fonts,vendor} and kept between runs
 // (pass --refetch to download them again), so the page loads nothing from third parties until a
 // visitor presses play on the video.
@@ -21,8 +21,14 @@ const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module
 // Whop's Apple Pay domain association file (see the copy step below).
 const APPLE_PAY_FILE = "apple-developer-merchantid-domain-association";
 const APPLE_PAY_SHA256 = "5d3b5ecee0a3778d40f056bf81bb80dbd36f47e83435a5b41b963f5d414def4c";
+// Bricolage Grotesque and Host Grotesk since December 28, 2026 (Jesus: "Yes, new font everywhere"). Unbounded and Hanken
+// Grotesk are still downloaded, for martinezaccess.com's front page (app/(funnel)/layout.tsx) and the share pictures drawn
+// in design-lab, but fonts.css no longer declares them.
 const FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600&family=JetBrains+Mono:wght@500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@200..800&family=Host+Grotesk:wght@300..800&family=JetBrains+Mono:wght@500&family=Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600&display=swap";
+// Host Grotesk draws a hyphen as long as a dash (0.49 em); this one is Hanken Grotesk's (0.33 em), alone in its file.
+const HYPHEN = "hyphen.woff2";
+const FILES_ONLY = new Set(["Unbounded", "Hanken Grotesk"]);
 // Google serves woff2 only to browsers it recognises.
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const PAGES = { "index.html": "/join", "terms.html": "/terms", "privacy.html": "/privacy", "refunds.html": "/refunds" };
@@ -36,6 +42,7 @@ const UNLISTED = [NOT_FOUND, WELCOME];
 // Sitemap dates for app/(swarm)/swarm/sitemap.xml/route.ts, kept true by this script (see writeSitemapDates).
 const SITEMAP_DATES = `${root}lib/swarm-pages.json`;
 const refetch = process.argv.includes("--refetch");
+const refetchFonts = refetch || process.argv.includes("--refetch-fonts");
 
 function fail(message) {
   throw new Error(`build-swarm-site: ${message}`);
@@ -54,9 +61,9 @@ async function download(url, file) {
 
 async function fetchFonts() {
   const dir = `${out}fonts/`;
-  if (!refetch && existsSync(`${out}fonts.css`) && existsSync(dir)) return;
-  rmSync(dir, { recursive: true, force: true });
+  if (!refetchFonts && existsSync(`${out}fonts.css`) && existsSync(dir)) return;
   mkdirSync(dir, { recursive: true });
+  for (const f of readdirSync(dir)) if (f !== HYPHEN) rmSync(`${dir}${f}`);
   const res = await fetch(FONTS_URL, { headers: { "User-Agent": UA } });
   if (!res.ok) fail(`Google Fonts returned ${res.status}`);
   const css = await res.text();
@@ -64,20 +71,24 @@ async function fetchFonts() {
   const faces = [];
   for (const [, subset, body] of css.matchAll(/\/\* ([\w-]+) \*\/\s*@font-face \{([^}]+)\}/g)) {
     const family = body.match(/font-family: '([^']+)'/)[1];
-    const weight = body.match(/font-weight: (\d+)/)[1];
+    const weight = body.match(/font-weight: (\d+(?: \d+)?)/)[1];
     const url = body.match(/url\((https:[^)]+\.woff2)\)/)[1];
     const range = body.match(/unicode-range: ([^;]+);/)[1];
     // One variable file serves several weights; download it once.
     if (!files.has(url)) files.set(url, `${family.toLowerCase().replace(/ /g, "-")}-${subset}.woff2`);
-    const display = family === "Unbounded" ? "block" : "swap";
+    if (FILES_ONLY.has(family)) continue;
+    const display = family === "Bricolage Grotesque" ? "block" : "swap";
     faces.push(
       `@font-face{font-family:'${family}';font-style:normal;font-weight:${weight};font-display:${display};` +
         `src:url(${BASE}/fonts/${files.get(url)}) format('woff2');unicode-range:${range}}`,
     );
   }
-  if (!faces.length) fail("no @font-face rules in the Google Fonts response");
+  faces.push(
+    `@font-face{font-family:'Host Grotesk';font-style:normal;font-weight:300 800;font-display:swap;src:url(${BASE}/fonts/${HYPHEN}) format('woff2');unicode-range:U+002D}`,
+  );
+  if (faces.length < 2) fail("no @font-face rules in the Google Fonts response");
   for (const [url, name] of files) await download(url, `${dir}${name}`);
-  writeFileSync(`${out}fonts.css`, `/* Unbounded, Hanken Grotesk and JetBrains Mono (SIL Open Font License), self-hosted. */\n${faces.join("\n")}\n`);
+  writeFileSync(`${out}fonts.css`, `/* Bricolage Grotesque, Host Grotesk and JetBrains Mono (SIL Open Font License), self-hosted. */\n${faces.join("\n")}\n`);
 }
 
 async function fetchThree() {
@@ -88,7 +99,7 @@ async function fetchThree() {
 }
 
 // Fonts the hero waits for, preloaded so the headline never shows a fallback face.
-const PRELOADS = ["unbounded-latin.woff2", "hanken-grotesk-latin.woff2", "jetbrains-mono-latin.woff2"]
+const PRELOADS = ["bricolage-grotesque-latin.woff2", "host-grotesk-latin.woff2", "jetbrains-mono-latin.woff2"]
   .map((name) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${BASE}/fonts/${name}">`)
   .join("\n");
 

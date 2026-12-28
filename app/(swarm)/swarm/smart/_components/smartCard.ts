@@ -37,8 +37,8 @@ export async function smartCard(topic: SmartTopic, won: "win" | "loss" | "tie", 
   c.height = H;
   const g = c.getContext("2d");
   if (!g) return null;
-  const head = (px: number) => `600 ${px}px Unbounded, "Unbounded Fallback", sans-serif`;
-  const body = (px: number, w = 600) => `${w} ${px}px "Hanken Grotesk", "Hanken Fallback", sans-serif`;
+  const head = (px: number) => `800 ${px}px "Bricolage Grotesque", "Bricolage Fallback", sans-serif`;
+  const body = (px: number, w = 600) => `${w} ${px}px "Host Grotesk", "Host Fallback", sans-serif`;
   await Promise.all([document.fonts.load(head(60)), document.fonts.load(body(40)), document.fonts.load(body(40, 700))]).catch(() => null);
   const sides = [me, them];
   const marks = sides.map((s) => coinMark(`cg:${s.coin.id}`, s.coin.sym));

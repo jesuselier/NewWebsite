@@ -50,19 +50,19 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
   const [logo, mark, display, body, bold] = await Promise.all([
     logoPng(x.n),
     readFile(join(process.cwd(), "public/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg")),
-    font("unbounded-600.ttf"),
-    font("hanken-grotesk-500.ttf"),
-    font("hanken-grotesk-700.ttf"),
+    font("bricolage-grotesque-800.ttf"),
+    font("host-grotesk-500.ttf"),
+    font("host-grotesk-700.ttf"),
   ]);
   const moves = SPANS.flatMap((k, i) => {
     const d = x.usd.sp[i]?.[2];
     return d === undefined ? [] : [{ label: { "1d": "24 hours", "7d": "7 days", "30d": "30 days" }[k], d }];
   });
   const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
-  const nameSize = x.name.length > 22 ? 38 : x.name.length > 13 ? 50 : 66;
+  const nameSize = x.name.length > 22 ? 48 : x.name.length > 13 ? 64 : 84;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#0B0B0D", color: "#EEEBE4", fontFamily: "Hanken" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#0B0B0D", color: "#EEEBE4", fontFamily: "Host" }}>
         <div style={{ display: "flex", position: "absolute", top: 0, left: 0, width: W, height: H, background: `radial-gradient(circle at 78% 0%, ${(moves[0]?.d ?? 0) >= 0 ? "rgba(53,180,167,.26)" : "rgba(194,94,83,.26)"}, rgba(11,11,13,0) 62%)` }} />
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- drawn into a picture, not a page */}
         <img src={candles(x.usd.shape)} width={W} height={306} style={{ position: "absolute", left: 0, bottom: 58 }} />
@@ -75,7 +75,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
               <div style={{ display: "flex", width: 92, height: 92, borderRadius: 46, background: "#815AAB", color: "#fff", alignItems: "center", justifyContent: "center", fontSize: 42, fontWeight: 700 }}>{monogram(x.name)}</div>
             )}
             <div style={{ display: "flex", flexDirection: "column", marginLeft: 26 }}>
-              <div style={{ display: "flex", maxWidth: 740, fontFamily: "Unbounded", fontSize: nameSize, lineHeight: 1.05, letterSpacing: -1.5 }}>{x.name}</div>
+              <div style={{ display: "flex", maxWidth: 740, fontFamily: "Bricolage", fontWeight: 800, fontSize: nameSize, lineHeight: 1.05, letterSpacing: -1.5 }}>{x.name}</div>
               <div style={{ display: "flex", marginTop: 8, fontSize: 27, color: "#A9A59B" }}>{sameNameAsUs(x.name) ? `Bittensor subnet ${x.n}. Not the Swarm trading group` : `Bittensor subnet ${x.n}`}</div>
             </div>
           </div>
@@ -83,7 +83,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
           <img src={`data:image/svg+xml;base64,${mark.toString("base64")}`} width={204} height={62} />
         </div>
         <div style={{ display: "flex", position: "absolute", left: 56, right: 56, top: 172, alignItems: "flex-end", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", fontFamily: "Unbounded", fontSize: 104, lineHeight: 1, letterSpacing: -4 }}>{priceText(x.px * taoUsd, "usd")}</div>
+          <div style={{ display: "flex", fontFamily: "Bricolage", fontWeight: 800, fontSize: 112, lineHeight: 1, letterSpacing: -4 }}>{priceText(x.px * taoUsd, "usd")}</div>
           <div style={{ display: "flex", marginBottom: 4 }}>
             {moves.map((m) => (
               <div key={m.label} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", marginLeft: 40 }}>
@@ -103,9 +103,9 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
       width: W,
       height: H,
       fonts: [
-        { name: "Unbounded", data: display, weight: 600, style: "normal" },
-        { name: "Hanken", data: body, weight: 500, style: "normal" },
-        { name: "Hanken", data: bold, weight: 700, style: "normal" },
+        { name: "Bricolage", data: display, weight: 800, style: "normal" },
+        { name: "Host", data: body, weight: 500, style: "normal" },
+        { name: "Host", data: bold, weight: 700, style: "normal" },
       ],
       headers: { "Cache-Control": "public, max-age=600, s-maxage=600, stale-while-revalidate=3600", "X-Content-Type-Options": "nosniff" },
     },

@@ -2,11 +2,6 @@
    page's frame (gamma.css .gam, its bar, how lines and footer) with candles as the one picture. Up is the hub's teal,
    down its brick coral (viz-tokens.css), lit a little brighter for numbers. Gold only on Join Swarm. Phones first: 16 px
    sides, 44 px targets, only the wide candle picture scrolls sideways, inside itself. */
-/* His font test (Dec 27, 2026: "not a fan of the font", from his list): Bricolage Grotesque for names and numbers, Host
-   Grotesk for the rest, on the subnet pages only. Both are free under the SIL Open Font License. */
-@font-face { font-family: "Bricolage Grotesque"; font-weight: 200 800; font-display: swap; src: url(/swarm-site/fonts/bricolage-grotesque-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Host Grotesk"; font-weight: 300 800; font-display: swap; src: url(/swarm-site/fonts/host-grotesk-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-.sn { --swarm-font-display: "Bricolage Grotesque", system-ui, sans-serif; --swarm-font-body: "Host Grotesk", system-ui, sans-serif; font-family: var(--swarm-font-body); }
 .sn { --up: #35B4A7; --up-hi: #59D3C5; --dn: #C25E53; --dn-hi: #EC8A7C; }
 .sn :is(.up, .dn):is(b, i, span, dd, p) { font-style: normal; }
 .sn b.up, .sn i.up, .sn dd.up { color: var(--up-hi); }

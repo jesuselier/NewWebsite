@@ -300,7 +300,7 @@ test("the share picture: the page's own numbers and the time, kept 10 minutes, a
   assert.match(card, /timeZone: "America\/New_York"/);
   assert.match(card, /s-maxage=600/);
   assert.ok(!/request\.|searchParams|[\u2013\u2014]/.test(card), "nothing from the request but the number");
-  for (const f of ["unbounded-600", "hanken-grotesk-500", "hanken-grotesk-700"]) assert.ok(existsSync(new URL(`../lib/hub/fonts/${f}.ttf`, import.meta.url)), f);
+  for (const f of ["bricolage-grotesque-800", "host-grotesk-500", "host-grotesk-700"]) assert.ok(existsSync(new URL(`../lib/hub/fonts/${f}.ttf`, import.meta.url)), f);
   assert.match(read("app/(swarm)/swarm/subnets/[slug]/page.tsx"), /card\?t=\$\{Math\.floor\(view\.server\.at \/ 60_000\)\}/);
   assert.ok(sameNameAsUs("Swarm") && sameNameAsUs(" SWARM"));
   assert.ok(!sameNameAsUs("Swarm AI") && !sameNameAsUs("Lium"));

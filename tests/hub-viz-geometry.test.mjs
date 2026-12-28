@@ -97,9 +97,10 @@ test("line and area paths: gaps stay gaps, never interpolated", () => {
   assert.equal(pathKey(area), pathKey("M0,10L0,1L10,2L10,10Z"));
 });
 
-test("textWidth and fitText: mono 0.6 em, body 0.56 em, rounded up; an ellipsis when too long", () => {
+test("textWidth and fitText: mono 0.6 em, body 0.56 em (digits 0.65, dots and spaces 0.3), rounded up; an ellipsis when too long", () => {
   assert.equal(textWidth("$51.9M", 11), 40);
-  assert.equal(textWidth("lium.io", 13, "body"), 51);
+  assert.equal(textWidth("lium.io", 13, "body"), 48);
+  assert.equal(textWidth("1,234", 10, "body"), 29);
   const s = fitText("A very long subnet name that will not fit", 80, 13, "body");
   assert.ok(s.endsWith("…") && textWidth(s, 13, "body") <= 80);
   assert.equal(fitText("SN51", 80, 12), "SN51");

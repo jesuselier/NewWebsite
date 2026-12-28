@@ -2,7 +2,7 @@
    the closing and the footer are the gamma page's (gamma.css). A right answer is the hub's up teal and a wrong one its
    down red, each with its word beside it; gold stays on the Join Swarm button alone. */
 .sm { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding: 48px max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); background: radial-gradient(60% 560px at 50% 60px, rgb(104 84 255 / .24), transparent 75%), radial-gradient(460px 380px at calc(50% + min(440px, 46vw)) 330px, rgb(25 206 212 / .17), transparent 75%); }
-.sm-h1 { font: 600 clamp(32px, 10vw, 68px)/1.04 var(--swarm-font-display); letter-spacing: -.045em; color: var(--swarm-text); text-align: center; text-wrap: balance; }
+.sm-h1 { font: 800 clamp(40px, 13vw, 88px)/1 var(--swarm-font-display); letter-spacing: -.045em; color: var(--swarm-text); text-align: center; text-wrap: balance; }
 .sm-sub { margin-top: 16px; font: 500 18px/1.4 var(--swarm-font-body); color: #B9B5AA; text-align: center; text-wrap: balance; }
 
 /* the IQ curve (SmartCurve.tsx): the line and its color are here without JavaScript; the canvas lies over them, with room
@@ -79,7 +79,7 @@
 @keyframes sm-dot { 30% { opacity: 1; } 60% { opacity: .2; } }
 .sm-wait2 { margin-top: 16px; font: 400 16px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
 .sm-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 34px 0 10px; }
-.sm-vs > span { font: 600 20px/1 var(--swarm-font-display); color: var(--swarm-text-muted); }
+.sm-vs > span { font: 800 24px/1 var(--swarm-font-display); color: var(--swarm-text-muted); }
 .sm-player { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .sm-player :is(.sm-logo, .sm-mono) { width: 84px; height: 84px; font-size: 30px; }
 .sm-player b { max-width: 100%; margin-top: 14px; overflow: hidden; font: 700 24px/1.2 var(--swarm-font-body); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
@@ -120,9 +120,9 @@
 .sm-why b { color: var(--swarm-text); }
 
 /* the score */
-.sm-score { margin-top: 8px; font: 600 clamp(34px, 7vw, 48px)/1.05 var(--swarm-font-display); letter-spacing: -.04em; color: var(--swarm-text); }
+.sm-score { margin-top: 8px; font: 800 clamp(42px, 9vw, 60px)/1 var(--swarm-font-display); letter-spacing: -.04em; color: var(--swarm-text); }
 .sm-iq { display: flex; align-items: baseline; gap: 14px; margin-top: 14px; }
-.sm-iq b { font: 600 clamp(72px, 20vw, 116px)/.95 var(--swarm-font-display); letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: #BFF7F2; background: linear-gradient(100deg, #8F7BFF, #4AC9E6 55%, #D8FFFA); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sm-iq b { font: 800 clamp(88px, 25vw, 144px)/.95 var(--swarm-font-display); letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: #BFF7F2; background: linear-gradient(100deg, #8F7BFF, #4AC9E6 55%, #D8FFFA); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .sm-iq span { font: 600 19px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
 .sm-grade { margin-top: 12px; font: 400 17px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .sm-card { margin-top: 20px; aspect-ratio: 1200 / 630; border: 1px solid var(--swarm-line); border-radius: 16px; overflow: hidden; }
