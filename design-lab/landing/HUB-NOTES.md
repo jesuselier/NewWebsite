@@ -8458,6 +8458,7 @@ Jesus sent ten design rules ("Do u think any of them are useful for us") and ask
 - No boxes in boxes on the hub: the movers, macro and shorts tables and the top 10 grid stand on their panel, their words on its left and right edge. The gap between two lists went from 16 to 32 px, so a lit row never reaches the next list.
 - Color only where it means something: Sent, Received and Moved are plain, Added is green, Sold is red.
 - Found and fixed on the way: a subnet short now runs a year, so "Ends" says the year ("Dec 27, 2027"); the heatmaps' key says "No data", not "n/a"; Trending opens on 4H when nothing moved in the last hour, instead of an empty box; two tile titles were cut short in the terminal on a laptop.
+- Share pictures: the front page's is TAO's price now over 30 days of candles (`api/hub/tao/card`, drawn by the same `shareCard.tsx` as a subnet's). The hub, whale watch, the terminal, the scores and the subnet list each have their own card in the site's new font (`design-lab/landing/hub-og`); the old one said "Free crypto charts", which a members' page is not.
 - Not changed, on purpose: the burns fire, and the art on the price and gamma pages.
 
 ## Dec 28, 2026: Newsletter box, Targon, two more videos (preview)

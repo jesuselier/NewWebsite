@@ -231,3 +231,8 @@ test("the built free pages (when present) hold no member's numbers", (t) => {
   // the locked door is small: what is inside in words, no data
   assert.ok(readFileSync(new URL("hub.html", dir)).length < 90_000);
 });
+
+test("the lock carries its own drawing wherever it stands (Dec 28, 2026: a gray square on the subnets page)", () => {
+  const css = readFileSync(new URL("../app/(swarm)/swarm/_member/member.css", import.meta.url), "utf8");
+  assert.match(css, /\.mo-lock \{ --mo-lock: url\("data:image\/svg/);
+});

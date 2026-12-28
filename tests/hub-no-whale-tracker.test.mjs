@@ -82,11 +82,9 @@ test("the title, description, share card alt and share card copy no longer name 
   }
   // the search phrase first, the brand last (Dec 16, 2026: "Bittensor Subnet Analytics"); was "Swarm Data Hub: " first
   assert.match(title, / \| Swarm Data Hub$/);
-  assert.match(alt, /^Swarm Data Hub/);
-  // the card's own text (its source; the PNG is rendered from it by render.mjs), comments aside
-  const card = noComments(read("design-lab/landing/hub-og/share-og.html")).replace(/<script>[\s\S]*?<\/script>/g, "");
+  // the card's own words (its source; the PNG is rendered from it by render.mjs)
+  const card = noComments(read("design-lab/landing/hub-og/share-og.html")).match(/hub: \{ h: [^}]*\}/)[0];
   assert.doesNotMatch(card, /whale/i);
-  assert.match(card, /<h1 class="h">Swarm<br>Data Hub<\/h1>/);
 });
 
 test("no Swarm page promises the tracker: /join and the legal pages, their structured data, the hub's layout", () => {

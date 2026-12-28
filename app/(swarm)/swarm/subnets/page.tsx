@@ -13,7 +13,7 @@ export const maxDuration = 60;
 
 const TITLE = "Bittensor Subnets: Prices, Candlestick Charts and What Each One Does | Swarm";
 const DESCRIPTION = "Every Bittensor subnet in one place: live prices, real candlestick charts and what each project does, in plain words. Free.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-hub-og-2-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Swarm data hub" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-subnets-share-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Bittensor subnets: prices, real charts and what each one does" };
 
 export const metadata: Metadata = {
   title: TITLE,

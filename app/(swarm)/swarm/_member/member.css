@@ -2,11 +2,11 @@
    members whole, and what a signed-in member no longer needs to see. The subnet pages' rulebook (subnets.css): the same
    sizes, spaces, grays and corners, no color of its own. */
 .mo {
-  --mo-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 7V5a3.5 3.5 0 0 1 7 0v2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Crect x='2.5' y='7' width='11' height='7.5' rx='2'/%3E%3C/svg%3E");
   margin-top: 64px; padding: 32px; border-radius: 24px; background: #1C1C1E;
 }
 .mo h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: 800 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: #F5F5F7; }
-.mo-lock { flex: none; width: 20px; height: 20px; background: #A1A1A6; -webkit-mask: var(--mo-lock) center / contain no-repeat; mask: var(--mo-lock) center / contain no-repeat; }
+/* the lock carries its own drawing: it also stands outside the card (SubnetTabs.tsx) */
+.mo-lock { --mo-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 7V5a3.5 3.5 0 0 1 7 0v2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Crect x='2.5' y='7' width='11' height='7.5' rx='2'/%3E%3C/svg%3E"); flex: none; width: 20px; height: 20px; background: #A1A1A6; -webkit-mask: var(--mo-lock) center / contain no-repeat; mask: var(--mo-lock) center / contain no-repeat; }
 .mo ul { margin: 24px 0 0; padding: 0; list-style: none; }
 .mo-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
 .mo-tiles li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: start; }
@@ -30,6 +30,7 @@
 .cta-in a:hover { text-decoration-color: currentColor; }
 .cta-in small { flex-basis: 100%; font: 400 13px/1.4 var(--swarm-font-body); text-align: right; }
 
+.sn-tabs .mo-lock { width: 16px; height: 16px; margin-left: 8px; }
 .mp-say { display: none; max-width: 640px; margin: 24px auto 0; padding: 16px 24px; border-radius: 16px; background: #1C1C1E; font: 400 17px/1.4 var(--swarm-font-body); color: #F5F5F7; text-align: center; scroll-margin-top: 120px; }
 .mp-say:target { display: block; }
 .mp .mo { margin-top: 48px; }

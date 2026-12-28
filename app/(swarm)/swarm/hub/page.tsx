@@ -21,11 +21,11 @@ const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, su
 // design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
 const OG_IMAGE = {
-  url: "/brand/swarm/social/swarm-hub-og-2-1200x630.png",
+  url: "/brand/swarm/social/swarm-hub-share-1200x630.png",
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "Swarm Data Hub: Bittensor trending subnets, crypto bubbles and heatmap, beside the glowing Swarm hexagon in a dark honeycomb",
+  alt: "Bittensor analytics for Swarm members: heatmaps, stake flow and shorts",
 };
 
 export const metadata: Metadata = {

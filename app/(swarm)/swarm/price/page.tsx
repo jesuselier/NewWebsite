@@ -39,22 +39,21 @@ const TITLE = "Bittensor Price Today: TAO Price, Chart and Subnets | Swarm";
 const DESCRIPTION =
   "The Bittensor (TAO) price today with candlestick charts, market cap, the biggest subnets, and how AI crypto is doing against memecoins, DeFi and the rest.";
 const KEYWORDS = "Bittensor price, TAO price, Bittensor price today, TAO chart, Bittensor market cap, AI crypto market cap, crypto narratives";
-const OG_IMAGE = {
-  url: "/brand/swarm/social/swarm-hub-og-1200x630.png",
-  width: 1200,
-  height: 630,
-  type: "image/png",
-  alt: "Swarm: Bittensor and TAO",
-};
 
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: "/" },
-  robots: { index: true, follow: true, "max-image-preview": "large" },
-  openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/", images: [OG_IMAGE] },
-  twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // its own picture with the price now (api/hub/tao/card), at a new address every time this page is made, so an app that
+  // keeps pictures by address shows the price of the day it was shared
+  const price = await getPrice();
+  const image = { url: `/swarm/api/hub/tao/card?t=${Math.floor((price?.at ?? 0) / 60_000)}`, width: 1200, height: 630, type: "image/png", alt: "The Bittensor (TAO) price and 30 days of candles" };
+  return {
+    title: TITLE,
+    description: DESCRIPTION,
+    alternates: { canonical: "/" },
+    robots: { index: true, follow: true, "max-image-preview": "large" },
+    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/", images: [image] },
+    twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [image] },
+  };
+}
 
 /** Site name, organisation and founder from the pitch's own structured data, plus this page. */
 function jsonLd(at: number): string {

@@ -180,7 +180,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   const css = read(`${DIR}_components/subnets.css`);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /gold|F5C542/i);
   for (const f of readdirSync(new URL(`../${DIR}_components`, import.meta.url))) assert.doesNotMatch(read(`${DIR}_components/${f}`), /[\u2013\u2014]/, f);
-  assert.ok(existsSync(new URL("../public/brand/swarm/social/swarm-hub-og-2-1200x630.png", import.meta.url)));
+  assert.ok(existsSync(new URL("../public/brand/swarm/social/swarm-subnets-share-1200x630.png", import.meta.url)));
 });
 
 test("no cached function reads through another one: Next skips the Data Cache in there, and every hour would be read again", () => {
@@ -377,7 +377,7 @@ test("the finder: a number's own subnet first, then names that start with the wo
 });
 
 test("the share picture: the page's own numbers and the time, kept 10 minutes, and a namesake says it is not us", () => {
-  const card = read("app/(swarm)/swarm/api/hub/subnet/[netuid]/card/route.tsx");
+  const card = read("app/(swarm)/swarm/api/hub/subnet/[netuid]/card/route.ts") + read("app/(swarm)/swarm/api/hub/shareCard.tsx");
   assert.match(card, /getSubnetOverview\(\)/);
   assert.match(card, /timeZone: "America\/New_York"/);
   assert.match(card, /s-maxage=600/);

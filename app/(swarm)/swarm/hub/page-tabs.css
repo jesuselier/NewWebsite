@@ -32,6 +32,8 @@
    keeps its "Swarm" name) and "Hub" is its arrow alone, the word visually hidden. Under 410 px there is no room for the
    arrow either, and the logo is the way back to the hub */
 @media (max-width: 1023px) { .pt a { padding: 0 9px; } }
+/* a tablet held upright: the mark over its name here too, so the bar never runs past the page (Dec 28, 2026) */
+@media (min-width: 768px) and (max-width: 859px) { .pt a { flex-direction: column; gap: 3px; padding: 0 8px; font-size: 12px; } .pt a::before { height: 16px; } }
 @media (max-width: 640px) {
   .pt a { padding: 0; }
   header.pt-bar > :first-child { flex: none; width: 36px; min-width: 0; overflow: hidden; }

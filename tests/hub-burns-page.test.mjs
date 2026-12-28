@@ -189,7 +189,7 @@ test("one typeface pair on every Swarm page (Jesus, Dec 28: \"Yes, new font ever
   for (const text of [css, pitch]) assert.ok(text.indexOf("hyphen.woff2") > text.indexOf("host-grotesk-latin.woff2") && text.includes("unicode-range:U+002D}"));
   for (const f of ["jetbrains-mono-greek", "hyphen", "host-grotesk-latin", "bricolage-grotesque-latin"]) assert.ok(statSync(new URL(`public/swarm-site/fonts/${f}.woff2`, root)).size > 0, f);
   // no page draws in the old pair, the join page and the drawn pictures included
-  for (const f of ["app/(swarm)/layout.tsx", "public/swarm-site/index.html", "public/swarm-site/core-glow.css", "public/swarm-site/legal.css", "public/swarm-site/fonts.css", "public/swarm-site/swarm-tokens.css", "public/swarm/tier-list/engine.js", "app/(swarm)/swarm/smart/_components/smartCard.ts", "app/(swarm)/swarm/smart/_components/SmartCurve.tsx", "app/(swarm)/swarm/api/hub/subnet/[netuid]/card/route.tsx"])
+  for (const f of ["app/(swarm)/layout.tsx", "public/swarm-site/index.html", "public/swarm-site/core-glow.css", "public/swarm-site/legal.css", "public/swarm-site/fonts.css", "public/swarm-site/swarm-tokens.css", "public/swarm/tier-list/engine.js", "app/(swarm)/swarm/smart/_components/smartCard.ts", "app/(swarm)/swarm/smart/_components/SmartCurve.tsx", "app/(swarm)/swarm/api/hub/shareCard.tsx"])
     assert.doesNotMatch(read(f), /Unbounded|Hanken|unbounded-|hanken-/, f);
 });
 
