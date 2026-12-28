@@ -214,14 +214,14 @@ test("the findings: each from its own reading, none made up, plain words with no
     at: T0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 },
     team: { total: 577_117, locked: 522_349, endless: true }, whale: 321_789, miners: { paid: 60, top: 0.923, burned: 0 },
   };
-  const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, flow1d: 2600, flow7d: -300, ahead: 115, protectedDays: null, line: 145, shared: null };
+  const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, cap: 838_000, flow1d: 2600, flow7d: -300, ahead: 115, protectedDays: null, line: 145, shared: null };
   const say = (w) => w.map((x) => (typeof x === "string" ? x : `<${x.tao.toFixed(2)}>`)).join("");
   const by = (input) => Object.fromEntries(factsOf(input).map((f) => [f.key, { ...f, value: say(f.value), note: say(f.note) }]));
   const f = by(all);
   assert.deepEqual(Object.values(f).map((x) => [x.label, x.value, x.tone]), [
     ["Team tokens locked", "91%", "good"],
     ["If biggest wallet sells", "-31%", "risk"],
-    ["Token inflows", "-<300.00>", "risk"],
+    ["Token inflows", "-<300.00>", "mid"],
     ["New tokens a day", "<891.32>", undefined],
     ["Top miner's share", "92%", "risk"],
     ["Removal risk", "Low", "good"],
@@ -233,6 +233,8 @@ test("the findings: each from its own reading, none made up, plain words with no
     if (x.parts) close(x.parts.reduce((s, p) => s + p.share, 0), 1, 1e-9);
   }
   close(f.removal.rank, 115 / 144, 1e-9);
+  // a trickle out is not a warning; half a percent of all of it in a week is
+  assert.deepEqual([5, -4_100, -4_300].map((flow7d) => by({ ...all, flow7d }).flow.tone), ["good", "mid", "risk"]);
   // one wallet that collects for many people is a fact, not a warning
   assert.equal(by({ ...all, shared: "Many people share it." }).miners.tone, undefined);
   assert.match(by({ ...all, shared: "Many people share it." }).miners.note, /^Many people share it\./);
@@ -246,7 +248,7 @@ test("the findings: each from its own reading, none made up, plain words with no
   assert.doesNotMatch(JSON.stringify(Object.values(f)), /[\u2013\u2014]|n\/a|guarantee|undervalued/i);
   // green, amber and red each come with their own mark and word, so nothing rests on the colour alone
   const shown = read("app/(swarm)/swarm/subnets/_components/SubnetFacts.tsx");
-  assert.match(shown, /word: "Good"[\s\S]*word: "Okay"[\s\S]*word: "Watch"/);
+  assert.match(read("app/(swarm)/swarm/subnets/_components/Mark.tsx"), /word: "Good"[\s\S]*word: "Okay"[\s\S]*word: "Watch"/);
   assert.match(shown, /<summary>What these mean<\/summary>/);
 });
 
@@ -254,19 +256,20 @@ test("two side by side: the address names both, each row is the two pages' own r
   assert.deepEqual(slugPair("51-vs-64"), [51, 64]);
   for (const bad of ["51-lium", "51-vs-", "0-vs-1", "51-vs-64-x", "51-vs-064", "vs"]) assert.equal(slugPair(bad), null, bad);
   const raw = { at: T0, held: 1e6, network: 1e4, perBlock: 1, split: { team: 0.1, stakers: 0.4, miners: 0.5 }, team: { total: 1e5, locked: 9e4, endless: true }, whale: 5e4, miners: { paid: 12, top: 0.2, burned: 0 } };
-  const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, flow1d: -20, flow7d: null, ahead: 40, protectedDays: null, line: 145, shared: null });
+  const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, cap: 1e5, flow1d: -20, flow7d: null, ahead: 40, protectedDays: null, line: 145, shared: null });
   assert.equal(facts.length, 6);
   for (const f of facts) assert.ok(f.value.length > 0, f.key);
-  const a = { tiles: [{ label: "Market cap", tao: 500 }, { label: "Holders", text: "900", size: 900 }], facts };
+  const a = { tiles: [{ label: "Market cap", tao: 500 }, { label: "Holders", text: "900", size: 900 }], facts, price: { w: ["-51%"], x: -0.51, tone: "risk" } };
   const b = { tiles: [{ label: "Market cap", tao: 100 }], facts: [] };
   const rows = compareRows(a, b);
   assert.deepEqual(rows.size, [
     { label: "Market cap", a: { w: [{ tao: 500 }], x: 500 }, b: { w: [{ tao: 100 }], x: 100 } },
     { label: "Holders", a: { w: ["900"], x: 900 }, b: null },
   ]);
+  assert.deepEqual(rows.know.find((r) => r.label === "90-day price"), { label: "90-day price", a: { w: ["-51%"], x: -0.51, tone: "risk" }, b: null });
   assert.deepEqual(rows.know.map((r) => r.b), rows.know.map(() => null), "a side without a reading says so, never a made up number");
   // one day only: the row is called this week, so the answer says today
-  assert.deepEqual(rows.know.find((r) => r.label === "Token inflows this week").a, { w: ["-", { tao: 20 }, " today"], x: -20, tone: "risk" });
+  assert.deepEqual(rows.know.find((r) => r.label === "Token inflows this week").a, { w: ["-", { tao: 20 }, " today"], x: -20, tone: "mid" });
   assert.deepEqual(barsOf(500, 100), [1, 0.2]);
   assert.deepEqual(barsOf(-3, 1), [1, 1 / 3]);
   assert.deepEqual(barsOf(0, 0), [null, null]);

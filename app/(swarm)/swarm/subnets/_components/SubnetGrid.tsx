@@ -5,6 +5,7 @@ import { signedPct } from "@/lib/hub/format";
 import { priceText, SPANS, type OverviewItem } from "@/lib/hub/subnetView";
 import Logo from "./Logo";
 import Pick from "./Pick";
+import { ScoreChip } from "./Score";
 import Shape from "./Shape";
 import { useUnit } from "./unit";
 
@@ -58,7 +59,7 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
               <li key={x.n}>
                 <a className="sc" data-dir={d === null ? undefined : d >= 0 ? "up" : "dn"} href={`${base}/${x.slug}`}>
                   <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
-                  <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}</i></span>
+                  <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}{x.score ? <ScoreChip score={x.score[0]} verdict={x.score[1]} /> : null}</i></span>
                   <span className="sc-px"><b>{price(x)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}<em> past day</em></i>}</span>
                   <span className="sc-shape"><Shape shape={x[unit].shape} label={`${x.name}, 30 days${m === null ? "" : `: ${signedPct(m, 1)}`}`} /></span>
                   <span className="sc-month">{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>

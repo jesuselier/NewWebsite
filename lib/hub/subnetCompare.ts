@@ -13,15 +13,19 @@ export type Moves = Record<Unit, { label: string; a: number | null; b: number | 
 type Side = {
   tiles: readonly { label: string; tao?: number; text?: string; size?: number }[];
   facts: readonly Fact[];
+  /** How its price moved in 90 days, as its score reads it. */
+  price?: Cell | null;
 };
 
 /** The page's tiles, in the order shown: each label is the tile's own. */
 const TILES = ["Market cap", "24h volume", "Holders", "Emissions", "Shorts"] as const;
-const FACTS: readonly { key: Fact["key"]; label: string }[] = [
+const FACTS: readonly { key: Fact["key"] | "price"; label: string }[] = [
+  { key: "revenue", label: "Revenue a year" },
+  { key: "price", label: "90-day price" },
+  { key: "inflation", label: "Inflation a year" },
   { key: "team", label: "Team tokens locked" },
   { key: "holders", label: "If biggest wallet sells" },
   { key: "flow", label: "Token inflows this week" },
-  { key: "new", label: "New tokens a day" },
   { key: "miners", label: "Top miner's share" },
   { key: "removal", label: "Removal risk" },
 ];
@@ -32,7 +36,8 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
     if (!t) return null;
     return t.tao !== undefined ? { w: [{ tao: t.tao }], x: t.tao } : { w: [t.text ?? ""], x: t.size ?? null };
   };
-  const fact = (s: Side, key: Fact["key"]): Cell | null => {
+  const fact = (s: Side, key: Fact["key"] | "price"): Cell | null => {
+    if (key === "price") return s.price ?? null;
     const f = s.facts.find((x) => x.key === key);
     return f ? { w: f.value, x: f.size, ...(f.tone ? { tone: f.tone } : {}) } : null;
   };

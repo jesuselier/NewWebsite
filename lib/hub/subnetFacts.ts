@@ -82,7 +82,7 @@ export type Tone = "good" | "mid" | "risk";
 export type Part = { label: string; share: number; c: "t" | "g" | "1" | "2" | "3" };
 /** One finding: a short label, one value and one picture of it. `note` waits behind a tap. */
 export type Fact = {
-  key: "team" | "holders" | "top10" | "flow" | "new" | "miners" | "removal";
+  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "flow" | "new" | "miners" | "removal";
   label: string;
   tone?: Tone;
   value: Words;
@@ -108,11 +108,37 @@ export function pct(x: number): string {
   return `${Math.round(p)}%`;
 }
 
+/** The colours, one rule each: the tiles, the score and the comparison all wear the same one. */
+export const teamTone = (lock: number, fall: number | null): Tone => (lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "risk" : "mid");
+export const fallTone = (fall: number): Tone => (fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good");
+/** Money leaving is a warning from half a percent of the token's market cap on. */
+export const flowTone = (tao: number, cap: number): Tone => (tao >= 0 ? "good" : tao > -0.005 * cap ? "mid" : "risk");
+/** Its place in the line for removal in a word (`rank`: 0 is next, 1 the last; null: too new to be in it). */
+export function removalOf(ahead: number | null, protectedDays: number | null, line: number): { tone: Tone; word: string; rank: number | null } | null {
+  if (protectedDays !== null) return { tone: "good", word: "None yet", rank: null };
+  if (ahead === null) return null;
+  const rank = Math.min(1, ahead / Math.max(1, line - 1));
+  if (ahead === 0) return { tone: "risk", word: "Next out", rank };
+  if (ahead < 5) return { tone: "risk", word: "High", rank };
+  if (ahead >= line - 1) return { tone: "good", word: "Lowest", rank };
+  return ahead >= line * SAFE ? { tone: "good", word: "Low", rank } : { tone: "mid", word: "Medium", rank };
+}
+
+/** Dollars, short: "$14.2M", "$640K", "$310". */
+export function dollars(x: number): string {
+  if (x >= 999_500_000) return `$${(x / 1e9).toFixed(1)}B`;
+  if (x >= 999_500) return `$${(x / 1e6).toFixed(1)}M`;
+  if (x >= 1_000) return `$${Math.round(x / 1_000)}K`;
+  return `$${Math.round(x)}`;
+}
+
 export type FactsInput = {
   raw: FactsRaw;
   holders: HolderRow | null;
   pool: Pool | null;
   price: number;
+  /** Its market cap, TAO. */
+  cap: number;
   flow1d: number | null;
   flow7d: number | null;
   /** Others ahead of it in the line for removal (0: it is next); null: protected or not known. */
@@ -122,9 +148,52 @@ export type FactsInput = {
   line: number;
   /** Why one wallet may collect for many people on this subnet (its story says so). */
   shared: string | null;
+  /** Its revenue and inflation, as its score has them. */
+  score?: Money | null;
 };
 
-export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, protectedDays, line, shared }: FactsInput): Fact[] {
+/** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+
+/** Revenue, and the inflation it pays for. */
+function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
+  const back = m.revenue - m.gamma;
+  const says = m.company ? ` The company says it earns ${dollars(m.company)} a year.` : "";
+  const covered = Math.min(1, m.cover);
+  const [rev, , inf] = m.parts;
+  return [
+    {
+      key: "revenue",
+      label: "Revenue a year",
+      ...(rev.tone ? { tone: rev.tone } : {}),
+      value: rev.w,
+      size: m.revenue,
+      ...(m.revenue >= 1
+        ? {
+            parts: ([
+              { label: `Buybacks ${dollars(back)}`, share: back / m.revenue, c: "1" },
+              { label: `Gamma ${dollars(m.gamma)}`, share: m.gamma / m.revenue, c: "2" },
+            ] satisfies Part[]).filter((p) => p.share > 0.0005),
+          }
+        : {}),
+      note: [m.revenue >= 1 ? `Money that bought the token: the team's own buybacks, and gamma, the prepaid credit its customers use. The last 30 days as a yearly pace.${m.fresh ? " It only began last month." : ""}${says}` : `No buybacks and no gamma in the last 30 days.${says}`],
+    },
+    {
+      key: "inflation",
+      label: "Inflation a year",
+      ...(inf.tone ? { tone: inf.tone } : {}),
+      value: inf.w,
+      size: m.inflation,
+      parts: [
+        { label: `Covered by revenue ${pct(covered)}`, share: covered, c: "1" },
+        { label: "Not covered", share: 1 - covered, c: "g" },
+      ],
+      note: [`New tokens made in a year at today's pace, next to all that exist now.${split ? ` The team gets ${pct(split.team)} of them, stakers ${pct(split.stakers)} and miners ${pct(split.miners)}.` : ""} Revenue buys back ${pct(covered)} of them.`],
+    },
+  ];
+}
+
+export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead, protectedDays, line, shared, score }: FactsInput): Fact[] {
   const out: Fact[] = [];
   const { team, split } = raw;
 
@@ -137,7 +206,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
       out.push({
         key: "team",
         label: "Team tokens locked",
-        tone: lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "risk" : "mid",
+        tone: teamTone(lock, fall),
         value: [pct(lock)],
         size: lock,
         parts: [
@@ -154,7 +223,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
     out.push({
       key: "holders",
       label: "If biggest wallet sells",
-      tone: fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good",
+      tone: fallTone(fall),
       value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
       size: fall,
       drop: { now: price, fall },
@@ -184,7 +253,7 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
     out.push({
       key: "flow",
       label: "Token inflows",
-      tone: last.tao >= 0 ? "good" : "risk",
+      tone: flowTone(last.tao, cap),
       value: [last.tao >= 0 ? "+" : "-", { tao: Math.abs(last.tao) }, flow7d === null ? " today" : ""],
       size: last.tao,
       flows: spans,
@@ -193,7 +262,9 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
   }
 
   const minted = raw.perBlock * BLOCKS_A_DAY;
-  if (split && minted > 0 && raw.held > 0)
+  if (score) {
+    out.unshift(...moneyFacts(score, split));
+  } else if (split && minted > 0 && raw.held > 0)
     out.push({
       key: "new",
       label: "New tokens a day",
@@ -227,21 +298,20 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
     }
   }
 
-  if (protectedDays !== null || ahead !== null) {
+  const removal = removalOf(ahead, protectedDays, line);
+  if (removal) {
     const back = pool ? payout(pool.taoIn, raw.held, raw.network) : null;
     const days = Math.max(1, Math.round(protectedDays ?? 0));
-    const [tone, word]: [Tone, string] =
-      protectedDays !== null ? ["good", "None yet"] : ahead === 0 ? ["risk", "Next out"] : ahead! < 5 ? ["risk", "High"] : ahead! >= line - 1 ? ["good", "Lowest"] : ahead! >= line * SAFE ? ["good", "Low"] : ["mid", "Medium"];
     out.push({
       key: "removal",
       label: "Removal risk",
-      tone,
-      value: [word],
+      tone: removal.tone,
+      value: [removal.word],
       size: null,
-      ...(protectedDays === null ? { rank: Math.min(1, ahead! / Math.max(1, line - 1)) } : {}),
+      ...(removal.rank !== null ? { rank: removal.rank } : {}),
       note: [
         "Bittensor removes the cheapest subnet to make room for a new one. ",
-        protectedDays !== null ? `This one is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}.` : `${ahead} ${ahead === 1 ? "other" : "others"} would go before this one${ahead! >= line - 1 ? ", so it is the last in line" : ""}.`,
+        removal.rank === null ? `This one is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}.` : `${ahead} ${ahead === 1 ? "other" : "others"} would go before this one${ahead! >= line - 1 ? ", so it is the last in line" : ""}.`,
         ...(back !== null ? [" If it were removed, each token would pay back about ", { tao: back, px: true }, "."] : []),
       ],
     });

@@ -1,6 +1,7 @@
 // What the subnet pages draw (Dec 26, 2026; lib/hub/subnetCandles.ts, sources-candles.ts): the overview's candles and
 // cards, and one subnet's chart, tiles and words. Pure: worked out on the server, so every number is in its HTML, in
 // dollars and in TAO.
+import type { Verdict } from "./holdScore.ts";
 import { CANDLE_RANGES, DAY, enough, foldCandles, openAt, inUsd, packShape, spanCandle, taoAt, type Point, type RangeKey, type SpanCandle, type SubCandle, type TaoRate } from "./subnetCandles.ts";
 import { compact, usdPrice } from "./format.ts";
 
@@ -24,6 +25,8 @@ export type OverviewItem = {
   /** Our one line, or the team's own from the chain (`own`: false), or none. */
   line: string | null;
   own: boolean;
+  /** Its score out of 100 and the word for it (lib/hub/holdScore.ts); null: no trading yet. */
+  score: [number, Verdict] | null;
   /** Market cap and price now, TAO. */
   cap: number | null;
   px: number | null;

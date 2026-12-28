@@ -8288,3 +8288,24 @@ coded", "just let the progress bar or graphic explain it", "Is money coming in s
   appropriate", "Market cap, Volume instead". It reads Market cap, 24h volume, Holders, Emissions, Shorts.
 - "Removal risk for lium should be lowest because it's #1": the line is measured among the subnets that can be removed
   (new ones are protected and are not in it), and the last in it reads Lowest.
+
+## Dec 28, 2026: Trade or hold
+
+- He asked for "some sort of score on whether or not it's a coin you should trade vs a long term hold coin", with
+  "inflation, revenue, etc." as factors, from "gamma information and taopill", and to "easily compare subnets scores, next
+  to each other the different metrics" with "color coded warnings". Then: "Chutes has been going down for ages. Really ugly
+  charts should not be holds."
+- `lib/hub/holdScore.ts` holds all of it, and the page prints its rules. Out of 100: revenue 30 (full when it pays for half
+  of the new tokens; half when it only began last month), 90-day price in dollars 20, inflation 15, team tokens locked 10,
+  biggest wallet 10, removal risk 10, token inflows over 7 days 5. 60 and up is a long-term hold, 40 to 59 in between,
+  under 40 a trade. Down 40% or more in 90 days is never a hold. Under 1,000 TAO in the pool, or one of the next five out,
+  is high risk whatever it scores.
+- On Dec 28 nearly every subnet made new tokens at about 38% a year; what told them apart was who pays for them.
+- Revenue is taopill's table (buybacks from tracked team wallets and gamma bought with TAO), read from their page twice a
+  day (`sources-revenue.ts`), with a committed copy to fall back on (`scripts/build-revenue-seed.mjs`) and their name and
+  link under the pages. Our own count of gamma agrees with theirs where gamma is all there is (Chutes $622K against $640K).
+- New chain entry `hub-bt-score-v1`, an hour: owners, new tokens, and what the owner and the big wallets can sell, for
+  every subnet at once.
+- `/subnets/scores` is the scoreboard: a row a subnet, every reading in its colour, sorted by any of them, and any few
+  picked to stand alone next to each other. A subnet's page opens "at a glance" with its score; the comparison and the
+  overview's cards carry it too.

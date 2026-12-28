@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { hubLinks } from "@/lib/hub/links";
+import { REVENUE_URL } from "@/lib/hub/revenue";
 import { getSubnetPage, getSubnetPair, type SubnetPairView } from "@/lib/hub/sources-subnet-pages";
 import { sameNameAsUs, slugNetuid, slugPair, storyLinks } from "@/lib/hub/subnetPages";
 import { SWARM_ORIGIN } from "@/lib/swarm";
@@ -54,7 +55,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   if (two?.view) {
     const { a, b } = two.view;
     const title = `${a.name} vs ${b.name}: Two Bittensor Subnets Side by Side | Swarm`;
-    const description = `${a.name} next to ${b.name}: price, size, locked tokens, money in and out, and who could sell.`;
+    const description = `${a.name} next to ${b.name}: trade or hold score, revenue, inflation, price and who could sell.`;
     return { title, description, robots: { index: false, follow: true }, openGraph: { siteName: "Swarm", type: "website", title, description, images: [IMAGE] }, twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [IMAGE] } };
   }
   const { view } = await load(props);
@@ -153,7 +154,7 @@ export default async function SubnetPage(props: Props) {
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
-          {view.facts.length ? <SubnetFacts netuid={view.n} name={view.name} facts={view.facts} tiles={view.tiles} server={view.server} /> : null}
+          {view.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} tiles={view.tiles} server={view.server} /> : null}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}
@@ -182,7 +183,7 @@ export default async function SubnetPage(props: Props) {
             ))}
           </nav>
           <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid.</p>
+            <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid, revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a>.</p>
             <a href={links.subnets}>All subnets</a>
           </footer>
         </div>
@@ -203,7 +204,7 @@ function PairPage({ view, links, renderedAt }: { view: SubnetPairView; links: Re
         <Compare base={links.subnets} a={view.a} b={view.b} moves={view.moves} size={view.size} know={view.know} taoUsd={view.taoUsd} />
         <SaleCta renderedAt={renderedAt} join={links.join} />
         <footer className="ga-foot">
-          <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid.</p>
+          <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid, revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a>.</p>
           <a href={links.subnets}>All subnets</a>
         </footer>
       </main>

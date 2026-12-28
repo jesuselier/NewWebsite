@@ -12,6 +12,7 @@ import "../gamma/_components/gamma.css";
 import CandleField from "./_components/CandleField";
 import SubnetGrid from "./_components/SubnetGrid";
 import SubnetLife from "./_components/SubnetLife";
+import SubnetTabs from "./_components/SubnetTabs";
 import "./_components/subnets.css";
 
 // Every Bittensor subnet: joinswarm.ai/subnets (a host rewrite in next.config.ts), /swarm/subnets on previews (Jesus,
@@ -65,6 +66,7 @@ export default async function SubnetsPage() {
         <header className="sn-top">
           <h1>Bittensor subnets</h1>
           <p>Bittensor is a network of AI projects, and each project is a subnet with its own token. {view.items.length ? `Here are all ${view.items.length}.` : ""}</p>
+          <SubnetTabs base={links.subnets} here="prices" />
         </header>
         {view.items.length ? (
           <>

@@ -68,10 +68,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "burns", "gamma", "smart", "tierlist", "subnets", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "burns", "gamma", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -180,7 +180,7 @@ test("joinswarm.ai/subnets and one page a subnet (Dec 26, 2026): one public addr
   const before = rewrites.beforeFiles;
   assert.deepEqual(before.filter((r) => r.source.startsWith("/subnets")), [
     { source: "/subnets", has: SWARM, destination: "/swarm/subnets" },
-    { source: "/subnets/:slug([1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM, destination: "/swarm/subnets/:slug" },
+    { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM, destination: "/swarm/subnets/:slug" },
   ]);
   assert.deepEqual(redirects.filter((r) => r.source.includes("subnets")), [
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },

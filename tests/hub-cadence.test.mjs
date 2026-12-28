@@ -45,6 +45,8 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     "lib/hub/sources-candles.ts",
     // and what to know about a subnet (Dec 27, 2026): an hour each
     "lib/hub/sources-subnet-facts.ts",
+    // subnet revenue (Dec 28, 2026), read by the same pages: twice a day
+    "lib/hub/sources-revenue.ts",
     // the subnet logos (a day), read by the logo route and the share picture, never by the hub page
     "lib/hub/sources-logo.ts"];
   assert.deepEqual(files.sort(), must.sort());

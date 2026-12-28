@@ -2,12 +2,14 @@
 
 import { signedPct } from "@/lib/hub/format";
 import { barsOf, type Cell, type Moves, type Row } from "@/lib/hub/subnetCompare";
+import { VERDICTS, type ScoreCard } from "@/lib/hub/holdScore";
 import type { Opens } from "@/lib/hub/subnetView";
 import Finder from "./Finder";
 import Logo from "./Logo";
 import Pick from "./Pick";
 import PriceNow from "./PriceNow";
 import { useSay } from "./say";
+import { ScoreLine } from "./Score";
 import Shape from "./Shape";
 import { setUnit } from "./unit";
 
@@ -21,6 +23,7 @@ export type Side = {
   shape: { usd: string; tao: string };
   server: { tao: number | null; taoUsd: number | null; at: number };
   opens: { usd: Opens; tao: Opens };
+  score: ScoreCard | null;
 };
 const UNITS = [
   { key: "usd", label: "Dollars" },
@@ -32,9 +35,9 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
   const { unit, say } = useSay(taoUsd);
   const change = (x: number | null): Cell | null => (x === null ? null : { w: [signedPct(x, 1)], x });
   const groups: { title: string; rows: Row[] }[] = [
+    { title: "At a glance", rows: know },
     { title: "Price", rows: moves[unit].map((m) => ({ label: m.label, signed: true, a: change(m.a), b: change(m.b) })) },
     { title: "Size", rows: size },
-    { title: "At a glance", rows: know },
   ];
   return (
     <>
@@ -55,6 +58,12 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
               </div>
             </header>
             <PriceNow netuid={x.n} server={x.server} opens={x.opens} />
+            {x.score ? (
+              <div className="vs-score" data-v={x.score.verdict}>
+                <p><b>{x.score.score}</b><span>out of 100</span><strong>{VERDICTS[x.score.verdict]}</strong></p>
+                <ScoreLine score={x.score.score} />
+              </div>
+            ) : null}
             <div className="vs-shape">
               <Shape shape={x.shape[unit]} label={`${x.name}, 30 days of candles`} />
             </div>

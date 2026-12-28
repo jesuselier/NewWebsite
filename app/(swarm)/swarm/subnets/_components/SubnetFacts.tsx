@@ -1,29 +1,15 @@
 "use client";
 
-import type { Fact, Part, Tone } from "@/lib/hub/subnetFacts";
+import type { Fact, Part } from "@/lib/hub/subnetFacts";
+import type { ScoreCard } from "@/lib/hub/holdScore";
+import Mark, { TONES, ToneKey } from "./Mark";
 import { useSay } from "./say";
+import Score from "./Score";
 import type { Tile } from "./SubnetTiles";
 import { useNow } from "./useNow";
 
-const TONES: { tone: Tone; word: string }[] = [
-  { tone: "good", word: "Good" },
-  { tone: "mid", word: "Okay" },
-  { tone: "risk", word: "Watch" },
-];
-const MARK: Record<Tone, string> = { good: "M4.6 8.4 7 10.8l4.6-5.4", mid: "M4.8 8h6.4", risk: "M8 4.2v4.6M8 11.6v.1" };
-
-/** Its colour's mark, so green, amber and red read without the colour too. */
-function Mark({ tone }: { tone: Tone }) {
-  return (
-    <svg className="sf-m" viewBox="0 0 16 16" width="24" height="24" aria-hidden="true">
-      <circle cx="8" cy="8" r="8" />
-      <path d={MARK[tone]} />
-    </svg>
-  );
-}
-
 /** What someone deciding on a subnet asks: a number, its colour and a picture each. The words are one tap away. */
-export default function SubnetFacts({ netuid, name, facts, tiles, server }: { netuid: number; name: string; facts: Fact[]; tiles: Tile[]; server: { tao: number | null; taoUsd: number | null; at: number } }) {
+export default function SubnetFacts({ netuid, name, score, scores, facts, tiles, server }: { netuid: number; name: string; score: ScoreCard | null; /** The scoreboard's address. */ scores: string; facts: Fact[]; tiles: Tile[]; server: { tao: number | null; taoUsd: number | null; at: number } }) {
   // the same live price as the top of the page, so "Now" never disagrees with it
   const live = useNow(netuid, server);
   const { amount, say } = useSay(live.tao && live.usd !== null ? live.usd / live.tao : server.taoUsd);
@@ -31,13 +17,10 @@ export default function SubnetFacts({ netuid, name, facts, tiles, server }: { ne
     <section className="sf" aria-labelledby="sf-h">
       <header className="sf-top">
         <h2 id="sf-h">{name} at a glance</h2>
-        <ul aria-label="What the colors mean">
-          {TONES.map(({ tone, word }) => (
-            <li key={tone} data-tone={tone}><Mark tone={tone} />{word}</li>
-          ))}
-        </ul>
+        <ToneKey />
       </header>
       <div className="sf-g">
+        {score ? <Score card={score} href={scores} /> : null}
         {facts.map((f) => (
           <article key={f.key} data-tone={f.tone}>
             <h3>{f.label}</h3>
@@ -56,7 +39,7 @@ export default function SubnetFacts({ netuid, name, facts, tiles, server }: { ne
             {f.flows ? <Flows rows={f.flows} amount={amount} /> : null}
             {f.rank !== undefined ? (
               <div className="sf-pic">
-                <div className="sf-rank" aria-hidden="true"><i style={{ left: `${f.rank * 100}%` }} /></div>
+                <div className="sf-rank" aria-hidden="true"><i style={{ left: `${Math.min(97, Math.max(3, f.rank * 100))}%` }} /></div>
                 <ul className="sf-key ends"><li>Next out</li><li>Safest</li></ul>
               </div>
             ) : null}

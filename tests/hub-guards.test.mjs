@@ -75,6 +75,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
 // The hosts a hub source may name. Data hosts: what the server reads (lib/hub only, never a page or a client file).
 // Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
 const DATA_HOSTS = new Set([
+  "taopill.ai", // subnet revenue, from their own page (lib/hub/revenue.ts); Jesus, Dec 28, 2026: "You can take gamma information and taopill"
   "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
   // stats-data.hyperliquid.xyz (the leaderboard file, the whale list) went with the whale read (Dec 15, 2026)
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
@@ -190,7 +191,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "subnetLogos", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "subnetLogos", "subnetFacts", "holdScore", "revenue", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
