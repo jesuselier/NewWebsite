@@ -1,0 +1,40 @@
+/* Trending (joinswarm.ai/trending, for members; Dec 28, 2026): two lists of subnets, one row each to tap. The subnet pages'
+   rulebook (subnets.css): its sizes, spaces, corners, three colors and grays, nothing of its own. */
+.tr-side { display: none; }
+.trp .wh-picks { justify-content: flex-end; }
+.tr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; margin-top: 16px; }
+.tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tr-head i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
+.tr-two h3 { margin: 32px 0 0; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.tr-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.tr-list li + li { border-top: 1px solid var(--line); }
+.tr-row {
+  display: grid; grid-template: "l w s c" auto "l i i i" auto / 44px minmax(0, 1fr) 96px minmax(96px, auto); align-items: center; gap: 8px 12px; width: calc(100% + 16px); min-height: 64px; margin: 0 -8px; padding: 12px 8px;
+  border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color .16s ease;
+}
+.tr-row > .sn-logo { grid-area: l; align-self: start; }
+.tr-who { grid-area: w; min-width: 0; }
+.tr-who b { display: block; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
+.tr-row :is(.tr-who, .tr-ch) i { display: block; margin-top: 2px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.tr-sh { grid-area: s; height: 44px; }
+.tr-sh .sh { display: block; width: 100%; height: 100%; }
+.tr-ch { grid-area: c; text-align: right; white-space: nowrap; }
+.tr-ch strong { display: block; font: 800 20px/1.2 var(--swarm-font-display); font-variant-numeric: tabular-nums; }
+.tr-in { grid-area: i; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.tr-in i { font-style: normal; }
+.tr-in b:not(.so-chip) { font-weight: 600; color: var(--swarm-text); }
+.tr-shut { grid-template: "l w c" auto / 44px minmax(0, 1fr) auto; }
+div.tr-row { cursor: default; }
+@media (hover: hover) { :is(button, a).tr-row:hover { background: var(--card-2); } }
+.tr-row:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
+/* a move that began while the page was open */
+@media (prefers-reduced-motion: no-preference) { .tr-list li[data-new] .tr-row { animation: tr-in 2.4s ease; } }
+@keyframes tr-in { from { background: var(--fill); } }
+.tr-in .pk-s { display: none; }
+@media (max-width: 1023px) {
+  .tr-side { display: block; } .trp .wh-picks { justify-content: space-between; }
+  .tr-two { grid-template-columns: minmax(0, 1fr); }
+  .tr-two[data-side="hot"] .tr-new, .tr-two[data-side="new"] .tr-hot { display: none; }
+}
+@media (max-width: 767px) { .tr-in .pk-l { display: none; } .tr-in .pk-s { display: inline; } }
+@media (max-width: 359px) { .tr-row { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tr-sh { display: none; } }

@@ -6,11 +6,12 @@ import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
+import { trendReadings } from "./sources-trend";
 import { getBigWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays } from "./sources-price";
-import { CANDLE_RANGES, DAY, inUsd, openAt, taoAt } from "./subnetCandles";
+import { CANDLE_RANGES, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
@@ -21,6 +22,8 @@ import { TAO_RANGES } from "./taoPrice";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
+import { trendMoves } from "./trending";
+import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
 import type { SubnetRow } from "./types";
@@ -348,6 +351,36 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
         },
       ];
     }),
+  };
+});
+
+/** What moves now and what is new (trendPage.ts): the terminal's rows, the hub's readings, the registrations. */
+export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
+  const [got, term, snap, recent] = await Promise.all([read(), getTerminal(), getBittensor(), getSubnetRecent()]);
+  if (!got || !term || !snap.ok) return null;
+  const { rows, book, ids } = got;
+  const readings = await trendReadings(snap, recent.ok ? recent.data : null);
+  const moves = trendMoves(readings, new Map(rows.filter((r) => r.started).map((r) => [r.netuid, r.registeredAt]))).h1;
+  const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
+  const open = term.rows.map((r): TrendRow => {
+    const { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict } = r;
+    return { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict, day: dayShape(book.points(n), book.at) };
+  });
+  const has = new Set(open.map((r) => r.n));
+  const closed = rows.flatMap((r): TrendRow[] => {
+    if (has.has(r.netuid) || !fresh.some((f) => f.n === r.netuid)) return [];
+    const name = nameOf(r);
+    return [{ n: r.netuid, name, slug: subnetSlug(r.netuid, name), logo: logoOf(r.netuid, ids[r.netuid]), px: null, cap: null, vol: null, in1: null, was: { tao: [], usd: [] }, hour: [], score: null, verdict: null, day: "" }];
+  });
+  return {
+    at: term.at,
+    taoUsd: term.taoUsd,
+    taoHour: term.taoHour,
+    readAt: Math.max(...readings.map((r) => r.ts)),
+    rows: [...open, ...closed],
+    shut: rows.flatMap((r) => (has.has(r.netuid) || closed.some((c) => c.n === r.netuid) ? [] : [r.netuid])),
+    moves,
+    fresh: fresh.map((f) => ({ ...f, from: book.points(f.n)[0]?.[1] ?? null })),
   };
 });
 

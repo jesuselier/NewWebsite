@@ -5,6 +5,8 @@ import { cached } from "./cached";
 import { blockHashes, readBlockRaw, readHead } from "./bittensorReader";
 import { buildBlockPrices } from "./bittensorRecent";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, latestBuilder, limitedPost, sized } from "./sources";
+import type { SubnetRecent } from "./bittensorRecent";
+import type { BittensorData } from "./types";
 import { TREND_HOUR, hourBlocks, packHour, trendOrder, trendPlan, unpackHour, type TrendHour, type TrendPlan, type TrendReading } from "./trending";
 
 // Trending's readings (Dec 21, 2026, lib/hub/trending.ts): every subnet's price about every 10 minutes over the last 28
@@ -149,3 +151,15 @@ export const getTrendReadings = cache(async (head: number | null): Promise<Trend
   }
   return trendOrder(plan).flatMap((b) => memo.get(b) ?? []);
 });
+
+/** Every reading a move is told from: the grid's, the screener's own archive read (its head and its 1H and 4H anchors, so
+ * Trending agrees with those columns) and the snapshot's. */
+export async function trendReadings(snap: { data: BittensorData; asOf: number }, recent: SubnetRecent | null): Promise<TrendReading[]> {
+  const { subnets, network } = snap.data;
+  return [
+    ...(await getTrendReadings(network.block)),
+    ...(recent ? recent.anchors.flatMap((a) => (a.prices && a.key !== "d1" ? [{ block: a.block, ts: a.ts, prices: a.prices }] : [])) : []),
+    ...(recent ? [{ block: recent.head, ts: recent.headTs, prices: recent.prices }] : []),
+    { block: network.block, ts: snap.asOf, prices: subnets.flatMap((s) => (s.priceTao !== null && s.priceTao > 0 ? [[s.netuid, s.priceTao] as [number, number]] : [])) },
+  ];
+}

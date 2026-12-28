@@ -30,7 +30,9 @@ export function warmNet(n: number): void {
   topTen(n).catch(() => undefined);
 }
 
-type Props = { n: number; view: WhaleView; base: string; onWhale: (w: string) => void };
+/** What the window reads of a page: Trending has no wallets to show. */
+export type NetView = Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "whales" | "movers" | "who">;
+type Props = { n: number; view: NetView; base: string; onWhale: (w: string) => void };
 
 function Head({ n, view, base }: Omit<Props, "onWhale">) {
   const net = view.nets[n];

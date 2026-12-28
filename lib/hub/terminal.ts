@@ -102,7 +102,7 @@ export function hourStep(readAt: number, now: number): number | null {
 }
 
 /** A row's change over one of BACKS, at the price now, in the chosen unit. */
-export function changeOf(r: TermRow, back: Back, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
+export function changeOf(r: Pick<TermRow, "hour" | "was">, back: Back, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
   let was: number | null = null;
   if (back === "h1") {
     const i = hourStep(view.at, live.at);

@@ -179,6 +179,11 @@ export function weekShape(points: readonly Point[], now: number): string {
   return packShape(foldCandles(points, step, now - (WEEK_SLOTS - 1) * step, now), step, WEEK_SLOTS, now);
 }
 
+/** The last 24 hours, a candle for every hour, the open one last; "" for too few. */
+export function dayShape(points: readonly Point[], now: number): string {
+  return packShape(foldCandles(points, HOUR, now - 23 * HOUR, now), HOUR, 24, now);
+}
+
 /** The packed candles again: levels 0 to 63, null for a gap. */
 export function unpackShape(s: string): ([o: number, h: number, l: number, c: number] | null)[] {
   const out: ([number, number, number, number] | null)[] = [];

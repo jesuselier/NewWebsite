@@ -224,7 +224,7 @@ test("a move's row: the wallet opens its holdings, the subnet opens the subnet, 
   assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);
   assert.match(source, /\.filter\(\(w\) => !big\.has\(w\)\)/);
   assert.match(read(`${w}Sheet.tsx`), /view\.whales\.find\(\(x\) => x\.w === look\.w\) \?\? view\.movers\.find/);
-  assert.match(read("lib/hub/sources-desk.ts"), /\{ whales, rows: view\?\.rows\.map\(netRow\) \?\? \[\] \}/);
+  assert.match(read("lib/hub/sources-desk.ts"), /return \{ whales, rows: view\?\.rows\.map\(netRow\) \?\? \[\] \};/);
   // a label stays in the member's browser
   assert.ok(!/fetch\(|sendBeacon/.test(read("app/(swarm)/swarm/_member/labels.ts") + read("app/(swarm)/swarm/_member/LabelForm.tsx")));
 });

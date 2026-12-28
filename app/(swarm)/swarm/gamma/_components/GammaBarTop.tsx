@@ -11,7 +11,7 @@ import "../../_member/member.css";
  * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
  * beside the header: a fixed box inside its blurred glass would stick to the header). A server component.
  */
-export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" }) {
+export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" }) {
   return (
     <>
       <header className={name ? "ga-bar" : "ga-bar pt-bar"}>

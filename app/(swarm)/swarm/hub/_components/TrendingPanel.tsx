@@ -1,5 +1,5 @@
-import { getTrendReadings } from "@/lib/hub/sources-trend";
-import { trendMoves, type TrendReading } from "@/lib/hub/trending";
+import { trendReadings } from "@/lib/hub/sources-trend";
+import { trendMoves } from "@/lib/hub/trending";
 import type { BittensorData, BtHistory, SourceResult } from "@/lib/hub/types";
 import TrendingView, { type TrendingViewProps } from "./charts/TrendingView";
 import PanelShell from "./PanelShell";
@@ -16,14 +16,8 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
   const { subnets, network } = bittensor.data;
   const { rows, histAsOf } = subnetRows(bittensor, bthist);
   if (!rows) return null;
-  const [data, grid] = await Promise.all([screenerData(rows, histAsOf), getTrendReadings(network.block)]);
-  const recent = data.recent ? data.recent.data : null;
-  const readings: TrendReading[] = [
-    ...grid,
-    ...(recent ? recent.anchors.flatMap((a) => (a.prices && a.key !== "d1" ? [{ block: a.block, ts: a.ts, prices: a.prices }] : [])) : []),
-    ...(recent ? [{ block: recent.head, ts: recent.headTs, prices: recent.prices }] : []),
-    { block: network.block, ts: bittensor.asOf, prices: subnets.flatMap((s) => (s.priceTao !== null && s.priceTao > 0 ? [[s.netuid, s.priceTao] as [number, number]] : [])) },
-  ];
+  const data = await screenerData(rows, histAsOf);
+  const readings = await trendReadings(bittensor, data.recent ? data.recent.data : null);
   const registeredAt = new Map(subnets.map((s) => [s.netuid, s.registeredAt]));
   const times = readings.map((r) => r.ts);
   return {

@@ -17,9 +17,9 @@ export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
  * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `smart` (the quiz, Dec 22), `tierlist` (Dec 24) and `subnets` (Dec 26):
  * the hub and its pages link to each other. Since Dec 28, 2026 `home` is the free price page and `hub` the members' hub
  * (Jesus: "just have the page be a general Bittensor price watch ... and the rest of the info gated into the swarm
- * subscription"); `whales` and `terminal` are the members' too. On joinswarm.ai they are /, /hub, /burns, /gamma, /smart, /tierlist and /subnets (host rewrites in next.config.ts), on previews their files' paths.
+ * subscription"); `whales`, `terminal` and `trending` are the members' too. On joinswarm.ai they are /, /hub, /burns, /gamma, /smart, /tierlist and /subnets (host rewrites in next.config.ts), on previews their files' paths.
  */
-export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; home: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string; subnets: string; whales: string; terminal: string };
+export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; home: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string; subnets: string; whales: string; terminal: string; trending: string };
 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
@@ -37,9 +37,10 @@ export function hubLinks(env: string | undefined): HubLinks {
       subnets: "/swarm/subnets",
       whales: "/swarm/whales",
       terminal: "/swarm/terminal",
+      trending: "/swarm/trending",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", hub: "/hub", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal" };
+  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", hub: "/hub", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending" };
 }
 
 /** Where "Sign in with Whop" starts, and the page it comes back to (lib/member). */

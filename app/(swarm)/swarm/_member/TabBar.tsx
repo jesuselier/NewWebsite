@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "price" | "burns" | "gamma" | "subnets" | "tierlist" | "hub" | "terminal" | "whales";
+type TabKey = "price" | "burns" | "gamma" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
@@ -19,6 +19,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
     hub: { href: links.hub, label: "Hub" },
     terminal: { href: links.terminal, label: "Terminal" },
     whales: { href: links.whales, label: "Whales" },
+    trending: { href: links.trending, label: "Trending" },
     tierlist: { href: links.tierlist, label: "Tier list" },
   } as const;
   return (
@@ -26,7 +27,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
       {(
         [
           ["out", ["price", "burns", "gamma", "subnets"]],
-          ["in", ["hub", "subnets", "terminal", "whales"]],
+          ["in", ["hub", "trending", "terminal", "whales"]],
         ] as const
       ).map(([who, keys]) => (
         <nav key={who} className={`tb tb-${who}`} aria-label="Swarm pages">
@@ -55,6 +56,9 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </a>
       </Sheet>
       <Sheet id="tb-in">
+        <a className="tb-subnets" href={links.subnets}>
+          All subnets
+        </a>
         <a className="tb-price" href={links.home}>
           TAO price
         </a>

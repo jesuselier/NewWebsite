@@ -1,0 +1,53 @@
+// joinswarm.ai/trending (Jesus, Dec 28, 2026: "You know how pump fun has a new pairs screen? Or like a trending tab? ...
+// trending is based on market moves above 5% in an hour in TAO & new pairs is like new subnets registered").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { NEW_LEAST, ageOf, byTime, justIn, newest } from "../lib/hub/trendPage.ts";
+import { HOUR, dayShape, unpackShape } from "../lib/hub/subnetCandles.ts";
+import { stepTrend } from "../lib/hub/trending.ts";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const DAY = 86_400_000;
+const NOW = 1_798_470_000_000;
+
+test("what moves over 5% now, and what did earlier: the newest first, up or down, never a number under 5% among the first", () => {
+  const moves = stepTrend(stepTrend([], [[64, 0.08], [8, -0.06], [51, 0.02]], NOW - HOUR), [[64, 0.12], [8, -0.055], [4, 0.07]], NOW);
+  const { now, before } = byTime(moves, (n) => ({ 64: 0.044, 8: -0.055, 4: 0.071 })[n] ?? null);
+  assert.deepEqual(now.map((x) => [x.m.netuid, x.ch]), [[4, 0.071], [8, -0.055]]);
+  // still lasting by the rule, yet under 5% at this minute: it stands with the biggest change it reached
+  assert.deepEqual(before.map((x) => [x.m.netuid, x.ch]), [[64, 0.12]]);
+  // no price to say so: as it was read
+  assert.equal(byTime(moves, () => null).now.length, 3);
+  assert.deepEqual(byTime([{ netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }], () => null), { now: [], before: [{ m: { netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }, ch: 0.2 }] });
+});
+
+test("new subnets: the last registered first, a month of them, never fewer than ten; TAO's own is none", () => {
+  const all = Array.from({ length: 40 }, (_, i) => ({ n: i, at: NOW - i * 2 * DAY }));
+  assert.deepEqual(newest(all, NOW).map((x) => x.n), Array.from({ length: 14 }, (_, i) => i + 1));
+  assert.equal(newest(all.map((x) => ({ ...x, at: x.at - 200 * DAY })), NOW).length, NEW_LEAST);
+  assert.deepEqual(newest([{ n: 3, at: 0 }], NOW), [], "a time nobody knows is no news");
+  assert.deepEqual([ageOf(NOW, NOW), ageOf(NOW - 60_000, NOW), ageOf(NOW - 22.5 * HOUR, NOW), ageOf(NOW - 47 * HOUR, NOW), ageOf(NOW - 3 * DAY, NOW)], ["Just registered", "1 minute old", "22 hours old", "47 hours old", "3 days old"]);
+  // one the page never heard of was registered since it was made; an old one nobody trades was not
+  assert.deepEqual(justIn([0, 5, 109, 145, 146, 147], { rows: [{ n: 5 }, { n: 145 }], shut: [109] }), [147, 146]);
+});
+
+test("a row's candles: 24 of an hour each, the open one last; nothing drawn from too few", () => {
+  const points = Array.from({ length: 200 }, (_, i) => [NOW - (199 - i) * 600_000, 1 + Math.sin(i / 9) / 10, null]);
+  const c = unpackShape(dayShape(points, NOW));
+  assert.equal(c.length, 24);
+  assert.ok(c.at(-1) && c.every((k) => !k || (k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3]))));
+  assert.equal(dayShape(points.slice(-2), NOW), "");
+});
+
+test("the page is for members, its numbers come from the desk's route, and the change is in TAO whatever the prices are shown in", () => {
+  const dir = "app/(swarm)/swarm/trending/";
+  assert.ok(!/getTrendPage|sources/.test(read(`${dir}page.tsx`)), "nothing of it on the page everyone can open");
+  const board = read(`${dir}_components/TrendBoard.tsx`);
+  assert.match(board, /changeOf\(r, "h1", \{ px, usd: null, unit: "tao", at: t \}, page\)/);
+  assert.match(board, /onPointerDown=\{\(\) => warmNet\(r\.n\)\} onClick=\{\(\) => onLook\(r\.n\)\}/);
+  assert.match(read("lib/hub/sources-desk.ts"), /const pages = \["terminal", "whales", "trending"\] as const;/);
+  // the hub's panel and this page tell a move from the same readings
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null\)/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/TrendingPanel.tsx"), /await trendReadings\(bittensor, data\.recent \? data\.recent\.data : null\)/);
+});

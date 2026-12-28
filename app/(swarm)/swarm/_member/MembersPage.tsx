@@ -34,7 +34,7 @@ const RING = [[39, 0], [19.5, 33.775], [-19.5, 33.775], [-39, 0], [-19.5, -33.77
  * A sign-in that did not open it comes back here with the reason (the address's own #no-swarm, #try-again or #error-1,
  * shown by CSS alone, since the page is one file for everybody).
  */
-export default function MembersPage({ title, here, links, back }: { title: string; here: SwarmTab | "hub" | "whales" | "terminal"; links: HubLinks; back: string }) {
+export default function MembersPage({ title, here, links, back }: { title: string; here: SwarmTab | "hub" | "whales" | "terminal" | "trending"; links: HubLinks; back: string }) {
   return (
     <div className="gam sn mp">
       <GammaBarTop links={links} here={here} />

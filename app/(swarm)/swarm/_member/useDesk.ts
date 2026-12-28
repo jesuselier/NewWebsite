@@ -21,7 +21,7 @@ declare global {
  * terminal"). Prices and trades between two answers are live already (livePoll.ts, tapeStore.ts). The last answer stays
  * up while the next is on its way or does not come. The page itself asks first (DeskFirst.tsx), before this has loaded.
  */
-export function useDesk<T>(page: "terminal" | "whales"): { data: T | null; failed: boolean } {
+export function useDesk<T>(page: "terminal" | "whales" | "trending"): { data: T | null; failed: boolean } {
   const [state, setState] = useState<{ data: T | null; failed: boolean }>({ data: null, failed: false });
   useEffect(() => {
     let on = true;

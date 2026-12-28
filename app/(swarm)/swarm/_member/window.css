@@ -32,6 +32,7 @@
 .tt-l b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 17px/1.3 var(--swarm-font-body); overflow-wrap: anywhere; }
 .tt-l em { padding: 4px 8px; border-radius: 999px; background: var(--ink); color: var(--on); font: 600 13px/1 var(--swarm-font-body); font-style: normal; }
 .tt-l i, .tt-v i { display: block; margin-top: 2px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.tt-l i > span { white-space: nowrap; }
 .tt-v { grid-area: v; text-align: right; }
 .tt-v strong { font: 800 17px/1.3 var(--swarm-font-display); font-variant-numeric: tabular-nums; }
 .tt-b { grid-area: b; height: 8px; border-radius: 4px; background: var(--fill); }

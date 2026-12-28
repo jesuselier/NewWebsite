@@ -72,6 +72,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <PartSwitch />
       <QuickFind />
       <nav className="mem-nav" aria-label="Members' pages">
+        <a href={links.trending}>Trending</a>
         <a href={links.terminal}>Terminal</a>
         <a href={links.whales}>Whale watch</a>
         <a href={`${links.subnets}/scores`}>Trade or hold</a>
