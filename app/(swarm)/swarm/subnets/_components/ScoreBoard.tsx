@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import Logo from "./Logo";
-import { ToneKey } from "./Mark";
+import { Ahead, Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
 import { ScoreChip } from "./Score";
 
@@ -35,6 +35,17 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
     });
   }, [rows, q, by, alone, picks]);
   const shown = all || q || alone ? list : list.slice(0, FIRST);
+  // a few picked ones next to each other: in every column the best is lit up, unless they all read the same
+  const best = (col: number): string | null => {
+    if (!alone) return null;
+    const c = COLS[col];
+    const known = list.filter((r) => r.cells[c.i].x !== null);
+    const top = known.reduce<BoardRow | null>((m, r) => (m === null || (r.cells[c.i].x! - m.cells[c.i].x!) * c.dir < 0 ? r : m), null);
+    const words = new Set(known.map((r) => say(r.cells[c.i].w)));
+    return top && words.size > 1 ? say(top.cells[c.i].w) : null;
+  };
+  const tops = COLS.map((_, i) => best(i));
+  const high = alone && new Set(list.map((r) => r.score)).size > 1 ? Math.max(...list.map((r) => r.score)) : null;
   const order = (col: number) => setBy((was) => ({ col, flip: was.col === col ? !was.flip : false }));
   const toggle = (n: number) => {
     setPicks((was) => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n]));
@@ -91,16 +102,19 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
                       <span><b>{r.name}</b><i>Subnet {r.n}</i></span>
                     </a>
                   </th>
-                  <td className="sb-s">
+                  <td className="sb-s" data-won={r.score === high ? "yes" : undefined}>
+                    {r.score === high ? <Ahead /> : null}
                     <ScoreChip score={r.score} verdict={r.verdict} />
                     <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
                   </td>
                   {COLS.map((c) => {
                     const cell = r.cells[c.i];
+                    const top = tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
                     return (
-                      <td key={c.key} className="sb-c" data-tone={cell.tone}>
-                        <span>{c.head}</span>
-                        <b>{say(cell.w)}</b>
+                      <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
+                        <span className="sb-l">{c.head}</span>
+                        <b>{top ? <Ahead /> : null}{say(cell.w)}</b>
+                        <Meter tone={cell.tone} level={cell.level} />
                       </td>
                     );
                   })}

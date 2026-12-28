@@ -101,10 +101,8 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
           >
             <svg width="100%" height="100%" role="img" aria-label={`${up} subnets are up and ${n - up} are down ${LABEL[span].over}`}>
               <defs>
-                <linearGradient id="cf-up" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7FF0DF" /><stop offset=".35" stopColor="#35B4A7" /><stop offset="1" stopColor="#0F4A47" /></linearGradient>
-                <linearGradient id="cf-dn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#542720" /><stop offset=".65" stopColor="#C25E53" /><stop offset="1" stopColor="#FFA08F" /></linearGradient>
-                <linearGradient id="cf-upo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7FF0DF" stopOpacity="0" /><stop offset="1" stopColor="#7FF0DF" /></linearGradient>
-                <linearGradient id="cf-dno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFA08F" /><stop offset="1" stopColor="#FFA08F" stopOpacity="0" /></linearGradient>
+                <linearGradient id="cf-upo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--up)" stopOpacity="0" /><stop offset="1" stopColor="var(--up)" /></linearGradient>
+                <linearGradient id="cf-dno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--dn)" /><stop offset="1" stopColor="var(--dn)" stopOpacity="0" /></linearGradient>
               </defs>
               {ticks.map((t) => (
                 <line key={t} className="cf-grid" x1="0" x2="100%" y1={`${y(t)}%`} y2={`${y(t)}%`} />
@@ -116,9 +114,8 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
                   const b = y(Math.min(0, c[2]));
                   return (
                     <g key={it.n} className={`${u ? "up" : "dn"}${at !== null && at !== i ? " off" : ""}`} style={{ "--i": i } as React.CSSProperties}>
-                      <rect className="cf-halo" x={`${x(i) - w * 0.8}%`} width={`${w * 1.6}%`} y={`${a}%`} height={`${Math.max(0.2, b - a)}%`} />
                       <line className="cf-w" x1={`${x(i)}%`} x2={`${x(i)}%`} y1={`${y(c[0])}%`} y2={`${y(c[1])}%`} />
-                      <rect className="cf-b" x={`${x(i) - w / 2}%`} width={`${w}%`} y={`${a}%`} height={`${Math.max(0.35, b - a)}%`} fill={u ? "url(#cf-up)" : "url(#cf-dn)"} />
+                      <rect className="cf-b" x={`${x(i) - w / 2}%`} width={`${w}%`} y={`${a}%`} height={`${Math.max(0.35, b - a)}%`} />
                       {c[2] > hi ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="-6%" height="6.05%" fill="url(#cf-upo)" /> : c[2] < lo ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="99.95%" height="6%" fill="url(#cf-dno)" /> : null}
                     </g>
                   );

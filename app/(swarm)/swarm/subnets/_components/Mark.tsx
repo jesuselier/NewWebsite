@@ -5,25 +5,34 @@ export const TONES: { tone: Tone; word: string }[] = [
   { tone: "mid", word: "Okay" },
   { tone: "risk", word: "Watch" },
 ];
-const MARK: Record<Tone, string> = { good: "M4.6 8.4 7 10.8l4.6-5.4", mid: "M4.8 8h6.4", risk: "M8 4.2v4.6M8 11.6v.1" };
 
-/** Its colour's mark, so green, amber and red read without the colour too. */
-export default function Mark({ tone }: { tone: Tone }) {
+/** A reading's bar: up to five parts lit in its colour, longer is always better (levelOf in lib/hub/holdScore.ts), so
+    green, orange and red read without the colour too. */
+export function Meter({ tone, level }: { tone?: Tone; level: number | null }) {
+  if (!tone || level === null) return null;
   return (
-    <svg className="sf-m" viewBox="0 0 16 16" width="24" height="24" aria-hidden="true">
-      <circle cx="8" cy="8" r="8" />
-      <path d={MARK[tone]} />
-    </svg>
+    <span className="mt" data-tone={tone}>
+      {[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= level || undefined} aria-hidden="true" />)}
+      <span className="sr-only">{TONES.find((t) => t.tone === tone)!.word}</span>
+    </span>
   );
 }
 
 /** What the three colours mean. */
 export function ToneKey() {
   return (
-    <ul className="sf-tones" aria-label="What the colors mean">
-      {TONES.map(({ tone, word }) => (
-        <li key={tone} data-tone={tone}><Mark tone={tone} />{word}</li>
-      ))}
+    <ul className="mt-key" aria-label="What the colors mean">
+      {TONES.map(({ tone, word }) => <li key={tone} data-tone={tone}>{word}</li>)}
     </ul>
+  );
+}
+
+/** Beside the answer that is ahead of the others (`quiet`: the words next to it say so). */
+export function Ahead({ quiet }: { quiet?: boolean }) {
+  return (
+    <svg className="ah" viewBox="0 0 20 20" width="20" height="20" {...(quiet ? { "aria-hidden": true } : { role: "img", "aria-label": "Ahead" })}>
+      <circle cx="10" cy="10" r="10" />
+      <path d="M5.8 10.4 8.8 13.3 14.3 7" />
+    </svg>
   );
 }

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, scoreOf } from "../lib/hub/holdScore.ts";
+import { levelOf, HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, scoreOf } from "../lib/hub/holdScore.ts";
 import { parseRevenue } from "../lib/hub/revenue.ts";
 import { dollars, factsOf } from "../lib/hub/subnetFacts.ts";
 import { gammaPace } from "../lib/hub/gamma.ts";
@@ -94,8 +94,7 @@ test("a subnet's own page says the same revenue and inflation as its score", () 
   const facts = factsOf({ raw, holders: null, pool: null, price: ROW.priceTao, cap: ROW.marketCapTao, flow1d: null, flow7d: null, ahead: 115, protectedDays: null, line: 116, shared: null, score: s });
   const [rev, inf] = facts;
   assert.deepEqual([rev.label, rev.value, rev.tone, inf.label, inf.value, inf.tone], ["Revenue a year", ["$14.2M"], "good", "Inflation a year", ["39%"], "mid"]);
-  assert.deepEqual(rev.parts.map((p) => p.label), ["Buybacks $11.2M", "Gamma $3.0M"]);
-  assert.equal(inf.parts[0].label, "Covered by revenue 24%");
+  assert.deepEqual([rev.sub, inf.sub], [["Buybacks $11.2M, gamma $3.0M"], ["24% covered by revenue"]]);
   assert.match(rev.note.join(""), /The company says it earns \$41\.9M a year\./);
   assert.ok(!facts.some((f) => f.key === "new"), "the inflation tile takes the place of the new tokens one");
   assert.deepEqual([310, 1_000, 640_000, 999_400, 14_206_225, 2.5e9].map(dollars), ["$310", "$1K", "$640K", "$999K", "$14.2M", "$2.5B"]);
@@ -134,13 +133,21 @@ test("gamma bought in 30 days, as a yearly pace", () => {
   assert.equal(gammaPace(days, { ts: 3 * DAY, rows: [] }).size, 0);
 });
 
+test("a reading's bar: longer is always better, and its length never disagrees with its colour", () => {
+  const at = (tone) => [0, 0.2, 0.5, 0.75, 1, null].map((got) => levelOf(tone, got));
+  assert.deepEqual(at("good"), [4, 4, 4, 5, 5, 5]);
+  assert.deepEqual(at("mid"), [2, 2, 3, 3, 3, 3]);
+  assert.deepEqual(at("risk"), [1, 1, 1, 1, 1, 1]);
+  assert.equal(levelOf(undefined, 0.5), null, "no colour, no bar");
+});
+
 test("the scoreboard: every reading in its colour with its words, the method printed from the rules, no advice", () => {
   const src = read("app/(swarm)/swarm/subnets/scores/page.tsx");
   assert.match(src, /export const revalidate = 600;/);
   assert.match(src, /SCORE_PARTS\.map/);
   assert.match(src, /\{DISCLAIMER\} Revenue from <a href=\{REVENUE_URL\}/);
   const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
-  assert.match(board, /data-tone=\{cell\.tone\}/);
+  assert.match(board, /<Meter tone=\{cell\.tone\} level=\{cell\.level\} \/>/);
   assert.match(board, /aria-pressed=\{on\}/);
   assert.match(board, /aria-sort=/);
   const words = [...SCORE_PARTS.flatMap((p) => [p.label, p.rule]), ...Object.values(VERDICTS)].join(" ");

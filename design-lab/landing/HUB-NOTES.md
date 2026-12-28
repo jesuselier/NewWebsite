@@ -8357,3 +8357,24 @@ what each project is, as Lium, Chutes, Targon and Vanta do: 124 of 145 (`lib/hub
 - A site for adults (`quiet`, subnet 136) is described from its own line on the chain, without links, and is not offered to
   search engines.
 - The website and code a team states on the chain fill in links a story does not name.
+
+## Dec 28, 2026: Apple's rules, for real (preview)
+
+Jesus, on the pictures of the look before this one: "Too many colors on the progress bars / 3 colors max", "It doesn't look
+like u took the Apple design notes, etc. from the post si linked", "For the comparison out a little checkmark with it
+highlighted if it beats the other subnets in that metric". Sizes and spacing had come from Apple (see "One rulebook"); the
+colors, the glass and the layout had not. The rules below are from Apple's Human Interface Guidelines (color, materials,
+layout, charts, gauges), read on developer.apple.com.
+
+- Three colors on every subnet page: Apple's dark green #30D158, orange #FF9230 and red #FF4245. Each means one thing
+  everywhere: good or up, okay, watch or down. Purple, blue, teal and coral are gone; a "Trade" verdict is gray, because a
+  token to trade is not a bad one. A test reads the hues in `subnets.css` and fails on a fourth. Join Swarm keeps its gold.
+- "Don't use Liquid Glass in the content layer": panels are one flat gray on near black, no edge, glow or gradient. Only
+  what you tap has the see-through gray.
+- One bar everywhere (`Meter`): five parts, longer is always better, and its length can't disagree with its color
+  (`levelOf`). The score is a ring. The nine tiles are one list with names, bars and values each lined up.
+- Comparing two (`aheadOf`): the better answer sits in a lit capsule with a green check and the other goes gray. Answers
+  that read the same, or one that is not known, get no check. Shorts has no better end, so it never has one. With two or
+  more picks on the scores page, the best of each column gets the same mark.
+- "Top miner's share" moved out of the scored list to the plain numbers; it was never part of the score.
+- Lowest text contrast measured at 12 widths from 320 to 1920: 4.96 to 1 (Apple asks for 4.5).

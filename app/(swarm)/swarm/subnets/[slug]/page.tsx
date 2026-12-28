@@ -122,6 +122,7 @@ export default async function SubnetPage(props: Props) {
   if (!view) notFound();
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
   const { story } = view;
+  const miners = view.facts.find((f) => f.key === "miners");
   const out = story ? storyLinks(story, view.links) : view.links;
   const linkRow = out.length ? (
     <ul className="sp-links" aria-label={`${view.name} links`}>
@@ -153,7 +154,7 @@ export default async function SubnetPage(props: Props) {
             {story ? <p className="sp-line">{story.line}</p> : view.about ? <p className="sp-line theirs">&ldquo;{view.about}&rdquo; <i>In the team&rsquo;s own words</i></p> : null}
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
-          <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
+          <SubnetTiles tiles={miners ? [...view.tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: "" }] : view.tiles} taoUsd={view.server.taoUsd} />
           {view.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} tiles={view.tiles} server={view.server} /> : null}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>

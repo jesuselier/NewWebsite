@@ -1,7 +1,7 @@
 // What someone deciding on a subnet asks (Dec 27, 2026): can the team sell, can one wallet sink the price, is money
 // coming in, who gets the new tokens, does one miner take it all, what is left if it is removed. Each answer is one
-// number and one picture, in green, amber or red (his words: "simplified so I can quickly glance at info", "color
-// coded", "let the progress bar or graphic explain it"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
+// number, in green, orange or red (his words: "simplified so I can quickly glance at info", "color coded", "let the
+// progress bar or graphic explain it", "3 colors max"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
 import type { Pool } from "./tradeCost.ts";
 
@@ -76,11 +76,9 @@ export function payout(poolTao: number, held: number, network: number): number |
 
 /** A finding's words: text, or an amount of TAO shown in the visitor's unit (`px`: as a price). */
 export type Words = (string | { tao: number; px?: boolean })[];
-/** good, mid, risk: green, amber, red on the page. Left out: a plain fact, with no good or bad side. */
+/** good, mid, risk: green, orange, red on the page. Left out: a plain fact, with no good or bad side. */
 export type Tone = "good" | "mid" | "risk";
-/** `c`: "t" wears the finding's own colour, "g" is the rest, the others are three parts of equal standing. */
-export type Part = { label: string; share: number; c: "t" | "g" | "1" | "2" | "3" };
-/** One finding: a short label, one value and one picture of it. `note` waits behind a tap. */
+/** One finding: a short label, one value, and a few words under the label where they help. `note` waits behind a tap. */
 export type Fact = {
   key: "revenue" | "inflation" | "team" | "holders" | "top10" | "flow" | "new" | "miners" | "removal";
   label: string;
@@ -88,12 +86,7 @@ export type Fact = {
   value: Words;
   /** The value as a number, for the bar when two subnets are side by side (null: words only). */
   size: number | null;
-  /** A whole and its parts. */
-  parts?: Part[];
-  /** The price now (TAO) and the part of it that would go. */
-  drop?: { now: number; fall: number };
-  /** Tokens' worth in (plus) or out (minus) over each span, TAO. */
-  flows?: { label: string; tao: number }[];
+  sub?: Words;
   /** Its place in the line for removal: 0 is the next out, 1 the last. */
   rank?: number;
   note: Words;
@@ -168,14 +161,7 @@ function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
       ...(rev.tone ? { tone: rev.tone } : {}),
       value: rev.w,
       size: m.revenue,
-      ...(m.revenue >= 1
-        ? {
-            parts: ([
-              { label: `Buybacks ${dollars(back)}`, share: back / m.revenue, c: "1" },
-              { label: `Gamma ${dollars(m.gamma)}`, share: m.gamma / m.revenue, c: "2" },
-            ] satisfies Part[]).filter((p) => p.share > 0.0005),
-          }
-        : {}),
+      ...(m.revenue >= 1 ? { sub: [back < 1 ? "All from gamma" : m.gamma < 1 ? "All from buybacks" : `Buybacks ${dollars(back)}, gamma ${dollars(m.gamma)}`] } : {}),
       note: [m.revenue >= 1 ? `Money that bought the token: the team's own buybacks, and gamma, the prepaid credit its customers use. The last 30 days as a yearly pace.${m.fresh ? " It only began last month." : ""}${says}` : `No buybacks and no gamma in the last 30 days.${says}`],
     },
     {
@@ -184,10 +170,7 @@ function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
       ...(inf.tone ? { tone: inf.tone } : {}),
       value: inf.w,
       size: m.inflation,
-      parts: [
-        { label: `Covered by revenue ${pct(covered)}`, share: covered, c: "1" },
-        { label: "Not covered", share: 1 - covered, c: "g" },
-      ],
+      sub: [`${pct(covered)} covered by revenue`],
       note: [`New tokens made in a year at today's pace, next to all that exist now.${split ? ` The team gets ${pct(split.team)} of them, stakers ${pct(split.stakers)} and miners ${pct(split.miners)}.` : ""} Revenue buys back ${pct(covered)} of them.`],
     },
   ];
@@ -209,10 +192,6 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
         tone: teamTone(lock, fall),
         value: [pct(lock)],
         size: lock,
-        parts: [
-          { label: "Locked", share: lock, c: "t" },
-          { label: "Can sell", share: 1 - lock, c: "g" },
-        ],
         note: [`Locked tokens can't be sold. The team holds ${pct(team.total / raw.held)} of all tokens, worth `, { tao: team.total * price }, `.${cut}`],
       });
     }
@@ -226,7 +205,7 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       tone: fallTone(fall),
       value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
       size: fall,
-      drop: { now: price, fall },
+      ...(fall < 0.0005 ? {} : { sub: ["Price falls to ", { tao: price * (1 - fall), px: true }] }),
       note: ["How far the price would fall if the biggest wallet outside the team sold all it can at once, worth ", { tao: raw.whale! * price }, "."],
     });
   else if (holders && holders[2] > 0) {
@@ -236,27 +215,19 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       label: "Top 10 wallets hold",
       value: [pct(top)],
       size: top,
-      parts: [
-        { label: "Top 10", share: top, c: "t" },
-        { label: "Everyone else", share: 1 - top, c: "g" },
-      ],
       note: ["The ten biggest wallets' part of all the tokens people hold."],
     });
   }
 
-  const spans = [
-    ...(flow1d !== null ? [{ label: "24 hours", tao: flow1d }] : []),
-    ...(flow7d !== null ? [{ label: "7 days", tao: flow7d }] : []),
-  ];
-  if (spans.length) {
-    const last = spans[spans.length - 1];
+  const last = flow7d ?? flow1d;
+  if (last !== null) {
     out.push({
       key: "flow",
       label: "Token inflows",
-      tone: flowTone(last.tao, cap),
-      value: [last.tao >= 0 ? "+" : "-", { tao: Math.abs(last.tao) }, flow7d === null ? " today" : ""],
-      size: last.tao,
-      flows: spans,
+      tone: flowTone(last, cap),
+      value: [last >= 0 ? "+" : "-", { tao: Math.abs(last) }, flow7d === null ? " today" : ""],
+      size: last,
+      ...(flow7d !== null && flow1d !== null ? { sub: [flow1d >= 0 ? "+" : "-", { tao: Math.abs(flow1d) }, " in 24 hours"] } : {}),
       note: ["What went into the token, minus what came out."],
     });
   }
@@ -270,12 +241,7 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       label: "New tokens a day",
       value: [{ tao: minted * price }],
       size: minted * price,
-      parts: ([
-        { label: `Team ${pct(split.team)}`, share: split.team, c: "1" },
-        { label: `Miners ${pct(split.miners)}`, share: split.miners, c: "2" },
-        { label: `Stakers ${pct(split.stakers)}`, share: split.stakers, c: "3" },
-      ] satisfies Part[]).filter((p) => p.share > 0.0005),
-      note: [`Who gets the ${Math.round(minted).toLocaleString("en-US")} tokens made each day. Miners do the work, stakers hold the token.`],
+      note: [`${Math.round(minted).toLocaleString("en-US")} tokens are made each day: ${pct(split.team)} for the team, ${pct(split.miners)} for miners and ${pct(split.stakers)} for stakers. Miners do the work, stakers hold the token.`],
     });
 
   if (raw.miners) {
@@ -289,10 +255,6 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
         tone: top > 0.5 ? (shared ? undefined : "risk") : paid >= 10 ? "good" : "mid",
         value: [pct(top)],
         size: top,
-        parts: ([
-          { label: "Top wallet", share: top, c: "t" },
-          { label: `${paid - 1} ${paid === 2 ? "other" : "others"}`, share: 1 - top, c: "g" },
-        ] satisfies Part[]).filter((p) => p.share > 0),
         note: [`${top > 0.5 && shared ? shared : "Miners do the subnet's work. The more of them share the pay, the better."}${back}`],
       });
     }

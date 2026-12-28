@@ -6,10 +6,10 @@ import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts } from "./sources-subnet-facts";
-import { SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
+import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { CANDLE_RANGES, DAY, inUsd } from "./subnetCandles";
-import { compareRows, type Cell, type Moves } from "./subnetCompare";
+import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import type { NameRow } from "./subnetNames";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
@@ -77,14 +77,13 @@ export const getScoreboard = cache(async (): Promise<{ rows: BoardRow[]; through
   const [names, scores, book] = await Promise.all([getSubnetNames(), getScores(), getCandleBook()]);
   const rows = names.flatMap((x): BoardRow[] => {
     const s = scores.by.get(x.n);
-    return s ? [{ ...x, score: s.score, verdict: s.verdict, why: s.why, cells: s.parts.map(({ tone, w, x: by }) => ({ tone, w, x: by })) }] : [];
+    return s ? [{ ...x, score: s.score, verdict: s.verdict, why: s.why, cells: s.parts.map(({ got, tone, w, x: by }) => ({ tone, w, x: by, level: levelOf(tone, got) })) }] : [];
   });
   return { rows: rows.sort((a, b) => b.score - a.score), through: scores.through, taoUsd: book.taoUsd };
 });
 
-const PRICE = SCORE_PARTS.findIndex((p) => p.key === "price");
 const cardOf = (s: Score | undefined): ScoreCard | null =>
-  s ? { score: s.score, verdict: s.verdict, why: s.why, parts: SCORE_PARTS.map((p, i) => ({ label: p.label, got: s.parts[i].got, ...(s.parts[i].tone ? { tone: s.parts[i].tone } : {}) })) } : null;
+  s ? { score: s.score, verdict: s.verdict, why: s.why, parts: SCORE_PARTS.map(({ key, label }, i) => { const { got, tone, w, x } = s.parts[i]; return { key, label, w, x, level: levelOf(tone, got), ...(tone ? { tone } : {}) }; }) } : null;
 
 export type Overview = { items: OverviewItem[]; hasUsd: boolean; taoUsd: number | null };
 
@@ -146,8 +145,6 @@ export type SubnetPageView = {
   chart: { usd: ChartSet; tao: ChartSet };
   tiles: Tile[];
   score: ScoreCard | null;
-  /** The score's own 90-day price, for the comparison. */
-  price: Cell | null;
   facts: Fact[];
   near: { n: number; name: string; slug: string; logo: string | null; place: string }[];
 };
@@ -213,7 +210,6 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     chart: chartOf(points, book.rate, book.at),
     tiles,
     score: cardOf(score),
-    price: score && score.parts[PRICE].got !== null ? { w: score.parts[PRICE].w, x: score.parts[PRICE].x, tone: score.parts[PRICE].tone } : null,
     facts,
     near: near.map(({ row, place }) => {
       const nm = nameOf(row);
@@ -237,6 +233,7 @@ export const getSubnetPair = cache(async (an: number, bn: number): Promise<Subne
     const now = v.server.tao === null ? null : unit === "tao" ? v.server.tao : v.server.taoUsd === null ? null : v.server.tao * v.server.taoUsd;
     return open === null || now === null ? null : now / open - 1;
   };
-  const in_ = (unit: "usd" | "tao") => CANDLE_RANGES.map((r) => ({ label: r.words.replace(/^t/, "T"), a: move(a, unit, r.key), b: move(b, unit, r.key) })).filter((m) => m.a !== null || m.b !== null);
+  // its 90 days are one of the readings already
+  const in_ = (unit: "usd" | "tao") => CANDLE_RANGES.filter((r) => r.key !== "90d").map((r) => ({ label: r.words.replace(/^t/, "T"), a: move(a, unit, r.key), b: move(b, unit, r.key) })).filter((m) => m.a !== null || m.b !== null);
   return { a: side(a), b: side(b), moves: { usd: in_("usd"), tao: in_("tao") }, ...compareRows(a, b), taoUsd: a.server.taoUsd };
 });

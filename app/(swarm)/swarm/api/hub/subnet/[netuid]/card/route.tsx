@@ -20,8 +20,8 @@ export const maxDuration = 60;
 
 const W = 1200;
 const H = 630;
-const UP = "#35B4A7";
-const DOWN = "#C25E53";
+const UP = "#30D158";
+const DOWN = "#FF4245";
 const font = (file: string) => readFile(join(process.cwd(), "lib/hub/fonts", file));
 
 /** 30 daily candles over the picture's lower half. */
@@ -63,7 +63,6 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: "#0B0B0D", color: "#EEEBE4", fontFamily: "Host" }}>
-        <div style={{ display: "flex", position: "absolute", top: 0, left: 0, width: W, height: H, background: `radial-gradient(circle at 78% 0%, ${(moves[0]?.d ?? 0) >= 0 ? "rgba(53,180,167,.26)" : "rgba(194,94,83,.26)"}, rgba(11,11,13,0) 62%)` }} />
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- drawn into a picture, not a page */}
         <img src={candles(x.usd.shape)} width={W} height={306} style={{ position: "absolute", left: 0, bottom: 58 }} />
         <div style={{ display: "flex", position: "absolute", left: 56, right: 56, top: 44, alignItems: "center", justifyContent: "space-between" }}>
@@ -72,7 +71,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
               // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
               <img src={logo} width={92} height={92} style={{ borderRadius: 46, background: "#EEEBE4" }} />
             ) : (
-              <div style={{ display: "flex", width: 92, height: 92, borderRadius: 46, background: "#815AAB", color: "#fff", alignItems: "center", justifyContent: "center", fontSize: 42, fontWeight: 700 }}>{monogram(x.name)}</div>
+              <div style={{ display: "flex", width: 92, height: 92, borderRadius: 46, background: "#636366", color: "#fff", alignItems: "center", justifyContent: "center", fontSize: 42, fontWeight: 700 }}>{monogram(x.name)}</div>
             )}
             <div style={{ display: "flex", flexDirection: "column", marginLeft: 26 }}>
               <div style={{ display: "flex", maxWidth: 740, fontFamily: "Bricolage", fontWeight: 800, fontSize: nameSize, lineHeight: 1.05, letterSpacing: -1.5 }}>{x.name}</div>
@@ -88,7 +87,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ netuid: st
             {moves.map((m) => (
               <div key={m.label} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", marginLeft: 40 }}>
                 <div style={{ display: "flex", fontSize: 25, color: "#A9A59B" }}>{m.label}</div>
-                <div style={{ display: "flex", marginTop: 4, fontSize: 38, fontWeight: 700, color: m.d >= 0 ? "#59D3C5" : "#EC8A7C" }}>{signedPct(m.d, 1)}</div>
+                <div style={{ display: "flex", marginTop: 4, fontSize: 38, fontWeight: 700, color: m.d >= 0 ? UP : DOWN }}>{signedPct(m.d, 1)}</div>
               </div>
             ))}
           </div>

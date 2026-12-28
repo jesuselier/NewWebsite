@@ -75,9 +75,17 @@ export type Score = {
 };
 
 /** One line of the scoreboard: a reading is its colour, its words and the number it is sorted by, in SCORE_PARTS' order. */
-export type BoardRow = NameRow & { score: number; verdict: Verdict; why: string | null; cells: Omit<ScorePart, "got">[] };
-/** A score as a subnet's own page and the comparison show it: the number, the word, and how much of each part's points it got. */
-export type ScoreCard = { score: number; verdict: Verdict; why: string | null; parts: { label: string; got: number | null; tone?: Tone }[] };
+export type BoardRow = NameRow & { score: number; verdict: Verdict; why: string | null; cells: (Omit<ScorePart, "got"> & { level: number | null })[] };
+/** A score as a subnet's own page and the comparison show it: the number, the word, and each reading with its bar. */
+export type ScoreCard = { score: number; verdict: Verdict; why: string | null; parts: { key: ScoreKey; label: string; tone?: Tone; w: Words; x: number | null; level: number | null }[] };
+
+/** A reading's bar, 1 to 5, longer is always better: green fills 4 or 5, orange 2 or 3, red 1, so the length and the colour
+    never disagree. `got`: how much of its points it got (null: not known, the middle of its colour). Null: no colour, no bar. */
+export function levelOf(tone: Tone | undefined, got: number | null): number | null {
+  if (!tone) return null;
+  if (tone === "risk") return 1;
+  return tone === "good" ? (got === null || got >= 0.75 ? 5 : 4) : got === null || got >= 0.5 ? 3 : 2;
+}
 
 type Row = PoolInput & { started: boolean; priceTao: number | null; marketCapTao: number | null; registeredAt: number; protectedDaysLeft: number | null; deregRank: number | null; thinPool: boolean };
 export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null; /** Its price in dollars now, next to 90 days ago or to when it opened (-0.5: half gone); null: too new. */ change: number | null; flow7d: number | null; line: number; taoUsd: number | null };
