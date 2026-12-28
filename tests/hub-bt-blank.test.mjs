@@ -274,7 +274,7 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   // the page passes its own TAO price, apart from the Emission share input (which can be missing)
   const section = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(section, /const taoUsd: TaoUsd \| null = tao && tao\.usd > 0 \? \{ px: Number\(tao\.usd\.toPrecision\(6\)\), at: usdAt \} : null;/);
-  assert.match(section, /<Screener rows=\{rows\} block=\{block\} hist=\{\{ asOf: histAsOf \}\} daily=\{daily\} taoUsd=\{taoUsd\} \/>/);
+  assert.match(section, /<Screener rows=\{rows\} block=\{block\} hist=\{\{ asOf: histAsOf \}\} daily=\{daily\} taoUsd=\{taoUsd\} base=\{props\.subnetsHref\} \/>/);
   // the detail shows both: τ values with their $ under them
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /sub: inUsd\(item\.priceTao, usdPrice\)/);
@@ -285,7 +285,7 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   assert.match(detail, /sub: !item\.emissionOn \? "off" : !item\.started \? "not started" : undefined,/);
   assert.ok(!/key: "Market cap"|key: `\$\{label\} change`/.test(detail), "no key wider than a 61 px column");
   // five across, the split values are 16 px, in the screener and in the subnet heatmap's detail
-  assert.match(read("app/(swarm)/swarm/hub/charts-bittensor.css"), /@container scr \(min-width: 1040px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\/\*[^*]*\*\/\s*\.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
+  assert.match(read("app/(swarm)/swarm/hub/charts-bittensor.css"), /@container scr \(min-width: 1040px\) \{[^}]*\}[^}]*\}\s*\/\*[^*]*\*\/\s*\.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
   assert.match(read("app/(swarm)/swarm/hub/charts-heatmap.css"), /\.hm \.hm-d \.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
 });
 
@@ -299,7 +299,7 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
   };
   walk(sf);
   assert.ok(arr, "const tiles = [...]");
-  // four split tiles, then the stake flow: one split tile for both windows or one plain tile for one (a spread)
+  // the price, three split tiles, then the stake flow: one split tile for both windows or one plain tile for one (a spread)
   const fixed = arr.elements.filter((e) => !ts.isSpreadElement(e));
   const spreads = arr.elements.filter((e) => ts.isSpreadElement(e));
   assert.equal(fixed.length, 4);
@@ -322,7 +322,7 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
     const cols = prop(e, "cols");
     return cols && ts.isArrayLiteralExpression(cols.initializer) ? cols.initializer.elements.reduce((n, c) => n + most(c), 0) : 0;
   });
-  assert.deepEqual(counts, [2, 3, 2, 2]);
+  assert.deepEqual(counts, [0, 3, 2, 2]);
   assert.match(src, /const flows = \[\.\.\.\(flowOn\.d1[^\n]*\[flowCol\("Flow 1D", item\.flow1d\)\][^\n]*\.\.\.\(flowOn\.w1[^\n]*\[flowCol\("Flow 7D", item\.flow7d\)\]/);
   // the cost column: the snapshot's own 100 τ cost, left out (never n/a) where the pool cannot be priced, and the detail
   // takes its wider layout only then
@@ -336,7 +336,7 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
     const css = read(`app/(swarm)/swarm/hub/${file}`);
     const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // five across with the second tile half again as wide; on phones the first two take a row each
-    assert.match(css, new RegExp(`${esc(any)}\\(min-width: 1040px\\) \\{\\s*${esc(scope)} \\.c-top > \\.tiles\\[data-n="5"\\] \\{ flex-basis: 100%; \\}\\s*${esc(scope)} \\.tiles\\[data-n="5"\\] \\{ grid-template-columns: minmax\\(0, 1fr\\) minmax\\(0, 1\\.5fr\\) repeat\\(3, minmax\\(0, 1fr\\)\\); \\}`));
+    assert.match(css, new RegExp(`${esc(any)}\\(min-width: 1040px\\) \\{\\s*${esc(scope)} \\.tiles\\[data-n="5"\\] \\{ grid-template-columns: minmax\\(0, 1fr\\) minmax\\(0, 1\\.5fr\\) repeat\\(3, minmax\\(0, 1fr\\)\\); \\}`));
     assert.ok(css.includes(`${scope} .tiles > .tile:nth-child(2) { grid-column: span 4; }`), file);
     assert.ok(css.includes(`${scope} .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }`), file);
   }
@@ -355,13 +355,4 @@ test("B4: a detail's Cost 100τ column shows a priced pool's cost and is absent 
   assert.equal(live[0].priceTao, 0.06);
   assert.deepEqual(live[0].tc, a.tc);
   assert.equal(live[1].tc, undefined);
-});
-
-test("no footer definition is a prose block: every line is at most 244 characters (the Flow line had 397)", async () => {
-  const defs = await import("../lib/hub/definitions.ts");
-  const all = Object.values(defs).flatMap((v) => (typeof v === "function" ? v() : Array.isArray(v) ? v : []));
-  assert.ok(all.length > 20);
-  for (const d of all) assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length} characters`);
-  const flow = all.find((d) => d.term === "Flow");
-  assert.ok(flow && flow.text.length <= 170 && !/Subtensor|SubnetTaoFlow|SubnetProtocolFlow/.test(flow.text), "Flow: short, no storage names");
 });

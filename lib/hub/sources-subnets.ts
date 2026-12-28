@@ -2,9 +2,9 @@ import "server-only";
 import { cached } from "./cached";
 import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
-import { readBlockRaw, readHead, readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
-import { RECENT_MARGIN, buildBlockPrices, buildRecent, keepAnchors, rangeBlocks, type BlockPrices, type ChartRange, type SubnetRecent } from "./bittensorRecent";
-import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, lastGood, latestBuilder, limitedPost, settle, sized, type Builder } from "./sources";
+import { readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
+import { RECENT_MARGIN, buildRecent, keepAnchors, type SubnetRecent } from "./bittensorRecent";
+import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, lastGood, limitedPost, settle, sized } from "./sources";
 import { buildShorts, readShortsRaw, type BtShorts } from "./shorts";
 import type { SourceResult } from "./types";
 
@@ -36,9 +36,6 @@ import type { SourceResult } from "./types";
 //                            at the head (Lending.LongLiftTotal, already read), an
 //                            older entry simply has none
 //   hub-bt-identity-v1       every SubnetIdentitiesV3 entry (logo, links, own line)      1 h      about 45 KB
-//   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
-//                            and 1W readings: block numbers that are multiples of 300 or
-//                            1,800, finalized, so the answer never changes)
 //   hub-bt-shorts-v2         every open short on the Lending pallet (Subnet shorts, Dec  30 min   about 5 KB
 //                            16, 2026, lib/hub/shorts.ts): 3 POSTs to the public node
 //                            (lite fallback) at its finalized head, 6 + S + 2N calls,
@@ -57,7 +54,6 @@ type Rpc = ReturnType<typeof createRpc>;
 
 const ARCHIVE_PARALLEL = 8;
 const ARCHIVE_GAP_MS = 250;
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** One limiter for every archive POST made by this module on this server instance. */
 const archivePost = limitedPost(ARCHIVE_PARALLEL, ARCHIVE_GAP_MS);
@@ -65,14 +61,6 @@ const archivePost = limitedPost(ARCHIVE_PARALLEL, ARCHIVE_GAP_MS);
 /** An archive client whose POSTs go through the shared limiter (no spacing of its own). */
 function archiveRpc(budgetMs: number): Rpc {
   return createRpc({ urls: [BT_ARCHIVE], post: archivePost, gapMs: 0, deadline: Date.now() + budgetMs, callTimeoutMs: 20_000 });
-}
-
-/** The newest builder this instance has (lib/hub/chain.ts keeps one per spec for every chain read), or one for the archive's current head. */
-async function currentBuilder(rpc: Rpc): Promise<Builder> {
-  const known = latestBuilder();
-  if (known) return known;
-  const head = await readHead(rpc);
-  return builderFor(rpc, head.specVersion, head.hash);
 }
 
 const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.map((j) => j()));
@@ -110,18 +98,6 @@ const identityCached = cached(
   },
   ["hub-bt-identity-v1"],
   { revalidate: 3600, tags: ["hub-bt-identity"] },
-);
-
-// ---------- One fixed block's prices, kept for good (a finalized block never changes). Two POSTs when cold.
-const blockCached = cached(
-  async (block: number): Promise<BlockPrices> => {
-    const rpc = archiveRpc(30_000);
-    const b = await currentBuilder(rpc);
-    const raw = await readBlockRaw(rpc, b, block);
-    return sized("btblock", buildBlockPrices(block, raw.ts, raw.prices));
-  },
-  ["hub-bt-prices-at-v1"],
-  { revalidate: false, tags: ["hub-bt-prices-at"] },
 );
 
 /**
@@ -167,34 +143,4 @@ export function preloadShorts(): void {
 export function preloadScreener(): void {
   void getSubnetRecent();
   void getSubnetIdentities();
-}
-
-// A block being read by this instance: a second request for it waits for the same read.
-const inFlight = new Map<number, Promise<BlockPrices>>();
-
-function readBlock(block: number): Promise<BlockPrices> {
-  const hit = inFlight.get(block);
-  if (hit) return hit;
-  const p = blockCached(block).finally(() => inFlight.delete(block));
-  inFlight.set(block, p);
-  return p;
-}
-
-/**
- * The readings of a range (1D: 25 blocks a reading every 300; 1W: 29, every 1,800) for a chain head: what is cached
- * comes back at once, what is not is read from the archive until `budgetMs` runs out. `rest` settles when every read
- * has finished (the route keeps it running after its answer with after(), so the next request finds them cached).
- */
-export async function getSubnetRange(
-  range: ChartRange,
-  head: number,
-  budgetMs: number,
-): Promise<{ readings: BlockPrices[]; blocks: number; complete: boolean; rest: Promise<unknown> }> {
-  const blocks = rangeBlocks(range, head);
-  const jobs = blocks.map((b) => readBlock(b));
-  const late = Symbol("late");
-  const timer = sleep(budgetMs).then(() => late);
-  const got = await Promise.all(jobs.map((j) => Promise.race([j.catch(() => null), timer])));
-  const readings = got.filter((g): g is BlockPrices => g !== null && g !== late);
-  return { readings, blocks: blocks.length, complete: readings.length === blocks.length, rest: Promise.allSettled(jobs) };
 }

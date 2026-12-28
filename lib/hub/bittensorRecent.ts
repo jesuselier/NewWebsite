@@ -1,13 +1,11 @@
-// The subnet screener's short-range price changes (1H, 4H, 1D) and the subnet chart's 1D and 1W series, from the
-// archive node. Pure: no I/O, and its one run-time import (subnetFlows.ts) is pure too, so the tests load it with
+// The subnet screener's short-range price changes (1H, 4H, 1D), and every subnet's price at one block, from the archive node. Pure: no I/O, and its one run-time import (subnetFlows.ts) is pure too, so the tests load it with
 // Node's type stripping and the browser bundle may use the render-time helpers.
 //
 // Blocks are nominally 12 s apart, but not exactly: on Dec 3, 2026 the last 300 blocks took 64.6 minutes (12.92 s a
 // block) and the last 7,200 took 24.1 hours (12.05 s). So 1H, 4H and 1D are not "300, 1,200 and 7,200 blocks back":
 // each anchor is the block whose timestamp is closest to one hour, four hours and one day before the head, found from
 // a 12 s guess and one correction by the rate measured between the head and the guess (anchorGuess, anchorRefine,
-// closestAnchor). The chart's series use fixed block numbers instead (multiples of 300 or 1,800), which never change,
-// so each one is read from the archive once and cached for good (rangeBlocks).
+// closestAnchor).
 //
 // The same read carries the screener's Vol (24h), Vol/Cap, Root Prop and Flow 1D, and the detail's Flow 7D
 // (lib/hub/subnetFlows.ts): the TAO swapped between the 1D anchor and the head, the root proportion at the head, and the
@@ -301,30 +299,6 @@ export function anchorTimes(recent: Pick<SubnetRecent, "anchors"> | null): Ancho
   return out;
 }
 
-// ------------------------------------------------------------------------------------------------------------------
-// The subnet chart's 1D and 1W ranges (app/(swarm)/swarm/api/hub/subnet/[netuid]/history): fixed blocks, read once.
-
-export type ChartRange = "1d" | "1w";
-/** 1D: a reading every 300 blocks (about an hour), 25 in all. 1W: every 1,800 blocks (about 6 hours), 29 in all. */
-export const RANGE_STEP: Record<ChartRange, number> = { "1d": 300, "1w": 1800 };
-export const RANGE_POINTS: Record<ChartRange, number> = { "1d": 25, "1w": 29 };
-/**
- * A range's newest block sits at least this far behind the snapshot's head (about 20 minutes): the archive's nodes can
- * be 40 blocks behind the public node (Dec 3, 2026), and a block they do not know yet would be a gap.
- */
-export const RANGE_MARGIN = 100;
-
-/**
- * The blocks of a range for a chain head: the newest multiple of the step at least RANGE_MARGIN blocks behind the head,
- * and the ones before it, oldest first. The same blocks for every request until the head crosses the next multiple.
- */
-export function rangeBlocks(range: ChartRange, head: number): number[] {
-  const step = RANGE_STEP[range];
-  if (!Number.isInteger(head) || head <= step * RANGE_POINTS[range] + RANGE_MARGIN) return [];
-  const last = Math.floor((head - RANGE_MARGIN) / step) * step;
-  return Array.from({ length: RANGE_POINTS[range] }, (_, i) => last - step * (RANGE_POINTS[range] - 1 - i));
-}
-
 /** One reading of every subnet at a fixed block (one cache entry per block). */
 export type BlockPrices = { block: number; ts: number; prices: PriceList };
 
@@ -335,18 +309,4 @@ export function buildBlockPrices(block: number, ts: unknown, prices: unknown): B
   const list = decodePrices(prices);
   if (!list) throw new BadData(`the prices at block ${block} did not decode`);
   return { block, ts: t, prices: list };
-}
-
-/**
- * One subnet's series from the readings that loaded (any order): times and alpha prices in TAO, oldest first. A
- * reading before the subnet's current registration is left out (the netuid belonged to another subnet then); a block
- * that did not load is simply absent (a gap, never interpolated).
- */
-export function rangeSeries(readings: BlockPrices[], netuid: number, registeredAt: number): { t: number[]; p: number[]; blocks: number[] } {
-  const rows = readings
-    .filter((r) => r.block >= registeredAt)
-    .sort((a, b) => a.block - b.block)
-    .map((r) => ({ b: r.block, t: r.ts, p: priceOf(r.prices, netuid) }))
-    .filter((r): r is { b: number; t: number; p: number } => r.p !== null);
-  return { t: rows.map((r) => r.t), p: rows.map((r) => r.p), blocks: rows.map((r) => r.b) };
 }

@@ -283,17 +283,7 @@ test("the rule's own phrases are caught, the true intervals are not", () => {
   }
 });
 
-test("Jesus, Dec 16, 2026: no definition or component copy states the page's cadence", async () => {
-  // the footer's Sources and method, every group as page.tsx builds it (the announcements line included)
-  const { MARKET_DEFINITIONS, ATTENTION_DEFINITIONS, bittensorDefinitions } = await import("../lib/hub/definitions.ts");
-  const { TREND_DEFINITIONS } = await import("../lib/hub/trending.ts");
-  const { MACRO_DEFINITIONS } = await import("../lib/hub/macro.ts");
-  const { EXCHANGE_DEFINITIONS } = await import("../lib/hub/exchanges.ts");
-  const lines = [...TREND_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS,
-    ...bittensorDefinitions({ announcements: true }), ...ATTENTION_DEFINITIONS, ...EXCHANGE_DEFINITIONS];
-  assert.ok(lines.length > 60, `${lines.length} lines`);
-  assert.ok(lines.some((d) => d.term === "Bittensor announcements"), "the announcements line is checked too");
-  for (const d of lines) assert.equal(cadenceIn(`${d.term}: ${d.text}`), undefined, `${d.term}: ${d.text}`);
+test("Jesus, Dec 16, 2026: no component copy states the page's cadence", async () => {
   // every piece of text in the hub's code: string literals, template literal text and JSX text in the page, its
   // components and lib/hub (How to read this, tables, tooltips, summaries, titles, the metadata), comments left out;
   // and the structured data the page takes from the pitch

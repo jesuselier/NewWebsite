@@ -1,33 +1,38 @@
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
+import TabBar from "../../_member/TabBar";
 import "../../_member/member.css";
 
 /**
  * The gamma and tier list pages' bar, as the burns page's: the Swarm logo to the price page, the pages side by side (PageTabs; the
  * quiz, which shares this bar, passes its own `name` instead, shown on wide screens), the outline "Swarm hub" (with a lock until a member signs in, Dec 28, 2026) and Join Swarm, gold only while the closing CTA's gold button is off
  * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. The subnet finder (Dec 27, 2026) opens from
- * here on every page but the quiz. A server component.
+ * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
+ * beside the header: a fixed box inside its blurred glass would stick to the header). A server component.
  */
 export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" }) {
   return (
-    <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
-      <a className="ga-logo" href={links.home}>
-        {/* A small vector file with its size set: next/image would add nothing but a loader. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
-      </a>
-      {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
-      <nav className="ga-r" aria-label="Swarm">
-        {name ? null : <Finder base={links.subnets} bar />}
-        <a className="btn-out ga-back hub-go" href={links.hub}>
-          <span className="ga-l">Swarm hub</span>
-          <span className="ga-s">Hub</span>
+    <>
+      <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
+        <a className="ga-logo" href={links.home}>
+          {/* A small vector file with its size set: next/image would add nothing but a loader. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
         </a>
-        <a className="join-side ga-join" href={links.join} data-join="">
-          Join Swarm
-        </a>
-      </nav>
-    </header>
+        {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
+        <nav className="ga-r" aria-label="Swarm">
+          {name ? null : <Finder base={links.subnets} bar />}
+          <a className="btn-out ga-back hub-go" href={links.hub}>
+            <span className="ga-l">Swarm hub</span>
+            <span className="ga-s">Hub</span>
+          </a>
+          <a className="join-side ga-join" href={links.join} data-join="">
+            Join Swarm
+          </a>
+        </nav>
+      </header>
+      {name ? null : <TabBar links={links} here={here} />}
+    </>
   );
 }

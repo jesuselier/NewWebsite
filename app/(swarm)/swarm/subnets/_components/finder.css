@@ -6,16 +6,10 @@
 }
 .fd-btn { gap: 9px; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .fd-btn::before { content: ""; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--fd-glass) center / contain no-repeat; mask: var(--fd-glass) center / contain no-repeat; }
-/* under 1,200 px the glass alone; on phones it takes the place of the arrow back to the hub, which the logo is too */
+/* under 1,200 px the glass alone */
 @media (max-width: 1199px) {
   header .fd-btn { width: 44px; padding: 0; }
   header .fd-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-@media (max-width: 640px) { header:has(.fd-btn) :is(.ga-back, .bb-back) { display: none; } }
-/* a tablet held upright: the way back is its arrow alone, or Join Swarm runs off the screen */
-@media (min-width: 641px) and (max-width: 1023px) {
-  header:has(.fd-btn) :is(.ga-back, .bb-back) { width: 44px; padding: 0; }
-  header:has(.fd-btn) :is(.ga-back, .bb-back) span:not(:empty) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 .fd { width: min(560px, 100vw); max-width: none; height: auto; max-height: none; margin: 0 auto; padding: 0; border: 0; background: none; color: var(--swarm-text); overflow: visible; }

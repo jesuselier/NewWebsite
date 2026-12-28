@@ -267,19 +267,13 @@ export function landPlan(m: {
   return Math.max(0, Math.round(top));
 }
 
-/** The bottom of what sticks at the top of the window over `el` once it is scrolled to: the top bar under 1,024 px
- * (0 from 1,024 px, where the sidebar is beside the page), and the Bittensor tabs (#bittensor .bt-jump, 44 px, sticky
- * at the top or under the top bar) when `el` is in that section. */
-export function coverBottom(el: Element): number {
+/** The bottom of what sticks at the top of the window under 1,024 px: the top bar and the part's row of panels under it
+ * (Parts.tsx). 0 from 1,024 px, where the sidebar is beside the page. */
+export function coverBottom(): number {
+  if (!window.matchMedia("(max-width: 1023px)").matches) return 0;
   let bottom = 0;
-  if (window.matchMedia("(max-width: 1023px)").matches) {
-    const side = document.querySelector(".side");
-    if (side) bottom = Math.max(0, side.getBoundingClientRect().bottom);
-  }
-  const jump = el.closest("#bittensor")?.querySelector(".bt-jump");
-  if (jump && jump.getClientRects().length > 0) {
-    const stuck = parseFloat(getComputedStyle(jump).top) || 0;
-    bottom = Math.max(bottom, stuck + jump.getBoundingClientRect().height);
+  for (const el of document.querySelectorAll(".side, .pb")) {
+    if (el.getClientRects().length) bottom += el.getBoundingClientRect().height;
   }
   return bottom;
 }
@@ -296,7 +290,7 @@ export function landRow(tr: HTMLElement, panel: Element | null, detail: Element 
     rowTop: r.top,
     rowH: r.height,
     detailH: detail ? detail.getBoundingClientRect().height : 0,
-    cover: coverBottom(tr),
+    cover: coverBottom(),
   });
   window.scrollTo({ top, behavior: "instant" });
 }

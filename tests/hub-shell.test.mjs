@@ -5,7 +5,7 @@
 // TypeScript compiler, so text is found by what it is (a JSX text node, a string rendered as a child), not by line.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -139,9 +139,8 @@ function objects(f, need) {
 test("shell guard parses the hub's components", () => {
   assert.ok(PANEL_FILES.some((f) => f.endsWith("charts/ChartPanel.tsx")) && PANEL_FILES.some((f) => f.endsWith("BittensorSection.tsx")));
   assert.ok(!PANEL_FILES.some((f) => f.endsWith("SaleCta.tsx")));
-  // the parser sees what it should: the footer's summary and links, a hidden How item, a visible tile label
+  // the parser sees what it should: the footer's links, a visible unit
   const foot = jsxTexts(`${HUB}_components/Footer.tsx`);
-  assert.ok(foot.some((t) => t.text === "Sources and method" && t.hidden), "a details' text counts as hidden");
   assert.ok(foot.some((t) => t.text === "Refund policy" && !t.hidden));
   const bt = jsxTexts(`${HUB}_components/BittensorSection.tsx`);
   assert.ok(bt.some((t) => !t.hidden && t.classes.includes("c-unit")), "the unit over the subnets grid is visible");
@@ -165,8 +164,8 @@ test("no sentence above or below a plot: nothing over 6 words renders outside th
   assert.deepEqual([...long], [], "visible text over 6 words");
 });
 
-test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line or a section's time", () => {
-  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src"]);
+test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line, a section's time or a chart on its way", () => {
+  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src", "scr-wait"]);
   const bad = [];
   for (const f of PANEL_FILES) {
     const sf = parse(f);
@@ -341,10 +340,10 @@ test("info and table: native details whose summaries are labelled icon buttons i
   assert.ok(!/details\.(?:tv|how) summary::before/.test(css), "no text-link chevrons left");
 });
 
-test("page and sections: the h1 only, index and title only, every definition in the footer's Sources and method", () => {
+test("page and sections: the h1 only, title and time only, no Sources and method (Jesus, Dec 28, 2026: \"just huge bloat\")", () => {
   const page = read(`${HUB}HubPage.tsx`);
   // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
-  assert.match(page, /<div className="intro">\s*<h1>Bittensor analytics<\/h1>\s*<Updated \{\.\.\.headAt\(marks, bittensor\)\} \/>\s*<\/div>/);
+  assert.match(page, /<div className="intro" data-part="subnets">\s*<h1>Bittensor analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<\/div>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
@@ -357,18 +356,12 @@ test("page and sections: the h1 only, index and title only, every definition in 
   assert.match(section, /\{props\.quiet \? \(\s*<h2 className="sr-only" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
-  // the definitions moved, whole: every section's list, grouped under the section names, in one closed details
-  // (Dec 21, 2026: Trending's first, in Fear & Greed's place, then the macro calendar under it)
-  assert.match(page, /\{ title: SECTIONS\[0\]\.label, items: \[\.\.\.TREND_DEFINITIONS, \.\.\.MACRO_DEFINITIONS, \.\.\.MARKET_DEFINITIONS\] \}/);
-  // the Whale tracker's group left with it (Dec 15, 2026): Bittensor is the second group, titled as its section's
-  // heading (Dec 16, 2026: "Bittensor subnet analytics"), while the sidebar keeps "Bittensor" (below)
-  assert.match(page, /\{ title: "Bittensor subnet analytics", items: bittensorDefinitions\(/);
-  const sidebar = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(sidebar, /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},/);
-  assert.match(page, /<Footer links=\{links\} method=\{method\} \/>/);
+  // the footer: the disclaimer and the links, no list of definitions, and none kept in the code
+  assert.match(page, /<Footer links=\{links\} \/>/);
   const foot = read(`${HUB}_components/Footer.tsx`);
-  assert.match(foot, /<details className="defs meth" id="method">\s*<summary>Sources and method<\/summary>/);
-  assert.match(foot, /<dt>\{d\.term\}<\/dt>\s*<dd>\{d\.text\}<\/dd>/);
+  assert.ok(!/<details|<dl|method/i.test(foot));
+  assert.ok(!existsSync(new URL("../lib/hub/definitions.ts", import.meta.url)));
+  for (const f of [...LIB, ...walk(HUB)]) assert.ok(!/_DEFINITIONS\b|Sources and method/.test(read(f).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")), f);
   // the disclaimer: the footer and the sidebar, nowhere else
   for (const f of [`${HUB}HubPage.tsx`, ...COMPONENTS]) {
     const text = read(f);
@@ -377,39 +370,41 @@ test("page and sections: the h1 only, index and title only, every definition in 
   }
 });
 
-test("the Burns entry (Dec 17, 2026, joinswarm.ai/burns): one link in the sidebar or top bar, one in the menu, Menu keeps its name", () => {
+test("the free pages from the hub: two by two in the sidebar, in the bar at the foot of a phone's screen (Dec 28, 2026)", () => {
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);
-  // one link in the sidebar (a row under the search on desktops, a flame tile in the top bar under 1,024 px)
-  assert.equal((sidebar.match(/className="burns-side"/g) || []).length, 1, "one sidebar link");
-  assert.match(sidebar, /<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>/);
-  // one in the phone menu, after the members' own pages (Dec 28, 2026), above the sections
-  assert.equal((sidebar.match(/className="menu-burns"/g) || []).length, 1, "one menu link");
-  // its words are the search's, "Burn tracker" (Dec 18, 2026); the 44 px tile keeps "Burns"
-  assert.match(sidebar, /<nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">\s*<MemberPages links=\{links\} \/>\s*<a className="menu-burns" href=\{links\.burns\}>\s*Burn tracker\s*<\/a>\s*<a className="menu-burns menu-gamma" href=\{links\.gamma\}>\s*Gamma tracker\s*<\/a>\s*<a className="menu-burns menu-tiers" href=\{links\.tierlist\}>\s*Tier list maker\s*<\/a>\s*<a className="menu-burns menu-subs" href=\{links\.subnets\}>\s*All subnets\s*<\/a>\s*<SectionLinks group="nav-menu" \/>/);
-  // Menu's accessible name stays its text: under 620 px the text is visually hidden, never removed
-  assert.match(sidebar, /<button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">\s*<span className="menu-t">Menu<\/span>/);
+  assert.match(sidebar, /<nav className="pg" aria-label="Swarm pages">/);
+  for (const [cls, key, name] of [["price", "home", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["subs", "subnets", "Subnets"]]) {
+    assert.match(sidebar, new RegExp(`<a className="pg-${cls}" href=\\{links\\.${key}\\}>\\s*${name}\\s*</a>`), name);
+  }
+  assert.ok(!/popover|menu/i.test(sidebar.replace(/\/\*[\s\S]*?\*\//g, "")), "no menu: every page is in the bar at the foot");
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /@media \(max-width: 619px\) \{[^@]*\.menu-btn \.menu-t \{ position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0 0 0 0\)/);
-  assert.ok(!/\.menu-t \{[^}]*display: none/.test(css), "the name is never display: none");
-  // the flame is a picture, not a gold one, and the tile a 44 px target on phones
+  // the flame is a picture, not a gold one
   assert.ok(!/--swarm-gold|#F5C542/i.test(css.match(/--burns-flame:[^;]*;/)[0]), "no gold in the flame");
-  assert.match(css, /@media \(max-width: 1023px\) \{[^@]*\.burns-side \{[^}]*width: 44px; height: 44px;/);
-  // both links lead to the burns page, and so does the Supply panel's pool tax key
+  // both hosts' links lead to the burns page
   const links = read("lib/hub/links.ts");
   assert.match(links, /burns: "\/burns"/);
   assert.match(links, /burns: "\/swarm\/burns"/);
-  // the gamma page's row and, since Dec 22, 2026, its tile beside Burns ("There should be a gamma tab next to burns on the
-  // main swarm site"): the Burns link's own class, hidden only where a second tile does not fit
-  assert.equal((sidebar.match(/gamma-side/g) || []).length, 1);
-  assert.equal((css.match(/\.gamma-side \{ display: none; \}/g) || []).length, 1);
-  assert.match(css, /@media \(max-width: 359px\) \{ \.gamma-side \{ display: none; \} \}/);
-  assert.ok(css.indexOf(".gamma-side { display: none; }") > css.lastIndexOf(".burns-side {"), "after the tile's own rule");
-  // the tier list's (Dec 24, 2026, "make a tab on joinswarm.ai/tierlist"), the same way, its tile from 430 px
-  assert.equal((sidebar.match(/tiers-side/g) || []).length, 1);
-  assert.match(css, /@media \(max-width: 429px\) \{ \.tiers-side \{ display: none; \} \}/);
-  // the subnet pages' (Dec 26, 2026), the same way, its tile from 620 px
-  assert.equal((sidebar.match(/subs-side/g) || []).length, 1);
-  assert.match(css, /@media \(max-width: 619px\) \{ \.subs-side \{ display: none; \} \}/);
+});
+
+test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented and more easily accessed\")", () => {
+  const SW = HUB.replace(/hub\/$/, "");
+  const src = read(`${SW}_member/TabBar.tsx`);
+  assert.ok(!/use client/.test(src), "plain links and a native popover, no script");
+  // four pages and More, for a visitor and for a member (the look only: proxy.ts opens the members' pages)
+  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["hub", "subnets", "terminal", "whales"\]\],/);
+  assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
+  assert.match(src, /popoverTarget=\{`tb-\$\{who\}`\}/);
+  assert.match(src, /<form action=\{SIGN_OUT\} method="post">/, "no link signs anyone out");
+  const css = read(`${SW}_member/tabbar.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /html:not\(\[data-in\]\) \.tb-out, html\[data-in\] \.tb-in \{ display: grid; \}/);
+  // the page ends above it, on phones with a home bar too, and from 1,024 px there is none
+  assert.match(css, /html:has\(\.tb\) \{ --tabbar: calc\(57px \+ env\(safe-area-inset-bottom, 0px\)\); \}\s*html:has\(\.tb\) body \{ padding-bottom: var\(--tabbar\); \}/);
+  assert.match(css, /^html \{ --tabbar: 0px; \}$/m);
+  assert.ok(!/gold|F5C542/i.test(css));
+  // on every page with the shared bar, once; the quiz has none (a game of its own)
+  assert.equal(read(`${HUB}HubPage.tsx`).split("<TabBar ").length, 2);
+  assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<\/header>\s*<TabBar links=\{links\} here="burns" \/>/);
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*\{name \? null : <TabBar links=\{links\} here=\{here\} \/>\}/);
 });
 
 test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages (Dec 22, 24 and 26, 2026), the open one marked; the quiz keeps its name", () => {
@@ -426,5 +421,5 @@ test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr \{ --burns-flame:[\s\S]*\.side, \.pt, \.pr \{ --gamma-mark:[\s\S]*\.side, \.pt \{ --tiers-mark:[\s\S]*\.side, \.pt \{ --subs-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });

@@ -1,11 +1,11 @@
-// The crypto heatmap first (Jesus, Dec 17, 2026): "put crypto heatmap at the top, fear & greed index at the bottom /
-// Then Tao price, subnet heatmap, etc." The Market sentiment section's two panels swap: the Crypto heatmap is the
-// page's first panel, Trending subnets (since Dec 21, 2026, in Fear & Greed's place; the macro table went into the
-// heatmap's panel the same day) comes after it, then the Bittensor section as before (tests/hub-bt-order.test.mjs pins its own order).
-// The section keeps its id, title and sidebar entry (design-lab/landing/HUB-NOTES.md, "Dec 17, 2026: Crypto heatmap
-// first").
+// The hub's order since Dec 28, 2026 (Jesus: "Subnet screener should be on top of the hub" / "Priority should be on subnets
+// and providing value there"; the crypto heatmap: "U can also throw that near the bottom"): the Subnet screener is the
+// page's first panel, the Crypto market section (the crypto heatmap with US macro in it) comes after The Attention
+// Cycle, Exchanges I use last. From Dec 17 to 28 the crypto heatmap was first. The panels inside the Bittensor parts:
+// tests/hub-bt-order.test.mjs (design-lab/landing/HUB-NOTES.md, "Dec 28, 2026").
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS, PART_OF, partsScript } from "../lib/hub/hubParts.ts";
 import { readFileSync } from "node:fs";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 
@@ -28,79 +28,102 @@ const once = (src, s, what) => {
   return at;
 };
 
-test("Market sentiment: the crypto heatmap first, then the Trending panel, nothing else in the section", () => {
-  const sec = once(sentiment, /<Section\s+id="sentiment"\s+title="Market sentiment"\s+updated=\{null\}\s+quiet\s*>/, "the section");
-  const hm = once(sentiment, /<MarketHeatmap\s+marks=\{marks\}\s+renderedAt=\{renderedAt\}\s*\/>/, "the crypto heatmap");
-  const trend = once(sentiment, /<PanelShell\s+id="trending"/, "the Trending panel");
+test("Crypto market: the crypto heatmap alone, stamped with its own marks", () => {
+  const sec = once(sentiment, '<Section id="sentiment" part="market" title="Crypto market" updated={at} live="marks">', "the section");
+  const hm = once(sentiment, "<MarketHeatmap marks={marks} renderedAt={renderedAt} />", "the crypto heatmap");
   const end = once(sentiment, "</Section>", "the section's end");
-  assert.ok(sec < hm && hm < trend && trend < end, "the section, the crypto heatmap, the Trending panel, the end");
-  // nothing between the section's head and the heatmap but a comment, and nothing after the Trending panel
-  assert.match(sentiment.slice(sec, hm), /^<Section\s[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?$/);
-  assert.match(sentiment, /<\/PanelShell>\s*<\/Section>/);
-  // the Trending panel: a link to the old one still lands on it, the subnets alone (the macro table is the heatmap's)
-  assert.match(sentiment, /aliases=\{\["sentiment-btc"\]\}/);
-  const list = once(sentiment, /<TrendingView\s+\{\.\.\.trend\}\s*\/>/, "the subnets");
-  assert.ok(trend < list && list < end);
-  assert.ok(!/<MacroTable\b/.test(sentiment), "the macro table left the Trending panel");
-  // the heatmap is the panel of that id
-  assert.match(read(`${C}MarketHeatmap.tsx`), /\bid="crypto-heatmap"/);
+  assert.ok(sec < hm && hm < end);
+  assert.ok(!/<PanelShell\b|<MacroTable\b/.test(sentiment), "Trending is with the subnets, the macro table in the heatmap's panel");
+  // the stamp shows when the heatmap does (marks read and at least one coin), and is said once
+  assert.match(sentiment, /const at = marks\.ok && marketCoins\(marks\.data\.coins\)\.length \? marks\.asOf : null;/);
+  const mh = read(`${C}MarketHeatmap.tsx`);
+  assert.match(mh, /\bid="crypto-heatmap"/);
+  assert.ok(!/LiveClock/.test(mh), "no second clock in the panel under it");
+  assert.match(mh, /asOf=\{m && coins\.length \? m\.asOf : null\}/);
+  assert.match(mh, /const coins = m \? marketCoins\(m\.data\.coins\) : \[\];/);
 });
 
-test("the page: the h1, Market sentiment, then Bittensor; the section keeps its id, title and sidebar entry", () => {
+test("the page: the h1, the subnets and TAO, then The Attention Cycle, Crypto market and Exchanges", () => {
   const h1 = once(page, "<h1>Bittensor analytics</h1>", "the h1");
-  const snt = once(page, /<SentimentSection\s/, "Market sentiment");
   const bt = once(page, /<BittensorSection\s/, "Bittensor");
-  assert.ok(h1 < snt && snt < bt);
-  // only the Updated stamp and the intro's end between the h1 and the section
-  assert.match(page.slice(h1, snt), /^<h1>[^<]*<\/h1>\s*<Updated [^>]*\/>\s*<\/div>\s*$/);
-  assert.match(read(`${C}Sidebar.tsx`), /\{\s*id: "sentiment",\s*label: "Market sentiment"\s*\},\s*\{\s*id: "bittensor",\s*label: "Bittensor"\s*\},/);
-  // the stored view's mark is set before the panels, whatever their order
-  assert.ok(page.indexOf("heatViewScript()") < page.indexOf('<main className="main"'));
+  const at = [h1, bt, once(page, "<AttentionSection />", "Attention"), once(page, /<SentimentSection\s/, "Crypto market"), once(page, "<ExchangesSection />", "Exchanges"), once(page, "<Footer links={links} />", "the footer")];
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  // only the Updated stamp and the intro's end between the h1 and the subnets; the stamp is the chain's, the first panel's
+  assert.match(page.slice(h1, bt), /^<h1>[^<]*<\/h1>\s*<Updated at=\{bittensor\.ok \? bittensor\.asOf : [^\n]* \/>\s*<\/div>\s*$/);
+  // the stored view's mark and the part a phone shows are set before the panels, whatever their order
+  assert.ok(page.indexOf("heatViewScript() + partsScript()") < page.indexOf('<main className="main"'));
 });
 
-test("the built hub (when present): the crypto heatmap is the first panel, Trending second, then TAO price and the subnet heatmap", (t) => {
+test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"): three, each anchor in one, the script shows the one a link is in", () => {
+  assert.deepEqual(PARTS.map((p) => [p.key, p.label, p.panels.length]), [["subnets", "Subnets", 9], ["tao", "TAO", 4], ["market", "Market", 4]]);
+  const ids = PARTS.flatMap((p) => p.panels.map((x) => x.id));
+  assert.equal(new Set(ids).size, ids.length, "no panel twice");
+  for (const p of PARTS) for (const x of p.panels) assert.equal(PART_OF[x.id], p.key);
+  // the script run as a browser runs it: the address's part first, then a tapped link's, a switch never animated
+  const run = (hash) => {
+    const on = {};
+    const html = { dataset: {}, style: {} };
+    const seen = [];
+    const document = { documentElement: html, getElementById: (id) => ({ scrollIntoView: () => seen.push(id) }) };
+    const location = { hash };
+    new Function("document", "location", "addEventListener", "setTimeout", partsScript())(document, location, (k, f) => (on[k] = f), () => {});
+    return { html, on, location, seen };
+  };
+  assert.equal(run("").html.dataset.seg, "subnets");
+  assert.equal(run("#nothing-here").html.dataset.seg, "subnets");
+  for (const [hash, part] of [["#bittensor", "tao"], ["#staking", "tao"], ["#taoperp", "tao"], ["#sentiment", "market"], ["#exchanges", "market"], ["#sentiment-btc", "subnets"], ["#screener", "subnets"]]) assert.equal(run(hash).html.dataset.seg, part, hash);
+  const p = run("");
+  const tap = (href) => p.on.click({ target: { closest: () => ({ getAttribute: () => href }) } });
+  tap("#dca");
+  assert.equal(p.html.dataset.seg, "tao");
+  assert.equal(p.html.style.scrollBehavior, "auto", "the jump into another part is not animated");
+  tap("#top");
+  assert.equal(p.html.dataset.seg, "subnets", "the switch's first link");
+  p.on.click({ target: { closest: () => null } });
+  // back and forward: the part follows the address, and the panel is scrolled to once it shows
+  p.location.hash = "#us-macro";
+  p.on.hashchange();
+  assert.equal(p.html.dataset.seg, "market");
+  assert.deepEqual(p.seen, ["us-macro"]);
+  // without JavaScript nothing is hidden: every rule that hides a part needs the mark the script sets
+  const css = read(`${HUB}parts.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const k of ["subnets", "tao", "market"]) assert.ok(css.includes(`html[data-seg="${k}"] .main > [data-part]:not([data-part="${k}"])`), k);
+  assert.ok(!/(?<!html\[data-seg="\w+"\]) \.main > \[data-part\]/.test(css));
+});
+
+test("the phone's switch and rows of panels: plain links to the page's own anchors, from the one list", () => {
+  const src = read(`${C}Parts.tsx`);
+  assert.ok(!/use client/.test(src));
+  assert.match(src, /<nav className="ps" aria-label="Parts of the hub">\s*\{PARTS\.map\(\(p, i\) => \(\s*<a key=\{p\.key\} href=\{i \? `#\$\{p\.at\}` : "#top"\} data-part-link=\{p\.key\}>/);
+  assert.match(src, /<nav key=\{p\.key\} className="pb" data-part=\{p\.key\} aria-label=\{`\$\{p\.label\} panels`\}>/);
+  assert.match(read(`${C}Sidebar.tsx`), /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>/);
+  const css = read(`${HUB}parts.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.ps \{ display: flex;[^}]*height: 44px;/);
+  assert.match(css, /\.pb \{\s*position: sticky; top: 56px;[^}]*height: 48px;/);
+  assert.ok(!/gold|F5C542/i.test(css));
+});
+
+test("the built hub (when present): the screener is the first panel, the crypto heatmap near the end, every link on the page", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
     return;
   }
-  const file = new URL("hub.html", dir);
-  const html = readFileSync(file, "utf8");
+  const html = readFileSync(new URL("hub.html", dir), "utf8");
   const main = html.slice(html.indexOf('<main class="main" id="main"'));
-  // every panel and section in page order
+  // every panel and section in page order: the list the sidebar and the phones read is the page's own order
   const ids = [...main.matchAll(/<section class="(?:sec|panel)\b[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
-  const at = (id) => {
-    const i = ids.indexOf(id);
-    assert.ok(i >= 0, `#${id} on the page`);
-    return i;
-  };
-  assert.deepEqual(ids.slice(0, 3), ["sentiment", "crypto-heatmap", "trending"], "the section, the heatmap, Trending");
-  assert.equal(at("bittensor"), 3, "then the Bittensor section");
-  // the Bittensor section as before: the announcements (with the bot token) first, then TAO price and the subnet heatmap
-  const bt = ids.slice(4).filter((id) => id !== "announcements");
-  assert.deepEqual(bt.slice(0, 2), ["tao", "subnet-heatmap"]);
-  assert.ok(at("trending") < at("tao") && at("crypto-heatmap") < at("subnet-heatmap"));
-  // the outline: the h1, Market sentiment, the two panels' h3s in their new order, then Bittensor's h2
-  const heads = [...main.matchAll(/<(h[1-3])\b([^>]*)>/g)].map((m) => [m[1], m[2].match(/\bid="([^"]+)"/)?.[1]].filter(Boolean).join(" "));
-  assert.deepEqual(heads.slice(0, 5), ["h1", "h2 sentiment-h", "h3 crypto-heatmap-t", "h3 trending-t", "h2 bittensor-h"]);
-  assert.match(heads[5], /^h3 /, "a Bittensor panel's h3 next");
-  // the crypto heatmap's figure (the one the Bubbles view reserves its height for) before the Trending panel, which
-  // keeps the old anchor
-  assert.ok(main.indexOf('<div class="hm-fig" data-hk="mkt">') < main.indexOf('id="trending"'));
+  const listed = PARTS.flatMap((p) => p.panels.map((x) => x.id)).filter((id) => ids.includes(id));
+  assert.deepEqual(ids.filter((id) => listed.includes(id)), listed);
+  assert.deepEqual(ids.slice(0, 3), ["subnets", "screener", "trending"]);
+  assert.deepEqual(ids.slice(-3), ["sentiment", "crypto-heatmap", "exchanges"]);
+  for (const p of PARTS) for (const id of [p.at, ...p.panels.map((x) => x.id)]) assert.equal(html.split(` id="${id}"`).length, 2, `#${id} is on the page once`);
+  // the outline: the h1, then each part's h2 with its panels' h3s (the finders' own headings are in their closed sheets)
+  const heads = [...main.matchAll(/<(h[1-3])\b([^>]*)>/g)].map((m) => [m[1], m[2].match(/\bid="([^"]+)"/)?.[1]].filter(Boolean).join(" ")).filter((x) => !/^h2 _R_/.test(x));
+  assert.deepEqual(heads.slice(0, 4), ["h1", "h2 subnets-h", "h3 screener-t", "h3 trending-t"]);
   assert.equal(main.split('id="sentiment-btc"').length, 2);
-  // the skip link and the stored view's script before the page's content; the JSON-LD is the public page's, at the same address
+  // the skip link and the script before the page's content; the JSON-LD is the public page's, at the same address
   assert.ok(html.indexOf('<a class="skip" href="#main">') < html.indexOf('<main class="main" id="main"'));
   assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 0);
-});
-
-test("the page's Updated stamp follows the crypto heatmap, its first panel, live with its marks, and is said once", () => {
-  // the heatmap's time when it shows (the same rule as MarketHeatmap's: marks read and at least one coin), live with the
-  // marks source; the Trending panel's time when it does not. The Trending panel keeps its own
-  assert.match(sentiment, /const heatAt = marks\.ok && marketCoins\(marks\.data\.coins\)\.length \? marks\.asOf : null;/);
-  assert.match(sentiment, /return heatAt !== null \? \{ at: heatAt, live: "marks" \} : \{ at: bittensor\.ok \? bittensor\.asOf : null \};/);
-  assert.match(page, /<Updated \{\.\.\.headAt\(marks, bittensor\)\} \/>/);
-  assert.ok(!/LiveClock/.test(read(`${C}MarketHeatmap.tsx`)), "no second clock in the panel under it");
-  assert.match(read(`${C}MarketHeatmap.tsx`), /asOf=\{m && coins\.length \? m\.asOf : null\}/);
-  assert.match(read(`${C}MarketHeatmap.tsx`), /const coins = m \? marketCoins\(m\.data\.coins\) : \[\];/);
-  assert.match(sentiment, /<PanelShell\s+id="trending"[\s\S]*?asOf=\{asOf\}/);
+  assert.ok(!/Sources and method/.test(html));
 });

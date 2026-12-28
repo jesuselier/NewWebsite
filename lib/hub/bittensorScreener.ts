@@ -12,7 +12,7 @@
 // 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
 // tao_in), Root Prop (the chain's root proportion; Vol 24h, Vol/Cap and Root Prop come with the 1H to 1D read,
 // lib/hub/subnetFlows.ts flowCells), Flow 1D τ after Vol 24h (stake in minus stake out over the same 24 hours, from the
-// same read; Dec 14, 2026), and Last 7 days (a line of the 30-day history's prices from the 1W block to now, weekSpark;
+// same read; Dec 14, 2026), and Last 7 days (candlesticks since Dec 28, 2026, `k`;
 // not a sort column).
 //
 // A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
@@ -23,7 +23,6 @@ import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
 import { KEPT_LOGOS } from "./subnetLogos.ts";
 import { tradeCosts } from "./tradeCost.ts";
-import { linePath } from "./viz/marks.ts";
 import type { HistoryChange } from "./btHistory";
 import type { Identities } from "./bittensorIdentity";
 import type { SubnetRow } from "./types";
@@ -82,10 +81,9 @@ export type ScreenerItem = {
   a?: (number | null)[];
   /** The later prices the 1H is measured from as the live price moves on (bittensorRecent.ts hourAnchors), in rao. */
   hs?: (number | null)[];
-  /** Alpha price at each point of the 30-day frame (the screener's `monthT`) in rao per alpha (whole numbers: the
-   * chain's own unit, exact and about a third shorter than TAO decimals; monthPrices() turns them back into TAO);
-   * null before the subnet's registration or in a gap. Absent without the history. */
-  m?: (number | null)[];
+  /** The week's candles, one for every 12 hours, packed four characters a candle (lib/hub/subnetCandles.ts weekShape).
+   * Absent without enough of them. */
+  k?: string;
 };
 
 export type ColKey =
@@ -390,7 +388,8 @@ export type ScreenerInput = {
   registeredAt: Map<number, number> | null;
   recent: SubnetRecent | null;
   ids: Identities | null;
-  month: Map<number, (number | null)[]> | null;
+  /** Each subnet's week of candles (weekShape). */
+  shapes?: Map<number, string> | null;
   /** When the rows' prices were read (the snapshot block's time): 1H, 4H and 1D read n/a when it is too far past their
    * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
    * absent. */
@@ -423,7 +422,7 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
         ? recentChanges(input.recent, r.netuid, reg, { price: r.priceTao, ts: input.priceTs ?? null })
         : { h1: null, h4: null, d1: null };
     const id = input.ids && Object.hasOwn(input.ids, String(r.netuid)) ? input.ids[String(r.netuid)] : undefined;
-    const m = input.month ? input.month.get(r.netuid) : undefined;
+    const k = input.shapes ? input.shapes.get(r.netuid) : undefined;
     const fl = flowCells(input.recent ? input.recent.flows : null, r.netuid, r.marketCapTao, reg ?? null);
     const item: ScreenerItem = {
       netuid: r.netuid,
@@ -470,7 +469,7 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     if (tc) item.tc = [sig6(tc[0]) as number, sig6(tc[1]) as number, sig6(tc[2]) as number];
     if (id && id.web) item.web = id.web;
     if (id && id.gh) item.gh = id.gh;
-    if (m) item.m = m.map((p) => (p === null || !Number.isFinite(p) ? null : Math.round(p * 1e9)));
+    if (k) item.k = k;
     return item;
   });
 }
@@ -494,67 +493,6 @@ export function sortItems(rows: ScreenerItem[], key: ColKey, dir: SortDir, gone:
       return a.r.netuid - b.r.netuid;
     })
     .map((x) => x.r);
-}
-
-/** A row's 30-day prices back in TAO per alpha (exactly the chain's value: a rao count over 1e9). */
-export function monthPrices(m: (number | null)[]): (number | null)[] {
-  return m.map((v) => (v === null ? null : v / 1e9));
-}
-
-/** The "Last 7 days" line's drawing box (its viewBox); CSS stretches it across its cell, the stroke kept at 1.5 px. */
-export const SPARK_W = 96;
-export const SPARK_H = 22;
-const WEEK_MS = 7 * 86_400_000;
-/** Kept clear at the top and bottom, so the 1.5 px line with round caps is never cut. */
-const SPARK_INSET = 1.5;
-
-/**
- * A row's "Last 7 days" cell: its 30-day prices (the item's `m`, rao per alpha) on the frame `t` (the screener's
- * monthT), from `from` to the frame's last point (now), beside the row's 1W change `w1`. `from` is the frame index of
- * the 1W anchor block (the history's head minus 50,400), so the line runs between the 1W change's two readings; when
- * that block has no sample (null), the point closest in time to 7 days before the last. x by time, y from the lowest
- * to the highest price in the window; a reading missing in the window breaks the line (never interpolated). `dir` is
- * the 1W cell's own direction (changeCell), so the line and the 1W cell always agree. Only beside a 1W number: "new"
- * when 1W is "new" (the subnet registered inside the week: the 1W cell's word), null (n/a) when 1W is n/a or the
- * window has fewer than two readings.
- */
-export function weekSpark(
-  m: (number | null)[] | undefined,
-  t: number[] | null,
-  from: number | null,
-  w1: HistoryChange | undefined,
-): { d: string; dir: "up" | "down" | "flat" } | "new" | null {
-  if (w1 === "new") return "new";
-  const c = changeCell(w1);
-  if (c.dir === "na" || c.dir === "new") return null;
-  if (!m || !t || t.length < 2 || m.length !== t.length) return null;
-  const last = t.length - 1;
-  const start = from !== null && Number.isInteger(from) && from >= 0 && from < last ? from : closestIndex(t, t[last] - WEEK_MS);
-  const at = (i: number) => (typeof m[i] === "number" && Number.isFinite(m[i]) ? (m[i] as number) : null);
-  const vals: number[] = [];
-  for (let i = start; i <= last; i++) {
-    const v = at(i);
-    if (v !== null) vals.push(v);
-  }
-  const t0 = t[start];
-  const span = t[last] - t0;
-  if (vals.length < 2 || !(span > 0)) return null;
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const x = (i: number) => ((t[i] - t0) / span) * SPARK_W;
-  const y = (v: number) => (hi === lo ? SPARK_H / 2 : SPARK_INSET + ((hi - v) / (hi - lo)) * (SPARK_H - 2 * SPARK_INSET));
-  // the line's points on the 1/10 px grid, written short (lib/hub/viz/marks.ts linePath: absolute first, then relative)
-  const d = linePath(Array.from({ length: last - start + 1 }, (_, k) => {
-    const v = at(start + k);
-    return v === null ? null : [x(start + k), y(v)];
-  }));
-  return { d, dir: c.dir };
-}
-
-function closestIndex(t: number[], target: number): number {
-  let best = 0;
-  for (let i = 1; i < t.length; i++) if (Math.abs(t[i] - target) < Math.abs(t[best] - target)) best = i;
-  return best;
 }
 
 /** A column's sort in its own first direction (the phone select's choice). */

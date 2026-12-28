@@ -4,18 +4,32 @@
 // offer to all fit on the landing page nice and sweet so we don't have a bunch of clutter"). Every fact the page states is
 // here, so a change of link, amount, bot or screenshots is one edit.
 
-export const OFFER = {
-  exchange: "BTCC",
-  /** his link, as he gave it; the code is in the address, so no Referer header is needed for the credit */
-  href: "https://www.btcc.com/en-US/market-events/kol/new-standard?name=JMCRYPTO",
-  /** $200, not the $100 he first said: BTCC gives the bonus on a first deposit of 200 USDT or more (Dec 24, 2026) */
-  deposit: "$200",
-  /** what stands under the deposit */
-  bonus: "Get a 20% bonus",
-} as const;
+import { EXCHANGES } from "./hub/exchanges.ts";
+
+/** One way to a free month: what to do, what the partner adds, and the button. */
+export type Offer = { partner: string; href: string; todo: string; bonus: string; code?: string };
+
+/** The one in the hub's "Exchanges I use" (Jesus, Dec 28, 2026: "You have the btcc and Kalshi links too from the exchanges I use tab"). */
+const KALSHI = EXCHANGES.find((x) => x.name === "Kalshi") as (typeof EXCHANGES)[number];
 
 /**
- * How someone gets the free month (Jesus, Dec 27, 2026: "instead of btcc telegram just put dm me with the email you used to
+ * Two of them, a month each (Jesus, Dec 28, 2026: "use code "JM" on Kalshi trade $25, get $55 in bonuses & get another free
+ * month of swarm", "So that's 2 months free total if you do everything").
+ */
+export const OFFERS: readonly Offer[] = [
+  {
+    partner: "BTCC",
+    /** his link, as he gave it; the code is in the address, so no Referer header is needed for the credit */
+    href: "https://www.btcc.com/en-US/market-events/kol/new-standard?name=JMCRYPTO",
+    /** $200, not the $100 he first said: BTCC gives the bonus on a first deposit of 200 USDT or more (Dec 24, 2026) */
+    todo: "Deposit $200",
+    bonus: "Get a 20% bonus",
+  },
+  { partner: "Kalshi", href: KALSHI.href, todo: "Trade $25", bonus: "Get $55 in bonuses", code: "JM" },
+];
+
+/**
+ * How someone gets the free months (Jesus, Dec 27, 2026: "instead of btcc telegram just put dm me with the email you used to
  * signup"). He didn't name the app: this is his X, the one the site links everywhere. Another app is one edit here.
  */
 export const DM = {

@@ -11,7 +11,6 @@ import { gunzipSync } from "node:zlib";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
 import { marketCoins } from "../lib/hub/market.ts";
 import { liveMarketCoins } from "../lib/hub/live.ts";
-import { MARKET_DEFINITIONS } from "../lib/hub/definitions.ts";
 import {
   MOVER_FLOOR,
   MOVER_MIN_VOL_USD,
@@ -173,13 +172,6 @@ test("the tile's label and the lists' heads name the floor the code uses", () =>
   assert.ok(src.includes("floor = `${MOVER_FLOOR}+ vol`,") && src.includes('<p className="c-src mv-f">{floor}</p>'), "the lists' heads");
   assert.ok(src.includes('heads = ["Coin", "24H %", "Vol 24H $"],'), "the crypto lists' column heads");
   assert.ok(src.includes('title="Gainers 24H"') && src.includes('title="Losers 24H"'));
-});
-
-test("the footer names the floor and the lists", () => {
-  const top = MARKET_DEFINITIONS.find((d) => d.term === "Top mover");
-  assert.ok(top && top.text.includes(`${MOVER_FLOOR} or more of 24h volume`), "Top mover");
-  const lists = MARKET_DEFINITIONS.find((d) => d.term === "Gainers, Losers 24H");
-  assert.ok(lists && lists.text.includes(`The ${MOVER_ROWS} largest 24h rises`), "Gainers, Losers 24H");
 });
 
 test("a live tick never takes the Gainers or Losers box away (Dec 14 review): presence is fixed at the refresh", () => {

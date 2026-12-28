@@ -103,7 +103,6 @@ summary.nav-it::after {
 .soc a:hover { color: var(--swarm-text); border-color: var(--swarm-hive); }
 .soc a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 .soc .ic { display: block; }
-.soc a.soc-q { width: auto; padding: 0 14px; font: 500 14px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap; }
 .side-note { font: 400 13px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); }
 
 /* Join Swarm in the sidebar or top bar. Outline by default (and always without JavaScript, when the CTA's button is the
@@ -114,11 +113,9 @@ summary.nav-it::after {
   font: 600 16px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap;
 }
 .join-side:hover { border-color: var(--swarm-hive); }
-/* Sign out, where the hub had Join Swarm (Dec 28, 2026): quiet, a full target */
+/* Sign out, at the end of the social links (Dec 28, 2026): quiet, a full target */
 .side-out button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text-muted); font: 600 14px/1 var(--swarm-font-body); cursor: pointer; }
 .side-out button:hover { color: var(--swarm-text); }
-.side > .side-out { margin: 12px 0 0 -8px; }
-@media (max-width: 1023px) { .side > .side-out { display: none; } }
 html[data-js] .join-side { background: var(--swarm-gold); border-color: var(--swarm-gold); color: var(--swarm-on-gold); }
 html[data-js] .join-side:hover { background: var(--swarm-gold-deep); border-color: var(--swarm-gold-deep); }
 html[data-js][data-cta="in"] .join-side { background: var(--swarm-ground); border-color: var(--swarm-line); color: var(--swarm-text); }
@@ -140,149 +137,43 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
   .side-nav::-webkit-scrollbar { display: none; }
   .side-nav .nav-it { min-height: 40px; }
   .join-side { height: 52px; width: 100%; margin-top: 20px; }
-  .side-soc { margin-top: 16px; }
-  /* the quiz takes what the icons leave, so the row ends where Join Swarm does */
-  .side-soc li:last-child { flex: 1; }
-  .side-soc a.soc-q { width: 100%; }
+  .side-soc { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
   .side-note { margin-top: auto; padding-top: 24px; }
-  .menu-btn, .menu, .here { display: none; }
 }
 @media (min-width: 1024px) and (max-height: 839px) { .side-note { display: none; } }
 @media (max-width: 1023px) {
   .side { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); border-bottom: 1px solid var(--swarm-line); }
-  .side-logo { margin-right: auto; }
   .side-logo img { width: 120px; }
   .side-nav, .side-soc, .side-note { display: none; }
   .join-side { height: 44px; padding: 0 14px; font-size: 14px; }
-  .menu-btn { padding: 0 12px; }
 }
 @media (max-width: 640px) { .side { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); } }
-@media (max-width: 349px) { .join-side { padding: 0 10px; } .menu-btn { padding: 0 9px; } .side { gap: 6px; } }
 
-/* the phone menu: an HTML popover (works without JavaScript; Esc and a tap outside close it) */
-.menu {
-  position: fixed; inset: 56px 0 auto 0; width: auto; max-height: calc(100dvh - 56px); overflow-y: auto; margin: 0;
-  padding: 8px var(--pad) 20px; border: 0; border-bottom: 1px solid var(--swarm-line); background: var(--swarm-ground); color: var(--swarm-text);
+@media (prefers-reduced-motion: reduce) { summary.nav-it::after { transition: none; } }
+/* the pages' marks (Dec 17 to 26, 2026), in the sidebar, the bars' tabs (page-tabs.css), the bar at the foot of a phone's
+   screen (_member/tabbar.css) and the price page: the flame ember to orange with a pale core, never gold; a blue gamma;
+   three tiers; two candles; a line that rises */
+.side, .pt, .pr, .tb, .tb-sheet {
+  --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E");
+  --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --tiers-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4h10' stroke='%23A78BFA'/%3E%3Cpath d='M2 9.5h7' stroke='%235AA9F5'/%3E%3Cpath d='M2 15h4' stroke='%233CCFB4'/%3E%3C/g%3E%3C/svg%3E");
+  --price-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 13.4 5.2 8.600l3 2.6 4.2-6.400M8.8 4.400h3.800v3.8' fill='none' stroke='%23F5F5F7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E");
 }
-.menu .nav-list { padding-left: 21px; }
-.menu .nav-sub { display: grid; grid-template-columns: 1fr 1fr; }
-.menu .nav-p { min-height: 42px; font-size: 15px; }
-/* opened from the button at the foot of the screen, it rises from there */
-.menu[data-low] { inset: auto 0 0 0; max-height: min(78dvh, 720px); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); border: solid var(--swarm-line); border-width: 1px 0 0; border-radius: 24px 24px 0 0; overscroll-behavior: contain; }
-.menu::backdrop { background: rgb(4 4 6 / .6); }
-/* the button (Sidebar.tsx HereButton): from the second screen on, never beside the bottom CTA, never without JavaScript */
-.here {
-  position: fixed; z-index: 15; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); translate: -50% 90px; visibility: hidden;
-  display: inline-flex; align-items: center; justify-content: center; max-width: calc(100vw - 48px); height: 46px; padding: 0 20px;
-  border: 1px solid #3A3A42; border-radius: 23px; background: var(--swarm-surface-raised); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer;
-  transition: translate .24s ease, visibility 0s .24s;
-}
-.here::after { content: ""; flex: none; width: 7px; height: 7px; margin: 5px 0 0 12px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; rotate: 45deg; opacity: .7; }
-html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibility: visible; transition: translate .24s ease; }
-.here:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-
-.here .menu-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.here-t { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-@media (prefers-reduced-motion: reduce) { .here, summary.nav-it::after { transition: none; } }
-.menu .soc { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
-.menu .soc a { width: 44px; height: 44px; }
-.menu .soc a.soc-q { width: auto; }
-
-/* ---------- the burns page's link (Dec 17, 2026, joinswarm.ai/burns; Sidebar.tsx) ----------
-   A page of its own, set apart from the section links: a row under the search in the sidebar, a 44 px tile after the
-   logo in the top bar, the first link in the Menu. The flame (ember to orange with a pale core, never gold) and the
-   arrow are drawn here, in this static file, so the hub's HTML carries only the links' words. */
-.side, .pt, .pr { --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E"); }
-.burns-side, .menu-burns { color: var(--swarm-text); text-decoration: none; }
-.burns-side::before, .menu-burns::before { content: ""; flex: none; background: var(--burns-flame) center / contain no-repeat; }
-@media (min-width: 1024px) {
-  .burns-side {
-    position: relative; display: flex; flex: none; align-items: center; gap: 10px; height: 40px; margin-top: 8px; padding: 0 36px 0 12px;
-    border: 1px solid var(--swarm-line); border-radius: 13px; background: var(--swarm-surface-raised);
-    font: 600 16px/1 var(--swarm-font-body);
-  }
-  .burns-side::before { width: 14px; height: 18px; }
-  .burns-side::after {
-    content: ""; position: absolute; top: 50%; right: 12px; width: 14px; height: 14px; margin-top: -7px; background: var(--swarm-text-muted);
-    -webkit-mask: var(--qf-go) center / contain no-repeat; mask: var(--qf-go) center / contain no-repeat;
-  }
-  .burns-side:hover { border-color: var(--swarm-hive); }
-  .burns-side:hover::after { background: var(--swarm-text); }
-}
-@media (min-width: 1024px) and (pointer: coarse) { .burns-side { height: 44px; } }
-/* two by two from 1,280 px (Dec 26, 2026): the section drop downs under them get the room, and the arrows go */
-@media (min-width: 1280px) {
-  .side > .burns-side { width: 96px; gap: 8px; padding: 0 8px 0 10px; font-size: 14px; }
-  .side > .burns-side::after { content: none; }
-  .side > .gamma-side, .side > .subs-side { align-self: flex-end; margin-top: -40px; }
-}
-@media (min-width: 1280px) and (pointer: coarse) { .side > .gamma-side, .side > .subs-side { margin-top: -44px; } }
-/* the top bar: logo, Burns, Gamma, Tier list, search, Join Swarm, Menu (the tiles come after the search in the HTML, so
-   order puts them before); under 620 px Menu is a three line icon whose name stays "Menu" (.menu-t, visually hidden) */
-@media (max-width: 1023px) {
-  .side-logo { order: -2; }
-  .burns-side {
-    order: -1; display: inline-flex; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    width: 44px; height: 44px; border-radius: 14px; font: 600 11px/1 var(--swarm-font-body);
-  }
-  .burns-side::before { width: 12px; height: 16px; }
-  .burns-side:hover { background: var(--swarm-surface-raised); }
-}
-@media (max-width: 619px) {
-  .side .menu-btn { flex: none; width: 44px; padding: 0; }
-  .menu-btn .menu-t { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .menu-btn::before {
-    content: ""; width: 18px; height: 12px;
-    background:
-      linear-gradient(currentColor, currentColor) top / 100% 1.5px no-repeat,
-      linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat,
-      linear-gradient(currentColor, currentColor) bottom / 100% 1.5px no-repeat;
-  }
-}
-@media (forced-colors: active) { .menu-btn::before { forced-color-adjust: none; color: ButtonText; } }
-/* the members' other pages (Dec 28, 2026; Sidebar.tsx): plain rows over the free pages' links, in the sidebar and in the Menu */
-.side > .mem-nav { display: none; }
-.mem-nav a { display: flex; align-items: center; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
-.menu .mem-nav a { min-height: 48px; border-bottom: 1px solid var(--swarm-line); }
-@media (min-width: 1024px) {
-  .side > .mem-nav { display: block; margin: 12px 0 4px; }
-  .side > .mem-nav a { min-height: 36px; padding: 0 12px; border-radius: 10px; }
-  .side > .mem-nav a:hover { background: var(--swarm-surface-raised); }
-}
-@media (min-width: 1024px) and (pointer: coarse) { .side > .mem-nav a { min-height: 44px; } }
-/* the Menu's first links, above the section links, two by two */
-.menu-burns { display: inline-flex; vertical-align: top; align-items: center; gap: 9px; box-sizing: border-box; width: 50%; min-height: 48px; border-bottom: 1px solid var(--swarm-line); font: 600 15px/1.2 var(--swarm-font-body); }
-.menu-burns::before { width: 12px; height: 16px; }
-/* the gamma page's links (Dec 21, 2026, joinswarm.ai/gamma): the burns page's row, tile and menu link, with a blue
-   gamma; the tile beside Burns since Dec 22, 2026, down to 360 px (under that the Menu alone). The two tiles have no
-   border, as the same pair in the burns and gamma pages' bars (page-tabs.css) */
-.side, .pt, .pr { --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.gamma-side::before, .menu-gamma::before { background-image: var(--gamma-mark); }
-@media (max-width: 359px) { .gamma-side { display: none; } }
-/* the tier list's links (Dec 24, 2026, joinswarm.ai/tierlist), the same way, its mark three tiers in their own colours */
-.side, .pt { --tiers-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4h10' stroke='%23A78BFA'/%3E%3Cpath d='M2 9.5h7' stroke='%235AA9F5'/%3E%3Cpath d='M2 15h4' stroke='%233CCFB4'/%3E%3C/g%3E%3C/svg%3E"); }
-.tiers-side::before, .menu-tiers::before { background-image: var(--tiers-mark); }
-@media (max-width: 1023px) { .tiers-side { width: 48px; } }
-@media (max-width: 429px) { .tiers-side { display: none; } }
-/* the subnet pages' links (Dec 26, 2026, joinswarm.ai/subnets): two candles; the tile from 620 px, the Menu alone under that */
-.side, .pt { --price-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 13.4 5.2 8.600l3 2.6 4.2-6.400M8.8 4.400h3.800v3.8' fill='none' stroke='%23F5F5F7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.side, .pt { --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E"); }
-.subs-side::before, .menu-subs::before { background-image: var(--subs-mark); }
-@media (max-width: 1023px) { .subs-side { width: 50px; } }
-@media (max-width: 619px) { .subs-side { display: none; } }
 
 /* ---------- main column ---------- */
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
 
 /* the page's title and its one "Updated" stamp on a line, then the first panel (Dec 22, 2026): no intro line (the
-   disclaimer is in the footer and the sidebar), and the first section's own heading is for screen readers (Section.tsx) */
+   disclaimer is in the footer and the sidebar); the first section's own heading would only say it again */
+.intro + .sec > .sec-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 28px; }
 .intro h1 { font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
 .intro + .sec { margin-top: 18px; }
 @media (max-width: 640px) { .intro { margin-top: 20px; } .intro h1 { font-size: 24px; } .intro + .sec { margin-top: 12px; } }
 
-.sec { margin-top: 56px; scroll-margin-top: 16px; }
+.sec { margin-top: 56px; }
 /* a section head is its title and one "Updated" stamp, nothing else */
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 16px; }
 .sec-t { font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.02em; }
@@ -293,24 +184,6 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
    pairs stack below about 1,350 px). */
 .main { container: hubmain / inline-size; }
 @container hubmain (min-width: 1000px) { .grid > .half { grid-column: span 6; } }
-
-/* "Sources and method" in the footer (Footer.tsx): every definition, grouped by section, one closed native details
-   (works on touch, without JavaScript and for screen readers) */
-.defs { margin-top: 12px; }
-.defs summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); border-radius: 10px; }
-.defs summary::-webkit-details-marker { display: none; }
-.defs summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
-.defs[open] summary::before { transform: rotate(45deg); }
-.defs summary:hover { color: var(--swarm-text); }
-.defs dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0 4px; max-width: 1080px; }
-.defs dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: 16px; }
-.defs dt { font: 600 14px/1.5 var(--swarm-font-body); color: var(--swarm-text); }
-.defs dd { margin: 0; font: 400 14px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-@media (max-width: 640px) { .defs dl > div { grid-template-columns: minmax(0, 1fr); } }
-.meth-g { margin-top: 16px; }
-.meth-g:first-of-type { margin-top: 8px; }
-.meth-h { font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
-.meth-g dl { padding-top: 10px; }
 
 /* ---------- panels ---------- */
 /* glass: a thin edge that is lighter at the top and fades down the sides, and a soft light over the header only, so the
@@ -698,13 +571,12 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
   .scr-more { padding: 0 16px; }
   .scr-none { padding: 14px 16px 0; }
 }
-/* the narrowest phones (a screener under 350 px, a 360 px phone's 326: the switch no longer fits beside the select):
-   Sort by on the first line, the switch and the search on the second (in the markup's order), so the row takes two
-   lines, never three with the switch alone on one; there the search takes the switch's 52 px height (Dec 16, 2026) */
+/* the narrowest phones (a screener under 350 px, a 360 px phone's 326): the select takes the line it shares with the
+   switch, its words "Sort by" for screen readers alone; a search in use has the next line (Dec 28, 2026) */
 @container scr (max-width: 349px) {
-  .scr-sort { flex: 1 0 100%; }
-  .scr-unit { margin-left: 0; }
-  .scr-find { flex: 1 1 0; height: 52px; }
+  .scr-sort { flex: 1 1 0; min-width: 0; }
+  .scr-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .scr-sort select { flex: 1 1 auto; min-width: 0; max-width: none; }
 }
 
 /* ---------- the bottom CTA ---------- */
@@ -787,8 +659,12 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
 .foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--swarm-text); text-decoration: none; }
 .foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
 
-/* the phones' top bar is sticky: a section, the sale and a table opened from a heatmap's Other tile stop under it */
-@media (max-width: 1023px) { .sec { scroll-margin-top: 72px; } #join { scroll-margin-top: 72px; } details.tv { scroll-margin-top: 72px; } }
+/* a link to a section, a panel (or an old anchor at its top), the sale or a table opened from a heatmap's Other tile puts
+   it just under what sticks: nothing beside the sidebar, the top bar on phones, and in the hub its row of panels too */
+.sec, .panel, .p-alias, #join, details.tv { scroll-margin-top: var(--land, 72px); }
+.hub { --land: 16px; }
+@media (max-width: 1023px) { .hub { --land: 116px; } }
+@media (max-width: 1023px) { .hub .sec:not(.panel) { scroll-margin-top: 128px; } }
 @media (max-width: 640px) {
   .intro { margin-top: 22px; }
   /* 22 px, the section titles' size here (Dec 14, 2026: the Fear & Greed chart on a phone's first screen while it was

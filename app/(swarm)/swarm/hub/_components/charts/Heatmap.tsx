@@ -593,8 +593,6 @@ export type SubnetHeatmapProps = {
   items: ScreenerItem[];
   /** The snapshot's block: live prices from a newer block move the rows' prices, changes and market caps. */
   block: number;
-  /** The 30-day frame's times for the detail's 1M chart (null: no history). */
-  monthT: number[] | null;
   /** When the 1H and 1D changes were read (the 5-minute archive read), and the 30-day history (1W). */
   recentAsOf: number | null;
   /** The 1H, 4H and 1D anchors' times (lib/hub/bittensorRecent.ts anchorTimes): live prices too far past one read n/a. */
@@ -604,6 +602,8 @@ export type SubnetHeatmapProps = {
   daily: Daily | null;
   /** The page's TAO price for the detail's $ (null or absent: τ only). */
   taoUsd?: TaoUsd | null;
+  /** The subnet pages' address on this host, for the open subnet's links. */
+  base: string;
   /** The screener's hidden columns (screenerData.ts): a hidden 1H hides the 1H window too. */
   hide?: ColKey[];
   /** The flow windows the detail shows. */
@@ -624,12 +624,12 @@ export type SubnetHeatmapProps = {
 export function SubnetHeatmapBody({
   items: served,
   block,
-  monthT,
   recentAsOf,
   recentAnchors,
   histAsOf,
   daily,
   taoUsd = null,
+  base,
   hide = [],
   flowOn,
   title,
@@ -838,10 +838,9 @@ export function SubnetHeatmapBody({
           <SubnetDetail
             key={openItem.netuid}
             item={openItem}
-            monthT={monthT}
             recentGone={recentGone}
-            monthGone={monthGone}
-            initial={shown === "1w" ? "1w" : "1d"}
+            initial={shown === "1w" ? "7d" : "1d"}
+            base={base}
             daily={daily}
             taoUsd={taoUsd}
             flowOn={flowOn}

@@ -6,12 +6,12 @@
 // gold hand-off. Like the hub's other guards these read the sources (the TSX cannot be loaded by Node's type stripping).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS, PART_OF } from "../lib/hub/hubParts.ts";
 import { readFileSync } from "node:fs";
 import {
   EXCHANGES,
   EXCHANGES_SECTION,
   EXCHANGE_COLUMNS,
-  EXCHANGE_DEFINITIONS,
   EXCHANGE_LINK_NOTE,
   BTCC_AD,
 } from "../lib/hub/exchanges.ts";
@@ -82,10 +82,6 @@ test("copy: labels of at most 6 words, no dashes, no superlatives or hype, nothi
     assert.ok(!/[–—]/.test(s), `"${s}" has an en or em dash`);
     assert.ok(!banned.test(s), `"${s}"`);
   }
-  for (const d of EXCHANGE_DEFINITIONS) {
-    assert.ok(!/[–—]/.test(d.term + d.text), d.term);
-    assert.ok(!banned.test(d.text.replace(/\bn\/a\b/g, "")), d.term);
-  }
 });
 
 test("no disclosure line (Jesus: take off \"referral links\"): the header is the title, then the table; rel=sponsored stays unseen", () => {
@@ -101,7 +97,6 @@ test("no disclosure line (Jesus: take off \"referral links\"): the header is the
     EXCHANGES_SECTION.label,
     ...EXCHANGE_COLUMNS,
     ...EXCHANGES.flatMap((x) => [x.name, x.use, x.kyc, x.offer ?? ""]),
-    ...EXCHANGE_DEFINITIONS.flatMap((d) => [d.term, d.text]),
     EXCHANGE_LINK_NOTE,
   ];
   for (const t of seen) assert.ok(!/referral|affiliate|\bearn|commission|sponsored/i.test(t), `"${t}"`);
@@ -156,23 +151,21 @@ test("phones: each row a card in the same table, the header row visually hidden 
   assert.match(css, /@container \(min-width: 1200px\) \{\s*\.xch-tb thead th:nth-child\(1\) \{ width: 240px; \}\s*\.xch-tb thead th:nth-child\(2\) \{ width: 420px; \}/);
 });
 
-test("placement: after The Attention Cycle and before the footer, in the nav and the phone menu, its own Sources and method group", () => {
+test("placement: the last section, under the crypto market (Jesus, Dec 28, 2026: \"throw that near the bottom\"), in the market part and the nav", () => {
   const page = read(`${HUB}HubPage.tsx`);
   const at = (s) => page.indexOf(s);
-  assert.ok(at("<AttentionSection />") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<Footer "), "Attention, Exchanges, footer");
+  assert.ok(at("<AttentionSection />") < at("<SentimentSection ") && at("<SentimentSection ") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<Footer "), "Attention, Crypto market, Exchanges, footer");
   // a member's page since Dec 28, 2026: nothing on it asks them to join again
   assert.ok(!page.includes("<SaleCta "));
   assert.ok(at('import "./hub.css"') < at('import "./charts-exchanges.css"') && at('import "./charts-attention.css"') < at('import "./charts-exchanges.css"'));
-  assert.match(page, /\{ title: EXCHANGES_SECTION\.label, items: EXCHANGE_DEFINITIONS \}/);
   // the section's anchor is the nav's id
   const tsx = read(SECTION);
   assert.match(tsx, /const \{ id, label \} = EXCHANGES_SECTION;/);
-  assert.match(tsx, /<section className="sec panel xch" id=\{id\} aria-labelledby=\{`\$\{id\}-h`\}>/);
-  // the nav (sidebar and phone menu share SectionLinks) ends with it
-  const side = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(side, /\{ id: "attention", label: "The Attention Cycle" \},\s*EXCHANGES_SECTION,\s*\] as const;/);
-  assert.match(side, /import \{ EXCHANGES_SECTION \} from "@\/lib\/hub\/exchanges";/);
+  assert.match(tsx, /<section className="sec panel xch" id=\{id\} data-part="market" aria-labelledby=\{`\$\{id\}-h`\}>/);
+  assert.equal(PART_OF[EXCHANGES_SECTION.id], "market");
+  assert.equal(PARTS.at(-1).panels.at(-1).id, EXCHANGES_SECTION.id, "the nav ends with it");
   // the referral hosts are named in lib/hub/exchanges.ts and nowhere else on the hub
+  const side = read(`${HUB}_components/Sidebar.tsx`) + read("lib/hub/hubParts.ts");
   assert.ok(!/keychain\.club|kalshi\.com|kraken\.com/.test(tsx + page + side), "the links live in lib/hub/exchanges.ts");
 });
 
@@ -189,32 +182,17 @@ test("the gold hand-off is untouched: Join Swarm links and gold buttons stay whe
 
 test("scrollspy: at the page's end the last section on screen is current, so the nav can reach Exchanges I use", () => {
   const client = read(`${HUB}_components/HubClient.tsx`);
-  assert.match(client, /if \(el && el\.getBoundingClientRect\(\)\.top <= 140\) current = id;/);
+  // a panel in a part the phone is not showing has no box, so it is never the current one (Dec 28, 2026)
+  assert.match(client, /return el && el\.getClientRects\(\)\.length \? \[\{ id, top: el\.getBoundingClientRect\(\)\.top \}\] : \[\];/);
+  assert.match(client, /for \(const p of at\) if \(p\.top <= 140\) current = p\.id;/);
   assert.match(
     client,
-    /if \(Math\.ceil\(scrollY \+ innerHeight\) >= document\.documentElement\.scrollHeight - 2\) \{\s*for \(const id of spyIds\) \{\s*const el = document\.getElementById\(id\);\s*if \(el && el\.getBoundingClientRect\(\)\.top < innerHeight\) current = id;/,
+    /if \(Math\.ceil\(scrollY \+ innerHeight\) >= document\.documentElement\.scrollHeight - 2\) \{\s*for \(const p of at\) if \(p\.top < innerHeight\) current = p\.id;/,
   );
 });
 
-test("Sources and method: what each label means, the offers dated and their source named, nothing more claimed", () => {
-  // no "Referral links" line (Jesus, Dec 15, 2026: take off "referral links")
-  // "BTCC ad": the Bubbles view's ad, next to the Offer line (Jesus, Dec 16, 2026: "20% deposit bonus up to $30,000")
-  assert.deepEqual(EXCHANGE_DEFINITIONS.map((d) => d.term), ["KYC", "Offer", "BTCC ad", "BTCC link"]);
-  const def = Object.fromEntries(EXCHANGE_DEFINITIONS.map((d) => [d.term, d.text]));
-  assert.match(def.KYC, /^Know your customer/);
-  // BTCC's No KYC rests on Jesus's word; BTCC's own pages conflict on withdrawals, so nothing here states its limits
-  assert.match(def.KYC, /BTCC's No KYC is as Jesus Martinez gave it on Dec 15, 2026/);
-  assert.ok(!/withdraw|limit/i.test(def.KYC), def.KYC);
-  // both offers as he gave them, dated, each exchange's own terms; no eligibility, payout or amount he did not give
-  assert.equal(def.Offer, "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi, trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply.");
-  for (const x of EXCHANGES.filter((e) => e.offer)) assert.ok(def.Offer.toLowerCase().includes(x.offer.toLowerCase()), `${x.name}'s offer is the cell's words`);
-  assert.equal(
-    def["BTCC ad"],
-    "In the Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000. Each exchange's own terms apply.",
-  );
+test("the bubble's ad: the BTCC row's link and his words", () => {
   assert.equal(BTCC_AD.href, LINKS.BTCC, "the ad bubble reuses the BTCC row's link");
   assert.equal(BTCC_AD.label, "Ad: BTCC, 20% deposit bonus up to $30,000");
   assert.equal(`${BTCC_AD.lines.join(" ")}`, "20% deposit bonus up to $30,000");
-  assert.match(def["BTCC link"], /Key \(keychain\.club\)/);
-  for (const d of EXCHANGE_DEFINITIONS) assert.ok(!/https?:\/\//.test(d.text), `${d.term}: no URL in the text`);
 });

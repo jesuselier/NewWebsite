@@ -1,6 +1,6 @@
-/* Burns | Gamma | Tier list | Subnets in those pages' bars (PageTabs.tsx, Dec 22, 24 and 26, 2026). The marks are
-   hub.css's --burns-flame, --gamma-mark, --tiers-mark and --subs-mark. From 768 px a mark beside each name; under that the hub's own tile, the mark over the name, with no
-   border, so the bar stays quiet. The line under the open one sits on the bar's own bottom line. */
+/* Price | Burns | Gamma | Tier list | Subnets in those pages' bars from 1,024 px (PageTabs.tsx, Dec 22, 24 and 26, 2026); under
+   that the pages are in the bar at the foot of the screen (_member/tabbar.css). The marks are hub.css's --price-mark,
+   --burns-flame, --gamma-mark, --tiers-mark and --subs-mark. The line under the open one sits on the bar's own bottom line. */
 .pt { position: relative; display: flex; flex: none; align-self: stretch; margin-left: 8px; padding-left: 10px; }
 .pt::before { content: ""; position: absolute; top: 50%; left: 0; width: 1px; height: 28px; margin-top: -14px; background: var(--swarm-line); }
 .pt a {
@@ -20,28 +20,6 @@
 .pt .pt-subs[aria-current]::after { background: #35B4A7; }
 .pt a:focus-visible { outline-offset: -4px; }
 
-@media (max-width: 767px) {
-  .pt { margin-left: 0; padding-left: 0; }
-  .pt::before { display: none; }
-  .pt a { flex-direction: column; gap: 3px; width: 46px; padding: 0; font-size: 11px; }
-  .pt a::before { width: 12px; height: 16px; }
-  .pt [aria-current]::after { right: 7px; left: 7px; }
-  .pt .pt-price { display: none; }
-}
-/* the bar on phones, one row down to 320 px, with four tabs (Dec 26, 2026): only the logo's hex mark shows (the link
-   keeps its "Swarm" name) and "Hub" is its arrow alone, the word visually hidden. Under 410 px there is no room for the
-   arrow either, and the logo is the way back to the hub */
-@media (max-width: 1023px) { .pt a { padding: 0 9px; } }
-/* a tablet held upright: the mark over its name here too, so the bar never runs past the page (Dec 28, 2026) */
-@media (min-width: 768px) and (max-width: 859px) { .pt a { flex-direction: column; gap: 3px; padding: 0 8px; font-size: 12px; } .pt a::before { height: 16px; } }
-@media (max-width: 640px) {
-  .pt a { padding: 0; }
-  header.pt-bar > :first-child { flex: none; width: 36px; min-width: 0; overflow: hidden; }
-  header.pt-bar > :first-child img { width: 120px; max-width: none; }
-  header.pt-bar > :last-child { flex: none; }
-  header.pt-bar .btn-out { width: 44px; padding: 0; }
-  header.pt-bar .btn-out span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-@media (max-width: 409px) { header.pt-bar .btn-out { display: none; } }
-@media (max-width: 374px) { header.pt-bar { gap: 4px; } .pt a { width: 42px; font-size: 10.5px; } header.pt-bar .join-side { padding: 0 8px; font-size: 13px; } }
+/* signed in, the tier list is in the Fun corner (Jesus, Dec 28, 2026: "it's just bloat on paid") */
+html[data-in] .pt-tiers:not([aria-current]) { display: none; }
 @media (forced-colors: active) { .pt [aria-current]::after { background: Highlight; } }

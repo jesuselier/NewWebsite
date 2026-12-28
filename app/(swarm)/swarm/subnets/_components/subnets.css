@@ -41,6 +41,9 @@
 :is(.vs-go, .sp-nav) .btn-out { font-size: 15px; }
 :is(.sn-in, .vs-go, .sp-nav, .sg, .sb) .btn-out:hover { background: rgb(118 118 128 / .4); }
 .sn-pick button:hover { color: var(--swarm-text); }
+.pk-s { display: none; }
+@media (max-width: 424px) { .pk-l { display: none; } .pk-s { display: inline; } }
+@media (max-width: 339px) { .cc-top .sn-pick button { min-width: 0; } }
 .sn-pick button[aria-pressed="true"] { background: var(--on); color: var(--ink); }
 
 /* ---------- a logo, its letters behind it ---------- */

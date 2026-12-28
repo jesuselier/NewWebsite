@@ -167,7 +167,6 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 @container (min-width: 1040px) {
   .hm .hm-d .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .hm .hm-d .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }
-  .hm .hm-d .scr-d .c-top > .tiles[data-n="5"] { flex-basis: 480px; max-width: none; }
   .hm .hm-d .scr-d .tiles[data-n="5"] .tile-cv { font-size: 16px; }
 }
 @container (max-width: 599px) {
@@ -198,7 +197,6 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 /* ---------- Subnets track, B4 (Dec 15, 2026) ----------
    the open subnet's detail with Cost 100τ (scr-d3), as in the screener (charts-bittensor.css, its B4 block) */
 @container (min-width: 1040px) {
-  .hm .hm-d .scr-d.scr-d3 .c-top > .tiles[data-n="5"] { flex-basis: 100%; }
   .hm .hm-d .scr-d.scr-d3 .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 600px) and (max-width: 1039px) {

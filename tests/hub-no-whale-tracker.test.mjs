@@ -6,11 +6,11 @@
 // Like the hub's other guards these read the sources.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS } from "../lib/hub/hubParts.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import * as definitions from "../lib/hub/definitions.ts";
 import * as hyperliquid from "../lib/hub/hyperliquid.ts";
 import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
 
@@ -40,25 +40,16 @@ test("the tracker's files are deleted: its section, chart, words and tiles, CSS 
   }
 });
 
-test("the nav, the mobile menu, the scrollspy and the footer groups have no Whale tracker entry", () => {
-  const sidebar = read(`${HUB}_components/Sidebar.tsx`);
-  const list = sidebar.match(/export const SECTIONS = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
-  const ids = [...list.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(ids.includes("sentiment") && ids.includes("bittensor") && ids.includes("attention"), ids.join());
+test("the hub's list of panels has no Whale tracker entry (Whale watch is a page of its own)", () => {
+  const ids = PARTS.flatMap((p) => [p.at, ...p.panels.map((x) => x.id)]);
+  assert.ok(ids.includes("crypto-heatmap") && ids.includes("bittensor") && ids.includes("attention"), ids.join());
   assert.ok(!ids.includes("whales"), "no whales section in the nav");
-  assert.doesNotMatch(list, /whale/i);
+  assert.doesNotMatch(JSON.stringify(PARTS), /whale/i);
 });
 
-test("the page renders no whale section, imports none of its parts and keeps no Whale tracker group in Sources and method", () => {
+test("the page renders no whale section and imports none of its parts", () => {
   const page = noComments(read(`${HUB}HubPage.tsx`));
   assert.doesNotMatch(page, /WhaleSection|_components\/Whales|charts-whales\.css|WHALE_DEFINITIONS/);
-  assert.ok(!("WHALE_DEFINITIONS" in definitions), "definitions.ts exports no WHALE_DEFINITIONS");
-  // no definition the footer shows names the section or its panel
-  for (const [name, list] of Object.entries(definitions)) {
-    if (!Array.isArray(list)) continue;
-    for (const d of list) assert.doesNotMatch(`${d.term} ${d.text}`, /whale tracker|long vs short/i, `${name}: ${d.term}`);
-  }
-  for (const d of definitions.bittensorDefinitions()) assert.doesNotMatch(`${d.term} ${d.text}`, /whale tracker|long vs short/i, d.term);
 });
 
 test("no hub source draws the section, its panel or their anchors, and no hub CSS styles them", () => {

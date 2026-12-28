@@ -12,7 +12,6 @@ import * as taoBtc from "../lib/hub/charts/taoBtc.ts";
 import { signedTao, supplyHow, supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
 import { mintedBetween, netPlan } from "../lib/hub/supply.ts";
 import * as screener from "../lib/hub/screener.ts";
-import { SUBNET_EXTRA_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 // read through the modules (not named imports), so each test below fails on its own on the tree before these fixes
 const taoBtcDown = (a, b) => {
@@ -27,11 +26,6 @@ const rootPropCell = (r) => {
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const HUB = "app/(swarm)/swarm/hub";
 const CSS = read(`${HUB}/charts-bittensor.css`);
-const term = (list, t) => {
-  const d = list.find((x) => x.term === t);
-  assert.ok(d, t);
-  return d.text;
-};
 
 // ---------- V2, V6: TAO vs BTC's tiles
 
@@ -48,7 +42,7 @@ test("V6: the 200D avg sub at the ratio tile's own 4 significant digits", () => 
 // ---------- V3: unavailable panels
 
 test("V3: an unavailable panel is its title and its line (no empty body), and the line names the read that failed", () => {
-  assert.match(CSS, /#bittensor \.panel\[data-state="unavailable"\] > \.p-body \{ display: none; \}/);
+  assert.match(CSS, /\.hub \.panel\[data-state="unavailable"\] > \.p-body \{ display: none; \}/);
   assert.equal(taoBtcDown(false, true), "Unavailable. Hyperliquid's TAO candles did not answer, so no TAO/BTC ratio is shown.");
   assert.equal(taoBtcDown(true, false), "Unavailable. Hyperliquid's BTC candles did not answer, so no TAO/BTC ratio is shown.");
   assert.equal(taoBtcDown(false, false), "Unavailable. Hyperliquid's TAO and BTC candles did not answer, so no TAO/BTC ratio is shown.");
@@ -89,32 +83,9 @@ test("V4: Net issued 30D's tile is the window's measured TAO, the window line's 
   assert.equal(v.minted30, mintedBetween(from, head));
   assert.equal(how.find((h) => h.term === "Minted in window").text, `${Math.round(mintedBetween(from, head)).toLocaleString("en-US")} τ`);
   assert.ok(!how.some((h) => h.term === "Minted over the same 30 days"));
-  // its footer line no longer says "times 30"
-  const def = term(bittensorDefinitions(), "Net issued 30D");
-  assert.ok(!def.includes("times 30") && def.includes("29 to 30 days"), def);
-});
-
-test("supply review, Dec 15, 2026: the footer's Recount names the two marked steps and the unmarked recounts", () => {
-  // every runtime upgrade from mid 2024 into 2026 ran migrate_init_total_issuance; the archive at runtime 297 to 298
-  // (+27,724.3 τ) and 298 to 301 (+58,403.3 τ), Aug 2025, shows two of them
-  const def = term(bittensorDefinitions(), "Recount");
-  assert.ok(def.includes("Marked: Apr 29, 2024 and Jul 7, 2025") && def.includes("unmarked (Aug 2025: +27.7K, +58.4K τ)"), def);
-  assert.ok(def.length <= 244 && !/[–—]/.test(def), def);
 });
 
 // ---------- MKT-2, chain-3, chain-5: the footer
-
-test("MKT-2, chain-3: the footer names the 90D and 1Y return windows, and every emission role", () => {
-  const all = bittensorDefinitions();
-  assert.ok(term(all, "Correlation 30D").includes("How to read this adds 90D and 1Y (90 and 365 returns)."));
-  assert.ok(term(all, "Volatility 30D").includes("How to read this adds 90D and 1Y (90 and 365 returns)."));
-  const roles = term(all, "Emission by role");
-  for (const r of ["owners", "miners", "subnet stakers", "root stakers", "burned alpha", "recycled alpha", "gamma"]) assert.ok(roles.includes(r), r);
-  for (const d of all) {
-    assert.ok(!/[–—]/.test(d.term + d.text), d.term);
-    assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length}`);
-  }
-});
 
 test("chain-5, V16: Root Prop is blank for a subnet the chain does not emit to, never n/a; n/a only for a missing value it should have", () => {
   assert.equal(rootPropCell({ emissionOn: false, started: true, rootProp: null }), "");
@@ -125,14 +96,11 @@ test("chain-5, V16: Root Prop is blank for a subnet the chain does not emit to, 
   assert.match(table, /case "rootProp":\s*(\/\/[^\n]*\n\s*)?return gone\.includes\(k\) \? <span className="num na">n\/a<\/span> : rootPropCell\(r\) === "" \? null : <Val value=\{r\[k\]\}>\{rootPropCell\(r\)\}<\/Val>;/);
   const detail = read(`${HUB}/_components/SubnetDetail.tsx`);
   assert.match(detail, /\.\.\.\(rootPropCell\(item\) === "" \? \[\] : \[\{ key: "Root Prop"/);
-  assert.ok(term(bittensorDefinitions(), "Root Prop").includes("Blank, never n/a, for a subnet not started or switched off whose value is not read"));
 });
 
 // ---------- V5: τ beside every TAO amount in the new panels, a space before it
 
 test("V5: Cost 100 τ with its space, and TAO amounts as τ in Sum of prices' tooltip", () => {
-  assert.ok(SUBNET_EXTRA_DEFINITIONS.some((d) => d.term === "Cost 100 τ"));
-  assert.ok(!bittensorDefinitions().some((d) => d.term === "Cost 100τ"));
   assert.match(read(`${HUB}/_components/SubnetDetail.tsx`), /key: `Cost \$\{COST_SIZE\}\\u00a0τ`/);
   assert.match(read(`${HUB}/_components/Screener.tsx`), /term: `Cost \$\{COST_SIZE\} τ`/);
   assert.match(read("lib/hub/charts/sumPrices.ts"), /value: `\$\{sumText\(p\.sum as number\)\} τ`/);
@@ -141,8 +109,8 @@ test("V5: Cost 100 τ with its space, and TAO amounts as τ in Sum of prices' to
 // ---------- V10: the switches without JavaScript
 
 test("V10: without JavaScript a switch shows only its chosen option, and it is not a button", () => {
-  assert.match(CSS, /html:not\(\[data-js\]\) #bittensor \.seg button\[aria-checked="false"\] \{ display: none; \}/);
-  assert.match(CSS, /html:not\(\[data-js\]\) #bittensor \.seg button \{ pointer-events: none; cursor: default; \}/);
+  assert.match(CSS, /html:not\(\[data-js\]\) \.hub \.seg button\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(CSS, /html:not\(\[data-js\]\) \.hub \.seg button \{ pointer-events: none; cursor: default; \}/);
 });
 
 // ---------- V15: TAO price's This month

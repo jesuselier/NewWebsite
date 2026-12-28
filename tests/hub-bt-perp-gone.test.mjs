@@ -7,12 +7,12 @@
 // is not banned here.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS } from "../lib/hub/hubParts.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as hyperliquid from "../lib/hub/hyperliquid.ts";
-import * as definitions from "../lib/hub/definitions.ts";
 import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
 import { DCA_SOURCE } from "../lib/hub/charts/dca.ts";
 
@@ -66,14 +66,13 @@ test("its CSS is gone: no tp- selector and no TAO perp block in the hub's styles
   }
 });
 
-test("the section and the page: no perp prop or read, and TAO price is followed by the section's HashLanding alone", () => {
+test("the section and the page: no perp prop or read, and TAO price is followed by HashLanding and Supply", () => {
   const sec = read(`${HUB}_components/BittensorSection.tsx`);
   assert.ok(!/\bperp[=:?]/.test(sec), "no perp prop on the section");
-  // TAO vs BTC is TAO price's BTC view since Dec 16, 2026, and the heatmap follows TAO price (Jesus, Dec 16, 2026):
-  // between them only the section's HashLanding (told whether TAO price offers its BTC view), so nothing took the
-  // perp's place
+  // TAO vs BTC is TAO price's BTC view since Dec 16, 2026, and Supply follows TAO price (Dec 28, 2026): between them only
+  // the section's HashLanding (told whether TAO price offers its BTC view), so nothing took the perp's place
   const from = sec.indexOf("<TaoPanel ");
-  const to = sec.indexOf("<SubnetHeatmap ");
+  const to = sec.indexOf("<SupplyPanel ");
   assert.ok(from > 0 && to > from);
   const between = sec.slice(sec.indexOf("\n", from) + 1, to).replace(/\{\/\*[^]*?\*\/\}/g, "").trim();
   assert.equal(between, "<HashLanding btc={taoBtc !== null} />");
@@ -81,8 +80,8 @@ test("the section and the page: no perp prop or read, and TAO price is followed 
   assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
   // the Whale tracker, the whale read's other reader, left too (hub-nowh, merged in the release candidate rel7)
   assert.ok(!/<WhaleSection\b/.test(page), "no Whale tracker on the page");
-  // the jump bar never had a perp chip; it still has none
-  assert.ok(!/perp/i.test(read(`${HUB}_components/BtJump.tsx`)));
+  // the parts' lists never had it either
+  assert.ok(!/perp/i.test(JSON.stringify(PARTS)));
 });
 
 test("the Hyperliquid module: no funding parser, no TAO perp context, and every info read the hub sends is one it knows", () => {
@@ -105,15 +104,8 @@ test("the Hyperliquid module: no funding parser, no TAO perp context, and every 
   for (const t of types) assert.ok(["metaAndAssetCtxs", "candleSnapshot", "allMids"].includes(t), `${t}: a read this test does not know`);
 });
 
-test("the age windows and the footer: no funding source, none of the panel's six lines", () => {
+test("the age windows: no funding source", () => {
   assert.ok(!("funding" in AGE_NOTE_AFTER));
-  assert.ok(!("PERP_DEFINITIONS" in definitions));
-  const terms = definitions.bittensorDefinitions().map((d) => d.term);
-  for (const t of ["TAO perp source", "Funding", "Funding averages", "Resting rate", "TAO open interest", "Whales net"]) {
-    assert.ok(!terms.includes(t), `${t} is gone from the footer`);
-  }
-  // TAO price's BTC view's last line is followed by the subnet heatmap's first (the page's order since Dec 16, 2026)
-  assert.equal(terms[terms.indexOf("Volatility 30D") + 1], "Subnet heatmap");
 });
 
 test("TAO DCA keeps naming its data: Hyperliquid's TAO perp daily closes", () => {
@@ -126,10 +118,10 @@ test("a shared link to the retired panel's anchor opens TAO price's BTC view, wh
   const land = read(`${HUB}_components/HashLanding.tsx`);
   assert.match(land, /^export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map\(\[\n {2}\["taobtc", "tao"\],\n {2}\["taoperp", "tao"\],\n\]\);$/m);
   // looked up after the fragment is decoded, only when the new panel is on the page; the same landing (inside
-  // #bittensor, instant, before the reader moves) runs on the new target
+  // a section, instant, before the reader moves) runs on the new target
   assert.match(
     land,
-    /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("#bittensor, #trending, #attention, #exchanges"\)\) return;/,
+    /const asked = id;\s*const moved = MOVED_ANCHORS\.get\(asked\);\s*if \(moved && document\.getElementById\(moved\)\) id = moved;\s*const el = id \? document\.getElementById\(id\) : null;\s*if \(!el \|\| !el\.closest\("\.main \.sec"\)\) return;/,
   );
   // still landing: the first LAND_MS, or later (a slow phone) with the panel's top on screen, where the browser put it
   assert.match(land, /const top = el\.getBoundingClientRect\(\)\.top;\s*const here = performance\.now\(\) <= LAND_MS \|\| \(top >= 0 && top < innerHeight\);/);

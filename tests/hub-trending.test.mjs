@@ -7,11 +7,11 @@
 // had are gaps).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS } from "../lib/hub/hubParts.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 import {
-  TREND_DEFINITIONS,
   TREND_GAP_MS,
   TREND_HOUR,
   TREND_HOURS,
@@ -325,7 +325,7 @@ test("the view: the frame switch, one table, the live prices through the server'
   // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit
   assert.match(src, /if \(bt && bt !== cur\.bt && bt\.block > block && bt\.t > readAt\)/);
   assert.match(src, /rowClass\(i, m\.at > readAt && m\.from === undefined\)/);
-  assert.match(read(`${HUB}_components/SentimentSection.tsx`), /const times = readings\.map\(\(r\) => r\.ts\);[\s\S]*readAt: Math\.max\(\.\.\.times\),/);
+  assert.match(read(`${HUB}_components/TrendingPanel.tsx`), /const times = readings\.map\(\(r\) => r\.ts\);[\s\S]*readAt: Math\.max\(\.\.\.times\),/);
   assert.match(src, /stepTrend\(/);
   assert.match(src, /<a className="trd-sub" href="#screener" onClick=\{\(e\) => go\(e, m\.netuid\)\}>/);
   assert.match(src, /<th scope="row">/);
@@ -349,7 +349,7 @@ test("CSS: rows wait behind Show all only with JavaScript; the lit row is still 
 });
 
 test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc'; the macro calendar went under the crypto heatmap)", () => {
-  const src = read(`${HUB}_components/SentimentSection.tsx`);
+  const src = read(`${HUB}_components/TrendingPanel.tsx`);
   assert.ok(!/^["']use client["']/.test(src), "a server component");
   const at = (x) => {
     assert.ok(src.includes(x), x);
@@ -361,7 +361,7 @@ test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off
   assert.match(src, /<figure className="c-body" aria-labelledby="trending-t">/);
   // without the chain's snapshot the panel says so, as every Bittensor panel does
   assert.match(src, /if \(!bittensor\.ok\) return null;/);
-  assert.match(src, /const asOf = trend && bittensor\.ok \? bittensor\.asOf : null;/);
+  assert.match(src, /asOf=\{trend && bittensor\.ok \? bittensor\.asOf : null\}/);
   assert.match(src, /unavailableText="Unavailable\. The Bittensor chain did not answer, so no numbers are shown\."/);
   // nothing of the two tabs is left: no switch, no view, no read of their own
   const root = new URL("../", import.meta.url);
@@ -376,21 +376,13 @@ test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off
   }
 });
 
-test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): the sidebar and the phone menu link to the panel, right after Market sentiment", () => {
+test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): second in the list the sidebar and the phones read, right after the screener", () => {
+  assert.deepEqual(PARTS[0].panels[1], { id: "trending", label: "Trending subnets", short: "Trending" });
   const side = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(side, /const TRENDING = \{ id: "trending", label: "Trending subnets" \} as const;/);
-  assert.match(side, /const NAV = \[SECTIONS\[0\], TRENDING, \.\.\.SECTIONS\.slice\(1\)\];/);
-  // a section without panels, as this shortcut, is a plain link; one with panels is a drop down (Dec 27, 2026)
-  assert.match(side, /\{NAV\.map\(\(s, i\) => \{/);
-  assert.match(side, /<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
-  assert.deepEqual([...side.matchAll(/<SectionLinks group="([^"]+)" \/>/g)].map((m) => m[1]), ["nav-side", "nav-menu"], "one list, in the sidebar and in the menu");
-  // it lands under the phones' top bar, as a section does
-  const css = read(`${HUB}charts-sentiment.css`);
-  assert.match(css, /\.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 16px; \}/);
-  assert.match(css, /@media \(max-width: 1023px\) \{ \.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 72px; \} \}/);
+  assert.match(side, /\{p\.panels\.map\(\(x\) => \(\s*<li key=\{x\.id\}>\s*<a className="nav-p" href=\{`#\$\{x\.id\}`\} data-spy=\{x\.id\}>/);
 });
 
-test("the built hub (when present): the shortcut in both navs, one Trending panel, no Perps or ETH/BTC tab", (t) => {
+test("the built hub (when present): the sidebar's list, one Trending panel, no Perps or ETH/BTC tab", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
@@ -398,33 +390,16 @@ test("the built hub (when present): the shortcut in both navs, one Trending pane
   }
   const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8");
-  const labels = [...html.matchAll(/<a class="nav-it" href="#([^"]+)" data-spy="([^"]+)"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => {
-    assert.equal(m[1], m[2]);
-    assert.ok(html.includes(` id="${m[1]}"`), `#${m[1]} is on the page`);
-    return m[3];
-  });
-  assert.deepEqual(labels, ["Trending subnets", "Exchanges I use", "Trending subnets", "Exchanges I use"]);
-  const groups = [...html.matchAll(/<summary class="nav-it"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(groups, ["Market sentiment", "Bittensor", "The Attention Cycle", "Market sentiment", "Bittensor", "The Attention Cycle"]);
   // every link of a drop down lands on something that is on the page, once, and only the first drop down starts open
+  const groups = [...html.matchAll(/<summary class="nav-it"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(groups, ["Subnets", "TAO", "Market"]);
   const panels = [...html.matchAll(/<a class="nav-p" href="#([^"]+)" data-spy="([^"]+)">([^<]+)<\/a>/g)];
-  assert.equal(panels.length, 36);
+  assert.deepEqual(panels.map((m) => m[3]), PARTS.flatMap((p) => p.panels.map((x) => x.label)));
   for (const [, href, spy, label] of panels) {
     assert.equal(href, spy);
     assert.equal(html.split(` id="${href}"`).length, 2, `#${href} (${label}) is on the page once`);
   }
-  assert.deepEqual([...html.matchAll(/<details class="nav-g" name="([^"]+)"( open="")?>/g)].map((m) => [m[1], !!m[2]]), [
-    ["nav-side", true], ["nav-side", false], ["nav-side", false], ["nav-menu", true], ["nav-menu", false], ["nav-menu", false],
-  ]);
+  assert.deepEqual([...html.matchAll(/<details class="nav-g" name="([^"]+)"( open="")?>/g)].map((m) => [m[1], !!m[2]]), [["nav-side", true], ["nav-side", false], ["nav-side", false]]);
   assert.equal(html.split(' id="trending"').length, 2);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
-});
-
-test("Sources and method: two plain lines, no dashes, no cadence", () => {
-  assert.deepEqual(TREND_DEFINITIONS.map((d) => d.term), ["Trending subnets", "Move"]);
-  for (const d of TREND_DEFINITIONS) {
-    assert.ok(d.text.length < 170 && !/[–—]/.test(d.text) && !/forever|lifetime|coming soon|n\/a/i.test(d.text), d.text);
-  }
-  assert.match(TREND_DEFINITIONS[0].text, /5%/);
-  assert.match(TREND_DEFINITIONS[1].text, /3%/);
 });

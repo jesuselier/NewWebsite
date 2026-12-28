@@ -1,0 +1,83 @@
+/* The hub's three parts (Dec 28, 2026; lib/hub/hubParts.ts, Parts.tsx, Sidebar.tsx): the sidebar's own links, the phone's
+   switch and row of panels, and the comparison on top of the screener (CompareBar.tsx). Every tap is 44 px or more. */
+
+/* ---------- 1,024 px and wider: the sidebar ---------- */
+.ps, .pb { display: none; }
+.side > :is(.mem-nav, .pg, .fun) { display: none; }
+@media (min-width: 1024px) {
+  .side > .mem-nav { display: block; margin: 12px 0 4px; }
+  .mem-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
+  .mem-nav a:hover { background: var(--swarm-surface-raised); }
+  .side > .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .pg a {
+    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 10px; border: 1px solid var(--swarm-line); border-radius: 13px;
+    background: var(--swarm-surface-raised); color: var(--swarm-text); font: 600 14px/1 var(--swarm-font-body); text-decoration: none;
+  }
+  .pg a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--price-mark) center / contain no-repeat; }
+  .pg .pg-burns::before { background-image: var(--burns-flame); }
+  .pg .pg-gamma::before { background-image: var(--gamma-mark); }
+  .pg .pg-subs::before { background-image: var(--subs-mark); }
+  .pg a:hover { border-color: var(--swarm-hive); }
+  /* the fun corner: small, under everything there is to read */
+  .side > .fun { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
+  .fun span { grid-column: 1 / -1; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+  .fun a { display: flex; align-items: center; min-height: 36px; color: var(--swarm-text); font: 500 14px/1 var(--swarm-font-body); text-decoration: none; }
+  .fun a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) { .side > .pg { grid-template-columns: minmax(0, 1fr); } .side > .fun { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1024px) and (pointer: coarse) { :is(.mem-nav, .fun) a { min-height: 44px; } .pg a { height: 44px; } }
+
+/* ---------- under 1,024 px: one part at a time ---------- */
+@media (max-width: 1023px) {
+  html[data-seg="subnets"] .main > [data-part]:not([data-part="subnets"]),
+  html[data-seg="tao"] .main > [data-part]:not([data-part="tao"]),
+  html[data-seg="market"] .main > [data-part]:not([data-part="market"]) { display: none; }
+
+  /* the bar shows the logo's hex alone (the link keeps its "Swarm" name), so the switch has the room */
+  .side .side-logo { width: 36px; overflow: hidden; }
+  .side .side-logo img { width: 120px; max-width: none; }
+  .ps { display: flex; flex: 1 1 auto; max-width: 420px; height: 44px; margin: 0 auto; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
+  .ps a {
+    position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; border-radius: 999px;
+    color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; transition: background-color .16s ease, color .16s ease;
+  }
+  .ps a::after { content: ""; position: absolute; inset: -4px 0; }
+  html[data-seg="subnets"] .ps [data-part-link="subnets"], html[data-seg="tao"] .ps [data-part-link="tao"], html[data-seg="market"] .ps [data-part-link="market"] { background: #F5F5F7; color: #0B0B0D; }
+  .ps a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+
+  /* the part's panels: a row that scrolls sideways, right under the bar while the page scrolls */
+  .pb {
+    position: sticky; top: 56px; z-index: 15; display: flex; gap: 4px; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 12px); overflow: auto hidden;
+    border-bottom: 1px solid var(--swarm-line); background: var(--swarm-ground); scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .pb::-webkit-scrollbar { display: none; }
+  .pb a { position: relative; display: flex; flex: none; align-items: center; padding: 0 12px; color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap; }
+  .pb a::after { content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; border-radius: 2px; }
+  .pb a[aria-current] { color: var(--swarm-text); }
+  .pb a[aria-current]::after { background: var(--swarm-text); }
+  .pb a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -4px; border-radius: 8px; }
+  html:not([data-seg]) .pb { position: static; }
+  .main > .pb ~ :is([data-part="tao"], [data-part="market"]).sec:not(.sec ~ .sec[data-part="market"]) { margin-top: 24px; }
+}
+@media (max-width: 359px) { .ps a { font-size: 14px; } }
+@media (forced-colors: active) { .pb a[aria-current]::after { background: Highlight; } }
+
+/* ---------- two subnets to compare, on top of the screener ---------- */
+.cmp { display: flex; align-items: center; gap: 8px; padding: 4px 20px 16px; container-type: inline-size; }
+.cmp > span { flex: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.cmp a { display: flex; align-items: center; height: 44px; border-radius: 999px; text-decoration: none; cursor: pointer; transition: background-color .16s ease; }
+.cmp-one { flex: 0 1 220px; min-width: 0; gap: 8px; padding: 0 16px 0 8px; background: rgb(118 118 128 / .24); color: var(--swarm-text); font: 600 15px/1.2 var(--swarm-font-body); }
+.cmp-one b { flex: 1 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-one::after { content: ""; flex: none; width: 6px; height: 6px; margin-top: -4px; border: solid var(--swarm-text-muted); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+.cmp-go { flex: none; justify-content: center; min-width: 44px; padding: 0 20px; background: #F5F5F7; color: #0B0B0D; font: 600 15px/1 var(--swarm-font-body); }
+@media (hover: hover) { .cmp-one:hover { background: rgb(118 118 128 / .4); } .cmp-go:hover { background: #C7C7CC; } }
+.cmp a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+@media (max-width: 640px) { .cmp { gap: 6px; padding: 2px 16px 12px; } .cmp-one { flex: 1 1 0; } .cmp-go { padding: 0 14px; } }
+/* no room for the word: its arrow */
+@media (max-width: 379px) {
+  .cmp-one { padding: 0 10px 0 6px; gap: 6px; }
+  .cmp-go { width: 44px; padding: 0; }
+  .cmp-go span { width: 9px; height: 9px; margin-left: -4px; overflow: hidden; border: solid currentColor; border-width: 2px 2px 0 0; rotate: 45deg; text-indent: 20px; white-space: nowrap; }
+}
+/* on phones the bar's search finds a subnet; this one shows only while it holds the table to one */
+@media (max-width: 1023px) { .scr-find:has(input:placeholder-shown):not(:focus-within) { display: none !important; } }

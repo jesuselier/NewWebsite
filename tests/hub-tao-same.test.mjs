@@ -44,7 +44,6 @@ import {
   taoBtcTable,
 } from "../lib/hub/charts/taoBtc.ts";
 import { DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
-import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "../lib/hub/taoEarly.ts";
@@ -334,12 +333,4 @@ test("the two panels' markup: tiles, then the key row (key, source line, range t
   assert.match(css, /\.tao-bar\[data-avg="off"\] \.legend,\s*\.tb-bar\[data-avg="off"\] \.legend li:nth-child\(2\) \{ visibility: hidden; \}/);
   assert.ok(!/\.tao-bar \.tao-ctl-top \{ margin-left: auto; \}|\.tb-bar \.tb-ctl-top \{ margin-left: auto; \}/.test(css), "the toggle sits in .tao-end now");
   for (const src of [price, ratio, line]) assert.ok(!/[–—]|#F5C542|gold/i.test(src.replace(/\/\/.*|\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}/g, "")));
-});
-
-test("footer: TAO price's record close and averages name MEXC spot before Feb 19, 2024; the TAO/BTC 200D its ranges", () => {
-  const defs = Object.fromEntries(bittensorDefinitions().map((d) => [d.term, d.text]));
-  assert.match(defs["TAO record close"], /\(MEXC spot before Feb 19, 2024\)/);
-  assert.match(defs["50D and 200D avg"], /on Hyperliquid \(MEXC spot before Feb 19, 2024\), drawn on 90D, 1Y and ALL/);
-  assert.match(defs["TAO/BTC 200D avg"], /drawn on 90D, 1Y and ALL/);
-  for (const t of ["TAO record close", "50D and 200D avg", "TAO/BTC 200D avg"]) assert.ok(defs[t].length <= 244 && !/[–—]/.test(defs[t]), t);
 });

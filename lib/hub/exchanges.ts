@@ -10,7 +10,6 @@
 // visitor sees (Google's rule for paid links). Each referral code is in its URL, so no Referer header is needed for
 // the credit.
 // Pure: no run-time imports (the tests load it with Node's type stripping).
-import type { Definition } from "./definitions";
 
 /** The section's anchor and its name in the nav, the phone menu and Sources and method. */
 export const EXCHANGES_SECTION = { id: "exchanges", label: "Exchanges I use" } as const;
@@ -59,20 +58,3 @@ export const BTCC_AD = {
 
 /** What a screen reader hears after each exchange's name (the link's accessible name). */
 export const EXCHANGE_LINK_NOTE = " (opens in a new tab)";
-
-/** The section's lines in the footer's Sources and method. */
-export const EXCHANGE_DEFINITIONS: Definition[] = [
-  {
-    term: "KYC",
-    text: "Know your customer: the exchange checks your identity. Kalshi and Kraken require it before you trade. BTCC's No KYC is as Jesus Martinez gave it on Dec 15, 2026; BTCC's own terms set when it asks for verification.",
-  },
-  {
-    term: "Offer",
-    text: "As Jesus Martinez gave them: BTCC, a 20% deposit bonus up to $30,000 (Dec 16, 2026); Kalshi, trade $25, get $55 (Dec 15, 2026). Each exchange's own terms apply.",
-  },
-  {
-    term: "BTCC ad",
-    text: "In the Crypto heatmap's Bubbles view, as Jesus Martinez gave it on Dec 16, 2026: BTCC, a 20% deposit bonus up to $30,000. Each exchange's own terms apply.",
-  },
-  { term: "BTCC link", text: "Opens Jesus Martinez's BTCC sign-up page on Key (keychain.club), which asks for an email and a birthday, then leads to BTCC." },
-];

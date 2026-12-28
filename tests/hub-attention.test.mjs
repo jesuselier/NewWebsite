@@ -13,6 +13,7 @@
 // the two charts lay out inside their width, no label over another, from 240 to 1000 px.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PART_OF } from "../lib/hub/hubParts.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -62,7 +63,6 @@ import {
 import { FORECAST_DOMAIN, forecastTick, layoutForecast } from "../lib/hub/charts/forecast.ts";
 import { RUN_UP_DECADES, RUN_UP_GROUPS, RUN_UP_TICKS, layoutRunUp, runUpFrac } from "../lib/hub/charts/runUp.ts";
 import { textWidth } from "../lib/hub/viz/marks.ts";
-import { ATTENTION_DEFINITIONS } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -177,7 +177,6 @@ function displayed() {
   for (const [k, v] of Object.entries(SRC_LABEL)) add(`src ${k}`, v);
   add("unit", RUN_UP_UNIT);
   add("unit", FORECAST_UNIT);
-  for (const d of ATTENTION_DEFINITIONS) add(`definition ${d.term}`, `${d.term} ${d.text}`);
   for (const w of [272, 324, 1000]) {
     for (const [name, m] of [
       ["run up", runUp(w)],
@@ -371,12 +370,6 @@ test("no round trip (Jesus, Dec 4, 2026): no later price, no percent, no decline
     }
     for (const s of shown) for (const m of s.matchAll(NUMBER_TOKEN)) assert.ok(NUMBERS.has(m[0]), `${f}: ${m[0]} in "${s}"`);
   }
-  // the definitions the footer lists for the section
-  assert.deepEqual(
-    ATTENTION_DEFINITIONS.map((d) => d.term),
-    ["Source", "Pandemic boom", "2021 proof", "Multiple"],
-  );
-  for (const d of ATTENTION_DEFINITIONS) assert.ok(!NO_ROUND_TRIP.test(`${d.term} ${d.text}`) && !/8-K|SEC\b/.test(d.text), d.term);
 });
 
 test("the cycle: five steps, arrows 1 to 2 to 3 to 4 to 5 and back to 1, the levered buy in teal", () => {
@@ -432,7 +425,7 @@ test("the canon: the Law verbatim, attributed; the invalidation condition in one
   assert.equal(wrong.length, 1, "one line carries what would prove it wrong");
   assert.ok(!/\n/.test(wrong[0].text));
   assert.ok(LAW_HOW.some((h) => /verbatim/i.test(h.text)));
-  const texts = [read("lib/hub/attention.ts"), read(SECTION), read(CSS), ...LAYOUTS.map(read), ...CLIENTS.map(read), JSON.stringify(ATTENTION_DEFINITIONS)];
+  const texts = [read("lib/hub/attention.ts"), read(SECTION), read(CSS), ...LAYOUTS.map(read), ...CLIENTS.map(read)];
   for (const t of texts) {
     assert.ok(!/[\u2013\u2014]/.test(t), "no en or em dash");
     assert.ok(!/locked in|forever|for life|lifetime|coming soon/i.test(t), "no banned phrase");
@@ -853,21 +846,13 @@ test("the aperture mark: the canon's files, unchanged, as the section label at 2
   assert.ok(!/\.ac-mark[^{]*\{[^}]*(?:filter|transform|rotate|box-shadow|opacity)/.test(css), "never rotated, filtered or given a glow");
 });
 
-test("the page: the section last, after Bittensor; the nav keeps indices 0 and 1 and appends it; its Sources and method lines", () => {
+test("the page: the section after Bittensor, its panels in the market part and the nav (Dec 28, 2026)", () => {
   const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   const at = (s) => page.indexOf(s);
   const tag = "<AttentionSection />";
-  assert.ok(at("<BittensorSection ") > 0 && at(tag) > at("<BittensorSection ") && at(tag) < at("<Footer "), "after Bittensor, before the footer");
+  assert.ok(at("<BittensorSection") > 0 && at(tag) > at("<BittensorSection") && at(tag) < at("<Footer "), "after Bittensor, before the footer");
   assert.match(page, /import "\.\/charts-attention\.css";/);
-  assert.match(page, /\{ title: SECTIONS\[2\]\.label, items: ATTENTION_DEFINITIONS \}/);
-  const sidebar = read("app/(swarm)/swarm/hub/_components/Sidebar.tsx");
-  assert.match(
-    sidebar,
-    /\{ id: "sentiment", label: "Market sentiment" \},\s*\{ id: "bittensor", label: "Bittensor" \},\s*\{ id: "attention", label: "The Attention Cycle" \},/,
-  );
+  assert.equal(PART_OF.attention, "market");
   // the hub's own Section (id "attention", its h2 "attention-h"), the mark in its title, no Updated stamp (fixed facts)
-  assert.match(read(SECTION), /<Section\s+id="attention"\s+title=\{\s*<span className="ac-h">[\s\S]*?<\/span>\s*\}\s+updated=\{null\}\s*>/);
-  for (const d of ATTENTION_DEFINITIONS) assert.ok(d.term && d.text && !/[\u2013\u2014]/.test(d.text), d.term);
-  assert.ok(ATTENTION_DEFINITIONS.some((d) => /Newzoo/.test(d.text)), "the definitions name Newzoo");
-  assert.ok(!ATTENTION_DEFINITIONS.some((d) => /Hyperliquid|8-K|round trip/i.test(d.text)), "nothing of the round trip's sources");
+  assert.match(read(SECTION), /<Section\s+id="attention"\s+part="market"\s+title=\{\s*<span className="ac-h">[\s\S]*?<\/span>\s*\}\s+updated=\{null\}\s*>/);
 });

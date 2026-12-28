@@ -12,7 +12,7 @@ import type { Daily, TaoUsd } from "./SubnetDetail";
  * Panel H body (server): every subnet in one table, price and change columns (BUILD-SPEC 7.9, hub v3). It takes the
  * page's rows (the 5-minute snapshot with the history's 7D and 30D) and adds, from the server-side cached loaders,
  * the 1H, 4H and 1D changes (lib/hub/sources-subnets.ts, every 5 minutes from the archive node), each subnet's logo and
- * links (its on-chain identity, hourly) and the 30-day daily prices for the row's chart and its Last 7 days line
+ * links (its on-chain identity, hourly) and the week's candles for its Last 7 days
  * (screenerData.ts, shared with the Subnet heatmap); Vol 24h, Flow 1D, Vol/Cap and Root Prop come with the 1H to 1D
  * read. Columns screenerData hides (a 1H or 4H with no number, the Flow column when no subnet passed its pool check) go to the
  * table as `hide`; `taoUsd` is the page's TAO price for the τ or $ switch.
@@ -25,6 +25,7 @@ export default async function Screener({
   hist,
   daily,
   taoUsd,
+  base,
 }: {
   rows: ScreenerRow[];
   /** The snapshot's block (the browser's live prices from a newer block move the numbers). */
@@ -35,8 +36,10 @@ export default async function Screener({
   daily: Daily | null;
   /** The page's TAO price (null: none, the $ button is disabled). */
   taoUsd: TaoUsd | null;
+  /** The subnet pages' address on this host. */
+  base: string;
 }) {
-  const { items, monthT, weekFrom, monthAnchors, recent, anchors, histAsOf, hide, flowOn } = await screenerData(rows, hist.asOf);
+  const { items, monthAnchors, recent, anchors, histAsOf, hide, flowOn } = await screenerData(rows, hist.asOf);
   const r = recent ? recent.data : null;
   const recentInfo: RecentInfo | null =
     r && recent
@@ -60,8 +63,6 @@ export default async function Screener({
     <ScreenerTable
       items={items}
       block={block}
-      monthT={monthT}
-      weekFrom={weekFrom}
       recent={recentInfo}
       anchorTs={anchors}
       monthAnchors={histAsOf !== null ? monthAnchors : null}
@@ -69,6 +70,7 @@ export default async function Screener({
       daily={daily}
       taoUsd={taoUsd}
       hide={hide}
+      base={base}
     />
   );
 }
@@ -100,8 +102,7 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         ...(flows && flowOn.d1 && leftOutOf(flows, "d1").length ? [{ term: "Flow 1D left out", text: leftOutOf(flows, "d1").map((n) => `SN${n}`).join(", ") }] : []),
         ...(flows && flowOn.w1 && leftOutOf(flows, "w1").length ? [{ term: "Flow 7D left out", text: leftOutOf(flows, "w1").map((n) => `SN${n}`).join(", ") }] : []),
         { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },
-        { term: "Last 7 days", text: "daily archive prices, 1W block to now, coloured as 1W" },
-        { term: "Chart", text: "1D hourly, 1W 6 hourly, 1M daily" },
+        { term: "Last 7 days", text: "a candle for every 12 hours, in τ" },
         { term: "Logo", text: "the subnet's on-chain identity" },
         // B4 (Dec 15, 2026): the detail's Cost 100τ; the open row's 10, 100 and 1,000 τ follow (ScreenerHowLive). One
         // line from a 390 px phone, two at 320 px with the block number never alone on the second (Dec 15 review: "pool

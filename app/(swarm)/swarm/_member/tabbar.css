@@ -1,0 +1,61 @@
+/* The bar at the foot of a phone's or tablet's screen, on every Swarm page but the quiz (TabBar.tsx, Dec 28, 2026). Marks
+   in one gray, white for the page you are on. --tabbar is the room it takes, so nothing ends under it. */
+html { --tabbar: 0px; }
+.tb, .tb-sheet:not(:popover-open) { display: none; }
+@media (max-width: 1023px) {
+  html:has(.tb) { --tabbar: calc(57px + env(safe-area-inset-bottom, 0px)); }
+  html:has(.tb) body { padding-bottom: var(--tabbar); }
+  .tb {
+    position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--tabbar);
+    padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--swarm-line); background: var(--swarm-ground);
+  }
+  html:not([data-in]) .tb-out, html[data-in] .tb-in { display: grid; }
+  /* what was in the bars at the top: here now */
+  .pt, .mb-tabs, header.pt-bar .hub-go { display: none !important; }
+}
+@media (prefers-reduced-transparency: no-preference) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tb { background: rgb(11 11 13 / .82); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+  }
+}
+.tb :is(a, button) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
+  color: #A1A1A6; font: 600 11px/1 var(--swarm-font-body); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tb :is(a, button):active { opacity: .6; }
+.tb :is([aria-current], [data-on]) { color: #F5F5F7; }
+.tb :is(a, button):focus-visible, .tb-sheet :is(a, button):focus-visible { outline: 2px solid #F5F5F7; outline-offset: -4px; border-radius: 12px; }
+
+/* the marks: the pages' own as one flat shape, and the members' (one line weight, a 24 px grid) */
+.tb, .tb-sheet {
+  --hub-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M12 2.6l4 2.300v4.600l-4 2.300-4-2.300V4.900zM7.600 12.200l4 2.300v4.600l-4 2.300-4-2.300v-4.600zM16.400 12.200l4 2.300v4.600l-4 2.300-4-2.300v-4.600z'/%3E%3C/svg%3E");
+  --term-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M4 4h9v7H4zM16.500 4H20v7h-3.500zM4 14.500h4V20H4zM11.500 14.500H20V20h-8.500z'/%3E%3C/svg%3E");
+  --whale-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13c0 3.500 3 6 7.500 6 5 0 8-2.500 8-7M18.500 12c0-2-1-3.500-3-4 1.500-.5 2.500-.5 3 .5.5-1 1.500-1 3-.5-2 .5-3 2-3 4M3 13c0-3 2.500-4 5.500-4 4 0 5 3 10 3M8 13h.01'/%3E%3C/svg%3E");
+  --score-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17a8 8 0 1 1 16 0M12 17l4-5'/%3E%3C/svg%3E");
+  --quiz-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.500 9a3.500 3.500 0 1 1 5.200 3c-1.100.7-1.700 1.300-1.700 2.700M12 18.500h.01'/%3E%3C/svg%3E");
+  --more-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='19' cy='12' r='2'/%3E%3C/svg%3E");
+}
+.tb-price { --m: var(--price-mark); } .tb-burns { --m: var(--burns-flame); } .tb-gamma { --m: var(--gamma-mark); } .tb-subnets { --m: var(--subs-mark); } .tb-tiers { --m: var(--tiers-mark); }
+.tb-hub { --m: var(--hub-mark); } .tb-terminal { --m: var(--term-mark); } .tb-whales { --m: var(--whale-mark); } .tb-scores { --m: var(--score-mark); } .tb-quiz { --m: var(--quiz-mark); } .tb-more { --m: var(--more-mark); }
+.tb :is(a, button)::before, .tb-sheet a[class]:not(.tb-join)::before { content: ""; flex: none; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.tb :is(.tb-price, .tb-burns, .tb-gamma, .tb-subnets)::before { height: 22px; margin: 1px 0; }
+
+/* More: over the bar, two by two */
+.tb-sheet {
+  position: fixed; inset: auto 8px calc(var(--tabbar) + 8px) 8px; width: auto; max-width: 480px; max-height: calc(100dvh - var(--tabbar) - 72px); margin: 0 auto; padding: 8px; overflow-y: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 24px; background: #1C1C1E; color: #F5F5F7;
+}
+.tb-sheet:popover-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tb-sheet::backdrop { background: rgb(4 4 6 / .6); }
+.tb-sheet :is(a, button) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 12px; border: 0; border-radius: 16px; background: none; color: #F5F5F7; font: 600 17px/1.2 var(--swarm-font-body); text-align: left; text-decoration: none; cursor: pointer; }
+.tb-sheet a[class]:not(.tb-join)::before { height: 22px; color: #A1A1A6; }
+.tb-sheet :is(a, button):active { background: #2C2C2E; }
+.tb-sheet p { grid-column: 1 / -1; margin: 8px 0 0; padding: 16px 12px 4px; border-top: 1px solid rgb(84 84 88 / .6); font: 600 13px/1.3 var(--swarm-font-body); color: #A1A1A6; }
+.tb-sheet form, .tb-sheet ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid rgb(84 84 88 / .6); }
+.tb-sheet ul { display: flex; justify-content: flex-end; list-style: none; }
+.tb-sheet ul:nth-child(odd) { grid-column: 1 / -1; justify-content: flex-start; }
+.tb-sheet ul a, .tb-sheet button { font-size: 15px; color: #A1A1A6; }
+.tb-sheet button { width: auto; }
+html[data-in] .tb-join { display: none; }
+@media (min-width: 1024px) { .tb-sheet { display: none !important; } }
+@media (forced-colors: active) { .tb :is(a, button)::before, .tb-sheet a[class]:not(.tb-join)::before { forced-color-adjust: none; background: ButtonText; } }

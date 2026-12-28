@@ -1,112 +1,42 @@
-import { EXCHANGES_SECTION } from "@/lib/hub/exchanges";
+import { PARTS } from "@/lib/hub/hubParts";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
+import { PartSwitch } from "./Parts";
 import QuickFind from "./QuickFind";
 
-/** The sections in page order (the nav below, the footer's Sources and method groups). */
-export const SECTIONS = [
-  { id: "sentiment", label: "Market sentiment" },
-  { id: "bittensor", label: "Bittensor" },
-  { id: "attention", label: "The Attention Cycle" },
-  EXCHANGES_SECTION,
-] as const;
-
-/** Trending subnets' own shortcut (Jesus, Dec 21, 2026: "trending subnets should be a shortcut on the left side"): a panel
- * of Market sentiment (SentimentSection.tsx), not a section, so its link follows that one's, in page order. */
-const TRENDING = { id: "trending", label: "Trending subnets" } as const;
-
-/** What each section holds, in page order (Jesus, Dec 26, 2026: "i need an easier way to get to information ... right now
- * it's quite long", "like a drop down on the side that's easy to view to go through the site"): the panels' own names. */
-const PANELS: Record<string, readonly { id: string; label: string }[] | undefined> = {
-  sentiment: [
-    { id: "crypto-heatmap", label: "Crypto heatmap" },
-    { id: "us-macro", label: "US macro" },
-  ],
-  bittensor: [
-    { id: "tao", label: "TAO price" },
-    { id: "subnet-heatmap", label: "Subnet heatmap" },
-    { id: "screener", label: "Subnet screener" },
-    { id: "sumprices", label: "Sum of subnet prices" },
-    { id: "flows", label: "Stake flow" },
-    { id: "shorts", label: "Subnet shorts" },
-    { id: "supply", label: "Supply and halving" },
-    { id: "staking", label: "Staking" },
-    { id: "subnets30d", label: "Largest subnets" },
-    { id: "emission", label: "Emission share" },
-    { id: "dereg", label: "Deregistration watch" },
-    { id: "dca", label: "TAO DCA" },
-  ],
-  attention: [
-    { id: "ac-cycle", label: "The cycle" },
-    { id: "ac-law", label: "The Law" },
-    { id: "ac-boom", label: "Pandemic gaming boom" },
-    { id: "ac-proof", label: "The 2021 proof" },
-  ],
-};
-
-/** The nav's links, in page order (the scrollspy reads its targets from them). */
-const NAV = [SECTIONS[0], TRENDING, ...SECTIONS.slice(1)];
-
 /**
- * The page's contents: a section with panels is a drop down of their links, one open at a time (`name`), and one without
- * is a link. Native details, so it works without JavaScript; with it HubClient opens the section being read and marks
- * its panel.
+ * The page's contents (Jesus, Dec 26, 2026: "like a drop down on the side that's easy to view to go through the site"):
+ * each part is a drop down of its panels, one open at a time (`name`). Native details, so it works without JavaScript;
+ * with it HubClient opens the part being read and marks its panel.
  */
-function SectionLinks({ group }: { group: string }) {
+function PartLinks() {
   return (
     <ul className="nav-list">
-      {NAV.map((s, i) => {
-        const panels = PANELS[s.id];
-        return (
-          <li key={s.id}>
-            {panels ? (
-              <details className="nav-g" name={group} open={i === 0}>
-                <summary className="nav-it">
-                  <span className="nav-t">{s.label}</span>
-                </summary>
-                <ul className="nav-sub">
-                  {panels.map((p) => (
-                    <li key={p.id}>
-                      <a className="nav-p" href={`#${p.id}`} data-spy={p.id}>
-                        {p.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : (
-              <a className="nav-it" href={`#${s.id}`} data-spy={s.id}>
-                <span className="nav-t">{s.label}</span>
-              </a>
-            )}
-          </li>
-        );
-      })}
+      {PARTS.map((p, i) => (
+        <li key={p.key}>
+          <details className="nav-g" name="nav-side" open={i === 0}>
+            <summary className="nav-it">
+              <span className="nav-t">{p.label}</span>
+            </summary>
+            <ul className="nav-sub">
+              {p.panels.map((x) => (
+                <li key={x.id}>
+                  <a className="nav-p" href={`#${x.id}`} data-spy={x.id}>
+                    {x.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </li>
+      ))}
     </ul>
   );
 }
 
-/**
- * Under 1,024 px, where the sidebar is a bar: a button at the foot of the screen that names the panel being read and
- * opens the Menu there, under the thumb. HubClient writes the name and shows it once the page's first screen has gone by.
- */
-export function HereButton() {
-  return (
-    <button type="button" className="here" popoverTarget="hub-menu" data-here-btn="">
-      <span className="menu-t">Go to a section. Now at </span>
-      <span className="here-t" data-here="">
-        Crypto heatmap
-      </span>
-    </button>
-  );
-}
-
-/**
- * The social links as icons (each link carries its name for screen readers and as a tooltip), and the quiz (joinswarm.ai/smart)
- * beside them: a small link, not a row or a tile (Jesus, Dec 22, 2026: "on a smaller section, don't put it on the main sections").
- */
-function Socials({ quiz }: { quiz: string }) {
+/** The social links as icons (each link carries its name for screen readers and as a tooltip). */
+function Socials() {
   return (
     <ul className="soc">
       {[
@@ -119,51 +49,17 @@ function Socials({ quiz }: { quiz: string }) {
           </a>
         </li>
       ))}
-      <li>
-        <a className="soc-q" href={quiz}>
-          Quiz
-        </a>
-      </li>
     </ul>
   );
 }
 
-/** The hub is for signed-in Swarm members (Dec 28, 2026), so Join Swarm's place is Sign out's: a form, so no link can do it. */
-function SignOut() {
-  return (
-    <form className="side-out" action={SIGN_OUT} method="post">
-      <button type="submit">Sign out</button>
-    </form>
-  );
-}
-
-/** The members' other pages (Dec 28, 2026): rows of words at the top of the sidebar and of the Menu. */
-function MemberPages({ links }: { links: HubLinks }) {
-  return (
-    <nav className="mem-nav" aria-label="Members' pages">
-      <a href={links.terminal}>Terminal</a>
-      <a href={links.whales}>Whale watch</a>
-      <a href={`${links.subnets}/scores`}>Trade or hold</a>
-    </nav>
-  );
-}
-
 /**
- * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). The logo
- * leads to the price page (joinswarm.ai/). Members have joined, so there is no Join Swarm here since Dec 28, 2026.
- * The quick subnet search (QuickFind, Dec 16, 2026) follows the logo: a field under it in the sidebar, a search button
- * in the top bar.
- * The burns page (Dec 17, 2026, joinswarm.ai/burns) is a page of its own, so its link is set apart from the section links:
- * a row under the search in the sidebar, a 44 px tile after the logo in the top bar (hub.css places it before the
- * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
- * carries only the links' words: "Burns" on the tile, and in the Menu "Burn tracker" (Dec 18, 2026), the words people
- * search for the page.
- * The gamma page (Dec 21, 2026, joinswarm.ai/gamma) follows it the same way: a row in the sidebar, "Gamma tracker" in the
- * Menu and, since Dec 22, 2026, a tile beside Burns in the top bar (Jesus: "There should be a gamma tab next to burns on
- * the main swarm site"). Under 360 px, where a second tile does not fit, the Menu alone. The tier list (Dec 24, 2026,
- * joinswarm.ai/tierlist) is the third, its tile from 430 px and the Menu alone under that. The subnet pages (Dec 26, 2026,
- * joinswarm.ai/subnets) are the fourth: a row in the sidebar and in the Menu. From 1,280 px the four are two by two, so
- * the section drop downs under them have the room.
+ * The sidebar at 1024px and wider, a sticky top bar below that (one element, two layouts).
+ * - The sidebar: the logo (to the price page), the quick subnet search (QuickFind), the members' other pages, the free
+ *   pages two by two, this page's parts, Sign out, the fun corner (Jesus, Dec 28, 2026: the tier list is "just bloat on
+ *   paid", "You can have a fun corner or something"; the quiz was already "on a smaller section") and the social links.
+ * - The top bar: the logo's mark, the parts' switch and the search. Every other page is in the bar at the foot of the
+ *   screen (_member/TabBar.tsx), under the thumb.
  */
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
@@ -173,50 +69,43 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
+      <PartSwitch />
       <QuickFind />
-      <MemberPages links={links} />
-      <a className="burns-side" href={links.burns}>
-        Burns
-      </a>
-      <a className="burns-side gamma-side" href={links.gamma}>
-        Gamma
-      </a>
-      <a className="burns-side tiers-side" href={links.tierlist}>
-        Tier list
-      </a>
-      <a className="burns-side subs-side" href={links.subnets}>
-        Subnets
-      </a>
-      <nav className="side-nav" aria-label="Hub sections">
-        <SectionLinks group="nav-side" />
+      <nav className="mem-nav" aria-label="Members' pages">
+        <a href={links.terminal}>Terminal</a>
+        <a href={links.whales}>Whale watch</a>
+        <a href={`${links.subnets}/scores`}>Trade or hold</a>
       </nav>
-      <SignOut />
-      {/* under 520 px a three line icon (hub.css), its name still "Menu" */}
-      <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">
-        <span className="menu-t">Menu</span>
-      </button>
+      <nav className="pg" aria-label="Swarm pages">
+        <a className="pg-price" href={links.home}>
+          Price
+        </a>
+        <a className="pg-burns" href={links.burns}>
+          Burns
+        </a>
+        <a className="pg-gamma" href={links.gamma}>
+          Gamma
+        </a>
+        <a className="pg-subs" href={links.subnets}>
+          Subnets
+        </a>
+      </nav>
+      <nav className="side-nav" aria-label="On this page">
+        <PartLinks />
+      </nav>
+      <nav className="fun" aria-label="Fun corner">
+        <span>Fun corner</span>
+        <a href={links.tierlist}>Tier list</a>
+        <a href={links.smart}>Quiz</a>
+      </nav>
       <div className="side-soc">
-        <Socials quiz={links.smart} />
+        <Socials />
+        {/* a form, so no link can do it */}
+        <form className="side-out" action={SIGN_OUT} method="post">
+          <button type="submit">Sign out</button>
+        </form>
       </div>
       <p className="side-note">{DISCLAIMER}</p>
-      <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
-        <MemberPages links={links} />
-        <a className="menu-burns" href={links.burns}>
-          Burn tracker
-        </a>
-        <a className="menu-burns menu-gamma" href={links.gamma}>
-          Gamma tracker
-        </a>
-        <a className="menu-burns menu-tiers" href={links.tierlist}>
-          Tier list maker
-        </a>
-        <a className="menu-burns menu-subs" href={links.subnets}>
-          All subnets
-        </a>
-        <SectionLinks group="nav-menu" />
-        <Socials quiz={links.smart} />
-        <SignOut />
-      </nav>
     </header>
   );
 }

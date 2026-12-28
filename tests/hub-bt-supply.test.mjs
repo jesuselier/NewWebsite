@@ -1141,11 +1141,10 @@ test("Staking How: Basket index 30D from the archive's first 30D day block; unti
   assert.equal(at(null), undefined, "no archive: no line");
 });
 
-test("supply panel wiring: one line in BittensorSection after the subnets (Sum of subnet prices) and before Staking, its chip, no gold", () => {
+test("supply panel wiring: one line in BittensorSection after the subnets (Sum of subnet prices) and before Staking, no gold", () => {
   const sec = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.equal(sec.match(/<SupplyPanel /g).length, 1);
   assert.ok(sec.indexOf("<SumPanel ") < sec.indexOf("<SupplyPanel ") && sec.indexOf("<SupplyPanel ") < sec.indexOf("<StakingPanel "));
-  assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
   // the panel gets the TAO daily candles for the $ view (Dec 15, 2026)
   // and the burns page's link for the key's "Burn tracker" (Dec 17, 2026; "All burns" until Dec 18)
   assert.match(sec, /<SupplyPanel d=\{d\} asOf=\{asOf\} btnet=\{props\.btnet\} tao=\{props\.tao\} taoUsd=\{taoUsd\} renderedAt=\{renderedAt\} burnsHref=\{props\.burnsHref\} \/>/);
@@ -1183,7 +1182,7 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
   // two rows of tiles on phones (fix round: three under 600 px): the 3 + 2 grid from 879 px down, no 599 px override
   // for five; four tiles one row, two by two under 600 px; the compact values swap in under 440 and 300 px
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
-  assert.ok(css.includes('html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }'));
+  assert.ok(css.includes('html:not([data-js]) .hub .seg button[aria-checked="false"] { display: none; }'));
   for (const c of ["bt-sup-wash", "bt-sup-proj", "bt-sup-step", "bt-sup-ring"]) assert.match(css, new RegExp(`\\.c-svg \\.${c}\\b`), c);
   assert.ok(!/dasharray/.test(css.slice(css.indexOf(".c-svg .bt-sup-proj"), css.indexOf("}", css.indexOf(".c-svg .bt-sup-proj")))));
   assert.ok(css.includes(".bt-sup-keys { display: grid; flex: 1 1 auto; min-width: 0; }\n.bt-sup-keys > * { grid-area: 1 / 1; min-width: 0; }\n.bt-sup-keys > .bt-sup-off { visibility: hidden; }"));
@@ -1198,7 +1197,7 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
 
 test("the pool tax burn's key links to the burns page in both keys, τ and $ (Dec 17, 2026)", () => {
   const page = readFileSync(new URL("../app/(swarm)/swarm/hub/HubPage.tsx", import.meta.url), "utf8");
-  assert.match(page, /<BittensorSection [^>]*burnsHref=\{links\.burns\} \/>/);
+  assert.match(page, /<BittensorSection [^>]*burnsHref=\{links\.burns\} /);
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet
   assert.match(live, /function BurnKey\(\{ line, href \}: \{ line: BurnKeyLine; href: string \}\)/);

@@ -66,19 +66,19 @@
    merge) adds no box of its own, so the figure lays out as the panel's. */
 .tao-sw { display: flex; }
 .tao-v { display: contents; }
-#bittensor .bt-tao > .p-head { justify-content: flex-start; }
-#bittensor .bt-tao > .p-head > .p-meta { margin-left: auto; }
+.hub .bt-tao > .p-head { justify-content: flex-start; }
+.hub .bt-tao > .p-head > .p-meta { margin-left: auto; }
 @media (max-width: 640px) {
-  #bittensor .bt-tao > .p-head { padding-right: 112px; }
-  #bittensor .bt-tao > .p-head > .p-title { margin-right: 0; }
+  .hub .bt-tao > .p-head { padding-right: 112px; }
+  .hub .bt-tao > .p-head > .p-title { margin-right: 0; }
 }
 /* the smallest phones (under 380 px): the switch's buttons as narrow as the section's other phone switches (9 px
    padding, still 44 px wide) and a 10 px gap after the title, so the switch stays on the title's row at 360 px (the fix
    review of Dec 16, 2026: it wrapped under the title below about 372 px, the header 46 px taller). From 340 px down it
    wraps under the title, clear of the icons. */
 @media (max-width: 379px) {
-  #bittensor .bt-tao > .p-head { column-gap: 10px; }
-  #bittensor .bt-tao .tao-sw .seg button { min-width: 44px; padding: 0 9px; }
+  .hub .bt-tao > .p-head { column-gap: 10px; }
+  .hub .bt-tao .tao-sw .seg button { min-width: 44px; padding: 0 9px; }
 }
 
 /* ---------- Largest subnets, 30 days: ten small multiples (BUILD-SPEC 7.6) ----------
@@ -128,7 +128,7 @@
    docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Host
    Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
    left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24h τ, Flow 1D τ (Dec 14, 2026), Vol/Cap, Liquidity τ,
-   Root Prop and the Last 7 days line. It fits whole from a 1,073 px table (a window of about 1,435 px and up: a 1,440 px
+   Root Prop and the Last 7 days candles. It fits whole from a 1,073 px table (a window of about 1,435 px and up: a 1,440 px
    window fits again, as before Flow 1D, Subnet 133 px; from a 1,136 px panel body every column shares the extra width
    instead of Subnet alone); narrower (1,366 and 1,280 px windows, tablets) it scrolls sideways inside .scr-wrap with
    the Subnet column pinned.
@@ -137,7 +137,7 @@
    buttons. The Subnet
    cell is a button (logo or monogram, name, SN, a chevron) that opens the row's detail in a row under it. Changes are
    sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text step (--viz-div-neg-3, as every down
-   number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the line is --viz-up or
+   number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the candles are --viz-up and
    --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg, .scr-off, .more) are
    in hub.css. */
 .scr-x { width: 100%; min-width: 1073px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
@@ -162,7 +162,7 @@
    and the 6 px that line it up with the figures, in τ and in $, measured Dec 14, 2026: "Liquidity $" 51.1 px), each
    figure column its usual widest figure ("-$66.2K", "$0.9570"); Subnet takes what is left (128 px at the table's 1,073
    px, 133 px in a 1,440 px window). Every change column (1H to 1M) is 60 px, so an 8 character change ("+138.27%")
-   runs at most 2 px into its own padding and never into the figure before it (Dec 14, 2026 review: at 57 px it did); Last 7 days draws a 62 px line */
+   runs at most 2 px into its own padding and never into the figure before it (Dec 14, 2026 review: at 57 px it did); Last 7 days draws its candles 62 px wide */
 .scr-x .scr-rank { width: 58px; padding-left: 16px; }
 .scr-x thead th.scr-rank { padding-left: 0; }
 .scr-x thead .scr-rank button { padding-left: 16px; padding-right: 0; }
@@ -183,12 +183,11 @@
 .scr-x td.scr-rank .num { color: inherit; }
 .scr-x .chg { justify-content: flex-end; }
 .scr-new, .scr-x .scr-off { font-size: 11px; color: var(--swarm-text-muted); }
-/* Last 7 days: the line fills its cell (stretched across, the stroke kept at 1.5 px) */
-.scr-spk { display: block; width: 100%; height: 22px; overflow: visible; }
-.scr-spk path { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.scr-spk.up { color: var(--viz-up); }
-.scr-spk.down { color: var(--viz-down); }
-.scr-spk.flat { color: var(--viz-tick); }
+/* Last 7 days: a candle for every 12 hours, in the hub's up and down (subnets.css .sh draws them) */
+.scr, .hm-sn { --up: var(--viz-up); --dn: var(--viz-down); }
+.scr-spark span + span { display: none; }
+.scr-wk { display: block; height: 22px; }
+@media (pointer: coarse) { .scr-wk { height: 28px; } }
 
 /* the Subnet cell: one button, the row's height; pinned while the numbers scroll */
 .scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 4px 0 8px; background: var(--swarm-surface); }
@@ -231,24 +230,25 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 /* the detail row: pinned to the panel's width, so it stays in view while the table scrolls */
 .scr-x tr.scr-dr > td { height: auto; padding: 0; border-top: 0; overflow: visible; white-space: normal; text-align: left; }
 .scr-d { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 20px 20px; }
-/* at most five tiles, the hub's cap (Dec 14, 2026: there were ten), the related readings paired in split tiles (price
-   and the range's change, market cap and liquidity, emission share and Root Prop, Vol 24h and Vol/Cap, Flow 1D and 7D;
-   stat-tiles.css .tile-split), each τ amount's dollars under it. Five in a row from a 1,040 px panel, beside the range switch;
+/* at most five tiles, the hub's cap (Dec 14, 2026: there were ten), the related readings paired in split tiles (market cap and liquidity, emission share and Root Prop, Vol 24h and Vol/Cap, Flow 1D and 7D;
+   stat-tiles.css .tile-split), each τ amount's dollars under it. Five in a row from a 1,040 px panel;
    below, three over two (a six-column grid); on phones two by two, the last one across both */
 .scr-d .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .scr-d .tiles > .tile { grid-column: span 2; }
 /* (:where keeps these at the base rule's weight, so the 1,040 px and phone layouts below override them) */
 .scr-d .tiles:where([data-n="5"]) > .tile:where(:nth-child(n + 4)), .scr-d .tiles:where([data-n="4"]) > .tile { grid-column: span 3; }
-/* under a 1,040 px panel the tiles take the row's whole width and the range switch goes under them */
-.scr-d .c-top > .tiles[data-n="5"] { flex-basis: 100%; max-width: none; }
 .scr-d .tile-v { font-size: 22px; }
 .scr-d .tile-cv { font-size: 18px; }
-.scr-d .c-unit { margin: 16px 0 4px; }
-.scr-d .c-plot { margin-top: 2px; }
+/* the subnet pages' own chart (subnets.css .cc), in the hub's up and down and on the hub's surface */
+.sn.scr-cc { --up: var(--viz-up); --dn: var(--viz-down); }
+.scr-cc .cc { margin-top: 20px; }
+.scr-cc .cc-top { justify-content: flex-start; }
+.scr-cc .cc-read { margin-top: 16px; }
+.scr-cc .cc-box { grid-template-rows: clamp(280px, 38vh, 380px) 34px; }
+.scr-wait { display: flex; align-items: center; justify-content: center; min-height: 484px; margin: 0; padding: 0 24px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 @container scr (min-width: 1040px) {
   .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }
-  .scr-d .c-top > .tiles[data-n="5"] { flex-basis: 480px; }
   /* five across, a split column is 61 to 65 px from a 1,040 to 1,078 px body: 16 px values keep two shares ("12.15%",
      "13.34%") 7 px apart or more over all 138 subnets (at 18 px they touched; measured Dec 14, 2026) */
   .scr-d .tiles[data-n="5"] .tile-cv { font-size: 16px; }
@@ -286,7 +286,7 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 }
 /* phones: Cap #, Subnet, Price and one more number (the sorted change, emission share, Vol 24h, Vol/Cap, liquidity or
    Root Prop; else 1D, which covers the default market cap order), so the table fits without a sideways scroll and a gain column is always on
-   screen; Last 7 days does not fit. 44 px rows: each Subnet button is a full size tap target. */
+   screen, then the week's candles from a 350 px panel (Dec 28, 2026). 44 px rows: each Subnet button is a full size tap target. */
 @container scr (max-width: 599px) {
   .scr-x { min-width: 0; }
   .scr-x :is(.scr-emissionShare, .scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-marketCapTao, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp, .scr-spark) { display: none; }
@@ -317,6 +317,11 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
   .scr-d .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .scr-d .tile-v { font-size: 18px; }
   .scr-d .tile-cv { font-size: 16px; }
+}
+@container scr (min-width: 350px) and (max-width: 599px) {
+  .scr-x .scr-spark { display: table-cell; width: 76px; }
+  .scr-spark span:has(+ span) { display: none; }
+  .scr-spark span + span { display: inline; }
 }
 /* the narrowest phones: one tile a row, so each pair keeps its two readings side by side */
 @container scr (max-width: 299px) {
@@ -397,53 +402,20 @@ html:not([data-js]) .dca-fix { display: block; }
 .c-over .viz-dot.dca-dot { fill: var(--viz-tick); }
 .dca-p .lk-line.k-price { border-top-width: 2px; }
 
-/* ---------- Chain track, B1 (Dec 14, 2026): the jump bar, Staking, the Deregistration watch's fourth tile ----------
-   Every rule here is scoped to #bittensor or a bt- class, so the sections above keep their layout. */
+/* ---------- Chain track, B1 (Dec 14, 2026): Staking, the Deregistration watch's fourth tile ----------
+   Every rule here is scoped to the Subnets and TAO parts or a bt- class, so the sections after them keep their layout. */
 
-/* the jump bar (BtJump.tsx, PLAN 6.2): the first full-width row of the section's grid, sticky while the section is in
-   view (a grid item sticks within its grid container, checked in Chrome), at the top from 1,024 px and under the 56 px
-   phone top bar below that, under it in the stacking order (.side is 20, its menu a popover). 44 px tall, its chips
-   44 px touch targets, one row that scrolls sideways when it does not fit. The current group: text colour and a 2 px
-   underline in text colour, never gold. */
-#bittensor .bt-jump {
-  grid-column: 1 / -1; position: sticky; top: 0; z-index: 15; display: flex; align-items: stretch; gap: 4px;
-  height: 44px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-  background: var(--swarm-ground); box-shadow: inset 0 -1px var(--swarm-line);
-}
-#bittensor .bt-jump::-webkit-scrollbar { display: none; }
-#bittensor .bt-jump a {
-  display: inline-flex; flex: none; align-items: center; height: 44px; min-width: 44px; padding: 0 12px; border-bottom: 2px solid transparent;
-  font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap;
-}
-#bittensor .bt-jump a:first-child { padding-left: 2px; }
-#bittensor .bt-jump a:hover { color: var(--swarm-text); }
-#bittensor .bt-jump a[aria-current="true"] { color: var(--swarm-text); border-bottom-color: var(--swarm-text); }
-#bittensor .bt-jump a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 4px; }
-@media (max-width: 1023px) { #bittensor .bt-jump { top: 56px; } }
-@media (max-width: 349px) { #bittensor .bt-jump a { padding: 0 9px; } #bittensor .bt-jump a:first-child { padding-left: 2px; } }
-/* With all five chips (News only while the announcements panel is on the page) the bar is wider than a 320 px phone's
-   body at 12 px padding: 9 px from 369 px down and 7 px with a 2 px gap from 349 px down keep them on one row, each chip
-   still 44 px or wider. Without :has() support the bar scrolls sideways as before. */
-@media (max-width: 369px) { #bittensor .bt-jump:has(a:nth-child(5)) a { padding: 0 9px; } #bittensor .bt-jump:has(a:nth-child(5)) a:first-child { padding-left: 2px; } }
-@media (max-width: 349px) { #bittensor .bt-jump:has(a:nth-child(5)) { gap: 2px; } #bittensor .bt-jump:has(a:nth-child(5)) a { padding: 0 7px; } #bittensor .bt-jump:has(a:nth-child(5)) a:first-child { padding-left: 2px; } }
-@media (forced-colors: active) { #bittensor .bt-jump a[aria-current="true"] { border-bottom-color: CanvasText; } }
-/* landing: a chip (or any link to a Bittensor panel) puts the panel's head just under the bar: 44 + 12 px from 1,024 px,
-   56 + 44 + 12 below it; a table view opened in the section keeps its head clear of the bar the same way. A shared
-   link's first landing is redone by HashLanding once the page has loaded (smooth scrolling ran during hydration). An
-   old anchor kept at a panel's top (.p-alias: TAO price's taobtc and taoperp) lands as the panel. Every chip is at
-   least 44 px wide (Price was 43 px at 320 px) */
-#bittensor .panel, #bittensor .p-alias, #bittensor details.tv { scroll-margin-top: 56px; }
+/* landing: a link to a panel puts its head just under what sticks (hub.css .panel); a table view opened in it the same way */
 /* a panel the server had no data for (final review fixes, Dec 15, 2026): its title and its one Unavailable line, the
    body's reserved chart height left out (the TAO candles failing left about 1,900 px of empty frames at 390 px). The
    state is the server's: a panel never turns unavailable, or back, while the page is open (PanelShell), so nothing
    moves. */
-#bittensor .panel[data-state="unavailable"] > .p-body { display: none; }
+.hub .panel[data-state="unavailable"] > .p-body { display: none; }
 /* without JavaScript a switch cannot change anything (final review fixes, Dec 15, 2026: the range and window switches
    showed every option and did nothing): each shows its selected option only, as a state label, the way TAO DCA shows
    its defaults as text. html[data-js] is set before the first paint, so with JavaScript nothing moves. */
-html:not([data-js]) #bittensor .seg button[aria-checked="false"] { display: none; }
-html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: default; }
-@media (max-width: 1023px) { #bittensor .panel, #bittensor .p-alias, #bittensor details.tv { scroll-margin-top: 112px; } }
+html:not([data-js]) .hub .seg button[aria-checked="false"] { display: none; }
+html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 
 /* Staking: five tiles in one row on a wide panel; below 880 px the root yield split and After inflation share the
    first row and the gate, Staked and Hold half of root the second (a six-column grid, as the Trending panel's views) */
@@ -597,12 +569,10 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 
 /* ---------- Subnets track, B4 (Dec 15, 2026): the screener detail's Cost 100τ (scr-d3) ----------
    a third column in the second tile (Market cap and liquidity) for a pool that can be priced (SubnetDetail.tsx). That
-   tile gets the room: from a 1,040 px panel body the five tiles take the whole row (the range switch goes under them)
-   and the second is half again as wide as the others; 600 to 1,039 px the first two share the top row, the second
+   tile gets the room: from a 1,040 px panel body the five tiles take the whole row and the second is half again as wide as the others; 600 to 1,039 px the first two share the top row, the second
    twice as wide, and the other three share the next; on phones the first two take a row each. A detail without the
    column keeps the layout above */
 @container scr (min-width: 1040px) {
-  .scr-d.scr-d3 .c-top > .tiles[data-n="5"] { flex-basis: 100%; }
   .scr-d.scr-d3 .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
 }
 @container scr (min-width: 600px) and (max-width: 1039px) {
@@ -733,8 +703,7 @@ html:not([data-js]) #bittensor .seg button { pointer-events: none; cursor: defau
 @container (max-width: 639px) { .sh-lim dl { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px), (pointer: coarse) { .sh-lim > summary { min-height: 44px; } }
 .bt-shorts .c-more:has(> details[open]) { margin-top: 14px; border-top: 1px solid var(--swarm-line); }
-#bittensor .sh-lim { scroll-margin-top: 56px; }
-@media (max-width: 1023px) { #bittensor .sh-lim { scroll-margin-top: 112px; } }
+.sh-lim { scroll-margin-top: var(--land); }
 
 /* ---------- Shorter wallets (Dec 16, 2026, Jesus: "click on the wallet that's shorting (the big ones) & have a
    breakdown of their PNL the past 30 days, what they're currently holding"): charts/ShortWallet.tsx and

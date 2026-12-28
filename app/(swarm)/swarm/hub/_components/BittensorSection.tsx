@@ -18,7 +18,6 @@ import type { BittensorData, BtHistory, BtRoot, Candle, MarksData, SourceResult,
 import type { BtNet } from "@/lib/hub/supply";
 import type { Announcement } from "@/lib/hub/discord";
 import Announcements from "./Announcements";
-import BtJump from "./BtJump";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
 import { EmissionFigure, EmissionHow, EmissionTable, EmissionTiles, EmissionUnit } from "./charts/EmissionLive";
@@ -41,6 +40,7 @@ import StakeFlowPanel from "./StakeFlowPanel";
 import StakingPanel from "./StakingPanel";
 import SupplyPanel from "./SupplyPanel";
 import SubnetHeatmap from "./SubnetHeatmap";
+import TrendingPanel from "./TrendingPanel";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 // the TAO price and TAO DCA panels stand on Hyperliquid's TAO daily candles alone: their line names that read (final
@@ -49,9 +49,6 @@ const HL_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no TA
 const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no DCA is shown.";
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
 const NO_SUBNET_LIST = "Unavailable. The Bittensor chain did not answer, so the ten largest subnets cannot be picked.";
-
-/** The jump bar's chips' panels, in page order (BtJump.tsx BT_GROUPS); News's, #announcements, goes first when it shows. */
-const BT_CHIPS = ["tao", "subnet-heatmap", "supply", "dca"];
 
 /** A change chip for a tile: the signed percent at one decimal, teal up, coral down (as signedPct rounds it). */
 function chip(x: number): StatDelta {
@@ -71,23 +68,20 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * Bittensor (BUILD-SPEC section 4 and 7.5 to 7.9), in Jesus's order (Dec 16, 2026: "Bittensor announcements at top of
- * Bittensor section", "Tao vs btc ... should be a toggle in Tao price section", "Subnet heat map should be under Tao
- * price section", "Subnet screener should be under subnet heatmap", "Sum of subnets under subnet screener", "Staking
- * should be lower", "Tao DCA should be last"), in groups the jump bar names (BtJump.tsx): News (Bittensor
- * announcements, Announcements.tsx, when there are posts), Price (TAO price, its USD or BTC view, charts/TaoView.tsx),
- * Subnets (the Subnet heatmap, the Subnet screener, Sum of subnet prices), Supply (Supply and halving, SupplyPanel.tsx;
- * Stake flow, StakeFlowPanel.tsx; Subnet shorts, ShortsPanel.tsx: every open short on the chain; Staking,
- * StakingPanel.tsx; Largest subnets, 30 days; Emission share (top 5); Deregistration watch), then DCA (TAO DCA, the
- * section's last panel). Every panel full width. A shared link to any of them lands through HashLanding.tsx, an old
- * TAO vs BTC or TAO perp link on TAO price's BTC view. Dashboard style,
- * no sentences: each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data
- * as the chart (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
- * nothing under it. Data lines are in the info disclosure; sources and definitions in the footer's "Sources and
- * method". USD figures use the page's one TAO price: Hyperliquid's TAO mark while it is
- * under 3 minutes old, otherwise the chain's own oracle, otherwise Hyperliquid's last mark (page.tsx, pageTaoMark), n/a
- * only without any. Each chart takes its panel state from its PRIMARY source and degrades a secondary one in place
- * (section 5) only when that one is missing altogether: the age of data never hides a number (Jesus, Dec 7, 2026).
+ * The hub's first two parts. Subnets (Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub" / "Priority
+ * should be on subnets and providing value there"): the Subnet screener with two subnets to compare on top of it, the
+ * subnets trending now, the heatmap, then the panels that add them up (Sum of subnet prices, Stake flow, Subnet shorts,
+ * Largest subnets, Emission share, Deregistration watch). TAO: Bittensor's announcements when there are posts, TAO price
+ * (its USD or BTC view, charts/TaoView.tsx), Supply and halving, Staking, TAO DCA. One component, because both parts read
+ * the same rows and prices; each part is a Section of its own (lib/hub/hubParts.ts). A shared link to any panel lands
+ * through HashLanding.tsx, an old TAO vs BTC or TAO perp link on TAO price's BTC view. Dashboard style, no sentences:
+ * each panel is its header (title, the info and table icons), 3 stat tiles computed from the same data as the chart
+ * (lib/hub/charts/*.ts tiles builders) with the controls on their row, the unit the chart needs, then the chart with
+ * nothing under it. Data lines are in the info disclosure. USD figures use the page's one TAO price: Hyperliquid's TAO
+ * mark while it is under 3 minutes old, otherwise the chain's own oracle, otherwise Hyperliquid's last mark
+ * (HubPage.tsx, pageTaoMark), n/a only without any. Each chart takes its panel state from its PRIMARY source and
+ * degrades a secondary one in place (section 5) only when that one is missing altogether: the age of data never hides
+ * a number (Jesus, Dec 7, 2026).
  */
 export default function BittensorSection(props: {
   bittensor: SourceResult<BittensorData>;
@@ -107,6 +101,8 @@ export default function BittensorSection(props: {
   renderedAt: number;
   /** The burns page (lib/hub/links.ts hubLinks burns), linked from Supply and halving's pool tax burn. */
   burnsHref: string;
+  /** The subnet pages (hubLinks subnets): the screener's comparison and each open row link there. */
+  subnetsHref: string;
 }) {
   const { bittensor, renderedAt } = props;
   const d = bittensor.ok ? bittensor.data : null;
@@ -142,52 +138,42 @@ export default function BittensorSection(props: {
   // array, so the page sends TAO's daily closes once (Dec 20, 2026)
   const taoDays = taoRows(props.tao);
   return (
-    // Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
-    // shows them (the TAO perp panel did until it was removed, Dec 15, 2026). The heading names the search phrase
-    // (Dec 16, 2026); the sidebar, the menu and the jump bar keep "Bittensor"
-    <Section id="bittensor" title="Bittensor subnet analytics" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
-      {/* the jump bar: one chip per group whose first panel is on the page (News only with the announcements) */}
-      <BtJump present={props.announcements.length ? ["announcements", ...BT_CHIPS] : BT_CHIPS} />
-      {/* the news first, the section's overview (Dec 16, 2026): absent without posts */}
-      <Announcements posts={props.announcements} />
-      <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
-      <HashLanding btc={taoBtc !== null} />
-      {/* the subnets under the price (Jesus, Dec 16, 2026): the heatmap, the screener's rows under it, then their prices added up */}
-      <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <PanelShell
-        id="screener"
-        title="Subnet screener"
-        source="bittensor"
-        asOf={asOf}
-        renderedAt={renderedAt}
-        unavailableText={BT_DOWN}
-        className="c-scr"
-      >
-        {d && rows ? (
-          <>
-            <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} taoUsd={taoUsd} />
-            <div className="scr-more">
-              <ScreenerHow rows={rows} histAsOf={histAsOf} block={block} />
-            </div>
-          </>
-        ) : (
-          <div className="scr-empty" />
-        )}
-      </PanelShell>
-      <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
-      {/* Stake flow (and Subnet shorts, the pool moves it counts) under Sum of subnet prices; Staking under Supply and
-          halving (Jesus, Dec 16, 2026: "stakeflow should be under sum of subnets", "staking should be under supply and
-          halving") */}
-      <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
-      <ShortsPanel d={d} rows={rows} histAsOf={histAsOf} renderedAt={renderedAt} />
-      <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} burnsHref={props.burnsHref} />
-      <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
-      <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
-      <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />
-      <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
-      {/* the calculator last (Jesus, Dec 16, 2026: "Tao DCA should be last") */}
-      <DcaPanel tao={props.tao} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
-    </Section>
+    <>
+      <Section id="subnets" part="subnets" title="Subnets" updated={asOf} live={asOf !== null ? "bittensor" : undefined}>
+        <PanelShell id="screener" title="Subnet screener" source="bittensor" asOf={asOf} renderedAt={renderedAt} unavailableText={BT_DOWN} className="c-scr">
+          {d && rows ? (
+            <>
+              <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} />
+              <div className="scr-more">
+                <ScreenerHow rows={rows} histAsOf={histAsOf} block={block} />
+              </div>
+            </>
+          ) : (
+            <div className="scr-empty" />
+          )}
+        </PanelShell>
+        <TrendingPanel bittensor={bittensor} bthist={props.bthist} renderedAt={renderedAt} />
+        <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} renderedAt={renderedAt} />
+        <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
+        <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+        <ShortsPanel d={d} rows={rows} histAsOf={histAsOf} renderedAt={renderedAt} />
+        <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
+        <EmissionPanel d={d} input={emission} asOf={asOf} tao={tao} usdAt={usdAt} renderedAt={renderedAt} />
+        <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
+      </Section>
+      {/* Updated: the chain's snapshot, else TAO's candles. Not the marks: with the chain and the candles down no panel
+          shows them (the TAO perp panel did until it was removed, Dec 15, 2026) */}
+      <Section id="bittensor" part="tao" title="TAO" updated={asOf ?? (props.tao.ok ? props.tao.asOf : null)} live={asOf !== null ? "bittensor" : undefined}>
+        {/* the news first (Dec 16, 2026): absent without posts */}
+        <Announcements posts={props.announcements} />
+        <TaoPanel tao={props.tao} btc={props.btc} series={taoBtc} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
+        <HashLanding btc={taoBtc !== null} />
+        <SupplyPanel d={d} asOf={asOf} btnet={props.btnet} tao={props.tao} taoUsd={taoUsd} renderedAt={renderedAt} burnsHref={props.burnsHref} />
+        {/* Staking under Supply and halving, the calculator last (Jesus, Dec 16, 2026) */}
+        <StakingPanel d={d} asOf={asOf} btroot={props.btroot} btnet={props.btnet} renderedAt={renderedAt} />
+        <DcaPanel tao={props.tao} rows={taoDays} marks={props.marks} renderedAt={renderedAt} />
+      </Section>
+    </>
   );
 }
 

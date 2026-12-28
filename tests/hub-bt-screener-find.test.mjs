@@ -257,9 +257,8 @@ test("the field's CSS: hidden without JavaScript like the fold's button, 16 px t
   assert.match(css, /@media \(min-width: 1024px\) \{\s*\.scr-find \{ flex: 0 0 220px; height: 38px;/);
   assert.match(css, /html\[data-js\] \.scr-tools \{ position: absolute; z-index: 2; top: 9px; right: 56px; flex-wrap: nowrap;/);
   for (const [, body] of css.matchAll(/\.scr-(?:find|unit|sort)[^{]*\{([^}]*)\}/g)) assert.ok(!/\border:/.test(body), `no order: ${body}`);
-  // a screener under 350 px (a 360 px phone): Sort by on one line, the switch and the search on the next (two lines),
-  // the search as tall as the switch
-  assert.match(css, /@container scr \(max-width: 349px\) \{\s*\.scr-sort \{ flex: 1 0 100%; \}\s*\.scr-unit \{ margin-left: 0; \}\s*\.scr-find \{ flex: 1 1 0; height: 52px; \}\s*\}/);
+  // a screener under 350 px (a 360 px phone): the select and the switch share one line, "Sort by" for screen readers
+  assert.match(css, /@container scr \(max-width: 349px\) \{\s*\.scr-sort \{ flex: 1 1 0; min-width: 0; \}\s*\.scr-sort span \{ position: absolute; width: 1px; height: 1px;/);
   // a row a search sets aside is hidden; the rows a search shows keep the space under them
   assert.ok(css.includes(".scr .r-out { display: none; }"));
   assert.ok(css.includes(".scr.finding { padding-bottom: 20px; }"));
@@ -304,6 +303,10 @@ function table() {
     "./Num": load("Num.tsx", {}),
     "./ScreenerLogo": load("ScreenerLogo.tsx", {}),
     "./SubnetDetail": { default: () => null },
+    // the comparison on top of the table (Dec 28, 2026; its finder opens the subnet pages' own list) and the week's
+    // candles, drawn once the row is on screen, so the server's rows hold none
+    "./CompareBar": { __esModule: true, default: () => React.createElement("div", { className: "cmp" }) },
+    "../../subnets/_components/Shape": { __esModule: true, default: () => null },
     "./costStore": { setOpenCost: () => {} },
     // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server (it
     // reads the live store's newest chain read for the quick search, Dec 20, 2026: the real one too, empty here)
@@ -314,13 +317,13 @@ function table() {
     priceTao: null, poolTao: null, emissionShare: null, emissionOn: true, started: true, h4: null, m1: null, vol24h: null,
     volCap: null, rootProp: null, flow1d: null, flow7d: null, ...it, logo: it.logo ? "0a1b2c3d" : null,
   }));
-  const props = { items, block: fx.block, monthT: null, weekFrom: null, recent: null, monthAnchors: null, histAsOf: null, daily: null, taoUsd: null, hide: [] };
+  const props = { items, block: fx.block, base: "/subnets", recent: null, monthAnchors: null, histAsOf: null, daily: null, taoUsd: null, hide: [] };
   return renderToStaticMarkup(React.createElement(Table, props));
 }
 
 test("the server's table: 10 rows on screen, the rest behind Show all, the field empty, no clear button, a quiet count", () => {
   const html = table();
-  assert.match(html, /^<div class="scr more" data-phone="d1" data-unit="tao">/);
+  assert.match(html, /^<div class="scr more" data-phone="d1" data-unit="tao"><div class="cmp"><\/div><div class="scr-tools">/, "the comparison, then the tools");
   const body = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
   const trs = [...body.matchAll(/<tr( class="([^"]*)")?>/g)].map((m) => m[2] ?? "");
   assert.equal(trs.length, 132, "every row drawn");

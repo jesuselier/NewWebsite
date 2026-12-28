@@ -348,23 +348,3 @@ test("Subnet vol 24h in the panel: the screener's own rows, a fourth tile, $ liv
   assert.ok(css.includes('.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }'));
   assert.ok(css.includes('@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }'));
 });
-
-test("the subnet extras' footer lines: each in the Bittensor list once, with its panel", async () => {
-  const { SUBNET_EXTRA_DEFINITIONS, bittensorDefinitions } = await import("../lib/hub/definitions.ts");
-  const terms = bittensorDefinitions().map((d) => d.term);
-  assert.deepEqual(
-    SUBNET_EXTRA_DEFINITIONS.map((d) => d.term),
-    ["Cost 100 τ", "Subnet vol 24h", "Subnet gainers, losers"],
-  );
-  for (const d of SUBNET_EXTRA_DEFINITIONS) assert.equal(terms.filter((t) => t === d.term).length, 1, d.term);
-  // page order (Dec 15, 2026 merge with the integration track): each line right after its panel's own line
-  for (const [before, term] of [
-    ["Sum of prices", "Subnet vol 24h"],
-    ["Subnet heatmap", "Subnet gainers, losers"],
-    ["Root Prop", "Cost 100 τ"],
-  ]) {
-    const at = terms.indexOf(before);
-    assert.ok(at > 0, before);
-    assert.equal(terms[at + 1], term, `${term} after ${before}`);
-  }
-});

@@ -1,6 +1,6 @@
 /* martinezaccess.com's front page, the New Year offer (app/(funnel), Dec 24, 2026): the whole offer on one screen, centred,
-   midnight and gold. The Swarm brand's typefaces, its ink and its core's gold, gold only on the year, the steps' cells and
-   what to press. Phones first: nothing under 14 px, 44 px targets. The picture behind it is NewYearArt.tsx. */
+   midnight and gold. The Swarm brand's typefaces, its ink and its core's gold, gold only on the year, the cells and what to
+   press. Phones first: nothing under 14 px, 44 px targets. The picture behind it is NewYearArt.tsx. */
 :root { --ink: #07070C; --panel: #111118; --line: #26262F; --paper: #F4F1EA; --soft: #B4AFA5; --gold: #F5C542; --pale: #FFE9A8; --on-gold: #15120A; --pad: 20px; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--ink); -webkit-text-size-adjust: 100%; }
@@ -16,11 +16,11 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
 .skip:focus { left: 0; }
 
 .ny-btn {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 62px; padding: 0 44px; border-radius: 31px;
-  background: linear-gradient(180deg, #FFDC74, var(--gold) 55%); color: var(--on-gold); font: 700 19px/1 var(--text), system-ui, sans-serif; text-decoration: none; white-space: nowrap;
-  box-shadow: 0 0 0 6px rgb(245 197 66 / .16); transition: filter .16s ease, scale .12s ease, box-shadow .16s ease;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 24px;
+  background: linear-gradient(180deg, #FFDC74, var(--gold) 55%); color: var(--on-gold); font: 700 17px/1 var(--text), system-ui, sans-serif; text-decoration: none; white-space: nowrap;
+  box-shadow: 0 0 0 4px rgb(245 197 66 / .16); transition: filter .16s ease, scale .12s ease, box-shadow .16s ease;
 }
-.ny-btn:hover { filter: brightness(1.05); box-shadow: 0 0 0 8px rgb(245 197 66 / .24); }
+.ny-btn:hover { filter: brightness(1.05); box-shadow: 0 0 0 6px rgb(245 197 66 / .24); }
 .ny-btn:active { scale: .98; }
 
 .ny-hero {
@@ -43,21 +43,26 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
 .ny-lede strong { color: var(--paper); font-weight: 700; }
 .ny-fine { margin-top: 12px; color: var(--soft); font-size: 14px; }
 
-/* the three steps: rows on a phone, side by side from 760 px, a line running through their cells */
-.ny-steps { counter-reset: s; display: grid; width: 100%; max-width: 440px; margin-bottom: clamp(16px, 2.6vh, 30px); border: 1px solid var(--line); border-radius: 24px; background: rgb(17 17 24 / .82); text-align: left; }
-.ny-steps li { counter-increment: s; position: relative; display: grid; grid-template-columns: 46px 1fr; column-gap: 14px; align-items: center; padding: 11px 16px; }
+/* the two free months and what they add up to: rows on a phone, cards side by side from 760 px. What each is worth is in its
+   cell (+1, +1, 2), one honeycomb cell of the year above */
+.ny-steps { display: grid; width: 100%; max-width: 440px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 24px; background: rgb(17 17 24 / .82); text-align: left; }
+.ny-steps li { position: relative; display: grid; grid-template-columns: 46px 1fr; gap: 10px 14px; align-items: center; padding: 14px 16px 18px; }
 .ny-steps li + li { border-top: 1px solid var(--line); }
-.ny-steps li::before {
-  content: counter(s); grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 50px; color: var(--gold); font: 600 18px/1 var(--display), system-ui, sans-serif;
+.ny-hex {
+  display: grid; place-items: center; width: 46px; height: 52px; color: var(--gold); font: 600 19px/1 var(--display), system-ui, sans-serif;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 66'%3E%3Cpath d='M29 2 56 17.5v31L29 64 2 48.500v-31Z' fill='%231B1810' stroke='%23F5C542' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.ny-steps h2 { align-self: end; font-size: 17px; line-height: 1.2; }
-.ny-steps p { align-self: start; color: var(--soft); font-size: 16px; line-height: 1.35; text-wrap: balance; }
-.ny-win { border-radius: 0 0 23px 23px; background: linear-gradient(90deg, rgb(245 197 66 / .15), rgb(245 197 66 / .04)); }
+.ny-win .ny-hex { color: var(--on-gold); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 66'%3E%3Cpath d='M29 2 56 17.5v31L29 64 2 48.500v-31Z' fill='%23F5C542'/%3E%3C/svg%3E"); }
+.ny-steps h2 { font-size: 18px; line-height: 1.2; }
+.ny-steps p { color: var(--soft); font-size: 16px; line-height: 1.4; text-wrap: balance; }
+.ny-steps .ny-free { color: var(--pale); font-weight: 700; }
+.ny-steps :is(h2, p) > span { white-space: nowrap; }
+.ny-code { padding: 1px 8px; border-radius: 7px; background: rgb(245 197 66 / .16); color: var(--pale); font-weight: 700; }
+.ny-steps .ny-btn { grid-column: 1 / -1; }
+.ny-steps .ny-win { padding-bottom: 14px; border-radius: 0 0 23px 23px; background: linear-gradient(90deg, rgb(245 197 66 / .15), rgb(245 197 66 / .04)); }
 .ny-win h2 { color: var(--pale); }
-.ny-win a { display: inline-flex; align-items: center; min-height: 44px; margin: -9px 0; color: var(--paper); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 4px; }
-/* the DM link: his X, gold, tall enough to tap */
-.ny-steps a { display: inline-block; margin: -10px 0; padding: 10px 0; color: var(--pale); font-weight: 700; text-underline-offset: 4px; }
+/* the DM link: his X, tall enough to tap */
+.ny-win a { display: inline-block; margin: -10px 0; padding: 10px 0; color: var(--paper); font-weight: 700; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 
 /* ---------- screenshots: a strip to swipe on a phone, side by side on a computer ---------- */
 .ny-wins { padding: 48px 0 40px; text-align: center; }
@@ -112,30 +117,26 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
 .ny-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ny-foot p { max-width: 860px; margin: 0 auto; text-wrap: balance; }
 
-/* a small phone keeps the button on its first screen */
+/* phones: the first button is on the first screen, whatever the height */
+@media (max-width: 759px) {
+  .ny-year { font-size: clamp(64px, min(25vw, 17vh), 150px); }
+}
 @media (max-width: 480px) and (max-height: 620px) {
   .ny-hero { padding-top: 4px; }
   .ny-mid { padding-top: 0; }
-  .ny-year { font-size: min(24vw, 76px); }
   .ny-hero h1 { font-size: min(7.7vw, 28px); }
   .ny-lede { margin-bottom: 12px; line-height: 1.35; }
-  .ny-steps { margin-bottom: 14px; }
-  .ny-steps li { padding-block: 7px; }
-  .ny-btn { min-height: 56px; }
 }
-@media (max-width: 480px) { .ny-btn { width: 100%; max-width: 440px; } }
 @media (min-width: 760px) {
   :root { --pad: 32px; }
   .ny-hero { padding-top: 22px; }
   .ny-logo img { width: 156px; }
-  .ny-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 960px; border: 0; background: none; text-align: center; }
-  .ny-steps li { grid-template-columns: 1fr; justify-items: center; align-content: start; padding: 0 12px; }
-  .ny-steps li + li { border-top: 0; }
-  .ny-steps li + li::after { content: ""; position: absolute; top: 29px; right: calc(50% + 40px); width: calc(100% - 80px); height: 1.5px; background: linear-gradient(90deg, rgb(245 197 66 / .15), rgb(245 197 66 / .6), rgb(245 197 66 / .15)); }
-  .ny-steps li::before { grid-row: auto; width: 52px; height: 59px; margin-bottom: 12px; font-size: 21px; }
-  .ny-steps h2 { font-size: clamp(18px, 1.6vw, 22px); }
-  .ny-steps p { margin-top: 4px; font-size: 18px; }
-  .ny-win { border-radius: 0; background: none; }
+  .ny-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 960px; border: 0; background: none; text-align: center; }
+  .ny-steps li, .ny-steps .ny-win { display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 14px 20px; border: 1px solid var(--line); border-radius: 24px; background: rgb(17 17 24 / .82); }
+  .ny-steps .ny-win { justify-content: center; border-color: rgb(245 197 66 / .55); background: radial-gradient(90% 90% at 50% 0%, rgb(245 197 66 / .18), transparent), rgb(17 17 24 / .82); }
+  .ny-steps .ny-btn { width: 100%; margin-top: auto; }
+  .ny-steps h2 { font-size: 20px; }
+  .ny-steps p { margin-top: 4px; font-size: 17px; }
 }
 @media (min-width: 760px) {
   .ny-member { width: min(1320px, 88vw); margin-inline: auto; padding: 28px; }
@@ -152,14 +153,11 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
   .ny-hero h1 { font-size: clamp(44px, min(6vw, 8.4vh), 96px); }
   .ny-lede { font-size: clamp(21px, 2.7vh, 30px); }
   .ny-steps { gap: 20px; max-width: min(1320px, 88vw); }
-  .ny-steps li { padding: clamp(16px, 2.6vh, 34px) 20px clamp(18px, 2.8vh, 36px); border: 1px solid var(--line); border-radius: 28px; background: rgb(17 17 24 / .82); }
-  .ny-steps li + li { border-top: 1px solid var(--line); }
-  .ny-steps li + li::after { content: none; }
-  .ny-steps li::before { width: clamp(50px, 7.4vh, 84px); height: clamp(57px, 8.4vh, 96px); margin-bottom: clamp(8px, 1.5vh, 18px); font-size: clamp(20px, 3vh, 32px); }
-  .ny-steps h2 { font-size: clamp(23px, min(2vw, 3.6vh), 36px); }
-  .ny-steps p { margin-top: clamp(4px, .8vh, 10px); font-size: clamp(18px, 2.4vh, 26px); }
-  .ny-steps .ny-win { border-color: rgb(245 197 66 / .55); background: radial-gradient(90% 90% at 50% 0%, rgb(245 197 66 / .18), transparent), rgb(17 17 24 / .82); }
-  .ny-btn { min-height: clamp(62px, 8.6vh, 88px); padding: 0 clamp(48px, 5vw, 84px); border-radius: 44px; font-size: clamp(20px, 2.7vh, 28px); }
+  .ny-steps li, .ny-steps .ny-win { gap: clamp(8px, 1.4vh, 16px); padding: clamp(14px, 2.2vh, 30px) 24px clamp(18px, 2.6vh, 32px); border-radius: 28px; }
+  .ny-hex { width: clamp(48px, 7vh, 80px); height: clamp(54px, 7.9vh, 91px); font-size: clamp(20px, 2.9vh, 32px); }
+  .ny-steps h2 { font-size: clamp(18px, min(1.74vw, 3.4vh), 32px); }
+  .ny-steps p { margin-top: clamp(2px, .6vh, 8px); font-size: clamp(17px, 2.2vh, 24px); }
+  .ny-steps .ny-btn { max-width: 380px; min-height: clamp(48px, 7vh, 72px); border-radius: 36px; font-size: clamp(18px, 2.4vh, 24px); }
   .ny-foot { font-size: 15px; }
   .ny-foot a { font-size: 17px; }
 }
