@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
-import { BOT, MEMBER_WIN, OFFER, WINS, type WinShot } from "@/lib/funnel";
+import { DM, MEMBER_WIN, OFFER, WINS, type WinShot } from "@/lib/funnel";
 import NewYearArt from "./_components/NewYearArt";
 
 // The New Year offer on one screen (lib/funnel.ts holds its facts). The personal homepage that stood here is at /home,
@@ -98,15 +98,12 @@ export default function FunnelPage() {
               </li>
               <li className="ny-win">
                 <h2>1 month free</h2>
-                {BOT.href ? (
-                  <p>
-                    <a href={BOT.href} target="_blank" rel="noopener noreferrer">
-                      {BOT.label}
-                    </a>
-                  </p>
-                ) : (
-                  <p className="ny-todo">{BOT.placeholder}</p>
-                )}
+                <p>
+                  <a href={DM.href} target="_blank" rel="noopener noreferrer">
+                    {DM.label}
+                  </a>{" "}
+                  {DM.rest}
+                </p>
               </li>
             </ol>
             <Start />
@@ -117,14 +114,16 @@ export default function FunnelPage() {
           <section className="ny-wins" aria-labelledby="ny-w">
             <h2 id="ny-w">Wins inside Swarm</h2>
             <figure className="ny-member">
-              <figcaption>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={MEMBER_WIN.avatar} alt="" width={160} height={160} loading="lazy" />
-                <p>
-                  <cite>{MEMBER_WIN.name}</cite> <time>{MEMBER_WIN.sent}</time>
-                </p>
-                <blockquote>{MEMBER_WIN.said}</blockquote>
-              </figcaption>
+              {MEMBER_WIN.by && (
+                <figcaption>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={MEMBER_WIN.by.avatar} alt="" width={160} height={160} loading="lazy" />
+                  <p>
+                    <cite>{MEMBER_WIN.by.name}</cite> <time>{MEMBER_WIN.by.sent}</time>
+                  </p>
+                  <blockquote>{MEMBER_WIN.by.said}</blockquote>
+                </figcaption>
+              )}
               <div>
                 {MEMBER_WIN.shots.map((w) => (
                   <Shot key={w.id} shot={w} />

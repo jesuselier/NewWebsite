@@ -15,10 +15,8 @@ const BUSY_MS = 30_000;
  * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the sidebar or top-bar Join
  *   Swarm then turns to the outline style), "out" otherwise.
  * - The CTA ring runs one lap (2.4 s) when its button comes into view, again on hover or focus; nothing loops.
- * - Scrollspy: aria-current on the nav link of the panel being read (at the page's end, the last one on screen). When the
- *   reader enters another section its drop down opens and the last one closes; one they opened by hand stays until then.
- *   On phones the button at the foot of the screen names that panel (Sidebar.tsx HereButton), from the second screen on
- *   and never beside the bottom CTA.
+ * - Scrollspy: aria-current on the nav link of the section being read, or of Trending subnets, a panel with a link of its
+ *   own (at the page's end, the last one on screen).
  * - The page keeps itself current (Jesus, Dec 7, 2026: "it can update live as it updates in the market"; this replaces
  *   the old rule that data never changes in front of the reader). It asks the server for a newer copy of the page
  *   (router.refresh(): the same cached ISR page's RSC payload, about 100 KB brotli; no source is called from the
@@ -184,13 +182,7 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
 
     // Scrollspy: what the nav links to (Sidebar's NAV, read from the links' data-spy), in page order.
     const spyIds = [...new Set([...document.querySelectorAll<HTMLElement>("[data-spy]")].map((a) => a.dataset.spy || ""))].filter(Boolean);
-    const here = document.querySelector<HTMLElement>("[data-here-btn] [data-here]");
-    // the drop down holding the panel being read is open, the others closed (`name` does it alone in newer browsers)
-    const openOnly = (box: HTMLElement, group: Element | null) => {
-      for (const d of box.querySelectorAll<HTMLDetailsElement>("details.nav-g")) if (d.open !== (d === group)) d.open = d === group;
-    };
     let raf = 0;
-    let read = "";
     const spy = () => {
       raf = 0;
       let current = "";
@@ -206,28 +198,9 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
           if (el && el.getBoundingClientRect().top < innerHeight) current = id;
         }
       }
-      document.documentElement.toggleAttribute("data-here", scrollY > innerHeight * 0.6);
-      if (current === read) return;
-      read = current;
-      let group: Element | null = null;
       for (const a of document.querySelectorAll<HTMLElement>("[data-spy]")) {
-        if (a.dataset.spy !== current) {
-          a.removeAttribute("aria-current");
-          continue;
-        }
-        a.setAttribute("aria-current", "location");
-        group = a.closest("details");
-        if (here) here.textContent = a.textContent;
-        // the sidebar's list scrolls on its own on a short screen: the panel being read stays in its view
-        const box = a.closest<HTMLElement>(".side-nav");
-        if (box && group) openOnly(box, group);
-        const menuBox = a.closest<HTMLElement>(".menu");
-        if (menuBox && !menuBox.matches(":popover-open")) openOnly(menuBox, group);
-        if (box) {
-          const at = a.getBoundingClientRect(), view = box.getBoundingClientRect();
-          if (at.bottom > view.bottom - 12) box.scrollTop += at.bottom - view.bottom + 48;
-          else if (at.top < view.top + 44) box.scrollTop -= view.top + 44 - at.top;
-        }
+        if (a.dataset.spy === current) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
       }
     };
     const onScroll = () => {
@@ -245,24 +218,8 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
       }
     }
 
-    // Phone menu: a section link closes it. It opens where it was asked for: under the top bar from the bar's own button,
-    // at the foot of the screen from the button there (data-low, hub.css), on the panel being read.
+    // Phone menu: a section link closes it.
     const menu = document.getElementById("hub-menu");
-    for (const b of document.querySelectorAll<HTMLElement>("[popovertarget='hub-menu']")) {
-      const from = () => menu?.toggleAttribute("data-low", "hereBtn" in b.dataset);
-      b.addEventListener("click", from);
-      cleanups.push(() => b.removeEventListener("click", from));
-    }
-    const onMenuToggle = (e: Event) => {
-      if (!menu || (e as ToggleEvent).newState !== "open") return;
-      const at = menu.querySelector<HTMLElement>("[aria-current]");
-      const group = at?.closest("details") ?? null;
-      openOnly(menu, group);
-      const top = (group ?? at)?.offsetTop ?? 0;
-      menu.scrollTop = Math.max(0, top - 96);
-    };
-    menu?.addEventListener("toggle", onMenuToggle);
-    cleanups.push(() => menu?.removeEventListener("toggle", onMenuToggle));
     const onMenuClick = (e: Event) => {
       if ((e.target as Element).closest("a[href^='#']") && menu && "hidePopover" in menu) {
         try {

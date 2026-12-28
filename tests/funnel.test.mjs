@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { BOT, MEMBER_WIN, OFFER, WINS } from "../lib/funnel.ts";
+import { DM, MEMBER_WIN, OFFER, WINS } from "../lib/funnel.ts";
+import { LINKS } from "../lib/site.ts";
 import { honeycomb, pairCells, sparks } from "../lib/newYearShader.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const page = read("app/(funnel)/page.tsx"), layout = read("app/(funnel)/layout.tsx"), css = read("app/(funnel)/funnel.css"), art = read("app/(funnel)/_components/NewYearArt.tsx");
-const words = [page, JSON.stringify([OFFER, BOT, MEMBER_WIN, WINS])].join("\n");
+const words = [page, JSON.stringify([OFFER, DM, MEMBER_WIN, WINS])].join("\n");
 
 test("the link is the one Jesus gave", () => {
   assert.equal(OFFER.href, "https://www.btcc.com/en-US/market-events/kol/new-standard?name=JMCRYPTO");
@@ -32,9 +33,14 @@ test("plain copy: no dashes, no banned words, no position", () => {
   assert.doesNotMatch(words, /\b(n\/a|locked in|forever|for life|lifetime|coming soon|guaranteed|risk.free|kraken)\b/i);
 });
 
-test("the bot is a placeholder until it has a Telegram address, and every win screenshot is in the repo", () => {
-  if (BOT.href) assert.match(BOT.href, /^https:\/\/t\.me\//);
-  else assert.equal(BOT.placeholder, "insert tg bot link");
+test("the free month is a DM to Jesus with the sign up email (Jesus, Dec 27), and nothing on the page is a placeholder", () => {
+  assert.equal(DM.href, LINKS.x);
+  assert.equal(`${DM.label} ${DM.rest}`, "DM me on X with the email you used to sign up");
+  assert.match(page, /href=\{DM\.href\}/);
+  assert.doesNotMatch(words, /telegram|t\.me|insert |placeholder/i);
+});
+
+test("every win screenshot is in the repo, and a member is shown only with a name and picture together", () => {
   assert.match(page, /WINS\.length > 0 &&/);
   for (const w of [...MEMBER_WIN.shots, ...WINS]) {
     const b = readFileSync(new URL(`../public/media/wins/${w.id}.webp`, import.meta.url));
@@ -42,8 +48,10 @@ test("the bot is a placeholder until it has a Telegram address, and every win sc
     assert.ok(b.length < 90_000 && w.alt.length > 10 && w.title && w.result && w.line, w.id);
   }
   // the member's win comes first, with his picture and name (Jesus, Dec 24: "his pfp & username so people know it's real")
-  assert.ok(page.indexOf("MEMBER_WIN.said") > 0 && page.indexOf("MEMBER_WIN.said") < page.indexOf("{WINS.map((w)"));
-  assert.ok(existsSync(new URL(`../public${MEMBER_WIN.avatar}`, import.meta.url)) && MEMBER_WIN.name);
+  // once that member has agreed: until then `by` is empty and no file of theirs is served
+  assert.ok(page.indexOf("MEMBER_WIN.by.said") > 0 && page.indexOf("MEMBER_WIN.by.said") < page.indexOf("{WINS.map((w)"));
+  if (MEMBER_WIN.by) assert.ok(existsSync(new URL(`../public${MEMBER_WIN.by.avatar}`, import.meta.url)) && MEMBER_WIN.by.name);
+  else assert.ok(!existsSync(new URL("../public/media/wins/member.webp", import.meta.url)));
   assert.ok(existsSync(new URL("../public/media/wins/jesus.webp", import.meta.url)));
   // each result is the move between its two prices, times the leverage in its title
   for (const w of WINS) {

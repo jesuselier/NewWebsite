@@ -15,15 +15,14 @@ export const OFFER = {
 } as const;
 
 /**
- * How someone proves the deposit (Jesus: "im gonna have a telegram bot that proves it but I don't have it from him yet so
- * keep it as like a *insert tg bot link* for now"). Put the bot's https://t.me/ address in `href` and the placeholder
- * becomes the link.
+ * How someone gets the free month (Jesus, Dec 27, 2026: "instead of btcc telegram just put dm me with the email you used to
+ * signup"). He didn't name the app: this is his X, the one the site links everywhere. Another app is one edit here.
  */
-export const BOT: { href: string | null; label: string; placeholder: string } = {
-  href: null,
-  label: "Prove it on Telegram",
-  placeholder: "insert tg bot link",
-};
+export const DM = {
+  href: "https://x.com/JesusMartinez",
+  label: "DM me on X",
+  rest: "with the email you used to sign up",
+} as const;
 
 /** A screenshot; pressed, it opens bigger with `title`, `result` and `line` under it, the P/L in words that stay sharp. */
 export type WinShot = { id: string; width: number; height: number; alt: string; title: string; result: string; line: string; post?: Post };
@@ -31,15 +30,16 @@ export type WinShot = { id: string; width: number; height: number; alt: string; 
 /** One of Jesus's Discord posts, word for word: set as text round its chart, so it's sharp at any size. */
 type Post = { sent: string; text: string; tag: string; after?: string };
 
+/** A member's Discord message, word for word, with their name and picture. */
+type Member = { name: string; avatar: string; sent: string; said: string };
+
 /**
- * The first win (Jesus, Dec 24, 2026: "put the reax one bc thats a real member", then "put the actual user with the win?
- * like his pfp & username so people know it's real"): the member's Discord message, word for word, and the trade's two.
+ * The first win: Jesus's two posts that opened and closed the trade. He also wants the member's own message beside them, with
+ * name and picture "so people know it's real" (Dec 24, 2026): `by` holds it, and stays empty until that member has agreed to
+ * be shown here.
  */
 export const MEMBER_WIN = {
-  name: "Maitreya",
-  avatar: "/media/wins/member.webp",
-  sent: "12/22/2026 5:19 PM",
-  said: "First trade win from this group. Reax. Got out following JM discretion. From 0.014 to 0.017. I'm gonna follow pumpamental suggestions, for a change lol",
+  by: null as Member | null,
   shots: [
     {
       id: "reax-buy", width: 2178, height: 726, alt: "REAX chart, Dec 14 to 19, the price at 0.014319856", title: "REAX, Dec 19", result: "Bought at 0.0143", line: "The post that opened the trade",

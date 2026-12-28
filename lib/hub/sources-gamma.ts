@@ -5,7 +5,7 @@ import { cached } from "./cached";
 import { BT_RPC, BT_RPC_FALLBACK, DAY_BUDGET_MS, DAY_RETRY_MS, DAY_WAIT_MS, archiveTurn, builderFor, createRpc, histRpc, hlInfo, sized } from "./sources";
 import { readIdentitiesRaw } from "./bittensorReader";
 import { buildIdentities } from "./bittensorIdentity";
-import { logoOf } from "./bittensorScreener";
+import { logoVersion } from "./bittensorScreener";
 import { chainText, cleanName } from "./bittensor";
 import { parseCandles } from "./candles";
 import { datesBetween, midnightGuess, midnightOf, midnightStep, utcDate } from "./burns";
@@ -58,8 +58,10 @@ const gammaNamesCached = cached(
     const ids = buildIdentities(raw);
     const out: GammaNames = {};
     for (const r of raw) {
+      const id = ids[String(r.netuid)];
+      const link = id ? id.logo || id.web : undefined;
       const name = cleanName(chainText(r.fields.subnet_name));
-      if (name) out[r.netuid] = [name, logoOf(r.netuid, ids[String(r.netuid)]) ?? ""];
+      if (name) out[r.netuid] = [name, link ? logoVersion(link) : ""];
     }
     return sized("gammanames", out);
   },

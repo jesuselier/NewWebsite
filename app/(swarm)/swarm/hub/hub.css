@@ -74,29 +74,6 @@
 .nav-it:hover, .nav-it[aria-current] { color: var(--swarm-text); }
 .nav-it[aria-current]::before { opacity: 1; }
 .nav-it:focus-visible { outline-offset: 2px; }
-/* a section's panels, a drop down under its name (Dec 26, 2026): the chevron turns, the panel being read is marked on the rail */
-summary.nav-it { cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
-summary.nav-it::-webkit-details-marker { display: none; }
-summary.nav-it::after {
-  content: ""; flex: none; width: 7px; height: 7px; margin: -4px 5px 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .7;
-  transition: rotate .2s ease, margin .2s ease;
-}
-.nav-g[open] > summary.nav-it::after { rotate: 225deg; margin-top: 4px; }
-.nav-g:has([aria-current]) > .nav-it { color: var(--swarm-text); }
-.nav-g:has([aria-current]) > .nav-it::before { opacity: 1; }
-.nav-sub { margin: 0 0 8px; padding: 0; list-style: none; border-left: 1px solid var(--swarm-line); }
-.nav-p { position: relative; display: flex; align-items: center; min-height: 32px; padding: 0 4px 0 14px; border-radius: 0 8px 8px 0; color: var(--swarm-text-muted); font: 500 14px/1.25 var(--swarm-font-body); text-decoration: none; }
-.nav-p:hover, .nav-p[aria-current] { color: var(--swarm-text); }
-.nav-p[aria-current]::before { content: ""; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--swarm-text); }
-.nav-p:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
-@media (pointer: coarse) { .nav-p { min-height: 40px; } }
-@supports (interpolate-size: allow-keywords) {
-  @media (prefers-reduced-motion: no-preference) {
-    .nav-g { interpolate-size: allow-keywords; }
-    .nav-g::details-content { height: 0; overflow: clip; transition: height .22s ease, content-visibility .22s allow-discrete; }
-    .nav-g[open]::details-content { height: auto; }
-  }
-}
 /* the social links: icon buttons, 40 px, the name in aria-label and title */
 .soc { display: flex; gap: 8px; }
 .soc a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--swarm-line); border-radius: 12px; color: var(--swarm-text-muted); }
@@ -127,22 +104,17 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .btn-out:hover { border-color: var(--swarm-hive); }
 
 @media (min-width: 1024px) {
-  /* the list of sections takes the height the rest leaves and scrolls on its own in a short window, so Join Swarm stays */
   .side { height: 100vh; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 24px 24px 24px; border-right: 1px solid var(--swarm-line); }
-  .side > * { flex: none; }
   .side-logo { align-self: flex-start; }
-  .side-nav { flex: 0 1 auto; min-height: 168px; margin: 20px -12px 0 0; padding: 0 12px 0 21px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .side-nav::-webkit-scrollbar { display: none; }
-  .side-nav .nav-it { min-height: 40px; }
-  .join-side { height: 52px; width: 100%; margin-top: 20px; }
-  .side-soc { margin-top: 16px; }
+  .side-nav { margin-top: 32px; padding-left: 21px; }
+  .join-side { height: 52px; width: 100%; margin-top: 24px; }
+  .side-soc { margin-top: 24px; }
   /* the quiz takes what the icons leave, so the row ends where Join Swarm does */
   .side-soc li:last-child { flex: 1; }
   .side-soc a.soc-q { width: 100%; }
   .side-note { margin-top: auto; padding-top: 24px; }
-  .menu-btn, .menu, .here { display: none; }
+  .menu-btn, .menu { display: none; }
 }
-@media (min-width: 1024px) and (max-height: 839px) { .side-note { display: none; } }
 @media (max-width: 1023px) {
   .side { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); border-bottom: 1px solid var(--swarm-line); }
   .side-logo { margin-right: auto; }
@@ -160,25 +132,6 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
   padding: 8px var(--pad) 20px; border: 0; border-bottom: 1px solid var(--swarm-line); background: var(--swarm-ground); color: var(--swarm-text);
 }
 .menu .nav-list { padding-left: 21px; }
-.menu .nav-sub { display: grid; grid-template-columns: 1fr 1fr; }
-.menu .nav-p { min-height: 42px; font-size: 15px; }
-/* opened from the button at the foot of the screen, it rises from there */
-.menu[data-low] { inset: auto 0 0 0; max-height: min(78dvh, 720px); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); border: solid var(--swarm-line); border-width: 1px 0 0; border-radius: 24px 24px 0 0; overscroll-behavior: contain; }
-.menu::backdrop { background: rgb(4 4 6 / .6); }
-/* the button (Sidebar.tsx HereButton): from the second screen on, never beside the bottom CTA, never without JavaScript */
-.here {
-  position: fixed; z-index: 15; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); translate: -50% 90px; visibility: hidden;
-  display: inline-flex; align-items: center; justify-content: center; max-width: calc(100vw - 48px); height: 46px; padding: 0 20px;
-  border: 1px solid #3A3A42; border-radius: 23px; background: var(--swarm-surface-raised); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer;
-  transition: translate .24s ease, visibility 0s .24s;
-}
-.here::after { content: ""; flex: none; width: 7px; height: 7px; margin: 5px 0 0 12px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; rotate: 45deg; opacity: .7; }
-html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibility: visible; transition: translate .24s ease; }
-.here:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-
-.here .menu-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.here-t { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-@media (prefers-reduced-motion: reduce) { .here, summary.nav-it::after { transition: none; } }
 .menu .soc { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--swarm-line); }
 .menu .soc a { width: 44px; height: 44px; }
 .menu .soc a.soc-q { width: auto; }
@@ -205,13 +158,6 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
   .burns-side:hover::after { background: var(--swarm-text); }
 }
 @media (min-width: 1024px) and (pointer: coarse) { .burns-side { height: 44px; } }
-/* two by two from 1,280 px (Dec 26, 2026): the section drop downs under them get the room, and the arrows go */
-@media (min-width: 1280px) {
-  .side > .burns-side { width: 96px; gap: 8px; padding: 0 8px 0 10px; font-size: 14px; }
-  .side > .burns-side::after { content: none; }
-  .side > .gamma-side, .side > .subs-side { align-self: flex-end; margin-top: -40px; }
-}
-@media (min-width: 1280px) and (pointer: coarse) { .side > .gamma-side, .side > .subs-side { margin-top: -44px; } }
 /* the top bar: logo, Burns, Gamma, Tier list, search, Join Swarm, Menu (the tiles come after the search in the HTML, so
    order puts them before); under 620 px Menu is a three line icon whose name stays "Menu" (.menu-t, visually hidden) */
 @media (max-width: 1023px) {
@@ -235,8 +181,8 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
   }
 }
 @media (forced-colors: active) { .menu-btn::before { forced-color-adjust: none; color: ButtonText; } }
-/* the Menu's first links, above the section links, two by two */
-.menu-burns { display: inline-flex; vertical-align: top; align-items: center; gap: 9px; box-sizing: border-box; width: 50%; min-height: 48px; border-bottom: 1px solid var(--swarm-line); font: 600 15px/1.2 var(--swarm-font-body); }
+/* the Menu's first link, above the section links, its flame in their marker's gutter */
+.menu-burns { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 4px; border-bottom: 1px solid var(--swarm-line); font: 600 15px/1.2 var(--swarm-font-body); }
 .menu-burns::before { width: 12px; height: 16px; }
 /* the gamma page's links (Dec 21, 2026, joinswarm.ai/gamma): the burns page's row, tile and menu link, with a blue
    gamma; the tile beside Burns since Dec 22, 2026, down to 360 px (under that the Menu alone). The two tiles have no
@@ -249,11 +195,6 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
 .tiers-side::before, .menu-tiers::before { background-image: var(--tiers-mark); }
 @media (max-width: 1023px) { .tiers-side { width: 48px; } }
 @media (max-width: 429px) { .tiers-side { display: none; } }
-/* the subnet pages' links (Dec 26, 2026, joinswarm.ai/subnets): two candles; the tile from 620 px, the Menu alone under that */
-.side, .pt { --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E"); }
-.subs-side::before, .menu-subs::before { background-image: var(--subs-mark); }
-@media (max-width: 1023px) { .subs-side { width: 50px; } }
-@media (max-width: 619px) { .subs-side { display: none; } }
 
 /* ---------- main column ---------- */
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }

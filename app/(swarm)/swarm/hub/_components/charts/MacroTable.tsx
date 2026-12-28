@@ -18,7 +18,7 @@ export default function MacroTable({ renderedAt }: { renderedAt: number }) {
   const rows = nextMacro(MACRO_EVENTS, now);
   if (!rows.length) return null;
   return (
-    <div className="mac" id="us-macro">
+    <div className="mac">
       <div className="mac-head">
         <h4 className="mac-t" id="mac-t">
           US macro

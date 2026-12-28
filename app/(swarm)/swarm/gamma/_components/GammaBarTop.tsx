@@ -1,12 +1,10 @@
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
-import Finder from "../../subnets/_components/Finder";
 
 /**
  * The gamma and tier list pages' bar, as the burns page's: the Swarm logo back to the hub, the pages side by side (PageTabs; the
  * quiz, which shares this bar, passes its own `name` instead, shown on wide screens), the outline "Back to the hub" ("Hub" on phones) and Join Swarm, gold only while the closing CTA's gold button is off
- * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. The subnet finder (Dec 27, 2026) opens from
- * here on every page but the quiz. A server component.
+ * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. A server component.
  */
 export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab }) {
   return (
@@ -18,7 +16,6 @@ export default function GammaBarTop({ links, name, here = "gamma" }: { links: Hu
       </a>
       {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
       <nav className="ga-r" aria-label="Swarm">
-        {name ? null : <Finder base={links.subnets} bar />}
         <a className="btn-out ga-back" href={links.hub}>
           <span className="ga-l">Back to the hub</span>
           <span className="ga-s">Hub</span>

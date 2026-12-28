@@ -14,10 +14,10 @@ export const SOCIAL = {
 export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
 
 /**
- * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `smart` (the quiz, Dec 22), `tierlist` (Dec 24) and `subnets` (Dec 26):
- * the hub and its pages link to each other. On joinswarm.ai they are /, /burns, /gamma, /smart, /tierlist and /subnets (host rewrites in next.config.ts), on previews their files' paths.
+ * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `smart` (the quiz, Dec 22) and `tierlist` (Dec 24): the hub and its
+ * pages link to each other. On joinswarm.ai they are /, /burns, /gamma, /smart and /tierlist (host rewrites in next.config.ts), on previews their files' paths.
  */
-export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string; subnets: string };
+export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; hub: string; burns: string; gamma: string; smart: string; tierlist: string };
 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
@@ -31,10 +31,9 @@ export function hubLinks(env: string | undefined): HubLinks {
       gamma: "/swarm/gamma",
       smart: "/swarm/smart",
       tierlist: "/swarm/tierlist",
-      subnets: "/swarm/subnets",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets" };
+  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", hub: "/", burns: "/burns", gamma: "/gamma", smart: "/smart", tierlist: "/tierlist" };
 }
 
 /**

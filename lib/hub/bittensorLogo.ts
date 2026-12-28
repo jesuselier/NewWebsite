@@ -197,7 +197,7 @@ export async function fetchLogo(url: string, signal: AbortSignal = AbortSignal.t
  * like a logo; the first that works. None when the website, or the page it redirects to, is on another site or on a
  * platform's host (iconSiteOk): that icon is not the subnet's.
  */
-export async function siteIcon(site: string, signal: AbortSignal = AbortSignal.timeout(LOGO_BUDGET_MS), px: number = LOGO_PX): Promise<{ body: Uint8Array; type: string }> {
+export async function siteIcon(site: string, signal: AbortSignal = AbortSignal.timeout(LOGO_BUDGET_MS)): Promise<{ body: Uint8Array; type: string }> {
   if (!iconSiteOk(site, site)) throw new LogoError("a platform's page");
   const page = await getChecked(site, signal, "page");
   // a page that redirected to another site names that site's icon (SN72's goes to GitHub)
@@ -209,7 +209,7 @@ export async function siteIcon(site: string, signal: AbortSignal = AbortSignal.t
   for (const url of links) {
     try {
       const { bytes, type } = await fetchLogo(url, signal);
-      return await logoImage(bytes, type, px);
+      return await logoImage(bytes, type);
     } catch (e) {
       last = e;
     }

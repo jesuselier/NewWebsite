@@ -12,8 +12,7 @@ import type { RawIdentity } from "./bittensorReader";
 export const URL_MAX = 512;
 
 /** Per netuid: the logo URL, the website and the GitHub link, each only when it passed the checks. */
-/** `about` (Dec 26, 2026, the subnet pages): the team's own line, cleaned (chainLine). */
-export type SubnetIdentity = { logo?: string; web?: string; gh?: string; about?: string };
+export type SubnetIdentity = { logo?: string; web?: string; gh?: string };
 export type Identities = Record<string, SubnetIdentity>;
 
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -64,18 +63,6 @@ function field(f: Record<string, unknown>, name: string): string {
   return chainText(f[name]);
 }
 
-/** The team's own line from the chain, made safe to print: one line, plain text, no link, 160 characters. */
-export function chainLine(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const s = raw
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, " ")
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (s.length < 12 || /https?:|www\.|<|>/i.test(s)) return null;
-  return s.length <= 160 ? s : `${s.slice(0, 157).replace(/\s+\S*$/, "")}...`;
-}
-
 /** Every identity's checked logo and links, by netuid (as a string key, JSON-safe). Root (0) is left out. */
 export function buildIdentities(raw: RawIdentity[]): Identities {
   const out: Identities = {};
@@ -88,8 +75,6 @@ export function buildIdentities(raw: RawIdentity[]): Identities {
     if (logo) id.logo = logo;
     if (web) id.web = web;
     if (gh) id.gh = gh;
-    const about = chainLine(field(r.fields, "description"));
-    if (about) id.about = about;
     out[String(r.netuid)] = id;
   }
   return out;

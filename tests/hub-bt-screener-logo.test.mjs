@@ -140,15 +140,13 @@ test("logo route: our own path, only this netuid's on-chain URL, the agreed head
   // the answers live in logo-response.ts; the crypto heatmap's coin logo route is gone (Hyperliquid names, no logos)
   const shared = read("app/(swarm)/swarm/api/hub/logo-response.ts");
   assert.ok(!existsSync(new URL("../app/(swarm)/swarm/api/hub/coin-logo", import.meta.url)), "no coin logo route");
-  const serve = read("app/(swarm)/swarm/api/hub/serve-logo.ts");
-  assert.match(serve, /from "\.\/logo-response";/);
-  for (const r of ["logo/[netuid]", "logo/[netuid]/big"]) {
-    const route = read(`app/(swarm)/swarm/api/hub/${r}/route.ts`) + serve;
-    assert.match(route, /import \{ serveLogo \} from "[./]+\/serve-logo";/, r);
+  for (const r of ["logo/[netuid]"]) {
+    const route = read(`app/(swarm)/swarm/api/hub/${r}/route.ts`);
+    assert.match(route, /from "\.\.\/\.\.\/logo-response";/, r);
     for (const m of route.matchAll(/catch \(error\) \{[\s\S]*?return (\w+)\(\);/g)) assert.equal(m[1], "noLogo", r);
     assert.ok(!/request\.url|searchParams/.test(route), `${r}: no URL is taken from the request`);
   }
-  const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts") + serve + shared;
+  const src = read("app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts") + shared;
   assert.match(src, /"Cache-Control": FOUND/);
   assert.match(src, /const FOUND = "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800";/);
   assert.match(src, /const MISSING = "public, max-age=600, s-maxage=3600";/);

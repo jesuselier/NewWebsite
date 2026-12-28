@@ -6,7 +6,7 @@ import { netDaysBetween } from "./sources-net";
 import { getBurnsDays } from "./sources-burns-days";
 import { readIdentitiesRaw } from "./bittensorReader";
 import { buildIdentities } from "./bittensorIdentity";
-import { logoOf } from "./bittensorScreener";
+import { logoVersion } from "./bittensorScreener";
 import { chainText, cleanName } from "./bittensor";
 import { burnSinceBySubnet, pointOfRows, type PoolPoint } from "./poolBurn";
 import { POOL_TAX_START_META, POOL_TAX_START_POOLS } from "./poolTaxStart";
@@ -48,7 +48,9 @@ async function readBurnsHead(): Promise<BurnsHead> {
     const ids = buildIdentities(raw);
     names = new Map(
       raw.map((r) => {
-        return [r.netuid, { name: cleanName(chainText(r.fields.subnet_name)), logoV: logoOf(r.netuid, ids[String(r.netuid)]) ?? "" }];
+        const id = ids[String(r.netuid)];
+        const link = id ? id.logo || id.web : undefined;
+        return [r.netuid, { name: cleanName(chainText(r.fields.subnet_name)), logoV: link ? logoVersion(link) : "" }];
       }),
     );
   } catch (error) {

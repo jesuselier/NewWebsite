@@ -52,11 +52,12 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 58 66'%3E%3Cpath d='M29 2 56 17.5v31L29 64 2 48.500v-31Z' fill='%231B1810' stroke='%23F5C542' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .ny-steps h2 { align-self: end; font-size: 17px; line-height: 1.2; }
-.ny-steps p { align-self: start; color: var(--soft); font-size: 16px; line-height: 1.35; }
+.ny-steps p { align-self: start; color: var(--soft); font-size: 16px; line-height: 1.35; text-wrap: balance; }
 .ny-win { border-radius: 0 0 23px 23px; background: linear-gradient(90deg, rgb(245 197 66 / .15), rgb(245 197 66 / .04)); }
 .ny-win h2 { color: var(--pale); }
 .ny-win a { display: inline-flex; align-items: center; min-height: 44px; margin: -9px 0; color: var(--paper); font-weight: 600; text-decoration-color: var(--gold); text-underline-offset: 4px; }
-.ny-steps .ny-todo { justify-self: start; margin-top: 3px; padding: 0 9px; border: 1.5px dashed rgb(245 197 66 / .7); border-radius: 8px; color: var(--pale); }
+/* the DM link: his X, gold, tall enough to tap */
+.ny-steps a { display: inline-block; margin: -10px 0; padding: 10px 0; color: var(--pale); font-weight: 700; text-underline-offset: 4px; }
 
 /* ---------- screenshots: a strip to swipe on a phone, side by side on a computer ---------- */
 .ny-wins { padding: 48px 0 40px; text-align: center; }
@@ -134,7 +135,6 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
   .ny-steps li::before { grid-row: auto; width: 52px; height: 59px; margin-bottom: 12px; font-size: 21px; }
   .ny-steps h2 { font-size: clamp(18px, 1.6vw, 22px); }
   .ny-steps p { margin-top: 4px; font-size: 18px; }
-  .ny-steps .ny-todo { justify-self: center; }
   .ny-win { border-radius: 0; background: none; }
 }
 @media (min-width: 760px) {
@@ -142,7 +142,7 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
   .ny-member > div { display: flex; gap: 16px; }
   .ny-member .ny-shot { display: flex; flex-direction: column; flex: var(--r) 1 0; min-width: 0; }
 }
-@media (min-width: 1100px) { .ny-member { grid-template-columns: 30% 1fr; align-items: center; gap: 32px; padding: 32px; } }
+@media (min-width: 1100px) { .ny-member { align-items: center; gap: 32px; padding: 32px; } .ny-member:has(figcaption) { grid-template-columns: 30% 1fr; } }
 @media (min-width: 760px) { .ny-wins ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: min(1320px, 88vw); margin: 20px auto 0; padding: 0; overflow: visible; } }
 /* a computer: everything larger, the steps as three big cards (Jesus, Dec 24: "make the sections larger for people on pc") */
 @media (min-width: 1100px) {

@@ -40,15 +40,7 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   const must = ["lib/hub/sources.ts", "lib/hub/sources-net.ts", "lib/hub/sources-subnets.ts", "lib/hub/sources-sentiment.ts", "lib/hub/sources-discord.ts", "lib/hub/sources-shorters.ts",
     "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts", "lib/hub/sources-trend.ts",
     // the gamma page's (Dec 21, 2026), read by that page only: an hour, six hours, and a UTC day kept for good
-    "lib/hub/sources-gamma.ts",
-    // the subnet pages' (Dec 26, 2026), read by those pages only: 10 minutes, or a finalized block kept for good
-    "lib/hub/sources-candles.ts",
-    // and what to know about a subnet (Dec 27, 2026): an hour each
-    "lib/hub/sources-subnet-facts.ts",
-    // subnet revenue (Dec 28, 2026), read by the same pages: twice a day
-    "lib/hub/sources-revenue.ts",
-    // the subnet logos (a day), read by the logo route and the share picture, never by the hub page
-    "lib/hub/sources-logo.ts"];
+    "lib/hub/sources-gamma.ts"];
   assert.deepEqual(files.sort(), must.sort());
   for (const f of files) {
     const src = read(f);
@@ -75,14 +67,15 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
   assert.match(shorters, /\["hub-bt-blockhash-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-shorters"\] \}/);
   assert.match(shorters, /\["hub-bt-shorter-30d-v1"\],\s*\{ revalidate: false, tags: \["hub-bt-shorters"\] \}/);
   assert.match(read("lib/hub/sources-discord.ts"), /\["hub-discord-announce-v1"\],\s*(?:\/\/[^\n]*\n\s*)*\{ revalidate: 600,/);
-  // nothing else defines an entry: unstable_cache is called in lib/hub/cached.ts only, and none is outside lib/hub/
+  // nothing else defines an entry: unstable_cache is called in lib/hub/cached.ts only, and the one entry outside
+  // lib/hub/ is the subnet logo route's (hub-bt-logo-v2, a day), which the page never reads
   const code = [...readdirSync(new URL("app/", root), { recursive: true }).map((f) => `app/${f}`),
     ...readdirSync(new URL("lib/", root), { recursive: true }).map((f) => `lib/${f}`)].filter((f) => /\.tsx?$/.test(f));
   const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
   assert.deepEqual(code.filter((f) => /unstable_cache\(/.test(strip(read(f)))), ["lib/hub/cached.ts"]);
   const outside = code.filter((f) => !f.startsWith("lib/hub/") && /= cached\(/.test(read(f)));
-  assert.deepEqual(outside, []);
-  assert.match(read("lib/hub/sources-logo.ts"), /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
+  assert.deepEqual(outside, ["app/(swarm)/swarm/api/hub/logo/[netuid]/route.ts"]);
+  assert.match(read(outside[0]), /\["hub-bt-logo-v2"\],\s*\{ revalidate: 86400,/);
   // the live endpoint's reads stay exactly as they are, and nothing the page renders imports them
   const live = read("lib/hub/sources-live.ts");
   assert.match(live, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);

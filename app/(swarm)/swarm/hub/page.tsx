@@ -23,7 +23,7 @@ import HubClient from "./_components/HubClient";
 import SaleCta from "./_components/SaleCta";
 import { Updated } from "./_components/Section";
 import SentimentSection, { headAt } from "./_components/SentimentSection";
-import Sidebar, { HereButton, SECTIONS } from "./_components/Sidebar";
+import Sidebar, { SECTIONS } from "./_components/Sidebar";
 import "./hub.css";
 import "./viz-tokens.css";
 import "./charts-bittensor.css";
@@ -209,7 +209,6 @@ export default async function HubPage() {
           <Footer links={links} method={method} />
         </main>
       </div>
-      <HereButton />
       <HubClient renderedAt={renderedAt} />
     </>
   );

@@ -82,8 +82,6 @@ export type SubnetRow = {
   protectedDaysLeft: number | null;
   /** The subnet has had its first emission (FirstEmissionBlockNumber is set). */
   started: boolean;
-  /** The block its trading and rewards opened at (FirstEmissionBlockNumber); null before that, absent in older snapshots. */
-  startBlock?: number | null;
   /** false: root switched the subnet's emission off (SubnetEmissionEnabled). */
   emissionOn: boolean;
   /** Place on the deregistration line among unprotected subnets (1 = next), or null (protected, or not checked). */
