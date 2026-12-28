@@ -5,6 +5,7 @@ import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
 import { getCode } from "./sources-code";
+import { getPosts } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
@@ -27,7 +28,8 @@ import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import { repoOf, type CodeSeen } from "./codeFeed";
 import { flagsOf, linkRow, whaleSums } from "./glance";
-import { xUrl } from "./subnetX";
+import { xHandle, xUrl } from "./subnetX";
+import { daysQuiet } from "./xPosts";
 import type { SubnetIdentity } from "./bittensorIdentity";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
@@ -69,6 +71,12 @@ export async function getRepos(): Promise<string[]> {
   return got ? got.rows.flatMap((r) => repoIn(linksOf(r, got.ids[r.netuid])) ?? []) : [];
 }
 
+/** Every subnet's X account, for the tick that asks when each last posted. */
+export async function getAccounts(): Promise<string[]> {
+  const got = await read();
+  return got ? got.rows.flatMap((r) => xHandle(r.netuid, r.registeredAt) ?? []) : [];
+}
+
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
 
 const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
@@ -81,7 +89,7 @@ const inflows = new Map<string, number>();
 
 /** Every subnet's score, by number (lib/hub/holdScore.ts); the ones that have not opened trading have none. */
 export const getScores = cache(async (): Promise<{ by: Map<number, Score>; through: string }> => {
-  const [got, recent, raw, money] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue()]);
+  const [got, recent, raw, money, posts] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts()]);
   const by = new Map<number, Score>();
   if (!got) return { by, through: money.through };
   const line = got.rows.filter((r) => r.deregRank !== null).length;
@@ -96,7 +104,7 @@ export const getScores = cache(async (): Promise<{ by: Map<number, Score>; throu
     const first = points[0];
     const from = opensOf(points, got.book.at)["90d"] ?? (first && got.book.at - first[0] >= YOUNG_DAYS * DAY ? first[1] : null);
     const change = from && r.priceTao && got.book.taoUsd !== null ? (r.priceTao * got.book.taoUsd) / from - 1 : null;
-    const s = scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, line, taoUsd: got.book.taoUsd });
+    const s = scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
     if (s) by.set(r.netuid, s);
   }
   return { by, through: money.through };
@@ -178,6 +186,7 @@ export async function getMemberOverview(): Promise<Overview> {
           in7: known(f.flow7d),
           wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
           em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
+          post: s?.quiet ?? null,
           fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone }))) : [],
         },
       };

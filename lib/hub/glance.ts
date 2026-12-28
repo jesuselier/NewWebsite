@@ -13,6 +13,7 @@ export const linkRow = (links: readonly { label: string; href: string }[]): Link
 /** What can go wrong, the worst first: the readings its score calls a risk. */
 export const FLAGS = [
   { key: "removal", label: "Removal risk" },
+  { key: "posts", label: "Quiet on X" },
   { key: "holders", label: "One big holder" },
   { key: "team", label: "Team can sell" },
   { key: "pool", label: "Pool shrinking" },
@@ -31,6 +32,8 @@ export type Sig = {
   wh: [tao: number, buyers: number, sellers: number] | null;
   /** Its part of the emissions next to its part of all subnets' market cap: 2 is twice its size. */
   em: number | null;
+  /** Days since its team posted on X (xPosts.ts). */
+  post: number | null;
   /** Places in FLAGS. */
   fl: number[];
 };

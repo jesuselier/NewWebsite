@@ -7,6 +7,7 @@ import { FILTERS, FLAGS, inPart, rankIn, type FilterKey } from "@/lib/hub/glance
 import { amountText, changeNow, priceText, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
 import type { NetRow } from "@/lib/hub/terminal";
 import { money } from "@/lib/hub/whales";
+import { postTone, postWords } from "@/lib/hub/xPosts";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet, type NetView } from "../../whales/_components/SubnetCard";
 import { useSubnets } from "../../whales/_components/follow";
@@ -231,7 +232,7 @@ function rowsOf(items: readonly OverviewItem[], taoUsd: number | null): NetRow[]
   }));
 }
 
-/** What the window has here besides: a week of whales and inflows, emissions next to its size, and the last code. */
+/** What the window has here besides: a week of whales and inflows, emissions next to its size, the last code and X post. */
 function Cells({ x, unit, usd, at }: { x: OverviewItem; unit: Unit; usd: number | null; at: number }) {
   const s = x.sig;
   const none = <i className="wh-flat">Not known</i>;
@@ -241,6 +242,7 @@ function Cells({ x, unit, usd, at }: { x: OverviewItem; unit: Unit; usd: number 
       <div><dt>Inflows, 7 days</dt><dd>{s?.in7 == null ? none : <Net tao={s.in7} unit={unit} usd={usd} />}</dd></div>
       <div><dt>Emissions</dt><dd>{s?.em == null ? none : <>{times(s.em)} <small>its size</small></>}</dd></div>
       <div><dt>Last code</dt><dd>{x.code ? agoDays(x.code[0], at) : none}</dd></div>
+      {s?.post == null ? null : <div><dt>Last X post</dt><dd><b data-tone={postTone(s.post)}>{postWords(s.post)}</b></dd></div>}
     </>
   );
 }

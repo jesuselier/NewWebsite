@@ -121,8 +121,13 @@ const ACCOUNTS: Record<number, [registeredAt: number, handle: string]> = {
   142: [9771191, "RADiantNet"],
 };
 
-/** The account's address; null: not known, or the number has another project by now. */
-export function xUrl(netuid: number, registeredAt: number): string | null {
+/** The account's name; null: not known, or the number has another project by now. */
+export function xHandle(netuid: number, registeredAt: number): string | null {
   const a = ACCOUNTS[netuid];
-  return a && a[0] === registeredAt ? `https://x.com/${a[1]}` : null;
+  return a && a[0] === registeredAt ? a[1] : null;
+}
+/** And its address. */
+export function xUrl(netuid: number, registeredAt: number): string | null {
+  const h = xHandle(netuid, registeredAt);
+  return h && `https://x.com/${h}`;
 }

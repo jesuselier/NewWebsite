@@ -15,7 +15,7 @@ import "../_components/subnets.css";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
-// eight readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
+// nine readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
 export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">
@@ -32,7 +32,7 @@ export default function Scores({ rows, through, taoUsd, links, at }: { rows: Boa
           <details className="hr so-how">
             <summary>How the score works</summary>
             <dl className="sf-why">
-              {SCORE_PARTS.map((p) => (
+              {SCORE_PARTS.filter((p, i) => p.key !== "posts" || rows.some((r) => r.cells[i].x !== null)).map((p) => (
                 <div key={p.key}><dt>{p.label}: up to {p.max} points</dt><dd>{p.rule}</dd></div>
               ))}
               <div><dt>{VERDICTS.hold}</dt><dd>{HOLD_FROM} points or more, and down less than 40% in 90 days.</dd></div>

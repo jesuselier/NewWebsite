@@ -4,7 +4,7 @@ import { bagAlerts, type BagsRun } from "./bagAlerts";
 import { putReady, takeReady, type Ready } from "./ready";
 import { getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
 import { netRow, type NetRow, type TermView } from "./terminal";
-import type { TrendPage } from "./trendPage";
+import type { TrendDeskPage, TrendPage } from "./trendPage";
 import { whaleAlerts, type AlertsRun } from "./whaleAlerts";
 import type { WhaleView } from "./whales";
 
@@ -21,7 +21,7 @@ export type DeskPage = "terminal" | "whales" | "trending";
 /** An answer older than this is handed out all the same, and a newer one made right after. */
 const FRESH_MS = 600_000;
 /** The number goes up whenever the browser's side needs something an older answer does not have. */
-const readyDesk = (page: DeskPage) => `desk2:${page}`;
+const readyDesk = (page: DeskPage) => `desk3:${page}`;
 const kept = new Map<DeskPage, Ready>();
 const making = new Map<DeskPage, Promise<Ready | null>>();
 const old = (r: Ready | null | undefined): boolean => !r || Date.now() - r.at >= FRESH_MS;
@@ -34,8 +34,12 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 const whalesNow = once(getWhaleView);
 const termNow = once(getTerminal);
 
-async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendPage | null> {
-  if (page === "trending") return getTrendPage();
+async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendDeskPage | null> {
+  if (page === "trending") {
+    // the live trades beside it need only whale watch's codes; without them the rest stands
+    const [trend, whales] = await Promise.all([getTrendPage(), whalesNow().catch(() => null)]);
+    return trend && { ...trend, codes: whales?.codes ?? null };
+  }
   const [whales, view] = await Promise.all([whalesNow(), termNow()]);
   if (!whales) return null;
   if (page === "whales") return { whales, rows: view?.rows.map(netRow) ?? [] };

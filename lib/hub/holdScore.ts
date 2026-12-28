@@ -1,5 +1,5 @@
 // Trade or hold (Dec 28, 2026; HUB-NOTES.md "Trade or hold"): one score out of 100 for every subnet, from what matters to
-// someone who would hold its token for years. Eight readings, each with its share of the 100 and a rule simple enough to say
+// someone who would hold its token for years. Nine readings, each with its share of the 100 and a rule simple enough to say
 // in one line (SCORE_PARTS is what the page prints). Low is not "bad": it is a token to trade, not to keep. A market too
 // small to get out of, or a subnet about to be removed, is neither, and says so. And whatever else is good about it, a
 // chart that keeps falling is never a hold (Jesus, Dec 28: "Really ugly charts should not be holds"). Pure: worked out on
@@ -9,6 +9,7 @@ import type { NameRow } from "./subnetNames.ts";
 import { signedPct } from "./format.ts";
 import { dollars, fallTone, flowTone, lockedSoon, pct, removalOf, sale, teamTone, type Tone, type Words } from "./subnetFacts.ts";
 import { poolOf, type PoolInput } from "./tradeCost.ts";
+import { postShare, postTone, postWords, QUIET_FROM, SILENT_FROM } from "./xPosts.ts";
 
 /** What the chain says about one subnet's token (hub-bt-score-v3). */
 export type ScoreRaw = {
@@ -41,13 +42,14 @@ export type Revenue = {
   total: number | null;
 };
 
-export type ScoreKey = "revenue" | "price" | "inflation" | "team" | "holders" | "flow" | "pool" | "removal";
+export type ScoreKey = "revenue" | "price" | "inflation" | "team" | "holders" | "posts" | "flow" | "pool" | "removal";
 export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; rule: string }[] = [
-  { key: "revenue", label: "Revenue a year", max: 30, rule: "Money that buys the token: team buybacks and gamma. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
+  { key: "revenue", label: "Revenue a year", max: 25, rule: "Money that buys the token: team buybacks and gamma. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
   { key: "price", label: "90-day price", max: 20, rule: "How its price in dollars moved over the past 90 days, or since it opened. Full points when it held its price, none once it lost half. Down 40% or more is never a hold." },
-  { key: "inflation", label: "Inflation a year", max: 15, rule: "New tokens made in a year, next to all that exist now. Full points at 10% or less, none at 100%." },
+  { key: "inflation", label: "Inflation a year", max: 10, rule: "New tokens made in a year, next to all that exist now. Full points at 10% or less, none at 100%." },
   { key: "team", label: "Team tokens locked", max: 10, rule: "How much of the team's tokens can't be sold. Ones that are unlocking now count half. A team too small to move the price gets part of the points." },
   { key: "holders", label: "If biggest whale sells", max: 10, rule: "How far the price would fall if the biggest wallet outside the team sold all it can. Locked tokens don't count." },
+  { key: "posts", label: "Last X post", max: 10, rule: `When the team's own account last posted on X. Full points within ${QUIET_FROM} days, none after ${SILENT_FROM} days of silence. Accounts we can't check don't count.` },
   { key: "flow", label: "Token inflows, 7 days", max: 5, rule: "What went into the token over the past week, minus what came out, next to its size." },
   { key: "pool", label: "Pool liquidity a year", max: 5, rule: "The TAO emissions put in its pool, minus what the pool tax burns, at today's pace. Full points when the pool gains." },
   { key: "removal", label: "Removal risk", max: 5, rule: "Bittensor removes its cheapest subnets. Full points for the safer half." },
@@ -77,6 +79,8 @@ export type Score = {
   company: number | null;
   /** Its revenue began in the last month. */
   fresh: boolean;
+  /** Days since its team posted on X; null: not known. */
+  quiet: number | null;
   /** Whether its pool gains or loses TAO: emissions against the pool tax. */
   liquidity: Liquidity | null;
 };
@@ -95,7 +99,7 @@ export function levelOf(tone: Tone | undefined, got: number | null): number | nu
 }
 
 type Row = PoolInput & { started: boolean; priceTao: number | null; marketCapTao: number | null; registeredAt: number; protectedDaysLeft: number | null; deregRank: number | null; thinPool: boolean };
-export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null; /** Its price in dollars now, next to 90 days ago or to when it opened (-0.5: half gone); null: too new. */ change: number | null; flow7d: number | null; line: number; taoUsd: number | null };
+export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null; /** Its price in dollars now, next to 90 days ago or to when it opened (-0.5: half gone); null: too new. */ change: number | null; flow7d: number | null; /** Days since its team posted on X (xPosts.ts); null: not known. */ quiet: number | null; line: number; taoUsd: number | null };
 
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 
@@ -106,7 +110,7 @@ export const inflationTone = (x: number): Tone => (x < 0.25 ? "good" : x < 0.6 ?
 export const coverTone = (x: number): Tone => (x >= 0.05 ? "good" : x >= 0.01 ? "mid" : "risk");
 
 /** One subnet's score; null: it has not opened trading, or the chain or TAO's price did not answer. */
-export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: ScoreInput): Score | null {
+export function scoreOf({ row: r, raw, money, change, flow7d, quiet, line, taoUsd }: ScoreInput): Score | null {
   if (!raw || raw.reg !== r.registeredAt || !r.started || !r.priceTao || !r.marketCapTao || taoUsd === null) return null;
   const pool = poolOf(r);
   if (!pool) return null;
@@ -130,6 +134,7 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
     inflation: { got: clamp((1 - inflation) / 0.9), tone: inflationTone(inflation), w: [inflationWords(inflation)], x: inflation },
     team: { got: Math.max(soon, 0.6 * (1 - clamp(teamFall / 0.3))), ...(held < 1 ? {} : { tone: teamTone(soon, teamFall) }), w: [held < 1 ? "None held" : pct(lock)], x: held < 1 ? null : lock },
     holders: { got: fall === null ? null : 1 - clamp(fall / 0.4), ...(fall === null ? {} : { tone: fallTone(fall) }), w: [fall === null ? "Not known" : fall < 0.0005 ? "0%" : `-${pct(fall)}`], x: fall },
+    posts: quiet === null ? { got: null, w: ["Not known"], x: null } : { got: postShare(quiet), tone: postTone(quiet), w: postWords(quiet), x: quiet },
     flow: { got: flow7d === null ? null : clamp(0.5 + flow7d / r.marketCapTao / 0.04), ...(flow7d === null ? {} : { tone: flowTone(flow7d, r.marketCapTao) }), w: flow7d === null ? ["Not known"] : [flow7d >= 0 ? "+" : "-", { tao: Math.abs(flow7d) }], x: flow7d },
     pool: liquidity ? { got: liquidity.taxed > 0 ? clamp(liquidity.emitted / liquidity.taxed) : 1, tone: poolTone(liquidity), w: [poolWords(liquidity.year)], x: liquidity.year } : { got: null, w: ["Not known"], x: null },
     removal: out ? { got: out.rank === null ? 0.5 : clamp(out.rank / 0.5), tone: out.tone, w: [out.word], x: out.rank ?? 0.5 } : { got: null, w: ["Not known"], x: null },
@@ -150,5 +155,5 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
   const kept = !danger && score >= HOLD_FROM && ugly;
   const why = danger ?? (kept ? (change === null ? "Too new" : "Weak chart") : null);
   const verdict: Verdict = danger ? "high" : kept ? "mixed" : score >= HOLD_FROM ? "hold" : score >= MIXED_FROM ? "mixed" : "trade";
-  return { score, verdict, why, parts, inflation, cover, revenue, gamma: Math.min(raw.gamma, revenue), company: mine?.company ?? null, fresh, liquidity };
+  return { score, verdict, why, parts, inflation, cover, revenue, gamma: Math.min(raw.gamma, revenue), company: mine?.company ?? null, fresh, quiet, liquidity };
 }

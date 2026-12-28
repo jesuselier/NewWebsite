@@ -99,6 +99,9 @@ const DATA_HOSTS = new Set([
   // when each subnet's team last changed its public code (Dec 28, 2026: "go to the underlying resources for each subnet"):
   // the projects' public feeds, asked by the half-hourly tick only (lib/hub/sources-code.ts)
   "github.com",
+  // when each subnet's team last posted on X (Dec 28, 2026: "if a project hasn't posted on their x in a while thats a red
+  // flag"): X's own API with a key of ours, asked by the same tick only (lib/hub/sources-posts.ts)
+  "api.x.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -216,7 +219,7 @@ const PURE = [
   // the Portfolio's arithmetic (Dec 28, 2026)
   "bags",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
-  "glance", "codeFeed", "subnetX",
+  "glance", "codeFeed", "subnetX", "xPosts",
   // the Terminal's indicators and drawn lines (Dec 28, 2026)
   "chartTools",
   // chain track, B1 (Dec 14, 2026)

@@ -14,8 +14,8 @@ const KEEP = 400;
 const OPEN_WAIT_MS = 6_000;
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000] as const;
 
-export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When the list begins, ms. */ since: number | null; on: boolean };
-const EMPTY: Tape = { trades: [], block: null, since: null, on: false };
+export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
+const EMPTY: Tape = { trades: [], block: null, since: null, on: false, ready: false };
 let tape: Tape = EMPTY;
 let codes: TapeCodes | null = null;
 const listeners = new Set<() => void>();
@@ -63,6 +63,7 @@ async function fill(): Promise<void> {
     // the tape starts with what comes next
   } finally {
     asking = false;
+    if (!tape.ready) put({ ready: true });
   }
 }
 

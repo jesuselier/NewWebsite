@@ -87,7 +87,9 @@ test("a week of whales: bought minus sold in TAO, and how many wallets on each s
 test("the warnings are the score's own risks, the worst first", () => {
   const keys = SCORE_PARTS.map((p) => p.key);
   for (const f of FLAGS) assert.ok(keys.includes(f.key), f.key);
-  assert.deepEqual(flagsOf([{ key: "inflation", tone: "risk" }, { key: "removal", tone: "risk" }, { key: "pool", tone: "good" }, { key: "revenue", tone: "risk" }]), [0, 4]);
+  assert.deepEqual(flagsOf([{ key: "inflation", tone: "risk" }, { key: "removal", tone: "risk" }, { key: "pool", tone: "good" }, { key: "revenue", tone: "risk" }]), [0, 5]);
+  // a team that went silent on X (Jesus, Dec 28: "thats a red flag") stands right after the one thing that ends a subnet
+  assert.deepEqual([FLAGS[0].label, FLAGS[1].label], ["Removal risk", "Quiet on X"]);
   // a label a phone can hold
   for (const f of [...FLAGS, ...FILTERS]) assert.ok(f.label.split(" ").length <= 4, f.label);
 });

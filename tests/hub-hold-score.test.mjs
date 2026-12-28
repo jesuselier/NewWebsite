@@ -16,7 +16,7 @@ const close = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 const ROW = { netuid: 51, started: true, priceTao: 0.124511593, marketCapTao: 838_388, poolTao: 197_053, alphaInTao: 1_582_613, feeRate: 33, registeredAt: 3_966_206, protectedDaysLeft: null, deregRank: 116, thinPool: false };
 const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, emitted: 551.37, tax: -Math.log(0.82) / 365, gamma: 3_017_000 };
 const MONEY = { n: 51, reg: 3_966_206, company: 41_947_200, year: 14_206_225, total: 6_807_552 };
-const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, line: 116, taoUsd: 180.9 };
+const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, quiet: 13, line: 116, taoUsd: 180.9 };
 const at = (key) => SCORE_PARTS.findIndex((p) => p.key === key);
 const part = (s, key) => s.parts[at(key)];
 
@@ -25,8 +25,8 @@ test("the score: out of 100, each part from its own reading, the best held first
   const s = scoreOf(IN);
   close(s.inflation, (7_200 * 365 * ROW.priceTao) / ROW.marketCapTao, 1e-9);
   close(s.cover, 14_206_225 / (7_200 * 365 * ROW.priceTao * 180.9), 1e-9);
-  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "+22145", "+75%", "Lowest"]);
-  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good", "good"]);
+  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "Recent", "+22145", "+75%", "Lowest"]);
+  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good", "good", "good"]);
   assert.equal(s.verdict, "hold");
   close(s.score, SCORE_PARTS.reduce((a, p, i) => a + p.max * s.parts[i].got, 0), 0.51);
   // the same subnet with nothing coming in, everything loose and money leaving is one to trade
@@ -43,6 +43,7 @@ test("each reading moves the score the right way, and only its own part", () => 
     inflation: { raw: { ...RAW, perDay: 7_200 }, row: { ...ROW, marketCapTao: 400_000 } },
     team: { raw: { ...RAW, team: [577_331, 100_000, 0] } },
     holders: { raw: { ...RAW, whale: 400_000 } },
+    posts: { quiet: 25 },
     flow: { flow7d: -5_000 },
     pool: { raw: { ...RAW, emitted: 40 } },
     removal: { row: { ...ROW, deregRank: 20 } },
@@ -177,7 +178,7 @@ test("the scoreboard: every reading in its colour with its words, the method pri
   // a member's page since Dec 28, 2026: the view, and the page that shows it
   const src = read("app/(swarm)/swarm/subnets/_views/Scores.tsx");
   assert.match(read("app/(swarm)/swarm/m/[pass]/subnets/scores/page.tsx"), /export const revalidate = 1800;/);
-  assert.match(src, /SCORE_PARTS\.map/);
+  assert.match(src, /SCORE_PARTS\.filter\(.*\)\.map/);
   assert.match(src, /\{DISCLAIMER\} Revenue from <a href=\{REVENUE_URL\}/);
   const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
   assert.match(board, /<Meter tone=\{cell\.tone\} level=\{cell\.level\} \/>/);

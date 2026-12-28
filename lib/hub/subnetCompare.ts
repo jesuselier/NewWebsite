@@ -8,8 +8,9 @@ import type { Unit } from "./subnetView.ts";
 
 /** One answer: its words, its size (null: words only), and, when it has a good or bad side, its colour and its bar of five. */
 export type Cell = { w: Words; x: number | null; tone?: Tone; level?: number | null };
-/** `more`: 1 when more is better, -1 when less is; left out: neither. `signed`: plus and minus wear up and down. */
-export type Row = { label: string; more?: 1 | -1; a: Cell | null; b: Cell | null; signed?: boolean };
+/** `more`: 1 when more is better, -1 when less is; left out: neither. `signed`: plus and minus wear up and down. `hot`: its
+    risk is a red flag, so the words are red too, and two of them are never ahead of each other. */
+export type Row = { label: string; more?: 1 | -1; a: Cell | null; b: Cell | null; signed?: boolean; hot?: true };
 /** Price moves come in both units, as a coin's own price moves too. */
 export type Moves = Record<Unit, { label: string; a: number | null; b: number | null }[]>;
 
@@ -22,12 +23,13 @@ type Side = {
 
 /** The page's tiles, in the order shown: each label is the tile's own. */
 const TILES: readonly { label: string; more?: 1 }[] = [{ label: "Market cap", more: 1 }, { label: "24h volume", more: 1 }, { label: "Holders", more: 1 }, { label: "Emissions", more: 1 }, { label: "Shorts" }];
-const FACTS: readonly { key: Fact["key"] | "price"; label: string; more: 1 | -1 }[] = [
+const FACTS: readonly { key: Fact["key"] | "price"; label: string; more: 1 | -1; hot?: true }[] = [
   { key: "revenue", label: "Revenue a year", more: 1 },
   { key: "price", label: "90-day price", more: 1 },
   { key: "inflation", label: "Inflation a year", more: -1 },
   { key: "team", label: "Team tokens locked", more: 1 },
   { key: "holders", label: "If biggest whale sells", more: -1 },
+  { key: "posts", label: "Last X post", more: -1, hot: true },
   { key: "flow", label: "Token inflows this week", more: 1 },
   { key: "pool", label: "Pool liquidity a year", more: 1 },
   { key: "miners", label: "Top miner's share", more: -1 },
@@ -54,7 +56,7 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
   const even = (r: Row) => r.label !== "Top miner's share" || !r.a || !r.b || Boolean(r.a.tone && r.b.tone);
   return {
     size: TILES.map(({ label, more }): Row => ({ label, ...(more ? { more } : {}), a: tile(a, label), b: tile(b, label) })).filter(any),
-    know: FACTS.map(({ key, label, more }): Row => ({ label, more, a: fact(a, key), b: fact(b, key) })).filter(any).filter(even),
+    know: FACTS.map(({ key, label, more, hot }): Row => ({ label, more, a: fact(a, key), b: fact(b, key), ...(hot ? { hot } : {}) })).filter(any).filter(even),
   };
 }
 
@@ -62,6 +64,7 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
 export function aheadOf(r: Row, say: (w: Words) => string): "a" | "b" | null {
   const [x, y] = [r.a?.x ?? null, r.b?.x ?? null];
   if (!r.more || x === null || y === null || x === y || say(r.a!.w) === say(r.b!.w)) return null;
+  if (r.hot && r.a!.tone === "risk" && r.b!.tone === "risk") return null;
   return (x > y) === (r.more === 1) ? "a" : "b";
 }
 
