@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import Logo from "./Logo";
 import { ToneKey } from "./Mark";
@@ -44,11 +44,16 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
     const dir = (COLS.find((x) => x.i === col)?.dir ?? -1) * (by.flip ? -1 : 1);
     return dir > 0 ? "ascending" : "descending";
   };
+  // picks from down the list stand at its top, which may be off the screen
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (alone && head.current && head.current.getBoundingClientRect().top < 80) head.current.scrollIntoView();
+  }, [alone]);
   const pair = picks.length === 2 ? `${base}/${picks[0]}-vs-${picks[1]}` : null;
   return (
     <section className="sb" aria-labelledby="sb-h">
       <div className="sg-head">
-        <h2 id="sb-h">{alone ? `Your ${picks.length} picks` : "Every score"}</h2>
+        <h2 id="sb-h" ref={head}>{alone ? `Your ${picks.length} picks` : "Every score"}</h2>
         <label className="sg-find">
           <span className="sr-only">Search by name or number</span>
           <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" autoComplete="off" spellCheck={false} />

@@ -450,7 +450,7 @@
 .so-main strong em { margin-left: 10px; font: 500 16px/1.2 var(--swarm-font-body); font-style: normal; color: var(--dn-hi); }
 .so-line { margin-top: auto; padding-top: 20px; }
 .so-parts { grid-area: p; display: grid; grid-template-columns: 1fr 1fr; align-content: space-evenly; gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
-.so-parts li { display: grid; gap: 7px; font: 500 15px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
+.so-parts li { align-self: start; display: grid; gap: 7px; font: 500 15px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
 .so-parts li > i { display: block; height: 10px; border-radius: 5px; background: #2C2C33; overflow: hidden; }
 .so-parts li > i > i { display: block; height: 100%; border-radius: 5px; background: var(--t, #77777F); }
 .so-parts a { align-self: center; justify-self: start; font: 600 16px/44px var(--swarm-font-body); color: var(--swarm-text); text-underline-offset: 4px; }
@@ -462,6 +462,7 @@
 
 .sb { margin-top: clamp(36px, 5vh, 60px); }
 .sb .sf-tones { margin: 20px 0 14px; }
+.sb h2 { scroll-margin-top: 96px; }
 .sb-sort { display: none; }
 .sb table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-variant-numeric: tabular-nums; }
 .sb thead th { padding: 0 4px 6px; font: 600 15px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: left; vertical-align: bottom; }
