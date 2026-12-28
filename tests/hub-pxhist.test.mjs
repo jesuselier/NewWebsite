@@ -14,7 +14,6 @@ import { DCA_RANGES, addMonths, dcaRangeOptions, dcaSeries, runDca, withEarly } 
 import { DCA_SOURCE, DCA_SOURCE_EARLY, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
 import { TAO_BTC_RANGES, layoutTaoBtc, rangePoints, ratioDays, taoBtcAnswer, taoBtcHow, taoBtcSeries, taoBtcStats, taoBtcTable } from "../lib/hub/charts/taoBtc.ts";
-import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -352,12 +351,4 @@ test("wiring: the server puts the seed in front; the browser's modules never imp
     assert.ok(!/from "[^"]*taoEarly/.test(read(f)), `${f} imports the seed`);
   }
   assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoDca.tsx"), /<p className="c-src">\{dcaSource\(r\)\}<\/p>/);
-});
-
-test("footer: TAO DCA's and TAO/BTC's lines name MEXC spot before Feb 19, 2024", () => {
-  const defs = bittensorDefinitions();
-  const t = (term) => defs.find((d) => d.term === term).text;
-  assert.ok(t("TAO DCA").includes("close on Hyperliquid (MEXC spot before Feb 19, 2024)"), t("TAO DCA"));
-  assert.ok(t("TAO/BTC").includes("on Hyperliquid (MEXC spot before Feb 19, 2024)"), t("TAO/BTC"));
-  for (const term of ["TAO DCA", "TAO/BTC"]) assert.ok(t(term).length <= 244 && !/[–—]/.test(t(term)), term);
 });

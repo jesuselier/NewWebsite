@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ACT_WORDS, MOVE_USD, actOf, actTone, shortWallet, type Move, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { ACT_WORDS, MOVE_USD, actOf, actTone, type Move, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Pick from "../../subnets/_components/Pick";
 import { Net, Owner, usePrices } from "./bits";
 import { useFollowed } from "./follow";
@@ -14,7 +14,7 @@ const SHOW = [
 ] as const;
 type Show = (typeof SHOW)[number]["key"];
 
-/** Every wallet that added, sold or sent $100,000 or more of one token over the span, the biggest first. */
+/** Every wallet that added or sold $100,000 or more of one subnet's token over the span, the biggest first. */
 export default function Moves({ view, span, rows = 10, only, onMove }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; onMove: (m: Move) => void }) {
   const { price, usd, amount } = usePrices(view);
   const [show, setShow] = useState<Show>("all");
@@ -24,12 +24,9 @@ export default function Moves({ view, span, rows = 10, only, onMove }: { view: W
   if (!list) return <p className="wh-none">That day could not be read from the chain. Please try again later.</p>;
   const min = (MOVE_USD * 0.9) / (usd ?? 200);
   const hits = list.filter((m) => {
-    const act = actOf(m);
-    // tokens sent are one line, told by the wallet they left
-    if (act === "received" && m[3] !== null && !mine.includes(m[0])) return false;
     if (only && m[1] !== only) return false;
     if (Math.abs(m[2]) * price(m[1]) < min) return false;
-    return show === "all" || (show === "mine" ? mine.includes(m[0]) || (m[3] !== null && mine.includes(m[3])) : show === "added" ? act === "added" || act === "staked" : act === "sold" || act === "unstaked");
+    return show === "all" || (show === "mine" ? mine.includes(m[0]) : show === actOf(m));
   });
   const shown = open ? hits : hits.slice(0, rows);
   return (
@@ -43,7 +40,7 @@ export default function Moves({ view, span, rows = 10, only, onMove }: { view: W
               <li key={`${m[0]}${m[1]}`}>
                 <button type="button" onClick={() => onMove(m)}>
                   <Owner w={m[0]} who={view.who[m[0]]} />
-                  <span className="wh-act"><b className={actTone(act) ?? undefined}>{ACT_WORDS[act]}</b>{act === "sent" && m[3] ? <i>to {view.who[m[3]]?.name ?? shortWallet(m[3])}</i> : null}</span>
+                  <span className="wh-act"><b className={actTone(act)}>{ACT_WORDS[act]}</b></span>
                   <Net n={m[1]} nets={view.nets} />
                   <strong>{amount(m[2] * price(m[1]))}</strong>
                 </button>

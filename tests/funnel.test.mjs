@@ -1,19 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { DM, MEMBER_WIN, OFFER, WINS } from "../lib/funnel.ts";
+import { DM, MEMBER_WIN, OFFERS, WINS } from "../lib/funnel.ts";
 import { LINKS } from "../lib/site.ts";
 import { honeycomb, pairCells, sparks } from "../lib/newYearShader.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const page = read("app/(funnel)/page.tsx"), layout = read("app/(funnel)/layout.tsx"), css = read("app/(funnel)/funnel.css"), art = read("app/(funnel)/_components/NewYearArt.tsx");
-const words = [page, JSON.stringify([OFFER, DM, MEMBER_WIN, WINS])].join("\n");
+const words = [page, JSON.stringify([OFFERS, DM, MEMBER_WIN, WINS])].join("\n");
 
-test("the link is the one Jesus gave", () => {
-  assert.equal(OFFER.href, "https://www.btcc.com/en-US/market-events/kol/new-standard?name=JMCRYPTO");
-  assert.match(OFFER.deposit, /^\$\d+$/);
+test("the two offers are the ones Jesus gave, a free month each", () => {
+  const [btcc, kalshi] = OFFERS;
+  assert.equal(OFFERS.length, 2);
+  assert.equal(btcc.href, "https://www.btcc.com/en-US/market-events/kol/new-standard?name=JMCRYPTO");
+  assert.deepEqual([btcc.todo, btcc.bonus], ["Deposit $200", "Get a 20% bonus"]);
+  assert.deepEqual([kalshi.href, kalshi.todo, kalshi.bonus, kalshi.code], ["https://kalshi.com/p/jm", "Trade $25", "Get $55 in bonuses", "JM"]);
   assert.match(page, /rel="sponsored noopener noreferrer"/);
-  assert.equal(page.match(/href=\{OFFER\.href\}/g).length, 1, "one component holds the link");
+  assert.equal(page.match(/href=\{o\.href\}/g).length, 1, "one component holds the links");
+  assert.match(page, /1 month free/);
+  assert.match(page, /Do both:<\/span> <span>2 months free/);
   assert.doesNotMatch(page, /\$\d|\d%/, "amounts live in lib/funnel.ts");
 });
 
@@ -23,7 +28,7 @@ test("no affiliate line (Jesus, Dec 24: it's obviously implied); the terms and r
 });
 
 test("nothing about the US (Jesus, Dec 24)", () => {
-  const said = words.replaceAll(OFFER.href, "");
+  const said = words.replaceAll(OFFERS[0].href, "");
   assert.doesNotMatch(said, /\bU\.?S\.?A?\b/);
   assert.doesNotMatch(said, /united states|americans?\b|where I live|every country/i);
 });
@@ -33,7 +38,7 @@ test("plain copy: no dashes, no banned words, no position", () => {
   assert.doesNotMatch(words, /\b(n\/a|locked in|forever|for life|lifetime|coming soon|guaranteed|risk.free|kraken)\b/i);
 });
 
-test("the free month is a DM to Jesus with the sign up email (Jesus, Dec 27), and nothing on the page is a placeholder", () => {
+test("the free months are a DM to Jesus with the sign up email (Jesus, Dec 27), and nothing on the page is a placeholder", () => {
   assert.equal(DM.href, LINKS.x);
   assert.equal(`${DM.label} ${DM.rest}`, "DM me on X with the email you used to sign up");
   assert.match(page, /href=\{DM\.href\}/);

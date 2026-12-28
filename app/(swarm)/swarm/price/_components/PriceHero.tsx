@@ -5,6 +5,7 @@ import { blockText } from "@/lib/hub/burns";
 import { signedPct, usdPrice } from "@/lib/hub/format";
 import { dayRange, dollars, type PriceView } from "@/lib/hub/taoPrice";
 import { useLiveBlock } from "../../gamma/_components/useLiveBlock";
+import type { Orbit } from "@/lib/hub/charts/taoArt";
 import PriceField from "./PriceField";
 import { useTao } from "./useTao";
 
@@ -21,11 +22,11 @@ function Move({ now, then }: { now: number; then: number | null }) {
 /**
  * The page's headline, set as the burns and gamma pages' are (Jesus, Dec 28, 2026: "I'd want the Bittensor price watch to
  * look like the gamma, burn pages / Design wise"): the pill with the chain's block, the h1, TAO's price, how it moved,
- * three key numbers, and where the price stands between the last 24 hours' low and high, over the river of its daily
- * candles (PriceField.tsx). The page takes the day's color. The server renders its own reading; the browser follows the
+ * three key numbers, and where the price stands between the last 24 hours' low and high, over TAO's own sign with the
+ * subnets in orbit round it (PriceField.tsx). The page takes the day's color. The server renders its own reading; the browser follows the
  * hub's live feed.
  */
-export default function PriceHero({ view, asOf }: { view: PriceView; asOf: string }) {
+export default function PriceHero({ view, orbit, asOf }: { view: PriceView; orbit: Orbit; asOf: string }) {
   const { usd, at: readAt, live, bars } = useTao(view);
   const block = useLiveBlock();
   const words = useRef<HTMLDivElement>(null);
@@ -77,7 +78,7 @@ export default function PriceHero({ view, asOf }: { view: PriceView; asOf: strin
   return (
     <section className="gh" aria-labelledby="price-h1">
       <div className="gh-glow" aria-hidden="true" />
-      {view.art.length > 1 ? <PriceField bars={view.art} usd={usd} up={up} words={words} /> : null}
+      <PriceField orbit={orbit} usd={usd} up={up} words={words} />
       <div className="gh-in" ref={words}>
         <p className="gh-pill">
           {live && block ? (

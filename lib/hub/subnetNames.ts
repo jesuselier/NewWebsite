@@ -1,4 +1,4 @@
-// The subnet finder's list (Finder.tsx, Dec 27, 2026). Pure.
+// The subnet finder's list (Finder.tsx, Dec 27, 2026) and a subnet page's address, small enough for the browser. Pure.
 
 /** One subnet as the names route sends it (api/hub/subnets/route.ts). */
 export type NameRow = { n: number; name: string; slug: string; logo: string | null };
@@ -13,4 +13,16 @@ export function findNames(rows: readonly NameRow[], text: string): NameRow[] {
     .filter(([k]) => k < 3)
     .sort((x, y) => x[0] - y[0])
     .map(([, r]) => r);
+}
+
+/** A page's address after /subnets/: the number, then the name ("64-chutes"); the number alone decides the page. */
+export function subnetSlug(netuid: number, name: string): string {
+  const words = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+  return words ? `${netuid}-${words}` : String(netuid);
 }

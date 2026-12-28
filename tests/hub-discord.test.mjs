@@ -25,7 +25,6 @@ import {
   toAnnouncement,
 } from "../lib/hub/discord.ts";
 import { blocksText, isGreeting, normalizeDashes, parseBlocks, parseInline, plainText, safeHref, splitPost } from "../lib/hub/discordText.ts";
-import { ANNOUNCE_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -497,19 +496,6 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(read("app/(swarm)/swarm/hub/announce.css").replace(/\/\*[\s\S]*?\*\//g, "")));
   const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.match(page, /const announceRead = getAnnouncements\(\);/);
-  assert.match(page, /items: bittensorDefinitions\(\{ announcements: announcements\.length > 0 \}\)/);
-});
-
-test("the footer line: first after the section's sources (its panel is the section's first, Dec 16, 2026), only with the panel, 244 characters at most, no dash", () => {
-  const [d] = ANNOUNCE_DEFINITIONS;
-  assert.equal(d.term, "Bittensor announcements");
-  assert.ok(d.text.length <= 244 && !/[–—]/.test(d.text) && !/forever|locked in|for life|lifetime|coming soon/i.test(d.text), d.text);
-  const off = bittensorDefinitions().map((x) => x.term);
-  const on = bittensorDefinitions({ announcements: true }).map((x) => x.term);
-  assert.ok(!off.includes(d.term));
-  assert.equal(on.length, off.length + 1);
-  assert.equal(on[on.indexOf("Live") + 1], d.term);
-  assert.equal(on[on.indexOf(d.term) + 1], "TAO this month", "then TAO price's");
 });
 
 // ---------- the panel, rendered on the server

@@ -1,13 +1,12 @@
 // Dec 16, 2026: the home page (the hub, joinswarm.ai/) named for search. Jesus: "can we have the website properly SEO
-// for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The title, description, h1, the Bittensor section's h2, the
-// footer's Bittensor group (its title and a first "Covers" line) and the JSON-LD say the two phrases; the sidebar and
-// menu keep "Bittensor"; og and twitter get back the layout's site name, locale, type, card and creator (Next merges
+// for "Bittensor Analytics" or "Bittensor Subnet Analaytics"". The title, description, h1
+// and JSON-LD say the phrases (the hub's own sections are for members since Dec 28, 2026: Subnets, TAO, Market); og and twitter get back the layout's site name, locale, type, card and creator (Next merges
 // metadata shallowly); the hub names itself "Swarm Data Hub" in its own copy of the graph, never in the shared
 // structured data /join is built from (design-lab/landing/HUB-NOTES.md, "Dec 16, 2026: SEO for Bittensor analytics").
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PARTS } from "../lib/hub/hubParts.ts";
 import { existsSync, readFileSync } from "node:fs";
-import { COVERS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -22,9 +21,6 @@ const DESCRIPTION =
   "Bittensor analytics for Swarm members: subnet scores, heatmap, stake flow, subnet shorts, biggest wallets, supply and halving.";
 const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
 const H1 = "Bittensor analytics";
-const H2 = "Bittensor subnet analytics";
-const COVERS_TEXT =
-  "TAO price in USD or BTC; each subnet's price, market cap, volume and flow (Subnet heatmap, Subnet screener); Sum of subnet prices; Stake flow; Subnet shorts; Supply and halving; Staking; Emission share; Deregistration watch; TAO DCA.";
 
 // the site's rules for anything a crawler or a share card reads: no dashes, none of the banned words, no claims, no
 // cadence (a strict list: none of these words at all), never the main site
@@ -46,7 +42,7 @@ test("title and description: the exact copy, the two phrases, within Google's le
   assert.ok(TITLE.startsWith("Bittensor Subnet Analytics"), "the phrase first");
   assert.ok(TITLE.endsWith("| Swarm Data Hub"), "the brand last");
   assert.ok(DESCRIPTION.startsWith("Bittensor analytics for Swarm members: "));
-  for (const [t, what] of [[TITLE, "title"], [DESCRIPTION, "description"], [KEYWORDS, "keywords"], [H1, "h1"], [H2, "h2"], [COVERS_TEXT, "Covers"]]) rules(t, what);
+  for (const [t, what] of [[TITLE, "title"], [DESCRIPTION, "description"], [KEYWORDS, "keywords"], [H1, "h1"]]) rules(t, what);
 });
 
 test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep the layout's site name, locale, type, card and creator", () => {
@@ -71,29 +67,10 @@ test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep th
   assert.equal(png.readUInt32BE(20), 512);
 });
 
-test("headings: the h1 and the Bittensor h2 name the phrases; the sidebar, the menu and the jump bar keep Bittensor", () => {
+test("headings: the h1 names the phrase; the members' hub's parts are Subnets, TAO and Market", () => {
   assert.match(page, new RegExp(`<MembersPage title="${H1}" `));
   assert.equal([...view.matchAll(/<h1>([^<]*)<\/h1>/g)].map((m) => m[1]).join("|"), H1);
-  const bt = read(`${HUB}_components/BittensorSection.tsx`);
-  assert.match(bt, new RegExp(`<Section id="bittensor" title="${H2}" updated=`));
-  assert.match(read(`${HUB}_components/Sidebar.tsx`), /\{ id: "bittensor", label: "Bittensor" \}/);
-  assert.match(read(`${HUB}_components/BtJump.tsx`), /<nav className="bt-jump" aria-label="Bittensor" /);
-});
-
-test("the footer's Bittensor group: titled as the section, Covers first, naming only panels that are on the page", () => {
-  assert.match(view, new RegExp(`\\{ title: "${H2}", items: bittensorDefinitions\\(\\{ announcements: announcements\\.length > 0 \\}\\) \\}`));
-  assert.deepEqual(COVERS, { term: "Covers", text: COVERS_TEXT });
-  for (const on of [false, true]) assert.deepEqual(bittensorDefinitions({ announcements: on })[0], COVERS, `first line, announcements ${on}`);
-  assert.ok(COVERS_TEXT.length <= 244, "a line, not a block (tests/hub-bt-blank.test.mjs)");
-  // every panel it names is a panel title in the section, in the page's order
-  const named = ["TAO price", "Subnet heatmap", "Subnet screener", "Sum of subnet prices", "Stake flow", "Subnet shorts", "Supply and halving", "Staking", "Emission share", "Deregistration watch", "TAO DCA"];
-  const at = named.map((n) => COVERS_TEXT.indexOf(n));
-  assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), "named in the page's order");
-  const titles = new Set();
-  for (const f of ["BittensorSection.tsx", "SubnetHeatmap.tsx", "StakeFlowPanel.tsx", "ShortsPanel.tsx", "SupplyPanel.tsx", "StakingPanel.tsx"]) {
-    for (const [, t] of read(`${HUB}_components/${f}`).matchAll(/^\s*title="([^"]+)"$/gm)) titles.add(t);
-  }
-  for (const n of named) assert.ok(titles.has(n), `${n} is a panel title`);
+  assert.deepEqual(PARTS.map((p) => p.label), ["Subnets", "TAO", "Market"]);
 });
 
 test("JSON-LD in page.tsx: the WebPage is about Bittensor, published by Swarm, modified at the render's time", () => {
@@ -124,7 +101,7 @@ test("the hub adds its site name in its own copy of the graph; the shared struct
 });
 
 test("the Trending panel's h3 is its name; the page's h1 breaks evenly", () => {
-  const src = read(`${HUB}_components/SentimentSection.tsx`);
+  const src = read(`${HUB}_components/TrendingPanel.tsx`);
   assert.match(src, /title="Trending subnets"/);
   // the page's h1 breaks evenly on two lines
   assert.match(read(`${HUB}hub.css`), /\.intro h1 \{[^}]*text-wrap: balance;[^}]*\}/);
@@ -204,7 +181,7 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
   assert.match(wp.dateModified, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });
 
-test("the built member hub (when present): the Bittensor h2, the footer's group and the Trending panel's name", (t) => {
+test("the built member hub (when present): its headings and the Trending panel's name", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
@@ -218,14 +195,10 @@ test("the built member hub (when present): the Bittensor h2, the footer's group 
   };
   const amp = (s) => s.replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
   assert.equal(one(/<h1>([^<]*)<\/h1>/g, "h1")[1], H1);
-  assert.equal(one(/<h2 class="sec-t" id="bittensor-h">([^<]*)<\/h2>/g, "Bittensor h2")[1], H2);
+  assert.equal(one(/<h2 class="sec-t" id="subnets-h">([^<]*)<\/h2>/g, "Subnets h2")[1], "Subnets");
+  assert.equal(one(/<h2 class="sec-t" id="bittensor-h">([^<]*)<\/h2>/g, "TAO h2")[1], "TAO");
   // a member's page is nobody's search result
   one(/<meta name="robots" content="noindex[^"]*"\/>/g, "noindex");
-  // the footer: the group's title, then Covers first (React writes an apostrophe as &#x27;)
-  const group = `<p class="meth-h" id="method-2">${H2}</p><dl aria-labelledby="method-2"><div><dt>Covers</dt><dd>${COVERS_TEXT.replaceAll("'", "&#x27;")}</dd></div><div><dt>Source</dt>`;
-  assert.ok(html.includes(group), "the footer's Bittensor group: its title, then Covers, then Source");
-  // the sidebar's and menu's label is still the one word
-  assert.ok((html.match(/<span class="nav-t">Bittensor<\/span>/g) || []).length >= 1);
   // the Trending panel's h3: its name alone
   const snt = one(/<h3 class="p-title" id="trending-t">([\s\S]*?)<\/h3>/g, "Trending h3")[1];
   assert.equal(amp(snt.replace(/<[^>]+>/g, "")), "Trending subnets");

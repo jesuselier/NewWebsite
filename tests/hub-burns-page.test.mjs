@@ -461,7 +461,8 @@ test("the built burns page: the video tag as the server sends it, and no X host 
   assert.doesNotMatch(html, new RegExp(String.raw`\b(?:src|srcset|poster|data|action)=["'][^"']*${X}`, "i"));
   assert.doesNotMatch(html, new RegExp(String.raw`<link\b[^>]*${X}`, "i"));
   const anchors = [...html.matchAll(new RegExp(String.raw`<a\b[^>]*href="([^"]*${X}[^"]*)"`, "gi"))].map((m) => m[1]);
-  assert.deepEqual(anchors, ["https://x.com/JesusMartinez/status/2133342010111082552"]);
+  // the post, and his profile among the social links in the phones' two More sheets (TabBar.tsx)
+  assert.deepEqual([...new Set(anchors)].sort(), ["https://x.com/JesusMartinez", "https://x.com/JesusMartinez/status/2133342010111082552"]);
   assert.doesNotMatch(html, /<iframe|twimg|platform\.twitter/i);
   // both disclosures closed in the HTML
   for (const [tag] of html.matchAll(/<details\b[^>]*class="bs-(?:how|chain)"[^>]*>/g)) assert.doesNotMatch(tag, /\bopen\b/, tag);

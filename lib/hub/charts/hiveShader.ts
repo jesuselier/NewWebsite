@@ -10,8 +10,9 @@
 export const HIVE_TOP = -122;
 export const HIVE_BOTTOM = 90;
 export const HIVE_BOX = HIVE_BOTTOM - HIVE_TOP;
-/** Marks in the picture (public/brand/swarm/hive.webp, ten to a row), TAO's at 0. */
-export const HIVE_MARKS = 87;
+/** The subnets whose marks are in the picture (public/brand/swarm/hive.webp, ten to a row), in its order after TAO's own at 0. */
+export const HIVE_NETUIDS: readonly number[] = [64, 51, 4, 120, 8, 44, 53, 9, 3, 28, 75, 56, 93, 5, 11, 34, 24, 39, 107, 48, 19, 114, 2, 6, 10, 14, 15, 17, 18, 20, 21, 22, 23, 30, 32, 33, 35, 36, 38, 40, 41, 42, 47, 49, 50, 52, 58, 60, 61, 62, 63, 69, 70, 71, 77, 78, 80, 81, 82, 83, 85, 86, 88, 94, 95, 97, 100, 101, 102, 103, 105, 106, 112, 113, 116, 118, 124, 125, 126, 127, 130, 131, 132, 134, 135, 137, 140];
+export const HIVE_MARKS = HIVE_NETUIDS.length;
 export const HIVE_IMAGE = "/brand/swarm/hive.webp";
 /** Buffer pixels per CSS px at the governor's four levels, never more than the screen has. */
 export const HIVE_SCALE = [1, 1.25, 1.6, 2] as const;

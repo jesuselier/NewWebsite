@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
+import { quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getMemberSubnetPage, getSubnetPair } from "@/lib/hub/sources-subnet-pages";
 import { slugNetuid, slugPair } from "@/lib/hub/subnetPages";
@@ -22,6 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { pass, slug } = await params;
   const robots = { index: false, follow: false };
   if (pass !== pagesPass(process.env)) return { title: "Swarm", robots };
+  quickly(slug);
   const pair = slugPair(slug);
   if (pair && pair[0] !== pair[1]) {
     const two = await getSubnetPair(...pair);
@@ -39,6 +41,7 @@ function now() {
 export default async function MemberSubnet({ params }: Props) {
   const { pass, slug } = await params;
   if (pass !== pagesPass(process.env)) notFound();
+  quickly(slug);
   const links = hubLinks(process.env.VERCEL_ENV);
   const pair = slugPair(slug);
   if (pair) {

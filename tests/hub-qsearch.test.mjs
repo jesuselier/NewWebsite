@@ -284,10 +284,9 @@ test("the screener's wiring: its live rows to the store, choices back, the row s
   assert.ok(!/history\.(?:push|replace)State|location\.hash\s*=/.test(src.replace(/\/\/.*$/gm, "")));
   const st = read(`${DIR}quickFindStore.ts`);
   assert.match(st, /window\.scrollTo\(\{ top, behavior: "instant" \}\);/);
-  // the sticky bars over a landed row: the top bar under 1,024 px and the Bittensor tabs where they stick
+  // the sticky bars over a landed row under 1,024 px: the top bar and the part's row of panels (Dec 28, 2026)
   assert.match(st, /matchMedia\("\(max-width: 1023px\)"\)/, "the top bar's height counted under 1,024 px");
-  assert.match(st, /el\.closest\("#bittensor"\)\?\.querySelector\("\.bt-jump"\)/, "the Bittensor tabs counted");
-  assert.match(st, /parseFloat\(getComputedStyle\(jump\)\.top\) \|\| 0;\s*bottom = Math\.max\(bottom, stuck \+ jump\.getBoundingClientRect\(\)\.height\);/);
+  assert.match(st, /for \(const el of document\.querySelectorAll\("\.side, \.pb"\)\) \{\s*if \(el\.getClientRects\(\)\.length\) bottom \+= el\.getBoundingClientRect\(\)\.height;/);
   assert.match(st, /margin: panel \? parseFloat\(getComputedStyle\(panel\)\.scrollMarginTop\) \|\| 0 : 0,/);
   assert.ok(!/fetch\(|localStorage|sessionStorage|history\.|location\.(?:hash|search)\s*=/.test(st), "no request, no storage, no address change");
   // the matching is the screener's own (one reading of names for both searches)
@@ -390,17 +389,20 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the members' pages, the Burns, Gamma, Tier list and Subnets links, before the sections", () => {
+test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages, the free pages, this page's panels, the fun corner", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<MemberPages links=\{links\} \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<a className="burns-side subs-side" href=\{links\.subnets\}>\s*Subnets\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>\s*<nav className="mem-nav" aria-label="Members' pages">/);
+  const order = ['href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.subnets}', '<nav className="side-nav"', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
+  assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });
 
-test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {
+test("the fun corner (Jesus, Dec 28, 2026: the tier list is \"just bloat on paid\", \"You can have a fun corner or something\"): the tier list and the quiz, small, under everything else", () => {
   const side = read(`${DIR}Sidebar.tsx`);
-  assert.match(side, /<li>\s*<a className="soc-q" href=\{quiz\}>\s*Quiz\s*<\/a>\s*<\/li>\s*<\/ul>/);
-  assert.equal((side.match(/links\.smart/g) || []).length, 2, "the sidebar and the Menu");
-  assert.equal((side.match(/<Socials quiz=\{links\.smart\} \/>/g) || []).length, 2);
+  assert.match(side, /<nav className="fun" aria-label="Fun corner">\s*<span>Fun corner<\/span>\s*<a href=\{links\.tierlist\}>Tier list<\/a>\s*<a href=\{links\.smart\}>Quiz<\/a>\s*<\/nav>/);
+  assert.equal((side.match(/links\.(?:smart|tierlist)/g) || []).length, 2, "nowhere else on the hub");
+  // the free pages keep the tier list's tab; a member sees it only on the tier list itself
+  assert.match(read("app/(swarm)/swarm/hub/page-tabs.css"), /html\[data-in\] \.pt-tiers:not\(\[aria-current\]\) \{ display: none; \}/);
 });
 
 test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's height kept, reduced motion", () => {
@@ -440,12 +442,8 @@ test("the styles: no gold, 16 px fields, 44 px targets on phones, the top bar's 
   assert.match(code, /html:has\(\.qf-sheet:popover-open\) \{ overflow: hidden; scrollbar-gutter: stable; \}/);
   // tablets: the field and results a compact column
   assert.match(code, /@media \(min-width: 641px\) \{ \.qf-bar, \.qf-res \{ width: 100%; max-width: 672px; margin-inline: auto; \} \}/);
-  // the top bar fits down to 320 px with the Burns, Gamma and, from 430 px, Tier list tiles in it (Dec 24, 2026): the
-  // wordmark takes what the buttons leave it down to 500 px, only its hex mark shows under that
-  assert.match(code, /@media \(max-width: 619px\) \{ \.side \.side-logo \{ flex: 0 1 120px; min-width: 0; \} \.side \.side-logo img \{ width: 100%; min-width: 0; \} \}/);
-  assert.match(code, /@media \(min-width: 430px\) and \(max-width: 459px\) \{ header\.side \{ gap: 5px; \} \}\s*@media \(max-width: 499px\) \{\s*\.side \.side-logo \{ flex: none; width: 36px; overflow: hidden; \}\s*\.side \.side-logo img \{ width: 120px; max-width: none; \}\s*\}/);
-  assert.match(code, /@media \(max-width: 389px\) \{ header\.side \{ gap: 6px; \} \.side \.join-side \{ padding: 0 10px; \} \}/);
-  assert.match(code, /@media \(min-width: 360px\) and \(max-width: 374px\) \{ header\.side \{ gap: 4px; \} \}/);
+  // the top bar holds three things since Dec 28, 2026 (the logo's hex, the parts' switch, the search): no fitting rules
+  assert.ok(!/side-logo|join-side|header\.side/.test(code));
   // the "/" key: a filled cap with a visible edge, gone on touch screens with no keyboard
   assert.match(code, /\.qf-kbd \{[^}]*border: 1px solid var\(--swarm-hive\); border-radius: 6px; background: var\(--swarm-line\);[^}]*color: var\(--swarm-text\);/);
   assert.match(code, /@media \(hover: none\) and \(pointer: coarse\) \{ \.qf-kbd \{ display: none; \} \}/);
@@ -470,9 +468,9 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   }
   const rsc = readFileSync(new URL("hub.rsc", dir), "utf8");
   const html = readFileSync(new URL("hub.html", dir), "utf8");
-  // in the payload the search is one client reference with no props, right after the logo
-  const m = rsc.match(/"className":"side-logo"[^\]]*\]\}\],\["\$","\$L([0-9a-f]+)",null,(\{[^}]*\})\]/);
-  assert.ok(m, "the search after the logo");
+  // in the payload the search is one client reference with no props, after the logo and the parts' switch
+  const m = rsc.match(/"className":"ps"[^]*?\]\}\],\["\$","\$L([0-9a-f]+)",null,(\{[^}]*\})\]/);
+  assert.ok(m, "the search after the switch");
   assert.equal(m[2], "{}", "no props: no rows");
   assert.match(rsc, new RegExp(`(^|\\n)${m[1]}:I\\[`), "its client reference");
   // the sidebar's HTML holds no subnet

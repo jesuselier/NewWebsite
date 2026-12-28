@@ -94,8 +94,3 @@ html:not([data-in]) .hub-go::before {
 /* signed in (html[data-in], app/(swarm)/layout.tsx): nothing left to sell. It is only the look: the pages themselves are
    opened by proxy.ts alone. The members' pages as others see them (.mp) stay whole, or they would be empty */
 html[data-in] :is(.gam, .burns, .hub) .join-side, html[data-in] :is(.gam:not(.mp), .burns, .hub) :is(.mo, .cta-panel) { display: none; }
-/* and the way to the hub takes Join Swarm's place on a phone */
-@media (max-width: 1023px) {
-  html[data-in] header:has(.fd-btn) .hub-go { display: inline-flex; width: auto; padding: 0 14px; }
-  html[data-in] header:has(.fd-btn) .hub-go span:last-child { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
-}

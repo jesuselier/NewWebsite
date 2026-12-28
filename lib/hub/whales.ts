@@ -3,9 +3,12 @@
 // Pure: the chain's answer folded wallet by wallet, what each big wallet added or sold, and the words for it. The
 // readings are in lib/hub/sources-whales.ts.
 //
+// Subnet tokens only (Jesus, the same day: "A whale sending Tao isn't useful for whale tracker" / "Only subnets"): TAO,
+// staked or not, counts nowhere here, and neither does a token that only changed wallets.
+//
 // A move is a wallet's tokens of one subnet now against the same wallet's a day, a week or 30 days ago, at today's price,
 // so an order split into fifty counts as the one move it is. Tokens that left one wallet and arrived in another as they
-// were have changed hands and not been sold: those are "sent".
+// were have changed hands and not been sold: they are left out.
 import type { WalletKind } from "./subnetWallets.ts";
 import type { TapeCodes } from "./tape.ts";
 
@@ -19,7 +22,7 @@ export const SPANS = [
 ] as const;
 export type SpanKey = (typeof SPANS)[number]["key"];
 
-/** Every wallet's staked TAO (subnet 0) and subnet tokens, by the wallet's 32 bytes (one character a byte). */
+/** Every wallet's subnet tokens (and staked TAO, subnet 0, as the chain answers it), by the wallet's 32 bytes (one character a byte). */
 export type Stakes = Map<string, Map<number, number>>;
 
 /**
@@ -78,12 +81,9 @@ export function foldStakes(b: Uint8Array): Stakes {
 export const ofChain = (raw: string): boolean => raw.startsWith("modl");
 
 export type Prices = ReadonlyMap<number, number>;
-/** TAO that is not staked, by raw wallet; only of the wallets that were asked. */
-export type Free = ReadonlyMap<string, number>;
-/** A move of TAO itself has no subnet: this in its place. Staked TAO is subnet 0. */
-export const TAO = -1;
-const px = (price: Prices, n: number): number => (n <= 0 ? 1 : (price.get(n) ?? 0));
-/** What a wallet's stake is worth, in TAO. */
+/** Staked TAO (subnet 0) is no subnet: it counts for nothing here. */
+const px = (price: Prices, n: number): number => (n > 0 ? (price.get(n) ?? 0) : 0);
+/** What a wallet's subnet tokens are worth, in TAO. */
 export function worth(held: ReadonlyMap<number, number>, price: Prices): number {
   let v = 0;
   for (const [n, x] of held) v += x * px(price, n);
@@ -96,103 +96,66 @@ export function bigRows(by: Stakes, price: Prices, row: number, all: number): [r
   for (const [w, m] of by) {
     if (ofChain(w)) continue;
     const whole = worth(m, price) >= all;
-    const held = [...m].filter(([n, x]) => (whole ? x >= 1 : x * px(price, n) >= row)).map(([n, x]): [number, number] => [n, Math.round(x)]);
+    const held = [...m].filter(([n, x]) => n > 0 && (whole ? x >= 1 : x * px(price, n) >= row)).map(([n, x]): [number, number] => [n, Math.round(x)]);
     if (held.length) out.push([w, held]);
   }
   return out;
 }
 
-/** One subnet (0: TAO staked at the root) of a whale: tokens now, what changed over each span, its place among the holders. */
+/** One subnet of a whale: tokens now, what changed over each span, its place among the holders. */
 export type Hold = [n: number, now: number, d1: number | null, d7: number | null, d30: number | null, place: number];
-export type Whale = { w: string; /** TAO that is not staked, and what it changed by over each span. */ free: number; was: (number | null)[]; holds: Hold[] };
-/** One wallet's change in one subnet (or in TAO), in tokens; `other`: the wallet its tokens went to or came from. */
-export type Move = [w: string, n: number, by: number, other: string | null];
+export type Whale = { w: string; holds: Hold[] };
+/** One wallet's change in one subnet, in tokens. */
+export type Move = [w: string, n: number, by: number];
 
-/** The biggest wallets with everything they hold; `free`: TAO that is not staked, by raw wallet. */
-export function topWhales(by: Stakes, price: Prices, free: Free, count: number): string[] {
+/** The wallets with the most in subnet tokens; `not`: wallets that are nobody's own (an exchange's, a bridge's). */
+export function topWhales(by: Stakes, price: Prices, count: number, not: (raw: string) => boolean = () => false): string[] {
   return [...by]
-    .filter(([w]) => !ofChain(w))
-    .map(([w, m]): [string, number] => [w, worth(m, price) + (free.get(w) ?? 0)])
+    .filter(([w]) => !ofChain(w) && !not(w))
+    .map(([w, m]): [string, number] => [w, worth(m, price)])
     .sort((a, b) => b[1] - a[1])
     .slice(0, count)
     .map((x) => x[0]);
 }
 
-/** Every change worth `min` TAO or more, the biggest first. A fall in one wallet matched by the same rise in another (to
- * 1.5%, rewards come on top) is tokens sent, once from each side. */
+/** Every change of a subnet's tokens worth `min` TAO or more, the biggest first. A fall in one wallet matched by the same
+ * rise in another (to 1.5%, rewards come on top) is tokens moved from wallet to wallet: neither side counts. */
 export function movesOf(now: Stakes, then: Stakes, price: Prices, min: number): Move[] {
   const by = new Map<number, [string, number][]>();
   for (const w of new Set([...now.keys(), ...then.keys()])) {
     if (ofChain(w)) continue;
     const a = now.get(w);
     const b = then.get(w);
-    for (const n of new Set([...(a?.keys() ?? []), ...(b?.keys() ?? [])])) put(by, n, w, (a?.get(n) ?? 0) - (b?.get(n) ?? 0), price, min);
-  }
-  return paired(by, price);
-}
-
-/**
- * TAO that left a wallet or came into it. What a wallet is worth, staked or not, changes at one day's prices only by
- * rewards and by what goes in and out: buying, selling and staking swap one for the other. So a change of the whole is
- * TAO sent or received; one smaller than a third of what it traded may be the prices it traded at, and is left out.
- */
-export function taoMoves(now: Stakes, then: Stakes, freeNow: Free, freeThen: Free, price: Prices, min: number): Move[] {
-  const by = new Map<number, [string, number][]>();
-  for (const [w, was] of freeThen) {
-    const is = freeNow.get(w);
-    if (is === undefined || ofChain(w)) continue;
-    const a = now.get(w);
-    const b = then.get(w);
-    let whole = is - was;
-    let traded = 0;
     for (const n of new Set([...(a?.keys() ?? []), ...(b?.keys() ?? [])])) {
-      const d = ((a?.get(n) ?? 0) - (b?.get(n) ?? 0)) * px(price, n);
-      whole += d;
-      if (n > 0) traded += Math.abs(d);
+      const d = (a?.get(n) ?? 0) - (b?.get(n) ?? 0);
+      if (n <= 0 || Math.abs(d) * px(price, n) < min) continue;
+      const list = by.get(n);
+      if (list) list.push([w, d]);
+      else by.set(n, [[w, d]]);
     }
-    if (Math.abs(whole) > traded / 3) put(by, TAO, w, whole, price, min);
   }
-  return paired(by, price);
-}
-
-function put(by: Map<number, [string, number][]>, n: number, w: string, d: number, price: Prices, min: number): void {
-  if (Math.abs(d) * px(price, n) < min) return;
-  const list = by.get(n);
-  if (list) list.push([w, d]);
-  else by.set(n, [[w, d]]);
-}
-
-function paired(by: ReadonlyMap<number, [string, number][]>, price: Prices): Move[] {
   const out: Move[] = [];
   for (const [n, list] of by) {
-    const met = new Map<string, string>();
-    for (const [w, d] of list.filter((x) => x[1] < 0)) {
+    const met = new Set<string>();
+    for (const [w, d] of list) {
+      if (d >= 0) continue;
       const near = list.filter(([x, up]) => up > 0 && !met.has(x) && Math.abs(up + d) <= -d * 0.015).sort((x, y) => Math.abs(x[1] + d) - Math.abs(y[1] + d))[0];
-      if (near) {
-        met.set(near[0], w);
-        met.set(w, near[0]);
-      }
+      if (near) met.add(near[0]).add(w);
     }
-    for (const [w, d] of list) out.push([w, n, Math.round(d), met.get(w) ?? null]);
+    for (const [w, d] of list) if (!met.has(w)) out.push([w, n, Math.round(d)]);
   }
   return bySize(out, price);
-}
-
-/** Staking what just came in, or sending what was just unstaked, is one move, not two: the staking half of it goes. */
-export function onceEach(moves: readonly Move[]): Move[] {
-  const tao = new Map(moves.filter((m) => m[1] === TAO).map((m) => [m[0], m[2]]));
-  return moves.filter((m) => m[1] !== 0 || !tao.has(m[0]) || Math.abs(tao.get(m[0])! - m[2]) > Math.abs(m[2]) * 0.05);
 }
 
 /** Moves in order, the biggest first. */
 export const bySize = (moves: readonly Move[], price: Prices): Move[] => [...moves].sort((x, y) => Math.abs(y[2]) * px(price, y[1]) - Math.abs(x[2]) * px(price, x[1]));
 
-/** What some wallets are worth together, and what that changed by, in TAO at one day's prices; null: that day is not known. */
-export function groupOf(ws: readonly string[], now: Stakes, then: Stakes | null, freeNow: Free, freeThen: Free | null, price: Prices): [worth: number, change: number | null] {
+/** What some wallets' subnet tokens are worth together, and what that changed by, in TAO at one day's prices; null: that day is not known. */
+export function groupOf(ws: readonly string[], now: Stakes, then: Stakes | null, price: Prices): Group {
   const none = new Map<number, number>();
-  const total = (by: Stakes, free: Free) => ws.reduce((s, w) => s + worth(by.get(w) ?? none, price) + (free.get(w) ?? 0), 0);
-  const is = total(now, freeNow);
-  return [Math.round(is), then && freeThen ? Math.round(is - total(then, freeThen)) : null];
+  const total = (by: Stakes) => ws.reduce((s, w) => s + worth(by.get(w) ?? none, price), 0);
+  const is = total(now);
+  return [Math.round(is), then ? Math.round(is - total(then)) : null];
 }
 
 /** One team's own wallets together: its subnet, the tokens they hold now, and what that changed by over each span. */
@@ -214,10 +177,10 @@ export function teamMoves(teams: ReadonlyMap<number, readonly string[]>, now: St
 }
 
 /** The whales' rows: `then` in the order of SPANS, null where that day could not be read. Holdings worth under `row` TAO are left out. */
-export function whaleRows(top: readonly string[], now: Stakes, then: readonly (Stakes | null)[], price: Prices, free: Free, freeThen: readonly (Free | null)[], row: number): { raw: string; free: number; was: (number | null)[]; holds: Hold[] }[] {
+export function whaleRows(top: readonly string[], now: Stakes, then: readonly (Stakes | null)[], price: Prices, row: number): { raw: string; holds: Hold[] }[] {
   // every subnet's holders by size, for a whale's place among them
   const sizes = new Map<number, number[]>();
-  for (const [w, m] of now) if (!ofChain(w)) for (const [n, x] of m) if (x >= 1) (sizes.get(n) ?? sizes.set(n, []).get(n)!).push(x);
+  for (const [w, m] of now) if (!ofChain(w)) for (const [n, x] of m) if (n > 0 && x >= 1) (sizes.get(n) ?? sizes.set(n, []).get(n)!).push(x);
   for (const list of sizes.values()) list.sort((a, b) => b - a);
   const place = (n: number, x: number): number => {
     const list = sizes.get(n) ?? [];
@@ -240,9 +203,7 @@ export function whaleRows(top: readonly string[], now: Stakes, then: readonly (S
       return [n, Math.round(x), d1, d7, d30, place(n, x)];
     });
     holds.sort((a, b) => b[1] * px(price, b[0]) - a[1] * px(price, a[0]));
-    const is = free.get(raw);
-    const was = freeThen.map((f) => (is === undefined || f?.get(raw) === undefined ? null : Math.round(is - f.get(raw)!)));
-    return { raw, free: Math.round(is ?? 0), was, holds };
+    return { raw, holds };
   });
 }
 
@@ -260,37 +221,32 @@ export type WhaleView = {
   price: Record<number, number>;
   whales: Whale[];
   moves: Record<SpanKey, Move[] | null>;
-  /** TAO kept on exchanges, and by the subnets' teams (their tokens too), with what each changed by; in TAO. */
-  groups: Record<SpanKey, { exchanges: Group; teams: Group }>;
+  /** What the subnets' teams hold in subnet tokens, and what that changed by; in TAO. */
+  teams: Record<SpanKey, Group>;
   /** Each team's own token in its own wallets. */
   team: TeamMove[];
   who: Record<string, Who>;
   nets: Record<number, WhaleNet>;
 };
 
-export const KIND_TAG: Record<Who["kind"], string> = { team: "Team", likely: "Likely team", peer: "Team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Miner", chain: "Bittensor", whale: "Whale", bridge: "Bridge", contract: "Smart contract" };
+export const KIND_TAG: Record<Who["kind"], string> = { team: "Team", likely: "Likely team", peer: "Team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Miner", chain: "Root stakers", whale: "Whale", bridge: "Bridge", contract: "Smart contract" };
 
 /** "5Hd2z…6pg4N" */
 export const shortWallet = (w: string): string => (w.length > 11 ? `${w.slice(0, 5)}…${w.slice(-5)}` : w);
 
-export type Act = "added" | "sold" | "sent" | "received" | "staked" | "unstaked";
-/** What a move was. Subnet 0 is TAO staked or taken back out, which is not a sale. */
-export function actOf([, n, by, other]: Move): Act {
-  if (other || n === TAO) return by < 0 ? "sent" : "received";
-  if (n === 0) return by < 0 ? "unstaked" : "staked";
-  return by < 0 ? "sold" : "added";
-}
-export const ACT_WORDS: Record<Act, string> = { added: "Added", sold: "Sold", sent: "Sent", received: "Received", staked: "Staked", unstaked: "Unstaked" };
-/** Green adds, red sells, everything else neither. */
-export const actTone = (a: Act): "up" | "dn" | null => (a === "added" ? "up" : a === "sold" ? "dn" : null);
+export type Act = "added" | "sold";
+export const actOf = (m: Move): Act => (m[2] < 0 ? "sold" : "added");
+export const ACT_WORDS: Record<Act, string> = { added: "Added", sold: "Sold" };
+/** Green adds, red sells. */
+export const actTone = (a: Act): "up" | "dn" => (a === "added" ? "up" : "dn");
 
-/** The change of everything a whale holds over a span, in TAO at `price`; null when that day was not read. */
+/** The change of a whale's subnet tokens over a span, in TAO at `price`; null when that day was not read. */
 export function flowOf(w: Whale, span: SpanKey, price: (n: number) => number): number | null {
   const i = SPANS.findIndex((s) => s.key === span);
-  if (w.was[i] === null || w.holds.some((h) => h[i + 2] === null)) return null;
-  return w.holds.reduce((s, h) => s + (h[i + 2] as number) * price(h[0]), w.was[i]!);
+  if (w.holds.some((h) => h[i + 2] === null)) return null;
+  return w.holds.reduce((s, h) => s + (h[i + 2] as number) * price(h[0]), 0);
 }
-export const totalOf = (w: Whale, price: (n: number) => number): number => w.free + w.holds.reduce((s, h) => s + h[1] * price(h[0]), 0);
+export const totalOf = (w: Whale, price: (n: number) => number): number => w.holds.reduce((s, h) => s + h[1] * price(h[0]), 0);
 
 /** "$1.23M", "$357K", "$940" */
 export function money(usd: number): string {
@@ -315,8 +271,6 @@ export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number,
   const alerts: Alert[] = [];
   for (const move of moves) {
     const act = actOf(move);
-    // a transfer is told once, by the wallet that sent it when that is known; staking is no news about a subnet
-    if (act === "staked" || (act === "received" && move[3] !== null)) continue;
     const usd = Math.abs(move[2]) * px(price, move[1]) * taoUsd;
     const key = `${move[0]}:${move[1]}:${act}`;
     const last = next[key];
@@ -329,14 +283,12 @@ export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number,
 }
 
 /** One alert as Discord takes it. Nobody is pinged, whatever a name on the chain says. */
-export function alertBody(a: Alert, who: Who | undefined, to: Who | undefined, net: string, url: string): Record<string, unknown> {
+export function alertBody(a: Alert, who: Who | undefined, net: string, url: string): Record<string, unknown> {
   const clean = (s: string) => s.replace(/[*_~`|<>@\\[\]()]/g, "").slice(0, 60);
   const act = actOf(a.move);
   const by = who?.name ? clean(who.name) : `${KIND_TAG[who?.kind ?? "whale"]} ${shortWallet(a.move[0])}`;
-  const what = a.move[1] <= 0 ? "TAO" : clean(net);
-  const end = act !== "sent" || !a.move[3] ? "" : ` to ${to?.name ? clean(to.name) : to?.kind === "exchange" ? "an exchange" : shortWallet(a.move[3])}`;
   return {
     allowed_mentions: { parse: [] },
-    embeds: [{ title: `${by} ${ACT_WORDS[act].toLowerCase()} ${money(a.usd)} of ${what}${end}`, description: "Over the past 24 hours", url, color: act === "added" ? 0x30d158 : act === "sold" ? 0xff4245 : 0x8e8e93 }],
+    embeds: [{ title: `${by} ${ACT_WORDS[act].toLowerCase()} ${money(a.usd)} of ${clean(net)}`, description: "Over the past 24 hours", url, color: act === "added" ? 0x30d158 : 0xff4245 }],
   };
 }

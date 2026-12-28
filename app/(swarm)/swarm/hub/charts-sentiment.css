@@ -3,11 +3,6 @@
    Shared chart classes live in hub.css ("charts"); every class here starts with snt-, trd- (Trending) or mac- (the macro
    calendar), or is scoped under .snt, so no other section's file can clash with it. */
 
-/* the sidebar's shortcut and a shared link land the panel under the phones' 56 px top bar, a little air over it (.sec's
-   own margins) */
-.panel.snt, .panel.snt .p-alias { scroll-margin-top: 16px; }
-@media (max-width: 1023px) { .panel.snt, .panel.snt .p-alias { scroll-margin-top: 72px; } }
-
 /* phones (Dec 14, 2026): the source sits under the title, in the header's own height (the title row is the 44 px icon's
    height); an age note still takes the header's next line */
 @media (max-width: 640px) {
@@ -27,8 +22,7 @@
    name, then its sources linked, a .c-src line) and a three-column table in the table view's style; the In column has a
    fixed width, so the countdown never moves a column. The Gainers and Losers lists' row heights (30 px, then 32 px), so
    the tables beside each other line up. Its widths follow its own box (.hm-mac is a container) */
-.mac { max-width: 640px; scroll-margin-top: 24px; }
-@media (max-width: 1023px) { .mac { scroll-margin-top: 80px; } }
+.mac { max-width: 640px; scroll-margin-top: calc(var(--land) + 8px); }
 .mac-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
 .mac-t { margin: 0; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .mac-src a { position: relative; color: inherit; text-decoration: underline; text-decoration-color: var(--swarm-line); text-underline-offset: 3px; }

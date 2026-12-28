@@ -28,8 +28,8 @@ export default function Wallets({ rows, top, price, net, unlock, taoUsd }: { row
               <>
                 <span className="sw-n">{r.place ?? ""}</span>
                 <span className="sw-l"><b>{r.who}</b><i>{r.words}</i></span>
-                <span className="sw-b" data-tone={r.tone} aria-hidden="true"><i style={{ width: whole(r.locked) }} /></span>
-                <span className="sw-v"><strong>{r.fall < 0.0005 ? "0%" : r.fall < 0.01 ? "-0." + Math.max(1, Math.round(r.fall * 1000)) + "%" : `-${whole(r.fall)}`}</strong><i>if it sells</i></span>
+                <span className="sw-b" data-tone={r.tone ?? undefined} aria-hidden="true"><i style={{ width: whole(r.locked) }} /></span>
+                <span className="sw-v"><strong>{r.tone === null ? (r.share < 0.01 ? "under 1%" : whole(r.share)) : r.fall < 0.0005 ? "0%" : r.fall < 0.01 ? "-0." + Math.max(1, Math.round(r.fall * 1000)) + "%" : `-${whole(r.fall)}`}</strong><i>{r.tone === null ? "of all tokens" : "if it sells"}</i></span>
               </>
             );
             return <li key={i} data-kind={r.kind}>{opens ? <button type="button" className="sw-row" onClick={() => setMark(r.ws)}>{inside}</button> : <div className="sw-row">{inside}</div>}</li>;

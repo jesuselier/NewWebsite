@@ -259,7 +259,7 @@ test("no free page or open route reads what is for members", () => {
     return [b, `${b}.ts`, `${b}.tsx`].find((f) => /\.tsx?$/.test(f) && existsSync(new URL(f.split("/").map(encodeURIComponent).join("/"), root))) ?? null;
   };
   const get = (f) => read(f.split("/").map(encodeURIComponent).join("/"));
-  const starts = walk(A).filter((f) => /(?:page\.tsx|route\.tsx?)$/.test(f) && !f.includes("/m/[pass]/") && !f.endsWith("api/hub/shorters/route.ts"));
+  const starts = walk(A).filter((f) => /(?:page\.tsx|route\.tsx?)$/.test(f) && !f.includes("/m/[pass]/") && !/api\/hub\/(?:shorters|whales\/tick)\/route\.ts$/.test(f));
   assert.ok(starts.length > 15, starts.join("\n"));
   for (const start of starts) {
     const code = get(start).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
@@ -271,6 +271,9 @@ test("no free page or open route reads what is for members", () => {
       assert.ok(!f || !/hub\/HubPage\.tsx$|sources-shorters|sources-subnet-facts/.test(f), `${start} imports ${f}`);
     }
   }
+  // the tick makes the members' numbers ahead of time and says only how that went
+  assert.match(read(`${A}api/hub/whales/tick/route.ts`), /return Response\.json\(\{ alerts: desk\.alerts, desks: desk\.desks, subnets: await factsTick\(until\) \}/);
+  assert.match(read("lib/hub/sources-subnet-facts.ts"), /export async function factsTick\(until: number\): Promise<number>/);
   assert.match(read(`${A}api/hub/shorters/route.ts`), /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403/);
 });
 

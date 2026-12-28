@@ -457,7 +457,7 @@ test("panel wiring: the section's last panel (Jesus, Dec 16, 2026: \"Tao DCA sho
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   // after every other panel of the section, right before the section closes
   for (const tag of ["<TaoPanel ", "<SumPanel ", "<StakingPanel ", "<DeregPanel "]) assert.ok(bt.indexOf(tag) < bt.indexOf("<DcaPanel "), tag);
-  assert.match(bt, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
+  assert.match(bt, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {6}<\/Section>\n {4}<\/>/);
   assert.match(bt, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>/);
   // the closes travel once (Dec 20, 2026): TAO price's own rows, the same array, and the series without them when they
   // give it back (dcaWire)

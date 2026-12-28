@@ -4,7 +4,10 @@
 // team does not state is left out, never guessed. A subnet without an entry shows the team's own line from the chain, in
 // quotes and named as theirs. Pure.
 import { safeHttpsUrl } from "./bittensorIdentity.ts";
+import { subnetSlug } from "./subnetNames.ts";
 import { MORE_STORIES } from "./subnetStories.ts";
+
+export { subnetSlug };
 
 /** One of his YouTube videos: its own title, its length, and where in it this subnet comes up, when it has a chapter. */
 export type SubnetVideo = { id: string; title: string; secs: number; at?: number; short?: true; /** When it came out, for a title that speaks of its own day. */ on?: string };
@@ -120,18 +123,6 @@ export const clock = (secs: number): string => `${Math.floor(secs / 60)}:${Strin
 /** The addresses with a story: the ones the sitemap lists. */
 export function storyPaths(): string[] {
   return Object.entries(STORIES).filter(([, s]) => !s.quiet).map(([n, s]) => `/subnets/${subnetSlug(Number(n), s.name)}`);
-}
-
-/** A page's address after /subnets/: the number, then the name ("64-chutes"); the number alone decides the page. */
-export function subnetSlug(netuid: number, name: string): string {
-  const words = name
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
-  return words ? `${netuid}-${words}` : String(netuid);
 }
 
 /** The subnet number an address names, or null. */

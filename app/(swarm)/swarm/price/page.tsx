@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { taoOf, tau, usd as dollarsText } from "@/lib/hub/burns";
+import { orbitOf } from "@/lib/hub/charts/taoArt";
 import { gammaUsd } from "@/lib/hub/gamma";
 import { hubLinks } from "@/lib/hub/links";
 import { getBurnsHead } from "@/lib/hub/sources-burns";
@@ -101,7 +102,7 @@ export default async function PricePage() {
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view?.at ?? renderedAt) }} />
         {view ? (
-          <PriceHero view={view} asOf={when(view.at)} />
+          <PriceHero view={view} orbit={orbitOf(subnets.items.map((x) => ({ n: x.n, cap: x.cap, open: x.open, day: x.usd.sp[0]?.[2] ?? null })))} asOf={when(view.at)} />
         ) : (
           <header className="sn-top">
             <h1>Bittensor price today</h1>
@@ -128,9 +129,8 @@ export default async function PricePage() {
               <div className="pr-card">
                 <Narratives book={narr} />
               </div>
-              <p className="pr-src">
-                <a href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener nofollow">CoinMarketCap</a> categories, {when(narr.at)}. Some coins count in more than one.
-              </p>
+              {/* a reading older than two days says so: CoinMarketCap has not answered, and this is the last one kept */}
+              {renderedAt - narr.at > 2 * 86_400_000 ? <p className="pr-src">As of {when(narr.at)}</p> : null}
             </section>
           ) : null}
           <SubnetPrices view={subnets} base={links.subnets} />
@@ -155,7 +155,7 @@ export default async function PricePage() {
           <ExchangesSection />
           <MembersOnly show="hub" links={links} back={links.hub} renderedAt={renderedAt} />
           <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from Hyperliquid and the Bittensor chain.</p>
+            <p>{DISCLAIMER} Prices from Hyperliquid, the Bittensor chain and <a href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener nofollow">CoinMarketCap</a>.</p>
             <a href={links.subnets}>All subnets</a>
           </footer>
         </div>

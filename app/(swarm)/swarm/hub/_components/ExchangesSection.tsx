@@ -23,7 +23,7 @@ function OutIcon() {
 export default function ExchangesSection() {
   const { id, label } = EXCHANGES_SECTION;
   return (
-    <section className="sec panel xch" id={id} aria-labelledby={`${id}-h`}>
+    <section className="sec panel xch" id={id} data-part="market" aria-labelledby={`${id}-h`}>
       <div className="p-head">
         <h2 className="p-title" id={`${id}-h`}>
           {label}

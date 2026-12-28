@@ -172,6 +172,13 @@ export function packShape(candles: readonly SubCandle[], step: number, slots: nu
   return s;
 }
 
+const WEEK_SLOTS = 14;
+/** The screener's Last 7 days: a candle for every 12 hours, the open one last; "" for too few. */
+export function weekShape(points: readonly Point[], now: number): string {
+  const step = 12 * HOUR;
+  return packShape(foldCandles(points, step, now - (WEEK_SLOTS - 1) * step, now), step, WEEK_SLOTS, now);
+}
+
 /** The packed candles again: levels 0 to 63, null for a gap. */
 export function unpackShape(s: string): ([o: number, h: number, l: number, c: number] | null)[] {
   const out: ([number, number, number, number] | null)[] = [];

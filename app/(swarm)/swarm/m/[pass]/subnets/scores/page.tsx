@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getScoreboard } from "@/lib/hub/sources-subnet-pages";
 import { pagesPass } from "@/lib/member/session";
@@ -22,6 +23,7 @@ function now() {
 
 export default async function MemberScores({ params }: { params: Promise<{ pass: string }> }) {
   if ((await params).pass !== pagesPass(process.env)) notFound();
+  quickly("scores");
   const { rows, through, taoUsd } = await getScoreboard();
   // the scores need the chain and TAO's price: without them the last good copy of the page stays up
   if (!rows.length) throw new Error("scores: the chain did not answer");

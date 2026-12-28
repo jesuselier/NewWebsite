@@ -436,7 +436,7 @@ test("the view each heatmap opens on marks <html> before the first paint, and th
   assert.ok(!/[\u2013\u2014]/.test(heatViewScript()));
   // in the page before the panels (an inline script runs before what follows it is parsed and painted)
   const page = read(`${HUB}HubPage.tsx`);
-  const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: heatViewScript() }} />");
+  const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: heatViewScript() + partsScript() }} />");
   assert.ok(at > 0 && at < page.indexOf('<div className="hub" id="top">'));
   // the switch keeps the mark in step (and a failed Bubbles chunk drops it)
   const store = read(`${HUB}_components/viewStore.ts`);

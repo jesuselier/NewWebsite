@@ -5,18 +5,18 @@ import { DAY, HOUR, type SubCandle } from "./subnetCandles.ts";
 
 export type TaoRange = "1d" | "7d" | "30d" | "90d" | "1y" | "all";
 /** The chart's ranges, as the subnet charts' (subnetCandles.ts CANDLE_RANGES) and two longer ones. `span` 0: everything. */
-export const TAO_RANGES: readonly { key: TaoRange; label: string; span: number; step: number; each: string; words: string; every: number }[] = [
-  { key: "1d", label: "24 hours", span: DAY, step: HOUR, each: "1 hour", words: "the last 24 hours", every: 6 },
-  { key: "7d", label: "7 days", span: 7 * DAY, step: 4 * HOUR, each: "4 hours", words: "the last 7 days", every: 12 },
-  { key: "30d", label: "30 days", span: 30 * DAY, step: 12 * HOUR, each: "12 hours", words: "the last 30 days", every: 14 },
-  { key: "90d", label: "90 days", span: 90 * DAY, step: DAY, each: "1 day", words: "the last 90 days", every: 21 },
-  { key: "1y", label: "1 year", span: 365 * DAY, step: 7 * DAY, each: "1 week", words: "the last year", every: 13 },
+export const TAO_RANGES: readonly { key: TaoRange; label: string; short?: string; span: number; step: number; each: string; words: string; every: number }[] = [
+  { key: "1d", label: "24 hours", short: "24H", span: DAY, step: HOUR, each: "1 hour", words: "the last 24 hours", every: 6 },
+  { key: "7d", label: "7 days", short: "7D", span: 7 * DAY, step: 4 * HOUR, each: "4 hours", words: "the last 7 days", every: 12 },
+  { key: "30d", label: "30 days", short: "30D", span: 30 * DAY, step: 12 * HOUR, each: "12 hours", words: "the last 30 days", every: 14 },
+  { key: "90d", label: "90 days", short: "90D", span: 90 * DAY, step: DAY, each: "1 day", words: "the last 90 days", every: 21 },
+  { key: "1y", label: "1 year", short: "1Y", span: 365 * DAY, step: 7 * DAY, each: "1 week", words: "the last year", every: 13 },
   { key: "all", label: "All", span: 0, step: 28 * DAY, each: "4 weeks", words: "since Mar 2023", every: 13 },
 ];
 
 /** One reading of a market: start, open, high, low, close. */
 export type Bar = readonly [t: number, o: number, h: number, l: number, c: number];
-/** One of the art's candles (charts/priceArt.ts). */
+/** One of the share picture's candles (api/hub/tao/card). */
 export type ArtBar = [o: number, h: number, l: number, c: number];
 
 /** Hourly or daily candles put together into longer ones, aligned to UTC, from `from` on; a gap stays a gap. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { compact } from "@/lib/hub/format";
-import { KIND_TAG, TAO, money, shortWallet, type WhaleView, type Who } from "@/lib/hub/whales";
+import { KIND_TAG, money, shortWallet, type WhaleView, type Who } from "@/lib/hub/whales";
 import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
 import { useUnit } from "../../subnets/_components/unit";
@@ -9,7 +9,7 @@ import { toggleFollow, useFollowed } from "./follow";
 
 export type Nets = WhaleView["nets"];
 
-/** Prices now: the page's own until the live feed brings newer ones. TAO, staked or not, is TAO. */
+/** Prices now: the page's own until the live feed brings newer ones. */
 export function usePrices(view: Pick<WhaleView, "price" | "taoUsd" | "at">) {
   const chain = useLiveChain();
   const mids = useLiveMids();
@@ -21,11 +21,11 @@ export function usePrices(view: Pick<WhaleView, "price" | "taoUsd" | "at">) {
   return { price, usd, unit, amount };
 }
 
-/** "+$1.2M" in green, "-$300K" in red, "0" in gray; `plain`: in white, where more is neither good nor bad. */
-export function Change({ tao, amount, none = "No change", plain }: { tao: number | null; amount: (tao: number) => string; none?: string; plain?: boolean }) {
+/** "+$1.2M" in green, "-$300K" in red, "0" in gray. */
+export function Change({ tao, amount, none = "No change" }: { tao: number | null; amount: (tao: number) => string; none?: string }) {
   if (tao === null) return <i className="wh-flat">Not known</i>;
   if (Math.abs(tao) < 1) return <i className="wh-flat">{none}</i>;
-  return <b className={plain ? undefined : tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}{amount(tao)}</b>;
+  return <b className={tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}{amount(tao)}</b>;
 }
 
 /** Whose a wallet is: its name, or what it is, with the address; the address alone when nobody knows more. */
@@ -41,7 +41,6 @@ export function Owner({ w, who }: { w: string; who: Who | undefined }) {
 
 export function Net({ n, nets, size = 32 }: { n: number; nets: Nets; size?: number }) {
   const net = nets[n];
-  if (n <= 0) return <span className="wh-net"><TaoMark size={size} /><b>{n === TAO ? "TAO" : "Staked TAO"}</b></span>;
   return <span className="wh-net"><Logo netuid={n} name={net?.name ?? `Subnet ${n}`} logo={net?.logo ?? null} size={size} /><b>{net?.name ?? `Subnet ${n}`}</b></span>;
 }
 

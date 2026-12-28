@@ -21,18 +21,14 @@ export const MOVED_ANCHORS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Landing on the Bittensor section from a link (joinswarm.ai/tao redirects to /#bittensor; a panel's own anchor such as
+ * Landing on a section from a link (joinswarm.ai/tao redirects to /#bittensor; a panel's own anchor such as
  * /#tao or /#staking too). The browser starts its smooth scroll to the fragment at first paint and ends it where the
  * target was then, but the panels above it settle 12 to 31 px shorter once the page runs, so on a desktop the section
- * ended 44 px too high or up to 163 px too low (Dec 14, 2026 B2 review: #bittensor at -28 px at 1440) and the
- * Deregistration watch's head 124 px under the jump bar (B1 review). Once the page runs, again when its fonts are in, and
+ * ended 44 px too high or up to 163 px too low (Dec 14, 2026 B2 review: #bittensor at -28 px at 1440), and a link to a
+ * section further down up to 730 px low on a phone. Once the page runs, again when its fonts are in, and
  * again two frames after the load event, the target goes to its scroll margin at once (no animation left running); from
  * there the browser's scroll anchoring holds it while anything above settles. Never after the reader has scrolled,
- * clicked or pressed a key, never after LAND_MS, and never for an anchor outside the Bittensor section, the Trending
- * subnets panel right above it (/#trending, the sidebar's shortcut, Dec 21, 2026: the crypto heatmap above it settles
- * too, and the link ended about 250 px low at 700 px; its old #sentiment-btc the same way) and the two sections under it
- * (/#attention and /#exchanges, Dec 21, 2026: with the whole Bittensor section settling above them, The Attention Cycle's
- * link ended 420 px low on a desktop and 730 px low on a phone). A retired panel's anchor
+ * clicked or pressed a key, never after LAND_MS, and only for an anchor in one of the page's sections. A retired panel's anchor
  * (MOVED_ANCHORS) lands on the panel that took its place, the same way, and an old TAO vs BTC or TAO perp anchor shows TAO price's BTC view first, when the panel offers it (`btc`: BTC's closes are in,
  * the switch's BTC option enabled; else TAO price in USD, and the address names #tao). A page that runs after LAND_MS
  * (a slow phone; the fix review of Dec 16, 2026 saw 7 s at 6x CPU throttling) never moves: the browser has landed the
@@ -54,7 +50,7 @@ export default function HashLanding({ btc }: { btc: boolean }) {
     const moved = MOVED_ANCHORS.get(asked);
     if (moved && document.getElementById(moved)) id = moved;
     const el = id ? document.getElementById(id) : null;
-    if (!el || !el.closest("#bittensor, #trending, #attention, #exchanges")) return;
+    if (!el || !el.closest(".main .sec")) return;
     // still landing: the page's first seconds, or later with the panel's top on screen (where the browser put it)
     const top = el.getBoundingClientRect().top;
     const here = performance.now() <= LAND_MS || (top >= 0 && top < innerHeight);

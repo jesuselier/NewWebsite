@@ -79,7 +79,7 @@ export function bigWallets(held: readonly Held[], kinds: (wallet: string) => [Wa
   // under the tenth wallet's size its place is not known: only the first ten are read
   all.forEach((w, i) => (w.place = w.total >= known ? i + 1 : null));
   const free = (w: BigWallet) => w.total - w.locked;
-  // the chain's own account pays stakers out bit by bit: nobody can sell it
+  // the pile kept for root stakers is paid out bit by bit, claim by claim: nobody can sell it at once
   const most = rest.filter((w) => w.kind !== "chain").reduce<BigWallet | null>((m, w) => (m === null || free(w) > free(m) ? w : m), null);
   return { wallets: all.filter((w, i) => i < 3 || w === ours || w === most), team, whale: most ? Math.max(0, free(most)) : null };
 }
@@ -96,9 +96,11 @@ export function unlockPlan(team: { total: number; locked: number; fades: number 
   return { endless: team.fades / team.locked < 0.005, half: Math.round(half), worth: team.locked * price, steps: [0, 90, 180, 270, 360].map((d) => ({ when: d ? day(d) : "Today", part: stillLocked(team.locked, team.fades, d, half) })) };
 }
 
-export const KIND_WORDS: Record<Exclude<WalletKind, "peer">, string> = { chain: "Bittensor's own account", team: "Team wallet", likely: "Likely team wallet", exchange: "Exchange", foundation: "Opentensor Foundation", validator: "Validator", miner: "Top miner", whale: "Whale" };
+// chain: the account the chain keeps root stakers' subnet tokens in until they claim them (its "beta" escrow; bittensor.com/docs/
+// guides/root-reborn). The only one of the chain's own among any subnet's ten biggest (102 of 139 subnets, Dec 28, 2026).
+export const KIND_WORDS: Record<Exclude<WalletKind, "peer">, string> = { chain: "Root stakers", team: "Team wallet", likely: "Likely team wallet", exchange: "Exchange", foundation: "Opentensor Foundation", validator: "Validator", miner: "Top miner", whale: "Whale" };
 
-export type WalletRow = { ws: string[]; who: string; kind: WalletKind; place: number | null; words: string; locked: number; fall: number; tone: Tone };
+export type WalletRow = { ws: string[]; who: string; kind: WalletKind; place: number | null; words: string; locked: number; /** Its part of all tokens. */ share: number; fall: number; /** Null: nobody can sell it at once, so it is no risk (root stakers'). */ tone: Tone | null };
 
 /** How much of all tokens a wallet has, and how much of that is locked. */
 function holdWords(share: number, total: number, locked: number, fades: number): string {
@@ -111,22 +113,26 @@ export function walletRows(wallets: readonly BigWallet[], held: number, pool: Po
   return wallets.map((w) => {
     const { fall } = sale(pool, Math.max(0, w.total - w.locked));
     const other = w.kind === "peer" && w.of !== null ? nameOf(w.of) : null;
+    const share = held > 0 ? w.total / held : 0;
+    // Jesus, Dec 28, 2026: "If it's root stakers it shouldn't be labeled red"
+    const paid = w.kind === "chain";
     return {
       ws: w.ws,
       who: w.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : KIND_WORDS[w.kind],
       kind: w.kind,
       place: w.place,
-      words: holdWords(held > 0 ? w.total / held : 0, w.total, w.locked, w.fades),
+      words: paid ? "Kept for people staking TAO, paid out as they claim" : holdWords(share, w.total, w.locked, w.fades),
       locked: w.total > 0 ? Math.min(1, w.locked / w.total) : 0,
+      share,
       fall,
-      tone: fallTone(fall),
+      tone: paid ? null : fallTone(fall),
     };
   });
 }
 
 /** One of a subnet's ten biggest wallets, one by one; amounts in tokens. */
 export type TopWallet = { w: string; kind: WalletKind; of: number | null; /** The name on its public profile. */ name: string | null; total: number; locked: number };
-export type TopRow = { w: string; kind: WalletKind; who: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone };
+export type TopRow = { w: string; kind: WalletKind; who: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone | null };
 
 /** What the members' own route answers with: one subnet's ten, and its token's price in TAO. */
 export type TopTen = { n: number; rows: TopRow[]; price: number };
@@ -137,6 +143,6 @@ export function topRows(top: readonly TopWallet[], held: number, pool: Pool, nam
     const { fall } = sale(pool, Math.max(0, t.total - t.locked));
     const other = t.of === null ? null : nameOf(t.of);
     const who = t.kind === "team" ? `${own} team` : t.kind === "likely" ? `Likely ${own} team` : t.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : (t.name ?? KIND_WORDS[t.kind]);
-    return { w: t.w, kind: t.kind, who, total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: fallTone(fall) };
+    return { w: t.w, kind: t.kind, who, total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: t.kind === "chain" ? null : fallTone(fall) };
   });
 }

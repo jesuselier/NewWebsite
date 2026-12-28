@@ -30,7 +30,6 @@ import { FLOW_CHECK_RAO, FLOW_OFF_FLOOR_RAO, SHORTS_FROM_BLOCK, buildFlows, clas
 import { firstFlowWindow, layoutFlowBars, recentView, signedTao, stakeFlowTiles, stakeFlowViews, windowView } from "../lib/hub/charts/stakeFlow.ts";
 import { checkNetDay, dayPair } from "../lib/hub/supply.ts";
 import { screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
-import { FLOW_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const FX = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/bt-flows-shorts-2026-12-16.json.gz", import.meta.url))).toString("utf8"));
 const SN14 = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-flows-sn14-2026-12-16.json", import.meta.url), "utf8"));
@@ -567,13 +566,4 @@ test("shorts: a subnet with only a long open (LongLiftTotal, no synthetic) count
   assert.equal(shortsExplain(-2_000_000_000n, 0n, true), false);
   assert.deepEqual(classifyMiss(2_000_000_000n, flowOf(n), true, false), { within: false, counts: true, guard: null });
   assert.equal(withLong.within, without.within);
-});
-
-test("shorts: the footer's Stake flow line says shorts are not counted and their subnet's stake flow is", () => {
-  const d = FLOW_DEFINITIONS.find((x) => x.term === "Stake flow");
-  assert.match(d.text, /Shorts move a pool on neither counter and are not counted; their subnet's stake flow is\./);
-  assert.match(FLOW_DEFINITIONS.find((x) => x.term === "Chain flow").text, /Pools is the same pools' change: net flow, chain flow, shorts and the pool tax\.$/);
-  for (const x of FLOW_DEFINITIONS) assert.ok(!/[\u2013\u2014]/.test(x.text) && !/n\/a/.test(x.text), x.term);
-  // the screener's Flow line names the empty cell
-  assert.match(bittensorDefinitions().find((x) => x.term === "Flow").text, /Empty: left out\.$/);
 });

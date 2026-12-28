@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isMember(request)) return Response.json({ error: "members only" }, { status: 403, headers: HEAD });
   const { page } = await params;
   if (page !== "terminal" && page !== "whales") return Response.json({ error: "no such page" }, { status: 404, headers: HEAD });
-  const text = await deskText(page);
-  if (text === null) return Response.json({ error: "no answer" }, { status: 503, headers: HEAD });
-  return new Response(text, { headers: { ...HEAD, "Content-Type": "application/json; charset=utf-8" } });
+  const got = await deskText(page);
+  if (got === null) return Response.json({ error: "no answer" }, { status: 503, headers: HEAD });
+  return new Response(got.body, { headers: { ...HEAD, "Content-Type": "application/json; charset=utf-8", "X-Made": String(got.at) } });
 }

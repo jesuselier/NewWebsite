@@ -12,7 +12,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CPI_PAGE, FOMC_PAGE, MACRO_DEFINITIONS, MACRO_EVENTS, countdown, macroClock, macroName, macroWhen, nextMacro, upcoming } from "../lib/hub/macro.ts";
+import { CPI_PAGE, FOMC_PAGE, MACRO_EVENTS, countdown, macroClock, macroName, macroWhen, nextMacro, upcoming } from "../lib/hub/macro.ts";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const at = (iso) => Date.parse(iso);
@@ -169,17 +169,13 @@ test("In never outgrows its column: 8 characters at most for every minute the ta
   assert.match(read("app/(swarm)/swarm/hub/charts-sentiment.css"), /\.mac-in \{ display: inline-block; min-width: 8\.5ch;/);
 });
 
-test("facts only: schedules linked, no forecasts or previous values, plain words in the footer", () => {
+test("facts only: schedules linked, no forecasts or previous values", () => {
   assert.equal(new URL(FOMC_PAGE).host, "www.federalreserve.gov");
   assert.equal(new URL(CPI_PAGE).host, "www.bls.gov");
   for (const f of ["lib/hub/macro.ts", "app/(swarm)/swarm/hub/_components/charts/MacroTable.tsx"]) {
     const code = read(f).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/forecast|consensus|previous|expected|prior/i.test(code), `${f}: no forecasts or previous values`);
     assert.ok(!/fetch\(/.test(code), `${f}: nothing is read`);
-  }
-  for (const d of MACRO_DEFINITIONS) {
-    assert.ok(!/[–—]/.test(d.text) && d.text.length < 140, d.text);
-    assert.ok(!/locked in|forever|for life|lifetime|coming soon/i.test(d.text), d.text);
   }
 });
 
@@ -211,5 +207,5 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
     assert.equal(html.split(x).length, 2, `${x} once`);
     return html.indexOf(x);
   };
-  assert.ok(at('id="crypto-heatmap"') < at('id="mv-down-t"') && at('id="mv-down-t"') < at('id="mac-t"') && at('id="mac-t"') < at('id="trending"'));
+  assert.ok(at('id="crypto-heatmap"') < at('id="mv-down-t"') && at('id="mv-down-t"') < at('id="mac-t"') && at('id="mac-t"') < at('id="exchanges"'));
 });

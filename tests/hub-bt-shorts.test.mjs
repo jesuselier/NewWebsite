@@ -18,7 +18,6 @@ import { END_WINDOW_BLOCKS, SHORTS_FIRST, capUsed, fullestCap, limitText, nameSn
 import * as format from "../lib/hub/format.ts";
 import * as shortsLib from "../lib/hub/shorts.ts";
 import * as shorters from "../lib/hub/shorters.ts";
-import { SHORTS_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -697,7 +696,6 @@ test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cade
       const l = shortsLimits(d, V928_NAMES);
       return [[`limits ${k} closed`, `${l.label}: ${l.facts.join(", ")}`], ...l.items.map((h) => [`limits ${k} ${h.term}`, `${h.term} ${limitText(h)}`])];
     }),
-    ...SHORTS_DEFINITIONS.map((d) => [`definition ${d.term}`, `${d.term} ${d.text}`]),
     ...shortsTiles(v928(), V928_NAMES).map((t) => [`tile ${t.label}`, `${t.label} ${t.short ?? ""} ${t.value} ${t.sub ?? ""}`]),
   ];
   for (const [what, t] of texts) {
@@ -718,21 +716,11 @@ test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cade
   assert.ok(mine.includes(".sh-x tbody .sh-nm { display: block; max-width: 150px; white-space: normal; overflow-wrap: normal; }"));
   assert.ok(mine.includes("animation-timeline: scroll(self inline), scroll(self inline);"));
   assert.ok(!/max-width: 640px\) \{\n  \.sh-x \.sh-o/.test(mine));
-  // the footer's two lines: no numbers, each short enough for its line
-  for (const d of SHORTS_DEFINITIONS) {
-    assert.ok(!/\d/.test(d.text), d.term);
-    assert.ok(d.text.length <= 244, `${d.term}: ${d.text.length}`);
-  }
-  const terms = bittensorDefinitions().map((d) => d.term);
-  assert.equal(terms.indexOf("Subnet shorts"), terms.indexOf("Root TAO") + 1, "after Stake flow's lines");
-  // Jesus's order (Dec 16, 2026): Supply and halving under Subnet shorts, then Staking under Supply and halving
-  assert.equal(terms.indexOf("TAO issued"), terms.indexOf("Shorted value") + 1, "before Supply's lines");
-  assert.equal(terms.indexOf("Root yield"), terms.indexOf("Minted value") + 1, "Staking's lines after Supply's");
 });
 
 // ---------- 11. Placement
 
-test("11 after Stake flow, before Supply and halving and Staking (Jesus's order, Dec 16, 2026); no jump chip of its own", () => {
+test("11 after Stake flow, before Supply and halving and Staking (Jesus's order, Dec 16, 2026)", () => {
   const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   const flow = sec.indexOf("<StakeFlowPanel ");
   const shorts = sec.indexOf("<ShortsPanel ");
@@ -742,8 +730,6 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
   // the screener's rows and history time too (Dec 17, 2026): the shorts heatmap's 1D colour and logos, the Subnet
   // heatmap's own cached computation
   assert.match(sec, /<ShortsPanel d=\{d\} rows=\{rows\} histAsOf=\{histAsOf\} renderedAt=\{renderedAt\} \/>/);
-  assert.match(sec, /const BT_CHIPS = \["tao", "subnet-heatmap", "supply", "dca"\];/);
-  assert.ok(!read("app/(swarm)/swarm/hub/_components/BtJump.tsx").includes('"shorts"'), "no Subnet shorts chip");
   const panel = read(FILES.panel);
   assert.match(panel, /id="shorts"/);
   assert.match(panel, /title="Subnet shorts"/);
@@ -889,7 +875,7 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(mine, /\.sh-lim > summary \{[^}]*font: 500 12px\/1\.35 var\(--swarm-font-body\);[^}]*color: var\(--swarm-text-muted\);/);
   assert.match(mine, /\.sh-lim > summary:focus-visible \{ outline: 2px solid var\(--swarm-text\); outline-offset: 2px; \}/);
   assert.match(mine, /@media \(max-width: 640px\), \(pointer: coarse\) \{ \.sh-lim > summary \{ min-height: 44px; \} \}/);
-  assert.match(mine, /#bittensor \.sh-lim \{ scroll-margin-top: 56px; \}/);
+  assert.match(mine, /\.sh-lim \{ scroll-margin-top: var\(--land\); \}/);
   // open, it still reads as small print: the rules muted at 12.5 px, only each rule's number in ink; at most three
   // columns, so a line stays short on a wide screen
   assert.match(mine, /\.sh-lim dl \{[^}]*font: 500 12\.5px\/1\.5 var\(--swarm-font-body\);[^}]*color: var\(--swarm-text-muted\);/);

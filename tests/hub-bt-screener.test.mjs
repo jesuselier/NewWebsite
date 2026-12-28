@@ -2,14 +2,11 @@
 // the rows, sort and cells (lib/hub/bittensorScreener.ts). Fixture: the archive read of Dec 3, 2026 cut to 7 subnets,
 // with the same blocks read again with plain JSON-RPC (one subnet per call, no app codecs) as `verified`.
 import { KEPT_LOGOS } from "../lib/hub/subnetLogos.ts";
+import { unpackShape, weekShape } from "../lib/hub/subnetCandles.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pathPoints, subpaths } from "./hub-path-points.mjs";
 import {
-  RANGE_MARGIN,
-  RANGE_POINTS,
-  RANGE_STEP,
   RECENT_SPANS,
   anchorGuess,
   anchorRefine,
@@ -18,14 +15,10 @@ import {
   closestAnchor,
   decodePrices,
   priceOf,
-  rangeBlocks,
-  rangeSeries,
   recentChanges,
 } from "../lib/hub/bittensorRecent.ts";
 import {
   SCR_COLUMNS,
-  SPARK_H,
-  SPARK_W,
   phoneColumn,
   SCR_DEFAULT_SORT,
   changeCell,
@@ -34,12 +27,10 @@ import {
   logoVersion,
   monogram,
   monogramSlot,
-  monthPrices,
   nextSort,
   ranks,
   screenerItems,
   sortItems,
-  weekSpark,
 } from "../lib/hub/bittensorScreener.ts";
 
 const fx = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-recent-2026-12-03.json", import.meta.url), "utf8"));
@@ -134,34 +125,7 @@ test("recent: anchor search, a 12 s guess then one correction by the measured bl
   assert.equal(closestAnchor([{ block: 1, ts: Number.NaN }], 0), null);
 });
 
-test("chart ranges: fixed blocks behind the head, the same for every request until the head crosses a step", () => {
-  const head = 9_644_456;
-  const d = rangeBlocks("1d", head);
-  assert.equal(d.length, RANGE_POINTS["1d"]);
-  assert.equal(d.at(-1), 9_644_100);
-  assert.ok(head - d.at(-1) >= RANGE_MARGIN);
-  assert.ok(d.every((b, i) => b % RANGE_STEP["1d"] === 0 && (i === 0 || b - d[i - 1] === 300)));
-  assert.deepEqual(rangeBlocks("1d", head + 10), d);
-  assert.equal(rangeBlocks("1d", head + 300).at(-1), 9_644_400);
-  const w = rangeBlocks("1w", head);
-  assert.equal(w.length, 29);
-  assert.equal(w.at(-1) - w[0], 28 * 1800);
-  assert.ok(w.every((b) => b % 1800 === 0));
-  assert.deepEqual(rangeBlocks("1d", 100), []);
-});
-
-test("chart ranges: a series leaves out readings before the subnet's registration and blocks that did not load", () => {
-  const at = (block, ts, list) => buildBlockPrices(block, BigInt(ts), list.map(([netuid, p]) => ({ netuid, price: BigInt(Math.round(p * 1e9)) })));
-  const readings = [
-    at(9_643_800, 1_796_329_776_000, [[64, 0.058401561]]),
-    at(9_643_200, 1_796_322_576_001, [[64, 0.058396169]]),
-    at(9_644_100, 1_796_333_376_000, [[64, 0.058402134], [51, 0.1094]]),
-  ];
-  const s = rangeSeries(readings, 64, 0);
-  assert.deepEqual(s.blocks, [9_643_200, 9_643_800, 9_644_100]);
-  assert.deepEqual(s.p, [0.058396169, 0.058401561, 0.058402134]);
-  assert.deepEqual(rangeSeries(readings, 64, 9_643_500).blocks, [9_643_800, 9_644_100]);
-  assert.deepEqual(rangeSeries(readings, 51, 0).p, [0.1094]);
+test("a block's prices need its time", () => {
   assert.throws(() => buildBlockPrices(1, 0n, []), /no time for block/);
 });
 
@@ -169,8 +133,9 @@ const rows = fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: 
 
 test("screener rows: rank by market cap, the six changes, the identity's links, nothing invented", () => {
   const ids = { 51: { logo: "https://lium.io/web-app-manifest-512x512.png", web: "https://lium.io/", gh: "https://github.com/Datura-ai/lium-io" }, 4: { web: "https://targon.com/" } };
-  const month = new Map([[51, [0.11, null, 0.1094]]]);
-  const items = screenerItems({ rows, registeredAt: reg, recent, ids, month });
+  // the week in candles (subnetCandles.ts weekShape), as made: "" (too few readings) draws nothing
+  const shapes = new Map([[51, "AzAz"], [4, ""]]);
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids, shapes });
   const by = new Map(items.map((r) => [r.netuid, r]));
   assert.deepEqual(
     [...ranks(rows)].sort((a, b) => a[1] - b[1]).map(([n]) => n),
@@ -185,9 +150,8 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.equal(logoSrc(51, r51.logo), `/swarm/api/hub/logo/51?v=${r51.logo}`);
   assert.equal(r51.web, "https://lium.io/");
   assert.equal(r51.gh, "https://github.com/Datura-ai/lium-io");
-  assert.deepEqual(r51.m, [110_000_000, null, 109_400_000], "rao per alpha, whole numbers");
-  assert.deepEqual(monthPrices(r51.m), [0.11, null, 0.1094]);
-  assert.equal(monthPrices([Math.round(0.058396169 * 1e9)])[0], 0.058396169, "exact round trip");
+  assert.equal(r51.k, "AzAz");
+  assert.equal(by.get(4).k, undefined);
   // a change measures the row's own price (the snapshot's, the price the row shows) against the anchor's: the price
   // column and its changes never come from two different blocks
   assert.equal(pct(r51.d1), pct(0.109367616 / fx.verified.d1.prices[51] - 1));
@@ -199,14 +163,14 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.notEqual(by.get(4).logo, r51.logo);
   assert.equal(by.get(4).gh, undefined);
   assert.equal(by.get(132).m1, "new");
-  assert.equal(by.get(8).m, undefined);
+  assert.equal(by.get(8).k, undefined);
   // Liquidity: the pool's TAO exactly as read (the chain's tao_in; SN51's on Dec 3), null when it is not a number
-  const pool = (poolTao) => screenerItems({ rows: [{ ...rows[0], poolTao }], registeredAt: null, recent: null, ids: null, month: null })[0].poolTao;
+  const pool = (poolTao) => screenerItems({ rows: [{ ...rows[0], poolTao }], registeredAt: null, recent: null, ids: null, shapes: null })[0].poolTao;
   assert.equal(pool(185_211.100209164), 185_211.100209164);
   assert.equal(pool(Number.NaN), null);
   assert.equal(pool(undefined), null);
   // every source missing: changes n/a, no logo but our own copy, no links, the snapshot's own values stay
-  const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, month: null });
+  const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, shapes: null });
   for (const r of bare) {
     assert.deepEqual([r.h1, r.h4, r.d1, r.w1, r.m1], [null, null, null, null, null]);
     assert.equal(r.logo, KEPT_LOGOS.has(r.netuid) ? logoVersion(`kept:${r.netuid}`) : null, "our own copy, or none");
@@ -216,7 +180,7 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
 });
 
 test("screener sort: market cap high to low first; every column both ways; n/a and new last both ways", () => {
-  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, shapes: null });
   assert.deepEqual(SCR_DEFAULT_SORT, { key: "marketCapTao", dir: "desc" });
   assert.deepEqual(sortItems(items, "marketCapTao", "desc").map((r) => r.netuid), [51, 64, 4, 8, 120, 53, 132]);
   assert.deepEqual(sortItems(items, "rank", "asc").map((r) => r.netuid), [51, 64, 4, 8, 120, 53, 132]);
@@ -298,68 +262,35 @@ test("monogram: first letter or digit of the name, upper case, one of six colour
   assert.ok([...Array(200).keys()].every((n) => monogramSlot(n) >= 1 && monogramSlot(n) <= 6));
 });
 
-test("Last 7 days: from the 1W block to now on the 30-day frame, x by time, in the 1W cell's colour", () => {
-  const DAY = 86_400_000;
-  // a frame like the history's: daily samples, the 1W block (index 3, between two daily samples), the head, the live point
-  const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
-  const up = [5, 5, 5, 100, 110, 90, 120, 130];
-  const s = weekSpark(up, t, 3, 0.3);
-  assert.equal(s.dir, "up", "130 vs 100 at the 1W block: 1W +30.00%");
-  const pts = pathPoints(s.d);
-  assert.equal(pts.length, 5, "the 1W block, two daily samples, the head and now: nothing before the window");
-  assert.equal(pts[0][0], 0);
-  assert.equal(pts.at(-1)[0], SPARK_W);
-  // x by time: the 3 DAY sample sits 0.5 / 7.0 of the way across (not 1 / 4 by index)
-  assert.equal(pts[1][0], Math.round(((0.5 * DAY) / (7 * DAY + 300_000)) * SPARK_W * 10) / 10);
-  // y: the highest price at the top, the lowest at the bottom, 1.5 px clear of the edges
-  assert.equal(Math.min(...pts.map((p) => p[1])), 1.5);
-  assert.equal(Math.max(...pts.map((p) => p[1])), SPARK_H - 1.5);
-  assert.equal(pts.at(-1)[1], 1.5, "now is the highest");
-  assert.equal(pts[2][1], SPARK_H - 1.5, "90 is the lowest");
-  // the 1W cell's direction at its precision: down, and flat under 0.005%
-  assert.equal(weekSpark([1, 1, 1, 100, 1, 1, 1, 99], t, 3, -0.01).dir, "down");
-  assert.equal(weekSpark([1, 1, 1, 100000, 1, 1, 1, 100004], t, 3, 0.00004).dir, "flat");
-  // a missing reading breaks the line (never interpolated)
-  assert.equal(subpaths(weekSpark([5, 5, 5, 100, null, 90, 120, 130], t, 3, 0.3).d), 2);
-  // one equal price all week: a level line through the middle, muted
-  const level = weekSpark([1, 1, 1, 7, 7, 7, 7, 7], t, 3, 0);
-  assert.equal(level.dir, "flat");
-  assert.ok(pathPoints(level.d).every((p) => p[1] === SPARK_H / 2));
-  // no 1W block on the frame: the point closest to 7 days before now (index 3 here)
-  assert.equal(weekSpark(up, t, null, 0.3).d, s.d);
-  // nothing to draw: fewer than two readings in the window, no history, a frame that does not match
-  assert.equal(weekSpark([5, 5, 5, null, null, null, null, 130], t, 3, 0.3), null);
-  assert.equal(weekSpark(undefined, t, 3, 0.3), null);
-  assert.equal(weekSpark(up, null, 3, 0.3), null);
-  assert.equal(weekSpark(up.slice(1), t, 3, 0.3), null);
+test("Last 7 days in candlesticks (Jesus, Dec 28, 2026: \"The charts on subnet screener should be candlesticks not base lines\"): one for every 12 hours, the open one last, drawn for the rows on screen", () => {
+  const H = 3_600_000, now = Date.UTC(2026, 11, 28, 15), step = 12 * H;
+  // a price every hour for eight days, rising, with a dip in the third half day of the window
+  const first = Math.floor(now / step) * step - 13 * step;
+  const pts = Array.from({ length: 8 * 24 }, (_, i) => now - (8 * 24 - 1 - i) * H).map((at, i) => [at, at >= first + 2 * step && at < first + 3 * step ? 0.5 : 1 + i / 100]);
+  const c = unpackShape(weekShape(pts, now));
+  assert.equal(c.length, 14);
+  assert.ok(c.every((x) => x && x[1] >= Math.max(x[0], x[3]) && x[2] <= Math.min(x[0], x[3])), "open, high, low, close");
+  assert.equal(c[2][2], 0, "the dip is the week's low");
+  assert.equal(c[13][1], 63, "now is the week's high");
+  assert.equal(weekShape(pts.slice(-3), now), "", "too few readings: nothing to draw, never a made-up candle");
+  // the screener reads the subnet pages' own readings and sends each row its candles packed (56 characters)
+  assert.ok(weekShape(pts, now).length === 56);
+  const HUB = "app/(swarm)/swarm/hub/_components/";
+  const src = (f) => readFileSync(new URL(`../${HUB}${f}`, import.meta.url), "utf8");
+  assert.match(src("screenerData.ts"), /weekShape\(book\.points\(r\.netuid\), book\.at\)/);
+  assert.match(src("ScreenerTable.tsx"), /import Shape from "\.\.\/\.\.\/subnets\/_components\/Shape";/);
+  assert.ok(!/<polyline|linePath|weekSpark/.test(src("ScreenerTable.tsx")), "no base line left");
+  // the open row: the subnet pages' own chart, asked for once when it opens
+  assert.match(src("SubnetDetail.tsx"), /import CandleView from "\.\.\/\.\.\/subnets\/_components\/CandleView";/);
+  assert.match(src("SubnetDetail.tsx"), /const data = useChart\(n\);/);
 });
 
-test("Last 7 days: only beside a 1W number; the 1W cell's \"new\" or n/a otherwise, never a line of other readings", () => {
-  const DAY = 86_400_000;
-  const t = [0, DAY, 2 * DAY, 2.5 * DAY, 3 * DAY, 9 * DAY, 9.5 * DAY, 9.5 * DAY + 300_000];
-  // registered inside the week (1W "new"): the cell says "new" like 1W, even with readings to draw (a subnet registered
-  // hours ago has two readings 48 minutes apart: a sliver at the cell's right edge)
-  assert.equal(weekSpark([null, null, null, null, null, 90, 120, 130], t, 3, "new"), "new");
-  assert.equal(weekSpark([null, null, null, null, null, null, 120, 130], t, 3, "new"), "new");
-  assert.equal(weekSpark(undefined, t, 3, "new"), "new");
-  // 1W n/a (no reading at the 1W block, no snapshot price, no 1W block): n/a, though later readings could make a line
-  assert.equal(weekSpark([5, 5, 5, null, 110, 90, 120, 130], t, 3, null), null);
-  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, null, null), null);
-  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, undefined), null);
-  assert.equal(weekSpark([5, 5, 5, 100, 110, 90, 120, 130], t, 3, Number.NaN), null);
-});
-
-test("Last 7 days: the line's colour is the 1W cell's direction (changeCell), and its ends are the 1W readings", () => {
-  const t = [0, 1, 2, 3, 4].map((d) => d * 1.75 * 86_400_000);
-  // SN51's price on Dec 3 (0.109367616 TAO, in rao) against made-up 1W readings around it
-  for (const then of [109_000_000, 109_367_616, 109_367_000, 109_400_000, 120_000_000]) {
-    const m = [110_000_000, then, 108_500_000, 109_100_000, 109_367_616];
-    const w1 = 109_367_616 / then - 1;
-    const s = weekSpark(m, t, 1, w1);
-    assert.equal(s.dir, changeCell(w1).dir, `1W reading ${then}`);
-    const pts = pathPoints(s.d);
-    assert.equal(pts[0][0], 0, "starts at the 1W block");
-    assert.equal(pts.at(-1)[0], SPARK_W, "ends now");
-    assert.ok(s.d.length < 120, "a short path: it is in the HTML once per row");
-  }
+test("two subnets side by side on top of the screener (Jesus, Dec 28, 2026: \"people should be able to have that awesome comparison\")", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/CompareBar.tsx", import.meta.url), "utf8");
+  // the two largest first, never the same one twice, a plain link to their comparison
+  assert.match(src, /useState\(\(\) => top\(1\)\);\s*const \[b, setB\] = useState\(\(\) => top\(2\)\);/);
+  assert.match(src, /not=\{other\.n\}/);
+  assert.match(src, /<a className="cmp-go" href=\{`\$\{base\}\/\$\{a\.n\}-vs-\$\{b\.n\}`\}/);
+  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/parts.css", import.meta.url), "utf8");
+  assert.match(css, /\.cmp a \{[^}]*height: 44px;/, "a 44 px target");
 });

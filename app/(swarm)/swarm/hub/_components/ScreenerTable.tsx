@@ -23,9 +23,6 @@ import {
   screenerFold,
   sortItems,
   sortWords,
-  SPARK_H,
-  SPARK_W,
-  weekSpark,
   type ColKey,
   type RowFold,
   type ScreenerItem,
@@ -37,7 +34,9 @@ import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
 import { inServerOrder, liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
+import Shape from "../../subnets/_components/Shape";
 import Seg from "./charts/Seg";
+import CompareBar from "./CompareBar";
 import { useLiveChain, useLiveMids } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
@@ -65,7 +64,9 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * on a desktop, small mono figures). Each numeric header is a sort button (aria-sort on its th; market cap, high to
  * low, first); below 1,024 px a "Sort by" select and a direction button sit above the table, where header buttons are
  * small targets. The Subnet cell is a button that opens the row's detail under it (one at a time, aria-expanded). Last
- * 7 days is a small line of the history's prices in the 1W cell's colour (weekSpark), not a sort column. The table fits a
+ * 7 days is the week in candlesticks, one for every 12 hours (Jesus, Dec 28, 2026: "The charts on subnet screener should
+ * be candlesticks not base lines"), drawn for the rows on screen, not a sort column. Two subnets to put side by side are
+ * on top of it all (CompareBar.tsx). The table fits a
  * window of about 1,420 px and up whole (1,440 does); narrower, it scrolls sideways inside its panel with the Subnet
  * column pinned and the box's right edge faded until the end is reached.
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
@@ -110,8 +111,6 @@ const NO_HIDE: ColKey[] = [];
 export default function ScreenerTable({
   items: served,
   block,
-  monthT,
-  weekFrom,
   recent,
   anchorTs,
   monthAnchors,
@@ -119,13 +118,11 @@ export default function ScreenerTable({
   daily,
   taoUsd = null,
   hide = NO_HIDE,
+  base,
 }: {
   items: ScreenerItem[];
   /** The snapshot's block (live prices from a newer one move the numbers). */
   block: number;
-  monthT: number[] | null;
-  /** The 1W anchor block's index on monthT, where Last 7 days starts (null: that block has no sample). */
-  weekFrom: number | null;
   recent: RecentInfo | null;
   /** The 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts). */
   anchorTs: AnchorTimes;
@@ -138,6 +135,8 @@ export default function ScreenerTable({
   taoUsd?: TaoUsd | null;
   /** Columns the server hides (screenerData.ts): a 1H or 4H with no number, Flow 1D without a checked window. */
   hide?: ColKey[];
+  /** The subnet pages' address on this host. */
+  base: string;
 }) {
   const bt = useLiveChain();
   // the page's TAO price at this moment: Hyperliquid's live mid once newer than the server's (six significant digits)
@@ -266,8 +265,6 @@ export default function ScreenerTable({
     (table.closest(".panel") ?? table).scrollIntoView({ behavior: "instant", block: "start" });
     if (window.matchMedia("(pointer: fine)").matches) findRef.current?.focus({ preventScroll: true });
   }, [goTick, query, find, openId, sorted, fold, all]);
-  // the Last 7 days line: the history's prices, in the colour of the row's 1W cell (live with it)
-  const sparks = useMemo(() => new Map(items.map((r) => [r.netuid, weekSpark(r.m, monthT, weekFrom, r.w1)])), [items, monthT, weekFrom]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {
     if (key === "flow1d") {
@@ -287,9 +284,10 @@ export default function ScreenerTable({
   const flowD1 = !hidden.includes("flow1d");
   const flowW1 = !!(recent && !recentGone && recent.flows && recent.flows.w1 !== null);
   const flowOn = useMemo(() => ({ d1: flowD1, w1: flowW1 }), [flowD1, flowW1]);
-  const detail = useMemo(() => ({ monthT, recentGone, monthGone, daily, taoUsd, flowOn }), [monthT, recentGone, monthGone, daily, taoUsd, flowOn]);
+  const detail = useMemo(() => ({ recentGone, daily, taoUsd, flowOn, base }), [recentGone, daily, taoUsd, flowOn, base]);
   return (
     <div className={`scr more${all ? " open" : ""}${searching ? " finding" : ""}`} data-phone={phoneColumn(sort.key, hidden)} data-unit={unit}>
+      <CompareBar items={served} base={base} />
       <div className="scr-tools">
         <label className="scr-sort">
           <span>Sort by</span>
@@ -379,7 +377,8 @@ export default function ScreenerTable({
                 </th>
               ))}
               <th scope="col" className="scr-spark">
-                Last 7 days
+                <span>Last 7 days</span>
+                <span>7D</span>
               </th>
             </tr>
           </thead>
@@ -393,7 +392,7 @@ export default function ScreenerTable({
                   cols={cols}
                   gone={gone}
                   rate={rate}
-                  spark={monthGone ? null : (sparks.get(r.netuid) ?? null)}
+                  week={all || fold[i] === ""}
                   fold={fold[i]}
                   open={open}
                   span={open ? span : 0}
@@ -416,17 +415,16 @@ export default function ScreenerTable({
 }
 
 type DetailProps = {
-  monthT: number[] | null;
   recentGone: boolean;
-  monthGone: boolean;
   daily: Daily | null;
   taoUsd: TaoUsd | null;
   flowOn: { d1: boolean; w1: boolean };
+  base: string;
 };
 
 /**
  * One subnet's row, and its detail row under it while open. Memoized: its props keep their identity while the search's
- * text changes (the live row, the columns, the spark, the detail's props), so a key press redraws only the rows whose
+ * text changes (the live row, the columns, the detail's props), so a key press redraws only the rows whose
  * `fold` changes. `fold` hides the row (and its detail) behind "Show all" or out of a search, with a class.
  */
 const Row = memo(function Row({
@@ -434,7 +432,7 @@ const Row = memo(function Row({
   cols,
   gone,
   rate,
-  spark,
+  week,
   fold,
   open,
   span,
@@ -445,7 +443,8 @@ const Row = memo(function Row({
   cols: readonly (typeof SCR_COLUMNS)[number][];
   gone: ColKey[];
   rate: number | null;
-  spark: ReturnType<typeof weekSpark>;
+  /** Its Last 7 days is drawn: the row is on screen. */
+  week: boolean;
   fold: RowFold;
   open: boolean;
   /** The detail row's column span (0 while closed). */
@@ -483,7 +482,7 @@ const Row = memo(function Row({
           ),
         )}
         <td className="scr-spark">
-          <Spark s={spark} />
+          {week ? <Week k={r.k} w1={gone.includes("w1") ? null : r.w1} /> : null}
         </td>
       </tr>
       {open && detail ? (
@@ -491,12 +490,11 @@ const Row = memo(function Row({
           <td colSpan={span}>
             <SubnetDetail
               item={r}
-              monthT={detail.monthT}
               recentGone={detail.recentGone}
-              monthGone={detail.monthGone}
               daily={detail.daily}
               taoUsd={detail.taoUsd}
               flowOn={detail.flowOn}
+              base={detail.base}
             />
           </td>
         </tr>
@@ -537,18 +535,16 @@ function Cell({ r, k, gone, rate }: { r: ScreenerItem; k: ColKey; gone: ColKey[]
   }
 }
 
-/** The Last 7 days line (decorative beside 1W, which carries the number; its direction, the 1W cell's, is its name),
- * or the 1W cell's "new" or n/a. */
-function Spark({ s }: { s: ReturnType<typeof weekSpark> }) {
-  if (s === "new") return <span className="scr-new">new</span>;
-  if (!s) return <span className="num na">n/a</span>;
+/** Last 7 days: the week's candles, with the 1W cell's change as their name; "new" or n/a without enough of them. */
+function Week({ k, w1 }: { k: string | undefined; w1: HistoryChange }) {
+  const c = changeCell(w1);
+  if (!k) return c.dir === "new" ? <span className="scr-new">new</span> : <span className="num na">n/a</span>;
   return (
-    <svg className={`scr-spk ${s.dir}`} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" role="img" aria-label={SPARK_WORDS[s.dir]}>
-      <path d={s.d} />
-    </svg>
+    <span className="scr-wk">
+      <Shape shape={k} label={`Last 7 days${c.dir === "na" ? "" : `: ${c.text}`}`} />
+    </span>
   );
 }
-const SPARK_WORDS = { up: "Up", down: "Down", flat: "Flat" } as const;
 
 /** A flow cell: signed and compact, teal in and coral out, exactly 0 muted (sign and colour, no triangle); "new" for a
  * subnet younger than the window; in dollars at `rate` in $ mode. */

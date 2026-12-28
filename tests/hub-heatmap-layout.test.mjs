@@ -39,7 +39,6 @@ import {
   weightedLabel,
 } from "../lib/hub/charts/heatmap.ts";
 import { signedPct } from "../lib/hub/format.ts";
-import { MARKET_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const COINS = marketCoins(parseMarks(JSON.parse(gunzipSync(readFileSync(fx("hl-meta-ctxs-2026-12-04.json.gz"))).toString("utf8"))).coins);
@@ -246,18 +245,6 @@ test("every change a tile shows names the shade it is filled with, at one decima
     }
   }
   assert.ok(whole > 50, `whole number labels are checked too (${whole})`);
-});
-
-test("the footer's heatmap definitions name no edge the scales do not have", () => {
-  // the crypto heatmap's line once said "from -13% to +13%", a clamp the scale no longer has
-  const pcts = (s) => (s.match(/[+-]?\d+(?:\.\d+)?%/g) ?? []).map((p) => p.replace(/^[+-]/, ""));
-  // the legend's labels, and "0.0%": the reading a grey tile shows (the legend writes it "0%" since Dec 14, 2026)
-  const labels = (sets) => [...sets.flatMap((s) => heatLegend(s).map((l) => l.s.replace(/^[+-]/, ""))), "0.0%"];
-  const tile = MARKET_DEFINITIONS.find((d) => d.term === "Heatmap tile").text;
-  assert.match(tile, /grey at 0\.0%, coral down, teal up/);
-  for (const p of pcts(tile)) assert.ok(labels([MARKET_STEPS]).includes(p), `Heatmap tile: ${p}`);
-  const sub = bittensorDefinitions().find((d) => d.term === "Subnet heatmap").text;
-  for (const p of pcts(sub)) assert.ok(labels(Object.values(SUBNET_STEPS)).includes(p), `Subnet heatmap: ${p}`);
 });
 
 test("crypto heatmap, desktop: 179 tiles by 24h volume, hits in rank order, every tile and label inside, no logos, the legend under them", () => {

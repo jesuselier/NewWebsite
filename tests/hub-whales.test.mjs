@@ -14,7 +14,6 @@ const read = (f) => readFileSync(new URL(f, root), "utf8");
 const fixture = (f) => JSON.parse(gunzipSync(readFileSync(new URL(`fixtures/hub/${f}`, import.meta.url))));
 const wallet = (c) => c.repeat(32);
 const stakes = (o) => new Map(Object.entries(o).map(([w, m]) => [wallet(w), new Map(Object.entries(m).map(([n, x]) => [Number(n), x]))]));
-const free = (o) => new Map(Object.entries(o).map(([w, x]) => [wallet(w), x]));
 const price = new Map([[0, 1], [5, 0.1], [7, 0.02]]);
 
 // ---------- reading the chain
@@ -82,73 +81,74 @@ test("the tape keeps the newest first, and a block heard twice once", () => {
 
 // ---------- what a move is
 
-test("a move: added, sold, or sent when another wallet got the same tokens", () => {
-  const now = stakes({ a: { 5: 3000 }, b: { 5: 10_100, 7: 1 }, c: { 5: 0 }, d: { 5: 990 } });
-  const then = stakes({ a: { 5: 1000 }, b: { 5: 5000 }, c: { 5: 5050 }, d: { 5: 1000 } });
+test("a move: subnet tokens added or sold; TAO is none, and tokens that only changed wallets are left out", () => {
+  // Jesus, Dec 28, 2026: "A whale sending Tao isn't useful for whale tracker" / "Only subnets"
+  const now = stakes({ a: { 5: 3000, 0: 9e6 }, b: { 5: 10_100, 7: 1 }, c: { 5: 0 }, d: { 5: 990 }, e: { 7: 1000 } });
+  const then = stakes({ a: { 5: 1000 }, b: { 5: 5000 }, c: { 5: 5050 }, d: { 5: 1000 }, e: { 7: 9000 } });
   const moves = W.movesOf(now, then, price, 100);
-  assert.deepEqual(moves.map(([w, n, by, other]) => [w[0], n, by, other?.[0] ?? null]), [["b", 5, 5100, "c"], ["c", 5, -5050, "b"], ["a", 5, 2000, null]]);
-  assert.deepEqual(moves.map(W.actOf), ["received", "sent", "added"]);
-  assert.equal(W.actOf([wallet("a"), 5, -10, null]), "sold");
-  assert.deepEqual([W.actOf(["", 0, 5, null]), W.actOf(["", 0, -5, null])], ["staked", "unstaked"], "staking TAO is not a purchase");
-  // green adds, red sells, and nothing that only changed hands has a color
-  assert.deepEqual(["added", "sold", "sent", "received", "staked", "unstaked"].map(W.actTone), ["up", "dn", null, null, null, null]);
+  // c's 5,050 arrived at b: neither side; e sold 8,000 of subnet 7; a's staked TAO is no move
+  assert.deepEqual(moves.map(([w, n, by]) => [w[0], n, by]), [["a", 5, 2000], ["e", 7, -8000]]);
+  assert.deepEqual(moves.map(W.actOf), ["added", "sold"]);
+  // green adds, red sells
+  assert.deepEqual(["added", "sold"].map(W.actTone), ["up", "dn"]);
   // the chain's own accounts are nobody's wallet
   const pool = `modl${"x".repeat(28)}`;
   assert.deepEqual(W.movesOf(new Map([[pool, new Map([[5, 1e6]])]]), new Map(), price, 100), []);
 });
 
-test("TAO in and out: buying with it is no transfer, and staking what just came in is one move", () => {
-  // a bought 10,000 tokens with 1,000 TAO; b sent 2,000 TAO to c
-  const now = stakes({ a: { 5: 10_000 }, b: {}, c: { 0: 2000 } });
-  const then = stakes({ a: {}, b: {}, c: {} });
-  const moves = W.taoMoves(now, then, free({ a: 0, b: 1000, c: 0 }), free({ a: 1000, b: 3000, c: 0 }), price, 100);
-  assert.deepEqual(moves.map(([w, n, by, other]) => [w[0], n, by, other?.[0]]), [["b", W.TAO, -2000, "c"], ["c", W.TAO, 2000, "b"]]);
-  const both = W.onceEach([...moves, [wallet("c"), 0, 2000, null], [wallet("a"), 0, 500, null]]);
-  assert.deepEqual(both.map(([w, n]) => [w[0], n]), [["b", -1], ["c", -1], ["a", 0]]);
+test("the whales are the wallets with the most in subnet tokens, an exchange or a bridge none of them", () => {
+  const now = stakes({ a: { 0: 1e9 }, b: { 5: 100 }, c: { 5: 50, 7: 5000 }, x: { 5: 1e6 } });
+  assert.deepEqual(W.topWhales(now, price, 2, (w) => w === wallet("x")).map((w) => w[0]), ["c", "b"]);
+  const src = read("lib/hub/sources-whales.ts");
+  assert.match(src, /EXCHANGE_WALLETS/);
+  assert.ok(!/Account\b.*free|taoMoves|whaleSeed/.test(src), "no wallet's free TAO is read");
+  // nor shown anywhere: whale watch, the terminal's tiles and Discord know two words
+  assert.deepEqual(Object.values(W.ACT_WORDS), ["Added", "Sold"]);
+  for (const f of ["WhaleWatch", "Moves", "WhaleList", "Sheet", "bits"]) assert.ok(!/["'> ](?:Sent|Received|Staked TAO|Not staked)\b/.test(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`)), f);
 });
 
 test("a group's change, a team's own tokens, and a day that is not known stays not known", () => {
-  const now = stakes({ a: { 5: 900 }, b: { 5: 2000 } });
+  const now = stakes({ a: { 5: 900, 0: 5000 }, b: { 5: 2000 } });
   const then = stakes({ a: { 5: 1900 }, b: { 5: 1000 } });
-  assert.deepEqual(W.groupOf([wallet("a"), wallet("b")], now, then, free({ a: 10 }), free({ a: 0 }), price), [300, 10]);
-  assert.deepEqual(W.groupOf([wallet("a")], now, null, free({ a: 10 }), null, price), [100, null]);
+  assert.deepEqual(W.groupOf([wallet("a"), wallet("b")], now, then, price), [290, 0]);
+  assert.deepEqual(W.groupOf([wallet("a")], now, null, price), [90, null]);
   // tokens sent between a team's own wallets cancel out
   assert.deepEqual(W.teamMoves(new Map([[5, [wallet("a"), wallet("b")]], [7, [wallet("a")]]]), now, [then, null, stakes({})]), [[5, 2900, 0, null, null]]);
-  const row = W.whaleRows([wallet("b")], now, [then, null, null], price, free({ b: 4 }), [free({ b: 5 }), null, null], 1)[0];
-  assert.deepEqual([row.free, row.was, row.holds], [4, [-1, null, null], [[5, 2000, 1000, null, null, 1]]]);
+  const row = W.whaleRows([wallet("b")], now, [then, null, null], price, 1)[0];
+  assert.deepEqual(row.holds, [[5, 2000, 1000, null, null, 1]]);
   const whale = { w: "", ...row };
-  assert.equal(W.flowOf(whale, "1d", (n) => price.get(n)), 99);
+  assert.equal(W.flowOf(whale, "1d", (n) => price.get(n)), 100);
   assert.equal(W.flowOf(whale, "7d", (n) => price.get(n)), null);
+  assert.equal(W.totalOf(whale, (n) => price.get(n)), 200);
 });
 
 // ---------- the alerts
 
-test("Discord hears of a move once from $100,000, again only when it has doubled, and never of a transfer twice", () => {
+test("Discord hears of a move once from $100,000, and again only when it has doubled", () => {
   assert.equal(W.MOVE_USD, 100_000);
   const usd = 200;
-  const m = (w, n, by, other = null) => [wallet(w), n, by, other && wallet(other)];
-  const first = [m("a", 5, 6000), m("b", 5, -4900), m("c", W.TAO, -900, "d"), m("d", W.TAO, 900, "c"), m("e", 0, 5000), m("f", 7, 25_500)];
+  const m = (w, n, by) => [wallet(w), n, by];
+  const first = [m("a", 5, 6000), m("b", 5, -4900), m("e", 0, 5000), m("f", 7, 25_500), m("g", 5, -5000)];
   const one = W.newAlerts(first, price, usd, {}, 1000, 10);
-  assert.deepEqual(one.alerts.map((a) => [a.move[0][0], W.actOf(a.move), a.usd]), [["a", "added", 120_000], ["c", "sent", 180_000], ["f", "added", 102_000]]);
+  assert.deepEqual(one.alerts.map((a) => [a.move[0][0], W.actOf(a.move), a.usd]), [["a", "added", 120_000], ["f", "added", 102_000], ["g", "sold", 100_000]]);
   assert.deepEqual(W.newAlerts(first, price, usd, one.told, 2000, 10).alerts, []);
-  const grown = [m("a", 5, 11_900), m("c", W.TAO, -1900, "d")];
-  assert.deepEqual(W.newAlerts(grown, price, usd, one.told, 2000, 10).alerts.map((a) => a.move[0][0]), ["c"]);
+  const grown = [m("a", 5, 11_900), m("g", 5, -10_000)];
+  assert.deepEqual(W.newAlerts(grown, price, usd, one.told, 2000, 10).alerts.map((a) => a.move[0][0]), ["g"]);
   // sold after it added is news of its own; gone from the day's list for six hours, it is forgotten
   assert.equal(W.newAlerts([m("a", 5, -6000)], price, usd, one.told, 2000, 10).alerts.length, 1);
   assert.equal(W.newAlerts(first, price, usd, one.told, 1000 + 6 * 3_600_000, 10).alerts.length, 3);
   assert.equal(W.newAlerts(first, price, usd, {}, 1000, 2).alerts.length, 2, "never a flood");
 });
 
-test("an alert's words: who, what, how much, a link; it can't ping anyone, and says sold only for a sale", () => {
-  const a = (by, n = 5, other = null) => ({ key: "", usd: 1_234_000, move: ["5Hd2zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6pg4N", n, by, other] });
+test("an alert's words: who, what, how much, a link; it can't ping anyone", () => {
+  const a = (by, n = 5) => ({ key: "", usd: 1_234_000, move: ["5Hd2zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6pg4N", n, by] });
   const url = "https://www.joinswarm.ai/whales";
   const team = { kind: "team", name: "Chutes", of: 64 };
   const say = (...x) => JSON.stringify(W.alertBody(...x));
-  const sold = say(a(-10), undefined, undefined, "Lium", url);
+  const sold = say(a(-10), undefined, "Lium", url);
   assert.ok(sold.includes("5Hd2z…6pg4N") && sold.includes("$1.23M") && sold.includes("Lium") && sold.includes(url));
   assert.match(sold, /sold/i);
-  assert.ok(say(a(-10, 5, "x"), team, undefined, "Lium", url).includes("Chutes"));
-  assert.ok(!/sold/i.test(say(a(-10, 5, "x"), team, undefined, "Lium", url)));
+  assert.ok(say(a(10), team, "Lium", url).includes("Chutes added $1.23M of Lium"));
   assert.match(sold, /"allowed_mentions":\{"parse":\[\]\}/);
   assert.ok(!/[–—]/.test(sold));
 });

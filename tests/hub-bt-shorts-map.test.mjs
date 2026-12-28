@@ -499,7 +499,7 @@ test("8 no JavaScript: the server draws the figure at the three design widths, i
   assert.match(both, /<button[^>]*aria-checked="false"[^>]*>Longs<\/button>/);
   assert.ok(!/>SN116</.test(both.slice(both.indexOf("<svg"))), "the Longs tiles wait for the switch");
   const hubCss = read(`${HUB}hub.css`) + read(`${HUB}charts-bittensor.css`) + read(`${HUB}charts-heatmap.css`);
-  assert.match(hubCss, /html:not\(\[data-js\]\) #bittensor \.seg button\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(hubCss, /html:not\(\[data-js\]\) \.hub \.seg button\[aria-checked="false"\] \{ display: none; \}/);
 });
 
 test("8b the figure's own rules: a client island on the server's props, the subnet heatmap's figure, the CSS that fits a phone", () => {

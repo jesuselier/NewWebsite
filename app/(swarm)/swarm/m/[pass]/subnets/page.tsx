@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getMemberOverview } from "@/lib/hub/sources-subnet-pages";
 import { pagesPass } from "@/lib/member/session";
@@ -22,5 +23,6 @@ function now() {
 
 export default async function MemberSubnets({ params }: { params: Promise<{ pass: string }> }) {
   if ((await params).pass !== pagesPass(process.env)) notFound();
+  quickly("subnets");
   return <SubnetList view={await getMemberOverview()} links={hubLinks(process.env.VERCEL_ENV)} renderedAt={now()} member />;
 }

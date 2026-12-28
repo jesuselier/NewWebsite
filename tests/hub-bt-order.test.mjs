@@ -12,31 +12,33 @@ import ts from "typescript";
 import * as candles from "../lib/hub/candles.ts";
 import * as taoBtc from "../lib/hub/charts/taoBtc.ts";
 import * as freshness from "../lib/hub/freshness.ts";
-import { ANNOUNCE_DEFINITIONS, bittensorDefinitions } from "../lib/hub/definitions.ts";
+import { PARTS, PART_OF } from "../lib/hub/hubParts.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const HUB = "app/(swarm)/swarm/hub/";
 const C = `${HUB}_components/`;
 const section = read(`${C}BittensorSection.tsx`);
 
-/** The section's panels, top to bottom, as Jesus ordered them: each id and the element that renders it. */
+/** The two parts' panels, top to bottom (Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub"): each id and
+ * the element that renders it. */
 const ORDER = [
-  ["announcements", "<Announcements ", "Announcements.tsx"],
-  ["tao", "<TaoPanel ", "BittensorSection.tsx"],
-  ["subnet-heatmap", "<SubnetHeatmap ", "SubnetHeatmap.tsx"],
   ["screener", 'id="screener"', "BittensorSection.tsx"],
+  ["trending", "<TrendingPanel ", "TrendingPanel.tsx"],
+  ["subnet-heatmap", "<SubnetHeatmap ", "SubnetHeatmap.tsx"],
   ["sumprices", "<SumPanel ", "BittensorSection.tsx"],
   ["flows", "<StakeFlowPanel ", "StakeFlowPanel.tsx"],
   ["shorts", "<ShortsPanel ", "ShortsPanel.tsx"],
-  ["supply", "<SupplyPanel ", "SupplyPanel.tsx"],
-  ["staking", "<StakingPanel ", "StakingPanel.tsx"],
   ["subnets30d", "<SubnetsPanel ", "BittensorSection.tsx"],
   ["emission", "<EmissionPanel ", "BittensorSection.tsx"],
   ["dereg", "<DeregPanel ", "BittensorSection.tsx"],
+  ["announcements", "<Announcements ", "Announcements.tsx"],
+  ["tao", "<TaoPanel ", "BittensorSection.tsx"],
+  ["supply", "<SupplyPanel ", "SupplyPanel.tsx"],
+  ["staking", "<StakingPanel ", "StakingPanel.tsx"],
   ["dca", "<DcaPanel ", "BittensorSection.tsx"],
 ];
 
-test("the order: announcements, TAO price, heatmap, screener, Sum of prices, Stake flow and shorts, Supply then Staking, DCA last", () => {
+test("the order: the screener on top, the subnets' panels, then TAO's own, DCA last", () => {
   let prev = -1;
   for (const [id, el, file] of ORDER) {
     const at = section.indexOf(el);
@@ -45,35 +47,23 @@ test("the order: announcements, TAO price, heatmap, screener, Sum of prices, Sta
     // that element is the panel with this id
     assert.match(read(`${C}${file}`), new RegExp(`\\bid="${id}"`), `#${id} is rendered by ${file}`);
   }
-  // each panel rendered once, nothing after TAO DCA but the section's end
+  // each panel rendered once, nothing after TAO DCA but the part's end
   for (const [, el] of ORDER) assert.equal(section.split(el).length, 2, `${el.trim()} once`);
-  assert.match(section, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {4}<\/Section>/);
-  // the jump bar first, the announcements the first panel
-  assert.ok(section.indexOf("<BtJump ") < section.indexOf("<Announcements "));
+  assert.match(section, /<DcaPanel tao=\{props\.tao\} rows=\{taoDays\} marks=\{props\.marks\} renderedAt=\{renderedAt\} \/>\n {6}<\/Section>\n {4}<\/>/);
+  // the parts the two sections are in, and the list the sidebar and the phones read: the page's own order
+  assert.match(section, /<Section id="subnets" part="subnets" title="Subnets" /);
+  assert.match(section, /<Section id="bittensor" part="tao" title="TAO" /);
+  const listed = PARTS.filter((p) => p.key !== "market").flatMap((p) => p.panels.map((x) => x.id));
+  assert.deepEqual(listed, ORDER.map(([id]) => id).filter((id) => id !== "announcements"), "the announcements are not listed: they are not always there");
+  for (const [id] of ORDER) assert.equal(PART_OF[id], section.indexOf('id="bittensor"') < section.indexOf(ORDER.find((o) => o[0] === id)[1]) ? "tao" : "subnets", id);
 });
 
 test("no TAO vs BTC section left: no component, no panel of that id, no panel title", () => {
   assert.ok(!existsSync(new URL(`../${C}TaoBtcPanel.tsx`, import.meta.url)));
   assert.ok(!/TaoBtcPanel|id="taobtc"|title="TAO vs BTC"/.test(section));
-  assert.ok(!/"taobtc"/.test(read(`${C}BtJump.tsx`)), "no chip for it");
-  // its id lives on only as TAO price's alias (an empty box at the panel's top, below), never as a panel
-  assert.ok(!ORDER.some(([id]) => id === "taobtc"));
-});
-
-test("the chips: five at most, in page order, each landing on what it says", () => {
-  const jump = read(`${C}BtJump.tsx`);
-  const groups = [...jump.matchAll(/\{ id: "([a-z0-9-]+)", label: "([A-Za-z]+)" \}/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(groups, [
-    ["announcements", "News"],
-    ["tao", "Price"],
-    ["subnet-heatmap", "Subnets"],
-    ["supply", "Supply"],
-    ["dca", "DCA"],
-  ]);
-  assert.ok(groups.length <= 5);
-  const pos = ORDER.map(([id]) => id);
-  for (let i = 1; i < groups.length; i++) assert.ok(pos.indexOf(groups[i - 1][0]) < pos.indexOf(groups[i][0]), `${groups[i][1]} after ${groups[i - 1][1]}`);
-  for (const [id] of groups) assert.ok(pos.includes(id), `#${id} is a panel of the section`);
+  // its id lives on only as TAO price's alias (an empty box at the panel's top, below), never as a panel or a link
+  assert.ok(!PARTS.some((p) => p.panels.some((x) => x.id === "taobtc")));
+  assert.equal(PART_OF.taobtc, "tao", "an old link still shows TAO's part");
 });
 
 test("the switch's place: in TAO price's header, only with the chart, BTC disabled without BTC's closes", () => {
@@ -86,20 +76,20 @@ test("the switch's place: in TAO price's header, only with the chart, BTC disabl
   // the BTC view's CSS is still scoped by its own class, and the switch's rules are the panel's
   const css = read(`${HUB}charts-bittensor.css`);
   assert.match(css, /\.tao-v \{ display: contents; \}/);
-  assert.match(css, /#bittensor \.bt-tao > \.p-head/);
+  assert.match(css, /\.hub \.bt-tao > \.p-head/);
   // on phones the header keeps the info and table icons' room (two 44 px icons and their gaps), so the switch never
   // runs under them; the title's own margin, which kept it before, goes
-  assert.match(css, /@media \(max-width: 640px\) \{\s*#bittensor \.bt-tao > \.p-head \{ padding-right: 112px; \}\s*#bittensor \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.hub \.bt-tao > \.p-head \{ padding-right: 112px; \}\s*\.hub \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
   // under 380 px the switch's buttons narrow (44 px still, the touch size) and the gap after the title too, so it keeps
   // the title's row at 360 px
-  assert.match(css, /@media \(max-width: 379px\) \{\s*#bittensor \.bt-tao > \.p-head \{ column-gap: 10px; \}\s*#bittensor \.bt-tao \.tao-sw \.seg button \{ min-width: 44px; padding: 0 9px; \}\s*\}/);
+  assert.match(css, /@media \(max-width: 379px\) \{\s*\.hub \.bt-tao > \.p-head \{ column-gap: 10px; \}\s*\.hub \.bt-tao \.tao-sw \.seg button \{ min-width: 44px; padding: 0 9px; \}\s*\}/);
   // the BTC chart sits in TAO price's wrapper, which an open table hides (the view's box is between the figure and the
   // panel's body, so a child rule could not reach it)
   assert.match(read(`${C}charts/TaoBtc.tsx`), /<div className="tao-wrap">\s*<ChartFigure id="tb-f" /);
   assert.match(read(`${HUB}hub.css`), /\.c-body:has\(details\.tv\[open\]\) :is\(\.sm, \.tao-wrap, \.c-bar\),/);
   assert.match(read(`${C}charts/TaoPrice.tsx`), /<div className="tao-wrap">/);
   // without JavaScript a switch shows its selected option alone (USD): the section's rule
-  assert.match(css, /html:not\(\[data-js\]\) #bittensor \.seg button\[aria-checked="false"\] \{ display: none; \}/);
+  assert.match(css, /html:not\(\[data-js\]\) \.hub \.seg button\[aria-checked="false"\] \{ display: none; \}/);
 });
 
 // ---------- the switch and the views, rendered on the server with stand-ins for the two charts
@@ -249,9 +239,7 @@ test("the old anchors are on the page as TAO price's aliases: empty hidden boxes
   // the box: at the panel's top edge, no size, and the panel's own scroll margin under the jump bar
   assert.match(read(`${HUB}hub.css`), /^\.p-alias \{ position: absolute; top: 0; left: 0; width: 0; height: 0; \}$/m);
   assert.match(read(`${HUB}hub.css`), /^\.panel \{ position: relative;/m);
-  const css = read(`${HUB}charts-bittensor.css`);
-  assert.match(css, /#bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 56px; \}/);
-  assert.match(css, /@media \(max-width: 1023px\) \{ #bittensor \.panel, #bittensor \.p-alias, #bittensor details\.tv \{ scroll-margin-top: 112px; \} \}/);
+  assert.match(read(`${HUB}hub.css`), /^\.sec, \.panel, \.p-alias, #join, details\.tv \{ scroll-margin-top: var\(--land, 72px\); \}$/m);
 });
 
 test("the store: USD on the server; a pick tells every reader; USD again names #tao when the address named the BTC view", () => {
@@ -291,12 +279,12 @@ test("the store: USD on the server; a pick tells every reader; USD again names #
 /**
  * HashLanding run once, as a browser would run it: the fragment, the time since navigation (ms), the TAO price panel's
  * top in the window when the effect runs (the browser's own landing put it there, or not), the window's height and
- * whether the panel offers its BTC view; `within` is the part of the page the anchors are in. Returns the views set, the addresses written, the scrolls made.
+ * whether the panel offers its BTC view; `within`: the anchors are in one of the page's sections. Returns the views set, the addresses written, the scrolls made.
  */
-function landing({ hash, now, top, offered = true, height = 956, within = "#bittensor" }) {
+function landing({ hash, now, top, offered = true, height = 956, within = true }) {
   const out = { views: [], addresses: [], scrolls: 0 };
   const el = {
-    closest: (sel) => (sel.split(", ").includes(within) ? {} : null),
+    closest: (sel) => (sel === ".main .sec" && within ? {} : null),
     getBoundingClientRect: () => ({ top }),
     scrollIntoView: () => {
       out.scrolls++;
@@ -371,33 +359,20 @@ test("old anchors: #taobtc and #taoperp land on #tao with the BTC view, on a slo
   // TAO price's own anchor: USD, landed in time, untouched late
   assert.deepEqual(landing({ hash: "#tao", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 1 });
   assert.deepEqual(landing({ hash: "#tao", now: 7_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
-  // Trending subnets, above the section (the sidebar's shortcut, Dec 21, 2026), and its old anchor: the same landing,
-  // the address untouched; a panel anywhere else on the page is left to the browser
+  // Trending subnets and its old anchor: the same landing, the address untouched; an anchor in no section is left to the
+  // browser
   for (const hash of ["#trending", "#sentiment-btc"]) {
-    assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 1 }, hash);
-    assert.deepEqual(landing({ hash, now: 7_000, top: 264, within: "#trending" }), { views: [], addresses: [], scrolls: 0 }, hash);
-    assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: "#sentiment" }), { views: [], addresses: [], scrolls: 0 }, hash);
+    assert.deepEqual(landing({ hash, now: 1_000, top: 264 }), { views: [], addresses: [], scrolls: 1 }, hash);
+    assert.deepEqual(landing({ hash, now: 7_000, top: 264 }), { views: [], addresses: [], scrolls: 0 }, hash);
+    assert.deepEqual(landing({ hash, now: 1_000, top: 264, within: false }), { views: [], addresses: [], scrolls: 0 }, hash);
   }
   // the two sections under it (Dec 21, 2026: /#attention ended 420 to 730 px low, the whole Bittensor section settling
   // above it): the same landing
   for (const hash of ["#attention", "#exchanges"]) {
-    assert.deepEqual(landing({ hash, now: 1_000, top: -656, within: hash }), { views: [], addresses: [], scrolls: 1 }, hash);
-    assert.deepEqual(landing({ hash, now: 7_000, top: -656, within: hash }), { views: [], addresses: [], scrolls: 0 }, hash);
+    assert.deepEqual(landing({ hash, now: 1_000, top: -656 }), { views: [], addresses: [], scrolls: 1 }, hash);
+    assert.deepEqual(landing({ hash, now: 7_000, top: -656 }), { views: [], addresses: [], scrolls: 0 }, hash);
   }
   // an anchor not on the page, or none
   assert.deepEqual(landing({ hash: "#whales", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
   assert.deepEqual(landing({ hash: "", now: 1_000, top: 2_498 }), { views: [], addresses: [], scrolls: 0 });
-});
-
-test("the definitions: in page order, both views' lines under TAO price, none twice, DCA's last", () => {
-  const on = bittensorDefinitions({ announcements: true }).map((d) => d.term);
-  assert.equal(new Set(on).size, on.length, "no line twice");
-  // Covers first (Dec 16, 2026: the section's panels by name, for "Bittensor subnet analytics"), then the sources
-  const first = ["Covers", "Source", "History", "Live", ANNOUNCE_DEFINITIONS[0].term, "TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D", "Subnet heatmap"];
-  assert.deepEqual(on.slice(0, first.length), first);
-  // then the screener's columns, Sum of prices, the flows, the shorts, Supply, Staking, the emission and registration
-  const marks = ["Subnet heatmap", "Alpha price", "Sum of prices", "Stake flow", "Subnet shorts", "TAO issued", "Root yield", "Emission share", "Registration cost", "TAO DCA"];
-  for (let i = 1; i < marks.length; i++) assert.ok(on.indexOf(marks[i - 1]) < on.indexOf(marks[i]), `${marks[i]} after ${marks[i - 1]}`);
-  assert.deepEqual(on.slice(-3), ["TAO DCA", "DCA value", "Lump sum"]);
-  for (const t of ["TAO vs BTC", "TAO perp source"]) assert.ok(!on.includes(t), t);
 });

@@ -16,7 +16,6 @@ import { gunzipSync } from "node:zlib";
 import { flowWindow, tao } from "../lib/hub/supply.ts";
 import { layoutFlowDays, stakeFlowTiles, windowView } from "../lib/hub/charts/stakeFlow.ts";
 import { supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
-import { bittensorDefinitions, FLOW_DEFINITIONS } from "../lib/hub/definitions.ts";
 import { utcDay } from "../lib/hub/format.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -129,13 +128,6 @@ test("I1 two gap days are both left out and both named; a window that is not who
   assert.deepEqual(stakeFlowTiles(holed, 150, 0.75), []);
 });
 
-test("I1 the footer's Root TAO line says the gap days are left out, in 244 characters at most", () => {
-  const d = FLOW_DEFINITIONS.find((x) => x.term === "Root TAO");
-  assert.ok(d.text.length <= 244, `${d.text.length}`);
-  assert.match(d.text, /30D and 90D leave out a day whose unbooked growth passes 10,000 τ \(a root gap\)\.$/);
-  assert.ok(!/[–—]/.test(d.text));
-});
-
 // ---------- I4: Supply and halving's subs on one line on phones
 
 test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a 520 px body), the full one for screen readers", () => {
@@ -158,49 +150,3 @@ test("I4 and R2 Supply: Inflation's sub has a phone form (3,600 τ a day under a
 });
 
 // ---------- I5: the footer's Bittensor definitions in the panels' order
-
-test("I5 the footer's Bittensor lines follow the panels top to bottom, each panel's lines together", () => {
-  const sec = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  // Jesus's order (Dec 16, 2026): TAO vs BTC is TAO price's BTC view, the subnets under the price, Stake flow and
-  // Subnet shorts under Sum of subnet prices, Staking under Supply and halving, TAO DCA last
-  const tags = ["<TaoPanel ", "<SubnetHeatmap ", 'id="screener"', "<SumPanel ", "<StakeFlowPanel ", "<ShortsPanel ", "<SupplyPanel ", "<StakingPanel ", "<EmissionPanel ", "<DeregPanel ", "<DcaPanel "];
-  const at = tags.map((t) => sec.indexOf(t));
-  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), "the page's panel order");
-  // each panel's lines, in the page's order. Fix round (R1): the subnets track's three lines (B4, branch taohub-chain,
-  // SUBNET_EXTRA_DEFINITIONS) are each listed at their own panel, taken when present: a merge that appends them after
-  // Registration cost fails here, one that puts each after its panel's line passes with no change to this test
-  const SUBNETS_TRACK = new Set(["Subnet vol 24h", "Subnet gainers, losers", "Cost 100 τ"]);
-  const panels = [
-    // the section's panels by name (Dec 16, 2026, the group's first line, for search)
-    ["Covers"],
-    ["Source", "History", "Live"],
-    // TAO price: its USD view's lines, then its BTC view's (TAO vs BTC's)
-    ["TAO this month", "TAO record close", "50D and 200D avg", "TAO/BTC", "Ratio change", "TAO/BTC 200D avg", "Correlation 30D", "Volatility 30D"],
-    ["Subnet heatmap", "Subnet gainers, losers"],
-    ["Alpha price", "Liquidity", "Vol 24h", "Flow", "Vol/Cap", "τ or $", "Root Prop", "Cost 100 τ"],
-    ["Sum of prices", "Subnet vol 24h"],
-    ["Stake flow", "Chain flow", "Root TAO"],
-    ["Subnet shorts", "Shorted value"],
-    ["TAO issued", "Next halving", "Yearly inflation", "Net issued 30D", "Market cap", "Supply line", "Recount", "Root mint", "Schedule", "Minted value"],
-    ["Root yield", "After inflation", "Root gate", "Staked", "Hold half of root", "Emission by role"],
-    ["Emission share", "EMA"],
-    ["Registration cost"],
-    ["TAO DCA", "DCA value", "Lump sum"],
-  ];
-  const terms = bittensorDefinitions().map((d) => d.term);
-  assert.equal(new Set(terms).size, terms.length, "each term once");
-  const panelOf = new Map(panels.flatMap((g, k) => g.map((t) => [t, k])));
-  for (const t of terms) assert.ok(panelOf.has(t), `"${t}" is in no panel's group here: add it to its panel's lines, in the page's order`);
-  const expected = panels.flat().filter((t) => !SUBNETS_TRACK.has(t) || terms.includes(t));
-  for (let i = 0; i < terms.length; i++) {
-    assert.equal(terms[i], expected[i], `line ${i + 1} is "${terms[i]}", "${expected[i]}" belongs there: each panel's lines after the panel's before it`);
-  }
-  assert.equal(terms.length, expected.length);
-  // 47 lines, then Supply and halving's four (Dec 15, 2026: the steps, the schedule and the $ view), less the TAO perp
-  // panel's six (Dec 15, 2026: the panel was removed), then Subnet shorts' two (Dec 16, 2026), then Covers (Dec 16, 2026)
-  assert.equal(expected.length - [...SUBNETS_TRACK].filter((t) => terms.includes(t)).length, 48, "this branch's 48 lines");
-  // was: TAO this month, TAO DCA, the screener's lines, Staking, Supply, Stake flow, TAO record close ..., TAO perp last
-  assert.ok(terms.indexOf("TAO record close") < terms.indexOf("TAO DCA"));
-  assert.ok(terms.indexOf("Volatility 30D") < terms.indexOf("TAO issued"));
-  assert.equal(terms.at(-1), "Lump sum", "TAO DCA's lines last, as its panel");
-});

@@ -100,6 +100,8 @@ type ItemState = {
   /** the canvas resolution the sprite was built at (a governor change draws it scaled until it is built again) */
   spriteDpr: number;
   img: HTMLImageElement | null;
+  /** the logo as it is drawn: the image on a small canvas of its own, seen to have pixels */
+  art: CanvasImageSource | null;
   imgState: "wait" | "on" | "none";
   /** the label lines at the radius they were fitted for (bubbleLines is not run per frame) */
   lines: BubbleLines | null;
@@ -197,6 +199,23 @@ let learnedAt = -Infinity;
  * 2026 review: with both fields on screen, the first counted the second's draw as its own).
  */
 const lastLoop = { ts: NaN, end: 0 };
+/** A logo at its own size on a canvas in plain memory, "empty" when the browser has not painted it yet; the image itself where there is no such canvas. */
+function logoArt(img: HTMLImageElement): CanvasImageSource | "empty" {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight || img.naturalWidth;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (!g || typeof g.getImageData !== "function") return img;
+  try {
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < px.length; i += 4) if (px[i] > 16) return c;
+    return "empty";
+  } catch {
+    return img;
+  }
+}
+
 /** While the page scrolls (a scroll event within this long, ms), a field that is not at its best tier draws calm at half rate. */
 const SCROLL_EASE_MS = 150;
 
@@ -812,12 +831,30 @@ export function createBubbleEngine(o: {
       dirty = true;
       kick();
     };
+    // drawn once on a small canvas of its own, off the frame (Dec 16, 2026: a cold phone's first draw decoded the logos in
+    // a 25 ms frame), and looked at: an iPhone says "loaded" before it can paint the picture, and every bubble had an empty
+    // disc (Jesus, Dec 28, 2026: "all the bubbles are blank logos"). Empty: again a little later, then the letter
+    const look = (tries: number) => {
+      if (s.img !== img) return;
+      const art = img.naturalWidth > 1 ? logoArt(img) : null;
+      if (art === "empty" && tries > 0) setTimeout(() => look(tries - 1), 300);
+      else {
+        s.art = art === "empty" ? null : art;
+        settle(!!s.art);
+      }
+    };
     img.onload = () => {
-      // decoded off the frame before it is first drawn (Dec 16, 2026: a cold phone's first draw decoded the logos in a
-      // 25 ms frame); a decode that fails still draws what loaded
-      const ok = () => settle(img.naturalWidth > 1);
-      if (typeof img.decode === "function") img.decode().then(ok, ok);
-      else ok();
+      let once = false;
+      const go = () => {
+        if (once) return;
+        once = true;
+        look(10);
+      };
+      // a decode that fails, or never says, still draws what loaded
+      if (typeof img.decode === "function") {
+        img.decode().then(go, go);
+        setTimeout(go, 700);
+      } else go();
     };
     img.onerror = () => settle(false);
     img.src = s.item.src;
@@ -869,7 +906,7 @@ export function createBubbleEngine(o: {
       const L = lines.logo;
       const lx = cx - L / 2;
       const ly = cx + lines.y.logo;
-      if (s.imgState === "on" && s.img) {
+      if (s.imgState === "on" && s.art) {
         // the image is 96 px with its backing baked in (transparent on the light disc, or flattened on the dark one);
         // drawn at the sprite's device pixels with the best resampling, clipped to the disc, then the hub's 1 px ring
         g.save();
@@ -880,20 +917,15 @@ export function createBubbleEngine(o: {
         g.clip();
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = "high";
-        g.drawImage(s.img, lx, ly, L, L);
+        g.drawImage(s.art, lx, ly, L, L);
         g.restore();
         g.beginPath();
         g.arc(cx, ly + L / 2, L / 2 + 0.5, 0, TWO_PI);
         g.lineWidth = 1;
         g.strokeStyle = colors.forced ? colors.label : "rgba(238, 235, 228, 0.55)";
         g.stroke();
-      } else if (s.imgState === "wait") {
-        // its slot while the image loads: the monogram's faint disc, no letter
-        g.beginPath();
-        g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
-        g.fillStyle = colors.forced ? colors.core : "rgba(238, 235, 228, 0.08)";
-        g.fill();
-      } else if (s.imgState === "none") {
+      } else {
+        // no image yet, or none at all: the monogram on a faint disc, never an empty one
         g.beginPath();
         g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
         g.fillStyle = colors.forced ? colors.core : "rgba(238, 235, 228, 0.14)";
@@ -1551,6 +1583,7 @@ export function createBubbleEngine(o: {
             s.img.onerror = null;
           }
           s.img = null;
+          s.art = null;
           s.imgState = it.src ? "wait" : "none";
         }
         s.item = it;
@@ -1562,6 +1595,7 @@ export function createBubbleEngine(o: {
           spriteR: 0,
           spriteDpr: 0,
           img: null,
+          art: null,
           imgState: it.src ? "wait" : "none",
           lines: null,
           linesKey: "",

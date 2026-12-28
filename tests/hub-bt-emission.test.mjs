@@ -21,7 +21,6 @@ import {
   subnetsPerDayTao,
   taoInUsd,
 } from "../lib/hub/charts/emission.ts";
-import { bittensorDefinitions } from "../lib/hub/definitions.ts";
 import { compact, compactUsd, num, sharePct } from "../lib/hub/format.ts";
 import { MARK_PREFERRED_MS } from "../lib/hub/freshness.ts";
 import { overlaps, textWidth } from "../lib/hub/viz/marks.ts";
@@ -113,11 +112,7 @@ test("emission USD: the Top 5 daily tile, and every TAO amount at the one TAO pr
   assert.equal(taoInUsd(512.5, -1), null);
   assert.equal(taoInUsd(Number.NaN, 184.31), null);
   assert.equal(taoInUsd(0, 184.31), null, "no TAO: no USD, never $0.00");
-  // the footer's Bittensor source names the oracle fallback the How line labels, at the marks' 3 minute preference
-  // (lib/hub/freshness.ts pageTaoMark), and Hyperliquid's last price when the chain has none
-  const src = bittensorDefinitions().find((d) => d.term === "Source").text;
   assert.equal(MARK_PREFERRED_MS, 3 * 60_000);
-  assert.match(src, /TAO price from Hyperliquid, and the chain's own oracle for USD figures when Hyperliquid's is missing or over 3 minutes old \(Hyperliquid's last price when the chain has none\)\.$/);
 });
 
 test("emission: a chain with fewer earners than 5 keeps only the earners as bars", () => {

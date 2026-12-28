@@ -8503,3 +8503,55 @@ The token is used in that one request and kept nowhere.
 - `/swarm/api/member/check` says whether Whop takes the key: "ok", "refused", "no permission", "no answer" or "not set",
   and what kind of thing was pasted when it does not work. Never any part of it.
 - A key pasted with quotes, "Bearer" or Whop's whole `WHOP_API_KEY=...` line is read as the key alone (`whopKeyIn`).
+
+## Faster members' pages, whale watch for subnets only, the front page's art (Dec 28, 2026, preview)
+
+Jesus: "Terminal takes too long to load", "When I clicked on reax in all subnets it took forever to load", "A whale
+sending Tao isn't useful for whale tracker" / "Only subnets", "Bittensor's own account is an odd label", "If it's root
+stakers it shouldn't be labeled red", "The candlestick graphic on joinswarm.ai looks terrible. Something more TAO would be
+appropriate", "CoinMarketCap categories on that join swarm text is unnecessary".
+
+- Answers made ahead of time (`lib/hub/ready.ts`, in the quiz's store): the terminal's and whale watch's numbers and every
+  subnet's facts. `api/hub/whales/tick` makes them again twice an hour; an old answer is handed out at once and a new one
+  made after it (`sources-desk.ts`). On a server that just woke up: the terminal's numbers in 0.1 s (it was 15 to 25), Reax
+  in 0.3 s (6.3).
+- `quickly(page)` (`lib/hub/cached.ts`): a page nobody has made yet takes the last reading after half a second instead of
+  waiting for every reading past its time. The new readings are kept for the copy after it.
+- The live tape's first trades come from our server (`sources-tape.ts`, about 14 KB); the browser used to read a megabyte
+  of blocks for them. What comes after, it still hears from the chain itself.
+- After a deploy call `/swarm/api/hub/whales/tick` twice, so that the store is full before a member comes.
+- Whale watch knows subnets only: bought, sold, moved between subnets. TAO sent from wallet to wallet is gone from the
+  lists, the alerts and the numbers, and with it `whaleSeed.json` and its script.
+- The chain's own account that holds root stakers' subnet tokens until they claim them (Bittensor's docs call it the beta
+  escrow) reads "Root stakers", with its share of all tokens, and has no color: it is neither good nor bad.
+- The front page: TAO's sign in chrome with the subnets in orbit (`lib/hub/charts/taoArt.ts`), and no line about
+  CoinMarketCap in the AI crypto part; the credit is a small link in the page's last sentence.
+- The bubbles' logos: an iPhone can say a picture is ready and still draw nothing. `bubbleDraw.ts` looks at what was drawn,
+  tries again, and shows the coin's first letter until then, so a bubble is never blank.
+
+## Dec 28, 2026: the hub opens with the screener, tabs at the foot of the phone
+
+Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub, people should be able to have that awesome comparison, etc."
+/ "The charts on subnet screener should be candlesticks not base lines" / "On mobile I should have tabs segmented and more
+easily accessed" / "Sources and methods on the bottom is just huge bloat" / "Tier list leave on free version it's just bloat on
+paid" / "You can have a fun corner or something" / the crypto bubbles "near the bottom".
+
+- Page order (`lib/hub/hubParts.ts`, the one list the sidebar and the phones read): Subnets (screener, trending, heatmap, sum of
+  prices, stake flow, shorts, largest, emission, deregistration), TAO (chart, supply, staking, DCA), Market (Attention Cycle,
+  crypto bubbles, US macro, exchanges). A phone shows one part at a time (`html[data-seg]`), switched in the top bar, that part's
+  panels as a row of links under it. Every old anchor still lands (HashLanding).
+- The bar at the foot of the screen under 1,024 px (`_member/TabBar.tsx`, `tabbar.css`): Price, Burns, Gamma, Subnets for a
+  visitor; Hub, Subnets, Terminal, Whales for a member; More holds the rest, the fun corner (tier list, quiz) and signing out.
+  Plain links and a native popover, no script. The quiz has no bar.
+- The screener: two subnets side by side on top (`CompareBar.tsx`, a link to their comparison page), Last 7 days as 14 candles
+  of 12 hours from the subnet pages' own readings (`subnetCandles.ts` weekShape, 56 characters a row), and an open row shows the
+  subnet page's own chart, asked for when it opens.
+- Sources and methods is gone with every list of definitions (`lib/hub/definitions.ts`). What a panel needs said is under its
+  (i).
+- The Terminal and whale watch ask for their numbers from a script in the page (`_member/DeskFirst.tsx`), before their code has
+  loaded: once in Chromium and in WebKit, where a preload link asked twice. An old answer is asked for again after 15 seconds.
+  A chart's room is kept while its prices are read (the Terminal moved by 0.23 on a phone, now 0).
+- TAO's six ranges read 24H to 1Y on screens under 425 px: their long names made the free price page 389 px wide on a 360 px
+  phone.
+- Checked: 68 page and width pairs from 320 to 820 px, guest and member; real taps at 360 and 440 px and clicks at 1,440; the
+  hub, the Terminal and the price page in WebKit.

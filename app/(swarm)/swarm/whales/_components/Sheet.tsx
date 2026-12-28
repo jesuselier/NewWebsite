@@ -5,7 +5,7 @@ import type { TopTen } from "@/lib/hub/subnetWallets";
 import { ACT_WORDS, KIND_TAG, SPANS, actOf, flowOf, shortWallet, totalOf, type Whale, type WhaleView } from "@/lib/hub/whales";
 import TopTenList from "../../_member/TopTenList";
 import Window from "../../_member/Window";
-import { Change, Net, Owner, Star, TaoMark, usePrices } from "./bits";
+import { Change, Net, Owner, Star, usePrices } from "./bits";
 
 /** What the window shows: a wallet, or a subnet's ten biggest wallets with one of them lit up. */
 export type Look = { w?: string; n?: number };
@@ -54,23 +54,22 @@ function WhaleCard({ x, view, onNet }: { x: Whale; view: WhaleView; onNet: (n: n
       <Title w={x.w} view={view} />
       <Address w={x.w} />
       <dl className="wh-nums">
-        <div><dt>Worth</dt><dd>{amount(total)}</dd></div>
+        <div><dt>In subnets</dt><dd>{amount(total)}</dd></div>
         {SPANS.map((s) => <div key={s.key}><dt>{s.label}</dt><dd><Change tao={flowOf(x, s.key, price)} amount={amount} /></dd></div>)}
       </dl>
       <h3>What it holds</h3>
       <ul className="wh-holds">
-        {x.free >= 5 ? <li><span className="wh-row"><span className="wh-net"><TaoMark size={32} /><b>TAO, not staked</b></span><i>{pctOf(x.free, total)}</i><strong>{amount(x.free)}<em><Change tao={x.was[1] ?? null} amount={amount} none="Same" /> <small>7 days</small></em></strong></span></li> : null}
         {holds.map((h) => {
           const [n, now, , d7, , place] = h;
           const inside = <><Net n={n} nets={view.nets} /><i>{now > 0 ? `${place <= 10 ? `#${place} holder` : pctOf(now * price(n), total)}` : "Left"}</i><strong>{amount(now * price(n))}<em><Change tao={d7 === null ? null : d7 * price(n)} amount={amount} none="Same" /> <small>7 days</small></em></strong></>;
-          return <li key={n}>{n === 0 ? <span className="wh-row">{inside}</span> : <button type="button" className="wh-row" onClick={() => onNet(n)}>{inside}</button>}</li>;
+          return <li key={n}><button type="button" className="wh-row" onClick={() => onNet(n)}>{inside}</button></li>;
         })}
       </ul>
     </>
   );
 }
 
-/** A wallet that made a move and is not among the hundred: what it did. */
+/** A wallet that made a move and is not among the biggest: what it did. */
 function MoverCard({ w, view }: { w: string; view: WhaleView }) {
   const { price, amount } = usePrices(view);
   const did = SPANS.flatMap((s) => (view.moves[s.key] ?? []).filter((m) => m[0] === w).map((m) => ({ m, days: s.label })));

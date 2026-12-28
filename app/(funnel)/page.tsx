@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
-import { DM, MEMBER_WIN, OFFER, WINS, type WinShot } from "@/lib/funnel";
+import { DM, MEMBER_WIN, OFFERS, WINS, type Offer, type WinShot } from "@/lib/funnel";
 import NewYearArt from "./_components/NewYearArt";
 
 // The New Year offer on one screen (lib/funnel.ts holds its facts). The personal homepage that stood here is at /home,
 // whose own navigation leads to the rest of the site.
-const TITLE = "New Year, New You: a Free Month of Swarm | Jesus Martinez";
-const DESCRIPTION = `Open a ${OFFER.exchange} account with my link, deposit ${OFFER.deposit} and get a free month of Swarm, my AI crypto trading community.`;
+const TITLE = "New Year, New You: 2 Free Months of Swarm | Jesus Martinez";
+const DESCRIPTION = `Get up to 2 free months of Swarm, my AI crypto trading community: one with ${OFFERS[0].partner}, one with ${OFFERS[1].partner}.`;
 const OG_IMAGE = { url: "/media/new-year-og-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "2027 in gold honeycomb cells under fireworks. New year, new you." };
 
 export const metadata: Metadata = {
@@ -17,11 +17,35 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-function Start() {
+/** One free month: the thing to do, what the partner adds, and the way there. The hexagon is what it's worth. */
+function Step({ offer: o }: { offer: Offer }) {
   return (
-    <a className="ny-btn" href={OFFER.href} target="_blank" rel="sponsored noopener noreferrer">
-      Open my account
-    </a>
+    <li>
+      <b className="ny-hex" aria-hidden="true">
+        +1
+      </b>
+      <div>
+        <h2>
+          {o.todo} on {o.partner}
+        </h2>
+        <p>
+          {o.bonus}
+          {o.code && (
+            <>
+              {" "}
+              with{" "}
+              <span>
+                code <b className="ny-code">{o.code}</b>
+              </span>
+            </>
+          )}
+        </p>
+        <p className="ny-free">1 month free</p>
+      </div>
+      <a className="ny-btn" href={o.href} target="_blank" rel="sponsored noopener noreferrer">
+        Open {o.partner}
+      </a>
+    </li>
   );
 }
 
@@ -85,28 +109,27 @@ export default function FunnelPage() {
             </p>
             <h1 id="ny-h1">New year, new you.</h1>
             <p className="ny-lede">
-              Get a <strong>free month of Swarm</strong>, my AI crypto trading community.
+              Get up to <strong>2 free months of Swarm</strong>, my AI crypto trading community.
             </p>
-            <ol className="ny-steps">
-              <li>
-                <h2>Sign up on {OFFER.exchange}</h2>
-                <p>Use my link</p>
-              </li>
-              <li>
-                <h2>Deposit {OFFER.deposit}</h2>
-                <p>{OFFER.bonus}</p>
-              </li>
+            <ul className="ny-steps">
+              {OFFERS.map((o) => (
+                <Step key={o.partner} offer={o} />
+              ))}
               <li className="ny-win">
-                <h2>1 month free</h2>
-                <p>
-                  <a href={DM.href} target="_blank" rel="noopener noreferrer">
-                    {DM.label}
-                  </a>{" "}
-                  {DM.rest}
-                </p>
+                <b className="ny-hex" aria-hidden="true">
+                  2
+                </b>
+                <div>
+                  <h2><span>Do both:</span> <span>2 months free</span></h2>
+                  <p>
+                    <a href={DM.href} target="_blank" rel="noopener noreferrer">
+                      {DM.label}
+                    </a>{" "}
+                    {DM.rest}
+                  </p>
+                </div>
               </li>
-            </ol>
-            <Start />
+            </ul>
           </div>
         </section>
 
@@ -148,7 +171,7 @@ export default function FunnelPage() {
           <a href="/latest">Videos</a>
           <a href="/connect">Contact</a>
         </nav>
-        <p>{OFFER.exchange}&apos;s terms apply. Crypto is risky and you can lose money. Swarm is education and research, not financial advice.</p>
+        <p>{OFFERS.map((o) => o.partner).join(" and ")} terms apply. Crypto is risky and you can lose money. Swarm is education and research, not financial advice.</p>
       </footer>
     </>
   );

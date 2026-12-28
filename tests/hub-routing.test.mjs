@@ -50,8 +50,8 @@ test("a link to the hub's Bittensor section (/hub#bittensor) lands with the Bitt
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const land = read("app/(swarm)/swarm/hub/_components/HashLanding.tsx");
   assert.match(land, /^"use client";/);
-  // only an anchor inside the Bittensor section or the Trending subnets panel above it, at once, never animated
-  assert.match(land, /if \(!el \|\| !el\.closest\("#bittensor, #trending, #attention, #exchanges"\)\) return;/);
+  // only an anchor inside one of the page's sections, at once, never animated
+  assert.match(land, /if \(!el \|\| !el\.closest\("\.main \.sec"\)\) return;/);
   assert.match(land, /el\.scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);
   // never after the reader scrolls, clicks or presses a key, nor after the page's first 5 seconds
   assert.match(land, /const events = \["wheel", "touchstart", "keydown", "mousedown"\] as const;/);
@@ -60,7 +60,7 @@ test("a link to the hub's Bittensor section (/hub#bittensor) lands with the Bitt
   assert.match(land, /\n  return null;\n\}\n$/);
   const bt = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(bt, /^import HashLanding from "\.\/HashLanding";$/m);
-  assert.match(bt, /^ {6}<HashLanding btc=\{taoBtc !== null\} \/>$/m);
+  assert.match(bt, /^ {8}<HashLanding btc=\{taoBtc !== null\} \/>$/m);
 });
 
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {

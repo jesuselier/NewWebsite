@@ -52,6 +52,7 @@ export default function AttentionSection() {
   return (
     <Section
       id="attention"
+      part="market"
       title={
         <span className="ac-h">
           {/* the segment mark, a small vector file in its own colours (never recoloured): next/image adds nothing */}

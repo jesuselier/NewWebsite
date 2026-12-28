@@ -217,15 +217,3 @@ export function moveAge(at: number, now: number, from?: number): string {
   if (min < 1) return "Just now";
   return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ago`;
 }
-
-/** "Sources and method" in the footer. Plain words, no dashes. */
-export const TREND_DEFINITIONS: { term: string; text: string }[] = [
-  {
-    term: "Trending subnets",
-    text: "Subnets whose alpha price, in TAO, moved more than 5% within one hour or four over the last day, newest move first; one row a subnet.",
-  },
-  {
-    term: "Move",
-    text: "The largest change while the move lasts; it ends once the change is back under 3%. Prices from the Bittensor chain, from a subnet's registration on.",
-  },
-];

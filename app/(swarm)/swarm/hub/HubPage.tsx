@@ -1,9 +1,7 @@
 import { heatViewScript } from "@/lib/hub/charts/bubbleView";
-import { ATTENTION_DEFINITIONS, MARKET_DEFINITIONS, bittensorDefinitions } from "@/lib/hub/definitions";
-import { EXCHANGES_SECTION, EXCHANGE_DEFINITIONS } from "@/lib/hub/exchanges";
 import { pageTaoMark } from "@/lib/hub/freshness";
+import { partsScript } from "@/lib/hub/hubParts";
 import { hubLinks } from "@/lib/hub/links";
-import { MACRO_DEFINITIONS } from "@/lib/hub/macro";
 import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
 import { getBtNet } from "@/lib/hub/sources-net";
@@ -11,16 +9,19 @@ import { getAnnouncements } from "@/lib/hub/sources-discord";
 import { getBtcDaily } from "@/lib/hub/sources-sentiment";
 import { preloadScreener, preloadShorts } from "@/lib/hub/sources-subnets";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
-import { TREND_DEFINITIONS } from "@/lib/hub/trending";
+import TabBar from "../_member/TabBar";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
 import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
+import { PartPanels } from "./_components/Parts";
 import { Updated } from "./_components/Section";
-import SentimentSection, { headAt } from "./_components/SentimentSection";
-import Sidebar, { HereButton, SECTIONS } from "./_components/Sidebar";
+import SentimentSection from "./_components/SentimentSection";
+import Sidebar from "./_components/Sidebar";
 import "./hub.css";
+import "../subnets/_components/subnets.css";
+import "./parts.css";
 import "./viz-tokens.css";
 import "./charts-bittensor.css";
 import "./charts-sentiment.css";
@@ -47,7 +48,7 @@ import "./announce.css";
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
 // to 25 s normally; block reads left running after it end by 55 s). The Trending panel reads its new prices (15 s
-// at most, the rest after the render) alongside them too: started below, awaited in SentimentSection. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
+// at most, the rest after the render) alongside them too: started below, awaited in TrendingPanel. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
 // 2026.)
 
 function now() {
@@ -83,7 +84,7 @@ export default async function HubPage() {
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
   const bittensorRead = getBittensor();
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
-  // Trending's prices about every 10 minutes over the last day, up to the snapshot's block; SentimentSection awaits the same read
+  // Trending's prices about every 10 minutes over the last day, up to the snapshot's block; TrendingPanel awaits the same read
   void bittensorRead.then((b) => getTrendReadings(b.ok ? b.data.network.block : null));
   // Bittensor announcements (Discord, every half hour; none without the bot token or when Discord fails), with the rest
   const announceRead = getAnnouncements();
@@ -105,20 +106,12 @@ export default async function HubPage() {
   const taoCoin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const oracle = bittensor.ok ? bittensor.data.network.oracleTaoUsd : null;
   const taoMark = pageTaoMark(taoCoin && marks.ok ? { px: shownPx(taoCoin), asOf: marks.asOf } : null, oracle ? oracle.usd : null, renderedAt);
-  // "Sources and method" in the footer: one line per source and a few one-line definitions, by section
-  const method = [
-    { title: SECTIONS[0].label, items: [...TREND_DEFINITIONS, ...MACRO_DEFINITIONS, ...MARKET_DEFINITIONS] },
-    // the section's heading, not its sidebar label (the sidebar and menu keep "Bittensor")
-    { title: "Bittensor subnet analytics", items: bittensorDefinitions({ announcements: announcements.length > 0 }) },
-    { title: SECTIONS[2].label, items: ATTENTION_DEFINITIONS },
-    // its own constant, not an index into SECTIONS, so a section added or removed above never renames this group
-    { title: EXCHANGES_SECTION.label, items: EXCHANGE_DEFINITIONS },
-  ];
   return (
     <>
       {/* before the panels: marks html[data-hv] with the heatmaps that open on Bubbles, so the taller desktop
-          field's height is held from the first paint (lib/hub/charts/bubbleView.ts heatViewScript) */}
-      <script dangerouslySetInnerHTML={{ __html: heatViewScript() }} />
+          field's height is held from the first paint (lib/hub/charts/bubbleView.ts heatViewScript), and html[data-seg] with
+          the part a phone shows (lib/hub/hubParts.ts) */}
+      <script dangerouslySetInnerHTML={{ __html: heatViewScript() + partsScript() }} />
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -128,18 +121,19 @@ export default async function HubPage() {
         <main className="main" id="main" data-rendered-at={renderedAt}>
           {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
               disclaimer is in the footer and the sidebar */}
-          <div className="intro">
+          <PartPanels />
+          <div className="intro" data-part="subnets">
             <h1>Bittensor analytics</h1>
-            <Updated {...headAt(marks, bittensor)} />
+            <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />
           </div>
-          <SentimentSection bittensor={bittensor} bthist={bthist} marks={marks} renderedAt={renderedAt} />
-          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} />
+          <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} subnetsHref={links.subnets} />
           <AttentionSection />
+          <SentimentSection marks={marks} renderedAt={renderedAt} />
           <ExchangesSection />
-          <Footer links={links} method={method} />
+          <Footer links={links} />
         </main>
       </div>
-      <HereButton />
+      <TabBar links={links} here="hub" />
       <HubClient renderedAt={renderedAt} />
     </>
   );

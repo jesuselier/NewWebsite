@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { BURNS_HTTP, BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
+import { BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
 import { EVENTS_KEY, bytesOfHex, mergeTrades, tradesOf, type TapeCodes, type Trade } from "@/lib/hub/tape";
 
 // The live tape's one socket (Dec 28, 2026), shared by every panel on a page that shows trades: the member's own browser
-// follows the chain's events block by block at the public node, as the burns page does (burnsStore.ts), and asks it once
-// for the last BACK blocks so the list does not start empty. A hidden tab closes the socket; visible again it reopens,
-// and the blocks it missed are asked for.
+// follows the chain's events block by block at the public node, as the burns page does (burnsStore.ts), and asks our server
+// once for the last BACK blocks' trades so the list does not start empty. A hidden tab closes the socket; visible again it
+// reopens, and what it missed is asked for.
 
 const BACK = 30;
 const KEEP = 400;
@@ -43,23 +43,22 @@ function take(raw: string | null | undefined, block: number, ts: number): void {
   put({ trades: mergeTrades(tape.trades, found, block, KEEP), block: Math.max(tape.block ?? 0, block), since: Math.min(tape.since ?? ts, ts) });
 }
 
-async function ask(calls: [string, unknown[]][]): Promise<unknown[]> {
-  const res = await fetch(BURNS_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, p)).join(",")}]`, signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new Error(`tape: HTTP ${res.status}`);
-  const got = (await res.json()) as { id: number; result?: unknown }[];
-  return calls.map((_, i) => got.find((x) => x.id === i)?.result ?? null);
-}
-
-/** The blocks before the first one heard, and any missed since. */
-async function fill(head: number, ts: number): Promise<void> {
+/** The blocks before the first one heard, and any missed since: their trades, from our server (api/hub/tape). */
+async function fill(): Promise<void> {
   if (asking) return;
   asking = true;
   try {
-    const want = Array.from({ length: BACK }, (_, i) => head - 1 - i).filter((n) => !seen.has(n));
-    if (!want.length) return;
-    const hashes = await ask(want.map((n) => ["chain_getBlockHash", [n]]));
-    const raws = await ask(hashes.map((h) => ["state_getStorage", [EVENTS_KEY, h]]));
-    raws.forEach((raw, i) => typeof raw === "string" && take(raw, want[i], ts - (head - want[i]) * 12_000));
+    const res = await fetch("/swarm/api/hub/tape", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return;
+    const got = (await res.json()) as { block: number; at: number; trades: Omit<Trade, "ts">[] };
+    const when = (block: number) => got.at - (got.block - block) * 12_000;
+    let trades = tape.trades;
+    for (let block = got.block - BACK + 1; block <= got.block; block++) {
+      if (seen.has(block)) continue;
+      seen.add(block);
+      trades = mergeTrades(trades, got.trades.filter((t) => t.block === block).map((t) => ({ ...t, ts: when(block) })), block, KEEP);
+    }
+    put({ trades, block: Math.max(tape.block ?? 0, got.block), since: Math.min(tape.since ?? Infinity, when(got.block - BACK + 1)) });
   } catch {
     // the tape starts with what comes next
   } finally {
@@ -92,7 +91,7 @@ function open(): void {
     return;
   }
   ws = s;
-  let first = true;
+  void fill();
   timer = setTimeout(again, OPEN_WAIT_MS);
   s.onopen = () => {
     clearTimeout(timer);
@@ -113,10 +112,6 @@ function open(): void {
     const ts = Number(uintLE(of(KEY.now)) ?? Date.now());
     if (!tape.on) put({ on: true });
     take(of(EVENTS_KEY), block, ts);
-    if (first) {
-      first = false;
-      void fill(block, ts);
-    }
   };
   s.onclose = again;
 }

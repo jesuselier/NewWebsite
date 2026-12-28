@@ -1,41 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { KIND_TAG, SPANS, TAO, flowOf, totalOf, type SpanKey, type Whale, type WhaleView } from "@/lib/hub/whales";
+import { useState } from "react";
+import { KIND_TAG, SPANS, flowOf, totalOf, type SpanKey, type Whale, type WhaleView } from "@/lib/hub/whales";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
-import { Change, Owner, Star, TaoMark, usePrices } from "./bits";
+import { Change, Owner, Star, usePrices } from "./bits";
 import { useFollowed } from "./follow";
 
 const SORTS = [
   { key: "worth", label: "Biggest" },
   { key: "added", label: "Adding" },
   { key: "sold", label: "Selling" },
-  { key: "exchange", label: "Exchanges" },
   { key: "mine", label: "Following" },
 ] as const;
 type Sort = (typeof SORTS)[number]["key"];
 
-/** An exchange's wallets are its customers' coins: a list of their own, so the others show who the whales are. */
-const HOUSE: ReadonlySet<string> = new Set(["exchange", "bridge", "chain"]);
-
-/** The biggest wallets on Bittensor: what each is worth, what it has done lately, where its money is. */
+/** The wallets with the most in subnet tokens: how much, what they did lately, in which subnets. */
 export default function WhaleList({ view, span, rows = 20, search = true, onWhale }: { view: WhaleView; span: SpanKey; rows?: number; search?: boolean; onWhale: (w: string) => void }) {
   const { price, amount } = usePrices(view);
   const [sort, setSort] = useState<Sort>("worth");
   const [find, setFind] = useState("");
   const [open, setOpen] = useState(false);
   const mine = useFollowed();
-  const house = (x: Whale) => HOUSE.has(view.who[x.w]?.kind ?? "whale");
-  const place = useMemo(() => {
-    const seen = { house: 0, whale: 0 };
-    return new Map(view.whales.map((x) => [x.w, ++seen[HOUSE.has(view.who[x.w]?.kind ?? "whale") ? "house" : "whale"]]));
-  }, [view.whales, view.who]);
+  const place = new Map(view.whales.map((x, i) => [x.w, i + 1]));
   const q = find.trim().toLowerCase();
   const worth = (x: Whale) => totalOf(x, price);
   const flow = (x: Whale) => flowOf(x, span, price);
   const list = view.whales
-    .filter((x) => (q ? `${x.w} ${view.who[x.w]?.name ?? ""} ${KIND_TAG[view.who[x.w]?.kind ?? "whale"]}`.toLowerCase().includes(q) : sort === "mine" ? mine.includes(x.w) : house(x) === (sort === "exchange")))
+    .filter((x) => (q ? `${x.w} ${view.who[x.w]?.name ?? ""} ${KIND_TAG[view.who[x.w]?.kind ?? "whale"]}`.toLowerCase().includes(q) : sort !== "mine" || mine.includes(x.w)))
     .map((x) => ({ x, tao: worth(x), by: flow(x) }))
     .filter((r) => (sort === "added" ? (r.by ?? 0) > 1 : sort === "sold" ? (r.by ?? 0) < -1 : true))
     .sort((a, b) => (sort === "added" ? b.by! - a.by! : sort === "sold" ? a.by! - b.by! : b.tao - a.tao));
@@ -54,7 +46,7 @@ export default function WhaleList({ view, span, rows = 20, search = true, onWhal
       </div>
       {shown.length ? (
         <>
-          <p className="wh-cols" aria-hidden="true"><span>Wallet</span><span>Biggest holdings</span><span>Past {words}</span><span>Worth</span></p>
+          <p className="wh-cols" aria-hidden="true"><span>Wallet</span><span>Biggest subnets</span><span>Past {words}</span><span>In subnets</span></p>
           <ul className="wh-list">
             {shown.map(({ x, tao, by }) => (
               <li key={x.w}>
@@ -78,13 +70,12 @@ export default function WhaleList({ view, span, rows = 20, search = true, onWhal
   );
 }
 
-/** The three biggest things in a wallet, as logos. */
+/** A wallet's three biggest subnets, as logos. */
 function Tops({ x, view, price }: { x: Whale; view: WhaleView; price: (n: number) => number }) {
-  const tao = x.free + (x.holds.find((h) => h[0] === 0)?.[1] ?? 0);
-  const all = [{ n: TAO, v: tao }, ...x.holds.filter((h) => h[0] > 0).map((h) => ({ n: h[0], v: h[1] * price(h[0]) }))].filter((h) => h.v >= 5).sort((a, b) => b.v - a.v);
+  const all = x.holds.map((h) => ({ n: h[0], v: h[1] * price(h[0]) })).filter((h) => h.v >= 5).sort((a, b) => b.v - a.v);
   return (
     <span className="wh-tops">
-      {all.slice(0, 3).map((h) => (h.n <= 0 ? <TaoMark key={h.n} size={32} /> : <Logo key={h.n} netuid={h.n} name={view.nets[h.n]?.name ?? `Subnet ${h.n}`} logo={view.nets[h.n]?.logo ?? null} size={32} />))}
+      {all.slice(0, 3).map((h) => <Logo key={h.n} netuid={h.n} name={view.nets[h.n]?.name ?? `Subnet ${h.n}`} logo={view.nets[h.n]?.logo ?? null} size={32} />)}
       {all.length > 3 ? <i>+{all.length - 3}</i> : null}
     </span>
   );

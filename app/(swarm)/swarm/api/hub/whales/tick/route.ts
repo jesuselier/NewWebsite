@@ -1,10 +1,9 @@
-import { getWhaleView } from "@/lib/hub/sources-subnet-pages";
-import { whaleAlerts } from "@/lib/hub/whaleAlerts";
+import { deskTick } from "@/lib/hub/sources-desk";
+import { factsTick } from "@/lib/hub/sources-subnet-facts";
 
-// Called every half hour by .github/workflows/whale-alerts.yml (Dec 28, 2026): looks for new moves over $100,000 and tells
-// Swarm's Discord (lib/hub/whaleAlerts.ts). Anyone may call it: it takes nothing, says nothing but how it went, and a
-// second call finds nothing left to tell. Whale watch's own numbers are kept half an hour, so calling it more often
-// reads nothing more.
+// Called every half hour by .github/workflows/whale-alerts.yml (Dec 28, 2026): makes the members' numbers again before
+// anyone asks for them (lib/hub/ready.ts), and tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts).
+// Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,11 +11,12 @@ export const maxDuration = 60;
 const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
 export async function GET(): Promise<Response> {
+  const until = Date.now() + 45_000;
   try {
-    const view = await getWhaleView();
-    return Response.json({ alerts: view ? await whaleAlerts(view) : "no answer from the chain" }, { headers: HEAD });
+    const desk = await deskTick();
+    return Response.json({ alerts: desk.alerts, desks: desk.desks, subnets: await factsTick(until) }, { headers: HEAD });
   } catch (e) {
-    console.warn(`[hub] whale alerts: ${(e as Error)?.message}`);
+    console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });
   }
 }
