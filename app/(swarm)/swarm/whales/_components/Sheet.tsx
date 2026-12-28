@@ -90,7 +90,7 @@ function Title({ w, view, sure }: { w: string; view: NetView; sure: boolean }) {
   const label = useLabels()[w];
   const [edit, setEdit] = useState(false);
   const known = who?.name ?? (who && who.kind !== "whale" ? KIND_TAG[who.kind] : null);
-  const about = label ? known : !known ? (sure ? "Nobody has said whose this is" : null) : who?.name && who.kind !== "team" ? (who.note ?? KIND_TAG[who.kind]) : null;
+  const about = label ? known : !known ? (sure ? "Owner not known" : null) : who?.name && who.kind !== "team" ? (who.note ?? KIND_TAG[who.kind]) : null;
   return (
     <>
       <header className="mw-top">
