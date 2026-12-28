@@ -27,7 +27,7 @@ const FACTS: readonly { key: Fact["key"] | "price"; label: string; more: 1 | -1 
   { key: "price", label: "90-day price", more: 1 },
   { key: "inflation", label: "Inflation a year", more: -1 },
   { key: "team", label: "Team tokens locked", more: 1 },
-  { key: "holders", label: "If biggest wallet sells", more: -1 },
+  { key: "holders", label: "If biggest whale sells", more: -1 },
   { key: "flow", label: "Token inflows this week", more: 1 },
   { key: "miners", label: "Top miner's share", more: -1 },
   { key: "removal", label: "Removal risk", more: 1 },

@@ -6,19 +6,19 @@
 // the server.
 import type { NameRow } from "./subnetNames.ts";
 import { signedPct } from "./format.ts";
-import { dollars, fallTone, flowTone, pct, removalOf, sale, teamTone, type Tone, type Words } from "./subnetFacts.ts";
+import { dollars, fallTone, flowTone, lockedSoon, pct, removalOf, sale, teamTone, type Tone, type Words } from "./subnetFacts.ts";
 import { poolOf, type PoolInput } from "./tradeCost.ts";
 
-/** What the chain says about one subnet's token (hub-bt-score-v1). */
+/** What the chain says about one subnet's token (hub-bt-score-v2). */
 export type ScoreRaw = {
   n: number;
   /** The block it registered at: a number that changed hands is another subnet. */
   reg: number;
   /** New tokens a day that reach people (what the subnet holds back from miners is not made). */
   perDay: number;
-  /** The owner wallet: all it holds, and the locked part. */
-  team: [total: number, locked: number];
-  /** The most any other big wallet could sell now. */
+  /** The team's wallets: all they hold, the locked part, and the part of that which is unlocking bit by bit. */
+  team: [total: number, locked: number, fades: number];
+  /** The most any big wallet outside the team could sell now. */
   whale: number | null;
   /** Dollars of its gamma bought in the last 30 days, as a yearly pace. */
   gamma: number;
@@ -42,8 +42,8 @@ export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; 
   { key: "revenue", label: "Revenue a year", max: 30, rule: "Money that buys the token: team buybacks and gamma. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
   { key: "price", label: "90-day price", max: 20, rule: "How its price in dollars moved over the past 90 days, or since it opened. Full points when it held its price, none once it lost half. Down 40% or more is never a hold." },
   { key: "inflation", label: "Inflation a year", max: 15, rule: "New tokens made in a year, next to all that exist now. Full points at 10% or less, none at 100%." },
-  { key: "team", label: "Team tokens locked", max: 10, rule: "How much of the team's tokens can't be sold. A team too small to move the price gets part of the points." },
-  { key: "holders", label: "If biggest wallet sells", max: 10, rule: "How far the price would fall if the biggest wallet outside the team sold it all." },
+  { key: "team", label: "Team tokens locked", max: 10, rule: "How much of the team's tokens can't be sold. Ones that are unlocking now count half. A team too small to move the price gets part of the points." },
+  { key: "holders", label: "If biggest whale sells", max: 10, rule: "How far the price would fall if the biggest wallet outside the team sold all it can. Locked tokens don't count." },
   { key: "flow", label: "Token inflows, 7 days", max: 5, rule: "What went into the token over the past week, minus what came out, next to its size." },
   { key: "removal", label: "Removal risk", max: 10, rule: "Bittensor removes its cheapest subnets. Full points for the safer half." },
 ];
@@ -110,7 +110,8 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
   const cover = made > 0 ? revenue / (made * r.priceTao * taoUsd) : revenue > 0 ? 1 : 0;
   const month = (revenue * 30) / 365;
   const fresh = revenue > 0 && mine!.total !== null && mine!.total > 0 && month >= mine!.total * 0.8;
-  const [held, locked] = raw.team;
+  const [held, locked, fades] = raw.team;
+  const soon = lockedSoon(held, locked, fades);
   const lock = held < 1 ? 0 : clamp(locked / held);
   const teamFall = sale(pool, Math.max(0, held - locked)).fall;
   const fall = raw.whale === null ? null : sale(pool, raw.whale).fall;
@@ -119,7 +120,7 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
     revenue: { got: Math.sqrt(clamp(cover / 0.5)) * (fresh ? 0.5 : 1), tone: coverTone(cover), w: [revenue >= 1 ? dollars(revenue) : "None"], x: revenue },
     price: { got: change === null ? null : clamp(1 + change / 0.5), ...(change === null ? {} : { tone: priceTone(change) }), w: [change === null ? "Too new" : signedPct(change, 0)], x: change },
     inflation: { got: clamp((1 - inflation) / 0.9), tone: inflationTone(inflation), w: [inflationWords(inflation)], x: inflation },
-    team: { got: Math.max(lock, 0.6 * (1 - clamp(teamFall / 0.3))), ...(held < 1 ? {} : { tone: teamTone(lock, teamFall) }), w: [held < 1 ? "None held" : pct(lock)], x: held < 1 ? null : lock },
+    team: { got: Math.max(soon, 0.6 * (1 - clamp(teamFall / 0.3))), ...(held < 1 ? {} : { tone: teamTone(soon, teamFall) }), w: [held < 1 ? "None held" : pct(lock)], x: held < 1 ? null : lock },
     holders: { got: fall === null ? null : 1 - clamp(fall / 0.4), ...(fall === null ? {} : { tone: fallTone(fall) }), w: [fall === null ? "Not known" : fall < 0.0005 ? "0%" : `-${pct(fall)}`], x: fall },
     flow: { got: flow7d === null ? null : clamp(0.5 + flow7d / r.marketCapTao / 0.04), ...(flow7d === null ? {} : { tone: flowTone(flow7d, r.marketCapTao) }), w: flow7d === null ? ["Not known"] : [flow7d >= 0 ? "+" : "-", { tao: Math.abs(flow7d) }], x: flow7d },
     removal: out ? { got: out.rank === null ? 0.5 : clamp(out.rank / 0.5), tone: out.tone, w: [out.word], x: out.rank ?? 0.5 } : { got: null, w: ["Not known"], x: null },

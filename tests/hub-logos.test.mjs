@@ -374,20 +374,26 @@ test("?v=: the page's logo URL carries a version of the on-chain URL; the route 
   assert.match(read("lib/hub/bittensorScreener.ts"), /logo: logoOf\(r\.netuid, id\)/);
   assert.equal(logoOf(64, { logo: "https://a.example/x.png", web: "https://b.example/" }), logoVersion("https://a.example/x.png"));
   assert.equal(logoOf(64, { web: "https://b.example/" }), logoVersion("https://b.example/"));
-  assert.equal(logoOf(64, undefined), null);
+  assert.equal(logoOf(16, undefined), null, "one with no logo anywhere");
 });
 
-test("kept logos: a 192 px WebP for each, tied to the block its subnet registered at, behind the team's own logo", async () => {
+test("kept logos: our own WebP for each, tied to the block its subnet registered at and to its team's links", async () => {
   const kept = JSON.parse(read("lib/hub/subnetLogos.json"));
   assert.deepEqual(Object.keys(kept).map(Number), [...KEPT_LOGOS.keys()]);
-  for (const [n, b64] of Object.entries(kept)) {
+  assert.ok(KEPT_LOGOS.size > 130 && KEPT_LOGOS.has(4) && KEPT_LOGOS.has(51) && KEPT_LOGOS.has(64), "Targon, Lium, Chutes and nearly every other");
+  for (const [n, [reg, version, px, b64]] of Object.entries(kept)) {
     const m = await sharp(Buffer.from(b64, "base64")).metadata();
-    assert.deepEqual([m.format, m.width, m.height], ["webp", 192, 192], `SN${n}`);
-    assert.ok(KEPT_LOGOS.get(Number(n)) > 0 && b64.length < 40_000, `SN${n}`);
+    assert.ok(px === 96 || px === 192, `SN${n}`);
+    assert.deepEqual([m.format, m.width, m.height], ["webp", px, px], `SN${n}`);
+    assert.ok(Number.isInteger(reg) && reg >= 0 && b64.length < 40_000, `SN${n}`);
+    assert.match(version, /^[0-9a-f]{8}$/);
     assert.match(logoOf(Number(n), undefined), /^[0-9a-f]{8}$/);
   }
+  // Targon's is the one its team has on the chain
+  assert.equal(kept["4"][1], logoVersion("https://www.manifold.inc/favicon.svg"));
   const src = read("lib/hub/sources-logo.ts");
   assert.match(src, /r\.registeredAt === reg/, "a number handed to a new subnet does not keep the old one's logo");
+  assert.match(src, /if \(copy\?\.now && copy\.px >= \(px \?\? LOGO_PX\)\) return ours;/, "a copy made from the links the chain has now needs no fetch");
   assert.match(src, /catch \(error\) \{\s*if \(ours\) return ours;/);
   // the pictures stay on the server
   for (const f of ["lib/hub/bittensorScreener.ts", "lib/hub/subnetLogos.ts"]) assert.doesNotMatch(read(f), /subnetLogos\.json"/);

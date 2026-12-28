@@ -3,6 +3,7 @@
 // number, in green, orange or red (his words: "simplified so I can quickly glance at info", "color coded", "let the
 // progress bar or graphic explain it", "3 colors max"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
+import type { BigWallet } from "./subnetWallets.ts";
 import type { Pool } from "./tradeCost.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
@@ -17,10 +18,16 @@ export type FactsRaw = {
   /** New tokens a block, and how they are split: team, stakers, miners (fractions of all new tokens). */
   perBlock: number;
   split: { team: number; stakers: number; miners: number } | null;
-  /** The owner wallet: all it holds, the part that is locked, and whether that lock has no end date. */
-  team: { total: number; locked: number; endless: boolean } | null;
-  /** The most any other big wallet could sell right now. */
+  /** The team's wallets (lib/hub/subnetWallets.ts): all they hold, the part that is locked, and the part of that which is
+   * unlocking bit by bit (the rest has no unlock date). */
+  team: { total: number; locked: number; fades: number } | null;
+  /** The most any big wallet outside the team could sell right now. */
   whale: number | null;
+  /** The biggest wallets, and how many days it takes half of an unlocking lock to come free. */
+  wallets: BigWallet[];
+  half: number;
+  /** Whether the team's new tokens lock themselves. */
+  auto: boolean;
   /** The latest round of miner rewards: wallets paid, the top one's share, the share held back from miners. */
   miners: { paid: number; top: number; burned: number } | null;
 };
@@ -101,6 +108,8 @@ export function pct(x: number): string {
   return `${Math.round(p)}%`;
 }
 
+/** The part of the team's tokens still locked in three months: half of what is unlocking comes free every 90 days. */
+export const lockedSoon = (total: number, locked: number, fades: number): number => (total > 0 ? Math.max(0, Math.min(1, (locked - fades / 2) / total)) : 0);
 /** The colours, one rule each: the tiles, the score and the comparison all wear the same one. */
 export const teamTone = (lock: number, fall: number | null): Tone => (lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "risk" : "mid");
 export const fallTone = (fall: number): Tone => (fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good");
@@ -189,24 +198,28 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       out.push({
         key: "team",
         label: "Team tokens locked",
-        tone: teamTone(lock, fall),
+        tone: teamTone(lockedSoon(team.total, team.locked, team.fades), fall),
         value: [pct(lock)],
         size: lock,
-        note: [`Locked tokens can't be sold. The team holds ${pct(team.total / raw.held)} of all tokens, worth `, { tao: team.total * price }, `.${cut}`],
+        ...(lock < 0.005 ? {} : { sub: [team.fades / team.locked > 0.5 ? `Half unlocks every ${Math.round(raw.half)} days` : "No unlock date"] }),
+        note: [`Locked tokens can't be sold.${lock < 0.005 ? "" : ` A lock with no unlock date stays until the team ends it; from then on half of it unlocks every ${Math.round(raw.half)} days.`}${raw.auto ? " The team's new tokens lock by themselves." : ""} The team holds ${pct(team.total / raw.held)} of all tokens, worth `, { tao: team.total * price }, `.${cut}`],
       });
     }
   }
 
   const fall = pool && raw.whale !== null ? sale(pool, raw.whale).fall : null;
+  // whose that wallet is: the one outside the team that could sell the most
+  const most = raw.wallets.filter((w) => w.kind !== "team").reduce<BigWallet | null>((m, w) => (m === null || w.total - w.locked > m.total - m.locked ? w : m), null);
+  const who = most ? { peer: "Another team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Top miner", whale: null, team: null }[most.kind] : null;
   if (fall !== null)
     out.push({
       key: "holders",
-      label: "If biggest wallet sells",
+      label: "If biggest whale sells",
       tone: fallTone(fall),
       value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
       size: fall,
-      ...(fall < 0.0005 ? {} : { sub: ["Price falls to ", { tao: price * (1 - fall), px: true }] }),
-      note: ["How far the price would fall if the biggest wallet outside the team sold all it can at once, worth ", { tao: raw.whale! * price }, "."],
+      ...(fall < 0.0005 ? {} : { sub: [who ? `${who}. Price falls to ` : "Price falls to ", { tao: price * (1 - fall), px: true }] }),
+      note: ["How far the price would fall if the biggest wallet outside the team sold all it can at once, worth ", { tao: raw.whale! * price }, ". Its locked tokens don't count, as it can't sell them."],
     });
   else if (holders && holders[2] > 0) {
     const top = Math.min(1, holders[3] / holders[2]);

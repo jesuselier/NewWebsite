@@ -1,10 +1,10 @@
 import "server-only";
 import kept from "./subnetLogos.json";
+import { logoOf } from "./bittensorScreener";
 import { LOGO_BUDGET_MS, LOGO_PX, fetchLogo, logoImage, siteIcon } from "./bittensorLogo";
 import { cached } from "./cached";
 import { getBittensor } from "./sources";
 import { getSubnetIdentities } from "./sources-subnets";
-import { KEPT_LOGOS } from "./subnetLogos";
 
 // A subnet's logo, fetched with the guards in bittensorLogo.ts and kept a day: the logo route's (api/hub/logo/[netuid])
 // and, since Dec 27, 2026, the share picture's (api/hub/subnet/[netuid]/card).
@@ -38,19 +38,24 @@ export const logoCached = cached(
   { revalidate: 86400, tags: ["hub-bt-logo"] },
 );
 
-/** The copy we keep of a logo the chain does not have (subnetLogos.ts), while the same subnet holds the number. */
-async function keptLogo(netuid: number): Promise<{ type: string; b64: string } | null> {
-  const reg = KEPT_LOGOS.get(netuid);
-  const b64 = (kept as Record<string, string>)[netuid];
-  if (reg === undefined || !b64) return null;
+/** Our own copy of a logo (scripts/build-subnet-logos.mjs), while the same subnet holds the number. `now`: its team's
+ * links on the chain are still those it was made from; `px`: its size. */
+type Kept = { type: string; b64: string; now: boolean; px: number };
+async function keptLogo(netuid: number, id: { logo?: string; web?: string } | undefined): Promise<Kept | null> {
+  const [reg, version, px, b64] = (kept as unknown as Record<string, [number, string, number, string]>)[netuid] ?? [];
+  if (reg === undefined || version === undefined || px === undefined || !b64) return null;
   const snap = await getBittensor();
-  return snap.ok && snap.data.subnets.some((r) => r.netuid === netuid && r.registeredAt === reg) ? { type: "image/webp", b64 } : null;
+  if (!snap.ok || !snap.data.subnets.some((r) => r.netuid === netuid && r.registeredAt === reg)) return null;
+  return { type: "image/webp", b64, now: logoOf(netuid, id) === version, px };
 }
 
-/** A subnet's logo: the one its team put on the chain, else the copy we keep, else its website's icon. Null: none of
- * them is there; throws when there was one to fetch and it failed. `px`: 192, or nothing for 96. */
+/** A subnet's logo: our own copy at once while its team has not changed its links, else the one its team put on the
+ * chain, else our copy, else its website's icon. Null: none of them is there; throws when there was one to fetch and it
+ * failed. `px`: 192, or nothing for 96. */
 export async function subnetLogo(netuid: number, id: { logo?: string; web?: string } | undefined, px?: number): Promise<{ type: string; b64: string } | null> {
-  const ours = await keptLogo(netuid);
+  const copy = await keptLogo(netuid, id);
+  const ours = copy ? { type: copy.type, b64: copy.b64 } : null;
+  if (copy?.now && copy.px >= (px ?? LOGO_PX)) return ours;
   const logo = id?.logo ?? "";
   const web = ours ? "" : (id?.web ?? "");
   if (!logo && !web) return ours;

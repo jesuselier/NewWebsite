@@ -323,6 +323,46 @@
   .sf-why { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
+/* ---------- the biggest wallets: whose, how much is locked, the price if the rest is sold; and the team's unlocks ---------- */
+.sw { margin-top: var(--sec); }
+.sw h2 { margin: 0; font: 800 var(--h2)/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.sw-g { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 5fr); gap: 16px; margin-top: 24px; }
+.sw-list { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 8px 32px; border-radius: 24px; background: var(--card); list-style: none; }
+.sw-list:only-child { grid-column: 1 / -1; }
+.sw-list li { display: grid; grid-template: "n l b v" / 24px minmax(0, 1fr) minmax(0, 200px) 96px; align-items: center; gap: 0 16px; min-height: 88px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sw-list li:first-child { border-top: 0; }
+.sw-n { grid-area: n; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.sw-l { grid-area: l; }
+.sw-l b { display: block; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); overflow-wrap: anywhere; }
+.sw-l i, .sw-v i { display: block; margin-top: 4px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.sw-v { grid-area: v; text-align: right; }
+.sw-v strong { display: block; font: 800 20px/1.2 var(--swarm-font-display); color: var(--swarm-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* green is locked; the rest is orange or red only when selling it would move the price */
+.sw-b { grid-area: b; display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 4px; background: var(--fill); }
+.sw-b[data-tone="mid"] { background: var(--mid); } .sw-b[data-tone="risk"] { background: var(--dn); }
+.sw-b i { background: var(--up); box-shadow: 2px 0 0 var(--card); }
+.sw-b i[style="width:0%"] { box-shadow: none; }
+.sw-u { display: flex; flex-direction: column; padding: 24px 32px; border-radius: 24px; background: var(--card); }
+.sw-u h3 { margin: 0; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sw-u p { margin: 8px 0 0; }
+.sw-u p strong { display: block; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.sw-u p i { display: block; margin-top: 4px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.sw-u .sw-cap { margin-top: 24px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sw-u ol { display: grid; flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; min-height: 144px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sw-u li { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.sw-u li b { font: 600 15px/1.2 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; }
+.sw-u li span { position: relative; flex: 1; overflow: hidden; border-radius: 4px; background: var(--fill); }
+.sw-u li span i { position: absolute; inset: auto 0 0; background: var(--t); }
+.sw-u li em { font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.sw-u .sw-if { margin-top: 16px; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+@media (max-width: 1099px) { .sw-g { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .sw-g { gap: 12px; }
+  .sw-list { grid-auto-rows: auto; padding: 4px 16px; border-radius: 16px; }
+  .sw-list li { grid-template: "n l v" auto ". b b" auto / 16px minmax(0, 1fr) auto; gap: 12px 8px; align-items: start; min-height: 0; padding: 16px 0; }
+  .sw-u { padding: 16px; border-radius: 16px; }
+}
+
 /* ---------- two side by side: a card each, then a line a question; the answer that is ahead is lit up ---------- */
 .sp-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 24px; }
 .sp-nav .btn-out { text-decoration: none; }
@@ -516,7 +556,9 @@
   .sb-s .so-chip { flex: none; min-width: 0; margin: 0; }
   .sb-s .ah { margin: 0; }
   .sb-s > span { order: -1; font-size: 13px; text-align: right; line-height: 1.2; white-space: normal; }
-  .sb-s em, .sb-s[data-won] > span:not(.sr-only) { display: none; }
+  .sb-s em { display: none; }
+  .sb-s[data-won] { grid-column-start: 6; } .sb-s[data-won] > span:not(.sr-only) { max-width: 72px; }
+  .sb tbody tr:has(.sb-s[data-won]) th { grid-column-end: 6; }
   .sb-p { position: absolute; top: 16px; right: 16px; width: auto; }
   /* three, then two and two */
   .sb-c { grid-column: span 6; width: auto; padding: 0; }
@@ -528,6 +570,7 @@
 @media (forced-colors: active) { .cc-w, .cc-b, .cf-w, .sh-w, .rg-v { stroke: CanvasText; } .cc-b, .cf-b, .sh-b { fill: CanvasText; } .mt i { border: 1px solid CanvasText; } .mt i[data-on] { background: CanvasText; forced-color-adjust: none; } }
 @media (max-width: 409px) {
   .sb-s > span:not(.sr-only) { display: none; }
+  .sb tbody tr:has(.sb-s[data-won]) th { grid-column-end: 8; }
   .sb-c:nth-of-type(n) { grid-column: span 6; }
   .sc { grid-template-columns: auto minmax(0, 1fr) 56px minmax(64px, auto); }
   .sc-px em { display: none; }

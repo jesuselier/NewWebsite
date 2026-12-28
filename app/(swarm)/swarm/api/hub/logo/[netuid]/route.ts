@@ -1,10 +1,10 @@
 import { serveLogo } from "../../serve-logo";
 
 // A subnet's logo for the screener, the subnet heatmap's tiles and both Bubbles fields: looks up ONLY this netuid's
-// on-chain identity (never a URL from the request: the page's ?v= is a cache version, not read here), fetches its logo
-// URL on the server with the guards in lib/hub/bittensorLogo.ts, else (Dec 16, 2026) the icon its on-chain website
-// names in its page's head (before that icon, since Dec 28, 2026, the copy we keep for the few teams that left theirs
-// out: lib/hub/subnetLogos.ts), and answers a 96 x 96 WebP (a light logo on a dark square, logoBacking). A subnet with
+// on-chain identity (never a URL from the request: the page's ?v= is a cache version, not read here). Since Dec 28, 2026
+// our own copy of it comes first (lib/hub/subnetLogos.ts) while its team's links are the ones the copy was made from;
+// else the route fetches its logo URL on the server with the guards in lib/hub/bittensorLogo.ts, else (Dec 16, 2026) the
+// icon its on-chain website names in its page's head, and answers a 96 x 96 WebP (a light logo on a dark square, logoBacking). A subnet with
 // neither, or whose images cannot be fetched or read, gets a 1 x 1 transparent PNG (200, X-Logo: none, an hour at the
 // CDN): the page shows the monogram instead, and the visitor's console shows no failed request. A netuid that is not
 // one is a 404. Served at /swarm/api/hub/... because next.config.ts sends every other new joinswarm.ai path to the 404

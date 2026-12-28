@@ -13,7 +13,7 @@ const close = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 
 // subnet 51 on Dec 28, 2026
 const ROW = { netuid: 51, started: true, priceTao: 0.124511593, marketCapTao: 838_388, poolTao: 197_053, alphaInTao: 1_582_613, feeRate: 33, registeredAt: 3_966_206, protectedDaysLeft: null, deregRank: 116, thinPool: false };
-const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349], whale: 321_822, gamma: 3_017_000 };
+const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, gamma: 3_017_000 };
 const MONEY = { n: 51, reg: 3_966_206, company: 41_947_200, year: 14_206_225, total: 6_807_552 };
 const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, line: 116, taoUsd: 180.9 };
 const at = (key) => SCORE_PARTS.findIndex((p) => p.key === key);
@@ -29,7 +29,7 @@ test("the score: out of 100, each part from its own reading, the best held first
   assert.equal(s.verdict, "hold");
   close(s.score, SCORE_PARTS.reduce((a, p, i) => a + p.max * s.parts[i].got, 0), 0.51);
   // the same subnet with nothing coming in, everything loose and money leaving is one to trade
-  const low = scoreOf({ ...IN, money: null, raw: { ...RAW, team: [577_331, 0], gamma: 0 }, change: -0.6, flow7d: -22_000 });
+  const low = scoreOf({ ...IN, money: null, raw: { ...RAW, team: [577_331, 0, 0], gamma: 0 }, change: -0.6, flow7d: -22_000 });
   assert.ok(low.score < MIXED_FROM && low.verdict === "trade", String(low.score));
   assert.deepEqual([part(low, "revenue").w, part(low, "revenue").got, part(low, "revenue").tone], [["None"], 0, "risk"]);
 });
@@ -40,7 +40,7 @@ test("each reading moves the score the right way, and only its own part", () => 
     revenue: { money: { ...MONEY, year: 1_000_000 } },
     price: { change: -0.3 },
     inflation: { raw: { ...RAW, perDay: 7_200 }, row: { ...ROW, marketCapTao: 400_000 } },
-    team: { raw: { ...RAW, team: [577_331, 100_000] } },
+    team: { raw: { ...RAW, team: [577_331, 100_000, 0] } },
     holders: { raw: { ...RAW, whale: 400_000 } },
     flow: { flow7d: -5_000 },
     removal: { row: { ...ROW, deregRank: 20 } },
@@ -49,6 +49,14 @@ test("each reading moves the score the right way, and only its own part", () => 
     const s = scoreOf({ ...IN, ...change });
     assert.ok(part(s, key).got < part(base, key).got && s.score <= base.score, key);
   }
+});
+
+test("locked tokens that are unlocking count half, and can't be better than okay", () => {
+  const all = part(scoreOf(IN), "team");
+  const fading = part(scoreOf({ ...IN, raw: { ...RAW, team: [577_331, 522_349, 522_349] } }), "team");
+  assert.deepEqual([all.w, fading.w], [["90%"], ["90%"]], "the part that is locked now is the same");
+  assert.deepEqual([all.tone, fading.tone], ["good", "mid"]);
+  assert.ok(fading.got < all.got && fading.got >= 522_349 / 2 / 577_331, String(fading.got));
 });
 
 test("an ugly chart is never a hold, whatever else is good about it", () => {
@@ -89,7 +97,7 @@ test("a market too small to leave, or one of the next five out, is high risk wha
 });
 
 test("a subnet's own page says the same revenue and inflation as its score", () => {
-  const raw = { at: 0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 }, team: { total: 577_331, locked: 522_349, endless: true }, whale: 321_822, miners: { paid: 60, top: 0.9, burned: 0 } };
+  const raw = { at: 0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 }, team: { total: 577_331, locked: 522_349, fades: 0 }, wallets: [], half: 90, auto: false, whale: 321_822, miners: { paid: 60, top: 0.9, burned: 0 } };
   const s = scoreOf(IN);
   const facts = factsOf({ raw, holders: null, pool: null, price: ROW.priceTao, cap: ROW.marketCapTao, flow1d: null, flow7d: null, ahead: 115, protectedDays: null, line: 116, shared: null, score: s });
   const [rev, inf] = facts;
@@ -149,6 +157,10 @@ test("the scoreboard: every reading in its colour with its words, the method pri
   const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
   assert.match(board, /<Meter tone=\{cell\.tone\} level=\{cell\.level\} \/>/);
   assert.match(board, /aria-pressed=\{on\}/);
+  // it opens on the best five, each column's winner checked (his words: "Top 5 is better"), none of them high risk
+  assert.match(board, /const FIRST = 5;/);
+  assert.match(board, /r\.verdict !== "high"\) : list\)\.slice\(0, FIRST\)/);
+  assert.doesNotMatch(board, /Your \$\{/);
   assert.match(board, /aria-sort=/);
   const words = [...SCORE_PARTS.flatMap((p) => [p.label, p.rule]), ...Object.values(VERDICTS)].join(" ");
   assert.doesNotMatch(words, /[\u2013\u2014]|guarantee|undervalued|\bn\/a\b|will (rise|grow|go up)/i);

@@ -8378,3 +8378,28 @@ layout, charts, gauges), read on developer.apple.com.
   more picks on the scores page, the best of each column gets the same mark.
 - "Top miner's share" moved out of the scored list to the plain numbers; it was never part of the score.
 - Lowest text contrast measured at 12 widths from 320 to 1920: 4.96 to 1 (Apple asks for 4.5).
+
+## Dec 28, 2026: Whose the big wallets are, our own logos, Top 5 (preview)
+
+His words: "Biggest wallet you should confirm if it's a whale or team wallet / Because if it's locked it's not a big risk /
+Also if it is a team wallet and it's locked it should have an unlock schedule"; "Targon logo isn't there / Ur missing
+logos"; "Your 4 picks is also no good / Top 5 is better".
+
+- "Biggest wallets" on every subnet page (`Wallets.tsx`, rules in `lib/hub/subnetWallets.ts`): the three biggest, the
+  team's and the one that could sell the most. Each says whose it is, how much is locked (green) and how far the price
+  falls if it sells the rest. A wallet is the team's only when the chain says so: it owns the subnet or its main key, may
+  move the owner's money (an "Any" or "Transfer" proxy), or its public profile carries the subnet's site or name (that last
+  one is what the wallet says about itself). All of a team's wallets count as one. The rest: another subnet's team, an
+  exchange, the Opentensor Foundation, a validator, the top miner, else "Whale": nothing on the chain ties it to anyone.
+- "Team unlock schedule": a lock on Bittensor has no end date, or half of it unlocks every 90 days (the chain's
+  `UnlockRate`, 934,866 blocks, checked against six real locks). The first is five full green bars and "No unlock date",
+  with one line on what happens if the team starts it; the second is the real curve, a year ahead.
+- Locked tokens never counted in "If biggest whale sells" (was "biggest wallet") and still don't. New: a team lock that is
+  unlocking counts half in the score, and is orange at best.
+- Whose the wallets are is read once a day for all subnets (`hub-bt-who-v1`, about 25 POSTs); locks once an hour.
+- Our own copy of 134 logos (`subnetLogos.json`, 440 KB, server only; built by `scripts/build-subnet-logos.mjs`). The
+  small size is served from it at once, so a team's slow or dead server can't blank it; a team that changes its link on
+  the chain still gets its new logo. Eleven have none anywhere, on the chain, on their site or on other trackers: 16, 29,
+  59, 72, 73, 109, 123, 138, 143, 144, 145 (seven of them have no name yet either). They show a letter.
+- The scores page opens on the "Top 5" by score, side by side, the best of each column checked; no high-risk subnet stands
+  in it. "Show all" opens every score. Picked ones are headed "Side by side".

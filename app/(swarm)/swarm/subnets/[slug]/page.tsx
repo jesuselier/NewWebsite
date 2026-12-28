@@ -21,6 +21,7 @@ import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
 import SubnetVideos from "../_components/SubnetVideos";
+import Wallets from "../_components/Wallets";
 import "../_components/subnets.css";
 
 // One subnet: joinswarm.ai/subnets/64-chutes. The number decides the page; an address with an old name goes to the new
@@ -156,6 +157,7 @@ export default async function SubnetPage(props: Props) {
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={miners ? [...view.tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: "" }] : view.tiles} taoUsd={view.server.taoUsd} />
           {view.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} tiles={view.tiles} server={view.server} /> : null}
+          <Wallets rows={view.wallets} unlock={view.unlock} taoUsd={view.server.taoUsd} />
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}

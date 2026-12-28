@@ -8,6 +8,7 @@ import {
 import { STORIES, clock, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug, videoHref } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
 import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
+import { bigWallets, domainOf, kindOf, unlockPlan, walletRows } from "../lib/hub/subnetWallets.ts";
 import { aheadOf, barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
 import { findNames } from "../lib/hub/subnetNames.ts";
 import { axisTicks, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
@@ -218,10 +219,59 @@ test("miner rewards by wallet: a wallet's machines count as one, the owner's hel
   assert.deepEqual(minersOf([], [], "O", 1), { paid: 0, top: 0, burned: 1 });
 });
 
+const LIUM = [
+  { kind: "team", of: null, total: 577_117, locked: 522_349, fades: 0, place: 1 },
+  { kind: "whale", of: null, total: 321_789, locked: 0, fades: 0, place: 2 },
+  { kind: "whale", of: null, total: 210_000, locked: 52_500, fades: 52_500, place: 3 },
+];
+
+test("whose a big wallet is: the team's only when the chain says so, else what the chain says it is, else a whale", () => {
+  const team = { owner: "O", key: "K", funds: ["F"], name: "Lium", site: "https://www.lium.io/app" };
+  const owners = new Map([["O", 51], ["P", 64]]);
+  const kind = (w, profile, t = team) => kindOf(w, t, profile, owners);
+  for (const w of ["O", "K", "F"]) assert.deepEqual(kind(w), ["team", null], w);
+  assert.deepEqual(kind("A", { name: "Treasury", url: "docs.lium.io" }), ["team", null], "the subnet's own website");
+  assert.deepEqual(kind("A", { name: "\u00d8rpheus treasury", url: "" }, { ...team, name: "Orpheus" }), ["team", null], "the subnet's own name");
+  assert.deepEqual(kind("A", { name: "Sn7 something", url: "" }, { ...team, name: "SN7" }), ["validator", null], "a short name proves nothing");
+  assert.deepEqual(kind("P"), ["peer", 64]);
+  assert.deepEqual(kind("A", { name: "Rizzo", url: "https://github.com/x" }, { ...team, site: "https://github.com/lium" }), ["validator", null], "a site everyone shares proves nothing");
+  assert.deepEqual([kind("A"), kind("A", { name: "Owner24", url: "" })], [["whale", null], ["whale", null]]);
+  assert.deepEqual(["https://www.a.co/x", "a.b.co", "", null, "https://github.com/x", "not a site"].map(domainOf), ["a.co", "b.co", null, null, null, null]);
+});
+
+test("the biggest wallets: the team's as one, the first three, the team's own and the one that could sell the most", () => {
+  const w = (wallet, total, locked = 0, endless = false) => ({ wallet, total, locked, endless });
+  const kinds = (x) => (x.startsWith("t") ? ["team", null] : ["whale", null]);
+  const got = bigWallets([w("t1", 5, 5, true), w("t2", 4, 2), w("a", 90, 90), w("b", 80, 70), w("c", 70, 69), w("d", 60, 10)], kinds, 60);
+  assert.deepEqual(got.team, { total: 9, locked: 7, fades: 2 });
+  assert.equal(got.whale, 50, "locked tokens can't be sold, so they don't count");
+  assert.deepEqual(got.wallets.map((x) => [x.kind, x.total, x.place]), [["whale", 90, 1], ["whale", 80, 2], ["whale", 70, 3], ["whale", 60, 4], ["team", 9, null]]);
+  assert.deepEqual(bigWallets([w("t1", 0)], kinds, 0), { wallets: [], team: { total: 0, locked: 0, fades: 0 }, whale: null });
+  const rows = walletRows([...LIUM, { kind: "peer", of: 64, total: 10, locked: 0, fades: 0, place: 4 }], 2_969_694, POOL, (n) => (n === 64 ? "Chutes" : null));
+  assert.deepEqual(rows.map((r) => [r.who, r.words, r.tone]), [
+    ["Team wallet", "Owns 19% of all tokens, 91% locked", "good"],
+    ["Whale", "Owns 11% of all tokens, nothing locked", "risk"],
+    ["Whale", "Owns 7% of all tokens, 25% locked but unlocking", "mid"],
+    ["Chutes team", "Owns under 0.1% of all tokens, nothing locked", "good"],
+  ]);
+  close(rows[1].fall, sale(POOL, 321_789).fall);
+});
+
+test("the team's unlock schedule: flat with no unlock date, half every 90 days once it runs", () => {
+  const parts = (p) => p.steps.map((s) => Math.round(s.part * 100));
+  const none = unlockPlan({ total: 100, locked: 90, fades: 0 }, T0, 90, 2);
+  assert.deepEqual([none.endless, none.half, none.worth, parts(none)], [true, 90, 180, [100, 100, 100, 100, 100]]);
+  const runs = unlockPlan({ total: 100, locked: 90, fades: 90 }, T0, 90, 2);
+  assert.deepEqual([runs.endless, parts(runs)], [false, [100, 50, 25, 13, 6]]);
+  assert.deepEqual(runs.steps.map((s) => s.when), ["Today", "Mar 2027", "Jun 2027", "Sep 2027", "Dec 2027"]);
+  assert.deepEqual(parts(unlockPlan({ total: 100, locked: 80, fades: 40 }, T0, 90, 2)), [100, 75, 63, 56, 53]);
+  for (const t of [{ total: 0, locked: 0, fades: 0 }, { total: 100, locked: 2, fades: 0 }]) assert.equal(unlockPlan(t, T0, 90, 2), null);
+});
+
 test("the findings: each from its own reading, none made up, plain words with no dashes", () => {
   const raw = {
     at: T0, held: 2_969_694, network: 682_200, perBlock: 1, split: { team: 0.09, stakers: 0.31, miners: 0.6 },
-    team: { total: 577_117, locked: 522_349, endless: true }, whale: 321_789, miners: { paid: 60, top: 0.923, burned: 0 },
+    team: { total: 577_117, locked: 522_349, fades: 0 }, whale: 321_789, wallets: LIUM, half: 90, auto: true, miners: { paid: 60, top: 0.923, burned: 0 },
   };
   const all = { raw, holders: [51, 5283, 2_968_013, 1_600_000, []], pool: POOL, price: POOL.price, cap: 838_000, flow1d: 2600, flow7d: -300, ahead: 115, protectedDays: null, line: 145, shared: null };
   const say = (w) => w.map((x) => (typeof x === "string" ? x : `<${x.tao.toFixed(2)}>`)).join("");
@@ -229,7 +279,7 @@ test("the findings: each from its own reading, none made up, plain words with no
   const f = by(all);
   assert.deepEqual(Object.values(f).map((x) => [x.label, x.value, x.tone]), [
     ["Team tokens locked", "91%", "good"],
-    ["If biggest wallet sells", "-31%", "risk"],
+    ["If biggest whale sells", "-31%", "risk"],
     ["Token inflows", "-<300.00>", "mid"],
     ["New tokens a day", "<891.32>", undefined],
     ["Top miner's share", "92%", "risk"],
@@ -241,6 +291,13 @@ test("the findings: each from its own reading, none made up, plain words with no
     assert.ok(!x.sub || say(x.sub).length <= 40, `${x.label}: a few words, not a sentence`);
   }
   assert.equal(say(f.holders.sub), `Price falls to <${(POOL.price * (1 - sale(POOL, 321_789).fall)).toFixed(2)}>`);
+  // whose it is, when the chain says it is more than a whale; and when the team's tokens come free
+  const free = LIUM.map((w) => (w.kind === "whale" && w.locked === 0 ? { ...w, kind: "exchange" } : w));
+  assert.match(say(by({ ...all, raw: { ...raw, wallets: free } }).holders.sub), /^Exchange\. Price falls to </);
+  assert.equal(say(f.team.sub), "No unlock date");
+  const fading = by({ ...all, raw: { ...raw, team: { ...raw.team, fades: raw.team.locked } } }).team;
+  assert.deepEqual([say(fading.sub), fading.value, fading.tone], ["Half unlocks every 90 days", "91%", "mid"]);
+  assert.equal(by({ ...all, raw: { ...raw, team: { total: 577_117, locked: 0, fades: 0 } } }).team.sub, undefined);
   assert.equal(say(f.flow.sub), "+<2600.00> in 24 hours");
   close(f.removal.rank, 115 / 144, 1e-9);
   // a trickle out is not a warning; half a percent of all of it in a week is
@@ -265,7 +322,7 @@ test("the findings: each from its own reading, none made up, plain words with no
 test("two side by side: the address names both, each row is the two pages' own readings, and the answer that is ahead gets the check mark", () => {
   assert.deepEqual(slugPair("51-vs-64"), [51, 64]);
   for (const bad of ["51-lium", "51-vs-", "0-vs-1", "51-vs-64-x", "51-vs-064", "vs"]) assert.equal(slugPair(bad), null, bad);
-  const raw = { at: T0, held: 1e6, network: 1e4, perBlock: 1, split: { team: 0.1, stakers: 0.4, miners: 0.5 }, team: { total: 1e5, locked: 9e4, endless: true }, whale: 5e4, miners: { paid: 12, top: 0.2, burned: 0 } };
+  const raw = { at: T0, held: 1e6, network: 1e4, perBlock: 1, split: { team: 0.1, stakers: 0.4, miners: 0.5 }, team: { total: 1e5, locked: 9e4, fades: 0 }, whale: 5e4, wallets: [], half: 90, auto: false, miners: { paid: 12, top: 0.2, burned: 0 } };
   const facts = factsOf({ raw, holders: [51, 900, 1e6, 3e5, []], pool: null, price: 0.1, cap: 1e5, flow1d: -20, flow7d: null, ahead: 40, protectedDays: null, line: 145, shared: null });
   assert.equal(facts.length, 6);
   for (const f of facts) assert.ok(f.value.length > 0, f.key);
@@ -285,7 +342,7 @@ test("two side by side: the address names both, each row is the two pages' own r
   const row = (label, x, y) => ({ ...rows.know.concat(rows.size).find((r) => r.label === label), a: x === null ? null : { w: [`${x}`], x }, b: y === null ? null : { w: [`${y}`], x: y } });
   assert.deepEqual(rows.size.map((r) => aheadOf(r, say)), ["a", null], "a side that is not known is not behind");
   assert.deepEqual(["Team tokens locked", "Inflation a year", "Removal risk"].map((l) => aheadOf({ more: l === "Inflation a year" ? -1 : 1, a: { w: ["1"], x: 1 }, b: { w: ["2"], x: 2 } }, say)), ["b", "a", "b"]);
-  assert.equal(aheadOf(row("If biggest wallet sells", null, 0.1), say), null);
+  assert.equal(aheadOf(row("If biggest whale sells", null, 0.1), say), null);
   assert.equal(aheadOf(row("Top miner's share", 0.2, 0.9), say), "a", "the more miners share the pay, the better");
   assert.equal(aheadOf(row("Market cap", 5, 5), say), null);
   assert.equal(aheadOf({ label: "x", more: 1, a: { w: ["40%"], x: 0.401 }, b: { w: ["40%"], x: 0.402 } }, say), null, "two answers that read the same are even");

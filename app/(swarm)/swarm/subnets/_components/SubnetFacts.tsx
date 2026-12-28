@@ -45,6 +45,7 @@ export default function SubnetFacts({ netuid, name, score, scores, facts, tiles,
           {facts.map((f) => (
             <div key={f.key}><dt>{f.label}</dt><dd>{say(f.note)}</dd></div>
           ))}
+          {facts.some((f) => f.key === "holders") ? <div><dt>Team or whale</dt><dd>A team wallet is tied to the team on the chain: it owns the subnet or its main key, may move the owner&rsquo;s money, or carries the team&rsquo;s name or site. Nothing on the chain ties a whale to the team.</dd></div> : null}
           {tiles.map((t) => (
             <div key={t.label}><dt>{t.label}</dt><dd>{t.note}.</dd></div>
           ))}

@@ -5,8 +5,10 @@ import { cached } from "./cached";
 import { gammaPace, readGamma } from "./gamma";
 import { GAMMA_DAY_SEED } from "./gammaDaySeed";
 import type { ScoreRaw } from "./holdScore";
-import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, latestBuilder, settle, sized, type Builder } from "./sources";
+import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, latestBuilder, settle, sized, type Builder } from "./sources";
 import { foldHolders, minersOf, type FactsRaw, type HolderRow } from "./subnetFacts";
+import { getSubnetIdentities } from "./sources-subnets";
+import { bigWallets, kindOf, type Profile, type WalletKind } from "./subnetWallets";
 
 // The chain readings behind a subnet page's findings (Dec 27, 2026), from the public nodes, once an hour each.
 // Holders: every validator's list of stakers in one call (11 MB, about 6 s on Dec 27, 2026, 285,000 stakes), folded to
@@ -51,6 +53,89 @@ export const getHolders = cache(() => settle("bittensor", "Bittensor chain", () 
 const biggest = new Map<number, string[]>();
 const tokens = (x: unknown) => Number(x as bigint) / 1e9;
 
+type Who = { n: number; owner: string; marks: [wallet: string, kind: WalletKind, of: number | null][] };
+const sites = new Map<number, string>();
+const names = new Map<number, string>();
+const LOT = 50;
+
+/** Many small readings, 50 to a POST and four POSTs at a time. */
+async function readMany<T>(rpc: ReturnType<typeof createRpc>, asks: { req: [string, unknown[]]; dec: (r: unknown) => T }[]): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < asks.length; i += LOT * 4) {
+    const lots = [0, 1, 2, 3].map((k) => asks.slice(i + k * LOT, i + (k + 1) * LOT)).filter((x) => x.length);
+    const got = await Promise.all(lots.map((lot) => rpc.batch(lot.map((a) => a.req))));
+    got.forEach((rs, k) => rs.forEach((r, j) => out.push(lots[k][j].dec(r))));
+  }
+  return out;
+}
+
+const words = (x: unknown): string => {
+  try {
+    const v = x as { asText?: () => string } | string | Uint8Array | null | undefined;
+    if (!v) return "";
+    return typeof v === "string" ? v : v instanceof Uint8Array ? new TextDecoder().decode(v) : (v.asText?.() ?? "");
+  } catch {
+    return "";
+  }
+};
+
+// Whose the big wallets are (Dec 28, 2026; the rules are in subnetWallets.ts), for every subnet at once and once a day:
+// each subnet's owner, its main key's owner, who may move the owner's money, and every big wallet's public profile.
+// About 1,200 small readings in 25 POSTs.
+const whoCached = cached(
+  async (): Promise<{ data: Who[]; asOf: number }> => {
+    if (!biggest.size) throw new Error("wallets: no holders read yet");
+    const { rpc, b } = await open(40_000);
+    const tip = await readHead(rpc);
+    const netuids = [...biggest.keys()].sort((x, y) => x - y);
+    const maps = await readSubnetMaps(rpc, b, tip.hash, ["SubnetOwner", "SubnetOwnerHotkey"], netuids);
+    const owner = new Map(maps.SubnetOwner as [number, string][]);
+    const main = new Map(maps.SubnetOwnerHotkey as [number, string][]);
+    const nets = netuids.filter((n) => typeof owner.get(n) === "string" && typeof main.get(n) === "string");
+    const wallets = [...new Set(nets.flatMap((n) => [owner.get(n)!, ...(biggest.get(n) ?? [])]))];
+    const proxies = b.buildStorage("Proxy", "Proxies");
+    const got = await readMany<unknown>(rpc, [
+      ...nets.map((n) => item(b, "Owner", main.get(n)!)),
+      ...nets.map((n) => ({ req: ["state_getStorage", [proxies.keys.enc(owner.get(n)!)]] as [string, unknown[]], dec: (r: unknown) => (typeof r === "string" ? proxies.value.dec(r) : null) })),
+      ...wallets.map((w) => item(b, "IdentitiesV2", w)),
+    ]);
+    const profile = new Map<string, Profile>();
+    wallets.forEach((w, i) => {
+      const x = got[nets.length * 2 + i] as { name?: unknown; url?: unknown } | null | undefined;
+      if (x && words(x.name)) profile.set(w, { name: words(x.name), url: words(x.url) });
+    });
+    const owners = new Map(nets.map((n) => [owner.get(n)!, n]));
+    const data = nets.map((n, i): Who => {
+      const list = (got[nets.length + i] as [{ delegate: string; proxy_type?: { type?: string } }[]] | null)?.[0] ?? [];
+      const funds = list.filter((p) => p.proxy_type?.type === "Any" || p.proxy_type?.type === "Transfer").map((p) => p.delegate);
+      const team = { owner: owner.get(n)!, key: typeof got[i] === "string" ? (got[i] as string) : null, funds, name: names.get(n) ?? "", site: sites.get(n) ?? null };
+      const marks = (biggest.get(n) ?? []).flatMap((w): Who["marks"] => {
+        const [kind, of] = kindOf(w, team, profile.get(w), owners, profile.get(team.owner));
+        return w === team.owner || kind === "whale" ? [] : [[w, kind, of]];
+      });
+      return { n, owner: team.owner, marks };
+    });
+    if (data.length < 50) throw new Error(`wallets: only ${data.length} subnets`);
+    return sized("btwho", { data, asOf: Date.now() });
+  },
+  ["hub-bt-who-v1"],
+  { revalidate: 86400, tags: ["hub-bt-who"] },
+);
+
+const marked = new Map<number, Map<string, [WalletKind, number | null]>>();
+/** Whose the big wallets are, by the side as `biggest` is. Without it only the owner's own wallet is the team's. */
+const loadWho = cache(async (): Promise<void> => {
+  const [held, ids, snap] = await Promise.all([getHolders(), getSubnetIdentities(), getBittensor()]);
+  if (held.ok) for (const h of held.data) biggest.set(h[0], h[4].map((x) => x[0]));
+  if (snap.ok) for (const x of snap.data.subnets) names.set(x.netuid, x.name ?? "");
+  if (ids.ok) for (const [n, id] of Object.entries(ids.data)) if (id.web) sites.set(Number(n), id.web);
+  const r = await settle("bittensor", "Bittensor chain", () => whoCached(), "bt-who");
+  if (r.ok) for (const x of r.data) marked.set(x.n, new Map(x.marks.map(([w, kind, of]) => [w, [kind, of]])));
+});
+
+type Free = { total: bigint; locked: bigint; available: bigint };
+const freeOf = (list: unknown, netuid: number) => new Map((list as [string, [number, Free][]][]).map(([w, xs]) => [w, xs.find((x) => x[0] === netuid)?.[1]]));
+
 const factsCached = cached(
   async (netuid: number): Promise<{ data: FactsRaw; asOf: number }> => {
     const { rpc, b } = await open(20_000);
@@ -67,12 +152,22 @@ const factsCached = cached(
     const g = mg as { owner_coldkey: string; coldkeys: string[]; incentives: (number | bigint)[] } | undefined;
     if (!g || !g.owner_coldkey) throw new Error(`facts: no subnet ${netuid}`);
     const owner = g.owner_coldkey;
-    const others = (biggest.get(netuid) ?? []).filter((w) => w !== owner);
-    const avail = call(b, "StakeInfoRuntimeApi", "get_stake_availability_for_coldkeys", [owner, ...others], [netuid]);
-    const lock = item(b, "DecayingLock", owner, netuid);
-    const [a, l] = await rpc.batch([avail.req, lock.req]);
-    const by = new Map((avail.dec(a) as [string, [number, { total: bigint; locked: bigint; available: bigint }][]][]).map(([w, list]) => [w, list.find((x) => x[0] === netuid)?.[1]]));
-    const own = by.get(owner);
+    const top = biggest.get(netuid) ?? [];
+    const all = [...new Set([owner, ...top])];
+    const avail = call(b, "StakeInfoRuntimeApi", "get_stake_availability_for_coldkeys", all, [netuid]);
+    const rate = item(b, "UnlockRate");
+    const auto = item(b, "OwnerCutAutoLockEnabled", netuid);
+    const locks = all.map((x) => item(b, "DecayingLock", x, netuid));
+    const [a, ur, al, ...ls] = await rpc.batch([avail.req, rate.req, auto.req, ...locks.map((x) => x.req)]);
+    const by = freeOf(avail.dec(a), netuid);
+    // a lock runs down unless its wallet said it should not: the entry is there, and false
+    const stakes = all.map((wallet, i) => ({ wallet, total: tokens(by.get(wallet)?.total ?? 0), locked: tokens(by.get(wallet)?.locked ?? 0), endless: locks[i].set(ls[i]) && locks[i].dec(ls[i]) === false }));
+    const marks = marked.get(netuid);
+    const pay = new Map<string, number>();
+    g.incentives.forEach((v, i) => pay.set(g.coldkeys[i], (pay.get(g.coldkeys[i]) ?? 0) + Number(v)));
+    const best = [...pay].reduce<[string, number]>((m, x) => (x[1] > m[1] ? x : m), ["", 0])[0];
+    const kinds = (x: string): [WalletKind, number | null] => (x === owner ? ["team", null] : (marks?.get(x) ?? (x === best ? ["miner", null] : ["whale", null])));
+    const big = bigWallets(stakes, kinds, top.length ? Math.min(...top.map((x) => tokens(by.get(x)?.total ?? 0))) : Infinity);
     const w = Array.isArray(weights) && weights.length === 5 ? weights.map((x) => Number(x) / 2 ** 64) : null;
     const data: FactsRaw = {
       at: Date.now(),
@@ -80,25 +175,29 @@ const factsCached = cached(
       network: tokens(network),
       perBlock: tokens(perBlock),
       split: w ? { team: w[2], stakers: w[3], miners: w[4] } : null,
-      team: own ? { total: tokens(own.total), locked: tokens(own.locked), endless: lock.set(l) && lock.dec(l) === false } : { total: 0, locked: 0, endless: false },
-      whale: others.length ? Math.max(0, ...others.map((x) => tokens(by.get(x)?.available ?? BigInt(0)))) : null,
+      team: big.team,
+      whale: big.whale,
+      wallets: big.wallets,
+      half: (Number(rate.dec(ur) as bigint) * Math.LN2) / 7_200,
+      auto: auto.dec(al) === true,
       miners: minersOf(g.incentives.map(Number), g.coldkeys, owner, Number(burned as bigint) / 2 ** 64),
     };
     return sized("btfacts", { data, asOf: data.at });
   },
-  ["hub-bt-facts-v1"],
+  ["hub-bt-facts-v2"],
   { revalidate: 3600, tags: ["hub-bt-facts"] },
 );
 
 /** One subnet's readings; null when the chain did not answer (the page then goes without them). */
 export async function getSubnetFacts(netuid: number, top: HolderRow | null): Promise<FactsRaw | null> {
+  await loadWho();
   if (top) biggest.set(netuid, top[4].map((x) => x[0]));
   const r = await settle("bittensor", "Bittensor chain", () => factsCached(netuid), `bt-facts-${netuid}`);
   return r.ok ? r.data : null;
 }
 
 // The same questions for every subnet at once, for the scores (lib/hub/holdScore.ts, Dec 28, 2026): 7 maps in one POST,
-// each owner's and big wallets' tokens in three, all gamma in two. About 9 KB for the lot, once an hour.
+// each owner's and big wallets' tokens in three, the teams' locks in four, all gamma in two. About 9 KB for the lot, once an hour.
 const SCORE_ITEMS = ["SubnetOwner", "NetworkRegisteredAt", "SubnetAlphaOutEmission", "SubnetEmissionWeights", "MinerBurned"] as const;
 const BATCH = 50;
 
@@ -114,15 +213,20 @@ const scoreCached = cached(
     const asks = netuids.flatMap((n) => {
       const owner = owners.get(n);
       if (typeof owner !== "string") return [];
-      const others = (biggest.get(n) ?? []).filter((w) => w !== owner);
-      return [{ n, owner, others, ...call(b, "StakeInfoRuntimeApi", "get_stake_availability_for_coldkeys", [owner, ...others], [n]) }];
+      const all = [...new Set([owner, ...(biggest.get(n) ?? [])])];
+      const team = all.filter((w) => w === owner || marked.get(n)?.get(w)?.[0] === "team");
+      return [{ n, team, others: all.filter((w) => !team.includes(w)), ...call(b, "StakeInfoRuntimeApi", "get_stake_availability_for_coldkeys", all, [n]) }];
     });
     const lots = Array.from({ length: Math.ceil(asks.length / BATCH) }, (_, i) => asks.slice(i * BATCH, (i + 1) * BATCH));
     const got = (await Promise.all(lots.map((lot) => rpc.batch(lot.map((a) => a.req))))).flat();
+    // which of the team's locks are running down (0 or 1): no entry means it is, as in factsCached above
+    const teams = asks.flatMap((a) => a.team.map((w) => ({ n: a.n, w, ...item(b, "DecayingLock", w, a.n) })));
+    const ends = await readMany(rpc, teams.map((t) => ({ req: t.req, dec: (r: unknown) => !(t.set(r) && t.dec(r) === false) })));
+    const fading = new Set(teams.filter((_, i) => ends[i]).map((t) => `${t.n} ${t.w}`));
     const pace = gammaPace(GAMMA_DAY_SEED, { rows: gamma.rows, ts: Date.now() });
     const data = asks.map((a, i): ScoreRaw => {
-      const by = new Map((a.dec(got[i]) as [string, [number, { total: bigint; locked: bigint; available: bigint }][]][]).map(([w, list]) => [w, list.find((x) => x[0] === a.n)?.[1]]));
-      const own = by.get(a.owner);
+      const by = freeOf(a.dec(got[i]), a.n);
+      const sum = (k: "total" | "locked", of = a.team) => Math.round(of.reduce((s, x) => s + tokens(by.get(x)?.[k] ?? 0), 0));
       const w = weights.get(a.n);
       const miners = Array.isArray(w) && w.length === 5 ? Number(w[4]) / 2 ** 64 : 0;
       const kept = 1 - miners * (Number((burned.get(a.n) as bigint | undefined) ?? 0) / 2 ** 64);
@@ -130,7 +234,7 @@ const scoreCached = cached(
         n: a.n,
         reg: Number(regs.get(a.n)),
         perDay: Math.round(tokens(blocks.get(a.n) ?? 0) * 7_200 * kept),
-        team: own ? [Math.round(tokens(own.total)), Math.round(tokens(own.locked))] : [0, 0],
+        team: [sum("total"), sum("locked"), sum("locked", a.team.filter((w) => fading.has(`${a.n} ${w}`)))],
         whale: a.others.length ? Math.round(Math.max(0, ...a.others.map((x) => tokens(by.get(x)?.available ?? BigInt(0))))) : null,
         gamma: Math.round(pace.get(a.n) ?? 0),
       };
@@ -138,14 +242,13 @@ const scoreCached = cached(
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v1"],
+  ["hub-bt-score-v2"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 
 /** What the chain says about every subnet's token, by number. Empty when it did not answer: the pages go without scores. */
 export const getScoreRaw = cache(async (): Promise<ReadonlyMap<number, ScoreRaw>> => {
-  const held = await getHolders();
-  if (held.ok) for (const h of held.data) biggest.set(h[0], h[4].map((x) => x[0]));
+  await loadWho();
   const r = await settle("bittensor", "Bittensor chain", () => scoreCached(), "bt-score");
   return new Map(r.ok ? r.data.map((x) => [x.n, x]) : []);
 });

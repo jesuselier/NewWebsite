@@ -11,6 +11,7 @@ import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subne
 import { CANDLE_RANGES, DAY, inUsd } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
+import { unlockPlan, walletRows, type Unlock, type WalletRow } from "./subnetWallets";
 import type { NameRow } from "./subnetNames";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
@@ -146,6 +147,9 @@ export type SubnetPageView = {
   tiles: Tile[];
   score: ScoreCard | null;
   facts: Fact[];
+  /** The biggest wallets, and when the team's locked tokens unlock. */
+  wallets: WalletRow[];
+  unlock: Unlock | null;
   near: { n: number; name: string; slug: string; logo: string | null; place: string }[];
 };
 
@@ -187,6 +191,8 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     raw && r.priceTao !== null
       ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
       : [];
+  const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
+  const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
   const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
@@ -211,6 +217,8 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     tiles,
     score: cardOf(score),
     facts,
+    wallets,
+    unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null,
     near: near.map(({ row, place }) => {
       const nm = nameOf(row);
       return { n: row.netuid, name: nm, slug: subnetSlug(row.netuid, nm), logo: logoOf(row.netuid, ids[row.netuid]), place };

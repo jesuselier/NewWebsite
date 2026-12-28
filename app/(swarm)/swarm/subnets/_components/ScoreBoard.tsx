@@ -7,13 +7,15 @@ import { Ahead, Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
 import { ScoreChip } from "./Score";
 
-const FIRST = 25;
+/** The page opens on this many, next to each other. */
+const FIRST = 5;
 /** Column heads short enough for a row of eight; which end is the good one, so a first tap puts the best on top. */
-const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest wallet sells", 1], flow: ["Token inflows", -1], removal: ["Removal risk", -1] } as const;
+const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], flow: ["Token inflows", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
 const ORDERS = [{ key: -1, label: "Score" }, ...COLS.map((c) => ({ key: c.i, label: c.head }))];
 
-/** Every subnet's score and what it is made of, a row each, in color; any few of them alone, next to each other. */
+/** The five best subnets next to each other, the winner of each column checked; behind them every score, and any few picked
+    ones side by side. */
 export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; base: string; taoUsd: number | null }) {
   const { say } = useSay(taoUsd);
   const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
@@ -34,18 +36,21 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
       return (x - y) * dir || b.score - a.score;
     });
   }, [rows, q, by, alone, picks]);
-  const shown = all || q || alone ? list : list.slice(0, FIRST);
-  // a few picked ones next to each other: in every column the best is lit up, unless they all read the same
+  const few = !all && !q && !alone;
+  // a high-risk subnet never stands in the top by score, however many points it has
+  const shown = few ? (by.col === -1 && !by.flip ? list.filter((r) => r.verdict !== "high") : list).slice(0, FIRST) : list;
+  const beside = alone || few;
+  // a few next to each other: in every column the best is lit up, unless they all read the same
   const best = (col: number): string | null => {
-    if (!alone) return null;
+    if (!beside) return null;
     const c = COLS[col];
-    const known = list.filter((r) => r.cells[c.i].x !== null);
+    const known = shown.filter((r) => r.cells[c.i].x !== null);
     const top = known.reduce<BoardRow | null>((m, r) => (m === null || (r.cells[c.i].x! - m.cells[c.i].x!) * c.dir < 0 ? r : m), null);
     const words = new Set(known.map((r) => say(r.cells[c.i].w)));
     return top && words.size > 1 ? say(top.cells[c.i].w) : null;
   };
   const tops = COLS.map((_, i) => best(i));
-  const high = alone && new Set(list.map((r) => r.score)).size > 1 ? Math.max(...list.map((r) => r.score)) : null;
+  const high = beside && new Set(shown.map((r) => r.score)).size > 1 ? Math.max(...shown.map((r) => r.score)) : null;
   const order = (col: number) => setBy((was) => ({ col, flip: was.col === col ? !was.flip : false }));
   const toggle = (n: number) => {
     setPicks((was) => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n]));
@@ -64,7 +69,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
   return (
     <section className="sb" aria-labelledby="sb-h">
       <div className="sg-head">
-        <h2 id="sb-h" ref={head}>{alone ? `Your ${picks.length} picks` : "Every score"}</h2>
+        <h2 id="sb-h" ref={head}>{alone ? "Side by side" : few ? `${by.flip ? "Bottom" : "Top"} ${FIRST}` : "Every score"}</h2>
         <label className="sg-find">
           <span className="sr-only">Search by name or number</span>
           <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" autoComplete="off" spellCheck={false} />
@@ -132,13 +137,13 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
       ) : (
         <p className="sg-none">No subnet matches &ldquo;{find.trim()}&rdquo;.</p>
       )}
-      {!all && !q && !alone && list.length > FIRST ? (
+      {few && list.length > FIRST ? (
         <button type="button" className="btn-out sg-all" onClick={() => setAll(true)}>Show all {list.length}</button>
       ) : null}
       {picks.length ? (
         <div className="sb-bar" role="status">
           <b>{picks.length === 1 ? "1 picked. Add another." : `${picks.length} picked`}</b>
-          {picks.length > 1 ? <button type="button" onClick={() => setOnly((x) => !x)}>{alone ? "Show all" : "Compare"}</button> : null}
+          {picks.length > 1 ? <button type="button" onClick={() => setOnly((x) => !x)}>{alone ? "Back" : "Compare"}</button> : null}
           {pair && alone ? <a href={pair}>Charts too</a> : null}
           <button type="button" className="sb-x" onClick={() => { setPicks([]); setOnly(false); }}>Clear</button>
         </div>
