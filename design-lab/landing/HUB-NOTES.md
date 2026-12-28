@@ -8624,3 +8624,9 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - Every wallet in a list of ten can be opened now, not only those whale watch follows; on Trending too.
 - A visitor who pastes one is led to the members' door.
 - One search on a page: the fields on the screener, All subnets and the scores are gone. The screener's own shows only while the search holds its table to something, with the button that ends it. Words from what a subnet does ("inference") still find it, in the bar's search now.
+
+**Dec 28, 2026, the hours nobody read, and the clock that did not come.** Found while filming Trending: its list was empty on a day with eleven moves over 5%.
+- The public nodes keep a block's prices for 256 blocks now, about 50 minutes; a week ago they had 93 in 100 of a day's. An hour that no server finished in that time was lost, with its moves. Each new reading is kept one by one as well now (`hub-bt-prices-block-v1`, two days, about six an hour), so the next server goes on from there (`sources-trend.ts`).
+- Where a ten minute reading is missing all the same, the candles' own hours stand in (`fillGaps`, `trending.ts`), on the hub's panel and on the Trending page alike. An hour is enough to see a move, ten minutes only tell better when it began.
+- The Terminal's 1H is counted from the same readings as Trending. It said New on every subnet when that hour was missing; New is now only for a subnet with nothing older either (`noChange`, `terminal.ts`), and what was not read stays empty.
+- GitHub's clock for `api/hub/whales/tick` did not come once in its first eight hours, though the job runs well when asked for by hand. `lib/hub/clock.ts`: when the last turn was over 35 minutes ago, whoever has the site open asks for it, once for everyone (a key in the store), the live site only.

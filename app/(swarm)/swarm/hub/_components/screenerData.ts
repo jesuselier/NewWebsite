@@ -60,5 +60,5 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const flows = ok ? ok.data.flows : null;
   const flowOn: Record<FlowWindow, boolean> = { d1: flowsOn(flows, "d1"), w1: flowsOn(flows, "w1") };
   const hide: ColKey[] = [...hiddenCols(items, anchors, snapshot ? snapshot.ts : null), ...(flowOn.d1 ? [] : (["flow1d"] as const))];
-  return { items, monthAnchors, recent: ok, anchors, histAsOf: monthData ? histAsOf : null, hide, flowOn };
+  return { items, monthAnchors, recent: ok, anchors, histAsOf: monthData ? histAsOf : null, hide, flowOn, book };
 });

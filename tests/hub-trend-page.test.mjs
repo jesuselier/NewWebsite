@@ -47,6 +47,6 @@ test("the page is for members, its numbers come from the desk's route, and the c
   assert.match(read(`${dir}_components/TrendLists.tsx`), /onPointerDown=\{\(\) => warmNet\(r\.n\)\} onClick=\{\(\) => onLook\(r\.n\)\}/);
   assert.match(read("lib/hub/sources-desk.ts"), /const pages = \["terminal", "whales", "trending"\] as const;/);
   // the hub's panel and this page tell a move from the same readings
-  assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null\)/);
-  assert.match(read("app/(swarm)/swarm/hub/_components/TrendingPanel.tsx"), /await trendReadings\(bittensor, data\.recent \? data\.recent\.data : null\)/);
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null, book\)/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/TrendingPanel.tsx"), /await trendReadings\(bittensor, data\.recent \? data\.recent\.data : null, data\.book\)/);
 });

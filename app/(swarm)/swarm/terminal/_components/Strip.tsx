@@ -2,7 +2,7 @@
 
 import { usdPrice } from "@/lib/hub/format";
 import { priceText } from "@/lib/hub/subnetView";
-import { changeOf, type TermRow, type TermView } from "@/lib/hub/terminal";
+import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
 import { useSubnets } from "../../whales/_components/follow";
 import { Mark, Pct, Tick } from "./bits";
 import Icon from "./Icon";
@@ -19,7 +19,7 @@ export default function Strip({ view, on, onNet, onEdit }: { view: TermView; on:
   const was = view.taoWas[0];
   const chip = (n: number, row: TermRow | null, px: number | null, text: string, by: number | null) => {
     const go = onNet(n);
-    const inside = <><Mark row={row} size={24} /><b>{row?.name ?? "TAO"}</b><Tick value={px}>{text}</Tick><Pct by={by} /></>;
+    const inside = <><Mark row={row} size={24} /><b>{row?.name ?? "TAO"}</b><Tick value={px}>{text}</Tick><Pct by={by} none={row ? noChange(row, "d1") : ""} /></>;
     return <li key={n}>{go ? <button type="button" aria-current={on === n || undefined} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
   };
   return (

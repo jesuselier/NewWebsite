@@ -134,6 +134,9 @@ test("a change is the price now against its own past price, in the unit that is 
   near(T.changeOf(row(), "d1", { ...live, unit: "usd" }, view), 5);
   near(T.changeOf(row(), "d30", live, view), -0.5);
   assert.equal(T.changeOf(row(), "d90", live, view), null, "it did not exist yet");
+  // what is not known is called new only where nothing older is known either
+  assert.deepEqual(["h1", "d1", "d90"].map((b) => T.noChange({ was: { tao: [1, 1, 2, null], usd: [] } }, b)), ["", "", "New"]);
+  assert.deepEqual(["h1", "d1"].map((b) => T.noChange({ was: { tao: [null, null, null, null], usd: [] } }, b)), ["New", "New"]);
   assert.equal(T.changeOf(row(), "d1", { ...live, px: null }, view), null);
 });
 

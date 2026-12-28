@@ -22,7 +22,7 @@ import { TAO_RANGES } from "./taoPrice";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
-import { trendMoves } from "./trending";
+import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
@@ -315,19 +315,23 @@ export async function getWalletNames(): Promise<Record<string, Who>> {
   return namedWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])));
 }
 
-/** The last reading at or before `t`, when it is no more than a quarter of an hour older. */
-function priceAt(points: ReturnType<Read["book"]["points"]>, t: number): number | null {
-  const last = points.findLast((x) => x[0] <= t);
-  return last && t - last[0] <= 1.5 * STEP_MS && last[1] > 0 ? last[1] : null;
+/** Every subnet's price at each of `steps`, from Trending's readings, so that an hour is the same hour on both: the last one before it, when it is no more than a quarter of an hour older. */
+function pricesAt(readings: readonly TrendReading[], steps: readonly number[]): ReadonlyMap<number, number>[] {
+  const by = [...readings].sort((a, b) => a.ts - b.ts);
+  return steps.map((t) => {
+    const last = by.findLast((r) => r.ts <= t);
+    return new Map(last && t - last.ts <= 1.5 * STEP_MS ? last.prices : []);
+  });
 }
 
 /** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
 export const getTerminal = cache(async (): Promise<TermView | null> => {
-  const [got, scores, recent, days, price] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice()]);
-  if (!got) return null;
+  const [got, scores, recent, days, price, snap] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor()]);
+  if (!got || !snap.ok) return null;
   const { rows, book, ids } = got;
   const { at, rate } = book;
   const steps = Array.from({ length: HOUR_STEPS + 1 }, (_, i) => at - (HOUR_STEPS - i) * STEP_MS);
+  const hour = pricesAt(await trendReadings(snap, recent.ok ? recent.data : null, book), steps);
   const spans = [1, 7, 30, 90].map((d) => d * DAY);
   const five = (x: number | null) => (x === null ? null : Number(x.toPrecision(5)));
   const flows = recent.ok ? recent.data.flows : null;
@@ -361,7 +365,8 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           in1: known(f.flow1d),
           in7: known(f.flow7d),
           was: { tao: spans.map((x) => five(openAt(points, x, at))), usd: spans.map((x) => five(openAt(usd, x, at))) },
-          hour: steps.map((t) => five(priceAt(points, t))),
+          // a slot that changed hands within the hour had another project's price
+          hour: hour.map((px, i) => (steps[i] < book.since(r.netuid, r.registeredAt) ? null : five(px.get(r.netuid) || null))),
           score: s?.score ?? null,
           verdict: s?.verdict ?? null,
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
@@ -376,7 +381,7 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
   const [got, term, snap, recent] = await Promise.all([read(), getTerminal(), getBittensor(), getSubnetRecent()]);
   if (!got || !term || !snap.ok) return null;
   const { rows, book, ids } = got;
-  const readings = await trendReadings(snap, recent.ok ? recent.data : null);
+  const readings = await trendReadings(snap, recent.ok ? recent.data : null, book);
   const moves = trendMoves(readings, new Map(rows.filter((r) => r.started).map((r) => [r.netuid, r.registeredAt]))).h1;
   const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
   const open = term.rows.map((r): TrendRow => {

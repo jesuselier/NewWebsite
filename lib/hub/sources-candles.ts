@@ -212,6 +212,8 @@ export type CandleBook = {
   at: number;
   /** One subnet's readings, oldest first, from its registration on. */
   points: (netuid: number) => Point[];
+  /** Every subnet's price at each reading after `from` (ms), oldest first: one an hour at least, since the archive has what the public nodes forgot. */
+  readings: (from: number) => { ts: number; prices: [netuid: number, tao: number][] }[];
   /** TAO's dollar price by the hour (empty: not known, the pages then show TAO only). */
   rate: TaoRate;
   /** TAO's dollar price now, or null. */
@@ -270,6 +272,15 @@ export const getCandleBook = cache(async (): Promise<CandleBook> => {
       memo.set(netuid, out);
       return out;
     },
+    readings: (from) =>
+      since.t.flatMap((ts, k) => {
+        if (ts <= from) return [];
+        const prices = Object.entries(since.p).flatMap(([n, px]): [number, number][] => {
+          const p = unpackPrice(px, k);
+          return p === null ? [] : [[Number(n), p]];
+        });
+        return [{ ts, prices }];
+      }),
     rate: rows,
     taoUsd: mark ?? rows.at(-1)?.[2] ?? null,
     opened: (netuid) => {

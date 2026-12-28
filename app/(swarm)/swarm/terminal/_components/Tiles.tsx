@@ -7,7 +7,7 @@ import { bytesOf } from "@/lib/hub/myWallet";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { withBars } from "@/lib/hub/taoPrice";
-import { BACKS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
+import { BACKS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import { SPANS, shortWallet, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveMids } from "../../hub/_components/liveData";
@@ -93,7 +93,7 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="sr-only">, change</span>
       </button>
-      {px !== null ? <span className="tm-px"><Tick value={px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} /></span> : null}
+      {px !== null ? <span className="tm-px"><Tick value={px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
     </h2>
   );
 }
@@ -184,7 +184,7 @@ function Cell({ r, col, now, view }: { r: TermRow; col: ColKey; now: Live; view:
     const v = px === null ? null : unit === "usd" ? px * usd! : px;
     return v === null ? <i className="tm-none">None</i> : <Tick value={v}>{priceText(v, unit, true)}</Tick>;
   }
-  if (kind === "change") return <Pct by={changeOf(r, col as Back, now, view)} />;
+  if (kind === "change") return <Pct by={changeOf(r, col as Back, now, view)} none={noChange(r, col as Back)} />;
   if (kind === "score") return r.score === null || !r.verdict ? <i className="tm-none">None</i> : <ScoreChip score={r.score} verdict={r.verdict} />;
   if (kind === "mark") {
     const m = r.marks?.[MARKS.indexOf(col as (typeof MARKS)[number])];
@@ -398,7 +398,7 @@ function WalletTile({ t, desk }: Props) {
       {rows.length ? (
         <ul className="tm-rows">
           {rows.map((r) => {
-            const inside = <>{r.row ? <Mark row={r.row} size={28} /> : <TaoMark size={28} />}<b>{r.name}</b><strong>{amount(r.now)}</strong><Pct by={change([r])} /></>;
+            const inside = <>{r.row ? <Mark row={r.row} size={28} /> : <TaoMark size={28} />}<b>{r.name}</b><strong>{amount(r.now)}</strong><Pct by={change([r])} none={r.row ? noChange(r.row, "d1") : ""} /></>;
             return <li key={r.n}>{r.n ? <button type="button" onClick={() => desk.focus(r.n)}>{inside}</button> : <div>{inside}</div>}</li>;
           })}
         </ul>

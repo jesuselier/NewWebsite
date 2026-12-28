@@ -87,7 +87,7 @@ export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "
     term ? bagAlerts(JSON.parse(term) as TerminalDesk, trend ? (JSON.parse(trend) as TrendPage) : null) : ("off" as const),
     view ? whaleAlerts(view) : ("no answer from the chain" as const),
   ]);
-  if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message}`);
+  if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message} ${String((bags.reason as Error)?.cause ?? "")}`);
   if (alerts.status === "rejected") throw alerts.reason;
   return { desks: done.filter(Boolean).length, alerts: alerts.value, bags: bags.status === "fulfilled" ? bags.value : "failed" };
 }

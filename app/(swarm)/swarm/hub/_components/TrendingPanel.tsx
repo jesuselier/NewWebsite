@@ -8,7 +8,7 @@ import { screenerData, subnetRows } from "./screenerData";
 /**
  * The panel's props, or null without a chain snapshot. The readings (lib/hub/trending.ts): the hour by hour
  * prices of the last day (sources-trend.ts), the screener's own archive read (its head and its 1H and 4H anchors, so the
- * list agrees with the 1H and 4H columns) and the snapshot. The items are the screener's, one array on the page
+ * list agrees with the 1H and 4H columns), the snapshot, and the candles' hours in the gaps. The items are the screener's, one array on the page
  * (screenerData.ts).
  */
 async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceResult<BtHistory>, renderedAt: number): Promise<TrendingViewProps | null> {
@@ -17,7 +17,7 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
   const { rows, histAsOf } = subnetRows(bittensor, bthist);
   if (!rows) return null;
   const data = await screenerData(rows, histAsOf);
-  const readings = await trendReadings(bittensor, data.recent ? data.recent.data : null);
+  const readings = await trendReadings(bittensor, data.recent ? data.recent.data : null, data.book);
   const registeredAt = new Map(subnets.map((s) => [s.netuid, s.registeredAt]));
   const times = readings.map((r) => r.ts);
   return {

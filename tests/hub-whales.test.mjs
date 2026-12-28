@@ -181,6 +181,13 @@ test("members only: the desk's numbers and the wallets ask who is there first, a
   const tick = read("app/(swarm)/swarm/api/hub/whales/tick/route.ts");
   assert.ok(!/DISCORD_WHALE_WEBHOOK/.test(tick));
   assert.match(read("lib/hub/whaleAlerts.ts"), /process\.env\.DISCORD_WHALE_WEBHOOK/);
+  // a turn GitHub skips is asked for by whoever has the site open: once, on the live site, by the light file
+  const clock = read("lib/hub/clock.ts");
+  assert.match(clock, /if \(process\.env\.VERCEL_ENV !== "production" \|\| !storeOpen \|\| Date\.now\(\) < next\) return;/);
+  assert.match(clock, /\["SET", CLOCK, 1, "NX", "EX", DUE_S\]/);
+  assert.ok(!/sources|whaleAlerts|bagAlerts/.test(clock.replace(/\/\/[^\n]*/g, "")), "the prices' route stays light");
+  assert.match(read("app/(swarm)/swarm/api/hub/live/route.ts"), /GET\(\): Promise<Response> \{\n  keepTime\(\);/);
+  assert.match(read("app/(swarm)/swarm/api/hub/whales/tick/route.ts"), /await windClock\(\);\n    const desk = await deskTick\(\);/);
   assert.ok(!/secret|token|webhook/i.test(read(".github/workflows/whale-alerts.yml").replace(/^\s*#.*$/gm, "")), "the workflow holds no secret");
 });
 

@@ -113,6 +113,11 @@ export function changeOf(r: Pick<TermRow, "hour" | "was">, back: Back, live: Liv
   return was && now !== null ? now / was - 1 : null;
 }
 
+/** What stands in for a change that is not known: a subnet that was there over a longer time is not new, its price of then just was not read. */
+export function noChange(r: Pick<TermRow, "was">, back: Back): "New" | "" {
+  return r.was.tao.slice(BACKS.findIndex((b) => b.key === back)).some((x) => x !== null) ? "" : "New";
+}
+
 /** The number a column sorts by. */
 export function sortValue(r: TermRow, key: ColKey, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
   const kind = colOf(key).kind;
