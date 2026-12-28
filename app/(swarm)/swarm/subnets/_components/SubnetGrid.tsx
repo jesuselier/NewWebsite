@@ -51,7 +51,7 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
         <Pick label="Order" value={order} options={ORDERS} onPick={setOrder} wide />
       </div>
       {shown.length ? (
-        <ul className="sg-list">
+        <ul className="sg-list" data-unit={unit}>
           {shown.map((x) => {
             const d = x[unit].sp[day]?.[2] ?? null;
             const m = x[unit].sp[month]?.[2] ?? null;
@@ -62,7 +62,7 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
                   <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}{x.score ? <ScoreChip score={x.score[0]} verdict={x.score[1]} /> : null}</i></span>
                   <span className="sc-px"><b>{price(x)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}<em> past day</em></i>}</span>
                   <span className="sc-shape"><Shape shape={x[unit].shape} label={`${x.name}, 30 days${m === null ? "" : `: ${signedPct(m, 1)}`}`} /></span>
-                  <span className="sc-month">{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>
+                  <span className="sc-month"><span>{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>{x.score ? <span className="sc-score"><span aria-hidden="true">Score</span><ScoreChip score={x.score[0]} verdict={x.score[1]} /></span> : null}</span>
                 </a>
               </li>
             );

@@ -8309,3 +8309,21 @@ coded", "just let the progress bar or graphic explain it", "Is money coming in s
 - `/subnets/scores` is the scoreboard: a row a subnet, every reading in its colour, sorted by any of them, and any few
   picked to stand alone next to each other. A subnet's page opens "at a glance" with its score; the comparison and the
   overview's cards carry it too.
+
+## Dec 28, 2026: One rulebook
+
+- He sent two posts "for design style": don't ask for "premium", start from an official design system, take its sizes,
+  spacing, contrast and touch targets, write one set of rules and never mix two scales. Apple's is the base (their iOS
+  text styles, 44 point controls, 4.5 to 1 contrast); the spacing steps are the ones IBM, Atlassian and Microsoft share.
+- The rules sit at the top of `subnets/_components/subnets.css`: text 13, 15, 17, 20, 28, 34, 48, 72; space 4, 8, 12, 16,
+  24, 32, 48, 64; corners 4, 8, 12, 16, 24 or a pill; weights 400, 600, 800; nothing to tap under 44. A test holds the
+  file to them. Four pages on a computer and a phone went from 38 text sizes to the eight above plus the shared parts, and
+  from 35% of the gaps on a 4 px grid to 98%.
+- The look: dark glass lit from its top edge on near black, colour as light behind it, the choice that is on in white.
+  From the first post's clip, in our own colours; colour still only means good, okay, watch or which subnet.
+- He asked if a third post's five galleries were useful. styles.refero.design is (style files of real products: Linear,
+  Raycast), cta.gallery and footer.design are for the Join Swarm box and the footer. The animated backgrounds
+  (scrollshaders.com) were left out: "the bubbles are quite laggy on mobile". So were ready-made templates: "make unique".
+- The Join Swarm box, the top bar and the footer are the hub's own and keep their sizes until he wants this on all of Swarm.
+- Found while checking every width from 360 px up, and fixed: on a tablet Join Swarm ran off the top bar (the way back is
+  its arrow alone from 641 to 1,023 px), and the score table was too wide under 1,100 px (it is cards there now).
