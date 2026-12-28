@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { DAY, HOUR, type SubCandle } from "@/lib/hub/subnetCandles";
+import type { Geo } from "@/lib/hub/chartTools";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
 import Pick from "./Pick";
 
@@ -39,6 +40,9 @@ type Props<K extends string> = {
   amount: (v: number) => string;
   aside?: ReactNode;
   children?: ReactNode;
+  /** The Terminal's tools (terminal/_components/ChartTools.tsx): over the candles, under them on the same dates, how many
+   * of those panels there are, and what stands in the read-out's place while a member draws. */
+  tools?: { over: (g: Geo) => ReactNode; under: (g: Geo) => ReactNode; panes: number; bar: ReactNode; key: (g: Geo) => ReactNode };
 };
 
 /**
@@ -46,7 +50,7 @@ type Props<K extends string> = {
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children }: Props<K>) {
+export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
   const spec = ranges.find((r) => r.key === range)!;
@@ -82,6 +86,19 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   const change = first && last ? last[4] / (open ?? first[1]) - 1 : null;
   const dir = (v: number) => (v >= 0 ? "up" : "dn");
 
+  // the scale leaves out a price the one now would stand on: on the Terminal the same room is more of the height
+  const near = tools ? (tools.panes ? 10 : 7) : 5;
+  const geo: Geo | null = tools && c.length ? {
+    n,
+    t0: c[0][0],
+    step: spec.step,
+    sel: sel ? at : null,
+    x: (t) => ((t - c[0][0]) / (n * spec.step)) * 100,
+    y,
+    time: (v) => c[0][0] + (v / 100) * n * spec.step,
+    price: (v) => lo - pad + ((TOP - v) / TOP) * (hi - lo + 2 * pad),
+  } : null;
+
   const find = (e: PointerEvent) => {
     const box = plot.current?.getBoundingClientRect();
     if (!box || !n) return;
@@ -108,7 +125,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
       </div>
       {c.length ? (
         <>
-          <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off">
+          {tools?.bar ?? <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off">
             {sel ? (
               <>
                 <div className="cc-when">
@@ -132,8 +149,9 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                 <div className="cc-tr"><dt>Each candle</dt><dd>{spec.each}</dd></div>
               </>
             )}
-          </dl>
-          <div className="cc-box">
+          </dl>}
+          {geo && tools ? tools.key(geo) : null}
+          <div className="cc-box" data-panes={tools?.panes || undefined}>
             <div
               ref={plot}
               className="cc-plot"
@@ -171,11 +189,13 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                 {sel ? <line className="cc-cross" x1={`${x(slot(sel[0]))}%`} x2={`${x(slot(sel[0]))}%`} y1="0" y2="100%" /> : null}
               </svg>
               {last ? <span className={`cc-glow ${dir(last[4] - last[1])}`} style={{ left: `${x(slot(last[0]))}%`, top: `${y(last[4])}%` }} /> : null}
+              {geo && tools ? tools.over(geo) : null}
             </div>
             <div className="cc-y" aria-hidden="true">
-              {ticks.map((t) => (last && Math.abs(y(t) - y(last[4])) < 5 ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
+              {ticks.map((t) => (last && Math.abs(y(t) - y(last[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
               {last ? <b className={dir(last[4] - last[1])} style={{ top: `${y(last[4])}%` }}>{p(last[4])}</b> : null}
             </div>
+            {geo && tools ? tools.under(geo) : null}
             <div className="cc-x" aria-hidden="true">
               {xs.map((k) => (
                 <span key={k.i} style={{ left: `${x(k.i)}%` }}>{k.text}</span>

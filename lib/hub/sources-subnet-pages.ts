@@ -11,8 +11,8 @@ import { trendReadings } from "./sources-trend";
 import { getBigWallets, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
-import { getPrice, getTaoDays } from "./sources-price";
-import { CANDLE_RANGES, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCandles";
+import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
+import { CANDLE_RANGES, closesBefore, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
@@ -463,14 +463,16 @@ export async function getTermChart(n: number): Promise<ChartData | null> {
   if (n === 0) {
     const p = await getPrice();
     if (!p) throw new Error("terminal chart: no price");
-    return { n, at: p.at, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
+    return { n, at: p.at, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, lead: { usd: await getTaoLead(p.charts), tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
   }
   const got = await read();
   if (!got) throw new Error("terminal chart: the chain snapshot is not there");
   if (!got.rows.some((r) => r.netuid === n)) return null;
   const points = got.book.points(n);
   const { usd, tao } = chartOf(points, got.book.rate, got.book.at);
-  return { n, at: got.book.at, usd, tao, opens: { usd: opensOf(inUsd(points, got.book.rate), got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
+  const dollars = inUsd(points, got.book.rate);
+  const leadOf = (of: typeof points, sets: typeof usd) => Object.fromEntries(CANDLE_RANGES.map((r) => { const first = sets[r.key]?.[0][0]; return [r.key, first === undefined ? [] : closesBefore(of, r.step, first)]; }));
+  return { n, at: got.book.at, usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
 }
 /** A date under every so many candles: 6 hours, 2 days, a week and 3 weeks apart. */
 const EVERY = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 } as const;

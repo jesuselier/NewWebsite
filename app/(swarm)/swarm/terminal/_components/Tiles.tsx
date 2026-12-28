@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { bytesOf } from "@/lib/hub/myWallet";
@@ -22,6 +23,7 @@ import { Ten } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
 import WhaleList from "../../whales/_components/WhaleList";
 import { Choose, Mark, Pct, Tick, Toned } from "./bits";
+import { useChartTools } from "./ChartTools";
 import Feed from "./Feed";
 import { useChart, useNows } from "./live";
 import { MonthsTile, TrendTile } from "./TaoTiles";
@@ -119,6 +121,9 @@ export function TileBody({ t, desk }: Props) {
 
 // ---------- a chart
 
+const NO_LEAD: readonly number[] = [];
+const NO_INDS: readonly IndKey[] = [];
+
 function ChartTile({ t, desk }: Props) {
   const n = t.n ?? 0;
   const data = useChart(n);
@@ -134,6 +139,8 @@ function ChartTile({ t, desk }: Props) {
   const bars = n === 0 ? mids?.tao : null;
   const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
   const candles = useMemo(() => (set && spec ? withLive(withBars(set[range] ?? null, spec.step, bars), spec.step, at, price) : null), [set, spec, range, bars, at, price]);
+  const p = (v: number) => priceText(v, unit, true);
+  const { aside, tools } = useChartTools({ n, unit, candles, lead: (typeof data === "object" && data.lead?.[unit][range]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
   if (!ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
@@ -146,9 +153,11 @@ function ChartTile({ t, desk }: Props) {
       onRange={(key) => desk.set(t.id, { range: key })}
       candles={candles}
       open={(unit === "usd" ? data.opens.usd : data.opens.tao)[range] ?? null}
-      p={(v) => priceText(v, unit, true)}
+      p={p}
       full={(v) => priceText(v, unit)}
       amount={(v) => amountText(v, unit)}
+      aside={aside}
+      tools={tools}
     />
   );
 }

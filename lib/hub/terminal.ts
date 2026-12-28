@@ -2,6 +2,7 @@
 // terminal section in the paid part where people can add and organize the different subnets, metrics they're looking at or
 // for"): the kinds of tiles, the numbers a watchlist can show, a layout as it is kept in the member's own browser, and the
 // sums behind the TAO tiles. Pure; the screen is app/(swarm)/swarm/terminal, the readings sources-terminal.ts.
+import { parseInds, type IndKey } from "./chartTools.ts";
 import type { Verdict } from "./holdScore.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
@@ -70,7 +71,7 @@ export type TermView = {
 
 /** One chart's candles, from the terminal's own route: TAO (n 0) in dollars only, a subnet in both. */
 export type ChartRange = { key: string; label: string; step: number; each: string; words: string; every: number };
-export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> } };
+export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> } };
 
 // ---------- the numbers a watchlist can show
 
@@ -296,8 +297,9 @@ export type TileState = {
   back?: Back;
   /** A wallet's public address. */
   addr?: string;
-  /** How far back a chart goes. */
+  /** How far back a chart goes, and what is drawn over it (chartTools.ts INDICATORS). */
   range?: string;
+  ind?: IndKey[];
 };
 export type Layout = { v: 1; tiles: TileState[] };
 
@@ -318,6 +320,7 @@ export function parseLayout(raw: unknown): Layout | null {
     seen.add(id);
     const cut = CUTTABLE.includes(kind) ? parseCut(x.cut) : null;
     const cols = Array.isArray(x.cols) ? [...new Set(x.cols.filter((c): c is ColKey => COL_KEYS.has(c as string)))] : [];
+    const ind = kind === "chart" ? parseInds(x.ind) : [];
     const ns = Array.isArray(x.ns) ? [...new Set(x.ns.filter((n): n is number => isNet(n) && n > 0))].slice(0, 200) : [];
     return [{
       id,
@@ -335,6 +338,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(BACKS.some((b) => b.key === x.back) ? { back: x.back as Back } : {}),
       ...(typeof x.addr === "string" && /^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(x.addr) ? { addr: x.addr } : {}),
       ...(typeof x.range === "string" && /^(1d|7d|30d|90d|1y|all)$/.test(x.range) ? { range: x.range } : {}),
+      ...(ind.length ? { ind } : {}),
     }];
   });
   return { v: 1, tiles };

@@ -106,6 +106,20 @@ export function foldCandles(points: readonly Point[], step: number, from: number
   return out;
 }
 
+/** How many closes before a chart's first candle go with it: what its averages start from (chartTools.ts). */
+export const LEAD = 60;
+/** Those closes, a step apart, oldest first; they stop where a reading is missing. */
+export function closesBefore(points: readonly Point[], step: number, first: number): number[] {
+  const out: number[] = [];
+  let i = points.length - 1;
+  for (let end = first; out.length < LEAD; end -= step) {
+    while (i >= 0 && points[i][0] >= end) i--;
+    if (i < 0 || end - points[i][0] > candleReach(step)) break;
+    out.push(Number(points[i][1].toPrecision(6)));
+  }
+  return out.reverse();
+}
+
 /** The candles with the open one at the price now (a new one starts where the last ended); as they are when it is older. */
 export function withLive(c: readonly SubCandle[] | null, step: number, at: number, price: number | null): readonly SubCandle[] | null {
   if (!c || !c.length || price === null) return c;
