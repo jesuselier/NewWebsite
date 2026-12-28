@@ -72,7 +72,7 @@ test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep th
 });
 
 test("headings: the h1 and the Bittensor h2 name the phrases; the sidebar, the menu and the jump bar keep Bittensor", () => {
-  assert.match(page, new RegExp(`<MembersPage show="hub" title="${H1}" `));
+  assert.match(page, new RegExp(`<MembersPage title="${H1}" `));
   assert.equal([...view.matchAll(/<h1>([^<]*)<\/h1>/g)].map((m) => m[1]).join("|"), H1);
   const bt = read(`${HUB}_components/BittensorSection.tsx`);
   assert.match(bt, new RegExp(`<Section id="bittensor" title="${H2}" updated=`));

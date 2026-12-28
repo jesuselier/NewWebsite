@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 import { backTo, memberPath } from "../lib/member/paths.ts";
 import * as S from "../lib/member/session.ts";
-import { authorizeUrl, hasAccess, whoSignedIn } from "../lib/member/whop.ts";
+import { authorizeUrl, errorNumber, hasAccess, whoSignedIn } from "../lib/member/whop.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -23,9 +23,9 @@ const quiet = async (f) => {
   }
 };
 
-test("the settings: all four or none; without them production has no members at all", () => {
+test("the settings: the three there must be, or none; without them production has no members at all", () => {
   assert.deepEqual(S.whopSettings(ENV).products, ["prod_one", "prod_two"]);
-  for (const k of ["WHOP_CLIENT_ID", "WHOP_CLIENT_SECRET", "WHOP_API_KEY", "WHOP_PRODUCT_IDS"]) {
+  for (const k of ["WHOP_CLIENT_ID", "WHOP_API_KEY", "WHOP_PRODUCT_IDS"]) {
     const env = { ...ENV, [k]: " " };
     assert.equal(S.whopSettings(env), null, k);
     assert.equal(S.memberKey(env), null, k);
@@ -155,6 +155,15 @@ test("signing in at Whop: its own page, state, nonce and PKCE; the id is all tha
   await assert.rejects(whoSignedIn(p, whop("another", "user_abc")), /another sign-in/);
   await assert.rejects(whoSignedIn(p, whop(flow.n, "admin")), /no user id/);
   await assert.rejects(whoSignedIn(p, whop(flow.n, "user_abc", 400)), /400 invalid_grant/);
+  // an app Whop holds as "Public" has no secret: none is sent, and the code still opens only with this browser's verifier
+  const open = S.whopSettings({ ...ENV, WHOP_CLIENT_SECRET: " " });
+  assert.equal(open.clientSecret, null);
+  const sent = [];
+  const look = async (url, init) => (url.endsWith("/oauth/token") && sent.push(Object.keys(JSON.parse(init.body))), whop(flow.n, "user_abc")(url, init));
+  await whoSignedIn({ ...p, clientSecret: open.clientSecret }, look);
+  await whoSignedIn(p, look);
+  assert.deepEqual(sent.map((k) => k.includes("client_secret")), [false, true]);
+  assert.ok(sent.every((k) => k.includes("code_verifier")));
 });
 
 test("is this person a member: yes with any product, no only when Whop says no to all, never by a guess", async () => {
@@ -171,7 +180,10 @@ test("is this person a member: yes with any product, no only when Whop says no t
   assert.equal(await ask({ prod_a: false, prod_b: false }), "no");
   assert.equal(await ask({ prod_a: new Error("down"), prod_b: true }), "yes");
   assert.equal(await ask({ prod_a: 500, prod_b: false }), "down");
-  assert.equal(await ask({ prod_a: 401 }), "down", "our key refused is our fault, not theirs");
+  // our key refused is our fault, not theirs: never a "no", and which of the two it was
+  assert.equal(await ask({ prod_a: 401 }), "key");
+  assert.equal(await ask({ prod_a: 403, prod_b: false }), "scope");
+  assert.equal(await ask({ prod_a: 403, prod_b: true }), "yes");
   assert.equal(await ask({ prod_a: "yes" }), "down");
   assert.equal(await ask({}), "down");
 });
@@ -185,7 +197,27 @@ test("the sign-in's routes: nothing cached, sign out by a form only, the reasons
   assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return go\(request, `\$\{lockedPage\(\)\}#try-again`\);/);
   assert.match(read("app/(swarm)/swarm/hub/_components/Sidebar.tsx"), /<form className="side-out" action=\{SIGN_OUT\} method="post">/);
   const locked = read("app/(swarm)/swarm/_member/MembersPage.tsx");
-  for (const id of ["no-swarm", "try-again"]) assert.ok(locked.includes(`id="${id}"`), id);
+  for (const id of ["no-swarm", "try-again", "error-1", "error-2", "error-3", "error-4", "error-5"]) assert.ok(locked.includes(`  "${id}": "`), id);
+  // the pass check at the door takes only a plain no for a no
+  assert.match(read("proxy.ts"), /if \(answer === "no"\) return clear\(/);
+});
+
+test("a sign-in Whop did not finish names its step by number, never in Whop's words", async () => {
+  const refuse = (error, error_description, status = 401) => async () => Response.json({ error, error_description }, { status });
+  const p = { clientId: "app_a", clientSecret: "s", redirectUri: "https://x.test/back", code: "c", verifier: "v", nonce: "n" };
+  const number = async (get) => whoSignedIn(p, get).then(() => 0, errorNumber);
+  assert.equal(await number(refuse("invalid_client", "client secret lacks oauth:token_exchange")), 1);
+  assert.equal(await number(refuse("invalid_client", "client_secret is invalid")), 2);
+  assert.equal(await number(refuse("invalid_grant", "Authorization code has expired", 400)), 5);
+  assert.equal(await number(async () => { throw new Error("timeout"); }), 5);
+  assert.deepEqual(["key", "scope", "down"].map(errorNumber), [3, 4, 5]);
+});
+
+test("a page for members is one screen to everyone else: its name and the sign-in, no list", () => {
+  const page = read("app/(swarm)/swarm/_member/MembersPage.tsx");
+  assert.doesNotMatch(page, /MembersOnly|SaleCta|<ul/);
+  assert.match(page, /<a className="mp-go" href=\{signInHref\(back\)\} rel="nofollow">Sign in with Whop<\/a>/);
+  assert.match(read("app/(swarm)/swarm/_member/member.css"), /\.mp-door \{[^}]*align-items: center;[^}]* min-height: calc\(100vh - var\(--ga-h\)\); min-height: calc\(100svh - var\(--ga-h\)\)/);
 });
 
 test("no free page or open route reads what is for members", () => {

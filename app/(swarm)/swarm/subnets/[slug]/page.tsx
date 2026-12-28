@@ -102,7 +102,7 @@ export default async function SubnetPage(props: Props) {
   const renderedAt = now();
   const links = hubLinks(process.env.VERCEL_ENV);
   const two = await loadPair(props);
-  if (two?.names) return <MembersPage show="compare" title={`${two.names[0]} vs ${two.names[1]}`} here="subnets" links={links} back={`${links.subnets}/${two.pair.join("-vs-")}`} renderedAt={renderedAt} />;
+  if (two?.names) return <MembersPage title={`${two.names[0]} vs ${two.names[1]}`} here="subnets" links={links} back={`${links.subnets}/${two.pair.join("-vs-")}`} />;
   if (two) {
     if (two.pair[0] === two.pair[1]) permanentRedirect(`${links.subnets}/${two.pair[0]}`);
     notFound();

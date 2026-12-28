@@ -8468,3 +8468,23 @@ Jesus sent ten design rules ("Do u think any of them are useful for us") and ask
 
 - "It's mailchimp". `lib/newsletter.ts` and `api/hub/newsletter` add an address to the audience as pending: Mailchimp sends its own confirmation email, and nobody is added until they click it. This site stores and logs no address. Settings: `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`. The live site hides the box until both are there. Five tries in ten minutes a visitor; a hidden field catches bots; the answer never says whether an address was already on the list.
 - Targon (SN4) has a story, from its team's own readme and miner docs. A video carries its publish date (`on`) when shown. SN4 and SN53 got his interviews.
+
+## The members' door, one screen (Dec 28, 2026, after the launch)
+
+Jesus: "there's way too much text there", "I should be able to see the sign in the center of that page easily", "nice and
+clean in swarm graphics", "maybe in Bittensor colors", "higher quality too like the burn pages", "it should feel like a
+swarm of information", "or a reel of different features right under it"; of the newsletter: "isn't important to push".
+
+- `_member/MembersPage.tsx` is one screen on a phone and a computer: the art, the page's name, "For Swarm members", one white
+  "Sign in with Whop", "Not a member? Join Swarm", the reel. No lists, no price. Gold is the bar's Join Swarm only.
+- The art is `lib/hub/charts/hiveShader.ts`, drawn by `_member/HiveField.tsx`: the logo's own honeycomb as black glass, TAO
+  lit in the core, a subnet's mark on every tile, sparks along the seams. Bittensor's black and white, no hue. Nothing runs
+  behind the words ("looks quite poor against the background"): the art ends above them. The burns page's governor sets its
+  quality; reduced motion gets one still; without WebGL the plain drawing (`.mp-mark`, `public/brand/swarm/comb.svg`) stands.
+- `public/brand/swarm/hive.webp` holds the marks, ten to a row, TAO's first: each cut from our own copy of the subnet's logo
+  (`lib/hub/subnetLogos.json`) as white on black. 87 of them; logos that are a photo or only words are left out.
+- The reel (`_member/Reel.tsx`) shows pictures of the members' pages as they were on Dec 28, 2026 (`public/brand/swarm/reel`).
+  They are pictures, not data: take new ones when a page's look changes. It stops under a finger or a pointer.
+- A sign-in that fails names its step, "Error 1" to "Error 5" (`errorNumber` in `lib/member/whop.ts`), so that a screenshot
+  says what to mend. `WHOP_CLIENT_SECRET` may be left out: an app Whop holds as "Public" has none, and PKCE does the work.
+- The newsletter box is gone (page, route, `lib/newsletter.ts`, its test); git has it if it is ever wanted.

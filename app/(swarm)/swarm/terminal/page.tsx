@@ -20,9 +20,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-const now = () => Date.now();
 
 export default function TerminalDoor() {
   const links = hubLinks(process.env.VERCEL_ENV);
-  return <MembersPage show="terminal" title="Terminal" line="Every subnet and number you follow, on one screen you arrange." here="terminal" links={links} back={links.terminal} renderedAt={now()} />;
+  return <MembersPage title="Terminal" here="terminal" links={links} back={links.terminal} />;
 }

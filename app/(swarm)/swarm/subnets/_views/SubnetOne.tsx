@@ -1,5 +1,4 @@
 import type { HubLinks } from "@/lib/hub/links";
-import { newsSettings } from "@/lib/newsletter";
 import { REVENUE_URL } from "@/lib/hub/revenue";
 import type { MemberSubnetView, SubnetPageView } from "@/lib/hub/sources-subnet-pages";
 import { sameNameAsUs, storyLinks } from "@/lib/hub/subnetPages";
@@ -13,7 +12,6 @@ import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
 import Finder from "../_components/Finder";
 import Logo from "../_components/Logo";
-import Newsletter from "../_components/Newsletter";
 import PriceNow from "../_components/PriceNow";
 import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
@@ -28,8 +26,6 @@ import "../_components/subnets.css";
  */
 export default function SubnetOne({ view, member, links, renderedAt }: { view: SubnetPageView; member?: MemberSubnetView; links: HubLinks; renderedAt: number }) {
   const { story } = view;
-  // on the live site only once Mailchimp's settings are there; a preview shows the box either way
-  const news = process.env.VERCEL_ENV !== "production" || newsSettings(process.env) !== null;
   const miners = member?.facts.find((f) => f.key === "miners");
   const tiles = member?.tiles ?? view.tiles;
   const out = story ? storyLinks(story, view.links) : view.links;
@@ -83,7 +79,6 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
             </section>
           ) : null}
           {story?.videos ? <SubnetVideos name={view.name} videos={story.videos} /> : null}
-          {news ? <Newsletter /> : null}
           <nav className="sp-next" aria-label="Next subnets by size">
             {view.near.map((x) => (
               <a key={x.n} href={`${links.subnets}/${x.slug}`}>
