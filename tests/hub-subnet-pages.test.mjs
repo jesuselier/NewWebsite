@@ -11,7 +11,7 @@ import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/su
 import { bigWallets, domainOf, kindOf, unlockPlan, walletRows } from "../lib/hub/subnetWallets.ts";
 import { aheadOf, barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
 import { findNames } from "../lib/hub/subnetNames.ts";
-import { axisTicks, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
+import { axisTicks, changeNow, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const T0 = Date.UTC(2026, 11, 20);
@@ -151,6 +151,13 @@ test("what the pages draw from the readings, and how numbers read", () => {
   assert.equal(o.sp.length, 3);
   assert.ok(o.sp.every((c) => c[0] >= 0 && c[1] <= 0 && c[2] <= c[0] && c[2] >= c[1]));
   assert.equal(o.shape.length, 120);
+  // counted to the price shown beside it, then carried on by the live one: the same change a subnet's own page gives
+  const px = pts.at(-1)[1] * 1.02;
+  const shown = overviewUnit(pts, now, px).sp;
+  close(shown[0][2], px / pts.at(-1 - 24)[1] - 1, 1e-3);
+  assert.ok(shown.every((c) => c[2] <= c[0] && c[2] >= c[1]));
+  close(changeNow(shown[0][2], px, px * 1.1), (px * 1.1) / pts.at(-1 - 24)[1] - 1, 2e-3);
+  assert.deepEqual([changeNow(null, 1, 2), changeNow(0.05, 1, null), changeNow(0.05, null, 2)], [null, 0.05, 0.05]);
   assert.equal(priceText(10.614, "usd"), "$10.61");
   assert.equal(priceText(0.057073, "tao"), "0.05707 TAO");
   assert.equal(priceText(0.000123456, "tao", true), "0.0001235");

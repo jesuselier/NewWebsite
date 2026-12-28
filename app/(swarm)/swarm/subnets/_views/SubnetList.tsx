@@ -27,7 +27,7 @@ export default function SubnetList({ view, links, renderedAt, member }: { view: 
           <>
             <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
             <div className="sn-in">
-              <SubnetGrid items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
+              <SubnetGrid items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} at={view.at} />
               <details className="ga-how sn-index">
                 <summary>All subnets by number</summary>
                 <ul>
@@ -51,7 +51,7 @@ export default function SubnetList({ view, links, renderedAt, member }: { view: 
           </footer>
         </div>
       </main>
-      <SubnetLife />
+      <SubnetLife live />
     </div>
   );
 }

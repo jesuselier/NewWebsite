@@ -62,7 +62,8 @@
 .nr-bar i.up { background: var(--up); } .nr-bar i.dn { background: var(--dn); }
 .nr-rows .nr-size { color: var(--swarm-text-muted); }
 /* the one it is about */
-.nr :is(tr[data-ai], tr[data-tao]) > * { background: var(--card-2); border-top-color: transparent; }
+/* lit, but dark enough that a red number on it keeps 4.5 to 1 */
+.nr :is(tr[data-ai], tr[data-tao]) > * { background: #242426; border-top-color: transparent; }
 .nr :is(tr[data-ai], tr[data-tao]) + tr > * { border-top-color: transparent; }
 .nr :is(tr[data-ai], tr[data-tao]) > :first-child { border-radius: 12px 0 0 12px; }
 .nr :is(tr[data-ai], tr[data-tao]) > :last-child { border-radius: 0 12px 12px 0; }
@@ -135,7 +136,7 @@ tr[data-ai] .nr-bar i { opacity: 1; }
   .nr-rows tbody .nr-bar { grid-row: 2; grid-column: 1 / -1; width: auto; min-height: 20px; margin: 0 8px; border: 0; }
   .nr-bar i { top: 0; margin: 0; translate: none; height: 8px; }
   .nr :is(tr[data-ai]) > * { border-radius: 0; }
-  .nr tr[data-ai] { border-radius: 12px; background: var(--card-2); }
+  .nr tr[data-ai] { border-radius: 12px; background: #242426; }
   .nr tr[data-ai] > * { background: none; }
   /* name and logo, price over market cap, then two changes */
   .sp thead { display: none; }

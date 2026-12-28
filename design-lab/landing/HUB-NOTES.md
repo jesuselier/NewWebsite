@@ -8459,6 +8459,9 @@ Jesus sent ten design rules ("Do u think any of them are useful for us") and ask
 - Color only where it means something: Sent, Received and Moved are plain, Added is green, Sold is red.
 - Found and fixed on the way: a subnet short now runs a year, so "Ends" says the year ("Dec 27, 2027"); the heatmaps' key says "No data", not "n/a"; Trending opens on 4H when nothing moved in the last hour, instead of an empty box; two tile titles were cut short in the terminal on a laptop.
 - Share pictures: the front page's is TAO's price now over 30 days of candles (`api/hub/tao/card`, drawn by the same `shareCard.tsx` as a subnet's). The hub, whale watch, the terminal, the scores and the subnet list each have their own card in the site's new font (`design-lab/landing/hub-og`); the old one said "Free crypto charts", which a members' page is not.
+- One number, one value: TAO's 24 hour change in the terminal is counted as on the front page, and the prices, changes and market caps on the front page and the subnet list move with the live feed like the pages they open (`SubnetRow.tsx`, `changeNow`).
+- A page is saved for up to half an hour, so its 24 hour low could miss a fall since then. The live feed now carries TAO's last 24 hourly candles (`liveReads.ts` `keptRead`, once a minute an instance, in memory): the low, the high and each TAO chart's newest candles are brought up to now in the browser (`taoPrice.ts` `withBars`, `dayRange`).
+- The bar fits a tablet held upright; the lock beside "Trade or hold scores" draws on every page; red numbers on a highlighted price row read clearly.
 - Not changed, on purpose: the burns fire, and the art on the price and gamma pages.
 
 ## Dec 28, 2026: Newsletter box, Targon, two more videos (preview)

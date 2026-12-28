@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import * as A from "../lib/hub/charts/priceArt.ts";
 import { NARRATIVES, NARR_SPANS, narrRows, parseNarr } from "../lib/hub/narratives.ts";
 import { withLive } from "../lib/hub/subnetCandles.ts";
-import { TAO_RANGES, capOf, dollars, joinBars, priceAgo, taoCharts } from "../lib/hub/taoPrice.ts";
+import { TAO_RANGES, capOf, dayRange, dollars, joinBars, priceAgo, taoCharts, withBars } from "../lib/hub/taoPrice.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -44,6 +44,25 @@ test("the open candle follows the price: its own high and low, a new one when it
   assert.equal(withLive(c, HOUR, T0 + HOUR, null), c);
   assert.equal(withLive(null, HOUR, T0, 8), null);
   assert.deepEqual(c[1], [T0 + HOUR, 10, 12, 10, 11, 5], "the page's own candles are not written to");
+});
+
+test("a page made a while ago: the live feed's hourly candles bring the low, the high and the chart up to now", () => {
+  const h = (i, o, hi, lo, c) => [T0 + i * HOUR, o, hi, lo, c];
+  const page = [[T0, 10, 11, 9, 10, null], [T0 + 4 * HOUR, 10, 12, 10, 11, null]];
+  // the price fell to 6 and came back while the page stood: the candle it fell in says so, and the next one is there
+  const bars = [h(3, 9, 9, 5, 10), h(4, 10, 12, 10, 11), h(5, 11, 11, 6, 8), h(6, 8, 9, 8, 9), h(7, 9, 9, 9, 9), h(8, 9, 14, 9, 13)];
+  assert.deepEqual(withBars(page, 4 * HOUR, bars), [page[0], [T0 + 4 * HOUR, 10, 12, 6, 9, null], [T0 + 8 * HOUR, 9, 14, 9, 13, null]]);
+  assert.deepEqual(page[1], [T0 + 4 * HOUR, 10, 12, 10, 11, null], "the page's own candles are not written to");
+  assert.deepEqual(withBars(page, 4 * HOUR, [h(16, 9, 14, 9, 13)]), page, "nothing past a gap");
+  for (const none of [null, undefined, []]) assert.equal(withBars(page, 4 * HOUR, none), page);
+  assert.equal(withBars(null, HOUR, bars), null);
+  // the last 24 hours: the feed's own once it is there, so an old high is let go of too
+  const server = { hi: 20, lo: 9 };
+  const now = { usd: 13, at: T0 + 8 * HOUR + 60_000 };
+  assert.deepEqual(dayRange(server, bars, now), { hi: 14, lo: 5 });
+  assert.deepEqual(dayRange(server, null, now), { hi: 20, lo: 9 });
+  assert.deepEqual(dayRange(server, null, { ...now, usd: 8 }), { hi: 20, lo: 8 });
+  assert.deepEqual(dayRange(server, bars, { usd: 13, at: T0 + 28 * HOUR }), { hi: 14, lo: 6 });
 });
 
 test("the headline's price in two parts, and the market cap", () => {

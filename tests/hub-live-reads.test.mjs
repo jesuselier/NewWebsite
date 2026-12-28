@@ -3,7 +3,7 @@
 // failing source. Driven with fakes: a clock, counted reads, failing and hanging sources.
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
-import { ANSWER_BY_MS, CHAIN_EVERY_MS, MIDS_EVERY_MS, answerBy, liveReads } from "../lib/hub/liveReads.ts";
+import { ANSWER_BY_MS, CHAIN_EVERY_MS, HOURS_EVERY_MS, MIDS_EVERY_MS, answerBy, keptRead, liveReads } from "../lib/hub/liveReads.ts";
 
 const T0 = 1_796_000_000_000;
 const flush = () => new Promise((r) => setImmediate(r));
@@ -176,4 +176,25 @@ test("answerBy: the promise when it is in time, the fallback at the deadline, an
   } finally {
     mock.timers.reset();
   }
+});
+
+test("TAO's hourly candles: asked once a minute at most, never twice at once, the last good list kept through a failure", async () => {
+  let t = T0;
+  let calls = 0;
+  let fail = false;
+  const warnings = [];
+  const kept = keptRead(async () => { calls++; if (fail) throw new Error("busy"); return [calls]; }, HOURS_EVERY_MS, (m) => warnings.push(m), () => t);
+  assert.equal(kept.last(), null);
+  assert.deepEqual(await Promise.all([kept.get(), kept.get(), kept.get()]), [[1], [1], [1]]);
+  t += HOURS_EVERY_MS - 1;
+  assert.deepEqual(await kept.get(), [1]);
+  assert.equal(calls, 1);
+  t += 1;
+  fail = true;
+  assert.deepEqual(await kept.get(), [1]);
+  assert.deepEqual([calls, warnings], [2, ["busy"]]);
+  t += HOURS_EVERY_MS;
+  fail = false;
+  assert.deepEqual(await kept.get(), [3]);
+  assert.deepEqual(kept.last(), [3]);
 });

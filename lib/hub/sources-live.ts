@@ -1,9 +1,10 @@
 import "server-only";
 import { readLiveHead } from "./bittensorReader";
 import { decodePrices, okTs, type PriceList } from "./bittensorRecent";
+import { parseCandles } from "./candles";
 import { parseAllMids } from "./hyperliquid";
 import { liveWire, type LiveWire } from "./live";
-import { liveReads } from "./liveReads";
+import { answerBy, HOURS_EVERY_MS, keptRead, liveReads, type LiveMidsRead } from "./liveReads";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, hlInfo, sized } from "./sources";
 
 // The live endpoint's two reads (app/(swarm)/swarm/api/hub/live; the browser asks it every 5 s while the tab is
@@ -14,6 +15,9 @@ import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, hlInfo, sized } from ".
 //   what                                                                    every    weight / node calls
 //   Hyperliquid allMids: every perp's mid (main dex, 235 on Dec 7, 2026;    5 s      2 (12 a minute: 24)
 //   about 3.5 KB kept of the 25 KB answer)
+//   Hyperliquid candleSnapshot TAO 1h, the last day (25 rows): the 24      60 s     20
+//   hour low and high, and a chart's newest candles, are newer than the
+//   page around them (Dec 28, 2026)
 //   the finalized head's block, time and every subnet's alpha price         12 s     2 POSTs to the public node
 //   (bittensorReader.ts readLiveHead)                                                (3 on an instance's first)
 //
@@ -24,15 +28,29 @@ import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, hlInfo, sized } from ".
 
 /** One allMids call at most this long. */
 const MIDS_TIMEOUT_MS = 4_000;
+/** The mids wait this long at most for the candles; later ones serve the next request. */
+const HOURS_WAIT_MS = 1_000;
 /** The chain read's whole budget: the head, the codecs on an instance's first read, the prices (the endpoint answers
  * earlier without it, ANSWER_BY_MS; the read carries on and serves the next request). */
 const CHAIN_BUDGET_MS = 8_000;
 
 type Chain = { t: number; block: number; prices: PriceList };
 
-async function readMids(): Promise<{ t: number; mids: Record<string, number> }> {
+const hours = keptRead(
+  async () => {
+    const now = Date.now();
+    const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval: "1h", startTime: now - 25 * 3_600_000, endTime: now } }, undefined, MIDS_TIMEOUT_MS);
+    return parseCandles(raw).map((c) => c.slice(0, 5));
+  },
+  HOURS_EVERY_MS,
+  (message) => console.error(`[hub] live tao hours: ${message}`),
+);
+
+async function readMids(): Promise<LiveMidsRead> {
   const t = Date.now();
-  return sized("live mids", { t, mids: parseAllMids(await hlInfo({ type: "allMids" }, undefined, MIDS_TIMEOUT_MS)) });
+  // the mids never wait long for the candles
+  const [mids, tao] = await Promise.all([hlInfo({ type: "allMids" }, undefined, MIDS_TIMEOUT_MS), answerBy(hours.get(), HOURS_WAIT_MS, hours.last)]);
+  return sized("live mids", { t, mids: parseAllMids(mids), ...(tao ? { tao } : {}) });
 }
 
 async function readChain(): Promise<Chain> {

@@ -19,7 +19,11 @@ export const CHAIN_EVERY_MS = 12_000;
 /** The endpoint answers by then with what it has (the browser gives up at 8 s). */
 export const ANSWER_BY_MS = 5_500;
 
-export type LiveMidsRead = { t: number; mids: Record<string, number> };
+/** At most one read of TAO's hourly candles per instance in this window. */
+export const HOURS_EVERY_MS = 60_000;
+
+/** `tao`: its hourly candles over the last day, oldest first (start, open, high, low, close), when they were read. */
+export type LiveMidsRead = { t: number; mids: Record<string, number>; tao?: readonly (readonly number[])[] };
 export type LiveChainRead<P> = { t: number; block: number; prices: P };
 
 export type LiveReadDeps<P> = {
@@ -30,6 +34,32 @@ export type LiveReadDeps<P> = {
   now?: () => number;
   warn?: (message: string) => void;
 };
+
+/** One slower read an instance keeps: asked at most once in `every` ms and never twice at once; a failed one keeps the last good. */
+export function keptRead<T>(read: () => Promise<T>, every: number, warn: (message: string) => void = () => {}, now: () => number = Date.now) {
+  let last: T | null = null;
+  let at = -Infinity;
+  let ask: Promise<T | null> | null = null;
+  return {
+    last: () => last,
+    get(): Promise<T | null> {
+      if (ask) return ask;
+      if (now() - at < every) return Promise.resolve(last);
+      at = now();
+      ask = (async () => {
+        try {
+          last = await read();
+        } catch (error) {
+          warn((error as Error)?.message);
+        }
+        return last;
+      })().finally(() => {
+        ask = null;
+      });
+      return ask;
+    },
+  };
+}
 
 /** `p`, or the fallback's value once `ms` have passed without an answer (p keeps running). */
 export function answerBy<T>(p: Promise<T>, ms: number, fallback: () => T): Promise<T> {

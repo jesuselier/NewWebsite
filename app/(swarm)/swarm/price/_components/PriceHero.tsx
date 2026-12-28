@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { blockText } from "@/lib/hub/burns";
 import { signedPct, usdPrice } from "@/lib/hub/format";
-import { dollars, type PriceView } from "@/lib/hub/taoPrice";
+import { dayRange, dollars, type PriceView } from "@/lib/hub/taoPrice";
 import { useLiveBlock } from "../../gamma/_components/useLiveBlock";
 import PriceField from "./PriceField";
 import { useTao } from "./useTao";
@@ -26,7 +26,7 @@ function Move({ now, then }: { now: number; then: number | null }) {
  * hub's live feed.
  */
 export default function PriceHero({ view, asOf }: { view: PriceView; asOf: string }) {
-  const { usd, live } = useTao(view);
+  const { usd, at: readAt, live, bars } = useTao(view);
   const block = useLiveBlock();
   const words = useRef<HTMLDivElement>(null);
   const num = useRef<HTMLParagraphElement>(null);
@@ -68,8 +68,7 @@ export default function PriceHero({ view, asOf }: { view: PriceView; asOf: strin
   }, [usd]);
 
   const up = usd >= view.ago.day;
-  const hi = Math.max(view.hi, usd);
-  const lo = Math.min(view.lo, usd);
+  const { hi, lo } = dayRange(view, bars, { usd, at: readAt });
   const at = hi > lo ? ((usd - lo) / (hi - lo)) * 100 : 50;
   // the page's light follows the day: the panels below it stay as they are
   useEffect(() => {

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { usdPrice } from "@/lib/hub/format";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText } from "@/lib/hub/subnetView";
-import { TAO_RANGES, type PriceView, type TaoRange } from "@/lib/hub/taoPrice";
+import { TAO_RANGES, withBars, type PriceView, type TaoRange } from "@/lib/hub/taoPrice";
 import CandleView from "../../subnets/_components/CandleView";
 import { useTao } from "./useTao";
 
@@ -14,7 +14,7 @@ export default function TaoChart({ view }: { view: PriceView }) {
   const [range, setRange] = useState<TaoRange>(() => (view.charts["30d"] ? "30d" : (ranges[0]?.key ?? "30d")));
   const now = useTao(view);
   const step = TAO_RANGES.find((r) => r.key === range)!.step;
-  const candles = useMemo(() => withLive(view.charts[range], step, now.at, now.usd), [view, range, step, now.at, now.usd]);
+  const candles = useMemo(() => withLive(withBars(view.charts[range], step, now.bars), step, now.at, now.usd), [view, range, step, now.bars, now.at, now.usd]);
   if (!ranges.length) return null;
   const { day, week, month } = view.ago;
   const open = range === "1d" ? day : range === "7d" ? week : range === "30d" ? month : null;

@@ -1,8 +1,5 @@
-import { compactUsd, signedPct } from "@/lib/hub/format";
 import type { Overview } from "@/lib/hub/sources-subnet-pages";
-import { priceText } from "@/lib/hub/subnetView";
-import Logo from "../../subnets/_components/Logo";
-import Shape from "../../subnets/_components/Shape";
+import SubnetRow from "./SubnetRow";
 
 const SHOWN = 10;
 const SPANS = ["24 hours", "7 days", "30 days"] as const;
@@ -34,23 +31,7 @@ export default function SubnetPrices({ view, base }: { view: Overview; base: str
             </tr>
           </thead>
           <tbody>
-            {rows.map((x) => (
-              <tr key={x.n}>
-                <th scope="row">
-                  <a href={`${base}/${x.slug}`}>
-                    <Logo netuid={x.n} name={x.name} logo={x.logo} size={36} />
-                    <span>{x.name}</span>
-                  </a>
-                </th>
-                <td className="sp-px">{priceText(x.px! * taoUsd, "usd")}</td>
-                {SPANS.map((s, i) => {
-                  const c = x.usd.sp[i];
-                  return <td key={s} className={`sp-c${i}`}>{c ? <b className={c[2] >= 0 ? "up" : "dn"}>{signedPct(c[2], 1)}</b> : null}</td>;
-                })}
-                <td className="sp-cap">{compactUsd(x.cap! * taoUsd)}</td>
-                <td className="sp-sh">{x.usd.shape ? <Shape shape={x.usd.shape} label={`${x.name}, the last 30 days`} /> : null}</td>
-              </tr>
-            ))}
+            {rows.map((x) => <SubnetRow key={x.n} x={x} href={`${base}/${x.slug}`} taoUsd={taoUsd} at={view.at} />)}
           </tbody>
         </table>
       </div>

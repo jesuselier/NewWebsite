@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { signedPct } from "@/lib/hub/format";
-import { priceText, SPANS, type OverviewItem } from "@/lib/hub/subnetView";
+import { changeNow, priceText, SPANS, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
 import Logo from "./Logo";
 import Pick from "./Pick";
 import { ScoreChip } from "./Score";
 import Shape from "./Shape";
 import { useUnit } from "./unit";
+import { useNow } from "./useNow";
 
 type Order = "big" | "up" | "down" | "new";
 const ORDERS = [
@@ -18,14 +19,33 @@ const ORDERS = [
 ] as const satisfies readonly { key: Order; label: string }[];
 const FIRST = 24;
 
+/** One subnet: its price and its changes move with the live feed. The order they stand in does not. */
+function Card({ x, href, unit, taoUsd, at }: { x: OverviewItem; href: string; unit: Unit; taoUsd: number | null; at: number }) {
+  const now = useNow(x.n, { tao: x.px, taoUsd, at });
+  const px = unit === "usd" ? now.usd : now.tao;
+  const then = x.px === null ? null : unit === "tao" ? x.px : taoUsd === null ? null : x.px * taoUsd;
+  const d = changeNow(x[unit].sp[SPANS.indexOf("1d")]?.[2], then, px);
+  const m = changeNow(x[unit].sp[SPANS.indexOf("30d")]?.[2], then, px);
+  return (
+    <li>
+      <a className="sc" data-dir={d === null ? undefined : d >= 0 ? "up" : "dn"} href={href}>
+        <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
+        <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}{x.score ? <ScoreChip score={x.score[0]} verdict={x.score[1]} /> : null}</i></span>
+        <span className="sc-px"><b>{px === null ? "" : priceText(px, unit, true)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}<em> past day</em></i>}</span>
+        <span className="sc-shape"><Shape shape={x[unit].shape} label={`${x.name}, 30 days${m === null ? "" : `: ${signedPct(m, 1)}`}`} /></span>
+        <span className="sc-month"><span>{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>{x.score ? <span className="sc-score"><span aria-hidden="true">Score</span><ScoreChip score={x.score[0]} verdict={x.score[1]} /></span> : null}</span>
+      </a>
+    </li>
+  );
+}
+
 /** Every subnet as a card (a row on phones): 30 days of candles, the price and the past day, in the day's colour. The search also reads what each one says it is. */
-export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null }) {
+export default function SubnetGrid({ items, base, hasUsd, taoUsd, at }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null; at: number }) {
   const unit = useUnit(hasUsd);
   const [order, setOrder] = useState<Order>("big");
   const [find, setFind] = useState("");
   const [all, setAll] = useState(false);
   const day = SPANS.indexOf("1d");
-  const month = SPANS.indexOf("30d");
   const q = find.trim().toLowerCase().replace(/^(sn|subnet)\s*#?(?=\d)/, "");
   const list = useMemo(() => {
     const hits = q ? items.filter((x) => String(x.n) === q || x.name.toLowerCase().includes(q) || (x.line ?? "").toLowerCase().includes(q)) : items;
@@ -39,7 +59,6 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
     return [...hits].sort(by[order]);
   }, [items, q, order, unit, day]);
   const shown = all || q ? list : list.slice(0, FIRST);
-  const price = (x: OverviewItem) => (x.px === null ? "" : unit === "usd" ? (taoUsd === null ? "" : priceText(x.px * taoUsd, "usd")) : priceText(x.px, "tao", true));
   return (
     <section className="sg" aria-labelledby="sg-h">
       <div className="sg-head">
@@ -52,21 +71,7 @@ export default function SubnetGrid({ items, base, hasUsd, taoUsd }: { items: Ove
       </div>
       {shown.length ? (
         <ul className="sg-list" data-unit={unit}>
-          {shown.map((x) => {
-            const d = x[unit].sp[day]?.[2] ?? null;
-            const m = x[unit].sp[month]?.[2] ?? null;
-            return (
-              <li key={x.n}>
-                <a className="sc" data-dir={d === null ? undefined : d >= 0 ? "up" : "dn"} href={`${base}/${x.slug}`}>
-                  <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
-                  <span className="sc-id"><b>{x.name}</b><i>Subnet {x.n}{x.score ? <ScoreChip score={x.score[0]} verdict={x.score[1]} /> : null}</i></span>
-                  <span className="sc-px"><b>{price(x)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}<em> past day</em></i>}</span>
-                  <span className="sc-shape"><Shape shape={x[unit].shape} label={`${x.name}, 30 days${m === null ? "" : `: ${signedPct(m, 1)}`}`} /></span>
-                  <span className="sc-month"><span>{m === null ? (!x.open ? "" : x.young ? "Trading for less than 30 days" : "30 days") : <>30 days <b className={m >= 0 ? "up" : "dn"}>{signedPct(m, 1)}</b></>}</span>{x.score ? <span className="sc-score"><span aria-hidden="true">Score</span><ScoreChip score={x.score[0]} verdict={x.score[1]} /></span> : null}</span>
-                </a>
-              </li>
-            );
-          })}
+          {shown.map((x) => <Card key={x.n} x={x} href={`${base}/${x.slug}`} unit={unit} taoUsd={taoUsd} at={at} />)}
         </ul>
       ) : (
         <p className="sg-none">No subnet matches &ldquo;{find.trim()}&rdquo;.</p>

@@ -91,16 +91,17 @@ export const getScoreboard = cache(async (): Promise<{ rows: BoardRow[]; through
 const cardOf = (s: Score | undefined): ScoreCard | null =>
   s ? { score: s.score, verdict: s.verdict, why: s.why, parts: SCORE_PARTS.map(({ key, label }, i) => { const { got, tone, w, x } = s.parts[i]; return { key, label, w, x, level: levelOf(tone, got), ...(tone ? { tone } : {}) }; }) } : null;
 
-export type Overview = { items: OverviewItem[]; hasUsd: boolean; taoUsd: number | null };
+export type Overview = { items: OverviewItem[]; hasUsd: boolean; taoUsd: number | null; /** When the prices were read, ms. */ at: number };
 
 /** The list anyone may read: no score in it, not even one that is not shown (Dec 28, 2026: scores are for members). */
 export const getSubnetOverview = cache(async (): Promise<Overview> => {
   const got = await read();
-  if (!got) return { items: [], hasUsd: false, taoUsd: null };
+  if (!got) return { items: [], hasUsd: false, taoUsd: null, at: 0 };
   const { rows, book, ids } = got;
   return {
     hasUsd: book.rate.length > 0 && book.taoUsd !== null,
     taoUsd: book.taoUsd,
+    at: book.at,
     items: rows.map((r): OverviewItem => {
       const name = nameOf(r);
       const points = book.points(r.netuid);
@@ -118,8 +119,8 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
         since: book.since(r.netuid, r.registeredAt),
         young: opened === null || book.at - opened < 30 * DAY,
         open: opened !== null,
-        usd: overviewUnit(inUsd(points, book.rate), book.at),
-        tao: overviewUnit(points, book.at),
+        usd: overviewUnit(inUsd(points, book.rate), book.at, r.priceTao && book.taoUsd !== null ? r.priceTao * book.taoUsd : null),
+        tao: overviewUnit(points, book.at, r.priceTao),
       };
     }),
   };
@@ -302,7 +303,7 @@ function priceAt(points: ReturnType<Read["book"]["points"]>, t: number): number 
 
 /** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
 export const getTerminal = cache(async (): Promise<TermView | null> => {
-  const [got, scores, recent, days] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays()]);
+  const [got, scores, recent, days, price] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice()]);
   if (!got) return null;
   const { rows, book, ids } = got;
   const { at, rate } = book;
@@ -315,7 +316,8 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
   return {
     at,
     taoUsd: book.taoUsd,
-    taoWas: spans.map((s) => five(taoAt(rate, at - s))),
+    // a day ago as the exchange counts it, so TAO's 24 hours read the same here as on the front page and the hub
+    taoWas: spans.map((s, i) => (i === 0 && price ? price.ago.day : five(taoAt(rate, at - s)))),
     taoHour: steps.map((t) => five(taoAt(rate, t))),
     trend: trendOf(days),
     months,

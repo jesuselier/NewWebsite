@@ -39,12 +39,21 @@ export type OverviewItem = {
   tao: { sp: (SpanCandle | null)[]; shape: string };
 };
 
-/** One subnet's candles for the overview, in one unit. */
-export function overviewUnit(points: readonly Point[], now: number): OverviewItem["usd"] {
+/** A change as of now: `change` was counted to the price `then`, and the live feed has the price at `now`. */
+export function changeNow(change: number | null | undefined, then: number | null, now: number | null): number | null {
+  if (change === null || change === undefined) return null;
+  return then !== null && now !== null && then > 0 && now > 0 ? (1 + change) * (now / then) - 1 : change;
+}
+
+/** One subnet's candles for the overview, in one unit. Its changes are counted to `px`, the price shown beside them (none: the last point). */
+export function overviewUnit(points: readonly Point[], now: number, px: number | null = null): OverviewItem["usd"] {
   return {
     sp: SPANS.map((k) => {
       const c = spanCandle(points, SPAN_MS[k], now);
-      return c && (c.map(r4) as SpanCandle);
+      const open = c && px !== null && px > 0 ? openAt(points, SPAN_MS[k], now) : null;
+      if (!c || !open) return c && (c.map(r4) as SpanCandle);
+      const d = px! / open - 1;
+      return [Math.max(c[0], d), Math.min(c[1], d), d].map(r4) as SpanCandle;
     }),
     shape: packShape(foldCandles(points, DAY, now - (CARD_SLOTS - 1) * DAY, now), DAY, CARD_SLOTS, now),
   };

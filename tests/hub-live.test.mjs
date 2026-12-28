@@ -108,6 +108,17 @@ test("wire: rao per alpha on the wire, the server's exact TAO price back in the 
   assert.equal(parseLiveWire({ v: 2, hl: wire.hl, bt: wire.bt }), null, "another version");
   assert.equal(parseLiveWire({ v: 1, hl: null, bt: null }), null);
   assert.equal(parseLiveWire("oops"), null);
+  // TAO's hourly candles ride with the mids: whole or not at all, and a bad list costs the mids nothing
+  const H = 3_600_000;
+  const t = Math.floor(MIDS_AT / H) * H;
+  const tao = [[t - H, 150, 156, 149, 155], [t, 155, 157, 152, 155.31]];
+  const withTao = (rows) => bad({ hl: { ...wire.hl, tao: rows } }).hl;
+  assert.deepEqual(withTao(tao).tao, tao);
+  assert.deepEqual(liveWire({ t: MIDS_AT, mids: { TAO: 1 }, tao }, null).hl.tao, tao);
+  for (const rows of [[], "x", [[t, 155, 150, 152, 155]], [tao[1], tao[0]], [[t, 1, 2, 1]], [[t, 1, 2, 0, 1]]]) {
+    assert.equal(withTao(rows).tao, undefined);
+    assert.equal(withTao(rows).mids.get("TAO"), 155.31);
+  }
 });
 
 test("merge: the newer mids and the newer block win, part by part; nothing newer gives the same object back", () => {

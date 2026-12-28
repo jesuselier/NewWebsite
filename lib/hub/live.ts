@@ -47,24 +47,26 @@ export function nextPollIn(errors: number): number {
  */
 export type LiveWire = {
   v: 1;
-  hl: { t: number; mids: Record<string, number> } | null;
+  hl: { t: number; mids: Record<string, number>; tao?: readonly (readonly number[])[] } | null;
   bt: { t: number; block: number; p: [netuid: number, rao: number][] } | null;
 };
 
 /** The server's side: the wire answer from its reads (prices in TAO per alpha, as decodePrices gives them). */
 export function liveWire(
-  hl: { t: number; mids: Record<string, number> } | null,
+  hl: { t: number; mids: Record<string, number>; tao?: readonly (readonly number[])[] } | null,
   bt: { t: number; block: number; prices: PriceList } | null,
 ): LiveWire {
   return {
     v: 1,
-    hl: hl ? { t: hl.t, mids: hl.mids } : null,
+    hl: hl ? { t: hl.t, mids: hl.mids, ...(hl.tao ? { tao: hl.tao } : {}) } : null,
     bt: bt ? { t: bt.t, block: bt.block, p: bt.prices.map(([n, p]): [number, number] => [n, Math.round(p * 1e9)]) } : null,
   };
 }
 
 /** The live numbers as the panels read them. */
-export type LiveMids = { t: number; mids: ReadonlyMap<string, number> };
+/** One of TAO's hourly candles, as lib/hub/taoPrice.ts has them. */
+export type LiveBar = readonly [t: number, o: number, h: number, l: number, c: number];
+export type LiveMids = { t: number; mids: ReadonlyMap<string, number>; tao?: readonly LiveBar[] };
 export type LiveChain = { t: number; block: number; prices: ReadonlyMap<number, number>; list: PriceList };
 export type LiveData = { hl: LiveMids | null; bt: LiveChain | null };
 
@@ -72,6 +74,19 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 /** A plausible time in ms (2020 to 2099). */
 const okT = (t: unknown): t is number => typeof t === "number" && t > 1.6e12 && t < 4.1e12;
 const NAME = /^[A-Za-z0-9]{1,20}$/;
+
+/** TAO's hourly candles, oldest first, or null when any of them is not one. */
+function bars(raw: unknown): LiveBar[] | null {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 30) return null;
+  let last = 0;
+  for (const b of raw) {
+    if (!Array.isArray(b) || b.length !== 5 || !b.every((x) => typeof x === "number" && Number.isFinite(x) && x > 0)) return null;
+    const [t, o, h, l, c] = b as number[];
+    if (!okT(t) || t <= last || h < Math.max(o, c) || l > Math.min(o, c)) return null;
+    last = t;
+  }
+  return raw as LiveBar[];
+}
 
 /**
  * The browser's side: the endpoint's JSON checked and decoded, or null when nothing in it can be trusted. Each part is
@@ -84,7 +99,8 @@ export function parseLiveWire(raw: unknown): LiveData | null {
   if (isObj(raw.hl) && okT(raw.hl.t) && isObj(raw.hl.mids)) {
     const mids = new Map<string, number>();
     for (const [k, v] of Object.entries(raw.hl.mids)) if (NAME.test(k) && typeof v === "number" && Number.isFinite(v) && v > 0) mids.set(k, v);
-    if (mids.size) hl = { t: raw.hl.t, mids };
+    const tao = bars(raw.hl.tao);
+    if (mids.size) hl = { t: raw.hl.t, mids, ...(tao ? { tao } : {}) };
   }
   let bt: LiveChain | null = null;
   const b = raw.bt;
@@ -234,7 +250,8 @@ export function liveTaoUsd(server: number | null, asOf: number, hl: LiveMids | n
 export type DayCandle = [d: number, o: number, h: number, l: number, c: number, v: number];
 
 /**
- * The TAO panel's open candle at the live mid: today's (UTC) close becomes the mid, its high and low widened to it.
+ * The TAO panel's open candle at the live mid: today's (UTC) close becomes the mid, its high and low widened to it and
+ * to the hourly candles of today that came with it.
  * Only while the server's last candle is today's and still open (`partial`), with mids read after the candles (`asOf`).
  */
 export function liveTaoDays(days: DayCandle[], t0: number, partial: boolean, asOf: number, hl: LiveMids | null): DayCandle[] {
@@ -243,7 +260,8 @@ export function liveTaoDays(days: DayCandle[], t0: number, partial: boolean, asO
   if (!hl || px === undefined || !partial || !last || !(hl.t > asOf)) return days;
   if (t0 + last[0] * DAY_MS !== Math.floor(hl.t / DAY_MS) * DAY_MS || px === last[4]) return days;
   const [d, o, h, l, , v] = last;
-  return [...days.slice(0, -1), [d, o, Math.max(h, px), Math.min(l, px), px, v]];
+  const today = (hl.tao ?? []).filter((b) => b[0] >= t0 + d * DAY_MS);
+  return [...days.slice(0, -1), [d, o, Math.max(h, px, ...today.map((b) => b[2])), Math.min(l, px, ...today.map((b) => b[3])), px, v]];
 }
 
 // ---------- the chain: the screener, the subnet heatmap, the Sum of subnet prices

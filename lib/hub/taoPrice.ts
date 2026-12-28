@@ -60,6 +60,27 @@ export function rangeOf(bars: readonly Bar[], from: number): { hi: number; lo: n
   return hi > 0 && lo < Infinity ? { hi, lo } : null;
 }
 
+/**
+ * A chart's candles brought up to the live feed's hourly ones: the last candle takes in the highs and lows since the page
+ * was made, and the ones that have started since are added. Past a gap nothing is.
+ */
+export function withBars(c: readonly SubCandle[] | null, step: number, bars: readonly Bar[] | null | undefined): readonly SubCandle[] | null {
+  if (!c?.length || !bars?.length) return c;
+  const out = [...c];
+  for (const [t, o, h, l, close] of joinBars(bars, step, c[c.length - 1][0])) {
+    const last = out[out.length - 1];
+    if (t === last[0]) out[out.length - 1] = [t, last[1], Math.max(last[2], h), Math.min(last[3], l), close, last[5]];
+    else if (t - last[0] === step) out.push([t, o, h, l, close, null]);
+  }
+  return out;
+}
+
+/** The last 24 hours' highest and lowest: the live feed's candles once it has them, else the page's own. */
+export function dayRange(server: { hi: number; lo: number }, bars: readonly Bar[] | null, now: { usd: number; at: number }): { hi: number; lo: number } {
+  const r = (bars && rangeOf(bars, now.at - DAY)) ?? server;
+  return { hi: Math.max(r.hi, now.usd), lo: Math.min(r.lo, now.usd) };
+}
+
 /** Every range's candles; null where there is too little to draw. */
 export function taoCharts(hours: readonly Bar[], days: readonly Bar[], now: number): Record<TaoRange, SubCandle[] | null> {
   const s5 = (x: number) => Number(x.toPrecision(6));
