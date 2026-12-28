@@ -117,7 +117,8 @@
   .cf-picks .sn-pick button { padding: 0 12px; }
   .cf-wrap { grid-template-columns: 58px minmax(0, 1fr); }
   .cf-y { font-size: 13px; } .cf-y span { right: 10px; }
-  .cf-plot { height: 350px; }
+  .cf { margin-top: 24px; }
+  .cf-plot { height: 300px; }
 }
 
 /* ---------- the cards ---------- */

@@ -231,6 +231,8 @@ export default function ScreenerTable({
   useEffect(
     () =>
       onQuickGo((go) => {
+        // a phone shows one panel of the hub at a time (lib/hub/hubParts.ts): this one, before anything is measured
+        Object.assign(document.documentElement.dataset, { seg: "subnets", panel: "screener" });
         const next = goFind(go, drawn.current, quickSet.current);
         if (next !== null) {
           setFind(next);

@@ -23,11 +23,11 @@ export const DAY = 86_400_000;
 
 export type RangeKey = "1d" | "7d" | "30d" | "90d";
 /** The chart's ranges: how far back, what one candle covers, and the words for both. */
-export const CANDLE_RANGES: readonly { key: RangeKey; label: string; span: number; step: number; each: string; words: string }[] = [
-  { key: "1d", label: "24 hours", span: DAY, step: HOUR, each: "1 hour", words: "the last 24 hours" },
-  { key: "7d", label: "7 days", span: 7 * DAY, step: 4 * HOUR, each: "4 hours", words: "the last 7 days" },
-  { key: "30d", label: "30 days", span: 30 * DAY, step: 12 * HOUR, each: "12 hours", words: "the last 30 days" },
-  { key: "90d", label: "90 days", span: 90 * DAY, step: DAY, each: "1 day", words: "the last 90 days" },
+export const CANDLE_RANGES: readonly { key: RangeKey; label: string; short: string; span: number; step: number; each: string; words: string }[] = [
+  { key: "1d", label: "24 hours", short: "24H", span: DAY, step: HOUR, each: "1 hour", words: "the last 24 hours" },
+  { key: "7d", label: "7 days", short: "7D", span: 7 * DAY, step: 4 * HOUR, each: "4 hours", words: "the last 7 days" },
+  { key: "30d", label: "30 days", short: "30D", span: 30 * DAY, step: 12 * HOUR, each: "12 hours", words: "the last 30 days" },
+  { key: "90d", label: "90 days", short: "90D", span: 90 * DAY, step: DAY, each: "1 day", words: "the last 90 days" },
 ];
 export const DEFAULT_RANGE: RangeKey = "30d";
 

@@ -8610,3 +8610,10 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - Sent by the visit that runs twice an hour (`api/hub/whales/tick`), from the same `newsOf` as the page. One notification about everything new, each thing told once: again only when it has doubled or was gone for 12 hours (`freshNews`). The first run, and one after a long gap, only notes what is going on.
 - An iPhone shows notifications only for a site on the Home Screen, so there the bell explains how. That is what the manifest and the worker in `public/brand/swarm/app` are for; the worker answers no request, so it can never show an old page.
 - Subnets is before Tier list in the bar at the top (Jesus: "subnets should be before tier list section on the top section").
+
+**Dec 28, 2026, the whole site as an app on a phone.** Jesus: "I need the site as a whole to be more mobile friendly / Look into other terminals in crypto, crypto apps and what they do". What the best ones share: one thing on a screen, big rows, the controls where a thumb is, windows that a finger pulls away. Nothing here changes a wide screen.
+- The hub shows one panel at a time under 1,024 px: a chip is a screen, 1 to 2.6 phones long instead of 8 to 12. `lib/hub/hubParts.ts` marks the page (`data-seg`, `data-panel`) before the first paint, `hub/parts.css` hides the rest, and a panel without its rule fails the tests. Every old link still opens the panel it meant (`PANEL_OF`), Back goes to the panel before, and without JavaScript everything shows.
+- A panel has no box on a phone: its name at 24 px, rows of 56 px with 32 px logos, nothing to read under 13 px but a chart's axis and a bubble.
+- A member's page says its name in the bar, beside the mark, so it opens on its numbers and not on a title. The heading is still there for screen readers.
+- Controls take one line: 24H, 7D, 30D where the words do not fit. The Terminal's own tools (dollars or TAO, Arrange, Add a tile) come after its tiles.
+- A window has a grabber and closes when a finger pulls it down, or flicks it. The close button, Back and Escape still do.

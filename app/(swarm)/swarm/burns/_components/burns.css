@@ -489,6 +489,7 @@ html:not([data-js]) .bs-pane + .bs-pane { margin-top: 28px; }
 .bs-all td:first-child { color: var(--swarm-text-muted); }
 @container (max-width: 439px) {
   .bs-all :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  .bs-all thead th { font-size: 13px; }
   .bs-all:not(.bs-all-a, .bs-all-g) :is(th, td):nth-child(5), .bs-all-g :is(th, td):nth-child(4) { display: none; }
 }
 

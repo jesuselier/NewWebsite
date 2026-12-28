@@ -16,9 +16,9 @@ import type { TapeCodes } from "./tape.ts";
 export const MOVE_USD = 100_000;
 export const WHALES = 150;
 export const SPANS = [
-  { key: "1d", label: "24 hours", days: 1 },
-  { key: "7d", label: "7 days", days: 7 },
-  { key: "30d", label: "30 days", days: 30 },
+  { key: "1d", label: "24 hours", short: "24H", days: 1 },
+  { key: "7d", label: "7 days", short: "7D", days: 7 },
+  { key: "30d", label: "30 days", short: "30D", days: 30 },
 ] as const;
 export type SpanKey = (typeof SPANS)[number]["key"];
 

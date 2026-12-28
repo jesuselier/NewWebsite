@@ -249,3 +249,14 @@
   .tm-soon { min-height: 444px; }
   .tm-body .cc-box { grid-template: "plot y" 288px "x ." 32px / minmax(0, 1fr) 62px; }
 }
+
+/* a phone: what changes the screen comes after it, on one line; the first thing under the bar is the screens' own row */
+@media (max-width: 767px) {
+  .tm { display: flex; flex-direction: column; }
+  .tm-top { display: contents; }
+  .tm-top > .sn-pick { margin-top: 16px; }
+  .tm-top > div:last-child { order: 1; flex-wrap: nowrap; justify-content: space-between; gap: 8px; margin-top: 16px; }
+  .tm-top > div:last-child:has(.tm-link) { flex-wrap: wrap; }
+  .tm-top .btn-out { gap: 4px; padding: 0 12px; white-space: nowrap; }
+}
+@media (max-width: 374px) { .tm-top > div:last-child > .sn-pick button { padding: 0 8px; } .tm-top > div:last-child { gap: 4px; } .tm-top > div:last-child > .btn-out { padding: 0 8px; } }

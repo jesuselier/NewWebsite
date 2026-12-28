@@ -9,9 +9,13 @@ import "../../_member/member.css";
  * quiz, which shares this bar, passes its own `name` instead, shown on wide screens), the outline "Swarm hub" (with a lock until a member signs in, Dec 28, 2026) and Join Swarm, gold only while the closing CTA's gold button is off
  * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. The subnet finder (Dec 27, 2026) opens from
  * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
- * beside the header: a fixed box inside its blurred glass would stick to the header). A server component.
+ * beside the header: a fixed box inside its blurred glass would stick to the header). There a members' page has its name
+ * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
+ * A server component.
  */
-export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
+const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch" } as const;
+export default function GammaBarTop({ links, name, title, here = "gamma" }: { links: HubLinks; name?: string; title?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
+  const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
       <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
@@ -20,6 +24,7 @@ export default function GammaBarTop({ links, name, here = "gamma" }: { links: Hu
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
         </a>
+        {now ? <span className="ga-name" aria-hidden="true">{now}</span> : null}
         {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
         <nav className="ga-r" aria-label="Swarm">
           {name ? null : <Finder base={links.subnets} bar />}

@@ -109,7 +109,7 @@
 @media (max-width: 1099px) { .wh-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .wh-hero { padding-top: 32px; }
-  .wh-picks { margin-top: 24px; } .wh-picks .sn-pick button { padding: 0 12px; }
+  .wh-picks { margin-top: 16px; } .wh-picks .sn-pick button { padding: 0 12px; }
   .wh-card { padding: 16px; border-radius: 16px; }
   .wh-sums { gap: 8px; } .wh-sums > div { display: block; padding: 12px; border-radius: 16px; }
   .wh-sums dt { font-size: 13px; } .wh-sums dd { margin-top: 4px; font-size: 17px; } .wh-sums dd + dd { font-size: 13px; } .wh-sums .wh-both dd + dd { font-size: 17px; } .wh-sums .wh-flat { font-size: 13px; }
@@ -122,7 +122,7 @@
 @container wh (max-width: 620px) {
   .wh-bar .sn-pick { width: 100%; } .wh-bar .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
   .wh-bar .sg-find, .wh-bar .sg-find input { width: 100%; }
-  .wh-moves .wh-list li { grid-template: "w v" auto "a n" auto / minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; }
+  .wh-moves .wh-list li { grid-template: "w v" auto "a n" auto / minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 0 8px; }
   .wh-moves .wh-mw { grid-area: w; } .wh-moves strong { grid-area: v; } .wh-act { grid-area: a; } .wh-mn { grid-area: n; justify-self: end; max-width: 200px; }
   .wh-whales .wh-list li > button:first-child { grid-template: "n w v" auto "n t c" auto / 24px minmax(0, 1fr) auto; gap: 8px; padding: 12px 8px; }
   .wh-whales .wh-n { grid-area: n; align-self: start; } .wh-whales .wh-who { grid-area: w; } .wh-whales strong { grid-area: v; } .wh-tops { grid-area: t; } .wh-by { grid-area: c; }

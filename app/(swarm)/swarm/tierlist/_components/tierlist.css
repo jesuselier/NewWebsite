@@ -85,6 +85,7 @@ img[data-tone="dark"]:not(.is-monogram) { background: var(--swarm-text); }
 .tier-letter { font: 800 38px/1 var(--swarm-font-display); white-space: nowrap; }
 .degen-mode .tier-letter { font-size: 26px; }
 .tier-name { max-width: 100%; border-radius: 6px; font: 600 12px/1.2 var(--swarm-font-body); overflow-wrap: anywhere; cursor: pointer; }
+@media (max-width: 1023px), (pointer: coarse) { .tier-name { position: relative; } .tier-name::after { content: ""; position: absolute; inset: -16px 0; } }
 .tier-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tier-name-input { width: 104px !important; font-size: 16px !important; }
 .tier-content { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 92px; padding: 8px 12px; transition: background-color .16s ease; }

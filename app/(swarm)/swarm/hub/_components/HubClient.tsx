@@ -188,18 +188,20 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     };
     let raf = 0;
     let read = "";
+    const narrow = matchMedia("(max-width: 1023px)");
     const spy = () => {
       raf = 0;
-      let current = "";
+      // on a phone the one panel on screen (lib/hub/hubParts.ts partsScript)
+      let current = narrow.matches ? (html.dataset.panel ?? "") : "";
       // a panel in a part the phone is not showing has no box
-      const at = spyIds.flatMap((id) => {
+      const at = current ? [] : spyIds.flatMap((id) => {
         const el = document.getElementById(id);
         return el && el.getClientRects().length ? [{ id, top: el.getBoundingClientRect().top }] : [];
       });
       for (const p of at) if (p.top <= 140) current = p.id;
       // At the page's end the last sections can never reach that line on tall screens (only the
       // footer sits under them): there the last section on screen is the one being read.
-      if (Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
+      if (at.length && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
         for (const p of at) if (p.top < innerHeight) current = p.id;
       }
       if (current === read) return;
@@ -245,7 +247,7 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     };
     part();
     const parts = new MutationObserver(part);
-    parts.observe(html, { attributeFilter: ["data-seg"] });
+    parts.observe(html, { attributeFilter: ["data-seg", "data-panel"] });
     cleanups.push(() => parts.disconnect());
 
     // Campaign and affiliate parameters on the way to the pitch and its checkout.

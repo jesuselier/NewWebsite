@@ -418,6 +418,14 @@ test("Burns, Gamma, Subnets and Tier list side by side at the top of those pages
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
+  // a member's page on a phone: its name beside the mark, the big one kept for screen readers only (Dec 28, 2026)
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{now \? <span className="ga-name" aria-hidden="true">\{now\}<\/span> : null\}/);
+  for (const [file, title] of [["SubnetList", '\\{member \\? "Subnets" : undefined\\}'], ["Scores", '"Trade or hold"']]) assert.match(read(`${SW}subnets/_views/${file}.tsx`), new RegExp(`here="subnets" title=${title}`));
+  const bar = read(`${SW}_member/tabbar.css`);
+  assert.match(bar, /\.ga-name, \.sn-tabs\.on-phone, [^{]*\{ display: none; \}/);
+  assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\)/);
+  const win = read(`${SW}_member/Window.tsx`);
+  assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : <PageTabs links=\{links\} here=\{here\} \/>\}/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);

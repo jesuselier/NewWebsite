@@ -1,7 +1,7 @@
 /* The bar at the foot of a phone's or tablet's screen, on every Swarm page but the quiz (TabBar.tsx, Dec 28, 2026). Marks
    in one gray, white for the page you are on. --tabbar is the room it takes, so nothing ends under it. */
 html { --tabbar: 0px; }
-.tb, .tb-menu, .tb-sheet:not(:popover-open) { display: none; }
+.ga-name, .sn-tabs.on-phone, .tb, .tb-menu, .tb-sheet:not(:popover-open) { display: none; }
 @media (max-width: 1023px) {
   html:has(.tb) { --tabbar: calc(57px + env(safe-area-inset-bottom, 0px)); }
   html:has(.tb) body { padding-bottom: var(--tabbar); }
@@ -20,6 +20,13 @@ html { --tabbar: 0px; }
   .tb-menu:focus-visible { outline: 2px solid #F5F5F7; outline-offset: 2px; }
   /* what was in the bars at the top: here now */
   .pt, .mb-tabs, header.pt-bar .hub-go { display: none !important; }
+  /* a members' page has its name in the bar, so what it shows starts right under it */
+  html[data-in] .gam:not(.mp) .ga-name { display: block; margin: 0 auto 0 -4px; font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.01em; color: #F5F5F7; white-space: nowrap; }
+  html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { width: 36px; overflow: hidden; }
+  html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
+  html[data-in] .gam:not(.mp) :is(.wh-hero, .tm-title, .sn-mb > h1, .sn-mb > p) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  html[data-in] .gam:not(.mp) .sn-mb { padding-top: 16px; }
+  html[data-in] .gam:not(.mp) .sn-mb .sn-tabs:not(.mb-tabs) { display: flex; margin: 0; }
 }
 @media (prefers-reduced-transparency: no-preference) {
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

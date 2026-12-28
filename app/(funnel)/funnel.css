@@ -62,7 +62,7 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
 .ny-steps .ny-win { padding-bottom: 14px; border-radius: 0 0 23px 23px; background: linear-gradient(90deg, rgb(245 197 66 / .15), rgb(245 197 66 / .04)); }
 .ny-win h2 { color: var(--pale); }
 /* the DM link: his X, tall enough to tap */
-.ny-win a { display: inline-block; margin: -10px 0; padding: 10px 0; color: var(--paper); font-weight: 700; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+.ny-win a { display: inline-block; margin: -12px 0; padding: 12px 0; color: var(--paper); font-weight: 700; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 
 /* ---------- screenshots: a strip to swipe on a phone, side by side on a computer ---------- */
 .ny-wins { padding: 48px 0 40px; text-align: center; }

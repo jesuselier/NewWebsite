@@ -175,7 +175,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   // what is on them is a view each, the same one for a member with more in it (Dec 28, 2026, "gated")
   const views = [read(`${DIR}_views/SubnetList.tsx`), read(`${DIR}_views/SubnetOne.tsx`)];
   for (const src of views) {
-    assert.match(src, /<GammaBarTop links=\{links\} here="subnets" \/>/);
+    assert.match(src, /<GammaBarTop links=\{links\} here="subnets"(?: title=\{member \? "Subnets" : undefined\})? \/>/);
     assert.match(src, /<MembersOnly show="subnets?" (?:name=\{view\.name\} )?links=\{links\} back=/);
     assert.match(src, /\{DISCLAIMER\}/);
   }

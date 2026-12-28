@@ -36,5 +36,11 @@ div.tr-row { cursor: default; }
   .tr-two { grid-template-columns: minmax(0, 1fr); }
   .tr-two[data-side="hot"] .tr-new, .tr-two[data-side="new"] .tr-hot { display: none; }
 }
-@media (max-width: 767px) { .tr-in .pk-l { display: none; } .tr-in .pk-s { display: inline; } }
+@media (max-width: 767px) {
+  .tr-in .pk-l { display: none; } .tr-in .pk-s { display: inline; }
+  /* no box round the list: its rows are as wide as the phone */
+  .trp .tr-two .wh-card { padding: 0; border-radius: 0; background: none; }
+  .tr-row { grid-template-columns: 44px minmax(0, 1fr) 72px minmax(72px, auto); }
+  .tr-who i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (max-width: 359px) { .tr-row { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tr-sh { display: none; } }
