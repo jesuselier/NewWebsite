@@ -6,7 +6,7 @@ import { useLabels } from "../../_member/labels";
 import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
 import { useUnit } from "../../subnets/_components/unit";
-import { toggleFollow, useFollowed } from "./follow";
+import { toggleFollow, toggleSubnet, useFollowed, useSubnets } from "./follow";
 
 export type Nets = WhaleView["nets"];
 
@@ -55,9 +55,15 @@ export function TaoMark({ size }: { size: number }) {
 
 /** Follow a wallet: the star, lit once it is on. */
 export function Star({ w, name }: { w: string; name: string }) {
-  const on = useFollowed().includes(w);
+  return <StarButton on={useFollowed().includes(w)} name={name} onTap={() => toggleFollow(w)} />;
+}
+/** Follow a subnet: the Terminal's strip has it from then on. */
+export function NetStar({ n, name }: { n: number; name: string }) {
+  return <StarButton on={useSubnets()?.includes(n) ?? false} name={name} onTap={() => toggleSubnet(n)} />;
+}
+function StarButton({ on, name, onTap }: { on: boolean; name: string; onTap: () => void }) {
   return (
-    <button type="button" className="wh-star" aria-pressed={on} onClick={() => toggleFollow(w)}>
+    <button type="button" className="wh-star" aria-pressed={on} onClick={onTap}>
       <span className="sr-only">Follow {name}</span>
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.1.7-3.7 3.6.9 5.1L10 14.3l-4.6 2.4.9-5.1L2.6 8l5.1-.7z" /></svg>
     </button>

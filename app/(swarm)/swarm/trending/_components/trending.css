@@ -5,7 +5,7 @@
 .tr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; margin-top: 16px; }
 .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tr-head i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
-.tr-two h3 { margin: 32px 0 0; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.tr-head h3 { margin: 32px 0 0; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .tr-list { margin: 12px 0 0; padding: 0; list-style: none; }
 .tr-list li + li { border-top: 1px solid var(--line); }
 .tr-row {

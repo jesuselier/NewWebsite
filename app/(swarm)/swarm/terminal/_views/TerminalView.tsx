@@ -10,6 +10,7 @@ import SubnetLife from "../../subnets/_components/SubnetLife";
 import "../../subnets/_components/subnets.css";
 import "../../whales/_components/whales.css";
 import TerminalDesk from "../_components/TerminalDesk";
+import "../../trending/_components/trending.css";
 import "../_components/terminal.css";
 
 // The members' terminal (Dec 28, 2026). joinswarm.ai/terminal shows members this, and everyone else terminal/page.tsx.
@@ -27,7 +28,9 @@ export default function TerminalView({ links }: { links: HubLinks }) {
             <summary>How to read this</summary>
             <dl className="sf-why">
               <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, pull its bottom right corner to resize it, and use the sliders to choose what it shows. Your screens are kept in this browser.</dd></div>
-              <div><dt>Follow a subnet</dt><dd>Tap a subnet in any list and the charts go to it, unless you told a chart to stay where it is.</dd></div>
+              <div><dt>Tap a subnet</dt><dd>In any list, and the charts and the biggest wallets go to it, unless you told one to stay where it is.</dd></div>
+              <div><dt>Follow a subnet</dt><dd>The plus over the tiles, or the star in a subnet&rsquo;s window. The row on top and the Following part of Activity are yours alone.</dd></div>
+              <div><dt>Filters</dt><dd>The sliders on Watchlist, Trending and Movers leave out subnets by market cap, volume or score.</dd></div>
               <div><dt>TAO trend</dt><dd>The band runs between the average of the past 20 weeks and the 21-week EMA, an average that gives recent weeks more weight. Many traders call it an uptrend above the band and a downtrend below it.</dd></div>
               <div><dt>Subnet season</dt><dd>How many subnets gained on TAO itself. Three in four or more is a subnet season, one in four or fewer a TAO season.</dd></div>
               <div><dt>Team wallets</dt><dd>What left the wallets each team is known to own. Tokens that moved may have been sold, or paid to staff, or sent to another wallet.</dd></div>

@@ -12,7 +12,7 @@ import { useLiveChain } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import { ScoreChip } from "../../subnets/_components/Score";
 import { useChart, warmChart } from "../../terminal/_components/live";
-import { Change, Net, Owner, usePrices } from "./bits";
+import { Change, Net, NetStar, Owner, usePrices } from "./bits";
 
 const got = new Map<number, Promise<TopTen>>();
 /** A subnet's ten biggest wallets, from the members' own route; asked once a visit. */
@@ -39,7 +39,7 @@ function Head({ n, view, base }: Omit<Props, "onWhale">) {
   return (
     <header className="mw-top">
       <Net n={n} nets={view.nets} size={48} />
-      {net ? <a className="btn-out" href={`${base}/${net.slug}`}>Open page</a> : null}
+      {net ? <span className="lb-do"><a className="btn-out" href={`${base}/${net.slug}`}>Open page</a><NetStar n={n} name={net.name} /></span> : null}
     </header>
   );
 }
@@ -110,7 +110,8 @@ export function TopView({ mark, ...at }: Props & { mark: string[] }) {
   );
 }
 
-function Ten({ n, mark, view, onWhale }: Omit<Props, "base"> & { mark: string[] }) {
+/** `bare`: under a title of its own (the Terminal's tile). */
+export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { mark: string[]; bare?: boolean }) {
   const [top, setTop] = useState<TopTen | "wait" | "failed">("wait");
   const { price, amount } = usePrices(view);
   useEffect(() => {
@@ -127,7 +128,7 @@ function Ten({ n, mark, view, onWhale }: Omit<Props, "base"> & { mark: string[] 
   const out = rows.length ? mark.filter((w) => !rows.some((r) => r.w === w)) : [];
   return (
     <>
-      <h3>The 10 biggest wallets</h3>
+      {bare ? null : <h3>The 10 biggest wallets</h3>}
       {top === "wait" ? <p className="wh-none">Reading the chain</p> : top === "failed" ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : (
         <>
           <TopTenList rows={rows} mark={mark} value={(tokens) => amount(tokens * price(n))} onWallet={(w) => known.has(w)} onPick={onWhale} />

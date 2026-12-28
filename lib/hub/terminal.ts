@@ -206,14 +206,18 @@ export function monthsOf(days: readonly (readonly [t: number, close: number])[])
 
 // ---------- the tiles
 
-export type TileKind = "chart" | "list" | "stats" | "tape" | "movers" | "moves" | "whales" | "teams" | "wallet" | "trend" | "months" | "season";
+export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "trend" | "months" | "season";
 /** A tile's size: columns out of 12, and rows. `min`: the least it still reads well at. */
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
   chart: { name: "Price chart", line: "Candlesticks for TAO or any subnet", w: 7, h: 5, minW: 4, minH: 4 },
   list: { name: "Watchlist", line: "Your subnets, your numbers", w: 5, h: 5, minW: 3, minH: 3 },
   stats: { name: "One subnet", line: "Its key numbers in color", w: 4, h: 5, minW: 3, minH: 3 },
+  holders: { name: "Biggest wallets", line: "Who owns the subnet you tap", w: 4, h: 5, minW: 4, minH: 3 },
   tape: { name: "Live trades", line: "Every trade as its block arrives", w: 4, h: 5, minW: 3, minH: 3 },
+  feed: { name: "Activity", line: "Trades, moves and new subnets together", w: 4, h: 6, minW: 3, minH: 3 },
+  trending: { name: "Trending", line: "Moves over 5%, the newest on top", w: 4, h: 6, minW: 3, minH: 3 },
+  fresh: { name: "New subnets", line: "The last ones registered", w: 4, h: 6, minW: 3, minH: 3 },
   movers: { name: "Movers", line: "The biggest gains and falls", w: 4, h: 5, minW: 3, minH: 3 },
   moves: { name: "Whale moves", line: "Every move over $100,000", w: 5, h: 5, minW: 4, minH: 3 },
   whales: { name: "Biggest whales", line: "What each one holds and does", w: 6, h: 5, minW: 4, minH: 3 },
@@ -228,6 +232,44 @@ export const COLUMNS = 12;
 export const MAX_H = 10;
 export const MAX_TILES = 24;
 
+/** A list's filters (Jesus, Dec 28, 2026: "Take inspiration from pump fun, other terminals like FOMO"): each names one of CUTS. */
+export type Cut = { cap?: string; vol?: string; score?: Verdict };
+/** In dollars, from and up to. */
+export const CUTS = {
+  cap: [
+    { key: "s", label: "Under $1M", lo: 0, hi: 1e6 },
+    { key: "m", label: "$1M to $5M", lo: 1e6, hi: 5e6 },
+    { key: "l", label: "Over $5M", lo: 5e6, hi: Infinity },
+  ],
+  vol: [
+    { key: "s", label: "Over $10K", lo: 1e4, hi: Infinity },
+    { key: "m", label: "Over $50K", lo: 5e4, hi: Infinity },
+    { key: "l", label: "Over $250K", lo: 25e4, hi: Infinity },
+  ],
+} as const;
+export const CUT_SCORES = ["hold", "mixed", "trade", "high"] as const satisfies readonly Verdict[];
+/** The tiles that list subnets by their numbers. */
+export const CUTTABLE: readonly TileKind[] = ["list", "trending", "movers"];
+
+function parseCut(raw: unknown): Cut | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { cap, vol, score } = raw as Record<string, unknown>;
+  const cut: Cut = {
+    ...(CUTS.cap.some((c) => c.key === cap) ? { cap: cap as string } : {}),
+    ...(CUTS.vol.some((c) => c.key === vol) ? { vol: vol as string } : {}),
+    ...(CUT_SCORES.some((s) => s === score) ? { score: score as Verdict } : {}),
+  };
+  return Object.keys(cut).length ? cut : null;
+}
+
+/** Whether a subnet passes a list's filters at the prices now; a number nobody knows passes none. */
+export function keeps(r: Pick<TermRow, "cap" | "px" | "vol" | "verdict">, cut: Cut | undefined, live: Pick<Live, "px" | "usd">): boolean {
+  if (!cut) return true;
+  const fits = (tao: number | null, of: { lo: number; hi: number } | undefined) => !of || (tao !== null && live.usd !== null && tao * live.usd >= of.lo && tao * live.usd < of.hi);
+  const cap = r.cap !== null && r.px && live.px !== null ? (r.cap * live.px) / r.px : r.cap;
+  return fits(cap, CUTS.cap.find((c) => c.key === cut.cap)) && fits(r.vol, CUTS.vol.find((c) => c.key === cut.vol)) && (!cut.score || r.verdict === cut.score);
+}
+
 export type TileState = {
   id: string;
   kind: TileKind;
@@ -237,6 +279,10 @@ export type TileState = {
   n?: number;
   /** A chart or a card that stays on its subnet when another is tapped in a list. */
   pin?: true;
+  /** Trades or whale moves that go to the subnet tapped, as a chart does. */
+  go?: true;
+  /** What a list leaves out (keeps below). */
+  cut?: Cut;
   /** A watchlist's subnets (left out: the largest), its numbers, and its order. */
   ns?: number[];
   cols?: ColKey[];
@@ -265,6 +311,7 @@ export function parseLayout(raw: unknown): Layout | null {
     let id = typeof x.id === "string" && /^[a-z0-9]{1,12}$/.test(x.id) ? x.id : "";
     if (!id || seen.has(id)) id = freeId(seen);
     seen.add(id);
+    const cut = CUTTABLE.includes(kind) ? parseCut(x.cut) : null;
     const cols = Array.isArray(x.cols) ? [...new Set(x.cols.filter((c): c is ColKey => COL_KEYS.has(c as string)))] : [];
     const ns = Array.isArray(x.ns) ? [...new Set(x.ns.filter((n): n is number => isNet(n) && n > 0))].slice(0, 200) : [];
     return [{
@@ -274,6 +321,8 @@ export function parseLayout(raw: unknown): Layout | null {
       h: between(x.h, spec.minH, MAX_H, spec.h),
       ...(isNet(x.n) ? { n: x.n } : {}),
       ...(x.pin === true ? { pin: true as const } : {}),
+      ...(x.go === true ? { go: true as const } : {}),
+      ...(cut ? { cut } : {}),
       ...(ns.length ? { ns } : {}),
       ...(cols.length ? { cols } : {}),
       ...(COL_KEYS.has(x.sort as string) ? { sort: x.sort as ColKey } : {}),
@@ -295,18 +344,24 @@ export const WATCH_COLS: readonly ColKey[] = ["price", "d1", "d7", "vol"];
 /** The screens a member starts with: each one is theirs to change, and is kept as they leave it. */
 export const SCREENS = [
   { key: "trader", label: "Trader" },
+  { key: "radar", label: "Radar" },
   { key: "whales", label: "Whales" },
-  { key: "holder", label: "Long term" },
-  { key: "own", label: "My own" },
+  { key: "holder", label: "Long term", short: "Long" },
+  { key: "own", label: "My own", short: "Mine" },
 ] as const;
 export type ScreenKey = (typeof SCREENS)[number]["key"];
 export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
   trader: make([
-    { kind: "chart", w: 7, h: 6, n: 0 },
+    { kind: "chart", w: 7, h: 6, n: 64 },
     { kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"] },
-    { kind: "tape", w: 4, h: 5 },
-    { kind: "movers", w: 4, h: 5, back: "d1" },
-    { kind: "moves", w: 4, h: 5 },
+    { kind: "tape", w: 4, h: 6 },
+    { kind: "holders", w: 4, h: 6, n: 64 },
+    { kind: "trending", w: 4, h: 6 },
+  ]),
+  radar: make([
+    { kind: "fresh", w: 4, h: 9 },
+    { kind: "trending", w: 4, h: 9 },
+    { kind: "feed", w: 4, h: 9 },
   ]),
   whales: make([
     { kind: "moves", w: 7, h: 6 },
@@ -347,7 +402,7 @@ export function parseSaved(text: string | null): Saved {
 export const addTile = (l: Layout, kind: TileKind): Layout => {
   if (l.tiles.length >= MAX_TILES) return l;
   const { w, h } = TILES[kind];
-  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" ? { n: 64 } : {}) }] };
+  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" || kind === "holders" ? { n: 64 } : {}) }] };
 };
 export const dropTile = (l: Layout, id: string): Layout => ({ v: 1, tiles: l.tiles.filter((t) => t.id !== id) });
 /** `next`: undefined takes an option away. */
@@ -362,5 +417,14 @@ export function moveTile(l: Layout, id: string, to: number): Layout {
   tiles.splice(at, 0, ...tiles.splice(from, 1));
   return { v: 1, tiles };
 }
-/** A subnet tapped in a list: every chart and card that is not pinned goes to it. */
-export const lookAt = (l: Layout, n: number): Layout => ({ v: 1, tiles: l.tiles.map((t) => ((t.kind === "chart" || t.kind === "stats") && !t.pin ? { ...t, n } : t)) });
+/** The tiles that show one subnet. */
+export const isOne = (kind: TileKind): boolean => kind === "chart" || kind === "stats" || kind === "holders";
+/** A subnet tapped in a list: every tile of one subnet that is not pinned goes to it, and the trades that follow it.
+ * TAO (0) has a chart and nothing else; trades that follow show every subnet's then. */
+export const lookAt = (l: Layout, n: number): Layout => ({
+  v: 1,
+  tiles: l.tiles.map((t) => {
+    if (isOne(t.kind)) return t.pin || (n === 0 && t.kind !== "chart") ? t : { ...t, n };
+    return t.go ? { ...t, n: n || undefined } : t;
+  }),
+});

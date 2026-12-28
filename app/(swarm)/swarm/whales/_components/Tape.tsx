@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { addressStart, rawOfAddress, tapeFlow } from "@/lib/hub/tape";
+import { useState } from "react";
+import { since } from "@/lib/hub/activity";
+import { tapeFlow } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
-import { useLabels } from "../../_member/labels";
 import Pick from "../../subnets/_components/Pick";
 import { Net, usePrices } from "./bits";
+import { useNames } from "./names";
 import { useTape } from "./tapeStore";
 
 const SIZES = [
@@ -15,15 +16,12 @@ const SIZES = [
 ] as const;
 type Size = (typeof SIZES)[number]["key"];
 
-const ago = (s: number): string => (s < 12 ? "Now" : s < 60 ? `${Math.floor(s / 12) * 12}s` : `${Math.floor(s / 60)}m`);
-
 /** Every purchase and sale of a subnet's token as its block arrives. `only`: one subnet's. */
 export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView; only?: number | null; rows?: number; onNet: (n: number) => void }) {
   const tape = useTape(view.codes);
   const { usd, amount } = usePrices(view);
   const [size, setSize] = useState<Size>("100");
-  const labels = useLabels();
-  const names = useMemo(() => new Map([...Object.entries(view.who).flatMap(([w, x]) => (x.name ? [[w, x.name] as const] : [])), ...Object.entries(labels)].map(([w, name]) => [rawOfAddress(w), name] as const)), [view.who, labels]);
+  const name = useNames(view);
   const min = Number(size) / (usd ?? 200);
   const mine = only ? tape.trades.filter((t) => t.n === only) : tape.trades;
   const shown = mine.filter((t) => t.tao >= min).slice(0, rows);
@@ -48,11 +46,11 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView
           {shown.map((t) => (
             <li key={t.id}>
               <button type="button" onClick={() => onNet(t.n)}>
-                <span className="wh-t">{ago((now - t.ts) / 1000)}</span>
+                <span className="wh-t">{since(now - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
                 <Net n={t.n} nets={view.nets} size={24} />
                 <strong>{amount(t.tao)}</strong>
-                <i>{names.get(t.w) ?? `${addressStart(t.w)}…`}</i>
+                <i>{name(t.w)}</i>
               </button>
             </li>
           ))}

@@ -20,10 +20,12 @@ declare global {
  * the tab comes back to older ones (Jesus, Dec 28, 2026: "it should be often enough people can use the info like a trading
  * terminal"). Prices and trades between two answers are live already (livePoll.ts, tapeStore.ts). The last answer stays
  * up while the next is on its way or does not come. The page itself asks first (DeskFirst.tsx), before this has loaded.
+ * Null: nothing on the page needs it, so it is not asked for.
  */
-export function useDesk<T>(page: "terminal" | "whales" | "trending"): { data: T | null; failed: boolean } {
+export function useDesk<T>(page: "terminal" | "whales" | "trending" | null): { data: T | null; failed: boolean } {
   const [state, setState] = useState<{ data: T | null; failed: boolean }>({ data: null, failed: false });
   useEffect(() => {
+    if (page === null) return;
     let on = true;
     let asking = false;
     let due = 0;

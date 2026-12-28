@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { findNames } from "@/lib/hub/subnetNames";
-import { COLS, COLUMNS, MAX_H, TILES, WATCH_COLS, type ColKey, type TermRow, type TileState } from "@/lib/hub/terminal";
+import { VERDICTS } from "@/lib/hub/holdScore";
+import { COLS, COLUMNS, CUTS, CUTTABLE, CUT_SCORES, MAX_H, TILES, WATCH_COLS, isOne, type ColKey, type Cut, type TermRow, type TileState } from "@/lib/hub/terminal";
 import Pick from "../../subnets/_components/Pick";
+import { putSubnets, useSubnets } from "../../whales/_components/follow";
 import { Mark } from "./bits";
 import Icon from "./Icon";
+import { stripOf } from "./Strip";
 import type { Desk } from "./Tiles";
 
 /** What stands first in the list of subnets: TAO's own chart, or every subnet at once. */
@@ -16,15 +19,20 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
   const { narrow } = desk;
   const spec = TILES[t.kind];
   const set = (next: Partial<TileState>) => desk.set(t.id, next);
-  const nets = t.kind === "chart" || t.kind === "stats" || t.kind === "tape" || t.kind === "moves";
+  const one = isOne(t.kind);
+  const goes = t.kind === "tape" || t.kind === "moves";
   return (
     <>
-      <header className="mw-top"><div><h2>{t.kind === "chart" || t.kind === "stats" ? spec.name : title}</h2></div></header>
-      {t.kind === "chart" || t.kind === "stats" ? (
-        <label className="tm-check"><input type="checkbox" checked={t.pin === true} onChange={(e) => set({ pin: e.target.checked || undefined })} /><span><b>Stay on {title}</b><i>Otherwise it follows the subnet you tap in a list</i></span></label>
+      <header className="mw-top"><div><h2>{one ? spec.name : title}</h2></div></header>
+      {one ? (
+        <label className="tm-check"><input type="checkbox" checked={t.pin === true} onChange={(e) => set({ pin: e.target.checked || undefined })} /><span><b>Stay on {t.kind === "holders" ? "this subnet" : title}</b><i>Otherwise it follows the subnet you tap in a list</i></span></label>
       ) : null}
-      {nets ? <Nets rows={desk.view.rows} zero={ZERO[t.kind]} is={(n) => (n === 0 ? !t.n : t.n === n)} onPick={(n) => set({ n: n || (t.kind === "chart" ? 0 : undefined) })} /> : null}
+      {goes ? (
+        <label className="tm-check"><input type="checkbox" checked={t.go === true} onChange={(e) => set(e.target.checked ? { go: true, n: desk.on || undefined } : { go: undefined, n: undefined })} /><span><b>Follow the subnet I tap</b><i>Otherwise it stays on the one picked here</i></span></label>
+      ) : null}
+      {one || (goes && !t.go) ? <Nets rows={desk.view.rows} zero={ZERO[t.kind]} is={(n) => (n === 0 ? !t.n : t.n === n)} onPick={(n) => set({ n: n || (t.kind === "chart" ? 0 : undefined) })} /> : null}
       {t.kind === "list" ? <ListChoices t={t} rows={desk.view.rows} set={set} /> : null}
+      {CUTTABLE.includes(t.kind) ? <Cuts cut={t.cut ?? {}} set={(cut) => set({ cut })} /> : null}
       <h3>Place{narrow ? "" : " and size"}</h3>
       <div className="tm-steps">
         <Step label="Place" value={`${place + 1} of ${count}`} less={place > 0 ? () => onMove(place - 1) : null} more={place < count - 1 ? () => onMove(place + 1) : null} words={["Earlier", "Later"]} />
@@ -36,6 +44,34 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
         )}
       </div>
       <button type="button" className="btn-out tm-drop" onClick={onDrop}>Remove this tile</button>
+    </>
+  );
+}
+
+/** A list's filters: one choice of each, tapped again to take it off. */
+function Cuts({ cut, set }: { cut: Cut; set: (next: Cut) => void }) {
+  const row = (label: string, key: keyof Cut, options: readonly { key: string; label: string }[]) => (
+    <div className="tm-cut" role="group" aria-label={label}>
+      <h3>{label}</h3>
+      <div className="tm-cols">{options.map((o) => <button key={o.key} type="button" aria-pressed={cut[key] === o.key} onClick={() => set({ ...cut, [key]: cut[key] === o.key ? undefined : o.key })}>{o.label}</button>)}</div>
+    </div>
+  );
+  return (
+    <>
+      {row("Filter by market cap", "cap", CUTS.cap)}
+      {row("Filter by volume, 24 hours", "vol", CUTS.vol)}
+      {row("Filter by score", "score", CUT_SCORES.map((s) => ({ key: s, label: VERDICTS[s] })))}
+    </>
+  );
+}
+
+/** Which subnets the strip over the screens has. */
+export function Follows({ rows }: { rows: readonly TermRow[] }) {
+  const on = stripOf(rows, useSubnets());
+  return (
+    <>
+      <header className="mw-top"><h2>Subnets you follow</h2></header>
+      <Nets rows={rows} many is={(n) => on.includes(n)} onPick={(n) => putSubnets(on.includes(n) ? on.filter((x) => x !== n) : [...on, n])} />
     </>
   );
 }

@@ -43,9 +43,8 @@ test("a row's candles: 24 of an hour each, the open one last; nothing drawn from
 test("the page is for members, its numbers come from the desk's route, and the change is in TAO whatever the prices are shown in", () => {
   const dir = "app/(swarm)/swarm/trending/";
   assert.ok(!/getTrendPage|sources/.test(read(`${dir}page.tsx`)), "nothing of it on the page everyone can open");
-  const board = read(`${dir}_components/TrendBoard.tsx`);
-  assert.match(board, /changeOf\(r, "h1", \{ px, usd: null, unit: "tao", at: t \}, page\)/);
-  assert.match(board, /onPointerDown=\{\(\) => warmNet\(r\.n\)\} onClick=\{\(\) => onLook\(r\.n\)\}/);
+  assert.match(read(`${dir}_components/useTrend.ts`), /changeOf\(r, "h1", \{ px, usd: null, unit: "tao", at: t \}, page\)/);
+  assert.match(read(`${dir}_components/TrendLists.tsx`), /onPointerDown=\{\(\) => warmNet\(r\.n\)\} onClick=\{\(\) => onLook\(r\.n\)\}/);
   assert.match(read("lib/hub/sources-desk.ts"), /const pages = \["terminal", "whales", "trending"\] as const;/);
   // the hub's panel and this page tell a move from the same readings
   assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null\)/);

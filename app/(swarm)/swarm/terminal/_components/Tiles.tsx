@@ -7,18 +7,22 @@ import { bytesOf } from "@/lib/hub/myWallet";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { withBars } from "@/lib/hub/taoPrice";
-import { BACKS, MARKS, TILES, WATCH_COLS, changeOf, colOf, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
+import { BACKS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
+import type { TrendPage } from "@/lib/hub/trendPage";
 import { SPANS, shortWallet, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveMids } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
+import { HotList, NewList } from "../../trending/_components/TrendLists";
 import { Change, Net, TaoMark, usePrices } from "../../whales/_components/bits";
 import Moves from "../../whales/_components/Moves";
 import type { Look } from "../../whales/_components/Sheet";
+import { Ten } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
 import WhaleList from "../../whales/_components/WhaleList";
 import { Choose, Mark, Pct, Tick, Toned } from "./bits";
+import Feed from "./Feed";
 import { useChart, useNows } from "./live";
 import { MonthsTile, TrendTile } from "./TaoTiles";
 import { useWallet } from "./wallet";
@@ -26,6 +30,8 @@ import { useWallet } from "./wallet";
 export type Desk = {
   view: TermView;
   whales: WhaleView;
+  /** Trending and the new subnets, asked for when a tile shows them; null: on its way. */
+  trend: { data: TrendPage | null; failed: boolean };
   base: string;
   narrow: boolean;
   /** Changes one tile's own choices. */
@@ -50,6 +56,7 @@ export function titleOf(t: TileState, desk: Desk): string {
   const row = rowOf(desk, t.n);
   if (t.kind === "chart") return t.n ? (row?.name ?? `Subnet ${t.n}`) : "TAO";
   if (t.kind === "stats") return row?.name ?? "Pick a subnet";
+  if (t.kind === "holders" && row) return `${row.name} wallets`;
   if (t.kind === "tape" && row) return `${row.name} trades`;
   if (t.kind === "moves" && row) return `${row.name} whales`;
   return TILES[t.kind].name;
@@ -96,6 +103,9 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
+  if (t.kind === "holders") return t.n ? <Ten key={t.n} bare n={t.n} mark={[]} view={whales} onWhale={(w) => desk.look({ w })} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
+  if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 8 : 60} onNet={desk.focus} />;
+  if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return <Tape view={whales} only={t.n} rows={narrow ? 8 : 60} onNet={desk.focus} />;
   if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 6 : 40} onWallet={(w) => desk.look({ w })} onNet={(n) => desk.look({ n })} />;
@@ -143,6 +153,27 @@ function ChartTile({ t, desk }: Props) {
   );
 }
 
+// ---------- trending and the new subnets
+
+function PairsTile({ t, desk }: Props) {
+  const { data, failed } = desk.trend;
+  if (!data) return <p className="tm-note">{failed ? "The chain didn\u2019t answer. Trying again." : "Reading the chain"}</p>;
+  if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.focus} />;
+  return (
+    <>
+      <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
+      <div className="tr-head"><h3>Over 5% in an hour</h3><i>1 hour</i></div>
+      <HotList page={data} base={desk.base} onLook={desk.focus} keep={t.cut && ((r, now) => keeps(r, t.cut, now))} />
+    </>
+  );
+}
+
+/** How many subnets a list's filters leave, and the way back to all of them. */
+function CutLine({ t, desk, left, of }: Props & { left: number; of: number }) {
+  if (!t.cut) return null;
+  return <p className="tm-count tm-left"><span>{left} of {of} subnets</span><button type="button" className="tm-link" onClick={() => desk.set(t.id, { cut: undefined })}>Clear filters</button></p>;
+}
+
 // ---------- the watchlist
 
 function Cell({ r, col, now, view }: { r: TermRow; col: ColKey; now: Live; view: TermView }) {
@@ -170,13 +201,15 @@ function ListTile({ t, desk }: Props) {
   const { live } = useNows(view);
   const [open, setOpen] = useState(false);
   const cols = t.cols ?? WATCH_COLS;
-  const rows = useMemo(() => (t.ns ? t.ns.flatMap((n) => view.rows.find((r) => r.n === n) ?? []) : view.rows), [t.ns, view.rows]);
+  const all = useMemo(() => (t.ns ? t.ns.flatMap((n) => view.rows.find((r) => r.n === n) ?? []) : view.rows), [t.ns, view.rows]);
+  const rows = t.cut ? all.filter((r) => keeps(r, t.cut, live(r))) : all;
   const sorted = t.sort ? sortRows(rows, t.sort, t.up === true, live, view) : rows;
   const shown = narrow && !open ? sorted.slice(0, 8) : sorted;
   // the first tap puts the most on top, the second the least, the third the list's own order
   const order = (key: ColKey) => desk.set(t.id, t.sort !== key ? { sort: key, up: undefined } : t.up ? { sort: undefined, up: undefined } : { up: true });
   return (
     <>
+      <CutLine t={t} desk={desk} left={rows.length} of={all.length} />
       <div className="tm-scroll">
         <table className="tm-table">
           <thead>
@@ -236,7 +269,8 @@ function MoversTile({ t, desk }: Props) {
   const { live } = useNows(view);
   const [way, setWay] = useState<"up" | "dn">("up");
   const back = t.back ?? "d1";
-  const all = view.rows.flatMap((r) => {
+  const among = view.rows.filter((r) => keeps(r, t.cut, live(r)));
+  const all = among.flatMap((r) => {
     const by = changeOf(r, back, live(r), view);
     return by === null || Math.abs(by) < 0.0005 || by > 0 !== (way === "up") ? [] : [{ r, by }];
   });
@@ -244,7 +278,8 @@ function MoversTile({ t, desk }: Props) {
   const most = Math.abs(all[0]?.by ?? 1);
   return (
     <>
-      <div className="wh-bar"><Pick label="Which way" value={way} options={WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {view.rows.length} subnets</p></div>
+      <CutLine t={t} desk={desk} left={among.length} of={view.rows.length} />
+      <div className="wh-bar"><Pick label="Which way" value={way} options={WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {among.length} subnets</p></div>
       <ul className="tm-rows">
         {all.slice(0, narrow ? 8 : 40).map(({ r, by }) => (
           <li key={r.n}>
