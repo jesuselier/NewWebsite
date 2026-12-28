@@ -94,7 +94,7 @@ test("the cookies: no script reads the real one, HTTPS and this host only", () =
 });
 
 test("the pages' addresses: which have a member version, and a sign-in only comes back to our own pages", () => {
-  for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"]]) {
+  for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"], ["/swarm/terminal", "terminal"], ["/whales", "whales"]]) {
     assert.equal(memberPath(p, "PASS"), `/swarm/m/PASS/${to}`, p);
   }
   for (const p of ["/", "/burns", "/gamma", "/join", "/swarm/m/x/hub", "/subnets/../hub", "/subnets/0", "/subnets/64-Chutes", "/hubx", "/swarm/swarm/hub", "/subnets/scores/x"]) assert.equal(memberPath(p, "PASS"), null, p);
@@ -105,11 +105,15 @@ test("the pages' addresses: which have a member version, and a sign-in only come
 test("proxy.ts: runs for a member's cookie on the member addresses only, and the secret address is nobody's to ask for", async () => {
   const src = read("proxy.ts");
   const sources = [...src.matchAll(/source: "([^"]+)", has: \[\{ type: "cookie", key: "([^"]+)" \}\]/g)];
-  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/hub", "/subnets/:path*", "/swarm/hub", "/swarm/subnets/:path*", "/swarm/whales", "/whales"]);
+  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/hub", "/subnets/:path*", "/swarm/hub", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/whales", "/terminal", "/whales"]);
   for (const [, , key] of sources) assert.equal(key, S.MEMBER_COOKIE);
   assert.match(src, /matcher: \[\s*"\/swarm\/m\/:path\*",/);
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
   assert.match(src, /out\.headers\.set\("Cache-Control", "private, no-cache, must-revalidate"\);/);
+  // the app's other site has no member pages, whatever cookie comes with the request
+  const host = new RegExp(/if \(!\/(.+)\/i\.test\(request\.headers\.get\("host"\) \?\? ""\)\) return NextResponse\.next\(\);/.exec(src)[1], "i");
+  for (const ok of ["www.joinswarm.ai", "joinswarm.ai", "localhost:3114", "new-website-abc.vercel.app"]) assert.ok(host.test(ok), ok);
+  for (const no of ["www.martinezaccess.com", "martinezaccess.com", "joinswarm.ai.evil.example", "xjoinswarm.ai", ""]) assert.ok(!host.test(no), no);
   // every member page asks for the secret itself, is out of search, and is built or kept only under it
   const M = "app/(swarm)/swarm/m/[pass]/";
   const pages = readdirSync(new URL(M, root), { recursive: true }).map((f) => f.replaceAll("\\", "/")).filter((f) => f.endsWith("page.tsx"));

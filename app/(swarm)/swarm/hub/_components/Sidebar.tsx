@@ -137,6 +137,17 @@ function SignOut() {
   );
 }
 
+/** The members' other pages (Dec 28, 2026): rows of words at the top of the sidebar and of the Menu. */
+function MemberPages({ links }: { links: HubLinks }) {
+  return (
+    <nav className="mem-nav" aria-label="Members' pages">
+      <a href={links.terminal}>Terminal</a>
+      <a href={links.whales}>Whale watch</a>
+      <a href={`${links.subnets}/scores`}>Trade or hold</a>
+    </nav>
+  );
+}
+
 /**
  * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). The logo
  * leads to the price page (joinswarm.ai/). Members have joined, so there is no Join Swarm here since Dec 28, 2026.
@@ -163,6 +174,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
       <QuickFind />
+      <MemberPages links={links} />
       <a className="burns-side" href={links.burns}>
         Burns
       </a>
@@ -188,6 +200,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       </div>
       <p className="side-note">{DISCLAIMER}</p>
       <nav className="menu" id="hub-menu" popover="auto" aria-label="Hub sections">
+        <MemberPages links={links} />
         <a className="menu-burns" href={links.burns}>
           Burn tracker
         </a>

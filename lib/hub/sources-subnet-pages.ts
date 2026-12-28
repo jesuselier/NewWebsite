@@ -5,14 +5,19 @@ import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
 import { getRevenue } from "./sources-revenue";
-import { getHolders, getScoreRaw, getSubnetFacts } from "./sources-subnet-facts";
+import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
+import { getBigWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
-import { CANDLE_RANGES, DAY, inUsd } from "./subnetCandles";
+import { getPrice, getTaoDays } from "./sources-price";
+import { CANDLE_RANGES, DAY, inUsd, openAt, taoAt } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
-import { unlockPlan, walletRows, type Unlock, type WalletRow } from "./subnetWallets";
+import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
+import type { WhaleView } from "./whales";
 import type { NameRow } from "./subnetNames";
+import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
+import { TAO_RANGES } from "./taoPrice";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
@@ -160,6 +165,8 @@ export type MemberSubnetView = SubnetPageView & {
   facts: Fact[];
   /** The biggest wallets, and when the team's locked tokens unlock. */
   wallets: WalletRow[];
+  /** The ten biggest, one by one. */
+  top: TopRow[];
   unlock: Unlock | null;
 };
 
@@ -246,7 +253,8 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
       : [];
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
-  return { ...page, tiles, score: cardOf(score), facts, wallets, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
+  const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name) : [];
+  return { ...page, tiles, score: cardOf(score), facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
 });
 
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };
@@ -268,3 +276,92 @@ export const getSubnetPair = cache(async (an: number, bn: number): Promise<Subne
   const in_ = (unit: "usd" | "tao") => CANDLE_RANGES.filter((r) => r.key !== "90d").map((r) => ({ label: r.words.replace(/^t/, "T"), a: move(a, unit, r.key), b: move(b, unit, r.key) })).filter((m) => m.a !== null || m.b !== null);
   return { a: side(a), b: side(b), moves: { usd: in_("usd"), tao: in_("tao") }, ...compareRows(a, b), taoUsd: a.server.taoUsd };
 });
+
+/** A subnet's ten biggest wallets, for whale watch's window: the same rows as its own page. `price`: TAO a token. */
+export async function getTopTen(netuid: number): Promise<TopTen | null> {
+  const got = await subnetBase(netuid);
+  const pool = got?.r.started ? poolOf(got.r) : null;
+  if (!got || !pool || got.r.priceTao === null) return null;
+  const raw = await getSubnetFacts(netuid, got.holders);
+  if (!raw?.top) return null;
+  return { n: netuid, price: got.r.priceTao, rows: topRows(raw.top, raw.held, pool, (n) => got.rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null, nameOf(got.r)) };
+}
+
+/** Whale watch, for members: the wallets and the moves, every subnet by the name and logo its own page has. */
+export const getWhaleView = cache(async (): Promise<WhaleView | null> => {
+  const [names, teams, book] = await Promise.all([getSubnetNames(), getTeams(), getCandleBook()]);
+  if (!names.length) return null;
+  return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])), book.taoUsd);
+});
+
+/** The last reading at or before `t`, when it is no more than a quarter of an hour older. */
+function priceAt(points: ReturnType<Read["book"]["points"]>, t: number): number | null {
+  const last = points.findLast((x) => x[0] <= t);
+  return last && t - last[0] <= 1.5 * STEP_MS && last[1] > 0 ? last[1] : null;
+}
+
+/** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
+export const getTerminal = cache(async (): Promise<TermView | null> => {
+  const [got, scores, recent, days] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays()]);
+  if (!got) return null;
+  const { rows, book, ids } = got;
+  const { at, rate } = book;
+  const steps = Array.from({ length: HOUR_STEPS + 1 }, (_, i) => at - (HOUR_STEPS - i) * STEP_MS);
+  const spans = [1, 7, 30, 90].map((d) => d * DAY);
+  const five = (x: number | null) => (x === null ? null : Number(x.toPrecision(5)));
+  const flows = recent.ok ? recent.data.flows : null;
+  const known = (v: number | "new" | "out" | null) => (typeof v === "number" ? Math.round(v) : null);
+  const { months, from } = monthsOf(days);
+  return {
+    at,
+    taoUsd: book.taoUsd,
+    taoWas: spans.map((s) => five(taoAt(rate, at - s))),
+    taoHour: steps.map((t) => five(taoAt(rate, t))),
+    trend: trendOf(days),
+    months,
+    from,
+    rows: rows.flatMap((r): TermView["rows"] => {
+      if (!r.started) return [];
+      const name = nameOf(r);
+      const points = book.points(r.netuid);
+      const usd = inUsd(points, rate);
+      const f = flowCells(flows, r.netuid, r.marketCapTao, r.registeredAt);
+      const s = scores.by.get(r.netuid);
+      return [
+        {
+          n: r.netuid,
+          name,
+          slug: subnetSlug(r.netuid, name),
+          logo: logoOf(r.netuid, ids[r.netuid]),
+          px: five(r.priceTao),
+          cap: r.marketCapTao === null ? null : Math.round(r.marketCapTao),
+          vol: f.vol24hTao === null ? null : Math.round(f.vol24hTao),
+          in1: known(f.flow1d),
+          in7: known(f.flow7d),
+          was: { tao: spans.map((x) => five(openAt(points, x, at))), usd: spans.map((x) => five(openAt(usd, x, at))) },
+          hour: steps.map((t) => five(priceAt(points, t))),
+          score: s?.score ?? null,
+          verdict: s?.verdict ?? null,
+          marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
+        },
+      ];
+    }),
+  };
+});
+
+/** The candles of one of the terminal's charts: TAO (0) or a subnet; null: there is no such one. The same as on its own page. */
+export async function getTermChart(n: number): Promise<ChartData | null> {
+  if (n === 0) {
+    const p = await getPrice();
+    if (!p) throw new Error("terminal chart: no price");
+    return { n, at: p.at, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
+  }
+  const got = await read();
+  if (!got) throw new Error("terminal chart: the chain snapshot is not there");
+  if (!got.rows.some((r) => r.netuid === n)) return null;
+  const points = got.book.points(n);
+  const { usd, tao } = chartOf(points, got.book.rate, got.book.at);
+  return { n, at: got.book.at, usd, tao, opens: { usd: opensOf(inUsd(points, got.book.rate), got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
+}
+/** A date under every so many candles: 6 hours, 2 days, a week and 3 weeks apart. */
+const EVERY = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 } as const;

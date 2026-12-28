@@ -528,7 +528,7 @@ test("chain read: the finalized head's block, time and every price in 2 POSTs (3
   assert.equal(warm.length, 2, "the codecs are kept per runtime version");
 });
 
-test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached once for every instance, sent away from the main site", () => {
+test("endpoint: our own origin only, cached 5 s at the CDN, its reads in the instance's memory, sent away from the main site", () => {
   const route = read("app/(swarm)/swarm/api/hub/live/route.ts");
   assert.match(route, /export const runtime = "nodejs";/);
   assert.match(route, /export const dynamic = "force-dynamic";/);
@@ -537,12 +537,11 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads cached onc
   assert.match(route, /import \{ getLive \} from "@\/lib\/hub\/sources-live";/);
   const src = read("lib/hub/sources-live.ts");
   assert.ok(src.startsWith('import "server-only";'));
-  // each entry's revalidate is its gate's window (liveReads.ts: 5 s and 12 s), and every request goes through the gate
-  assert.match(src, /cached\(readMids, \["hub-live-mids-v1"\], \{ revalidate: MIDS_EVERY_MS \/ 1000,/);
-  assert.match(src, /cached\(readChain, \["hub-live-alpha-v1"\], \{ revalidate: CHAIN_EVERY_MS \/ 1000,/);
+  // no Data Cache entry (5 s and 12 s entries were about 730,000 cache writes a month): the gate keeps the last read
+  assert.ok(!/cached\(|unstable_cache/.test(src));
   assert.deepEqual([MIDS_EVERY_MS, CHAIN_EVERY_MS], [5_000, 12_000]);
   assert.match(src, /const \[hl, bt\] = await reads\.get\(\);/);
-  assert.equal((src.match(/midsCached\(\)|chainCached\(\)/g) || []).length, 2, "the entries are asked through the gate only");
+  assert.match(src, /liveReads<PriceList>\(\{\s*readMids,\s*readChain,/, "the sources are asked through the gate only");
   assert.match(src, /hlInfo\(\{ type: "allMids" \}/);
   assert.match(src, /urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
   // the browser asks our own path only, never a source's host, and never while the tab is hidden
@@ -580,7 +579,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);
   // the anchors' times reach both live screeners (a span past its window reads n/a)
-  assert.match(read("app/(swarm)/swarm/hub/_components/SubnetHeatmap.tsx"), /recentAnchors=\{anchorTimes\(data\.recent \? data\.recent\.data : null\)\}/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/SubnetHeatmap.tsx"), /recentAnchors=\{data\.anchors\}/);
   assert.match(read("app/(swarm)/swarm/hub/_components/screenerData.ts"), /priceTs: snapshot \? snapshot\.ts : null/);
 });
 

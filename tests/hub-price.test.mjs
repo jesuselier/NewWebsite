@@ -125,9 +125,9 @@ test("the art: every candle a real day, under the words, over the floor, in fron
 });
 
 // ---------- the page
-test("the page: free, first on the site, ISR at 600 s, one h1, one gold button, no cadence and no advice", () => {
+test("the page: free, first on the site, ISR at 1800 s, one h1, one gold button, no cadence and no advice", () => {
   const page = read(`${P}page.tsx`);
-  assert.match(page, /^export const revalidate = 600;$/m);
+  assert.match(page, /^export const revalidate = 1800;$/m);
   const title = page.match(/const TITLE = "([^"]+)";/)[1];
   const description = page.match(/const DESCRIPTION =\s*"([^"]+)";/)[1];
   assert.ok(title.length <= 60 && title.startsWith("Bittensor Price Today"), `${title.length}`);

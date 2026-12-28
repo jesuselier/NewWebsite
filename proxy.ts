@@ -61,9 +61,11 @@ export const config = {
     "/swarm/m/:path*",
     { source: "/hub", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/hub", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/swarm/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
   ],
 };

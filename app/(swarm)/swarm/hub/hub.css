@@ -240,6 +240,16 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
   }
 }
 @media (forced-colors: active) { .menu-btn::before { forced-color-adjust: none; color: ButtonText; } }
+/* the members' other pages (Dec 28, 2026; Sidebar.tsx): plain rows over the free pages' links, in the sidebar and in the Menu */
+.side > .mem-nav { display: none; }
+.mem-nav a { display: flex; align-items: center; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
+.menu .mem-nav a { min-height: 48px; border-bottom: 1px solid var(--swarm-line); }
+@media (min-width: 1024px) {
+  .side > .mem-nav { display: block; margin: 12px 0 4px; }
+  .side > .mem-nav a { min-height: 36px; padding: 0 12px; border-radius: 10px; }
+  .side > .mem-nav a:hover { background: var(--swarm-surface-raised); }
+}
+@media (min-width: 1024px) and (pointer: coarse) { .side > .mem-nav a { min-height: 44px; } }
 /* the Menu's first links, above the section links, two by two */
 .menu-burns { display: inline-flex; vertical-align: top; align-items: center; gap: 9px; box-sizing: border-box; width: 50%; min-height: 48px; border-bottom: 1px solid var(--swarm-line); font: 600 15px/1.2 var(--swarm-font-body); }
 .menu-burns::before { width: 12px; height: 16px; }

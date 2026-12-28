@@ -251,9 +251,52 @@ export function recentChanges(
   return out;
 }
 
+/** The anchors' times; `hour`: the times of the later prices a 1H can be measured from (hourAnchors), oldest first. */
+export type AnchorTimes = Partial<Record<RecentKey, number>> & { hour?: number[] };
+/** Every subnet's price at one block. */
+export type PriceReading = { block: number; ts: number; prices: PriceList };
+
+/** The most later prices a page carries: an hour's, about ten minutes apart. */
+const HOUR_STEPS = 7;
+/**
+ * The 1H's own anchors (Dec 28, 2026: the page is made again every half hour, so one price about an hour before it was
+ * soon an hour and a half old, and the column hid). Of the recent read's 1H anchor and the ten minute readings
+ * (sources-trend.ts) the one closest to an hour before the rows' prices (`nowTs`) takes the anchor's place, and the ones
+ * after it go along: as the prices move on, the browser measures from the one an hour before them (live.ts). The read
+ * as it was, and none, where no reading fits an hour.
+ */
+export function hourAnchors(recent: SubnetRecent, readings: readonly PriceReading[], nowTs: number): { recent: SubnetRecent; hour: PriceReading[] } {
+  const span = RECENT_SPANS[0];
+  const own = recent.anchors.find((a) => a.key === span.key);
+  const pool = [...(own && own.prices ? [{ block: own.block, ts: own.ts, prices: own.prices }] : []), ...readings]
+    .filter((r) => okTs(r.ts) && r.ts <= nowTs)
+    .sort((a, b) => a.ts - b.ts);
+  const i = nearestTo(pool.map((r) => r.ts), nowTs - span.ms);
+  const at = pool[i];
+  if (!at || !spanFits(span.ms, at.ts, nowTs)) return { recent, hour: [] };
+  const hour: PriceReading[] = [];
+  // two readings under five minutes apart are one
+  for (const r of pool.slice(i + 1)) if (r.ts - (hour.at(-1) ?? at).ts >= 300_000 && hour.length < HOUR_STEPS) hour.push(r);
+  if (own && own.prices && at.block === own.block) return { recent, hour };
+  return { recent: { ...recent, anchors: recent.anchors.map((a) => (a.key === span.key ? { key: a.key, block: at.block, ts: at.ts, prices: at.prices } : a)) }, hour };
+}
+function nearestTo(ts: readonly number[], want: number): number {
+  let best = -1;
+  ts.forEach((t, i) => {
+    if (best < 0 || Math.abs(t - want) < Math.abs(ts[best] - want)) best = i;
+  });
+  return best;
+}
+/** Which price a 1H read at `now` is measured from: -1 the anchor itself, else its place in `hour`; and that price's time. */
+export function hourAt(anchors: AnchorTimes, now: number): { i: number; ts: number | undefined } {
+  const ts = [...(anchors.h1 === undefined ? [] : [anchors.h1]), ...(anchors.hour ?? [])];
+  const k = nearestTo(ts, now - RECENT_SPANS[0].ms);
+  return { i: anchors.h1 === undefined ? k : k - 1, ts: ts[k] };
+}
+
 /** Each anchor's time, by key (the browser checks its live prices against them with spanFits); absent without one. */
-export function anchorTimes(recent: Pick<SubnetRecent, "anchors"> | null): Partial<Record<RecentKey, number>> {
-  const out: Partial<Record<RecentKey, number>> = {};
+export function anchorTimes(recent: Pick<SubnetRecent, "anchors"> | null): AnchorTimes {
+  const out: AnchorTimes = {};
   if (recent) for (const a of recent.anchors) if (a.prices && okTs(a.ts)) out[a.key] = a.ts;
   return out;
 }

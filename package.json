@@ -11,6 +11,7 @@
     "media-kit": "node scripts/build-media-kit.mjs"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "@polkadot-api/metadata-builders": "0.15.2",
     "@polkadot-api/substrate-bindings": "0.21.2",
     "@vercel/analytics": "^2.0.1",

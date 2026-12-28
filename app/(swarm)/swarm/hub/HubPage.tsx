@@ -34,14 +34,14 @@ import "./announce.css";
 // joinswarm.ai/hub shows them, through proxy.ts and app/(swarm)/swarm/m/[pass]/hub. Everyone else gets hub/page.tsx at
 // that address, which holds none of this. revalidate and maxDuration below are repeated there as plain numbers, since
 // Next reads them from the route's own file.
-// ISR: the HTML and its RSC payload are regenerated at most once every 10 minutes, in the background, from the cached
+// ISR: the HTML and its RSC payload are regenerated at most once every half hour, in the background, from the cached
 // sources in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
-// Dec 15, 2026: 600, was 60. Vercel's Hobby plan counts each regeneration's write (about 1.7 MB of HTML and 0.5 MB of
+// 1800 since Dec 28, 2026 (600 from Dec 15, 60 before). Vercel's Hobby plan counts each regeneration's write (about 1.7 MB of HTML and 0.5 MB of
 // RSC) against 200,000 ISR writes a month, and the team hit 100% (design-lab/landing/HUB-NOTES.md). Every Data Cache
 // entry the render reads must be kept at least this long: Next lowers the page's revalidate to the shortest one it
 // reads (unstable_cache in a prerender), so one entry at 300 s would make the page regenerate every 5 minutes. That
 // includes the Discord announcements (lib/hub/sources-discord.ts, 60 s until Dec 16, 2026), read only where the bot
-// token is set, so a build without it never shows theirs (tests/hub-cadence.test.mjs pins every entry at 600 s or
+// token is set, so a build without it never shows theirs (tests/hub-cadence.test.mjs pins every entry at 1800 s or
 // longer).
 // The prices keep moving every 5 s through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
@@ -85,7 +85,7 @@ export default async function HubPage() {
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
   // Trending's prices about every 10 minutes over the last day, up to the snapshot's block; SentimentSection awaits the same read
   void bittensorRead.then((b) => getTrendReadings(b.ok ? b.data.network.block : null));
-  // Bittensor announcements (Discord, every 10 minutes; none without the bot token or when Discord fails), with the rest
+  // Bittensor announcements (Discord, every half hour; none without the bot token or when Discord fails), with the rest
   const announceRead = getAnnouncements();
   const [marks, tao, bittensor, bthist, btc] = await Promise.all([
     getMarks(),

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { hiddenCols, screenerItems, type ColKey } from "@/lib/hub/bittensorScreener";
-import { anchorTimes } from "@/lib/hub/bittensorRecent";
+import { anchorTimes, hourAnchors, type AnchorTimes } from "@/lib/hub/bittensorRecent";
 import { flowsOn, type FlowWindow } from "@/lib/hub/subnetFlows";
 import { changesByNetuid, historyFrame, screenerRow, type SnapshotRef } from "@/lib/hub/btHistory";
 import type { ScreenerRow } from "@/lib/hub/screener";
@@ -9,6 +9,7 @@ import type { Identities } from "@/lib/hub/bittensorIdentity";
 import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
 import { getBittensor, getBtHistory, lastGood } from "@/lib/hub/sources";
 import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
+import { getTrendReadings } from "@/lib/hub/sources-trend";
 import { WAIT_MS, capped } from "./capped";
 
 /**
@@ -24,7 +25,7 @@ export const subnetRows = cache((bittensor: SourceResult<BittensorData>, bthist:
 
 /**
  * The screener's items from the page's rows (the 5-minute snapshot with the history's 7D and 30D) plus, from the
- * server-side cached loaders, the 1H, 4H and 1D changes (every 5 minutes from the archive node), each subnet's logo and
+ * server-side cached loaders, the 1H, 4H and 1D changes (from the archive node), each subnet's logo and
  * links (its on-chain identity, hourly) and the 30-day daily prices on one shared frame (the row chart's 1M, the
  * heatmap's 1W, the screener's Last 7 days from `weekFrom`, the 1W block's index on the frame; `monthAnchors`, the 1W and
  * 1M comparison blocks for the headers' hover titles). Once per render for the
@@ -50,13 +51,17 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const at7 = frame && frame.anchor7 ? frame.blocks.indexOf(frame.anchor7.block) : -1;
   const weekFrom = at7 >= 0 ? at7 : null;
   const monthAnchors = frame ? { w1: frame.anchor7, m1: frame.anchor30 } : null;
-  const ok = recent && recent.ok ? recent : null;
-  const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month, priceTs: snapshot ? snapshot.ts : null });
+  // the 1H from an hour before the rows' own prices, and what it is measured from as they move on
+  const read = recent && recent.ok ? recent : null;
+  const from = read && snapshot && snapshot.ts !== null ? hourAnchors(read.data, await getTrendReadings(snapshot.data.network.block), snapshot.ts) : null;
+  const ok = read && from ? { ...read, data: from.recent } : read;
+  const anchors: AnchorTimes = { ...anchorTimes(ok ? ok.data : null), ...(from?.hour.length ? { hour: from.hour.map((s) => s.ts) } : {}) };
+  const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, month, priceTs: snapshot ? snapshot.ts : null, hour: from?.hour });
   // the flows each window may show (read, and at least one subnet passed the pool check; a subnet that missed is left
   // out on its own, its cell empty), and the columns to hide: a 1H or 4H column with no number on any row or an anchor
   // about to outlive its label (E1), the Flow column without its 1D
   const flows = ok ? ok.data.flows : null;
   const flowOn: Record<FlowWindow, boolean> = { d1: flowsOn(flows, "d1"), w1: flowsOn(flows, "w1") };
-  const hide: ColKey[] = [...hiddenCols(items, anchorTimes(ok ? ok.data : null), snapshot ? snapshot.ts : null), ...(flowOn.d1 ? [] : (["flow1d"] as const))];
-  return { items, monthT, weekFrom, monthAnchors, recent: ok, histAsOf: month ? histAsOf : null, hide, flowOn };
+  const hide: ColKey[] = [...hiddenCols(items, anchors, snapshot ? snapshot.ts : null), ...(flowOn.d1 ? [] : (["flow1d"] as const))];
+  return { items, monthT, weekFrom, monthAnchors, recent: ok, anchors, histAsOf: month ? histAsOf : null, hide, flowOn };
 });

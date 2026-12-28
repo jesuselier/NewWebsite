@@ -4,6 +4,7 @@ import type { MemberSubnetView, SubnetPageView } from "@/lib/hub/sources-subnet-
 import { sameNameAsUs, storyLinks } from "@/lib/hub/subnetPages";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
+import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -59,7 +60,7 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: "" }] : tiles} taoUsd={view.server.taoUsd} />
           {member?.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} tiles={tiles} server={view.server} /> : null}
-          {member ? <Wallets rows={member.wallets} unlock={member.unlock} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
+          {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}
@@ -92,6 +93,7 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           </footer>
         </div>
       </main>
+      {member ? <KeepFresh at={view.server.at} /> : null}
       <SubnetLife live />
     </div>
   );

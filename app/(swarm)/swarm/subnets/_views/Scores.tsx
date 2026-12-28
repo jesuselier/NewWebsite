@@ -1,6 +1,8 @@
 import { HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import type { HubLinks } from "@/lib/hub/links";
 import { REVENUE_URL } from "@/lib/hub/revenue";
+import KeepFresh from "../../_member/KeepFresh";
+import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
@@ -8,13 +10,12 @@ import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import ScoreBoard from "../_components/ScoreBoard";
 import SubnetLife from "../_components/SubnetLife";
-import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
 // eight readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
-export default function Scores({ rows, through, taoUsd, links }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks }) {
+export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">
       <GammaBarTop links={links} here="subnets" />
@@ -22,7 +23,7 @@ export default function Scores({ rows, through, taoUsd, links }: { rows: BoardRo
         <header className="sn-top">
           <h1>Trade or hold?</h1>
           <p>Every Bittensor subnet, scored out of 100 on what matters if you hold its token for years.</p>
-          <SubnetTabs base={links.subnets} here="scores" member />
+          <MemberTabs links={links} here="scores" />
         </header>
         <div className="sn-in">
           {rows.length ? <ScoreBoard rows={rows} base={links.subnets} taoUsd={taoUsd} /> : <p className="sg-none">The Bittensor chain isn&rsquo;t answering right now. Please try again in a few minutes.</p>}
@@ -45,6 +46,7 @@ export default function Scores({ rows, through, taoUsd, links }: { rows: BoardRo
         </div>
       </main>
       <SubnetLife />
+      <KeepFresh at={at} />
     </div>
   );
 }

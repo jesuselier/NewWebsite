@@ -31,8 +31,8 @@ import "./_components/price.css";
 // gated into the swarm subscription / So people can check burns gamma and Bittensor price which are general things";
 // "I'd want the Bittensor price watch to look like the gamma, burn pages / Design wise"; "Track AI Crypto market cap as a
 // whole / Against other narratives maybe"; design-lab/landing/HUB-NOTES.md "Dec 28, 2026"). Nothing here is a member's.
-// ISR at 10 minutes, the shortest of the entries it reads; the browser follows the price from the hub's live feed.
-export const revalidate = 600;
+// ISR at half an hour, the shortest of the entries it reads; the browser follows the price from the hub's live feed.
+export const revalidate = 1800;
 export const maxDuration = 60;
 
 const TITLE = "Bittensor Price Today: TAO Price, Chart and Subnets | Swarm";

@@ -4,7 +4,7 @@
 // progress bar or graphic explain it", "3 colors max"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
 import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
-import type { BigWallet } from "./subnetWallets.ts";
+import type { BigWallet, TopWallet } from "./subnetWallets.ts";
 import type { Pool } from "./tradeCost.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
@@ -24,6 +24,8 @@ export type FactsRaw = {
   team: { total: number; locked: number; fades: number } | null;
   /** The most any big wallet outside the team could sell right now. */
   whale: number | null;
+  /** The ten biggest wallets one by one, `name` as the chain has it; absent in readings made before Dec 28, 2026. */
+  top?: TopWallet[];
   /** The biggest wallets, and how many days it takes half of an unlocking lock to come free. */
   wallets: BigWallet[];
   half: number;
@@ -34,21 +36,20 @@ export type FactsRaw = {
 };
 
 const BLOCKS_A_DAY = 7_200;
-const TOP = 8;
+const TOP = 10;
 /** From this part of the line on, removal is a long way off. */
 export const SAFE = 0.2;
 
-/** Every wallet's tokens per subnet, from each validator's list of who stakes with it. */
-export function foldHolders(lists: Iterable<Iterable<[wallet: string, stakes: [netuid: number, rao: bigint | number][]]>>): HolderRow[] {
+/** Each subnet's holders, from every wallet's stakes (whales.ts foldStakes). */
+export function foldHolders(stakes: ReadonlyMap<string, ReadonlyMap<number, number>>): HolderRow[] {
   const by = new Map<number, Map<string, number>>();
-  for (const list of lists)
-    for (const [wallet, stakes] of list)
-      for (const [n, rao] of stakes) {
-        if (n === 0) continue;
-        let m = by.get(n);
-        if (!m) by.set(n, (m = new Map()));
-        m.set(wallet, (m.get(wallet) ?? 0) + Number(rao) / 1e9);
-      }
+  for (const [wallet, held] of stakes)
+    for (const [n, tokens] of held) {
+      if (n === 0) continue;
+      let m = by.get(n);
+      if (!m) by.set(n, (m = new Map()));
+      m.set(wallet, tokens);
+    }
   return [...by]
     .sort((a, b) => a[0] - b[0])
     .map(([n, m]): HolderRow => {
@@ -210,8 +211,8 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
 
   const fall = pool && raw.whale !== null ? sale(pool, raw.whale).fall : null;
   // whose that wallet is: the one outside the team that could sell the most
-  const most = raw.wallets.filter((w) => w.kind !== "team").reduce<BigWallet | null>((m, w) => (m === null || w.total - w.locked > m.total - m.locked ? w : m), null);
-  const who = most ? { peer: "Another team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Top miner", whale: null, team: null }[most.kind] : null;
+  const most = raw.wallets.filter((w) => w.kind !== "team" && w.kind !== "chain").reduce<BigWallet | null>((m, w) => (m === null || w.total - w.locked > m.total - m.locked ? w : m), null);
+  const who = most ? { peer: "Another team", likely: "Likely the team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Top miner", chain: null, whale: null, team: null }[most.kind] : null;
   if (fall !== null)
     out.push({
       key: "holders",

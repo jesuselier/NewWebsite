@@ -1,0 +1,16 @@
+import type { HubLinks } from "@/lib/hub/links";
+
+/** The members' pages side by side (Dec 28, 2026). A server component of plain links. */
+export default function MemberTabs({ links, here }: { links: HubLinks; here: "hub" | "terminal" | "whales" | "scores" }) {
+  const tabs = [
+    { key: "hub", label: "Hub", href: links.hub },
+    { key: "terminal", label: "Terminal", href: links.terminal },
+    { key: "whales", label: "Whale watch", href: links.whales },
+    { key: "scores", label: "Scores", href: `${links.subnets}/scores` },
+  ] as const;
+  return (
+    <nav className="sn-tabs mb-tabs" aria-label="Members' pages">
+      {tabs.map((t) => <a key={t.key} href={t.href} aria-current={t.key === here ? "page" : undefined}>{t.label}</a>)}
+    </nav>
+  );
+}

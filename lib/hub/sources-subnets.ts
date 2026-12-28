@@ -11,7 +11,7 @@ import type { SourceResult } from "./types";
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
 //   key                      what                                                       every
-//   hub-bt-recent-v9         prices at the archive head and 1H, 4H, 1D before it, and   10 min   about 19 KB
+//   hub-bt-recent-v9         prices at the archive head and 1H, 4H, 1D before it, and   30 min   about 19 KB
 //                            each subnet's 24h volume, root proportion and 1D and 7D
 //                            TAO flow (the flows, lib/hub/subnetFlows.ts; v1 had no
 //                            flows, v2 no TAO flow; v3 since Dec 14, 2026), per
@@ -39,7 +39,7 @@ import type { SourceResult } from "./types";
 //   hub-bt-prices-at-v1      every subnet's price at ONE fixed block (the chart's 1D     never    about 3 KB each
 //                            and 1W readings: block numbers that are multiples of 300 or
 //                            1,800, finalized, so the answer never changes)
-//   hub-bt-shorts-v2         every open short on the Lending pallet (Subnet shorts, Dec  10 min   about 5 KB
+//   hub-bt-shorts-v2         every open short on the Lending pallet (Subnet shorts, Dec  30 min   about 5 KB
 //                            16, 2026, lib/hub/shorts.ts): 3 POSTs to the public node
 //                            (lite fallback) at its finalized head, 6 + S + 2N calls,
 //                            50 a POST at most (the nodes' limit), so more POSTs later;
@@ -77,7 +77,7 @@ async function currentBuilder(rpc: Rpc): Promise<Builder> {
 
 const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.map((j) => j()));
 
-// ---------- 1H, 4H and 1D: every 10 minutes (5 until Dec 15, 2026: the page's revalidate, which Next lowers to the
+// ---------- 1H, 4H and 1D: every half hour (10 minutes until Dec 28, 2026: the page's revalidate, which Next lowers to the
 // shortest entry its render reads, app/(swarm)/swarm/hub/page.tsx), about 13 POSTs (2 to 11 s cold, the four price
 // calls at once). The flows add three of them and no round trip: the netuid list goes with the anchors' times, the
 // head's per-subnet maps and the 1D anchor's and 7-day block's maps (one POST, two calls) with the price calls, and
@@ -98,7 +98,7 @@ const recentCached = cached(
     return sized("btrecent", { data, asOf: built.asOf });
   },
   ["hub-bt-recent-v9"],
-  { revalidate: 600, tags: ["hub-bt-recent"] },
+  { revalidate: 1800, tags: ["hub-bt-recent"] },
 );
 
 // ---------- Identities: once an hour from the public node (lite fallback), 3 to 4 POSTs, 1 s apart.
@@ -134,7 +134,7 @@ export const getSubnetRecent = cache((): Promise<SourceResult<SubnetRecent>> => 
 /** Every subnet's checked logo URL and links, by netuid (the screener's logos, the subnet chart's links). */
 export const getSubnetIdentities = cache((): Promise<SourceResult<Identities>> => settle("bittensor", "Bittensor chain", () => identityCached(), "bt-identity"));
 
-// ---------- Subnet shorts (Dec 16, 2026): every 10 minutes, the page's own window (page.tsx: Next lowers the page's
+// ---------- Subnet shorts (Dec 16, 2026): every half hour, the page's own window (page.tsx: Next lowers the page's
 // revalidate to the shortest entry its render reads, so this one may not be shorter), from the public node with the
 // lite fallback, head state only: 3 POSTs (the head and runtime version; the header, the plain Lending items and the
 // Positions keys; the Positions values, the cap counters, market_v2 per subnet, position and quote per short), 37 calls
@@ -152,7 +152,7 @@ const shortsCached = cached(
     return sized("btshorts", { data, asOf: data.ts });
   },
   ["hub-bt-shorts-v2"],
-  { revalidate: 600, tags: ["hub-bt-shorts"] },
+  { revalidate: 1800, tags: ["hub-bt-shorts"] },
 );
 
 /** Every open short on the chain (Subnet shorts), once per page render; its time is the read block's. */

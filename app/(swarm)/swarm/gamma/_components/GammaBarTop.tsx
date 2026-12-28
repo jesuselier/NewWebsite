@@ -9,7 +9,7 @@ import "../../_member/member.css";
  * screen (GammaPageLife sets html[data-cta]) and outline without JavaScript. The subnet finder (Dec 27, 2026) opens from
  * here on every page but the quiz. A server component.
  */
-export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" }) {
+export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" }) {
   return (
     <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
       <a className="ga-logo" href={links.home}>

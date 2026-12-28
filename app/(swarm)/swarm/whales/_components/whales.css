@@ -1,0 +1,118 @@
+/* Whale watch (joinswarm.ai/whales, for members; Dec 28, 2026) and the parts of it the terminal shows. The subnet pages'
+   rulebook (subnets.css): its sizes, spaces, corners, three colors and grays, nothing of its own. */
+.wh-hero { padding-top: 48px; }
+.mb-tabs { max-width: 100%; }
+.wh .hr { margin-top: 32px; }
+.wh-picks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; }
+.wh-sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; }
+.wh-sums > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 16px; padding: 16px 32px; border-radius: 24px; background: var(--card); }
+.wh-sums dt { grid-column: 1 / -1; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-sums dd { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
+.wh-sums dd + dd { font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; }
+.wh-two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; margin-top: 16px; align-items: stretch; }
+.wh-card { padding: 24px 32px; border-radius: 24px; background: var(--card); }
+.wh-big { margin-top: 16px; }
+.wh h2 { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.wh-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.wh-bar .sg-find input { height: 52px; }
+.wh-none { margin: 32px 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-flat { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+
+/* a row: whose, what, which token, how much; the whole of it is the button */
+.wh-list, .wh-trades, .wh-holds { margin: 12px 0 0; padding: 0; list-style: none; }
+.wh-list li { position: relative; display: flex; align-items: center; border-top: 1px solid var(--line); }
+.wh-list li:first-child, .wh-trades li:first-child, .wh-holds li:first-child { border-top: 0; }
+.wh-list li > button:first-child, .wh-trades button {
+  display: grid; flex: 1 1 auto; align-items: center; min-width: 0; width: 100%; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; cursor: pointer; transition: background-color .16s ease;
+}
+.wh-list li > button:first-child { gap: 0 16px; min-height: 64px; margin: 0 -8px; }
+@media (hover: hover) { .wh-list li > button:first-child:hover, .wh-trades button:hover, .wh-holds button:hover { background: var(--card-2); } }
+.wh button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.wh-list strong, .wh-trades strong, .wh-row > strong { font: 800 17px/1.2 var(--swarm-font-display); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.wh strong.up { color: var(--up); } .wh strong.dn { color: var(--dn); }
+.wh-who { display: block; min-width: 0; }
+.wh-who b { display: block; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
+.wh-who i { display: block; overflow: hidden; margin-top: 2px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.wh-net { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wh-net b { overflow: hidden; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
+.wh-tao { background: var(--fill); color: var(--swarm-text); }
+.wh-moves .wh-list li > button:first-child { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr) 88px; }
+.wh-act b { display: block; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.wh-act i { display: block; overflow: hidden; margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+
+/* the hundred wallets, in columns */
+.wh-whales .wh-list li > button:first-child, .wh-cols { grid-template-columns: 32px minmax(0, 5fr) minmax(0, 4fr) minmax(0, 2fr) 112px; }
+.wh-cols { display: grid; gap: 0 16px; margin: 24px 44px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-cols span:first-child { grid-column: 1 / 3; }
+.wh-cols span:nth-child(n + 3) { text-align: right; }
+.wh-n { font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.wh-by { text-align: right; }
+.wh-by b { font: 600 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.wh-tops { display: flex; align-items: center; }
+.wh-tops .sn-logo + .sn-logo { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); }
+.wh-tops > i { margin-left: 8px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.wh-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.wh-star path { fill: none; stroke: var(--swarm-text-muted); stroke-width: 1.5; stroke-linejoin: round; }
+.wh-star[aria-pressed="true"] path { fill: var(--on); stroke: var(--on); }
+@media (hover: hover) { .wh-star:hover { background: var(--ctl); } }
+
+/* ---------- the live tape ---------- */
+.wh-live { display: flex; align-items: center; gap: 8px; margin: 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.wh-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--fill); }
+.wh-live[data-on]::before { background: var(--up); }
+.wh-flow { margin-top: 16px; }
+.wh-flow p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.wh-flow p > i { font-style: normal; }
+.wh-flow b { font-weight: 600; }
+.wh-flow div { display: flex; height: 8px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: var(--dn); }
+.wh-flow div i { background: var(--up); box-shadow: 2px 0 0 var(--card); transition: width .4s ease; }
+.wh-trades li { border-top: 1px solid var(--line); }
+.wh-trades button { grid-template-columns: 40px 56px minmax(0, 1fr) auto; gap: 0 8px; min-height: 48px; margin: 0 -8px; width: calc(100% + 16px); }
+.wh-trades button > b { font: 600 15px/1.3 var(--swarm-font-body); }
+.wh-trades button > i { grid-column: 3; display: none; }
+.wh-trades strong { font-size: 15px; }
+.wh-t { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .wh-trades li { animation: wh-in .4s ease backwards; } }
+@keyframes wh-in { from { opacity: 0; } }
+
+/* ---------- a wallet, in the window (_member/window.css) ---------- */
+.wh-addr { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; margin-top: 16px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--card-2); color: var(--swarm-text-muted); text-align: left; cursor: pointer; }
+.wh-addr span { min-width: 0; overflow: hidden; font: 400 15px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
+.wh-addr b { flex: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.wh-nums { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; gap: 12px; margin: 24px 0 0; }
+.wh-nums dt { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-nums dd { margin: 4px 0 0; font: 800 20px/1.2 var(--swarm-font-display); color: var(--swarm-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wh-nums dd b { font-weight: inherit; }
+.wh-nums dd .wh-flat { font-size: 15px; }
+.wh-holds li { border-top: 1px solid var(--line); }
+.wh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 16px; width: 100%; min-height: 64px; padding: 8px 0; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; }
+.wh-holds button { width: calc(100% + 16px); margin: 0 -8px; padding: 8px; cursor: pointer; transition: background-color .16s ease; }
+.wh-row > i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
+.wh-row .wh-net b { font-size: 17px; }
+.wh-row strong em { display: block; margin-top: 2px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.wh-row strong em b { font-weight: 600; }
+.wh-row small { font-size: 13px; }
+
+@media (max-width: 1099px) { .wh-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .wh-hero { padding-top: 32px; }
+  .wh-picks { margin-top: 24px; } .wh-picks .sn-pick button { padding: 0 12px; }
+  .wh-card { padding: 16px; border-radius: 16px; }
+  .wh-sums { gap: 8px; } .wh-sums > div { display: block; padding: 12px; border-radius: 16px; }
+  .wh-sums dt { font-size: 13px; } .wh-sums dd { margin-top: 4px; font-size: 17px; } .wh-sums dd + dd { font-size: 13px; } .wh-sums .wh-flat { font-size: 13px; }
+  .wh h2 { font-size: 20px; }
+  .wh-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
+.wh-card, .tm-body { container: wh / inline-size; }
+@container wh (max-width: 620px) {
+  .wh-bar .sn-pick { width: 100%; } .wh-bar .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
+  .wh-bar .sg-find, .wh-bar .sg-find input { width: 100%; }
+  .wh-moves .wh-list li > button:first-child { grid-template: "w v" auto "a n" auto / minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 8px; }
+  .wh-moves .wh-who { grid-area: w; } .wh-moves strong { grid-area: v; } .wh-act { grid-area: a; } .wh-moves .wh-net { grid-area: n; justify-self: end; max-width: 160px; }
+  .wh-moves .wh-net .sn-logo { width: 24px !important; height: 24px !important; }
+  .wh-whales .wh-list li > button:first-child { grid-template: "n w v" auto "n t c" auto / 24px minmax(0, 1fr) auto; gap: 8px; padding: 12px 8px; }
+  .wh-whales .wh-n { grid-area: n; align-self: start; } .wh-whales .wh-who { grid-area: w; } .wh-whales strong { grid-area: v; } .wh-tops { grid-area: t; } .wh-by { grid-area: c; }
+  .wh-tops .sn-logo { width: 24px !important; height: 24px !important; }
+  .wh-cols { display: none; }
+}

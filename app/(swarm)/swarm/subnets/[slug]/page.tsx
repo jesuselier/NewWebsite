@@ -9,11 +9,11 @@ import MembersPage from "../../_member/MembersPage";
 import SubnetOne from "../_views/SubnetOne";
 
 // One subnet: joinswarm.ai/subnets/64-chutes. The number decides the page; an address with an old name goes to the new
-// one. Made on the first visit, then kept 10 minutes (ISR). None is made at build: a page throws when the chain does not
+// one. Made on the first visit, then kept half an hour (ISR). None is made at build: a page throws when the chain does not
 // answer, so the last good copy stays up, and in a build that would stop the whole site's deploy (Dec 27, 2026).
 // Two numbers are two subnets side by side (joinswarm.ai/subnets/51-vs-64, Dec 27, 2026), for members, kept out of search: there are
 // ten thousand of them and each says what the two pages say.
-export const revalidate = 600;
+export const revalidate = 1800;
 export const maxDuration = 60;
 
 type Props = { params: Promise<{ slug: string }> };

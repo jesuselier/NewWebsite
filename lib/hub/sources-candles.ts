@@ -12,19 +12,19 @@ import { DAY, packPrice, packVol, seedPoints, unpackPrice, unpackVol, type Candl
 // The subnet pages' readings (Dec 26, 2026, lib/hub/subnetCandles.ts): the committed seed, then every hour since it, then
 // Trending's readings of the last day (about every 10 minutes, already in the Data Cache), then the snapshot's price now.
 //
-//   hub-sub-since-v1    everything since the seed in one entry (packed as the seed is), one for every 10 minutes of the
+//   hub-sub-since-v1    everything since the seed in one entry (packed as the seed is), one for every half hour of the
 //                       clock: what a page reads, so 144 pages cost one lookup each, not one an hour of history
 //   hub-sub-hour-v1     every subnet's price and traded counter at ONE block, a multiple of 300: kept for good (a
 //                       finalized block never changes), about 5 KB
 //   hub-sub-day-v1      24 of those hours together, once all are read: kept for good, about 60 KB
-//   hub-hl-tao-1h-v2    TAO's hourly dollar candles over the last 92 days (Hyperliquid), 10 minutes, about 75 KB (v2,
+//   hub-hl-tao-1h-v2    TAO's hourly dollar candles over the last 92 days (Hyperliquid), half an hour, about 75 KB (v2,
 //                       Dec 28, 2026: with the high and the low, for the price page's chart)
 //
 // A new hour is read from the public node while it still has the block (about 50 minutes), else from the archive, in
 // this instance's archive queue (sources.ts archiveTurn: at most 6 blocks a minute, none after a refusal). An hour nobody
 // answered for is a gap, never filled in. The seed is refreshed before a deploy (scripts/build-candle-seed.mjs).
 //
-// The hours and Trending's readings are looked up at render, never inside the 10 minute entry's own function:
+// The hours and Trending's readings are looked up at render, never inside that one entry's own function:
 // unstable_cache skips the Data Cache for a cached function called inside another one (lib/hub/sources.ts), and every
 // hour since the seed would be read from the nodes again. So that function only hands over what this instance gathered.
 
@@ -153,8 +153,8 @@ async function gather(head: number): Promise<Since> {
   return out;
 }
 
-const SLOT_MS = 600_000;
-// what this instance has for the 10 minutes now, gathered or looked up
+const SLOT_MS = 1_800_000;
+// what this instance has for the half hour now, gathered or looked up
 let stash: { slot: number; since: Since } | null = null;
 let gathering: Promise<Since> | null = null;
 const sinceCached = cached(
@@ -198,7 +198,7 @@ const rateCached = cached(
     return sized("taohour", { data: rows, asOf: now });
   },
   ["hub-hl-tao-1h-v2"],
-  { revalidate: 600, tags: ["hub-hl-tao-1h"] },
+  { revalidate: 1800, tags: ["hub-hl-tao-1h"] },
 );
 
 /** TAO's hourly dollar candles of the last 92 days, oldest first (empty: not read), once per page render. */

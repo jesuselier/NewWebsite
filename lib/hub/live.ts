@@ -1,5 +1,5 @@
 // The hub's live numbers (Jesus, Dec 7, 2026: "they should always have data, it can update live as it updates in the
-// market"). The page is the ISR copy, refreshed about every 10 minutes (HubClient.tsx; once a minute until Dec 15,
+// market"). The page is the ISR copy, refreshed about every half hour (HubClient.tsx; once a minute until Dec 15,
 // 2026); between those refreshes the browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live)
 // every LIVE_POLL_MS while the tab is visible, for the fast numbers only: Hyperliquid's mid of every perp and every
 // subnet's alpha price at the chain's newest finalized block. Everything else (volume, open interest, the archive's
@@ -13,7 +13,7 @@
 // next refresh, so nothing on the page jumps between refreshes; only numbers and colours follow the feed.
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
 import { change24h, shownPx, type MarketCoin } from "./market.ts";
-import { RECENT_SPANS, priceChange, spanFits, type PriceList, type RecentKey } from "./bittensorRecent.ts";
+import { RECENT_SPANS, hourAt, priceChange, spanFits, type AnchorTimes, type PriceList, type RecentKey } from "./bittensorRecent.ts";
 import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
 import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
@@ -256,9 +256,10 @@ const sig6 = (x: number) => Number(x.toPrecision(6));
  * rao) with priceChange, the server's formula (the server measures from the row's own price too, so the row's price
  * gives the server's numbers exactly); the market cap at the same alpha supply (the snapshot's cap over its price);
  * Vol/Cap at that cap. Rank, emission, volume, liquidity and Root Prop stay the server's. `lapsed`: the short changes
- * whose anchors are now too old for their label (n/a, as the server would show them at this price's time).
+ * whose anchors are now too old for their label (n/a, as the server would show them at this price's time). `step`: the
+ * later price the 1H is measured from by now (bittensorRecent.ts hourAt), -1 the anchor's own.
  */
-function liveItem(it: ScreenerItem, p: number, lapsed: readonly RecentKey[]): ScreenerItem {
+function liveItem(it: ScreenerItem, p: number, lapsed: readonly RecentKey[], step: number): ScreenerItem {
   const next: ScreenerItem = { ...it, priceTao: p };
   if (it.marketCapTao !== null && it.priceTao !== null && it.priceTao > 0) {
     const cap = p * (it.marketCapTao / it.priceTao);
@@ -267,7 +268,7 @@ function liveItem(it: ScreenerItem, p: number, lapsed: readonly RecentKey[]): Sc
   }
   if (it.a) {
     LIVE_CHANGE_KEYS.forEach((k, i) => {
-      const ref = it.a ? it.a[i] : null;
+      const ref = k === "h1" && step >= 0 ? (it.hs?.[step] ?? null) : it.a ? it.a[i] : null;
       if (typeof ref === "number" && ref > 0 && typeof it[k] === "number") next[k] = priceChange(p, ref / 1e9);
     });
   }
@@ -287,17 +288,18 @@ export function liveScreenerItems(
   items: ScreenerItem[],
   block: number,
   bt: LiveChain | null,
-  anchorTs: Partial<Record<RecentKey, number>> = {},
+  anchorTs: AnchorTimes = {},
 ): ScreenerItem[] {
   if (!bt || !(bt.block > block)) return items;
-  const lapsed = RECENT_SPANS.filter((s) => !spanFits(s.ms, anchorTs[s.key], bt.t)).map((s) => s.key);
+  const hour = hourAt(anchorTs, bt.t);
+  const lapsed = RECENT_SPANS.filter((s) => !spanFits(s.ms, s.key === "h1" ? hour.ts : anchorTs[s.key], bt.t)).map((s) => s.key);
   let changed = false;
   const out = items.map((it) => {
     const p = bt.prices.get(it.netuid);
     if (p === undefined || !(p > 0)) return it;
-    if (p === it.priceTao && !lapsed.some((k) => typeof it[k] === "number")) return it;
+    if (p === it.priceTao && hour.i < 0 && !lapsed.some((k) => typeof it[k] === "number")) return it;
     changed = true;
-    return liveItem(it, p, lapsed);
+    return liveItem(it, p, lapsed, hour.i);
   });
   return changed ? out : items;
 }

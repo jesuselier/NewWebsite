@@ -327,9 +327,15 @@
 .sw { margin-top: var(--sec); }
 .sw h2 { margin: 0; font: 800 var(--h2)/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
 .sw-g { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 5fr); gap: 16px; margin-top: 24px; }
-.sw-list { display: grid; grid-auto-rows: 1fr; margin: 0; padding: 8px 32px; border-radius: 24px; background: var(--card); list-style: none; }
+.sw-list { display: flex; flex-direction: column; margin: 0; padding: 8px 32px; border-radius: 24px; background: var(--card); list-style: none; }
 .sw-list:only-child { grid-column: 1 / -1; }
-.sw-list li { display: grid; grid-template: "n l b v" / 24px minmax(0, 1fr) minmax(0, 200px) 96px; align-items: center; gap: 0 16px; min-height: 88px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sw-list li { display: flex; flex: 1 1 auto; border-top: 1px solid var(--line); }
+.sw-row { display: grid; flex: 1 1 auto; grid-template: "n l b v" / 24px minmax(0, 1fr) minmax(0, 200px) 96px; align-items: center; gap: 0 16px; min-width: 0; min-height: 88px; margin: 0 -12px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; }
+.sw-list button { cursor: pointer; transition: background-color .16s ease; }
+@media (hover: hover) { .sw-list button:hover { background: var(--card-2); } }
+.sw-list .sw-more { flex: none; }
+.sw-more button { width: 100%; min-height: 48px; margin: 4px -12px; border: 0; border-radius: 12px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.sw-net { display: flex; align-items: center; gap: 12px; }
 .sw-list li:first-child { border-top: 0; }
 .sw-n { grid-area: n; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 .sw-l { grid-area: l; }
@@ -358,8 +364,8 @@
 @media (max-width: 1099px) { .sw-g { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .sw-g { gap: 12px; }
-  .sw-list { grid-auto-rows: auto; padding: 4px 16px; border-radius: 16px; }
-  .sw-list li { grid-template: "n l v" auto ". b b" auto / 16px minmax(0, 1fr) auto; gap: 12px 8px; align-items: start; min-height: 0; padding: 16px 0; }
+  .sw-list { padding: 4px 16px; border-radius: 16px; }
+  .sw-row { grid-template: "n l v" auto ". b b" auto / 16px minmax(0, 1fr) auto; gap: 12px 8px; align-items: start; min-height: 0; margin: 0 -8px; padding: 16px 8px; }
   .sw-u { padding: 16px; border-radius: 16px; }
 }
 

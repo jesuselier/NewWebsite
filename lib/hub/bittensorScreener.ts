@@ -17,7 +17,7 @@
 //
 // A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
 // (MONEY_COLS, moneyText); the changes stay changes of the TAO price and say so in their headers ("1D τ", colLabel).
-import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type SubnetRecent } from "./bittensorRecent.ts";
+import { RECENT_SPANS, hourAt, priceOf, recentChanges, spanFits, type AnchorTimes, type PriceReading, type SubnetRecent } from "./bittensorRecent.ts";
 import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
@@ -80,6 +80,8 @@ export type ScreenerItem = {
    * the server's own formula. Absent when no change is a number.
    */
   a?: (number | null)[];
+  /** The later prices the 1H is measured from as the live price moves on (bittensorRecent.ts hourAnchors), in rao. */
+  hs?: (number | null)[];
   /** Alpha price at each point of the 30-day frame (the screener's `monthT`) in rao per alpha (whole numbers: the
    * chain's own unit, exact and about a third shorter than TAO decimals; monthPrices() turns them back into TAO);
    * null before the subnet's registration or in a gap. Absent without the history. */
@@ -304,10 +306,10 @@ export const BLANK_HIDES: readonly ("h1" | "h4")[] = ["h1", "h4"];
  * How far ahead the server looks when it renders: a 1H or 4H anchor that will no longer fit its label within this time
  * (the archive read has failed for a while) hides its column now, so the browser's live prices, measured later than the
  * page's snapshot, never turn a whole column n/a before the next refresh hides it. 15 minutes since Dec 15, 2026 (10
- * before): the next refresh now comes about 11 minutes after the render (the page's 10 minute revalidate), and a fresh
- * read's 1H anchor is about 65 minutes before the snapshot, so a column still shows until it is 75 minutes back.
+ * before): the next refresh now comes about 11 minutes after the render (the page's 10 minute revalidate). 35 since
+ * Dec 28, 2026: the page is made again every half hour, and its 1H has a price for every ten minutes of it (hourAnchors).
  */
-export const LAPSE_AHEAD_MS = 15 * 60_000;
+export const LAPSE_AHEAD_MS = 35 * 60_000;
 
 /**
  * The columns to hide: each of BLANK_HIDES whose every row has no number (n/a or "new"), or, given the anchors' times
@@ -317,12 +319,12 @@ export const LAPSE_AHEAD_MS = 15 * 60_000;
  */
 export function hiddenCols(
   items: Pick<ScreenerItem, "h1" | "h4">[],
-  anchorTs: Partial<Record<RecentKey, number>> = {},
+  anchorTs: AnchorTimes = {},
   nowTs: number | null = null,
 ): ColKey[] {
   return BLANK_HIDES.filter((k) => {
     const span = RECENT_SPANS.find((s) => s.key === k);
-    const t = anchorTs[k];
+    const t = k === "h1" && typeof nowTs === "number" ? hourAt(anchorTs, nowTs + LAPSE_AHEAD_MS).ts : anchorTs[k];
     if (span && typeof t === "number" && typeof nowTs === "number" && !spanFits(span.ms, t, nowTs + LAPSE_AHEAD_MS)) return true;
     return !items.some((it) => typeof it[k] === "number" && Number.isFinite(it[k]));
   });
@@ -393,6 +395,8 @@ export type ScreenerInput = {
    * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
    * absent. */
   priceTs?: number | null;
+  /** The later prices of the 1H (hourAnchors). */
+  hour?: readonly PriceReading[];
 };
 
 /** Rank by market cap, high to low, ties by netuid; subnets without a market cap get none. */
@@ -455,6 +459,12 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     ];
     const a = refs.map((p) => (p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null));
     if (a.some((x) => x !== null)) item.a = a;
+    if (input.hour?.length && typeof item.h1 === "number") {
+      item.hs = input.hour.map((s) => {
+        const p = priceOf(s.prices, r.netuid);
+        return p !== null && Number.isFinite(p) && p > 0 ? Math.round(p * 1e9) : null;
+      });
+    }
     // the trade cost at the snapshot's own price and pool (never a live price)
     const tc = tradeCosts(r);
     if (tc) item.tc = [sig6(tc[0]) as number, sig6(tc[1]) as number, sig6(tc[2]) as number];

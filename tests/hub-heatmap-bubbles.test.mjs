@@ -801,6 +801,8 @@ test("the Bubbles code is its own chunk, loaded only while Bubbles is the view; 
 test("no new dependency; the new files import only React, the hub's own modules and their neighbours", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.deepEqual(Object.keys(pkg.dependencies), [
+    // the terminal's My wallet (Dec 28, 2026): an address checked and looked up in the visitor's own browser
+    "@noble/hashes",
     "@polkadot-api/metadata-builders",
     "@polkadot-api/substrate-bindings",
     "@vercel/analytics",

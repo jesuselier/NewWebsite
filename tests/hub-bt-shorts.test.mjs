@@ -761,16 +761,16 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
 
 // ---------- 12. Static ISR
 
-test("12 the page stays static ISR at 600 s; the new files use no request-time API", () => {
+test("12 the page stays static ISR at 1800 s; the new files use no request-time API", () => {
   const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
-  assert.match(read("app/(swarm)/swarm/m/[pass]/hub/page.tsx"), /^export const revalidate = 600;$/m);
+  assert.match(read("app/(swarm)/swarm/m/[pass]/hub/page.tsx"), /^export const revalidate = 1800;$/m);
   assert.match(page, /preloadShorts\(\);/);
   const banned = /no-store|\bheaders\(|\bcookies\(|\bconnection\(|\bdraftMode\(|searchParams/;
   for (const f of [...Object.values(FILES), "app/(swarm)/swarm/hub/HubPage.tsx", "lib/hub/sources-subnets.ts"]) {
     assert.ok(!banned.test(read(f)), `${f}: a request-time API`);
   }
   const src = read("lib/hub/sources-subnets.ts");
-  assert.match(src, /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 600, tags: \["hub-bt-shorts"\] \}/);
+  assert.match(src, /\["hub-bt-shorts-v2"\],\s*\{ revalidate: 1800, tags: \["hub-bt-shorts"\] \}/);
 });
 
 // ---------- 13. Isolation

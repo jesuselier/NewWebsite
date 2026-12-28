@@ -164,7 +164,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   const DIR = "app/(swarm)/swarm/subnets/";
   const list = read(`${DIR}page.tsx`);
   const one = read(`${DIR}[slug]/page.tsx`);
-  for (const src of [list, one]) assert.match(src, /export const revalidate = 600;/);
+  for (const src of [list, one]) assert.match(src, /export const revalidate = 1800;/);
   // what is on them is a view each, the same one for a member with more in it (Dec 28, 2026, "gated")
   const views = [read(`${DIR}_views/SubnetList.tsx`), read(`${DIR}_views/SubnetOne.tsx`)];
   for (const src of views) {
@@ -193,18 +193,18 @@ test("no cached function reads through another one: Next skips the Data Cache in
 test("a build never waits on the chain for a subnet's page: none is made at build, and a failed read there would stop the deploy", () => {
   const page = read("app/(swarm)/swarm/subnets/[slug]/page.tsx");
   assert.match(page, /export function generateStaticParams\(\): \{ slug: string \}\[\] \{\s*return \[\];\s*\}/);
-  assert.match(page, /export const revalidate = 600;/);
+  assert.match(page, /export const revalidate = 1800;/);
 });
 
 // ---------- what to know (Dec 27, 2026)
-const RAO = 1e9;
 const POOL = { alphaIn: 1586979.360023734, taoIn: 196459.169399393, price: 0.123794414, fee: 33 / 65535 };
 
 test("who holds it: one wallet's stakes with several validators are one holder; root is left out", () => {
-  const rows = foldHolders([
-    [["A", [[8, BigInt(5 * RAO)], [0, BigInt(9 * RAO)]]], ["B", [[8, BigInt(2 * RAO)]]]],
-    [["A", [[8, BigInt(4 * RAO)]]], ["C", [[8, BigInt(RAO / 2)], [64, BigInt(RAO)]]]],
-  ]);
+  const rows = foldHolders(new Map([
+    ["A", new Map([[8, 9], [0, 9]])],
+    ["B", new Map([[8, 2]])],
+    ["C", new Map([[8, 0.5], [64, 1]])],
+  ]));
   assert.deepEqual(rows, [[8, 2, 12, 12, [["A", 9], ["B", 2], ["C", 1]]], [64, 1, 1, 1, [["C", 1]]]]);
 });
 

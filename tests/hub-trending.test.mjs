@@ -135,7 +135,7 @@ test("gaps: the closest reading to an hour before stands in, within a quarter of
   // the same quarter for the server's readings and the browser's live prices
   assert.deepEqual([44, 45, 60, 75, 76].map((m) => trendFits(HOUR, 0, m * MIN)), [false, true, true, true, false]);
   assert.equal(trendFits(HOUR, undefined, HOUR), false);
-  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], anchorTs\[k\], bt\.t\) \? live : \[\]/);
+  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], k === "h1" \? hourAt\(anchorTs, bt\.t\)\.ts : anchorTs\[k\], bt\.t\) \? live : \[\]/);
   // the readings' order does not matter, and a block read twice counts once
   const s = series([...flat(7), 1.06, 1.04, 1.07]);
   assert.deepEqual(trendMoves([...s, s[3], s[7]].reverse(), reg()), trendMoves(s, reg()));

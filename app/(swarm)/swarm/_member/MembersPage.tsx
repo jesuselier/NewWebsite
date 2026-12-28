@@ -15,7 +15,7 @@ import type { ShowKind } from "./shows";
  * "Sign in with Whop". A sign-in that ended without a membership comes back here with the reason (the address's own
  * #no-swarm or #try-again, shown by CSS alone, since the page is one file for everybody).
  */
-export default function MembersPage({ show, title, line, here, links, back, renderedAt }: { show: ShowKind; title: string; line?: string; here: SwarmTab | "hub"; links: HubLinks; back: string; renderedAt: number }) {
+export default function MembersPage({ show, title, line, here, links, back, renderedAt }: { show: ShowKind; title: string; line?: string; here: SwarmTab | "hub" | "whales" | "terminal"; links: HubLinks; back: string; renderedAt: number }) {
   return (
     <div className="gam sn mp">
       <GammaBarTop links={links} here={here} />

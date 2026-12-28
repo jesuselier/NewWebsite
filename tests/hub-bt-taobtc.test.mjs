@@ -339,18 +339,18 @@ test("B2 review: the ALL table says new, never n/a, before 200 days of ratios, a
   assert.ok(!/; new before/.test(taoBtcTable(rangePoints(days, stats, "1Y"), "1Y").caption));
 });
 
-test("B2 review: the age note follows whichever read turns old first, TAO's candles at 30 minutes or BTC's closes at 3 hours", () => {
+test("B2 review: the age note follows whichever read turns old first, TAO's candles at 90 minutes or BTC's closes at 3 hours", () => {
   const { taoBtcAge } = taoBtcMod;
   assert.equal(typeof taoBtcAge, "function");
-  assert.equal(AGE_NOTE_AFTER.tao, 30 * 60_000);
+  assert.equal(AGE_NOTE_AFTER.tao, 90 * 60_000);
   assert.equal(AGE_NOTE_AFTER.sentiment, 3 * 3_600_000);
   const T = Date.parse("2026-12-14T12:00:00Z");
-  // both fresh, BTC read 2 hours before TAO: TAO's read turns old first (12:30 before 13:00)
-  assert.deepEqual(taoBtcAge(T, T - 2 * 3_600_000), { source: "tao", asOf: T });
+  // both fresh, BTC read an hour before TAO: TAO's read turns old first (13:30 before 14:00)
+  assert.deepEqual(taoBtcAge(T, T - 3_600_000), { source: "tao", asOf: T });
   // the BTC refresh failing since 3 hours before the TAO read: BTC's turns old first, and the note says BTC's time
   assert.deepEqual(taoBtcAge(T, T - 3 * 3_600_000), { source: "sentiment", asOf: T - 3 * 3_600_000 });
   // a tie goes to TAO, the panel's main read
-  assert.deepEqual(taoBtcAge(T, T - 2.5 * 3_600_000), { source: "tao", asOf: T });
+  assert.deepEqual(taoBtcAge(T, T - 1.5 * 3_600_000), { source: "tao", asOf: T });
   // the fixtures: TAO read Dec 2 20:08, BTC Dec 3 21:47, TAO's turns old first
   assert.deepEqual(taoBtcAge(taoAsOf, btcAsOf), { source: "tao", asOf: taoAsOf });
 });

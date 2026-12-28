@@ -36,7 +36,7 @@ export default async function Screener({
   /** The page's TAO price (null: none, the $ button is disabled). */
   taoUsd: TaoUsd | null;
 }) {
-  const { items, monthT, weekFrom, monthAnchors, recent, histAsOf, hide, flowOn } = await screenerData(rows, hist.asOf);
+  const { items, monthT, weekFrom, monthAnchors, recent, anchors, histAsOf, hide, flowOn } = await screenerData(rows, hist.asOf);
   const r = recent ? recent.data : null;
   const recentInfo: RecentInfo | null =
     r && recent
@@ -63,6 +63,7 @@ export default async function Screener({
       monthT={monthT}
       weekFrom={weekFrom}
       recent={recentInfo}
+      anchorTs={anchors}
       monthAnchors={histAsOf !== null ? monthAnchors : null}
       histAsOf={histAsOf}
       daily={daily}

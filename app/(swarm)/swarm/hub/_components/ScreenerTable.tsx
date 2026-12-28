@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
-import type { RecentKey } from "@/lib/hub/bittensorRecent";
+import type { AnchorTimes, RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
   RECENT_COLS,
@@ -113,6 +113,7 @@ export default function ScreenerTable({
   monthT,
   weekFrom,
   recent,
+  anchorTs,
   monthAnchors,
   histAsOf,
   daily,
@@ -126,6 +127,8 @@ export default function ScreenerTable({
   /** The 1W anchor block's index on monthT, where Last 7 days starts (null: that block has no sample). */
   weekFrom: number | null;
   recent: RecentInfo | null;
+  /** The 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts). */
+  anchorTs: AnchorTimes;
   /** The 1W and 1M comparison blocks (null: no history). */
   monthAnchors: MonthAnchors | null;
   histAsOf: number | null;
@@ -143,12 +146,6 @@ export default function ScreenerTable({
   const chosen = useUnit();
   const unit: ScreenerUnit = chosen === "usd" && hasUsd ? "usd" : "tao";
   const rate = unit === "usd" ? usd : null;
-  // the 1H, 4H and 1D anchors' times: a live price too far past one reads n/a for that change (lib/hub/live.ts)
-  const anchorTs = useMemo(() => {
-    const out: Partial<Record<RecentKey, number>> = {};
-    if (recent) for (const a of recent.anchors) if (a.ts !== null) out[a.key] = a.ts;
-    return out;
-  }, [recent]);
   const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
   // the quick search reads these rows (no copy) while its results are open; none once the table goes. Far from the
   // screen this panel keeps its last chain read (liveStore.ts PanelGate) while the search stays live: with the rows go

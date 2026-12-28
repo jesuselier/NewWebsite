@@ -7,8 +7,8 @@ import SubnetList from "./_views/SubnetList";
 
 // Every Bittensor subnet: joinswarm.ai/subnets (a host rewrite in next.config.ts), /swarm/subnets on previews (Jesus,
 // Dec 26, 2026: "make unique", "use actual candlesticks";
-// design-lab/landing/HUB-NOTES.md "Dec 26, 2026: Subnet pages"). ISR: 10 minutes, the chain snapshot's own window.
-export const revalidate = 600;
+// design-lab/landing/HUB-NOTES.md "Dec 26, 2026: Subnet pages"). ISR: half an hour, the chain snapshot's own window.
+export const revalidate = 1800;
 export const maxDuration = 60;
 
 const TITLE = "Bittensor Subnets: Prices, Candlestick Charts and What Each One Does | Swarm";
