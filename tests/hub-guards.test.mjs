@@ -217,6 +217,8 @@ const PURE = [
   "bags",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
   "glance", "codeFeed", "subnetX",
+  // the Terminal's indicators and drawn lines (Dec 28, 2026)
+  "chartTools",
   // chain track, B1 (Dec 14, 2026)
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks

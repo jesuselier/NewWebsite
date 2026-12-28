@@ -69,6 +69,58 @@
   .tm-body .cc-y > * { left: 8px; } .tm-body .cc-y b { left: 4px; padding: 4px; }
 }
 
+/* ---------- drawing and indicators on a chart (Dec 28, 2026) ----------
+   What is drawn is white, the averages are orange, white and gray; up and down keep green and red. */
+.ti-do { display: flex; flex: none; gap: 4px; }
+.ti-do > button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
+.ti-do svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ti-do i { font-style: normal; color: var(--swarm-text); }
+@media (hover: hover) { .ti-do > button:hover { background: var(--ctl); color: var(--swarm-text); } }
+.ti-do > button[aria-pressed="true"] { background: var(--on); color: var(--ink); }
+@container tile (max-width: 599px) { .ti-do > button { padding: 0 8px; } .ti-do > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.ti-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-top: 12px; }
+.ti-bar > div { display: flex; gap: 4px; }
+.ti-bar button { height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
+.ti-bar button[aria-pressed="true"] { background: var(--on); color: var(--ink); }
+.ti-bar p { flex: 1 0 100%; margin: 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ti-key { display: flex; flex: none; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; font: 400 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.ti-key li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ti-key li::before { content: ""; width: 12px; height: 2px; margin-right: 4px; border-radius: 4px; background: var(--k); }
+.ti-key b { font-weight: 600; color: var(--swarm-text); }
+.tm-body [data-k="ema9"] { --k: var(--mid); } .tm-body [data-k="ema21"] { --k: var(--swarm-text); } .tm-body [data-k="ema50"] { --k: #8E8E93; } .tm-body [data-k="boll"] { --k: rgb(235 235 245 / .3); }
+.ti-key li[data-k="boll"]::before { height: 8px; }
+.ti-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.ti-svg path { fill: none; stroke: var(--k); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ti-svg path[data-k="boll"] { stroke-width: 1; } .ti-svg path[data-k="band"] { fill: rgb(235 235 245 / .06); stroke: none; } .ti-svg path[data-k="cross"] { stroke: var(--viz-crosshair); stroke-width: 1; }
+.ti-pane { position: relative; min-width: 0; border-top: 1px solid var(--line); }
+.ti-pane rect { fill: rgb(235 235 245 / .06); } .ti-pane rect.up { fill: var(--up); } .ti-pane rect.dn { fill: var(--dn); } .ti-pane :is(rect.up, rect.dn) { opacity: .6; }
+.ti-pane > b { position: absolute; top: 4px; left: 0; padding: 0 4px 0 0; border-radius: 4px; background: var(--card); font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ti-pane > b i { font-style: normal; font-weight: 600; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
+.ti-pane > b [data-tone="up"] { color: var(--up); } .ti-pane > b [data-tone="dn"] { color: var(--dn); }
+.ti-side { position: relative; font: 400 13px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.ti-side span { position: absolute; left: 8px; translate: 0 -50%; }
+.ti-lines { position: absolute; inset: 0; pointer-events: none; }
+.ti-lines[data-draw] { z-index: 2; pointer-events: auto; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ti-lines:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; border-radius: 8px; }
+.ti-l { stroke: var(--swarm-text); stroke-width: 1.6; stroke-linecap: round; } .ti-l[data-on] { stroke-width: 2.4; } .ti-on { opacity: .4; }
+.ti-f { stroke: rgb(235 235 245 / .3); stroke-width: 1; } .ti-f[data-main] { stroke: rgb(235 235 245 / .7); }
+.ti-tag { position: absolute; left: calc(100% + 4px); padding: 4px; border-radius: 8px; background: var(--on); font: 600 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; translate: 0 -50%; }
+.ti-fib { position: absolute; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--card) 80%, transparent); font: 400 13px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); white-space: nowrap; translate: 0 -50%; }
+.ti-fib b { font-weight: 600; color: var(--swarm-text); }
+.ti-end { position: absolute; width: 16px; height: 16px; border: 2px solid var(--card); border-radius: 50%; background: var(--swarm-text); translate: -50% -50%; }
+/* the panels under the candles are rows of the same grid, so their dates stand under each other */
+.tm-body .cc-box[data-panes="1"] { grid-template: "plot y" 288px ". ." 80px "x ." 32px / minmax(0, 1fr) 62px; }
+.tm-body .cc-box[data-panes="2"] { grid-template: "plot y" 288px ". ." 80px ". ." 80px "x ." 32px / minmax(0, 1fr) 62px; }
+@media (min-width: 1024px) {
+  @container tile (max-width: 599px) { .tm-body .cc-top .sn-pick button { padding: 0 8px; } }
+  /* a low tile keeps its candles readable and scrolls instead */
+  .tm-body .cc-box[data-panes] { flex-shrink: 0; min-height: 232px; }
+  .tm-body .cc-box[data-panes="2"] { min-height: 280px; }
+  .tm-body .cc-box[data-panes="1"] { grid-template: "plot y" minmax(0, 4fr) ". ." minmax(0, 1fr) "x ." 24px / minmax(0, 1fr) 64px; }
+  .tm-body .cc-box[data-panes="2"] { grid-template: "plot y" minmax(0, 4fr) ". ." minmax(0, 1fr) ". ." minmax(0, 1fr) "x ." 24px / minmax(0, 1fr) 64px; }
+  .ti-bar p { order: 1; flex: 1 1 0; padding: 0 8px; } .ti-bar > div:nth-child(2) { order: 2; }
+}
+
 /* ---------- the watchlist ---------- */
 .tm-scroll { margin: 0 -16px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
 .tm-table { width: 100%; border-collapse: separate; border-spacing: 0; font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }

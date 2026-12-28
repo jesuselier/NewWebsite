@@ -8683,3 +8683,25 @@ subnet", with ideas from other Bittensor tools as inspiration, never their desig
 - **Last code** (`codeFeed.ts`, `sources-code.ts`): the newest change in each project's public feed. Only the half-hourly
   tick asks GitHub, twice a day a project, after its other work; pages read the store's copy. The tick's answer has `code`,
   the feeds that answered in that round (0: not due). When most fail it tries again two hours later and keeps what it had.
+
+## Dec 28, 2026: drawing and indicators on the Terminal's charts
+
+Jesus: "people should be able to draw indicators for their charts on the swarm terminal".
+
+- **Indicators** (`lib/hub/chartTools.ts`, pure): EMA 9, 21 and 50, Bollinger Bands (20, 2), RSI (14, Wilder's) and MACD
+  (12, 26, 9), each with its usual settings and no settings screen. The first four lie over the candles, RSI and MACD in
+  panels of their own on the same dates. Which ones are on is part of the tile, so it is kept with the screen.
+- **They start at the first candle.** `/api/hub/chart/[n]` now carries up to 60 closes from before each range
+  (`closesBefore`), from the readings the page has already: no new entry and no new source. A subnet's 90 days is all the
+  history there is, so its averages start inside that chart.
+- **Drawing**: a trend line (it goes on to the right in a fainter tone), a price level with its price on the scale, and
+  Fibonacci levels. The ends stick to the nearest candle, and to its open, high, low or close within 12 px. While Draw is on
+  the finger belongs to the chart (`touch-action: none`); off, the chart scrolls and reads as before. Two taps work as well
+  as a drag. Clear can be undone.
+- **Kept in the browser only** (`swarm-lines`), by subnet and unit, as times and prices: the same line stands in every
+  range, and on every chart of that subnet. At most 30 on one chart.
+- **Colours**: what a member draws is white; the averages are orange, white and gray; green and red stay up and down.
+- A second panel does not make the tile taller: a tile one row taller than its neighbour tears the grid open. The panels share the height instead, and a low tile
+  keeps its candles at a readable size and scrolls.
+- A test at a swipe no finger makes (8 moves at once) lost the tap after it: that was the browser's own guard after a
+  flick, not the page.
