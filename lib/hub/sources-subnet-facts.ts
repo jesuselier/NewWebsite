@@ -5,6 +5,7 @@ import { cached } from "./cached";
 import { gammaPace, readGamma } from "./gamma";
 import { GAMMA_DAY_SEED } from "./gammaDaySeed";
 import type { ScoreRaw } from "./holdScore";
+import { putReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, latestBuilder, settle, sized, type Builder } from "./sources";
 import { foldHolders, minersOf, type FactsRaw, type HolderRow } from "./subnetFacts";
 import { getSubnetIdentities } from "./sources-subnets";
@@ -169,8 +170,7 @@ const loadWho = cache(async (): Promise<void> => {
 type Free = { total: bigint; locked: bigint; available: bigint };
 const freeOf = (list: unknown, netuid: number) => new Map((list as [string, [number, Free][]][]).map(([w, xs]) => [w, xs.find((x) => x[0] === netuid)?.[1]]));
 
-const factsCached = cached(
-  async (netuid: number): Promise<{ data: FactsRaw; asOf: number }> => {
+async function readFacts(netuid: number): Promise<{ data: FactsRaw; asOf: number }> {
     const { rpc, b } = await open(20_000);
     const first = [
       call(b, "SubnetInfoRuntimeApi", "get_metagraph", netuid),
@@ -220,17 +220,49 @@ const factsCached = cached(
       miners: minersOf(g.incentives.map(Number), g.coldkeys, owner, Number(burned as bigint) / 2 ** 64),
     };
     return sized("btfacts", { data, asOf: data.at });
-  },
-  ["hub-bt-facts-v4"],
-  { revalidate: 3600, tags: ["hub-bt-facts"] },
-);
+}
+const factsCached = cached(readFacts, ["hub-bt-facts-v4"], { revalidate: 3600, tags: ["hub-bt-facts"] });
 
-/** One subnet's readings; null when the chain did not answer (the page then goes without them). */
+/** A ready reading older than this is not shown: the page asks the chain itself. */
+const FACTS_OLD_MS = 12 * 3_600_000;
+const readyFacts = (n: number) => `facts:${n}`;
+
+/** One subnet's readings, the ready ones when there are any (ready.ts); null when the chain did not answer (the page then goes without them). */
 export async function getSubnetFacts(netuid: number, top: HolderRow | null): Promise<FactsRaw | null> {
+  const [ready] = await takeReady([readyFacts(netuid)]);
+  if (ready && Date.now() - ready.at < FACTS_OLD_MS) return JSON.parse(ready.body) as FactsRaw;
   await loadWho();
   if (top) biggest.set(netuid, top[4].map((x) => x[0]));
   const r = await settle("bittensor", "Bittensor chain", () => factsCached(netuid), `bt-facts-${netuid}`);
-  return r.ok ? r.data : null;
+  if (!r.ok) return null;
+  await putReady([{ name: readyFacts(netuid), at: r.data.at, body: JSON.stringify(r.data) }]);
+  return r.data;
+}
+
+/** From this age on a subnet's readings are made again, at most this many at a time. */
+const FACTS_FRESH_MS = 2 * 3_600_000;
+const FACTS_LOT = 6;
+
+/** Twice an hour (api/hub/whales/tick): the oldest readings made again until `until`, so that a member who opens a subnet never
+ * waits for the chain. Says how many it made. */
+export async function factsTick(until: number): Promise<number> {
+  const [[list], held] = await Promise.all([takeReady(["facts"]), getHolders()]);
+  if (!held.ok) return 0;
+  await loadWho();
+  const made = new Map<string, number>(list ? Object.entries(JSON.parse(list.body) as Record<string, number>) : []);
+  const due = held.data.map((h) => ({ n: h[0], at: made.get(String(h[0])) ?? 0 })).filter((x) => Date.now() - x.at >= FACTS_FRESH_MS).sort((x, y) => x.at - y.at);
+  let count = 0;
+  while (due.length && Date.now() < until) {
+    const lot = due.splice(0, FACTS_LOT);
+    const got = await Promise.all(lot.map(({ n }) => readFacts(n).then((r) => ({ n, data: r.data }), () => null)));
+    const good = got.filter((x) => x !== null);
+    // the chain is not answering: the next call tries again
+    if (!good.length) break;
+    for (const { n, data } of good) made.set(String(n), data.at);
+    count += good.length;
+    await putReady([...good.map(({ n, data }) => ({ name: readyFacts(n), at: data.at, body: JSON.stringify(data) })), { name: "facts", at: Date.now(), body: JSON.stringify(Object.fromEntries(made)) }]);
+  }
+  return count;
 }
 
 // The same questions for every subnet at once, for the scores (lib/hub/holdScore.ts, Dec 28, 2026): 8 maps in one POST,

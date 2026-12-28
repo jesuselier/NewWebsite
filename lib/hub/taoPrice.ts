@@ -16,7 +16,7 @@ export const TAO_RANGES: readonly { key: TaoRange; label: string; span: number; 
 
 /** One reading of a market: start, open, high, low, close. */
 export type Bar = readonly [t: number, o: number, h: number, l: number, c: number];
-/** One of the art's candles (charts/priceArt.ts). */
+/** One of the share picture's candles (api/hub/tao/card). */
 export type ArtBar = [o: number, h: number, l: number, c: number];
 
 /** Hourly or daily candles put together into longer ones, aligned to UTC, from `from` on; a gap stays a gap. */

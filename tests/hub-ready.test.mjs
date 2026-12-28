@@ -1,0 +1,66 @@
+// Answers ready to hand out (Jesus, Dec 28, 2026: "Terminal takes too long to load" / "When I clicked on reax in all
+// subnets it took forever to load"): the store keeps the last answer any server made, a page somebody waits for takes
+// the last reading, and the live tape starts from what a server read.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+process.env.KV_REST_API_URL = "https://store.test";
+process.env.KV_REST_API_TOKEN = "t";
+register("./hub-node-hooks.mjs", import.meta.url);
+
+/** A store that answers GET and SET, and can be made to fail. */
+const kept = new Map();
+let down = false;
+const asked = [];
+globalThis.fetch = async (url, init) => {
+  if (down) throw new Error("no store");
+  const commands = JSON.parse(init.body);
+  asked.push(...commands);
+  return Response.json(commands.map(([c, k, v]) => ({ result: c === "GET" ? (kept.get(k) ?? null) : (kept.set(k, v), "OK") })));
+};
+const { putReady, takeReady } = await import("../lib/hub/ready.ts");
+
+test("what one server made, the next one hands out: the text and when it was made, small, for two days", async () => {
+  const body = JSON.stringify({ rows: Array.from({ length: 400 }, (_, i) => ({ n: i, name: "Lium" })) });
+  await putReady([{ name: "desk:whales", at: 1_798_000_000_000, body }]);
+  const [set] = asked;
+  assert.deepEqual([set[0], set[1], set[3], set[4]], ["SET", "smart:local:ready:desk:whales", "EX", 172_800]);
+  assert.ok(set[2].length < body.length / 4, "packed");
+  assert.deepEqual(await takeReady(["desk:whales", "desk:terminal"]), [{ at: 1_798_000_000_000, body }, null]);
+});
+
+test("without the store a page is slower, never wrong: nothing is thrown", async () => {
+  down = true;
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.deepEqual(await takeReady(["desk:whales"]), [null]);
+    await putReady([{ name: "x", at: 1, body: "{}" }]);
+  } finally {
+    down = false;
+    console.warn = warn;
+  }
+  assert.deepEqual(await takeReady([]), []);
+});
+
+test("an old answer is handed out and a new one made after it, never while somebody waits", () => {
+  const desk = read("lib/hub/sources-desk.ts");
+  assert.match(desk, /if \(!last\) return again\(page\);\n {2}if \(old\(last\)\) after\(\(\) => again\(page\)\);\n {2}return last;/);
+  const facts = read("lib/hub/sources-subnet-facts.ts");
+  assert.match(facts, /const \[ready\] = await takeReady\(\[readyFacts\(netuid\)\]\);/);
+  // the pages a member opens ask for the last reading first
+  for (const f of ["page.tsx", "scores/page.tsx", "[slug]/page.tsx"]) assert.match(read(`app/(swarm)/swarm/m/[pass]/subnets/${f}`), /quickly\(/, f);
+});
+
+test("the live tape starts from the server's read: no block's events are asked for by the browser", () => {
+  const store = read("app/(swarm)/swarm/whales/_components/tapeStore.ts");
+  assert.match(store, /\/swarm\/api\/hub\/tape/);
+  assert.doesNotMatch(store, /state_getStorage/);
+  const route = read("app/(swarm)/swarm/api/hub/tape/route.ts");
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\n {2}try/);
+  assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);
+  assert.match(read("lib/hub/sources-tape.ts"), /export const TAPE_BACK = 30;/);
+});

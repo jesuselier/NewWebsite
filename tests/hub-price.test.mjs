@@ -4,7 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import * as A from "../lib/hub/charts/priceArt.ts";
+import * as A from "../lib/hub/charts/taoArt.ts";
+import { HIVE_NETUIDS } from "../lib/hub/charts/hiveShader.ts";
 import { NARRATIVES, NARR_SPANS, narrRows, parseNarr } from "../lib/hub/narratives.ts";
 import { withLive } from "../lib/hub/subnetCandles.ts";
 import { TAO_RANGES, capOf, dayRange, dollars, joinBars, priceAgo, taoCharts, withBars } from "../lib/hub/taoPrice.ts";
@@ -104,7 +105,7 @@ test("the ranking: best first, the longest bar known, one without a number left 
   assert.equal(max, 0.1);
 });
 
-test("the committed reading: real, whole, dated, and CoinMarketCap credited with a link beside it", () => {
+test("the committed reading: real, whole, dated, and CoinMarketCap credited with a link", () => {
   const seed = JSON.parse(read("lib/hub/narrativesSeed.json"));
   assert.ok(seed.at > Date.UTC(2026, 11, 27));
   assert.deepEqual(seed.rows.map((r) => r.key).sort(), NARRATIVES.map((n) => n.key).sort());
@@ -124,23 +125,46 @@ test("the committed reading: real, whole, dated, and CoinMarketCap credited with
 });
 
 // ---------- the art
-test("the art: every candle a real day, under the words, over the floor, in front of the one before it", () => {
-  let p = 200;
-  const bars = Array.from({ length: 60 }, (_, i) => {
-    const o = p;
-    const c = o * (1 + 0.06 * Math.sin(i * 1.7) - (i === 30 ? 0.3 : 0));
-    p = c;
-    return [o, Math.max(o, c) * 1.02, Math.min(o, c) * 0.97, c];
+test("the art: every subnet once, the biggest with their own mark, green or red by its own day", () => {
+  assert.equal(new Set(HIVE_NETUIDS).size, HIVE_NETUIDS.length);
+  const items = Array.from({ length: 145 }, (_, i) => ({ n: i, cap: i === 7 ? null : 1000 - i, open: i !== 9, day: i === 11 ? null : i % 2 ? -0.01 : 0.02 }));
+  const o = A.orbitOf(items);
+  assert.equal(o.big.length, A.ORBIT_BIG);
+  assert.equal(o.big.length + o.rest.length, 142, "no price, not trading or no day: not drawn");
+  const byCap = items.filter((x) => x.cap && x.open && x.day !== null && HIVE_NETUIDS.includes(x.n)).sort((a, b) => b.cap - a.cap);
+  o.big.forEach(([slot, size, up], i) => {
+    assert.equal(HIVE_NETUIDS[slot - 1], byCap[i].n);
+    assert.equal(up, byCap[i].day >= 0 ? 1 : 0);
+    assert.ok(size > 0 && size <= 1);
   });
-  for (const [w, below] of [[1440, 324], [440, 512], [390, 300], [1920, 420], [320, 170]]) {
-    const s = A.priceScene(bars, w, below);
-    assert.ok(s.data.every(Number.isFinite), `${w}`);
-    assert.equal(s.data.length, s.corners * A.STRIDE);
-    assert.ok(s.corners % 6 === 0 && s.corners > 0);
-    assert.ok(s.now[0] > 0 && s.sky > 0);
+  assert.deepEqual(A.orbitOf([]), { big: [], rest: [] });
+});
+
+test("the art's ways round: in front of the camera, sorted from the back, whole numbers in every buffer", () => {
+  for (const [w, h] of [[1440, 324], [440, 380], [390, 300], [2560, 420], [320, 170]]) {
+    const p = A.taoPlace(w, h);
+    assert.ok(p.u > 0 && p.cy - p.u * 1.1 > 0, `${w}: the sign's top is on the canvas`);
+    assert.ok(p.cy + p.u * 1.1 < h, `${w}: and its foot`);
+    const n = A.bigShown(p.wide, A.ORBIT_BIG);
+    assert.ok(n >= 12 && n <= A.ORBIT_BIG);
+    const lanes = [...A.bigLanes(n, p.wide), ...A.restLanes(110, p.wide)];
+    for (const l of lanes) assert.ok(l.x > 1.5 && l.z < 4.5 && l.v > 0, JSON.stringify(l));
+    const trails = A.trailData(lanes.map((lane, i) => ({ lane, up: i % 2, big: i < n })));
+    assert.ok(trails.every(Number.isFinite) && trails.length % (6 * A.TRAIL_STRIDE) === 0);
+    assert.equal(A.headData(lanes.map((lane) => ({ lane, up: 1 }))).length, lanes.length * A.TRAIL_STRIDE);
+    const big = Array.from({ length: n }, (_, i) => [i + 1, 1, i % 2]);
+    const out = new Float32Array(n * A.MARK_STRIDE);
+    for (const t of [0, 9, 1234.5]) {
+      const behind = A.markData(big, lanes.slice(0, n), t, out);
+      const z = Array.from({ length: n }, (_, i) => out[i * A.MARK_STRIDE + 2]);
+      assert.deepEqual(z, [...z].sort((a, b) => a - b));
+      assert.equal(z.filter((v) => v < 0).length, behind);
+      assert.ok(out.every(Number.isFinite));
+    }
   }
-  // one day alone, and a price that never moved, still draw
-  for (const odd of [[bars[0], bars[1]], [[5, 5, 5, 5], [5, 5, 5, 5]]]) assert.ok(A.priceScene(odd, 440, 400).data.every(Number.isFinite));
+  assert.equal([...A.TRAIL_ATTRS].reduce((a, [, k]) => a + k, 0), A.TRAIL_STRIDE);
+  assert.equal([...A.MARK_ATTRS].reduce((a, [, k]) => a + k, 0), A.MARK_STRIDE);
+  for (const [names, glsl] of [[A.SIGN_UNIFORMS, A.SIGN_FS], [A.TRAIL_UNIFORMS, A.TRAIL_VS + A.TRAIL_FS], [A.MARK_UNIFORMS, A.MARK_VS + A.MARK_FS]]) for (const u of names) assert.ok(glsl.includes(u), u);
 });
 
 // ---------- the page
