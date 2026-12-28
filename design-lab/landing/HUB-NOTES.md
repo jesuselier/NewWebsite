@@ -8343,3 +8343,17 @@ martinezaccess.com keeps its own fonts. Words are unchanged everywhere, /join an
   short one and wins for that character. The τ comes from JetBrains Mono on every page now, not only on burns.
 - Its digits are 0.65 em (Hanken 0.56): `textWidth` and the heatmap's `labelWidth` count them so, and the TAO price tile
   got a wider column so the day's move stays beside the price.
+
+## Dec 28, 2026: Every subnet in plain words (preview)
+
+Jesus: "You can now continue workflows on everything", "Concentrate work on the website". The other subnets' pages now say
+what each project is, as Lium, Chutes, Targon and Vanta do: 124 of 145 (`lib/hub/subnetStories.ts`).
+
+- Each one was read on the team's own site, docs or blog through web search on that team's domain (their sites are not
+  reachable from the build machine), then checked against its quotes. MANTIS and TensorArx were read directly.
+- What a team does not say is left out (`who`, `earn` are optional now), and unfinished work is called unfinished.
+- 21 have no page of the team's own that could be read, so they show the team's line from the chain, in quotes, as before:
+  5, 20, 29, 33, 44, 57, 59, 72, 73, 109, 115, 119, 130, 133, 138, 139, 140, 142, 143, 144, 145.
+- A site for adults (`quiet`, subnet 136) is described from its own line on the chain, without links, and is not offered to
+  search engines.
+- The website and code a team states on the chain fill in links a story does not name.

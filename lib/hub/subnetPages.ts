@@ -4,6 +4,7 @@
 // team does not state is left out, never guessed. A subnet without an entry shows the team's own line from the chain, in
 // quotes and named as theirs. Pure.
 import { safeHttpsUrl } from "./bittensorIdentity.ts";
+import { MORE_STORIES } from "./subnetStories.ts";
 
 /** One of his YouTube videos: its own title, its length, and where in it this subnet comes up, when it has a chapter. */
 export type SubnetVideo = { id: string; title: string; secs: number; at?: number; short?: true };
@@ -17,17 +18,20 @@ export type SubnetStory = {
   line: string;
   /** What it does, two or three short sentences. */
   what: string;
-  /** Who uses it and what they get. */
-  who: string;
-  /** What the people behind the machines do, and what they are paid for. */
-  earn: string;
+  /** Who uses it and what they get; left out when the team does not say. */
+  who?: string;
+  /** What the people behind the machines do, and what they are paid for; left out when the team does not say. */
+  earn?: string;
   /** How it makes money; left out when the team does not say. */
   money?: string;
   /** The team or company, as it names itself. */
   team?: string;
   /** Why one wallet may collect for many people here, when it can. */
   shared?: string;
+  /** Its own links; the website and code it states on the chain fill in what is missing here. */
   links: { site?: string; docs?: string; github?: string; x?: string };
+  /** A site for adults: no links, and not offered to search engines. Told from its own line on the chain, unread. */
+  quiet?: true;
   /** JM Crypto's own videos that cover it, the long one first (lib/hub/subnetPages.ts videoHref). */
   videos?: SubnetVideo[];
   checked: string;
@@ -35,6 +39,7 @@ export type SubnetStory = {
 };
 
 export const STORIES: Record<number, SubnetStory> = {
+  ...MORE_STORIES,
   8: {
     name: "Vanta",
     reg: 1477264,
@@ -96,7 +101,7 @@ export const clock = (secs: number): string => `${Math.floor(secs / 60)}:${Strin
 
 /** The addresses with a story: the ones the sitemap lists. */
 export function storyPaths(): string[] {
-  return Object.entries(STORIES).map(([n, s]) => `/subnets/${subnetSlug(Number(n), s.name)}`);
+  return Object.entries(STORIES).filter(([, s]) => !s.quiet).map(([n, s]) => `/subnets/${subnetSlug(Number(n), s.name)}`);
 }
 
 /** A page's address after /subnets/: the number, then the name ("64-chutes"); the number alone decides the page. */
@@ -127,12 +132,15 @@ export function slugPair(slug: string): [number, number] | null {
   return m ? [Number(m[1]), Number(m[2])] : null;
 }
 
-/** A story's links, checked as the chain's are (https only), in the order they are shown. */
-export function storyLinks(s: SubnetStory): { label: string; href: string }[] {
+/** A story's links, checked as the chain's are (https only), in the order they are shown; `chain`: the ones the team
+ * states on the chain, for a website or code the story does not name. */
+export function storyLinks(s: SubnetStory, chain: readonly { label: string; href: string }[] = []): { label: string; href: string }[] {
+  if (s.quiet) return [];
+  const own = (label: string) => chain.find((x) => x.label === label)?.href;
   return [
-    ["Website", s.links.site],
+    ["Website", s.links.site ?? own("Website")],
     ["Guide", s.links.docs],
-    ["Code", s.links.github],
+    ["Code", s.links.github ?? own("Code")],
     ["X", s.links.x],
   ].flatMap(([label, href]) => {
     const ok = href ? safeHttpsUrl(href) : null;

@@ -106,11 +106,11 @@ const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.co
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
-  // the subnets' own sites and code (Dec 26, 2026), links a visitor may open: named in one pure file that reads nothing
-  const TEAMS = "lib/hub/subnetPages.ts";
-  assert.doesNotMatch(read(TEAMS), /fetch\(|import\(|http:\/\/|wss?:/);
+  // the subnets' own sites and code (Dec 26, 2026), links a visitor may open: named in two pure files that read nothing
+  const TEAMS = ["lib/hub/subnetPages.ts", "lib/hub/subnetStories.ts"];
+  for (const f of TEAMS) assert.doesNotMatch(read(f), /fetch\(|import\(|http:\/\/|wss?:/);
   for (const f of files) {
-    if (f.replace(/\\/g, "/") === TEAMS) continue;
+    if (TEAMS.includes(f.replace(/\\/g, "/"))) continue;
     // the pictures of his own YouTube videos (approved Dec 26, 2026: each subnet's page shows his video about it), through
     // our image route as on his other site: that one component, and nothing else there
     if (f.endsWith("/subnets/_components/SubnetVideos.tsx")) {
@@ -186,7 +186,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "subnetLogos", "subnetFacts", "holdScore", "revenue", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "subnetLogos", "subnetFacts", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",

@@ -100,12 +100,21 @@ test("the stories: whole, dated, sourced, plain words, tied to the project that 
     assert.equal(storyOf(Number(id), s.reg + 1), null, "another project on the same number gets none of it");
     assert.ok(s.line.split(" ").length <= 12, `SN${id}: ${s.line}`);
     assert.match(s.checked, /^2026-\d\d-\d\d$/);
-    assert.ok(s.from.length > 0 && s.from.every((u) => u.startsWith("https://")));
-    assert.ok(storyLinks(s).length > 0);
-    const words = [s.name, s.line, s.what, s.who, s.earn, s.money ?? "", s.team ?? ""].join(" ");
+    if (s.quiet) {
+      assert.deepEqual([s.from, storyLinks(s, [{ label: "Website", href: "https://a.example" }])], [[], []], `SN${id}: no links to a site for adults`);
+      assert.ok(!storyPaths().some((p) => p.startsWith(`/subnets/${id}-`)));
+    } else assert.ok(s.from.length > 0 && s.from.every((u) => u.startsWith("https://")), `SN${id}`);
+    for (const v of [s.who, s.earn, s.money, s.team]) assert.notEqual(v, "", `SN${id}: left out, never empty`);
+    const words = [s.name, s.line, s.what, s.who ?? "", s.earn ?? "", s.money ?? "", s.team ?? ""].join(" ");
+    assert.ok(words.length <= 900, `SN${id}: ${words.length} characters`);
     assert.doesNotMatch(words, /[\u2013\u2014]|n\/a|coming soon|lifetime|forever|for life|locked in|guarantee|will (?:rise|grow|go up)|undervalued|\bbuy\b(?! and sell)/i, `SN${id}`);
   }
   assert.ok(storyPaths().includes("/subnets/64-chutes"));
+  assert.ok(Object.keys(STORIES).length >= 120);
+  // the website and code a team states on the chain fill in what the story does not name, never replace it
+  const chain = [{ label: "Website", href: "https://a.example" }, { label: "Code", href: "https://github.com/a/b" }];
+  assert.deepEqual(storyLinks({ ...STORIES[64], links: { docs: "https://d.example" } }, chain).map((l) => l.href.replace(/\/$/, "")), ["https://a.example", "https://d.example", "https://github.com/a/b"]);
+  assert.equal(storyLinks(STORIES[64], chain)[0].href.replace(/\/$/, ""), "https://chutes.ai");
 });
 
 test("addresses: the number decides, the name follows, safe for any name on chain", () => {
@@ -162,7 +171,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   }
   assert.match(list, /alternates: \{ canonical: "\/subnets" \}/);
   assert.match(one, /alternates: \{ canonical: url \}/);
-  assert.match(one, /robots: \{ index: view\.story !== null, follow: true/);
+  assert.match(one, /robots: \{ index: view\.story !== null && !view\.story\.quiet, follow: true/);
   assert.match(one, /if \(slug !== view\.slug\) permanentRedirect\(/);
   assert.match(one, /rel="noopener nofollow"/);
   const css = read(`${DIR}_components/subnets.css`);

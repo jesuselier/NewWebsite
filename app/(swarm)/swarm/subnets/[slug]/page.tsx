@@ -75,7 +75,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    robots: { index: view.story !== null, follow: true, "max-image-preview": "large" },
+    robots: { index: view.story !== null && !view.story.quiet, follow: true, "max-image-preview": "large" },
     openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title, description, url, images: [image] },
     twitter: { card: "summary_large_image", creator: "@JesusMartinez", title, description, images: [image] },
   };
@@ -122,7 +122,7 @@ export default async function SubnetPage(props: Props) {
   if (!view) notFound();
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
   const { story } = view;
-  const out = story ? storyLinks(story) : view.links;
+  const out = story ? storyLinks(story, view.links) : view.links;
   const linkRow = out.length ? (
     <ul className="sp-links" aria-label={`${view.name} links`}>
       {out.map((l) => (
@@ -163,8 +163,8 @@ export default async function SubnetPage(props: Props) {
                   <summary><h2>What is {view.name}?</h2></summary>
                   <dl className="sf-why">
                     <div><dt>What it does</dt><dd>{story.what}</dd></div>
-                    <div><dt>Who uses it</dt><dd>{story.who}</dd></div>
-                    <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div>
+                    {story.who ? <div><dt>Who uses it</dt><dd>{story.who}</dd></div> : null}
+                    {story.earn ? <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div> : null}
                     {story.money ? <div><dt>How it makes money</dt><dd>{story.money}</dd></div> : null}
                     {story.team ? <div><dt>Who runs it</dt><dd>{story.team}</dd></div> : null}
                   </dl>
