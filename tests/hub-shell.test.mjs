@@ -423,3 +423,11 @@ test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
   assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
+
+test("the sidebar in a short window: the open part's list scrolls under its name, so all three parts stay on screen", () => {
+  const css = read(`${HUB}hub.css`);
+  assert.match(css, /\.nav-list > li:has\(> \[open\]\) \{ flex: 0 1 auto; min-height: 0; \}/);
+  assert.match(css, /\.nav-g \{ flex: 0 1 auto; min-height: 0;[^}]*overflow-y: auto;/);
+  assert.match(css, /\.nav-g\[open\] > \.nav-it \{ position: sticky; top: 0;/);
+  assert.match(read(`${HUB}_components/HubClient.tsx`), /const box = a\.closest\("details"\);[\s\S]*box\.scrollTop \+= [\s\S]*setTimeout\(keep, 260\);/);
+});

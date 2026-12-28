@@ -204,23 +204,27 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
       }
       if (current === read) return;
       read = current;
-      let group: Element | null = null;
       for (const a of document.querySelectorAll<HTMLElement>("[data-spy]")) {
         if (a.dataset.spy !== current) {
           a.removeAttribute("aria-current");
           continue;
         }
         a.setAttribute("aria-current", "location");
-        group = a.closest("details");
-        // the sidebar's list scrolls on its own on a short screen: the panel being read stays in its view
-        const box = a.closest<HTMLElement>(".side-nav");
-        if (box && group) openOnly(box, group);
+        const box = a.closest("details");
+        const nav = a.closest<HTMLElement>(".side-nav");
+        if (nav && box) openOnly(nav, box);
         const row = a.closest<HTMLElement>(".pb");
         if (row && row.clientWidth) row.scrollTo({ left: a.offsetLeft - (row.clientWidth - a.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+        // the open list scrolls on its own on a short screen, under its name: the panel being read stays in its view
         if (box) {
-          const at = a.getBoundingClientRect(), view = box.getBoundingClientRect();
-          if (at.bottom > view.bottom - 12) box.scrollTop += at.bottom - view.bottom + 48;
-          else if (at.top < view.top + 44) box.scrollTop -= view.top + 44 - at.top;
+          const keep = () => {
+            const at = a.getBoundingClientRect(), view = box.getBoundingClientRect();
+            if (at.bottom > view.bottom - 12) box.scrollTop += at.bottom - view.bottom + 48;
+            else if (at.top < view.top + 44) box.scrollTop -= view.top + 44 - at.top;
+          };
+          keep();
+          // a list that has only just been opened grows for a moment (hub.css), and is measured again once it has
+          setTimeout(keep, 260);
         }
       }
     };

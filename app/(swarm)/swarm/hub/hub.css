@@ -129,12 +129,19 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .btn-out:hover { border-color: var(--swarm-hive); }
 
 @media (min-width: 1024px) {
-  /* the list of sections takes the height the rest leaves and scrolls on its own in a short window, so Join Swarm stays */
+  /* the list of sections takes the height the rest leaves; in a short window the open part's own list scrolls under its
+     name, so all three parts are always there to choose (Dec 28, 2026) */
   .side { height: 100vh; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 24px 24px 24px; border-right: 1px solid var(--swarm-line); }
   .side > * { flex: none; }
   .side-logo { align-self: flex-start; }
-  .side-nav { flex: 0 1 auto; min-height: 168px; margin: 20px -12px 0 0; padding: 0 12px 0 21px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .side-nav::-webkit-scrollbar { display: none; }
+  .side-nav { flex: 0 1 auto; min-height: 184px; margin: 20px -12px 0 0; }
+  .side-nav, .nav-list { display: flex; flex-direction: column; }
+  .nav-list { min-height: 0; }
+  .nav-list > li { display: flex; flex: none; flex-direction: column; }
+  .nav-list > li:has(> [open]) { flex: 0 1 auto; min-height: 0; }
+  .nav-g { flex: 0 1 auto; min-height: 0; padding: 0 12px 0 21px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .nav-g::-webkit-scrollbar { display: none; }
+  .nav-g[open] > .nav-it { position: sticky; top: 0; z-index: 1; background: var(--swarm-ground); }
   .side-nav .nav-it { min-height: 40px; }
   .join-side { height: 52px; width: 100%; margin-top: 20px; }
   .side-soc { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
