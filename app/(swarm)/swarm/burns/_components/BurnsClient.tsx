@@ -9,6 +9,7 @@ import ByDay from "./ByDay";
 import BySubnet from "./BySubnet";
 import Hero from "./Hero";
 import Ledger from "./Ledger";
+import PoolGain from "./PoolGain";
 import Sources from "./Sources";
 import VideoPanel from "./VideoPanel";
 
@@ -37,6 +38,7 @@ export default function BurnsClient({ init }: { init: BurnsInit }) {
       ios.push(io);
     };
     watch(".bs-alpha", chain.alphaNear);
+    watch(".bs-gain", chain.gainNear);
     watch(".bs-ledger", chain.ledgerNear);
     return () => {
       for (const io of ios) io.disconnect();
@@ -109,6 +111,7 @@ export default function BurnsClient({ init }: { init: BurnsInit }) {
           <BurnRate />
           <ByDay />
           <BySubnet />
+          <PoolGain />
           <Sources />
           <Ledger />
         </div>

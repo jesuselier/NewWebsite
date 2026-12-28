@@ -8,6 +8,7 @@ import type { ScoreRaw } from "./holdScore";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, latestBuilder, settle, sized, type Builder } from "./sources";
 import { foldHolders, minersOf, type FactsRaw, type HolderRow } from "./subnetFacts";
 import { getSubnetIdentities } from "./sources-subnets";
+import { VALUE_NETUID, poolTaxFractionQ64 } from "./subnetFlows";
 import { bigWallets, kindOf, type Profile, type WalletKind } from "./subnetWallets";
 
 // The chain readings behind a subnet page's findings (Dec 27, 2026), from the public nodes, once an hour each.
@@ -196,9 +197,9 @@ export async function getSubnetFacts(netuid: number, top: HolderRow | null): Pro
   return r.ok ? r.data : null;
 }
 
-// The same questions for every subnet at once, for the scores (lib/hub/holdScore.ts, Dec 28, 2026): 7 maps in one POST,
+// The same questions for every subnet at once, for the scores (lib/hub/holdScore.ts, Dec 28, 2026): 8 maps in one POST,
 // each owner's and big wallets' tokens in three, the teams' locks in four, all gamma in two. About 9 KB for the lot, once an hour.
-const SCORE_ITEMS = ["SubnetOwner", "NetworkRegisteredAt", "SubnetAlphaOutEmission", "SubnetEmissionWeights", "MinerBurned"] as const;
+const SCORE_ITEMS = ["SubnetOwner", "NetworkRegisteredAt", "SubnetAlphaOutEmission", "SubnetEmissionWeights", "MinerBurned", "SubnetTaoInEmission", "SubnetExcessTao", "PoolLiquidityTaxBps"] as const;
 const BATCH = 50;
 
 const scoreCached = cached(
@@ -209,7 +210,10 @@ const scoreCached = cached(
     const netuids = [...biggest.keys()].sort((x, y) => x - y);
     const [maps, gamma] = await Promise.all([readSubnetMaps(rpc, b, tip.hash, SCORE_ITEMS, netuids), readGamma(rpc, tip.hash)]);
     const of = (item: (typeof SCORE_ITEMS)[number]) => new Map(maps[item]);
-    const [owners, regs, blocks, weights, burned] = SCORE_ITEMS.map(of);
+    const [owners, regs, blocks, weights, burned, added, bought, rate] = SCORE_ITEMS.map(of);
+    // the pool tax: a yearly rate root sets, one for every pool, burned block by block (lib/hub/subnetFlows.ts)
+    const bps = rate.get(VALUE_NETUID);
+    const tax = bps === undefined ? null : (Number(poolTaxFractionQ64(Number(bps))) / 2 ** 64) * 7_200;
     const asks = netuids.flatMap((n) => {
       const owner = owners.get(n);
       if (typeof owner !== "string") return [];
@@ -236,13 +240,16 @@ const scoreCached = cached(
         perDay: Math.round(tokens(blocks.get(a.n) ?? 0) * 7_200 * kept),
         team: [sum("total"), sum("locked"), sum("locked", a.team.filter((w) => fading.has(`${a.n} ${w}`)))],
         whale: a.others.length ? Math.round(Math.max(0, ...a.others.map((x) => tokens(by.get(x)?.available ?? BigInt(0))))) : null,
+        // what the chain adds to the pool each block, and what it buys the token with: both end up in the pool
+        emitted: Math.round((tokens(added.get(a.n) ?? 0) + tokens(bought.get(a.n) ?? 0)) * 7_200 * 100) / 100,
+        tax,
         gamma: Math.round(pace.get(a.n) ?? 0),
       };
     });
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v2"],
+  ["hub-bt-score-v3"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 

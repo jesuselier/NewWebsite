@@ -9,8 +9,8 @@ import { ScoreChip } from "./Score";
 
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
-/** Column heads short enough for a row of eight; which end is the good one, so a first tap puts the best on top. */
-const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], flow: ["Token inflows", -1], removal: ["Removal risk", -1] } as const;
+/** Column heads short enough for a row of nine; which end is the good one, so a first tap puts the best on top. */
+const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
 const ORDERS = [{ key: -1, label: "Score" }, ...COLS.map((c) => ({ key: c.i, label: c.head }))];
 

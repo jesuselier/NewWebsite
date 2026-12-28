@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { levelOf, HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, scoreOf } from "../lib/hub/holdScore.ts";
+import { liquidityOf, poolTone, poolWords } from "../lib/hub/poolLiquidity.ts";
 import { parseRevenue } from "../lib/hub/revenue.ts";
 import { dollars, factsOf } from "../lib/hub/subnetFacts.ts";
 import { gammaPace } from "../lib/hub/gamma.ts";
@@ -13,7 +14,7 @@ const close = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 
 // subnet 51 on Dec 28, 2026
 const ROW = { netuid: 51, started: true, priceTao: 0.124511593, marketCapTao: 838_388, poolTao: 197_053, alphaInTao: 1_582_613, feeRate: 33, registeredAt: 3_966_206, protectedDaysLeft: null, deregRank: 116, thinPool: false };
-const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, gamma: 3_017_000 };
+const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, emitted: 551.37, tax: -Math.log(0.82) / 365, gamma: 3_017_000 };
 const MONEY = { n: 51, reg: 3_966_206, company: 41_947_200, year: 14_206_225, total: 6_807_552 };
 const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, line: 116, taoUsd: 180.9 };
 const at = (key) => SCORE_PARTS.findIndex((p) => p.key === key);
@@ -24,8 +25,8 @@ test("the score: out of 100, each part from its own reading, the best held first
   const s = scoreOf(IN);
   close(s.inflation, (7_200 * 365 * ROW.priceTao) / ROW.marketCapTao, 1e-9);
   close(s.cover, 14_206_225 / (7_200 * 365 * ROW.priceTao * 180.9), 1e-9);
-  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "+22145", "Lowest"]);
-  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good"]);
+  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "+22145", "+75%", "Lowest"]);
+  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good", "good"]);
   assert.equal(s.verdict, "hold");
   close(s.score, SCORE_PARTS.reduce((a, p, i) => a + p.max * s.parts[i].got, 0), 0.51);
   // the same subnet with nothing coming in, everything loose and money leaving is one to trade
@@ -43,12 +44,32 @@ test("each reading moves the score the right way, and only its own part", () => 
     team: { raw: { ...RAW, team: [577_331, 100_000, 0] } },
     holders: { raw: { ...RAW, whale: 400_000 } },
     flow: { flow7d: -5_000 },
+    pool: { raw: { ...RAW, emitted: 40 } },
     removal: { row: { ...ROW, deregRank: 20 } },
   };
   for (const [key, change] of Object.entries(worse)) {
     const s = scoreOf({ ...IN, ...change });
     assert.ok(part(s, key).got < part(base, key).got && s.score <= base.score, key);
   }
+});
+
+test("a pool gains or loses: what emissions put in it against what the pool tax burns, a year from now", () => {
+  const tax = -Math.log(0.82) / 365;
+  const none = liquidityOf(10_000, 0, tax);
+  close(none.year, -0.18, 1e-9);
+  close(none.rate, 0.18, 1e-9);
+  assert.equal(poolWords(none.year), "-18%", "no emissions: the tax alone");
+  close(liquidityOf(10_000, 10_000 * tax, tax).year, 0, 1e-9);
+  close(liquidityOf(10_000, 10, 0).year, 0.365, 1e-9);
+  // the year is the chain's own arithmetic run a day at a time
+  let pool = 197_053;
+  for (let i = 0; i < 365; i++) pool = pool * Math.exp(-tax) + 551.37;
+  close(liquidityOf(197_053, 551.37, tax).year, pool / 197_053 - 1, 0.001);
+  const tones = [1, 0.99, 0.5, 0.49, 0].map((x) => poolTone(liquidityOf(10_000, 10_000 * tax * x, tax)));
+  assert.deepEqual(tones, ["good", "mid", "mid", "risk", "risk"]);
+  assert.deepEqual([12, 0.004, -0.004, 0.516, -0.0951].map(poolWords), ["Over 1,000%", "0%", "0%", "+52%", "-10%"]);
+  for (const bad of [[0, 1, tax], [null, 1, tax], [5, 1, null], [5, NaN, tax], [5, -1, tax]]) assert.equal(liquidityOf(...bad), null);
+  assert.deepEqual([part(scoreOf({ ...IN, raw: { ...RAW, emitted: 0 } }), "pool").got, part(scoreOf({ ...IN, raw: { ...RAW, tax: null } }), "pool").w], [0, ["Not known"]]);
 });
 
 test("locked tokens that are unlocking count half, and can't be better than okay", () => {
@@ -104,6 +125,9 @@ test("a subnet's own page says the same revenue and inflation as its score", () 
   assert.deepEqual([rev.label, rev.value, rev.tone, inf.label, inf.value, inf.tone], ["Revenue a year", ["$14.2M"], "good", "Inflation a year", ["39%"], "mid"]);
   assert.deepEqual([rev.sub, inf.sub], [["Buybacks $11.2M, gamma $3.0M"], ["24% covered by revenue"]]);
   assert.match(rev.note.join(""), /The company says it earns \$41\.9M a year\./);
+  const pool = facts.find((f) => f.key === "pool");
+  assert.deepEqual([pool.label, pool.value, pool.tone, pool.sub.map((x) => (x.tao ? Math.round(x.tao) : x)).join("")], ["Pool liquidity a year", ["+75%"], "good", "+551 emissions, -107 tax a day"]);
+  assert.match(pool.note.join(""), /burns 18% of every pool a year/);
   assert.ok(!facts.some((f) => f.key === "new"), "the inflation tile takes the place of the new tokens one");
   assert.deepEqual([310, 1_000, 640_000, 999_400, 14_206_225, 2.5e9].map(dollars), ["$310", "$1K", "$640K", "$999K", "$14.2M", "$2.5B"]);
 });

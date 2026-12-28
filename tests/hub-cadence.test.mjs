@@ -362,7 +362,7 @@ test("the burns page is ISR with revalidate 86400, maxDuration 60, never dynamic
 
 test("the burns page's entries: the head at a day, each UTC day kept for good, nothing shorter", () => {
   const head = read("lib/hub/sources-burns.ts");
-  assert.match(head, /\["hub-burns-head-v1"\],\s*\{ revalidate: 86400, tags: \["hub-burns"\] \}/);
+  assert.match(head, /\["hub-burns-head-v2"\],\s*\{ revalidate: 86400, tags: \["hub-burns"\] \}/);
   assert.equal((head.match(/= cached\(/g) || []).length, 1);
   const days = read("lib/hub/sources-burns-days.ts");
   assert.match(days, /\["hub-burns-day-v1"\],\s*\{ revalidate: false, tags: \["hub-burns-day"\] \}/);

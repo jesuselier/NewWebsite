@@ -3,6 +3,7 @@
 // number, in green, orange or red (his words: "simplified so I can quickly glance at info", "color coded", "let the
 // progress bar or graphic explain it", "3 colors max"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
+import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { BigWallet } from "./subnetWallets.ts";
 import type { Pool } from "./tradeCost.ts";
 
@@ -87,7 +88,7 @@ export type Words = (string | { tao: number; px?: boolean })[];
 export type Tone = "good" | "mid" | "risk";
 /** One finding: a short label, one value, and a few words under the label where they help. `note` waits behind a tap. */
 export type Fact = {
-  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "flow" | "new" | "miners" | "removal";
+  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "flow" | "pool" | "new" | "miners" | "removal";
   label: string;
   tone?: Tone;
   value: Words;
@@ -155,7 +156,7 @@ export type FactsInput = {
 };
 
 /** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
-export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
 
 /** Revenue, and the inflation it pays for. */
 function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
@@ -244,6 +245,18 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       note: ["What went into the token, minus what came out."],
     });
   }
+
+  const pooled = score?.liquidity;
+  if (pooled)
+    out.push({
+      key: "pool",
+      label: "Pool liquidity a year",
+      tone: poolTone(pooled),
+      value: [poolWords(pooled.year)],
+      size: pooled.year,
+      sub: ["+", { tao: pooled.emitted }, " emissions, -", { tao: pooled.taxed }, " tax a day"],
+      note: [`Bittensor's pool tax burns ${pct(pooled.rate)} of every pool a year, and emissions put new TAO in. This is the two together at today's pace, without anyone's trades. A pool that shrinks makes every sale move the price more.`],
+    });
 
   const minted = raw.perBlock * BLOCKS_A_DAY;
   if (score) {

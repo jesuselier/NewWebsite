@@ -16,9 +16,9 @@ const files = (dir, re) =>
     .filter((f) => re.test(f))
     .map((f) => dir + f);
 const TSX = files(COMP, /\.tsx?$/);
-// the six panels in page order (Dec 22, 2026: they were eight; the pool tax's facts moved into Where it comes from, and
+// the seven panels in page order (Dec 28, 2026: Pools gaining or losing is the new one; Dec 22, 2026: they were eight; the pool tax's facts moved into Where it comes from, and
 // the subnets' two lists into one panel with a switch), and AlphaBurned.tsx, that panel's second list
-const PANELS = ["VideoPanel", "BurnRate", "ByDay", "BySubnet", "Sources", "Ledger"].map((n) => `${COMP}${n}.tsx`);
+const PANELS = ["VideoPanel", "BurnRate", "ByDay", "BySubnet", "PoolGain", "Sources", "Ledger"].map((n) => `${COMP}${n}.tsx`);
 const PARTS = [...PANELS, `${COMP}AlphaBurned.tsx`];
 
 // hub-seo.test.mjs's lists: never these words, and (in the title, description, h1, panel titles and How text) no
@@ -378,10 +378,10 @@ test("the video panel: the browser's own player, our own file, nothing loaded be
   }
   // no numbers beside the video: the ones that were there are in Where it comes from
   assert.doesNotMatch(src, /<Tile\b|useBurns|"use client"/);
-  // the first panel under the fire and its light, then the other five: the rate, the days, the subnets, the sources, the
-  // blocks
+  // the first panel under the fire and its light, then the other six: the rate, the days, the subnets, the pools gaining
+  // or losing, the sources, the blocks
   const client = read(`${COMP}BurnsClient.tsx`);
-  assert.match(client, /<Hero \/>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="bh-spill" aria-hidden="true" \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<BurnRate \/>\s*<ByDay \/>\s*<BySubnet \/>\s*<Sources \/>\s*<Ledger \/>\s*<\/div>/);
+  assert.match(client, /<Hero \/>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="bh-spill" aria-hidden="true" \/>\s*<div className="bs-wrap">\s*<div className="bs-grid">\s*<VideoPanel \/>\s*<BurnRate \/>\s*<ByDay \/>\s*<BySubnet \/>\s*<PoolGain \/>\s*<Sources \/>\s*<Ledger \/>\s*<\/div>/);
   // no gold in the panel, its player or its link
   const css = stripCss(read(`${COMP}burns.css`));
   const block = css.slice(css.indexOf(".bs-vid {"), css.indexOf(".lg {"));

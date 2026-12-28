@@ -18,7 +18,7 @@ import "../_components/subnets.css";
 
 // Trade or hold: joinswarm.ai/subnets/scores (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you
 // should trade vs a long term hold coin", "easily compare subnets scores, next to each other the different metrics").
-// Every subnet's score and its seven readings, in color. ISR: 10 minutes, as the other subnet pages.
+// Every subnet's score and its eight readings, in color. ISR: 10 minutes, as the other subnet pages.
 export const revalidate = 600;
 export const maxDuration = 60;
 

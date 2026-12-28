@@ -12,15 +12,16 @@ import { burnSinceBySubnet, pointOfRows, type PoolPoint } from "./poolBurn";
 import { POOL_TAX_START_META, POOL_TAX_START_POOLS } from "./poolTaxStart";
 import { BURNS_SEED } from "./burnsSeed";
 import { headKeys, headOf, issuanceCheck, type BurnsHead, type HeadFrom, type PoolTaxBySubnet } from "./burns";
-import { MAP, netuidOf, type StorageSet } from "./burnsLive";
+import { MAP, emissionKeys, netuidOf, readEmissions, type StorageSet } from "./burnsLive";
 
 // The burns page's server data (joinswarm.ai/burns, Dec 17, 2026; design-lab/landing/HUB-NOTES.md "Dec 17, 2026: Burns
 // page"). The page (app/(swarm)/swarm/burns/page.tsx, revalidate 86400) reads only these, and Next lowers a page's
 // revalidate to the shortest entry its render reads, so every entry here is a day or kept for good:
-//   hub-burns-head-v1   the finalized head: Number, Timestamp.Now, TotalTaoBurned, TaoBurnedThisBlock,           a day
+//   hub-burns-head-v2   the finalized head: Number, Timestamp.Now, TotalTaoBurned, TaoBurnedThisBlock,           a day
 //                       TotalTaoRecycled, RemovalMode, PoolLiquidityTaxBps, IssuanceAccountingGap, both
 //                       TotalIssuances, and SubnetTAO, SubnetAlphaIn, AlphaBurned and NetworkRegisteredAt of
-//                       every netuid (NetworksAdded), with SubnetIdentitiesV3's names and logo versions: 3 POSTs on the
+//                       every netuid (NetworksAdded), with SubnetIdentitiesV3's names and logo versions, and what emissions
+//                       put in each pool (Dec 28, 2026): 3 POSTs on the
 //                       head node (the lite node as fallback), about 12 KB stored
 //   hub-burns-day-v1    one UTC day's first block (sources-burns-days.ts)                                      never
 //   hub-bt-net-day-v1/2 the hub's own day blocks (sources-net.ts netDaysBetween), for the Pool tax by subnet      never
@@ -39,7 +40,7 @@ async function readBurnsHead(): Promise<BurnsHead> {
   const [keys] = (await rpc.batch([["state_getKeysPaged", [MAP.networksAdded, 1000, null, hash]]])) as [unknown];
   if (!Array.isArray(keys) || !keys.length || keys.some((k) => typeof k !== "string")) throw new Error("burns head: NetworksAdded gave no netuids");
   const netuids = (keys as string[]).map(netuidOf).sort((a, b) => a - b);
-  const [sets] = (await rpc.batch([["state_queryStorageAt", [headKeys(netuids), hash]]])) as [StorageSet[]];
+  const [sets] = (await rpc.batch([["state_queryStorageAt", [[...headKeys(netuids), ...emissionKeys(netuids)], hash]]])) as [StorageSet[]];
   if (!Array.isArray(sets) || !sets[0] || !Array.isArray(sets[0].changes)) throw new Error("burns head: state_queryStorageAt gave no changes");
   // names and logo versions: the hub's identity reader and decoder; without them, the seed's, else "SN n" and no logo
   let names = new Map<number, { name: string; logoV: string }>();
@@ -59,6 +60,7 @@ async function readBurnsHead(): Promise<BurnsHead> {
     const own = names.get(n);
     return own && own.name ? own : (seedNames.get(n) ?? { name: `SN${n}`, logoV: "" });
   });
+  head.emitted = (readEmissions(sets, netuids) ?? []).filter(([n]) => n !== 0).map(([n, rao]) => [n, String(rao)]);
   const off = issuanceCheck(head);
   if (off !== BigInt(0)) console.warn(`[hub] burns head ${head.block}: TotalIssuance less Balances less the gap is ${off} rao off TotalTaoBurned`);
   return sized("burnshead", head);
@@ -66,7 +68,7 @@ async function readBurnsHead(): Promise<BurnsHead> {
 
 const burnsHeadCached = cached(
   readBurnsHead,
-  ["hub-burns-head-v1"],
+  ["hub-burns-head-v2"],
   { revalidate: 86400, tags: ["hub-burns"] },
 );
 

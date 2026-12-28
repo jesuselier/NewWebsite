@@ -15,6 +15,8 @@ import {
   BURNS_HTTP,
   BURNS_WSS,
   alphaKeys,
+  emissionKeys,
+  readEmissions,
   liveKeys,
   mergeStorage,
   nextBlockTax,
@@ -41,6 +43,7 @@ import { flareBlock } from "./FireField";
 //   tax of the next block (nextBlockTax, pools only, within 44 rao of the chain) and each subnet's span since the head;
 // - the alpha read (SubnetAlphaIn and AlphaBurned) when the alpha list is chosen and within a viewport, and after 25
 //   blocks while it stays there;
+// - what emissions put in each pool, in the same way, while Pools gaining or losing is within a viewport;
 // - the ledger's older blocks (the 8 live keys at each) once its panel is within a viewport, so it opens filled: one
 //   call for their hashes and one each, asked once a block;
 // - when the socket does not open within 5 s or closes: the same 8 keys over HTTP, 12 s apart, and the socket tried
@@ -114,6 +117,8 @@ export type BurnsState = {
   price: number | null;
   days: BurnsDays;
   alpha: AlphaNow | null;
+  /** What emissions put in each pool a block (rao): the head's, then the browser's own read; null when neither has it. */
+  emitted: ReadonlyMap<number, bigint> | null;
 };
 
 const ZERO = BigInt(0);
@@ -151,6 +156,7 @@ export function initialState(init: BurnsInit): BurnsState {
     price: null,
     days: init.days,
     alpha: null,
+    emitted: h.emitted?.length ? new Map(h.emitted.map(([n, r]) => [n, BigInt(r)])) : null,
   };
 }
 
@@ -255,9 +261,9 @@ function daysOf(raw: unknown): BurnsDays | null {
 
 /**
  * Starts the chain reads for a store (BurnsClient, after hydration). Returns the stop function and the switches of the
- * alpha list and the ledger (true while each is within a viewport).
+ * alpha list, the pools' gains and the ledger (true while each is within a viewport).
  */
-export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (near: boolean) => void; ledgerNear: (near: boolean) => void } {
+export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (near: boolean) => void; ledgerNear: (near: boolean) => void; gainNear: (near: boolean) => void } {
   const init = store.get().init;
   const netuids = init.head.subnets.map((s) => s[0]).filter((n) => n !== 0);
   const allNetuids = init.head.subnets.map((s) => s[0]);
@@ -277,6 +283,9 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
   let near = false;
   let alphaAt = -Infinity;
   let alphaBusy = false;
+  let gainNear = false;
+  let gainAt = -Infinity;
+  let gainBusy = false;
   let ledgerNear = false;
   let ledgerAt = -Infinity;
   let id = 1;
@@ -339,6 +348,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     });
     if (visible() && blk.block - poolsAt >= POOLS_AFTER) void readPools();
     if (near && visible() && blk.block - alphaAt >= ALPHA_AFTER) void readAlphaNow();
+    if (gainNear && visible() && blk.block - gainAt >= ALPHA_AFTER) void readGainNow();
     checkDays(utcDate(blk.ts - DAYS_AFTER_MS));
   };
 
@@ -378,6 +388,21 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
       // kept: the server's numbers stay
     } finally {
       alphaBusy = false;
+    }
+  };
+
+  // ---- Pools gaining or losing: what emissions put in each pool
+  const readGainNow = async () => {
+    if (gainBusy || !alive) return;
+    gainBusy = true;
+    gainAt = shown ? shown.number : init.head.block;
+    try {
+      const rows = readEmissions(await rpc("state_queryStorageAt", [emissionKeys(netuids)]), netuids);
+      if (alive && rows?.some(([, rao]) => rao > ZERO)) store.set({ emitted: new Map(rows) });
+    } catch {
+      // kept: the server's numbers stay
+    } finally {
+      gainBusy = false;
     }
   };
 
@@ -544,6 +569,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     void readPools();
     void readPrice();
     if (near) void readAlphaNow();
+    if (gainNear) void readGainNow();
     checkDays(utcDate(Date.now() - DAYS_AFTER_MS));
   };
   const onVis = () => {
@@ -564,6 +590,11 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
       near = v;
       const at = shown ? shown.number : init.head.block;
       if (v && alive && visible() && at - alphaAt >= ALPHA_AFTER) void readAlphaNow();
+    },
+    gainNear: (v: boolean) => {
+      gainNear = v;
+      const at = shown ? shown.number : init.head.block;
+      if (v && alive && visible() && at - gainAt >= ALPHA_AFTER) void readGainNow();
     },
     ledgerNear: (v: boolean) => {
       ledgerNear = v;

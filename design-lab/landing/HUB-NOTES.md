@@ -8403,3 +8403,13 @@ logos"; "Your 4 picks is also no good / Top 5 is better".
   59, 72, 73, 109, 123, 138, 143, 144, 145 (seven of them have no name yet either). They show a letter.
 - The scores page opens on the "Top 5" by score, side by side, the best of each column checked; no high-risk subnet stands
   in it. "Show all" opens every score. Picked ones are headed "Side by side".
+
+## Dec 28, 2026: Whether a pool gains or loses, on the subnet pages and the burns page (preview)
+
+Jesus: "Leaking liquidity from the pool tax is also a good data point / If it's gaining or losing against emissions", then "Maybe throw that in the burn page".
+
+- The arithmetic is `lib/hub/poolLiquidity.ts` (pure). In: `SubnetTaoInEmission` plus `SubnetExcessTao` (the chain spends it on the subnet's token, so it lands in the same pool), a block x 7,200. Out: the pool tax, `SubnetTAO` x the block fraction of `PoolLiquidityTaxBps` x 7,200. The year compounds as the chain does, so no emissions at all reads -18%, the rate people know. Trades are not in it, and every How says so. Checked at block 9,818,815: 3,600 TAO a day in over all pools, 1,003 out, 56 of 145 pools gaining.
+- Colours: green when emissions cover the tax, orange when they cover at least half, red under half.
+- Subnet pages: a "Pool liquidity a year" row (the dollars in and out a day under it), a compare row, a column on the scoreboard, and 5 points of the score. Removal risk went from 10 points to 5 to make room: a pool that keeps growing is what keeps a subnet from removal. `hub-bt-score-v3` reads three more maps in the same POST.
+- Burns page: "Pools gaining or losing" (`PoolGain.tsx`) under Burned by subnet: how many pools lose and gain, the split bar, the eight that lose or gain the most, every pool in the closed table. In the server's HTML from the head entry (`hub-burns-head-v2`, same POSTs, two more maps); the browser then reads the emissions itself while the panel is near (`burnsStore.ts` `gainNear`), after 25 blocks as the alpha list does. The committed seed has no emissions, so the panel is left out when the page falls back to it.
+- The scoreboard's table fits its nine columns from 1,100 px (the verdict sits under the score), and is cards of two rows of four from 768 px.

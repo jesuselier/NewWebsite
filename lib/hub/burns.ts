@@ -43,7 +43,7 @@ export type BurnsDays = { v: 1; rows: DayRow[]; alpha: Record<string, AlphaRow[]
 export type HeadSubnet = readonly [netuid: number, regAt: number | null, taoRao: string, alphaInRao: string, alphaBurnedRao: string, name: string, logoV: string];
 
 /**
- * The head entry (hub-burns-head-v1), compact: the finalized block, its time, the burn counters, the issuances and every
+ * The head entry (hub-burns-head-v2), compact: the finalized block, its time, the burn counters, the issuances and every
  * subnet. Rao as decimal strings (u64 and i128 do not fit a JSON number).
  */
 export type BurnsHead = {
@@ -58,6 +58,8 @@ export type BurnsHead = {
   balances: string;
   gap: string;
   subnets: HeadSubnet[];
+  /** What emissions put in each pool a block, [netuid, rao] (burnsLive.ts emissionKeys); none in the committed seed. */
+  emitted?: [netuid: number, rao: string][];
 };
 
 /** Where the page's head came from: this render's entry, this instance's last good entry, or the committed seed. */

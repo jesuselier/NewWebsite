@@ -1,15 +1,16 @@
 // Trade or hold (Dec 28, 2026; HUB-NOTES.md "Trade or hold"): one score out of 100 for every subnet, from what matters to
-// someone who would hold its token for years. Seven readings, each with its share of the 100 and a rule simple enough to say
+// someone who would hold its token for years. Eight readings, each with its share of the 100 and a rule simple enough to say
 // in one line (SCORE_PARTS is what the page prints). Low is not "bad": it is a token to trade, not to keep. A market too
 // small to get out of, or a subnet about to be removed, is neither, and says so. And whatever else is good about it, a
 // chart that keeps falling is never a hold (Jesus, Dec 28: "Really ugly charts should not be holds"). Pure: worked out on
 // the server.
+import { liquidityOf, poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { NameRow } from "./subnetNames.ts";
 import { signedPct } from "./format.ts";
 import { dollars, fallTone, flowTone, lockedSoon, pct, removalOf, sale, teamTone, type Tone, type Words } from "./subnetFacts.ts";
 import { poolOf, type PoolInput } from "./tradeCost.ts";
 
-/** What the chain says about one subnet's token (hub-bt-score-v2). */
+/** What the chain says about one subnet's token (hub-bt-score-v3). */
 export type ScoreRaw = {
   n: number;
   /** The block it registered at: a number that changed hands is another subnet. */
@@ -20,6 +21,9 @@ export type ScoreRaw = {
   team: [total: number, locked: number, fades: number];
   /** The most any big wallet outside the team could sell now. */
   whale: number | null;
+  /** TAO a day that emissions put in its pool, and the part of a pool the pool tax burns a day (null: not known). */
+  emitted: number;
+  tax: number | null;
   /** Dollars of its gamma bought in the last 30 days, as a yearly pace. */
   gamma: number;
 };
@@ -37,7 +41,7 @@ export type Revenue = {
   total: number | null;
 };
 
-export type ScoreKey = "revenue" | "price" | "inflation" | "team" | "holders" | "flow" | "removal";
+export type ScoreKey = "revenue" | "price" | "inflation" | "team" | "holders" | "flow" | "pool" | "removal";
 export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; rule: string }[] = [
   { key: "revenue", label: "Revenue a year", max: 30, rule: "Money that buys the token: team buybacks and gamma. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
   { key: "price", label: "90-day price", max: 20, rule: "How its price in dollars moved over the past 90 days, or since it opened. Full points when it held its price, none once it lost half. Down 40% or more is never a hold." },
@@ -45,7 +49,8 @@ export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; 
   { key: "team", label: "Team tokens locked", max: 10, rule: "How much of the team's tokens can't be sold. Ones that are unlocking now count half. A team too small to move the price gets part of the points." },
   { key: "holders", label: "If biggest whale sells", max: 10, rule: "How far the price would fall if the biggest wallet outside the team sold all it can. Locked tokens don't count." },
   { key: "flow", label: "Token inflows, 7 days", max: 5, rule: "What went into the token over the past week, minus what came out, next to its size." },
-  { key: "removal", label: "Removal risk", max: 10, rule: "Bittensor removes its cheapest subnets. Full points for the safer half." },
+  { key: "pool", label: "Pool liquidity a year", max: 5, rule: "The TAO emissions put in its pool, minus what the pool tax burns, at today's pace. Full points when the pool gains." },
+  { key: "removal", label: "Removal risk", max: 5, rule: "Bittensor removes its cheapest subnets. Full points for the safer half." },
 ];
 
 export type Verdict = "hold" | "mixed" | "trade" | "high";
@@ -72,6 +77,8 @@ export type Score = {
   company: number | null;
   /** Its revenue began in the last month. */
   fresh: boolean;
+  /** Whether its pool gains or loses TAO: emissions against the pool tax. */
+  liquidity: Liquidity | null;
 };
 
 /** One line of the scoreboard: a reading is its colour, its words and the number it is sorted by, in SCORE_PARTS' order. */
@@ -116,6 +123,7 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
   const teamFall = sale(pool, Math.max(0, held - locked)).fall;
   const fall = raw.whale === null ? null : sale(pool, raw.whale).fall;
   const out = removalOf(r.deregRank === null ? null : r.deregRank - 1, r.protectedDaysLeft, line);
+  const liquidity = liquidityOf(r.poolTao, raw.emitted, raw.tax);
   const by: Record<ScoreKey, ScorePart> = {
     revenue: { got: Math.sqrt(clamp(cover / 0.5)) * (fresh ? 0.5 : 1), tone: coverTone(cover), w: [revenue >= 1 ? dollars(revenue) : "None"], x: revenue },
     price: { got: change === null ? null : clamp(1 + change / 0.5), ...(change === null ? {} : { tone: priceTone(change) }), w: [change === null ? "Too new" : signedPct(change, 0)], x: change },
@@ -123,6 +131,7 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
     team: { got: Math.max(soon, 0.6 * (1 - clamp(teamFall / 0.3))), ...(held < 1 ? {} : { tone: teamTone(soon, teamFall) }), w: [held < 1 ? "None held" : pct(lock)], x: held < 1 ? null : lock },
     holders: { got: fall === null ? null : 1 - clamp(fall / 0.4), ...(fall === null ? {} : { tone: fallTone(fall) }), w: [fall === null ? "Not known" : fall < 0.0005 ? "0%" : `-${pct(fall)}`], x: fall },
     flow: { got: flow7d === null ? null : clamp(0.5 + flow7d / r.marketCapTao / 0.04), ...(flow7d === null ? {} : { tone: flowTone(flow7d, r.marketCapTao) }), w: flow7d === null ? ["Not known"] : [flow7d >= 0 ? "+" : "-", { tao: Math.abs(flow7d) }], x: flow7d },
+    pool: liquidity ? { got: liquidity.taxed > 0 ? clamp(liquidity.emitted / liquidity.taxed) : 1, tone: poolTone(liquidity), w: [poolWords(liquidity.year)], x: liquidity.year } : { got: null, w: ["Not known"], x: null },
     removal: out ? { got: out.rank === null ? 0.5 : clamp(out.rank / 0.5), tone: out.tone, w: [out.word], x: out.rank ?? 0.5 } : { got: null, w: ["Not known"], x: null },
   };
   const parts = SCORE_PARTS.map((p) => by[p.key]);
@@ -141,5 +150,5 @@ export function scoreOf({ row: r, raw, money, change, flow7d, line, taoUsd }: Sc
   const kept = !danger && score >= HOLD_FROM && ugly;
   const why = danger ?? (kept ? (change === null ? "Too new" : "Weak chart") : null);
   const verdict: Verdict = danger ? "high" : kept ? "mixed" : score >= HOLD_FROM ? "hold" : score >= MIXED_FROM ? "mixed" : "trade";
-  return { score, verdict, why, parts, inflation, cover, revenue, gamma: Math.min(raw.gamma, revenue), company: mine?.company ?? null, fresh };
+  return { score, verdict, why, parts, inflation, cover, revenue, gamma: Math.min(raw.gamma, revenue), company: mine?.company ?? null, fresh, liquidity };
 }

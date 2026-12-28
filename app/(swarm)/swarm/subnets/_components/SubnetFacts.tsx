@@ -8,7 +8,7 @@ import Score from "./Score";
 import type { Tile } from "./SubnetTiles";
 import { useNow } from "./useNow";
 
-const SCORED: readonly string[] = ["revenue", "price", "inflation", "team", "holders", "flow", "removal"] satisfies ScoreKey[];
+const SCORED: readonly string[] = ["revenue", "price", "inflation", "team", "holders", "flow", "pool", "removal"] satisfies ScoreKey[];
 
 /** What someone deciding on a subnet asks: its score, then one line a question: a number and a bar. The words are one tap away. */
 export default function SubnetFacts({ netuid, name, score, scores, facts, tiles, server }: { netuid: number; name: string; score: ScoreCard | null; /** The scoreboard's address. */ scores: string; facts: Fact[]; tiles: Tile[]; server: { tao: number | null; taoUsd: number | null; at: number } }) {
