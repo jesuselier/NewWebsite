@@ -25,11 +25,11 @@ export function authorizeUrl(p: { clientId: string; redirectUri: string; state: 
 
 const opts = (ms: number): RequestInit => ({ cache: "no-store", redirect: "error", signal: AbortSignal.timeout(ms) });
 
-/** The Whop user id behind a finished sign-in. Throws when Whop refuses the code, does not answer, or answers for another sign-in. */
+/** The Whop user id behind a finished sign-in, and the token to ask Whop about them with (memberNow); it is kept nowhere. Throws when Whop refuses the code, does not answer, or answers for another sign-in. */
 export async function whoSignedIn(
   p: { clientId: string; clientSecret: string | null; redirectUri: string; code: string; verifier: string; nonce: string },
   get: Fetch = fetch,
-): Promise<string> {
+): Promise<{ user: string; token: string }> {
   const res = await get(`${WHOP_API}/oauth/token`, {
     ...opts(8_000),
     method: "POST",
@@ -44,7 +44,7 @@ export async function whoSignedIn(
   if (!me.ok) throw new Error(`whop userinfo: ${me.status}`);
   const { sub } = (await me.json()) as { sub?: unknown };
   if (typeof sub !== "string" || !/^user_[A-Za-z0-9]+$/.test(sub)) throw new Error("whop userinfo: no user id");
-  return sub;
+  return { user: sub, token: token.access_token };
 }
 
 /** Whop's own error word ("invalid_client"), never a whole answer: it goes to the log. With it, the one permission its description can name. */
@@ -101,4 +101,34 @@ export async function hasAccess(user: string, products: readonly string[], apiKe
   const all = await Promise.all(products.map(one));
   if (all.includes("yes")) return "yes";
   return all.length && all.every((a) => a === "no") ? "no" : (all.find((a) => a === "key" || a === "scope") ?? "down");
+}
+
+/**
+ * At a sign-in: Whop answers this question for the member's own token too, so a refused API key keeps nobody out. A yes
+ * to either is a yes. Otherwise our key's answer stands, and the member's own where our key got none.
+ */
+export async function memberNow(p: { user: string; token: string; products: readonly string[]; apiKey: string }, get: Fetch = fetch): Promise<Access> {
+  const own = await hasAccess(p.user, p.products, p.token, get);
+  if (own === "yes") return "yes";
+  const ours = await hasAccess(p.user, p.products, p.apiKey, get);
+  return ours === "yes" || ours === "no" ? ours : own === "no" ? "no" : ours;
+}
+
+/** Does Whop take our API key? Asked about a user there is none of, so the answer holds nobody's data. */
+export async function keyWorks(product: string, apiKey: string, get: Fetch = fetch): Promise<"ok" | "refused" | "no permission" | "no answer"> {
+  try {
+    const res = await get(`${WHOP_API}/api/v1/users/user_0000000000000/access/${encodeURIComponent(product)}`, { ...opts(6_000), headers: { Authorization: `Bearer ${apiKey}`, "Api-Version-Date": VERSION } });
+    return res.status === 401 ? "refused" : res.status === 403 ? "no permission" : res.status >= 500 || res.status === 429 ? "no answer" : "ok";
+  } catch {
+    return "no answer";
+  }
+}
+/** What was pasted as the API key, by its first letters only: enough to say "that is the wrong one", never the key. */
+export function keyKind(key: string): "api key" | "hidden key" | "client id" | "product id" | "account id" | "webhook secret" | "something else" {
+  if (/[*\u2022\u2026]|x{8}/i.test(key)) return "hidden key";
+  if (key.startsWith("apik_")) return "api key";
+  if (key.startsWith("app_")) return "client id";
+  if (key.startsWith("prod_")) return "product id";
+  if (key.startsWith("biz_")) return "account id";
+  return /^(?:whsec|ws)_/.test(key) ? "webhook secret" : "something else";
 }

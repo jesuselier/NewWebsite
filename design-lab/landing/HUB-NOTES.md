@@ -8490,3 +8490,16 @@ swarm of information", "or a reel of different features right under it"; of the 
 - The newsletter box is gone (page, route, `lib/newsletter.ts`, its test); git has it if it is ever wanted.
 - Fixed the same day: the plain drawing's box covered the sign-in button and took its taps, unseen. Art that lies over a page
   has `pointer-events: none`, and a change to this page is checked by tapping its buttons, not only by looking at it.
+
+## A refused Whop API key keeps no member out (Dec 28, 2026)
+
+Sign-ins ended in "Error 3": Whop refused `WHOP_API_KEY`, also after it was changed. Whop's membership question
+(`GET /users/{user}/access/{product}`) needs no permission and takes the member's own token as well, so a sign-in now asks
+with that first and with our key second (`memberNow` in `lib/member/whop.ts`). A yes to either is a yes; Whop still decides.
+The token is used in that one request and kept nowhere.
+
+- The daily check behind a member's cookie has only our key. While Whop refuses it, a member stays in for 4 days after a
+  sign-in (`GRACE_S`) and then signs in again, and one who cancels keeps the pages as long. So the key is still worth mending.
+- `/swarm/api/member/check` says whether Whop takes the key: "ok", "refused", "no permission", "no answer" or "not set",
+  and what kind of thing was pasted when it does not work. Never any part of it.
+- A key pasted with quotes, "Bearer" or Whop's whole `WHOP_API_KEY=...` line is read as the key alone (`whopKeyIn`).
