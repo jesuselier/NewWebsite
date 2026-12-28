@@ -800,3 +800,14 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
   .sec-head { margin-bottom: 12px; }
   .p-head { min-height: 52px; padding: 10px 12px 8px 16px; }
 }
+
+/* ---------- the row under the pointer (Dec 28, 2026): in every table and ranked list, so a number is read on its own line.
+   The screener, the shorts table and the pages with their own kit (subnets.css, whales.css, terminal.css) do the same ---------- */
+@media (hover: hover) and (pointer: fine) {
+  :is(.xch-tb, .trd, .mv-tb, .mac-tb, .sh-wx, .gs, .tv table) tbody tr:hover > * { background: rgb(255 255 255 / .05); }
+  .sh-x tbody tr:hover > * { background: color-mix(in srgb, #fff 5%, var(--swarm-surface)); }
+  :is(.gs, .mv-tb, .mac-tb, .sh-wx) tbody tr:hover > :first-child { box-shadow: -8px 0 rgb(255 255 255 / .05); }
+  :is(.gs, .mv-tb, .mac-tb, .sh-wx) tbody tr:hover > :last-child { box-shadow: 8px 0 rgb(255 255 255 / .05); }
+  .sn-row { transition: background-color .16s ease, box-shadow .16s ease; }
+  .sn-row:hover, .lg > tbody > .lg-row:not(.lg-empty):hover { background: rgb(255 255 255 / .05); box-shadow: -10px 0 rgb(255 255 255 / .05), 10px 0 rgb(255 255 255 / .05); }
+}

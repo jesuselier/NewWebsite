@@ -243,6 +243,10 @@ const PURE = [
   "gamma", "gammaDaySeed",
   // the quiz (Dec 21, 2026): what both sides know, its questions, and the match (server only on the page: hub-smart.test)
   "smart", "smartQuestions", "smartBoard", "smartMatch",
+  // the price page and the members' pages (Dec 28, 2026): TAO's candles, the narratives, whale watch, the live tape, the
+  // terminal. The browser runs tape and terminal, so they stay free of everything else (myWallet.ts also takes one hash
+  // function from @noble/hashes: hub-terminal.test)
+  "subnetCandles", "taoPrice", "narratives", "whales", "tape", "whaleNames", "terminal",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

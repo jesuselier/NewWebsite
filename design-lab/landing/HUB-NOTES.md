@@ -8413,3 +8413,54 @@ Jesus: "Leaking liquidity from the pool tax is also a good data point / If it's 
 - Subnet pages: a "Pool liquidity a year" row (the dollars in and out a day under it), a compare row, a column on the scoreboard, and 5 points of the score. Removal risk went from 10 points to 5 to make room: a pool that keeps growing is what keeps a subnet from removal. `hub-bt-score-v3` reads three more maps in the same POST.
 - Burns page: "Pools gaining or losing" (`PoolGain.tsx`) under Burned by subnet: how many pools lose and gain, the split bar, the eight that lose or gain the most, every pool in the closed table. In the server's HTML from the head entry (`hub-burns-head-v2`, same POSTs, two more maps); the browser then reads the emissions itself while the panel is near (`burnsStore.ts` `gainNear`), after 25 blocks as the alpha list does. The committed seed has no emissions, so the panel is left out when the page falls back to it.
 - The scoreboard's table fits its nine columns from 1,100 px (the verdict sits under the score), and is cards of two rows of four from 768 px.
+
+## Dec 28, 2026: Members (preview)
+
+Jesus: "How can we get the website by our whop subscription? / Gate"; "Maybe just have the page be a general Bittensor price watch kind of vibe and the rest of the info gated into the swarm subscription / So people can check burns gamma and Bittensor price which are general things but for the analytics and hub it's gated"; "The early bird is what I meant"; "I'd want the Bittensor price watch to look like the gamma, burn pages".
+
+- Free: the price page (now the front page of joinswarm.ai), burns, gamma, the quiz, the tier list, every subnet's own page with its price, chart and what it does. Members: the hub, scores, comparisons, biggest wallets and unlocks, whale watch, the terminal.
+- Sign in with Whop (`lib/member/whop.ts`, `lib/member/session.ts`, `proxy.ts`). Kept: the member's Whop user id, sealed in a cookie the page's scripts can't read. No name, email or token. Whop is asked again once a day whether the membership is active, so a cancelled one loses access by itself.
+- The page at an address is always the free one and holds none of the members' numbers. A member's request is shown the member version of the same address; that version has no address of its own that answers.
+- Vercel settings: `WHOP_CLIENT_ID`, `WHOP_CLIENT_SECRET`, `WHOP_API_KEY`, `WHOP_PRODUCT_IDS` (the products whose members get in, comma separated: early bird and monthly). Without them nobody gets in and the join box stays. On a preview the sign-in link opens the member view, so it can be looked at before the settings exist.
+- "Track AI Crypto market cap as a whole / Against other narratives maybe": CoinMarketCap's categories (`CMC_API_KEY`, free plan, 8 credits an hour). Without the key the committed reading is shown with its date, and the panel goes after a week.
+
+## Dec 28, 2026: Price page (preview)
+
+- The gamma page's headline and spacing on the subnet pages' gray panels. Its art (`lib/hub/charts/priceArt.ts`) is TAO's own last month as candlesticks standing on a floor of light, green or red with the day.
+- In order: the price now and the day's range, the TAO chart, AI crypto against other narratives, the ten biggest subnets, burned and gamma, the exchanges, what Swarm holds with one gold button.
+
+## Dec 28, 2026: Whale watch and the terminal (preview, members)
+
+"What about a tab where I can do whale watch / Top whale wallets that are moving or I might want to track"; "I say discord"; "I'd say at least 100k"; "For whale on each subnet I should be able to see top 10 wallets by clicking on it with the whale in question being highlighted"; "If it's team it should be labeled and do enough research to understand if it is"; "It would be cool if you could build a modular terminal section in the paid part where people can add and organize the different subnets, metrics they're looking at or for".
+
+- Moves (`lib/hub/whales.ts`, pure; read in `sources-whales.ts`): what a wallet holds now against a day, a week and a month ago, added up per wallet, $100,000 and up. Added or Sold when it traded with the pool; Sent, Received or Moved when the tokens only changed wallet. A move to a new wallet is never called a sale.
+- Labels (`whaleNames.ts`): a team only when the chain or the team's own site says so, "Likely team" when it is close but not proven, "Exchange" without naming which. Everything else is its address.
+- Following a wallet, and "My wallet" in the terminal, stay in the visitor's own browser: the address is asked for at the public node and never sent to this site.
+- Live trades (`tape.ts`, `tapeStore.ts`): the browser follows the chain's events at the public node, one socket a page, closed while the tab is hidden, and asks for the last 30 blocks once.
+- Discord (`whaleAlerts.ts`): a channel's webhook in `DISCORD_WHALE_WEBHOOK`. The live site only. `.github/workflows/whale-alerts.yml` asks the site to look twice an hour; a move is told once, and again only when it has doubled.
+- Terminal (`lib/hub/terminal.ts`, pure; `terminal/_components`): twelve kinds of tile, four screens (Trader, Whales, Long term, My own). Add, drag, resize, remove with undo; the layout is kept in the browser. On a phone the tiles are one column with Arrange.
+
+## Dec 28, 2026: Numbers a member can trade on, inside the free plan
+
+"We should have an easy way to update info, especially for the paid section it should be often enough people can use the info like a trading terminal".
+
+- Prices move by themselves on every page (`api/hub/live`). Its two reads were saved copies, a write each time, and the biggest drain on the hosting plan. They are now kept in each server instance's memory (`liveReads.ts`).
+- The slower numbers (scores, inflation, revenue, wallets) are made again every half hour. `tests/hub-cadence.test.mjs` fails on a saved copy that is made more often than that. Worst case about 156,000 of the 200,000 units a month.
+- The terminal's and whale watch's numbers come from `api/hub/desk/[page]` (members only, never stored by a browser or the network), so those two pages cost no writes. `KeepFresh` brings new numbers to a page that stays open.
+
+## Dec 28, 2026: The rules from the thread, and an audit (preview)
+
+Jesus sent ten design rules ("Do u think any of them are useful for us") and asked to "Do an audit, some refine work, stuff that's missing make sure to add".
+
+- One width (`--col`): every page starts and ends at the same edges as its bar. 1,328 px for reading pages, 1,560 for the hub, the terminal and the tier list.
+- Every table lights the row under the pointer.
+- One way to write a date: "Aug 7, 2026", "Dec 17, 21:03 UTC", "2:30 PM ET".
+- No boxes in boxes on the hub: the movers, macro and shorts tables and the top 10 grid stand on their panel, their words on its left and right edge. The gap between two lists went from 16 to 32 px, so a lit row never reaches the next list.
+- Color only where it means something: Sent, Received and Moved are plain, Added is green, Sold is red.
+- Found and fixed on the way: a subnet short now runs a year, so "Ends" says the year ("Dec 27, 2027"); the heatmaps' key says "No data", not "n/a"; Trending opens on 4H when nothing moved in the last hour, instead of an empty box; two tile titles were cut short in the terminal on a laptop.
+- Not changed, on purpose: the burns fire, and the art on the price and gamma pages.
+
+## Dec 28, 2026: Newsletter box, Targon, two more videos (preview)
+
+- "It's mailchimp". `lib/newsletter.ts` and `api/hub/newsletter` add an address to the audience as pending: Mailchimp sends its own confirmation email, and nobody is added until they click it. This site stores and logs no address. Settings: `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`. The live site hides the box until both are there. Five tries in ten minutes a visitor; a hidden field catches bots; the answer never says whether an address was already on the list.
+- Targon (SN4) has a story, from its team's own readme and miner docs. A video carries its publish date (`on`) when shown. SN4 and SN53 got his interviews.

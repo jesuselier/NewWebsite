@@ -348,6 +348,6 @@ test("subnet lists in the panel: under the treemap, the crypto lists' component,
   // phones stacked, each across the body with its three columns; side by side from 600 px (the crypto lists' rule)
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-heatmap.css", import.meta.url), "utf8");
   assert.match(css, /@container \(max-width: 599px\) \{\s*\.hm \.mv-sn \{ grid-template-columns: minmax\(0, 1fr\); \}\s*\}/);
-  assert.ok(css.includes(".hm .mv-sn .mv-tb :is(th, td):nth-child(3) { display: table-cell; padding-right: 8px; }"));
-  assert.ok(css.includes(".hm .mv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 640px; margin-top: 18px; }"));
+  assert.ok(css.includes(".hm .mv-sn .mv-tb :is(th, td):nth-child(3) { display: table-cell; padding-right: 0; }"));
+  assert.ok(css.includes(".hm .mv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; max-width: 656px; margin-top: 18px; }"));
 });

@@ -261,7 +261,7 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
     collateral: "297.00",
     rate: "25.5%",
     opened: "Dec 16 16:25",
-    ends: { text: "Dec 23" },
+    ends: { text: "Dec 23, 2026" },
   });
   assert.deepEqual(sh.total, { value: "589.47", pnl: { text: "+3.72", tone: "up" }, collateral: "1,817.07" });
   const how = walletHow(v);

@@ -124,12 +124,15 @@ export type ShortRow = {
   ends: { text: string; overdue?: boolean };
 };
 
+/** A short runs a year, so the day it ends is never read without its year: "Dec 27, 2027". */
+const endDay = (ms: number): string => `${utcDay(ms)}, ${new Date(ms).getUTCFullYear()}`;
+
 /** Ends: the UTC day of the end window's first block; "Ending" inside the window; "Overdue" once the chain's close failed. */
 function endsCell(s: BtShort, data: BtShorts): ShortRow["ends"] {
   if (s.overdue) return { text: "Overdue", overdue: true };
   const from = s.endsFrom ?? s.openedAt + data.params.durationBlocks;
   if (data.block >= from) return { text: "Ending" };
-  return { text: utcDay(estUtc(from, data.block, data.ts)) };
+  return { text: endDay(estUtc(from, data.block, data.ts)) };
 }
 
 /** The rows that show before the table's button is pressed (Dec 21, 2026); the rest wait behind it (charts/ShortsFold.tsx). */
@@ -587,7 +590,7 @@ export function walletShortRows(v: WalletView, names: SubnetNames): WalletShorts
     collateral: num(s.collateral, 2),
     rate: s.rateBps === null ? "" : share(s.rateBps / 10_000, 1),
     opened: dayClock(est(s.openedAt)),
-    ends: s.overdue ? { text: "Overdue", overdue: true } : v.now.block >= s.endsFrom ? { text: "Ending" } : { text: utcDay(est(s.endsFrom)) },
+    ends: s.overdue ? { text: "Overdue", overdue: true } : v.now.block >= s.endsFrom ? { text: "Ending" } : { text: endDay(est(s.endsFrom)) },
   }));
   const pnl = v.shorts.reduce((a, s) => a + (s.pnl ?? 0), 0);
   return {

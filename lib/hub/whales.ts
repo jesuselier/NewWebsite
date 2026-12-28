@@ -26,7 +26,7 @@ export type Stakes = Map<string, Map<number, number>>;
  * DelegateInfoRuntimeApi.get_delegates (runtime 508), folded by wallet: a list of { validator 32 bytes, take, its stakers:
  * [wallet 32 bytes, [[subnet, amount]]], owner 32 bytes, registrations, permits, return, daily }, every number a SCALE
  * compact one. Read by hand it takes a tenth of a second, against 1.3 s through the metadata's codec
- * (tests/hub-whales.test.mjs compares the two). Throws unless it ends exactly at the last byte: then the layout is another.
+ * (the two agreed on every wallet, Dec 28, 2026). Throws unless it ends exactly at the last byte: then the layout is another.
  */
 export function foldStakes(b: Uint8Array): Stakes {
   let p = 0;
@@ -320,7 +320,7 @@ export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number,
     const usd = Math.abs(move[2]) * px(price, move[1]) * taoUsd;
     const key = `${move[0]}:${move[1]}:${act}`;
     const last = next[key];
-    if (last) last[1] = now;
+    if (last) next[key] = [last[0], now];
     if (usd < MOVE_USD || (last && usd < last[0] * 2) || alerts.length >= most) continue;
     alerts.push({ key, usd, move });
     next[key] = [Math.round(usd), now];

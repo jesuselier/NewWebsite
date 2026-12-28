@@ -193,7 +193,7 @@ const SMALL_LOGO: Record<number, number> = { 13: 18, 11: 16, 10: 14 };
 /** A tile with room for nothing else shows its logo alone, at most this big. */
 const LOGO_ALONE = 24;
 export const GAP = 3;
-/** The legend's "n/a" swatch: NA_GAP further from the scale (no reading is not a step), NA_W wide with its 2 px gap. */
+/** The legend's "No data" swatch: NA_GAP further from the scale (no reading is not a step), NA_W wide with its 2 px gap; its words end where it ends. */
 const NA_GAP = 6;
 const NA_W = 24;
 
@@ -590,7 +590,7 @@ export function heatLegendNodes(o: {
   if (anyNa) {
     const x = x0 + 7 * sw + NA_GAP;
     nodes.push({ t: "rect", x, y: ly, w: NA_W - 2, h: 10, rx: 2, c: "hm-k hm-na" });
-    nodes.push({ t: "text", x: r1(x + (NA_W - 2) / 2), y: ly + 24, s: "n/a", c: "t-tick", a: "middle" });
+    nodes.push({ t: "text", x: r1(x + NA_W - 2), y: ly + 24, s: "No data", c: "t-tick", a: "end" });
   }
   return nodes;
 }

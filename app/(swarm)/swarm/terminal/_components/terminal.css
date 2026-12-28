@@ -1,7 +1,8 @@
 /* The members' terminal (joinswarm.ai/terminal, Dec 28, 2026). The subnet pages' rulebook (subnets.css): its sizes, spaces,
    corners, three colors and grays. As wide as the hub (1560 px): it is the other page people work on. Rows are 72 px and
    the space between tiles 16, so a tile of five rows is 424 px tall (Grid.tsx reads both from here). */
-.tm-in { max-width: calc(1560px + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
+.tmv { --col: 1560px; }
+.tm-in { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
 .tm-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 24px; }
 .tm-title h1 { margin: 0; font: 800 34px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
 .tm-title .sn-tabs { margin: 0; }
@@ -18,7 +19,7 @@
 
 .tm-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 72px; grid-auto-flow: dense; gap: 16px; margin-top: 16px; }
 .tm-grid[data-busy] { user-select: none; -webkit-user-select: none; }
-.tm-tile { position: relative; display: flex; flex-direction: column; grid-column: span var(--w); grid-row: span var(--h); min-width: 0; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--card); }
+.tm-tile { position: relative; display: flex; flex-direction: column; grid-column: span var(--w); grid-row: span var(--h); min-width: 0; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--card); container: tile / inline-size; }
 .tm-tile[data-lift] { z-index: 5; box-shadow: 0 16px 48px rgb(0 0 0 / .64); }
 .tm-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 56px; padding: 0 4px 0 16px; cursor: grab; }
 .tm-tile[data-lift] .tm-head { cursor: grabbing; }
@@ -35,6 +36,8 @@
 .tm-choose select { height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
 .tm-choose select:hover { background: var(--ctl); color: var(--swarm-text); }
 .tm-choose option { background: var(--card-2); color: var(--swarm-text); }
+/* a narrow tile: the choice goes under the name, so the name is never cut */
+@container tile (max-width: 299px) { .tm-head:has(.tm-choose) { flex-wrap: wrap; } .tm-choose { order: 3; flex: 1 0 100%; margin: -8px 0 0 -8px; } }
 .tm-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
 .tm-body .wh-bar { margin-top: 0; }
 .tm-body .sg-all { width: 100%; max-width: none; margin-top: 16px; font-size: 15px; }

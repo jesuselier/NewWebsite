@@ -7,6 +7,7 @@
 
 .burns {
   --pad: 56px;
+  --col: 1328px; /* gamma.css .gam: one width for every page and its bar */
   --e1: #86230D; --e2: #AA300E; --e3: #CB4012; --e4: #E8561C; --e5: #FF7B3A; --e6: #FF9E78;
   --hot: #FFF6EE; --peach: #FFD7B5; --warm: #F1E2D3; --warm-mut: #BBA898;
   --b-pool: #EE6A2C; --b-other: #A8452E; --b-net: #2A2A30; --b-gain: #30D158;
@@ -28,7 +29,7 @@ html[data-js] .burns .no-js { display: none; }
 /* ---------- the bar ---------- */
 .bb {
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: var(--bb-h);
-  padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px));
+  padding: 0 max(var(--pad), env(safe-area-inset-right, 0px), (100% - var(--col)) / 2) 0 max(var(--pad), env(safe-area-inset-left, 0px), (100% - var(--col)) / 2);
   border-bottom: 1px solid var(--swarm-line);
 }
 .bb-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
@@ -160,8 +161,8 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 }
 .bh-spill + .bs-wrap { position: relative; margin-top: calc(-1 * var(--fire-foot)); }
 
-/* ---------- the panels: the hub's kit, a 1200 px column ---------- */
-.bs-wrap { max-width: calc(1200px + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); }
+/* ---------- the panels: the hub's kit, in the pages' one column ---------- */
+.bs-wrap { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 0 max(var(--pad), env(safe-area-inset-left, 0px)); }
 .bs-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
 .bs-grid > .panel { grid-column: span 12; }
 @media (max-width: 640px) { .bs-grid { gap: 12px; margin-top: 32px; } }

@@ -105,6 +105,7 @@
 }
 /* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
 .wh-card, .tm-body { container: wh / inline-size; }
+@container wh (max-width: 239px) { .wh-t, .wh-flow p > i { display: none; } .wh-trades button { grid-template-columns: 56px minmax(0, 1fr) auto; } }
 @container wh (max-width: 620px) {
   .wh-bar .sn-pick { width: 100%; } .wh-bar .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
   .wh-bar .sg-find, .wh-bar .sg-find input { width: 100%; }

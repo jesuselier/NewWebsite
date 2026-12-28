@@ -319,7 +319,7 @@ test("the loader: public nodes only (never the archive), one entry an hour kept 
 test("the view: the frame switch, one table, the live prices through the server's own rule, a name opens its screener row", () => {
   const src = read(`${HUB}_components/charts/TrendingView.tsx`);
   assert.match(src, /^"use client";/);
-  assert.match(src, /useState<TrendKey>\("h1"\)/);
+  assert.match(src, /useState<TrendKey>\(moves\.h1\.length \|\| !moves\.h4\.length \? "h1" : "h4"\)/);
   assert.match(src, /<Seg label="Time frame" options=\{SPAN_OPTIONS\} value=\{key\} onChange=\{setKey\} \/>/);
   assert.match(src, /Moves over 5%, newest first/);
   // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit

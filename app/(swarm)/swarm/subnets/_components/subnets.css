@@ -23,7 +23,7 @@
 .sn [data-v="hold"] { --v: var(--up); } .sn [data-v="mixed"] { --v: var(--mid); } .sn [data-v="high"] { --v: var(--dn); } .sn [data-v="trade"] { --v: #C7C7CC; }
 @media (max-width: 1199px) { .sn { --h1: 48px; --num: 34px; } }
 @media (max-width: 767px) { .sn { --h1: 34px; --h2: 28px; --num: 28px; --val: 20px; --sec: 48px; } }
-.sn-in { max-width: 1360px; margin: 0 auto; padding: 0 var(--pad); }
+.sn-in { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
 .sn .cta-panel { margin-top: var(--sec); }
 
 .sn-top { padding: var(--sec) var(--pad) 0; text-align: center; }
@@ -53,7 +53,7 @@
 
 /* ---------- the overview's picture: every subnet, one candle ---------- */
 .cf { position: relative; margin-top: 32px; }
-.cf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; max-width: 1360px; margin: 0 auto; padding: 0 var(--pad); }
+.cf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
 .cf-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .cf-count b { font: 800 28px/1.1 var(--swarm-font-display); letter-spacing: -.02em; }
 .cf-picks { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -105,7 +105,7 @@
 .cf-card b { font: 600 17px/1.1 var(--swarm-font-body); }
 .cf-card i { font: 400 15px/1.1 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 .cf-c2 { align-items: flex-end; margin-left: 12px; }
-.cf-foot { max-width: 1360px; margin: 8px auto 0; padding: 0 var(--pad); font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; text-wrap: balance; }
+.cf-foot { max-width: calc(var(--col) + 2 * var(--pad)); margin: 8px auto 0; padding: 0 var(--pad); font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; text-wrap: balance; }
 .cf-tap { display: none; }
 @media (max-width: 1023px) { .cf-tap { display: inline; } .cf-plot { width: max(100%, calc(var(--n) * 15px)); } }
 @media (max-width: 767px) {
@@ -454,6 +454,21 @@
 .sy .hr { margin-top: 16px; border-top: 0; }
 .sp-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .sp-links a { height: 48px; padding: 0 24px; font-size: 17px; text-decoration: none; }
+/* the free newsletter: an email address and one white button (gold stays Join Swarm's) */
+.nl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: var(--sec); padding: 32px; border-radius: 24px; background: var(--card); }
+.nl h2 { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.nl h2 + p { margin: 4px 0 0; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.nl form { position: relative; display: flex; flex: 1 1 400px; flex-wrap: wrap; gap: 8px; max-width: 560px; }
+.nl input:not(.nl-x) { flex: 1 1 200px; min-width: 0; height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ctl); font: 400 17px/1 var(--swarm-font-body); color: var(--swarm-text); }
+.nl input::placeholder { color: var(--swarm-text-muted); opacity: 1; }
+.nl-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
+.nl button { height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--on); font: 600 17px/1 var(--swarm-font-body); color: var(--ink); cursor: pointer; }
+.nl button:disabled { opacity: .6; cursor: default; }
+.nl :is(input, button):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+.nl-say { flex-basis: 100%; margin: 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
+.nl-say:empty { display: none; }
+.nl > .nl-say { flex-basis: auto; font-size: 17px; }
+@media (max-width: 767px) { .nl { gap: 16px; padding: 24px 16px; border-radius: 16px; } .nl > div, .nl form { flex-basis: 100%; } }
 .sp-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 48px; }
 .sp-next a { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 16px; border-radius: 16px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
 .sp-next a:hover { background: var(--card-2); }
@@ -569,6 +584,14 @@
   .sb-l { display: block; margin-bottom: 4px; font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 }
 @media (max-width: 767px) { .sb-c { grid-column: span 6; } .sn-tabs { display: flex; } .sn-tabs a { flex: 1 1 auto; justify-content: center; padding: 0 12px; font-size: 15px; } }
+/* the row under the pointer, to read a number on its own line */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  :is(.sf-list li, .vs-g tbody tr):hover { background: rgb(255 255 255 / .05); box-shadow: -12px 0 rgb(255 255 255 / .05), 12px 0 rgb(255 255 255 / .05); }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 1300px) {
+  .sb tbody tr:hover > * { background: rgb(255 255 255 / .05); }
+  .sb tbody tr:hover > :first-child { box-shadow: -12px 0 rgb(255 255 255 / .05); } .sb tbody tr:hover > :last-child { box-shadow: 12px 0 rgb(255 255 255 / .05); }
+}
 @media (forced-colors: active) { .cc-w, .cc-b, .cf-w, .sh-w, .rg-v { stroke: CanvasText; } .cc-b, .cf-b, .sh-b { fill: CanvasText; } .mt i { border: 1px solid CanvasText; } .mt i[data-on] { background: CanvasText; forced-color-adjust: none; } }
 @media (max-width: 409px) {
   .sb-s > span:not(.sr-only) { display: none; }

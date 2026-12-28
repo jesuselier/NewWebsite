@@ -1,6 +1,7 @@
 import type { HubLinks } from "@/lib/hub/links";
 import { REVENUE_URL } from "@/lib/hub/revenue";
 import type { SubnetPairView } from "@/lib/hub/sources-subnet-pages";
+import KeepFresh from "../../_member/KeepFresh";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
@@ -26,6 +27,7 @@ export default function SubnetPair({ view, links }: { view: SubnetPairView; link
         </footer>
       </main>
       <SubnetLife live />
+      <KeepFresh at={view.a.server.at} />
     </div>
   );
 }

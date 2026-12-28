@@ -17,7 +17,7 @@ export default function SubnetVideos({ name, videos }: { name: string; videos: S
               <i className="sv-t">{v.short ? "Short" : clock(v.secs)}</i>
             </span>
             <b>{v.title}</b>
-            <span className="sv-by">JM Crypto on YouTube{v.at ? `. ${name} starts at ${clock(v.at)}` : ""}</span>
+            <span className="sv-by">JM Crypto on YouTube{v.on ? `, ${v.on}` : ""}{v.at ? `. ${name} starts at ${clock(v.at)}` : ""}</span>
           </a>
         ))}
       </div>

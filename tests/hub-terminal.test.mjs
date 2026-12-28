@@ -1,0 +1,183 @@
+// The members' terminal (Dec 28, 2026; Jesus: "a modular terminal section in the paid part where people can add and
+// organize the different subnets, metrics they're looking at or for"): a layout kept in the browser and changed, the sums
+// behind the tiles, and a wallet read by the visitor's own browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { accountKey, bytesOf, freeTao, stakesOf, walletAsks } from "../lib/hub/myWallet.ts";
+import * as T from "../lib/hub/terminal.ts";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const near = (a, b, e = 1e-9) => assert.ok(a !== null && Math.abs(a - b) <= e, `${a} is not ${b}`);
+const DAY = 86_400_000;
+
+// ---------- the layout
+
+test("every starting screen is a layout this version reads back the same, inside 12 columns, with no tile under its least size", () => {
+  for (const { key } of T.SCREENS) {
+    const l = T.STARTS[key];
+    assert.deepEqual(T.parseLayout(JSON.parse(JSON.stringify(l))), l, key);
+    for (const t of l.tiles) {
+      const s = T.TILES[t.kind];
+      assert.ok(t.w >= s.minW && t.w <= T.COLUMNS && t.h >= s.minH && t.h <= T.MAX_H, `${key} ${t.kind}`);
+      assert.ok(!t.sort || t.cols.includes(t.sort), `${key}: sorted by a column it shows`);
+    }
+  }
+  assert.equal(T.STARTS.own.tiles.length, 0);
+  // no wallet and no pick of his is in what a member starts with
+  assert.ok(!T.SCREENS.some(({ key }) => T.STARTS[key].tiles.some((t) => t.addr || t.ns)));
+});
+
+test("a kept layout is made safe: what is unknown is dropped, sizes are held, ids are never twice the same", () => {
+  assert.equal(T.parseLayout(null), null);
+  assert.equal(T.parseLayout({ v: 2, tiles: [] }), null);
+  assert.equal(T.parseLayout({ v: 1, tiles: "x" }), null);
+  const got = T.parseLayout({ v: 1, tiles: [
+    { id: "a", kind: "chart", w: 99, h: -4, n: 64, pin: true, range: "7d" },
+    { id: "a", kind: "list", w: "5", cols: ["price", "nope", "price", "d1"], ns: [3, 3, 0, -1, 2.5, "9", 51], sort: "d1", up: true },
+    { id: "<img>", kind: "wallet", addr: "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ", back: "d9" },
+    { id: "z", kind: "wallet", addr: "javascript:alert(1)", range: "9y", n: 1.5 },
+    { id: "q", kind: "constructor" }, { id: "p", kind: "__proto__" }, null, 7,
+  ] });
+  assert.deepEqual(got.tiles, [
+    { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "7d" },
+    { id: "t1", kind: "list", w: 5, h: 5, ns: [3, 51], cols: ["price", "d1"], sort: "d1", up: true },
+    { id: "t2", kind: "wallet", w: 4, h: 5, addr: "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ" },
+    { id: "z", kind: "wallet", w: 4, h: 5 },
+  ]);
+  const many = T.parseLayout({ v: 1, tiles: Array.from({ length: 200 }, () => ({ kind: "tape" })) });
+  assert.equal(many.tiles.length, T.MAX_TILES);
+  assert.equal(new Set(many.tiles.map((t) => t.id)).size, T.MAX_TILES);
+});
+
+test("what the browser kept: broken text starts afresh, one broken screen costs only itself", () => {
+  for (const bad of [null, "", "{", "[]", "7", '{"v":9}']) assert.deepEqual(T.parseSaved(bad), T.FRESH);
+  const l = { v: 1, tiles: [{ id: "a", kind: "tape", w: 4, h: 5 }] };
+  assert.deepEqual(T.parseSaved(JSON.stringify({ v: 1, on: "own", screens: { own: l, whales: { v: 7 }, other: l } })), { v: 1, on: "own", screens: { own: l } });
+  assert.equal(T.parseSaved(JSON.stringify({ v: 1, on: "nope", screens: {} })).on, "trader");
+});
+
+test("add, move, size, take away, and a tapped subnet goes to every chart that is not pinned", () => {
+  let l = T.STARTS.own;
+  for (const k of T.KINDS) l = T.addTile(l, k);
+  assert.deepEqual(l.tiles.map((t) => t.kind), T.KINDS);
+  assert.equal(new Set(l.tiles.map((t) => t.id)).size, T.KINDS.length);
+  const ids = l.tiles.map((t) => t.id);
+  const moved = T.moveTile(l, ids[4], 0);
+  assert.deepEqual(moved.tiles.map((t) => t.id), [ids[4], ...ids.slice(0, 4), ...ids.slice(5)]);
+  assert.equal(T.moveTile(l, ids[0], -5), l);
+  assert.equal(T.moveTile(l, "gone", 1), l);
+  assert.equal(T.moveTile(l, ids[0], 999).tiles.at(-1).id, ids[0]);
+  assert.deepEqual([T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].w, T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].h], [T.TILES.chart.minW, T.MAX_H]);
+  assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "7d" }), ids[0], { range: undefined }).tiles[0]));
+  assert.equal(T.dropTile(l, ids[2]).tiles.length, T.KINDS.length - 1);
+  const pinned = T.setTile(l, l.tiles.find((t) => t.kind === "stats").id, { pin: true });
+  const look = T.lookAt(pinned, 51).tiles;
+  assert.deepEqual([look.find((t) => t.kind === "chart").n, look.find((t) => t.kind === "stats").n, look.find((t) => t.kind === "tape").n], [51, 64, undefined]);
+  let full = T.STARTS.own;
+  for (let i = 0; i < 99; i++) full = T.addTile(full, "tape");
+  assert.equal(full.tiles.length, T.MAX_TILES);
+});
+
+// ---------- the numbers
+
+const row = (o) => ({ n: 1, name: "One", slug: "1", logo: null, px: 2, cap: 200, vol: 5, in1: 1, in7: -3, was: { tao: [1, 2, 4, null], usd: [100, 400, 800, null] }, hour: [1, 1.25, 1.6, 2, 2, 2, 2], score: 50, verdict: null, marks: null, ...o });
+const view = { at: 1000, taoHour: [100, 200, 250, 250, 250, 250, 250] };
+
+test("a change is the price now against its own past price, in the unit that is on, and an hour stays an hour", () => {
+  const live = { px: 2, usd: 300, unit: "tao", at: 1000 };
+  near(T.changeOf(row(), "h1", live, view), 1);
+  near(T.changeOf(row(), "h1", { ...live, unit: "usd" }, view), 5);
+  // ten minutes on, the hour starts ten minutes later
+  near(T.changeOf(row(), "h1", { ...live, at: 1000 + T.STEP_MS }, view), 0.6);
+  assert.equal(T.hourStep(1000, 1000 + 7 * T.STEP_MS), null);
+  assert.equal(T.changeOf(row(), "h1", { ...live, at: 1000 + 7 * T.STEP_MS }, view), null, "a page older than its hour says nothing");
+  near(T.changeOf(row(), "d1", live, view), 1);
+  near(T.changeOf(row(), "d1", { ...live, unit: "usd" }, view), 5);
+  near(T.changeOf(row(), "d30", live, view), -0.5);
+  assert.equal(T.changeOf(row(), "d90", live, view), null, "it did not exist yet");
+  assert.equal(T.changeOf(row(), "d1", { ...live, px: null }, view), null);
+});
+
+test("a watchlist's order: what is not known is last both ways, the market cap moves with the price", () => {
+  const rows = [row({ n: 1, vol: 5 }), row({ n: 2, vol: null }), row({ n: 3, vol: 9 })];
+  const live = () => ({ px: 3, usd: 300, unit: "tao", at: 1000 });
+  assert.deepEqual(T.sortRows(rows, "vol", false, live, view).map((r) => r.n), [3, 1, 2]);
+  assert.deepEqual(T.sortRows(rows, "vol", true, live, view).map((r) => r.n), [1, 3, 2]);
+  assert.equal(T.sortValue(rows[0], "cap", live(), view), 300);
+  assert.equal(T.sortValue(rows[0], "revenue", live(), view), null);
+  for (const c of T.COLS) assert.doesNotThrow(() => T.sortValue(rows[0], c.key, live(), view));
+});
+
+test("subnet season: how many beat TAO, of those whose past price is known", () => {
+  const rows = [row({}), row({ px: 0.5 }), row({ was: { tao: [null, null, null, null], usd: [] } }), row({ px: null })];
+  assert.deepEqual(T.seasonOf(rows, "d1", (r) => r.px), { beat: 1, of: 2 });
+  assert.deepEqual([0.75, 0.74, 0.26, 0.25].map(T.seasonWord), ["Subnet season", "No clear winner", "No clear winner", "TAO season"]);
+});
+
+test("TAO's 20-week band: the average of 20 weekly closes and the 21-week EMA, from Monday to Sunday", () => {
+  const monday = Date.UTC(2025, 0, 6);
+  const weeks = Array.from({ length: 60 }, (_, i) => 100 + ((i * 37) % 50));
+  const days = weeks.flatMap((c, w) => Array.from({ length: 7 }, (_, d) => [monday + (w * 7 + d) * DAY, d === 6 ? c : 1]));
+  const t = T.trendOf(days);
+  assert.deepEqual(t.weeks.map((w) => w[1]), weeks);
+  assert.equal(new Date(t.weeks[0][0]).getUTCDay(), 1);
+  near(t.avg, weeks.slice(-20).reduce((a, b) => a + b) / 20, 0.01);
+  let ema = weeks.slice(0, 21).reduce((a, b) => a + b) / 21;
+  for (const c of weeks.slice(21)) ema += (c - ema) * (2 / 22);
+  near(t.ema, ema, 0.01);
+  assert.deepEqual([t.weeks[18][2], t.weeks[19][3]], [null, null]);
+  assert.equal(T.trendOf(days.slice(0, 41 * 7)), null, "too short a history says nothing");
+  assert.deepEqual([T.trendState(12, { avg: 10, ema: 11 }), T.trendState(10.5, { avg: 10, ema: 11 }), T.trendState(9, { avg: 10, ema: 11 })], ["above", "inside", "below"]);
+});
+
+test("TAO by month: from one month's last close to the next one's, and the year's over them", () => {
+  const days = [[Date.UTC(2025, 10, 30), 100], [Date.UTC(2025, 11, 1), 90], [Date.UTC(2025, 11, 31), 150], [Date.UTC(2026, 0, 31), 75], [Date.UTC(2026, 2, 5), 300]];
+  const { months, from } = T.monthsOf(days);
+  assert.deepEqual(months.map((m) => m.year), [2026, 2025]);
+  assert.deepEqual([months[1].by[10], months[1].by[11], months[0].by[0], months[0].by[2]], [null, 0.5, -0.5, 3]);
+  assert.deepEqual([months[0].all, months[1].all], [1, null]);
+  assert.deepEqual(from, { month: 75, year: 150 });
+});
+
+// ---------- the wallet
+
+test("my wallet: a typo is caught, the account and the stakes read as the chain's own decoder reads them", () => {
+  const fx = JSON.parse(gunzipSync(readFileSync(new URL("fixtures/hub/whale-wallets-2026-12-28.json.gz", import.meta.url))));
+  for (const [a, { acc, st, want, free }] of Object.entries(fx)) {
+    const raw = bytesOf(` ${a} `);
+    assert.equal(raw.length, 32);
+    assert.equal(bytesOf(`${a.slice(0, -1)}${a.at(-1) === "X" ? "Y" : "X"}`), null, "one letter off");
+    near(freeTao(acc), free, 1e-6);
+    const got = new Map(stakesOf(st));
+    assert.equal(got.size, want.length);
+    for (const [n, x] of want) near(got.get(n), x, 1e-6);
+    assert.throws(() => stakesOf(`${st}00`));
+    assert.throws(() => stakesOf(st.slice(0, -2)));
+    assert.match(accountKey(raw), /^0x[0-9a-f]{160}$/);
+    assert.equal(walletAsks(raw).length, 2);
+  }
+  assert.equal(freeTao(null), 0, "an account nobody has used");
+  for (const bad of ["", "0x00", "hello", "5".repeat(48)]) assert.equal(bytesOf(bad), null);
+});
+
+test("the wallet's address stays in the browser: no route of ours takes it, and the tile asks the public node", () => {
+  const dir = "app/(swarm)/swarm/terminal/_components/";
+  const src = read(`${dir}wallet.ts`);
+  assert.match(src, /walletAsks/);
+  assert.ok(!/\/swarm\/api|\/api\//.test(src), "the reading goes nowhere but the node");
+  for (const f of readdirSync(new URL(dir, root))) {
+    const text = read(`${dir}${f}`);
+    assert.ok(!/(searchParams|URLSearchParams|\?addr=|sendBeacon)/.test(text), `${f} puts nothing in an address`);
+  }
+});
+
+test("the tiles' words: names of at most 3 words, one line of at most 7, nothing that promises", () => {
+  for (const [k, s] of Object.entries(T.TILES)) {
+    assert.ok(s.name.split(" ").length <= 3 && s.line.split(" ").length <= 7, k);
+    assert.ok(!/[–—]|every \d|minute|hour(?!s)|live(?! trades)/i.test(`${s.name.replace("Live trades", "")} ${s.line}`), k);
+  }
+  assert.equal(new Set(T.COLS.map((c) => c.short)).size, T.COLS.length);
+});

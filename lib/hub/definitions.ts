@@ -116,7 +116,7 @@ export const ANNOUNCE_DEFINITIONS: Definition[] = [
 
 /** The Attention Cycle section's lines: the thesis's source, the boom's and the proof's figures, the multiple. */
 export const ATTENTION_DEFINITIONS: Definition[] = [
-  { term: "Source", text: "Jesus Martinez, THE ATTENTION CYCLE, his pinned X Article of Aug 7 2026: the Law quoted verbatim, the cycle drawn from its argument." },
+  { term: "Source", text: "Jesus Martinez, THE ATTENTION CYCLE, his pinned X Article of Aug 7, 2026: the Law quoted verbatim, the cycle drawn from its argument." },
   { term: "Pandemic boom", text: "Newzoo's global games market forecasts and the 2019 to 2021 gaming stock prices, as the thesis reports them." },
   { term: "2021 proof", text: "Each run's starting price and 2021 peak as the thesis states them: the 2020 lows of SAND, AXS and GALA, Activision's Feb 2019 price and Unity's IPO price. Roblox has no multiple: its start was a direct listing's reference price." },
   { term: "Multiple", text: "Peak divided by the starting price, as the thesis states it, or computed from its prices and marked so (Unity)." },

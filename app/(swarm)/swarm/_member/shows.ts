@@ -8,13 +8,13 @@ export type Show = { name: string; line: string; icon: ShowIcon };
 const SCORES: Show = { name: "Trade or hold scores", line: "Every subnet, scored out of 100", icon: "score" };
 const COMPARE: Show = { name: "Compare subnets", line: "Side by side, the winner checked", icon: "compare" };
 const WALLETS: Show = { name: "Biggest wallets", line: "Team or whale, and when tokens unlock", icon: "wallet" };
-const FLOW: Show = { name: "Stake flow", line: "Which subnets TAO moves in and out of", icon: "flow" };
+const FLOW: Show = { name: "Stake flow", line: "Where TAO is moving", icon: "flow" };
 const SHORTS: Show = { name: "Subnet shorts", line: "Every open short, and who holds it", icon: "shorts" };
 const SCREENER: Show = { name: "Subnet screener", line: "Sort all of them by any number", icon: "screener" };
 const MAPS: Show = { name: "Heatmaps", line: "Crypto and subnets at a glance", icon: "map" };
 
 const WHALES: Show = { name: "Whale watch", line: "Every move over $100,000", icon: "whale" };
-const TERMINAL: Show = { name: "Your terminal", line: "Build a screen from the numbers you use", icon: "terminal" };
+const TERMINAL: Show = { name: "Your terminal", line: "Build your own screen", icon: "terminal" };
 const LIVE: Show = { name: "Live trades", line: "Every subnet trade as it happens", icon: "flow" };
 
 /** The tiles, for the pages that show what is inside. */

@@ -61,7 +61,8 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
  * subnet's name opens its row in the screener.
  */
 export default function TrendingView({ moves, items, block, readAt, anchorTs, since, renderedAt }: TrendingViewProps) {
-  const [key, setKey] = useState<TrendKey>("h1");
+  // it opens on the time frame that has moves to show
+  const [key, setKey] = useState<TrendKey>(moves.h1.length || !moves.h4.length ? "h1" : "h4");
   const [all, setAll] = useState(false);
   const bt = useLiveChain();
   const now = useNow() ?? renderedAt;

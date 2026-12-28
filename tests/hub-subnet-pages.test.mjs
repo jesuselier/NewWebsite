@@ -402,33 +402,37 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-test("one design rulebook: every size, weight, gap and corner in subnets.css is on its scale, and nothing to tap is under 44 px", () => {
-  const css = read("app/(swarm)/swarm/subnets/_components/subnets.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const SIZES = [13, 15, 17, 20, 28, 34, 48, 72], GAPS = [0, 1, 2, 4, 8, 12, 16, 24, 32, 44, 48, 64, 96], CORNERS = [4, 8, 12, 16, 24, 999];
-  // the two overview charts keep their own geometry: room for the tallest candles, a centred dot
-  const ART = ["var(--lift) 0 78px", "-4.5px 0 0 -4.5px", "-6px"];
-  const off = [];
-  for (const [, prop, raw] of css.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)) {
-    const value = raw.trim();
-    if (ART.includes(value)) continue;
-    const px = [...value.matchAll(/(?<![\w.#-])-?([\d.]+)px/g)].map((m) => Number(m[1]));
-    const on = (scale) => px.every((x) => scale.includes(x));
-    if (prop === "font" && value !== "inherit") {
-      const m = value.match(/^(400|600|800) (?:(\d+)px|1em|var\(--(?:h1|h2|num|val)\))\//);
-      if (!m || (m[2] && !SIZES.includes(Number(m[2])))) off.push(`font: ${value}`);
+const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "_member/window.css"];
+test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
+  for (const file of KIT) {
+    const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");
+    const SIZES = [13, 15, 17, 20, 28, 34, 48, 72], GAPS = [0, 1, 2, 4, 8, 12, 16, 24, 32, 44, 48, 64, 96], CORNERS = [4, 8, 12, 16, 24, 999];
+    // the two overview charts keep their own geometry: room for the tallest candles, a centred dot
+    const ART = ["var(--lift) 0 78px", "-4.5px 0 0 -4.5px", "-6px"];
+    const off = [];
+    for (const [, prop, raw] of css.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)) {
+      const value = raw.trim();
+      if (ART.includes(value)) continue;
+      const px = [...value.matchAll(/(?<![\w.#-])-?([\d.]+)px/g)].map((m) => Number(m[1]));
+      const on = (scale) => px.every((x) => scale.includes(x));
+      if (prop === "font" && value !== "inherit") {
+        const m = value.match(/^(400|600|800) (?:(\d+)px|1em|var\(--(?:h1|h2|num|val)\))\//);
+        if (!m || (m[2] && !SIZES.includes(Number(m[2])))) off.push(`font: ${value}`);
+      }
+      if ((prop === "font-size" || /^--(?:h1|h2|num|val)$/.test(prop)) && !on(SIZES)) off.push(`${prop}: ${value}`);
+      if ((/^(?:padding|margin|gap|row-gap|column-gap)/.test(prop) || prop === "--sec") && !on(GAPS)) off.push(`${prop}: ${value}`);
+      if (/radius$/.test(prop) && !on(CORNERS)) off.push(`${prop}: ${value}`);
     }
-    if ((prop === "font-size" || /^--(?:h1|h2|num|val)$/.test(prop)) && !on(SIZES)) off.push(`${prop}: ${value}`);
-    if ((/^(?:padding|margin|gap|row-gap|column-gap)/.test(prop) || prop === "--sec") && !on(GAPS)) off.push(`${prop}: ${value}`);
-    if (/radius$/.test(prop) && !on(CORNERS)) off.push(`${prop}: ${value}`);
+    assert.deepEqual(off, [], file);
+    // "3 colors max" (Jesus, Dec 28): green, orange, red; the rest is gray. No light, no edges, no gradients
+    const hues = [...new Set([...css.matchAll(/#([0-9A-Fa-f]{6})\b/g)].map((m) => m[1].toUpperCase()))].filter((h) => {
+      const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+      return Math.max(...c) - Math.min(...c) > 12;
+    });
+    assert.deepEqual(hues.sort(), file === KIT[0] ? ["30D158", "FF4245", "FF9230"] : [], `${file}: the colors come from subnets.css`);
+    assert.doesNotMatch(css, /gradient\(|inset 0 1px|var\(--viz-cat/);
+    if (file !== KIT[0]) continue;
+    assert.match(css, /\.sn-pick button \{\s*min-height: 44px; min-width: 44px;/);
+    assert.match(css, /\.sb-p button \{[^}]*width: 44px; height: 44px;/);
   }
-  assert.deepEqual(off, []);
-  // "3 colors max" (Jesus, Dec 28): green, orange, red; the rest is gray. No light, no edges, no gradients
-  const hues = [...new Set([...css.matchAll(/#([0-9A-Fa-f]{6})\b/g)].map((m) => m[1].toUpperCase()))].filter((h) => {
-    const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-    return Math.max(...c) - Math.min(...c) > 12;
-  });
-  assert.deepEqual(hues.sort(), ["30D158", "FF4245", "FF9230"]);
-  assert.doesNotMatch(css, /gradient\(|inset 0 1px|var\(--viz-cat/);
-  assert.match(css, /\.sn-pick button \{\s*min-height: 44px; min-width: 44px;/);
-  assert.match(css, /\.sb-p button \{[^}]*width: 44px; height: 44px;/);
 });

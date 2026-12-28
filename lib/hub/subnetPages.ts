@@ -7,7 +7,7 @@ import { safeHttpsUrl } from "./bittensorIdentity.ts";
 import { MORE_STORIES } from "./subnetStories.ts";
 
 /** One of his YouTube videos: its own title, its length, and where in it this subnet comes up, when it has a chapter. */
-export type SubnetVideo = { id: string; title: string; secs: number; at?: number; short?: true };
+export type SubnetVideo = { id: string; title: string; secs: number; at?: number; short?: true; /** When it came out, for a title that speaks of its own day. */ on?: string };
 
 export type SubnetStory = {
   /** The name the team uses; the page's address is made from it, so it stays when the chain's name changes. */
@@ -40,6 +40,24 @@ export type SubnetStory = {
 
 export const STORIES: Record<number, SubnetStory> = {
   ...MORE_STORIES,
+  4: {
+    name: "Targon",
+    reg: 1411451,
+    line: "Confidential computing: rents out AI chips that keep your data private.",
+    what: "Targon rents out powerful AI chips. The machines do confidential computing, which means the data and the AI model stay scrambled while they run, so even the person who owns the machine can't read them. Each machine has to prove it is set up that way.",
+    who: "AI startups that need a lot of computing power without a big cloud company's prices.",
+    earn: "On Targon, the miners own the machines. Each chip is paid by the hour, up to a cap that Targon sets.",
+    money: "Customers pay to use the chips.",
+    team: "Manifold Labs",
+    videos: [
+      { id: "-xLRhA8P5lM", title: "Intel + Bittensor?! Targon Co-Founder Explains EVERYTHING", secs: 2555, at: 121, on: "Mar 25, 2026" },
+      { id: "SZp2Qd1T-Mc", title: "Bittensor Is Pumping & Revenue Is SOARING!", secs: 771, at: 341 },
+    ],
+    links: { site: "https://targon.com", docs: "https://github.com/manifold-inc/targon/tree/main/docs", github: "https://github.com/manifold-inc/targon", x: "https://x.com/TargonCompute" },
+    checked: "2026-12-28",
+    from: ["https://github.com/manifold-inc/targon", "https://github.com/manifold-inc/targon/blob/main/docs/miner/miner.md", "https://www.youtube.com/watch?v=-xLRhA8P5lM"],
+  },
+  53: { ...MORE_STORIES[53], videos: [{ id: "nE1gC0wQAUk", title: "This Bittensor Subnet Is Up 400% In 30 Days (ENGY Explained)", secs: 586, on: "Jul 22, 2026" }] },
   8: {
     name: "Vanta",
     reg: 1477264,

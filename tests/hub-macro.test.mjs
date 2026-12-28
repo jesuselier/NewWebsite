@@ -194,9 +194,9 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
   assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, in US Eastern time" \}/);
   // beside the lists where the body has the room, under them on a phone; its own box sets its compact widths
   const css = read(`${HUB}charts-heatmap.css`);
-  assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); column-gap: 16px; } }"));
+  assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 656px) minmax(0, 1fr); column-gap: 32px; } }"));
   // no Gainers (every perp of $10M+ down) or no Losers: the calendar right beside the one list, never past an empty half
-  assert.ok(css.includes("@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 16px; } }"));
+  assert.ok(css.includes("@container (min-width: 700px) { .hm .hm-under:has(.mv-l:only-child) { grid-template-columns: minmax(0, 312px) minmax(0, 1fr); column-gap: 32px; } }"));
   assert.ok(css.includes(".hm .hm-under .mv:has(> .mv-l:only-child) { grid-template-columns: minmax(0, 1fr); }"));
   assert.match(css, /\.hm \.hm-mac \{ container-type: inline-size;/);
   assert.match(css, /\.hm \.c-body:has\(details\.tv\[open\]\) :is\(\.hm-fig, \.hm-d, \.hm-under, \.mv\) \{ display: none; \}/);

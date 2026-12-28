@@ -301,8 +301,8 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "chart", w: 7, h: 6, n: 0 },
     { kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"] },
     { kind: "tape", w: 4, h: 5 },
-    { kind: "movers", w: 3, h: 5, back: "d1" },
-    { kind: "moves", w: 5, h: 5 },
+    { kind: "movers", w: 4, h: 5, back: "d1" },
+    { kind: "moves", w: 4, h: 5 },
   ]),
   whales: make([
     { kind: "moves", w: 7, h: 6 },

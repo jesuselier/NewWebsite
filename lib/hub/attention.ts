@@ -1,7 +1,7 @@
-// The Attention Cycle section (Jesus Martinez's thesis, "THE ATTENTION CYCLE", his pinned X Article of Aug 7 2026):
+// The Attention Cycle section (Jesus Martinez's thesis, "THE ATTENTION CYCLE", his pinned X Article of Aug 7, 2026):
 // the Law quoted verbatim, the cycle's five steps as short labels, the pandemic gaming boom (2019 in a hole, the 2020
 // attention, the 2021 boom) and the 2021 proof (each run's multiple, gaming stocks against gaming tokens). Jesus,
-// Dec 4 2026: show the multiples only, so no later price, no decline and nothing that is live: every figure is a
+// Dec 4, 2026: show the multiples only, so no later price, no decline and nothing that is live: every figure is a
 // closed historical fact from the canon's data vault (attention-cycle-canon, PERMANENT section, stamped
 // VAULT_VERIFIED), an internal file the page never names. The page cites the thesis itself, the public article, and
 // names Newzoo for the forecasts the thesis reports. Every price keeps the vault's wording ("about $42" stays about)
@@ -21,8 +21,8 @@ export const CROSS_CHECKED_ON = "2026-12-04";
 /** Canon, quoted verbatim (attention-cycle-canon, "The Law"). Never paraphrased. */
 export const THE_LAW =
   "Capital does not buy the best expression of a narrative. It buys the most levered one. And it does that at the exact moment the narrative has the most attention and the least remaining upside in its safe expression.";
-/** The Law's attribution, shown under it: "Jesus Martinez, The Attention Cycle, Aug 7 2026". */
-export const LAW_BY = { name: "Jesus Martinez", work: "The Attention Cycle", date: "Aug 7 2026" } as const;
+/** The Law's attribution, shown under it: "Jesus Martinez, The Attention Cycle, Aug 7, 2026". */
+export const LAW_BY = { name: "Jesus Martinez", work: "The Attention Cycle", date: "Aug 7, 2026" } as const;
 
 /** Canon's stated invalidation condition, verbatim (attention-cycle-canon, "What would prove him wrong"). */
 export const INVALIDATION =
@@ -64,7 +64,7 @@ export const CYCLE: CycleStep[] = [
   { n: 2, label: "Attention arrives", ex: "Pandemic puts the world on screens", source: SOURCES.article },
   { n: 3, label: "Rails for speculation get built", ex: "Robinhood, free options, WallStreetBets", source: SOURCES.article },
   { n: 4, label: "Capital buys the most levered expression", ex: "Axie and Gala, not Activision", tone: "up", source: SOURCES.article },
-  { n: 5, label: "Narrative peaks in public", ex: "Facebook becomes Meta, Oct 28 2021", source: SOURCES.article },
+  { n: 5, label: "Narrative peaks in public", ex: "Facebook becomes Meta, Oct 28, 2021", source: SOURCES.article },
 ];
 
 /** The arc from the last step back to the first, and the eras it has run in (canon: 2021 gaming, now AI). */
@@ -182,10 +182,10 @@ export const GROUPS = [
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "2021-11-06" -> "Nov 6 2021", "2019-02" -> "Feb 2019". */
+/** "2021-11-06" -> "Nov 6, 2021", "2019-02" -> "Feb 2019". */
 export function dateText(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return d ? `${MONTHS[m - 1]} ${d} ${y}` : `${MONTHS[m - 1]} ${y}`;
+  return d ? `${MONTHS[m - 1]} ${d}, ${y}` : `${MONTHS[m - 1]} ${y}`;
 }
 
 /** A price as the vault writes it: "$164.90", "$0.0001347", "$45", "about $42". */
@@ -194,7 +194,7 @@ export function usdText(p: Pick<PricePoint, "usd" | "approx" | "decimals">): str
   return `${p.approx ? "about " : ""}$${body}`;
 }
 
-/** "about $42, Feb 2019", "$52 IPO price, Sep 2020", "$0.8248 2021 high, Nov 25 2021". */
+/** "about $42, Feb 2019", "$52 IPO price, Sep 2020", "$0.8248 2021 high, Nov 25, 2021". */
 export function pointText(p: PricePoint): string {
   return `${usdText(p)}${p.what ? ` ${p.what}` : ""}, ${dateText(p.date)}`;
 }
@@ -366,7 +366,7 @@ export function boomTiles(): { label: string; value: string; pre?: string; sub: 
   return [
     { label: `Activision, ${dateText(atvi.from.date)}`, pre: "about", value: `$${num(atvi.from.usd)}`, sub: `Roughly ${num(ATVI_LAYOFFS.people)} laid off, record profits` },
     { label: "Games market, 2020", value: billionsText(NEWZOO.raise, true), sub: `Newzoo's forecast raised in ${NEWZOO.y2020.months} months` },
-    // the month only on the tile (its full day, Feb 12 2021, is in the info and the table): a half panel's tile fits it
+    // the month only on the tile (its full day, Feb 12, 2021, is in the info and the table): a half panel's tile fits it
     { label: `Activision, ${dateText(atvi.peak.date.slice(0, 7))}`, value: multipleText(multipleOf(atvi)), sub: `Peak close ${usdText(atvi.peak)}` },
   ];
 }
@@ -429,7 +429,7 @@ export const CYCLE_HOW: { term: string; text: string }[] = [
   { term: "Source", text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}: the cycle in five steps, labels drawn from its argument.` },
   {
     term: "2021",
-    text: "Gaming stocks were in a hole going into 2020 (Activision about $42 in Feb 2019), the pandemic sent the world's attention to screens, and the money bought Axie and Gala, not Activision. Facebook became Meta on Oct 28 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30 2021.",
+    text: "Gaming stocks were in a hole going into 2020 (Activision about $42 in Feb 2019), the pandemic sent the world's attention to screens, and the money bought Axie and Gala, not Activision. Facebook became Meta on Oct 28, 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30, 2021.",
   },
   { term: "Now", text: "Since 2023 the attention is in AI. Per the thesis, the next levered expression is AI crypto: a reading of the cycle, not a price call." },
   { term: "Proves it wrong", text: `${INVALIDATION} The tell: ${INVALIDATION_TELL}` },
@@ -438,7 +438,7 @@ export const CYCLE_HOW: { term: string; text: string }[] = [
 /** The Law panel's info lines. */
 export const LAW_HOW: { term: string; text: string }[] = [
   { term: "Source", text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}. Quoted verbatim.` },
-  { term: "The proof", text: `"${META_LINE}" Facebook became Meta on Oct 28 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30 2021.` },
+  { term: "The proof", text: `"${META_LINE}" Facebook became Meta on Oct 28, 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30, 2021.` },
 ];
 
 /** The panels' source labels in the header (at most 5 words). */
