@@ -21,6 +21,7 @@ import { RECENT_SPANS, priceOf, recentChanges, spanFits, type RecentKey, type Su
 import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
 import { flowCells, type FlowValue } from "./subnetFlows.ts";
+import { KEPT_LOGOS } from "./subnetLogos.ts";
 import { tradeCosts } from "./tradeCost.ts";
 import { linePath } from "./viz/marks.ts";
 import type { HistoryChange } from "./btHistory";
@@ -440,7 +441,7 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
       rootProp: sig6(fl.rootProp),
       flow1d: typeof fl.flow1d === "number" ? sig6(fl.flow1d) : fl.flow1d,
       flow7d: typeof fl.flow7d === "number" ? sig6(fl.flow7d) : fl.flow7d,
-      logo: id && (id.logo || id.web) ? logoVersion((id.logo || id.web) as string) : null,
+      logo: logoOf(r.netuid, id),
     };
     // the anchor prices of the changes that are numbers (the same readings the server measured them from)
     const refs: (number | null)[] = [
@@ -578,9 +579,16 @@ export function logoVersion(s: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-/** A subnet's logo on our own route (app/(swarm)/swarm/api/hub/logo/[netuid]), versioned by its URL on chain. */
-export function logoSrc(netuid: number, version: string): string {
-  return `/swarm/api/hub/logo/${netuid}?v=${version}`;
+/** The version of a subnet's logo: its URL on chain, else its website, else the copy we keep (subnetLogos.ts); null: none. */
+export function logoOf(netuid: number, id: { logo?: string; web?: string } | undefined): string | null {
+  const link = id?.logo || id?.web || (KEPT_LOGOS.has(netuid) ? `kept:${netuid}` : "");
+  return link ? logoVersion(link) : null;
+}
+
+/** A subnet's logo on our own route (app/(swarm)/swarm/api/hub/logo/[netuid]), versioned by its URL on chain; `big`:
+ * 192 px instead of 96, for the places that draw it at 48 CSS px or more. */
+export function logoSrc(netuid: number, version: string, big = false): string {
+  return `/swarm/api/hub/logo/${netuid}${big ? "/big" : ""}?v=${version}`;
 }
 
 /** A logo's stand-in (no logo on chain, or the logo route answered 404): the first letter or digit of the name, upper

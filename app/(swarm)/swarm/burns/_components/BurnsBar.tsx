@@ -1,11 +1,13 @@
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs from "../../hub/_components/PageTabs";
+import Finder from "../../subnets/_components/Finder";
 
 /**
  * The burns page's bar (Inferno's, the hub's top bar without the sidebar): the Swarm logo back to the hub, Burns and
  * Gamma side by side (PageTabs, Dec 22, 2026), the outline "Back to the hub" ("Hub" on phones, an arrow before it) and Join Swarm,
  * gold only while the closing CTA's gold button is off screen (BurnsClient sets html[data-cta]) and outline without
- * JavaScript, the hub's own .join-side. The arrow is CSS (burns.css). A server component.
+ * JavaScript, the hub's own .join-side. The arrow is CSS (burns.css). The subnet finder is the other pages' (Dec 27, 2026).
+ * A server component.
  */
 export default function BurnsBar({ links }: { links: HubLinks }) {
   return (
@@ -17,6 +19,7 @@ export default function BurnsBar({ links }: { links: HubLinks }) {
       </a>
       <PageTabs links={links} here="burns" />
       <nav className="bb-r" aria-label="Swarm">
+        <Finder base={links.subnets} bar />
         <a className="btn-out bb-back" href={links.hub}>
           <span className="bb-l">Back to the hub</span>
           <span className="bb-s">Hub</span>

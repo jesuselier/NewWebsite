@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
       // nor the tier list's (Dec 24, 2026), page and files
       { source: "/swarm/tierlist", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
       { source: "/swarm/tier-list/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
+      // nor the subnet pages' (Dec 26, 2026), the list and each subnet's own
+      { source: "/swarm/subnets/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
@@ -59,6 +61,7 @@ const nextConfig: NextConfig = {
       { source: "/swarm/gamma", has: SWARM_HOST, destination: "/gamma", permanent: true },
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
+      { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
       // the tool's old spelling, for anyone who types it here
       { source: "/tier-list", has: SWARM_HOST, destination: "/tierlist", permanent: false },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
@@ -80,6 +83,10 @@ const nextConfig: NextConfig = {
         { source: "/smart", has: SWARM_HOST, destination: "/swarm/smart" },
         // the tier list (Dec 24, 2026), the same way
         { source: "/tierlist", has: SWARM_HOST, destination: "/swarm/tierlist" },
+        // the subnet pages (Dec 26, 2026): the list, and one page for each subnet ("/subnets/64-chutes"),
+        // and every score side by side ("/subnets/scores", Dec 28, 2026)
+        { source: "/subnets", has: SWARM_HOST, destination: "/swarm/subnets" },
+        { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM_HOST, destination: "/swarm/subnets/:slug" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
@@ -99,7 +106,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|burns$|gamma$|smart$|tierlist$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|burns$|gamma$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

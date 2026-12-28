@@ -379,8 +379,10 @@ test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut 
   const side = read(`${HUB}_components/Sidebar.tsx`);
   assert.match(side, /const TRENDING = \{ id: "trending", label: "Trending subnets" \} as const;/);
   assert.match(side, /const NAV = \[SECTIONS\[0\], TRENDING, \.\.\.SECTIONS\.slice\(1\)\];/);
-  assert.match(side, /\{NAV\.map\(\(s\) => \(\s*<li key=\{s\.id\}>\s*<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
-  assert.equal((side.match(/<SectionLinks \/>/g) || []).length, 2, "one list, in the sidebar and in the menu");
+  // a section without panels, as this shortcut, is a plain link; one with panels is a drop down (Dec 27, 2026)
+  assert.match(side, /\{NAV\.map\(\(s, i\) => \{/);
+  assert.match(side, /<a className="nav-it" href=\{`#\$\{s\.id\}`\} data-spy=\{s\.id\}>/);
+  assert.deepEqual([...side.matchAll(/<SectionLinks group="([^"]+)" \/>/g)].map((m) => m[1]), ["nav-side", "nav-menu"], "one list, in the sidebar and in the menu");
   // it lands under the phones' top bar, as a section does
   const css = read(`${HUB}charts-sentiment.css`);
   assert.match(css, /\.panel\.snt, \.panel\.snt \.p-alias \{ scroll-margin-top: 16px; \}/);
@@ -399,8 +401,19 @@ test("the built hub (when present): the shortcut in both navs, one Trending pane
     assert.ok(html.includes(` id="${m[1]}"`), `#${m[1]} is on the page`);
     return m[3];
   });
-  const nav = ["Market sentiment", "Trending subnets", "Bittensor", "The Attention Cycle", "Exchanges I use"];
-  assert.deepEqual(labels, [...nav, ...nav]);
+  assert.deepEqual(labels, ["Trending subnets", "Exchanges I use", "Trending subnets", "Exchanges I use"]);
+  const groups = [...html.matchAll(/<summary class="nav-it"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(groups, ["Market sentiment", "Bittensor", "The Attention Cycle", "Market sentiment", "Bittensor", "The Attention Cycle"]);
+  // every link of a drop down lands on something that is on the page, once, and only the first drop down starts open
+  const panels = [...html.matchAll(/<a class="nav-p" href="#([^"]+)" data-spy="([^"]+)">([^<]+)<\/a>/g)];
+  assert.equal(panels.length, 36);
+  for (const [, href, spy, label] of panels) {
+    assert.equal(href, spy);
+    assert.equal(html.split(` id="${href}"`).length, 2, `#${href} (${label}) is on the page once`);
+  }
+  assert.deepEqual([...html.matchAll(/<details class="nav-g" name="([^"]+)"( open="")?>/g)].map((m) => [m[1], !!m[2]]), [
+    ["nav-side", true], ["nav-side", false], ["nav-side", false], ["nav-menu", true], ["nav-menu", false], ["nav-menu", false],
+  ]);
   assert.equal(html.split(' id="trending"').length, 2);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
 });

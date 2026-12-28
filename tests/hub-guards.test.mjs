@@ -66,7 +66,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
     if (!CG_NAMED.has(path)) assert.ok(!/coingecko/i.test(text), `${f} names CoinGecko outside the crypto Bubbles' files`);
     assert.ok(!/NEXT_PUBLIC_/.test(text), `${f} uses a NEXT_PUBLIC_ variable`);
     // and the burns page (Dec 17, 2026): ISR at a day, never dynamic
-    if (/swarm\/(?:hub|burns|gamma|smart|tierlist)|lib\/hub/.test(f)) {
+    if (/swarm\/(?:hub|burns|gamma|smart|tierlist|subnets)|lib\/hub/.test(f)) {
       assert.ok(!/\b(?:headers|cookies|connection|draftMode)\(\)|searchParams|cache:\s*["']no-store/.test(text), `${f} would make the hub dynamic`);
     }
   }
@@ -75,6 +75,7 @@ test("no data source the hub may not show, no public env vars, no request-time A
 // The hosts a hub source may name. Data hosts: what the server reads (lib/hub only, never a page or a client file).
 // Link hosts: where a link, a namespace or the pixel points. Anything else is a new source and needs a decision.
 const DATA_HOSTS = new Set([
+  "taopill.ai", // subnet revenue, from their own page (lib/hub/revenue.ts); Jesus, Dec 28, 2026: "You can take gamma information and taopill"
   "api.hyperliquid.xyz", // info API (lib/hub/hyperliquid.ts INFO_URL)
   // stats-data.hyperliquid.xyz (the leaderboard file, the whale list) went with the whale read (Dec 15, 2026)
   "entrypoint-finney.opentensor.ai", // Bittensor nodes (lib/hub/chain.ts)
@@ -105,7 +106,18 @@ const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.co
 
 test("every host a Swarm source names is an allowed data host or link host; data hosts only in lib/hub", () => {
   const seen = new Set();
+  // the subnets' own sites and code (Dec 26, 2026), links a visitor may open: named in one pure file that reads nothing
+  const TEAMS = "lib/hub/subnetPages.ts";
+  assert.doesNotMatch(read(TEAMS), /fetch\(|import\(|http:\/\/|wss?:/);
   for (const f of files) {
+    if (f.replace(/\\/g, "/") === TEAMS) continue;
+    // the pictures of his own YouTube videos (approved Dec 26, 2026: each subnet's page shows his video about it), through
+    // our image route as on his other site: that one component, and nothing else there
+    if (f.endsWith("/subnets/_components/SubnetVideos.tsx")) {
+      assert.deepEqual([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]), ["i.ytimg.com"]);
+      assert.match(read(f), /import Image from "next\/image"/);
+      continue;
+    }
     // wss:// too (the burns page's browser socket, lib/hub/burnsLive.ts BURNS_WSS, Dec 17, 2026): a socket is a read
     for (const [, host] of read(f).matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) {
       const h = host.toLowerCase();
@@ -155,6 +167,8 @@ test("every stylesheet url() exists and every @font-face is the pitch's own", ()
       assert.ok(u.startsWith("/") && existsSync(new URL(`public${u}`, root)), `${f}: ${u} is missing`);
     }
     for (const line of css.split("\n").filter((l) => l.startsWith("@font-face") && l.includes("/swarm-site/fonts/"))) {
+      // his font test on the subnet pages (Dec 27, 2026): two faces of their own, until he picks
+      if (f.endsWith("/subnets/_components/subnets.css") && /\/(bricolage-grotesque|host-grotesk)-latin\.woff2/.test(line)) continue;
       // the burns page declares the pitch's Hanken lines again at 400 800 beside its τ face at that range (a range face
       // wins every weight in it, so the Latin letters need one too: Dec 18 review); the same files and ranges
       const widened = f.endsWith("/burns/_components/burns.css") ? line.replace("font-weight:400 800;", "font-weight:400;") : line;
@@ -177,7 +191,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "subnetLogos", "subnetFacts", "holdScore", "revenue", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",

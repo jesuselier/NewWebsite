@@ -389,10 +389,10 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the search right after the logo, then the Burns, Gamma and Tier list links, before the sections", () => {
+test("the sidebar: the search right after the logo, then the Burns, Gamma, Tier list and Subnets links, before the sections", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<nav className="side-nav"/);
+  assert.match(side, /<\/a>\s*<QuickFind \/>\s*<a className="burns-side" href=\{links\.burns\}>\s*Burns\s*<\/a>\s*<a className="burns-side gamma-side" href=\{links\.gamma\}>\s*Gamma\s*<\/a>\s*<a className="burns-side tiers-side" href=\{links\.tierlist\}>\s*Tier list\s*<\/a>\s*<a className="burns-side subs-side" href=\{links\.subnets\}>\s*Subnets\s*<\/a>\s*<nav className="side-nav"/);
 });
 
 test("the quiz: one small link in the row of icons, not a row, a tile or a section (Jesus, Dec 22, 2026)", () => {
@@ -478,7 +478,8 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   const side = html.slice(html.indexOf('<header class="side">'), html.indexOf("</header>", html.indexOf('<header class="side">')));
   assert.ok(side.includes('class="qf-field"') && side.includes('class="qf-sheet"'));
   assert.ok(!/SN\d|qf-opt|role="option"/.test(side), "no subnet in the sidebar");
-  assert.ok(side.length < 6000, `${side.length} B`);
+  // 8.6 KB since the section drop downs (Dec 27, 2026): 18 links, in the sidebar and in the Menu
+  assert.ok(side.length < 9000, `${side.length} B`);
   // still static ISR at 600 s
   const manifest = JSON.parse(readFileSync(new URL("../../../prerender-manifest.json", dir), "utf8"));
   assert.equal(manifest.routes["/swarm/hub"].initialRevalidateSeconds, 600);
