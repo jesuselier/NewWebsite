@@ -12,7 +12,7 @@ import WhalesDesk from "../_components/WhalesDesk";
 import "../_components/whales.css";
 
 // Whale watch (Jesus, Dec 28, 2026: "a tab where I can do whale watch / Top whale wallets that are moving or I might want
-// to track"): every move over $100,000 in a subnet's token, every trade as its block arrives, and the biggest wallets with
+// to track"): every move over $100,000 in a subnet's token, and the biggest wallets with
 // what they hold ("Only subnets"). For members: joinswarm.ai/whales shows them this, and everyone else whales/page.tsx. Its numbers
 // come after it (lib/hub/sources-desk.ts).
 export default function Whales({ links }: { links: HubLinks }) {

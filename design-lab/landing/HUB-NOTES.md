@@ -8729,3 +8729,15 @@ factored into score".
 - **What does not work**: the timeline readers that need no key gave empty lists for 76 of the 116 accounts and popular
   posts, not the newest, for others. Nothing from them is used.
 - Any reply or repost made as a post counts as activity: the question is whether anybody is still there.
+- Until the first reading there is no column, row or rule for it on any page: nothing that only says "Not known".
+
+## Dec 28, 2026: live trades beside Trending
+
+Jesus: "Live trades should be by the trending tab".
+
+- They moved from Whale watch to joinswarm.ai/trending: Trending, Live trades, New subnets, side by side from 1280 px, the
+  first two beside each other from 1024 px, and one at a time below that with a switch in the same order. Whale watch keeps
+  the moves over $100,000 and the biggest wallets. The Terminal's Live trades tile stays.
+- The page's answer carries the chain's codes for a trade (`TrendDeskPage`), from whale watch's reading; if that fails, the
+  rest of the page stands. On a phone the chain is followed only while the trades are the ones shown.
+- While the last blocks are on their way the list says so, not "No trade this size yet".

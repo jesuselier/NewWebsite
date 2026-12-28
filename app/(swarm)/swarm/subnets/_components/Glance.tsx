@@ -242,7 +242,7 @@ function Cells({ x, unit, usd, at }: { x: OverviewItem; unit: Unit; usd: number 
       <div><dt>Inflows, 7 days</dt><dd>{s?.in7 == null ? none : <Net tao={s.in7} unit={unit} usd={usd} />}</dd></div>
       <div><dt>Emissions</dt><dd>{s?.em == null ? none : <>{times(s.em)} <small>its size</small></>}</dd></div>
       <div><dt>Last code</dt><dd>{x.code ? agoDays(x.code[0], at) : none}</dd></div>
-      <div><dt>Last X post</dt><dd>{s?.post == null ? none : <b data-tone={postTone(s.post)}>{postWords(s.post)}</b>}</dd></div>
+      {s?.post == null ? null : <div><dt>Last X post</dt><dd><b data-tone={postTone(s.post)}>{postWords(s.post)}</b></dd></div>}
     </>
   );
 }

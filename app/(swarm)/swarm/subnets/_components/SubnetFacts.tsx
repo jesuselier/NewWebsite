@@ -18,7 +18,7 @@ export default function SubnetFacts({ netuid, name, score, scores, facts, tiles,
   const fact = (key: string) => facts.find((f) => f.key === key);
   // who the miners are is one of the page's plain numbers (its tile), not part of the score
   const rows = [
-    ...(score?.parts ?? []).map((p) => ({ key: p.key as string, label: p.label, w: fact(p.key)?.value ?? p.w, sub: fact(p.key)?.sub, tone: p.tone, level: p.level })),
+    ...(score?.parts ?? []).filter((p) => p.key !== "posts" || p.tone).map((p) => ({ key: p.key as string, label: p.label, w: fact(p.key)?.value ?? p.w, sub: fact(p.key)?.sub, tone: p.tone, level: p.level })),
     ...facts.filter((f) => f.key !== "miners" && (!score || !SCORED.includes(f.key))).map((f) => ({ key: f.key as string, label: f.label, w: f.value, sub: f.sub, tone: f.tone, level: levelOf(f.tone, null) })),
   ];
   return (

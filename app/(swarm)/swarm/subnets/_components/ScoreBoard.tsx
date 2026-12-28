@@ -12,7 +12,6 @@ const FIRST = 5;
 /** Column heads short enough for a row of ten; which end is the good one, so a first tap puts the best on top. */
 const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], posts: ["Last X post", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
-const ORDERS = [{ key: -1, label: "Score" }, ...COLS.map((c) => ({ key: c.i, label: c.head }))];
 
 /** A team that went silent on X is a red flag: its words are red too, and it never leads a column. */
 const silent = (key: string, tone?: string): boolean => key === "posts" && tone === "risk";
@@ -21,6 +20,8 @@ const silent = (key: string, tone?: string): boolean => key === "posts" && tone 
     ones side by side. */
 export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; base: string; taoUsd: number | null }) {
   const { say } = useSay(taoUsd);
+  // a column nobody has an answer in yet is not shown
+  const cols = COLS.filter((c) => c.key !== "posts" || rows.some((r) => r.cells[c.i].x !== null));
   const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
   const [all, setAll] = useState(false);
   const [picks, setPicks] = useState<readonly number[]>([]);
@@ -76,7 +77,8 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
         <label>
           <span>Best first by</span>
           <select value={by.col} onChange={(e) => setBy({ col: Number(e.target.value), flip: false })}>
-            {ORDERS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            <option value={-1}>Score</option>
+            {cols.map((c) => <option key={c.key} value={c.i}>{c.head}</option>)}
           </select>
         </label>
       </div>
@@ -86,7 +88,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
           <tr>
             <th scope="col">Subnet</th>
             <th scope="col" aria-sort={sorted(-1)}><button type="button" onClick={() => order(-1)}>Score</button></th>
-            {COLS.map((c) => (
+            {cols.map((c) => (
               <th key={c.key} scope="col" aria-sort={sorted(c.i)}><button type="button" onClick={() => order(c.i)}>{c.head}</button></th>
             ))}
             <th scope="col"><span className="sr-only">Compare</span></th>
@@ -108,7 +110,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
                   <ScoreChip score={r.score} verdict={r.verdict} />
                   <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
                 </td>
-                {COLS.map((c) => {
+                {cols.map((c) => {
                   const cell = r.cells[c.i];
                   const hot = silent(c.key, cell.tone);
                   const top = !hot && tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];

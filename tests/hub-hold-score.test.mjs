@@ -178,7 +178,7 @@ test("the scoreboard: every reading in its colour with its words, the method pri
   // a member's page since Dec 28, 2026: the view, and the page that shows it
   const src = read("app/(swarm)/swarm/subnets/_views/Scores.tsx");
   assert.match(read("app/(swarm)/swarm/m/[pass]/subnets/scores/page.tsx"), /export const revalidate = 1800;/);
-  assert.match(src, /SCORE_PARTS\.map/);
+  assert.match(src, /SCORE_PARTS\.filter\(.*\)\.map/);
   assert.match(src, /\{DISCLAIMER\} Revenue from <a href=\{REVENUE_URL\}/);
   const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
   assert.match(board, /<Meter tone=\{cell\.tone\} level=\{cell\.level\} \/>/);

@@ -2,6 +2,7 @@
 // tab? ... trending is based on market moves above 5% in an hour in TAO & new pairs is like new subnets registered so people
 // can quickly see them"): the subnets moving now, those that did earlier in the day, and the newest subnets. The rule of a
 // move is the hub's (trending.ts); the readings are sources-subnet-pages.ts getTrendPage. Pure.
+import type { TapeCodes } from "./tape.ts";
 import type { TermRow } from "./terminal.ts";
 import { TREND_MIN, type TrendMove } from "./trending.ts";
 
@@ -21,6 +22,8 @@ export type TrendPage = {
   /** Known, and without a row: an older subnet nobody can trade. Any other one the chain names is new. */
   shut: number[];
 };
+/** What the page is sent (sources-desk.ts): with it, how the live trades are told from the chain's other events; null: not known. */
+export type TrendDeskPage = TrendPage & { codes: TapeCodes | null };
 
 const DAY = 86_400_000;
 /** A subnet is new for this long; the list is never shorter than NEW_LEAST. */

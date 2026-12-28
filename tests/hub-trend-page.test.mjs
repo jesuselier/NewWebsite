@@ -40,6 +40,18 @@ test("a row's candles: 24 of an hour each, the open one last; nothing drawn from
   assert.equal(dayShape(points.slice(-2), NOW), "");
 });
 
+test("live trades are beside Trending and no longer on whale watch (his words: \"Live trades should be by the trending tab\")", () => {
+  const dir = "app/(swarm)/swarm/";
+  const board = read(`${dir}trending/_components/TrendBoard.tsx`);
+  assert.deepEqual([...board.matchAll(/\{ key: "(\w+)", label: "([^"]+)"/g)].slice(-3).map((m) => m[2]), ["Trending", "Live trades", "New subnets"]);
+  assert.deepEqual([...board.matchAll(/className="wh-card (tr-\w+)"/g)].map((m) => m[1]), ["tr-hot", "tr-tape", "tr-new"]);
+  assert.match(board, /narrow && side !== "tape" \? null : <Tape /, "a phone follows the chain only while they are shown");
+  assert.doesNotMatch(read(`${dir}whales/_components/WhaleWatch.tsx`), /<Tape|useTape/);
+  assert.match(read(`${dir}terminal/_components/Tiles.tsx`), /<Tape /, "the Terminal keeps its tile");
+  // whale watch's reading is only for the codes: when it fails, Trending still stands
+  assert.match(read("lib/hub/sources-desk.ts"), /Promise\.all\(\[getTrendPage\(\), whalesNow\(\)\.catch\(\(\) => null\)\]\)/);
+});
+
 test("the page is for members, its numbers come from the desk's route, and the change is in TAO whatever the prices are shown in", () => {
   const dir = "app/(swarm)/swarm/trending/";
   assert.ok(!/getTrendPage|sources/.test(read(`${dir}page.tsx`)), "nothing of it on the page everyone can open");

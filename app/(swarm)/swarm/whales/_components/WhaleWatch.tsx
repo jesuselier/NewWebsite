@@ -8,7 +8,6 @@ import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { Change, usePrices } from "./bits";
 import Moves from "./Moves";
 import Sheet, { type Look } from "./Sheet";
-import Tape from "./Tape";
 import WhaleList from "./WhaleList";
 
 const UNITS = [
@@ -36,7 +35,8 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
   );
 }
 
-/** Whale watch: the moves and the live trades next to each other, then the biggest wallets. */
+/** Whale watch: the moves, then the biggest wallets. The live trades are beside Trending (Jesus, Dec 28, 2026: "Live trades
+    should be by the trending tab"). */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
   const [span, setSpan] = useState<SpanKey>("1d");
   const [look, setLook] = useState<Look | null>(null);
@@ -48,16 +48,10 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
         {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
       </div>
       <Totals view={view} span={span} />
-      <div className="wh-two">
-        <section className="wh-card" aria-labelledby="wh-m">
-          <h2 id="wh-m">Moves over $100,000</h2>
-          <Moves view={view} span={span} onWallet={(w) => setLook({ w })} onNet={(n) => setLook({ n })} />
-        </section>
-        <section className="wh-card" aria-labelledby="wh-t">
-          <h2 id="wh-t">Live trades</h2>
-          <Tape view={view} rows={14} onNet={(n) => setLook({ n })} />
-        </section>
-      </div>
+      <section className="wh-card wh-big" aria-labelledby="wh-m">
+        <h2 id="wh-m">Moves over $100,000</h2>
+        <Moves view={view} span={span} onWallet={(w) => setLook({ w })} onNet={(n) => setLook({ n })} />
+      </section>
       <section className="wh-card wh-big" aria-labelledby="wh-b">
         <h2 id="wh-b">Biggest wallets</h2>
         <WhaleList view={view} span={span} onWhale={(w) => setLook({ w })} />

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { since } from "@/lib/hub/activity";
 import { tapeFlow } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
-import Pick from "../../subnets/_components/Pick";
+import Choice from "../../subnets/_components/Pick";
 import { Net, usePrices } from "./bits";
 import { useNames } from "./names";
 import { useTape } from "./tapeStore";
@@ -16,8 +16,8 @@ const SIZES = [
 ] as const;
 type Size = (typeof SIZES)[number]["key"];
 
-/** Every purchase and sale of a subnet's token as its block arrives. `only`: one subnet's. */
-export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView; only?: number | null; rows?: number; onNet: (n: number) => void }) {
+/** Every purchase and sale of a subnet's token as its block arrives: beside Trending, and in the Terminal. `only`: one subnet's. */
+export default function Tape({ view, only, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "who" | "codes">; only?: number | null; rows?: number; onNet: (n: number) => void }) {
   const tape = useTape(view.codes);
   const { usd, amount } = usePrices(view);
   const [size, setSize] = useState<Size>("100");
@@ -33,7 +33,7 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView
     <div className="wh-tape">
       <div className="wh-bar">
         <p className="wh-live" data-on={tape.on || undefined}>{tape.on && tape.block ? <>Block {tape.block.toLocaleString("en-US")}</> : "Connecting to Bittensor"}</p>
-        <Pick label="Smallest trade shown" value={size} options={SIZES} onPick={setSize} />
+        <Choice label="Smallest trade shown" value={size} options={SIZES} onPick={setSize} />
       </div>
       {all > 0 ? (
         <div className="wh-flow">
@@ -56,7 +56,7 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: WhaleView
           ))}
         </ul>
       ) : (
-        <p className="wh-none">{tape.block ? "No trade this size yet. New ones show up here on their own." : "Trades show up here once the chain answers."}</p>
+        <p className="wh-none">{tape.block && tape.ready ? "No trade this size yet. New ones show up here on their own." : "Trades show up here once the chain answers."}</p>
       )}
     </div>
   );

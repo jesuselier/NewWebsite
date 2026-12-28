@@ -32,7 +32,7 @@ export default function Scores({ rows, through, taoUsd, links, at }: { rows: Boa
           <details className="hr so-how">
             <summary>How the score works</summary>
             <dl className="sf-why">
-              {SCORE_PARTS.map((p) => (
+              {SCORE_PARTS.filter((p, i) => p.key !== "posts" || rows.some((r) => r.cells[i].x !== null)).map((p) => (
                 <div key={p.key}><dt>{p.label}: up to {p.max} points</dt><dd>{p.rule}</dd></div>
               ))}
               <div><dt>{VERDICTS.hold}</dt><dd>{HOLD_FROM} points or more, and down less than 40% in 90 days.</dd></div>

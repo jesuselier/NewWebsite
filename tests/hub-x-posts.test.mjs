@@ -120,6 +120,15 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
   }
 });
 
+test("before the first reading nothing of it is on a page: no column, row or rule that only says Not known", () => {
+  const dir = "app/(swarm)/swarm/subnets/";
+  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = COLS\.filter\(\(c\) => c\.key !== "posts" \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\);/);
+  assert.doesNotMatch(read(`${dir}_components/ScoreBoard.tsx`), /\{COLS\.map/);
+  assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => p\.key !== "posts" \|\| p\.tone\)/);
+  assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => p\.key !== "posts" \|\| rows\.some/);
+  assert.match(read(`${dir}_components/Glance.tsx`), /s\?\.post == null \? null : <div>/);
+});
+
 test("members only: the free pages and what the visitor's browser gets know nothing of it", () => {
   const src = read("lib/hub/sources-subnet-pages.ts");
   const free = src.slice(src.search(/export const getSubnetOverview/), src.indexOf("export async function getMemberOverview"));
