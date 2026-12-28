@@ -12,6 +12,7 @@ import ts from "typescript";
 import * as screener from "../lib/hub/bittensorScreener.ts";
 import * as format from "../lib/hub/format.ts";
 import * as screenerCells from "../lib/hub/screener.ts";
+import * as walletLook from "../lib/hub/walletLook.ts";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -19,7 +20,7 @@ const DIR = "app/(swarm)/swarm/hub/_components/";
 const require = createRequire(import.meta.url);
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const libs = { "@/lib/hub/bittensorScreener": screener, "@/lib/hub/format": format, "@/lib/hub/screener": screenerCells };
+const libs = { "@/lib/hub/bittensorScreener": screener, "@/lib/hub/format": format, "@/lib/hub/screener": screenerCells, "@/lib/hub/walletLook": walletLook, "../../_member/walletAsk": { WalletLook: () => null, warmLook: () => {} } };
 
 /** A component file compiled with TypeScript, its imports from `deps`, the hub's pure modules, or node_modules. */
 function load(file, deps = {}) {
@@ -278,7 +279,7 @@ test("the screener's wiring: its live rows to the store, choices back, the row s
   assert.match(src, /go\.pointer \? \{ preventScroll: true, focusVisible: false \} : \{ preventScroll: true \}/);
   assert.match(src, /btn\.focus\(quiet\);\s*markRow\(tr\);/);
   assert.match(src, /scrollIntoView\(\{ behavior: "instant", block: "start" \}\)/);
-  // its own field and landmark are named apart from the quick search's "Search subnets"
+  // its own field and landmark are named apart from the quick search's "Subnet or wallet"
   assert.match(src, /<div className="scr-find" role="search" aria-label="Subnet screener">/);
   // the address never changes
   assert.ok(!/history\.(?:push|replace)State|location\.hash\s*=/.test(src.replace(/\/\/.*$/gm, "")));
@@ -321,10 +322,13 @@ test("the search: results only while open, from the store, nothing fetched or st
   assert.match(src, /choose\(step\.at, false\);/);
   // a touch screen from 1,024 px: the sidebar field lets go of the focus on a choice (its keyboard closes)
   assert.match(src, /where === "desk" && window\.matchMedia\("\(pointer: coarse\)"\)\.matches\) \{[\s\S]{0,240}deskIn\.current\?\.blur\(\);/);
+  // a whole address opens the wallet's window and never reaches the table's own search; the field lets go first
+  assert.match(src, /const typed = \(value: string, place: Where\) => \{\s*if \(isWallet\(value\)\) \{[\s\S]{0,200}setText\(""\);\s*setWallet\(value\.trim\(\)\);\s*return;/);
+  assert.equal(src.match(/maxLength=\{64\}/g).length, 2, "an address is 48 letters");
   // the landmark is named apart from the screener's own
-  assert.match(src, /<div className="qf-field" role="search" aria-label="Quick subnet search">/);
+  assert.match(src, /<div className="qf-field" role="search" aria-label="Subnet or wallet">/);
   // labels and numbers only
-  for (const t of ["Open the screener", "No subnet matches", "Search subnets", "Close search"]) assert.ok(src.includes(t), t);
+  for (const t of ["Open the screener", "No subnet matches", "Subnet or wallet", "Close search"]) assert.ok(src.includes(t), t);
   assert.ok(!/[\u2013\u2014]/.test(src));
 });
 
@@ -367,20 +371,20 @@ test("the results (Results): subnets, then Open the screener always last, one hi
 test("the server's markup: a field and links that work without JavaScript, no subnet in it, nothing open", () => {
   const QuickFind = load("QuickFind.tsx", { "./quickFindStore": store, "./ScreenerLogo": load("ScreenerLogo.tsx") }).default;
   publishQuickRows(rows);
-  const html = renderToStaticMarkup(React.createElement(QuickFind));
+  const html = renderToStaticMarkup(React.createElement(QuickFind, { base: "/swarm/subnets" }));
   publishQuickRows([]);
   // the sidebar field: a labelled combobox, collapsed, empty, with the "/" hint
-  const id = (html.match(/<label class="sr-only" for="([^"]+)">Search subnets<\/label><input id="\1" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-keyshortcuts="\/"/) || [])[1];
+  const id = (html.match(/<label class="sr-only" for="([^"]+)">Subnet or wallet<\/label><input id="\1" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-keyshortcuts="\/"/) || [])[1];
   assert.ok(id, "the field");
-  assert.match(html, /placeholder="Search subnets" value=""\/><kbd class="qf-kbd" aria-hidden="true">\/<\/kbd><\/div>/);
+  assert.match(html, /placeholder="Subnet or wallet" value=""\/><kbd class="qf-kbd" aria-hidden="true">\/<\/kbd><\/div>/);
   // without JavaScript (and before the page runs): plain links to the screener, never dead controls
   assert.ok(html.includes('<a class="qf-link" href="#screener">Search subnets</a>'));
-  assert.match(html, /<a class="qf-btn" href="#screener" aria-label="Search subnets" aria-keyshortcuts="\/"><\/a>/);
+  assert.match(html, /<a class="qf-btn" href="#screener" aria-label="Search" aria-keyshortcuts="\/"><\/a>/);
   assert.ok(!/role="button"/.test(html), "a link until the page runs");
   // the sheet: a closed auto popover with its field and close button in a panel, then its scrim, no results
-  assert.match(html, /<div id="[^"]+" class="qf-sheet" popover="auto" role="dialog" aria-label="Search subnets"><div class="qf-panel"><div class="qf-bar">/);
+  assert.match(html, /<div id="[^"]+" class="qf-sheet" popover="auto" role="dialog" aria-label="Search"><div class="qf-panel"><div class="qf-bar">/);
   assert.ok(html.includes('<button type="button" class="qf-x" aria-label="Close search"></button></div></div><div class="qf-scrim" aria-hidden="true"></div></div>'));
-  assert.ok(html.includes('<div class="qf-field" role="search" aria-label="Quick subnet search">'));
+  assert.ok(html.includes('<div class="qf-field" role="search" aria-label="Subnet or wallet">'));
   assert.ok(!/role="listbox"|role="option"|qf-drop|qf-res/.test(html), "no results on the server");
   // not one subnet in the markup (the rows stay in the screener's own props)
   assert.ok(!/SN\d|Targon|Chutes|qf-opt/.test(html), "no subnet list");
@@ -392,8 +396,8 @@ test("the server's markup: a field and links that work without JavaScript, no su
 test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages, the free pages, this page's panels, the fun corner", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>\s*<nav className="mem-nav" aria-label="Members' pages">/);
-  const order = ['href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.subnets}', '<nav className="side-nav"', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
+  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a href=\{links\.portfolio\}>Portfolio<\/a>/);
+  const order = ['href={links.trending}', 'href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.subnets}', '<nav className="side-nav"', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });
 
@@ -468,10 +472,10 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   }
   const rsc = readFileSync(new URL("hub.rsc", dir), "utf8");
   const html = readFileSync(new URL("hub.html", dir), "utf8");
-  // in the payload the search is one client reference with no props, after the logo and the parts' switch
+  // in the payload the search is one client reference with the subnets' address alone, after the logo and the parts' switch
   const m = rsc.match(/"className":"ps"[^]*?\]\}\],\["\$","\$L([0-9a-f]+)",null,(\{[^}]*\})\]/);
   assert.ok(m, "the search after the switch");
-  assert.equal(m[2], "{}", "no props: no rows");
+  assert.match(m[2], /^\{"base":"\/(?:swarm\/)?subnets"\}$/, "no rows");
   assert.match(rsc, new RegExp(`(^|\\n)${m[1]}:I\\[`), "its client reference");
   // the sidebar's HTML holds no subnet
   const side = html.slice(html.indexOf('<header class="side">'), html.indexOf("</header>", html.indexOf('<header class="side">')));

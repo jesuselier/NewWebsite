@@ -3,6 +3,7 @@ import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 import { PartSwitch } from "./Parts";
+import { MoreButton } from "../../_member/TabBar";
 import QuickFind from "./QuickFind";
 
 /**
@@ -70,8 +71,11 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
       <PartSwitch />
-      <QuickFind />
+      <QuickFind base={links.subnets} />
+      <MoreButton />
       <nav className="mem-nav" aria-label="Members' pages">
+        <a href={links.portfolio}>Portfolio</a>
+        <a href={links.trending}>Trending</a>
         <a href={links.terminal}>Terminal</a>
         <a href={links.whales}>Whale watch</a>
         <a href={`${links.subnets}/scores`}>Trade or hold</a>

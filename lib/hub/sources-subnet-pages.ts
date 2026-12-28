@@ -6,21 +6,24 @@ import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
-import { getBigWallets } from "./sources-whales";
+import { trendReadings } from "./sources-trend";
+import { getBigWallets, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays } from "./sources-price";
-import { CANDLE_RANGES, DAY, inUsd, openAt, taoAt } from "./subnetCandles";
+import { CANDLE_RANGES, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
-import type { WhaleView } from "./whales";
+import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
 import { TAO_RANGES } from "./taoPrice";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
+import { trendMoves, type TrendReading } from "./trending";
+import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
 import type { SubnetRow } from "./types";
@@ -137,6 +140,17 @@ export async function getSubnetNames(): Promise<NameRow[]> {
   const [snap, ids] = await Promise.all([getBittensor(), getSubnetIdentities()]);
   if (!snap.ok) return [];
   return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined) }));
+}
+
+/** The search's list (api/hub/subnets): the names, and in one line what each subnet does, so "inference" finds one too. */
+export async function getSubnetFinder(): Promise<NameRow[]> {
+  const [names, snap, ids] = await Promise.all([getSubnetNames(), getBittensor(), getSubnetIdentities()]);
+  const since = new Map(snap.ok ? snap.data.subnets.map((r) => [r.netuid, r.registeredAt]) : []);
+  return names.map((x) => {
+    const at = since.get(x.n);
+    const line = (at === undefined ? null : storyOf(x.n, at)?.line) ?? (ids.ok ? ids.data[x.n]?.about : null);
+    return line ? { ...x, line } : x;
+  });
 }
 
 /** What anyone may read about a subnet (Dec 28, 2026): its price, its chart, its size and its story. */
@@ -295,19 +309,29 @@ export const getWhaleView = cache(async (): Promise<WhaleView | null> => {
   return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])), book.taoUsd);
 });
 
-/** The last reading at or before `t`, when it is no more than a quarter of an hour older. */
-function priceAt(points: ReturnType<Read["book"]["points"]>, t: number): number | null {
-  const last = points.findLast((x) => x[0] <= t);
-  return last && t - last[0] <= 1.5 * STEP_MS && last[1] > 0 ? last[1] : null;
+/** Every wallet somebody has put a name to, for members (api/hub/whales/names). */
+export async function getWalletNames(): Promise<Record<string, Who>> {
+  const [names, teams] = await Promise.all([getSubnetNames(), getTeams()]);
+  return namedWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])));
+}
+
+/** Every subnet's price at each of `steps`, from Trending's readings, so that an hour is the same hour on both: the last one before it, when it is no more than a quarter of an hour older. */
+function pricesAt(readings: readonly TrendReading[], steps: readonly number[]): ReadonlyMap<number, number>[] {
+  const by = [...readings].sort((a, b) => a.ts - b.ts);
+  return steps.map((t) => {
+    const last = by.findLast((r) => r.ts <= t);
+    return new Map(last && t - last.ts <= 1.5 * STEP_MS ? last.prices : []);
+  });
 }
 
 /** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
 export const getTerminal = cache(async (): Promise<TermView | null> => {
-  const [got, scores, recent, days, price] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice()]);
-  if (!got) return null;
+  const [got, scores, recent, days, price, snap] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor()]);
+  if (!got || !snap.ok) return null;
   const { rows, book, ids } = got;
   const { at, rate } = book;
   const steps = Array.from({ length: HOUR_STEPS + 1 }, (_, i) => at - (HOUR_STEPS - i) * STEP_MS);
+  const hour = pricesAt(await trendReadings(snap, recent.ok ? recent.data : null, book), steps);
   const spans = [1, 7, 30, 90].map((d) => d * DAY);
   const five = (x: number | null) => (x === null ? null : Number(x.toPrecision(5)));
   const flows = recent.ok ? recent.data.flows : null;
@@ -341,13 +365,44 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           in1: known(f.flow1d),
           in7: known(f.flow7d),
           was: { tao: spans.map((x) => five(openAt(points, x, at))), usd: spans.map((x) => five(openAt(usd, x, at))) },
-          hour: steps.map((t) => five(priceAt(points, t))),
+          // a slot that changed hands within the hour had another project's price
+          hour: hour.map((px, i) => (steps[i] < book.since(r.netuid, r.registeredAt) ? null : five(px.get(r.netuid) || null))),
           score: s?.score ?? null,
           verdict: s?.verdict ?? null,
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
         },
       ];
     }),
+  };
+});
+
+/** What moves now and what is new (trendPage.ts): the terminal's rows, the hub's readings, the registrations. */
+export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
+  const [got, term, snap, recent] = await Promise.all([read(), getTerminal(), getBittensor(), getSubnetRecent()]);
+  if (!got || !term || !snap.ok) return null;
+  const { rows, book, ids } = got;
+  const readings = await trendReadings(snap, recent.ok ? recent.data : null, book);
+  const moves = trendMoves(readings, new Map(rows.filter((r) => r.started).map((r) => [r.netuid, r.registeredAt]))).h1;
+  const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
+  const open = term.rows.map((r): TrendRow => {
+    const { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict } = r;
+    return { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict, day: dayShape(book.points(n), book.at) };
+  });
+  const has = new Set(open.map((r) => r.n));
+  const closed = rows.flatMap((r): TrendRow[] => {
+    if (has.has(r.netuid) || !fresh.some((f) => f.n === r.netuid)) return [];
+    const name = nameOf(r);
+    return [{ n: r.netuid, name, slug: subnetSlug(r.netuid, name), logo: logoOf(r.netuid, ids[r.netuid]), px: null, cap: null, vol: null, in1: null, was: { tao: [], usd: [] }, hour: [], score: null, verdict: null, day: "" }];
+  });
+  return {
+    at: term.at,
+    taoUsd: term.taoUsd,
+    taoHour: term.taoHour,
+    readAt: Math.max(...readings.map((r) => r.ts)),
+    rows: [...open, ...closed],
+    shut: rows.flatMap((r) => (has.has(r.netuid) || closed.some((c) => c.n === r.netuid) ? [] : [r.netuid])),
+    moves,
+    fresh: fresh.map((f) => ({ ...f, from: book.points(f.n)[0]?.[1] ?? null })),
   };
 });
 

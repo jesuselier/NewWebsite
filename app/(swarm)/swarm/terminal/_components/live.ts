@@ -27,6 +27,27 @@ function chart(n: number): Promise<ChartData> {
   read.catch(() => got.delete(n));
   return read;
 }
+/** On its way before it is needed. */
+export const warmChart = (n: number): void => void chart(n).catch(() => undefined);
+/** Several of them at once, those that have come so far. */
+export function useCharts(ns: readonly number[]): ReadonlyMap<number, ChartData> {
+  const [have, setHave] = useState<ReadonlyMap<number, ChartData>>(() => new Map());
+  const key = ns.join();
+  useEffect(() => {
+    let on = true;
+    const ask = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const n of key ? key.split(",").map(Number) : []) chart(n).then((data) => on && setHave((was) => (was.get(n) === data ? was : new Map(was).set(n, data))), () => undefined);
+    };
+    ask();
+    const t = setInterval(ask, 60_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [key]);
+  return have;
+}
 export function useChart(n: number): ChartData | "wait" | "failed" {
   const [state, setState] = useState<{ n: number; data: ChartData | "failed" } | null>(null);
   useEffect(() => {

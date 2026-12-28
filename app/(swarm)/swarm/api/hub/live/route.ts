@@ -1,3 +1,4 @@
+import { keepTime } from "@/lib/hub/clock";
 import { getLive } from "@/lib/hub/sources-live";
 
 // The hub's live numbers (lib/hub/live.ts): Hyperliquid's mid of every perp and every subnet's alpha price at the
@@ -16,6 +17,7 @@ export const maxDuration = 30;
 const LIVE_CACHE = "public, s-maxage=5, stale-while-revalidate=30";
 
 export async function GET(): Promise<Response> {
+  keepTime();
   const body = await getLive();
   const none = !body.hl && !body.bt;
   return new Response(JSON.stringify(body), {

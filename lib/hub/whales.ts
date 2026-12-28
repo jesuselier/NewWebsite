@@ -16,9 +16,9 @@ import type { TapeCodes } from "./tape.ts";
 export const MOVE_USD = 100_000;
 export const WHALES = 150;
 export const SPANS = [
-  { key: "1d", label: "24 hours", days: 1 },
-  { key: "7d", label: "7 days", days: 7 },
-  { key: "30d", label: "30 days", days: 30 },
+  { key: "1d", label: "24 hours", short: "24H", days: 1 },
+  { key: "7d", label: "7 days", short: "7D", days: 7 },
+  { key: "30d", label: "30 days", short: "30D", days: 30 },
 ] as const;
 export type SpanKey = (typeof SPANS)[number]["key"];
 
@@ -104,7 +104,7 @@ export function bigRows(by: Stakes, price: Prices, row: number, all: number): [r
 
 /** One subnet of a whale: tokens now, what changed over each span, its place among the holders. */
 export type Hold = [n: number, now: number, d1: number | null, d7: number | null, d30: number | null, place: number];
-export type Whale = { w: string; holds: Hold[] };
+export type Whale = { w: string; holds: Hold[]; /** Its TAO, staked or not: only of a wallet somebody looked up (walletLook.ts). */ tao?: number };
 /** One wallet's change in one subnet, in tokens. */
 export type Move = [w: string, n: number, by: number];
 
@@ -209,7 +209,7 @@ export function whaleRows(top: readonly string[], now: Stakes, then: readonly (S
 
 // ---------- what the pages show
 
-export type Who = { kind: WalletKind | "bridge" | "contract"; /** What to call it; null: nobody has put a name to it. */ name: string | null; /** Its team's subnet. */ of: number | null };
+export type Who = { kind: WalletKind | "bridge" | "contract"; /** What to call it; null: nobody has put a name to it. */ name: string | null; /** Its team's subnet. */ of: number | null; /** The subnet its owner works with, without being its team. */ works?: number; /** That, in words (sources-whales.ts). */ note?: string };
 export type WhaleNet = { name: string; slug: string; logo: string | null };
 export type Group = [worth: number, change: number | null];
 export type WhaleView = {
@@ -220,6 +220,8 @@ export type WhaleView = {
   /** TAO per token when the page was made; the browser's live prices take over. */
   price: Record<number, number>;
   whales: Whale[];
+  /** The wallets of the moves that are not among the biggest, so any row opens its holdings at once. */
+  movers: Whale[];
   moves: Record<SpanKey, Move[] | null>;
   /** What the subnets' teams hold in subnet tokens, and what that changed by; in TAO. */
   teams: Record<SpanKey, Group>;
@@ -291,4 +293,40 @@ export function alertBody(a: Alert, who: Who | undefined, net: string, url: stri
     allowed_mentions: { parse: [] },
     embeds: [{ title: `${by} ${ACT_WORDS[act].toLowerCase()} ${money(a.usd)} of ${clean(net)}`, description: "Over the past 24 hours", url, color: act === "added" ? 0x30d158 : 0xff4245 }],
   };
+}
+
+// ---------- a member's own names for wallets (app/(swarm)/swarm/_member/labels.ts keeps them)
+
+/** The names a member gave, by wallet address. */
+export type Labels = Readonly<Record<string, string>>;
+export const LABEL_MAX = 24;
+const LABELS_MAX = 500;
+const isWallet = (w: string): boolean => /^5[1-9A-HJ-NP-Za-km-z]{47}$/.test(w);
+const tidy = (name: string): string => name.replace(/\s+/g, " ").trim().slice(0, LABEL_MAX).trim();
+
+/** The kept names, whatever else is in there left out. */
+export function labelsIn(kept: string | null): Labels {
+  try {
+    const got: unknown = JSON.parse(kept ?? "{}");
+    if (typeof got !== "object" || got === null || Array.isArray(got)) return {};
+    return Object.fromEntries(Object.entries(got).flatMap(([w, x]) => (isWallet(w) && typeof x === "string" && tidy(x) ? [[w, tidy(x)]] : [])).slice(0, LABELS_MAX));
+  } catch {
+    return {};
+  }
+}
+
+/** With one wallet named; an empty name takes it off. */
+export function withLabel(all: Labels, w: string, name: string): Labels {
+  const rest = Object.entries(all).filter(([x]) => x !== w);
+  const to = tidy(name);
+  return Object.fromEntries(to && isWallet(w) ? [...rest.slice(-(LABELS_MAX - 1)), [w, to]] : rest);
+}
+
+/** What a wallet is called and the line under it: the member's own name first, then the public one, then what it is. */
+export function calledAs(w: string, who: Who | undefined, label: string | undefined): { name: string; sub: string | null } {
+  const kind = who?.kind ?? "whale";
+  const known = who?.name ?? (kind === "whale" ? null : KIND_TAG[kind]);
+  if (label) return { name: label, sub: known ? `${known} · ${shortWallet(w)}` : shortWallet(w) };
+  if (who?.name) return { name: who.name, sub: who.of === null && kind !== "team" ? `${who.note ?? KIND_TAG[kind]} · ${shortWallet(w)}` : shortWallet(w) };
+  return known ? { name: known, sub: shortWallet(w) } : { name: shortWallet(w), sub: null };
 }

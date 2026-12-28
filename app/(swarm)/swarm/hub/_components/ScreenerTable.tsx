@@ -231,6 +231,8 @@ export default function ScreenerTable({
   useEffect(
     () =>
       onQuickGo((go) => {
+        // a phone shows one panel of the hub at a time (lib/hub/hubParts.ts): this one, before anything is measured
+        Object.assign(document.documentElement.dataset, { seg: "subnets", panel: "screener" });
         const next = goFind(go, drawn.current, quickSet.current);
         if (next !== null) {
           setFind(next);
@@ -260,10 +262,8 @@ export default function ScreenerTable({
       markRow(tr);
       return;
     }
-    // "Open the screener" (or a subnet no longer listed): the panel, at its scroll margin under the top bar; with a
-    // mouse or trackpad the focus goes to this search (on a touch screen it stays on the search button: no keyboard)
+    // "Open the screener" (or a subnet no longer listed): the panel, at its scroll margin under the top bar
     (table.closest(".panel") ?? table).scrollIntoView({ behavior: "instant", block: "start" });
-    if (window.matchMedia("(pointer: fine)").matches) findRef.current?.focus({ preventScroll: true });
   }, [goTick, query, find, openId, sorted, fold, all]);
   const active = SCR_COLUMNS.find((c) => c.key === sort.key)!;
   const anchorTitle = (key: ColKey): string | undefined => {

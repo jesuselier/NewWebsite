@@ -1,7 +1,7 @@
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
-import TabBar from "../../_member/TabBar";
+import TabBar, { MoreButton } from "../../_member/TabBar";
 import "../../_member/member.css";
 
 /**
@@ -30,6 +30,7 @@ export default function BurnsBar({ links }: { links: HubLinks }) {
           <a className="join-side bb-join" href={links.join} data-join="">
             Join Swarm
           </a>
+          <MoreButton />
         </nav>
       </header>
       <TabBar links={links} here="burns" />

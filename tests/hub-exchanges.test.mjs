@@ -187,7 +187,7 @@ test("scrollspy: at the page's end the last section on screen is current, so the
   assert.match(client, /for \(const p of at\) if \(p\.top <= 140\) current = p\.id;/);
   assert.match(
     client,
-    /if \(Math\.ceil\(scrollY \+ innerHeight\) >= document\.documentElement\.scrollHeight - 2\) \{\s*for \(const p of at\) if \(p\.top < innerHeight\) current = p\.id;/,
+    /if \(at\.length && Math\.ceil\(scrollY \+ innerHeight\) >= document\.documentElement\.scrollHeight - 2\) \{\s*for \(const p of at\) if \(p\.top < innerHeight\) current = p\.id;/,
   );
 });
 

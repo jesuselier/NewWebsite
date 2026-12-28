@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ACT_WORDS, MOVE_USD, actOf, actTone, type Move, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { ACT_WORDS, MOVE_USD, actOf, actTone, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Pick from "../../subnets/_components/Pick";
 import { Net, Owner, usePrices } from "./bits";
 import { useFollowed } from "./follow";
+import { warmNet } from "./SubnetCard";
 
 const SHOW = [
   { key: "all", label: "All" },
@@ -14,8 +15,10 @@ const SHOW = [
 ] as const;
 type Show = (typeof SHOW)[number]["key"];
 
-/** Every wallet that added or sold $100,000 or more of one subnet's token over the span, the biggest first. */
-export default function Moves({ view, span, rows = 10, only, onMove }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; onMove: (m: Move) => void }) {
+/** Every wallet that added or sold $100,000 or more of one subnet's token over the span, the biggest first. A tap on the
+    subnet opens the subnet, anywhere else on the row the wallet's holdings (Jesus, Dec 28, 2026: "if I click on an address
+    it should show me holdings quickly / If I click on the subnet it should show me the subnet quickly"). */
+export default function Moves({ view, span, rows = 10, only, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; onWallet: (w: string) => void; onNet: (n: number) => void }) {
   const { price, usd, amount } = usePrices(view);
   const [show, setShow] = useState<Show>("all");
   const [open, setOpen] = useState(false);
@@ -38,12 +41,10 @@ export default function Moves({ view, span, rows = 10, only, onMove }: { view: W
             const act = actOf(m);
             return (
               <li key={`${m[0]}${m[1]}`}>
-                <button type="button" onClick={() => onMove(m)}>
-                  <Owner w={m[0]} who={view.who[m[0]]} />
-                  <span className="wh-act"><b className={actTone(act)}>{ACT_WORDS[act]}</b></span>
-                  <Net n={m[1]} nets={view.nets} />
-                  <strong>{amount(m[2] * price(m[1]))}</strong>
-                </button>
+                <button type="button" className="wh-mw" onClick={() => onWallet(m[0])}><Owner w={m[0]} who={view.who[m[0]]} /></button>
+                <span className="wh-act"><b className={actTone(act)}>{ACT_WORDS[act]}</b></span>
+                <button type="button" className="wh-mn" onPointerDown={() => warmNet(m[1])} onClick={() => onNet(m[1])}><Net n={m[1]} nets={view.nets} size={24} /></button>
+                <strong>{amount(m[2] * price(m[1]))}</strong>
               </li>
             );
           })}

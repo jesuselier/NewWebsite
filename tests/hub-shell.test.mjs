@@ -390,10 +390,13 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   const SW = HUB.replace(/hub\/$/, "");
   const src = read(`${SW}_member/TabBar.tsx`);
   assert.ok(!/use client/.test(src), "plain links and a native popover, no script");
-  // four pages and More, for a visitor and for a member (the look only: proxy.ts opens the members' pages)
-  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["hub", "subnets", "terminal", "whales"\]\],/);
+  // five places at most, Apple's own limit: a visitor's four and More, a member's five with the rest behind the button at the
+  // top (the look only: proxy.ts opens the members' pages)
+  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "trending", "terminal", "whales"\]\],/);
   assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
-  assert.match(src, /popoverTarget=\{`tb-\$\{who\}`\}/);
+  assert.match(src, /className="tb-more" popoverTarget="tb-out"/);
+  assert.match(src, /export function MoreButton\(\) \{\s*return \(\s*<button type="button" className="tb-menu" popoverTarget="tb-in">/);
+  for (const f of [`${HUB}_components/Sidebar.tsx`, `${SW}burns/_components/BurnsBar.tsx`, `${SW}gamma/_components/GammaBarTop.tsx`]) assert.equal(read(f).split("<MoreButton />").length, 2, f);
   assert.match(src, /<form action=\{SIGN_OUT\} method="post">/, "no link signs anyone out");
   const css = read(`${SW}_member/tabbar.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /html:not\(\[data-in\]\) \.tb-out, html\[data-in\] \.tb-in \{ display: grid; \}/);
@@ -407,14 +410,22 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*\{name \? null : <TabBar links=\{links\} here=\{here\} \/>\}/);
 });
 
-test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages (Dec 22, 24 and 26, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
   assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*</);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
+  // a member's page on a phone: its name beside the mark, the big one kept for screen readers only (Dec 28, 2026)
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{now \? <span className="ga-name" aria-hidden="true">\{now\}<\/span> : null\}/);
+  for (const [file, title] of [["SubnetList", '\\{member \\? "Subnets" : undefined\\}'], ["Scores", '"Trade or hold"']]) assert.match(read(`${SW}subnets/_views/${file}.tsx`), new RegExp(`here="subnets" title=${title}`));
+  const bar = read(`${SW}_member/tabbar.css`);
+  assert.match(bar, /\.ga-name, \.sn-tabs\.on-phone, [^{]*\{ display: none; \}/);
+  assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\)/);
+  const win = read(`${SW}_member/Window.tsx`);
+  assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : <PageTabs links=\{links\} here=\{here\} \/>\}/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);

@@ -88,6 +88,35 @@
 @media (hover: hover) { .tm-table tbody tr:hover > * { background: var(--card-2); } }
 .tm-table .so-chip { font-size: 15px; }
 
+/* ---------- the strip over the tiles: what the member follows ---------- */
+.tm-strip { display: flex; align-items: center; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 16px; background: var(--card); }
+.tm-strip ul { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; margin: 0; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; border-radius: 12px; list-style: none; scrollbar-width: none; }
+.tm-strip ul::-webkit-scrollbar { display: none; }
+.tm-strip li { flex: none; }
+.tm-strip li > :is(button, div) { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); white-space: nowrap; }
+.tm-strip li > button { cursor: pointer; }
+.tm-strip b { font-weight: 600; } .tm-strip li b:first-of-type { color: var(--swarm-text); }
+.tm-strip .tm-tick { font-weight: 400; color: var(--swarm-text-muted); }
+.tm-strip [aria-current] { background: var(--card-2); }
+.tm-more { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--swarm-text-muted); cursor: pointer; }
+@media (hover: hover) { .tm-strip li > button:hover, .tm-more:hover { background: var(--card-2); color: var(--swarm-text); } }
+
+/* ---------- trending, the new subnets, the biggest wallets and the feed ---------- */
+.tm-body .tr-head h3 { margin: 24px 0 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.tm-body > .tr-head:first-child h3 { margin-top: 4px; }
+.tm-body .tr-list { margin-top: 4px; }
+.tm-body .wh-none { margin: 16px 0; font-size: 15px; }
+.tm-body > .tt { margin-top: 0; }
+@container tile (max-width: 479px) { .tm-body .tr-in .pk-l { display: none; } .tm-body .tr-in .pk-s { display: inline; } }
+@container tile (max-width: 399px) { .tm-body .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tm-body .tr-sh { display: none; } }
+.tm-left { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tm-left .tm-link { margin-right: -8px; }
+.tm-what { flex: 1 1 0; min-width: 0; }
+.tm-what :is(b, i) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-what b { font-weight: 600; }
+.tm-what i { margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+@media (prefers-reduced-motion: no-preference) { .tm-feed li[data-new] > button { animation: tr-in 2.4s ease; } }
+
 /* ---------- lists of subnets ---------- */
 .tm-rows { margin: 8px 0 0; padding: 0; list-style: none; }
 .tm-rows li { border-top: 1px solid var(--line); }
@@ -220,3 +249,14 @@
   .tm-soon { min-height: 444px; }
   .tm-body .cc-box { grid-template: "plot y" 288px "x ." 32px / minmax(0, 1fr) 62px; }
 }
+
+/* a phone: what changes the screen comes after it, on one line; the first thing under the bar is the screens' own row */
+@media (max-width: 767px) {
+  .tm { display: flex; flex-direction: column; }
+  .tm-top { display: contents; }
+  .tm-top > .sn-pick { margin-top: 16px; }
+  .tm-top > div:last-child { order: 1; flex-wrap: nowrap; justify-content: space-between; gap: 8px; margin-top: 16px; }
+  .tm-top > div:last-child:has(.tm-link) { flex-wrap: wrap; }
+  .tm-top .btn-out { gap: 4px; padding: 0 12px; white-space: nowrap; }
+}
+@media (max-width: 374px) { .tm-top > div:last-child > .sn-pick button { padding: 0 8px; } .tm-top > div:last-child { gap: 4px; } .tm-top > div:last-child > .btn-out { padding: 0 8px; } }

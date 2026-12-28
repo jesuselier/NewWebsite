@@ -10,6 +10,7 @@ import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import ScoreBoard from "../_components/ScoreBoard";
 import SubnetLife from "../_components/SubnetLife";
+import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
@@ -18,12 +19,13 @@ import "../_components/subnets.css";
 export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" />
+      <GammaBarTop links={links} here="subnets" title="Trade or hold" />
       <main>
-        <header className="sn-top">
+        <header className="sn-top sn-mb">
           <h1>Trade or hold?</h1>
           <p>Every Bittensor subnet, scored out of 100 on what matters if you hold its token for years.</p>
           <MemberTabs links={links} here="scores" />
+          <SubnetTabs base={links.subnets} here="scores" member phone />
         </header>
         <div className="sn-in">
           {rows.length ? <ScoreBoard rows={rows} base={links.subnets} taoUsd={taoUsd} /> : <p className="sg-none">The Bittensor chain isn&rsquo;t answering right now. Please try again in a few minutes.</p>}

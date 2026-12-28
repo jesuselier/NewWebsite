@@ -39,44 +39,33 @@ function Card({ x, href, unit, taoUsd, at }: { x: OverviewItem; href: string; un
   );
 }
 
-/** Every subnet as a card (a row on phones): 30 days of candles, the price and the past day, in the day's colour. The search also reads what each one says it is. */
+/** Every subnet as a card (a row on phones): 30 days of candles, the price and the past day, in the day's colour. */
 export default function SubnetGrid({ items, base, hasUsd, taoUsd, at }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null; at: number }) {
   const unit = useUnit(hasUsd);
   const [order, setOrder] = useState<Order>("big");
-  const [find, setFind] = useState("");
   const [all, setAll] = useState(false);
   const day = SPANS.indexOf("1d");
-  const q = find.trim().toLowerCase().replace(/^(sn|subnet)\s*#?(?=\d)/, "");
   const list = useMemo(() => {
-    const hits = q ? items.filter((x) => String(x.n) === q || x.name.toLowerCase().includes(q) || (x.line ?? "").toLowerCase().includes(q)) : items;
-    if (order === "big") return hits;
+    if (order === "big") return items;
     const ch = (x: OverviewItem) => x[unit].sp[day]?.[2];
     const by: Record<Exclude<Order, "big">, (a: OverviewItem, b: OverviewItem) => number> = {
       up: (a, b) => (ch(b) ?? -9) - (ch(a) ?? -9),
       down: (a, b) => (ch(a) ?? 9) - (ch(b) ?? 9),
       new: (a, b) => b.since - a.since,
     };
-    return [...hits].sort(by[order]);
-  }, [items, q, order, unit, day]);
-  const shown = all || q ? list : list.slice(0, FIRST);
+    return [...items].sort(by[order]);
+  }, [items, order, unit, day]);
+  const shown = all ? list : list.slice(0, FIRST);
   return (
     <section className="sg" aria-labelledby="sg-h">
       <div className="sg-head">
-        <h2 id="sg-h">Find a subnet</h2>
-        <label className="sg-find">
-          <span className="sr-only">Search by name or number</span>
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" autoComplete="off" spellCheck={false} />
-        </label>
+        <h2 id="sg-h">All subnets</h2>
         <Pick label="Order" value={order} options={ORDERS} onPick={setOrder} wide />
       </div>
-      {shown.length ? (
-        <ul className="sg-list" data-unit={unit}>
-          {shown.map((x) => <Card key={x.n} x={x} href={`${base}/${x.slug}`} unit={unit} taoUsd={taoUsd} at={at} />)}
-        </ul>
-      ) : (
-        <p className="sg-none">No subnet matches &ldquo;{find.trim()}&rdquo;.</p>
-      )}
-      {!all && !q && list.length > FIRST ? (
+      <ul className="sg-list" data-unit={unit}>
+        {shown.map((x) => <Card key={x.n} x={x} href={`${base}/${x.slug}`} unit={unit} taoUsd={taoUsd} at={at} />)}
+      </ul>
+      {!all && list.length > FIRST ? (
         <button type="button" className="btn-out sg-all" onClick={() => setAll(true)}>
           Show all {list.length}
         </button>

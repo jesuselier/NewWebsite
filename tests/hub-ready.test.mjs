@@ -67,13 +67,15 @@ test("the live tape starts from the server's read: no block's events are asked f
 
 test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
   const W = "app/(swarm)/swarm/";
-  // a script of its own words only (the page's name is one of two), and the request is the one useDesk.ts would make
-  assert.match(read(`${W}_member/DeskFirst.tsx`), /\{ page: "terminal" \| "whales" \}[\s\S]*`\(window\.swarmDesk=fetch\("\/swarm\/api\/hub\/desk\/\$\{page\}"\)\)\.catch\(function\(\)\{\}\)`/);
+  // a script of its own words only (the page's name is one of three), and the request is the one useDesk.ts would make
+  assert.match(read(`${W}_member/DeskFirst.tsx`), /\{ page: "terminal" \| "whales" \| "trending" \}[\s\S]*`\(window\.swarmDesk=fetch\("\/swarm\/api\/hub\/desk\/\$\{page\}"\)\)\.catch\(function\(\)\{\}\)`/);
   assert.match(read(`${W}_member/useDesk.ts`), /const first = window\.swarmDesk;\s*window\.swarmDesk = undefined;\s*const res = await \(first \?\? fetch\(`\/swarm\/api\/hub\/desk\/\$\{page\}`,/);
   assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}whales/_views/Whales.tsx`), /<DeskFirst page="whales" \/>\s*<GammaBarTop/);
+  assert.match(read(`${W}trending/_views/Trending.tsx`), /<DeskFirst page="trending" \/>\s*<GammaBarTop/);
+  assert.match(read(`${W}portfolio/_views/PortfolioView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
   // never from the pages everyone can open
-  for (const f of ["terminal/page.tsx", "whales/page.tsx", "_member/MembersPage.tsx"]) assert.ok(!/DeskFirst|hub\/desk/.test(read(W + f)), f);
+  for (const f of ["terminal/page.tsx", "whales/page.tsx", "trending/page.tsx", "portfolio/page.tsx", "_member/MembersPage.tsx"]) assert.ok(!/DeskFirst|hub\/desk/.test(read(W + f)), f);
   // an old answer (X-Made): twice in a row at most, then every ten minutes as before
   const desk = read(`${W}_member/useDesk.ts`);
   assert.match(desk, /soon = old \? soon - 1 : 2;\s*due = Date\.now\(\) \+ \(old && soon >= 0 \? SOON_MS : EVERY_MS\);/);

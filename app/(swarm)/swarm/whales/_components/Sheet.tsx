@@ -1,147 +1,114 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { TopTen } from "@/lib/hub/subnetWallets";
-import { ACT_WORDS, KIND_TAG, SPANS, actOf, flowOf, shortWallet, totalOf, type Whale, type WhaleView } from "@/lib/hub/whales";
-import TopTenList from "../../_member/TopTenList";
+import { useCallback, useState } from "react";
+import type { NetRow } from "@/lib/hub/terminal";
+import { lookOf } from "@/lib/hub/walletLook";
+import { KIND_TAG, SPANS, calledAs, flowOf, totalOf, type Whale } from "@/lib/hub/whales";
+import LabelForm from "../../_member/LabelForm";
+import { useLabels } from "../../_member/labels";
 import Window from "../../_member/Window";
-import { Change, Net, Owner, Star, usePrices } from "./bits";
+import { Change, Net, Star, TaoMark, usePrices } from "./bits";
+import { SubnetCard, TopView, warmNet, type NetView } from "./SubnetCard";
+import { useLook, useNames } from "./useLook";
 
-/** What the window shows: a wallet, or a subnet's ten biggest wallets with one of them lit up. */
+/** What the window shows: a wallet, a subnet, or (both) that subnet's ten biggest wallets with the wallet lit up. */
 export type Look = { w?: string; n?: number };
-
-const got = new Map<number, Promise<TopTen>>();
-/** A subnet's ten biggest wallets, from the members' own route; asked once a visit. */
-function topTen(n: number): Promise<TopTen> {
-  const was = got.get(n);
-  if (was) return was;
-  const p = fetch(`/swarm/api/hub/whales/${n}`).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
-  got.set(n, p);
-  p.catch(() => got.delete(n));
-  return p;
-}
 
 /**
  * The window over whale watch (Jesus, Dec 28, 2026: "For whale on each subnet I should be able to see top 10 wallets by
- * clicking on it with the whale in question being highlighted"). 
+ * clicking on it with the whale in question being highlighted"; "if I click on an address it should show me holdings
+ * quickly / If I click on the subnet it should show me the subnet quickly"). A wallet that is not in the page's own lists is
+ * read from the chain by the browser, and so is a pasted one, with its TAO (`whole`). `off`: the page's numbers did not come.
  */
-export default function Sheet({ view, look, base, onLook }: { view: WhaleView; look: Look | null; base: string; onLook: (next: Look | null) => void }) {
+type Props = { view: NetView; rows: readonly NetRow[]; look: Look | null; base: string; onLook: (next: Look | null) => void; whole?: boolean; off?: boolean };
+export default function Sheet({ view: page, rows, look, base, onLook, whole, off }: Props) {
   const [from, setFrom] = useState<Look | null>(null);
   const close = useCallback(() => {
     setFrom(null);
     onLook(null);
   }, [onLook]);
-  const whale = look?.w && look.n === undefined ? view.whales.find((x) => x.w === look.w) : undefined;
+  const w = look?.n === undefined ? look?.w : undefined;
+  const listed = w ? (page.whales.find((x) => x.w === w) ?? page.movers.find((x) => x.w === w)) : undefined;
+  const got = useLook(w && (whole || !listed) ? w : undefined);
+  const names = useNames(w !== undefined && page.who[w] === undefined);
+  const { price } = usePrices(page);
+  const view = names ? { ...page, who: { ...names, ...page.who } } : page;
+  const priced = Object.keys(page.price).length > 0;
+  const whale = w && priced && got !== null && typeof got === "object" ? lookOf(w, got.now, got.was, price, listed) : listed;
   return (
-    <Window open={look !== null} label={whale ? "Wallet" : "Biggest wallets"} at={`${look?.w ?? ""}${look?.n ?? ""}`} onClose={close} onBack={from ? () => { onLook(from); setFrom(null); } : undefined}>
+    <Window open={look !== null} label={w ? "Wallet" : look?.w ? "Biggest wallets" : "Subnet"} at={`${look?.w ?? ""}${look?.n ?? ""}`} onClose={close} onBack={from ? () => { onLook(from); setFrom(null); } : undefined}>
       {whale ? (
-        <WhaleCard x={whale} view={view} onNet={(n) => { setFrom(look); onLook({ w: whale.w, n }); }} />
+        <WhaleCard x={whale} view={view} sure={names !== null || page.who[whale.w] !== undefined} wait={got !== null && typeof got === "object" && got.was === null} onNet={(n) => { setFrom(look); onLook({ w: whale.w, n }); }} />
+      ) : w ? (
+        <>
+          {got === "typo" ? <header className="mw-top"><h2>Not a wallet</h2></header> : <Title w={w} view={view} sure={false} />}
+          {got === "typo" ? null : <Address w={w} />}
+          <p className="wh-none">{got === "typo" ? "No Bittensor wallet has this address. Please copy it again." : got === "failed" || off ? <>The chain didn&rsquo;t answer. Please try again in a minute.</> : "Reading the chain"}</p>
+        </>
+      ) : look?.n !== undefined && look.w ? (
+        <TopView key={look.n} n={look.n} mark={[look.w]} view={view} base={base} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
       ) : look?.n !== undefined ? (
-        <TopView key={look.n} n={look.n} mark={look.w ? [look.w] : []} view={view} base={base} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
-      ) : look?.w ? (
-        <MoverCard w={look.w} view={view} />
+        <SubnetCard key={look.n} n={look.n} row={rows.find((r) => r.n === look.n)} view={view} base={base} onWhale={(w) => { setFrom(look); onLook({ w }); }} />
       ) : null}
     </Window>
   );
 }
 
-function WhaleCard({ x, view, onNet }: { x: Whale; view: WhaleView; onNet: (n: number) => void }) {
+/** `sure`: whether anybody has named it is known by now. `wait`: what it held before is still being read. */
+function WhaleCard({ x, view, sure, wait, onNet }: { x: Whale; view: NetView; sure: boolean; wait: boolean; onNet: (n: number) => void }) {
   const { price, amount } = usePrices(view);
+  const tao = x.tao ?? 0;
   const total = totalOf(x, price);
+  const all = total + tao;
   const holds = [...x.holds].sort((a, b) => b[1] * price(b[0]) - a[1] * price(a[0]));
   return (
     <>
-      <Title w={x.w} view={view} />
+      <Title w={x.w} view={view} sure={sure} />
       <Address w={x.w} />
+      {x.tao === undefined ? null : <p className="wh-px"><strong>{amount(all)}</strong>in all</p>}
       <dl className="wh-nums">
         <div><dt>In subnets</dt><dd>{amount(total)}</dd></div>
-        {SPANS.map((s) => <div key={s.key}><dt>{s.label}</dt><dd><Change tao={flowOf(x, s.key, price)} amount={amount} /></dd></div>)}
+        {SPANS.map((s) => <div key={s.key}><dt>{s.label}</dt><dd>{wait ? <i className="wh-flat">Reading</i> : <Change tao={flowOf(x, s.key, price)} amount={amount} />}</dd></div>)}
       </dl>
       <h3>What it holds</h3>
+      {holds.length || tao > 0 ? null : <p className="wh-none">Nothing right now</p>}
       <ul className="wh-holds">
+        {tao > 0 ? <li><div className="wh-row"><span className="wh-net"><TaoMark size={32} /><b>TAO</b></span><i>{pctOf(tao, all)}</i><strong>{amount(tao)}</strong></div></li> : null}
         {holds.map((h) => {
           const [n, now, , d7, , place] = h;
-          const inside = <><Net n={n} nets={view.nets} /><i>{now > 0 ? `${place <= 10 ? `#${place} holder` : pctOf(now * price(n), total)}` : "Left"}</i><strong>{amount(now * price(n))}<em><Change tao={d7 === null ? null : d7 * price(n)} amount={amount} none="Same" /> <small>7 days</small></em></strong></>;
-          return <li key={n}><button type="button" className="wh-row" onClick={() => onNet(n)}>{inside}</button></li>;
+          const inside = <><Net n={n} nets={view.nets} /><i>{now > 0 ? (place > 0 && place <= 10 ? `#${place} holder` : pctOf(now * price(n), all)) : "Left"}</i><strong>{amount(now * price(n))}<em>{wait ? null : <><Change tao={d7 === null ? null : d7 * price(n)} amount={amount} none="Same" /> <small>7 days</small></>}</em></strong></>;
+          return <li key={n}><button type="button" className="wh-row" onPointerDown={() => warmNet(n)} onClick={() => onNet(n)}>{inside}</button></li>;
         })}
       </ul>
     </>
   );
 }
 
-/** A wallet that made a move and is not among the biggest: what it did. */
-function MoverCard({ w, view }: { w: string; view: WhaleView }) {
-  const { price, amount } = usePrices(view);
-  const did = SPANS.flatMap((s) => (view.moves[s.key] ?? []).filter((m) => m[0] === w).map((m) => ({ m, days: s.label })));
+/** Whose it is, with the member's own label for it (Jesus, Dec 28, 2026: "Add the ability to label a whale wallet"). */
+function Title({ w, view, sure }: { w: string; view: NetView; sure: boolean }) {
+  const who = view.who[w];
+  const label = useLabels()[w];
+  const [edit, setEdit] = useState(false);
+  const known = who?.name ?? (who && who.kind !== "whale" ? KIND_TAG[who.kind] : null);
+  const about = label ? known : !known ? (sure ? "Owner not known" : null) : who?.name && who.kind !== "team" ? (who.note ?? KIND_TAG[who.kind]) : null;
   return (
     <>
-      <Title w={w} view={view} />
-      <Address w={w} />
-      <h3>What it did</h3>
-      <ul className="wh-holds">
-        {did.map(({ m, days }) => (
-          <li key={`${days}${m[1]}`}><span className="wh-row"><Net n={m[1]} nets={view.nets} /><i>{ACT_WORDS[actOf(m)]}, past {days}</i><strong>{amount(m[2] * price(m[1]))}</strong></span></li>
-        ))}
-      </ul>
+      <header className="mw-top">
+        <div>
+          <h2>{calledAs(w, who, label).name}</h2>
+          {about ? <p>{about}</p> : null}
+        </div>
+        <span className="lb-do">
+          <button type="button" aria-expanded={edit} onClick={() => setEdit(!edit)}>{label ? "Edit label" : "Label"}</button>
+          <Star w={w} name={label ?? who?.name ?? "this wallet"} />
+        </span>
+      </header>
+      {edit ? <LabelForm w={w} onDone={() => setEdit(false)} /> : null}
     </>
-  );
-}
-
-function Title({ w, view }: { w: string; view: WhaleView }) {
-  const who = view.who[w];
-  return (
-    <header className="mw-top">
-      <div>
-        <h2>{who?.name ?? (who && who.kind !== "whale" ? KIND_TAG[who.kind] : shortWallet(w))}</h2>
-        {!who || who.kind === "whale" ? <p>Nobody has said whose this is</p> : who.name && who.kind !== "team" ? <p>{KIND_TAG[who.kind]}</p> : null}
-      </div>
-      <Star w={w} name={who?.name ?? "this wallet"} />
-    </header>
   );
 }
 
 const pctOf = (part: number, all: number): string => (all <= 0 ? "" : part / all < 0.01 ? "Under 1%" : `${Math.round((part / all) * 100)}% of it`);
-
-function TopView({ n, mark, view, base, onWhale }: { n: number; mark: string[]; view: WhaleView; base: string; onWhale: (w: string) => void }) {
-  const [top, setTop] = useState<TopTen | "wait" | "failed">("wait");
-  const { price, amount } = usePrices(view);
-  useEffect(() => {
-    let on = true;
-    topTen(n).then((t) => on && setTop(t), () => on && setTop("failed"));
-    return () => {
-      on = false;
-    };
-  }, [n]);
-  const net = view.nets[n];
-  const known = new Set(view.whales.map((x) => x.w));
-  // a marked wallet outside the ten gets a line of its own, with its place when that is known
-  const rows = typeof top === "object" ? top.rows : [];
-  const out = rows.length ? mark.filter((w) => !rows.some((r) => r.w === w)) : [];
-  return (
-    <>
-      <header className="mw-top">
-        <Net n={n} nets={view.nets} size={48} />
-        {net ? <a className="btn-out" href={`${base}/${net.slug}`}>Open page</a> : null}
-      </header>
-      <h3>The 10 biggest wallets</h3>
-      {top === "wait" ? <p className="wh-none">Reading the chain</p> : top === "failed" ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : (
-        <>
-          <TopTenList rows={rows} mark={mark} value={(tokens) => amount(tokens * price(n))} onWallet={(w) => known.has(w)} onPick={onWhale} />
-          {out.map((w) => {
-            const h = view.whales.find((x) => x.w === w)?.holds.find((x) => x[0] === n);
-            return (
-              <div key={w} className="tt-out">
-                <span>{h ? `#${h[5]}` : ""}</span>
-                <Owner w={w} who={view.who[w]} />
-                <strong>{h ? amount(h[1] * price(n)) : "Not in the top 10"}</strong>
-              </div>
-            );
-          })}
-        </>
-      )}
-    </>
-  );
-}
 
 function Address({ w }: { w: string }) {
   const [done, setDone] = useState(false);

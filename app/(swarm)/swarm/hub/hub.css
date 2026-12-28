@@ -445,6 +445,7 @@ details[open] > .p-tool { background: var(--swarm-chip); color: var(--swarm-text
 .tv th, .tv td { padding: 7px 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; overflow-wrap: anywhere; color: var(--swarm-text); }
 .tv .n, .tv thead th { white-space: nowrap; overflow-wrap: normal; }
 .tv thead th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: var(--swarm-surface-raised); font: 600 12px/1.25 var(--swarm-font-body); color: var(--swarm-text-muted); }
+@media (max-width: 640px) { .tv :is(table, thead th) { font-size: 13px; } }
 @container (max-width: 439px) { .tv th, .tv td { padding: 7px 6px; } .tv th:first-child, .tv td:first-child { padding-left: 8px; } }
 .tv tbody th { font-weight: 500; }
 .tv .n { text-align: right; }

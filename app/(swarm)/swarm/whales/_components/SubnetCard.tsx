@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { VERDICTS } from "@/lib/hub/holdScore";
+import { withLive } from "@/lib/hub/subnetCandles";
+import { amountText, priceText } from "@/lib/hub/subnetView";
+import type { TopTen } from "@/lib/hub/subnetWallets";
+import type { NetRow } from "@/lib/hub/terminal";
+import type { WhaleView } from "@/lib/hub/whales";
+import TopTenList from "../../_member/TopTenList";
+import { useLiveChain } from "../../hub/_components/liveData";
+import CandleView from "../../subnets/_components/CandleView";
+import { ScoreChip } from "../../subnets/_components/Score";
+import { useChart, warmChart } from "../../terminal/_components/live";
+import { Change, Net, NetStar, Owner, usePrices } from "./bits";
+
+const got = new Map<number, Promise<TopTen>>();
+/** A subnet's ten biggest wallets, from the members' own route; asked once a visit. */
+function topTen(n: number): Promise<TopTen> {
+  const was = got.get(n);
+  if (was) return was;
+  const p = fetch(`/swarm/api/hub/whales/${n}`).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
+  got.set(n, p);
+  p.catch(() => got.delete(n));
+  return p;
+}
+/** Asked for as the finger goes down, so they are on their way when the window opens. */
+export function warmNet(n: number): void {
+  warmChart(n);
+  topTen(n).catch(() => undefined);
+}
+
+/** What the window reads of a page: Trending has no wallets to show. */
+export type NetView = Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "whales" | "movers" | "who">;
+type Props = { n: number; view: NetView; base: string; onWhale: (w: string) => void };
+
+function Head({ n, view, base }: Omit<Props, "onWhale">) {
+  const net = view.nets[n];
+  return (
+    <header className="mw-top">
+      <Net n={n} nets={view.nets} size={48} />
+      {net ? <span className="lb-do"><a className="btn-out" href={`${base}/${net.slug}`}>Open page</a><NetStar n={n} name={net.name} /></span> : null}
+    </header>
+  );
+}
+
+/** A subnet at a glance: its price and numbers at once, then its candles and its ten biggest wallets. */
+export function SubnetCard({ n, row, view, base, onWhale }: Props & { row: NetRow | undefined }) {
+  const { price, usd, unit, amount } = usePrices(view);
+  const px = price(n);
+  const now = unit === "usd" ? px * usd! : px;
+  const was = (unit === "usd" ? row?.was.usd : row?.was.tao)?.[0];
+  const day = was ? now / was - 1 : null;
+  const cap = row?.cap ? (row.px ? (row.cap * px) / row.px : row.cap) : null;
+  return (
+    <>
+      <Head n={n} view={view} base={base} />
+      <p className="wh-px"><strong>{priceText(now, unit)}</strong>{day === null ? null : <span><b className={day >= 0 ? "up" : "dn"}>{day >= 0 ? "+" : "-"}{Math.abs(day * 100).toFixed(1)}%</b> 24 hours</span>}</p>
+      {row ? (
+        <dl className="wh-nums">
+          <div><dt>Market cap</dt><dd>{cap === null ? <i className="wh-flat">Not known</i> : amount(cap)}</dd></div>
+          <div><dt>Volume, 24h</dt><dd>{row.vol === null ? <i className="wh-flat">Not known</i> : amount(row.vol)}</dd></div>
+          <div><dt>Inflows, 24h</dt><dd><Change tao={row.in1} amount={amount} none="None" /></dd></div>
+          <div><dt>Trade or hold</dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
+        </dl>
+      ) : null}
+      <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} />
+      <Ten n={n} mark={[]} view={view} onWhale={onWhale} />
+    </>
+  );
+}
+
+function Candles({ n, name, now, unit, from }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number }) {
+  const data = useChart(n);
+  const chain = useLiveChain();
+  const [pick, setPick] = useState("7d");
+  const at = Math.max(chain?.t ?? 0, from);
+  const ranges = typeof data === "object" ? data.ranges : [];
+  const range = ranges.some((r) => r.key === pick) ? pick : (ranges[0]?.key ?? pick);
+  const spec = ranges.find((r) => r.key === range);
+  const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
+  const candles = useMemo(() => (set && spec ? withLive(set[range] ?? null, spec.step, at, now) : null), [set, spec, range, at, now]);
+  return (
+    <div className="wh-cc">
+      {typeof data !== "object" || !ranges.length ? <p className="wh-none">{data === "wait" ? "Reading the prices" : data === "failed" ? <>The prices didn&rsquo;t load. They are asked for again in a minute.</> : "Too new for a chart"}</p> : (
+        <CandleView
+          key={unit}
+          name={name}
+          ranges={ranges}
+          range={range}
+          onRange={setPick}
+          candles={candles}
+          open={(unit === "usd" ? data.opens.usd : data.opens.tao)[range] ?? null}
+          p={(v) => priceText(v, unit, true)}
+          full={(v) => priceText(v, unit)}
+          amount={(v) => amountText(v, unit)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A subnet's ten biggest wallets with one of them lit up. */
+export function TopView({ mark, ...at }: Props & { mark: string[] }) {
+  return (
+    <>
+      <Head {...at} />
+      <Ten {...at} mark={mark} />
+    </>
+  );
+}
+
+/** `bare`: under a title of its own (the Terminal's tile). */
+export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { mark: string[]; bare?: boolean }) {
+  const [top, setTop] = useState<TopTen | "wait" | "failed">("wait");
+  const { price, amount } = usePrices(view);
+  useEffect(() => {
+    let on = true;
+    topTen(n).then((t) => on && setTop(t), () => on && setTop("failed"));
+    return () => {
+      on = false;
+    };
+  }, [n]);
+  const all = [...view.whales, ...view.movers];
+  // a marked wallet outside the ten gets a line of its own, with its place when that is known
+  const rows = typeof top === "object" ? top.rows : [];
+  const out = rows.length ? mark.filter((w) => !rows.some((r) => r.w === w)) : [];
+  return (
+    <>
+      {bare ? null : <h3>The 10 biggest wallets</h3>}
+      {top === "wait" ? <p className="wh-none">Reading the chain</p> : top === "failed" ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : (
+        <>
+          <TopTenList rows={rows} mark={mark} value={(tokens) => amount(tokens * price(n))} onPick={onWhale} />
+          {out.map((w) => {
+            const h = all.find((x) => x.w === w)?.holds.find((x) => x[0] === n);
+            return (
+              <div key={w} className="tt-out">
+                <span>{h?.[5] ? `#${h[5]}` : ""}</span>
+                <Owner w={w} who={view.who[w]} />
+                <strong>{h ? amount(h[1] * price(n)) : "Not in the top 10"}</strong>
+              </div>
+            );
+          })}
+        </>
+      )}
+    </>
+  );
+}

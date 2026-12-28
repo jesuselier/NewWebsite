@@ -204,7 +204,8 @@ test("the table: rows kept and memoized, the field labelled, typed search, no au
   assert.match(src, /\{!searching && items\.length > SCR_FIRST \? \(/);
   assert.match(src, /\{moreWords\(all, items\.length\)\}/);
   assert.match(src, /aria-expanded=\{all\}/);
-  // its own names (Dec 16, 2026 review): the quick subnet search in the sidebar and the top bar is "Search subnets", so
+  // its own names (Dec 16, 2026 review): the quick subnet search in the sidebar and the top bar takes a subnet or a
+  // wallet, so
   // this field is "Filter the screener" and its search landmark "Subnet screener" (no two fields or landmarks alike)
   assert.match(src, /<div className="scr-find" role="search" aria-label="Subnet screener">/);
   assert.match(src, /<label className="sr-only" htmlFor=\{findId\}>\s*Filter the screener\s*<\/label>/);

@@ -1,11 +1,12 @@
 "use client";
 
 import { compact } from "@/lib/hub/format";
-import { KIND_TAG, money, shortWallet, type WhaleView, type Who } from "@/lib/hub/whales";
+import { calledAs, money, type WhaleView, type Who } from "@/lib/hub/whales";
+import { useLabels } from "../../_member/labels";
 import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
 import { useUnit } from "../../subnets/_components/unit";
-import { toggleFollow, useFollowed } from "./follow";
+import { toggleFollow, toggleSubnet, useFollowed, useSubnets } from "./follow";
 
 export type Nets = WhaleView["nets"];
 
@@ -28,13 +29,13 @@ export function Change({ tao, amount, none = "No change" }: { tao: number | null
   return <b className={tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}{amount(tao)}</b>;
 }
 
-/** Whose a wallet is: its name, or what it is, with the address; the address alone when nobody knows more. */
+/** Whose a wallet is: the member's own label, its name, or what it is, with the address; the address alone when nobody knows more. */
 export function Owner({ w, who }: { w: string; who: Who | undefined }) {
-  const kind = who?.kind ?? "whale";
+  const { name, sub } = calledAs(w, who, useLabels()[w]);
   return (
-    <span className="wh-who" data-kind={kind}>
-      <b>{who?.name ?? (kind === "whale" ? shortWallet(w) : KIND_TAG[kind])}</b>
-      {who?.name ? <i>{who.of === null && kind !== "team" ? `${KIND_TAG[kind]} · ${shortWallet(w)}` : shortWallet(w)}</i> : kind === "whale" ? null : <i>{shortWallet(w)}</i>}
+    <span className="wh-who" data-kind={who?.kind ?? "whale"}>
+      <b>{name}</b>
+      {sub ? <i>{sub}</i> : null}
     </span>
   );
 }
@@ -54,9 +55,15 @@ export function TaoMark({ size }: { size: number }) {
 
 /** Follow a wallet: the star, lit once it is on. */
 export function Star({ w, name }: { w: string; name: string }) {
-  const on = useFollowed().includes(w);
+  return <StarButton on={useFollowed().includes(w)} name={name} onTap={() => toggleFollow(w)} />;
+}
+/** Follow a subnet: the Terminal's strip has it from then on. */
+export function NetStar({ n, name }: { n: number; name: string }) {
+  return <StarButton on={useSubnets()?.includes(n) ?? false} name={name} onTap={() => toggleSubnet(n)} />;
+}
+function StarButton({ on, name, onTap }: { on: boolean; name: string; onTap: () => void }) {
   return (
-    <button type="button" className="wh-star" aria-pressed={on} onClick={() => toggleFollow(w)}>
+    <button type="button" className="wh-star" aria-pressed={on} onClick={onTap}>
       <span className="sr-only">Follow {name}</span>
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.1.7-3.7 3.6.9 5.1L10 14.3l-4.6 2.4.9-5.1L2.6 8l5.1-.7z" /></svg>
     </button>

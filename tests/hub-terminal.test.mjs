@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { accountKey, bytesOf, freeTao, stakesOf, walletAsks } from "../lib/hub/myWallet.ts";
+import { activity, orders, since } from "../lib/hub/activity.ts";
 import * as T from "../lib/hub/terminal.ts";
 
 const root = new URL("../", import.meta.url);
@@ -50,6 +51,41 @@ test("a kept layout is made safe: what is unknown is dropped, sizes are held, id
   const many = T.parseLayout({ v: 1, tiles: Array.from({ length: 200 }, () => ({ kind: "tape" })) });
   assert.equal(many.tiles.length, T.MAX_TILES);
   assert.equal(new Set(many.tiles.map((t) => t.id)).size, T.MAX_TILES);
+});
+
+test("filters: only the ones this version has, only on the lists, by the dollars now; a number nobody knows passes none", () => {
+  const kept = (kind, cut) => T.parseLayout({ v: 1, tiles: [{ id: "a", kind, cut }] }).tiles[0].cut;
+  assert.deepEqual(kept("list", { cap: "l", vol: "xx", score: "hold", other: 1 }), { cap: "l", score: "hold" });
+  assert.equal(kept("list", { cap: 5 }), undefined);
+  assert.equal(kept("tape", { cap: "l" }), undefined);
+  const r = { cap: 20_000, px: 0.01, vol: 100, verdict: "hold" };
+  const at = (cut, px = 0.01, row = r) => T.keeps(row, cut, { px, usd: 200 });
+  // 20,000 TAO at $200 is $4M; the price up half, $6M
+  assert.deepEqual([at(undefined), at({ cap: "m" }), at({ cap: "l" }), at({ cap: "l" }, 0.015), at({ cap: "s" })], [true, true, false, true, false]);
+  assert.deepEqual([at({ vol: "s" }), at({ vol: "m" }), at({ score: "hold" }), at({ score: "trade" }), at({ cap: "m", vol: "m" })], [true, false, true, false, false]);
+  assert.equal(at({ cap: "s" }, 0.01, { ...r, cap: null }), false);
+  for (const list of Object.values(T.CUTS)) assert.equal(new Set(list.map((c) => c.key)).size, list.length);
+});
+
+test("a subnet tapped: every tile of one subnet goes to it, and the trades told to follow; TAO has only a chart", () => {
+  const l = T.parseLayout({ v: 1, tiles: [
+    { id: "a", kind: "chart", n: 64 }, { id: "b", kind: "holders", n: 64 }, { id: "c", kind: "stats", n: 64, pin: true }, { id: "d", kind: "tape" }, { id: "e", kind: "moves", go: true }, { id: "f", kind: "tape", n: 8 },
+  ] });
+  const ns = (x) => x.tiles.map((t) => t.n);
+  assert.deepEqual(ns(T.lookAt(l, 51)), [51, 51, 64, undefined, 51, 8]);
+  assert.deepEqual(ns(T.lookAt(T.lookAt(l, 51), 0)), [0, 51, 64, undefined, undefined, 8]);
+});
+
+test("the activity feed: one list, the newest on top; an order split into many is one line; a followed wallet's trades all count", () => {
+  const t = (id, ts, w, n, buy, tao) => ({ id, block: 1, ts, w, n, buy, tao });
+  // the newest first, as the tape keeps them
+  const trades = [t("e", 500_000, "aa", 64, true, 4), t("d", 490_000, "bb", 64, true, 1), t("c", 440_000, "aa", 64, true, 3), t("b", 430_000, "aa", 64, false, 9), t("a", 100_000, "aa", 64, true, 2)];
+  assert.deepEqual(orders(trades).map((o) => [o.key, o.at, o.tao]), [["c", 500_000, 7], ["d", 490_000, 1], ["b", 430_000, 9], ["a", 100_000, 2]]);
+  const all = activity({ trades, moves: [{ netuid: 8, at: 495_000, ch: -0.07, on: true }], fresh: [{ n: 145, at: 1, from: null }, { n: 9, at: -8 * DAY, from: null }], whales: [{ move: ["5G", 51, -90], tao: -600 }], min: 5, mine: new Set(["bb"]), now: 600_000 });
+  assert.deepEqual(all.map((a) => `${a.is} ${a.n}`), ["trade 64", "move 8", "trade 64", "trade 64", "new 145", "whale 51"]);
+  assert.deepEqual([all[5].buy, all[5].tao, all[5].at], [false, 600, 600_000 - DAY]);
+  assert.equal(all[2].w, "bb");
+  assert.deepEqual([3_000, 40_000, 65_000, 3 * 3_600_000, 47 * 3_600_000, 3 * DAY].map(since), ["Now", "36s", "1m", "3h", "47h", "3d"]);
 });
 
 test("what the browser kept: broken text starts afresh, one broken screen costs only itself", () => {
@@ -98,6 +134,9 @@ test("a change is the price now against its own past price, in the unit that is 
   near(T.changeOf(row(), "d1", { ...live, unit: "usd" }, view), 5);
   near(T.changeOf(row(), "d30", live, view), -0.5);
   assert.equal(T.changeOf(row(), "d90", live, view), null, "it did not exist yet");
+  // what is not known is called new only where nothing older is known either
+  assert.deepEqual(["h1", "d1", "d90"].map((b) => T.noChange({ was: { tao: [1, 1, 2, null], usd: [] } }, b)), ["", "", "New"]);
+  assert.deepEqual(["h1", "d1"].map((b) => T.noChange({ was: { tao: [null, null, null, null], usd: [] } }, b)), ["New", "New"]);
   assert.equal(T.changeOf(row(), "d1", { ...live, px: null }, view), null);
 });
 

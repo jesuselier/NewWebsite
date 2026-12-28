@@ -1,16 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KINDS, MAX_TILES, SCREENS, TILES, addTile, dropTile, lookAt, moveTile, setTile, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { KINDS, MAX_TILES, SCREENS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import { useDesk } from "../../_member/useDesk";
 import Window from "../../_member/Window";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
-import EditTile from "./EditTile";
+import EditTile, { Follows } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
 import { keepLayout, layoutOf, showScreen, useNarrow, useReady, useSaved } from "./store";
+import Safe from "./Safe";
+import Strip from "./Strip";
 import { TileBody, TileHead, titleOf, type Desk } from "./Tiles";
 
 const UNITS = [
@@ -19,11 +23,13 @@ const UNITS = [
 ] as const;
 /** Scrolls to a tile that is off the screen, once it is there. */
 const show = (id: string) => requestAnimationFrame(() => document.querySelector(`.tm-tile[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | null;
+type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "follow" } | null;
+const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed"];
+const WINDOWS = { add: "Add a tile", order: "Arrange", follow: "Subnets you follow", edit: "Change this tile" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
- * organize the different subnets, metrics they're looking at or for"): four screens of tiles, each one the member's own to
+ * organize the different subnets, metrics they're looking at or for"): five screens of tiles, each one the member's own to
  * change, kept in this browser. What it shows is the same page for every member.
  */
 export default function Terminal({ view, whales, base }: { view: TermView; whales: WhaleView; base: string }) {
@@ -36,6 +42,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const [undo, setUndo] = useState<{ was: Layout | null; words: string } | null>(null);
   const screen = saved.on;
   const layout = layoutOf(saved, screen);
+  const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
   const change = useCallback((next: Layout) => keepLayout(screen, next), [screen]);
   const close = useCallback(() => setOpen(null), []);
 
@@ -56,17 +63,19 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     change(dropTile(layout, t.id));
     if (open?.is === "edit") close();
   };
-  const lead = layout.tiles.find((t) => (t.kind === "chart" || t.kind === "stats") && !t.pin);
+  const lead = layout.tiles.find((t) => isOne(t.kind) && !t.pin);
+  const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
   const desk: Desk = {
     view,
     whales,
+    trend,
     base,
     narrow,
     set: (id, next) => change(setTile(layout, id, next)),
     focus: (n) => {
       if (!lead) return setLook({ n });
       change(lookAt(layout, n));
-      show(lead.id);
+      show((n === 0 && chart ? chart : lead).id);
     },
     look: setLook,
     edit: (id) => setOpen({ is: "edit", id }),
@@ -86,6 +95,8 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
         </div>
       </div>
 
+      <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={() => setOpen({ is: "follow" })} />
+
       {layout.tiles.length ? (
         <Grid
           key={screen}
@@ -102,7 +113,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
               </span>
             </>
           )}
-          body={(t) => <TileBody t={t} desk={desk} />}
+          body={(t) => <Safe key={`${t.id}${t.n ?? ""}`}><TileBody t={t} desk={desk} /></Safe>}
         />
       ) : (
         <div className="tm-empty">
@@ -111,12 +122,13 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
         </div>
       )}
 
-      <Window open={edited !== undefined || open?.is === "add" || open?.is === "order"} label={open?.is === "add" ? "Add a tile" : open?.is === "order" ? "Arrange" : "Change this tile"} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
+      <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
         {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{full ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}</> : null}
+        {open?.is === "follow" ? <Follows rows={view.rows} /> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
       </Window>
-      <Sheet view={whales} look={look} base={base} onLook={setLook} />
+      <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>

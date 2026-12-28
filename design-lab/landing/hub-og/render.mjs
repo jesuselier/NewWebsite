@@ -1,11 +1,11 @@
 // Renders the Swarm share cards in Chrome (no image model, the site's own fonts only), straight into public/.
-// Usage: node design-lab/landing/hub-og/render.mjs
+// Usage: node design-lab/landing/hub-og/render.mjs [card ...]
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('./', import.meta.url));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/local/bin/chrome', args: ['--allow-file-access-from-files'] });
 const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-for (const card of ['hub', 'whales', 'terminal', 'scores', 'subnets']) {
+for (const card of process.argv.length > 2 ? process.argv.slice(2) : ['hub', 'whales', 'terminal', 'trending', 'portfolio', 'scores', 'subnets']) {
   const page = await ctx.newPage();
   await page.goto(`file://${here}share-og.html?card=${card}`);
   const fonts = await page.evaluate(async () => [

@@ -53,6 +53,12 @@ export function freeTao(raw: unknown): number {
   return b.length ? (le(b, 16, 8) + le(b, 24, 8)) / 1e9 : 0;
 }
 
+/** How many times the wallet has signed something: the same number at two moments means no trade between them. */
+export function signedOf(raw: unknown): number {
+  const b = toBytes(raw);
+  return b.length ? le(b, 0, 4) : 0;
+}
+
 /**
  * Its stakes by subnet, in tokens (0: TAO), the biggest number of tokens first. StakeInfo: hotkey and coldkey (32 bytes
  * each), netuid, stake, locked, emission, tao_emission and drain (compact each), is_registered (a byte).

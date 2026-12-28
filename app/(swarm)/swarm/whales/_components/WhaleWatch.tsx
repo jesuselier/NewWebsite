@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SPANS, flowOf, totalOf, type Move, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import type { NetRow } from "@/lib/hub/terminal";
+import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { Change, usePrices } from "./bits";
@@ -36,12 +37,10 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
 }
 
 /** Whale watch: the moves and the live trades next to each other, then the biggest wallets. */
-export default function WhaleWatch({ view, base }: { view: WhaleView; base: string }) {
+export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
   const [span, setSpan] = useState<SpanKey>("1d");
   const [look, setLook] = useState<Look | null>(null);
   const unit = useUnit(view.taoUsd !== null);
-  const whales = new Set(view.whales.map((x) => x.w));
-  const onMove = (m: Move) => setLook(whales.has(m[0]) ? { w: m[0] } : { w: m[0], n: m[1] });
   return (
     <>
       <div className="wh-picks">
@@ -52,7 +51,7 @@ export default function WhaleWatch({ view, base }: { view: WhaleView; base: stri
       <div className="wh-two">
         <section className="wh-card" aria-labelledby="wh-m">
           <h2 id="wh-m">Moves over $100,000</h2>
-          <Moves view={view} span={span} onMove={onMove} />
+          <Moves view={view} span={span} onWallet={(w) => setLook({ w })} onNet={(n) => setLook({ n })} />
         </section>
         <section className="wh-card" aria-labelledby="wh-t">
           <h2 id="wh-t">Live trades</h2>
@@ -63,7 +62,7 @@ export default function WhaleWatch({ view, base }: { view: WhaleView; base: stri
         <h2 id="wh-b">Biggest wallets</h2>
         <WhaleList view={view} span={span} onWhale={(w) => setLook({ w })} />
       </section>
-      <Sheet view={view} look={look} base={base} onLook={setLook} />
+      <Sheet view={view} rows={rows} look={look} base={base} onLook={setLook} />
     </>
   );
 }

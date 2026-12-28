@@ -1,8 +1,10 @@
 import "server-only";
 import { after } from "next/server";
+import { bagAlerts, type BagsRun } from "./bagAlerts";
 import { putReady, takeReady, type Ready } from "./ready";
-import { getTerminal, getWhaleView } from "./sources-subnet-pages";
-import type { TermView } from "./terminal";
+import { getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
+import { netRow, type NetRow, type TermView } from "./terminal";
+import type { TrendPage } from "./trendPage";
 import { whaleAlerts, type AlertsRun } from "./whaleAlerts";
 import type { WhaleView } from "./whales";
 
@@ -13,21 +15,39 @@ import type { WhaleView } from "./whales";
 // the servers that come after (ready.ts), so nobody waits for the chain.
 
 export type TerminalDesk = { view: TermView; whales: WhaleView };
-export type WhalesDesk = { whales: WhaleView };
-export type DeskPage = "terminal" | "whales";
+export type WhalesDesk = { whales: WhaleView; rows: NetRow[] };
+export type DeskPage = "terminal" | "whales" | "trending";
 
 /** An answer older than this is handed out all the same, and a newer one made right after. */
 const FRESH_MS = 600_000;
+/** The number goes up whenever the browser's side needs something an older answer does not have. */
+const readyDesk = (page: DeskPage) => `desk2:${page}`;
 const kept = new Map<DeskPage, Ready>();
 const making = new Map<DeskPage, Promise<Ready | null>>();
 const old = (r: Ready | null | undefined): boolean => !r || Date.now() - r.at >= FRESH_MS;
 
+/** The terminal and whale watch are made of the same two readings: asked for at the same time, each is made once. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let on: Promise<T> | null = null;
+  return () => (on ??= read().finally(() => (on = null)));
+}
+const whalesNow = once(getWhaleView);
+const termNow = once(getTerminal);
+
+async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendPage | null> {
+  if (page === "trending") return getTrendPage();
+  const [whales, view] = await Promise.all([whalesNow(), termNow()]);
+  if (!whales) return null;
+  if (page === "whales") return { whales, rows: view?.rows.map(netRow) ?? [] };
+  return view && { view, whales };
+}
+
 async function make(page: DeskPage): Promise<Ready | null> {
-  const [whales, view] = await Promise.all([getWhaleView(), page === "terminal" ? getTerminal() : null]);
-  if (!whales || (page === "terminal" && !view)) return null;
-  const next = { at: Date.now(), body: JSON.stringify(page === "terminal" ? { view, whales } : { whales }) };
+  const body = await bodyOf(page);
+  if (!body) return null;
+  const next = { at: Date.now(), body: JSON.stringify(body) };
   kept.set(page, next);
-  await putReady([{ name: `desk:${page}`, ...next }]);
+  await putReady([{ name: readyDesk(page), ...next }]);
   return next;
 }
 function again(page: DeskPage): Promise<Ready | null> {
@@ -47,7 +67,7 @@ function again(page: DeskPage): Promise<Ready | null> {
 export async function deskText(page: DeskPage): Promise<Ready | null> {
   let last = kept.get(page) ?? null;
   if (old(last)) {
-    const [ready] = await takeReady([`desk:${page}`]);
+    const [ready] = await takeReady([readyDesk(page)]);
     if (ready && ready.at > (last?.at ?? 0)) kept.set(page, (last = ready));
   }
   if (!last) return again(page);
@@ -55,11 +75,19 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
   return last;
 }
 
-/** Twice an hour (api/hub/whales/tick): both answers made again when they are old, and Discord told what is new. */
-export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" }> {
-  const pages = ["terminal", "whales"] as const;
-  const have = await takeReady(pages.map((p) => `desk:${p}`));
-  const done = await Promise.all(pages.map((p, i) => (old(have[i]) ? again(p) : null)));
-  const view = await getWhaleView();
-  return { desks: done.filter(Boolean).length, alerts: view ? await whaleAlerts(view) : "no answer from the chain" };
+/** Twice an hour (api/hub/whales/tick): the answers made again when they are old, Discord told what is new, and the members' phones what happened to what they hold. */
+export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain"; bags: BagsRun | "failed" }> {
+  const pages = ["terminal", "whales", "trending"] as const;
+  const have = await takeReady(pages.map(readyDesk));
+  const [view, ...done] = await Promise.all([whalesNow(), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
+  const text = (i: number): string | null => (done[i] ?? have[i])?.body ?? null;
+  const [term, trend] = [text(0), text(2)];
+  // one that fails must not stop the other
+  const [bags, alerts] = await Promise.allSettled([
+    term ? bagAlerts(JSON.parse(term) as TerminalDesk, trend ? (JSON.parse(trend) as TrendPage) : null) : ("off" as const),
+    view ? whaleAlerts(view) : ("no answer from the chain" as const),
+  ]);
+  if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message} ${String((bags.reason as Error)?.cause ?? "")}`);
+  if (alerts.status === "rejected") throw alerts.reason;
+  return { desks: done.filter(Boolean).length, alerts: alerts.value, bags: bags.status === "fulfilled" ? bags.value : "failed" };
 }

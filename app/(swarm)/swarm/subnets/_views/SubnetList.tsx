@@ -16,9 +16,9 @@ import "../_components/subnets.css";
 export default function SubnetList({ view, links, renderedAt, member }: { view: Overview; links: HubLinks; renderedAt: number; member?: boolean }) {
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" />
+      <GammaBarTop links={links} here="subnets" title={member ? "Subnets" : undefined} />
       <main>
-        <header className="sn-top">
+        <header className={member ? "sn-top sn-mb" : "sn-top"}>
           <h1>Bittensor subnets</h1>
           <p>Bittensor is a network of AI projects, and each project is a subnet with its own token. {view.items.length ? `Here are all ${view.items.length}.` : ""}</p>
           <SubnetTabs base={links.subnets} here="prices" member={member} />

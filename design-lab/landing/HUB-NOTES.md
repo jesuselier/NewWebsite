@@ -8555,3 +8555,78 @@ paid" / "You can have a fun corner or something" / the crypto bubbles "near the 
   phone.
 - Checked: 68 page and width pairs from 320 to 820 px, guest and member; real taps at 360 and 440 px and clicks at 1,440; the
   hub, the Terminal and the price page in WebKit.
+
+## Dec 28, 2026: engy's biggest whale has a name
+
+Jesus, Dec 28, 2026: "Number one engy whale that's locked is algod (striker) he is working with the subnet so u can label that".
+
+- `lib/hub/whaleNames.ts` KNOWN: "Algod (Striker)", `works: 53`. The subnet's own page, the ten biggest, whale watch and the
+  Discord alerts read the name from there, with "Works with engy" beside it (the subnet's name as it is that day).
+- He stays a whale: his tokens are not in "Team tokens locked" or the team's unlock schedule, so the score is as it was.
+
+## Dec 28, 2026: a member's own names for wallets, and a tap on a move
+
+Jesus, Dec 28, 2026: "Add the ability to label a whale wallet" / "On whale moves if I click on an address it should show me
+holdings quickly / If I click on the subnet it should show me the subnet quickly".
+
+- Labels (`_member/labels.ts`, `LabelForm.tsx`; the rules in `lib/hub/whales.ts` labelsIn, withLabel, calledAs): up to 24
+  characters, kept in the member's own browser like the wallets they follow, never sent to the site. The name comes first
+  wherever the wallet is named: whale watch, the Terminal, the live trades, the ten biggest, a subnet's own page. Whale watch's
+  search finds it.
+- A move is two buttons (`whales/_components/Moves.tsx`): the subnet's opens the subnet, the rest of the row the wallet. Every
+  wallet with a move has its holdings in the page's answer (`WhaleView.movers`, 85 wallets, 2 KB of it packed), so they are there
+  at once.
+- The subnet's window (`SubnetCard.tsx`): price, market cap, volume, inflows and score from the same answer (`NetRow`), then its
+  candles and its ten biggest wallets, both asked for as the finger goes down. The live trades and the team moves open it too.
+  From a wallet's holdings the ten biggest open with that wallet lit up, as before.
+- The two members' answers are made from one reading of the chain when both are due (`sources-desk.ts` once). Their name in the
+  store went up to `desk2:`, so no old answer without `movers` is handed to the new page.
+
+**Dec 28, 2026, Trending and new subnets: a screen of their own (joinswarm.ai/trending, members).** Jesus: "You know how pump fun has a new pairs screen? Or like a trending tab? We definitely need one of those / I say trending is based on market moves above 5% in an hour in TAO & new pairs is like new subnets registered so people can quickly see them". Two lists side by side, one at a time on a phone: what is over 5% up or down in the hour up to now (newest move on top, the change live), what did so earlier in the day (the biggest change it reached), and the newest subnets (last registered on top, "Not trading yet" until they open). A row: 24 candles of an hour, price, market cap, volume, score; a tap opens the quick look. The rule is the hub panel's (`trending.ts`), told from the same readings (`trendReadings`), then carried on by the browser from the live prices; always in TAO, whatever the prices are shown in. A subnet the chain names and the page has never heard of is new (`justIn`); one that is known and not trading (SN109) is not. The members' phone bar: Hub, Trending, Terminal, Whales, More; "All subnets" went into More. Same desk route and store as the terminal and whale watch, and the half hour tick makes it again.
+
+**Dec 28, 2026, the Terminal learns from other trading screens.** Jesus: "Take inspiration from pump fun, other terminals like FOMO for the custom terminal". Ideas taken, never the design:
+- Radar, a ready screen of three columns: New subnets, Trending, Activity. The first two are joinswarm.ai/trending's own lists (`trending/_components/TrendLists.tsx`), asked for only when a screen has such a tile (`useDesk(null)` asks nothing), so the Terminal's stored answer kept its shape.
+- Activity (`Feed.tsx`, `lib/hub/activity.ts`): trades of $1,000 or more as their block arrives (an order split into many within 2 minutes is one line), moves over 5% in an hour, the day's whale moves and subnets registered in the past week, the newest on top. Following: only the subnets and wallets the member follows, and any trade of a followed wallet, however small.
+- The strip over every screen (`Strip.tsx`): TAO and the subnets the member follows, price and the day's change. Until they follow one, the six biggest. The star is in a subnet's window (`NetStar`), the list behind the plus. In the browser only (`swarm-subnets`, `_member/kept.ts`).
+- Biggest wallets, a tile that goes to the subnet tapped, as the chart does. The Trader screen starts with it and Trending beside the live trades; screens a member had changed stay as they were.
+- Filters by market cap, volume and score on Watchlist, Trending and Movers (`cut` in the layout; `keeps`), with the count left and a way back to all.
+- Live trades and Whale moves can follow the subnet tapped (`go`).
+- A tile that breaks says so and leaves the rest alone (`Safe.tsx`).
+- Left out: buys and sells from the site, and whales ranked by profit: nobody knows what they paid.
+
+**Dec 28, 2026, the Portfolio, the first thing a member sees (joinswarm.ai/portfolio).** Jesus: "We should have a portfolio tab to track your wallet performance. U can make it the first thing people see on swarm / With alerts on if things have happened to their bags, major moves".
+- What a wallet holds and held is read by the member's own browser from Bittensor's public nodes: now from the light one, the past from the archive (`portfolio/_components/past.ts`). The addresses (up to 5), the coins typed in by hand, the news seen and the past readings stay in the browser (`swarm-bags*`); no route of ours takes them (tests/hub-bags.test.mjs).
+- The past is read at as few moments as it takes (`lib/hub/bags.ts` nextReads): a wallet that signed nothing and holds the same did not trade in between; a trade is halved in on until it is known to one step of the chart. 3 at a time, 40 at most for a range, kept for the next visit. A real wallet with 90 days of history takes 10 to 13 seconds the first time and 0.2 after.
+- Worth over time is what was held then at the price of then (our own candles). A gain is what the prices did to what was held. Tokens added, sent or earned from staking are never a gain; they have their own number. The percentage is time-weighted for the same reason.
+- One line and not candles: the high and low of a sum of coins within a step are not known.
+- Alerts (`newsOf`): over 5% in an hour, 10% or more in a day (5% for TAO), wallets that bought or sold over $100,000, a high risk of removal, for what is held only. Each has a key that stays the same, so a dot marks what is new since the last visit.
+- The eye hides every amount of theirs, for a stream or a screenshot.
+- joinswarm.ai itself opens it for a signed-in member who comes from outside (`proxy.ts`, Sec-Fetch-Site); Price on our own pages still opens the price page. Signing in from the front page, the hub's door and Gamma leads to it.
+- The phone's bar holds five places at most now, Apple's own limit: Portfolio, Hub, Trending, Terminal, Whales. The rest of a member's pages is behind the button at the top right (`MoreButton`).
+
+**Dec 28, 2026, the Portfolio's alerts as notifications.** The bell beside Alerts turns them on for one device.
+- The site sends them itself: `lib/hub/webPush.ts` is the Web Push standards on Node's own cryptography (held to RFC 8291's example), no package and no paid service. The signing key is made once and kept in the store (`push:keys`).
+- Kept for a device (`lib/hub/bagAlerts.ts`, `push:subs`): where its browser takes notifications and the numbers of the coins it wants them for. Never an address, an amount or who it is. Forgotten 30 days after the member last opened the Portfolio on it, at once when it is turned off or the browser says it is gone.
+- Sent by the visit that runs twice an hour (`api/hub/whales/tick`), from the same `newsOf` as the page. One notification about everything new, each thing told once: again only when it has doubled or was gone for 12 hours (`freshNews`). The first run, and one after a long gap, only notes what is going on.
+- An iPhone shows notifications only for a site on the Home Screen, so there the bell explains how. That is what the manifest and the worker in `public/brand/swarm/app` are for; the worker answers no request, so it can never show an old page.
+- Subnets is before Tier list in the bar at the top (Jesus: "subnets should be before tier list section on the top section").
+
+**Dec 28, 2026, the whole site as an app on a phone.** Jesus: "I need the site as a whole to be more mobile friendly / Look into other terminals in crypto, crypto apps and what they do". What the best ones share: one thing on a screen, big rows, the controls where a thumb is, windows that a finger pulls away. Nothing here changes a wide screen.
+- The hub shows one panel at a time under 1,024 px: a chip is a screen, 1 to 2.6 phones long instead of 8 to 12. `lib/hub/hubParts.ts` marks the page (`data-seg`, `data-panel`) before the first paint, `hub/parts.css` hides the rest, and a panel without its rule fails the tests. Every old link still opens the panel it meant (`PANEL_OF`), Back goes to the panel before, and without JavaScript everything shows.
+- A panel has no box on a phone: its name at 24 px, rows of 56 px with 32 px logos, nothing to read under 13 px but a chart's axis and a bubble.
+- A member's page says its name in the bar, beside the mark, so it opens on its numbers and not on a title. The heading is still there for screen readers.
+- Controls take one line: 24H, 7D, 30D where the words do not fit. The Terminal's own tools (dollars or TAO, Arrange, Add a tile) come after its tiles.
+- A window has a grabber and closes when a finger pulls it down, or flicks it. The close button, Back and Escape still do.
+
+**Dec 28, 2026, a wallet in the search, and one search on a page.** Jesus: "on that search bar I should be able to just paste a wallet and get its holding info as well not just subnets / I also see two search bars".
+- The bar's search takes a subnet or a wallet, on the hub (`QuickFind.tsx`) and on every other Swarm page (`Finder.tsx`). An address opens whale watch's own window over the page (`_member/WalletLook.tsx`, loaded when a member opens a search): what the wallet is worth, its TAO, each subnet, and what changed in 24 hours, 7 and 30 days.
+- The member's browser reads it from Bittensor's public nodes (`whales/_components/useLook.ts`): now in about a second, the three past days one or two later. The address is in no address, request or store of ours (tests/hub-wallet-look.test.mjs). Names come as one whole list (`api/hub/whales/names`, members only).
+- Every wallet in a list of ten can be opened now, not only those whale watch follows; on Trending too.
+- A visitor who pastes one is led to the members' door.
+- One search on a page: the fields on the screener, All subnets and the scores are gone. The screener's own shows only while the search holds its table to something, with the button that ends it. Words from what a subnet does ("inference") still find it, in the bar's search now.
+
+**Dec 28, 2026, the hours nobody read, and the clock that did not come.** Found while filming Trending: its list was empty on a day with eleven moves over 5%.
+- The public nodes keep a block's prices for 256 blocks now, about 50 minutes; a week ago they had 93 in 100 of a day's. An hour that no server finished in that time was lost, with its moves. Each new reading is kept one by one as well now (`hub-bt-prices-block-v1`, two days, about six an hour), so the next server goes on from there (`sources-trend.ts`).
+- Where a ten minute reading is missing all the same, the candles' own hours stand in (`fillGaps`, `trending.ts`), on the hub's panel and on the Trending page alike. An hour is enough to see a move, ten minutes only tell better when it began.
+- The Terminal's 1H is counted from the same readings as Trending. It said New on every subnet when that hour was missing; New is now only for a subnet with nothing older either (`noChange`, `terminal.ts`), and what was not read stays empty.
+- GitHub's clock for `api/hub/whales/tick` did not come once in its first eight hours, though the job runs well when asked for by hand. `lib/hub/clock.ts`: when the last turn was over 35 minutes ago, whoever has the site open asks for it, once for everyone (a key in the store), the live site only.

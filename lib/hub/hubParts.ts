@@ -1,7 +1,8 @@
 // The members' hub in three parts (Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub" / "Priority should
 // be on subnets and providing value there" / "On mobile I should have tabs segmented and more easily accessed"): every
-// panel's name and anchor, in page order. The sidebar lists them; a phone shows one part at a time (html[data-seg]),
-// switched in the top bar, with that part's panels as a row of links under it. Pure: no run-time imports.
+// panel's name and anchor, in page order. The sidebar lists them; a phone shows one part (html[data-seg]), switched in
+// the top bar, and of it one panel at a time (html[data-panel]), chosen in the row under the bar, as an app's screens
+// ("I need the site as a whole to be more mobile friendly", the same day). Pure: no run-time imports.
 
 export type PartKey = "subnets" | "tao" | "market";
 export type HubPart = { key: PartKey; label: string; /** Where the part starts on the page. */ at: string; panels: readonly { id: string; label: string; /** Its name in the phone's row. */ short?: string }[] };
@@ -47,20 +48,33 @@ export const PARTS: readonly HubPart[] = [
   },
 ];
 
-/** Anchors no list shows: the parts' own, and old links that still land. */
-const ALSO: Record<PartKey, readonly string[]> = {
-  subnets: ["top", "sentiment-btc"],
-  tao: ["bittensor", "announcements", "taobtc", "taoperp"],
-  market: ["sentiment", "ac-cycle", "ac-law", "ac-boom", "ac-proof"],
+/** Anchors no list shows, and the panel each is about: the parts' own (their first panel), and old links that still land. */
+const ALSO: Readonly<Record<string, string>> = {
+  top: "screener",
+  subnets: "screener",
+  "sentiment-btc": "trending",
+  bittensor: "tao",
+  announcements: "tao",
+  taobtc: "tao",
+  taoperp: "tao",
+  sentiment: "crypto-heatmap",
+  "ac-cycle": "attention",
+  "ac-law": "attention",
+  "ac-boom": "attention",
+  "ac-proof": "attention",
 };
+const PART_AT: Readonly<Record<string, PartKey>> = Object.fromEntries(PARTS.flatMap((p) => p.panels.map((x) => [x.id, p.key])));
 
-/** Every anchor's part. */
-export const PART_OF: Readonly<Record<string, PartKey>> = Object.fromEntries(PARTS.flatMap((p) => [p.at, ...p.panels.map((x) => x.id), ...ALSO[p.key]].map((id) => [id, p.key])));
+/** Every anchor's panel, and its part. */
+export const PANEL_OF: Readonly<Record<string, string>> = { ...Object.fromEntries(Object.keys(PART_AT).map((id) => [id, id])), ...ALSO };
+export const PART_OF: Readonly<Record<string, PartKey>> = Object.fromEntries(Object.entries(PANEL_OF).map(([id, panel]) => [id, PART_AT[panel]]));
 
 /**
- * Run at the page's start, before anything is drawn: the part the address names, and from then on the part a link to a
- * panel is in, shown before the browser looks for the panel. Without JavaScript every part shows, one under the other.
+ * Run at the page's start, before anything is drawn: the panel the address names and its part (html[data-panel],
+ * html[data-seg]), and from then on the one a link is about, shown before the browser looks for it. Under 1,024 px that
+ * panel is the only one on screen (parts.css), so the change is never animated there. Without JavaScript every panel
+ * shows, one under the other.
  */
 export function partsScript(): string {
-  return `(function(d){var m=${JSON.stringify(PART_OF)},s=function(h){var p=m[h.slice(1)],n=p&&p!==d.dataset.seg;if(n){d.dataset.seg=p;d.style.scrollBehavior="auto";setTimeout(function(){d.style.scrollBehavior=""},200)}return n};d.dataset.seg="subnets";s(location.hash);addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)s(a.getAttribute("href"))},true);addEventListener("hashchange",function(){var e=s(location.hash)&&document.getElementById(location.hash.slice(1));if(e)e.scrollIntoView()})})(document.documentElement)`;
+  return `(function(d){var m=${JSON.stringify(PANEL_OF)},r=${JSON.stringify(PART_AT)},s=function(h){var x=m[h.slice(1)||"top"],n=x&&x!==d.dataset.panel;if(n){d.dataset.panel=x;d.dataset.seg=r[x];if(matchMedia("(max-width:1023px)").matches){d.style.scrollBehavior="auto";setTimeout(function(){d.style.scrollBehavior=""},200)}}return n};s("");s(location.hash);addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)s(a.getAttribute("href"))},true);addEventListener("hashchange",function(){var e=s(location.hash)&&document.getElementById(location.hash.slice(1)||"top");if(e)e.scrollIntoView()})})(document.documentElement)`;
 }

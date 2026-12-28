@@ -7,10 +7,10 @@ import Logo from "./Logo";
 import Pick from "./Pick";
 import { setUnit, useUnit } from "./unit";
 
-const LABEL: Record<SpanKey, { label: string; ago: string; over: string }> = {
-  "1d": { label: "24 hours", ago: "24 hours ago", over: "in the last 24 hours" },
-  "7d": { label: "7 days", ago: "a week ago", over: "in the last 7 days" },
-  "30d": { label: "30 days", ago: "30 days ago", over: "in the last 30 days" },
+const LABEL: Record<SpanKey, { label: string; short: string; ago: string; over: string }> = {
+  "1d": { label: "24 hours", short: "24H", ago: "24 hours ago", over: "in the last 24 hours" },
+  "7d": { label: "7 days", short: "7D", ago: "a week ago", over: "in the last 7 days" },
+  "30d": { label: "30 days", short: "30D", ago: "30 days ago", over: "in the last 30 days" },
 };
 const UNITS = [
   { key: "usd", label: "$" },
@@ -33,7 +33,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
   const unit = useUnit(hasUsd);
   const [span, setSpan] = useState<SpanKey>("1d");
   // a span most subnets have no candle for yet is not offered
-  const picks = SPANS.filter((_, i) => items.filter((it) => it.tao.sp[i]).length > items.length / 2).map((key) => ({ key, label: LABEL[key].label }));
+  const picks = SPANS.filter((_, i) => items.filter((it) => it.tao.sp[i]).length > items.length / 2).map((key) => ({ key, label: LABEL[key].label, short: LABEL[key].short }));
   const [at, setAt] = useState<number | null>(null);
   // where the pointed at candle stands in the picture, for its card
   const [{ left, side }, setSpot] = useState({ left: 0, side: false });

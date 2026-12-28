@@ -115,6 +115,17 @@ export function unpackHour(hour: number, h: TrendHour): TrendReading[] {
   });
 }
 
+/**
+ * `readings`, and the `others` before the snapshot (`headTs`) that are over a step from any of them (the candles' hours):
+ * the day stays whole at one reading an hour where the 10-minute ones are missing. The others know their time and not
+ * their block, which is counted back from the snapshot's (`head`) at 12 seconds a block.
+ */
+export function fillGaps(readings: TrendReading[], others: readonly { ts: number; prices: PriceList }[], head: number, headTs: number): TrendReading[] {
+  const step = TREND_STEP * 12_000;
+  const more = others.filter((o) => o.ts < headTs && !readings.some((r) => Math.abs(r.ts - o.ts) < step));
+  return [...readings, ...more.map((o) => ({ block: head - Math.round((headTs - o.ts) / 12_000), ts: o.ts, prices: o.prices }))];
+}
+
 // ---------- the rule
 
 /** Newest first; at the same time the larger move first, then the lower number. */

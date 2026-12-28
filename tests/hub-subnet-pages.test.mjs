@@ -175,7 +175,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   // what is on them is a view each, the same one for a member with more in it (Dec 28, 2026, "gated")
   const views = [read(`${DIR}_views/SubnetList.tsx`), read(`${DIR}_views/SubnetOne.tsx`)];
   for (const src of views) {
-    assert.match(src, /<GammaBarTop links=\{links\} here="subnets" \/>/);
+    assert.match(src, /<GammaBarTop links=\{links\} here="subnets"(?: title=\{member \? "Subnets" : undefined\})? \/>/);
     assert.match(src, /<MembersOnly show="subnets?" (?:name=\{view\.name\} )?links=\{links\} back=/);
     assert.match(src, /\{DISCLAIMER\}/);
   }
@@ -229,9 +229,9 @@ test("miner rewards by wallet: a wallet's machines count as one, the owner's hel
 });
 
 const LIUM = [
-  { kind: "team", of: null, total: 577_117, locked: 522_349, fades: 0, place: 1 },
-  { kind: "whale", of: null, total: 321_789, locked: 0, fades: 0, place: 2 },
-  { kind: "whale", of: null, total: 210_000, locked: 52_500, fades: 52_500, place: 3 },
+  { ws: ["a"], kind: "team", of: null, total: 577_117, locked: 522_349, fades: 0, place: 1 },
+  { ws: ["b"], kind: "whale", of: null, total: 321_789, locked: 0, fades: 0, place: 2 },
+  { ws: ["c"], kind: "whale", of: null, total: 210_000, locked: 52_500, fades: 52_500, place: 3 },
 ];
 
 test("whose a big wallet is: the team's only when the chain says so, else what the chain says it is, else a whale", () => {
@@ -256,7 +256,7 @@ test("the biggest wallets: the team's as one, the first three, the team's own an
   assert.equal(got.whale, 50, "locked tokens can't be sold, so they don't count");
   assert.deepEqual(got.wallets.map((x) => [x.kind, x.total, x.place]), [["whale", 90, 1], ["whale", 80, 2], ["whale", 70, 3], ["whale", 60, 4], ["team", 9, null]]);
   assert.deepEqual(bigWallets([w("t1", 0)], kinds, 0), { wallets: [], team: { total: 0, locked: 0, fades: 0 }, whale: null });
-  const rows = walletRows([...LIUM, { kind: "peer", of: 64, total: 10, locked: 0, fades: 0, place: 4 }], 2_969_694, POOL, (n) => (n === 64 ? "Chutes" : null));
+  const rows = walletRows([...LIUM, { ws: ["d"], kind: "peer", of: 64, total: 10, locked: 0, fades: 0, place: 4 }], 2_969_694, POOL, (n) => (n === 64 ? "Chutes" : null));
   assert.deepEqual(rows.map((r) => [r.who, r.words, r.tone]), [
     ["Team wallet", "Owns 19% of all tokens, 91% locked", "good"],
     ["Whale", "Owns 11% of all tokens, nothing locked", "risk"],
@@ -378,6 +378,9 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.equal(at("").length, rows.length);
   assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : <Finder base=\{links\.subnets\} bar \/>\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
+  // and what a subnet says it does, last, from three letters on
+  const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];
+  assert.deepEqual([findNames(said, "inference"), findNames(said, "gpu"), findNames(said, "in")].map((l) => l.map((r) => r.n)), [[64], [51], []]);
   const names = read("lib/hub/sources-subnet-pages.ts").match(/export async function getSubnetNames[\s\S]*?\n\}/)[0];
   assert.ok(!/getCandleBook|read\(\)/.test(names), "the names need no candles");
   assert.match(read("app/(swarm)/swarm/api/hub/subnets/route.ts"), /s-maxage=600, stale-while-revalidate=86400/);
@@ -409,7 +412,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");

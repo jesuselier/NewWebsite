@@ -203,6 +203,8 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
+  // the Portfolio's arithmetic (Dec 28, 2026)
+  "bags",
   // chain track, B1 (Dec 14, 2026)
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks
@@ -246,7 +248,7 @@ const PURE = [
   // the price page and the members' pages (Dec 28, 2026): TAO's candles, the narratives, whale watch, the live tape, the
   // terminal. The browser runs tape and terminal, so they stay free of everything else (myWallet.ts also takes one hash
   // function from @noble/hashes: hub-terminal.test)
-  "subnetCandles", "taoPrice", "narratives", "whales", "tape", "whaleNames", "terminal",
+  "subnetCandles", "taoPrice", "narratives", "whales", "tape", "whaleNames", "terminal", "trendPage", "activity",
   ...readdirSync(new URL("lib/hub/charts/", root)).filter((f) => f.endsWith(".ts")).map((f) => `charts/${f.slice(0, -3)}`),
 ];
 

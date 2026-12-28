@@ -22,6 +22,7 @@ import {
   TREND_ROWS_PHONE,
   TREND_SPANS,
   TREND_STEP,
+  fillGaps,
   hourBlocks,
   mergeTrend,
   moveAge,
@@ -296,6 +297,31 @@ test("an hour as the cache keeps it: the readings come back the same, a missing 
   }
   assert.ok(whole >= 15, `${whole} whole hours`);
   assert.deepEqual(packHour([null, { block: 1, ts: 5, prices: [[2, 0.5]] }]), { ts: [null, 5], n: [2], p: [null, [500_000_000]] });
+});
+
+test("where the 10-minute readings are missing the candles' hours stand in, so a day the nodes forgot still has its moves", () => {
+  const own = series([...flat(7), 1.08, 1.08]);
+  const head = own.at(-1);
+  const hours = own.map(({ ts, prices }) => ({ ts, prices }));
+  assert.deepEqual(fillGaps(own, hours, head.block, head.ts), own, "nothing to add where there is a reading");
+  assert.deepEqual(fillGaps(own, [{ ts: head.ts + 1, prices: [] }], head.block, head.ts), own, "never one after the snapshot");
+  // only the snapshot is left: an hour ago, two hours ago
+  const back = [2 * HOUR, HOUR].map((ago) => ({ ts: head.ts - ago, prices: [[7, 1]] }));
+  const filled = fillGaps([head], back, head.block, head.ts);
+  assert.deepEqual(filled.map((r) => r.block), [head.block, head.block - 600, head.block - 300]);
+  assert.equal(trendMoves([head], reg()).h1.length, 0);
+  assert.ok(Math.abs(trendMoves(filled, reg()).h1[0].ch - 0.08) < 1e-9);
+  // the hours counted back are never before the subnet's own registration
+  assert.deepEqual(trendMoves(filled, reg(7, head.block - 100)).h1, []);
+});
+
+test("a block one server has read is there for the next: the public nodes forget it after 256 blocks", () => {
+  const src = read("lib/hub/sources-trend.ts");
+  assert.match(src, /\["hub-bt-prices-block-v1"\],\s*\{ revalidate: 172_800, tags: \["hub-bt-prices-hour"\] \}/);
+  assert.match(src, /if \(newest - block < RECENT\) await blockIn\(block\);/);
+  // looked up before anything is asked of a node; an old block a node forgot is asked for once
+  assert.ok(src.indexOf("LOOKUPS, blockIn)") > 0 && src.indexOf("LOOKUPS, blockIn)") < src.indexOf("await readBlocks(todo, newest)"));
+  assert.match(src, /for \(const b of missed\) if \(!want\.has\(b\) \|\| newest - b < PUBLIC_REACH\) missed\.delete\(b\);/);
 });
 
 test("the loader: public nodes only (never the archive), one entry an hour kept for good, never in the way of the page", () => {
