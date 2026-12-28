@@ -148,7 +148,7 @@ export default function SubnetDetail({
         <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`}>
           Open its page
         </a>
-        <Finder base={base} keep={{ n: netuid, name, side: "a" }} label="Compare" />
+        <Finder base={base} keep={{ n: netuid, name, side: "a" }} label="Compare" className="btn-out scr-link" />
         {item.web ? (
           <a className="btn-out scr-link" href={item.web} target="_blank" rel="noopener nofollow">
             Website<span className="sr-only">{`, SN${netuid}, opens in a new tab`}</span>

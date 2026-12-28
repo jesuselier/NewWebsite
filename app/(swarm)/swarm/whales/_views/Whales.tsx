@@ -1,4 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
+import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
@@ -17,6 +18,7 @@ import "../_components/whales.css";
 export default function Whales({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh">
+      <DeskFirst page="whales" />
       <GammaBarTop links={links} here="whales" />
       <main>
         <header className="sn-top wh-hero">

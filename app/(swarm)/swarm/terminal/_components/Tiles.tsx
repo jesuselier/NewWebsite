@@ -124,7 +124,7 @@ function ChartTile({ t, desk }: Props) {
   const bars = n === 0 ? mids?.tao : null;
   const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
   const candles = useMemo(() => (set && spec ? withLive(withBars(set[range] ?? null, spec.step, bars), spec.step, at, price) : null), [set, spec, range, bars, at, price]);
-  if (data === "wait") return <p className="tm-note">Reading the prices</p>;
+  if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
   if (!ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
   return (

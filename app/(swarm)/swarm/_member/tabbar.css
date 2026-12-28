@@ -42,18 +42,18 @@ html { --tabbar: 0px; }
 
 /* More: over the bar, two by two */
 .tb-sheet {
-  position: fixed; inset: auto 8px calc(var(--tabbar) + 8px) 8px; width: auto; max-width: 480px; max-height: calc(100dvh - var(--tabbar) - 72px); margin: 0 auto; padding: 8px; overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; inset: auto 8px calc(var(--tabbar) + 8px) 8px; width: auto; height: auto; max-width: 480px; max-height: calc(100dvh - var(--tabbar) - 72px); margin: 0 auto; padding: 8px; overflow-y: auto; overscroll-behavior: contain;
   border: 0; border-radius: 24px; background: #1C1C1E; color: #F5F5F7;
 }
-.tb-sheet:popover-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tb-sheet:popover-open { display: grid; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tb-sheet::backdrop { background: rgb(4 4 6 / .6); }
 .tb-sheet :is(a, button) { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 12px; border: 0; border-radius: 16px; background: none; color: #F5F5F7; font: 600 17px/1.2 var(--swarm-font-body); text-align: left; text-decoration: none; cursor: pointer; }
 .tb-sheet a[class]:not(.tb-join)::before { height: 22px; color: #A1A1A6; }
 .tb-sheet :is(a, button):active { background: #2C2C2E; }
 .tb-sheet p { grid-column: 1 / -1; margin: 8px 0 0; padding: 16px 12px 4px; border-top: 1px solid rgb(84 84 88 / .6); font: 600 13px/1.3 var(--swarm-font-body); color: #A1A1A6; }
 .tb-sheet form, .tb-sheet ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid rgb(84 84 88 / .6); }
-.tb-sheet ul { display: flex; justify-content: flex-end; list-style: none; }
-.tb-sheet ul:nth-child(odd) { grid-column: 1 / -1; justify-content: flex-start; }
+.tb-sheet ul { display: flex; grid-column: 1 / -1; list-style: none; }
+.tb-sheet form + ul { grid-column: auto; justify-content: flex-end; }
 .tb-sheet ul a, .tb-sheet button { font-size: 15px; color: #A1A1A6; }
 .tb-sheet button { width: auto; }
 html[data-in] .tb-join { display: none; }

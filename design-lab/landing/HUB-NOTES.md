@@ -8528,3 +8528,30 @@ appropriate", "CoinMarketCap categories on that join swarm text is unnecessary".
   CoinMarketCap in the AI crypto part; the credit is a small link in the page's last sentence.
 - The bubbles' logos: an iPhone can say a picture is ready and still draw nothing. `bubbleDraw.ts` looks at what was drawn,
   tries again, and shows the coin's first letter until then, so a bubble is never blank.
+
+## Dec 28, 2026: the hub opens with the screener, tabs at the foot of the phone
+
+Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub, people should be able to have that awesome comparison, etc."
+/ "The charts on subnet screener should be candlesticks not base lines" / "On mobile I should have tabs segmented and more
+easily accessed" / "Sources and methods on the bottom is just huge bloat" / "Tier list leave on free version it's just bloat on
+paid" / "You can have a fun corner or something" / the crypto bubbles "near the bottom".
+
+- Page order (`lib/hub/hubParts.ts`, the one list the sidebar and the phones read): Subnets (screener, trending, heatmap, sum of
+  prices, stake flow, shorts, largest, emission, deregistration), TAO (chart, supply, staking, DCA), Market (Attention Cycle,
+  crypto bubbles, US macro, exchanges). A phone shows one part at a time (`html[data-seg]`), switched in the top bar, that part's
+  panels as a row of links under it. Every old anchor still lands (HashLanding).
+- The bar at the foot of the screen under 1,024 px (`_member/TabBar.tsx`, `tabbar.css`): Price, Burns, Gamma, Subnets for a
+  visitor; Hub, Subnets, Terminal, Whales for a member; More holds the rest, the fun corner (tier list, quiz) and signing out.
+  Plain links and a native popover, no script. The quiz has no bar.
+- The screener: two subnets side by side on top (`CompareBar.tsx`, a link to their comparison page), Last 7 days as 14 candles
+  of 12 hours from the subnet pages' own readings (`subnetCandles.ts` weekShape, 56 characters a row), and an open row shows the
+  subnet page's own chart, asked for when it opens.
+- Sources and methods is gone with every list of definitions (`lib/hub/definitions.ts`). What a panel needs said is under its
+  (i).
+- The Terminal and whale watch ask for their numbers from a script in the page (`_member/DeskFirst.tsx`), before their code has
+  loaded: once in Chromium and in WebKit, where a preload link asked twice. An old answer is asked for again after 15 seconds.
+  A chart's room is kept while its prices are read (the Terminal moved by 0.23 on a phone, now 0).
+- TAO's six ranges read 24H to 1Y on screens under 425 px: their long names made the free price page 389 px wide on a 360 px
+  phone.
+- Checked: 68 page and width pairs from 320 to 820 px, guest and member; real taps at 360 and 440 px and clicks at 1,440; the
+  hub, the Terminal and the price page in WebKit.

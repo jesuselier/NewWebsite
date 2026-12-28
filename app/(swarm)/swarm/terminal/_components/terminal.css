@@ -208,6 +208,8 @@
   .tm-body { overflow: visible; }
   .tm-body > .cc { margin-top: 0; }
   .tm-trend { height: auto; } .tm-plot { height: 224px; }
+  /* the room a chart takes, kept while its prices are read, so the tiles under it stay where they are */
+  .tm-soon { min-height: 582px; }
 }
 @media (max-width: 767px) {
   .tm-title { padding-top: 16px; } .tm-title h1 { font-size: 28px; } .tm-title .sn-tabs { width: 100%; }
@@ -215,5 +217,6 @@
   .tm-top > div:last-child { width: 100%; gap: 8px; } .tm-top > div:last-child > .btn-out { flex: 1 1 auto; padding: 0 12px; }
   .tm-empty { padding: 16px; border-radius: 16px; }
   .tm-kinds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tm-soon { min-height: 444px; }
   .tm-body .cc-box { grid-template: "plot y" 288px "x ." 32px / minmax(0, 1fr) 62px; }
 }

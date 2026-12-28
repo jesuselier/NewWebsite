@@ -64,3 +64,20 @@ test("the live tape starts from the server's read: no block's events are asked f
   assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);
   assert.match(read("lib/hub/sources-tape.ts"), /export const TAPE_BACK = 30;/);
 });
+
+test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
+  const W = "app/(swarm)/swarm/";
+  // a script of its own words only (the page's name is one of two), and the request is the one useDesk.ts would make
+  assert.match(read(`${W}_member/DeskFirst.tsx`), /\{ page: "terminal" \| "whales" \}[\s\S]*`\(window\.swarmDesk=fetch\("\/swarm\/api\/hub\/desk\/\$\{page\}"\)\)\.catch\(function\(\)\{\}\)`/);
+  assert.match(read(`${W}_member/useDesk.ts`), /const first = window\.swarmDesk;\s*window\.swarmDesk = undefined;\s*const res = await \(first \?\? fetch\(`\/swarm\/api\/hub\/desk\/\$\{page\}`,/);
+  assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
+  assert.match(read(`${W}whales/_views/Whales.tsx`), /<DeskFirst page="whales" \/>\s*<GammaBarTop/);
+  // never from the pages everyone can open
+  for (const f of ["terminal/page.tsx", "whales/page.tsx", "_member/MembersPage.tsx"]) assert.ok(!/DeskFirst|hub\/desk/.test(read(W + f)), f);
+  // an old answer (X-Made): twice in a row at most, then every ten minutes as before
+  const desk = read(`${W}_member/useDesk.ts`);
+  assert.match(desk, /soon = old \? soon - 1 : 2;\s*due = Date\.now\(\) \+ \(old && soon >= 0 \? SOON_MS : EVERY_MS\);/);
+  // a chart's room is kept while its prices are read, so nothing under it moves
+  assert.match(read(`${W}terminal/_components/Tiles.tsx`), /<p className="tm-note tm-soon">Reading the prices<\/p>/);
+  assert.match(read(`${W}terminal/_components/terminal.css`), /\.tm-soon \{ min-height: 582px; \}[\s\S]*\.tm-soon \{ min-height: 444px; \}/);
+});

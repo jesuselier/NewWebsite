@@ -1,4 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
+import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
@@ -16,6 +17,7 @@ import "../_components/terminal.css";
 export default function TerminalView({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh tmv">
+      <DeskFirst page="terminal" />
       <GammaBarTop links={links} here="terminal" />
       <main>
         <div className="tm-in">
