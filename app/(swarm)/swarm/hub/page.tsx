@@ -81,7 +81,7 @@ export default function HubDoor() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(renderedAt) }} />
-      <MembersPage show="hub" title="Bittensor analytics" line="Every number we watch on Bittensor and its subnets, for Swarm members." here="hub" links={links} back={links.hub} renderedAt={renderedAt} />
+      <MembersPage title="Bittensor analytics" here="hub" links={links} back={links.hub} />
     </>
   );
 }

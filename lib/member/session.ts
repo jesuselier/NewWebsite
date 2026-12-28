@@ -29,14 +29,14 @@ export type Flow = { s: string; v: string; n: string; t: string; x: number };
 
 type Env = Record<string, string | undefined>;
 
-/** The Whop settings, or null while they are not all set (the gate then stays shut). */
-export type WhopSettings = { clientId: string; clientSecret: string; apiKey: string; products: string[] };
+/** The Whop settings, or null while they are not all set (the gate then stays shut). `clientSecret` is null for an app Whop holds as "Public": the sign-in then rests on PKCE alone, as in Whop's own guide. */
+export type WhopSettings = { clientId: string; clientSecret: string | null; apiKey: string; products: string[] };
 export function whopSettings(env: Env): WhopSettings | null {
   const clientId = env.WHOP_CLIENT_ID?.trim();
-  const clientSecret = env.WHOP_CLIENT_SECRET?.trim();
+  const clientSecret = env.WHOP_CLIENT_SECRET?.trim() || null;
   const apiKey = env.WHOP_API_KEY?.trim();
   const products = (env.WHOP_PRODUCT_IDS ?? "").split(/[\s,]+/).filter((p) => /^prod_[A-Za-z0-9]+$/.test(p));
-  return clientId && clientSecret && apiKey && products.length ? { clientId, clientSecret, apiKey, products } : null;
+  return clientId && apiKey && products.length ? { clientId, clientSecret, apiKey, products } : null;
 }
 
 /** A Vercel preview without the Whop settings opens the member view with one click, so the pages can be looked at. Never in production. */

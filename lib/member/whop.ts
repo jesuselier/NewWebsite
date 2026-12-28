@@ -27,14 +27,14 @@ const opts = (ms: number): RequestInit => ({ cache: "no-store", redirect: "error
 
 /** The Whop user id behind a finished sign-in. Throws when Whop refuses the code, does not answer, or answers for another sign-in. */
 export async function whoSignedIn(
-  p: { clientId: string; clientSecret: string; redirectUri: string; code: string; verifier: string; nonce: string },
+  p: { clientId: string; clientSecret: string | null; redirectUri: string; code: string; verifier: string; nonce: string },
   get: Fetch = fetch,
 ): Promise<string> {
   const res = await get(`${WHOP_API}/oauth/token`, {
     ...opts(8_000),
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ grant_type: "authorization_code", code: p.code, redirect_uri: p.redirectUri, client_id: p.clientId, client_secret: p.clientSecret, code_verifier: p.verifier }),
+    body: JSON.stringify({ grant_type: "authorization_code", code: p.code, redirect_uri: p.redirectUri, client_id: p.clientId, ...(p.clientSecret && { client_secret: p.clientSecret }), code_verifier: p.verifier }),
   });
   if (!res.ok) throw new Error(`whop token: ${res.status} ${await reason(res)}`);
   const token = (await res.json()) as { access_token?: unknown; id_token?: unknown };
@@ -47,10 +47,23 @@ export async function whoSignedIn(
   return sub;
 }
 
-/** Whop's own error word ("invalid_client"), never a whole answer: it goes to the log. */
+/** Whop's own error word ("invalid_client"), never a whole answer: it goes to the log. With it, the one permission its description can name. */
 async function reason(res: Response): Promise<string> {
-  const j = (await res.json().catch(() => null)) as { error?: unknown } | null;
-  return typeof j?.error === "string" && /^[a-z_]{1,40}$/.test(j.error) ? j.error : "";
+  const j = (await res.json().catch(() => null)) as { error?: unknown; error_description?: unknown } | null;
+  const word = typeof j?.error === "string" && /^[a-z_]{1,40}$/.test(j.error) ? j.error : "";
+  return typeof j?.error_description === "string" && j.error_description.includes("oauth:token_exchange") ? `${word} oauth:token_exchange` : word;
+}
+
+/**
+ * What the locked page shows for a sign-in Whop did not finish (Dec 28, 2026: its log is out of our reach, a screenshot
+ * is not): 1, the app lacks oauth:token_exchange (its Permissions tab); 2, WHOP_CLIENT_SECRET is not the app's; 3,
+ * WHOP_API_KEY is not a key of the account; 4, that key lacks a permission; 5, anything else, mostly Whop not answering.
+ */
+export function errorNumber(what: unknown): 1 | 2 | 3 | 4 | 5 {
+  if (what === "key") return 3;
+  if (what === "scope") return 4;
+  const m = what instanceof Error ? what.message : "";
+  return m.includes("oauth:token_exchange") ? 1 : m.includes("invalid_client") ? 2 : 5;
 }
 
 /** The nonce inside an id token. Its signature is not checked: it came straight from Whop over HTTPS, never through the browser. */
@@ -63,8 +76,8 @@ function nonceOf(idToken: string): string | null {
   }
 }
 
-/** "down": no answer to go by (Whop is out, or our key was refused), which is never taken for a no. */
-export type Access = "yes" | "no" | "down";
+/** "down": no answer to go by, which is never taken for a no; "key" and "scope" are the same, when Whop refused our API key (401) or what it may read (403). */
+export type Access = "yes" | "no" | "down" | "key" | "scope";
 
 /** Is this person a member now? Yes with any one of the products; Whop follows renewals, cancellations and refunds itself. */
 export async function hasAccess(user: string, products: readonly string[], apiKey: string, get: Fetch = fetch, ms = 6_000): Promise<Access> {
@@ -76,7 +89,7 @@ export async function hasAccess(user: string, products: readonly string[], apiKe
       });
       if (!res.ok) {
         console.error(`[member] whop access ${product}: ${res.status}`);
-        return "down";
+        return res.status === 401 ? "key" : res.status === 403 ? "scope" : "down";
       }
       const j = (await res.json()) as { has_access?: unknown };
       return j.has_access === true ? "yes" : j.has_access === false ? "no" : "down";
@@ -86,5 +99,6 @@ export async function hasAccess(user: string, products: readonly string[], apiKe
     }
   };
   const all = await Promise.all(products.map(one));
-  return all.includes("yes") ? "yes" : all.length && all.every((a) => a === "no") ? "no" : "down";
+  if (all.includes("yes")) return "yes";
+  return all.length && all.every((a) => a === "no") ? "no" : (all.find((a) => a === "key" || a === "scope") ?? "down");
 }

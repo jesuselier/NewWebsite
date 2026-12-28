@@ -19,7 +19,7 @@ export function GET(request: NextRequest): NextResponse {
     for (const c of memberCookies(key, { u: "preview", c: nowS() })) res.cookies.set(c);
     return res;
   }
-  if (!key || !set) return go(request, `${home}#try-again`);
+  if (!key || !set) return go(request, `${home}#error-5`);
   const flow = newFlow(to, nowS());
   const res = NextResponse.redirect(authorizeUrl({ clientId: set.clientId, redirectUri: backUrl(request), state: flow.s, nonce: flow.n, challenge: challengeOf(flow.v) }), 302);
   res.cookies.set(flowCookie(key, flow));

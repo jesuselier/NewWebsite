@@ -20,9 +20,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-const now = () => Date.now();
 
 export default function WhalesDoor() {
   const links = hubLinks(process.env.VERCEL_ENV);
-  return <MembersPage show="whales" title="Whale watch" line="The 100 biggest Bittensor wallets, and what they are doing." here="whales" links={links} back={links.whales} renderedAt={now()} />;
+  return <MembersPage title="Whale watch" here="whales" links={links} back={links.whales} />;
 }

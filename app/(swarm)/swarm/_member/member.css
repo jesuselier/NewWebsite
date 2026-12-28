@@ -31,9 +31,46 @@
 .cta-in small { flex-basis: 100%; font: 400 13px/1.4 var(--swarm-font-body); text-align: right; }
 
 .sn-tabs .mo-lock { width: 16px; height: 16px; margin-left: 8px; }
-.mp-say { display: none; max-width: 640px; margin: 24px auto 0; padding: 16px 24px; border-radius: 16px; background: #1C1C1E; font: 400 17px/1.4 var(--swarm-font-body); color: #F5F5F7; text-align: center; scroll-margin-top: 120px; }
+/* a page for members, to everyone else: one screen, the swarm on top, the sign-in in the middle, the features under it. --u
+   is one unit of the logo's own grid (lib/hub/charts/hiveShader.ts): the art is 212 of them high, its core 122 from its top */
+.mp-door { --u: 1.7px; position: relative; display: flex; flex-direction: column; align-items: center; overflow: hidden; min-height: calc(100vh - var(--ga-h)); min-height: calc(100svh - var(--ga-h)); padding: calc(212 * var(--u) + 12px) var(--pad) 32px; text-align: center; }
+.mp-hive { position: absolute; top: 0; left: 0; width: 100%; height: calc(212 * var(--u)); pointer-events: none; opacity: 0; transition: opacity 1s ease; }
+.mp-hive[data-on] { opacity: 1; }
+.mp-mark { position: absolute; top: calc(122 * var(--u)); left: 50%; width: 0; height: 0; transition: opacity 1s ease; }
+.mp-mark:has(+ .mp-hive[data-on]) { opacity: 0; }
+.mp-mark > * { position: absolute; top: 50%; left: 50%; translate: -50% -50%; }
+.mp-mark svg { width: calc(150 * var(--u)); height: calc(150 * var(--u)); overflow: visible; }
+.mp-ring { fill: none; stroke: #8E8E93; stroke-width: 2.4; stroke-linejoin: round; }
+.mp-core { fill: #F5F5F7; filter: drop-shadow(0 0 10px rgb(245 245 247 / .55)); }
+.mp-tao { fill: #0B0B0D; }
+.mp-comb { width: calc(750 * var(--u)); height: calc(750 * var(--u)); background: radial-gradient(closest-side, rgb(245 245 247 / .3), rgb(245 245 247 / .12) 55%, transparent); -webkit-mask: url("/brand/swarm/comb.svg") center / contain no-repeat; mask: url("/brand/swarm/comb.svg") center / contain no-repeat; }
+.mp-lit { background: radial-gradient(closest-side, rgb(245 245 247 / .7), rgb(245 245 247 / .18) 36%, transparent 60%); animation: mp-lit 5s ease-in-out infinite alternate; }
+@keyframes mp-lit { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mp-lit { animation: none; opacity: .6; } }
+.mp-door h1 { margin: 0; font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); text-wrap: balance; }
+.mp-for { margin: 8px 0 0; font: 400 20px/1.4 var(--swarm-font-body); color: #C7C7CC; }
+.mp-go { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 360px; height: 56px; margin-top: 24px; border-radius: 999px; background: #F5F5F7; font: 600 20px/1 var(--swarm-font-body); color: #0B0B0D; text-decoration: none; transition: background-color .16s ease; }
+.mp-go:hover { background: #C7C7CC; }
+.mp-go:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
+.mp-join { margin: 12px 0 0; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.mp-join a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--swarm-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
+.mp-join a:hover { text-decoration-color: currentColor; }
+/* why a sign-in did not open it; found by the address, so it must not pull the page down to itself */
+.mp-say { display: none; max-width: 360px; margin: 16px 0 0; padding: 12px 24px; border-radius: 16px; background: var(--card); font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text); scroll-margin-top: 200vh; }
 .mp-say:target { display: block; }
-.mp .mo { margin-top: 48px; }
+.mp-say:target ~ .mp-go { margin-top: 16px; }
+/* the features going by: the pages' own pictures, from edge to edge */
+.mp-reel { width: calc(100% + 2 * var(--pad)); margin-top: auto; padding-top: 24px; overflow: hidden; }
+.mp-run { display: flex; width: max-content; animation: mp-run 70s linear infinite; }
+.mp-reel:is(:hover, :active) .mp-run { animation-play-state: paused; }
+@keyframes mp-run { to { transform: translateX(-50%); } }
+.mp-run ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.mp-run li { width: 264px; margin-right: 16px; }
+.mp-run img { display: block; width: 100%; height: auto; border-radius: 16px; background: #1C1C1E; box-shadow: 0 0 0 1px rgb(84 84 88 / .6); }
+.mp-run span { display: block; margin-top: 8px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+@media (prefers-reduced-motion: reduce) { .mp-reel { overflow-x: auto; } .mp-run { animation: none; } .mp-run ul[aria-hidden] { display: none; } }
+.mp .ga-foot { margin-top: 0; }
+@media (max-width: 767px) { .mp-door { --u: 1.3px; padding-bottom: 24px; } .mp-door h1 { font-size: 34px; } .mp-run li { width: 208px; margin-right: 12px; } .mp-run img { border-radius: 12px; } }
 
 @media (max-width: 1099px) { .mo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {

@@ -454,21 +454,6 @@
 .sy .hr { margin-top: 16px; border-top: 0; }
 .sp-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .sp-links a { height: 48px; padding: 0 24px; font-size: 17px; text-decoration: none; }
-/* the free newsletter: an email address and one white button (gold stays Join Swarm's) */
-.nl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: var(--sec); padding: 32px; border-radius: 24px; background: var(--card); }
-.nl h2 { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
-.nl h2 + p { margin: 4px 0 0; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.nl form { position: relative; display: flex; flex: 1 1 400px; flex-wrap: wrap; gap: 8px; max-width: 560px; }
-.nl input:not(.nl-x) { flex: 1 1 200px; min-width: 0; height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ctl); font: 400 17px/1 var(--swarm-font-body); color: var(--swarm-text); }
-.nl input::placeholder { color: var(--swarm-text-muted); opacity: 1; }
-.nl-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); border: 0; }
-.nl button { height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--on); font: 600 17px/1 var(--swarm-font-body); color: var(--ink); cursor: pointer; }
-.nl button:disabled { opacity: .6; cursor: default; }
-.nl :is(input, button):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-.nl-say { flex-basis: 100%; margin: 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
-.nl-say:empty { display: none; }
-.nl > .nl-say { flex-basis: auto; font-size: 17px; }
-@media (max-width: 767px) { .nl { gap: 16px; padding: 24px 16px; border-radius: 16px; } .nl > div, .nl form { flex-basis: 100%; } }
 .sp-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 48px; }
 .sp-next a { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 16px; border-radius: 16px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
 .sp-next a:hover { background: var(--card-2); }

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backUrl, lockedPage, nowS, siteOrigin } from "@/lib/member/request";
 import { FLOW_COOKIE, goneCookies, goneFlow, memberCookies, memberKey, readFlow, same, whopSettings } from "@/lib/member/session";
-import { hasAccess, whoSignedIn } from "@/lib/member/whop";
+import { errorNumber, hasAccess, whoSignedIn } from "@/lib/member/whop";
 
 // Whop's answer to a sign-in (Dec 28, 2026). It counts only with the cookie ../in set in this same browser. Then two
 // questions on the server: who is this, and are they a Swarm member now? Yes: the member cookie, and back to the page they
@@ -23,10 +23,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     answer = await hasAccess(user, set.products, set.apiKey);
   } catch (error) {
     console.error(`[member] sign-in: ${(error as Error)?.message}`);
-    return go(request, `${lockedPage()}#try-again`);
+    return go(request, `${lockedPage()}#error-${errorNumber(error)}`);
   }
   if (answer !== "yes") {
-    const res = go(request, `${lockedPage()}#${answer === "no" ? "no-swarm" : "try-again"}`);
+    const res = go(request, `${lockedPage()}#${answer === "no" ? "no-swarm" : `error-${errorNumber(answer)}`}`);
     for (const c of goneCookies()) res.cookies.set(c);
     return res;
   }

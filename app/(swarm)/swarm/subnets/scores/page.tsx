@@ -28,16 +28,12 @@ function jsonLd(): string {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [...keep, page] }).replaceAll("<", "\\u003c");
 }
 
-function now() {
-  return Date.now();
-}
-
 export default function ScoresPage() {
   const links = hubLinks(process.env.VERCEL_ENV);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
-      <MembersPage show="scores" title="Trade or hold?" line="Every Bittensor subnet, scored out of 100 on what matters if you hold its token for years." here="subnets" links={links} back={`${links.subnets}/scores`} renderedAt={now()} />
+      <MembersPage title="Trade or hold?" here="subnets" links={links} back={`${links.subnets}/scores`} />
     </>
   );
 }
