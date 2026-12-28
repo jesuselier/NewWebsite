@@ -48,12 +48,17 @@ type Post = { sent: string; text: string; tag: string; after?: string };
 type Member = { name: string; avatar: string; sent: string; said: string };
 
 /**
- * The first win: Jesus's two posts that opened and closed the trade. He also wants the member's own message beside them, with
- * name and picture "so people know it's real" (Dec 24, 2026): `by` holds it, and stays empty until that member has agreed to
- * be shown here.
+ * The first win: Jesus's two posts that opened and closed the trade, and the member's own message beside them, with name and
+ * picture "so people know it's real" (Dec 24, 2026). The member agreed to be shown here (Jesus, Dec 28, 2026). To take them
+ * off, set `by` to null and delete public/media/wins/member.webp.
  */
 export const MEMBER_WIN = {
-  by: null as Member | null,
+  by: {
+    name: "Maitreya",
+    avatar: "/media/wins/member.webp",
+    sent: "12/22/2026 5:19 PM",
+    said: "First trade win from this group. Reax. Got out following JM discretion. From 0.014 to 0.017. I'm gonna follow pumpamental suggestions, for a change lol",
+  } as Member | null,
   shots: [
     {
       id: "reax-buy", width: 2178, height: 726, alt: "REAX chart, Dec 14 to 19, the price at 0.014319856", title: "REAX, Dec 19", result: "Bought at 0.0143", line: "The post that opened the trade",
