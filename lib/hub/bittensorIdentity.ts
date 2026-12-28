@@ -13,7 +13,8 @@ export const URL_MAX = 512;
 
 /** Per netuid: the logo URL, the website and the GitHub link, each only when it passed the checks. */
 /** `about` (Dec 26, 2026, the subnet pages): the team's own line, cleaned (chainLine). */
-export type SubnetIdentity = { logo?: string; web?: string; gh?: string; about?: string };
+/** `dc` (Dec 28, 2026): an invitation to its Discord, or its channel in Bittensor's. */
+export type SubnetIdentity = { logo?: string; web?: string; gh?: string; dc?: string; about?: string };
 export type Identities = Record<string, SubnetIdentity>;
 
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
@@ -59,6 +60,16 @@ export function githubUrl(input: string): string | null {
   return host === "github.com" || host === "www.github.com" ? href : null;
 }
 
+/** The Discord link: an invitation or a channel. The field often holds a person's name there, which is no address. */
+export function discordUrl(input: string): string | null {
+  const href = safeHttpsUrl(input, true);
+  if (!href) return null;
+  const { hostname, pathname } = new URL(href);
+  const host = hostname.toLowerCase().replace(/^www\./, "");
+  if (host === "discord.gg") return /^\/[\w-]{2,40}\/?$/.test(pathname) ? href : null;
+  return host === "discord.com" && /^\/(?:invite\/[\w-]{2,40}|channels\/\d{17,20}(?:\/\d{17,20}){0,2})\/?$/.test(pathname) ? href : null;
+}
+
 /** The identity fields as text (they are byte lists on chain). */
 function field(f: Record<string, unknown>, name: string): string {
   return chainText(f[name]);
@@ -88,6 +99,8 @@ export function buildIdentities(raw: RawIdentity[]): Identities {
     if (logo) id.logo = logo;
     if (web) id.web = web;
     if (gh) id.gh = gh;
+    const dc = discordUrl(field(r.fields, "discord"));
+    if (dc) id.dc = dc;
     const about = chainLine(field(r.fields, "description"));
     if (about) id.about = about;
     out[String(r.netuid)] = id;

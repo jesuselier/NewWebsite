@@ -1,7 +1,8 @@
 import type { HubLinks } from "@/lib/hub/links";
 import { REVENUE_URL } from "@/lib/hub/revenue";
 import type { MemberSubnetView, SubnetPageView } from "@/lib/hub/sources-subnet-pages";
-import { sameNameAsUs, storyLinks } from "@/lib/hub/subnetPages";
+import { sameNameAsUs } from "@/lib/hub/subnetPages";
+import { monthDay } from "@/lib/hub/subnetView";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import { DISCLAIMER } from "../../hub/_components/Footer";
 import KeepFresh from "../../_member/KeepFresh";
@@ -28,10 +29,9 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
   const { story } = view;
   const miners = member?.facts.find((f) => f.key === "miners");
   const tiles = member?.tiles ?? view.tiles;
-  const out = story ? storyLinks(story, view.links) : view.links;
-  const linkRow = out.length ? (
+  const linkRow = view.links.length ? (
     <ul className="sp-links" aria-label={`${view.name} links`}>
-      {out.map((l) => (
+      {view.links.map((l) => (
         <li key={l.label}>
           <a className="btn-out" href={l.href} target="_blank" rel="noopener nofollow">{l.label}</a>
         </li>
@@ -64,6 +64,7 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}
+              {view.code ? <p className="sp-code">Code last changed {monthDay(view.code[0] * 1000)}</p> : null}
               {story ? (
                 <details className="hr">
                   <summary><h2>What is {view.name}?</h2></summary>

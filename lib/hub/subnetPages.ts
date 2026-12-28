@@ -150,7 +150,8 @@ export function storyLinks(s: SubnetStory, chain: readonly { label: string; href
     ["Website", s.links.site ?? own("Website")],
     ["Guide", s.links.docs],
     ["Code", s.links.github ?? own("Code")],
-    ["X", s.links.x],
+    ["X", s.links.x ?? own("X")],
+    ["Discord", own("Discord")],
   ].flatMap(([label, href]) => {
     const ok = href ? safeHttpsUrl(href) : null;
     return ok && label ? [{ label, href: ok }] : [];

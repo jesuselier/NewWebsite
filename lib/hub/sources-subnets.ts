@@ -96,7 +96,7 @@ const identityCached = cached(
     const raw = await readIdentitiesRaw(rpc, (spec, hash) => builderFor(rpc, spec, hash));
     return sized("btidentity", { data: buildIdentities(raw), asOf: Date.now() });
   },
-  ["hub-bt-identity-v1"],
+  ["hub-bt-identity-v2"],
   { revalidate: 3600, tags: ["hub-bt-identity"] },
 );
 

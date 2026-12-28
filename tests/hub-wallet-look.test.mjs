@@ -52,7 +52,7 @@ test("the address stays in the browser: the chain's own public nodes are asked, 
 });
 
 test("one search on a page: the bar's", () => {
-  for (const f of ["SubnetGrid.tsx", "ScoreBoard.tsx"]) assert.ok(!/<input/.test(read(`${A}subnets/_components/${f}`)), f);
+  for (const f of ["Glance.tsx", "ScoreBoard.tsx"]) assert.ok(!/<input/.test(read(`${A}subnets/_components/${f}`)), f);
   const css = read(`${A}hub/parts.css`);
   assert.match(css, /\n\.scr-find:has\(input:placeholder-shown\):not\(:focus-within\) \{ display: none !important; \}/, "the screener's own only while it holds the table to a search");
 });

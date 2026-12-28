@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
@@ -33,6 +33,8 @@ export function warmNet(n: number): void {
 /** What the window reads of a page: Trending has no wallets to show. */
 export type NetView = Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "whales" | "movers" | "who">;
 type Props = { n: number; view: NetView; base: string; onWhale: (w: string) => void };
+/** What a page that knows more adds: the subnet's own links, more numbers, and what goes under them. */
+export type Extra = { links: ReactNode; cells: ReactNode; under: ReactNode };
 
 function Head({ n, view, base }: Omit<Props, "onWhale">) {
   const net = view.nets[n];
@@ -45,7 +47,7 @@ function Head({ n, view, base }: Omit<Props, "onWhale">) {
 }
 
 /** A subnet at a glance: its price and numbers at once, then its candles and its ten biggest wallets. */
-export function SubnetCard({ n, row, view, base, onWhale }: Props & { row: NetRow | undefined }) {
+export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row: NetRow | undefined; extra?: Extra }) {
   const { price, usd, unit, amount } = usePrices(view);
   const px = price(n);
   const now = unit === "usd" ? px * usd! : px;
@@ -56,14 +58,17 @@ export function SubnetCard({ n, row, view, base, onWhale }: Props & { row: NetRo
     <>
       <Head n={n} view={view} base={base} />
       <p className="wh-px"><strong>{priceText(now, unit)}</strong>{day === null ? null : <span><b className={day >= 0 ? "up" : "dn"}>{day >= 0 ? "+" : "-"}{Math.abs(day * 100).toFixed(1)}%</b> 24 hours</span>}</p>
+      {extra ? <div className="gl-ln">{extra.links}</div> : null}
       {row ? (
         <dl className="wh-nums">
           <div><dt>Market cap</dt><dd>{cap === null ? <i className="wh-flat">Not known</i> : amount(cap)}</dd></div>
           <div><dt>Volume, 24h</dt><dd>{row.vol === null ? <i className="wh-flat">Not known</i> : amount(row.vol)}</dd></div>
           <div><dt>Inflows, 24h</dt><dd><Change tao={row.in1} amount={amount} none="None" /></dd></div>
           <div><dt>Trade or hold</dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
+          {extra?.cells}
         </dl>
       ) : null}
+      {extra?.under}
       <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} />
       <Ten n={n} mark={[]} view={view} onWhale={onWhale} />
     </>

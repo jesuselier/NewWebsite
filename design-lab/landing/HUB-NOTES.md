@@ -8663,3 +8663,23 @@ list, "This month in Venice".
 - **AI tokens a day** (`Usage`, `AI_TOKENS`): Jesus sent Venice's chart of the tokens it serves ("tokens per day"). The
   picture has no numbers on its bars, so each day's top was measured against the gridlines (0.2T is 29.4 pixels, so about
   0.01T a day). Only the totals are used. A newer chart from Venice means reading it again; the page never adds a day.
+
+## Dec 28, 2026: subnets at a glance
+
+Jesus: "a more condensed version of the subnet pages so ppl can quickly glance and go to the underlying resources for each
+subnet", with ideas from other Bittensor tools as inspiration, never their design.
+
+- **The list on /subnets** (`subnets/_components/Glance.tsx`, in place of SubnetGrid): one tight row for each subnet, two
+  lines on a phone and sortable columns from 1,200 px. Its website, code, X and Discord are four icons, always in the same
+  place. The row is one link and the icons lie over it.
+- **Links**: website, code and Discord are what the owner wrote on the chain (`bittensorIdentity.ts`; Discord only when it
+  is an invitation or a channel, since many write a person's name there). X accounts are in `subnetX.ts`, matched by hand
+  and tied to the block the project registered at, so an account goes when the number changes hands.
+- **For members** (`getMemberOverview`, `glance.ts`): the score, a week of whales and inflows, the warnings (the score's
+  own risks, the worst first) and lists to pick by: whales buying, TAO flowing in, quiet buying, emissions ahead, shipping
+  code, watch out, starred. Each list says in one line what puts a subnet in it, and each row says its own number. A tap
+  opens the subnet in the same window as Whale watch, with its links. The candle field is under the list for members, over
+  it for visitors, whose page has none of this.
+- **Last code** (`codeFeed.ts`, `sources-code.ts`): the newest change in each project's public feed. Only the half-hourly
+  tick asks GitHub, twice a day a project, after its other work; pages read the store's copy. The tick's answer has `code`,
+  the feeds that answered in that round (0: not due). When most fail it tries again two hours later and keeps what it had.
