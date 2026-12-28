@@ -8705,3 +8705,27 @@ Jesus: "people should be able to draw indicators for their charts on the swarm t
   keeps its candles at a readable size and scrolls.
 - A test at a swipe no finger makes (8 moves at once) lost the tap after it: that was the browser's own guard after a
   flick, not the page.
+
+## Dec 28, 2026: a team that went silent on X
+
+Jesus: "if a project hasn't posted on their x in a while thats a red flag / inactivity should be colored in red and
+factored into score".
+
+- **The rule** (`lib/hub/xPosts.ts`, pure): under 14 days since the last post is green, 14 to 29 orange, 30 or more red, in
+  words as well as in the bar. A subnet with no matched account, or none X names a post for, is "Not known": never red,
+  and out of the count.
+- **In the score** (`holdScore.ts`): a ninth part, "Last X post", 10 points: all of them within 14 days, none from 30 on.
+  Revenue went from 30 to 25 and inflation from 15 to 10 to make room. On Dec 28's readings, before any X reading, that
+  moved no score by more than 4 and one label (SN84, 36 to 40, Trade to In between).
+- **As a warning** (`glance.ts`): "Quiet on X", second after Removal risk. It counts toward Watch out like the others.
+- **Where**: a subnet's page, the scoreboard, comparing two, the list's warnings and its window. Members only. Nine columns
+  need 1400 px, so the scoreboard turns to cards below that (it was 1300), three rows of three.
+- **The source** (`sources-posts.ts`): X's own API, `GET /2/users/by` with `most_recent_tweet_id`, up to 100 accounts a
+  request. The post's number holds its time, so no post is read. The key is `X_API_TOKEN` (an app's Bearer token) in
+  Vercel; without it nothing is asked and nobody is called quiet.
+- **It costs money** ($0.010 an account answered), so only the half-hourly tick asks, at most twice a day, and only about
+  accounts whose answer could have changed: new ones, and those 14 days or more after their last known post, those every
+  three days. A quiet reading older than a week proves nothing and turns to "Not known". Kept 45 days in the store.
+- **What does not work**: the timeline readers that need no key gave empty lists for 76 of the 116 accounts and popular
+  posts, not the newest, for others. Nothing from them is used.
+- Any reply or repost made as a post counts as activity: the question is whether anybody is still there.

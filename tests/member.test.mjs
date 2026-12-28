@@ -275,7 +275,7 @@ test("no free page or open route reads what is for members", () => {
     }
   }
   // the tick makes the members' numbers ahead of time and says only how that went
-  assert.match(read(`${A}api/hub/whales/tick/route.ts`), /return Response\.json\(\{ alerts: desk\.alerts, bags: desk\.bags, desks: desk\.desks, subnets: await factsTick\(until\), code: await code \}/);
+  assert.match(read(`${A}api/hub/whales/tick/route.ts`), /return Response\.json\(\{ alerts: desk\.alerts, bags: desk\.bags, desks: desk\.desks, subnets: await factsTick\(until\), code: await code, posts: await posts \}/);
   assert.match(read("lib/hub/sources-subnet-facts.ts"), /export async function factsTick\(until: number\): Promise<number>/);
   assert.match(read(`${A}api/hub/shorters/route.ts`), /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403/);
 });

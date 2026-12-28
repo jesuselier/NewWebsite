@@ -15,7 +15,7 @@ import "../_components/subnets.css";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
-// eight readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
+// nine readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
 export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">

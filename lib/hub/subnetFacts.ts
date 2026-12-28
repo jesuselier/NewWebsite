@@ -6,6 +6,7 @@
 import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { BigWallet, TopWallet } from "./subnetWallets.ts";
 import type { Pool } from "./tradeCost.ts";
+import { postTone, postWords, QUIET_FROM, SILENT_FROM } from "./xPosts.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
 export type HolderRow = [netuid: number, wallets: number, held: number, top10: number, top: [wallet: string, tokens: number][]];
@@ -89,7 +90,7 @@ export type Words = (string | { tao: number; px?: boolean })[];
 export type Tone = "good" | "mid" | "risk";
 /** One finding: a short label, one value, and a few words under the label where they help. `note` waits behind a tap. */
 export type Fact = {
-  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "flow" | "pool" | "new" | "miners" | "removal";
+  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "posts" | "flow" | "pool" | "new" | "miners" | "removal";
   label: string;
   tone?: Tone;
   value: Words;
@@ -157,7 +158,7 @@ export type FactsInput = {
 };
 
 /** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
-export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; quiet: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
 
 /** Revenue, and the inflation it pays for. */
 function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
@@ -233,6 +234,17 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
       note: ["The ten biggest wallets' part of all the tokens people hold."],
     });
   }
+
+  const quiet = score?.quiet ?? null;
+  if (quiet !== null)
+    out.push({
+      key: "posts",
+      label: "Last X post",
+      tone: postTone(quiet),
+      value: postWords(quiet),
+      size: quiet,
+      note: [`When the team's own account last posted on X. Under ${QUIET_FROM} days is fine, and ${SILENT_FROM} days or more is a red flag.`],
+    });
 
   const last = flow7d ?? flow1d;
   if (last !== null) {

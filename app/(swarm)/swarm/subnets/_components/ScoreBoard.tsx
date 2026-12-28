@@ -9,10 +9,13 @@ import { ScoreChip } from "./Score";
 
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
-/** Column heads short enough for a row of nine; which end is the good one, so a first tap puts the best on top. */
-const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
+/** Column heads short enough for a row of ten; which end is the good one, so a first tap puts the best on top. */
+const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], posts: ["Last X post", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
 const ORDERS = [{ key: -1, label: "Score" }, ...COLS.map((c) => ({ key: c.i, label: c.head }))];
+
+/** A team that went silent on X is a red flag: its words are red too, and it never leads a column. */
+const silent = (key: string, tone?: string): boolean => key === "posts" && tone === "risk";
 
 /** The five best subnets next to each other, the winner of each column checked; behind them every score, and any few picked
     ones side by side. */
@@ -42,7 +45,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
   const best = (col: number): string | null => {
     if (!beside) return null;
     const c = COLS[col];
-    const known = shown.filter((r) => r.cells[c.i].x !== null);
+    const known = shown.filter((r) => r.cells[c.i].x !== null && !silent(c.key, r.cells[c.i].tone));
     const top = known.reduce<BoardRow | null>((m, r) => (m === null || (r.cells[c.i].x! - m.cells[c.i].x!) * c.dir < 0 ? r : m), null);
     const words = new Set(known.map((r) => say(r.cells[c.i].w)));
     return top && words.size > 1 ? say(top.cells[c.i].w) : null;
@@ -107,11 +110,12 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
                 </td>
                 {COLS.map((c) => {
                   const cell = r.cells[c.i];
-                  const top = tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
+                  const hot = silent(c.key, cell.tone);
+                  const top = !hot && tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
                   return (
                     <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
                       <span className="sb-l">{c.head}</span>
-                      <b>{top ? <Ahead /> : null}{say(cell.w)}</b>
+                      <b data-hot={hot || undefined}>{top ? <Ahead /> : null}{say(cell.w)}</b>
                       <Meter tone={cell.tone} level={cell.level} />
                     </td>
                   );

@@ -29,10 +29,10 @@ export async function takeReady(names: readonly string[]): Promise<(Ready | null
 }
 
 /** Puts answers there for the next one who asks. Never throws: without them a page is slower, not wrong. */
-export async function putReady(rows: readonly (Ready & { name: string })[]): Promise<void> {
+export async function putReady(rows: readonly (Ready & { name: string })[], keep = KEEP_S): Promise<void> {
   if (!storeOpen || !rows.length) return;
   try {
-    await storeRun(rows.map((r) => ["SET", `ready:${r.name}`, `${r.at} ${gzipSync(r.body).toString("base64")}`, "EX", KEEP_S]));
+    await storeRun(rows.map((r) => ["SET", `ready:${r.name}`, `${r.at} ${gzipSync(r.body).toString("base64")}`, "EX", keep]));
   } catch (e) {
     console.warn(`[hub] ready: ${(e as Error)?.message}`);
   }
