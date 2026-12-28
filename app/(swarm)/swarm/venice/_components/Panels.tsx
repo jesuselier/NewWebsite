@@ -3,7 +3,7 @@ import { usdPrice } from "@/lib/hub/format";
 import { dayLabel, midnightOf, usd } from "@/lib/hub/burns";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { dayTicks } from "@/lib/hub/charts/gammaDays";
-import { BEFORE, MINT_POST, MINT_STEPS, REVENUE, VVV_RANGES, dateText, monthText, short, txUrl, usdShort, vvvText, type Burn, type VeniceBar, type VeniceCharts, type VeniceMonth, type VeniceMonthly, type VeniceView, type VvvRange } from "@/lib/hub/venice";
+import { BEFORE, MINT_POST, MINT_STEPS, REVENUE, SAID, VVV_RANGES, dateText, monthText, pct, short, tokenomics, txUrl, usdShort, vvvText, type Burn, type TokenMonth, type VeniceBar, type VeniceCharts, type VeniceMonth, type VeniceMonthly, type VeniceView, type VvvRange } from "@/lib/hub/venice";
 import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
 import Seg from "../../hub/_components/charts/Seg";
 import TableView from "../../hub/_components/charts/TableView";
@@ -215,10 +215,160 @@ export function Months({ months, usdNow }: { months: readonly VeniceMonth[]; usd
   );
 }
 
-/** New VVV against burned VVV, month by month, and the cuts Venice has announced. */
-export function Supply({ months, renderedAt }: { months: readonly VeniceMonth[]; renderedAt: number }) {
-  const next = MINT_STEPS.filter((s) => midnightOf(s.d) > renderedAt);
-  const cuts = MINT_STEPS.length - next.length - 1;
+/** The newest month Venice has told about, at a glance; the burns made so far are counted on the chain. */
+export function Said({ sales }: { sales: number }) {
+  const { m, items } = SAID[0];
+  const tiles = [...items.slice(0, 3), { v: short(sales), k: "Burns so far" }, ...items.slice(3)];
+  return (
+    <section className="panel full" aria-labelledby="ve-said">
+      <header className="p-head">
+        <h2 className="p-title" id="ve-said">
+          {monthText(m)} in Venice
+        </h2>
+        <p className="p-meta">
+          <span>As Venice says</span>
+        </p>
+      </header>
+      <div className="p-body">
+        <dl className="c-body vp-tiles vp-said">
+          {tiles.map((t) => (
+            <div key={t.k}>
+              <dt>{t.k}</dt>
+              <dd>{t.v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+type Look = "rate" | "inflation" | "supply";
+const LOOKS: { value: Look; label: string }[] = [
+  { value: "rate", label: "Emissions" },
+  { value: "inflation", label: "Inflation" },
+  { value: "supply", label: "Supply" },
+];
+
+/** VVV's tokenomics from its launch to the end of next year: the rate new VVV is made at, inflation, and the supply. */
+export function Tokenomics({ view }: { view: VeniceView }) {
+  const [look, setLook] = useState<Look>("rate");
+  const { months: all, steps } = useMemo(() => tokenomics(view), [view]);
+  const months = look === "supply" ? all.filter((m) => !m.next) : all;
+  const text = (m: TokenMonth) => (look === "rate" ? short(m.rate) : look === "inflation" ? pct(m.inflation) : short(m.made - m.burned));
+  const first = all.findIndex((m) => m.next);
+  const of = (m: TokenMonth) => (look === "rate" ? m.rate : m.inflation);
+  const peak = all.reduce((p, m, i) => (of(m) > of(all[p]) ? i : p), 0);
+  const cuts = MINT_STEPS.filter((s) => s.d <= steps[0].d).length - 1;
+  const [now, last] = [steps[0], steps[steps.length - 1]];
+  const cols = months.map((m, i): Col => {
+    const [y, k] = m.m.split("-");
+    const x = i === 0 || k === "01" ? y : k === "07" ? "Jul" : undefined;
+    return {
+      key: m.m,
+      parts: look === "supply" ? [{ v: m.made - m.burned, tone: "mute" }, { v: m.burned, tone: "hi" }] : [{ v: look === "rate" ? of(m) : of(m) * 100, tone: "mute" }],
+      top: look !== "supply" && (i === peak || m.open || i === months.length - 1) ? text(m) : undefined,
+      flag: look !== "supply" && i === first ? "Announced" : undefined,
+      x,
+      xPhone: x,
+      next: m.next,
+      tip: (
+        <Tip
+          v={look === "rate" ? `${short(m.rate)} new a year` : look === "inflation" ? `${pct(m.inflation)} inflation` : `${short(m.made - m.burned)} VVV left`}
+          n={`${monthText(m.m)}${m.next ? ", announced" : m.open ? " so far" : ""}`}
+          rows={look === "supply" ? [["Made", short(m.made)], ["Burned", short(m.burned)]] : look === "rate" ? [["Inflation", pct(m.inflation)]] : [["Emissions", short(m.rate)]]}
+        />
+      ),
+    };
+  });
+  return (
+    <section className="panel full" aria-labelledby="ve-token">
+      <header className="p-head">
+        <h2 className="p-title" id="ve-token">
+          VVV tokenomics
+        </h2>
+        <p className="p-meta">
+          <span>
+            <i className="vk mute" />
+            {look === "supply" ? "Left" : "New a year"}
+          </span>
+          <span>
+            <i className={look === "supply" ? "vk hi" : "vk next"} />
+            {look === "supply" ? "Burned" : "Announced"}
+          </span>
+        </p>
+      </header>
+      <div className="p-body">
+        <div className="c-body">
+          <p className="vp-big">
+            <b>{pct(now.inflation)}</b>
+            <span>inflation{steps.length > 1 ? `, ${pct(last.inflation)} from ${dayLabel(midnightOf(last.d))}` : ""}</span>
+          </p>
+          <div className="ctrls">
+            <Seg label="Show" options={LOOKS} value={look} onChange={setLook} />
+          </div>
+          <Bars cols={cols} tick={(v) => (look === "inflation" ? `${v}%` : short(v))} least={1} className="vb-months vb-token" />
+          <div className="vt-box">
+            <table className="vt">
+              <caption className="sr-only">VVV now and after each announced cut</caption>
+              <thead>
+                <tr>
+                  <td />
+                  {steps.map((s, i) => (
+                    <th key={s.d} scope="col">
+                      {i ? dayLabel(midnightOf(s.d)) : "Now"}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {([["Emissions", (s) => short(s.rate)], ["Inflation", (s) => pct(s.inflation)], ["After burns", (s) => pct(s.net)]] as [string, (s: (typeof steps)[number]) => string][]).map(([k, of]) => (
+                  <tr key={k}>
+                    <th scope="row">{k}</th>
+                    {steps.map((s) => (
+                      <td key={s.d}>{of(s)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ChartMore
+            how={
+              <HowTo
+                items={[
+                  { term: "Emissions", text: `New VVV a year. People who stake VVV earn it. It has been cut ${cuts} times since launch.` },
+                  { term: "Inflation", text: "Emissions as a share of all VVV left." },
+                  { term: "After burns", text: `The same, less burns at the pace of the last 30 days: ${vvvText(view.aDay)} VVV a day. Under zero, there is less VVV every year.` },
+                  {
+                    term: "Announced",
+                    text: (
+                      <a href={MINT_POST} target="_blank" rel="noopener">
+                        The 2027 cuts, from Venice on X
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    ),
+                  },
+                  { term: "Burned", text: `Most of it is the ${short(BEFORE)} of Mar 12, 2025, mostly launch tokens nobody claimed.` },
+                ]}
+              />
+            }
+            table={
+              <TableView
+                caption="VVV tokenomics by month, 2027 as announced"
+                columns={[{ label: "Month" }, { label: "Emissions", numeric: true }, { label: "Inflation", numeric: true }, { label: "Made", numeric: true }, { label: "Burned", numeric: true }, { label: "Left", numeric: true }]}
+                rows={[...all].reverse().map((m) => [`${monthText(m.m)}${m.open ? " so far" : ""}`, short(m.rate), pct(m.inflation), ...(m.next ? ["", "", ""] : [short(m.made), short(m.burned), short(m.made - m.burned)])])}
+              />
+            }
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** New VVV against burned VVV, month by month. */
+export function Supply({ months }: { months: readonly VeniceMonth[] }) {
   const cols = months.map((m): Col => ({
     key: m.m,
     pair: true,
@@ -251,34 +401,12 @@ export function Supply({ months, renderedAt }: { months: readonly VeniceMonth[];
       <div className="p-body">
         <div className="c-body">
           <Bars cols={cols} tick={short} className="vb-months vb-tall" />
-          {next.length ? (
-            <dl className="vp-cuts">
-              {next.map((s) => (
-                <div key={s.d}>
-                  <dt>From {dayLabel(midnightOf(s.d))}</dt>
-                  <dd>
-                    {short(s.a)}
-                    <small> new a year</small>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
           <ChartMore
             how={
               <HowTo
                 items={[
-                  { term: "New", text: `VVV made that month. People who stake VVV earn it. Venice has cut this rate ${cuts} times since launch.` },
+                  { term: "New", text: "VVV made that month. People who stake VVV earn it." },
                   { term: "Burned", text: "All VVV burned that month. When it passes New, there is less VVV every month." },
-                  {
-                    term: "The next cuts",
-                    text: (
-                      <a href={MINT_POST} target="_blank" rel="noopener">
-                        Announced by Venice on X
-                        <span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    ),
-                  },
                 ]}
               />
             }

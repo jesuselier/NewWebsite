@@ -86,7 +86,7 @@ export default async function VenicePage() {
       <GammaBarTop links={links} here="venice" />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.head.ts) }} />
-        <VeniceBoard view={view} charts={veniceCharts(candles)} renderedAt={renderedAt}>
+        <VeniceBoard view={view} charts={veniceCharts(candles)}>
           <SubnetVideos name="VVV" videos={EXPLAINER} />
           <HowVenice />
           <SaleCta renderedAt={renderedAt} join={links.join} signIn={links.portfolio} />

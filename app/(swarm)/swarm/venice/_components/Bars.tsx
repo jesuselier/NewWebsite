@@ -15,6 +15,8 @@ export type Col = {
   xPhone?: string;
   far?: boolean;
   open?: boolean;
+  /** Not there yet: announced. */
+  next?: boolean;
   tip: ReactNode;
 };
 
@@ -30,9 +32,9 @@ function tipX(e: PointerEvent<HTMLDivElement>): number {
  * The page's column charts, the gamma page's (gamma.css .gd-*): heights are CSS percentages, so the server's HTML draws
  * them without JavaScript. Pointing at a column, or tapping it, reads it out.
  */
-export default function Bars({ cols, tick, className = "" }: { cols: readonly Col[]; tick: (v: number) => string; className?: string }) {
+export default function Bars({ cols, tick, least, className = "" }: { cols: readonly Col[]; tick: (v: number) => string; least?: number; className?: string }) {
   const { tip, setTip, plot } = useTip();
-  const { top, ticks } = axisSteps(Math.max(...cols.map((c) => (c.pair ? Math.max(...c.parts.map((p) => p.v)) : c.parts.reduce((s, p) => s + p.v, 0)))));
+  const { top, ticks } = axisSteps(Math.max(...cols.map((c) => (c.pair ? Math.max(...c.parts.map((p) => p.v)) : c.parts.reduce((s, p) => s + p.v, 0)))), least);
   const shown = tip ? cols[tip.i] : null;
   return (
     <div className={`gd ${className}`}>
@@ -46,7 +48,7 @@ export default function Bars({ cols, tick, className = "" }: { cols: readonly Co
           {cols.map((c, i) => {
             const sum = c.pair ? Math.max(...c.parts.map((p) => p.v)) : c.parts.reduce((s, p) => s + p.v, 0);
             return (
-              <div key={c.key} className={tip?.i === i ? "gd-col on" : "gd-col"} data-far={c.far ? "" : undefined} data-pair={c.pair ? "" : undefined} data-open={c.open ? "" : undefined} onPointerEnter={(e) => setTip({ i, x: tipX(e) })}>
+              <div key={c.key} className={tip?.i === i ? "gd-col on" : "gd-col"} data-far={c.far ? "" : undefined} data-pair={c.pair ? "" : undefined} data-open={c.open ? "" : undefined} data-next={c.next ? "" : undefined} onPointerEnter={(e) => setTip({ i, x: tipX(e) })}>
                 {c.flag ? <em className="vb-flag"><b>{c.flag}</b></em> : null}
                 <div className="vb-stack" style={{ "--i": i } as CSSProperties}>
                   {[...c.parts].reverse().map((p) => (p.v > 0 ? <i key={p.tone} className={`vb-${p.tone}`} style={{ height: `${(p.v / top) * 100}%` }} /> : null))}

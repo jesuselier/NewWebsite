@@ -63,6 +63,38 @@ export const MINT_STEPS: readonly { d: string; a: number }[] = [
   { d: "2027-02-05", a: 1.5e6 },
   { d: "2027-03-05", a: 1e6 },
 ];
+/** VVV made and burned as months began before the count, read from Base's archive on Dec 28, 2026 (whole VVV). */
+export const EARLY: readonly (readonly [d: string, made: number, burned: number])[] = [
+  ["2025-02-01", 100_318_872, 0],
+  ["2025-03-01", 101_392_847, 0],
+  ["2025-04-01", 102_581_844, 33_539_740],
+  ["2025-05-01", 103_732_491, 33_539_740],
+  ["2025-06-01", 104_921_615, 33_539_740],
+  ["2025-07-01", 106_072_252, 33_539_740],
+  ["2025-08-01", 107_261_281, 33_539_740],
+  ["2025-09-01", 108_325_170, 33_539_740],
+  ["2025-10-01", 109_146_529, 33_539_740],
+  ["2025-11-01", 109_950_620, 33_539_740],
+  ["2025-12-01", 110_608_040, 33_539_740],
+];
+
+/**
+ * A month in Venice, in its own numbers (Jesus, Dec 28, 2026: "This month in Venice"), the newest first. His list also
+ * said 1 million burned: that is how many burns the sales wallet has made, so the page counts it itself.
+ */
+export const SAID: readonly { m: string; items: readonly { v: string; k: string }[] }[] = [
+  {
+    m: "2026-12",
+    items: [
+      { v: "$1M+", k: "Sales in one day" },
+      { v: "+45%", k: "VVV burn growth" },
+      { v: "+36%", k: "Burned from credits" },
+      { v: "3T+", k: "AI tokens a day" },
+      { v: "Lithos", k: "Company acquired" },
+    ],
+  },
+];
+
 export const MINT_POST = "https://x.com/VeniceAI/status/2130709373551038904";
 
 // ---------- asking a node
@@ -300,6 +332,48 @@ export function liveBars(view: VeniceView, mids: readonly VeniceDay[], now: { ze
 
 // ---------- the price
 
+/** New VVV a year on a day, from the steps. */
+export const rateOn = (d: string): number => MINT_STEPS.reduce((a, s) => (s.d <= d ? s.a : a), 0);
+
+/** One month of VVV's tokenomics: the rate most of it had, that rate as a share of the VVV left, and what there was. */
+export type TokenMonth = { m: string; rate: number; inflation: number; made: number; burned: number; next: boolean; open?: true };
+/** One rate and what it does to the supply: the share of what is left, and the same with burns at today's pace taken off. */
+export type TokenStep = { d: string; rate: number; inflation: number; net: number };
+
+const nextMonth = (m: string): string => (m.endsWith("-12") ? `${Number(m.slice(0, 4)) + 1}-01` : `${m.slice(0, 5)}${String(Number(m.slice(5)) + 1).padStart(2, "0")}`);
+
+/**
+ * VVV's tokenomics from its launch to the end of next year. A month's supply is the chain's as it ended (now, for the
+ * month still open); the months ahead have only the announced rate, over the VVV left today: nobody knows their burns.
+ */
+export function tokenomics(view: VeniceView): { months: TokenMonth[]; steps: TokenStep[] } {
+  const { head } = view;
+  const left = head.supply - head.zero;
+  // as each month began: the early ones as read, the count's own by taking its months back off what there is now
+  const began = new Map<string, [number, number]>(EARLY.map(([d, made, burned]) => [d.slice(0, 7), [made, burned]]));
+  let made = head.supply;
+  let burned = head.zero;
+  for (const m of [...view.months].reverse()) {
+    made -= m.made;
+    burned -= m.vvv;
+    if (!began.has(m.m)) began.set(m.m, [made, burned]);
+  }
+  const now = utcDate(head.ts).slice(0, 7);
+  const end = `${Number(now.slice(0, 4)) + 1}-12`;
+  const months: TokenMonth[] = [];
+  for (let m = EARLY[0][0].slice(0, 7); m <= end; m = nextMonth(m)) {
+    const rate = rateOn(`${m}-15`);
+    if (m > now) months.push({ m, rate, inflation: rate / left, made: 0, burned: 0, next: true });
+    else {
+      const [a, b] = m === now ? [head.supply, head.zero] : (began.get(nextMonth(m)) ?? [head.supply, head.zero]);
+      months.push({ m, rate, inflation: rate / (a - b), made: a, burned: b, next: false, ...(m === now ? { open: true as const } : {}) });
+    }
+  }
+  const today = utcDate(head.ts);
+  const steps = [{ d: today, a: rateOn(today) }, ...MINT_STEPS.filter((s) => s.d > today)].map((s): TokenStep => ({ d: s.d, rate: s.a, inflation: s.a / left, net: (s.a - view.aDay * 365) / left }));
+  return { months, steps };
+}
+
 export type VvvRange = "30d" | "90d" | "1y" | "all";
 /** The chart's ranges, all put together from daily candles. `span` 0: everything. */
 export const VVV_RANGES: readonly { key: VvvRange; label: string; short?: string; span: number; step: number; each: string; words: string; every: number }[] = [
@@ -327,6 +401,8 @@ export function short(x: number): string {
   if (x >= 1000) return cut(x / 1e3, "K");
   return num(x);
 }
+/** 0.02457 is "2.5%". */
+export const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
 export const usdShort = (x: number): string => `$${short(x)}`;
 /** The total, in the two parts the headline sets, and its length. */
 export function parts(x: number): { int: string; dec: string; len: number } {

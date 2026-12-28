@@ -8640,3 +8640,23 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - The days up to the seed are committed (`lib/hub/veniceSeed.ts`, `scripts/build-venice-seed.mjs`: run it before a deploy, at least every two weeks, since the second node keeps logs for about 18 days). After it, a day is read once and kept. The page is saved every 6 hours; the open page asks a public Base node itself every few seconds, so live costs our server nothing (`useVenice.ts`).
 - The art (`lib/hub/charts/veniceShader.ts`): the burns page's fire in Venice's red, standing on a dark lagoon that mirrors it. Each burn that comes in is a ring on the water and a flare over it. Same governor, one still frame under reduced motion, a glow without WebGL.
 - Tabs: Venice after Gamma. On a phone the bar has its five places, so it is first under More. Under 1,200 px the tabs at the top lose their marks, or six would not fit.
+
+## Dec 28, 2026: Venice page, tokenomics and the month
+
+Jesus: "ppl should be able to see tokenomics on VVV over time, the expected inflation reductions for next year", and a
+list, "This month in Venice".
+
+- **VVV tokenomics** (`Tokenomics` in `venice/_components/Panels.tsx`, `tokenomics()` in `lib/hub/venice.ts`): one bar a
+  month from February 2025 to December 2027, as emissions, inflation or supply. The past is the chain's: `EARLY` holds
+  VVV made and burned as each month began before the count, read once from Base's archive, and the seed holds the rest.
+  Every past rate in `MINT_STEPS` matches what was minted (14M a year until Aug 20, 2025, then 10M, 8M from Oct 23, 6M
+  from Feb 11, 2026, and so on). Months ahead are outlines and have only the announced rate, over the VVV left today;
+  nothing is guessed about the supply or the burns to come. The table under it has the four rates of now and 2027, with
+  "After burns" at the pace of the last 30 days, and the panel's (i) says so.
+- **Dec 2026 in Venice** (`SAID`): Venice's own numbers from the list, marked "As Venice says". To add a month, put a new
+  entry at the front. The list's "1 million total VVV burnt" is the number of burns: the sales wallet passed one million
+  of them on Dec 28 (999,047 as the day began), while the VVV burned since Dec 8, 2025 is about 502,000. The page shows
+  that count itself, from the chain, as "Burns so far". The halving is the tokenomics panel.
+- The three cuts moved out of "New VVV and burned". `axisSteps(max, least)` takes a smaller top for a percent axis.
+- Also since the page went live: his explainer video at the foot, and `hub/_components/charts/useTip.ts`, shared by the
+  Venice, Burns and Gamma bars, so a tapped bar's numbers stay on a phone until a tap elsewhere or a scroll.

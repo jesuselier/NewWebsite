@@ -1,9 +1,9 @@
 // The gamma page's day chart (app/(swarm)/swarm/gamma/_components/GammaDays.tsx, Dec 21, 2026): its scale and which
 // days carry a label. Pure, no imports (the tests load it with Node's type stripping).
 
-/** A round top for the scale and its gridlines, in mills (1, 2, 2.5 or 5 times a power of ten dollars; 3 to 5 steps). */
-export function axisSteps(max: number): { top: number; ticks: number[] } {
-  const m = Math.max(max, 1000);
+/** A round top for the scale and its gridlines, in mills (1, 2, 2.5 or 5 times a power of ten dollars; 3 to 5 steps). The top is never under `least`. */
+export function axisSteps(max: number, least = 1000): { top: number; ticks: number[] } {
+  const m = Math.max(max, least);
   const raw = m / 4;
   const p = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw * 0.999) ?? 10 * p;

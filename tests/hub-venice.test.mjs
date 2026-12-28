@@ -161,6 +161,45 @@ test("new VVV a year: the past steps are what the chain made, to 6%, and the nex
   assert.deepEqual(steps.slice(-3).map((s) => [s.d, s.a]), [["2027-01-05", 1.8e6], ["2027-02-05", 1.5e6], ["2027-03-05", 1e6]]);
 });
 
+test("tokenomics: the chain's own months since the launch, then only what Venice announced", () => {
+  const v = view();
+  const { months, steps } = V.tokenomics(v);
+  assert.deepEqual([months[0].m, months.at(-1).m], ["2025-02", "2027-12"]);
+  assert.equal(new Set(months.map((m) => m.m)).size, 35);
+  // what there was as December 2025 ended is the committed day that began January 2026
+  const jan = seedDays().find((x) => x.d === "2026-01-01");
+  const dec = months.find((m) => m.m === "2025-12");
+  near(dec.made, jan.supply, 1, "made");
+  near(dec.burned, jan.zero, 1, "burned");
+  near(months.find((m) => m.m === "2025-11").made, 110_608_040, 1);
+  months.reduce((x, m) => (assert.ok(m.next || (m.made > x.made && m.burned >= x.burned), m.m), m.next ? x : m));
+  // the rates against the chain: new VVV in each early month is the rate's twelfth, to 4%
+  for (let i = 1; i < V.EARLY.length; i++) {
+    const [d, made] = V.EARLY[i];
+    const [d0, made0] = V.EARLY[i - 1];
+    if (["2025-09-01", "2025-11-01"].includes(d)) continue; // the rate changed in the month before
+    const days = (midnightOf(d) - midnightOf(d0)) / DAY;
+    near(((made - made0) / days) * 365, V.rateOn(d0), V.rateOn(d0) * 0.04, d);
+  }
+  // nothing about the supply ahead: burns to come are nobody's to know
+  assert.ok(months.filter((m) => m.next).every((m) => m.made === 0 && m.burned === 0));
+  assert.deepEqual(months.filter((m) => m.next).slice(0, 4).map((m) => m.rate), [1.8e6, 1.5e6, 1e6, 1e6]);
+  assert.deepEqual(steps.map((x) => [x.d, V.pct(x.inflation)]), [["2026-12-28", "2.5%"], ["2027-01-05", "2.2%"], ["2027-02-05", "1.8%"], ["2027-03-05", "1.2%"]]);
+  assert.ok(steps.every((x) => x.net < x.inflation && x.net > -0.05));
+  near(steps.at(-1).net, (1e6 - v.aDay * 365) / (v.head.supply - v.head.zero), 1e-9);
+});
+
+test("a month in Venice: its own numbers, short names, and the burns made counted on the chain", () => {
+  for (const { m, items } of V.SAID) {
+    assert.match(m, /^20\d\d-\d\d$/);
+    assert.equal(items.length, 5);
+    assert.ok(items.every((i) => i.k.split(" ").length <= 4 && i.v.length <= 8), m);
+  }
+  const src = read(`${COMP}Panels.tsx`);
+  assert.match(src, /\{ v: short\(sales\), k: "Burns so far" \}/);
+  assert.ok(!/1M|1 million/.test(JSON.stringify(V.SAID.map((x) => x.items.map((i) => i.k)))));
+});
+
 test("the revenue is said to be Venice's own, each number with where it was said", () => {
   assert.ok(V.REVENUE.every((r, i) => /^https:\/\//.test(r.href) && r.by && (!i || (r.d > V.REVENUE[i - 1].d && r.usd > V.REVENUE[i - 1].usd))));
   const src = read(`${COMP}Panels.tsx`);
