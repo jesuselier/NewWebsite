@@ -8488,3 +8488,5 @@ swarm of information", "or a reel of different features right under it"; of the 
 - A sign-in that fails names its step, "Error 1" to "Error 5" (`errorNumber` in `lib/member/whop.ts`), so that a screenshot
   says what to mend. `WHOP_CLIENT_SECRET` may be left out: an app Whop holds as "Public" has none, and PKCE does the work.
 - The newsletter box is gone (page, route, `lib/newsletter.ts`, its test); git has it if it is ever wanted.
+- Fixed the same day: the plain drawing's box covered the sign-in button and took its taps, unseen. Art that lies over a page
+  has `pointer-events: none`, and a change to this page is checked by tapping its buttons, not only by looking at it.

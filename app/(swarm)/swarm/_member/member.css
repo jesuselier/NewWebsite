@@ -36,7 +36,8 @@
 .mp-door { --u: 1.7px; position: relative; display: flex; flex-direction: column; align-items: center; overflow: hidden; min-height: calc(100vh - var(--ga-h)); min-height: calc(100svh - var(--ga-h)); padding: calc(212 * var(--u) + 12px) var(--pad) 32px; text-align: center; }
 .mp-hive { position: absolute; top: 0; left: 0; width: 100%; height: calc(212 * var(--u)); pointer-events: none; opacity: 0; transition: opacity 1s ease; }
 .mp-hive[data-on] { opacity: 1; }
-.mp-mark { position: absolute; top: calc(122 * var(--u)); left: 50%; width: 0; height: 0; transition: opacity 1s ease; }
+/* the drawing's box is far larger than what it shows: it must never take a tap meant for the sign-in under it */
+.mp-mark { position: absolute; top: calc(122 * var(--u)); left: 50%; width: 0; height: 0; pointer-events: none; transition: opacity 1s ease; }
 .mp-mark:has(+ .mp-hive[data-on]) { opacity: 0; }
 .mp-mark > * { position: absolute; top: 50%; left: 50%; translate: -50% -50%; }
 .mp-mark svg { width: calc(150 * var(--u)); height: calc(150 * var(--u)); overflow: visible; }

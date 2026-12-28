@@ -61,7 +61,6 @@ export default function MembersPage({ title, here, links, back }: { title: strin
       <div className="sn-in">
         <footer className="ga-foot">
           <p>{DISCLAIMER}</p>
-          <a href={links.home}>Bittensor price</a>
         </footer>
       </div>
       <SubnetLife />
