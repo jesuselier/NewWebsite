@@ -3,6 +3,7 @@ import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 import { PartSwitch } from "./Parts";
+import { MoreButton } from "../../_member/TabBar";
 import QuickFind from "./QuickFind";
 
 /**
@@ -71,7 +72,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       </a>
       <PartSwitch />
       <QuickFind />
+      <MoreButton />
       <nav className="mem-nav" aria-label="Members' pages">
+        <a href={links.portfolio}>Portfolio</a>
         <a href={links.trending}>Trending</a>
         <a href={links.terminal}>Terminal</a>
         <a href={links.whales}>Whale watch</a>

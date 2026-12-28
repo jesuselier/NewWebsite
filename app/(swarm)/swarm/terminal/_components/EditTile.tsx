@@ -88,7 +88,8 @@ function Step({ label, value, less, more, words }: { label: string; value: strin
 }
 
 /** Every subnet, the biggest first, with a search over them. `many`: more than one can be on. */
-function Nets({ rows, zero, is, onPick, many }: { rows: readonly TermRow[]; zero?: string; is: (n: number) => boolean; onPick: (n: number) => void; many?: boolean }) {
+/** The subnets to pick from, found by name or number. */
+export function Nets({ rows, zero, is, onPick, many }: { rows: readonly TermRow[]; zero?: string; is: (n: number) => boolean; onPick: (n: number) => void; many?: boolean }) {
   const [text, setText] = useState("");
   const found = useMemo(() => findNames(rows, text), [rows, text]);
   return (

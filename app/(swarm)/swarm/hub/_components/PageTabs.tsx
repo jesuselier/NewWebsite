@@ -10,7 +10,7 @@ export type SwarmTab = "price" | "burns" | "gamma" | "tierlist" | "subnets";
  * phone). The tier list is the third since Dec 24, 2026 (Jesus: "make a tab on joinswarm.ai/tierlist"), Subnets the fourth since Dec 26. The price page is the first since Dec 28; under 768 px, where five do not fit, the logo is its link. A server
  * component.
  */
-export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" }) {
+export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
   return (
     <nav className="pt" aria-label="Swarm pages">
       <a className="pt-price" href={links.home} aria-current={here === "price" ? "page" : undefined}>

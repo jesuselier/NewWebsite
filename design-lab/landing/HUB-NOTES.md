@@ -8593,3 +8593,13 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - Live trades and Whale moves can follow the subnet tapped (`go`).
 - A tile that breaks says so and leaves the rest alone (`Safe.tsx`).
 - Left out: buys and sells from the site, and whales ranked by profit: nobody knows what they paid.
+
+**Dec 28, 2026, the Portfolio, the first thing a member sees (joinswarm.ai/portfolio).** Jesus: "We should have a portfolio tab to track your wallet performance. U can make it the first thing people see on swarm / With alerts on if things have happened to their bags, major moves".
+- What a wallet holds and held is read by the member's own browser from Bittensor's public nodes: now from the light one, the past from the archive (`portfolio/_components/past.ts`). The addresses (up to 5), the coins typed in by hand, the news seen and the past readings stay in the browser (`swarm-bags*`); no route of ours takes them (tests/hub-bags.test.mjs).
+- The past is read at as few moments as it takes (`lib/hub/bags.ts` nextReads): a wallet that signed nothing and holds the same did not trade in between; a trade is halved in on until it is known to one step of the chart. 3 at a time, 40 at most for a range, kept for the next visit. A real wallet with 90 days of history takes 10 to 13 seconds the first time and 0.2 after.
+- Worth over time is what was held then at the price of then (our own candles). A gain is what the prices did to what was held. Tokens added, sent or earned from staking are never a gain; they have their own number. The percentage is time-weighted for the same reason.
+- One line and not candles: the high and low of a sum of coins within a step are not known.
+- Alerts (`newsOf`): over 5% in an hour, 10% or more in a day (5% for TAO), wallets that bought or sold over $100,000, a high risk of removal, for what is held only. Each has a key that stays the same, so a dot marks what is new since the last visit.
+- The eye hides every amount of theirs, for a stream or a screenshot.
+- joinswarm.ai itself opens it for a signed-in member who comes from outside (`proxy.ts`, Sec-Fetch-Site); Price on our own pages still opens the price page. Signing in from the front page, the hub's door and Gamma leads to it.
+- The phone's bar holds five places at most now, Apple's own limit: Portfolio, Hub, Trending, Terminal, Whales. The rest of a member's pages is behind the button at the top right (`MoreButton`).

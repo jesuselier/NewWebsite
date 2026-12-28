@@ -203,6 +203,8 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
+  // the Portfolio's arithmetic (Dec 28, 2026)
+  "bags",
   // chain track, B1 (Dec 14, 2026)
   "staking",
   // chain track, B3 and B6 (Dec 14, 2026): Supply and halving, Stake flow's day blocks

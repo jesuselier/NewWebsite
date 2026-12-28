@@ -390,10 +390,13 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   const SW = HUB.replace(/hub\/$/, "");
   const src = read(`${SW}_member/TabBar.tsx`);
   assert.ok(!/use client/.test(src), "plain links and a native popover, no script");
-  // four pages and More, for a visitor and for a member (the look only: proxy.ts opens the members' pages)
-  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["hub", "trending", "terminal", "whales"\]\],/);
+  // five places at most, Apple's own limit: a visitor's four and More, a member's five with the rest behind the button at the
+  // top (the look only: proxy.ts opens the members' pages)
+  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "trending", "terminal", "whales"\]\],/);
   assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
-  assert.match(src, /popoverTarget=\{`tb-\$\{who\}`\}/);
+  assert.match(src, /className="tb-more" popoverTarget="tb-out"/);
+  assert.match(src, /export function MoreButton\(\) \{\s*return \(\s*<button type="button" className="tb-menu" popoverTarget="tb-in">/);
+  for (const f of [`${HUB}_components/Sidebar.tsx`, `${SW}burns/_components/BurnsBar.tsx`, `${SW}gamma/_components/GammaBarTop.tsx`]) assert.equal(read(f).split("<MoreButton />").length, 2, f);
   assert.match(src, /<form action=\{SIGN_OUT\} method="post">/, "no link signs anyone out");
   const css = read(`${SW}_member/tabbar.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /html:not\(\[data-in\]\) \.tb-out, html\[data-in\] \.tb-in \{ display: grid; \}/);

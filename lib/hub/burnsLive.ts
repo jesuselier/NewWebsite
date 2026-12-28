@@ -12,6 +12,8 @@
 /** The node the browser subscribes to, and the one it asks over HTTP (both answer CORS *; lib/hub/chain.ts's hosts). */
 export const BURNS_WSS = "wss://entrypoint-finney.opentensor.ai:443";
 export const BURNS_HTTP = "https://lite.chain.opentensor.ai:443";
+/** The node that remembers every block, for a wallet's past (portfolio/_components/past.ts). */
+export const ARCHIVE_HTTP = "https://archive.chain.opentensor.ai:443";
 
 /** StorageValue keys (u64 little endian values unless noted). */
 export const KEY = {

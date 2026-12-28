@@ -392,7 +392,7 @@ test("the server's markup: a field and links that work without JavaScript, no su
 test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages, the free pages, this page's panels, the fun corner", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>\s*<nav className="mem-nav" aria-label="Members' pages">/);
+  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a href=\{links\.portfolio\}>Portfolio<\/a>/);
   const order = ['href={links.trending}', 'href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.subnets}', '<nav className="side-nav"', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });

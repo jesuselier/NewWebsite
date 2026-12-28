@@ -2,13 +2,15 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "price" | "burns" | "gamma" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending";
+type TabKey = "price" | "burns" | "gamma" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
- * have tabs segmented and more easily accessed"), as phone apps do: the four pages people go to most and More for the
- * rest. A signed-in member's four are the members' pages (html[data-in], app/(swarm)/layout.tsx); it is only the look,
- * proxy.ts opens them. More is a native popover, so all of it works without JavaScript. A server component.
+ * have tabs segmented and more easily accessed"), as phone apps do: at most five places, which is Apple's own limit. A
+ * visitor's are the free pages and More. A signed-in member's (html[data-in], app/(swarm)/layout.tsx) are the members'
+ * five, what they hold first ("make it the first thing people see"), and the rest is behind the button at the top of the
+ * page (MoreButton). It is only the look: proxy.ts opens the pages. The lists are native popovers, so all of it works
+ * without JavaScript. A server component.
  */
 export default function TabBar({ links, here }: { links: HubLinks; here: TabKey }) {
   const page = {
@@ -20,6 +22,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
     terminal: { href: links.terminal, label: "Terminal" },
     whales: { href: links.whales, label: "Whales" },
     trending: { href: links.trending, label: "Trending" },
+    portfolio: { href: links.portfolio, label: "Portfolio" },
     tierlist: { href: links.tierlist, label: "Tier list" },
   } as const;
   return (
@@ -27,7 +30,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
       {(
         [
           ["out", ["price", "burns", "gamma", "subnets"]],
-          ["in", ["hub", "trending", "terminal", "whales"]],
+          ["in", ["portfolio", "hub", "trending", "terminal", "whales"]],
         ] as const
       ).map(([who, keys]) => (
         <nav key={who} className={`tb tb-${who}`} aria-label="Swarm pages">
@@ -36,9 +39,11 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
               {page[k].label}
             </a>
           ))}
-          <button type="button" className="tb-more" popoverTarget={`tb-${who}`} data-on={(keys as readonly TabKey[]).includes(here) ? undefined : ""}>
-            More
-          </button>
+          {who === "out" ? (
+            <button type="button" className="tb-more" popoverTarget="tb-out" data-on={(keys as readonly TabKey[]).includes(here) ? undefined : ""}>
+              More
+            </button>
+          ) : null}
         </nav>
       ))}
       <Sheet id="tb-out">
@@ -84,6 +89,15 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </form>
       </Sheet>
     </>
+  );
+}
+
+/** A signed-in member's other pages, from the top of the page (every bar has one; tabbar.css shows it on phones only). */
+export function MoreButton() {
+  return (
+    <button type="button" className="tb-menu" popoverTarget="tb-in">
+      <span className="sr-only">More Swarm pages</span>
+    </button>
   );
 }
 

@@ -19,6 +19,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const pass = pagesPass(process.env);
   const nowS = Math.floor(Date.now() / 1000);
   const session = readSession(key, request.cookies.get(MEMBER_COOKIE)?.value, nowS);
+  // a member who comes to joinswarm.ai itself sees what they hold first (Jesus, Dec 28, 2026: "make it the first thing
+  // people see on swarm"); from one of our own pages the same address stays the price page they asked for
+  if (pathname === "/") {
+    if (!session || !stillGood(session, nowS) || !arrives(request)) return NextResponse.next();
+    const first = NextResponse.redirect(new URL("/portfolio", request.url), 307);
+    first.headers.set("Cache-Control", "private, no-store");
+    return first;
+  }
   const to = pass && memberPath(pathname, pass);
   if (!key || !to) return NextResponse.next();
   if (!session) return clear(NextResponse.next());
@@ -42,6 +50,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return out;
 }
 
+/** joinswarm.ai typed, bookmarked, or opened from another site or app. */
+function arrives(request: NextRequest): boolean {
+  return /^(?:www\.)?joinswarm\.ai$/i.test(request.headers.get("host") ?? "") && /^(?:none|cross-site)$/.test(request.headers.get("sec-fetch-site") ?? "") && request.headers.get("sec-fetch-dest") === "document";
+}
+
 function clear(res: NextResponse): NextResponse {
   for (const c of goneCookies()) res.cookies.set(c);
   return res;
@@ -59,14 +72,17 @@ function decoded(path: string): string {
 export const config = {
   matcher: [
     "/swarm/m/:path*",
+    { source: "/", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/hub", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/trending", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/portfolio", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/hub", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/trending", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/swarm/portfolio", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
   ],

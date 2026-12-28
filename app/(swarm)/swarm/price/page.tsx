@@ -153,7 +153,7 @@ export default async function PricePage() {
             </div>
           ) : null}
           <ExchangesSection />
-          <MembersOnly show="hub" links={links} back={links.hub} renderedAt={renderedAt} />
+          <MembersOnly show="hub" links={links} back={links.portfolio} renderedAt={renderedAt} />
           <footer className="ga-foot">
             <p>{DISCLAIMER} Prices from Hyperliquid, the Bittensor chain and <a href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener nofollow">CoinMarketCap</a>.</p>
             <a href={links.subnets}>All subnets</a>

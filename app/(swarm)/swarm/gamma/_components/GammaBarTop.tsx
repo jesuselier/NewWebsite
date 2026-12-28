@@ -1,7 +1,7 @@
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
-import TabBar from "../../_member/TabBar";
+import TabBar, { MoreButton } from "../../_member/TabBar";
 import "../../_member/member.css";
 
 /**
@@ -11,7 +11,7 @@ import "../../_member/member.css";
  * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
  * beside the header: a fixed box inside its blurred glass would stick to the header). A server component.
  */
-export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" }) {
+export default function GammaBarTop({ links, name, here = "gamma" }: { links: HubLinks; name?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
   return (
     <>
       <header className={name ? "ga-bar" : "ga-bar pt-bar"}>
@@ -30,6 +30,7 @@ export default function GammaBarTop({ links, name, here = "gamma" }: { links: Hu
           <a className="join-side ga-join" href={links.join} data-join="">
             Join Swarm
           </a>
+          {name ? null : <MoreButton />}
         </nav>
       </header>
       {name ? null : <TabBar links={links} here={here} />}

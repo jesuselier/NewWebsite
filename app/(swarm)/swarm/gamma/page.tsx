@@ -82,7 +82,7 @@ export default async function GammaPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.at) }} />
         <GammaBoard init={view}>
           <HowGamma />
-          <SaleCta renderedAt={renderedAt} join={links.join} signIn={links.hub} />
+          <SaleCta renderedAt={renderedAt} join={links.join} signIn={links.portfolio} />
           <footer className="ga-foot">
             <p>{DISCLAIMER} Chain data from Bittensor.</p>
             <a href={links.home}>Bittensor price</a>

@@ -203,7 +203,7 @@ test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a 
 
 test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
   const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
-  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/portfolio" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
   assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
   const pages = JSON.parse(read("lib/swarm-pages.json"));
   assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");
