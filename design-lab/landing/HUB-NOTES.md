@@ -8603,3 +8603,10 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - The eye hides every amount of theirs, for a stream or a screenshot.
 - joinswarm.ai itself opens it for a signed-in member who comes from outside (`proxy.ts`, Sec-Fetch-Site); Price on our own pages still opens the price page. Signing in from the front page, the hub's door and Gamma leads to it.
 - The phone's bar holds five places at most now, Apple's own limit: Portfolio, Hub, Trending, Terminal, Whales. The rest of a member's pages is behind the button at the top right (`MoreButton`).
+
+**Dec 28, 2026, the Portfolio's alerts as notifications.** The bell beside Alerts turns them on for one device.
+- The site sends them itself: `lib/hub/webPush.ts` is the Web Push standards on Node's own cryptography (held to RFC 8291's example), no package and no paid service. The signing key is made once and kept in the store (`push:keys`).
+- Kept for a device (`lib/hub/bagAlerts.ts`, `push:subs`): where its browser takes notifications and the numbers of the coins it wants them for. Never an address, an amount or who it is. Forgotten 30 days after the member last opened the Portfolio on it, at once when it is turned off or the browser says it is gone.
+- Sent by the visit that runs twice an hour (`api/hub/whales/tick`), from the same `newsOf` as the page. One notification about everything new, each thing told once: again only when it has doubled or was gone for 12 hours (`freshNews`). The first run, and one after a long gap, only notes what is going on.
+- An iPhone shows notifications only for a site on the Home Screen, so there the bell explains how. That is what the manifest and the worker in `public/brand/swarm/app` are for; the worker answers no request, so it can never show an old page.
+- Subnets is before Tier list in the bar at the top (Jesus: "subnets should be before tier list section on the top section").

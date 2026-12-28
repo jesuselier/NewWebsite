@@ -14,7 +14,9 @@ html { --tabbar: 0px; }
     display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #26262A; color: #F5F5F7; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .tb-menu::before { content: ""; width: 18px; height: 12px; background: linear-gradient(currentColor 0 0) top / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
-  .tb-menu:active { opacity: .6; }
+  .tb-menu:active, header .fd-btn:active { opacity: .6; }
+  /* the search beside it, the same round button */
+  header .fd-btn { height: 44px; border: 0; border-radius: 50%; background: #26262A; color: #F5F5F7; }
   .tb-menu:focus-visible { outline: 2px solid #F5F5F7; outline-offset: 2px; }
   /* what was in the bars at the top: here now */
   .pt, .mb-tabs, header.pt-bar .hub-go { display: none !important; }

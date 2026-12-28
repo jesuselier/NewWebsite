@@ -37,7 +37,11 @@
 .pf-read u { display: block; min-width: 8px; height: 100%; border-radius: 4px; background: var(--on); transition: width .3s ease; }
 
 /* ---------- alerts ---------- */
-.pf-news header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-side { position: relative; display: grid; }
+.pf-news header { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-right: 48px; }
+.pf-bell { position: absolute; z-index: 1; top: 24px; right: 32px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ctl); color: var(--swarm-text); cursor: pointer; }
+.pf-bell[data-on] { background: var(--on); color: var(--ink); }
+:is(.pf-bell, .pf-push) svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pf-news header > b { display: flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--on); color: var(--ink); font: 600 13px/1 var(--swarm-font-body); }
 .pf-news .tm-rows li > :is(button, div) { min-height: 64px; }
 .pf-news .tm-what b { font-size: 17px; } .pf-news .tm-what i { font-size: 15px; } .pf-news .tm-by > b { font-size: 17px; }
@@ -73,6 +77,13 @@
 .pf-mine .tm-order .sn-logo { margin-left: 8px; }
 .pf-much { width: 120px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ctl); font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-align: right; }
 .pf-add { width: 100%; margin-top: 12px; }
+.pf-push :is(ul, ol) { margin: 16px 0 0; padding: 0; list-style: none; }
+.pf-push li { display: flex; align-items: center; gap: 16px; min-height: 48px; border-top: 1px solid var(--line); font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.pf-push ol li { min-height: 64px; } .pf-push li:first-child { border-top: 0; } .pf-push li svg { flex: none; }
+.pf-push b { font-weight: 600; }
+.pf-push p { margin: 16px 0 0; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.pf-push button { width: 100%; margin-top: 16px; }
+.pf-push button:disabled { opacity: .6; cursor: default; }
 
 @media (max-width: 1023px) {
   .pf-two { grid-template-columns: minmax(0, 1fr); }
@@ -89,6 +100,7 @@
   .pf-chart { margin: 16px 0 0 -16px; } .pf-dates { padding: 0 0 0 16px; }
   .pf-plot { height: 232px; } .pf-read { height: 273px; }
   .pf-dot { border-color: var(--ink); }
+  .pf-bell { top: 16px; right: 16px; }
   .pf-first { margin: 24px 0 48px; padding: 24px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .pf-read u { transition: none; } }

@@ -19,6 +19,7 @@ import Safe from "../../terminal/_components/Safe";
 import { useTrend } from "../../trending/_components/useTrend";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
+import Bell from "./Bell";
 import News from "./News";
 import { useHeldNow, usePast } from "./past";
 import { toggleHidden, useHidden, useOwn, useWallets } from "./store";
@@ -182,7 +183,13 @@ function Row({ r, price, unit, total, money, signed, hide, onLook }: { r: RowOf;
 /** What happened to them lately. Its own part: the moves come with an answer of their own. */
 function Alerts({ view, whales, ns, usd, now, onLook }: Desk & { ns: readonly number[]; usd: number | null; now: number; onLook: (look: Look) => void }) {
   const { data } = useDesk<TrendPage>("trending");
-  return <AlertsOf key={data ? "on" : "off"} page={data ?? NO_TREND} view={view} whales={whales} ns={ns} usd={usd} now={now} onLook={onLook} />;
+  // the bell is beside the list, which starts over when the moves come: its window stays open
+  return (
+    <div className="pf-side">
+      <Bell ns={ns} />
+      <AlertsOf key={data ? "on" : "off"} page={data ?? NO_TREND} view={view} whales={whales} ns={ns} usd={usd} now={now} onLook={onLook} />
+    </div>
+  );
 }
 function AlertsOf({ page, view, whales, ns, usd, now, onLook }: Desk & { page: TrendPage; ns: readonly number[]; usd: number | null; now: number; onLook: (look: Look) => void }) {
   const { moves } = useTrend(page);

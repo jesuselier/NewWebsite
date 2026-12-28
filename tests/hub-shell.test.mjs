@@ -410,11 +410,11 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*\{name \? null : <TabBar links=\{links\} here=\{here\} \/>\}/);
 });
 
-test("Burns, Gamma, Tier list and Subnets side by side at the top of those pages (Dec 22, 24 and 26, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
   assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*</);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);

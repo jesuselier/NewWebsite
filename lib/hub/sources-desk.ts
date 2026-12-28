@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { bagAlerts, type BagsRun } from "./bagAlerts";
 import { putReady, takeReady, type Ready } from "./ready";
 import { getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
 import { netRow, type NetRow, type TermView } from "./terminal";
@@ -74,10 +75,19 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
   return last;
 }
 
-/** Twice an hour (api/hub/whales/tick): the answers made again when they are old, and Discord told what is new. */
-export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" }> {
+/** Twice an hour (api/hub/whales/tick): the answers made again when they are old, Discord told what is new, and the members' phones what happened to what they hold. */
+export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain"; bags: BagsRun | "failed" }> {
   const pages = ["terminal", "whales", "trending"] as const;
   const have = await takeReady(pages.map(readyDesk));
   const [view, ...done] = await Promise.all([whalesNow(), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
-  return { desks: done.filter(Boolean).length, alerts: view ? await whaleAlerts(view) : "no answer from the chain" };
+  const text = (i: number): string | null => (done[i] ?? have[i])?.body ?? null;
+  const [term, trend] = [text(0), text(2)];
+  // one that fails must not stop the other
+  const [bags, alerts] = await Promise.allSettled([
+    term ? bagAlerts(JSON.parse(term) as TerminalDesk, trend ? (JSON.parse(trend) as TrendPage) : null) : ("off" as const),
+    view ? whaleAlerts(view) : ("no answer from the chain" as const),
+  ]);
+  if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message}`);
+  if (alerts.status === "rejected") throw alerts.reason;
+  return { desks: done.filter(Boolean).length, alerts: alerts.value, bags: bags.status === "fulfilled" ? bags.value : "failed" };
 }

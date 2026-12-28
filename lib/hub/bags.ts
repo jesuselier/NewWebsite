@@ -204,3 +204,44 @@ export function newsOf({ ns, rows, moves, whales, who, tao, now }: {
     ...mine.filter((x) => x.r.marks?.[5]?.tone === "risk").map((x): News => ({ is: "risk", key: `r${x.r.n}`, n: x.r.n })),
   ];
 }
+
+// ---------- the same, as notifications (lib/hub/bagAlerts.ts sends them)
+
+/** What was told: how big it was then, and when it was last still so. */
+export type BagsTold = Readonly<Record<string, readonly [size: number, seen: number]>>;
+/** Gone for this long, the same thing is news again. */
+const FORGET_MS = 12 * HOUR;
+/** A move this old is not news for a phone any more. */
+const LATE_MS = 2 * HOUR;
+const sizeOf = (x: News): number => (x.is === "whale" ? Math.abs(x.usd) : x.is === "risk" ? 1 : Math.abs(x.by));
+/** The same event whatever day it is: an alert must not come twice because midnight passed. */
+const eventOf = (x: News): string => (x.is === "day" ? `d${x.n}${x.by > 0 ? "u" : "d"}` : x.is === "whale" ? `${x.key.split(":")[0]}${x.usd > 0 ? "u" : "d"}` : x.key);
+/** What nobody was told yet, or has at least doubled since; and what to remember. */
+export function freshNews(news: readonly News[], told: BagsTold, now: number): { fresh: News[]; told: BagsTold } {
+  const next: Record<string, readonly [number, number]> = Object.fromEntries(Object.entries(told).filter(([, t]) => now - t[1] < FORGET_MS));
+  const fresh = news.filter((x) => {
+    const [key, size, last] = [eventOf(x), sizeOf(x), next[eventOf(x)]];
+    const is = !last || size >= last[0] * 2;
+    next[key] = [is ? size : last[0], now];
+    return is && !(x.is === "hour" && now - x.at > LATE_MS);
+  });
+  return { fresh, told: next };
+}
+
+export type Note = { title: string; body: string; tag: string; url: string };
+/** One notification about all of it, in few words; null: nothing. `name`: a subnet's; `money`: dollars, short. */
+export function noteOf(news: readonly News[], name: (n: number) => string, money: (usd: number) => string): Note | null {
+  // an hour's jump says more than the day it is part of
+  const jumps = new Set(news.flatMap((x) => (x.is === "hour" ? [x.n] : [])));
+  const list = news.filter((x) => !(x.is === "day" && jumps.has(x.n)));
+  if (!list.length) return null;
+  const pct = (by: number) => `${by > 0 ? "up" : "down"} ${Math.abs(by * 100).toFixed(Math.abs(by) < 0.1 ? 1 : 0)}%`;
+  const say = (x: News): string =>
+    x.is === "hour" ? `${name(x.n)} ${pct(x.by)} in an hour`
+    : x.is === "day" ? `${name(x.n)} ${pct(x.by)} in 24 hours`
+    : x.is === "whale" ? (x.team ? `${name(x.n)} team ${x.usd > 0 ? "added" : "moved out"} ${money(Math.abs(x.usd))}` : `A whale ${x.usd > 0 ? "bought" : "sold"} ${money(Math.abs(x.usd))} of ${name(x.n)}`)
+    : `${name(x.n)} could be removed from Bittensor`;
+  const tag = eventOf(list[0]);
+  if (list.length === 1) return { title: say(list[0]), body: "You hold it. Tap to see your Portfolio.", tag, url: "/portfolio" };
+  return { title: `${list.length} alerts on what you hold`, body: [...list.slice(0, 4).map(say), ...(list.length > 4 ? [`and ${list.length - 4} more`] : [])].join("\n"), tag, url: "/portfolio" };
+}

@@ -2,7 +2,8 @@ import { deskTick } from "@/lib/hub/sources-desk";
 import { factsTick } from "@/lib/hub/sources-subnet-facts";
 
 // Called every half hour by .github/workflows/whale-alerts.yml (Dec 28, 2026): makes the members' numbers again before
-// anyone asks for them (lib/hub/ready.ts), and tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts).
+// anyone asks for them (lib/hub/ready.ts), tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts) and
+// the members' phones about what they hold (lib/hub/bagAlerts.ts).
 // Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function GET(): Promise<Response> {
   const until = Date.now() + 45_000;
   try {
     const desk = await deskTick();
-    return Response.json({ alerts: desk.alerts, desks: desk.desks, subnets: await factsTick(until) }, { headers: HEAD });
+    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until) }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });

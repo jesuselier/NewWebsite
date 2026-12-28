@@ -15,6 +15,9 @@ export const viewport: Viewport = { themeColor: "#0B0B0D", colorScheme: "dark", 
 
 export const metadata: Metadata = {
   metadataBase: new URL(SWARM_ORIGIN),
+  // Add to Home Screen: Swarm opens on the Portfolio, without the browser's bars; an iPhone shows notifications only then
+  manifest: "/brand/swarm/app/manifest.webmanifest",
+  appleWebApp: { title: "Swarm", statusBarStyle: "black" },
   icons: {
     // the 512 px icon too (Dec 16, 2026): search results draw a site's favicon from one larger than 48 px
     icon: [
