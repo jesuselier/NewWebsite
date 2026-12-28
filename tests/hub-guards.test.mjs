@@ -190,7 +190,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "pixel", "links", "definitions", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener", "bittensorChart",
-  "bittensorReader", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "subnetLogos", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",

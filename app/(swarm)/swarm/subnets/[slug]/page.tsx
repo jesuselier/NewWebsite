@@ -62,7 +62,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const title = `${view.name} (Subnet ${view.n}): Price, Chart and What It Does | Swarm`;
   const description = view.story
     ? `${view.story.line} The ${view.name} token's live price, real candlestick chart and what the project does, in plain words.`
-    : `${view.name} is Bittensor subnet ${view.n}. Its live price, real candlestick chart, market size and trading.`;
+    : `${view.name} is Bittensor subnet ${view.n}. Its live price, real candlestick chart, market cap and volume.`;
   const url = `/subnets/${view.slug}`;
   // its own picture with the price now (api/hub/subnet/[netuid]/card); a new address every time this page is made, so
   // an app that keeps pictures by address shows the price of the day it was shared

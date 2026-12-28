@@ -24,7 +24,7 @@ export type OverviewItem = {
   /** Our one line, or the team's own from the chain (`own`: false), or none. */
   line: string | null;
   own: boolean;
-  /** Market size and price now, TAO. */
+  /** Market cap and price now, TAO. */
   cap: number | null;
   px: number | null;
   since: number;

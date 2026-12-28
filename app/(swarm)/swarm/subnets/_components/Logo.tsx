@@ -16,7 +16,7 @@ export default function Logo({ netuid, name, logo, size, eager }: { netuid: numb
       <i aria-hidden="true">{monogram(name)}</i>
       {logo && state !== "none" ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small icon from our own cached route
-        <img ref={ref} src={logoSrc(netuid, logo)} alt={`${name} logo`} width={size} height={size} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setState("none")} onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")} />
+        <img ref={ref} src={logoSrc(netuid, logo, size >= 48)} alt={`${name} logo`} width={size} height={size} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setState("none")} onLoad={(e) => setState(e.currentTarget.naturalWidth > 1 ? "on" : "none")} />
       ) : null}
     </span>
   );

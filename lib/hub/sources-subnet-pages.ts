@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { logoVersion } from "./bittensorScreener";
+import { logoOf } from "./bittensorScreener";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook } from "./sources-candles";
@@ -12,7 +12,7 @@ import { factsOf, type Fact } from "./subnetFacts";
 import type { NameRow } from "./subnetNames";
 import { storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
-import { buyCost, poolOf } from "./tradeCost";
+import { poolOf } from "./tradeCost";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
 import type { Tile } from "@/app/(swarm)/swarm/subnets/_components/SubnetTiles";
 import type { SubnetRow } from "./types";
@@ -37,8 +37,6 @@ const read = cache(async (): Promise<Read | null> => {
   return { rows, book, ids: ids.ok ? ids.data : {}, asOf: snap.asOf };
 });
 
-const logoOf = (id: { logo?: string; web?: string } | undefined): string | null => (id && (id.logo || id.web) ? logoVersion(id.logo ?? id.web ?? "") : null);
-
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
 
 const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
@@ -61,7 +59,7 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
         n: r.netuid,
         name,
         slug: subnetSlug(r.netuid, name),
-        logo: logoOf(ids[r.netuid]),
+        logo: logoOf(r.netuid, ids[r.netuid]),
         line: own ?? ids[r.netuid]?.about ?? null,
         own: own !== null,
         cap: r.started ? r.marketCapTao : null,
@@ -80,7 +78,7 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
 export async function getSubnetNames(): Promise<NameRow[]> {
   const [snap, ids] = await Promise.all([getBittensor(), getSubnetIdentities()]);
   if (!snap.ok) return [];
-  return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(ids.ok ? ids.data[r.netuid] : undefined) }));
+  return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined) }));
 }
 
 export type SubnetPageView = {
@@ -122,27 +120,25 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const holders = (held.ok && held.data.find((h) => h[0] === netuid)) || null;
   const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
   const tiles: Tile[] = [];
-  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market size", tao: r.marketCapTao, note: i === 0 ? `The biggest of ${rows.length}` : `${ordinal(i + 1)} biggest of ${rows.length}` });
-  if (r.started && flows.vol24hTao !== null) tiles.push({ label: "Traded in 24 hours", tao: flows.vol24hTao, note: "Everything bought and sold" });
-  if (r.started && holders) tiles.push({ label: "Wallets holding it", text: holders[1].toLocaleString("en-US"), size: holders[1], note: "With at least one token" });
+  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: i === 0 ? `The biggest of ${rows.length}` : `${ordinal(i + 1)} biggest of ${rows.length}` });
+  if (r.started && flows.vol24hTao !== null) tiles.push({ label: "24h volume", tao: flows.vol24hTao, note: "Everything bought and sold" });
+  if (r.started && holders) tiles.push({ label: "Holders", text: holders[1].toLocaleString("en-US"), size: holders[1], note: "Wallets with at least one token" });
   if (r.started && r.emissionShare !== null) {
     const pct = r.emissionShare * 100;
-    tiles.push({ label: "Share of new TAO", text: `${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%`, size: pct, note: r.emissionOn ? "Of the TAO Bittensor makes for all subnets" : "Rewards are switched off for this one" });
+    tiles.push({ label: "Emissions", text: `${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%`, size: pct, note: r.emissionOn ? "Its share of the new TAO Bittensor makes for all subnets" : "Rewards are switched off for this one" });
   }
   const pool = r.started ? poolOf(r) : null;
-  const cost = pool && usd ? buyCost(pool, 1000 / usd) : null;
-  if (cost !== null) tiles.push({ label: "Cost to buy $1,000", text: `$${(cost * 1000).toFixed(cost * 1000 < 10 ? 2 : 0)}`, size: cost, note: "Fee and price movement together" });
   if (r.started && shorts.ok) {
     const against = shorts.data.shorts.filter((x) => x.netuid === netuid);
     const worth = against.reduce((sum, x) => sum + (x.valueTao ?? 0), 0);
-    if (against.length) tiles.push({ label: "Bets against it", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
-    else tiles.push({ label: "Bets against it", text: "None", size: 0, note: "No open shorts on Bittensor" });
+    if (against.length) tiles.push({ label: "Shorts", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
+    else tiles.push({ label: "Shorts", text: "None", size: 0, note: "No open shorts on Bittensor" });
   }
   const flow = (v: number | "new" | "out" | null) => (typeof v === "number" ? v : null);
   const ahead = r.deregRank === null ? null : r.deregRank - 1;
   const facts =
     raw && r.priceTao !== null
-      ? factsOf({ raw, holders, pool, price: r.priceTao, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, total: rows.length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null })
+      ? factsOf({ raw, holders, pool, price: r.priceTao, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null })
       : [];
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
@@ -151,7 +147,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     n: netuid,
     name,
     slug: subnetSlug(netuid, name),
-    logo: logoOf(id),
+    logo: logoOf(netuid, id),
     story: storyOf(netuid, r.registeredAt),
     about: id?.about ?? null,
     links: [
@@ -169,7 +165,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     facts,
     near: near.map(({ row, place }) => {
       const nm = nameOf(row);
-      return { n: row.netuid, name: nm, slug: subnetSlug(row.netuid, nm), logo: logoOf(ids[row.netuid]), place };
+      return { n: row.netuid, name: nm, slug: subnetSlug(row.netuid, nm), logo: logoOf(row.netuid, ids[row.netuid]), place };
     }),
   };
 });

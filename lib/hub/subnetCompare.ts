@@ -16,7 +16,7 @@ type Side = {
 };
 
 /** The page's tiles, in the order shown: each label is the tile's own. */
-const TILES = ["Market size", "Traded in 24 hours", "Wallets holding it", "Share of new TAO", "Cost to buy $1,000", "Bets against it"] as const;
+const TILES = ["Market cap", "24h volume", "Holders", "Emissions", "Shorts"] as const;
 const FACTS: readonly { key: Fact["key"]; label: string }[] = [
   { key: "team", label: "Team tokens locked" },
   { key: "holders", label: "If biggest wallet sells" },

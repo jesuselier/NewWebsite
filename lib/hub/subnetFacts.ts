@@ -118,12 +118,13 @@ export type FactsInput = {
   /** Others ahead of it in the line for removal (0: it is next); null: protected or not known. */
   ahead: number | null;
   protectedDays: number | null;
-  total: number;
+  /** How many subnets are in that line (the protected ones are not). */
+  line: number;
   /** Why one wallet may collect for many people on this subnet (its story says so). */
   shared: string | null;
 };
 
-export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, protectedDays, total, shared }: FactsInput): Fact[] {
+export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, protectedDays, line, shared }: FactsInput): Fact[] {
   const out: Fact[] = [];
   const { team, split } = raw;
 
@@ -230,17 +231,17 @@ export function factsOf({ raw, holders, pool, price, flow1d, flow7d, ahead, prot
     const back = pool ? payout(pool.taoIn, raw.held, raw.network) : null;
     const days = Math.max(1, Math.round(protectedDays ?? 0));
     const [tone, word]: [Tone, string] =
-      protectedDays !== null ? ["good", "None yet"] : ahead === 0 ? ["risk", "Next out"] : ahead! < 5 ? ["risk", "High"] : ahead! >= total * SAFE ? ["good", "Low"] : ["mid", "Medium"];
+      protectedDays !== null ? ["good", "None yet"] : ahead === 0 ? ["risk", "Next out"] : ahead! < 5 ? ["risk", "High"] : ahead! >= line - 1 ? ["good", "Lowest"] : ahead! >= line * SAFE ? ["good", "Low"] : ["mid", "Medium"];
     out.push({
       key: "removal",
       label: "Removal risk",
       tone,
       value: [word],
       size: null,
-      ...(protectedDays === null ? { rank: Math.min(1, ahead! / Math.max(1, total - 1)) } : {}),
+      ...(protectedDays === null ? { rank: Math.min(1, ahead! / Math.max(1, line - 1)) } : {}),
       note: [
         "Bittensor removes the cheapest subnet to make room for a new one. ",
-        protectedDays !== null ? `This one is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}.` : `${ahead} ${ahead === 1 ? "other" : "others"} would go before this one.`,
+        protectedDays !== null ? `This one is new, so it is safe for ${days} more ${days === 1 ? "day" : "days"}.` : `${ahead} ${ahead === 1 ? "other" : "others"} would go before this one${ahead! >= line - 1 ? ", so it is the last in line" : ""}.`,
         ...(back !== null ? [" If it were removed, each token would pay back about ", { tao: back, px: true }, "."] : []),
       ],
     });

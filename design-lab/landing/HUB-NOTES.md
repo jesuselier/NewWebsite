@@ -8275,3 +8275,16 @@ coded", "just let the progress bar or graphic explain it", "Is money coming in s
 - The side by side page has the same labels and colours, without its small print.
 - **Font test**, from his list: Bricolage Grotesque and Host Grotesk (SIL OFL) on the subnet pages only, set on `.sn`.
   The rest of Swarm keeps Unbounded and Hanken Grotesk until he picks.
+
+## Dec 28, 2026: Subnet logos, trading terms
+
+- He asked for a logo on every subnet. 126 already had one (the chain's, else the site's icon). For 8 of the other 19 we
+  keep a copy (`lib/hub/subnetLogos.json`, `scripts/build-subnet-logos.mjs`): Hone, SN33, Graphite, Dojo, Ridges, Tag101,
+  Claims, TensorArx. A team's own logo on the chain still wins, and a copy is tied to its subnet's registration block.
+  No picture was found for hotfloat, coldev, Elenost and MANTIS (only the brand before them, or none) or for the seven
+  with no name of their own: they keep their letter.
+- 192 px versions (`logo/[netuid]/big`) for a page's own logo, the compare page and the share picture.
+- His words on the row under the chart: "Cost to buy $1,000 is useless", "Bets against it is useless, shorts would be more
+  appropriate", "Market cap, Volume instead". It reads Market cap, 24h volume, Holders, Emissions, Shorts.
+- "Removal risk for lium should be lowest because it's #1": the line is measured among the subnets that can be removed
+  (new ones are protected and are not in it), and the last in it reads Lowest.
