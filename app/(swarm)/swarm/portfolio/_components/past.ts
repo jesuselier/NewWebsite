@@ -100,6 +100,16 @@ async function readAt(at: { block: number; t: number }, jobs: readonly { w: stri
   );
 }
 
+/** Any wallet now, and as it was so many days ago (null: that day was not read): the wallet window's (whales/_components/useLook.ts). */
+export async function readNow(w: string): Promise<Reading> {
+  const got = await readWallet(w);
+  return { t: Date.now(), x: got.signed, h: holdingsOf(got.free, got.stakes) };
+}
+export async function readWas(w: string, days: readonly number[]): Promise<(Reading | null)[]> {
+  const at = await head();
+  return (await readAt(at, days.map((d) => ({ w, t: at.t - d * 86_400_000 })))).map((x) => x?.r ?? null);
+}
+
 export type Past = { by: ByWallet; /** Still reading: the part that is done, 0 to 1. */ busy: number | null; failed: boolean };
 /** What the wallets held over a range. `px`: each token's price in TAO, to know a big change from a small one. */
 export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, range: BagRange, px: (n: number) => number): Past {

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
 import { changeCell, findWords, logoSrc, moneyText } from "@/lib/hub/bittensorScreener";
+import { cutWallet, isWallet } from "@/lib/hub/walletLook";
+import { WalletLook, warmLook } from "../../_member/walletAsk";
 import ScreenerLogo from "./ScreenerLogo";
 import { isSlashKey, parseQuick, quickGo, quickMatches, quickStep, useQuickRows, type QuickRow } from "./quickFindStore";
 import "../quick-find.css";
@@ -35,10 +37,14 @@ const focusAfter = (pointer: boolean): Focus => (pointer ? { preventScroll: true
  * arrow keys move it, Enter takes it), and a polite live region gives the count. A choice closes the search and goes
  * to the screener (ScreenerTable.tsx): a subnet's row is shown, opened, scrolled under the top bar and marked;
  * "Open the screener" goes to the panel with the screener's search set to the text, if any.
+ * A wallet pasted into it opens what the wallet holds (Jesus, Dec 28, 2026: "I should be able to just paste a wallet and
+ * get its holding info as well not just subnets"); it is the page's one search field (the same day: "I also see two
+ * search bars").
  * Without JavaScript, and before the page runs, the field is a plain link to the screener (#screener) and the button
  * is one too, so neither is a dead control.
  */
-export default function QuickFind() {
+export default function QuickFind({ base }: { base: string }) {
+  const [wallet, setWallet] = useState<string | null>(null);
   const [where, setWhere] = useState<Where | null>(null);
   const [text, setText] = useState("");
   const [hi, setHi] = useState(0);
@@ -92,6 +98,7 @@ export default function QuickFind() {
     input.focus({ preventScroll: true });
     chose.current = false;
     closedByPointer.current = false;
+    warmLook();
     setText("");
     setHi(0);
     setWhere("sheet");
@@ -224,6 +231,14 @@ export default function QuickFind() {
   };
 
   const typed = (value: string, place: Where) => {
+    if (isWallet(value)) {
+      if (place === "sheet") closeSheet(true);
+      else deskIn.current?.blur();
+      setWhere(null);
+      setText("");
+      setWallet(value.trim());
+      return;
+    }
     setText(value);
     setHi(0);
     if (where !== place) {
@@ -238,6 +253,7 @@ export default function QuickFind() {
       found={found}
       active={active}
       none={asked && found.length === 0}
+      cut={cutWallet(text)}
       optId={(i) => optId(list, i)}
       onPick={(i) => choose(i, true)}
       onHover={setHi}
@@ -247,9 +263,9 @@ export default function QuickFind() {
   return (
     <>
       {/* 1,024 px and wider: the field (with JavaScript) or its link (without) */}
-      <div className="qf-field" role="search" aria-label="Quick subnet search">
+      <div className="qf-field" role="search" aria-label="Subnet or wallet">
         <label className="sr-only" htmlFor={`${id}di`}>
-          Search subnets
+          Subnet or wallet
         </label>
         <input
           ref={deskIn}
@@ -266,12 +282,13 @@ export default function QuickFind() {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          maxLength={40}
-          placeholder="Search subnets"
+          maxLength={64}
+          placeholder="Subnet or wallet"
           value={text}
           onChange={(e) => typed(e.target.value, "desk")}
           onFocus={() => {
             placeDrop();
+            warmLook();
             setHi(0);
             setWhere("desk");
           }}
@@ -295,7 +312,7 @@ export default function QuickFind() {
         ref={button}
         className="qf-btn"
         href="#screener"
-        aria-label="Search subnets"
+        aria-label="Search"
         aria-keyshortcuts="/"
         {...(ready ? { role: "button", "aria-haspopup": "dialog" as const, "aria-expanded": where === "sheet", "aria-controls": sheetId } : {})}
         onClick={(e: MouseEvent<HTMLAnchorElement>) => {
@@ -305,12 +322,12 @@ export default function QuickFind() {
           if (e.key === " " && openSheet()) e.preventDefault();
         }}
       />
-      <div ref={sheet} id={sheetId} className="qf-sheet" popover="auto" role="dialog" aria-label="Search subnets">
+      <div ref={sheet} id={sheetId} className="qf-sheet" popover="auto" role="dialog" aria-label="Search">
         <div className="qf-panel">
           <div className="qf-bar">
             <div className="qf-box">
               <label className="sr-only" htmlFor={`${id}si`}>
-                Search subnets
+                Subnet or wallet
               </label>
               <input
                 ref={sheetIn}
@@ -326,8 +343,8 @@ export default function QuickFind() {
                 autoCorrect="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                maxLength={40}
-                placeholder="Search subnets"
+                maxLength={64}
+                placeholder="Subnet or wallet"
                 value={where === "sheet" ? text : ""}
                 onChange={(e) => typed(e.target.value, "sheet")}
                 onKeyDown={(e) => onKey(e, "sheet")}
@@ -343,6 +360,7 @@ export default function QuickFind() {
       <span className="sr-only" role="status">
         {where && asked ? findWords(found.length) : ""}
       </span>
+      {wallet ? <WalletLook key={wallet} w={wallet} base={base} onClose={() => setWallet(null)} /> : null}
     </>
   );
 }
@@ -361,6 +379,7 @@ export function Results({
   found,
   active,
   none,
+  cut,
   optId,
   onPick,
   onHover,
@@ -369,6 +388,8 @@ export function Results({
   found: readonly QuickRow[];
   active: number;
   none: boolean;
+  /** A piece of a wallet's address was typed. */
+  cut?: boolean;
   optId: (i: number) => string;
   onPick: (i: number) => void;
   onHover: (i: number) => void;
@@ -377,7 +398,7 @@ export function Results({
   const keep = (e: MouseEvent) => e.preventDefault();
   return (
     <>
-      {none ? <div className="qf-none">No subnet matches</div> : null}
+      {none ? <div className="qf-none">{cut ? "This address isn’t whole" : "No subnet matches"}</div> : null}
       <ul className="qf-list" role="listbox" id={list} aria-label="Subnets">
         {found.map((r, i) => {
           const c = changeCell(r.d1);

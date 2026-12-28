@@ -122,7 +122,6 @@ export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { ma
     };
   }, [n]);
   const all = [...view.whales, ...view.movers];
-  const known = new Set(all.map((x) => x.w));
   // a marked wallet outside the ten gets a line of its own, with its place when that is known
   const rows = typeof top === "object" ? top.rows : [];
   const out = rows.length ? mark.filter((w) => !rows.some((r) => r.w === w)) : [];
@@ -131,12 +130,12 @@ export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { ma
       {bare ? null : <h3>The 10 biggest wallets</h3>}
       {top === "wait" ? <p className="wh-none">Reading the chain</p> : top === "failed" ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : (
         <>
-          <TopTenList rows={rows} mark={mark} value={(tokens) => amount(tokens * price(n))} onWallet={(w) => known.has(w)} onPick={onWhale} />
+          <TopTenList rows={rows} mark={mark} value={(tokens) => amount(tokens * price(n))} onPick={onWhale} />
           {out.map((w) => {
             const h = all.find((x) => x.w === w)?.holds.find((x) => x[0] === n);
             return (
               <div key={w} className="tt-out">
-                <span>{h ? `#${h[5]}` : ""}</span>
+                <span>{h?.[5] ? `#${h[5]}` : ""}</span>
                 <Owner w={w} who={view.who[w]} />
                 <strong>{h ? amount(h[1] * price(n)) : "Not in the top 10"}</strong>
               </div>

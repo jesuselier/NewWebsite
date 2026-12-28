@@ -19,14 +19,12 @@ const ORDERS = [{ key: -1, label: "Score" }, ...COLS.map((c) => ({ key: c.i, lab
 export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; base: string; taoUsd: number | null }) {
   const { say } = useSay(taoUsd);
   const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
-  const [find, setFind] = useState("");
   const [all, setAll] = useState(false);
   const [picks, setPicks] = useState<readonly number[]>([]);
   const [only, setOnly] = useState(false);
-  const q = find.trim().toLowerCase().replace(/^(sn|subnet)\s*#?(?=\d)/, "");
   const alone = only && picks.length > 1;
   const list = useMemo(() => {
-    const hits = alone ? rows.filter((r) => picks.includes(r.n)) : q ? rows.filter((r) => String(r.n) === q || r.name.toLowerCase().includes(q)) : rows;
+    const hits = alone ? rows.filter((r) => picks.includes(r.n)) : rows;
     const c = COLS.find((x) => x.i === by.col);
     const dir = (c ? c.dir : -1) * (by.flip ? -1 : 1);
     const of = (r: BoardRow) => (c ? r.cells[c.i].x : r.score);
@@ -35,8 +33,8 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
       if (x === null || y === null) return Number(x === null) - Number(y === null);
       return (x - y) * dir || b.score - a.score;
     });
-  }, [rows, q, by, alone, picks]);
-  const few = !all && !q && !alone;
+  }, [rows, by, alone, picks]);
+  const few = !all && !alone;
   // a high-risk subnet never stands in the top by score, however many points it has
   const shown = few ? (by.col === -1 && !by.flip ? list.filter((r) => r.verdict !== "high") : list).slice(0, FIRST) : list;
   const beside = alone || few;
@@ -70,10 +68,6 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
     <section className="sb" aria-labelledby="sb-h">
       <div className="sg-head">
         <h2 id="sb-h" ref={head}>{alone ? "Side by side" : few ? `${by.flip ? "Bottom" : "Top"} ${FIRST}` : "Every score"}</h2>
-        <label className="sg-find">
-          <span className="sr-only">Search by name or number</span>
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or number" autoComplete="off" spellCheck={false} />
-        </label>
       </div>
       <div className="sb-sort">
         <label>
@@ -84,59 +78,55 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
         </label>
       </div>
       <ToneKey />
-      {shown.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Subnet</th>
-              <th scope="col" aria-sort={sorted(-1)}><button type="button" onClick={() => order(-1)}>Score</button></th>
-              {COLS.map((c) => (
-                <th key={c.key} scope="col" aria-sort={sorted(c.i)}><button type="button" onClick={() => order(c.i)}>{c.head}</button></th>
-              ))}
-              <th scope="col"><span className="sr-only">Compare</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => {
-              const on = picks.includes(r.n);
-              return (
-                <tr key={r.n} data-v={r.verdict} data-on={on || undefined}>
-                  <th scope="row">
-                    <a href={`${base}/${r.slug}`}>
-                      <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
-                      <span><b>{r.name}</b><i>Subnet {r.n}</i></span>
-                    </a>
-                  </th>
-                  <td className="sb-s" data-won={r.score === high ? "yes" : undefined}>
-                    {r.score === high ? <Ahead /> : null}
-                    <ScoreChip score={r.score} verdict={r.verdict} />
-                    <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
-                  </td>
-                  {COLS.map((c) => {
-                    const cell = r.cells[c.i];
-                    const top = tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
-                    return (
-                      <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
-                        <span className="sb-l">{c.head}</span>
-                        <b>{top ? <Ahead /> : null}{say(cell.w)}</b>
-                        <Meter tone={cell.tone} level={cell.level} />
-                      </td>
-                    );
-                  })}
-                  <td className="sb-p">
-                    <button type="button" aria-pressed={on} onClick={() => toggle(r.n)}>
-                      <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
-                      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      ) : (
-        <p className="sg-none">No subnet matches &ldquo;{find.trim()}&rdquo;.</p>
-      )}
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Subnet</th>
+            <th scope="col" aria-sort={sorted(-1)}><button type="button" onClick={() => order(-1)}>Score</button></th>
+            {COLS.map((c) => (
+              <th key={c.key} scope="col" aria-sort={sorted(c.i)}><button type="button" onClick={() => order(c.i)}>{c.head}</button></th>
+            ))}
+            <th scope="col"><span className="sr-only">Compare</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((r) => {
+            const on = picks.includes(r.n);
+            return (
+              <tr key={r.n} data-v={r.verdict} data-on={on || undefined}>
+                <th scope="row">
+                  <a href={`${base}/${r.slug}`}>
+                    <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
+                    <span><b>{r.name}</b><i>Subnet {r.n}</i></span>
+                  </a>
+                </th>
+                <td className="sb-s" data-won={r.score === high ? "yes" : undefined}>
+                  {r.score === high ? <Ahead /> : null}
+                  <ScoreChip score={r.score} verdict={r.verdict} />
+                  <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
+                </td>
+                {COLS.map((c) => {
+                  const cell = r.cells[c.i];
+                  const top = tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
+                  return (
+                    <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
+                      <span className="sb-l">{c.head}</span>
+                      <b>{top ? <Ahead /> : null}{say(cell.w)}</b>
+                      <Meter tone={cell.tone} level={cell.level} />
+                    </td>
+                  );
+                })}
+                <td className="sb-p">
+                  <button type="button" aria-pressed={on} onClick={() => toggle(r.n)}>
+                    <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
+                    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       {few && list.length > FIRST ? (
         <button type="button" className="btn-out sg-all" onClick={() => setAll(true)}>Show all {list.length}</button>
       ) : null}

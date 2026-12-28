@@ -112,7 +112,7 @@ test("the phone's switch and rows of panels: plain links to the page's own ancho
   assert.ok(!/use client/.test(src));
   assert.match(src, /<nav className="ps" aria-label="Parts of the hub">\s*\{PARTS\.map\(\(p, i\) => \(\s*<a key=\{p\.key\} href=\{i \? `#\$\{p\.at\}` : "#top"\} data-part-link=\{p\.key\}>/);
   assert.match(src, /<nav key=\{p\.key\} className="pb" data-part=\{p\.key\} aria-label=\{`\$\{p\.label\} panels`\}>/);
-  assert.match(read(`${C}Sidebar.tsx`), /<\/a>\s*<PartSwitch \/>\s*<QuickFind \/>/);
+  assert.match(read(`${C}Sidebar.tsx`), /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>/);
   const css = read(`${HUB}parts.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.ps \{ display: flex;[^}]*height: 44px;/);
   assert.match(css, /\.pb \{\s*position: sticky; top: 56px;[^}]*height: 48px;/);

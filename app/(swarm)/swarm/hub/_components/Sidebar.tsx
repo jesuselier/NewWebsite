@@ -71,7 +71,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
       </a>
       <PartSwitch />
-      <QuickFind />
+      <QuickFind base={links.subnets} />
       <MoreButton />
       <nav className="mem-nav" aria-label="Members' pages">
         <a href={links.portfolio}>Portfolio</a>

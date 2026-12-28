@@ -8617,3 +8617,10 @@ holdings quickly / If I click on the subnet it should show me the subnet quickly
 - A member's page says its name in the bar, beside the mark, so it opens on its numbers and not on a title. The heading is still there for screen readers.
 - Controls take one line: 24H, 7D, 30D where the words do not fit. The Terminal's own tools (dollars or TAO, Arrange, Add a tile) come after its tiles.
 - A window has a grabber and closes when a finger pulls it down, or flicks it. The close button, Back and Escape still do.
+
+**Dec 28, 2026, a wallet in the search, and one search on a page.** Jesus: "on that search bar I should be able to just paste a wallet and get its holding info as well not just subnets / I also see two search bars".
+- The bar's search takes a subnet or a wallet, on the hub (`QuickFind.tsx`) and on every other Swarm page (`Finder.tsx`). An address opens whale watch's own window over the page (`_member/WalletLook.tsx`, loaded when a member opens a search): what the wallet is worth, its TAO, each subnet, and what changed in 24 hours, 7 and 30 days.
+- The member's browser reads it from Bittensor's public nodes (`whales/_components/useLook.ts`): now in about a second, the three past days one or two later. The address is in no address, request or store of ours (tests/hub-wallet-look.test.mjs). Names come as one whole list (`api/hub/whales/names`, members only).
+- Every wallet in a list of ten can be opened now, not only those whale watch follows; on Trending too.
+- A visitor who pastes one is led to the members' door.
+- One search on a page: the fields on the screener, All subnets and the scores are gone. The screener's own shows only while the search holds its table to something, with the button that ends it. Words from what a subnet does ("inference") still find it, in the bar's search now.

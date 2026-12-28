@@ -103,8 +103,9 @@
   .cmp-go { width: 44px; padding: 0; }
   .cmp-go span { width: 9px; height: 9px; margin-left: -4px; overflow: hidden; border: solid currentColor; border-width: 2px 2px 0 0; rotate: 45deg; text-indent: 20px; white-space: nowrap; }
 }
-/* on phones the bar's search finds a subnet; this one shows only while it holds the table to one */
-@media (max-width: 1023px) { .scr-find:has(input:placeholder-shown):not(:focus-within) { display: none !important; } }
+/* one search on the page (Jesus, Dec 28, 2026: "I also see two search bars"): the bar's. This one shows only while that one
+   holds the table to what was searched, with the button that ends it */
+.scr-find:has(input:placeholder-shown):not(:focus-within) { display: none !important; }
 
 /* ---------- a phone: a panel is a screen (Jesus, Dec 28, 2026: "I need the site as a whole to be more mobile friendly") ----------
    No box around it: its name as large as a page's, its rows as wide as the phone, nothing to read under 13 px but a

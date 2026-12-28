@@ -378,6 +378,9 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.equal(at("").length, rows.length);
   assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : <Finder base=\{links\.subnets\} bar \/>\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
+  // and what a subnet says it does, last, from three letters on
+  const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];
+  assert.deepEqual([findNames(said, "inference"), findNames(said, "gpu"), findNames(said, "in")].map((l) => l.map((r) => r.n)), [[64], [51], []]);
   const names = read("lib/hub/sources-subnet-pages.ts").match(/export async function getSubnetNames[\s\S]*?\n\}/)[0];
   assert.ok(!/getCandleBook|read\(\)/.test(names), "the names need no candles");
   assert.match(read("app/(swarm)/swarm/api/hub/subnets/route.ts"), /s-maxage=600, stale-while-revalidate=86400/);

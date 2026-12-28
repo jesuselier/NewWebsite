@@ -172,6 +172,23 @@ const walletsCached = cached(
 /** The teams' own wallets by subnet: sources-subnet-facts.ts getTeams. */
 export type Teams = ReadonlyMap<number, ReadonlySet<string>>;
 
+/** Whose a wallet is said to be; `team`: the subnet whose team it belongs to. */
+function whoIs(w: string, team: number | undefined, nets: ReadonlyMap<number, WhaleNet>): Who | null {
+  const called = (n: number) => nets.get(n)?.name ?? `Subnet ${n}`;
+  const likely = LIKELY_TEAM[w];
+  const known = KNOWN[w];
+  if (known) return known.works === undefined ? known : { ...known, note: `Works with ${called(known.works)}` };
+  if (EXCHANGES.has(w)) return { kind: "exchange", name: null, of: null };
+  if (team !== undefined) return { kind: "team", name: `${called(team)} team`, of: team };
+  return likely === undefined ? null : { kind: "likely", name: `Likely ${called(likely)} team`, of: likely };
+}
+
+/** Every wallet with a name, for one that is pasted into the search (useLook.ts): it may be in none of whale watch's lists. */
+export function namedWallets(teams: Teams, nets: ReadonlyMap<number, WhaleNet>): Record<string, Who> {
+  const by = new Map([...teams].flatMap(([n, set]) => [...set].map((w): [string, number] => [w, n])));
+  return Object.fromEntries([...new Set([...by.keys(), ...Object.keys(KNOWN), ...EXCHANGES, ...Object.keys(LIKELY_TEAM)])].map((w) => [w, whoIs(w, by.get(w), nets)!]));
+}
+
 /** Everything whale watch shows, or null when the chain did not answer. */
 export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number, WhaleNet>, taoUsd: number | null): Promise<WhaleView | null> => {
   const snap = await getBittensor();
@@ -188,16 +205,8 @@ export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number
   const actors = new Map(acts);
   const who: Record<string, Who> = {};
   for (const w of new Set([...whales.map((x) => x.w), ...moves.flatMap((m) => m ?? []).map((m) => m[0])])) {
-    const called = (n: number) => nets.get(n)?.name ?? `Subnet ${n}`;
-    const likely = LIKELY_TEAM[w];
     const team = by.get(w) ?? (actors.get(w) ?? []).flatMap((a) => by.get(a) ?? [])[0];
-    const known = KNOWN[w];
-    if (known) who[w] = known.works === undefined ? known : { ...known, note: `Works with ${called(known.works)}` };
-    else if (EXCHANGES.has(w)) who[w] = { kind: "exchange", name: null, of: null };
-    else if (team !== undefined) who[w] = { kind: "team", name: `${called(team)} team`, of: team };
-    else if (likely !== undefined) who[w] = { kind: "likely", name: `Likely ${called(likely)} team`, of: likely };
-    else if (name.has(w)) who[w] = { kind: "validator", name: name.get(w)!, of: null };
-    else who[w] = { kind: "whale", name: null, of: null };
+    who[w] = whoIs(w, team, nets) ?? (name.has(w) ? { kind: "validator", name: name.get(w)!, of: null } : { kind: "whale", name: null, of: null });
   }
   return {
     at,

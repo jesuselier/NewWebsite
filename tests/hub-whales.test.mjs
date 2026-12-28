@@ -170,10 +170,10 @@ test("names: every wallet once and its checksum right, an exchange never by name
 });
 
 test("members only: the desk's numbers and the wallets ask who is there first, are never stored, and are not for search engines", () => {
-  for (const f of ["desk/[page]", "whales/[n]"]) {
+  for (const f of ["desk/[page]", "whales/[n]", "whales/names"]) {
     const src = read(`app/(swarm)/swarm/api/hub/${f}/route.ts`);
     assert.match(src, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/, f);
-    assert.ok(src.indexOf("isMember(request)") < src.indexOf("await params"), `${f}: before anything is read`);
+    assert.ok(src.indexOf("isMember(request)") < src.search(/await (?:params|get\w+\()/), `${f}: before anything is read`);
     assert.match(src, /"Cache-Control": "private, no-store"/);
     assert.match(src, /"X-Robots-Tag": "noindex"/);
   }
@@ -223,7 +223,7 @@ test("a move's row: the wallet opens its holdings, the subnet opens the subnet, 
   const source = read("lib/hub/sources-whales.ts");
   assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);
   assert.match(source, /\.filter\(\(w\) => !big\.has\(w\)\)/);
-  assert.match(read(`${w}Sheet.tsx`), /view\.whales\.find\(\(x\) => x\.w === look\.w\) \?\? view\.movers\.find/);
+  assert.match(read(`${w}Sheet.tsx`), /page\.whales\.find\(\(x\) => x\.w === w\) \?\? page\.movers\.find/);
   assert.match(read("lib/hub/sources-desk.ts"), /return \{ whales, rows: view\?\.rows\.map\(netRow\) \?\? \[\] \};/);
   // a label stays in the member's browser
   assert.ok(!/fetch\(|sendBeacon/.test(read("app/(swarm)/swarm/_member/labels.ts") + read("app/(swarm)/swarm/_member/LabelForm.tsx")));

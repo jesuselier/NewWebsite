@@ -7,7 +7,7 @@ import { getCandleBook } from "./sources-candles";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
-import { getBigWallets } from "./sources-whales";
+import { getBigWallets, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays } from "./sources-price";
@@ -15,7 +15,7 @@ import { CANDLE_RANGES, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCand
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
-import type { WhaleView } from "./whales";
+import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
 import { TAO_RANGES } from "./taoPrice";
@@ -140,6 +140,17 @@ export async function getSubnetNames(): Promise<NameRow[]> {
   const [snap, ids] = await Promise.all([getBittensor(), getSubnetIdentities()]);
   if (!snap.ok) return [];
   return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined) }));
+}
+
+/** The search's list (api/hub/subnets): the names, and in one line what each subnet does, so "inference" finds one too. */
+export async function getSubnetFinder(): Promise<NameRow[]> {
+  const [names, snap, ids] = await Promise.all([getSubnetNames(), getBittensor(), getSubnetIdentities()]);
+  const since = new Map(snap.ok ? snap.data.subnets.map((r) => [r.netuid, r.registeredAt]) : []);
+  return names.map((x) => {
+    const at = since.get(x.n);
+    const line = (at === undefined ? null : storyOf(x.n, at)?.line) ?? (ids.ok ? ids.data[x.n]?.about : null);
+    return line ? { ...x, line } : x;
+  });
 }
 
 /** What anyone may read about a subnet (Dec 28, 2026): its price, its chart, its size and its story. */
@@ -297,6 +308,12 @@ export const getWhaleView = cache(async (): Promise<WhaleView | null> => {
   if (!names.length) return null;
   return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])), book.taoUsd);
 });
+
+/** Every wallet somebody has put a name to, for members (api/hub/whales/names). */
+export async function getWalletNames(): Promise<Record<string, Who>> {
+  const [names, teams] = await Promise.all([getSubnetNames(), getTeams()]);
+  return namedWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])));
+}
 
 /** The last reading at or before `t`, when it is no more than a quarter of an hour older. */
 function priceAt(points: ReturnType<Read["book"]["points"]>, t: number): number | null {

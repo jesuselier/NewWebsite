@@ -10,8 +10,8 @@ import "./window.css";
 const whole = (x: number) => (x > 0 && x < 0.01 ? "under 1%" : `${Math.round(x * 100)}%`);
 
 /** A subnet's ten biggest wallets: whose, how much, how much is locked. The marked ones are lit up. A tap opens the wallet
-    where there is more to see, and otherwise names it (Jesus: "Add the ability to label a whale wallet"). */
-export default function TopTenList({ rows, mark, value, onWallet, onPick }: { rows: readonly TopRow[]; mark: readonly string[]; value: (tokens: number) => string; /** Which can be opened. */ onWallet?: (w: string) => boolean; onPick?: (w: string) => void }) {
+    where the page can show it, and otherwise names it (Jesus: "Add the ability to label a whale wallet"). */
+export default function TopTenList({ rows, mark, value, onPick }: { rows: readonly TopRow[]; mark: readonly string[]; value: (tokens: number) => string; onPick?: (w: string) => void }) {
   const most = Math.max(...rows.map((r) => r.total), 1);
   const labels = useLabels();
   const [naming, setNaming] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export default function TopTenList({ rows, mark, value, onWallet, onPick }: { ro
       {rows.map((r, i) => {
         const on = mark.includes(r.w);
         const label = labels[r.w];
-        const opens = !!onPick && !on && !!onWallet?.(r.w);
+        const opens = !!onPick && !on && r.kind !== "chain";
         const about = label ? (r.kind === "whale" && r.who === "Whale" ? null : r.who) : r.note;
         const inside = (
           <>

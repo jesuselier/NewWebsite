@@ -104,7 +104,7 @@ export function bigRows(by: Stakes, price: Prices, row: number, all: number): [r
 
 /** One subnet of a whale: tokens now, what changed over each span, its place among the holders. */
 export type Hold = [n: number, now: number, d1: number | null, d7: number | null, d30: number | null, place: number];
-export type Whale = { w: string; holds: Hold[] };
+export type Whale = { w: string; holds: Hold[]; /** Its TAO, staked or not: only of a wallet somebody looked up (walletLook.ts). */ tao?: number };
 /** One wallet's change in one subnet, in tokens. */
 export type Move = [w: string, n: number, by: number];
 
