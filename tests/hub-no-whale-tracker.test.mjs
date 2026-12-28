@@ -50,7 +50,7 @@ test("the nav, the mobile menu, the scrollspy and the footer groups have no Whal
 });
 
 test("the page renders no whale section, imports none of its parts and keeps no Whale tracker group in Sources and method", () => {
-  const page = noComments(read(`${HUB}page.tsx`));
+  const page = noComments(read(`${HUB}HubPage.tsx`));
   assert.doesNotMatch(page, /WhaleSection|_components\/Whales|charts-whales\.css|WHALE_DEFINITIONS/);
   assert.ok(!("WHALE_DEFINITIONS" in definitions), "definitions.ts exports no WHALE_DEFINITIONS");
   // no definition the footer shows names the section or its panel
@@ -195,7 +195,7 @@ test("the page loads nothing it does not show: every read is used, and the whale
 
   // the page: every name it declares is used (a read nobody uses still runs at every regeneration), and no loader's
   // answer is thrown away but the screener's preload (Screener.tsx awaits what it starts)
-  const { declared, dropped, calls } = pageReads(read(`${HUB}page.tsx`));
+  const { declared, dropped, calls } = pageReads(read(`${HUB}HubPage.tsx`));
   assert.ok(declared.some((d) => d.loader === "getMarks") && declared.some((d) => d.name === "renderedAt"), "the parser found the page's reads");
   for (const d of declared) {
     assert.ok(d.all > 0, `page.tsx loads ${d.name}${d.loader ? ` (${d.loader})` : ""} at every regeneration and nothing reads it: delete the read and what only it used`);
@@ -223,7 +223,7 @@ test("the whale read is deleted with its last reader: its loader, cache keys, pa
   // nothing in the app or lib/hub names the loader, its cache entries, its types, its requests or its host (comments
   // aside: the notes in sources.ts say what went and what it cost)
   const code = [...walk("app/"), ...walk("lib/")].filter((f) => /\.(tsx?|mjs|css)$/.test(f));
-  assert.ok(code.includes("lib/hub/sources.ts") && code.includes(`${HUB}page.tsx`));
+  assert.ok(code.includes("lib/hub/sources.ts") && code.includes(`${HUB}HubPage.tsx`));
   for (const f of code) {
     assert.doesNotMatch(
       noComments(read(f)),

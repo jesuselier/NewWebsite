@@ -1197,7 +1197,7 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
 });
 
 test("the pool tax burn's key links to the burns page in both keys, τ and $ (Dec 17, 2026)", () => {
-  const page = readFileSync(new URL("../app/(swarm)/swarm/hub/page.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/(swarm)/swarm/hub/HubPage.tsx", import.meta.url), "utf8");
   assert.match(page, /<BittensorSection [^>]*burnsHref=\{links\.burns\} \/>/);
   const live = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SupplyLive.tsx", import.meta.url), "utf8");
   // the key's last item, after the label and value pairs: one link, the arrow drawn by the stylesheet

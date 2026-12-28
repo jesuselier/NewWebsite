@@ -156,13 +156,12 @@ test("phones: each row a card in the same table, the header row visually hidden 
   assert.match(css, /@container \(min-width: 1200px\) \{\s*\.xch-tb thead th:nth-child\(1\) \{ width: 240px; \}\s*\.xch-tb thead th:nth-child\(2\) \{ width: 420px; \}/);
 });
 
-test("placement: after The Attention Cycle and before the CTA, in the nav and the phone menu, its own Sources and method group", () => {
-  const page = read(`${HUB}page.tsx`);
+test("placement: after The Attention Cycle and before the footer, in the nav and the phone menu, its own Sources and method group", () => {
+  const page = read(`${HUB}HubPage.tsx`);
   const at = (s) => page.indexOf(s);
-  assert.ok(at("<AttentionSection />") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<SaleCta ") && at("<SaleCta ") < at("<Footer "), "Attention, Exchanges, CTA, footer");
-  // the CTA stays right above the footer: with a section between them its button sat in the top 56 px at the page's
-  // end on desktop, which the gold hand-off's observer ignores (the phones' top bar), and two gold buttons showed
-  assert.match(page, /<ExchangesSection \/>\s*<SaleCta [^>]*\/>\s*<Footer /);
+  assert.ok(at("<AttentionSection />") < at("<ExchangesSection />") && at("<ExchangesSection />") < at("<Footer "), "Attention, Exchanges, footer");
+  // a member's page since Dec 28, 2026: nothing on it asks them to join again
+  assert.ok(!page.includes("<SaleCta "));
   assert.ok(at('import "./hub.css"') < at('import "./charts-exchanges.css"') && at('import "./charts-attention.css"') < at('import "./charts-exchanges.css"'));
   assert.match(page, /\{ title: EXCHANGES_SECTION\.label, items: EXCHANGE_DEFINITIONS \}/);
   // the section's anchor is the nav's id
@@ -179,7 +178,8 @@ test("placement: after The Attention Cycle and before the CTA, in the nav and th
 
 test("the gold hand-off is untouched: Join Swarm links and gold buttons stay where they were", () => {
   const count = (f, re) => (code(f).match(re) || []).length;
-  assert.equal(count(`${HUB}_components/Sidebar.tsx`, /data-join=""/g), 1);
+  // the sidebar is a member's: Sign out, no Join Swarm (Dec 28, 2026)
+  assert.equal(count(`${HUB}_components/Sidebar.tsx`, /data-join=""/g), 0);
   assert.equal(count(`${HUB}_components/SaleCta.tsx`, /data-join=""/g), 2);
   assert.equal(count(SECTION, /data-join|cta-btn|btn-gold|join-side/g), 0);
   const client = read(`${HUB}_components/HubClient.tsx`);

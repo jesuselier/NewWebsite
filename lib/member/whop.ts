@@ -1,0 +1,90 @@
+// Swarm members only (Dec 28, 2026): the three questions this site asks Whop, on the server only. Whop's own docs:
+// docs.whop.com/developer/guides/oauth ("Sign in with Whop") and docs.whop.com/api-reference/users/check-user-access.
+// Nothing but the member's Whop user id is kept: not their name, their email or any token.
+
+export const WHOP_API = "https://api.whop.com";
+const VERSION = "2026-12-23";
+
+type Fetch = typeof fetch;
+
+/** The address of Whop's own sign-in page for one sign-in. */
+export function authorizeUrl(p: { clientId: string; redirectUri: string; state: string; nonce: string; challenge: string }): string {
+  const u = new URL("/oauth/authorize", WHOP_API);
+  u.search = new URLSearchParams({
+    response_type: "code",
+    client_id: p.clientId,
+    redirect_uri: p.redirectUri,
+    scope: "openid",
+    state: p.state,
+    nonce: p.nonce,
+    code_challenge: p.challenge,
+    code_challenge_method: "S256",
+  }).toString();
+  return u.toString();
+}
+
+const opts = (ms: number): RequestInit => ({ cache: "no-store", redirect: "error", signal: AbortSignal.timeout(ms) });
+
+/** The Whop user id behind a finished sign-in. Throws when Whop refuses the code, does not answer, or answers for another sign-in. */
+export async function whoSignedIn(
+  p: { clientId: string; clientSecret: string; redirectUri: string; code: string; verifier: string; nonce: string },
+  get: Fetch = fetch,
+): Promise<string> {
+  const res = await get(`${WHOP_API}/oauth/token`, {
+    ...opts(8_000),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ grant_type: "authorization_code", code: p.code, redirect_uri: p.redirectUri, client_id: p.clientId, client_secret: p.clientSecret, code_verifier: p.verifier }),
+  });
+  if (!res.ok) throw new Error(`whop token: ${res.status} ${await reason(res)}`);
+  const token = (await res.json()) as { access_token?: unknown; id_token?: unknown };
+  if (typeof token.access_token !== "string") throw new Error("whop token: no access token");
+  if (typeof token.id_token === "string" && nonceOf(token.id_token) !== p.nonce) throw new Error("whop token: another sign-in's answer");
+  const me = await get(`${WHOP_API}/oauth/userinfo`, { ...opts(8_000), headers: { Authorization: `Bearer ${token.access_token}` } });
+  if (!me.ok) throw new Error(`whop userinfo: ${me.status}`);
+  const { sub } = (await me.json()) as { sub?: unknown };
+  if (typeof sub !== "string" || !/^user_[A-Za-z0-9]+$/.test(sub)) throw new Error("whop userinfo: no user id");
+  return sub;
+}
+
+/** Whop's own error word ("invalid_client"), never a whole answer: it goes to the log. */
+async function reason(res: Response): Promise<string> {
+  const j = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof j?.error === "string" && /^[a-z_]{1,40}$/.test(j.error) ? j.error : "";
+}
+
+/** The nonce inside an id token. Its signature is not checked: it came straight from Whop over HTTPS, never through the browser. */
+function nonceOf(idToken: string): string | null {
+  try {
+    const n = JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString("utf8")).nonce;
+    return typeof n === "string" ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "down": no answer to go by (Whop is out, or our key was refused), which is never taken for a no. */
+export type Access = "yes" | "no" | "down";
+
+/** Is this person a member now? Yes with any one of the products; Whop follows renewals, cancellations and refunds itself. */
+export async function hasAccess(user: string, products: readonly string[], apiKey: string, get: Fetch = fetch, ms = 6_000): Promise<Access> {
+  const one = async (product: string): Promise<Access> => {
+    try {
+      const res = await get(`${WHOP_API}/api/v1/users/${encodeURIComponent(user)}/access/${encodeURIComponent(product)}`, {
+        ...opts(ms),
+        headers: { Authorization: `Bearer ${apiKey}`, "Api-Version-Date": VERSION },
+      });
+      if (!res.ok) {
+        console.error(`[member] whop access ${product}: ${res.status}`);
+        return "down";
+      }
+      const j = (await res.json()) as { has_access?: unknown };
+      return j.has_access === true ? "yes" : j.has_access === false ? "no" : "down";
+    } catch (error) {
+      console.error(`[member] whop access ${product}: ${(error as Error)?.message}`);
+      return "down";
+    }
+  };
+  const all = await Promise.all(products.map(one));
+  return all.includes("yes") ? "yes" : all.length && all.every((a) => a === "no") ? "no" : "down";
+}

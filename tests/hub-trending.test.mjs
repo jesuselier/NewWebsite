@@ -9,6 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 import {
   TREND_DEFINITIONS,
   TREND_GAP_MS,
@@ -310,7 +311,7 @@ test("the loader: public nodes only (never the archive), one entry an hour kept 
   assert.match(code, /const WAIT_MS = 15_000;/);
   assert.match(code, /after\(\(\) => job\);/);
   // the read starts with the chain snapshot, beside the page's other reads
-  assert.match(read(`${HUB}page.tsx`), /getTrendReadings\(b\.ok \? b\.data\.network\.block : null\)/);
+  assert.match(read(`${HUB}HubPage.tsx`), /getTrendReadings\(b\.ok \? b\.data\.network\.block : null\)/);
 });
 
 // ---------- the view
@@ -390,11 +391,12 @@ test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut 
 });
 
 test("the built hub (when present): the shortcut in both navs, one Trending panel, no Perps or ETH/BTC tab", (t) => {
-  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
-  if (!existsSync(file)) {
-    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
+  const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8");
   const labels = [...html.matchAll(/<a class="nav-it" href="#([^"]+)" data-spy="([^"]+)"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => {
     assert.equal(m[1], m[2]);

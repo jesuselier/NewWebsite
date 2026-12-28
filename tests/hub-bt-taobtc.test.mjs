@@ -261,7 +261,7 @@ test("panel: TAO price's BTC view since Dec 16, 2026, the page's own reads (no n
   assert.match(bt, /const pair = marks\.ok \? pairNow\(marks\.data\.coins, marks\.asOf\) : null;/);
   // sent without TAO's closes when the USD view's days give them back (taoBtcWire, Dec 20, 2026)
   assert.match(bt, /btc=\{series \? \{ series: taoBtcWire\(series, rows\.t0, rows\.days\), now: pair, title: "TAO price in BTC" \} : null\}/);
-  assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /<BittensorSection bittensor=\{bittensor\} tao=\{tao\} marks=\{marks\} bthist=\{bthist\}[^>]* btc=\{btc\} /);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<BittensorSection bittensor=\{bittensor\} tao=\{tao\} marks=\{marks\} bthist=\{bthist\}[^>]* btc=\{btc\} /);
   // the age note follows the read that turns old first, TAO's candles or BTC's closes (taoBtcAge, the B2 review), in the BTC view
   assert.match(bt, /const btcAge = series && tao\.ok && btc\.ok \? taoBtcAge\(tao\.asOf, btc\.asOf\) : null;/);
   const view = read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx");

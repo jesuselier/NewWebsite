@@ -587,7 +587,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
 test("first paint and live poll on one price: the mid on the server too; the TAO chip's unit never wraps alone", () => {
   // the page's TAO price and the heatmap's prices are the mid (shownPx), the price the live poll carries on: the
   // first live answer moves no number that the market did not move
-  assert.match(read("app/(swarm)/swarm/hub/page.tsx"), /pageTaoMark\(taoCoin && marks\.ok \? \{ px: shownPx\(taoCoin\), asOf: marks\.asOf \}/);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /pageTaoMark\(taoCoin && marks\.ok \? \{ px: shownPx\(taoCoin\), asOf: marks\.asOf \}/);
   assert.match(read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx"), /const px = coin \? shownPx\(coin\) : null;/);
   assert.match(read("lib/hub/market.ts"), /const px = shownPx\(m\);/);
   // "+1.23% 24H": the number keeps the width of "+00.00%" (an invisible copy in the same grid cell) and the unit is

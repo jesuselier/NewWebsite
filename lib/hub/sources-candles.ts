@@ -17,7 +17,8 @@ import { DAY, packPrice, packVol, seedPoints, unpackPrice, unpackVol, type Candl
 //   hub-sub-hour-v1     every subnet's price and traded counter at ONE block, a multiple of 300: kept for good (a
 //                       finalized block never changes), about 5 KB
 //   hub-sub-day-v1      24 of those hours together, once all are read: kept for good, about 60 KB
-//   hub-hl-tao-1h-v1    TAO's hourly dollar price over the last 92 days (Hyperliquid), 10 minutes, about 50 KB
+//   hub-hl-tao-1h-v2    TAO's hourly dollar candles over the last 92 days (Hyperliquid), 10 minutes, about 75 KB (v2,
+//                       Dec 28, 2026: with the high and the low, for the price page's chart)
 //
 // A new hour is read from the public node while it still has the block (about 50 minutes), else from the archive, in
 // this instance's archive queue (sources.ts archiveTurn: at most 6 blocks a minute, none after a refusal). An hour nobody
@@ -182,20 +183,29 @@ async function readSince(head: number): Promise<Since> {
   return since;
 }
 
+/** An hour of TAO in dollars: TaoRate's three, then its high and low. */
+export type HourCandle = readonly [t: number, o: number, c: number, h: number, l: number];
+
 const rateCached = cached(
-  async (): Promise<{ data: TaoRate; asOf: number }> => {
+  async (): Promise<{ data: HourCandle[]; asOf: number }> => {
     const now = Date.now();
     const raw = await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval: "1h", startTime: now - RATE_DAYS * DAY, endTime: now } });
     if (!Array.isArray(raw) || raw.length < 24) throw Object.assign(new Error("candles: no hourly TAO price"), { name: "BadData" });
-    const rows = raw.flatMap((c: { t?: unknown; o?: unknown; c?: unknown }): [number, number, number][] => {
-      const row: [number, number, number] = [Number(c.t), Number(c.o), Number(c.c)];
-      return row.every((x) => Number.isFinite(x) && x > 0) ? [row] : [];
+    const rows = raw.flatMap((c: { t?: unknown; o?: unknown; c?: unknown; h?: unknown; l?: unknown }): HourCandle[] => {
+      const row: HourCandle = [Number(c.t), Number(c.o), Number(c.c), Number(c.h), Number(c.l)];
+      return row.every((x) => Number.isFinite(x) && x > 0) && row[3] >= Math.max(row[1], row[2]) && row[4] <= Math.min(row[1], row[2]) ? [row] : [];
     });
     return sized("taohour", { data: rows, asOf: now });
   },
-  ["hub-hl-tao-1h-v1"],
+  ["hub-hl-tao-1h-v2"],
   { revalidate: 600, tags: ["hub-hl-tao-1h"] },
 );
+
+/** TAO's hourly dollar candles of the last 92 days, oldest first (empty: not read), once per page render. */
+export const getTaoHours = cache(async (): Promise<readonly HourCandle[]> => {
+  const got = await settle("tao", "Hyperliquid", () => rateCached(), "tao-1h");
+  return got.ok ? got.data : [];
+});
 
 export type CandleBook = {
   /** When the newest reading was taken (ms). */
@@ -214,7 +224,7 @@ export type CandleBook = {
 
 /** Every subnet's readings, once per page render. Never throws: what could not be read is a gap. */
 export const getCandleBook = cache(async (): Promise<CandleBook> => {
-  const [snap, rate, marks] = await Promise.all([getBittensor(), settle("tao", "Hyperliquid", () => rateCached(), "tao-1h"), getMarks()]);
+  const [snap, rate, marks] = await Promise.all([getBittensor(), getTaoHours(), getMarks()]);
   const head = snap.ok ? snap.data.network.block : null;
   let since: Since = { t: [], p: {}, v: {} };
   if (head !== null) {
@@ -225,7 +235,7 @@ export const getCandleBook = cache(async (): Promise<CandleBook> => {
   }
   const seedEnd = seed.t[seed.t.length - 1] ?? 0;
   const mark = marks.ok ? (marks.data.coins.find((c) => c.coin === "TAO")?.markPx ?? null) : null;
-  const rows = rate.ok ? rate.data : [];
+  const rows = rate.map(([t, o, c]) => [t, o, c] as const);
   const nowRow = snap.ok ? new Map(snap.data.subnets.map((s) => [s.netuid, s])) : null;
   const nowAt = snap.ok ? snap.asOf : 0;
   const memo = new Map<number, Point[]>();

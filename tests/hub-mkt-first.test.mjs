@@ -6,13 +6,14 @@
 // first").
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const HUB = "app/(swarm)/swarm/hub/";
 const C = `${HUB}_components/`;
 const sentiment = read(`${C}SentimentSection.tsx`);
-const page = read(`${HUB}page.tsx`);
+const page = read(`${HUB}HubPage.tsx`);
 
 /** Where `s` (text, or a pattern with any spacing) is in `src`, once. */
 const once = (src, s, what) => {
@@ -58,11 +59,12 @@ test("the page: the h1, Market sentiment, then Bittensor; the section keeps its 
 });
 
 test("the built hub (when present): the crypto heatmap is the first panel, Trending second, then TAO price and the subnet heatmap", (t) => {
-  const file = new URL("../.next/server/app/swarm/hub.html", import.meta.url);
-  if (!existsSync(file)) {
-    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
+  const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8");
   const main = html.slice(html.indexOf('<main class="main" id="main"'));
   // every panel and section in page order
@@ -86,9 +88,9 @@ test("the built hub (when present): the crypto heatmap is the first panel, Trend
   // keeps the old anchor
   assert.ok(main.indexOf('<div class="hm-fig" data-hk="mkt">') < main.indexOf('id="trending"'));
   assert.equal(main.split('id="sentiment-btc"').length, 2);
-  // the skip link and the stored view's script before the page's content, one JSON-LD
+  // the skip link and the stored view's script before the page's content; the JSON-LD is the public page's, at the same address
   assert.ok(html.indexOf('<a class="skip" href="#main">') < html.indexOf('<main class="main" id="main"'));
-  assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 1);
+  assert.equal((html.match(/<script type="application\/ld\+json">/g) || []).length, 0);
 });
 
 test("the page's Updated stamp follows the crypto heatmap, its first panel, live with its marks, and is said once", () => {

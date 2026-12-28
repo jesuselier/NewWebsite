@@ -1,5 +1,5 @@
 import { EXCHANGES_SECTION } from "@/lib/hub/exchanges";
-import { SOCIAL, type HubLinks } from "@/lib/hub/links";
+import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "./charts/Icons";
 import { DISCLAIMER } from "./Footer";
 import QuickFind from "./QuickFind";
@@ -128,14 +128,20 @@ function Socials({ quiz }: { quiz: string }) {
   );
 }
 
+/** The hub is for signed-in Swarm members (Dec 28, 2026), so Join Swarm's place is Sign out's: a form, so no link can do it. */
+function SignOut() {
+  return (
+    <form className="side-out" action={SIGN_OUT} method="post">
+      <button type="submit">Sign out</button>
+    </form>
+  );
+}
+
 /**
- * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). Join Swarm opens
- * the pitch at the top (/join, or /swarm on previews) in the same tab, so the reader sees what Swarm is before the
- * checkout further down that page (Jesus, December 3, 2026): a plain link, since the pitch is a static page. It is
- * gold while the bottom CTA's gold button is off screen and turns to the outline style when that one shows
- * (HubClient sets html[data-cta]), so a view never has two gold buttons; without JavaScript it stays outline.
+ * The sidebar at 1024px and wider, a sticky top bar with a Menu below that (one element, two layouts). The logo
+ * leads to the price page (joinswarm.ai/). Members have joined, so there is no Join Swarm here since Dec 28, 2026.
  * The quick subnet search (QuickFind, Dec 16, 2026) follows the logo: a field under it in the sidebar, a search button
- * before Join Swarm in the top bar.
+ * in the top bar.
  * The burns page (Dec 17, 2026, joinswarm.ai/burns) is a page of its own, so its link is set apart from the section links:
  * a row under the search in the sidebar, a 44 px tile after the logo in the top bar (hub.css places it before the
  * search), and the first link in the Menu. Its flame and arrow are drawn by hub.css, a static file, so the hub's HTML
@@ -151,7 +157,7 @@ function Socials({ quiz }: { quiz: string }) {
 export default function Sidebar({ links }: { links: HubLinks }) {
   return (
     <header className="side">
-      <a className="side-logo" href="#top">
+      <a className="side-logo" href={links.home}>
         {/* A small vector file with its size set: next/image would add nothing but a loader. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
@@ -172,9 +178,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <nav className="side-nav" aria-label="Hub sections">
         <SectionLinks group="nav-side" />
       </nav>
-      <a className="join-side" href={links.join} data-join="">
-        Join Swarm
-      </a>
+      <SignOut />
       {/* under 520 px a three line icon (hub.css), its name still "Menu" */}
       <button type="button" className="btn-out menu-btn" popoverTarget="hub-menu">
         <span className="menu-t">Menu</span>
@@ -198,6 +202,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         </a>
         <SectionLinks group="nav-menu" />
         <Socials quiz={links.smart} />
+        <SignOut />
       </nav>
     </header>
   );

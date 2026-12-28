@@ -82,7 +82,7 @@ test("the burns page's import graph holds none of the Bubbles' engine, the heatm
     assert.ok(!g.has(f), `${f} reaches the burns page`);
   }
   // and the hub still has them (the walker sees through to them)
-  const hub = reach("app/(swarm)/swarm/hub/page.tsx");
+  const hub = reach("app/(swarm)/swarm/hub/HubPage.tsx");
   for (const f of ["lib/hub/charts/heatmap.ts", "lib/hub/charts/bubbleView.ts"]) assert.ok(hub.has(f), f);
 });
 // ---------- lazy heatmap logos
@@ -151,5 +151,5 @@ test("the Bubbles chunk is fetched on intent only: a mouse, press, touch or focu
   // both heatmaps' switches are this one
   assert.equal((hm.match(/<ViewSwitch view=\{view\} onChange=\{\(v\) => setHeatView\("(mkt|sn)", v\)\} \/>/g) || []).length, 2);
   // the BubbleField chunk is never in the hub's static graph
-  assert.ok(!reach("app/(swarm)/swarm/hub/page.tsx").has(`${C}charts/BubbleField.tsx`));
+  assert.ok(!reach("app/(swarm)/swarm/hub/HubPage.tsx").has(`${C}charts/BubbleField.tsx`));
 });

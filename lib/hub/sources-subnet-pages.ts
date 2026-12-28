@@ -88,8 +88,9 @@ const cardOf = (s: Score | undefined): ScoreCard | null =>
 
 export type Overview = { items: OverviewItem[]; hasUsd: boolean; taoUsd: number | null };
 
+/** The list anyone may read: no score in it, not even one that is not shown (Dec 28, 2026: scores are for members). */
 export const getSubnetOverview = cache(async (): Promise<Overview> => {
-  const [got, scores] = await Promise.all([read(), getScores()]);
+  const got = await read();
   if (!got) return { items: [], hasUsd: false, taoUsd: null };
   const { rows, book, ids } = got;
   return {
@@ -107,7 +108,6 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
         logo: logoOf(r.netuid, ids[r.netuid]),
         line: own ?? ids[r.netuid]?.about ?? null,
         own: own !== null,
-        score: scores.by.has(r.netuid) ? [scores.by.get(r.netuid)!.score, scores.by.get(r.netuid)!.verdict] : null,
         cap: r.started ? r.marketCapTao : null,
         px: r.started ? r.priceTao : null,
         since: book.since(r.netuid, r.registeredAt),
@@ -120,6 +120,12 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
   };
 });
 
+/** The members' list: the same, with every score. */
+export async function getMemberOverview(): Promise<Overview> {
+  const [all, scores] = await Promise.all([getSubnetOverview(), getScores()]);
+  return { ...all, items: all.items.map((x) => { const s = scores.by.get(x.n); return s ? { ...x, score: [s.score, s.verdict] } : x; }) };
+}
+
 /** Every subnet's name and address, the biggest first: the finder in the Swarm pages' bar. No candles read. */
 export async function getSubnetNames(): Promise<NameRow[]> {
   const [snap, ids] = await Promise.all([getBittensor(), getSubnetIdentities()]);
@@ -127,6 +133,7 @@ export async function getSubnetNames(): Promise<NameRow[]> {
   return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined) }));
 }
 
+/** What anyone may read about a subnet (Dec 28, 2026): its price, its chart, its size and its story. */
 export type SubnetPageView = {
   n: number;
   name: string;
@@ -145,31 +152,40 @@ export type SubnetPageView = {
   up: boolean;
   chart: { usd: ChartSet; tao: ChartSet };
   tiles: Tile[];
+  near: { n: number; name: string; slug: string; logo: string | null; place: string }[];
+};
+/** And what Swarm members read on top: the score, what could move the price, and who could sell. */
+export type MemberSubnetView = SubnetPageView & {
   score: ScoreCard | null;
   facts: Fact[];
   /** The biggest wallets, and when the team's locked tokens unlock. */
   wallets: WalletRow[];
   unlock: Unlock | null;
-  near: { n: number; name: string; slug: string; logo: string | null; place: string }[];
 };
 
-export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageView | null> => {
-  const [got, recent, held, shorts, scores] = await Promise.all([read(), getSubnetRecent(), getHolders(), getShorts(), getScores()]);
+/** One subnet's readings that both versions of its page start from. */
+const subnetBase = cache(async (netuid: number) => {
+  const [got, recent, held] = await Promise.all([read(), getSubnetRecent(), getHolders()]);
   if (!got) throw new Error("subnet page: the chain snapshot is not there");
-  const { rows, book, ids } = got;
-  const i = rows.findIndex((r) => r.netuid === netuid);
+  const i = got.rows.findIndex((r) => r.netuid === netuid);
   if (i < 0) return null;
-  const r = rows[i];
+  const r = got.rows[i];
+  const flows = flowCells(recent.ok ? recent.data.flows : null, netuid, r.marketCapTao, r.registeredAt);
+  const holders = (held.ok && held.data.find((h) => h[0] === netuid)) || null;
+  return { ...got, i, r, flows, holders };
+});
+
+/** The page anyone may read. Nothing for members is even looked up here, so none of it can reach a visitor's browser. */
+export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageView | null> => {
+  const got = await subnetBase(netuid);
+  if (!got) return null;
+  const { rows, book, ids, i, r, flows, holders } = got;
   const name = nameOf(r);
   const id = ids[netuid];
   const points = book.points(netuid);
   const since = book.since(netuid, r.registeredAt);
   const opened = book.opened(netuid);
-  const flows = flowCells(recent.ok ? recent.data.flows : null, netuid, r.marketCapTao, r.registeredAt);
   const usd = book.taoUsd;
-  const holders = (held.ok && held.data.find((h) => h[0] === netuid)) || null;
-  const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
-  const score = scores.by.get(netuid);
   const tiles: Tile[] = [];
   if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: i === 0 ? `The biggest of ${rows.length}` : `${ordinal(i + 1)} biggest of ${rows.length}` });
   if (r.started && flows.vol24hTao !== null) tiles.push({ label: "24h volume", tao: flows.vol24hTao, note: "Everything bought and sold" });
@@ -178,21 +194,6 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     const pct = r.emissionShare * 100;
     tiles.push({ label: "Emissions", text: `${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%`, size: pct, note: r.emissionOn ? "Its share of the new TAO Bittensor makes for all subnets" : "Rewards are switched off for this one" });
   }
-  const pool = r.started ? poolOf(r) : null;
-  if (r.started && shorts.ok) {
-    const against = shorts.data.shorts.filter((x) => x.netuid === netuid);
-    const worth = against.reduce((sum, x) => sum + (x.valueTao ?? 0), 0);
-    if (against.length) tiles.push({ label: "Shorts", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
-    else tiles.push({ label: "Shorts", text: "None", size: 0, note: "No open shorts on Bittensor" });
-  }
-  const flow = (v: number | "new" | "out" | null) => (typeof v === "number" ? v : null);
-  const ahead = r.deregRank === null ? null : r.deregRank - 1;
-  const facts =
-    raw && r.priceTao !== null
-      ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
-      : [];
-  const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
-  const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
   const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
@@ -215,10 +216,6 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
     up: was === null || r.priceTao === null || r.priceTao >= was,
     chart: chartOf(points, book.rate, book.at),
     tiles,
-    score: cardOf(score),
-    facts,
-    wallets,
-    unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null,
     near: near.map(({ row, place }) => {
       const nm = nameOf(row);
       return { n: row.netuid, name: nm, slug: subnetSlug(row.netuid, nm), logo: logoOf(row.netuid, ids[row.netuid]), place };
@@ -226,13 +223,39 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   };
 });
 
+/** The members' page: the same, then its score, its readings and its biggest wallets. */
+export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberSubnetView | null> => {
+  const [got, page, shorts, scores] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores()]);
+  if (!got || !page) return null;
+  const { rows, r, flows, holders } = got;
+  const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
+  const score = scores.by.get(netuid);
+  const tiles = [...page.tiles];
+  const pool = r.started ? poolOf(r) : null;
+  if (r.started && shorts.ok) {
+    const against = shorts.data.shorts.filter((x) => x.netuid === netuid);
+    const worth = against.reduce((sum, x) => sum + (x.valueTao ?? 0), 0);
+    if (against.length) tiles.push({ label: "Shorts", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
+    else tiles.push({ label: "Shorts", text: "None", size: 0, note: "No open shorts on Bittensor" });
+  }
+  const flow = (v: number | "new" | "out" | null) => (typeof v === "number" ? v : null);
+  const ahead = r.deregRank === null ? null : r.deregRank - 1;
+  const facts =
+    raw && r.priceTao !== null
+      ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
+      : [];
+  const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
+  const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
+  return { ...page, tiles, score: cardOf(score), facts, wallets, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
+});
+
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };
 
-/** Two subnets side by side: their own pages' readings, and their candles from the overview. Null: one is not there. */
+/** Two subnets side by side, for members: their own pages' readings, and their candles from the overview. Null: one is not there. */
 export const getSubnetPair = cache(async (an: number, bn: number): Promise<SubnetPairView | null> => {
-  const [a, b, all] = await Promise.all([getSubnetPage(an), getSubnetPage(bn), getSubnetOverview()]);
+  const [a, b, all] = await Promise.all([getMemberSubnetPage(an), getMemberSubnetPage(bn), getSubnetOverview()]);
   if (!a || !b) return null;
-  const side = (v: SubnetPageView): Side => {
+  const side = (v: MemberSubnetView): Side => {
     const o = all.items.find((x) => x.n === v.n);
     return { n: v.n, name: v.name, slug: v.slug, logo: v.logo, line: o?.line ?? null, own: o?.own ?? false, shape: { usd: o?.usd.shape ?? "", tao: o?.tao.shape ?? "" }, server: v.server, opens: v.opens, score: v.score };
   };

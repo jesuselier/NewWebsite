@@ -114,6 +114,11 @@ summary.nav-it::after {
   font: 600 16px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap;
 }
 .join-side:hover { border-color: var(--swarm-hive); }
+/* Sign out, where the hub had Join Swarm (Dec 28, 2026): quiet, a full target */
+.side-out button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text-muted); font: 600 14px/1 var(--swarm-font-body); cursor: pointer; }
+.side-out button:hover { color: var(--swarm-text); }
+.side > .side-out { margin: 12px 0 0 -8px; }
+@media (max-width: 1023px) { .side > .side-out { display: none; } }
 html[data-js] .join-side { background: var(--swarm-gold); border-color: var(--swarm-gold); color: var(--swarm-on-gold); }
 html[data-js] .join-side:hover { background: var(--swarm-gold-deep); border-color: var(--swarm-gold-deep); }
 html[data-js][data-cta="in"] .join-side { background: var(--swarm-ground); border-color: var(--swarm-line); color: var(--swarm-text); }
@@ -187,7 +192,7 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
    A page of its own, set apart from the section links: a row under the search in the sidebar, a 44 px tile after the
    logo in the top bar, the first link in the Menu. The flame (ember to orange with a pale core, never gold) and the
    arrow are drawn here, in this static file, so the hub's HTML carries only the links' words. */
-.side, .pt { --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E"); }
+.side, .pt, .pr { --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E"); }
 .burns-side, .menu-burns { color: var(--swarm-text); text-decoration: none; }
 .burns-side::before, .menu-burns::before { content: ""; flex: none; background: var(--burns-flame) center / contain no-repeat; }
 @media (min-width: 1024px) {
@@ -241,7 +246,7 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
 /* the gamma page's links (Dec 21, 2026, joinswarm.ai/gamma): the burns page's row, tile and menu link, with a blue
    gamma; the tile beside Burns since Dec 22, 2026, down to 360 px (under that the Menu alone). The two tiles have no
    border, as the same pair in the burns and gamma pages' bars (page-tabs.css) */
-.side, .pt { --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.side, .pt, .pr { --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .gamma-side::before, .menu-gamma::before { background-image: var(--gamma-mark); }
 @media (max-width: 359px) { .gamma-side { display: none; } }
 /* the tier list's links (Dec 24, 2026, joinswarm.ai/tierlist), the same way, its mark three tiers in their own colours */
@@ -250,6 +255,7 @@ html[data-js][data-here]:not([data-cta="in"]) .here { translate: -50% 0; visibil
 @media (max-width: 1023px) { .tiers-side { width: 48px; } }
 @media (max-width: 429px) { .tiers-side { display: none; } }
 /* the subnet pages' links (Dec 26, 2026, joinswarm.ai/subnets): two candles; the tile from 620 px, the Menu alone under that */
+.side, .pt { --price-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 13.4 5.2 8.600l3 2.6 4.2-6.400M8.8 4.400h3.800v3.8' fill='none' stroke='%23F5F5F7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .side, .pt { --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E"); }
 .subs-side::before, .menu-subs::before { background-image: var(--subs-mark); }
 @media (max-width: 1023px) { .subs-side { width: 50px; } }

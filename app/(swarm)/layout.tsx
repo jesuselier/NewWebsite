@@ -3,6 +3,7 @@ import { preload } from "react-dom";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import { ANALYTICS_QUEUE_JS, ANALYTICS_SRC, WHOP_PIXEL_JS } from "@/lib/hub/pixel";
 import { clockScript, saleState } from "@/lib/hub/sale";
+import { SHOWN_COOKIE } from "@/lib/member/session";
 import "../../public/brand/swarm/swarm-tokens.css";
 import "./swarm.css";
 
@@ -31,6 +32,8 @@ export const metadata: Metadata = {
 // face with font-display swap, so it loads when the screener needs it).
 const FONTS = ["bricolage-grotesque-latin.woff2", "host-grotesk-latin.woff2"];
 
+const SIGNED_IN_JS = `if(/(?:^|; )${SHOWN_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.in=""`;
+
 /** The sale state when this HTML was rendered, for readers without JavaScript (the head script corrects everyone else). */
 function renderedSaleState() {
   return saleState(Date.now());
@@ -39,10 +42,13 @@ function renderedSaleState() {
 export default function SwarmLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   for (const name of FONTS) preload(`/swarm-site/fonts/${name}`, { as: "font", type: "font/woff2", crossOrigin: "" });
   return (
-    // The head script adds data-bf and data-js to <html> before React hydrates; React never renders them.
+    // The head scripts add data-bf, data-js and data-in to <html> before React hydrates; React never renders them.
     <html lang="en" data-bf-ssr={renderedSaleState()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: clockScript() }} />
+        {/* signed in with Whop (lib/member/session.ts SHOWN_COOKIE): the locks and Join Swarm go before the first paint.
+            Only the look; the members' pages are opened by proxy.ts */}
+        <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_JS }} />
         {/* The Whop Pixel, exactly as on the pitch page, once, inside <head> (tests/hub-pixel.test.mjs). */}
         <script dangerouslySetInnerHTML={{ __html: WHOP_PIXEL_JS }} />
       </head>

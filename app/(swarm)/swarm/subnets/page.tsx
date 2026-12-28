@@ -3,17 +3,7 @@ import structuredData from "@/design-lab/landing/swarm-site/structured-data.json
 import { hubLinks } from "@/lib/hub/links";
 import { getSubnetOverview } from "@/lib/hub/sources-subnet-pages";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import GammaBarTop from "../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../hub/_components/Footer";
-import SaleCta from "../hub/_components/SaleCta";
-import "../hub/hub.css";
-import "../hub/viz-tokens.css";
-import "../gamma/_components/gamma.css";
-import CandleField from "./_components/CandleField";
-import SubnetGrid from "./_components/SubnetGrid";
-import SubnetLife from "./_components/SubnetLife";
-import SubnetTabs from "./_components/SubnetTabs";
-import "./_components/subnets.css";
+import SubnetList from "./_views/SubnetList";
 
 // Every Bittensor subnet: joinswarm.ai/subnets (a host rewrite in next.config.ts), /swarm/subnets on previews (Jesus,
 // Dec 26, 2026: "make unique", "use actual candlesticks";
@@ -56,47 +46,11 @@ function now() {
 
 export default async function SubnetsPage() {
   const renderedAt = now();
-  const links = hubLinks(process.env.VERCEL_ENV);
   const view = await getSubnetOverview();
   return (
-    <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" />
-      <main>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.items) }} />
-        <header className="sn-top">
-          <h1>Bittensor subnets</h1>
-          <p>Bittensor is a network of AI projects, and each project is a subnet with its own token. {view.items.length ? `Here are all ${view.items.length}.` : ""}</p>
-          <SubnetTabs base={links.subnets} here="prices" />
-        </header>
-        {view.items.length ? (
-          <>
-            <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
-            <div className="sn-in">
-              <SubnetGrid items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
-              <details className="ga-how sn-index">
-                <summary>All subnets by number</summary>
-                <ul>
-                  {[...view.items].sort((a, b) => a.n - b.n).map((x) => (
-                    <li key={x.n}>
-                      <a href={`${links.subnets}/${x.slug}`}><i>{x.n}</i> {x.name}</a>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </div>
-          </>
-        ) : (
-          <p className="sn-in sg-none">The Bittensor chain isn&rsquo;t answering right now. Please try again in a few minutes.</p>
-        )}
-        <div className="sn-in">
-          <SaleCta renderedAt={renderedAt} join={links.join} />
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid.</p>
-            <a href={links.hub}>Back to the hub</a>
-          </footer>
-        </div>
-      </main>
-      <SubnetLife />
-    </div>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.items) }} />
+      <SubnetList view={view} links={hubLinks(process.env.VERCEL_ENV)} renderedAt={renderedAt} />
+    </>
   );
 }

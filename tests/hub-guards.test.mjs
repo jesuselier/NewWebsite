@@ -13,7 +13,7 @@ const files = [...walk("app/(swarm)/"), ...walk("lib/hub/")].filter((f) => /\.(t
 const read = (f) => readFileSync(new URL(f, root), "utf8");
 
 test("hub files exist to scan", () => {
-  assert.ok(files.some((f) => f.endsWith("swarm/hub/page.tsx")));
+  assert.ok(files.some((f) => f.endsWith("swarm/hub/HubPage.tsx")));
   assert.ok(files.some((f) => f.endsWith("lib/hub/sources.ts")));
 });
 
@@ -89,6 +89,10 @@ const DATA_HOSTS = new Set([
   // markets list, read by the browser while the Bubbles view is shown (lib/hub/coingecko.ts CG_MARKETS_URL; the test
   // below keeps it to that one module and that one reader)
   "api.coingecko.com",
+  // crypto's narratives on the price page (Dec 28, 2026: "Track AI Crypto market cap as a whole / Against other
+  // narratives maybe"; approved by Jesus): CoinMarketCap's categories, read by the server with a key of ours
+  // (lib/hub/sources-narratives.ts)
+  "pro-api.coinmarketcap.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -100,7 +104,12 @@ const LINK_HOSTS = new Set([
   // Polkadot.js Apps, the open source block explorer (Dec 18, 2026, Jesus chose "Show it on our page" for Block by
   // block): the burns page links a block there (lib/hub/burnsBlock.ts polkadotBlockUrl); a link, never read or loaded
   "polkadot.js.org",
+  // the narratives' source, credited with a link where they are shown (Dec 28, 2026)
+  "coinmarketcap.com",
 ]);
+// Whop, asked who is a Swarm member (Dec 28, 2026): the server only, and named in this one file only.
+const MEMBER_FILE = "lib/member/whop.ts";
+const MEMBER_HOSTS = ["api.whop.com", "docs.whop.com"];
 // Referral links (Exchanges I use, Jesus, Dec 15, 2026): links only, never read, and named in lib/hub/exchanges.ts only.
 const REFERRAL_HOSTS = new Set(["keychain.club", "kalshi.com", "invite.kraken.com"]);
 
@@ -116,6 +125,10 @@ test("every host a Swarm source names is an allowed data host or link host; data
     if (f.endsWith("/subnets/_components/SubnetVideos.tsx")) {
       assert.deepEqual([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]), ["i.ytimg.com"]);
       assert.match(read(f), /import Image from "next\/image"/);
+      continue;
+    }
+    if (f.replace(/\\/g, "/") === MEMBER_FILE) {
+      assert.deepEqual([...new Set([...read(f).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]))].sort(), MEMBER_HOSTS);
       continue;
     }
     // wss:// too (the burns page's browser socket, lib/hub/burnsLive.ts BURNS_WSS, Dec 17, 2026): a socket is a read
@@ -266,10 +279,11 @@ test("the day-block seed is server only: lib/hub/sources-net.ts alone imports it
   // API routes that use lib/hub/sources.ts neither load nor ship it (fix round, Dec 16, 2026: it had been bundled into
   // /swarm/api/hub/live and two more)
   const users = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-net(?:\.ts)?"/.test(read(f)));
-  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/page.tsx", "lib/hub/sources-burns.ts"]);
-  // and lib/hub/sources-burns.ts is read by the burns page alone: the days route reads sources-burns-days.ts only
+  assert.deepEqual(users.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/hub/HubPage.tsx", "lib/hub/sources-burns.ts"]);
+  // and lib/hub/sources-burns.ts is read by the burns page and the price page (its head only, Dec 28, 2026): the days
+  // route reads sources-burns-days.ts only
   const burnsUsers = files.filter((f) => /from "(?:@\/lib\/hub|\.)\/sources-burns(?:\.ts)?"/.test(read(f)));
-  assert.deepEqual(burnsUsers.map((f) => f.replace(/\\/g, "/")), ["app/(swarm)/swarm/burns/page.tsx"]);
+  assert.deepEqual(burnsUsers.map((f) => f.replace(/\\/g, "/")).sort(), ["app/(swarm)/swarm/burns/page.tsx", "app/(swarm)/swarm/price/page.tsx", "lib/hub/sources-price.ts"]);
   assert.ok(!/netDaySeed|getBtNet|hub-bt-net-day/.test(read("lib/hub/sources.ts").replace(/\/\/.*$/gm, "")), "lib/hub/sources.ts holds none of the loader");
   const src = read("lib/hub/sources-net.ts");
   assert.ok(!/^import .*netDaySeed/m.test(src), "no static import of the seed");
@@ -328,7 +342,7 @@ test("the chart tokens are the validated palette, verbatim, and load after the h
   for (const pair of ["--viz-long: #35B4A7", "--viz-short: #C25E53", "--viz-surface: #111114", "--viz-cat-1: #5FA2EA", "--viz-other: #47474B", "--viz-ref: #8E8A80"]) {
     assert.ok(tokens.includes(pair), pair);
   }
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.ok(page.indexOf('import "./hub.css"') < page.indexOf('import "./viz-tokens.css"'));
   assert.ok(/id="viz-hatch-short"/.test(page), "the short-side hatch is drawn once");
 });

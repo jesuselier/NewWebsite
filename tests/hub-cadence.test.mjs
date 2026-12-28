@@ -8,6 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { MIN_GAP_MS, RECENT_COPY_MS, REFRESH_EVERY_MS, REGEN_WAIT_MS, RETRY_GAPS_MS, catchingUp, nextAskIn, sameCopy } from "../lib/hub/freshness.ts";
+import { NO_HUB, builtHub } from "./built-hub.mjs";
 
 const SEC = 1_000;
 const MIN = 60 * SEC;
@@ -17,7 +18,8 @@ const read = (f) => readFileSync(new URL(f, root), "utf8");
 const HUB = "app/(swarm)/swarm/hub";
 
 test("the hub page is ISR with revalidate 600, and the browser's rhythm is that same 10 minutes", () => {
-  const page = read(`${HUB}/page.tsx`);
+  // the member page renders HubPage.tsx; the page at /hub is its locked door (Dec 28, 2026)
+  const page = read("app/(swarm)/swarm/m/[pass]/hub/page.tsx");
   const all = [...page.matchAll(/^export const revalidate = (\d+);$/gm)];
   assert.equal(all.length, 1, "one revalidate export");
   assert.equal(Number(all[0][1]), 600);
@@ -47,6 +49,8 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     "lib/hub/sources-subnet-facts.ts",
     // subnet revenue (Dec 28, 2026), read by the same pages: twice a day
     "lib/hub/sources-revenue.ts",
+    // crypto's narratives (Dec 28, 2026), read by the price page only: an hour
+    "lib/hub/sources-narratives.ts",
     // the subnet logos (a day), read by the logo route and the share picture, never by the hub page
     "lib/hub/sources-logo.ts"];
   assert.deepEqual(files.sort(), must.sort());
@@ -323,9 +327,9 @@ test("Jesus, Dec 16, 2026: no definition or component copy states the page's cad
 
 test("Jesus, Dec 16, 2026: the built page (HTML, RSC and segments) states no cadence", (t) => {
   // the prerender `next build` writes (npm run build comes before npm test in the hub's gates); skipped without one
-  const dir = new URL(".next/server/app/swarm/", root);
-  if (!existsSync(new URL("hub.html", dir))) {
-    t.skip("no build output (.next/server/app/swarm/hub.html): run npm run build first");
+  const dir = builtHub();
+  if (!dir) {
+    t.skip(NO_HUB);
     return;
   }
   const files = ["hub.html", "hub.rsc", "hub.meta", ...readdirSync(new URL("hub.segments/", dir), { recursive: true })

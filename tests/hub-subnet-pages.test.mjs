@@ -164,17 +164,19 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   const DIR = "app/(swarm)/swarm/subnets/";
   const list = read(`${DIR}page.tsx`);
   const one = read(`${DIR}[slug]/page.tsx`);
-  for (const src of [list, one]) {
-    assert.match(src, /export const revalidate = 600;/);
+  for (const src of [list, one]) assert.match(src, /export const revalidate = 600;/);
+  // what is on them is a view each, the same one for a member with more in it (Dec 28, 2026, "gated")
+  const views = [read(`${DIR}_views/SubnetList.tsx`), read(`${DIR}_views/SubnetOne.tsx`)];
+  for (const src of views) {
     assert.match(src, /<GammaBarTop links=\{links\} here="subnets" \/>/);
-    assert.match(src, /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} \/>/);
+    assert.match(src, /<MembersOnly show="subnets?" (?:name=\{view\.name\} )?links=\{links\} back=/);
     assert.match(src, /\{DISCLAIMER\}/);
   }
   assert.match(list, /alternates: \{ canonical: "\/subnets" \}/);
   assert.match(one, /alternates: \{ canonical: url \}/);
   assert.match(one, /robots: \{ index: view\.story !== null && !view\.story\.quiet, follow: true/);
   assert.match(one, /if \(slug !== view\.slug\) permanentRedirect\(/);
-  assert.match(one, /rel="noopener nofollow"/);
+  assert.match(views[1], /rel="noopener nofollow"/);
   const css = read(`${DIR}_components/subnets.css`);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /gold|F5C542/i);
   for (const f of readdirSync(new URL(`../${DIR}_components`, import.meta.url))) assert.doesNotMatch(read(`${DIR}_components/${f}`), /[\u2013\u2014]/, f);

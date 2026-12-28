@@ -1,0 +1,157 @@
+/* The free price page (joinswarm.ai/, Dec 28, 2026; HUB-NOTES.md "Dec 28, 2026: Price page"): the gamma page's headline
+   (gamma.css .gh-*) over TAO's own candles, then flat panels by the subnet pages' rulebook (subnets.css .sn). Three
+   colors: green up, red down, and Join Swarm's own button. The headline takes the last 24 hours' color ([data-day]) and
+   everything under it is neutral. */
+.pr {
+  --g-hot: #F7FFF9; --g-ice: #B9F2CA; --g-text: #E2F3E7; --g-mut: #A3BCAB; --g-hi: #30D158;
+  --pr-line: rgb(48 209 88 / .34); --pr-glow: rgb(48 209 88 / .42); --pr-low: rgb(48 209 88 / .16);
+}
+.pr[data-day="dn"] {
+  --g-hot: #FFF8F7; --g-ice: #FFC4BD; --g-text: #F8E4E1; --g-mut: #C6A8A4; --g-hi: #FF4245;
+  --pr-line: rgb(255 66 69 / .36); --pr-glow: rgb(255 66 69 / .4); --pr-low: rgb(255 66 69 / .16);
+}
+.pr .gh { padding-bottom: 300px; }
+.pr .gh-glow { background: radial-gradient(60% 34% at 50% 80%, var(--pr-glow), var(--pr-low) 45%, transparent 100%); }
+.pr .gh-pill { border-color: var(--pr-line); }
+.pr .gh-pip { background: var(--g-hi); }
+.pr .gh-pip::after { border-color: var(--g-hi); }
+.pr .gh-sep { background: var(--pr-line); }
+.pr-usd { margin-right: .04em; font-size: .62em; font-weight: 600; letter-spacing: 0; color: var(--g-ice); align-self: flex-start; line-height: 1.3; }
+.pr .gh-n.hot { text-shadow: 0 0 .4em var(--pr-glow); }
+.pr-day { font-size: 17px; }
+.pr-day b { font: 600 28px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.pr .gh b.up { color: #30D158; } .pr .gh b.dn { color: #FF6B6B; }
+.pr .gh-trio > div { border-color: var(--pr-line); }
+.pr .gh-trio b { font-weight: 700; }
+.pr .gh-mt { background: rgb(245 245 247 / .16); }
+.pr .gh-mt > i { background: var(--g-hi); }
+.pr .gh-ms::before { background: radial-gradient(circle, var(--pr-glow), var(--pr-low) 45%, transparent 70%); }
+@media (max-width: 640px) { .pr .gh { padding-bottom: 280px; } .pr-day b { font-size: 20px; } .pr-day { font-size: 15px; } }
+
+/* ---------- the panels ---------- */
+.pr-sec { margin-top: var(--sec); }
+.pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.pr-head h2 { margin: 0; font: 800 var(--h2)/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.pr-card { margin-top: 24px; padding: 24px; border-radius: 24px; background: var(--card); }
+.pr-flush { padding: 8px 0; overflow: hidden; }
+.pr-card .cc { margin-top: 0; }
+.pr-head .btn-out { text-decoration: none; }
+.pr-src { margin: 12px 0 0; font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.pr-src a { color: inherit; text-underline-offset: 4px; }
+.pr-src a:hover { color: var(--swarm-text); }
+
+/* AI crypto: its size and largest coins, then every narrative by its move */
+.nr-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.nr-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; font-variant-numeric: tabular-nums; }
+.nr-cap span { flex-basis: 100%; font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.nr-cap b { font: 800 var(--num)/1.1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.nr-cap i { font: 600 20px/1.2 var(--swarm-font-body); }
+.nr-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 48px; margin-top: 32px; }
+/* the words stand on the card's own edges; the bright row's ground reaches 12 px past them */
+.nr table { width: calc(100% + 24px); margin: 0 -12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.nr caption { padding: 0 12px 12px; text-align: left; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.nr tbody :is(th, td) { height: 56px; padding: 0 12px; border-top: 1px solid var(--line); text-align: right; font: 400 17px/1.2 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; }
+.nr tbody th { text-align: left; font-weight: 600; white-space: normal; }
+.nr tbody td b { font-weight: 600; }
+.nr small { font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.nr-rows th > span, .nr-rows th > small { display: block; }
+.nr-rows th > small { margin-top: 4px; }
+.nr-rows th { width: 34%; }
+.nr-rows .nr-bar { position: relative; width: 36%; padding: 0; }
+.nr-bar i { position: absolute; top: 50%; height: 12px; margin-top: -4px; translate: 0 -2px; border-radius: 4px; opacity: .55; transition: left .4s cubic-bezier(.2, .8, .2, 1), width .4s cubic-bezier(.2, .8, .2, 1); }
+.nr-bar i.up { background: var(--up); } .nr-bar i.dn { background: var(--dn); }
+.nr-rows .nr-size { color: var(--swarm-text-muted); }
+/* the one it is about */
+.nr :is(tr[data-ai], tr[data-tao]) > * { background: var(--card-2); border-top-color: transparent; }
+.nr :is(tr[data-ai], tr[data-tao]) + tr > * { border-top-color: transparent; }
+.nr :is(tr[data-ai], tr[data-tao]) > :first-child { border-radius: 12px 0 0 12px; }
+.nr :is(tr[data-ai], tr[data-tao]) > :last-child { border-radius: 0 12px 12px 0; }
+tr[data-ai] .nr-bar i { opacity: 1; }
+.nr tr[data-ai] .nr-size { color: var(--swarm-text); }
+
+/* the largest subnets */
+.sp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sp :is(th, td) { padding: 0 12px; text-align: right; white-space: nowrap; }
+.sp :is(th, td):first-child { text-align: left; }
+.sp :is(thead, tbody) > tr > :first-child { padding-left: 24px; }
+.sp :is(th, td):last-child { padding-right: 24px; }
+.sp thead th { height: 44px; font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.sp tbody :is(th, td) { height: 64px; border-top: 1px solid var(--line); font: 400 17px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
+.sp tbody tr { position: relative; transition: background-color .16s ease; }
+.sp a { display: flex; align-items: center; gap: 12px; font-weight: 600; color: inherit; text-decoration: none; }
+/* the whole row is its link */
+.sp a::after { content: ""; position: absolute; inset: 0; }
+.sp a:focus-visible { outline: none; }
+.sp a:focus-visible::after { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 8px; }
+.sp td b { font-weight: 600; }
+.sp .sp-sh { width: 190px; }
+.sp .sh { display: block; width: 150px; height: 40px; margin-left: auto; }
+
+.pr-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: var(--sec); }
+.pr-pair .pr-card { margin-top: 0; }
+.pr-go { position: relative; display: block; padding: 32px; color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
+.pr-go h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: 600 20px/1.3 var(--swarm-font-body); }
+.pr-go h2::before { content: ""; width: 20px; height: 24px; background: var(--burns-flame) center / contain no-repeat; }
+.pr-go[data-go="gamma"] h2::before { background-image: var(--gamma-mark); }
+.pr-go b { display: block; margin-top: 16px; font: 800 var(--num)/1.1 var(--swarm-font-display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pr-go b small { font: 600 20px/1 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); }
+.pr-go span { display: block; margin-top: 8px; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.pr-go::after { content: ""; position: absolute; top: 40px; right: 32px; width: 8px; height: 8px; border-top: 2px solid var(--swarm-text-muted); border-right: 2px solid var(--swarm-text-muted); rotate: 45deg; }
+
+/* rows and cards answer the pointer */
+@media (hover: hover) {
+  .sp tbody tr:hover, .nr tbody tr:hover > * { background: var(--card-2); }
+  .pr-go:hover { background: var(--card-2); }
+}
+
+/* the exchanges, as one more flat panel */
+.pr .xch { margin-top: var(--sec); border: 0; border-radius: 24px; background: var(--card); }
+.pr .xch .p-head { padding: 16px 24px; }
+.pr .xch .p-title { font: 800 var(--val)/1.2 var(--swarm-font-display); }
+.pr .xch-tb thead th { background: none; font-size: 15px; font-weight: 400; }
+.pr .xch-tb :is(th, td) { border-top-color: var(--line); font-size: 17px; }
+.pr .xch-tb th:first-child { padding-left: 24px; }
+.pr .xch-k { border: 0; border-radius: 999px; background: var(--ctl); font-size: 13px; }
+
+@media (max-width: 1099px) {
+  .nr-two { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .sp .sp-c2 { display: none; }
+  .sp thead th:nth-child(5) { display: none; }
+}
+@media (max-width: 767px) {
+  .pr-card { margin-top: 16px; padding: 16px; border-radius: 16px; }
+  .pr-flush { padding: 0; }
+  .nr-top .sn-pick { width: 100%; }
+  .nr-top .sn-pick button { flex: 1 1 0; padding: 0 4px; }
+  .nr table { width: calc(100% + 16px); margin: 0 -8px; }
+  .nr caption { padding: 0 8px 8px; }
+  .nr tbody :is(th, td) { padding: 0 8px; font-size: 15px; }
+  /* the bar under its name, the numbers beside them */
+  .nr-rows th { width: auto; }
+  .nr-rows tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; align-items: center; }
+  .nr-rows tbody :is(th, td) { display: flex; align-items: center; justify-content: flex-end; height: auto; min-height: 48px; }
+  .nr-rows tbody th { justify-content: flex-start; }
+  .nr-rows th > small { display: none; }
+  .nr-rows tbody .nr-bar { grid-row: 2; grid-column: 1 / -1; width: auto; min-height: 20px; margin: 0 8px; border: 0; }
+  .nr-bar i { top: 0; margin: 0; translate: none; height: 8px; }
+  .nr :is(tr[data-ai]) > * { border-radius: 0; }
+  .nr tr[data-ai] { border-radius: 12px; background: var(--card-2); }
+  .nr tr[data-ai] > * { background: none; }
+  /* name and logo, price over market cap, then two changes */
+  .sp thead { display: none; }
+  .sp tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n p" "c d"; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .sp tbody tr:first-child { border-top: 0; }
+  .sp tbody > tr > :is(th, td) { height: auto; padding: 0; border: 0; }
+  .sp tbody th { grid-area: n; white-space: normal; }
+  .sp .sp-px { grid-area: p; font-weight: 600; }
+  .sp tbody > tr > .sp-cap { grid-area: c; padding-left: 48px; text-align: left; font-size: 15px; color: var(--swarm-text-muted); }
+  .sp .sp-c0 { grid-area: d; font-size: 15px; }
+  .sp :is(.sp-c1, .sp-c2, .sp-sh) { display: none; }
+  .pr-pair { grid-template-columns: minmax(0, 1fr); }
+  .pr-go { padding: 24px 16px; }
+  .pr-go::after { top: 32px; right: 24px; }
+  .pr .xch { border-radius: 16px; }
+  .pr .xch .p-head { padding: 16px; }
+  .pr .xch-tb th:first-child { padding-left: 0; }
+}
+@media (forced-colors: active) { .nr-bar i, .pr .gh-mt > i { forced-color-adjust: none; } }

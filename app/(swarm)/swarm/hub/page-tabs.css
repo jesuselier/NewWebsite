@@ -9,10 +9,12 @@
 }
 .pt a:hover, .pt [aria-current] { color: var(--swarm-text); }
 .pt a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--burns-flame) center / contain no-repeat; }
+.pt .pt-price::before { background-image: var(--price-mark); }
 .pt .pt-gamma::before { background-image: var(--gamma-mark); }
 .pt .pt-tiers::before { background-image: var(--tiers-mark); }
 .pt .pt-subs::before { background-image: var(--subs-mark); }
 .pt [aria-current]::after { content: ""; position: absolute; right: 12px; bottom: -1px; left: 12px; height: 2px; border-radius: 2px; background: #FF7B3A; }
+.pt .pt-price[aria-current]::after { background: #F5F5F7; }
 .pt .pt-gamma[aria-current]::after { background: #579DE2; }
 .pt .pt-tiers[aria-current]::after { background: #A78BFA; }
 .pt .pt-subs[aria-current]::after { background: #35B4A7; }
@@ -24,6 +26,7 @@
   .pt a { flex-direction: column; gap: 3px; width: 46px; padding: 0; font-size: 11px; }
   .pt a::before { width: 12px; height: 16px; }
   .pt [aria-current]::after { right: 7px; left: 7px; }
+  .pt .pt-price { display: none; }
 }
 /* the bar on phones, one row down to 320 px, with four tabs (Dec 26, 2026): only the logo's hex mark shows (the link
    keeps its "Swarm" name) and "Hub" is its arrow alone, the word visually hidden. Under 410 px there is no room for the

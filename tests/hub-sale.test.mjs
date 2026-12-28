@@ -121,13 +121,18 @@ test("every Join Swarm button on the hub opens the pitch at the top, /join (not 
   assert.ok(!("checkout" in hubLinks("production")), "the hub has no link straight to the checkout");
   const cta = read("app/(swarm)/swarm/hub/_components/SaleCta.tsx");
   const ctaLinks = [...cta.matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
+  // and, where a page is a member's, a plain Sign in link (Dec 28, 2026)
+  const signIns = ctaLinks.filter((tag) => tag.includes("signInHref("));
+  assert.equal(signIns.length, 1);
+  assert.ok(!/data-join|cta-btn/.test(signIns[0]), signIns[0]);
+  ctaLinks.splice(ctaLinks.indexOf(signIns[0]), 1);
   assert.equal(ctaLinks.length, 2, "the sale CTA has its sale and its regular button");
   for (const tag of ctaLinks) assert.ok(/\bhref=\{join\} data-join=""/.test(tag), tag);
   const side = read("app/(swarm)/swarm/hub/_components/Sidebar.tsx");
-  assert.match(side, /<a className="join-side" href=\{links\.join\} data-join="">\s*Join Swarm\s*<\/a>/);
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
-  assert.match(page, /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} \/>/);
-  for (const f of ["lib/hub/sale.ts", "lib/hub/links.ts", "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/hub/_components/Sidebar.tsx", "app/(swarm)/swarm/hub/page.tsx", "app/(swarm)/swarm/hub/_components/HubClient.tsx"]) {
+  // the hub is a member's since Dec 28, 2026: its sidebar signs out, and the pages a visitor sees have the Join button
+  assert.ok(!/data-join/.test(side));
+  assert.match(read("app/(swarm)/swarm/_member/MembersOnly.tsx"), /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} signIn=/);
+  for (const f of ["lib/hub/sale.ts", "lib/hub/links.ts", "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/hub/_components/Sidebar.tsx", "app/(swarm)/swarm/hub/HubPage.tsx", "app/(swarm)/swarm/hub/_components/HubClient.tsx"]) {
     const src = read(f);
     assert.ok(!/whop\.com|plan_[A-Za-z0-9]/.test(src), `${f} names a Whop link or plan`);
     assert.ok(!src.includes("#checkout\"") && !src.includes("CHECKOUT_HASH"), `${f} links the checkout directly`);

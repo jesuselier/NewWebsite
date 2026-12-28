@@ -1,4 +1,7 @@
+import { signInHref } from "@/lib/hub/links";
 import { REGULAR_COPY, SALE_COPY, saleState } from "@/lib/hub/sale";
+import { previewSwitch } from "@/lib/member/session";
+import "../../_member/member.css";
 
 /** The pitch page's revolving ring around a gold button (core-glow.css, ported in hub.css). */
 function Ring() {
@@ -25,8 +28,10 @@ function Ring() {
  * embedded checkout picks the Whop plan by the same instant, so the link itself never changes.
  * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
  * been sold at $99/mo, so the struck price is not announced as a former ("was") price.
+ * `signIn` (Dec 28, 2026): the page a member comes back to, under the button as "Sign in with Whop". One gold button; the
+ * sign-in is a plain link beside it.
  */
-export default function SaleCta({ renderedAt, join }: { renderedAt: number; join: string }) {
+export default function SaleCta({ renderedAt, join, signIn }: { renderedAt: number; join: string; signIn?: string }) {
   const ended = saleState(renderedAt) === "regular";
   return (
     <section className="cta-panel" id="join" aria-labelledby="join-h">
@@ -59,6 +64,12 @@ export default function SaleCta({ renderedAt, join }: { renderedAt: number; join
           <span className="bl">{REGULAR_COPY.button}</span>
         </a>
       </div>
+      {signIn ? (
+        <p className="cta-in">
+          Already a member? <a href={signInHref(signIn)} rel="nofollow">Sign in with Whop</a>
+          {previewSwitch(process.env) ? <small>On this preview it opens the member view straight away.</small> : null}
+        </p>
+      ) : null}
     </section>
   );
 }

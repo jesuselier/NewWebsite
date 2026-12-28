@@ -25,8 +25,8 @@ export type OverviewItem = {
   /** Our one line, or the team's own from the chain (`own`: false), or none. */
   line: string | null;
   own: boolean;
-  /** Its score out of 100 and the word for it (lib/hub/holdScore.ts); null: no trading yet. */
-  score: [number, Verdict] | null;
+  /** Its score out of 100 and the word for it (lib/hub/holdScore.ts): on the members' list only, and none before trading opens. */
+  score?: [number, Verdict];
   /** Market cap and price now, TAO. */
   cap: number | null;
   px: number | null;

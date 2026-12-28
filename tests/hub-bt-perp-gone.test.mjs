@@ -38,7 +38,7 @@ test("the panel's files are gone: its server panel, its chart, its pure module, 
 });
 
 test("nothing in app/ or lib/ names the panel, its reads, its cache entries or its types", () => {
-  assert.ok(CODE.length > 100 && CODE.some((f) => f.endsWith("swarm/hub/page.tsx")), "the scan sees the hub");
+  assert.ok(CODE.length > 100 && CODE.some((f) => f.endsWith("swarm/hub/HubPage.tsx")), "the scan sees the hub");
   const banned = [
     /TaoPerpPanel|PerpSources|charts\/TaoPerp\b/,
     /charts\/funding(\.ts)?"/,
@@ -77,7 +77,7 @@ test("the section and the page: no perp prop or read, and TAO price is followed 
   assert.ok(from > 0 && to > from);
   const between = sec.slice(sec.indexOf("\n", from) + 1, to).replace(/\{\/\*[^]*?\*\/\}/g, "").trim();
   assert.equal(between, "<HashLanding btc={taoBtc !== null} />");
-  const page = read(`${HUB}page.tsx`);
+  const page = read(`${HUB}HubPage.tsx`);
   assert.ok(!/\bperp=/.test(page) && !/\bfunding\b/.test(page), "the page reads no funding and passes no perp prop");
   // the Whale tracker, the whale read's other reader, left too (hub-nowh, merged in the release candidate rel7)
   assert.ok(!/<WhaleSection\b/.test(page), "no Whale tracker on the page");

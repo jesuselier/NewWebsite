@@ -174,8 +174,9 @@ test("a reading's bar: longer is always better, and its length never disagrees w
 });
 
 test("the scoreboard: every reading in its colour with its words, the method printed from the rules, no advice", () => {
-  const src = read("app/(swarm)/swarm/subnets/scores/page.tsx");
-  assert.match(src, /export const revalidate = 600;/);
+  // a member's page since Dec 28, 2026: the view, and the page that shows it
+  const src = read("app/(swarm)/swarm/subnets/_views/Scores.tsx");
+  assert.match(read("app/(swarm)/swarm/m/[pass]/subnets/scores/page.tsx"), /export const revalidate = 600;/);
   assert.match(src, /SCORE_PARTS\.map/);
   assert.match(src, /\{DISCLAIMER\} Revenue from <a href=\{REVENUE_URL\}/);
   const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");

@@ -1,0 +1,62 @@
+/* Swarm members only (Dec 28, 2026; HUB-NOTES.md "Members"): the card where a free page stops, the pages that are for
+   members whole, and what a signed-in member no longer needs to see. The subnet pages' rulebook (subnets.css): the same
+   sizes, spaces, grays and corners, no color of its own. */
+.mo {
+  --mo-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 7V5a3.5 3.5 0 0 1 7 0v2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Crect x='2.5' y='7' width='11' height='7.5' rx='2'/%3E%3C/svg%3E");
+  margin-top: 64px; padding: 32px; border-radius: 24px; background: #1C1C1E;
+}
+.mo h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: 800 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: #F5F5F7; }
+.mo-lock { flex: none; width: 20px; height: 20px; background: #A1A1A6; -webkit-mask: var(--mo-lock) center / contain no-repeat; mask: var(--mo-lock) center / contain no-repeat; }
+.mo ul { margin: 24px 0 0; padding: 0; list-style: none; }
+.mo-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
+.mo-tiles li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: start; }
+.mo-g { grid-row: span 2; color: #A1A1A6; }
+.mo-tiles b { font: 600 17px/24px var(--swarm-font-body); color: #F5F5F7; }
+.mo-tiles span { margin-top: 4px; font: 400 15px/1.4 var(--swarm-font-body); color: #A1A1A6; }
+.mo-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
+.mo-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; border-top: 1px solid rgb(84 84 88 / .6); }
+.mo-rows b { font: 600 17px/1.3 var(--swarm-font-body); color: #F5F5F7; }
+/* no number behind it: an empty place where a member has one */
+.mo-rows i { flex: none; width: 88px; height: 12px; border-radius: 999px; background: #3A3A3C; }
+.mo-rows li:nth-child(3n) i { width: 64px; }
+.mo-rows li:nth-child(4n + 1) i { width: 112px; }
+/* one card, not a card in a card */
+.gam .mo .cta-panel { margin-top: 32px; padding: 32px 0 0; border: 0; border-top: 1px solid rgb(84 84 88 / .6); border-radius: 0; background: none; }
+.mo .pill { border-color: transparent; background: rgb(118 118 128 / .24); }
+
+/* "Already a member?" under Join Swarm, wherever that is */
+.cta-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; margin-top: 16px; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.cta-in a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--swarm-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
+.cta-in a:hover { text-decoration-color: currentColor; }
+.cta-in small { flex-basis: 100%; font: 400 13px/1.4 var(--swarm-font-body); text-align: right; }
+
+.mp-say { display: none; max-width: 640px; margin: 24px auto 0; padding: 16px 24px; border-radius: 16px; background: #1C1C1E; font: 400 17px/1.4 var(--swarm-font-body); color: #F5F5F7; text-align: center; scroll-margin-top: 120px; }
+.mp-say:target { display: block; }
+.mp .mo { margin-top: 48px; }
+
+@media (max-width: 1099px) { .mo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .mo { margin-top: 48px; padding: 24px 16px; border-radius: 16px; }
+  .mo h2 { font-size: 20px; }
+  .mo-tiles { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .mo-rows { grid-template-columns: minmax(0, 1fr); }
+  .mo-rows li { min-height: 48px; }
+  .cta-in { justify-content: center; }
+  .cta-in small { text-align: center; }
+}
+
+/* the Hub button: a lock until you are in */
+.hub-go::before { content: ""; }
+html:not([data-in]) .hub-go::before {
+  width: 16px; height: 16px;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 7V5a3.5 3.5 0 0 1 7 0v2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Crect x='2.5' y='7' width='11' height='7.5' rx='2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 7V5a3.5 3.5 0 0 1 7 0v2' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3Crect x='2.5' y='7' width='11' height='7.5' rx='2'/%3E%3C/svg%3E");
+}
+/* signed in (html[data-in], app/(swarm)/layout.tsx): nothing left to sell. It is only the look: the pages themselves are
+   opened by proxy.ts alone. The members' pages as others see them (.mp) stay whole, or they would be empty */
+html[data-in] :is(.gam, .burns, .hub) .join-side, html[data-in] :is(.gam:not(.mp), .burns, .hub) :is(.mo, .cta-panel) { display: none; }
+/* and the way to the hub takes Join Swarm's place on a phone */
+@media (max-width: 1023px) {
+  html[data-in] header:has(.fd-btn) .hub-go { display: inline-flex; width: auto; padding: 0 14px; }
+  html[data-in] header:has(.fd-btn) .hub-go span:last-child { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+}

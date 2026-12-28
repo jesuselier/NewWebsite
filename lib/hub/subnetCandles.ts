@@ -106,6 +106,16 @@ export function foldCandles(points: readonly Point[], step: number, from: number
   return out;
 }
 
+/** The candles with the open one at the price now (a new one starts where the last ended); as they are when it is older. */
+export function withLive(c: readonly SubCandle[] | null, step: number, at: number, price: number | null): readonly SubCandle[] | null {
+  if (!c || !c.length || price === null) return c;
+  const t = Math.floor(at / step) * step;
+  const last = c[c.length - 1];
+  if (t < last[0]) return c;
+  if (t === last[0]) return [...c.slice(0, -1), [t, last[1], Math.max(last[2], price), Math.min(last[3], price), price, last[5]]];
+  return t - last[0] === step ? [...c, [t, last[4], Math.max(last[4], price), Math.min(last[4], price), price, null]] : c;
+}
+
 /** The price a span started at: the last reading at or before `now - span` (within the reach), or null. */
 export function openAt(points: readonly Point[], span: number, now: number): number | null {
   const target = now - span;

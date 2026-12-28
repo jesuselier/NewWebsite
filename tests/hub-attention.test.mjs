@@ -828,7 +828,7 @@ test("no marks dependency: the section takes no props and reads nothing at run t
     ["./format.ts"],
   );
   assert.ok(!/hyperliquid|MarksCoin|markPx/i.test(lib));
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.match(page, /<AttentionSection \/>/);
   assert.ok(!/<AttentionSection\s+[a-z]/.test(page), "the page passes it nothing");
 });
@@ -854,7 +854,7 @@ test("the aperture mark: the canon's files, unchanged, as the section label at 2
 });
 
 test("the page: the section last, after Bittensor; the nav keeps indices 0 and 1 and appends it; its Sources and method lines", () => {
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   const at = (s) => page.indexOf(s);
   const tag = "<AttentionSection />";
   assert.ok(at("<BittensorSection ") > 0 && at(tag) > at("<BittensorSection ") && at(tag) < at("<Footer "), "after Bittensor, before the footer");

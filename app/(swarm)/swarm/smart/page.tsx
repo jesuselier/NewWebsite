@@ -88,7 +88,7 @@ export default function SmartPage() {
           <SaleCta renderedAt={now()} join={links.join} />
           <footer className="ga-foot">
             <p>{DISCLAIMER}</p>
-            <a href={links.hub}>Back to the hub</a>
+            <a href={links.home}>Bittensor price</a>
           </footer>
         </div>
       </main>

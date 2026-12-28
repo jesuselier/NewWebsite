@@ -495,7 +495,7 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
     assert.ok(!/gold|#F5C542|#D99A1E/i.test(text), `${f}: no gold`);
   }
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(read("app/(swarm)/swarm/hub/announce.css").replace(/\/\*[\s\S]*?\*\//g, "")));
-  const page = read("app/(swarm)/swarm/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/hub/HubPage.tsx");
   assert.match(page, /const announceRead = getAnnouncements\(\);/);
   assert.match(page, /items: bittensorDefinitions\(\{ announcements: announcements\.length > 0 \}\)/);
 });
