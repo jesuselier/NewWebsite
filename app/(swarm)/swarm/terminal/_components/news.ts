@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { NEWS_URL, ask } from "@/lib/hub/deskAsk";
-import { nextNews, type NewsView } from "@/lib/hub/news";
+import { SLOW_MS, nextNews, type NewsView } from "@/lib/hub/news";
 
-/** The teams' posts (api/hub/news), while a tile shows them and the page is looked at; the last ones stay up when the next don't come. */
+/** The news as our server has it (api/hub/news), while a tile shows them and the page is looked at; the last ones stay up when the next don't come. */
 export function useNews(on: boolean): { data: NewsView | null; failed: boolean } {
   const [state, setState] = useState<{ data: NewsView | null; failed: boolean }>({ data: null, failed: false });
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useNews(on: boolean): { data: NewsView | null; failed: boolean }
         const text = await res.text();
         const data = JSON.parse(text) as NewsView;
         // by the server's clock: a member's own can be wrong
-        const next = nextNews((Date.parse(res.headers.get("Date") ?? "") || Date.now()) - data.at, tries);
+        const next = data.off ? { wait: SLOW_MS, tries: 0 } : nextNews((Date.parse(res.headers.get("Date") ?? "") || Date.now()) - data.at, tries);
         due = Date.now() + next.wait;
         tries = next.tries;
         // decided here: what is given to setState runs later, when `shown` is this answer already

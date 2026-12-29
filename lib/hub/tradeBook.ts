@@ -11,7 +11,7 @@ export const DAY_BLOCKS = 7_200;
 export const BOOK_MOST = 100;
 export const BOOK_MIN_TAO = 0.1;
 
-/** A trade as it is kept and sent: its block, its place in it and which half of a swap (its id), s, the wallet's 32 bytes in base 64, 1: bought, TAO. */
+/** A trade as it is kept and sent: its block, its place in it and a 0 (its id; it told a swap's halves apart until Dec 29, 2026), s, the wallet's 32 bytes in base 64, 1: bought, TAO. */
 export type Slim = [block: number, at: number, half: number, s: number, w: string, buy: 0 | 1, tao: number];
 export function slimOf(t: Trade): Slim {
   const [, at, half] = t.id.split("-").map(Number);
@@ -28,6 +28,16 @@ export function tradeOf([block, at, half, s, w, buy, tao]: Slim, n: number): Tra
 export function mergeBook(have: readonly Slim[], more: readonly Slim[]): Slim[] {
   const by = new Map([...have, ...more].map((t) => [`${t[0]}-${t[1]}-${t[2]}`, t]));
   return [...by.values()].sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]).slice(0, BOOK_MOST);
+}
+
+/** A trade of any subnet that is news by its size (the Terminal's News tile): kept in a list of its own from this much, TAO. */
+export const BIG_TAO = 50;
+export const BIG_MOST = 300;
+export type Big = [n: number, ...Slim];
+/** The newest first, each once. */
+export function mergeBig(have: readonly Big[], more: readonly Big[]): Big[] {
+  const by = new Map([...have, ...more].map((t) => [`${t[1]}-${t[2]}-${t[3]}`, t]));
+  return [...by.values()].sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, BIG_MOST);
 }
 
 /** The blocks that were read, as ranges with both ends in them, the newest first. */

@@ -3,7 +3,7 @@
 
 export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
 /** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
-export const DESK = 5;
+export const DESK = 6;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
@@ -15,7 +15,7 @@ export const NEWS_URL = "/swarm/api/hub/news";
 /** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */
 export const NEXT_KEY = "swarm-terminal-next";
 /** Before it has: what the first screen shows. */
-const START = [deskUrl("trending"), chartUrl(64), tradesUrl(64)];
+const START = [NEWS_URL, chartUrl(64), deskUrl("trending"), tradesUrl(64)];
 
 declare global {
   interface Window {

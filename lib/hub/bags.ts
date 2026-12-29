@@ -2,9 +2,8 @@
 // it the first thing people see on swarm / With alerts on if things have happened to their bags, major moves"). Pure.
 //
 // What a wallet held in the past is read from the chain itself, by the member's own browser (portfolio/_components/past.ts),
-// at as few moments as it takes: a wallet that signed nothing between two readings did not trade between them. Its worth
-// at any time is what it held then at the price of then. A gain is what the prices did to what was held; tokens that
-// came in or went out, staking rewards with them, are counted on their own and are no gain.
+// down to the block of every trade (walletBook.ts). Its worth at any time is what it held then at the price of then. A gain
+// is what that worth did apart from what was put in or taken out: the prices, staking rewards, and what a trade cost.
 import type { SubCandle } from "./subnetCandles.ts";
 import type { TermRow } from "./terminal.ts";
 import type { TrendMove } from "./trending.ts";
@@ -25,8 +24,8 @@ export const MOST_OWN = 30;
 
 /** Tokens of a subnet; 0: TAO, staked or not. */
 export type Holding = readonly [n: number, tokens: number];
-/** One wallet at one moment. `x`: how many times it has signed something so far. */
-export type Reading = { t: number; x: number; h: readonly Holding[] };
+/** One wallet at one moment. `x`: how many times it has signed something so far. `f`: its TAO that is not staked. */
+export type Reading = { t: number; x: number; f?: number; h: readonly Holding[] };
 
 /** What the chain says a wallet has, as holdings: TAO first, then its subnets, the most tokens first. */
 export const holdingsOf = (free: number, stakes: readonly Holding[]): Holding[] => {
@@ -67,29 +66,6 @@ export function shifted(a: readonly Holding[], b: readonly Holding[], px: (n: nu
   return [...new Set([...was.keys(), ...is.keys()])].reduce((s, n) => s + Math.abs((is.get(n) ?? 0) - (was.get(n) ?? 0)) * px(n), 0) / most;
 }
 
-/** A change this big between two readings is a trade or a transfer, not rewards. */
-const TRADED = 0.03;
-/** A reading this close to a range's start is at its start. */
-const NEAR = 0.02;
-/**
- * When to look at a wallet's past next, the moments that say the most first; none: the range is known well enough. Two
- * readings need nothing between them when the wallet signed nothing and holds the same; after a trade, the time between
- * them is halved until the trade is known to one step of the chart (a small one to an eighth of the range).
- */
-export function nextReads(readings: readonly Reading[], from: number, now: number, step: number, px: (n: number) => number): number[] {
-  const span = now - from;
-  const first = readings.findLastIndex((r) => r.t <= from + span * NEAR);
-  if (first < 0) return [from];
-  const out: { t: number; by: number }[] = [];
-  for (let i = first; i + 1 < readings.length; i++) {
-    const [a, b] = [readings[i], readings[i + 1]];
-    const gap = b.t - a.t;
-    const by = shifted(a.h, b.h, px);
-    if (gap > step * 1.1 && (by > TRADED || (a.x !== b.x && gap > span / 8))) out.push({ t: a.t + gap / 2, by });
-  }
-  return out.sort((x, y) => y.by - x.by).map((x) => x.t);
-}
-
 /** The moments a range is drawn at: its start, every step of the clock after it, and now. */
 export function gridOf(from: number, now: number, step: number): number[] {
   const out = [from];
@@ -109,46 +85,81 @@ export function priceFrom(candles: readonly SubCandle[], step: number, t: number
   return t < last[0] + step ? last[1] : last[4];
 }
 
+/** The price at `t` inside its candle: from its open to its close in a straight line. Null before the first one. */
+export function priceIn(candles: readonly SubCandle[], step: number, t: number): number | null {
+  if (!candles.length || t < candles[0][0]) return null;
+  let last = candles[0];
+  for (const c of candles) {
+    if (c[0] > t) break;
+    last = c;
+  }
+  return last[1] + (last[4] - last[1]) * Math.min(1, (t - last[0]) / step);
+}
+
 export type Worth = {
-  /** What it was all worth at each moment, and what the prices had made or lost since the first. */
+  /** What it was all worth at each moment, and what it had made or lost since the first. */
   worth: number[];
   made: number[];
-  /** The whole range: the gain, the same in percent of what was held while it was held, and tokens in minus out, rewards with them. */
+  /** The whole range: the gain, the same in percent of what was held while it was held, and what came in less what went out. */
   gain: number;
   by: number | null;
   moved: number;
-  /** Each token's own part. */
+  /** Each token's own part, over what it began with and what was put into it. */
   each: Map<number, { gain: number; by: number | null }>;
 };
-/** `held`: what was held at each moment of `grid`; `price`: a token's price at one of them. All in one unit. */
-export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<number, number>[], price: (n: number, i: number) => number | null): Worth {
-  const value = (i: number, at = i) => [...held[i]].reduce((s, [n, x]) => s + x * (price(n, at) ?? 0), 0);
-  const worth = grid.map((_, i) => value(i));
+/** The tokens that never came to a hundredth of a TAO, nor to a thousandth of the whole: `px` their price in TAO, about. */
+export function crumbsOf(held: readonly ReadonlyMap<number, number>[], px: (n: number) => number): ReadonlySet<number> {
+  const most = new Map<number, number>();
+  let whole = 0;
+  for (const h of held) {
+    let sum = 0;
+    for (const [n, x] of h) {
+      const v = x * px(n);
+      sum += v;
+      if (v >= (most.get(n) ?? 0)) most.set(n, v);
+    }
+    whole = Math.max(whole, sum);
+  }
+  return new Set([...most].filter(([n, v]) => n !== 0 && v < 0.01 && v < whole / 1000).map(([n]) => n));
+}
+/**
+ * `held`: what was held at each moment of `grid`; `price`: a token's price at one of them; `put`: what was put into each
+ * token (more than 0) or taken out of it between one moment and the next (walletBook.ts putsOf), null where nobody knows:
+ * there the prices alone count. All in one unit.
+ */
+export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<number, number>[], price: (n: number, i: number) => number | null, put: readonly (ReadonlyMap<number, number> | null)[] = []): Worth {
+  const worth = grid.map((_, i) => [...held[i]].reduce((s, [n, x]) => s + x * (price(n, i) ?? 0), 0));
   const made = [0];
-  const each: Worth["each"] = new Map();
+  const each = new Map<number, { gain: number; base: number }>();
   let grown = 1;
   let known = false;
+  let moved = 0;
   for (let i = 0; i + 1 < grid.length; i++) {
+    const said = put[i] ?? null;
     let step = 0;
+    let came = 0;
     let base = 0;
-    for (const [n, x] of held[i]) {
-      const a = price(n, i);
-      const b = price(n, i + 1);
-      if (a === null || b === null || x <= 0) continue;
-      const g = x * (b - a);
-      step += g;
+    for (const n of new Set([...held[i].keys(), ...held[i + 1].keys()])) {
+      const [a, b] = [price(n, i), price(n, i + 1)];
+      if (a === null || b === null) continue;
+      const x = held[i].get(n) ?? 0;
+      const grew = (held[i + 1].get(n) ?? 0) * b - x * a;
+      const gain = said ? grew - (said.get(n) ?? 0) : x * (b - a);
+      step += gain;
+      came += grew - gain;
       base += x * a;
-      const e = each.get(n) ?? { gain: 0, by: null };
-      each.set(n, { gain: e.gain + g, by: a > 0 ? (1 + (e.by ?? 0)) * (b / a) - 1 : e.by });
+      const e = each.get(n) ?? { gain: 0, base: x * a };
+      each.set(n, { gain: e.gain + gain, base: e.base + Math.max(0, grew - gain) });
     }
     made.push(made[i] + step);
+    moved += came;
+    base += Math.max(0, came);
     if (base > 0) {
-      grown *= 1 + step / base;
+      grown *= Math.max(0, 1 + step / base);
       known = true;
     }
   }
-  const gain = made[made.length - 1];
-  return { worth, made, gain, by: known ? grown - 1 : null, moved: worth[worth.length - 1] - worth[0] - gain, each };
+  return { worth, made, gain: made[made.length - 1], by: known ? grown - 1 : null, moved, each: new Map([...each].map(([n, e]) => [n, { gain: e.gain, by: e.base > 0 ? e.gain / e.base : null }])) };
 }
 
 /** The best and the worst day of a range (its hours, for the last day), from what had been made at each moment. */

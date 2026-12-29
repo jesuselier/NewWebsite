@@ -141,6 +141,8 @@
    --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg, .scr-off, .more) are
    in hub.css. */
 .scr-x { width: 100%; min-width: 1073px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+/* rows trade places while somebody reads: the browser must not scroll after one of them */
+.scr-x tbody { overflow-anchor: none; }
 .scr-x th, .scr-x td { height: 32px; padding: 0 6px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
 /* a figure is never cut: one wider than its cell runs into the padding on its left, so its right edge stays in line
    with the figures above and below it (a flex box overflows at its start; plain right-aligned text would spill right) */

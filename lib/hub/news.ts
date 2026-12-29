@@ -2,6 +2,7 @@
 // consistent news feed of x news onto the terminal?" / "leave replies out"): the question put to X's search, its answer
 // read and kept, and what a member's browser gets. X charges for each post it hands out, so a post is asked for once,
 // and replies and reposts are left out in the question itself. Pure; the reading is in sources-news.ts.
+import type { Big } from "./tradeBook.ts";
 import { postTime } from "./xPosts.ts";
 
 const DAY = 86_400_000;
@@ -147,7 +148,15 @@ export type NewsView = {
   posts: Omit<NewsPost, "ok">[];
   /** Whose they are: the name, the account as it is written, its picture ("" for none), and its subnets. */
   who: Record<string, [name: string, handle: string, pic: string, nets: number[]]>;
+  /** What else is news, whether X is asked or not (Jesus, Dec 29, 2026: "I'd much rather a news flow than watchlist"):
+   * Bittensor's own announcements (sources-discord.ts), and the day's big trades of every subnet (sources-trades.ts). */
+  talks?: Talk[];
+  big?: Big[];
+  /** There is no key for X: nobody is asking it. */
+  off?: true;
 };
+/** An announcement on Discord: its number there, when, its words, and the way to it. */
+export type Talk = { id: string; at: number; text: string; url: string };
 export function newsView(book: NewsBook, faces: Faces): NewsView {
   const posts = book.posts.filter((p) => faces[p.by] && book.nets[p.by]?.length).slice(0, SHOW_MOST);
   const who: NewsView["who"] = {};
@@ -158,6 +167,8 @@ export function newsView(book: NewsBook, faces: Faces): NewsView {
 /** X is asked at most this often while a member has the news open. */
 export const NEWS_MS = 180_000;
 const SOON_MS = 15_000;
+/** Without X there is less to wait for: the big trades come from the chain itself. */
+export const SLOW_MS = 600_000;
 /** When a browser looks again after an answer this old: when X can be asked again, which its question then brings about. The
  * newer one is there a moment after that, so it looks twice more, soon; then X is not answering, and there is no hurry. */
 export const nextNews = (age: number, tries: number): { wait: number; tries: number } =>

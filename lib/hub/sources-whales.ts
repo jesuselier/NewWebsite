@@ -160,7 +160,7 @@ const walletsCached = cached(
       return list.length ? [[w, [...new Set(list)]]] : [];
     });
     const code = (event: string) => b.buildEvent("SubtensorModule", event).location;
-    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1], swapped: code("StakeSwapped")[1] };
+    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1] };
     const at = Date.now();
     return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },

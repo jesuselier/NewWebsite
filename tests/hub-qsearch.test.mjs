@@ -265,7 +265,7 @@ test("the screener's wiring: its live rows to the store, choices back, the row s
   // far from the screen while the quick search stays live)
   assert.match(src, /useEffect\(\(\) => publishQuickRows\(items, bt, rowsAt, rate\), \[items, bt, rowsAt, rate\]\);/);
   assert.match(src, /const items = useMemo\(\(\) => rowsAt\(bt\), \[rowsAt, bt\]\);/);
-  assert.match(src, /const at = liveScreenerItems\(served, block, now, anchorTs\);\s*return rate === null \? at : inDollars\(at, rate, then, liveHour\(block, now, anchorTs\)\);/);
+  assert.match(src, /const at = liveRanks\(liveScreenerItems\(served, block, now, anchorTs\)\);\s*return rate === null \? at : inDollars\(at, rate, then, liveHour\(block, now, anchorTs\)\);/);
   assert.match(src, /useEffect\(\(\) => \(\) => publishQuickRows\(\[\]\), \[\]\);/);
   // a choice: the screener's search as goFind says, from the table as drawn and the text the quick search last set
   assert.match(src, /drawn\.current = \{ rows: sorted, find, all \};/);

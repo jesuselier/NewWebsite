@@ -77,6 +77,11 @@ export function unpackBars({ t0, c }: { t0: number; c: string }, step: number): 
 
 /** Readings in TAO, and what one TAO cost at each. */
 export type Past = { points: Point[]; rate: number[] };
+/** What one TAO cost at every one of the files' readings. */
+export const pastRates = (times: PastTimes): (readonly [t: number, usd: number])[] => unpackTimes(times.t0, times.t).flatMap((t, i) => {
+  const usd = unpackUsd(times.r, i);
+  return usd === null ? [] : [[t, usd] as const];
+});
 /** The files' readings and the server's after them, as one. */
 export function joinPast(files: { times: PastTimes; net: PastNet } | null, since: Since): Past {
   const points: Point[] = [];

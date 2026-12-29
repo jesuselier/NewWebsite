@@ -3,10 +3,11 @@
 // or trade them"). Three readings, each a rule that fits in one line:
 //   the market   six signs, each on, half on or off: risk on from 4, risk off up to 2 (SIGNS)
 //   momentum     six checks of a coin's own price: up from 5, down up to 1 (CHECKS)
-//   the score    trade or hold out of 100, as the subnets' (holdScore.ts), from three readings (COIN_PARTS)
+//   the score    trade or hold out of 100, as the subnets' (holdScore.ts), half from its price and half from its supply (COIN_PARTS)
 // Tried on every coin's daily closes since 2021 before it was built (HUB-NOTES.md "Dec 29, 2026: Crypto"): the signs say
 // what the market does now and not what it does next, so the page never says otherwise; the score's readings are the ones
 // that did separate the coins worth keeping. Pure: no run-time imports but the hub's own pure modules.
+import { AGAINST, MEASURES, type Against } from "./coinRules.ts";
 import { HOLD_FROM, MIXED_FROM, levelOf, type Verdict } from "./holdScore.ts";
 import { DAY, HOUR, packShape, type SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
@@ -102,35 +103,46 @@ const onOf = (v: readonly number[]): number => v.filter((x) => x > 0).length;
 export const momTone = (on: number): Tone => (on >= 5 ? "good" : on >= 2 ? "mid" : "risk");
 export const momWord = (on: number): string => (on >= 5 ? "Up" : on >= 2 ? "Mixed" : "Down");
 
-// ---------- trade or hold: three readings. A coin's size and its daily swings take nothing off (Jesus, Dec 29, 2026)
+// ---------- trade or hold: half the price, half the supply. A coin's size and its daily swings take nothing off; inflation counts,
+// and so does what a coin does against it (Jesus, Dec 29, 2026)
 
-export type CoinPart = "high" | "trend" | "supply";
+export type CoinPart = "high" | "trend" | "grew" | "against" | "supply";
 export const COIN_PARTS: readonly { key: CoinPart; label: string; max: number; rule: string }[] = [
-  { key: "high", label: "From 1-year high", max: 50, rule: "How far it stands below its highest close of the past year. Full points within 10%. Down 60% or more is never a hold." },
-  { key: "trend", label: "200-day average", max: 30, rule: "Where the price stands next to its average of the past 200 days. Full points from 40% over it, none from 40% under it." },
-  { key: "supply", label: "Coins already out", max: 20, rule: "How many of all the coins there will be are out already. The rest can still be sold into the market." },
+  { key: "high", label: "From 1-year high", max: 35, rule: "How far it stands below its highest close of the past year. Full points within 10%. Down 60% or more is never a hold." },
+  { key: "trend", label: "200-day average", max: 15, rule: "Where the price stands next to its average of the past 200 days. Full points from 40% over it, none from 40% under it." },
+  { key: "grew", label: "Inflation a year", max: 25, rule: "How many more coins are out than a year ago, after burns. Coins that were locked count when they come out. Full points at 2% or less, none from 15%." },
+  { key: "against", label: "Against inflation", max: 15, rule: "A supply cap, cuts to new coins, burns and buybacks. Full points for two or more." },
+  { key: "supply", label: "Coins already out", max: 10, rule: "How many of all the coins there will be are out already. The rest can still be sold into the market." },
 ];
 /** No coin that lost more than this from its year's high is a hold (Jesus, Dec 28, 2026: "Really ugly charts should not be holds"). */
 export const UGLY = -0.6;
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 const pct = (x: number, d = 0): string => `${x > 0 ? "+" : x < 0 ? "-" : ""}${Math.abs(x * 100).toFixed(d)}%`;
 
-/** What CoinMarketCap says about a coin: how many are out, and how many there are or will be. */
-export type Supply = { out: number; all: number | null };
+/** What CoinMarketCap says about a coin: how many are out, and how many there are or will be. `grew`: how many more than a year before. */
+export type Supply = { out: number; all: number | null; grew?: number | null };
 /** One reading as the page shows it: its words, its color, its bar of five. */
 export type CoinCell = { w: string; tone?: Tone; level: number | null };
 export type CoinScore = { score: number; verdict: Verdict; parts: CoinCell[] };
 
+/** A year's inflation in color: on past prices coins that grew 2% or less did best and those over 15% worst (HUB-NOTES.md). */
+export const growTone = (x: number): Tone => (x <= 0.04 ? "good" : x <= 0.1 ? "mid" : "risk");
+export const growWords = (x: number): string => (Math.abs(x) < 0.0005 ? "0%" : pct(x, Math.abs(x) >= 0.1 ? 0 : 1));
+
 /** A reading that is not known takes its points out of the count: it neither helps nor hurts. Null: under 200 days of prices. */
-export function coinScore(l: Line, supply: Supply | null): CoinScore | null {
+export function coinScore(l: Line, supply: Supply | null, against: Against | null = null): CoinScore | null {
   const px = l.c[l.c.length - 1];
   const trend = from(l, l.c.length - 1, 200);
   if (trend === null) return null;
   const high = px / Math.max(...l.c.slice(-366)) - 1;
+  const grew = supply?.grew ?? null;
+  const does = against && MEASURES.filter((m) => against[m.key]?.on).length;
   const share = supply?.all ? Math.min(1, supply.out / supply.all) : null;
   const by: Record<CoinPart, { got: number; tone: Tone; w: string } | null> = {
     high: { got: clamp((high + 0.8) / 0.7), tone: high > -0.35 ? "good" : high > UGLY ? "mid" : "risk", w: high > -0.005 ? "At its high" : pct(high) },
     trend: { got: clamp(0.5 + trend / 0.8), tone: trend > 0 ? "good" : trend > -0.2 ? "mid" : "risk", w: pct(trend) },
+    grew: grew === null ? null : { got: clamp((0.15 - grew) / 0.13), tone: growTone(grew), w: growWords(grew) },
+    against: does === null ? null : { got: clamp(does / 2), tone: does > 1 ? "good" : does ? "mid" : "risk", w: `${does} of ${MEASURES.length}` },
     supply: share === null ? null : { got: clamp((share - 0.2) / 0.7), tone: share >= 0.85 ? "good" : share >= 0.5 ? "mid" : "risk", w: `${Math.round(share * 100)}%` },
   };
   let got = 0;
@@ -246,6 +258,8 @@ export type CoinRow = Coin & {
   score: CoinScore | null;
   /** How many of its coins are out: times the price, its market cap. */
   out: number | null;
+  /** How much that grew in a year, a fraction. */
+  grew: number | null;
 };
 export type CoinsView = {
   /** When the prices were read (ms). */
@@ -293,7 +307,7 @@ export function coinsView({ at, reads, stocks, gold }: { at: number; reads: read
     const ago = (d: number) => (l.c.length > d ? l.c[l.c.length - 1 - d] / k : null);
     const week = checksOf(l, l.c.length - 8);
     // a perp's candles are of 1,000 coins where its name says so
-    const own = supply && { out: supply.out / k, all: supply.all && supply.all / k };
+    const own = supply && { ...supply, out: supply.out / k, all: supply.all && supply.all / k };
     return {
       ...c,
       px: px / k,
@@ -301,8 +315,9 @@ export function coinsView({ at, reads, stocks, gold }: { at: number; reads: read
       shape: packShape(upTo(days, 29, px), DAY, 30, at),
       mom: checksOf(l)?.map((x) => Number(x.toFixed(4))) ?? null,
       before: week && onOf(week),
-      score: coinScore(l, own),
+      score: coinScore(l, own, AGAINST[c.s] ?? null),
       out: supply?.out ?? null,
+      grew: supply?.grew ?? null,
     };
   });
   return { at, rows, signs, mood: moods[moods.length - 1], since: held < moods.length ? (today - held + 1) * DAY : null, moods: moods.map((x) => MOOD_LETTER[x]).join(""), btc: upTo(first, n - 1, btc.c[btc.c.length - 1]) };
@@ -405,3 +420,18 @@ export const supplyOf = (list: Listing | null, s: string, px: number): Supply | 
   const x = list?.[s];
   return x && (!x.px || Math.abs(x.px / px - 1) < 0.35) ? { out: x.out, all: x.all } : null;
 };
+
+/** How many of each coin were out on some days of the past year, and what a coin whose count can't be trusted makes in a year. */
+export type YearSeed = { days: readonly string[]; out: Record<string, readonly (number | null)[]>; made: Record<string, number> };
+/** How much a coin's supply grew in a year, a fraction: from the reading closest to a year before, or the oldest there is, as
+ * a rate a year. Null: nothing old enough. */
+export function grewOf(seed: YearSeed, s: string, out: number, today: number): number | null {
+  const made = seed.made[s];
+  if (made) return made / (out - made);
+  const was = seed.days.flatMap((d, i) => {
+    const x = seed.out[s]?.[i];
+    return x ? [{ ago: today - Date.parse(d) / DAY, x }] : [];
+  });
+  const then = was.filter((w) => w.ago >= 350).at(-1) ?? was[0];
+  return then && then.ago >= 85 ? (out / then.x) ** (365 / then.ago) - 1 : null;
+}

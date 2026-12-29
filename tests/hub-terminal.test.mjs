@@ -75,13 +75,18 @@ test("a screen kept from before that nobody arranged gets the new start with wha
   const of = (kind) => now.tiles.find((t) => t.kind === kind);
   assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("stats").n, of("tape").go, of("tape").n], [4, "1d", ["ema21"], 4, true, 4]);
   // under the chart, where its owners were: the trades of the subnet it was on
-  assert.deepEqual(now.tiles.filter((t) => t.kind === "tape").at(-1), { ...T.STARTS.trader.tiles.at(-1), n: 4 });
+  const last = (l) => l.tiles.filter((t) => t.kind === "tape").at(-1);
+  assert.deepEqual(last(now), { ...last(T.STARTS.trader), n: 4 });
   // its own numbers were the start's own, so it gets the new ones; its order was the member's
   assert.deepEqual([of("list").cols, of("list").sort], [["price", "d1", "vol"], "vol"]);
   assert.equal(new Set(now.tiles.map((t) => t.id)).size, now.tiles.length);
   // and so does the start of the day before, whose numbers stay as they were
   const day = kept({ v: 1, tiles: [["list", 3, 10], ["chart", 6, 6, 51], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 51], ["holders", 3, 4, 51]].map(([kind, w, h, n], i) => ({ id: `t${i + 1}`, kind, w, h, n })) });
-  assert.deepEqual(day.tiles.map((t) => [t.kind, t.n, t.go]), [["list", undefined, undefined], ["chart", 51, undefined], ["trending", undefined, undefined], ["tape", undefined, undefined], ["stats", 51, undefined], ["tape", 51, true]]);
+  assert.deepEqual(day.tiles.map((t) => [t.kind, t.n, t.go]), [["news", undefined, undefined], ["chart", 51, undefined], ["trending", undefined, undefined], ["tape", undefined, undefined], ["stats", 51, undefined], ["tape", 51, true], ["list", undefined, undefined]]);
+  // and the one with the tall watchlist, the order it was put in kept
+  const tall = kept({ v: 1, tiles: [["list", 3, 10], ["chart", 6, 6, 8], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 8], ["tape", 3, 4, 8, true]].map(([kind, w, h, n, go], i) => ({ id: `t${i + 1}`, kind, w, h, n, go, ...(i ? {} : { cols: ["price", "d1", "vol"], sort: "d1" }) })) });
+  assert.deepEqual(tall.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.STARTS.trader.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
+  assert.deepEqual([tall.tiles.at(-1).sort, tall.tiles[1].n, last(tall).n], ["d1", 8, 8]);
   const own = { v: 1, tiles: was.tiles.map((t, i) => (i ? t : { ...t, w: 8 })) };
   assert.deepEqual(kept(own), T.parseLayout(own));
 });
@@ -145,9 +150,11 @@ test("a subnet tapped: every tile of one subnet goes to it, and the trades told 
 });
 
 test("the trader's screen (Jesus, Dec 29, 2026): the loaded subnet's trades under its chart, its holders a tab of its rating", () => {
-  const [, chart, , all, stats, trades] = T.STARTS.trader.tiles;
+  const [news, chart, , all, stats, trades, list] = T.STARTS.trader.tiles;
+  // "I'd much rather a news flow than watchlist tbh or make watchlist much smaller"
+  assert.deepEqual([news.kind, news.h, list.kind, list.h], ["news", 7, "list", 3]);
   assert.deepEqual([chart.kind, all.kind, all.n, stats.kind, trades.kind, trades.go, trades.n], ["chart", "tape", undefined, "stats", "tape", true, chart.n]);
-  assert.deepEqual(T.lookAt(T.STARTS.trader, 51).tiles.map((t) => t.n), [undefined, 51, undefined, undefined, 51, 51]);
+  assert.deepEqual(T.lookAt(T.STARTS.trader, 51).tiles.map((t) => t.n), [undefined, 51, undefined, undefined, 51, 51, undefined]);
   assert.ok(!T.STARTS.trader.tiles.some((t) => t.kind === "holders"));
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
@@ -363,4 +370,23 @@ test("a price that moves lights up once, by itself: no style that plays again wh
   assert.match(bits, /\.animate\(/);
   // the list draws a row again for its own numbers only
   assert.match(read(`${dir}_components/Tiles.tsx`), /const WatchRow = memo\(function WatchRow\(/);
+});
+
+test("a tile's name is a list to type the next subnet in (Jesus, Dec 29, 2026: \"when I click on a subnet like its \"yanez\" on the top left I should see a dropdown to quickly type the next subnet\")", () => {
+  const at = "app/(swarm)/swarm/terminal/_components/";
+  const menu = read(`${at}NetMenu.tsx`);
+  // over every tile (a tile clips what is in it), and the field has the keyboard in the tap itself or a phone brings none
+  assert.match(menu, /popover="auto"/);
+  assert.match(menu, /showPopover\(\);\n\s*\/\/[^\n]*\n\s*field\.current\?\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(menu, /role="combobox"/);
+  assert.match(menu, /role="listbox"/);
+  for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) assert.ok(menu.includes(`"${key}"`), key);
+  // under 16 px an iPhone zooms the page in on a field
+  assert.match(read(`${at}terminal.css`), /\.nm input \{[^}]*font: 400 17px/);
+  const tiles = read(`${at}Tiles.tsx`);
+  assert.match(tiles, /<NetMenu [^>]*zero=\{t\.kind === "chart"\} onPick=\{\(n\) => desk\.pick\(t\.id, n\)\}>/);
+  // a pinned tile goes alone, any other takes the ones that follow with it
+  assert.match(read(`${at}Terminal.tsx`), /\?\.pin \? setTile\(layout, id, \{ n \}\) : lookAt\(layout, n\)/);
+  // one way to do it: the tile's own window has no second search for the same thing
+  assert.match(read(`${at}EditTile.tsx`), /\{t\.kind === "holders" \|\| \(goes && !t\.go\) \? <Nets/);
 });

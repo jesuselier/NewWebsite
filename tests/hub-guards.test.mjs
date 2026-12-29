@@ -221,8 +221,9 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
-  // the Portfolio's arithmetic (Dec 28, 2026)
+  // the Portfolio's arithmetic (Dec 28, 2026), and its trades (Dec 29, 2026)
   "bags",
+  "walletBook",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
   "glance", "codeFeed", "subnetX", "xPosts", "news",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
@@ -230,7 +231,7 @@ const PURE = [
   // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them
   "pastChart",
   // the main coins of joinswarm.ai/crypto (Dec 29, 2026)
-  "coins",
+  "coins", "coinRules",
   // the Terminal's indicators and drawn lines (Dec 28, 2026)
   "chartTools",
   // chain track, B1 (Dec 14, 2026)

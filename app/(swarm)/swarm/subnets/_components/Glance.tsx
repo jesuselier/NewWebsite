@@ -9,6 +9,7 @@ import { amountText, changeNow, priceText, upDown, type OverviewItem, type Unit 
 import type { NetRow } from "@/lib/hub/terminal";
 import { money } from "@/lib/hub/whales";
 import { postTone, postWords } from "@/lib/hub/xPosts";
+import { useLiveChain } from "../../hub/_components/liveData";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet, type NetView } from "../../whales/_components/SubnetCard";
 import { useSubnets } from "../../whales/_components/follow";
@@ -35,12 +36,13 @@ const ORDERS = [
 ] as const;
 const BY_SCORE = { key: "score", label: "Top score", short: "Score" } as const;
 
-function valueOf(x: OverviewItem, key: Sort, unit: Unit): number | null {
+/** `px`: its price in TAO now. A change is the one its row shows; TAO's own way is the same for every row and changes no order. */
+function valueOf(x: OverviewItem, key: Sort, unit: Unit, px: number | null): number | null {
   switch (key) {
     case "cap": return x.cap;
-    case "d1": return x[unit].sp[D1]?.[2] ?? null;
-    case "d7": return x[unit].sp[D7]?.[2] ?? null;
-    case "d30": return x[unit].sp[D30]?.[2] ?? null;
+    case "d1": return changeNow(x[unit].sp[D1]?.[2], x.px, px);
+    case "d7": return changeNow(x[unit].sp[D7]?.[2], x.px, px);
+    case "d30": return changeNow(x[unit].sp[D30]?.[2], x.px, px);
     case "new": return x.since;
     case "score": return x.score?.[0] ?? null;
     case "wh": return x.sig?.wh && x.sig.wh[1] + x.sig.wh[2] > 0 ? x.sig.wh[0] : null;
@@ -87,7 +89,7 @@ function Reason({ x, filter, unit, usd }: { x: OverviewItem; filter: FilterKey; 
 const times = (x: number): string => `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
 
 type RowProps = { x: OverviewItem; href: string; unit: Unit; taoUsd: number | null; at: number; filter: FilterKey; member: boolean; onLook: (n: number) => void };
-/** One subnet: its price and changes move with the live feed. The order they stand in does not. */
+/** One subnet: its price and changes move with the live feed, and so does the order they stand in. */
 function Row({ x, href, unit, taoUsd, at, filter, member, onLook }: RowProps) {
   const now = useNow(x.n, { tao: x.px, taoUsd, at });
   const px = unit === "usd" ? now.usd : now.tao;
@@ -152,15 +154,17 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
     return by;
   }, [items, member, starred, at]);
   const on = lists?.has(filter) ? filter : "all";
+  const chain = useLiveChain();
+  const prices = chain && chain.t > at ? chain.prices : null;
   const list = useMemo(() => {
     const rows = lists?.get(on)?.map((r) => r[0]) ?? items;
     // a list opens in its own order, the strongest first; the whole one by size, as it comes
     if (!sort || (sort.key === "cap" && !sort.up && on === "all")) return rows;
     return rows
-      .map((x) => [x, valueOf(x, sort.key, unit)] as const)
+      .map((x) => [x, valueOf(x, sort.key, unit, prices?.get(x.n) ?? x.px)] as const)
       .sort((a, b) => (a[1] === null ? (b[1] === null ? 0 : 1) : b[1] === null ? -1 : sort.up ? a[1] - b[1] : b[1] - a[1]))
       .map(([x]) => x);
-  }, [items, lists, on, sort, unit]);
+  }, [items, lists, on, sort, unit, prices]);
   const shown = all || on !== "all" ? list : list.slice(0, FIRST);
   const heads = member ? FULL : FREE;
   const orders = member ? [...ORDERS.slice(0, 1), BY_SCORE, ...ORDERS.slice(1)] : ORDERS;

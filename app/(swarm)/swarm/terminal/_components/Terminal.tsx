@@ -149,6 +149,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     change(lookAt(layout, n));
     go((chart ?? lead).id);
   });
+  const pick = useSteady((id: string, n: number) => change(layout.tiles.find((t) => t.id === id)?.pin ? setTile(layout, id, { n }) : lookAt(layout, n)));
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
   const stars = useCallback(() => setOpen({ is: "stars" }), []);
   const starWallets = useCallback(() => setOpen({ is: "wallets" }), []);
@@ -165,6 +166,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     big,
     set,
     focus,
+    pick,
     look: setLook,
     net,
     wallet,
@@ -174,6 +176,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     hold,
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
+    told: layout.tiles.some((t) => t.kind === "feed"),
   };
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
@@ -218,7 +221,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
       ) : (
         <div className="tm-empty">
           <h2>Pick your first tile</h2>
-          <Gallery news={newsOn} onAdd={add} />
+          <Gallery onAdd={add} />
         </div>
       )}
 
@@ -226,7 +229,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
-        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery news={newsOn} onAdd={add} />}{saved.screens[screen] ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
+        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
         {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
@@ -272,10 +275,10 @@ function Tabs({ tiles, on, word, onPick, onEdit }: { tiles: readonly TileState[]
 }
 
 /** Every kind of tile: its mark, its name, what it shows. */
-function Gallery({ news, onAdd }: { news: boolean; onAdd: (kind: TileKind) => void }) {
+function Gallery({ onAdd }: { onAdd: (kind: TileKind) => void }) {
   return (
     <ul className="tm-kinds">
-      {KINDS.filter((k) => news || k !== "news").map((k) => (
+      {KINDS.map((k) => (
         <li key={k}>
           <button type="button" onClick={() => onAdd(k)}><Icon of={k} /><span><b>{TILES[k].name}</b><i>{TILES[k].line}</i></span></button>
         </li>

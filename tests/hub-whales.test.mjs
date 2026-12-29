@@ -70,6 +70,13 @@ test("the live tape: three real blocks' trades, found without the metadata", () 
     assert.equal(new Set(got.map((t) => t.id)).size, got.length, "every trade its own id");
   }
   assert.deepEqual(tradesOf(Uint8Array.from([0]), codes, 1, 1), []);
+  // a swap is a sale and a purchase, each once: the chain's third event says the same again and was counted until Dec 29, 2026
+  const [w, v] = ["11".repeat(32), "22".repeat(32)];
+  const le = (x, n) => Array.from({ length: n }, (_, i) => Math.floor(x / 256 ** i) % 256).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const phase = "000c000000";
+  const stake = (kind, n) => `${phase}07${kind}${w}${v}${le(5e9, 8)}${le(9e10, 8)}${le(n, 2)}${le(0, 8)}00`;
+  const both = `0x${stake("03", 66)}${stake("02", 11)}${phase}075d${w}${v}${le(66, 2)}${le(11, 2)}${le(5e9, 8)}00${phase}0000`;
+  assert.deepEqual(tradesOf(bytesOfHex(both), codes, 7, 1).map((t) => [t.n, t.buy, t.tao, t.w]), [[66, false, 5, w], [11, true, 5, w]]);
 });
 
 test("the tape keeps the newest first, and a block heard twice once", () => {

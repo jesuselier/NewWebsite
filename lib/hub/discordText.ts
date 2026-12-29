@@ -466,6 +466,9 @@ export function blocksText(blocks: Block[]): string {
     .trim();
 }
 
+/** The same with every block, and every point of a list, on a line of its own: the words alone, for a list of news. */
+export const blocksLines = (blocks: Block[]): string => blocks.map((b) => (b.t === "ul" ? b.items.map((x) => `\u2022 ${plainText(x)}`).join("\n") : b.t === "pre" ? b.v : plainText(b.c))).join("\n").trim();
+
 // A line that is only a greeting ("Hello @everyone", "gm", "Hey all"): these words alone, six at most, once the
 // mentions, emoji and punctuation are left out.
 const GREETING = new Set(

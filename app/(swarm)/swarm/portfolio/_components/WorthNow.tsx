@@ -25,7 +25,7 @@ export default function WorthNow({ b, range, onRange, side }: { b: Bagful; range
         {shown ? <><b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b><i>{utcDay(shown.t)}, {utcClock(shown.t)}</i></>
           : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i></> : <i>&nbsp;</i>}
       </p>
-      {drawn ? <WorthChart grid={grid} worth={w.worth} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /> : (
+      {drawn ? <WorthChart grid={grid} worth={w.worth} trades={b.trades} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /> : (
         <div className="pf-read"><p role="status">{past.busy === null ? "Reading the prices" : "Reading your wallet\u2019s past"}</p><i><u style={{ width: `${Math.round((past.busy ?? 0.9) * 100)}%` }} /></i></div>
       )}
       <Pick wide label="Range" value={range} options={BAG_RANGES} onPick={(k) => { setAt(null); onRange(k); }} />
