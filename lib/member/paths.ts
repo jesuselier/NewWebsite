@@ -4,7 +4,7 @@
 /** What the subnet pages' addresses end in: a subnet ("64-chutes"), two of them ("51-vs-64"), or "scores" (next.config.ts has the same). */
 const SLUG = "(?:scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)";
 /** joinswarm.ai's addresses, and the same pages on a preview under /swarm. */
-const GATED = new RegExp(`^(?:/swarm)?/(hub|whales|terminal|trending|portfolio|subnets(?:/${SLUG})?)$`);
+const GATED = new RegExp(`^(?:/swarm)?/(hub|whales|terminal|trending|portfolio|crypto|subnets(?:/${SLUG})?)$`);
 const OPEN = new RegExp("^(?:/|(?:/swarm)?/(?:price|burns|gamma|venice|smart|tierlist))$");
 
 /** The member version's own address for a page's address, or null for a page that has none. */

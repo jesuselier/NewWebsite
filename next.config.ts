@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
         missing: SITE_HOST,
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // The same for the older prices the Terminal's charts go back to (public/swarm/past/<version>,
+      // scripts/build-past-seed.mjs).
+      {
+        source: "/swarm/past/:v/:file",
+        missing: SITE_HOST,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   async redirects() {
@@ -52,12 +59,13 @@ const nextConfig: NextConfig = {
       // nor the subnet pages' (Dec 26, 2026), the list and each subnet's own
       { source: "/swarm/subnets/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
       // nor whale watch's and the terminal's (Dec 28, 2026), which are for Swarm members
-      { source: "/swarm/:page(whales|terminal|trending|portfolio)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
       // files beside them (public/swarm/coins/btcc-v1, lib/hub/charts/bubbleAd.ts).
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      { source: "/swarm/past/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the price page lives at /, the hub at /hub, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },
@@ -72,7 +80,7 @@ const nextConfig: NextConfig = {
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
       { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
-      { source: "/swarm/:page(whales|terminal|trending|portfolio)", has: SWARM_HOST, destination: "/:page", permanent: true },
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SWARM_HOST, destination: "/:page", permanent: true },
       // the tool's old spelling, for anyone who types it here
       { source: "/tier-list", has: SWARM_HOST, destination: "/tierlist", permanent: false },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
@@ -102,7 +110,7 @@ const nextConfig: NextConfig = {
         { source: "/subnets", has: SWARM_HOST, destination: "/swarm/subnets" },
         { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM_HOST, destination: "/swarm/subnets/:slug" },
         // whale watch and the members' terminal (Dec 28, 2026)
-        { source: "/:page(whales|terminal|trending|portfolio)", has: SWARM_HOST, destination: "/swarm/:page" },
+        { source: "/:page(whales|terminal|trending|portfolio|crypto)", has: SWARM_HOST, destination: "/swarm/:page" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
@@ -122,7 +130,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|hub$|whales$|terminal$|trending$|portfolio$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

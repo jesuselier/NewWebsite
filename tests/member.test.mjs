@@ -94,7 +94,7 @@ test("the cookies: no script reads the real one, HTTPS and this host only", () =
 });
 
 test("the pages' addresses: which have a member version, and a sign-in only comes back to our own pages", () => {
-  for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"], ["/swarm/terminal", "terminal"], ["/trending", "trending"], ["/swarm/trending", "trending"], ["/portfolio", "portfolio"]]) {
+  for (const [p, to] of [["/hub", "hub"], ["/swarm/hub", "hub"], ["/hub/", "hub"], ["/subnets", "subnets"], ["/subnets/64-chutes", "subnets/64-chutes"], ["/subnets/51-vs-64", "subnets/51-vs-64"], ["/swarm/subnets/scores", "subnets/scores"], ["/whales", "whales"], ["/swarm/terminal", "terminal"], ["/trending", "trending"], ["/swarm/trending", "trending"], ["/portfolio", "portfolio"], ["/crypto", "crypto"], ["/swarm/crypto", "crypto"]]) {
     assert.equal(memberPath(p, "PASS"), `/swarm/m/PASS/${to}`, p);
   }
   for (const p of ["/", "/burns", "/gamma", "/venice", "/join", "/swarm/m/x/hub", "/subnets/../hub", "/subnets/0", "/subnets/64-Chutes", "/hubx", "/swarm/swarm/hub", "/subnets/scores/x"]) assert.equal(memberPath(p, "PASS"), null, p);
@@ -105,7 +105,7 @@ test("the pages' addresses: which have a member version, and a sign-in only come
 test("proxy.ts: runs for a member's cookie on the member addresses only, and the secret address is nobody's to ask for", async () => {
   const src = read("proxy.ts");
   const sources = [...src.matchAll(/source: "([^"]+)", has: \[\{ type: "cookie", key: "([^"]+)" \}\]/g)];
-  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/", "/hub", "/portfolio", "/subnets/:path*", "/swarm/hub", "/swarm/portfolio", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/trending", "/swarm/whales", "/terminal", "/trending", "/whales"]);
+  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/", "/crypto", "/hub", "/portfolio", "/subnets/:path*", "/swarm/crypto", "/swarm/hub", "/swarm/portfolio", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/trending", "/swarm/whales", "/terminal", "/trending", "/whales"]);
   for (const [, , key] of sources) assert.equal(key, S.MEMBER_COOKIE);
   assert.match(src, /matcher: \[\s*"\/swarm\/m\/:path\*",/);
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);

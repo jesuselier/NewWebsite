@@ -68,10 +68,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "crypto", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -104,7 +104,7 @@ test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm
   assert.deepEqual(rewrites.fallback, []);
 });
 
-test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/gamma, /swarm/venice, /swarm/smart, tier list, subnets, /swarm/api and /swarm/coins redirects", () => {
+test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/gamma, /swarm/venice, /swarm/smart, tier list, subnets, /swarm/api, /swarm/coins and /swarm/past redirects", () => {
   assert.deepEqual(redirects.filter(isSite), [
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
@@ -125,10 +125,12 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // and the subnet pages, the list and each one (Dec 26, 2026)
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
     // and whale watch and the terminal (Dec 28, 2026)
-    { source: "/swarm/:page(whales|terminal|trending|portfolio)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
+    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    // and the older prices the Terminal's charts go back to (Dec 29, 2026)
+    { source: "/swarm/past/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
   ]);
   // no redirect or rewrite without a host condition other than the two afterFiles rules above
   assert.deepEqual(redirects.filter((r) => !r.has), []);
@@ -141,17 +143,15 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
   assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);
 });
 
-test("headers: one rule, the perps' logo files a year in every cache, never on martinezaccess.com", async () => {
+test("headers: the perps' logo files and the charts' older prices a year in every cache, never on martinezaccess.com", async () => {
   // a file's name carries its version folder (scripts/refresh-coin-logos.mjs never rewrites a file under the same
   // version), so it may be cached for good; on martinezaccess.com the path is a redirect (above), and a headers rule
   // would apply to the redirect too, hence the host condition
-  assert.deepEqual(await config.headers(), [
-    {
-      source: "/swarm/coins/:v/:file",
-      missing: SITE,
-      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-    },
-  ]);
+  assert.deepEqual(await config.headers(), ["/swarm/coins/:v/:file", "/swarm/past/:v/:file"].map((source) => ({
+    source,
+    missing: SITE,
+    headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+  })));
 });
 
 test("joinswarm.ai/burns (Dec 17, 2026): the burns page, one public URL, on joinswarm.ai only", () => {

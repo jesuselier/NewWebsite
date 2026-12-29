@@ -11,7 +11,7 @@ const A = "app/(swarm)/swarm/";
 const PAGES = [
   "price/page.tsx", "burns/page.tsx", "gamma/page.tsx", "venice/page.tsx", "tierlist/page.tsx", "smart/page.tsx",
   "subnets/_views/SubnetList.tsx", "subnets/_views/SubnetOne.tsx", "subnets/_views/SubnetPair.tsx", "subnets/_views/Scores.tsx",
-  "whales/_views/Whales.tsx", "trending/_views/Trending.tsx", "portfolio/_views/PortfolioView.tsx", "_member/MembersPage.tsx",
+  "whales/_views/Whales.tsx", "trending/_views/Trending.tsx", "portfolio/_views/PortfolioView.tsx", "crypto/_views/Crypto.tsx", "_member/MembersPage.tsx",
 ];
 
 test("the foot: on every page once, with the disclaimer, the terms, the refunds and an address to write to", () => {

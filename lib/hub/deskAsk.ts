@@ -1,13 +1,15 @@
 // What a members' page asks for the moment it opens, and the last answers a browser keeps (Jesus, Dec 29, 2026: "fast
 // sleek"). Pure but for the browser's own store; used by _member/DeskFirst.tsx, _member/useDesk.ts and the Terminal.
 
-export type DeskPage = "terminal" | "whales" | "trending";
+export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
 /** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
 export const DESK = 4;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
 export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
+/** One coin's candles (sources-coins.ts). */
+export const coinUrl = (s: string): string => `/swarm/api/hub/coin/${s}`;
 export const NEWS_URL = "/swarm/api/hub/news";
 
 /** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */

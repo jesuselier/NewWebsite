@@ -3,7 +3,7 @@ import { cache } from "react";
 import { logoOf } from "./bittensorScreener";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
-import { getCandleBook } from "./sources-candles";
+import { getCandleBook, getTaoHours } from "./sources-candles";
 import { getCode } from "./sources-code";
 import { getPosts } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
@@ -13,14 +13,16 @@ import { getBigWallets, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
-import { CANDLE_RANGES, closesBefore, DAY, dayShape, inUsd, openAt, taoAt } from "./subnetCandles";
+import pastIndex from "./pastIndex.json";
+import { packSince, type Since } from "./pastChart";
+import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, type Point, type TaoRate } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
 import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
-import { TAO_RANGES } from "./taoPrice";
+import { TAO_RANGES, type Bar } from "./taoPrice";
 import { storyLinks, storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
@@ -492,21 +494,33 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
   };
 });
 
+const PAST = pastIndex as unknown as { v: string; end: number; tao: number; nets: Record<string, [reg: number, first: number]> };
+/** Older candles come from files (public/swarm/past); these are the readings after them, about an hour apart. */
+function sinceOf(n: number, registered: number, points: readonly Point[], rate: TaoRate): Since | undefined {
+  if (!points.length || !rate.length) return undefined;
+  const has = PAST.nets[n];
+  // a slot that changed hands since they were made has none of its own in them
+  const mine = has && has[0] === registered ? has : null;
+  return { v: mine ? PAST.v : null, first: mine ? mine[1] : points[0][0], ...packSince(points, (t) => taoAt(rate, t), mine ? PAST.end : 0, 50 * 60_000) };
+}
+
 /** The candles of one of the terminal's charts: TAO (0) or a subnet; null: there is no such one. The same as on its own page. */
 export async function getTermChart(n: number): Promise<ChartData | null> {
   if (n === 0) {
     const p = await getPrice();
     if (!p) throw new Error("terminal chart: no price");
-    return { n, at: p.at, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, lead: { usd: await getTaoLead(p.charts), tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
+    const hours = (await getTaoHours()).flatMap(([t, o, c, h, l]): Bar[] => (t + HOUR > PAST.end ? [[t, o, h, l, c]] : []));
+    return { n, at: p.at, sinceTao: { v: PAST.v, first: PAST.tao, bars: hours }, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, lead: { usd: await getTaoLead(p.charts), tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
   }
   const got = await read();
   if (!got) throw new Error("terminal chart: the chain snapshot is not there");
-  if (!got.rows.some((r) => r.netuid === n)) return null;
+  const row = got.rows.find((r) => r.netuid === n);
+  if (!row) return null;
   const points = got.book.points(n);
   const { usd, tao } = chartOf(points, got.book.rate, got.book.at);
   const dollars = inUsd(points, got.book.rate);
   const leadOf = (of: typeof points, sets: typeof usd) => Object.fromEntries(CANDLE_RANGES.map((r) => { const first = sets[r.key]?.[0][0]; return [r.key, first === undefined ? [] : closesBefore(of, r.step, first)]; }));
-  return { n, at: got.book.at, usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
+  return { n, at: got.book.at, since: sinceOf(n, row.registeredAt, points, got.book.rate), usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
 }
 /** A date under every so many candles: 6 hours, 2 days, a week and 3 weeks apart. */
 const EVERY = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 } as const;

@@ -19,6 +19,7 @@ const help = (news: boolean) => (
   <dl className="tm-help">
     <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, and pull its bottom right corner to resize it. Point at it for its two buttons: the sliders choose what it shows, the arrows give it the whole screen, and Escape gives it back. On a phone, Arrange changes the order. Your screens are kept in this browser.</dd></div>
     <div><dt>Tap a subnet</dt><dd>In any list, and the chart, its numbers and its trades go to it, unless you told one to stay where it is.</dd></div>
+    <div><dt>Go back in time</dt><dd>Drag a chart to move through its past, and scroll over it or pinch it to see more or less at once. A subnet goes back to the first day it traded, TAO to March 2023. Now brings you back.</dd></div>
     <div><dt>Watchlist</dt><dd>Tap the star next to a subnet or a wallet to add it, and again to take it off. Whale watch has the same wallets, and the Starred part of Activity goes by the same stars.</dd></div>
     <div><dt>Filters</dt><dd>The sliders on Watchlist, Trending and Movers leave out subnets by market cap, volume or score.</dd></div>
     {news ? <div><dt>News</dt><dd>What the subnets&rsquo; teams post on X, without replies and reposts, the newest on top. The menu in its title bar goes to your watchlist, or to the subnet on the chart.</dd></div> : null}

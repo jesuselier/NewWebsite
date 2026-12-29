@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { bands, bookKey, ema, endsOf, farFrom, fibPrice, FIBS, INDICATORS, macd, MOST, onward, overCandles, PANES, pinTo, rsi, shift, TOOLS, type Drawn, type Geo, type IndKey, type Tool } from "@/lib/hub/chartTools";
+import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { bands, bookKey, ema, endsOf, farFrom, INDICATORS, macd, MOST, onward, overCandles, PANES, pinTo, rsi, shift, TOOLS, type Drawn, type Geo, type IndKey, type Tool } from "@/lib/hub/chartTools";
 import type { SubCandle } from "@/lib/hub/subnetCandles";
 import Window from "../../_member/Window";
 import { keepLines, useBook } from "./lines";
@@ -26,8 +26,13 @@ type Props = {
   /** 0 is TAO. */
   n: number;
   unit: "usd" | "tao";
+  /** The ones in sight. */
   candles: readonly SubCandle[] | null;
-  /** The closes before the first candle. */
+  /** All there are of that length, and where the ones in sight begin in them: an average is worked out over the whole
+   * row, so it stays where it is while the chart is dragged. */
+  row: readonly SubCandle[] | null;
+  from: number;
+  /** The closes before the first of the row. */
   lead: readonly number[];
   inds: readonly IndKey[];
   onInds: (next: IndKey[]) => void;
@@ -39,7 +44,7 @@ type Props = {
  * for their charts on the swarm terminal"). Hands CandleView its two buttons, what lies over the candles and the panels
  * under them. While Draw is on the chart belongs to the finger: a tool draws, and without one a line is picked and moved.
  */
-export function useChartTools({ n, unit, candles, lead, inds, onInds, p }: Props) {
+export function useChartTools({ n, unit, candles, row, from, lead, inds, onInds, p }: Props) {
   const key = bookKey(n, unit);
   const lines = useBook()[key] ?? NONE;
   const [draw, setDraw] = useState(false);
@@ -49,8 +54,8 @@ export function useChartTools({ n, unit, candles, lead, inds, onInds, p }: Props
   /** What Clear took off, until the next thing drawn. */
   const [gone, setGone] = useState<readonly Drawn[] | null>(null);
   const c = useMemo(() => candles ?? [], [candles]);
-  const made = useMemo((): Made => {
-    const of = <T,>(f: (v: number[]) => T, cut: (m: T, k: number) => T) => overCandles(lead, c, f, cut);
+  const every = useMemo((): Made => {
+    const of = <T,>(f: (v: number[]) => T, cut: (m: T, k: number) => T) => overCandles(lead, row ?? [], f, cut);
     const one = (f: (v: number[]) => Row) => of(f, (m, k) => m.slice(k));
     const out: Made = {};
     if (inds.includes("ema9")) out.ema9 = one((v) => ema(v, 9));
@@ -60,7 +65,8 @@ export function useChartTools({ n, unit, candles, lead, inds, onInds, p }: Props
     if (inds.includes("boll")) Object.assign(out, of(bands, (m, k) => ({ mid: m.mid.slice(k), up: m.up.slice(k), lo: m.lo.slice(k) })));
     if (inds.includes("macd")) Object.assign(out, of(macd, (m, k) => ({ line: m.line.slice(k), signal: m.signal.slice(k), bars: m.bars.slice(k) })));
     return out;
-  }, [c, lead, inds]);
+  }, [row, lead, inds]);
+  const made = useMemo((): Made => Object.fromEntries(Object.entries(every).map(([k, v]) => [k, v.slice(from, from + c.length)])), [every, from, c]);
 
   const put = (next: readonly Drawn[]) => keepLines(key, next);
   const stop = () => {
@@ -169,7 +175,7 @@ function Band({ c, g, up, lo, mid }: { c: readonly SubCandle[]; g: Geo; up: Row;
   );
 }
 
-const Cross = ({ g, on }: { g: Geo; on: number | null }) => (on === null ? null : <path data-k="cross" d={`M${g.x(g.t0 + (on + 0.5) * g.step)} 0V100`} />);
+const Cross = ({ g, c, on }: { g: Geo; c: readonly SubCandle[]; on: number | null }) => (on === null || !c[on] ? null : <path data-k="cross" d={`M${g.x(at(c[on], g))} 0V100`} />);
 type Pane = { g: Geo; c: readonly SubCandle[]; on: number | null; now: number | null };
 
 const rsiY = (v: number) => 96 - v * 0.92;
@@ -187,7 +193,7 @@ function Rsi({ g, c, on, row, now }: Pane & { row: Row }) {
       <div className="ti-pane" role="img" aria-label={`RSI ${now === null ? "not known yet" : Math.round(now)}`}>
         <svg className="ti-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <RsiPlot g={g} c={c} row={row} />
-          <Cross g={g} on={on} />
+          <Cross g={g} c={c} on={on} />
         </svg>
         <b>RSI <i data-tone={now === null ? undefined : now >= 70 ? "dn" : now <= 30 ? "up" : undefined}>{now === null ? "" : now.toFixed(0)}</i></b>
       </div>
@@ -220,7 +226,7 @@ function Macd({ g, c, on, line, signal, bars, now }: Pane & MacdRows) {
       <div className="ti-pane" role="img" aria-label={`MACD ${now === null ? "not known yet" : now >= 0 ? "above its signal line" : "below its signal line"}`}>
         <svg className="ti-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <MacdPlot g={g} c={c} line={line} signal={signal} bars={bars} />
-          <Cross g={g} on={on} />
+          <Cross g={g} c={c} on={on} />
         </svg>
         <b>MACD <i data-tone={now === null ? undefined : now >= 0 ? "up" : "dn"}>{now === null ? "" : now >= 0 ? "Building" : "Fading"}</i></b>
       </div>
@@ -242,14 +248,6 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
   const grip = useRef<Grip | null>(null);
   /** The one under the finger: new, or as it is being moved. `i` null: new. */
   const [live, setLive] = useState<{ d: Drawn; i: number | null; open?: true } | null>(null);
-  const [tall, setTall] = useState(288);
-  const any = lines.length > 0 || draw;
-  useEffect(() => {
-    if (!any || !box.current) return;
-    const o = new ResizeObserver(([r]) => setTall(r.contentRect.height));
-    o.observe(box.current);
-    return () => o.disconnect();
-  }, [any]);
   const show = (d: Drawn, i: number | null) => {
     if (grip.current) grip.current.now = d;
     setLive({ d, i });
@@ -264,10 +262,14 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button) return;
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
     const { at: a, s } = spot(e);
+    // with nothing chosen and nothing under it, the finger moves the chart
+    const mine = () => {
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
     if (tool) {
+      mine();
       const [t, v] = pin(e);
       // the second tap of two: the first end is there already
       const was: Drawn = live?.open && live.d[0] === tool && live.d[0] !== "level" ? [tool as "line", live.d[1], live.d[2], t, v] : tool === "level" ? ["level", v] : [tool, t, v, t, v];
@@ -279,6 +281,7 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
     const ends = sel !== null && lines[sel] ? endsOf(lines[sel], g, s) : [];
     const end = ends.findIndex((q) => Math.hypot(q.x - a.x, q.y - a.y) < 24);
     if (sel !== null && end >= 0) {
+      mine();
       grip.current = { id: e.pointerId, from: a, was: lines[sel], part: end ? "b" : "a", i: sel, now: null };
       return;
     }
@@ -289,12 +292,13 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
       if (far < by) [best, by] = [i, far];
     });
     onSel(best < 0 ? null : best);
+    if (best >= 0) mine();
     grip.current = best < 0 ? null : { id: e.pointerId, from: a, was: lines[best], part: "all", i: best, now: null };
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const k = grip.current;
     if (!draw) return;
-    e.stopPropagation();
+    if (k || !e.buttons) e.stopPropagation();
     if (!k || k.id !== e.pointerId) return;
     const { at: a, s } = spot(e);
     const [t, v] = pin(e);
@@ -326,7 +330,7 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
     if (e.key === "Delete" || e.key === "Backspace") return onDrop();
     const last = c[c.length - 1];
     if (e.key === "Enter" && tool && last) {
-      const t = (x: number) => g.t0 + (Math.floor(g.n * x) + 0.5) * g.step;
+      const t = (x: number) => (Math.floor(g.time(100 * x) / g.step) + 0.5) * g.step;
       return onAdd(tool === "level" ? ["level", last[4]] : [tool, t(0.25), g.price(60), t(0.75), g.price(30)]);
     }
     const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
@@ -352,7 +356,7 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
       <svg className="ti-svg" width="100%" height="100%" aria-hidden="true">
         {all.map((d, i) => <Shape key={i} d={d} g={g} on={i === on} />)}
       </svg>
-      {all.map((d, i) => <Words key={i} d={d} g={g} p={p} on={i === on} draw={draw} gap={1700 / tall} />)}
+      {all.map((d, i) => <Words key={i} d={d} g={g} p={p} on={i === on} draw={draw} />)}
     </div>
   );
 }
@@ -361,10 +365,6 @@ const pc = (v: number) => `${v}%`;
 function Shape({ d, g, on }: { d: Drawn; g: Geo; on: boolean }) {
   if (d[0] === "level") return <line className="ti-l" data-on={on ? "" : undefined} x1="0" x2="100%" y1={pc(g.y(d[1]))} y2={pc(g.y(d[1]))} />;
   const [, t1, p1, t2, p2] = d;
-  if (d[0] === "fib") {
-    const x = Math.min(g.x(t1), g.x(t2));
-    return <>{FIBS.map((r) => <line key={r} className="ti-f" data-main={r === 0 || r === 1 || r === 0.618 ? "" : undefined} x1={pc(x)} x2="100%" y1={pc(g.y(fibPrice(p1, p2, r)))} y2={pc(g.y(fibPrice(p1, p2, r)))} />)}</>;
-  }
   const far = onward(d, g);
   const right = t1 <= t2 ? [t2, p2] : [t1, p1];
   return (
@@ -375,18 +375,12 @@ function Shape({ d, g, on }: { d: Drawn; g: Geo; on: boolean }) {
   );
 }
 
-/** The prices beside a line, and its two ends while it can be moved. */
-function Words({ d, g, p, on, draw, gap }: { d: Drawn; g: Geo; p: (v: number) => string; on: boolean; draw: boolean; /** The least room between two of them, in percent. */ gap: number }) {
-  const inside = (v: number) => v > 1 && v < 99;
-  const ends = draw && on && d[0] !== "level" ? [[d[1], d[2]], [d[3], d[4]]].map(([t, v], i) => <i key={i} className="ti-end" style={{ left: pc(g.x(t)), top: pc(g.y(v)) }} />) : null;
-  if (d[0] === "level") return inside(g.y(d[1])) ? <b className="ti-tag" style={{ top: pc(g.y(d[1])) }}>{p(d[1])}</b> : null;
-  if (d[0] === "line") return ends;
-  const x = Math.min(g.x(d[1]), g.x(d[3]));
-  // the ones that matter most first, and none on top of another
-  const shown: number[] = [];
-  for (const r of [0, 1, 0.618, 0.5, 0.382, 0.236, 0.786]) {
-    const y = g.y(fibPrice(d[2], d[4], r));
-    if (inside(y) && shown.every((q) => Math.abs(g.y(fibPrice(d[2], d[4], q)) - y) >= gap)) shown.push(r);
+/** The price beside a level, and the two ends of a line while it can be moved. */
+function Words({ d, g, p, on, draw }: { d: Drawn; g: Geo; p: (v: number) => string; on: boolean; draw: boolean }) {
+  if (d[0] === "level") {
+    const y = g.y(d[1]);
+    return y > 1 && y < 99 ? <b className="ti-tag" style={{ top: pc(y) }}>{p(d[1])}</b> : null;
   }
-  return <>{shown.map((r) => <span key={r} className="ti-fib" style={{ left: `calc(${Math.min(x, 60)}% + 12px)`, top: pc(g.y(fibPrice(d[2], d[4], r))) }}>{r} <b>{p(fibPrice(d[2], d[4], r))}</b></span>)}{ends}</>;
+  if (!draw || !on) return null;
+  return <>{[[d[1], d[2]], [d[3], d[4]]].map(([t, v], i) => (g.x(t) < 0 || g.x(t) > 100 ? null : <i key={i} className="ti-end" style={{ left: pc(g.x(t)), top: pc(g.y(v)) }} />))}</>;
 }

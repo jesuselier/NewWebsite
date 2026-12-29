@@ -12,7 +12,7 @@
 .ftr-logo img { width: 144px; height: auto; }
 .ftr .ftr-soc { display: flex; gap: 8px; margin-top: 16px; }
 .ftr-soc a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgb(118 118 128 / .24); font: 600 15px/1 var(--swarm-font-body); color: #F5F5F7; transition: background-color .16s ease; }
-.ftr h2 { margin: 0 0 8px; font: 600 15px/20px var(--swarm-font-body); letter-spacing: 0; color: #F5F5F7; }
+.ftr .ftr-top h2 { margin: 0 0 8px; font: 600 15px/20px var(--swarm-font-body); letter-spacing: 0; color: #F5F5F7; }
 .ftr nav a { display: flex; align-items: center; min-height: 32px; font: 400 15px/1.3 var(--swarm-font-body); color: #A1A1A6; transition: color .16s ease; }
 .ftr-say { max-width: 72ch; margin: 32px 0 0; font: 400 13px/1.5 var(--swarm-font-body); color: #A1A1A6; }
 .ftr-say a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }

@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const src = read("design-lab/landing/hub-og/share-og.html").replace(/<!--[\s\S]*?-->/g, "");
-const PAGES = { hub: "hub", whales: "whales", terminal: "terminal", trending: "trending", portfolio: "portfolio", scores: "subnets/scores", subnets: "subnets" };
+const PAGES = { hub: "hub", whales: "whales", terminal: "terminal", trending: "trending", portfolio: "portfolio", crypto: "crypto", scores: "subnets/scores", subnets: "subnets" };
 
 for (const [card, at] of Object.entries(PAGES)) {
   test(`share card ${card}: its page uses it, a 1200x630 PNG in public/, with alt text and no dashes`, () => {

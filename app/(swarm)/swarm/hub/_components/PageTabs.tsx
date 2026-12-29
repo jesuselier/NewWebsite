@@ -10,7 +10,7 @@ export type SwarmTab = "price" | "burns" | "gamma" | "venice" | "tierlist" | "su
  * phone). Subnets is before the tier list (Jesus, Dec 28, 2026: "subnets should be before tier list section on the top section"). The price page is the first since Dec 28; under 768 px, where five do not fit, the logo is its link. Venice is Venice AI's token burns (Dec 28, 2026).
  * A server component.
  */
-export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
+export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" }) {
   return (
     <nav className="pt" aria-label="Swarm pages">
       <a className="pt-price" href={links.home} aria-current={here === "price" ? "page" : undefined}>
