@@ -26,6 +26,7 @@ export function useDesk<T>(page: DeskPage | null): { data: T | null; failed: boo
     let asking = false;
     let due = 0;
     let soon = 2;
+    let shown = "";
     const ask = async () => {
       if (asking || document.visibilityState !== "visible" || Date.now() < due) return;
       asking = true;
@@ -42,7 +43,9 @@ export function useDesk<T>(page: DeskPage | null): { data: T | null; failed: boo
         const old = Date.now() - Number(res.headers.get("X-Made") ?? Infinity) >= EVERY_MS;
         soon = old ? soon - 1 : 2;
         due = Date.now() + (old && soon >= 0 ? SOON_MS : EVERY_MS);
-        if (on) setState({ data, failed: false });
+        // the same numbers once more: the page has them
+        if (on) setState((was) => (text === shown && was.data ? (was.failed ? { data: was.data, failed: false } : was) : { data, failed: false }));
+        shown = text;
         keepDesk(page, text, Number(res.headers.get("X-Made") ?? Date.now()));
       } catch {
         due = Date.now() + AGAIN_MS;

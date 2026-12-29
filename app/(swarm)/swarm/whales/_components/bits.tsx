@@ -3,7 +3,7 @@
 import { compact } from "@/lib/hub/format";
 import { calledAs, money, type WhaleView, type Who } from "@/lib/hub/whales";
 import { useLabels } from "../../_member/labels";
-import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
+import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
 import Named from "../../subnets/_components/Named";
 import { useUnit } from "../../subnets/_components/unit";
@@ -14,8 +14,7 @@ export type Nets = WhaleView["nets"];
 /** Prices now: the page's own until the live feed brings newer ones. */
 export function usePrices(view: Pick<WhaleView, "price" | "taoUsd" | "at">) {
   const chain = useLiveChain();
-  const mids = useLiveMids();
-  const usd = mids?.mids.get("TAO") ?? view.taoUsd;
+  const usd = useLiveTao() ?? view.taoUsd;
   const unit = useUnit(usd !== null);
   const price = (n: number): number => (n <= 0 ? 1 : (chain?.prices.get(n) ?? view.price[n] ?? 0));
   /** An amount of TAO in the chosen unit. */

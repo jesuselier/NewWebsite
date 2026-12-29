@@ -2,7 +2,7 @@ import { keepTime } from "@/lib/hub/clock";
 import { getLive } from "@/lib/hub/sources-live";
 
 // The hub's live numbers (lib/hub/live.ts): Hyperliquid's mid of every perp and every subnet's alpha price at the
-// chain's newest finalized block, about 5.5 KB of JSON (under 3 KB compressed). The page's browser asks every 5 s while
+// chain's newest finalized block, about 5.5 KB of JSON (under 3 KB compressed). The page's browser asks about every 9 s while
 // its tab is visible (HubClient.tsx, livePoll.ts), so the CDN keeps each answer 5 s and serves it up to 30 s longer
 // while it asks for a new one in the background: however many tabs are open, this runs about once per 5 s per CDN
 // region, and the reads behind it are kept in each instance's memory (lib/hub/sources-live.ts). Served at

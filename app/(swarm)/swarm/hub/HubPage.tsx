@@ -44,7 +44,7 @@ import "./announce.css";
 // includes the Discord announcements (lib/hub/sources-discord.ts, 60 s until Dec 16, 2026), read only where the bot
 // token is set, so a build without it never shows theirs (tests/hub-cadence.test.mjs pins every entry at 1800 s or
 // longer).
-// The prices keep moving every 5 s through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
+// The prices keep moving through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
 // to 25 s normally; block reads left running after it end by 55 s). The Trending panel reads its new prices (15 s

@@ -483,7 +483,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
   const how: HowItem[] = [
     { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
     { term: "Colour", text: `24H change of the price as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
-    { term: "Price", text: "Hyperliquid's mid, live every 5 s; the 24H change is measured from the mark 24 hours ago" },
+    { term: "Price", text: "Hyperliquid's mid, live; the 24H change is measured from the mark 24 hours ago" },
     { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
     { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
     {
@@ -499,7 +499,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices every 5 s, last at ${utcTime(readAt)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices live, last at ${utcTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
     { term: "US macro", text: "Fed and BLS schedules, in US Eastern time" },
     // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the

@@ -18,9 +18,9 @@ export default function Strip({ view, on, onNet, onEdit }: { view: TermView; on:
   const kept = useSubnets();
   const { live, usd, unit } = useNows(view);
   const was = view.taoWas[0];
-  const chip = (n: number, row: TermRow | null, px: number | null, text: string, by: number | null) => {
+  const chip = (n: number, row: TermRow | null, /** What makes it light up. */ own: number | null, text: string, by: number | null) => {
     const go = onNet(n);
-    const inside = <><Mark row={row} size={24} /><b>{row?.name ?? "TAO"}</b><Tick value={px}>{text}</Tick><Pct by={by} none={row ? noChange(row, "d1") : ""} /></>;
+    const inside = <><Mark row={row} size={24} /><b>{row?.name ?? "TAO"}</b><Tick value={own}>{text}</Tick><Pct by={by} none={row ? noChange(row, "d1") : ""} /></>;
     return <li key={n}>{go ? <button type="button" aria-current={on === n || undefined} onPointerDown={() => (n ? warmNet(n) : warmChart(0))} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
   };
   return (
@@ -32,7 +32,7 @@ export default function Strip({ view, on, onNet, onEdit }: { view: TermView; on:
           if (!r) return null;
           const now = live(r);
           const px = now.px === null ? null : unit === "usd" ? now.px * now.usd! : now.px;
-          return chip(n, r, px, px === null ? "" : priceText(px, unit, true), changeOf(r, "d1", now, view));
+          return chip(n, r, now.px, px === null ? "" : priceText(px, unit, true), changeOf(r, "d1", now, view));
         })}
       </ul>
       <button type="button" className="tm-more" onClick={onEdit}><Icon of="plus" size={20} /><span className="sr-only">Follow subnets</span></button>

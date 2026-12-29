@@ -1,6 +1,6 @@
 "use client";
 
-import type { LiveChain, LiveData, LiveMids } from "@/lib/hub/live";
+import type { LiveBar, LiveChain, LiveData, LiveMids } from "@/lib/hub/live";
 import { useLiveSelect } from "./liveStore";
 
 // The panels' hooks over the live store (liveStore.ts): each returns one part of the live numbers, the same object
@@ -11,7 +11,20 @@ export function useLiveMids(): LiveMids | null {
   return useLiveSelect((s) => (s.data as LiveData).hl);
 }
 
-/** Every subnet's alpha price at the chain's newest finalized block, the block and its time. */
+/** TAO's price in dollars alone, read after `from` (ms): its reader draws again when TAO moved, not at every answer. */
+export function useLiveTao(from = 0): number | null {
+  return useLiveSelect((s) => {
+    const { hl } = s.data as LiveData;
+    return hl && hl.t > from ? (hl.mids.get("TAO") ?? null) : null;
+  });
+}
+
+/** TAO's hourly candles over the past day, for a page that shows them. */
+export function useLiveBars(on: boolean): readonly LiveBar[] | null {
+  return useLiveSelect((s) => (on ? ((s.data as LiveData).hl?.tao ?? null) : null));
+}
+
+/** Every subnet's alpha price at the newest block heard, the block and its time. */
 export function useLiveChain(): LiveChain | null {
   return useLiveSelect((s) => (s.data as LiveData).bt);
 }

@@ -59,6 +59,13 @@ test("the live tape starts from the server's read: no block's events are asked f
   const store = read("app/(swarm)/swarm/whales/_components/tapeStore.ts");
   assert.match(store, /\/swarm\/api\/hub\/tape/);
   assert.doesNotMatch(store, /state_getStorage/);
+  // the prices come over the same line, for the block just heard; the events only where trades are shown
+  assert.match(store, /send\("state_call", \[PRICES_CALL, "0x", set\.block\]\)/);
+  assert.match(store, /events = listeners\.size > 0;\n {2}send\("state_subscribeStorage", \[events \? \[KEY\.number, KEY\.now, EVENTS_KEY\] : \[KEY\.number, KEY\.now\]\]\);/);
+  // a line that has gone quiet is opened again, and so is one that was lost with the network
+  assert.match(store, /quiet = setTimeout\(open, QUIET_MS\);/);
+  assert.match(store, /addEventListener\("online", onOnline\);/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /useEffect\(\(\) => followBlocks\(\), \[\]\);/);
   const route = read("app/(swarm)/swarm/api/hub/tape/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\n {2}try/);
   assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);

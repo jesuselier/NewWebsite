@@ -77,7 +77,7 @@ test("the closes before a chart are a step apart, oldest first, and stop where a
 
 // ---------- the lines
 
-const geo = { n: 10, t0: 0, step: HOUR, sel: null, x: (t) => (t / (10 * HOUR)) * 100, y: (p) => 100 - p, time: (x) => (x / 100) * 10 * HOUR, price: (y) => 100 - y };
+const geo = { n: 10, t0: 0, step: HOUR, x: (t) => (t / (10 * HOUR)) * 100, y: (p) => 100 - p, time: (x) => (x / 100) * 10 * HOUR, price: (y) => 100 - y };
 const size = { w: 200, h: 100 };
 
 test("what is kept in the browser is made safe: only lines this version draws, with real times and prices", () => {

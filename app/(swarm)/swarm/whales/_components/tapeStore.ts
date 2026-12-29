@@ -2,23 +2,38 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
+import { PRICES_CALL, chainPart } from "@/lib/hub/live";
 import { EVENTS_KEY, bytesOfHex, mergeTrades, tradesOf, type TapeCodes, type Trade } from "@/lib/hub/tape";
+import { bringLive } from "../../hub/_components/livePoll";
 
-// The live tape's one socket (Dec 28, 2026), shared by every panel on a page that shows trades: the member's own browser
+// The page's one line to the chain (Dec 28, 2026), shared by everything on it that shows trades: the member's own browser
 // follows the chain's events block by block at the public node, as the burns page does (burnsStore.ts), and asks our server
-// once for the last BACK blocks' trades so the list does not start empty. A hidden tab closes the socket; visible again it
+// once for the last BACK blocks' trades so the list does not start empty. A hidden tab closes the line; visible again it
 // reopens, and what it missed is asked for.
+//
+// Every subnet's price comes over the same line, for the block just heard (Dec 29, 2026; Jesus: "update more
+// consistently"): about a second after the block, with its trades. Our own endpoint has the prices of the newest finalized
+// block through two copies: 34 to 55 s old when measured, in steps of 10 to 25 s, some blocks never. Its answers still
+// fill in whenever this line is down: the store keeps the newer block (lib/hub/live.ts mergeLive).
+//
+// A block's events are 35 to 50 KB and its number, time and prices 3 KB, so a page that shows no trades does not ask for
+// the events: followBlocks() is the line without them, useTape() with them.
 
 const BACK = 30;
-const KEEP = 400;
+const KEEP = 1_500;
 const OPEN_WAIT_MS = 6_000;
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000] as const;
+/** No block for this long (one comes every 12 s) and the line is dead, whatever it says: a phone that went from wifi to its own network is never told. */
+const QUIET_MS = 40_000;
 
-export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
-const EMPTY: Tape = { trades: [], block: null, since: null, on: false, ready: false };
+export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When that block was, ms. */ at: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
+const EMPTY: Tape = { trades: [], block: null, at: null, since: null, on: false, ready: false };
 let tape: Tape = EMPTY;
 let codes: TapeCodes | null = null;
 const listeners = new Set<() => void>();
+/** How many want the blocks and their prices only. */
+let follows = 0;
+const wanted = () => listeners.size > 0 || follows > 0;
 const put = (next: Partial<Tape>) => {
   tape = { ...tape, ...next };
   for (const l of listeners) l();
@@ -26,21 +41,36 @@ const put = (next: Partial<Tape>) => {
 
 let ws: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let quiet: ReturnType<typeof setTimeout> | undefined;
 let tries = 0;
+/** This line brings the events too. */
+let events = false;
+let ids = 0;
+/** The block whose prices were asked for last. */
+let asked: { id: number; hash: string; block: number; ts: number } | null = null;
 let asking = false;
+/** The newest block heard before the line was last down. */
+let left: number | null = null;
 const seen = new Set<number>();
 const visible = () => document.visibilityState === "visible";
 
+/** When a list begins that has lost its oldest trades to KEEP: with the oldest it still has, so what it adds up is never said to be over a longer time. */
+const from = (trades: readonly Trade[], since: number): number => (trades.length < KEEP ? since : Math.max(since, trades[trades.length - 1].ts));
+
 function take(raw: string | null | undefined, block: number, ts: number): void {
-  if (!codes || !raw || !(block > 0)) return;
-  seen.add(block);
-  let found: Trade[] = [];
-  try {
-    found = tradesOf(bytesOfHex(raw), codes, block, ts);
-  } catch {
-    return;
+  let found: Trade[] | null = null;
+  if (codes && raw) {
+    seen.add(block);
+    try {
+      found = tradesOf(bytesOfHex(raw), codes, block, ts);
+    } catch {
+      // not a list of events: the block counts, its trades do not
+    }
   }
-  put({ trades: mergeTrades(tape.trades, found, block, KEEP), block: Math.max(tape.block ?? 0, block), since: Math.min(tape.since ?? ts, ts) });
+  const newest = block >= (tape.block ?? 0) ? { block, at: ts } : {};
+  if (!found) return put({ on: true, ...newest });
+  const trades = mergeTrades(tape.trades, found, block, KEEP);
+  put({ on: true, ...newest, trades, since: from(trades, Math.min(tape.since ?? ts, ts)) });
 }
 
 /** The blocks before the first one heard, and any missed since: their trades, from our server (api/hub/tape). */
@@ -52,13 +82,17 @@ async function fill(): Promise<void> {
     if (!res.ok) return;
     const got = (await res.json()) as { block: number; at: number; trades: Omit<Trade, "ts">[] };
     const when = (block: number) => got.at - (got.block - block) * 12_000;
-    let trades = tape.trades;
-    for (let block = got.block - BACK + 1; block <= got.block; block++) {
+    const start = got.block - BACK + 1;
+    // away for longer than the answer goes back: the list begins again, with no hole in it
+    const hole = left !== null && left < start - 1;
+    left = null;
+    let trades = hole ? tape.trades.filter((t) => t.block >= start) : tape.trades;
+    for (let block = start; block <= got.block; block++) {
       if (seen.has(block)) continue;
       seen.add(block);
       trades = mergeTrades(trades, got.trades.filter((t) => t.block === block).map((t) => ({ ...t, ts: when(block) })), block, KEEP);
     }
-    put({ trades, block: Math.max(tape.block ?? 0, got.block), since: Math.min(tape.since ?? Infinity, when(got.block - BACK + 1)) });
+    put({ trades, ...(got.block > (tape.block ?? 0) ? { block: got.block, at: got.at } : {}), since: from(trades, hole ? when(start) : Math.min(tape.since ?? Infinity, when(start))) });
   } catch {
     // the tape starts with what comes next
   } finally {
@@ -69,8 +103,12 @@ async function fill(): Promise<void> {
 
 function drop(): void {
   clearTimeout(timer);
+  clearTimeout(quiet);
   const s = ws;
   ws = null;
+  if (events) left ??= tape.block;
+  events = false;
+  asked = null;
   if (!s) return;
   s.onopen = s.onmessage = s.onclose = null;
   try {
@@ -80,7 +118,21 @@ function drop(): void {
 function again(): void {
   drop();
   if (tape.on) put({ on: false });
-  if (listeners.size && visible()) timer = setTimeout(open, RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+  if (wanted() && visible()) timer = setTimeout(open, RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+}
+const send = (method: string, params: unknown[]): number => {
+  ws?.send(rpcBody(++ids, method, params));
+  return ids;
+};
+/** The blocks, with their events once something on the page shows trades. */
+function subscribe(): void {
+  if (events || ws?.readyState !== WebSocket.OPEN) return;
+  events = listeners.size > 0;
+  send("state_subscribeStorage", [events ? [KEY.number, KEY.now, EVENTS_KEY] : [KEY.number, KEY.now]]);
+}
+function hear(): void {
+  clearTimeout(quiet);
+  quiet = setTimeout(open, QUIET_MS);
 }
 function open(): void {
   drop();
@@ -92,26 +144,34 @@ function open(): void {
     return;
   }
   ws = s;
-  void fill();
+  if (listeners.size) void fill();
   timer = setTimeout(again, OPEN_WAIT_MS);
   s.onopen = () => {
     clearTimeout(timer);
     tries = 0;
-    s.send(rpcBody(1, "state_subscribeStorage", [[KEY.number, KEY.now, EVENTS_KEY]]));
+    hear();
+    subscribe();
   };
   s.onmessage = (e: MessageEvent) => {
-    let set: ReturnType<typeof storageOfMessage>;
+    let msg: unknown;
     try {
-      set = storageOfMessage(JSON.parse(String(e.data)));
+      msg = JSON.parse(String(e.data));
     } catch {
       return;
     }
-    if (!set) return;
+    const set = storageOfMessage(msg);
+    if (!set) {
+      const { id, result } = (msg ?? {}) as { id?: unknown; result?: unknown };
+      const bt = asked && id === asked.id ? chainPart(result, asked.block, asked.ts) : null;
+      if (bt) bringLive({ hl: null, bt });
+      return;
+    }
     const of = (key: string) => set.changes.find((c) => c[0] === key)?.[1] ?? null;
     const block = Number(uintLE(of(KEY.number)) ?? 0);
     if (!(block > 0)) return;
     const ts = Number(uintLE(of(KEY.now)) ?? Date.now());
-    if (!tape.on) put({ on: true });
+    hear();
+    if (asked?.hash !== set.block) asked = { id: send("state_call", [PRICES_CALL, "0x", set.block]), hash: set.block, block, ts };
     take(of(EVENTS_KEY), block, ts);
   };
   s.onclose = again;
@@ -123,19 +183,47 @@ const onVisible = () => {
     if (tape.on) put({ on: false });
   }
 };
+/** Back on a network: at once, not when the next try is due. */
+const onOnline = () => {
+  if (visible()) open();
+};
+
+function begin(): void {
+  document.addEventListener("visibilitychange", onVisible);
+  addEventListener("online", onOnline);
+  if (visible()) open();
+}
+function end(): void {
+  if (wanted()) return;
+  document.removeEventListener("visibilitychange", onVisible);
+  removeEventListener("online", onOnline);
+  drop();
+  tape = { ...tape, on: false };
+}
 
 function listen(l: () => void): () => void {
+  const first = !wanted();
   listeners.add(l);
-  if (listeners.size === 1) {
-    document.addEventListener("visibilitychange", onVisible);
-    if (visible()) open();
+  if (first) begin();
+  else if (!events && ws) {
+    // the line is there without the events
+    void fill();
+    subscribe();
   }
   return () => {
     listeners.delete(l);
-    if (listeners.size) return;
-    document.removeEventListener("visibilitychange", onVisible);
-    drop();
-    tape = { ...tape, on: false };
+    end();
+  };
+}
+
+/** Every subnet's price at each new block, into the live store, for as long as the page wants it; the way to stop. */
+export function followBlocks(): () => void {
+  const first = !wanted();
+  follows++;
+  if (first) begin();
+  return () => {
+    follows--;
+    end();
   };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
@@ -9,9 +9,9 @@ import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { withBars } from "@/lib/hub/taoPrice";
 import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
-import type { TrendPage } from "@/lib/hub/trendPage";
+import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, shortWallet, type SpanKey, type WhaleView } from "@/lib/hub/whales";
-import { useLiveMids } from "../../hub/_components/liveData";
+import { useLiveBars } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
@@ -40,9 +40,13 @@ export type Desk = {
   big: string | null;
   /** Changes one tile's own choices. */
   set: (id: string, next: Partial<TileState>) => void;
-  /** A subnet was tapped: the charts go to it, or its window opens where there is none. */
+  /** A subnet was tapped: the charts go to it, or its window opens where there is none. The same function for as long as
+   * the page is open, like the four below: a tile whose own numbers stand still is not drawn again (Terminal.tsx). */
   focus: (n: number) => void;
   look: (l: Look) => void;
+  /** A subnet's or a wallet's window. */
+  net: (n: number) => void;
+  wallet: (w: string) => void;
   /** Opens a tile's own window. */
   edit: (id: string) => void;
   /** The subnet the charts are on. */
@@ -104,23 +108,24 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="sr-only">, change</span>
       </button>
-      {px !== null && !said ? <span className="tm-px"><Tick value={px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
+      {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
     </h2>
   );
 }
 
+const NO_MARK: string[] = [];
 export function TileBody({ t, desk }: Props) {
   const { view, whales, narrow } = desk;
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
-  if (t.kind === "holders") return t.n ? <Ten key={t.n} bare n={t.n} mark={[]} view={whales} onWhale={(w) => desk.look({ w })} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
+  if (t.kind === "holders") return t.n ? <Ten key={t.n} bare n={t.n} mark={NO_MARK} view={whales} onWhale={desk.wallet} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
   if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return <Tape view={whales} only={t.n} rows={narrow ? 12 : 60} onNet={desk.focus} />;
-  if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={(w) => desk.look({ w })} onNet={(n) => desk.look({ n })} />;
-  if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} search={false} onWhale={(w) => desk.look({ w })} />;
+  if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={desk.wallet} onNet={desk.net} />;
+  if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} search={false} onWhale={desk.wallet} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
   if (t.kind === "wallet") return <WalletTile t={t} desk={desk} />;
   if (t.kind === "trend") return <TrendTile view={view} />;
@@ -144,8 +149,7 @@ function ChartTile({ t, desk }: Props) {
   const spec = ranges.find((r) => r.key === range);
   const now = row ? live(row).px : null;
   const price = n === 0 ? usd : now === null ? null : unit === "usd" ? (usd === null ? null : now * usd) : now;
-  const mids = useLiveMids();
-  const bars = n === 0 ? mids?.tao : null;
+  const bars = useLiveBars(n === 0);
   const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
   const candles = useMemo(() => (set && spec ? withLive(withBars(set[range] ?? null, spec.step, bars), spec.step, at, price) : null), [set, spec, range, bars, at, price]);
   const p = (v: number) => priceText(v, unit, true);
@@ -175,13 +179,15 @@ function ChartTile({ t, desk }: Props) {
 
 function PairsTile({ t, desk }: Props) {
   const { data, failed } = desk.trend;
+  const { cut } = t;
+  const keep = useMemo(() => cut && ((r: TrendRow, now: Pick<Live, "px" | "usd">) => keeps(r, cut, now)), [cut]);
   if (!data) return <p className="tm-note">{failed ? "The chain didn\u2019t answer. Trying again." : "Reading the chain"}</p>;
   if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.focus} />;
   return (
     <>
       <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
       <div className="tr-head"><h3>Over 5% in an hour</h3></div>
-      <HotList page={data} base={desk.base} onLook={desk.focus} keep={t.cut && ((r, now) => keeps(r, t.cut, now))} />
+      <HotList page={data} base={desk.base} onLook={desk.focus} keep={keep} />
     </>
   );
 }
@@ -200,7 +206,7 @@ function Cell({ r, col, now, view, gone = "" }: { r: TermRow; col: ColKey; now: 
   const amount = (tao: number) => amountText(unit === "usd" ? tao * usd! : tao, unit).replace(" TAO", "");
   if (kind === "price") {
     const v = px === null ? null : unit === "usd" ? px * usd! : px;
-    return v === null ? <i className="tm-none">None</i> : <Tick value={v}>{priceText(v, unit, true)}</Tick>;
+    return v === null ? <i className="tm-none">None</i> : <Tick value={px}>{priceText(v, unit, true)}</Tick>;
   }
   if (kind === "change") return <Pct by={changeOf(r, col as Back, now, view)} none={noChange(r, col as Back) || gone} />;
   if (kind === "score") return r.score === null || !r.verdict ? <i className="tm-none">None</i> : <ScoreChip score={r.score} verdict={r.verdict} />;
@@ -217,18 +223,34 @@ function Cell({ r, col, now, view, gone = "" }: { r: TermRow; col: ColKey; now: 
 /** A computer's watchlist starts with this many rows, and has all of them once the one half way down is in sight: a hundred logos less to begin with. */
 const ROWS = 60;
 const EVERY: readonly ColKey[] = COLS.map((c) => c.key);
+type RowProps = Pick<Live, "px" | "usd" | "unit" | "at"> & { r: TermRow; cols: readonly ColKey[]; view: TermView; on: boolean; onNet: (n: number) => void };
+/** Drawn again only when a number in it changed, or it is the one the charts are on: a tap on a subnet is two rows, not the list. */
+const WatchRow = memo(function WatchRow({ r, cols, view, on, onNet, px, usd, unit, at }: RowProps) {
+  const now = { px, usd, unit, at };
+  return (
+    <tr aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
+      <th scope="row"><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></th>
+      {cols.map((c) => <td key={c}><Cell r={r} col={c} now={now} view={view} /></td>)}
+    </tr>
+  );
+});
 function ListTile({ t, desk }: Props) {
   const { view, narrow } = desk;
-  const { live } = useNows(view);
+  const { live, usd, unit, at } = useNows(view);
   const [open, setOpen] = useState(false);
-  const half = useRef<HTMLTableRowElement>(null);
+  const body = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
-    if (narrow || open || !half.current) return;
+    const half = body.current?.rows[ROWS / 2];
+    if (narrow || open || !half) return;
     const eye = new IntersectionObserver(([e]) => e.isIntersecting && setOpen(true));
-    eye.observe(half.current);
+    eye.observe(half);
     return () => eye.disconnect();
   }, [narrow, open]);
-  const cols = desk.big === t.id ? EVERY : (t.cols ?? WATCH_COLS);
+  // a tile that takes the whole screen does it at once, and fills with every number a moment later; it gives them up at once
+  const own = t.cols ?? WATCH_COLS;
+  const wide = desk.big === t.id;
+  const later = useDeferredValue(wide ? EVERY : own);
+  const cols = wide ? later : own;
   const all = useMemo(() => (t.ns ? t.ns.flatMap((n) => view.rows.find((r) => r.n === n) ?? []) : view.rows), [t.ns, view.rows]);
   const rows = t.cut ? all.filter((r) => keeps(r, t.cut, live(r))) : all;
   const sorted = t.sort ? sortRows(rows, t.sort, t.up === true, live, view) : rows;
@@ -250,13 +272,8 @@ function ListTile({ t, desk }: Props) {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {shown.map((r, i) => (
-              <tr key={r.n} ref={i === ROWS / 2 ? half : undefined} aria-current={desk.on === r.n || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}>
-                <th scope="row"><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></th>
-                {cols.map((c) => <td key={c}><Cell r={r} col={c} now={live(r)} view={view} /></td>)}
-              </tr>
-            ))}
+          <tbody ref={body}>
+            {shown.map((r) => <WatchRow key={r.n} r={r} cols={cols} view={view} on={desk.on === r.n} onNet={desk.focus} px={live(r).px} usd={usd} unit={unit} at={at} />)}
           </tbody>
         </table>
       </div>
@@ -367,7 +384,7 @@ export function TeamList({ view, span, rows, onNet }: { view: WhaleView; span: S
     </>
   );
 }
-const TeamsTile = ({ t, desk }: Props) => <TeamList view={desk.whales} span={t.back ? spanOf(t) : "7d"} rows={desk.narrow ? 12 : 200} onNet={(n) => desk.look({ n })} />;
+const TeamsTile = ({ t, desk }: Props) => <TeamList view={desk.whales} span={t.back ? spanOf(t) : "7d"} rows={desk.narrow ? 12 : 200} onNet={desk.net} />;
 
 // ---------- a wallet
 

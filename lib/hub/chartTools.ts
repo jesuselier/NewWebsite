@@ -135,8 +135,6 @@ export type Geo = {
   n: number;
   t0: number;
   step: number;
-  /** The candle being read out, by its place in the list. */
-  sel: number | null;
   x: (t: number) => number;
   y: (p: number) => number;
   time: (x: number) => number;
