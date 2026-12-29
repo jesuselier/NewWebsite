@@ -3,7 +3,7 @@
 
 export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
 /** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
-export const DESK = 4;
+export const DESK = 5;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;

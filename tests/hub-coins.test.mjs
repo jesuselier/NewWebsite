@@ -48,21 +48,29 @@ test("momentum: six checks of a coin's own price, up from five, down up to one",
   assert.deepEqual([1, 2, 5].map(momTone), ["risk", "mid", "good"]);
 });
 
-test("trade or hold: five readings worth 100, a reading nobody knows leaves the count, and an ugly chart is never a hold", () => {
+test("trade or hold: three readings worth 100, a reading nobody knows leaves the count, and an ugly chart is never a hold", () => {
   assert.equal(COIN_PARTS.reduce((a, p) => a + p.max, 0), 100);
-  const calm = path(400, 1.0005).map((x, i) => x * (i % 2 ? 1.01 : 1));
-  const big = coinScore(lineOf(calm), { out: 2e9, all: 2.1e9 });
-  assert.equal(big.verdict, "hold");
-  assert.deepEqual(big.parts.map((p) => p.w)[0], "$202B");
-  const bare = coinScore(lineOf(calm), null);
-  assert.deepEqual([bare.parts[0], bare.parts[4]], [{ w: "Not known", level: null }, { w: "Not known", level: null }]);
-  assert.ok(bare.score > 60 && bare.parts.slice(1, 4).every((p) => p.level !== null));
+  assert.deepEqual(COIN_PARTS.map((p) => p.key), ["high", "trend", "supply"]);
+  const up = path(400, 1.0005);
+  const whole = coinScore(lineOf(up), { out: 2e9, all: 2e9 });
+  assert.equal(whole.verdict, "hold");
+  assert.deepEqual(whole.parts.map((p) => p.w), ["At its high", "+5%", "100%"]);
+  const bare = coinScore(lineOf(up), null);
+  assert.deepEqual(bare.parts[2], { w: "Not known", level: null });
+  assert.ok(bare.score > 60 && bare.parts.slice(0, 2).every((p) => p.level !== null));
   // everything else in its favor, but down more than 60% from its year's high (Jesus: "Really ugly charts should not be holds")
-  const fell = [...path(200, 1, 300), ...path(200, 1, 100).map((x, i) => x * (i % 2 ? 1.005 : 1))];
+  const fell = [...path(200, 1, 300), ...path(200, 1, 100)];
   const ugly = coinScore(lineOf(fell), { out: 1e10, all: 1e10 });
   assert.ok(ugly.score < 60 && ugly.verdict !== "hold", String(ugly.score));
   assert.equal(coinScore(lineOf(path(120, 1)), null), null, "under 200 days there is no score");
   assert.deepEqual(HOLD_WORDS.hold, "Hold");
+});
+
+test("a coin's size and its daily swings take nothing off its score (Jesus, Dec 29, 2026)", () => {
+  // the same chart and the same share out: a coin worth $2 billion and one worth $200
+  const l = lineOf(path(400, 1.0005));
+  assert.deepEqual(coinScore(l, { out: 2e9, all: 4e9 }), coinScore(l, { out: 2, all: 4 }));
+  assert.ok(!/swing|size|market cap/i.test(COIN_PARTS.map((p) => p.label + p.rule).join()));
 });
 
 const line = (n, step, last) => lineOf(path(n, step, last));
@@ -120,7 +128,8 @@ test("the page's data: a row a coin, a year of moods with Bitcoin's candles over
   assert.deepEqual([k.perp, unitOf(k.perp)], ["kSHIB", 1000]);
   const shib = view({ reads: [...COINS.slice(0, 10), k].map((coin) => ({ coin, days: days(path(565, 1, 0.003)), px: 0.003, prev: 0.003, supply: { out: 5.89e14, all: 5.89e14 } })) }).rows.at(-1);
   assert.ok(Math.abs(shib.px - 0.000003) < 1e-12);
-  assert.equal(shib.score.parts[0].w, "$1.8B");
+  assert.equal(shib.out, 5.89e14);
+  assert.equal(shib.score.parts[2].w, "100%");
 });
 
 test("the rows in the order asked for: the largest, the most checks on, the highest score", () => {

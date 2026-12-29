@@ -44,7 +44,7 @@ const Row = memo(function Row({ r, px, onOpen }: { r: CoinRow; px: number; onOpe
     <button type="button" className="cy-row" onClick={() => onOpen(r.s)}>
       <CoinLogo coin={r} size={40} />
       <span className="cy-who"><b>{r.s}</b><i>{r.name}</i></span>
-      <strong className="cy-px">{usdPrice(px)}</strong>
+      <strong className="cy-px" data-long={usdPrice(px).length > 10 || undefined}>{usdPrice(px)}</strong>
       <span className="cy-ch"><Move now={px} was={r.was[0]} /></span>
       <span className="cy-ch cy-wide"><Move now={px} was={r.was[1]} /></span>
       <span className="cy-ch cy-wide"><Move now={px} was={r.was[2]} /></span>

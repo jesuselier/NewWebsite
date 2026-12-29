@@ -9008,3 +9008,17 @@ its own, joinswarm.ai/crypto, not one more panel in the hub.
   key; `coinSupplySeed.json` stands in without it (read by hand on Dec 29, 2026; Worldcoin and Render are missing, their
   numbers could not be checked).
 - A coin's window reads its own candles (`/swarm/api/hub/coin/BTC`), and shows the page's own days when Hyperliquid is busy.
+
+## Dec 29, 2026: Crypto's score without size and swings
+
+Jesus: "u shouldnt take points off for marketcap or daily swings". Both are out of the score, not only counted less.
+
+- Trade or hold is now three readings: distance from the 1-year high 50, 200-day average 30, coins already out 20. The first two
+  have wider scales than before (none at 80% down, full within 10%; 40% either side of the average), so a verdict turns less often.
+- Tried on the same 52 coins and days, without the coins already out (nobody has that by day): coins it calls a hold did 7.0%
+  better than the median over the next 180 days, where the five readings did 10.8%; 4.1% and 5.8% over 90. In 2021 to 2023 the
+  180 days show nothing. The verdict turns 3.7 times a year a coin, before 2.9.
+- Today Bitcoin, Ethereum and BNB go from hold to in between (about 45: half off their highs and under their averages), Venice
+  becomes a hold beside Tron and Algorand, and Pepe stands at the line.
+- The market cap is still in a coin's window and orders the list; it says nothing about the score.
+- `DESK` is 5: a kept answer with five parts must not be read as three.

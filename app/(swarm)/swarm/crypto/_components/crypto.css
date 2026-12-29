@@ -94,9 +94,11 @@
   .cy-head .sn-pick { width: 100%; } .cy-head .sn-pick button { flex: 1 1 auto; }
   .cy-cols { display: none; }
   .cy-coins ul { margin-top: 8px; }
-  .cy-row { grid-template: "l w s p" auto "l w s c" auto "l m o o" auto / 40px minmax(0, 1fr) 72px minmax(80px, auto); gap: 0 12px; padding: 12px 8px; }
+  .cy-row { grid-template: "l w s p" auto "l w s c" auto "l m m m" auto / 40px minmax(0, 1fr) 72px 112px; gap: 0 12px; padding: 12px 8px; }
+  .cy-px[data-long] { font-size: 15px; }
   .cy-row > .cy-logo { grid-area: l; align-self: start; } .cy-who { grid-area: w; } .cy-px { grid-area: p; } .cy-ch { grid-area: c; } .cy-sh { grid-area: s; }
-  .cy-mo { grid-area: m; margin-top: 12px; } .cy-mom { gap: 8px; }
-  .cy-so { grid-area: o; flex-direction: row-reverse; margin-top: 12px; } .cy-so .pk-l { display: none; } .cy-so .pk-s { display: inline; }
+  .cy-mo { grid-area: m; width: calc(100% - 136px); margin-top: 12px; } .cy-mom { gap: 8px; }
+  .cy-so { grid-area: m; justify-self: end; flex-direction: row-reverse; margin-top: 12px; } .cy-so .pk-l { display: none; } .cy-so .pk-s { display: inline; }
   .cy-checks { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
 }
+@media (max-width: 399px) { .cy-row { grid-template-columns: 40px minmax(0, 1fr) 48px 112px; } }
