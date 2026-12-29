@@ -2,12 +2,13 @@ import "server-only";
 import { after } from "next/server";
 import { cache } from "react";
 import { blockHashes, bytesToHex, readHead } from "./bittensorReader";
-import { buildBlockPrices } from "./bittensorRecent";
+import { buildBlockPrices, type SubnetRecent } from "./bittensorRecent";
 import { cached } from "./cached";
-import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, latestBuilder, settle, sized } from "./sources";
+import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, lastGood, latestBuilder, settle, sized } from "./sources";
+import { getSubnetRecent } from "./sources-subnets";
 import { getTrendReadings } from "./sources-trend";
 import seedJson from "./subnetCandleSeed.json";
-import { DAY, packPrice, packVol, seedPoints, unpackPrice, unpackVol, type CandleSeed, type Point, type TaoRate } from "./subnetCandles";
+import { DAY, packPrice, packVol, seedPoints, unpackPrice, unpackVol, withReadings, type CandleSeed, type Point, type Since, type TaoRate } from "./subnetCandles";
 
 // The subnet pages' readings (Dec 26, 2026, lib/hub/subnetCandles.ts): the committed seed, then every hour since it, then
 // Trending's readings of the last day (about every 10 minutes, already in the Data Cache), then the snapshot's price now.
@@ -36,6 +37,7 @@ const DAY_BLOCKS = 24 * HOUR_BLOCKS;
 /** How far back a page looks behind the newest hour: the seed is newer than that unless no deploy came for 45 days. */
 const LOOK_DAYS = 45;
 const WAIT_MS = 9_000;
+const RECENT_WAIT_MS = 14_000;
 const RATE_DAYS = 92;
 
 type HourReading = { t: number; p: [netuid: number, tao: number][]; v: [netuid: number, tao: number][] };
@@ -123,8 +125,6 @@ async function hoursSince(head: number): Promise<void> {
     // outside a request (the build): the reads finish on their own
   }
 }
-
-type Since = { t: number[]; p: Record<string, string>; v: Record<string, string> };
 
 /** Every reading since the seed, packed: the hours, and Trending's of the last day between them. `v`: the counter's rise. */
 async function gather(head: number): Promise<Since> {
@@ -226,6 +226,15 @@ export type CandleBook = {
 
 /** Every subnet's readings, once per page render. Never throws: what could not be read is a gap. */
 export const getCandleBook = cache(async (): Promise<CandleBook> => {
+  // the screener's own three readings (1H, 4H and 1D back, one archive read for all): what a new deploy has at once. The
+  // archive hands over the hours a few at a time, and until the one from a day ago was in, every "24 hours" stood empty
+  // and the subnet list said "0 up 0 down" (Dec 29, 2026). Added here, not in the half hour's entry, which may be older.
+  // It is asked for beside the rest and waited for only so long: the screener gives the whole book 20 seconds.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const recentSoon = Promise.race([
+    getSubnetRecent().then((r) => (r.ok ? r.data : null)),
+    new Promise<SubnetRecent | null>((done) => (timer = setTimeout(() => done(lastGood<SubnetRecent>("bt-recent")?.data ?? null), RECENT_WAIT_MS))),
+  ]).finally(() => clearTimeout(timer));
   const [snap, rate, marks] = await Promise.all([getBittensor(), getTaoHours(), getMarks()]);
   const head = snap.ok ? snap.data.network.block : null;
   let since: Since = { t: [], p: {}, v: {} };
@@ -236,6 +245,8 @@ export const getCandleBook = cache(async (): Promise<CandleBook> => {
     });
   }
   const seedEnd = seed.t[seed.t.length - 1] ?? 0;
+  const recent = await recentSoon;
+  if (recent) since = withReadings(since, recent.anchors, seedEnd);
   const mark = marks.ok ? (marks.data.coins.find((c) => c.coin === "TAO")?.markPx ?? null) : null;
   const rows = rate.map(([t, o, c]) => [t, o, c] as const);
   const nowRow = snap.ok ? new Map(snap.data.subnets.map((s) => [s.netuid, s])) : null;

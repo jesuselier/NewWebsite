@@ -177,7 +177,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   for (const src of views) {
     assert.match(src, /<GammaBarTop links=\{links\} here="subnets"(?: title=\{member \? "Subnets" : undefined\})? \/>/);
     assert.match(src, /<MembersOnly show="subnets?" (?:name=\{view\.name\} )?links=\{links\} back=/);
-    assert.match(src, /\{DISCLAIMER\}/);
+    assert.match(src, /<SiteFoot links=\{links\}/);
   }
   assert.match(list, /alternates: \{ canonical: "\/subnets" \}/);
   assert.match(one, /alternates: \{ canonical: url \}/);

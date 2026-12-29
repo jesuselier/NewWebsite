@@ -4,8 +4,7 @@ import { hubLinks } from "@/lib/hub/links";
 import { getVenice } from "@/lib/hub/sources-venice";
 import { veniceCharts } from "@/lib/hub/venice";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import { DISCLAIMER } from "../hub/_components/Footer";
-import SaleCta from "../hub/_components/SaleCta";
+import MembersOnly from "../_member/MembersOnly";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import "../subnets/_components/subnets.css";
@@ -16,6 +15,7 @@ import "../gamma/_components/gamma.css";
 import HowVenice from "./_components/HowVenice";
 import VeniceBoard from "./_components/VeniceBoard";
 import "./_components/venice.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The Venice page: joinswarm.ai/venice (a host rewrite in next.config.ts), /swarm/venice on Vercel preview deployments
 // (Jesus, Dec 28, 2026: "we should have a venice AI tab ... breaking down its daily burns, revenue over the year ...
@@ -82,18 +82,17 @@ export default async function VenicePage() {
   const { view, candles } = await getVenice();
   const links = hubLinks(process.env.VERCEL_ENV);
   return (
-    <div className="gam vn">
+    <div className="gam vn kit">
       <GammaBarTop links={links} here="venice" />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.head.ts) }} />
         <VeniceBoard view={view} charts={veniceCharts(candles)}>
           <SubnetVideos name="VVV" videos={EXPLAINER} />
           <HowVenice />
-          <SaleCta renderedAt={renderedAt} join={links.join} signIn={links.portfolio} />
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Chain data from Base, prices from Hyperliquid. Not affiliated with Venice AI.</p>
-            <a href={links.burns}>TAO burns</a>
-          </footer>
+          <MembersOnly show="short" links={links} back={links.portfolio} renderedAt={renderedAt} />
+          <SiteFoot links={links}>
+            Chain data from Base, prices from Hyperliquid. Not affiliated with Venice AI.
+          </SiteFoot>
         </VeniceBoard>
       </main>
       <GammaPageLife />

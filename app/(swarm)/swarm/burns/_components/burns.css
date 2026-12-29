@@ -71,9 +71,9 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 .bh-core { display: flex; flex-direction: column; align-items: center; width: 100%; }
 
 .bh-pill {
-  display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px;
-  border: 1px solid rgba(255, 123, 58, .32); border-radius: 10px; background: rgba(11, 11, 13, .6);
-  font: 500 11px/1 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--warm); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px;
+  border: 1px solid rgba(255, 123, 58, .32); border-radius: 999px; background: rgba(11, 11, 13, .6);
+  font: 600 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--warm); white-space: nowrap;
 }
 .bh-pip { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--e5); }
 .bh-pip::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--e5); opacity: 0; animation: bh-pip 2.4s ease-out infinite; }
@@ -138,7 +138,6 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 @keyframes bh-fz { from { opacity: .55; transform: scale(.85); } to { opacity: 1; transform: scale(1.15); } }
 
 @media (max-width: 640px) {
-  .bh-pill { letter-spacing: .18em; }
   .bh-h1 { margin-top: 18px; font-size: 24px; }
   .bh-n { margin-top: 8px; letter-spacing: -.04em; }
   .bh-since { min-height: 26px; margin-top: 6px; }
@@ -529,6 +528,3 @@ html:not([data-js]) .bs-pane + .bs-pane { margin-top: 28px; }
 .bs-end .cta-panel { margin-top: 40px; }
 /* the CTA's price in text colour here: the page's one gold is its button (and the logo's core) */
 .burns .cta-price .now.gold { color: var(--swarm-text); }
-.bs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--swarm-line); font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.bs-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--swarm-text); font-weight: 600; text-decoration: none; }
-.bs-foot a:hover { text-decoration: underline; }

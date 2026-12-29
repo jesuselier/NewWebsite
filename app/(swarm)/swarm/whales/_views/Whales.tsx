@@ -2,7 +2,6 @@ import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -10,6 +9,7 @@ import SubnetLife from "../../subnets/_components/SubnetLife";
 import "../../subnets/_components/subnets.css";
 import WhalesDesk from "../_components/WhalesDesk";
 import "../_components/whales.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 // Whale watch (Jesus, Dec 28, 2026: "a tab where I can do whale watch / Top whale wallets that are moving or I might want
 // to track"): every move over $100,000 in a subnet's token, and the biggest wallets with
@@ -38,10 +38,9 @@ export default function Whales({ links }: { links: HubLinks }) {
               <div><dt>Only an address</dt><dd>Nobody has said whose the wallet is. It could be one person, a fund or a company.</dd></div>
             </dl>
           </details>
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} From the Bittensor chain, at today&rsquo;s prices.</p>
-            <a href={links.hub}>Swarm hub</a>
-          </footer>
+          <SiteFoot links={links}>
+            From the Bittensor chain, at today&rsquo;s prices.
+          </SiteFoot>
         </div>
       </main>
       <SubnetLife live />

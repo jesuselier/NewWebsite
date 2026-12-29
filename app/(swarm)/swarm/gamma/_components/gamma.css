@@ -68,9 +68,9 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 /* set as the burns page's hero is (burns.css .bh-*), its words lit by this page's own light: ice for the total, paler to
    bluer from its digits to its sign, and no warm white anywhere over the blue */
 .gh-pill {
-  display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px;
-  border: 1px solid rgb(87 157 226 / .36); border-radius: 10px; background: rgb(11 11 13 / .6);
-  font: 500 11px/1 var(--swarm-font-mono); letter-spacing: .24em; text-transform: uppercase; color: var(--g-text); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px;
+  border: 1px solid rgb(87 157 226 / .36); border-radius: 999px; background: rgb(11 11 13 / .6);
+  font: 600 13px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--g-text); white-space: nowrap;
 }
 .gh-pip { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--g-hi); }
 .gh-pip::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--g-hi); opacity: 0; animation: gh-pip 2.4s ease-out infinite; }
@@ -116,7 +116,6 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gh-ms::after { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: var(--g-hot); }
 @media (max-width: 640px) {
   .gh-in { padding-top: clamp(28px, 4.5vh, 48px); }
-  .gh-pill { letter-spacing: .18em; }
   .gh-h1 { margin-top: 18px; font-size: 24px; }
   .gh-n { margin-top: 8px; letter-spacing: -.04em; }
   .gh-since { margin-top: 6px; }
@@ -127,7 +126,6 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
   .gh-trio dd { font-size: 19px; }
   .gh-m { margin-top: 22px; }
 }
-@media (max-width: 359px) { .gh-pill { letter-spacing: .08em; } }
 
 /* ---------- the panels: the hub's kit, a 1200 px column ---------- */
 .ga-wrap { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 max(var(--pad), env(safe-area-inset-right, 0px)) 8px max(var(--pad), env(safe-area-inset-left, 0px)); }

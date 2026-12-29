@@ -2,7 +2,6 @@ import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -11,6 +10,7 @@ import "../../subnets/_components/subnets.css";
 import "../../whales/_components/whales.css";
 import TrendDesk from "../_components/TrendDesk";
 import "../_components/trending.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 // Trending (Jesus, Dec 28, 2026: "You know how pump fun has a new pairs screen? Or like a trending tab? We definitely need
 // one of those"; "Live trades should be by the trending tab"): the subnets that moved over 5% in an hour, in TAO, every trade as
@@ -39,10 +39,9 @@ export default function Trending({ links }: { links: HubLinks }) {
               <div><dt>Score</dt><dd>Trade or hold, out of 100. 60 and over is a long-term hold, under 40 a trade.</dd></div>
             </dl>
           </details>
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} From the Bittensor chain.</p>
-            <a href={links.hub}>Swarm hub</a>
-          </footer>
+          <SiteFoot links={links}>
+            From the Bittensor chain.
+          </SiteFoot>
         </div>
       </main>
       <SubnetLife live />

@@ -1,7 +1,6 @@
 import { signInHref, type HubLinks } from "@/lib/hub/links";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import type { SwarmTab } from "../hub/_components/PageTabs";
-import { DISCLAIMER } from "../hub/_components/Footer";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import "../gamma/_components/gamma.css";
@@ -9,6 +8,7 @@ import SubnetLife from "../subnets/_components/SubnetLife";
 import "../subnets/_components/subnets.css";
 import HiveField from "./HiveField";
 import Reel from "./Reel";
+import SiteFoot from "./SiteFoot";
 import "./member.css";
 
 /** Why a sign-in ended without opening the page. The numbers are ours: a screenshot then says what to mend (lib/member/whop.ts). */
@@ -59,9 +59,7 @@ export default function MembersPage({ title, here, links, back }: { title: strin
         <Reel />
       </main>
       <div className="sn-in">
-        <footer className="ga-foot">
-          <p>{DISCLAIMER}</p>
-        </footer>
+        <SiteFoot links={links} />
       </div>
       <SubnetLife />
     </div>

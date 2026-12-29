@@ -1,7 +1,6 @@
 import type { HubLinks } from "@/lib/hub/links";
 import type { Overview } from "@/lib/hub/sources-subnet-pages";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import MembersOnly from "../../_member/MembersOnly";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -11,6 +10,7 @@ import Glance from "../_components/Glance";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 /** Every subnet: the page anyone may read, and the members' with every score in `view` (Dec 28, 2026). */
 export default function SubnetList({ view, links, renderedAt, member }: { view: Overview; links: HubLinks; renderedAt: number; member?: boolean }) {
@@ -50,10 +50,9 @@ export default function SubnetList({ view, links, renderedAt, member }: { view: 
         )}
         <div className="sn-in">
           {member ? null : <MembersOnly show="subnets" links={links} back={links.subnets} renderedAt={renderedAt} />}
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid.</p>
-            <a href={links.home}>Bittensor price</a>
-          </footer>
+          <SiteFoot links={links}>
+            Prices from the Bittensor chain and Hyperliquid.
+          </SiteFoot>
         </div>
       </main>
       <SubnetLife live />

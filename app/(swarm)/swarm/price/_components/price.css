@@ -142,10 +142,10 @@ tr[data-ai] .nr-bar i { opacity: 1; }
   .sp thead { display: none; }
   .sp tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n p" "c d"; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
   .sp tbody tr:first-child { border-top: 0; }
-  .sp tbody > tr > :is(th, td) { height: auto; padding: 0; border: 0; }
+  .sp tbody > tr > :is(th, td):is(:first-child, :nth-child(n)) { height: auto; padding: 0; border: 0; }
   .sp tbody th { grid-area: n; white-space: normal; }
   .sp .sp-px { grid-area: p; font-weight: 600; }
-  .sp tbody > tr > .sp-cap { grid-area: c; padding-left: 48px; text-align: left; font-size: 15px; color: var(--swarm-text-muted); }
+  .sp tbody > tr > .sp-cap:nth-child(n) { grid-area: c; padding-left: 48px; text-align: left; font-size: 15px; color: var(--swarm-text-muted); }
   .sp .sp-c0 { grid-area: d; font-size: 15px; }
   .sp :is(.sp-c1, .sp-c2, .sp-sh) { display: none; }
   .pr-pair { grid-template-columns: minmax(0, 1fr); }
