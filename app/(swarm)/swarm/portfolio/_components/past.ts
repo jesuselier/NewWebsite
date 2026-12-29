@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BAG_RANGES, holdingsOf, nextReads, type BagRange, type Reading } from "@/lib/hub/bags";
 import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
 import { bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
@@ -36,35 +36,55 @@ function keep(key: string, all: ByWallet): void {
 }
 const short = (r: Reading): Reading => ({ t: Math.round(r.t), x: r.x, h: r.h.map(([n, x]) => [n, Number(x.toPrecision(9))]) });
 
-/** Every wallet's holdings now, again every two minutes; the last ones known until then. */
-export function useHeldNow(wallets: readonly string[]): { now: ReadonlyMap<string, Reading>; failed: boolean } {
-  const [state, setState] = useState<{ now: ReadonlyMap<string, Reading>; failed: boolean }>(() => ({ now: new Map(Object.entries(kept(NOW_KEY)).flatMap(([w, l]) => (l[0] ? [[w, l[0]] as const] : []))), failed: false }));
-  const key = wallets.join();
-  useEffect(() => {
-    let on = true;
+type HeldNow = { now: ReadonlyMap<string, Reading>; failed: boolean };
+const NOTHING: HeldNow = { now: new Map(), failed: false };
+let held: HeldNow | null = null;
+const hearing = new Set<() => void>();
+const heldNow = (): HeldNow => (held ??= { now: new Map(Object.entries(kept(NOW_KEY)).flatMap(([w, l]) => (l[0] ? [[w, l[0]] as const] : []))), failed: false });
+const say = (next: Partial<HeldNow>) => {
+  held = { ...heldNow(), ...next };
+  for (const l of hearing) l();
+};
+const hear = (l: () => void) => {
+  hearing.add(l);
+  return () => void hearing.delete(l);
+};
+const asks = new Map<string, { by: number; stop: () => void }>();
+/** Asks for these wallets for as long as somebody wants them: one asking for the page, however many tiles show them (Dec 29, 2026). */
+function follow(key: string): () => void {
+  if (!key) return () => {};
+  let mine = asks.get(key);
+  if (!mine) {
+    const names = key.split(",").filter(Boolean);
     const ask = () => {
       if (document.visibilityState !== "visible") return;
-      for (const w of key ? key.split(",") : [])
+      for (const w of names)
         readWallet(w).then(
           (got) => {
-            if (!on) return;
             const r = short({ t: Date.now(), x: got.signed, h: holdingsOf(got.free, got.stakes) });
-            keep(NOW_KEY, { ...Object.fromEntries(Object.entries(kept(NOW_KEY)).filter(([x]) => key.includes(x))), [w]: [r] });
-            setState((was) => ({ now: new Map(was.now).set(w, r), failed: false }));
+            keep(NOW_KEY, { ...Object.fromEntries(Object.entries(kept(NOW_KEY)).filter(([x]) => names.includes(x))), [w]: [r] });
+            say({ now: new Map(heldNow().now).set(w, r), failed: false });
           },
-          () => on && setState((was) => ({ ...was, failed: true })),
+          () => say({ failed: true }),
         );
     };
     ask();
     const t = setInterval(ask, EVERY_MS);
     document.addEventListener("visibilitychange", ask);
-    return () => {
-      on = false;
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", ask);
-    };
-  }, [key]);
-  return state;
+    asks.set(key, (mine = { by: 0, stop: () => { clearInterval(t); document.removeEventListener("visibilitychange", ask); } }));
+  }
+  mine.by++;
+  return () => {
+    if (--mine.by) return;
+    mine.stop();
+    asks.delete(key);
+  };
+}
+/** Every wallet's holdings now, again every two minutes; the last ones known until then. */
+export function useHeldNow(wallets: readonly string[]): HeldNow {
+  const key = wallets.join();
+  useEffect(() => follow(key), [key]);
+  return useSyncExternalStore(hear, heldNow, () => NOTHING);
 }
 
 type Answer = { id: number; result?: unknown; error?: unknown };

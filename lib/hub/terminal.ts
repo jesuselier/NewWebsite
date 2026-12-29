@@ -6,6 +6,7 @@ import { parseInds, type IndKey } from "./chartTools.ts";
 import type { Verdict } from "./holdScore.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
+import { SIZES, type SizeKey } from "./tape.ts";
 
 // ---------- what the screen is given
 
@@ -220,7 +221,7 @@ export function monthsOf(days: readonly (readonly [t: number, close: number])[])
 
 // ---------- the tiles
 
-export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "trend" | "months" | "season";
+export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "alerts" | "trend" | "months" | "season";
 /** A tile's size: columns out of 12, and rows. `min`: the least it still reads well at. */
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
@@ -236,7 +237,8 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   moves: { name: "Whale moves", line: "Every move over $100,000", w: 5, h: 5, minW: 4, minH: 3 },
   whales: { name: "Biggest whales", line: "What each one holds and does", w: 6, h: 5, minW: 4, minH: 3 },
   teams: { name: "Team wallets", line: "Which teams moved tokens out", w: 4, h: 5, minW: 3, minH: 3 },
-  wallet: { name: "My wallet", line: "What a wallet is worth now", w: 4, h: 5, minW: 3, minH: 3 },
+  wallet: { name: "Portfolio", line: "What you hold and what it made", w: 5, h: 8, minW: 3, minH: 3 },
+  alerts: { name: "Alerts", line: "Big moves in what you hold", w: 4, h: 5, minW: 3, minH: 3 },
   trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
   months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
@@ -245,7 +247,7 @@ export const KINDS = Object.keys(TILES) as TileKind[];
 /** What a tile's tab says on a phone, where one tile shows at a time. */
 export const TABS: Readonly<Record<TileKind, string>> = {
   chart: "Chart", list: "Watchlist", stats: "Numbers", holders: "Wallets", tape: "Trades", feed: "Activity", trending: "Trending", fresh: "New",
-  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "My wallet", trend: "TAO trend", months: "Months", season: "Season",
+  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", trend: "TAO trend", months: "Months", season: "Season",
 };
 export const COLUMNS = 12;
 export const MAX_H = 10;
@@ -300,6 +302,10 @@ export type TileState = {
   pin?: true;
   /** Trades or whale moves that go to the subnet tapped, as a chart does. */
   go?: true;
+  /** One subnet's numbers, turned to its biggest wallets. */
+  tab?: "holders";
+  /** The smallest trade a subnet's own trades show; left out: the first of SIZES (tape.ts). */
+  min?: SizeKey;
   /** What a list leaves out (keeps below). */
   cut?: Cut;
   /** A watchlist that opens on every subnet, not on the ones the member starred. */
@@ -311,9 +317,9 @@ export type TileState = {
   sort?: ColKey;
   up?: true;
   back?: Back;
-  /** A wallet's public address. */
+  /** The wallet of one tile, until Dec 29, 2026: it joins the member's portfolio (_components/store.ts ownToBags). */
   addr?: string;
-  /** How far back a chart goes, and what is drawn over it (chartTools.ts INDICATORS). */
+  /** How far back a chart or the portfolio goes, and what is drawn over it (chartTools.ts INDICATORS). */
   range?: string;
   ind?: IndKey[];
 };
@@ -346,6 +352,8 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(isNet(x.n) ? { n: x.n } : {}),
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
+      ...(kind === "stats" && x.tab === "holders" ? { tab: "holders" as const } : {}),
+      ...(kind === "tape" && SIZES.slice(1).some((s) => s.key === x.min) ? { min: x.min as SizeKey } : {}),
       ...(cut ? { cut } : {}),
       ...(kind === "list" && typeof x.all === "boolean" ? { all: x.all } : {}),
       ...(ns.length ? { ns } : {}),
@@ -373,21 +381,22 @@ export const SCREENS = [
   { key: "radar", label: "Radar" },
   { key: "whales", label: "Whales" },
   { key: "holder", label: "Long term", short: "Long" },
-  { key: "own", label: "My own", short: "Mine" },
+  { key: "portfolio", label: "Portfolio" },
 ] as const;
 export type ScreenKey = (typeof SCREENS)[number]["key"];
 /** Each fills one computer screen (Jesus, Dec 29, 2026: "ways to optimize the site so people can get the information they
  * need on one screen for the terminal"): ten rows with no hole, and the grid makes the rows as tall as the window allows. */
 export const FIT = 10;
 export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
-  // one subnet in the middle, with its numbers and its owners under its chart; what to look at on both sides
+  // one subnet in the middle, with its numbers and its own trades under its chart (Jesus, Dec 29, 2026: "a recent trades tab
+  // for the subnet that's loaded", its owners "a holders tab on the left side"); what to look at on both sides
   trader: make([
     { kind: "list", w: 3, h: 10, cols: ["price", "d1", "vol"] },
     { kind: "chart", w: 6, h: 6, n: 64 },
     { kind: "trending", w: 3, h: 5 },
     { kind: "tape", w: 3, h: 5 },
     { kind: "stats", w: 3, h: 4, n: 64 },
-    { kind: "holders", w: 3, h: 4, n: 64 },
+    { kind: "tape", w: 3, h: 4, n: 64, go: true },
   ]),
   radar: make([
     { kind: "fresh", w: 4, h: 10 },
@@ -408,48 +417,62 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "months", w: 6, h: 4 },
     { kind: "season", w: 3, h: 4 },
   ]),
-  own: { v: 1, tiles: [] },
+  // what the member holds (Jesus, Dec 29, 2026: "My own should be portfolio"): the same wallets as their Portfolio page
+  portfolio: make([
+    { kind: "wallet", w: 5, h: 10 },
+    { kind: "chart", w: 7, h: 6, n: 64 },
+    { kind: "alerts", w: 4, h: 4 },
+    { kind: "stats", w: 3, h: 4, n: 64 },
+  ]),
 };
-/** The screens as they started until Dec 29, 2026, two of them taller than any window. A tap on a subnet was enough to keep
- * one, so a kept screen that still has these tiles at these sizes was never arranged by anybody. */
-const BEFORE: Partial<Record<ScreenKey, Layout>> = {
-  trader: make([
+/** The screens as they once started: until Dec 29, 2026, when two of them were taller than any window, and for that day. A tap
+ * on a subnet was enough to keep one, so a kept screen that still has these tiles at these sizes was never arranged by anybody. */
+const BEFORE: Partial<Record<ScreenKey, Layout[]>> = {
+  trader: [make([
     { kind: "chart", w: 7, h: 6, n: 64 },
     { kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"] },
     { kind: "tape", w: 4, h: 6 },
     { kind: "holders", w: 4, h: 6, n: 64 },
     { kind: "trending", w: 4, h: 6 },
-  ]),
-  radar: make([
+  ]), make([
+    { kind: "list", w: 3, h: 10, cols: ["price", "d1", "vol"] },
+    { kind: "chart", w: 6, h: 6, n: 64 },
+    { kind: "trending", w: 3, h: 5 },
+    { kind: "tape", w: 3, h: 5 },
+    { kind: "stats", w: 3, h: 4, n: 64 },
+    { kind: "holders", w: 3, h: 4, n: 64 },
+  ])],
+  radar: [make([
     { kind: "fresh", w: 4, h: 9 },
     { kind: "trending", w: 4, h: 9 },
     { kind: "feed", w: 4, h: 9 },
-  ]),
-  whales: make([
+  ])],
+  whales: [make([
     { kind: "moves", w: 7, h: 6 },
     { kind: "tape", w: 5, h: 6 },
     { kind: "whales", w: 7, h: 6 },
     { kind: "teams", w: 5, h: 6 },
-  ]),
-  holder: make([
+  ])],
+  holder: [make([
     { kind: "list", w: 8, h: 6, cols: ["score", "d90", "revenue", "inflation", "team"], sort: "score" },
     { kind: "stats", w: 4, h: 6, n: 64 },
     { kind: "trend", w: 5, h: 5 },
     { kind: "months", w: 7, h: 5 },
     { kind: "season", w: 5, h: 4 },
     { kind: "wallet", w: 7, h: 4 },
-  ]),
+  ])],
 };
 const shape = (l: Layout): string => l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`).join();
 /** A kept screen nobody arranged gets the new start, with everything that was chosen in it: the subnet, the range, the lines, the wallet. */
 function renewed(key: ScreenKey, kept: Layout): Layout {
-  const old = BEFORE[key];
-  if (!old || shape(old) !== shape(kept)) return kept;
+  const old = BEFORE[key]?.find((l) => shape(l) === shape(kept));
+  if (!old) return kept;
   const n = kept.tiles.find((t) => t.kind === "chart")?.n;
   return {
     v: 1,
-    tiles: STARTS[key].tiles.map((t) => {
-      const i = old.tiles.findIndex((x) => x.kind === t.kind);
+    tiles: STARTS[key].tiles.map((t, at, all) => {
+      // the second tile of a kind is new
+      const i = all.findIndex((x) => x.kind === t.kind) < at ? -1 : old.tiles.findIndex((x) => x.kind === t.kind);
       if (i < 0) return n && t.n !== undefined ? { ...t, n } : t;
       const was = old.tiles[i];
       const own = Object.entries(kept.tiles[i]).filter(([k, v]) => !["id", "kind", "w", "h"].includes(k) && JSON.stringify(v) !== JSON.stringify(was[k as keyof TileState]));
@@ -472,7 +495,10 @@ export function parseSaved(text: string | null): Saved {
       // the long term list is every subnet by its score; one kept before a list could say so still is
       screens[key] = key === "holder" ? { v: 1, tiles: now.tiles.map((t) => (t.kind === "list" && t.all === undefined && !t.ns ? { ...t, all: true } : t)) } : now;
     }
-    return { v: 1, on: SCREENS.find((x) => x.key === raw.on)?.key ?? "trader", screens };
+    // the portfolio was an empty screen called "My own" until Dec 29, 2026: what a member put there stands under it
+    const own = parseLayout(raw.screens?.own)?.tiles.filter((t) => t.kind !== "wallet" || t.addr) ?? [];
+    if (own.length && !screens.portfolio) screens.portfolio = parseLayout({ v: 1, tiles: [...STARTS.portfolio.tiles, ...own] })!;
+    return { v: 1, on: raw.on === "own" ? "portfolio" : (SCREENS.find((x) => x.key === raw.on)?.key ?? "trader"), screens };
   } catch {
     return FRESH;
   }
@@ -510,11 +536,11 @@ export function moveTile(l: Layout, id: string, to: number): Layout {
 /** The tiles that show one subnet. */
 export const isOne = (kind: TileKind): boolean => kind === "chart" || kind === "stats" || kind === "holders";
 /** A subnet tapped in a list: every tile of one subnet that is not pinned goes to it, and the trades that follow it.
- * TAO (0) has a chart and nothing else; trades that follow show every subnet's then. */
+ * TAO (0) has a chart and nothing else: the rest stays on the subnet it had. */
 export const lookAt = (l: Layout, n: number): Layout => ({
   v: 1,
   tiles: l.tiles.map((t) => {
-    if (isOne(t.kind)) return t.pin || (n === 0 && t.kind !== "chart") ? t : { ...t, n };
-    return t.go ? { ...t, n: n || undefined } : t;
+    if (n === 0 && t.kind !== "chart") return t;
+    return isOne(t.kind) ? (t.pin ? t : { ...t, n }) : t.go ? { ...t, n } : t;
   }),
 });

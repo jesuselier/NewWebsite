@@ -9,7 +9,7 @@ import { parseCandles } from "./candles";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, HEAD_MARGIN, builderFor, createRpc, fetchPost, historicalBudgetAt, latestBuilder, limitedPost, readRootMetagraph, readSnapshot } from "./chain";
 // The subnet screener's loaders (lib/hub/sources-subnets.ts, server-only), the day-block loader (sources-net.ts) and the
 // shorter wallets' loader (sources-shorters.ts) reach the chain reader through this module.
-export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, historicalBudgetAt, latestBuilder, limitedPost, type Builder } from "./chain";
+export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, createRpc, historicalBudgetAt, latestBuilder, limitedPost, type Builder, type Rpc } from "./chain";
 import { INFO_URL, parseMarks } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";

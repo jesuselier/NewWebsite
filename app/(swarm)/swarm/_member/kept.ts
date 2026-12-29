@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export type Kept<T> = { toggle: (x: T) => void; put: (next: readonly T[]) => void; add: (more: readonly T[]) => void; /** Null: nothing was ever kept here. */ use: () => readonly T[] | null };
+export type Kept<T> = { toggle: (x: T) => void; put: (next: readonly T[]) => void; /** What is there stays; the rest as far as there is room. */ add: (more: readonly T[]) => void; /** Null: nothing was ever kept here. */ use: () => readonly T[] | null };
 
 /** A list a member keeps in their own browser (wallets or subnets they follow), never sent to the site. A second tab follows the first. */
 export function keptList<T>(key: string, ok: (x: unknown) => x is T, most: number): Kept<T> {
@@ -44,7 +44,7 @@ export function keptList<T>(key: string, ok: (x: unknown) => x is T, most: numbe
   };
   return {
     put,
-    add: (more) => put([...new Set([...(read() ?? []), ...more])]),
+    add: (more) => put([...new Set([...(read() ?? []), ...more])].slice(0, most)),
     toggle: (x) => {
       const was = read() ?? [];
       put(was.includes(x) ? was.filter((y) => y !== x) : [...was, x]);

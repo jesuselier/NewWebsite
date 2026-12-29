@@ -114,7 +114,7 @@ test("the Terminal's first script asks at once for what its open screen reads, a
     return { asked, window };
   };
   assert.deepEqual(run("whales", false, null).asked, ["/swarm/api/hub/desk/whales"]);
-  assert.deepEqual(run("terminal", true, null).asked, ["terminal", "trending"].map((p) => `/swarm/api/hub/desk/${p}`).concat("/swarm/api/hub/chart/64", "/swarm/api/hub/whales/64"));
+  assert.deepEqual(run("terminal", true, null).asked, ["terminal", "trending"].map((p) => `/swarm/api/hub/desk/${p}`).concat("/swarm/api/hub/chart/64", "/swarm/api/hub/trades/64"));
   assert.deepEqual(run("terminal", true, JSON.stringify(["/swarm/api/hub/chart/8", "https://x.test/", "/swarm/api/hub/chart/8/../../out", "//x"])).asked, ["/swarm/api/hub/desk/terminal", "/swarm/api/hub/chart/8"]);
   assert.deepEqual(run("terminal", true, "{broken").asked, ["/swarm/api/hub/desk/terminal"]);
   const { window } = run("terminal", true, null);

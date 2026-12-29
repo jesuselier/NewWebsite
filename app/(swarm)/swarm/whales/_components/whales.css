@@ -80,6 +80,8 @@
 .wh-trades button > b { font: 600 15px/1.3 var(--swarm-font-body); }
 .wh-trades button > i { grid-column: 3; display: none; }
 .wh-trades strong { font-size: 15px; }
+/* one subnet's own: whose it was, where the subnet stands in the others */
+.wh-own .wh-trades button > i { display: block; grid-column: 3; grid-row: 1; overflow: hidden; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .wh-own .wh-trades strong { grid-column: 4; grid-row: 1; }
 .wh-t { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) { .wh-trades li { animation: wh-in .4s ease backwards; } }
 @keyframes wh-in { from { opacity: 0; } }
