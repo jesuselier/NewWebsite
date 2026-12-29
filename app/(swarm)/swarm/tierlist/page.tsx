@@ -5,13 +5,13 @@ import { SWARM_ORIGIN } from "@/lib/swarm";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import GammaPageLife from "../gamma/_components/GammaPageLife";
 import "../gamma/_components/gamma.css";
-import { DISCLAIMER } from "../hub/_components/Footer";
 import SaleCta from "../hub/_components/SaleCta";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import TierList from "./_components/TierList";
 import TierListLife from "./_components/TierListLife";
 import "./_components/tierlist.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The Crypto tier list: joinswarm.ai/tierlist (a host rewrite in next.config.ts), /swarm/tierlist on Vercel preview
 // deployments (Jesus, Dec 24, 2026: "make a tab on joinswarm.ai/tierlist w/ a better looking version of it"; design-lab/landing/HUB-NOTES.md "Dec 24, 2026: the tier list"). The tool's old
@@ -77,10 +77,9 @@ export default function TierListPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
         <TierList />
         <SaleCta renderedAt={now()} join={links.join} />
-        <footer className="ga-foot">
-          <p>{DISCLAIMER} Coin logos and search from CoinGecko.</p>
-          <a href={links.home}>Bittensor price</a>
-        </footer>
+        <SiteFoot links={links}>
+          Coin logos and search from CoinGecko.
+        </SiteFoot>
       </main>
       <GammaPageLife />
       <TierListLife />

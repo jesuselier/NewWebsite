@@ -31,9 +31,10 @@ function quantile(list: number[], q: number): number {
  */
 export default function CandleField({ items, base, hasUsd, taoUsd }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null }) {
   const unit = useUnit(hasUsd);
-  const [span, setSpan] = useState<SpanKey>("1d");
   // a span most subnets have no candle for yet is not offered
   const picks = SPANS.filter((_, i) => items.filter((it) => it.tao.sp[i]).length > items.length / 2).map((key) => ({ key, label: LABEL[key].label, short: LABEL[key].short }));
+  // the picture opens on the first span that has its candles, never on "0 up 0 down" (Dec 29, 2026)
+  const [span, setSpan] = useState<SpanKey>(picks[0]?.key ?? "1d");
   const [at, setAt] = useState<number | null>(null);
   // where the pointed at candle stands in the picture, for its card
   const [{ left, side }, setSpot] = useState({ left: 0, side: false });
@@ -71,6 +72,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
   };
   const price = (it: OverviewItem) => (it.px === null ? null : unit === "usd" ? (taoUsd === null ? null : priceText(it.px * taoUsd, "usd")) : priceText(it.px, "tao"));
 
+  if (!picks.length) return null;
   return (
     <section className="cf" aria-label="Every subnet, one candle">
       <div className="cf-head">

@@ -2,7 +2,6 @@ import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -13,6 +12,7 @@ import "../../trending/_components/trending.css";
 import "../../terminal/_components/terminal.css";
 import Portfolio from "../_components/Portfolio";
 import "../_components/portfolio.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 // The members' Portfolio (Dec 28, 2026), the first page they see. joinswarm.ai/portfolio shows members this, and everyone
 // else portfolio/page.tsx. What they hold is read by their own browser and never reaches the site.
@@ -35,10 +35,9 @@ export default function PortfolioView({ links }: { links: HubLinks }) {
               <div><dt>By hand</dt><dd>Coins on an exchange have no address of yours. Type them in, and they count as held the whole time.</dd></div>
             </dl>
           </details>
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} From the Bittensor chain and Hyperliquid.</p>
-            <a href={links.hub}>Swarm hub</a>
-          </footer>
+          <SiteFoot links={links}>
+            From the Bittensor chain and Hyperliquid.
+          </SiteFoot>
         </div>
       </main>
       <SubnetLife live />

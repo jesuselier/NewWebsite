@@ -3,8 +3,7 @@ import structuredData from "@/design-lab/landing/swarm-site/structured-data.json
 import { hubLinks } from "@/lib/hub/links";
 import { getGamma } from "@/lib/hub/sources-gamma";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import { DISCLAIMER } from "../hub/_components/Footer";
-import SaleCta from "../hub/_components/SaleCta";
+import MembersOnly from "../_member/MembersOnly";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import GammaBarTop from "./_components/GammaBarTop";
@@ -12,6 +11,7 @@ import GammaBoard from "./_components/GammaBoard";
 import GammaPageLife from "./_components/GammaPageLife";
 import HowGamma from "./_components/HowGamma";
 import "./_components/gamma.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The gamma page: joinswarm.ai/gamma (a host rewrite in next.config.ts), /swarm/gamma on Vercel preview deployments
 // (Jesus, Dec 21, 2026: "maybe we can build a joinswarm.ai/gamma and track gamma purchases on bittensor?";
@@ -76,17 +76,16 @@ export default async function GammaPage() {
   const view = await getGamma();
   const links = hubLinks(process.env.VERCEL_ENV);
   return (
-    <div className="gam">
+    <div className="gam kit">
       <GammaBarTop links={links} />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.at) }} />
         <GammaBoard init={view}>
           <HowGamma />
-          <SaleCta renderedAt={renderedAt} join={links.join} signIn={links.portfolio} />
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Chain data from Bittensor.</p>
-            <a href={links.home}>Bittensor price</a>
-          </footer>
+          <MembersOnly show="short" links={links} back={links.portfolio} renderedAt={renderedAt} />
+          <SiteFoot links={links}>
+            Chain data from Bittensor.
+          </SiteFoot>
         </GammaBoard>
       </main>
       <GammaPageLife />

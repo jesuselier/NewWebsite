@@ -4,8 +4,7 @@ import type { BurnsDays, BurnsHead, HeadFrom, PoolTaxBySubnet } from "@/lib/hub/
 import { hubLinks, type HubLinks } from "@/lib/hub/links";
 import { getBurnsDays, getBurnsHead, getPoolTaxBySubnet } from "@/lib/hub/sources-burns";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import { DISCLAIMER } from "../hub/_components/Footer";
-import SaleCta from "../hub/_components/SaleCta";
+import MembersOnly from "../_member/MembersOnly";
 import "../hub/hub.css";
 import "../hub/stat-tiles.css";
 import "../hub/viz-tokens.css";
@@ -14,6 +13,7 @@ import BurnsClient from "./_components/BurnsClient";
 import HowBurns from "./_components/HowBurns";
 import "./_components/fire.css";
 import "./_components/burns.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The burns page: joinswarm.ai/burns (a host rewrite in next.config.ts), /swarm/burns on Vercel preview deployments
 // (Dec 17, 2026; design-lab/landing/HUB-NOTES.md "Dec 17, 2026: Burns page"). ISR at a day: the HTML carries every
@@ -110,20 +110,17 @@ export default async function BurnsPage() {
   const data = await loadBurnsPage();
   const { head, from, days, poolTax, links } = data;
   return (
-    <div className="burns" data-from={from}>
+    <div className="burns kit" data-from={from}>
       <BurnsBar links={links} />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data.renderedAt) }} />
         <BurnsClient init={{ head, from, days, poolTax }} />
         <div className="bs-wrap bs-end">
           <HowBurns />
-          <SaleCta renderedAt={data.renderedAt} join={links.join} />
-          <footer className="bs-foot">
-            <p>
-              {DISCLAIMER} Chain data from Bittensor. TAO price from Hyperliquid.
-            </p>
-            <a href={links.home}>Bittensor price</a>
-          </footer>
+          <MembersOnly show="short" links={links} back={links.portfolio} renderedAt={data.renderedAt} />
+          <SiteFoot links={links}>
+            Chain data from Bittensor. TAO price from Hyperliquid.
+          </SiteFoot>
         </div>
       </main>
     </div>

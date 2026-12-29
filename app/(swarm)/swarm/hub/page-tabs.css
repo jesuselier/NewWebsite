@@ -21,6 +21,9 @@
 .pt .pt-tiers[aria-current]::after { background: #A78BFA; }
 .pt .pt-subs[aria-current]::after { background: #35B4A7; }
 .pt a:focus-visible { outline-offset: -4px; }
+/* the marks are quiet until their page is open or under the pointer, so the numbers are the color on the screen (Dec 29, 2026) */
+.pt a::before { filter: grayscale(1) brightness(1.3); opacity: .7; transition: filter .16s ease, opacity .16s ease; }
+.pt :is(a:hover, a:focus-visible, [aria-current])::before { filter: none; opacity: 1; }
 /* six words and no marks where the bar is short (Dec 28, 2026) */
 @media (max-width: 1199px) { .pt a { padding: 0 10px; } .pt a::before { display: none; } }
 

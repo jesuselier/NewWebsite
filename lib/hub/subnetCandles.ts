@@ -246,6 +246,26 @@ export function unpackVol(s: string, i: number): number | null {
   return n === 0 ? 0 : Math.exp(V_MIN + V_STEP * (n - 1));
 }
 
+/** Every reading since the seed, packed as the seed is: 3 characters a price and 2 a rise of the traded counter. */
+export type Since = { t: number[]; p: Record<string, string>; v: Record<string, string> };
+
+/** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out. */
+export function withReadings(since: Since, extra: readonly { ts: number; prices: readonly (readonly [netuid: number, tao: number])[] | null }[], from: number): Since {
+  return extra.reduce((s, { ts, prices }) => {
+    if (!prices || ts <= from || s.t.includes(ts)) return s;
+    const i = s.t.filter((t) => t < ts).length;
+    const now = new Map(prices);
+    const out: Since = { t: [...s.t.slice(0, i), ts, ...s.t.slice(i)], p: {}, v: {} };
+    for (const n of new Set([...Object.keys(s.p), ...[...now.keys()].map(String)])) {
+      const p = s.p[n] ?? "   ".repeat(s.t.length);
+      const v = s.v[n] ?? "  ".repeat(s.t.length);
+      out.p[n] = p.slice(0, 3 * i) + packPrice(now.get(Number(n)) ?? null) + p.slice(3 * i);
+      out.v[n] = v.slice(0, 2 * i) + packVol(null) + v.slice(2 * i);
+    }
+    return out;
+  }, since);
+}
+
 /**
  * One subnet's points from the seed, the traded counter counted from the first reading. They start where its trading
  * opened (often days after it registered): until then its price is the one the chain starts every subnet at, and nobody

@@ -4,7 +4,6 @@ import { REVENUE_URL } from "@/lib/hub/revenue";
 import KeepFresh from "../../_member/KeepFresh";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -12,6 +11,7 @@ import ScoreBoard from "../_components/ScoreBoard";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
@@ -41,10 +41,9 @@ export default function Scores({ rows, through, taoUsd, links, at }: { rows: Boa
               <div><dt>{VERDICTS.high}</dt><dd>Fewer than 1,000 TAO in its market, so it is hard to sell without moving the price, or it is one of the next five Bittensor would remove.</dd></div>
             </dl>
           </details>
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a> through {through}, the rest from the Bittensor chain.</p>
-            <a href={links.subnets}>All subnets</a>
-          </footer>
+          <SiteFoot links={links}>
+            Revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a> through {through}, the rest from the Bittensor chain.
+          </SiteFoot>
         </div>
       </main>
       <SubnetLife />

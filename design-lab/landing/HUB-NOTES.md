@@ -8769,6 +8769,28 @@ From an audit of what other trading sites and dashboards show that ours did not 
   one panel at a time on every screen (`hubParts.ts`, `parts.css`). It was so on phones; on a computer it was one page of
   11,200 px. The sidebar's list of panels said the same as the tabs, so it left, and Hub joined the members' pages there.
 
+## Dec 29, 2026: One look, a real footer
+
+Jesus: "Do research in depth and find design upgrades for the site and implement them. More professionally and premium."
+Built from what the pages already had: the price and subnet pages' look, carried to the pages that were still in the old one.
+
+- **One kit.** Burns, Gamma and Venice (`.kit` on the page's box, `_member/site.css`) now have the same flat #1C1C1E cards,
+  800 display titles (28, 20 on phones), corners (24, 16 on phones), greys and white pill switches as Price and Subnets.
+  Their fire, art and chart colors are untouched. The rules are in the new file, so the hub's own panels do not move.
+- **The foot.** `_member/SiteFoot.tsx` on every page but the hub and the Terminal: logo, YouTube and X, every page by name,
+  Terms, Privacy, Refund policy and Contact, then the disclaimer and the page's sources. A member does not see Join Swarm in it.
+  Its classes are `.ftr`: `.sf` is the stake flow's on a subnet's page.
+- **Inside Swarm** stands under Burns, Gamma and Venice too (`shows.ts`, `short`: four tiles), where there was only a price.
+  From 900 px up the price and "Already a member?" are on the left and the button is on the right.
+- **Quieter bar.** The marks beside the page names are grey until hovered or open. Every button in the bar and the gold one
+  is a pill; the hero's "Live, Block" pill is in the body font, not wide capitals.
+- **Price page, phones.** The biggest subnets' logos stand on the card's edge and the market cap under the name (a
+  `:first-child` rule used to win over the phone's padding).
+- **24 hours right after a deploy.** The seed ends before the deploy and the archive hands over the hours a few at a time, so
+  "24 hours" was empty and /subnets said "0 up 0 down". `getCandleBook` now adds the screener's own 1H, 4H and 1D readings
+  (`withReadings`), and with no day at all the picture opens on the first span it has.
+- Left alone on purpose: /join (its words), the hub, the Terminal, the tier list and the quiz (the foot and buttons only).
+
 ## Dec 29, 2026: the Terminal on one screen
 
 Asked for: "ways to optimize the site so people can get the information they need on one screen for the terminal". Before, a

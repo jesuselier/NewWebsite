@@ -6,13 +6,13 @@ import { SWARM_ORIGIN } from "@/lib/swarm";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import GammaPageLife from "../gamma/_components/GammaPageLife";
 import "../gamma/_components/gamma.css";
-import { DISCLAIMER } from "../hub/_components/Footer";
 import SaleCta from "../hub/_components/SaleCta";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import HowSmart from "./_components/HowSmart";
 import SmartGame from "./_components/SmartGame";
 import "./_components/smart.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The quiz: joinswarm.ai/smart (a host rewrite in next.config.ts), /swarm/smart on Vercel preview deployments (Jesus,
 // Dec 21, 2026: "something like smartestcountry.com where we do quizzes on crypto different topics", "general crypto
@@ -86,10 +86,7 @@ export default function SmartPage() {
         <div className="ga-wrap">
           <HowSmart />
           <SaleCta renderedAt={now()} join={links.join} />
-          <footer className="ga-foot">
-            <p>{DISCLAIMER}</p>
-            <a href={links.home}>Bittensor price</a>
-          </footer>
+          <SiteFoot links={links} />
         </div>
       </main>
       <GammaPageLife />
