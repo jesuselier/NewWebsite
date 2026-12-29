@@ -303,7 +303,7 @@ export function wholeStory(k: Kept, px: (n: number) => number, from = Infinity):
   const story = storyOf([k], px);
   // it signed something before, and that may be the trades somebody looks for
   if (story.deeds.length < RECENT && lineOf(k)[0][1] > 0) return false;
-  const { lots, blind } = lotsOf(story, heldAt(k, readSince(k)), (n, b) => heldAt(k, b - 1).get(n) ?? 0, () => 1, (n) => px(n));
+  const { lots, blind } = lotsOf(story, beganWith([k]), (n, b) => heldAt(k, b - 1).get(n) ?? 0, () => 1, (n) => px(n));
   const least = Math.max(LEAST_FLOW, worthOf(newest.h, px) / 500);
   return newest.h.every(([n, x]) => n === 0 || x * px(n) < least || lots.has(n)) && !blind.some((d) => d.b > from && d.tao >= least);
 }
@@ -446,7 +446,7 @@ export function heldAt(k: Kept, b: number): Map<number, number> {
 export type Deed = { b: number; t: number; n: number; buy: boolean; tokens: number; tao: number };
 /** What came in (more than 0) or went out without a trade; `n` 0: TAO. */
 export type Flow = { b: number; t: number; n: number; tokens: number };
-export type Story = { deeds: Deed[]; flows: Flow[]; /** Everything since then is known, ms. */ since: number; sinceBlock: number };
+export type Story = { deeds: Deed[]; flows: Flow[]; /** Everything all of them did since then is known, ms; of some of them it can be more. */ since: number; sinceBlock: number };
 
 /** Next to a trade, a change this small is a reward that came in the same block. */
 const BESIDE = 0.02;
@@ -485,7 +485,14 @@ function deedOf(b: number, t: number, was: readonly Holding[], is: readonly Hold
   return { deeds, flows };
 }
 
-/** Everything the wallets did since all of it is known, the newest first: what one of them sent another is nothing at all. `px`: each token's price in TAO, about. */
+/** What each of the wallets held where its own known time begins: of that the entry is not known. */
+export function beganWith(books: readonly Kept[]): Map<number, number> {
+  const all = new Map<number, number>();
+  for (const k of books) for (const [n, x] of heldAt(k, readSince(k))) all.set(n, (all.get(n) ?? 0) + x);
+  return all;
+}
+
+/** Everything the wallets did, each since all of it is known, the newest first: what one of them sent another is nothing at all. `px`: each token's price in TAO, about. */
 export function storyOf(books: readonly Kept[], px: (n: number) => number): Story {
   const by = new Map<number, { t: number; was: Map<number, number>; is: Map<number, number>; said: Map<number, number> }>();
   let since = 0;
@@ -500,7 +507,7 @@ export function storyOf(books: readonly Kept[], px: (n: number) => number): Stor
     }
     all.forEach((r, i) => {
       const a = all[i - 1];
-      if (!a || r.b - a.b !== 1) return;
+      if (!a || r.b - a.b !== 1 || r.b <= known) return;
       const e = by.get(r.b) ?? { t: r.t, was: new Map(), is: new Map(), said: new Map() };
       add(e.was, a.h);
       add(e.is, r.h);
@@ -508,7 +515,7 @@ export function storyOf(books: readonly Kept[], px: (n: number) => number): Stor
       by.set(r.b, e);
     });
   }
-  const all = [...by].filter(([b]) => b > since).sort((a, b) => b[0] - a[0]).map(([b, e]) => deedOf(b, e.t, [...e.was], [...e.is], e.said, px));
+  const all = [...by].sort((a, b) => b[0] - a[0]).map(([b, e]) => deedOf(b, e.t, [...e.was], [...e.is], e.said, px));
   return { deeds: all.flatMap((x) => x.deeds), flows: all.flatMap((x) => x.flows), since: sinceT, sinceBlock: since };
 }
 

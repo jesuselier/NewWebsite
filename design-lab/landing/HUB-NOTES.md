@@ -9117,7 +9117,7 @@ Jesus, about the live page: "reading your wallets past looks stuck or is taking 
 
 What was wrong:
 
-- The reader asked faster than the archive node answers one address (some 370 requests a minute), was refused, and waited. It now asks 150 at once and then 3.3 a second, and block names come along with the answer before.
+- The reader asked faster than the archive node answers one address (some 370 requests a minute), was refused, and waited. It now asks 150 at once and then 3.3 a second, where questions that wait go together as one request, and block names come along with the answer before.
 - TAO that went in steps too small to count (a proxy's or a claim's fee) looked like a trade that is never found, and was asked about for ever (`walletBook.ts` withRead).
 - Everything held was read on both sides of every trade. Now the block's own events say what was traded (`tape.ts` actOf): one question a trade, shown the moment it is found, the newest first.
 - Tokens only moved to another validator were taken for a sale and a purchase, one "trade" in six, in the Portfolio and in Live trades and Recent trades as well (`trades-3`).
@@ -9126,8 +9126,9 @@ What was wrong:
 - Profit was shown while half the trades were still being read. Now a number waits until every entry behind it is known, and what nobody can know says "Not known".
 - A coin bought and sold again between two points of the chart (4 hours apart on 7 days, a day on 90) was in neither, and what it made was left out of the gain: the same wallet said +$907, +$992 and +$874 over 7, 30 and 90 days, and says +$955 in all of them now (`bags.ts` worthOver).
 - Money taken out made the line fall beside a green gain, and nothing said why. "$11,179 taken out" (or "added") now stands by the gain, from a hundredth of the wallet (`WorthNow.tsx`). Days before the wallet held anything are no longer its best or worst.
+- Of two wallets only what came after the later one's known time counted, so adding a new wallet took the older one's entries away. Each counts from its own now (`walletBook.ts` storyOf, beganWith); coins both hold share one average cost.
 - The page and the Terminal each kept their own range. It is one now (`store.ts` useRange), and one tab reads for all (`navigator.locks`).
 
-Measured on real wallets, one visitor: the line in 3 to 5 s, the first trades in 5 to 9 s, the whole week in 6 to 12 s for most, every older entry in 8 to 36 s for most and 81 s for one with a hundred trades since 2025. A wallet a bot trades for takes about a minute, and shows what it finds on the way. A second visit reads only what is new.
+Measured on real wallets, one visitor: the line in 3 to 5 s, the first trades in 5 to 9 s, the whole week in 6 to 12 s for most, every older entry in 8 to 31 s for most and 45 s for one with a hundred trades since 2025. Two wallets at once: the week in 33 s, all of it in 41 s. A wallet a bot trades for takes about a minute, and shows what it finds on the way. A second visit reads only what is new.
 
 Checked: 36 random moments in 9 wallets against the chain itself (half of them exactly right, nine of ten within 0.6%), 23 of 23 trades right in tokens and TAO, and over 131 subnets the money (TAO out less TAO in, and what is still held) equals open and closed P/L in all but one crumb.

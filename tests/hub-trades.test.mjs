@@ -204,6 +204,27 @@ test("the member's own wallets are one: what one sent the other is no trade, and
   assert.deepEqual(W.storyOf([ka, told], px).flows, []);
 });
 
+test("two wallets, one read further back than the other: what is known of each counts", () => {
+  const a = chain([{ b: 700_000, tao: -10, h: { 64: 100 } }, { b: 980_000, tao: 15, h: { 64: -100 } }], { x: 0, f: 30, h: {} });
+  const b = chain([{ b: 970_000, tao: -10, h: { 4: 100 } }, { b: 985_000, tao: 11, h: { 4: -100 } }], { x: 0, f: 30, h: {} });
+  const old = chain([{ b: 985_000, tao: 5, h: { 51: -40 } }], { x: 3, f: 30, h: { 51: 100 } });
+  const [ka, kb, kc] = [find(a, 600_000).k, find(b, 949_600).k, find(old, 949_600).k];
+  const over = (books) => {
+    const s = W.storyOf(books, px);
+    const l = W.lotsOf(s, W.beganWith(books), (n, at) => books.reduce((sum, k) => sum + (W.heldAt(k, at - 1).get(n) ?? 0), 0), () => 200, px);
+    return { s, sold: l.closed.map((c) => [c.n, Math.round(c.tao * 100) / 100]), blind: l.blind.map((d) => d.n), lots: [...l.lots.keys()] };
+  };
+  assert.deepEqual(over([ka]).sold, [[64, 5]]);
+  assert.deepEqual(over([kb]).sold, [[4, 1]]);
+  // adding the second leaves the first's entry where it was; everything both did is known from the later of the two on
+  const both = over([ka, kb]);
+  assert.deepEqual([both.sold, both.blind, both.s.sinceBlock >= 949_600], [[[4, 1], [64, 5]], [], true]);
+  assert.deepEqual(over([kb, ka]).sold, both.sold);
+  // what one held already when its known time begins has no entry, and takes nobody else's away
+  const three = over([ka, kb, kc]);
+  assert.deepEqual([three.sold, three.blind, three.lots], [[[4, 1], [64, 5]], [51], []]);
+});
+
 test("TAO that goes in steps too small to count is no trade, and is not looked for without end", () => {
   // what a proxy, a claim or a fee takes: each under a thousandth of a TAO, together over it
   const drops = [[958_000, 0.0007], [963_500, 0.0008], [968_200, 0.0006]];

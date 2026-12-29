@@ -106,6 +106,7 @@ export function useHeldNow(wallets: readonly string[]): HeldNow {
 }
 
 type Answer = { id: number; result?: unknown; error?: unknown };
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /**
  * The archive node answers one address some 370 requests a minute and 40 questions a second, after the first 1,000. The
  * first of these are asked as fast as they come, and then so many a second that it never has to say no.
@@ -130,32 +131,67 @@ const slower = (ms: number) => {
 };
 /** The blocks asked about on this visit, by number. */
 const hashes = new Map<number, string>();
+type Call = readonly [method: string, params: readonly unknown[]];
+type Asked = { calls: readonly Call[]; ms: number; done: (answers: unknown[]) => void; fail: (e: unknown) => void };
+/** While there are this many requests to spare, each question goes by itself and is back the soonest. Then those that wait go as one, up to so many calls. */
+const SPARE = 30;
+const TOGETHER = 36;
+const waiting: Asked[] = [];
+let sending = false;
+/** Sends what waits, as fast as the node takes it. */
+async function send(): Promise<void> {
+  if (sending) return;
+  sending = true;
+  while (waiting.length) {
+    const left = spend(0);
+    const still = Math.max(quiet - Date.now(), ((1 - left) * 1000) / EACH_SECOND);
+    if (still > 0) {
+      await wait(still);
+      continue;
+    }
+    const some = [waiting.shift()!];
+    for (let n = some[0].calls.length; left < SPARE && waiting.length && (n += waiting[0].calls.length) <= TOGETHER; ) some.push(waiting.shift()!);
+    spend(1);
+    void post(some);
+  }
+  sending = false;
+}
+async function post(some: readonly Asked[]): Promise<void> {
+  try {
+    const calls = some.flatMap((x) => x.calls);
+    const res = await fetch(ARCHIVE_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, [...p])).join(",")}]`, signal: AbortSignal.timeout(Math.max(...some.map((x) => x.ms))) });
+    if (!res.ok) {
+      if (res.status === 429 || res.status === 503) slower(5_000);
+      throw new Error(`past: HTTP ${res.status}`);
+    }
+    const all = new Map([(await res.json()) as Answer | Answer[]].flat().map((a) => [a.id, a]));
+    const out = calls.map((_, i) => {
+      const a = all.get(i);
+      return !a || a.error ? undefined : (a.result ?? null);
+    });
+    if (out.includes(undefined)) slower(800);
+    else {
+      refused = 0;
+      lanes = Math.min(LANES, lanes + 1);
+    }
+    let at = 0;
+    for (const x of some) x.done(out.slice(at, (at += x.calls.length)));
+  } catch (e) {
+    for (const x of some) x.fail(e);
+  }
+}
 /** What the archive node answers; undefined: it would not answer that one now. `ahead`: blocks whose names come along, for the next questions. */
-async function ask(calls: readonly (readonly [method: string, params: readonly unknown[]])[], ms = 12_000, ahead: readonly number[] = []): Promise<unknown[]> {
+async function ask(calls: readonly Call[], ms = 12_000, ahead: readonly number[] = []): Promise<unknown[]> {
   const names = [...new Set(ahead)].filter((b) => !hashes.has(b));
+  const all = await new Promise<unknown[]>((done, fail) => {
+    waiting.push({ calls: names.length ? [...calls, ["chain_getBlockHash", [names]]] : calls, ms, done, fail });
+    void send();
+  });
   if (names.length) {
-    const all = await ask([...calls, ["chain_getBlockHash", [names]]], ms);
     const got = all.pop();
     if (Array.isArray(got) && got.length === names.length) got.forEach((h, i) => typeof h === "string" && hashes.set(names[i], h));
-    return all;
   }
-  spend(1);
-  const res = await fetch(ARCHIVE_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, [...p])).join(",")}]`, signal: AbortSignal.timeout(ms) });
-  if (!res.ok) {
-    if (res.status === 429 || res.status === 503) slower(5_000);
-    throw new Error(`past: HTTP ${res.status}`);
-  }
-  const all = [(await res.json()) as Answer | Answer[]].flat();
-  const out = calls.map((_, i) => {
-    const a = all.find((x) => x.id === i);
-    return !a || a.error ? undefined : (a.result ?? null);
-  });
-  if (out.includes(undefined)) slower(800);
-  else {
-    refused = 0;
-    lanes = Math.min(LANES, lanes + 1);
-  }
-  return out;
+  return all;
 }
 const timeOf = (raw: unknown): number => Number(uintLE(raw as string) ?? 0);
 
@@ -367,7 +403,6 @@ function next(led: boolean): Job | null {
 let digging = false;
 /** This page is the one that reads. */
 let here = false;
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Reads until nothing is missing, a few questions at a time; a hidden page stops. */
 async function readAll(): Promise<void> {
   const running = new Map<Promise<void>, Job>();
@@ -376,8 +411,8 @@ async function readAll(): Promise<void> {
   let since = 0;
   tries.clear();
   while (document.visibilityState === "visible") {
-    const still = Math.max(quiet - Date.now(), ((1 - spend(0)) * 1000) / EACH_SECOND);
-    for (let job; still <= 0 && running.size < lanes && spend(0) >= 1 && (job = next([...running.values()].some((j) => j.lead))); ) {
+    const still = quiet - Date.now();
+    for (let job; still <= 0 && running.size < lanes && (job = next([...running.values()].some((j) => j.lead))); ) {
       const mine = job;
       const began = Date.now();
       const run: Promise<void> = mine.run().then(

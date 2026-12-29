@@ -5,7 +5,7 @@ import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
 import type { TermView } from "@/lib/hub/terminal";
-import { heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Kept, type Story } from "@/lib/hub/walletBook";
+import { beganWith, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Kept, type Story } from "@/lib/hub/walletBook";
 import { useCharts, useNows } from "../../terminal/_components/live";
 import { useBooks, useHeldNow, usePast } from "./past";
 import { usePriceAt } from "./prices";
@@ -98,8 +98,7 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const book = useMemo(() => {
     if (!story || !charts.has(0)) return null;
     const mine = wallets.flatMap((x) => books.get(x) ?? []);
-    const start = addUp(mine.map((k) => [...heldIn(k, story.sinceBlock)]));
-    return lotsOf(story, start, (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
+    return lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
   }, [story, charts, wallets, books, priceAt]);
   const mixed = new Set(own.map((h) => h[0]));
   const rows = ns.map((n) => {
