@@ -9070,3 +9070,26 @@ out 10. Size and daily swings still count for nothing.
   mainnet-proposals, cryptobriefing.com; INJ injective.com community buyback guide; FET mrnasdog.com; PUMP theblock.co Apr 28,
   2026; VVV this site's own Venice page and bankless.com; JUP docs.jup.ag tokenomics, crypto.news.
 - `DESK` is 6: a kept answer without the new parts must not be read.
+
+## Dec 29, 2026: Sorted lists follow the numbers on the screen
+
+Jesus, with a picture of the Subnet screener sorted by 1H: "subnet screener isnt organized the 1h losses and gains are all over the place". The rows stood in the order of the last refresh (up to half an hour old) while the live prices moved the numbers in them. Now:
+
+- The screener sorts by the numbers it shows (`ScreenerTable.tsx`), and Cap # goes with the live market caps (`live.ts` liveRanks). A subnet whose details are open keeps its place (`withHeld`), so nothing moves away from under the reader; the browser's scroll anchoring is off for the rows.
+- All subnets: "Up most", "Down most" and the 7 and 30 day columns sort by the live change as well (`Glance.tsx`).
+
+## Dec 29, 2026: A swap counts once
+
+A swap from one subnet into another is written by the chain as a sale, a purchase and a third event that says both again (StakeSwapped). `tape.ts` counted all three, so Live trades, Recent trades and the totals made from them showed every swap twice. Checked on 60 blocks of that day: 25 of 25 such halves were already there as a plain sale or purchase of the same wallet and amount. The past day's trades are kept under a new name (`trades-2`), so no old double stays.
+
+## Dec 29, 2026: Portfolio: true P/L, recent trades, entries and sells
+
+Jesus: "i don't think the port is updating correctly with p/l it should also have recent trades w/ something to indicate entries and something to indicate sells on the chart". What was wrong: a wallet's past was read at a few moments once, a trade made while the page was open was never looked for, and between two readings the holdings were drawn in a straight line, as if a coin had been bought bit by bit. Now:
+
+- `lib/hub/walletBook.ts` (pure): finds every trade to its block. An account's count of signed things and its free TAO change with every trade, so the gaps are cut up until each change stands between two neighbouring blocks; there everything the wallet held is read before and after. That gives the tokens and the TAO really paid. Swaps take the amount from the block's own events. The member's wallets count as one: what one sends the other is no trade. The newest 120 trades at most.
+- `portfolio/_components/past.ts`: reads it in the member's own browser from Bittensor's archive node, the chosen range first, then further back (90 days, a year, the first day) for as long as a coin has no entry yet. Kept in the browser (`swarm-bags-book`): a later visit reads only what is new. The node's refusals are waited out and never taken for "nothing there". The wallet itself is asked for 200 bytes every 20 seconds, and everything is read again as soon as those change.
+- P/L over a range is what the worth did apart from what came in or went out. Staking rewards and what a trade cost are in it. Where a stretch is not known, the prices alone count.
+- Open P/L: against the average entry. Closed P/L: what the range's sales made. A coin held since before anything is known has no entry, and none is made up: its row shows the range's change and says so.
+- Recent trades beside Holdings, on the page and in the Terminal's tile. A green triangle pointing up is an entry, a red one pointing down a sell, on the worth chart, in a subnet's window and on the Terminal's chart. Marks of a kind closer than 2.5% of the width are one.
+- Prices for trades older than 90 days come from the Terminal's own older files (`prices.ts`).
+

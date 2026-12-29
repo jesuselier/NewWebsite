@@ -187,3 +187,10 @@ export function shift(d: Drawn, dt: number, dp: number): Drawn {
   if (d[0] === "level") return d[1] + dp > 0 ? ["level", d[1] + dp] : d;
   return d[2] + dp > 0 && d[4] + dp > 0 ? [d[0], d[1] + dt, d[2] + dp, d[3] + dt, d[4] + dp] : d;
 }
+
+/** Marks for a chart: of the same kind and closer than `least` to the one after it, a mark is left out. `x`: where each stands, 0 to 100. */
+export function spaced<T extends { buy: boolean; x: number }>(marks: readonly T[], least: number): T[] {
+  const out: T[] = [];
+  for (const m of [...marks].sort((a, b) => b.x - a.x)) if (!out.some((o) => o.buy === m.buy && o.x - m.x < least)) out.push(m);
+  return out;
+}

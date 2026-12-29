@@ -229,10 +229,10 @@ export function followBlocks(): () => void {
 
 /** The live tape; `known`: the server's numbers for telling a trade from the chain's other events. */
 export function useTape(known: TapeCodes): Tape {
-  const { pallet, added, removed, swapped } = known;
+  const { pallet, added, removed } = known;
   const follow = useCallback((l: () => void) => {
-    codes = { pallet, added, removed, swapped };
+    codes = { pallet, added, removed };
     return listen(l);
-  }, [pallet, added, removed, swapped]);
+  }, [pallet, added, removed]);
   return useSyncExternalStore(follow, () => tape, () => EMPTY);
 }

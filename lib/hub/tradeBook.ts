@@ -11,7 +11,7 @@ export const DAY_BLOCKS = 7_200;
 export const BOOK_MOST = 100;
 export const BOOK_MIN_TAO = 0.1;
 
-/** A trade as it is kept and sent: its block, its place in it and which half of a swap (its id), s, the wallet's 32 bytes in base 64, 1: bought, TAO. */
+/** A trade as it is kept and sent: its block, its place in it and a 0 (its id; it told a swap's halves apart until Dec 29, 2026), s, the wallet's 32 bytes in base 64, 1: bought, TAO. */
 export type Slim = [block: number, at: number, half: number, s: number, w: string, buy: 0 | 1, tao: number];
 export function slimOf(t: Trade): Slim {
   const [, at, half] = t.id.split("-").map(Number);

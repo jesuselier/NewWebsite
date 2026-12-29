@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { BagRange } from "@/lib/hub/bags";
 import { num } from "@/lib/hub/format";
+import type { TapeCodes } from "@/lib/hub/tape";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
@@ -14,6 +15,7 @@ import Alerts from "./Alerts";
 import First from "./First";
 import { useHeldNow } from "./past";
 import { useOwn, useWallets } from "./store";
+import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags } from "./useBags";
 import WorthNow, { Hide, walletsWord } from "./WorthNow";
 
@@ -38,17 +40,19 @@ export function useCoins(view: TermView, on = true): readonly number[] | null {
   }, [view, wallets, own, now, failed]);
 }
 
-type OfBags = { view: TermView; range: BagRange; onRange: (next: BagRange) => void; /** Null for TAO where no chart can go to it. */ onCoin: (n: number) => (() => void) | null; onHold: (by: boolean) => void };
+type OfBags = { view: TermView; codes: TapeCodes; range: BagRange; onRange: (next: BagRange) => void; /** Null for TAO where no chart can go to it. */ onCoin: (n: number) => (() => void) | null; onHold: (by: boolean) => void };
 export function BagsTile(props: OfBags) {
   return useAny() ? <Bags {...props} /> : <First onHand={() => props.onHold(true)} />;
 }
-function Bags({ view, range, onRange, onCoin, onHold }: OfBags) {
-  const b = useBags(view, range);
+function Bags({ view, codes, range, onRange, onCoin, onHold }: OfBags) {
+  const b = useBags(view, range, codes);
+  const [face, setFace] = useState<Face>("holds");
   if (b.waiting) return <p className="tm-note">{b.lost ? <>The chain didn&rsquo;t answer. It is asked again in two minutes.</> : "Reading your wallet"}</p>;
   return (
     <div className="pf-tile">
       <WorthNow b={b} range={range} onRange={onRange} side={<span className="pf-do"><Hide on={b.hide} /><button type="button" className="btn-out" onClick={() => onHold(false)}>{walletsWord(b.wallets.length)}</button></span>} />
-      {b.rows.length ? (
+      <Faces wide on={face} onPick={setFace} />
+      {face === "trades" ? <div className="pf-hold pf-deals"><Trades b={b} first={30} small onCoin={onCoin} /></div> : b.rows.length ? (
         <ul className="tm-rows pf-rows">
           {b.rows.map((r) => {
             const go = onCoin(r.n);
@@ -56,8 +60,8 @@ function Bags({ view, range, onRange, onCoin, onHold }: OfBags) {
               <>
                 <Mark row={r.row} size={28} />
                 <b>{r.row?.name ?? "TAO"}</b>
-                <i>{r.tokens ? (b.hide ? "" : num(r.tokens, r.tokens < 100 ? 2 : 0)) : "Sold"}</i>
-                <strong>{r.tokens ? b.money(r.worth) : ""}</strong>
+                <i>{r.entry !== null ? `at ${priceWords(r.entry, b.unit)}` : b.hide ? "" : num(r.tokens, r.tokens < 100 ? 2 : 0)}</i>
+                <strong>{b.money(r.worth)}</strong>
                 <Pct by={r.by} none="" />
               </>
             );

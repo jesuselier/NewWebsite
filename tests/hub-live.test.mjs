@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { readLiveHead } from "../lib/hub/bittensorReader.ts";
 import { RECENT_SPANS, anchorTimes, decodePrices, okTs, priceChange, priceOf, recentChanges, spanFits } from "../lib/hub/bittensorRecent.ts";
-import { LIVE_CHANGE_KEYS, screenerItems } from "../lib/hub/bittensorScreener.ts";
+import { LIVE_CHANGE_KEYS, ranks, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { changesByNetuid, screenerRow } from "../lib/hub/btHistory.ts";
 import { BT_RPC, builderFor, createRpc, readSnapshot, resetBuilders } from "../lib/hub/chain.ts";
 import { compactEmission, emissionInput, emissionTable, emissionTableParts, emissionUsdCell } from "../lib/hub/charts/emission.ts";
@@ -25,11 +25,12 @@ import {
   LIVE_POLL_MS,
   LIVE_TIMEOUT_MS,
   chainPart,
-  inServerOrder,
+  withHeld,
   liveAsOf,
   liveEmission,
   liveMarketCoins,
   livePrice,
+  liveRanks,
   liveScreenerItems,
   liveSumSeries,
   liveTaoBtc,
@@ -444,6 +445,14 @@ test("screener 1W 1M, Price and MCap: the history's own anchors; the server's pr
   assert.equal(l51.m1, priceChange(p51, s51.a[4] / 1e9));
   assert.ok(Math.abs(l51.marketCapTao / s51.marketCapTao - p51 / s51.priceTao) < 1e-12, "the same alpha supply");
   assert.equal(l51.rank, s51.rank);
+  // in the screener Cap # goes with the live market caps
+  const ranked = liveRanks(live);
+  assert.deepEqual(ranked.map((x) => x.rank), live.map((x) => ranks(live).get(x.netuid) ?? null));
+  assert.equal(liveRanks(ranked), ranked);
+  const [big, next] = sortItems(ranked, "marketCapTao", "desc");
+  const swapped = liveRanks(ranked.map((x) => (x === next ? { ...x, marketCapTao: big.marketCapTao * 2 } : x)));
+  assert.equal(swapped.find((x) => x.netuid === next.netuid).rank, 1);
+  assert.deepEqual(sortItems(swapped, "rank", "asc").map((x) => x.netuid), sortItems(swapped, "marketCapTao", "desc").map((x) => x.netuid));
   assert.equal(l51.emissionShare, s51.emissionShare);
   assert.deepEqual(LIVE_CHANGE_KEYS, ["h1", "h4", "d1", "w1", "m1"]);
   // "new" and n/a stay as they are: no anchor, nothing to measure from
@@ -451,12 +460,15 @@ test("screener 1W 1M, Price and MCap: the history's own anchors; the server's pr
     const s = items.find((x) => x.netuid === it.netuid);
     for (const k of LIVE_CHANGE_KEYS) if (typeof s[k] !== "number") assert.equal(it[k], s[k]);
   }
-  // the rows keep the server's order (its sort) with the live values
-  const order = [...items].sort((a, b) => (b.marketCapTao ?? -1) - (a.marketCapTao ?? -1));
-  const shown = inServerOrder(order, live);
-  assert.deepEqual(shown.map((x) => x.netuid), order.map((x) => x.netuid));
-  assert.equal(shown[0], live.find((x) => x.netuid === order[0].netuid));
-  assert.equal(inServerOrder(order, order), order);
+  // the rows stand in the order of the numbers they show (Jesus, Dec 29, 2026: "the 1h losses and gains are all over
+  // the place"), and only the one whose details are open stays where it is
+  const order = sortItems(live, "h1", "asc");
+  const at = order.findIndex((x) => x.netuid === 51);
+  const held = withHeld(order, 51, at === 0 ? 2 : 0);
+  assert.equal(held[at === 0 ? 2 : 0].netuid, 51);
+  assert.deepEqual(held.filter((x) => x.netuid !== 51), order.filter((x) => x.netuid !== 51), "the others keep theirs");
+  assert.equal(withHeld(order, 51, at), order);
+  assert.equal(withHeld(order, 9_999, 0), order);
 });
 
 test("subnet heatmap: tiles keep the server's areas and order, colours and tooltips follow the live rows", () => {
@@ -613,7 +625,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/TaoDca.tsx": /livePrice\("TAO", served, hl\)/,
     "charts/TrendingView.tsx": /const bt = useLiveChain\(\);[\s\S]*liveScreenerItems\(items, block, bt, anchorTs\)[\s\S]*stepTrend\(/,
-    "ScreenerTable.tsx": /liveScreenerItems\(served, block, now, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
+    "ScreenerTable.tsx": /liveRanks\(liveScreenerItems\(served, block, now, anchorTs\)\)[\s\S]*sortItems\(items, sort\.key, sort\.dir, gone\)/,
     "SubnetDetail.tsx": /const mids = useLiveMids\(\);[\s\S]*liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, mids\)[\s\S]*liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, mids\)/,
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);

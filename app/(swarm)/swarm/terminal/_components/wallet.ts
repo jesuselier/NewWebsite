@@ -1,7 +1,7 @@
 "use client";
 
 import { BURNS_HTTP, rpcBody } from "@/lib/hub/burnsLive";
-import { bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
+import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 
 /** What a wallet holds: TAO that is not staked, and its stakes by subnet (0: TAO). `signed`: how many times it has signed something. */
 export type Held = { free: number; stakes: [n: number, tokens: number][]; signed: number };
@@ -16,4 +16,15 @@ export async function readWallet(address: string): Promise<Held> {
   const [acc, stakes] = [0, 1].map((i) => all.find((x) => x.id === i));
   if (!acc || !stakes || acc.error || stakes.error || typeof stakes.result !== "string") throw new Error("wallet: no answer");
   return { free: freeTao(acc.result ?? null), stakes: stakesOf(stakes.result), signed: signedOf(acc.result ?? null) };
+}
+
+/** Only how often each of a few wallets has signed and its TAO that is not staked: 200 bytes that change with every trade. Null: no answer for it. */
+export async function readAccounts(addresses: readonly string[]): Promise<(Pick<Held, "free" | "signed"> | null)[]> {
+  const res = await fetch(BURNS_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${addresses.map((w, i) => rpcBody(i, "state_getStorage", [accountKey(bytesOf(w)!)])).join(",")}]`, signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`wallet: HTTP ${res.status}`);
+  const all = (await res.json()) as { id: number; result?: unknown; error?: unknown }[];
+  return addresses.map((_, i) => {
+    const a = all.find((x) => x.id === i);
+    return !a || a.error ? null : { free: freeTao(a.result ?? null), signed: signedOf(a.result ?? null) };
+  });
 }

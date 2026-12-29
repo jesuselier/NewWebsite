@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { joinPast, moved, pastCandles, pastFile, pastRanges, slotsOf, TAO_STEPS, taoPast, trackOf, unpackBars, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
+import { joinPast, moved, pastCandles, pastFile, pastRanges, pastRates, slotsOf, TAO_STEPS, taoPast, trackOf, unpackBars, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
 import { DAY, withLive, type SubCandle } from "@/lib/hub/subnetCandles";
 import { withBars, type Bar } from "@/lib/hub/taoPrice";
 import type { ChartData } from "@/lib/hub/terminal";
@@ -23,6 +23,13 @@ function read<T>(v: string, name: string): Promise<T> {
 }
 type Files = { times: PastTimes; net: PastNet } | PastTao;
 const filesOf = (v: string, n: number): Promise<Files> => (n === 0 ? read<PastTao>(v, "tao") : Promise.all([read<PastTimes>(v, "times"), read<PastNet>(v, String(n))]).then(([times, net]) => ({ times, net })));
+
+/** Prices from before the charts begin, for trades that old (the Portfolio): TAO's in dollars, and a few subnets' in TAO, each as readings, oldest first. */
+export async function oldPrices(v: string, subnets: readonly { n: number; since: NonNullable<ChartData["since"]> }[]): Promise<Map<number, readonly (readonly [t: number, p: number])[]>> {
+  const times = await read<PastTimes>(v, "times");
+  const all = await Promise.all(subnets.map(async ({ n, since }) => [n, joinPast(since.v === null ? null : { times, net: await read<PastNet>(since.v, String(n)) }, since).points.map(([t, p]) => [t, p] as const)] as const));
+  return new Map([[0, pastRates(times)] as const, ...all]);
+}
 
 /** They are asked for a moment after a chart is on the screen, so that the first drag finds them there. */
 const SOON = 1_200;

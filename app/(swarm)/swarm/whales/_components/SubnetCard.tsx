@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ask, ownersUrl } from "@/lib/hub/deskAsk";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
@@ -16,6 +16,7 @@ import CandleView from "../../subnets/_components/CandleView";
 import { RangeBar, Sides } from "../../subnets/_components/DayBars";
 import { ScoreChip } from "../../subnets/_components/Score";
 import Term from "../../subnets/_components/Term";
+import { useMarks } from "../../portfolio/_components/useBags";
 import { useChart, warmChart } from "../../terminal/_components/live";
 import { Change, Net, NetStar, Owner, usePrices } from "./bits";
 
@@ -84,14 +85,16 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
       ) : null}
       {extra?.under}
       {row?.side ? <div className="dy"><Sides bought={row.side[0]} sold={row.side[1]} amount={amount} /></div> : null}
-      <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} />
+      <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} prices={view.price} />
       <Ten n={n} mark={[]} view={view} onWhale={onWhale} />
     </>
   );
 }
 
-function Candles({ n, name, now, unit, from }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number }) {
+function Candles({ n, name, now, unit, from, prices }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number; prices: NetView["price"] }) {
   const data = useChart(n);
+  // the member's own trades of it, when this browser knows their wallet
+  const marks = useMarks(n, useCallback((k: number) => (k === 0 ? 1 : (prices[k] ?? 0)), [prices]));
   const chain = useLiveChain();
   const [pick, setPick] = useState("7d");
   const at = Math.max(chain?.t ?? 0, from);
@@ -116,6 +119,7 @@ function Candles({ n, name, now, unit, from }: { n: number; name: string; now: n
           p={(v) => priceText(v, unit, true)}
           full={(v) => priceText(v, unit)}
           amount={(v) => amountText(v, unit)}
+          marks={marks}
         />
         </>
       )}

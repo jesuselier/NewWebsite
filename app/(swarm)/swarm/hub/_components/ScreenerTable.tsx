@@ -31,7 +31,7 @@ import {
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
-import { dollarCols, inDollars, inServerOrder, liveHour, liveScreenerItems, liveTaoUsd, type LiveChain, type TaoThen } from "@/lib/hub/live";
+import { dollarCols, inDollars, liveHour, liveRanks, liveScreenerItems, liveTaoUsd, withHeld, type LiveChain, type TaoThen } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
 import Shape from "../../subnets/_components/Shape";
@@ -149,7 +149,7 @@ export default function ScreenerTable({
   const unit: ScreenerUnit = chosen === "usd" && hasUsd ? "usd" : "tao";
   const rate = unit === "usd" ? usd : null;
   const rowsAt = useCallback((now: LiveChain | null) => {
-    const at = liveScreenerItems(served, block, now, anchorTs);
+    const at = liveRanks(liveScreenerItems(served, block, now, anchorTs));
     return rate === null ? at : inDollars(at, rate, then, liveHour(block, now, anchorTs));
   }, [served, block, anchorTs, rate, then]);
   const items = useMemo(() => rowsAt(bt), [rowsAt, bt]);
@@ -211,9 +211,12 @@ export default function ScreenerTable({
     ro.observe(table.parentElement ?? table);
     return () => ro.disconnect();
   }, [openId, sort, cols]);
-  // the order is the server's numbers' (the last refresh), the values the live ones
-  const order = useMemo(() => sortItems(served, sort.key, sort.dir, gone), [served, sort, gone]);
-  const sorted = useMemo(() => inServerOrder(order, items), [order, items]);
+  // the order is that of the numbers on the screen (Jesus, Dec 29, 2026: "the 1h losses and gains are all over the
+  // place"; it was the last refresh's until then, up to half an hour old). Only a row whose details are open stays put
+  const live = useMemo(() => sortItems(items, sort.key, sort.dir, gone), [items, sort, gone]);
+  const [place, setPlace] = useState<{ netuid: number; sort: ScreenerSort; at: number } | null>(null);
+  if (openId === null ? place !== null : place?.netuid !== openId || place.sort !== sort) setPlace(openId === null ? null : { netuid: openId, sort, at: live.findIndex((r) => r.netuid === openId) });
+  const sorted = useMemo(() => (place && place.at >= 0 ? withHeld(live, place.netuid, place.at) : live), [live, place]);
   // each row's place: on screen, behind "Show all", or set aside by a search (every match, from all rows, in order)
   const { searching, count, fold } = useMemo(() => screenerFold(sorted, query), [sorted, query]);
   // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live, and

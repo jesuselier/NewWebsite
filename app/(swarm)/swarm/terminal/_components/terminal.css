@@ -247,6 +247,12 @@
 .pf-tile .pf-chart { margin: 8px 0 0 -16px; } .pf-tile .pf-dates { padding: 0 0 0 16px; }
 .pf-tile .pf-plot { height: 232px; } .pf-tile .pf-read { height: 273px; margin-top: 8px; }
 .pf-tile .sn-pick { display: flex; margin-top: 12px; } .pf-tile .sn-pick button { flex: 1 1 0; padding: 0 8px; }
+/* the Portfolio's trades in a tile: its phone rows, whatever the screen */
+.pf-tile .td-key { display: none; }
+.pf-tile .pf-deals .pf-cols, .pf-tile .pf-deals :is(.pf-px, .pf-when) { display: none; } .pf-tile .pf-deals ul { margin-top: 8px; }
+.pf-tile .pf-deals li > :is(button, div) { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 48px; font-size: 15px; } .pf-tile .pf-deals .sn-logo { width: 28px; height: 28px; }
+.pf-tile .pf-deals .pf-name u { display: inline; } .pf-tile .pf-deals :is(.pf-name i, .pf-gain) { font-size: 13px; } .pf-tile .pf-deals strong { grid-area: 1 / 3; align-self: end; font-size: 15px; }
+.pf-tile .pf-deals .pf-gain { grid-area: 2 / 3; gap: 0 8px; } .pf-tile .pf-deals :is(.sn-logo, .pf-name) { grid-row: 1 / 3; }
 .pf-rows i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .pf-rows li > * > :last-child { min-width: 56px; text-align: right; }
 .tm-body .pf-news .tm-rows { margin-top: 0; } .tm-body .pf-news .tm-rows li > :is(button, div) { min-height: 48px; }

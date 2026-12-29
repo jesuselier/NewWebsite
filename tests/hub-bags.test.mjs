@@ -24,59 +24,43 @@ test("holdings: TAO staked and not are one, wallets add up, and between two read
   assert.deepEqual(B.heldAt([], 5), []);
 });
 
-test("a gain is the prices' alone: tokens added, sent or earned are counted on their own", () => {
-  // 10 tokens at $1, then $2; 10 more come in at $2; then $3
-  const w = B.worthOver([0, 1, 2, 3], [new Map([[64, 10]]), new Map([[64, 10]]), new Map([[64, 20]]), new Map([[64, 20]])], (_, i) => [1, 2, 2, 3][i]);
+test("a gain is what the worth did apart from what was put in: prices, rewards and what a trade cost; without the trades, the prices alone", () => {
+  // 10 tokens at $1, then $2; 10 more are bought at $2; then $3
+  const held = [new Map([[64, 10]]), new Map([[64, 10]]), new Map([[64, 20]]), new Map([[64, 20]])];
+  const w = B.worthOver([0, 1, 2, 3], held, (_, i) => [1, 2, 2, 3][i]);
   assert.deepEqual(w.worth, [10, 20, 40, 60]);
   assert.deepEqual(w.made, [0, 10, 10, 30]);
   assert.equal(w.gain, 30);
   assert.equal(w.moved, 20);
   near(w.by, 2, 1e-12); // the price tripled, whatever was added on the way
   near(w.each.get(64).gain, 30);
-  near(w.each.get(64).by, 2, 1e-12);
+  near(w.each.get(64).by, 1, 1e-12); // 30 made of the 10 it began with and the 20 put in
+  // the same with the trade known: they were paid 21, so one was lost to the trade
+  const put = [new Map(), new Map([[64, 21]]), new Map()];
+  const k = B.worthOver([0, 1, 2, 3], held, (_, i) => [1, 2, 2, 3][i], put);
+  assert.deepEqual([k.gain, k.moved], [29, 21]);
+  // a staking reward is a gain: one token more, and nothing was put in
+  near(B.worthOver([0, 1], [new Map([[64, 100]]), new Map([[64, 101]])], () => 2, [new Map()]).gain, 2);
+  near(B.worthOver([0, 1], [new Map([[64, 100]]), new Map([[64, 101]])], () => 2, [null]).gain, 0, 1e-9);
+  // TAO sent in is not
+  const sent = B.worthOver([0, 1], [new Map([[0, 5]]), new Map([[0, 15]])], () => 200, [new Map([[0, 2000]])]);
+  assert.deepEqual([sent.gain, sent.moved], [0, 2000]);
   // sold before it fell: no loss
-  const s = B.worthOver([0, 1, 2], [new Map([[64, 10]]), new Map([[0, 10]]), new Map([[0, 10]])], (n, i) => (n === 0 ? 1 : [1, 1, 0.1][i]));
+  const s = B.worthOver([0, 1, 2], [new Map([[64, 10]]), new Map([[0, 10]]), new Map([[0, 10]])], (n, i) => (n === 0 ? 1 : [1, 1, 0.1][i]), [new Map([[64, -10], [0, 10]]), new Map()]);
   near(s.gain, 0);
   near(s.moved, 0);
   // the parts are the whole, whatever moves
   const g = B.gridOf(0, 7 * D, 4 * H);
-  const held = g.map((_, i) => new Map([[0, 5 + i], [64, 100 - i], [4, i > 20 ? 7 : 0]]));
+  const many = g.map((_, i) => new Map([[0, 5 + i], [64, 100 - i], [4, i > 20 ? 7 : 0]]));
   const px = (n, i) => 1 + n / 100 + Math.sin(i * (n + 1)) / 3;
-  const all = B.worthOver(g, held, px);
-  near([...all.each.values()].reduce((a, e) => a + e.gain, 0), all.gain, 1e-9);
-  near(all.worth[0] + all.gain + all.moved, all.worth.at(-1), 1e-9);
+  for (const said of [[], g.map((_, i) => (i % 3 ? new Map([[64, i / 7], [0, -1]]) : null))]) {
+    const all = B.worthOver(g, many, px, said);
+    near([...all.each.values()].reduce((a, e) => a + e.gain, 0), all.gain, 1e-9);
+    near(all.worth[0] + all.gain + all.moved, all.worth.at(-1), 1e-9);
+  }
   // a price nobody has is no loss, and nothing held is no percentage
   assert.equal(B.worthOver([0, 1], [new Map([[9, 5]]), new Map([[9, 5]])], () => null).gain, 0);
   assert.equal(B.worthOver([0, 1], [new Map(), new Map()], () => 1).by, null);
-});
-
-test("the past is read at as few moments as it takes, and a trade is found to one step of the chart", () => {
-  const px = () => 1;
-  const now = 90 * D;
-  // a wallet that never signed anything and holds the same: its start and its end say it all
-  const run = (truth, step, from = 0) => {
-    let readings = [truth(now)];
-    let n = 0;
-    for (let next = B.nextReads(readings, from, now, step, px); next.length && n < 200; next = B.nextReads(readings, from, now, step, px)) {
-      readings = [...readings, truth(next[0])].sort((a, b) => a.t - b.t);
-      n++;
-    }
-    return { readings, n };
-  };
-  const quiet = run((t) => ({ t, x: 4, h: [[64, 100]] }), D);
-  assert.equal(quiet.n, 1);
-  // staking rewards of 1% over the range are no trade
-  assert.equal(run((t) => ({ t, x: 4, h: [[64, 100 + t / now]] }), D).n, 1);
-  // one trade on day 31: known to a day, in few reads
-  const once = run((t) => ({ t, x: t < 31 * D ? 4 : 5, h: t < 31 * D ? [[0, 100]] : [[64, 100]] }), D);
-  assert.ok(once.n <= 12, `${once.n} reads`);
-  const i = once.readings.findIndex((r) => r.h[0][0] === 64);
-  assert.ok(once.readings[i].t - once.readings[i - 1].t <= 1.1 * D && once.readings[i - 1].t < 31 * D && once.readings[i].t >= 31 * D);
-  // one that signs all the time without trading is looked at eight times or so, not at every step
-  assert.ok(run((t) => ({ t, x: Math.floor(t / H), h: [[64, 100]] }), D).n <= 16);
-  // sold, and bought back: the holdings look the same, but it signed
-  const back = run((t) => ({ t, x: t < 20 * D ? 1 : t < 50 * D ? 2 : 3, h: t >= 20 * D && t < 50 * D ? [[0, 100]] : [[64, 100]] }), D);
-  assert.ok(back.readings.some((r) => r.h[0][0] === 0), "found");
 });
 
 test("the chart's moments and prices: the clock's own steps, the open of a candle, else the last close", () => {
@@ -90,6 +74,10 @@ test("the chart's moments and prices: the clock's own steps, the open of a candl
   assert.equal(B.priceFrom(c, H, 9 * H), 21);
   assert.equal(B.priceFrom(c, H, 0), 10);
   assert.equal(B.priceFrom([], H, 0), null);
+  // between two of them, for what a trade was worth in dollars
+  assert.equal(B.priceIn(c, H, 2.5 * H), 10.5);
+  assert.equal(B.priceIn(c, H, 3.5 * H), 11);
+  assert.equal(B.priceIn(c, H, H), null);
   for (const r of B.BAG_RANGES) assert.equal(B.gridOf(0, r.span, r.step).length, r.span / r.step + 1, r.key);
   const bw = B.bestWorst([0, 12 * H, D, 2 * D], [0, 5, 3, 13], D);
   assert.deepEqual(bw, { best: { t: D, by: 10 }, worst: { t: 0, by: 3 } });
@@ -132,9 +120,22 @@ test("the addresses and amounts stay in the browser: none of the page's files ca
     assert.deepEqual(asks, f === "past.ts" ? ["ARCHIVE_HTTP"] : [], f);
   }
   const past = read(`${DIR}_components/past.ts`);
-  assert.match(past, /const MOST = 40;\nconst AT_ONCE = 3;/, "the public node is asked gently");
+  // the public node is asked gently: few blocks at a time, a rest when it says no, and only while the page is looked at
+  assert.match(past, /const LOOKS = 96;\nconst FULLS = 24;/);
+  assert.match(past, /const REST_MS = \[2_000, 8_000, 15_000, 20_000\] as const;/);
+  assert.match(past, /while \(document\.visibilityState === "visible"\)/);
   assert.match(read("lib/hub/burnsLive.ts"), /export const ARCHIVE_HTTP = "https:\/\/archive\.chain\.opentensor\.ai:443";/);
   // the page everyone else gets shows nothing but the door
   assert.match(read(`${DIR}page.tsx`), /<MembersPage title="Portfolio" here="portfolio"/);
   assert.ok(!/PortfolioView|_components/.test(read(`${DIR}page.tsx`).replace(/^\s*\/\/.*$/gm, "")));
+});
+
+test("a hundred crumbs do not keep the page waiting: only what is worth something needs its own chart", () => {
+  const px = (n) => (n === 0 ? 1 : 0.005);
+  const many = new Map([[0, 5], ...Array.from({ length: 100 }, (_, i) => [i + 1, i < 30 ? 0.5 : 400])]);
+  const crumbs = B.crumbsOf([new Map([[0, 5], [7, 900]]), many], px);
+  assert.equal(crumbs.size, 29, "0.0025 TAO each of a wallet of 145");
+  assert.ok(!crumbs.has(7), "once worth 4.5 TAO");
+  assert.equal(B.crumbsOf([new Map([[1, 1], [2, 1]])], px).size, 0, "a small wallet's coins all count");
+  assert.doesNotMatch(readFileSync("app/(swarm)/swarm/portfolio/_components/useBags.ts", "utf8"), /slice\(0, 60\)/);
 });

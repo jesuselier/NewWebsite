@@ -3,7 +3,7 @@
 // cost, as the burns page follows the burns (burnsLive.ts).
 //
 // A block's events are one long SCALE list whose records can only be stepped over with the chain's metadata (450 KB), so
-// the four kinds this needs are found by their own bytes instead: the numbers of the pallet and of the event come from
+// the two kinds this needs are found by their own bytes instead: the numbers of the pallet and of the event come from
 // the metadata on the server (sources-whales.ts), and a hit counts only when its whole record reads as one: a phase in
 // front, fixed fields with values that can be, no topics, and another record or the end right after it.
 // Pure, for the browser and Node alike.
@@ -11,7 +11,7 @@
 /** System.Events' storage key. */
 export const EVENTS_KEY = "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7";
 /** The numbers of SubtensorModule and of its events in the runtime's metadata. */
-export type TapeCodes = { pallet: number; added: number; removed: number; swapped: number };
+export type TapeCodes = { pallet: number; added: number; removed: number };
 export type Trade = { /** The same trade, whoever reports it. */ id: string; block: number; ts: number; /** The wallet's 32 bytes, hex. */ w: string; n: number; buy: boolean; tao: number };
 
 /** The smallest trade a list shows, in dollars. */
@@ -50,34 +50,25 @@ function phaseBefore(b: Uint8Array, at: number): number {
   return at >= 1 && (b[at - 1] === 1 || b[at - 1] === 2) ? at - 1 : -1;
 }
 
-/** The trades in one block's events, in their order. A swap between two subnets is a sale and a purchase. */
+/**
+ * The trades in one block's events, in their order. A swap between two subnets is a sale and a purchase, and the chain
+ * writes it as both: its StakeSwapped comes on top of the two and was counted as two more until Dec 29, 2026.
+ */
 export function tradesOf(b: Uint8Array, codes: TapeCodes, block: number, ts: number): Trade[] {
   const out: Trade[] = [];
-  const good = (n: number, rao: number) => n > 0 && n < MAX_SUBNET && rao > 0 && rao / 1e9 < MAX_TAO;
   const ends = (at: number) => b[at] === 0 && (at + 1 === b.length || b[at + 1] <= 2);
   for (let at = b.indexOf(codes.pallet); at !== -1 && at + 2 < b.length; at = b.indexOf(codes.pallet, at + 1)) {
     const kind = b[at + 1];
-    if (kind !== codes.added && kind !== codes.removed && kind !== codes.swapped) continue;
+    if (kind !== codes.added && kind !== codes.removed) continue;
     const from = phaseBefore(b, at);
     if (from === -1) continue;
     const p = at + 2;
-    const push = (n: number, buy: boolean, tao: number, k: number) => out.push({ id: `${block}-${at}-${k}`, block, ts, w: hexOf(b, p, 32), n, buy, tao: tao / 1e9 });
-    if (kind === codes.swapped) {
-      // wallet, validator, from, to, TAO
-      if (!ends(p + 76)) continue;
-      const [a, z, rao] = [uint(b, p + 64, 2), uint(b, p + 66, 2), uint(b, p + 68, 8)];
-      if (rao <= 0 || rao / 1e9 >= MAX_TAO || a >= MAX_SUBNET || z >= MAX_SUBNET || a === z) continue;
-      if (a > 0) push(a, false, rao, 0);
-      if (z > 0) push(z, true, rao, 1);
-      at = p + 75;
-    } else {
-      // wallet, validator, TAO, tokens, subnet, fee
-      if (!ends(p + 90)) continue;
-      const [rao, n] = [uint(b, p + 64, 8), uint(b, p + 80, 2)];
-      if (!good(n, rao)) continue;
-      push(n, kind === codes.added, rao, 0);
-      at = p + 89;
-    }
+    // wallet, validator, TAO, tokens, subnet, fee
+    if (!ends(p + 90)) continue;
+    const [rao, n] = [uint(b, p + 64, 8), uint(b, p + 80, 2)];
+    if (n === 0 || n >= MAX_SUBNET || rao === 0 || rao / 1e9 >= MAX_TAO) continue;
+    out.push({ id: `${block}-${at}-0`, block, ts, w: hexOf(b, p, 32), n, buy: kind === codes.added, tao: rao / 1e9 });
+    at = p + 89;
   }
   return out;
 }

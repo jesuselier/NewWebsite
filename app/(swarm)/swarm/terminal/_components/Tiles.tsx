@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { BAG_RANGES, type BagRange } from "@/lib/hub/bags";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
@@ -13,6 +13,7 @@ import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveBars } from "../../hub/_components/liveData";
 import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
+import { useKeepTrades, useMarks } from "../../portfolio/_components/useBags";
 import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
@@ -176,7 +177,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={desk.wallet} onNet={desk.net} />;
   if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} onWhale={desk.wallet} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
-  if (t.kind === "wallet") return <BagsTile view={view} range={BAG_RANGES.find((r) => r.key === t.range)?.key ?? "7d"} onRange={(range: BagRange) => desk.set(t.id, { range })} onCoin={(n) => (n || desk.charts.length ? () => desk.focus(n) : null)} onHold={desk.hold} />;
+  if (t.kind === "wallet") return <BagsTile view={view} codes={whales.codes} range={BAG_RANGES.find((r) => r.key === t.range)?.key ?? "7d"} onRange={(range: BagRange) => desk.set(t.id, { range })} onCoin={(n) => (n || desk.charts.length ? () => desk.focus(n) : null)} onHold={desk.hold} />;
   if (t.kind === "alerts") return <AlertsTile view={view} whales={whales} page={desk.trend.data} onLook={(l) => (l.w ? desk.look(l) : l.n ? desk.focus(l.n) : null)} />;
   if (t.kind === "trend") return <TrendTile view={view} />;
   if (t.kind === "months") return <MonthsTile view={view} tall={narrow} />;
@@ -200,6 +201,9 @@ function ChartTile({ t, desk }: Props) {
   const got = typeof data === "object" ? data : null;
   const trip = useTravel({ n, unit, data: got, chosen: t.range, at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
   const p = (v: number) => priceText(v, unit, true);
+  useKeepTrades(desk.view, desk.whales.codes, n > 0);
+  const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
+  const marks = useMarks(n, about);
   const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: (!trip.whole && got?.lead?.[unit][trip.key]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
@@ -219,6 +223,7 @@ function ChartTile({ t, desk }: Props) {
       aside={aside}
       tools={tools}
       roam={trip.roam}
+      marks={marks}
     >
       {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The older prices didn\u2019t load. Trying again." : "Reading the prices"}</p>}
     </CandleView>

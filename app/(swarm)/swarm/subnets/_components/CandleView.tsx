@@ -3,10 +3,11 @@
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { DAY, HOUR, type SubCandle } from "@/lib/hub/subnetCandles";
-import type { Geo } from "@/lib/hub/chartTools";
+import { spaced, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
 import Pick from "./Pick";
+import TradeMark, { TradeKey } from "./TradeMark";
 import { useRoam, type Roam } from "./useRoam";
 
 const ET = "America/New_York";
@@ -55,6 +56,8 @@ type Props<K extends string> = {
   tools?: { over: (g: Geo) => ReactNode; under: (g: Geo, sel: number | null) => ReactNode; panes: number; bar: ReactNode; key: (sel: number | null) => ReactNode };
   /** The part of a longer chart in sight, for one that is dragged and zoomed (the Terminal's, useRoam.ts): `candles` are the ones in it. */
   roam?: Roam;
+  /** The member's own trades (the Portfolio's, lib/hub/walletBook.ts): when, and whether it was an entry. */
+  marks?: readonly { t: number; buy: boolean }[];
 };
 
 const NONE: readonly SubCandle[] = [];
@@ -110,12 +113,19 @@ const Candles = memo(function Candles({ c, m }: { c: readonly SubCandle[]; m: Pl
   return <g className="cc-in">{c.map((k) => <Candle key={k[0]} k={k} m={m} />)}</g>;
 });
 
+type At = { buy: boolean; x: number; y: number };
+const NO_MARKS: readonly At[] = [];
+/** Where the member got in and out: an entry under its candle, a sell over it. */
+const Marks = memo(function Marks({ on }: { on: readonly At[] }) {
+  return on.map((k) => <span key={`${k.buy}${k.x}`} className="td-at" data-buy={k.buy || undefined} style={{ left: `${k.x}%`, top: `${k.y}%` }}><TradeMark buy={k.buy} /></span>);
+});
+
 /**
  * Candlesticks, for the subnets' chart (CandleChart.tsx) and TAO's (price/_components/TaoChart.tsx, Dec 28, 2026).
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam }: Props<K>) {
+export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
   const spec = ranges.find((r) => r.key === range)!;
@@ -141,6 +151,11 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   const geo = useMemo((): Geo | null => (c.length ? { n: m.n, step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
   // what lies over the candles does not change while one is pointed at
   const over = useMemo(() => (geo && tools ? tools.over(geo) : null), [geo, tools]);
+
+  const placed = useMemo((): readonly At[] => (marks?.length ? spaced(marks.flatMap(({ t, buy }) => {
+    const k = c.findLast((x) => x[0] <= t);
+    return k && t < k[0] + spec.step ? [{ buy, x: m.x(m.slot(k[0])), y: m.y(k[buy ? 3 : 2]) }] : [];
+  }), 2.5) : NO_MARKS), [marks, c, m, spec.step]);
 
   const find = (e: { clientX: number }) => {
     const box = plot.current?.getBoundingClientRect();
@@ -231,6 +246,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
               ) : null}
               {now ? <span className={`cc-glow ${dir(now[4] - now[1])}`} style={{ left: `${x(slot(now[0]))}%`, top: `${y(now[4])}%` }} /> : null}
               {over}
+              {placed.length ? <Marks on={placed} /> : null}
               {roam && !roam.live ? (
                 <button type="button" className="cc-back" aria-label="Back to now" onPointerDown={(e) => e.stopPropagation()} onClick={roam.back}>
                   Now<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3.5 7.5 8 3 12.5M8 3.5 12.5 8 8 12.5" /></svg>
@@ -248,6 +264,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
               ))}
             </div>
           </div>
+          {placed.length && !tools ? <TradeKey /> : null}
         </>
       ) : null}
       {children}

@@ -11,7 +11,8 @@ import { BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBook, nextHole, slimOf, type Book
 //
 // The chain's archive node answers 50 blocks in 3 to 4 s (2 MB, measured): two such reads at a time, one server at once.
 
-const BOOK = "trades";
+/** The second: until Dec 29, 2026 a swap was kept twice (tape.ts), and the first list goes by itself after three days. */
+const BOOK = "trades-2";
 const LOCK = "trades:lock";
 /** The newest blocks may still be replaced by others. */
 const SETTLE = 3;
