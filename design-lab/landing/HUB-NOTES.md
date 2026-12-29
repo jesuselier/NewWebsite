@@ -8820,3 +8820,22 @@ laptop of 1440x900 showed two of the five tiles (page of 1,574 px) and a phone n
 - **1H went blank for ten minutes** whenever one of the hour's seven readings had not come through. The reading next to it
   stands in (`changeOf`), so the change is over 50 to 70 minutes for that while. Two missing in a row: nothing is said. The
   Trending page counts with the same function.
+
+## Dec 29, 2026: the Terminal said things twice, and was slower than it had to be
+
+Jesus: "Work on the terminal design upgrade, any fixes any redundant info, fast sleek".
+
+- **Fast.** The page's first script asks for everything its open screen reads at once: its numbers, Trending, the chart, the
+  wallets (`lib/hub/deskAsk.ts`; the Terminal keeps the list for the next visit in `swarm-terminal-next`, and only three shapes
+  of address are asked for). Before, the chart and Trending waited for the numbers. The last answer is kept in the browser for
+  half an hour (`swarm-desk-*`) and stands there until the new one comes, on Whale watch, Trending and Portfolio too. `DESK`
+  is the version of both the server's and the browser's copy. Measured on a computer slowed four times with answers that take
+  0.6 s: everything there after 1.5 s, before 2.5 s; opened again, first numbers after 1.0 s, before 1.4 s. A subnet's chart is asked
+  for as the finger goes down. The watchlist starts with 60 rows. While the numbers are on their way the member's own tiles
+  stand there empty, so nothing moves.
+- **Said once.** The numbers tile leaves out the price when a chart of the same subnet is on the screen. Ranges are 24H, 7D,
+  30D, 90D. How to read this is a window; under the tiles there is one line, inside the window's height, so a computer's page
+  does not scroll. The link to the hub there is gone (it is in the bar). On a phone a tile's window has no place in it, Arrange does that.
+- **In columns.** Trending's market cap, volume and score, and the wallets' amounts, whose bars were each a different length.
+- **Quiet.** With a mouse a tile's two buttons show when it is pointed at or holds the keyboard.
+- **A phone:** the five screens are a menu beside the prices, so the tiles start about 50 px higher.

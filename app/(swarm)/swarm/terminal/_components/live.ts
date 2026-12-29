@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ask, chartUrl } from "@/lib/hub/deskAsk";
 import type { ChartData, Live, TermRow, TermView } from "@/lib/hub/terminal";
 import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
 import { useUnit } from "../../subnets/_components/unit";
@@ -17,14 +18,15 @@ export function useNows(view: TermView): { usd: number | null; unit: "usd" | "ta
 }
 
 const KEEP_MS = 600_000;
-const got = new Map<number, { at: number; read: Promise<ChartData> }>();
+const got = new Map<number, { at: number; read: Promise<ChartData>; /** Once it is there: shown at once, not a moment later. */ data?: ChartData }>();
 /** One chart's candles, asked once in ten minutes whichever tiles show them. */
 function chart(n: number): Promise<ChartData> {
   const was = got.get(n);
   if (was && Date.now() - was.at < KEEP_MS) return was.read;
-  const read = fetch(`/swarm/api/hub/chart/${n}`).then((r) => (r.ok ? (r.json() as Promise<ChartData>) : Promise.reject(new Error(String(r.status)))));
-  got.set(n, { at: Date.now(), read });
-  read.catch(() => got.delete(n));
+  const read = ask(chartUrl(n)).then((r) => (r.ok ? (r.json() as Promise<ChartData>) : Promise.reject(new Error(String(r.status)))));
+  const now = { at: Date.now(), read, data: was?.data };
+  got.set(n, now);
+  read.then((data) => (now.data = data), () => got.delete(n));
   return read;
 }
 /** On its way before it is needed. */
@@ -66,5 +68,5 @@ export function useChart(n: number): ChartData | "wait" | "failed" {
       clearInterval(t);
     };
   }, [n]);
-  return state?.n === n ? state.data : "wait";
+  return state?.n === n ? state.data : (got.get(n)?.data ?? "wait");
 }

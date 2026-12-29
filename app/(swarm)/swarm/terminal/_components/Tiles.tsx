@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
@@ -19,7 +19,7 @@ import { HotList, NewList } from "../../trending/_components/TrendLists";
 import { Change, Net, TaoMark, usePrices } from "../../whales/_components/bits";
 import Moves from "../../whales/_components/Moves";
 import type { Look } from "../../whales/_components/Sheet";
-import { Ten } from "../../whales/_components/SubnetCard";
+import { Ten, warmNet } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
 import WhaleList from "../../whales/_components/WhaleList";
 import { Choose, Mark, Pct, Tick, Toned } from "./bits";
@@ -47,6 +47,8 @@ export type Desk = {
   edit: (id: string) => void;
   /** The subnet the charts are on. */
   on: number | undefined;
+  /** Every subnet a chart on this screen shows. */
+  charts: readonly number[];
 };
 type Props = { t: TileState; desk: Desk };
 
@@ -92,6 +94,8 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
   const px = tao ? usd : now?.px === undefined || now.px === null ? null : unit === "usd" ? now.px * (usd ?? 0) : now.px;
   const was = desk.view.taoWas[0];
   const by = tao ? (usd !== null && was ? usd / was - 1 : null) : row && now ? changeOf(row, "d1", { ...now, at }, desk.view) : null;
+  // beside a chart of the same subnet its price has been said
+  const said = t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
   return (
     <h2>
       <button type="button" className="tm-name" onClick={() => desk.edit(t.id)}>
@@ -100,7 +104,7 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="sr-only">, change</span>
       </button>
-      {px !== null ? <span className="tm-px"><Tick value={px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
+      {px !== null && !said ? <span className="tm-px"><Tick value={px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
     </h2>
   );
 }
@@ -176,7 +180,7 @@ function PairsTile({ t, desk }: Props) {
   return (
     <>
       <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
-      <div className="tr-head"><h3>Over 5% in an hour</h3><i>1 hour</i></div>
+      <div className="tr-head"><h3>Over 5% in an hour</h3></div>
       <HotList page={data} base={desk.base} onLook={desk.focus} keep={t.cut && ((r, now) => keeps(r, t.cut, now))} />
     </>
   );
@@ -210,16 +214,25 @@ function Cell({ r, col, now, view, gone = "" }: { r: TermRow; col: ColKey; now: 
   return <>{amount(tao)}</>;
 }
 
+/** A computer's watchlist starts with this many rows, and has all of them once the one half way down is in sight: a hundred logos less to begin with. */
+const ROWS = 60;
 const EVERY: readonly ColKey[] = COLS.map((c) => c.key);
 function ListTile({ t, desk }: Props) {
   const { view, narrow } = desk;
   const { live } = useNows(view);
   const [open, setOpen] = useState(false);
+  const half = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (narrow || open || !half.current) return;
+    const eye = new IntersectionObserver(([e]) => e.isIntersecting && setOpen(true));
+    eye.observe(half.current);
+    return () => eye.disconnect();
+  }, [narrow, open]);
   const cols = desk.big === t.id ? EVERY : (t.cols ?? WATCH_COLS);
   const all = useMemo(() => (t.ns ? t.ns.flatMap((n) => view.rows.find((r) => r.n === n) ?? []) : view.rows), [t.ns, view.rows]);
   const rows = t.cut ? all.filter((r) => keeps(r, t.cut, live(r))) : all;
   const sorted = t.sort ? sortRows(rows, t.sort, t.up === true, live, view) : rows;
-  const shown = narrow && !open ? sorted.slice(0, 12) : sorted;
+  const shown = open ? sorted : sorted.slice(0, narrow ? 12 : ROWS);
   // the first tap puts the most on top, the second the least, the third the list's own order
   const order = (key: ColKey) => desk.set(t.id, t.sort !== key ? { sort: key, up: undefined } : t.up ? { sort: undefined, up: undefined } : { up: true });
   return (
@@ -238,8 +251,8 @@ function ListTile({ t, desk }: Props) {
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
-              <tr key={r.n} aria-current={desk.on === r.n || undefined} onClick={() => desk.focus(r.n)}>
+            {shown.map((r, i) => (
+              <tr key={r.n} ref={i === ROWS / 2 ? half : undefined} aria-current={desk.on === r.n || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}>
                 <th scope="row"><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></th>
                 {cols.map((c) => <td key={c}><Cell r={r} col={c} now={live(r)} view={view} /></td>)}
               </tr>
@@ -247,7 +260,7 @@ function ListTile({ t, desk }: Props) {
           </tbody>
         </table>
       </div>
-      {shown.length < sorted.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {sorted.length}</button> : null}
+      {narrow && shown.length < sorted.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {sorted.length}</button> : null}
     </>
   );
 }

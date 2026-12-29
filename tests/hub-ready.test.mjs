@@ -67,10 +67,10 @@ test("the live tape starts from the server's read: no block's events are asked f
 
 test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
   const W = "app/(swarm)/swarm/";
-  // a script of its own words only (the page's name is one of three), and the request is the one useDesk.ts would make
-  assert.match(read(`${W}_member/DeskFirst.tsx`), /\{ page: "terminal" \| "whales" \| "trending" \}[\s\S]*`\(window\.swarmDesk=fetch\("\/swarm\/api\/hub\/desk\/\$\{page\}"\)\)\.catch\(function\(\)\{\}\)`/);
-  assert.match(read(`${W}_member/useDesk.ts`), /const first = window\.swarmDesk;\s*window\.swarmDesk = undefined;\s*const res = await \(first \?\? fetch\(`\/swarm\/api\/hub\/desk\/\$\{page\}`,/);
-  assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
+  // a script of its own words only: the page's name is one of three, what the browser kept is held to three shapes
+  assert.match(read(`${W}_member/DeskFirst.tsx`), /page: DeskPage;[\s\S]*__html: firstScript\(page, next\)/);
+  assert.match(read(`${W}_member/useDesk.ts`), /const res = await askFor\(deskUrl\(page\),/);
+  assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" next \/>\s*<GammaBarTop/);
   assert.match(read(`${W}whales/_views/Whales.tsx`), /<DeskFirst page="whales" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}trending/_views/Trending.tsx`), /<DeskFirst page="trending" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}portfolio/_views/PortfolioView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
@@ -82,4 +82,39 @@ test("a page asks for its numbers before its code has loaded, once, and again so
   // a chart's room is kept while its prices are read, so nothing under it moves
   assert.match(read(`${W}terminal/_components/Tiles.tsx`), /<p className="tm-note tm-soon">Reading the prices<\/p>/);
   assert.match(read(`${W}terminal/_components/terminal.css`), /\.tm-soon \{ min-height: 582px; \}[\s\S]*\.tm-soon \{ min-height: 444px; \}/);
+});
+
+test("the Terminal's first script asks at once for what its open screen reads, and for nothing else; each answer is taken once", async () => {
+  const D = await import("../lib/hub/deskAsk.ts");
+  const run = (page, next, kept) => {
+    const asked = [];
+    const window = {};
+    new Function("window", "localStorage", "fetch", D.firstScript(page, next))(window, { getItem: () => kept }, (u) => (asked.push(u), Promise.resolve(u)));
+    return { asked, window };
+  };
+  assert.deepEqual(run("whales", false, null).asked, ["/swarm/api/hub/desk/whales"]);
+  assert.deepEqual(run("terminal", true, null).asked, ["terminal", "trending"].map((p) => `/swarm/api/hub/desk/${p}`).concat("/swarm/api/hub/chart/64", "/swarm/api/hub/whales/64"));
+  assert.deepEqual(run("terminal", true, JSON.stringify(["/swarm/api/hub/chart/8", "https://x.test/", "/swarm/api/hub/chart/8/../../out", "//x"])).asked, ["/swarm/api/hub/desk/terminal", "/swarm/api/hub/chart/8"]);
+  assert.deepEqual(run("terminal", true, "{broken").asked, ["/swarm/api/hub/desk/terminal"]);
+  const { window } = run("terminal", true, null);
+  globalThis.window = window;
+  const was = globalThis.fetch;
+  globalThis.fetch = async (u) => `new ${u}`;
+  try {
+    assert.equal(await D.ask(D.chartUrl(64)), "/swarm/api/hub/chart/64");
+    assert.equal(await D.ask(D.chartUrl(64)), "new /swarm/api/hub/chart/64");
+  } finally {
+    globalThis.fetch = was;
+    delete globalThis.window;
+  }
+});
+
+test("a kept answer: this version's, under half an hour old, or none", async () => {
+  const D = await import("../lib/hub/deskAsk.ts");
+  const text = D.writeKept('{"a":1}', 1_000);
+  assert.equal(D.readKept(text, 2_000), '{"a":1}');
+  assert.equal(D.readKept(text, 1_000 + D.KEPT_MS), null);
+  assert.equal(D.readKept(text, 999), null);
+  assert.equal(D.readKept(text.replace(/^\d+/, "3"), 2_000), null);
+  assert.equal(D.readKept(null, 0), null);
 });

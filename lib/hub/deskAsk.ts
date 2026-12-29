@@ -1,0 +1,66 @@
+// What a members' page asks for the moment it opens, and the last answers a browser keeps (Jesus, Dec 29, 2026: "fast
+// sleek"). Pure but for the browser's own store; used by _member/DeskFirst.tsx, _member/useDesk.ts and the Terminal.
+
+export type DeskPage = "terminal" | "whales" | "trending";
+/** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
+export const DESK = 4;
+export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
+export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
+export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
+
+/** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */
+export const NEXT_KEY = "swarm-terminal-next";
+/** Before it has: what the first screen shows. */
+const START = [deskUrl("trending"), chartUrl(64), ownersUrl(64)];
+
+declare global {
+  interface Window {
+    /** The page's own first requests by address (firstScript), until each is taken. */
+    swarmFirst?: Record<string, Promise<Response> | undefined>;
+  }
+}
+
+/** The page's first script: it asks while the code is still on its way. Only addresses of the shapes above are asked for. */
+export function firstScript(page: DeskPage, next = false): string {
+  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|(chart|whales)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : "";
+  return `(function(){var f=window.swarmFirst={};function a(u){(f[u]=fetch(u)).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
+}
+
+/** The answer already on its way, taken once; or a new request. */
+export function ask(url: string, init?: RequestInit): Promise<Response> {
+  const first = typeof window === "undefined" ? undefined : window.swarmFirst?.[url];
+  if (!first) return fetch(url, init);
+  delete window.swarmFirst![url];
+  return first;
+}
+
+/** An answer kept longer than this is not shown again: its prices would be too old to look at. */
+export const KEPT_MS = 30 * 60_000;
+const keyOf = (page: DeskPage): string => `swarm-desk-${page}`;
+/** "version made-at answer", as one text; null: another version, too old, or not ours. */
+export function readKept(text: string | null, now: number): string | null {
+  const m = /^(\d+) (\d+) /.exec(text ?? "");
+  if (!m || Number(m[1]) !== DESK) return null;
+  const age = now - Number(m[2]);
+  return age >= 0 && age < KEPT_MS ? text!.slice(m[0].length) : null;
+}
+export const writeKept = (body: string, at: number): string => `${DESK} ${at} ${body}`;
+
+/** The last answer, for the moment before the new one comes. */
+export function lastDesk<T>(page: DeskPage): T | null {
+  try {
+    const body = readKept(localStorage.getItem(keyOf(page)), Date.now());
+    return body === null ? null : (JSON.parse(body) as T);
+  } catch {
+    return null;
+  }
+}
+/** Null forgets it: no member any more. */
+export function keepDesk(page: DeskPage, body: string | null, at: number): void {
+  try {
+    if (body === null) localStorage.removeItem(keyOf(page));
+    else localStorage.setItem(keyOf(page), writeKept(body, at));
+  } catch {
+    // private mode, or no room: the next visit waits for the answer
+  }
+}
