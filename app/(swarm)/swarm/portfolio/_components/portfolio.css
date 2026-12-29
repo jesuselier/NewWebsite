@@ -110,7 +110,7 @@
   .tm-title { padding-top: 16px; } .tm-title h1 { font-size: 28px; } .tm-title .sn-tabs { width: 100%; }
   .pf-total { font-size: 48px; }
   .pf-worth { margin: 0 -16px; padding: 0 16px; background: none; }
-  .pf-chart { margin: 16px 0 0 -16px; } :is(.pf-dates, .td-key) { padding: 0 0 0 16px; }
+  .pf-chart { margin: 16px 0 0 -16px; } .pf-chart :is(.pf-dates, .td-key) { padding: 0 0 0 16px; }
   .pf-plot { height: 232px; } .pf-read { height: 273px; }
   .pf-dot { border-color: var(--ink); }
   .pf-bell { top: 16px; right: 16px; }

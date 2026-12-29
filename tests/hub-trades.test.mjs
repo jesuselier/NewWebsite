@@ -177,6 +177,8 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
 });
 
 test("marks: an entry up in green under its candle, a sell down in red over it, and never on top of each other", () => {
+  // the newest trade stands at the right edge, where a box without its own width shrinks to nothing
+  assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-at \{[^}]*width: max-content;/);
   assert.deepEqual(spaced([{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11 }, { buy: true, x: 20 }], 2.5), [{ buy: true, x: 20 }, { buy: true, x: 11 }, { buy: false, x: 11 }]);
   const mark = read("app/(swarm)/swarm/subnets/_components/TradeMark.tsx");
   assert.match(mark, /buy \? "up" : "dn"/);

@@ -9092,4 +9092,4 @@ Jesus: "i don't think the port is updating correctly with p/l it should also hav
 - Open P/L: against the average entry. Closed P/L: what the range's sales made. A coin held since before anything is known has no entry, and none is made up: its row shows the range's change and says so.
 - Recent trades beside Holdings, on the page and in the Terminal's tile. A green triangle pointing up is an entry, a red one pointing down a sell, on the worth chart, in a subnet's window and on the Terminal's chart. Marks of a kind closer than 2.5% of the width are one.
 - Prices for trades older than 90 days come from the Terminal's own older files (`prices.ts`).
-
+- A wallet can hold a hundred crumbs: only what ever came to a hundredth of a TAO or a thousandth of the whole gets its own chart (`bags.ts` crumbsOf). Before, a wallet of more than 60 coins never got past "Reading the prices".
