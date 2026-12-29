@@ -14,9 +14,9 @@ const T0 = 1_798_519_656_000;
 const trade = (block, at, o = {}) => ({ id: `${block}-${at}-0`, block, ts: T0 + (block - 1000) * 12_000, w: "ab".repeat(32), n: 64, buy: true, tao: 1.5, ...o });
 
 test("a trade is kept short and read back the same, from real blocks", () => {
-  const { codes, fx } = JSON.parse(gunzipSync(readFileSync(new URL("tests/fixtures/hub/whale-tape-2026-12-28.json.gz", root))));
+  const { codes, fx } = JSON.parse(gunzipSync(readFileSync(new URL("tests/fixtures/hub/whale-tape-2026-12-29.json.gz", root))));
   const all = fx.flatMap((x) => tradesOf(bytesOfHex(x.raw), codes, x.block, T0));
-  assert.ok(all.length > 5);
+  assert.ok(all.length >= 5);
   for (const t of all) {
     const back = tradeOf(JSON.parse(JSON.stringify(slimOf(t))), t.n);
     assert.deepEqual({ ...back, tao: 0 }, { ...t, tao: 0 });

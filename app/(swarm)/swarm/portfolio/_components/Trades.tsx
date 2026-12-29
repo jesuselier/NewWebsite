@@ -22,9 +22,9 @@ export const priceWords = (x: number, unit: "usd" | "tao"): string => (unit === 
 /** Every trade of the member's own wallets that was found on the chain, the newest on top, with what each sale made. */
 export default function Trades({ b, first, small, onCoin }: { b: Bagful; /** How many before the button for the rest. */ first: number; /** In a tile. */ small?: boolean; onCoin: (n: number) => (() => void) | null }) {
   const [all, setAll] = useState(false);
-  const { trades, past, unit, money, signed, now, wallets, hide } = b;
+  const { trades, past, seeking, unit, money, signed, now, wallets, hide } = b;
   if (!wallets.length) return <p className="wh-none">Add your wallet, and every trade shows up here.</p>;
-  if (!trades.length) return <p className="wh-none" role="status">{past.busy !== null || past.deeper ? "Looking for your trades" : past.failed ? "The chain didn\u2019t answer. It is asked again in two minutes." : "No trades yet"}</p>;
+  if (!trades.length) return <p className="wh-none" role="status">{past.failed ? "The chain is slow, asking again" : seeking ? "Looking for your trades" : "No trades yet"}</p>;
   const shown = all ? trades : trades.slice(0, first);
   return (
     <>
@@ -47,7 +47,7 @@ export default function Trades({ b, first, small, onCoin }: { b: Bagful; /** How
         })}
       </ul>
       {trades.length > first && !all ? <button type="button" className="btn-out pf-all" onClick={() => setAll(true)}>Show all {trades.length}</button> : null}
-      {past.deeper && shown.length === trades.length ? <p className="pf-note" role="status">Looking for your older trades</p> : null}
+      {seeking && shown.length === trades.length ? <p className="pf-note" role="status">Looking for your older trades</p> : null}
     </>
   );
 }

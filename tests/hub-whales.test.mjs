@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { addressFrom, rawFrom } from "../lib/hub/ss58.ts";
-import { addressStart, bytesOfHex, mergeTrades, rawOfAddress, tapeFlow, tradesOf } from "../lib/hub/tape.ts";
+import { addressStart, bytesOfHex, mergeTrades, rawOfAddress, tapeFlow, actOf, tradesOf } from "../lib/hub/tape.ts";
 import { topRows, walletRows } from "../lib/hub/subnetWallets.ts";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "../lib/hub/whaleNames.ts";
 import * as W from "../lib/hub/whales.ts";
@@ -61,22 +61,33 @@ test("an address and its bytes, both ways, the same as the tape's own", () => {
   }
 });
 
-test("the live tape: three real blocks' trades, found without the metadata", () => {
-  const { codes, fx } = fixture("whale-tape-2026-12-28.json.gz");
+test("the live tape: four real blocks' trades, found without the metadata", () => {
+  const { codes, fx, moved: still } = fixture("whale-tape-2026-12-29.json.gz");
   for (const { block, raw, want } of fx) {
     const got = tradesOf(bytesOfHex(raw), codes, block, 1);
     assert.deepEqual(got.map((t) => [t.n, t.buy]), want.map((w) => [w[0], w[1]]), `block ${block}`);
     for (const t of got) assert.ok(t.tao > 0 && t.tao < 21e6 && /^[0-9a-f]{64}$/.test(t.w) && t.block === block);
     assert.equal(new Set(got.map((t) => t.id)).size, got.length, "every trade its own id");
   }
+  // three more in which tokens only went to another wallet or validator: until Dec 29, 2026 they were six "trades"
+  for (const { block, raw } of still) assert.deepEqual(tradesOf(bytesOfHex(raw), codes, block, 1), [], `block ${block}`);
   assert.deepEqual(tradesOf(Uint8Array.from([0]), codes, 1, 1), []);
   // a swap is a sale and a purchase, each once: the chain's third event says the same again and was counted until Dec 29, 2026
   const [w, v] = ["11".repeat(32), "22".repeat(32)];
   const le = (x, n) => Array.from({ length: n }, (_, i) => Math.floor(x / 256 ** i) % 256).map((b) => b.toString(16).padStart(2, "0")).join("");
   const phase = "000c000000";
-  const stake = (kind, n) => `${phase}07${kind}${w}${v}${le(5e9, 8)}${le(9e10, 8)}${le(n, 2)}${le(0, 8)}00`;
-  const both = `0x${stake("03", 66)}${stake("02", 11)}${phase}075d${w}${v}${le(66, 2)}${le(11, 2)}${le(5e9, 8)}00${phase}0000`;
+  // the fee is taken on the sale's side alone
+  const stake = (kind, n, fee = 0) => `${phase}07${kind}${w}${v}${le(5e9, 8)}${le(9e10, 8)}${le(n, 2)}${le(fee, 8)}00`;
+  const both = `0x${stake("03", 66, 45e6)}${stake("02", 11)}${phase}075d${w}${v}${le(66, 2)}${le(11, 2)}${le(5e9, 8)}00${phase}0000`;
   assert.deepEqual(tradesOf(bytesOfHex(both), codes, 7, 1).map((t) => [t.n, t.buy, t.tao, t.w]), [[66, false, 5, w], [11, true, 5, w]]);
+  // tokens that only went to another validator, or to another wallet, stand in the same two records without a fee: nobody
+  // traded, and one in six of the "trades" were these until Dec 29, 2026
+  const moved = `0x${stake("03", 66)}${stake("02", 66)}${phase}0000`;
+  assert.deepEqual(tradesOf(bytesOfHex(moved), codes, 7, 1), []);
+  // to the wallet itself it is nothing either: what went out came in
+  assert.deepEqual(actOf(bytesOfHex(moved), codes, w, 0), []);
+  // and a swap is what it says, the sale's fee with the tokens that went
+  assert.deepEqual(actOf(bytesOfHex(both), codes, w, 0).map(([n, x, t]) => [n, Number(x.toFixed(3)), t]).sort((a, b) => a[0] - b[0]), [[11, 90, 5], [66, -90.045, 5]]);
 });
 
 test("the tape keeps the newest first, and a block heard twice once", () => {

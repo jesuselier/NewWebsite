@@ -11,8 +11,8 @@ import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBig, mergeBook, nextHole
 //
 // The chain's archive node answers 50 blocks in 3 to 4 s (2 MB, measured): two such reads at a time, one server at once.
 
-/** The second: until Dec 29, 2026 a swap was kept twice (tape.ts), and the first list goes by itself after three days. */
-const BOOK = "trades-2";
+/** The third: until Dec 29, 2026 a swap was kept twice, and tokens that were only moved to another validator as if sold and bought (tape.ts). The lists before go by themselves after three days. */
+const BOOK = "trades-3";
 /** The big trades of every subnet, in a field beside theirs. */
 const BIG = "big";
 const LOCK = "trades:lock";

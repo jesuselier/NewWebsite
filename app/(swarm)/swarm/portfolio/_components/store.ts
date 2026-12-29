@@ -1,6 +1,6 @@
 "use client";
 
-import { MOST_OWN, MOST_WALLETS, type Holding } from "@/lib/hub/bags";
+import { BAG_RANGES, MOST_OWN, MOST_WALLETS, type BagRange, type Holding } from "@/lib/hub/bags";
 import { bytesOf } from "@/lib/hub/myWallet";
 import { keptList } from "../../_member/kept";
 
@@ -14,6 +14,7 @@ const wallets = keptList<string>("swarm-bags", isWallet, MOST_WALLETS);
 const own = keptList<Holding>("swarm-bags-own", isHolding, MOST_OWN);
 const seen = keptList<string>("swarm-bags-seen", isWord, 300);
 const hidden = keptList<string>("swarm-bags-hide", isWord, 1);
+const range = keptList<BagRange>("swarm-bags-range", (x): x is BagRange => BAG_RANGES.some((r) => r.key === x), 1);
 
 const NO_WALLETS: readonly string[] = [];
 const NOTHING: readonly Holding[] = [];
@@ -25,5 +26,8 @@ export const putOwn = own.put;
 /** Null: this browser has never shown any news. */
 export const useSeen = (): readonly string[] | null => seen.use();
 export const putSeen = seen.put;
+/** The range every page and tile shows the member's wallets over (Jesus, Dec 29, 2026: "it should just be the same"). */
+export const useRange = (): BagRange => range.use()?.[0] ?? "7d";
+export const putRange = (next: BagRange): void => range.put([next]);
 export const useHidden = (): boolean => (hidden.use() ?? NO_WALLETS).length > 0;
 export const toggleHidden = (): void => hidden.toggle("on");

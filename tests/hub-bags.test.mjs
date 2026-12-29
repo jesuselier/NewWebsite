@@ -121,8 +121,11 @@ test("the addresses and amounts stay in the browser: none of the page's files ca
   }
   const past = read(`${DIR}_components/past.ts`);
   // the public node is asked gently: few blocks at a time, a rest when it says no, and only while the page is looked at
-  assert.match(past, /const LOOKS = 96;\nconst FULLS = 24;/);
-  assert.match(past, /const REST_MS = \[2_000, 8_000, 15_000, 20_000\] as const;/);
+  assert.match(past, /const LANES = 8;\nconst BURST = 150;\nconst EACH_SECOND = 3\.3;/, "under its 370 requests a minute");
+  assert.match(past, /const REST_MS = \[1_000, 3_000, 8_000, 15_000\] as const;/);
+  // one page of the member's reads at a time, and the others show what it finds
+  assert.match(past, /navigator\.locks\.request\("swarm-bags", run\)/);
+  assert.match(past, /addEventListener\("storage", other\)/);
   assert.match(past, /while \(document\.visibilityState === "visible"\)/);
   assert.match(read("lib/hub/burnsLive.ts"), /export const ARCHIVE_HTTP = "https:\/\/archive\.chain\.opentensor\.ai:443";/);
   // the page everyone else gets shows nothing but the door

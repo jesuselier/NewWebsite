@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { bestWorst, type BagRange } from "@/lib/hub/bags";
+import { useState, type ReactNode } from "react";
+import { bestWorst } from "@/lib/hub/bags";
 import { num, utcClock, utcDay } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
@@ -53,13 +53,12 @@ export default function Portfolio({ base }: { base: string }) {
 }
 
 function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () => void }) {
-  const [range, setRange] = useState<BagRange>("7d");
   const [look, setLook] = useState<Look | null>(null);
   const [face, setFace] = useState<Face>("holds");
-  const b = useBags(view, range, whales.codes);
-  const { wallets, unit, rate, hide, spec, now, px, grid, w, total, drawn, rows, open, closed, money, signed, past } = b;
+  const b = useBags(view, whales.codes);
+  const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, money, signed } = b;
   if (b.waiting) return b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />;
-  const ends = drawn ? bestWorst(grid, w.made, range === "1d" ? DAY / 24 : DAY) : null;
+  const ends = sure ? bestWorst(grid, w.made, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? utcClock(t) : utcDay(t));
   return (
     <div className="pf">
@@ -72,16 +71,15 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
       </div>
       <div className="pf-two">
         <section className="wh-card pf-worth" aria-label="Your portfolio">
-          <WorthNow b={b} range={range} onRange={setRange} />
+          <WorthNow b={b} />
           {drawn ? (
             <dl className="wh-nums">
-              {open.of && wallets.length ? <div><dt><Term label="Open P/L">What the subnets you still hold have made or lost since you bought them, staking rewards included.</Term></dt><dd>{open.known ? <><b className={toneOf(signed(open.gain))}>{signed(open.gain)}</b><small>{open.known < open.of ? (past.deeper ? "Reading older trades" : `${open.known} of ${open.of} coins`) : <Pct by={open.by} none="" />}</small></> : <i className="wh-flat">{past.deeper ? "Reading" : "Not known"}</i>}</dd></div> : null}
-              {wallets.length ? <div><dt><Term label="Closed P/L">What your sales in this range made or lost, against what those tokens had cost you.</Term></dt><dd>{closed.of && !closed.known ? <i className="wh-flat">{past.deeper ? "Reading" : "Not known"}</i> : <><b className={toneOf(signed(closed.gain))}>{signed(closed.gain)}</b><small>{closed.known < closed.of ? (past.deeper ? "Reading older trades" : `${closed.known} of ${closed.of} sales`) : closed.known ? `${closed.known} sale${closed.known > 1 ? "s" : ""}, ${spec.label}` : spec.label}</small></>}</dd></div> : null}
+              {open.of && wallets.length ? <div><dt><Term label="Open P/L">What the subnets you still hold have made or lost since you bought them, staking rewards included.</Term></dt><dd><Made m={open} of="coin" seeking={seeking} signed={signed}><Pct by={open.by} none="" /></Made></dd></div> : null}
+              {wallets.length ? <div><dt><Term label="Closed P/L">What your sales in this range made or lost, against what those tokens had cost you.</Term></dt><dd>{sure ? <Made m={closed} of="sale" seeking={seeking} signed={signed}>{closed.known ? `${closed.known} sale${closed.known > 1 ? "s" : ""}, ${spec.label}` : spec.label}</Made> : <i className="wh-flat">Reading</i>}</dd></div> : null}
               {ends ? <><div><dt>Best {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.best.by >= 0 ? "up" : "dn"}>{signed(ends.best.by)}</b><small>{dayOf(ends.best.t)}</small></dd></div>
               <div><dt>Worst {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.worst.by >= 0 ? "up" : "dn"}>{signed(ends.worst.by)}</b><small>{dayOf(ends.worst.t)}</small></dd></div></> : null}
             </dl>
           ) : null}
-          {past.failed ? <p className="pf-note">Your wallet&rsquo;s past didn&rsquo;t load, so this is what you hold now at past prices.</p> : null}
         </section>
         <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} now={now} onLook={setLook} /></Safe>
       </div>
@@ -90,7 +88,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
         {face === "trades" ? <Trades b={b} first={10} onCoin={(n) => () => setLook({ n })} /> : rows.length ? (
           <>
             <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>Share</span><span>Score</span><span>P/L</span><span>Worth</span></div>
-            <ul>{rows.map((r) => <Row key={r.n} r={r} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} onLook={setLook} />)}</ul>
+            <ul>{rows.map((r) => <Row key={r.n} r={r} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} />)}</ul>
           </>
         ) : <p className="wh-none">Nothing in this wallet yet.</p>}
       </section>
@@ -101,8 +99,15 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
 
 const toneOf = (words: string): "up" | "dn" | "tm-flat" => (words.startsWith("+") ? "up" : words.startsWith("-") ? "dn" : "tm-flat");
 
+/** What was made in all: only once every entry behind it is known, for half of them would be a wrong number. Those that nobody can know are counted out. */
+function Made({ m, of, seeking, signed, children }: { m: { gain: number; known: number; of: number }; of: string; seeking: boolean; signed: (x: number) => string; children: ReactNode }) {
+  const part = `${m.known} of ${m.of} ${of}s`;
+  if (m.known < m.of && (seeking || !m.known)) return <><i className="wh-flat">{seeking ? "Reading" : "Not known"}</i>{seeking ? <small>{part}</small> : null}</>;
+  return <><b className={toneOf(signed(m.gain))}>{signed(m.gain)}</b><small>{m.known < m.of ? part : children}</small></>;
+}
+
 /** `span`: said under a gain that is over the chosen range, not since it was bought. */
-function Row({ r, price, unit, total, span, money, signed, hide, onLook }: { r: Bag; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; onLook: (look: Look) => void }) {
+function Row({ r, price, unit, total, span, money, signed, hide, seeking, onLook }: { r: Bag; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; seeking: boolean; onLook: (look: Look) => void }) {
   const part = total > 0 ? r.worth / total : 0;
   const inside = (
     <>
@@ -111,7 +116,7 @@ function Row({ r, price, unit, total, span, money, signed, hide, onLook }: { r: 
       <span className="pf-px">{priceWords(price, unit)}</span>
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>
       <span className="pf-score">{r.row?.score != null && r.row.verdict ? <ScoreChip score={r.row.score} verdict={r.row.verdict} /> : null}</span>
-      <span className="pf-gain"><b className={toneOf(signed(r.gain))}>{signed(r.gain)}</b><Pct by={r.by} none="" />{r.entry === null ? <small>{span}</small> : null}</span>
+      <span className="pf-gain">{r.gain === null ? <i>{seeking ? "Reading" : "Entry not known"}</i> : <><b className={toneOf(signed(r.gain))}>{signed(r.gain)}</b><Pct by={r.by} none="" />{r.entry === null ? <small>{span}</small> : null}</>}</span>
       <strong>{money(r.worth)}</strong>
     </>
   );
