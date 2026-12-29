@@ -33,13 +33,29 @@ div.tr-row { cursor: default; }
 /* a move that began while the page was open */
 @media (prefers-reduced-motion: no-preference) { .tr-list li[data-new] .tr-row { animation: tr-in 2.4s ease; } }
 @keyframes tr-in { from { background: var(--fill); } }
-.tr-in .pk-s { display: none; }
+.tr-in .pk-s, .tr-l { display: none; }
 /* a narrow list: one of three on a computer, or a phone */
 @container wh (max-width: 440px) {
   .tr-in .pk-l { display: none; } .tr-in .pk-s { display: inline; }
   .tr-row:not(.tr-shut) { grid-template-columns: 44px minmax(0, 1fr) 72px minmax(72px, auto); }
   .tr-who i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* On its own page a row's three numbers stand in the same three columns in every row, the label over each (Jesus, Dec 29,
+   2026: "The numbers seem to be a little all over the place / They need to be more organized"). What is said about a number
+   is said in its label's line: "Low volume", "18x normal", "Thin market". The Terminal's tile keeps them on one line. */
+.trp .tr-in { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.trp .tr-in > span { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-column: 1; grid-row: 1; gap: 2px 4px; min-width: 0; font-size: 13px; white-space: nowrap; }
+.trp .tr-in > span + span:not(.tr-so) { grid-column: 2; }
+/* room under the line for the tail of a "g", which the one line height cut off */
+.trp .tr-who .nt-u { height: calc(1.3em + 4px); margin-bottom: -4px; }
+.trp .tr-in .pk-l { display: inline; } .trp .tr-in .pk-s { display: none; }
+.trp .tr-in > span > b:not(.so-chip) { grid-row: 2; grid-column: 1 / -1; font-size: 17px; line-height: 24px; }
+.trp .tr-in em:not(.so-why) { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.trp .tr-in > .tr-so { grid-column: 3; grid-template-columns: auto; justify-items: end; }
+.trp .tr-so .tr-l { display: inline; }
+.trp .tr-so .so-why { grid-row: 1; margin: 0; }
+.trp .tr-so .so-chip { grid-row: 2; }
+@container wh (max-width: 360px) { .trp .tr-in { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; } .trp .tr-in > span:first-child .pk-l { display: none; } .trp .tr-in > span:first-child .pk-s { display: inline; } }
 @media (max-width: 1279px) { .tr-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tr-new { grid-column: 1 / -1; } }
 @media (max-width: 1023px) {
   .tr-side { display: block; } .trp .wh-picks { justify-content: space-between; }
