@@ -8973,6 +8973,8 @@ created in data" and "fib is useless".
   `scripts/build-past-seed.mjs` from the archive node, and asked for by the browser a moment after a chart is on the screen. The
   chart's own answer brings the readings since (`since`), so the two join without a gap. Subnet tokens began trading on Feb 13,
   2025, and a subnet's file starts at its own first day: what stood in its slot before is another project's.
+  The chain's own opening block can't be used for the 61 oldest: on Mar 28, 2025 (block 5,228,683) it was written for every
+  subnet there was at once, and they had traded since February.
 - **How far each length of candle goes** depends on how close the readings are: every hour lately, further apart before.
   `solid` ends the short candles where they stop being whole. The script can be run again at any time to add readings: it goes
   on where it stopped, at the archive's own pace (about 6 blocks a minute), and `--write` makes new files.

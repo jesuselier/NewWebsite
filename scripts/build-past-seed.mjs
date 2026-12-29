@@ -42,6 +42,8 @@ const DIR = opt("--cache");
 if (!DIR) throw new Error("--cache DIR");
 mkdirSync(DIR, { recursive: true });
 const START = 4_920_351;
+/** Here the chain began to keep when a subnet opened and wrote this block for every one it had: those had traded since their start. */
+const STAMPED = 5_228_683;
 const SLOW = 10_500;
 const HOUR = 300, DAY = 7_200, SEED = 91 * DAY;
 const NETS = Array.from({ length: 160 }, (_, i) => i + 1);
@@ -218,7 +220,7 @@ async function write() {
   const from = nets.flatMap((n) => {
     const [r, o] = [val(regs, reg, reg.keys.enc(n)), val(opens, emit, emit.keys.enc(n))];
     // not open yet: nothing of it was ever traded
-    return r === null || o === null ? [] : [{ n, reg: r, at: Math.max(r, o) }];
+    return r === null || o === null ? [] : [{ n, reg: r, at: o === STAMPED ? r : Math.max(r, o) }];
   });
   const late = from.filter((x) => x.at > list[0].b);
   const when = new Map();

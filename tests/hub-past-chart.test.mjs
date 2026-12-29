@@ -180,6 +180,16 @@ test("the files: one folder, named after their newest block; every subnet's read
   }
 });
 
+test("the files go back to February 2025, and a subnet older than its token starts there", () => {
+  const times = json(`public/swarm/past/${INDEX.v}/times.json`);
+  const ts = P.unpackTimes(times.t0, times.t);
+  assert.equal(new Date(ts[0]).toISOString().slice(0, 10), "2025-02-14");
+  // block 5,228,683 (Mar 28, 2025) was written as the opening of every subnet there was; they had traded for weeks by then
+  const old = Object.entries(INDEX.nets).filter(([, [reg]]) => reg < 4_900_000);
+  assert.ok(old.length >= 40);
+  for (const [n] of old) assert.equal(json(`public/swarm/past/${INDEX.v}/${n}.json`).from, 0, `SN${n}`);
+});
+
 test("TAO's file: hours, four hours and days, whole, from March 2023", () => {
   const f = json(`public/swarm/past/${INDEX.v}/tao.json`);
   const [h, q, d] = ["h", "q", "d"].map((k) => P.unpackBars(f[k], P.TAO_STEPS[k]));
