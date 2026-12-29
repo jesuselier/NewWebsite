@@ -8872,3 +8872,6 @@ Jesus: "Can u optimize terminal to make it less laggy and update more consistent
   the pool check hid stays hidden.
 - **The line over the chart** lost its end on a laptop ("Closed" was cut off at 1280 and 1440). It is smaller there, and what
   still has no room is left out whole, what the candle opened at first.
+- **Live trades out of order.** The trades from before the page opened were timed from the moment our server asked, so an older
+  one could say "Now" under a newer one that said "12s". Each block's own time comes with its events now (`timeIn` in
+  `tape.ts`), and an answer is handed out for 6 s, not 12, so no block falls between it and the first one the page hears.

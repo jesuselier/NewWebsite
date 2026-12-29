@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
 import { PRICES_CALL, chainPart } from "@/lib/hub/live";
-import { EVENTS_KEY, bytesOfHex, mergeTrades, tradesOf, type TapeCodes, type Trade } from "@/lib/hub/tape";
+import { EVENTS_KEY, bytesOfHex, mergeTrades, timeIn, tradesOf, type TapeCodes, type TapeStart, type Trade } from "@/lib/hub/tape";
 import { bringLive } from "../../hub/_components/livePoll";
 
 // The page's one line to the chain (Dec 28, 2026), shared by everything on it that shows trades: the member's own browser
@@ -80,8 +80,8 @@ async function fill(): Promise<void> {
   try {
     const res = await fetch("/swarm/api/hub/tape", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return;
-    const got = (await res.json()) as { block: number; at: number; trades: Omit<Trade, "ts">[] };
-    const when = (block: number) => got.at - (got.block - block) * 12_000;
+    const got = (await res.json()) as TapeStart;
+    const when = (block: number) => timeIn(got, block);
     const start = got.block - BACK + 1;
     // away for longer than the answer goes back: the list begins again, with no hole in it
     const hole = left !== null && left < start - 1;

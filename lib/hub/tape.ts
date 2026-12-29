@@ -79,6 +79,18 @@ export function mergeTrades(have: readonly Trade[], next: readonly Trade[], bloc
   return [...next, ...have.filter((t) => t.block !== block)].sort((a, b) => b.block - a.block || (a.id < b.id ? 1 : -1)).slice(0, keep);
 }
 
+/** The last blocks' trades as our server hands them out (api/hub/tape); `times`: when each block was, from `block` back, null where it was not read. */
+export type TapeStart = { block: number; at: number; times: (number | null)[]; trades: Omit<Trade, "ts">[] };
+/** When a block of that answer was, ms: its own time, or 12 s a block back from the next one that has its own. */
+export function timeIn(got: Pick<TapeStart, "block" | "at" | "times">, block: number): number {
+  const back = got.block - block;
+  for (let i = back; i >= 0; i--) {
+    const t = got.times[i];
+    if (t) return t - (back - i) * 12_000;
+  }
+  return got.at - back * 12_000;
+}
+
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 /** An address's 32 bytes, hex (its last two are a checksum, not looked at here). */
 export function rawOfAddress(address: string): string {

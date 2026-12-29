@@ -69,7 +69,21 @@ test("the live tape starts from the server's read: no block's events are asked f
   const route = read("app/(swarm)/swarm/api/hub/tape/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\n {2}try/);
   assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);
-  assert.match(read("lib/hub/sources-tape.ts"), /export const TAPE_BACK = 30;/);
+  const source = read("lib/hub/sources-tape.ts");
+  assert.match(source, /export const TAPE_BACK = 30;/);
+  assert.match(source, /const FRESH_MS = 6_000;/);
+  // each block's own time comes with its events
+  assert.match(source, /\["state_queryStorageAt", \[\[EVENTS_KEY, KEY\.now\], h\]\]/);
+});
+
+test("the tape's first trades carry their blocks' own times, so an older one never reads younger than a newer one", async () => {
+  const { timeIn } = await import("../lib/hub/tape.ts");
+  const T = 1_798_519_656_000;
+  // block 97 was missed by a slot (24 s), block 98's time and block 96's were not read
+  const got = { block: 100, at: T, times: [T, T - 12_000, null, T - 48_000, null], trades: [] };
+  assert.deepEqual([100, 99, 98, 97, 96].map((b) => (T - timeIn(got, b)) / 1_000), [0, 12, 24, 48, 60]);
+  // none read: from the moment we asked
+  assert.equal(timeIn({ ...got, times: [] }, 97), T - 36_000);
 });
 
 test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
