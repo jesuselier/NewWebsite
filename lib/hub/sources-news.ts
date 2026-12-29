@@ -1,5 +1,5 @@
 import "server-only";
-import { asksOf, checksOf, goneOf, keepNews, newsView, queryOf, readNews, NO_NEWS, type Ask, type Faces, type NewsBook, type NewsPost, type NewsView } from "./news";
+import { asksOf, checksOf, goneOf, keepNews, newsView, queryOf, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NewsBook, type NewsPost, type NewsView } from "./news";
 import { putReady, takeReady } from "./ready";
 import { storeOpen, storeRun } from "./store";
 
@@ -17,9 +17,8 @@ const AT_ONCE = 3;
 const LOOKS = 12;
 /** Never more posts than this in one month: at half a cent each, 25 dollars. */
 export const MONTH_MOST = 5_000;
-export const NEWS_MS = 180_000;
 const TURN = "news:turn";
-const TURN_S = 170;
+const TURN_S = NEWS_MS / 1000 - 10;
 const KEEP_S = 45 * 86_400;
 
 const key = (): string => (process.env.X_API_TOKEN ?? "").trim();
@@ -138,7 +137,7 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
 }
 
 /** What this server handed out last: the store is asked again after this long. */
-const HOLD_MS = 45_000;
+const HOLD_MS = 10_000;
 let held: { at: number; view: NewsView } | null = null;
 /** The news as it is kept. `at` 0: X has not been asked yet. */
 export async function getNews(): Promise<NewsView> {

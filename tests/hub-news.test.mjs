@@ -85,6 +85,14 @@ test("a post's words stay as they are; links, names, tags and tickers go where X
   assert.equal(parts(all).map((x) => (typeof x === "string" ? x : x[0].startsWith("t.co") ? x[1] : x[0])).join(""), all);
 });
 
+test("a browser looks again when X can be asked again, then twice soon for what that brought, and does not hurry when X is silent", () => {
+  assert.deepEqual(N.nextNews(0, 0), { wait: N.NEWS_MS, tries: 0 });
+  assert.deepEqual(N.nextNews(100_000, 1), { wait: 81_000, tries: 0 });
+  assert.deepEqual(N.nextNews(179_900, 0), { wait: 15_000, tries: 0 });
+  assert.deepEqual(N.nextNews(-600_000, 0), { wait: N.NEWS_MS, tries: 0 }, "a clock that is off");
+  assert.deepEqual([0, 1, 2].map((t) => N.nextNews(181_000, t)), [{ wait: 15_000, tries: 1 }, { wait: 15_000, tries: 2 }, { wait: N.NEWS_MS, tries: 0 }]);
+});
+
 // ---------- asking X
 
 process.env.KV_REST_API_URL = "https://store.test";

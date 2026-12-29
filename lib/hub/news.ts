@@ -155,6 +155,14 @@ export function newsView(book: NewsBook, faces: Faces): NewsView {
   return { at: book.at, posts: posts.map(({ id, by, at, text, links }) => ({ id, by, at, text, ...(links ? { links } : {}) })), who };
 }
 
+/** X is asked at most this often while a member has the news open. */
+export const NEWS_MS = 180_000;
+const SOON_MS = 15_000;
+/** When a browser looks again after an answer this old: when X can be asked again, which its question then brings about. The
+ * newer one is there a moment after that, so it looks twice more, soon; then X is not answering, and there is no hurry. */
+export const nextNews = (age: number, tries: number): { wait: number; tries: number } =>
+  age < NEWS_MS ? { wait: Math.min(NEWS_MS, Math.max(SOON_MS, NEWS_MS - age + 1_000)), tries: 0 } : tries < 2 ? { wait: SOON_MS, tries: tries + 1 } : { wait: NEWS_MS, tries: 0 };
+
 export const faceUrl = (pic: string): string => `https://pbs.twimg.com/profile_images/${pic.replace(/_normal(?=\.\w+$)/, "_bigger")}`;
 export const accountUrl = (handle: string): string => `https://x.com/${handle}`;
 export const postUrl = (handle: string, id: string): string => `https://x.com/${handle}/status/${id}`;

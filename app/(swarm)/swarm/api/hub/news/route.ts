@@ -1,5 +1,6 @@
 import { after, type NextRequest } from "next/server";
-import { NEWS_MS, getNews, newsOn, newsTick } from "@/lib/hub/sources-news";
+import { NEWS_MS } from "@/lib/hub/news";
+import { getNews, newsOn, newsTick } from "@/lib/hub/sources-news";
 import { getAccounts } from "@/lib/hub/sources-subnet-pages";
 import { isMember } from "@/lib/member/request";
 
