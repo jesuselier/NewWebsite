@@ -299,14 +299,15 @@
 .cc-plot { position: relative; grid-area: plot; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
 .cc-plot:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
 .cc-svg { display: block; overflow: visible; }
+.cc-on { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 .cc-grid { stroke: rgb(238 235 228 / .06); }
 .cc-w { stroke-width: 1.6; }
 .cc-b { rx: 1.5px; stroke-width: 1; }
 .cc .up .cc-w, .cc .up .cc-b { stroke: var(--up); } .cc .up .cc-b { fill: var(--up); }
 .cc .dn .cc-w, .cc .dn .cc-b { stroke: var(--dn); } .cc .dn .cc-b { fill: var(--dn); }
 .cc-v { opacity: .3; } .cc .up .cc-v { fill: var(--up); } .cc .dn .cc-v { fill: var(--dn); }
-.cc-in > g { transition: opacity .12s ease; }
-.cc-in > g.off { opacity: .45; }
+.cc-all { transition: opacity .12s ease; }
+.cc-all[data-dim] { opacity: .45; }
 @media (prefers-reduced-motion: no-preference) { .cc-in { animation: grow-in .35s ease backwards; } }
 .cc-line { stroke-width: 1; opacity: .55; }
 .cc-line.up { stroke: var(--up); } .cc-line.dn { stroke: var(--dn); }

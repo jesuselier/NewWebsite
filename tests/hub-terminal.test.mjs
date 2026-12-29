@@ -289,3 +289,29 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   // the empty tiles before the numbers are the member's own screen
   assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on\)/);
 });
+
+// ---------- what is drawn again, and when (Dec 29, 2026; Jesus: "less laggy and update more consistently")
+
+test("a tap changes the tiles it is about and leaves the others the same objects, so they are not drawn again", () => {
+  const was = T.STARTS.watch ?? T.STARTS[T.SCREENS[0].key];
+  const one = was.tiles.find((t) => T.isOne(t.kind));
+  const next = T.settled(was, T.lookAt(was, (one.n ?? 0) + 1));
+  assert.ok(next.tiles.some((t, i) => t !== was.tiles[i]), "the chart went to the other subnet");
+  next.tiles.forEach((t, i) => assert.equal(t === was.tiles[i], JSON.stringify(t) === JSON.stringify(was.tiles[i]), t.id));
+  // through the reader every tile is a new object: the same ones come back
+  const read2 = T.setTile(was, was.tiles[0].id, {});
+  assert.notEqual(read2.tiles[0], was.tiles[0]);
+  T.settled(was, read2).tiles.forEach((t, i) => assert.equal(t, was.tiles[i]));
+  // a tile that is new or gone
+  assert.equal(T.settled(was, { v: 1, tiles: was.tiles.slice(1) }).tiles.length, was.tiles.length - 1);
+});
+
+test("a price that moves lights up once, by itself: no style that plays again when its row is moved", () => {
+  const dir = "app/(swarm)/swarm/terminal/";
+  assert.doesNotMatch(read(`${dir}_components/terminal.css`), /tm-up|tm-dn|\.tm-tick\[/);
+  const bits = read(`${dir}_components/bits.tsx`);
+  assert.match(bits, /prefers-reduced-motion: reduce/);
+  assert.match(bits, /\.animate\(/);
+  // the list draws a row again for its own numbers only
+  assert.match(read(`${dir}_components/Tiles.tsx`), /const WatchRow = memo\(function WatchRow\(/);
+});

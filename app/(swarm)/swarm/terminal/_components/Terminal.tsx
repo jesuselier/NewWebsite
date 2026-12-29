@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { NEXT_KEY, chartUrl, deskUrl, ownersUrl } from "@/lib/hub/deskAsk";
-import { KINDS, MAX_TILES, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { KINDS, MAX_TILES, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
@@ -11,6 +11,7 @@ import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
+import { followBlocks } from "../../whales/_components/tapeStore";
 import EditTile, { Follows } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
@@ -19,6 +20,7 @@ import { keepLayout, layoutOf, showScreen, useNarrow, useReady, useSaved } from 
 import Safe from "./Safe";
 import Screens from "./Screens";
 import Strip, { stripOf } from "./Strip";
+import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
 
 const UNITS = [
@@ -58,8 +60,12 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   const layout = layoutOf(saved, screen);
   const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
   const big = !narrow && layout.tiles.some((t) => t.id === full) ? full : null;
-  const change = useCallback((next: Layout) => keepLayout(screen, next), [screen]);
+  // a tile nothing was changed in stays the one it was, down to the object: it is not drawn again
+  const change = useCallback((next: Layout) => keepLayout(screen, settled(layout, next)), [screen, layout]);
   const close = useCallback(() => setOpen(null), []);
+
+  // every subnet's price with each block, whichever tiles are up
+  useEffect(() => followBlocks(), []);
 
   useEffect(() => {
     if (!undo) return;
@@ -119,6 +125,16 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   };
   const lead = layout.tiles.find((t) => isOne(t.kind) && !t.pin);
   const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
+  // what the tiles call: the same functions all along, so a tile is drawn again for its own numbers only
+  const set = useSteady((id: string, next: Partial<TileState>) => change(setTile(layout, id, next)));
+  const focus = useSteady((n: number) => {
+    if (!lead) return setLook({ n });
+    change(lookAt(layout, n));
+    go((chart ?? lead).id);
+  });
+  const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
+  const net = useCallback((n: number) => setLook({ n }), []);
+  const wallet = useCallback((w: string) => setLook({ w }), []);
   const desk: Desk = {
     view,
     whales,
@@ -126,14 +142,12 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     base,
     narrow,
     big,
-    set: (id, next) => change(setTile(layout, id, next)),
-    focus: (n) => {
-      if (!lead) return setLook({ n });
-      change(lookAt(layout, n));
-      go((chart ?? lead).id);
-    },
+    set,
+    focus,
     look: setLook,
-    edit: (id) => setOpen({ is: "edit", id }),
+    net,
+    wallet,
+    edit,
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
   };
@@ -172,7 +186,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
               </span>
             </>
           )}
-          body={(t) => <Safe key={`${t.id}${t.n ?? ""}`}><TileBody t={t} desk={desk} /></Safe>}
+          body={(t) => <Safe key={`${t.id}${t.n ?? ""}`}>{narrow ? <TileBody t={t} desk={desk} /> : <Soon><TileBody t={t} desk={desk} /></Soon>}</Safe>}
         />
       ) : (
         <div className="tm-empty">
@@ -195,6 +209,11 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>
   );
+}
+
+/** A computer's screen of tiles stands there at once, and each fills a moment later without holding up the page. */
+function Soon({ children }: { children: ReactNode }) {
+  return useDeferredValue(true, false) ? children : null;
 }
 
 /** One tile at a time on a phone: every tile's name in a row that stays under the bar, and the open one's own choices. */

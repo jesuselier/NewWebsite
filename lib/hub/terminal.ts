@@ -482,6 +482,15 @@ export const dropTile = (l: Layout, id: string): Layout => ({ v: 1, tiles: l.til
 /** `next`: undefined takes an option away. */
 export const setTile = (l: Layout, id: string, next: Partial<TileState>): Layout =>
   parseLayout({ v: 1, tiles: l.tiles.map((t) => (t.id === id ? { ...t, ...next, id } : t)) }) ?? l;
+/** The next layout with every tile that is as it was the same object as before. */
+export function settled(was: Layout, next: Layout): Layout {
+  const by = new Map(was.tiles.map((t) => [t.id, t]));
+  const tiles = next.tiles.map((t) => {
+    const old = by.get(t.id);
+    return old && (old === t || JSON.stringify(old) === JSON.stringify(t)) ? old : t;
+  });
+  return { ...next, tiles };
+}
 /** A tile taken out and put where another one is. */
 export function moveTile(l: Layout, id: string, to: number): Layout {
   const from = l.tiles.findIndex((t) => t.id === id);

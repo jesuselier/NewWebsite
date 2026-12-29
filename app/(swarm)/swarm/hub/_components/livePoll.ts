@@ -1,11 +1,22 @@
 import { LIVE_PATH, LIVE_TIMEOUT_MS, liveAsOf, mergeLive, nextPollIn, parseLiveWire, type LiveData } from "@/lib/hub/live";
 import { publishLive, readLive } from "./liveStore";
 
+/** Newer numbers into the store, part by part (the newer mids, the newer block); whether anything in them was newer. */
+export function bringLive(next: LiveData): boolean {
+  const state = readLive();
+  const prev = state ? (state.data as LiveData) : null;
+  const merged = mergeLive(prev, next);
+  if (merged === prev) return false;
+  publishLive({ asOf: liveAsOf(merged), data: merged });
+  return true;
+}
+
 /**
  * The live poller (HubClient.tsx starts it once, after hydration; returns its stop function). It asks our own live
- * endpoint (LIVE_PATH; no other host) at once, then every LIVE_POLL_MS while the tab is visible and the browser online,
- * one request at a time, each given up after LIVE_TIMEOUT_MS. A failure (no answer, an error status, an answer that does
- * not parse) keeps the numbers on screen and waits longer before the next ask (10, 20, 40, then 60 s: lib/hub/live.ts
+ * endpoint (LIVE_PATH; no other host) at once, then LIVE_POLL_MS after each answer with newer mids in it, sooner after one
+ * without (nextPollIn: the CDN's new copy is on its way), while the tab is visible and the browser online, one request at
+ * a time, each given up after LIVE_TIMEOUT_MS. A failure (no answer, an error status, an answer that does not parse)
+ * keeps the numbers on screen and waits longer before the next ask (10, 20, 40, then 60 s: lib/hub/live.ts
  * nextPollIn). Hidden: no timer and the request on its way is dropped; back: at once when the next ask was due
  * meanwhile. Each answer is merged part by part with the last (the newer mids, the newer block) and published only when
  * something is newer, so no panel redraws for a repeated CDN copy.
@@ -15,6 +26,7 @@ export function startLivePoll(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let busy: AbortController | null = null;
   let errors = 0;
+  let same = 0;
   let lastAsk = 0;
   const canAsk = () => alive && document.visibilityState === "visible" && navigator.onLine;
 
@@ -38,17 +50,16 @@ export function startLivePoll(): () => void {
       const next = parseLiveWire(await res.json());
       if (!next) throw new Error("live: an answer that does not parse");
       errors = 0;
-      const prevState = readLive();
-      const prev = prevState ? (prevState.data as LiveData) : null;
-      const merged = mergeLive(prev, next);
-      if (merged !== prev) publishLive({ asOf: liveAsOf(merged), data: merged });
+      const was = (readLive()?.data as LiveData | undefined)?.hl?.t ?? 0;
+      bringLive(next);
+      same = next.hl && next.hl.t > was ? 0 : same + 1;
     } catch {
       // dropped because the tab was hidden: not a failure
       if (!ctl.signal.aborted || document.visibilityState === "visible") errors++;
     } finally {
       clearTimeout(giveUp);
       if (busy === ctl) busy = null;
-      if (alive) plan(nextPollIn(errors));
+      if (alive) plan(nextPollIn(errors, same));
     }
   };
 
@@ -59,7 +70,7 @@ export function startLivePoll(): () => void {
       if (busy) busy.abort();
       return;
     }
-    plan(lastAsk + nextPollIn(errors) - Date.now());
+    plan(lastAsk + nextPollIn(errors, same) - Date.now());
   };
   const onOnline = () => plan(0);
   const onOffline = () => {

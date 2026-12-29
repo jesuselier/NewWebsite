@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { KIND_TAG, SPANS, flowOf, totalOf, type SpanKey, type Whale, type WhaleView } from "@/lib/hub/whales";
 import { useLabels } from "../../_member/labels";
 import Logo from "../../subnets/_components/Logo";
@@ -17,7 +17,7 @@ const SORTS = [
 type Sort = (typeof SORTS)[number]["key"];
 
 /** The wallets with the most in subnet tokens: how much, what they did lately, in which subnets. */
-export default function WhaleList({ view, span, rows = 20, search = true, onWhale }: { view: WhaleView; span: SpanKey; rows?: number; search?: boolean; onWhale: (w: string) => void }) {
+function WhaleList({ view, span, rows = 20, search = true, onWhale }: { view: WhaleView; span: SpanKey; rows?: number; search?: boolean; onWhale: (w: string) => void }) {
   const { price, amount } = usePrices(view);
   const [sort, setSort] = useState<Sort>("worth");
   const [find, setFind] = useState("");
@@ -82,3 +82,5 @@ function Tops({ x, view, price }: { x: Whale; view: WhaleView; price: (n: number
     </span>
   );
 }
+
+export default memo(WhaleList);

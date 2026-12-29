@@ -19,10 +19,12 @@ import { sumOfPrices, sumSeries } from "../lib/hub/charts/sumPrices.ts";
 import { DAY_MS } from "../lib/hub/candles.ts";
 import { parseAllMids, parseMarks } from "../lib/hub/hyperliquid.ts";
 import {
+  LIVE_AGAIN_MS,
   LIVE_BACKOFF_MS,
   LIVE_PATH,
   LIVE_POLL_MS,
   LIVE_TIMEOUT_MS,
+  chainPart,
   inServerOrder,
   liveAsOf,
   liveEmission,
@@ -140,11 +142,37 @@ test("merge: the newer mids and the newer block win, part by part; nothing newer
   assert.deepEqual(liveAsOf({ hl: null, bt: null }), {});
 });
 
-test("cadence: every 5 s, 8 s to answer, then 10, 20, 40 and 60 s after failures in a row", () => {
+test("the chain's own list of prices, as a browser reads it: the same numbers as the server's, or nothing at all", () => {
+  // SwapRuntimeApi_current_alpha_price_all: a compact length, then netuid (u16) and rao per alpha (u64), little endian
+  const le = (v, n) => Array.from({ length: n }, (_, i) => Number((BigInt(v) >> BigInt(8 * i)) & 255n).toString(16).padStart(2, "0")).join("");
+  const wire = (list, len = list.length < 64 ? le(list.length << 2, 1) : le((list.length << 2) | 1, 2)) => `0x${len}${list.map(([n, p]) => le(n, 2) + le(p, 8)).join("")}`;
+  const some = [[0, 1_000_000_000], [64, 95_123_456], [1, 11_804_210], [300, 7]];
+  const at = 1_798_000_000_000;
+  const bt = chainPart(wire(some), 9_800_000, at);
+  assert.deepEqual([bt.t, bt.block], [at, 9_800_000]);
+  assert.deepEqual(bt.list, [[1, 0.01180421], [64, 0.095123456], [300, 7e-9]], "root left out, in order");
+  assert.equal(bt.prices.get(64), 0.095123456);
+  assert.equal(chainPart(wire(Array.from({ length: 146 }, (_, i) => [i, 1_000 + i])), 1, at).list.length, 145, "a length of two bytes");
+  // the shape the server's reader gives, so either can stand in the store
+  const mine = mergeLive(null, { hl: null, bt });
+  assert.equal(mergeLive(mine, { hl: null, bt: { ...bt } }), mine, "the same block again changes nothing");
+  assert.equal(mergeLive(mine, { hl: null, bt: chainPart(wire(some), 9_799_990, at - 120_000) }), mine, "the endpoint's older block does not take its place");
+  // anything else is not read at all
+  for (const bad of [null, 5, "", "0x", "0x00", "0x0", wire(some).slice(0, -2), `${wire(some)}00`, wire([...some, some[1]]), wire([[1, 2n ** 60n]]), wire(some, "03")]) assert.equal(chainPart(bad, 9_800_000, at), null, String(bad).slice(0, 20));
+  assert.equal(chainPart(wire([[0, 5]]), 9_800_000, at), null, "root alone");
+  assert.equal(chainPart(wire(some), 0, at), null);
+  assert.equal(chainPart(wire(some), 9_800_000, NaN), null);
+});
+
+test("cadence: 8 s after something newer, 1.2 and 2.4 s after the same again, 8 s to answer, then 10, 20, 40 and 60 s after failures in a row", () => {
   assert.equal(LIVE_PATH, "/swarm/api/hub/live");
-  assert.equal(LIVE_POLL_MS, 5_000);
+  assert.equal(LIVE_POLL_MS, 8_000);
   assert.equal(LIVE_TIMEOUT_MS, 8_000);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map(nextPollIn), [5_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 50].map((n) => nextPollIn(n)), [8_000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]);
+  // the CDN hands out its old copy once while the new one is made; a source that stands still is not asked faster for it
+  assert.deepEqual([0, 1, 2, 3, 40].map((n) => nextPollIn(0, n)), [8_000, 1_200, 2_400, 8_000, 8_000]);
+  assert.equal(nextPollIn(2, 1), 20_000, "failures first");
+  assert.deepEqual([...LIVE_AGAIN_MS], [1_200, 2_400]);
   assert.deepEqual([...LIVE_BACKOFF_MS], [10_000, 20_000, 40_000, 60_000]);
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ask, ownersUrl } from "@/lib/hub/deskAsk";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
@@ -19,20 +19,29 @@ import Term from "../../subnets/_components/Term";
 import { useChart, warmChart } from "../../terminal/_components/live";
 import { Change, Net, NetStar, Owner, usePrices } from "./bits";
 
-const got = new Map<number, Promise<TopTen>>();
-/** A subnet's ten biggest wallets, from the members' own route; asked once a visit. */
+const KEEP_MS = 30 * 60_000;
+const got = new Map<number, { at: number; read: Promise<TopTen> }>();
+/** A subnet's ten biggest wallets, from the members' own route; asked once in half an hour. */
 function topTen(n: number): Promise<TopTen> {
   const was = got.get(n);
-  if (was) return was;
-  const p = ask(ownersUrl(n)).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
-  got.set(n, p);
-  p.catch(() => got.delete(n));
-  return p;
+  if (was && Date.now() - was.at < KEEP_MS) return was.read;
+  const read = ask(ownersUrl(n)).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
+  got.set(n, { at: Date.now(), read });
+  read.catch(() => got.delete(n));
+  return read;
 }
-/** Asked for as the finger goes down, so they are on their way when the window opens. */
+/** Asked for as the finger goes down, so they are on their way when the window opens. A finger that turns out to scroll asks for nothing. */
 export function warmNet(n: number): void {
-  warmChart(n);
-  topTen(n).catch(() => undefined);
+  const off = () => {
+    clearTimeout(t);
+    removeEventListener("pointercancel", off, true);
+  };
+  const t = setTimeout(() => {
+    off();
+    warmChart(n);
+    topTen(n).catch(() => undefined);
+  }, 60);
+  addEventListener("pointercancel", off, true);
 }
 
 /** What the window reads of a page: Trending has no wallets to show. */
@@ -125,14 +134,20 @@ export function TopView({ mark, ...at }: Props & { mark: string[] }) {
 }
 
 /** `bare`: under a title of its own (the Terminal's tile). */
-export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { mark: string[]; bare?: boolean }) {
+export const Ten = memo(function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { mark: string[]; bare?: boolean }) {
   const [top, setTop] = useState<TopTen | "wait" | "failed">("wait");
   const { price, amount } = usePrices(view);
   useEffect(() => {
     let on = true;
-    topTen(n).then((t) => on && setTop(t), () => on && setTop("failed"));
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      topTen(n).then((t) => on && setTop(t), () => on && setTop((was) => (typeof was === "object" ? was : "failed")));
+    };
+    read();
+    const t = setInterval(read, 60_000);
     return () => {
       on = false;
+      clearInterval(t);
     };
   }, [n]);
   const all = [...view.whales, ...view.movers];
@@ -159,4 +174,4 @@ export function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { ma
       )}
     </>
   );
-}
+});

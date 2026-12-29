@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { since } from "@/lib/hub/activity";
 import { tapeFlow } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
@@ -17,7 +17,7 @@ const SIZES = [
 type Size = (typeof SIZES)[number]["key"];
 
 /** Every purchase and sale of a subnet's token as its block arrives: beside Trending, and in the Terminal. `only`: one subnet's. */
-export default function Tape({ view, only, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "who" | "codes">; only?: number | null; rows?: number; onNet: (n: number) => void }) {
+function Tape({ view, only, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "who" | "codes">; only?: number | null; rows?: number; onNet: (n: number) => void }) {
   const tape = useTape(view.codes);
   const { usd, amount } = usePrices(view);
   const [size, setSize] = useState<Size>("100");
@@ -27,7 +27,8 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: Pick<Whal
   const shown = mine.filter((t) => t.tao >= min).slice(0, rows);
   const { bought, sold } = tapeFlow(mine, 0);
   const all = bought + sold;
-  const now = tape.trades[0]?.ts ?? 0;
+  // the newest block's time, so the ages move on with the chain when nobody trades
+  const now = Math.max(tape.at ?? 0, tape.trades[0]?.ts ?? 0);
   const minutes = tape.since === null ? 0 : Math.max(1, Math.round((Math.max(now, tape.since) - tape.since) / 60_000));
   return (
     <div className="wh-tape">
@@ -61,3 +62,5 @@ export default function Tape({ view, only, rows = 12, onNet }: { view: Pick<Whal
     </div>
   );
 }
+
+export default memo(Tape);

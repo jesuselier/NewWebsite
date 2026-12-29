@@ -8839,3 +8839,39 @@ Jesus: "Work on the terminal design upgrade, any fixes any redundant info, fast 
 - **In columns.** Trending's market cap, volume and score, and the wallets' amounts, whose bars were each a different length.
 - **Quiet.** With a mouse a tile's two buttons show when it is pointed at or holds the keyboard.
 - **A phone:** the five screens are a menu beside the prices, so the tiles start about 50 px higher.
+
+## Dec 29, 2026: the Terminal, lighter and steadier
+
+Jesus: "Can u optimize terminal to make it less laggy and update more consistently".
+
+- **Subnet prices come with each block.** They were 34 to 55 s old and moved after 10 to 25 s, some blocks never: our endpoint
+  reads the newest finalized block and is handed out through a copy. The Terminal and Trending now ask the chain for every
+  price on the line the trades already come over (`tapeStore.ts`, `chainPart` in `live.ts`): about a second after the block,
+  together with its trades. A screen without trades asks for the prices only, some 3 KB a block (the events are 35 to 50).
+  The endpoint stands in whenever that line is down; whichever block is newer counts.
+- **TAO's price** was 5 to 15 s old: every second ask got the same copy again. The page now asks 8 s after something new and
+  1.2 s after the same again (`nextPollIn`), so it is 1 to 4 s old, every 10 to 12 s, for no more work on the server. The Hub
+  and the subnet pages ask the same way.
+- **A dead line is noticed.** No block for 40 s, or the network back after it was gone: a new line at once. Before, it stayed
+  silent until the page was opened again. How long ago a trade was counts from the newest block, so it does not stand still
+  when nobody trades. Away for longer than 30 blocks, the list of trades begins again, with no hole in it.
+- **Drawn again only for its own numbers.** A tile's functions stay the same ones (`useSteady`), a tile nothing was changed in
+  stays the same object (`settled`), a row of the watchlist is drawn alone (`WatchRow`), and a reader of TAO's price is not
+  woken by the other coins (`useLiveTao`).
+- **A price lights up when the number you see moved**, once. Before, every row lit up whenever TAO's dollar price did, and again
+  when a list was sorted.
+- **The chart:** pointing at a candle dims them all at once and draws the one on top (`CandleView.tsx`, for every chart of the
+  site). A tile that takes the whole screen does it at once and fills with every number a moment later.
+- Measured against the version before it, in turns on the same computer slowed four times. Left alone: a computer 108 to 51 ms
+  of work a second, a phone 50 to 7. A tap on a subnet answers after 104 ms, before 168. The watchlist over the whole screen
+  184, before 600, and back 448, before 616. Sorting on a phone takes 380 ms of work, before 650 to 1,070. Pointing along the
+  chart a fifth less.
+- **Volume and inflow could go blank for every subnet for half an hour.** They are read with the prices and get 4 s after them;
+  a read they were too slow for was kept as it was. The flows of the last good read now stand in for up to three hours, with
+  their own blocks (`keepFlows`; the store has a copy for a server that just woke up, `bt-flows`), and the log says so. A window
+  the pool check hid stays hidden.
+- **The line over the chart** lost its end on a laptop ("Closed" was cut off at 1280 and 1440). It is smaller there, and what
+  still has no room is left out whole, what the candle opened at first.
+- **Live trades out of order.** The trades from before the page opened were timed from the moment our server asked, so an older
+  one could say "Now" under a newer one that said "12s". Each block's own time comes with its events now (`timeIn` in
+  `tape.ts`), and an answer is handed out for 6 s, not 12, so no block falls between it and the first one the page hears.

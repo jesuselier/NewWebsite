@@ -3,17 +3,18 @@
 import { useEffect, useState } from "react";
 import { ask, chartUrl } from "@/lib/hub/deskAsk";
 import type { ChartData, Live, TermRow, TermView } from "@/lib/hub/terminal";
-import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
+import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import { useUnit } from "../../subnets/_components/unit";
 
-/** Every price now: the page's own until the live feed brings newer ones. */
+const MINUTE = 60_000;
+/** Every price now: the page's own until the live feed brings newer ones. `at` is that price's time to the minute: it
+ * chooses the hour's reading and the candle, and a row whose own numbers stand still is not drawn again for it. */
 export function useNows(view: TermView): { usd: number | null; unit: "usd" | "tao"; at: number; live: (r: TermRow) => Live } {
   const chain = useLiveChain();
-  const mids = useLiveMids();
   const fresh = chain && chain.t > view.at ? chain : null;
-  const usd = (mids && mids.t > view.at ? mids.mids.get("TAO") : undefined) ?? view.taoUsd;
+  const usd = useLiveTao(view.at) ?? view.taoUsd;
   const unit = useUnit(usd !== null);
-  const at = fresh?.t ?? view.at;
+  const at = fresh ? Math.max(view.at, Math.floor(fresh.t / MINUTE) * MINUTE) : view.at;
   return { usd, unit, at, live: (r) => ({ px: r.px === null ? null : (fresh?.prices.get(r.n) ?? r.px), usd, unit, at }) };
 }
 

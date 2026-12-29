@@ -2,7 +2,8 @@
 // market"). The page is the ISR copy, refreshed about every half hour (HubClient.tsx; once a minute until Dec 15,
 // 2026); between those refreshes the browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live)
 // every LIVE_POLL_MS while the tab is visible, for the fast numbers only: Hyperliquid's mid of every perp and every
-// subnet's alpha price at the chain's newest finalized block. Everything else (volume, open interest, the archive's
+// subnet's alpha price at the chain's newest finalized block. The Terminal and Trending hear each block's prices from the
+// chain itself as well (chainPart below; whales/_components/tapeStore.ts). Everything else (volume, open interest, the archive's
 // anchors and flows) keeps coming from the page's refresh.
 //
 // This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
@@ -23,16 +24,24 @@ import type { CoinMark, SourceId } from "./types";
 /** The live endpoint, on our own origin (served at joinswarm.ai only: on the other site's host next.config.ts sends
  * /swarm/api/* back to joinswarm.ai). */
 export const LIVE_PATH = "/swarm/api/hub/live";
-/** How often a visible tab asks (the endpoint's CDN copy lives as long: Cache-Control s-maxage=5). */
-export const LIVE_POLL_MS = 5_000;
+/**
+ * How long a visible tab waits after an answer with something newer in it. The endpoint's CDN copy lives 5 s (Cache-Control
+ * s-maxage=5): the ask after that is handed the old copy while a new one is made, and the one LIVE_AGAIN_MS later gets
+ * the new one. Until Dec 29, 2026 every ask was 5 s after the last, so every second one brought nothing: the numbers were
+ * 5 to 15 s old and came after 5, 10 or 15 s (measured). Now they are 1 to 4 s old and come every 10 to 12 s, for as many
+ * runs of the endpoint as before.
+ */
+export const LIVE_POLL_MS = 8_000;
+/** After an answer with nothing newer: the new copy is being made. After as many in a row as there are steps, the usual wait. */
+export const LIVE_AGAIN_MS = [1_200, 2_400] as const;
 /** A request with no answer by then is given up (and counts as a failure). */
 export const LIVE_TIMEOUT_MS = 8_000;
 /** After 1, 2, 3, 4 or more failures in a row, the next ask waits this long; the last numbers stay on screen. */
 export const LIVE_BACKOFF_MS = [10_000, 20_000, 40_000, 60_000] as const;
 
-/** When the next ask goes out after `errors` failures in a row (0: the normal cadence). */
-export function nextPollIn(errors: number): number {
-  if (!(errors > 0)) return LIVE_POLL_MS;
+/** When the next ask goes out after `errors` failures in a row (0: the normal cadence), or `same` answers in a row with nothing newer. */
+export function nextPollIn(errors: number, same = 0): number {
+  if (!(errors > 0)) return LIVE_AGAIN_MS[same - 1] ?? LIVE_POLL_MS;
   return LIVE_BACKOFF_MS[Math.min(errors, LIVE_BACKOFF_MS.length) - 1];
 }
 
@@ -134,6 +143,35 @@ export function mergeLive(prev: LiveData | null, next: LiveData): LiveData {
         : null;
   if (prev && hl === prev.hl && bt === prev.bt) return prev;
   return { hl, bt };
+}
+
+/** The runtime's own list of every subnet's price; the server's live read asks for it too (bittensorReader.ts readLiveHead). */
+export const PRICES_CALL = "SwapRuntimeApi_current_alpha_price_all";
+/**
+ * That list as a browser gets it from the chain, for the block and time it was asked at: a SCALE Vec of (netuid u16, price
+ * u64 in rao per alpha), little endian. Null when it is anything else, down to a byte left over, so a runtime that changes
+ * its shape leaves the page on the endpoint's prices. Root is left out, as decodePrices leaves it.
+ */
+export function chainPart(hex: unknown, block: number, t: number): LiveChain | null {
+  if (typeof hex !== "string" || !/^0x(?:[0-9a-f]{2})+$/.test(hex) || !okT(t) || !Number.isSafeInteger(block) || block <= 0) return null;
+  const at = (i: number) => parseInt(hex.slice(2 + i * 2, 4 + i * 2), 16);
+  const size = [1, 2, 4][at(0) & 3];
+  if (!size || hex.length < 2 + size * 2) return null;
+  let n = 0;
+  for (let i = size - 1; i >= 0; i--) n = n * 256 + at(i);
+  n = Math.floor(n / 4);
+  if (!n || hex.length !== 2 + (size + n * 10) * 2) return null;
+  const prices = new Map<number, number>();
+  for (let k = 0; k < n; k++) {
+    const from = size + k * 10;
+    const net = at(from) + at(from + 1) * 256;
+    let rao = 0;
+    for (let i = 9; i >= 2; i--) rao = rao * 256 + at(from + i);
+    if (prices.has(net) || !Number.isSafeInteger(rao)) return null;
+    prices.set(net, rao / 1e9);
+  }
+  prices.delete(0);
+  return prices.size ? { t, block, prices, list: [...prices].sort((x, y) => x[0] - y[0]) } : null;
 }
 
 /**

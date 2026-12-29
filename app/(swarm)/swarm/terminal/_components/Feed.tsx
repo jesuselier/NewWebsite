@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { activity, since, type Act } from "@/lib/hub/activity";
 import { rawOfAddress } from "@/lib/hub/tape";
 import type { TrendPage } from "@/lib/hub/trendPage";
@@ -28,7 +28,7 @@ type Show = (typeof SHOW)[number]["key"];
 const NEWS_USD = 1_000;
 
 /** Everything that happens in one list, the newest on top: trades, moves over 5% in an hour, the day's whale moves, new subnets. */
-export default function Feed({ view, page, rows, onNet }: { view: WhaleView; page: TrendPage | null; rows: number; onNet: (n: number) => void }) {
+function Feed({ view, page, rows, onNet }: { view: WhaleView; page: TrendPage | null; rows: number; onNet: (n: number) => void }) {
   const tape = useTape(view.codes);
   return <List view={view} page={page ?? NO_PAGE} waiting={page === null} rows={rows} onNet={onNet} tape={tape} />;
 }
@@ -45,7 +45,7 @@ function List({ view, page, waiting, rows, onNet, tape }: { view: WhaleView; pag
   const nets = useSubnets();
   const mine = useMemo(() => new Set(wallets.map(rawOfAddress)), [wallets]);
   const clock = useNow() ?? view.at;
-  const now = Math.max(tape.trades[0]?.ts ?? 0, clock);
+  const now = Math.max(tape.at ?? 0, clock);
   const whales = (view.moves["1d"] ?? []).map((move) => ({ move, tao: move[2] * price(move[1]) })).filter((x) => Math.abs(x.tao) * (usd ?? 200) >= MOVE_USD * 0.9);
   const all = activity({ trades: tape.trades, moves, whales, fresh: page.fresh, min: NEWS_USD / (usd ?? 200), mine, now });
   const ours = (a: Act) => (nets?.includes(a.n) ?? false) || (a.is === "trade" ? mine.has(a.w) : a.is === "whale" && wallets.includes(a.w));
@@ -75,3 +75,5 @@ function List({ view, page, waiting, rows, onNet, tape }: { view: WhaleView; pag
     </>
   );
 }
+
+export default memo(Feed);

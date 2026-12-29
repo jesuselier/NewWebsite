@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ACT_WORDS, MOVE_USD, moveRows, soldWords, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
@@ -20,7 +20,7 @@ type Show = (typeof SHOW)[number]["key"];
     sold is one row, with how much of its bag went (Dec 29, 2026: one that left 20 subnets was 5 rows of "Sold"). A tap on the
     subnet opens the subnet, anywhere else on the row the wallet's holdings (Jesus, Dec 28, 2026: "if I click on an address
     it should show me holdings quickly / If I click on the subnet it should show me the subnet quickly"). */
-export default function Moves({ view, span, rows = 10, only, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; onWallet: (w: string) => void; onNet: (n: number) => void }) {
+function Moves({ view, span, rows = 10, only, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; onWallet: (w: string) => void; onNet: (n: number) => void }) {
   const { price, usd, amount } = usePrices(view);
   const [show, setShow] = useState<Show>("all");
   const [open, setOpen] = useState(false);
@@ -60,3 +60,5 @@ export default function Moves({ view, span, rows = 10, only, onWallet, onNet }: 
     </div>
   );
 }
+
+export default memo(Moves);

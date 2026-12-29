@@ -29,7 +29,7 @@ const BUSY_MS = 30_000;
  *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
  *   toggles, open tables and How to read this, tooltips, the scroll position).
  * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
- *   endpoint every 5 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
+ *   endpoint about every 9 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
  *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the
  *   next refresh, so nothing moves in front of the reader.
  * - Campaign and affiliate links: the Join Swarm links to the pitch (/join, a[data-join]) carry the page's own utm_*

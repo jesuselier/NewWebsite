@@ -7,7 +7,7 @@ import { liveWire, type LiveWire } from "./live";
 import { answerBy, HOURS_EVERY_MS, keptRead, liveReads, type LiveMidsRead } from "./liveReads";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, hlInfo, sized } from "./sources";
 
-// The live endpoint's two reads (app/(swarm)/swarm/api/hub/live; the browser asks it every 5 s while the tab is
+// The live endpoint's two reads (app/(swarm)/swarm/api/hub/live; the browser asks it about every 9 s while the tab is
 // visible, lib/hub/live.ts). Visitors never call a source: each server instance reads each one at most once per window,
 // one read at a time, and keeps the answer in its own memory (lib/hub/liveReads.ts, which says why it is not a Data
 // Cache entry), so the sources see a few calls a minute per instance however many tabs are open.

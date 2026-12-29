@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { bands, bookKey, ema, endsOf, farFrom, fibPrice, FIBS, INDICATORS, macd, MOST, onward, overCandles, PANES, pinTo, rsi, shift, TOOLS, type Drawn, type Geo, type IndKey, type Tool } from "@/lib/hub/chartTools";
 import type { SubCandle } from "@/lib/hub/subnetCandles";
 import Window from "../../_member/Window";
@@ -124,14 +124,15 @@ export function useChartTools({ n, unit, candles, lead, inds, onInds, p }: Props
     </div>
   );
 
-  const val = (row: Row | undefined, g: Geo) => row?.[g.sel ?? row.length - 1] ?? null;
-  const keys = (g: Geo): ReactNode => {
-    const rows = ([["ema9", "EMA 9"], ["ema21", "EMA 21"], ["ema50", "EMA 50"]] as const).flatMap(([k, name]) => (made[k] ? [{ k, name, v: val(made[k], g) }] : []));
+  /** `on`: the candle being read out, by its place in the list; the newest when none is. */
+  const val = (row: Row | undefined, on: number | null) => row?.[on ?? row.length - 1] ?? null;
+  const keys = (on: number | null): ReactNode => {
+    const rows = ([["ema9", "EMA 9"], ["ema21", "EMA 21"], ["ema50", "EMA 50"]] as const).flatMap(([k, name]) => (made[k] ? [{ k, name, v: val(made[k], on) }] : []));
     if (!rows.length && !made.mid) return null;
     return (
       <ul className="ti-key">
         {rows.map((r) => <li key={r.k} data-k={r.k}>{r.name} <b>{r.v === null ? "" : p(r.v)}</b></li>)}
-        {made.mid ? <li data-k="boll">Bollinger <b>{val(made.lo, g) === null ? "" : `${p(val(made.lo, g)!)} to ${p(val(made.up, g)!)}`}</b></li> : null}
+        {made.mid ? <li data-k="boll">Bollinger <b>{val(made.lo, on) === null ? "" : `${p(val(made.lo, on)!)} to ${p(val(made.up, on)!)}`}</b></li> : null}
       </ul>
     );
   };
@@ -147,10 +148,10 @@ export function useChartTools({ n, unit, candles, lead, inds, onInds, p }: Props
       <Lines g={g} c={c} lines={lines} p={p} draw={draw} tool={tool} sel={sel} onSel={setSel} onAdd={add} onChange={(i, d) => put(lines.map((x, j) => (j === i ? d : x)))} onDrop={drop} onStop={stop} />
     </>
   );
-  const under = (g: Geo) => (
+  const under = (g: Geo, on: number | null) => (
     <>
-      {made.rsi ? <Rsi g={g} c={c} row={made.rsi} now={val(made.rsi, g)} /> : null}
-      {made.bars && made.line && made.signal ? <Macd g={g} c={c} line={made.line} signal={made.signal} bars={made.bars} /> : null}
+      {made.rsi ? <Rsi g={g} c={c} on={on} row={made.rsi} now={val(made.rsi, on)} /> : null}
+      {made.bars && made.line && made.signal ? <Macd g={g} c={c} on={on} line={made.line} signal={made.signal} bars={made.bars} now={val(made.bars, on)} /> : null}
     </>
   );
   return { aside, tools: { over, under, panes: inds.filter((k) => PANES.includes(k)).length, bar, key: keys } };
@@ -168,43 +169,62 @@ function Band({ c, g, up, lo, mid }: { c: readonly SubCandle[]; g: Geo; up: Row;
   );
 }
 
-const Cross = ({ g }: { g: Geo }) => (g.sel === null ? null : <path data-k="cross" d={`M${g.x(g.t0 + (g.sel + 0.5) * g.step)} 0V100`} />);
+const Cross = ({ g, on }: { g: Geo; on: number | null }) => (on === null ? null : <path data-k="cross" d={`M${g.x(g.t0 + (on + 0.5) * g.step)} 0V100`} />);
+type Pane = { g: Geo; c: readonly SubCandle[]; on: number | null; now: number | null };
 
-function Rsi({ g, c, row, now }: { g: Geo; c: readonly SubCandle[]; row: Row; now: number | null }) {
-  const y = (v: number) => 96 - v * 0.92;
+const rsiY = (v: number) => 96 - v * 0.92;
+const RsiPlot = memo(function RsiPlot({ g, c, row }: { g: Geo; c: readonly SubCandle[]; row: Row }) {
+  return (
+    <>
+      <rect x="0" width="100" y={rsiY(70)} height={rsiY(30) - rsiY(70)} />
+      <path data-k="ema21" d={pathOf(row, c, g, rsiY)} />
+    </>
+  );
+});
+function Rsi({ g, c, on, row, now }: Pane & { row: Row }) {
   return (
     <>
       <div className="ti-pane" role="img" aria-label={`RSI ${now === null ? "not known yet" : Math.round(now)}`}>
         <svg className="ti-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="0" width="100" y={y(70)} height={y(30) - y(70)} />
-          <Cross g={g} />
-          <path data-k="ema21" d={pathOf(row, c, g, y)} />
+          <RsiPlot g={g} c={c} row={row} />
+          <Cross g={g} on={on} />
         </svg>
         <b>RSI <i data-tone={now === null ? undefined : now >= 70 ? "dn" : now <= 30 ? "up" : undefined}>{now === null ? "" : now.toFixed(0)}</i></b>
       </div>
-      <div className="ti-side" aria-hidden="true"><span style={{ top: `${y(70)}%` }}>70</span><span style={{ top: `${y(30)}%` }}>30</span></div>
+      <div className="ti-side" aria-hidden="true"><span style={{ top: `${rsiY(70)}%` }}>70</span><span style={{ top: `${rsiY(30)}%` }}>30</span></div>
     </>
   );
 }
 
-function Macd({ g, c, line, signal, bars }: { g: Geo; c: readonly SubCandle[]; line: Row; signal: Row; bars: Row }) {
+type MacdRows = { line: Row; signal: Row; bars: Row };
+const macdY = ({ line, signal, bars }: MacdRows) => {
   const all = [...line, ...signal, ...bars].map((v) => v ?? 0);
   const [hi, lo] = [Math.max(1e-12, ...all), Math.min(0, ...all)];
-  const y = (v: number) => 8 + ((hi - v) / (hi - lo)) * 84;
+  return (v: number) => 8 + ((hi - v) / (hi - lo)) * 84;
+};
+const MacdPlot = memo(function MacdPlot({ g, c, line, signal, bars }: { g: Geo; c: readonly SubCandle[] } & MacdRows) {
+  const y = macdY({ line, signal, bars });
   const w = 64 / g.n;
-  const now = bars[g.sel ?? bars.length - 1] ?? null;
+  return (
+    <>
+      {c.map((k, i) => (bars[i] === null ? null : <rect key={k[0]} className={bars[i]! >= 0 ? "up" : "dn"} x={g.x(at(k, g)) - w / 2} width={w} y={Math.min(y(0), y(bars[i]!))} height={Math.max(0.6, Math.abs(y(bars[i]!) - y(0)))} />))}
+      <path data-k="ema21" d={pathOf(line, c, g, y)} />
+      <path data-k="ema9" d={pathOf(signal, c, g, y)} />
+    </>
+  );
+});
+function Macd({ g, c, on, line, signal, bars, now }: Pane & MacdRows) {
+  const zero = useMemo(() => macdY({ line, signal, bars })(0), [line, signal, bars]);
   return (
     <>
       <div className="ti-pane" role="img" aria-label={`MACD ${now === null ? "not known yet" : now >= 0 ? "above its signal line" : "below its signal line"}`}>
         <svg className="ti-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {c.map((k, i) => (bars[i] === null ? null : <rect key={k[0]} className={bars[i]! >= 0 ? "up" : "dn"} x={g.x(at(k, g)) - w / 2} width={w} y={Math.min(y(0), y(bars[i]!))} height={Math.max(0.6, Math.abs(y(bars[i]!) - y(0)))} />))}
-          <Cross g={g} />
-          <path data-k="ema21" d={pathOf(line, c, g, y)} />
-          <path data-k="ema9" d={pathOf(signal, c, g, y)} />
+          <MacdPlot g={g} c={c} line={line} signal={signal} bars={bars} />
+          <Cross g={g} on={on} />
         </svg>
         <b>MACD <i data-tone={now === null ? undefined : now >= 0 ? "up" : "dn"}>{now === null ? "" : now >= 0 ? "Building" : "Fading"}</i></b>
       </div>
-      <div className="ti-side" aria-hidden="true"><span style={{ top: `${y(0)}%` }}>0</span></div>
+      <div className="ti-side" aria-hidden="true"><span style={{ top: `${zero}%` }}>0</span></div>
     </>
   );
 }
