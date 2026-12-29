@@ -14,7 +14,7 @@ import type { Desk } from "./Tiles";
 /** What stands first in the list of subnets: TAO's own chart, or every subnet at once. */
 const ZERO: Partial<Record<TileState["kind"], string>> = { chart: "TAO", tape: "All subnets", moves: "All subnets" };
 
-/** One tile's window: which subnet, which numbers, how big, where. */
+/** One tile's window: which subnet, which numbers, how big, where (a phone has Arrange for that). */
 export default function EditTile({ t, desk, title, place, count, onMove, onDrop }: { t: TileState; desk: Desk; title: string; place: number; count: number; onMove: (to: number) => void; onDrop: () => void }) {
   const { narrow } = desk;
   const spec = TILES[t.kind];
@@ -33,16 +33,16 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
       {one || (goes && !t.go) ? <Nets rows={desk.view.rows} zero={ZERO[t.kind]} is={(n) => (n === 0 ? !t.n : t.n === n)} onPick={(n) => set({ n: n || (t.kind === "chart" ? 0 : undefined) })} /> : null}
       {t.kind === "list" ? <ListChoices t={t} rows={desk.view.rows} set={set} /> : null}
       {CUTTABLE.includes(t.kind) ? <Cuts cut={t.cut ?? {}} set={(cut) => set({ cut })} /> : null}
-      <h3>Place{narrow ? "" : " and size"}</h3>
-      <div className="tm-steps">
-        <Step label="Place" value={`${place + 1} of ${count}`} less={place > 0 ? () => onMove(place - 1) : null} more={place < count - 1 ? () => onMove(place + 1) : null} words={["Earlier", "Later"]} />
-        {narrow ? null : (
-          <>
+      {narrow ? null : (
+        <>
+          <h3>Place and size</h3>
+          <div className="tm-steps">
+            <Step label="Place" value={`${place + 1} of ${count}`} less={place > 0 ? () => onMove(place - 1) : null} more={place < count - 1 ? () => onMove(place + 1) : null} words={["Earlier", "Later"]} />
             <Step label="Width" value={`${t.w} of ${COLUMNS}`} less={t.w > spec.minW ? () => set({ w: t.w - 1 }) : null} more={t.w < COLUMNS ? () => set({ w: t.w + 1 }) : null} words={["Narrower", "Wider"]} />
             <Step label="Height" value={`${t.h}`} less={t.h > spec.minH ? () => set({ h: t.h - 1 }) : null} more={t.h < MAX_H ? () => set({ h: t.h + 1 }) : null} words={["Shorter", "Taller"]} />
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
       <button type="button" className="btn-out tm-drop" onClick={onDrop}>Remove this tile</button>
     </>
   );
@@ -87,8 +87,7 @@ function Step({ label, value, less, more, words }: { label: string; value: strin
   );
 }
 
-/** Every subnet, the biggest first, with a search over them. `many`: more than one can be on. */
-/** The subnets to pick from, found by name or number. */
+/** Every subnet, the biggest first, found by name or number. `many`: more than one can be on. */
 export function Nets({ rows, zero, is, onPick, many }: { rows: readonly TermRow[]; zero?: string; is: (n: number) => boolean; onPick: (n: number) => void; many?: boolean }) {
   const [text, setText] = useState("");
   const found = useMemo(() => findNames(rows, text), [rows, text]);

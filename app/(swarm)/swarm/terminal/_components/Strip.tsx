@@ -4,9 +4,10 @@ import { usdPrice } from "@/lib/hub/format";
 import { priceText } from "@/lib/hub/subnetView";
 import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
 import { useSubnets } from "../../whales/_components/follow";
+import { warmNet } from "../../whales/_components/SubnetCard";
 import { Mark, Pct, Tick } from "./bits";
 import Icon from "./Icon";
-import { useNows } from "./live";
+import { useNows, warmChart } from "./live";
 
 /** Shown until the member follows a subnet: the biggest ones. */
 const FIRST = 6;
@@ -20,7 +21,7 @@ export default function Strip({ view, on, onNet, onEdit }: { view: TermView; on:
   const chip = (n: number, row: TermRow | null, px: number | null, text: string, by: number | null) => {
     const go = onNet(n);
     const inside = <><Mark row={row} size={24} /><b>{row?.name ?? "TAO"}</b><Tick value={px}>{text}</Tick><Pct by={by} none={row ? noChange(row, "d1") : ""} /></>;
-    return <li key={n}>{go ? <button type="button" aria-current={on === n || undefined} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
+    return <li key={n}>{go ? <button type="button" aria-current={on === n || undefined} onPointerDown={() => (n ? warmNet(n) : warmChart(0))} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
   };
   return (
     <div className="tm-strip">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ask, ownersUrl } from "@/lib/hub/deskAsk";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
 import { usualWords } from "@/lib/hub/marketDay";
@@ -23,7 +24,7 @@ const got = new Map<number, Promise<TopTen>>();
 function topTen(n: number): Promise<TopTen> {
   const was = got.get(n);
   if (was) return was;
-  const p = fetch(`/swarm/api/hub/whales/${n}`).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
+  const p = ask(ownersUrl(n)).then((r) => (r.ok ? (r.json() as Promise<TopTen>) : Promise.reject(new Error(String(r.status)))));
   got.set(n, p);
   p.catch(() => got.delete(n));
   return p;

@@ -51,7 +51,7 @@ function packed({ tiles }) {
 test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): every start is ten rows with no hole, and the rows share the window's height", () => {
   for (const { key } of T.SCREENS.filter((s) => s.key !== "own")) assert.deepEqual(packed(T.STARTS[key]), { rows: T.FIT, empty: 0 }, key);
   const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
-  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--row\) - 24px\); \}/);
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--row\) - var\(--foot\) - 16px\); \}/);
   // what is in a tile never makes it taller, or the rows would not fit
   assert.match(css, /\.tm-tile \{[^}]*container-type: size; \}/);
   // less room for a row only where a mouse points
@@ -275,4 +275,17 @@ test("the tiles' words: names of at most 3 words, one line of at most 7, nothing
     assert.ok(!/[–—]|every \d|minute|hour(?!s)|live(?! trades)/i.test(`${s.name.replace("Live trades", "")} ${s.line}`), k);
   }
   assert.equal(new Set(T.COLS.map((c) => c.short)).size, T.COLS.length);
+});
+
+test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info, fast sleek\")", () => {
+  const dir = "app/(swarm)/swarm/terminal/";
+  const tiles = read(`${dir}_components/Tiles.tsx`);
+  assert.match(tiles, /const said = t\.kind === "stats" && !desk\.narrow && desk\.big !== t\.id && desk\.charts\.includes\(t\.n \?\? 0\);/, "a price beside its own chart");
+  const view = read(`${dir}_views/TerminalView.tsx`);
+  assert.ok(!/<details|ga-foot|Swarm hub/.test(view), "nothing under the tiles but one line");
+  const css = read(`${dir}_components/terminal.css`);
+  assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
+  assert.match(css, /:is\(\.tm-tile:hover, \.tm-tile:focus-within, \[data-full\]\) \.tm-acts \{ opacity: 1; \}/, "a tile's buttons are there for the keyboard too");
+  // the empty tiles before the numbers are the member's own screen
+  assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on\)/);
 });
