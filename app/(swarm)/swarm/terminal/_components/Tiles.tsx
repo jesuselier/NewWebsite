@@ -16,7 +16,8 @@ import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
 import { HotList, NewList } from "../../trending/_components/TrendLists";
-import { Change, Net, TaoMark, usePrices } from "../../whales/_components/bits";
+import { Change, Net, NetStar, TaoMark, usePrices } from "../../whales/_components/bits";
+import { useSubnets } from "../../whales/_components/follow";
 import Moves from "../../whales/_components/Moves";
 import type { Look } from "../../whales/_components/Sheet";
 import { Ten, warmNet } from "../../whales/_components/SubnetCard";
@@ -25,6 +26,7 @@ import WhaleList from "../../whales/_components/WhaleList";
 import { Choose, Mark, Pct, Tick, Toned } from "./bits";
 import { useChartTools } from "./ChartTools";
 import Feed from "./Feed";
+import Icon from "./Icon";
 import { useChart, useNows } from "./live";
 import { MonthsTile, TrendTile } from "./TaoTiles";
 import { useWallet } from "./wallet";
@@ -49,6 +51,8 @@ export type Desk = {
   wallet: (w: string) => void;
   /** Opens a tile's own window. */
   edit: (id: string) => void;
+  /** Opens every subnet with its star. */
+  stars: () => void;
   /** The subnet the charts are on. */
   on: number | undefined;
   /** Every subnet a chart on this screen shows. */
@@ -69,6 +73,7 @@ export function titleOf(t: TileState, desk: Desk): string {
   if (t.kind === "holders" && row) return `${row.name} wallets`;
   if (t.kind === "tape" && row) return `${row.name} trades`;
   if (t.kind === "moves" && row) return `${row.name} whales`;
+  if (t.kind === "list" && t.all) return "All subnets";
   return TILES[t.kind].name;
 }
 
@@ -101,15 +106,18 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
   // beside a chart of the same subnet its price has been said
   const said = t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
   return (
-    <h2>
-      <button type="button" className="tm-name" onClick={() => desk.edit(t.id)}>
-        <Mark row={row} size={28} />
-        <span>{title}</span>
-        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        <span className="sr-only">, change</span>
-      </button>
-      {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
-    </h2>
+    <>
+      {row && t.kind === "chart" ? <NetStar n={row.n} name={row.name} /> : null}
+      <h2>
+        <button type="button" className="tm-name" onClick={() => desk.edit(t.id)}>
+          <Mark row={row} size={28} />
+          <span>{title}</span>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span className="sr-only">, change</span>
+        </button>
+        {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
+      </h2>
+    </>
   );
 }
 
@@ -186,7 +194,6 @@ function PairsTile({ t, desk }: Props) {
   return (
     <>
       <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
-      <div className="tr-head"><h3>Over 5% in an hour</h3></div>
       <HotList page={data} base={desk.base} onLook={desk.focus} keep={keep} />
     </>
   );
@@ -228,14 +235,17 @@ type RowProps = Pick<Live, "px" | "usd" | "unit" | "at"> & { r: TermRow; cols: r
 const WatchRow = memo(function WatchRow({ r, cols, view, on, onNet, px, usd, unit, at }: RowProps) {
   const now = { px, usd, unit, at };
   return (
-    <tr aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
-      <th scope="row"><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></th>
+    <tr aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={(e) => (e.target as Element).closest(".wh-star") || onNet(r.n)}>
+      <th scope="row"><div><NetStar n={r.n} name={r.name} /><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></div></th>
       {cols.map((c) => <td key={c}><Cell r={r} col={c} now={now} view={view} /></td>)}
     </tr>
   );
 });
+/** The subnets the member starred, and no others (Jesus, Dec 29, 2026: "it's a watchlist I'm supposed to star things to add
+ * to my watchlist"); a list told to has every subnet, each with its star. */
 function ListTile({ t, desk }: Props) {
   const { view, narrow } = desk;
+  const starred = useSubnets();
   const { live, usd, unit, at } = useNows(view);
   const [open, setOpen] = useState(false);
   const body = useRef<HTMLTableSectionElement>(null);
@@ -251,12 +261,14 @@ function ListTile({ t, desk }: Props) {
   const wide = desk.big === t.id;
   const later = useDeferredValue(wide ? EVERY : own);
   const cols = wide ? later : own;
-  const all = useMemo(() => (t.ns ? t.ns.flatMap((n) => view.rows.find((r) => r.n === n) ?? []) : view.rows), [t.ns, view.rows]);
+  const all = useMemo(() => (t.all ? view.rows : (starred ?? []).flatMap((n) => view.rows.find((r) => r.n === n) ?? [])), [t.all, starred, view.rows]);
   const rows = t.cut ? all.filter((r) => keeps(r, t.cut, live(r))) : all;
   const sorted = t.sort ? sortRows(rows, t.sort, t.up === true, live, view) : rows;
   const shown = open ? sorted : sorted.slice(0, narrow ? 12 : ROWS);
   // the first tap puts the most on top, the second the least, the third the list's own order
   const order = (key: ColKey) => desk.set(t.id, t.sort !== key ? { sort: key, up: undefined } : t.up ? { sort: undefined, up: undefined } : { up: true });
+  const more = <button type="button" className="btn-out sg-all" onClick={desk.stars}>Add subnets</button>;
+  if (!all.length) return <div className="tm-none-yet"><Icon of="star" size={32} /><p>Star a subnet to watch it here</p>{more}</div>;
   return (
     <>
       <CutLine t={t} desk={desk} left={rows.length} of={all.length} />
@@ -278,6 +290,7 @@ function ListTile({ t, desk }: Props) {
         </table>
       </div>
       {narrow && shown.length < sorted.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {sorted.length}</button> : null}
+      {t.all ? null : more}
     </>
   );
 }

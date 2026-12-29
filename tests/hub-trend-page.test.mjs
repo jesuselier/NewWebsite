@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { NEW_LEAST, ageOf, byTime, justIn, newest } from "../lib/hub/trendPage.ts";
+import { NEW_LEAST, ageOf, justIn, moving, newest } from "../lib/hub/trendPage.ts";
 import { HOUR, dayShape, unpackShape } from "../lib/hub/subnetCandles.ts";
 import { stepTrend } from "../lib/hub/trending.ts";
 
@@ -11,15 +11,22 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const DAY = 86_400_000;
 const NOW = 1_798_470_000_000;
 
-test("what moves over 5% now, and what did earlier: the newest first, up or down, never a number under 5% among the first", () => {
+test("trending is one list, the newest move on top: the past hour's change while it goes on, the biggest it reached after", () => {
   const moves = stepTrend(stepTrend([], [[64, 0.08], [8, -0.06], [51, 0.02]], NOW - HOUR), [[64, 0.12], [8, -0.055], [4, 0.07]], NOW);
-  const { now, before } = byTime(moves, (n) => ({ 64: 0.044, 8: -0.055, 4: 0.071 })[n] ?? null);
-  assert.deepEqual(now.map((x) => [x.m.netuid, x.ch]), [[4, 0.071], [8, -0.055]]);
+  const list = moving(moves, (n) => ({ 64: 0.044, 8: -0.057, 4: 0.071 })[n] ?? null);
+  assert.deepEqual(list.map((x) => x.m.netuid), moves.map((m) => m.netuid), "in the order of the moves");
+  assert.equal(list[0].m.netuid, 4);
   // still lasting by the rule, yet under 5% at this minute: it stands with the biggest change it reached
-  assert.deepEqual(before.map((x) => [x.m.netuid, x.ch]), [[64, 0.12]]);
+  assert.deepEqual(Object.fromEntries(list.map((x) => [x.m.netuid, x.ch])), { 4: 0.071, 8: -0.057, 64: 0.12 });
   // no price to say so: as it was read
-  assert.equal(byTime(moves, () => null).now.length, 3);
-  assert.deepEqual(byTime([{ netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }], () => null), { now: [], before: [{ m: { netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }, ch: 0.2 }] });
+  assert.deepEqual(moving(moves, () => null).map((x) => x.ch), moves.map((m) => m.ch));
+  assert.deepEqual(moving([{ netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }], () => 0.09).map((x) => x.ch), [0.2], "one that is over keeps its own");
+});
+
+test("trending says Trending and nothing around the list (Jesus, Dec 29, 2026: \"a waste of text\")", () => {
+  const words = ["trending/_components/TrendLists.tsx", "trending/_components/TrendBoard.tsx", "trending/_views/Trending.tsx", "terminal/_components/Tiles.tsx", "terminal/_components/Feed.tsx"]
+    .map((f) => read(`app/(swarm)/swarm/${f}`).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).join("\n");
+  assert.ok(!/Over 5% in an hour|Earlier today|Biggest move|Nothing is moving/.test(words));
 });
 
 test("new subnets: the last registered first, a month of them, never fewer than ten; TAO's own is none", () => {

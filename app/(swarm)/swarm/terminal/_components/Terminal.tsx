@@ -12,11 +12,11 @@ import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { followBlocks } from "../../whales/_components/tapeStore";
-import EditTile, { Follows } from "./EditTile";
+import EditTile, { Stars } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
 import { warmChart } from "./live";
-import { keepLayout, layoutOf, showScreen, useNarrow, useReady, useSaved } from "./store";
+import { keepLayout, layoutOf, ownToStars, showScreen, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
 import Screens from "./Screens";
 import Strip, { stripOf } from "./Strip";
@@ -34,9 +34,9 @@ const toTop = () => requestAnimationFrame(() => {
   const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
   if (top < 0) scrollBy({ top });
 });
-type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "follow" } | { is: "help" } | null;
+type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "help" } | null;
 const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed"];
-const WINDOWS = { add: "Add a tile", order: "Arrange", follow: "Subnets you follow", edit: "Change this tile", help: "How to read this" } as const;
+const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", edit: "Change this tile", help: "How to read this" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
@@ -89,14 +89,18 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
       // private mode: it asks for the first screen's
     }
   }, [reads]);
-  // the charts of what the member follows are there before they are tapped
-  const near = stripOf(view.rows, useSubnets()).slice(0, 8).join();
+  const kept = useSubnets();
+  useEffect(() => ownToStars(), []);
+  // the charts of the watchlist are there before they are tapped
+  const near = stripOf(view.rows, kept).slice(0, 8).join();
   useEffect(() => {
     const t = setTimeout(() => near && near.split(",").forEach((n) => warmChart(Number(n))), 2_000);
     return () => clearTimeout(t);
   }, [near]);
 
-  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles[0];
+  // a phone never opens on an empty watchlist; a first star doesn't take it away from the chart
+  const [none] = useState(!kept?.length);
+  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles.find((t) => !none || t.kind !== "list" || t.all) ?? layout.tiles[0];
   /** Brings a tile up: its tab on a phone, its place on a computer. */
   const go = (id: string) => {
     if (!narrow) {
@@ -133,6 +137,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     go((chart ?? lead).id);
   });
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
+  const stars = useCallback(() => setOpen({ is: "stars" }), []);
   const net = useCallback((n: number) => setLook({ n }), []);
   const wallet = useCallback((w: string) => setLook({ w }), []);
   const desk: Desk = {
@@ -148,18 +153,19 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     net,
     wallet,
     edit,
+    stars,
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
   };
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
   /** Two of a kind are told apart by their subnets. */
-  const word = (t: TileState) => (layout.tiles.filter((x) => x.kind === t.kind).length > 1 ? titleOf(t, desk) : TABS[t.kind]);
+  const word = (t: TileState) => (layout.tiles.filter((x) => x.kind === t.kind).length > 1 ? titleOf(t, desk) : t.all ? "Subnets" : TABS[t.kind]);
   return (
     <div className="tm" data-on={ready || undefined}>
       <div className="tm-top">
         <Screens on={screen} onPick={(key) => { setUndo(null); setFull(null); showScreen(key); }} />
-        <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={() => setOpen({ is: "follow" })} />
+        <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={stars} />
         <div className="tm-tools">
           {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
           {layout.tiles.length > 1 ? <button type="button" className="btn-out tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
@@ -200,7 +206,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
         {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] && screen !== "own" ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
-        {open?.is === "follow" ? <Follows rows={view.rows} /> : null}
+        {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
         {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
       </Window>

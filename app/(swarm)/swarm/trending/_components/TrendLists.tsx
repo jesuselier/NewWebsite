@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 import { BUSY, lowVolume, timesText } from "@/lib/hub/marketDay";
 import { priceText } from "@/lib/hub/subnetView";
-import { moveAge, type TrendMove } from "@/lib/hub/trending";
-import { ageOf, byTime, justIn, type TrendPage, type TrendRow } from "@/lib/hub/trendPage";
+import { moveAge } from "@/lib/hub/trending";
+import { ageOf, justIn, moving, type TrendPage, type TrendRow } from "@/lib/hub/trendPage";
 import { useNow } from "../../hub/_components/clock";
 import { useLiveChain } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
@@ -35,7 +35,7 @@ function useLine({ page, base, onLook }: Props) {
   };
 }
 
-/** What moves over 5% in an hour now, and what did earlier in the day. `keep`: a tile's own filter. */
+/** The day's moves over 5% in an hour, the newest on top. `keep`: a tile's own filter. */
 export function HotList({ keep, ...props }: Props & { keep?: (r: TrendRow, live: { px: number | null; usd: number | null }) => boolean }) {
   const { page } = props;
   const { t, hour, moves } = useTrend(page);
@@ -46,13 +46,11 @@ export function HotList({ keep, ...props }: Props & { keep?: (r: TrendRow, live:
     const r = by.get(m.netuid);
     return r && (!keep || keep(r, { px: r.px === null ? null : price(r.n), usd }));
   });
-  const { now, before } = byTime(seen, (n) => hour.get(n) ?? null);
-  const move = ({ m, ch }: { m: TrendMove; ch: number }) => line(by.get(m.netuid)!, moveAge(m.at, clock, m.from), ch, `${m.netuid}:${m.at}`, m.at > page.readAt && m.from === undefined);
+  if (!seen.length) return <p className="wh-none">No big moves today.</p>;
   return (
-    <>
-      {now.length ? <ul className="tr-list">{now.map(move)}</ul> : <p className="wh-none">Nothing is moving that fast right now.</p>}
-      {before.length ? <><div className="tr-head"><h3>Earlier today</h3><i>Biggest move</i></div><ul className="tr-list">{before.map(move)}</ul></> : null}
-    </>
+    <ul className="tr-list">
+      {moving(seen, (n) => hour.get(n) ?? null).map(({ m, ch }) => line(by.get(m.netuid)!, moveAge(m.at, clock, m.from), ch, `${m.netuid}:${m.at}`, m.at > page.readAt && m.from === undefined))}
+    </ul>
   );
 }
 

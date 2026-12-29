@@ -141,13 +141,19 @@
 .tm-table [aria-sort="descending"] button::after { content: " \2193"; } .tm-table [aria-sort="ascending"] button::after { content: " \2191"; }
 .tm-table tbody :is(th, td) { height: 48px; border-top: 1px solid var(--line); }
 .tm-table tbody tr { cursor: pointer; }
-.tm-table tbody th button { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
-.tm-table tbody th button > span { min-width: 0; text-align: left; }
+.tm-table th > div { display: flex; align-items: center; margin-left: -12px; }
+.tm-table tbody th button:not(.wh-star) { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tm-table tbody th button:not(.wh-star) > span { min-width: 0; text-align: left; }
 .tm-table tbody th :is(b, small) { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .tm-table tbody th small { font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .tm-table tr[aria-current] > * { background: var(--card-2); }
 @media (hover: hover) { .tm-table tbody tr:hover > * { background: var(--card-2); } }
 .tm-table .so-chip { font-size: 15px; }
+/* nothing starred yet */
+.tm-none-yet { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; padding: 32px 0; text-align: center; color: var(--swarm-text-muted); }
+.tm-none-yet p { margin: 12px 0 0; font: 400 15px/1.3 var(--swarm-font-body); }
+.tm-body .tm-none-yet .sg-all { width: auto; }
+.tm-head > .wh-star { margin: 0 -4px 0 -12px; }
 
 /* ---------- the strip over the tiles: what the member follows ---------- */
 .tm-strip { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px; border-radius: 16px; background: var(--card); }
@@ -163,8 +169,6 @@
 @media (hover: hover) { .tm-strip li > button:hover, .tm-more:hover { background: var(--card-2); color: var(--swarm-text); } }
 
 /* ---------- trending, the new subnets, the biggest wallets and the feed ---------- */
-.tm-body .tr-head h3 { margin: 24px 0 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.tm-body > .tr-head:first-child h3 { margin-top: 4px; }
 .tm-body .tr-list { margin-top: 4px; }
 .tm-body .wh-none { margin: 16px 0; font-size: 15px; }
 .tm-body > .tt { margin-top: 0; }
@@ -282,6 +286,8 @@
 .tm-nets .sg-find input { width: 100%; }
 .tm-nets ul { max-height: 288px; margin: 8px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
 .tm-nets li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; cursor: pointer; }
+.tm-nets li button > .tm-i { flex: none; color: var(--swarm-text-muted); }
+.tm-nets li button[aria-pressed="true"] > .tm-i { color: var(--on); } .tm-nets [data-many] button[aria-pressed="true"] > .tm-i path { fill: currentColor; }
 .tm-nets li button:hover, .tm-nets li button[aria-pressed="true"] { background: var(--card-2); }
 .tm-nets b { flex: 1 1 auto; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
 .tm-nets li i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
@@ -374,7 +380,9 @@
   .tm-scroll { margin: 0 -12px; }
   .tm-table thead button { min-width: 0; min-height: 32px; }
   .tm-table tbody :is(th, td) { height: 36px; }
-  .tm-table tbody th button { min-height: 36px; }
+  .tm-table tbody th button:not(.wh-star) { min-height: 36px; }
+  .tm-table th > div { margin-left: -8px; } .tm-body .tm-table .wh-star { width: 28px; height: 32px; border-radius: 8px; } .tm-table .wh-star svg { width: 16px; height: 16px; }
+  .tm-head > .wh-star { width: 36px; height: 36px; margin-left: -8px; border-radius: 8px; }
   .tm-table th:first-child { padding-left: 12px; } .tm-table :is(th, td):last-child { padding-right: 12px; }
   .tm-table tbody th small { display: none; }
   .tm-table .sn-logo { width: 24px !important; height: 24px !important; }
@@ -386,7 +394,6 @@
   .tm-body .wh-cols { margin: 8px 32px 0 0; font-size: 13px; }
   .tm-heat { border-spacing: 2px; }
   .tm-body .tr-list { margin-top: 0; }
-  .tm-body .tr-head h3 { margin-top: 12px; } .tm-body > .tr-head:first-child h3 { margin-top: 0; }
   .tm-body .tr-row { gap: 4px 12px; min-height: 48px; padding: 8px; }
   .tm-body .tr-row:not(.tr-shut) { grid-template-columns: 32px minmax(0, 1fr) 72px minmax(72px, auto); }
   .tm-body .tr-shut { grid-template-columns: 32px minmax(0, 1fr) auto; }

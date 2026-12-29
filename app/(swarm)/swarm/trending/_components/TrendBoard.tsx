@@ -43,7 +43,7 @@ export default function TrendBoard({ page, base }: { page: TrendDeskPage; base: 
       </div>
       <div className="tr-two" data-side={side}>
         <section className="wh-card tr-hot" aria-labelledby="tr-h">
-          <div className="tr-head"><h2 id="tr-h">Over 5% in an hour</h2><i>1 hour</i></div>
+          <div className="tr-head"><h2 id="tr-h">Trending</h2><i>1 hour</i></div>
           <HotList page={page} base={base} onLook={(n) => setLook({ n })} />
         </section>
         <section className="wh-card tr-tape" aria-labelledby="tr-t">

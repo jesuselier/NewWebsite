@@ -5,10 +5,9 @@ import { findNames } from "@/lib/hub/subnetNames";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { COLS, COLUMNS, CUTS, CUTTABLE, CUT_SCORES, MAX_H, TILES, WATCH_COLS, isOne, type ColKey, type Cut, type TermRow, type TileState } from "@/lib/hub/terminal";
 import Pick from "../../subnets/_components/Pick";
-import { putSubnets, useSubnets } from "../../whales/_components/follow";
+import { toggleSubnet, useSubnets } from "../../whales/_components/follow";
 import { Mark } from "./bits";
 import Icon from "./Icon";
-import { stripOf } from "./Strip";
 import type { Desk } from "./Tiles";
 
 /** What stands first in the list of subnets: TAO's own chart, or every subnet at once. */
@@ -65,15 +64,13 @@ function Cuts({ cut, set }: { cut: Cut; set: (next: Cut) => void }) {
   );
 }
 
-/** Which subnets the strip over the screens has. */
-export function Follows({ rows }: { rows: readonly TermRow[] }) {
-  const on = stripOf(rows, useSubnets());
-  return (
-    <>
-      <header className="mw-top"><h2>Subnets you follow</h2></header>
-      <Nets rows={rows} many is={(n) => on.includes(n)} onPick={(n) => putSubnets(on.includes(n) ? on.filter((x) => x !== n) : [...on, n])} />
-    </>
-  );
+/** The member's watchlist: every subnet with its star. */
+export function Stars({ rows }: { rows: readonly TermRow[] }) {
+  return <><header className="mw-top"><h2>Watchlist</h2></header><Starred rows={rows} /></>;
+}
+function Starred({ rows }: { rows: readonly TermRow[] }) {
+  const on = useSubnets() ?? [];
+  return <Nets rows={rows} many is={(n) => on.includes(n)} onPick={toggleSubnet} />;
 }
 
 function Step({ label, value, less, more, words }: { label: string; value: string; less: (() => void) | null; more: (() => void) | null; words: [string, string] }) {
@@ -87,17 +84,17 @@ function Step({ label, value, less, more, words }: { label: string; value: strin
   );
 }
 
-/** Every subnet, the biggest first, found by name or number. `many`: more than one can be on. */
+/** Every subnet, the biggest first, found by name or number. `many`: each has a star, lit or not. */
 export function Nets({ rows, zero, is, onPick, many }: { rows: readonly TermRow[]; zero?: string; is: (n: number) => boolean; onPick: (n: number) => void; many?: boolean }) {
   const [text, setText] = useState("");
   const found = useMemo(() => findNames(rows, text), [rows, text]);
   return (
     <div className="tm-nets">
       <label className="sg-find"><span className="sr-only">Search by name or number</span><input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name or number" autoComplete="off" spellCheck={false} /></label>
-      <ul>
+      <ul data-many={many || undefined}>
         {zero && !text.trim() ? <li><button type="button" aria-pressed={is(0)} onClick={() => onPick(0)}><Mark row={null} size={28} /><b>{zero}</b>{is(0) ? <Icon of="check" size={20} /> : null}</button></li> : null}
         {found.map((r) => (
-          <li key={r.n}><button type="button" aria-pressed={is(r.n)} onClick={() => onPick(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><i>{r.n}</i>{is(r.n) ? <Icon of="check" size={20} /> : many ? <Icon of="plus" size={20} /> : null}</button></li>
+          <li key={r.n}><button type="button" aria-pressed={is(r.n)} onClick={() => onPick(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><i>{r.n}</i>{many ? <Icon of="star" size={24} /> : is(r.n) ? <Icon of="check" size={20} /> : null}</button></li>
         ))}
       </ul>
       {found.length ? null : <p className="tm-note">No subnet matches.</p>}
@@ -106,14 +103,12 @@ export function Nets({ rows, zero, is, onPick, many }: { rows: readonly TermRow[
 }
 
 const WHICH = [
+  { key: "mine", label: "Starred" },
   { key: "all", label: "All subnets" },
-  { key: "mine", label: "Only mine" },
 ] as const;
-/** A watchlist's subnets and its numbers. */
+/** A list's subnets and its numbers. */
 function ListChoices({ t, rows, set }: { t: TileState; rows: readonly TermRow[]; set: (next: Partial<TileState>) => void }) {
   const cols: readonly ColKey[] = t.cols ?? WATCH_COLS;
-  const mine = t.ns ?? [];
-  const [which, setWhich] = useState<"all" | "mine">(t.ns ? "mine" : "all");
   const toggle = (key: ColKey) => {
     const next = cols.includes(key) ? cols.filter((c) => c !== key) : [...cols, key];
     if (next.length) set({ cols: next, ...(t.sort && !next.includes(t.sort) ? { sort: undefined, up: undefined } : {}) });
@@ -123,8 +118,8 @@ function ListChoices({ t, rows, set }: { t: TileState; rows: readonly TermRow[];
       <h3>Numbers</h3>
       <div className="tm-cols">{COLS.map((c) => <button key={c.key} type="button" aria-pressed={cols.includes(c.key)} onClick={() => toggle(c.key)}>{c.label}</button>)}</div>
       <h3>Subnets</h3>
-      <div className="wh-bar"><Pick label="Which subnets" value={which} options={WHICH} onPick={(k) => { setWhich(k); if (k === "all") set({ ns: undefined }); }} /></div>
-      {which === "mine" ? <Nets rows={rows} many is={(n) => mine.includes(n)} onPick={(n) => { const next = mine.includes(n) ? mine.filter((x) => x !== n) : [...mine, n]; set({ ns: next.length ? next : undefined }); }} /> : null}
+      <div className="wh-bar"><Pick label="Which subnets" value={t.all ? "all" : "mine"} options={WHICH} onPick={(k) => set({ all: k === "all" })} /></div>
+      {t.all ? null : <Starred rows={rows} />}
     </>
   );
 }

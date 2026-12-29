@@ -225,7 +225,7 @@ export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" 
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
   chart: { name: "Price chart", line: "Candlesticks for TAO or any subnet", w: 7, h: 5, minW: 4, minH: 4 },
-  list: { name: "Watchlist", line: "Your subnets, your numbers", w: 5, h: 5, minW: 3, minH: 3 },
+  list: { name: "Watchlist", line: "The subnets you star", w: 5, h: 5, minW: 3, minH: 3 },
   stats: { name: "One subnet", line: "Its key numbers in color", w: 4, h: 5, minW: 3, minH: 3 },
   holders: { name: "Biggest wallets", line: "Who owns the subnet you tap", w: 4, h: 5, minW: 3, minH: 3 },
   tape: { name: "Live trades", line: "Every trade as its block arrives", w: 4, h: 5, minW: 3, minH: 3 },
@@ -302,8 +302,11 @@ export type TileState = {
   go?: true;
   /** What a list leaves out (keeps below). */
   cut?: Cut;
-  /** A watchlist's subnets (left out: the largest), its numbers, and its order. */
+  /** A watchlist that opens on every subnet, not on the ones the member starred. */
+  all?: boolean;
+  /** The subnets picked for one list, until Dec 29, 2026: they become stars (_components/store.ts ownToStars). */
   ns?: number[];
+  /** A watchlist's numbers, and its order. */
   cols?: ColKey[];
   sort?: ColKey;
   up?: true;
@@ -344,6 +347,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
       ...(cut ? { cut } : {}),
+      ...(kind === "list" && typeof x.all === "boolean" ? { all: x.all } : {}),
       ...(ns.length ? { ns } : {}),
       ...(cols.length ? { cols } : {}),
       ...(COL_KEYS.has(x.sort as string) ? { sort: x.sort as ColKey } : {}),
@@ -397,7 +401,7 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "teams", w: 5, h: 5 },
   ]),
   holder: make([
-    { kind: "list", w: 6, h: 6, cols: ["score", "d90", "revenue", "inflation", "team"], sort: "score" },
+    { kind: "list", w: 6, h: 6, all: true, cols: ["score", "d90", "revenue", "inflation", "team"], sort: "score" },
     { kind: "stats", w: 3, h: 6, n: 64 },
     { kind: "wallet", w: 3, h: 6 },
     { kind: "trend", w: 3, h: 4 },
@@ -463,7 +467,10 @@ export function parseSaved(text: string | null): Saved {
     const screens: Saved["screens"] = {};
     for (const { key } of SCREENS) {
       const l = parseLayout(raw.screens?.[key]);
-      if (l) screens[key] = renewed(key, l);
+      if (!l) continue;
+      const now = renewed(key, l);
+      // the long term list is every subnet by its score; one kept before a list could say so still is
+      screens[key] = key === "holder" ? { v: 1, tiles: now.tiles.map((t) => (t.kind === "list" && t.all === undefined && !t.ns ? { ...t, all: true } : t)) } : now;
     }
     return { v: 1, on: SCREENS.find((x) => x.key === raw.on)?.key ?? "trader", screens };
   } catch {
@@ -476,7 +483,7 @@ export function parseSaved(text: string | null): Saved {
 export const addTile = (l: Layout, kind: TileKind): Layout => {
   if (l.tiles.length >= MAX_TILES) return l;
   const { w, h } = TILES[kind];
-  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" || kind === "holders" ? { n: 64 } : {}) }] };
+  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" || kind === "holders" ? { n: 64 } : kind === "list" ? { all: false } : {}) }] };
 };
 export const dropTile = (l: Layout, id: string): Layout => ({ v: 1, tiles: l.tiles.filter((t) => t.id !== id) });
 /** `next`: undefined takes an option away. */
