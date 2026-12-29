@@ -88,15 +88,16 @@ test("the tape's first trades carry their blocks' own times, so an older one nev
 
 test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
   const W = "app/(swarm)/swarm/";
-  // a script of its own words only: the page's name is one of three, what the browser kept is held to three shapes
+  // a script of its own words only: the page's name is one of four, what the browser kept is held to three shapes
   assert.match(read(`${W}_member/DeskFirst.tsx`), /page: DeskPage;[\s\S]*__html: firstScript\(page, next\)/);
   assert.match(read(`${W}_member/useDesk.ts`), /const res = await askFor\(deskUrl\(page\),/);
   assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" next \/>\s*<GammaBarTop/);
   assert.match(read(`${W}whales/_views/Whales.tsx`), /<DeskFirst page="whales" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}trending/_views/Trending.tsx`), /<DeskFirst page="trending" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}portfolio/_views/PortfolioView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);
+  assert.match(read(`${W}crypto/_views/Crypto.tsx`), /<DeskFirst page="crypto" \/>\s*<GammaBarTop/);
   // never from the pages everyone can open
-  for (const f of ["terminal/page.tsx", "whales/page.tsx", "trending/page.tsx", "portfolio/page.tsx", "_member/MembersPage.tsx"]) assert.ok(!/DeskFirst|hub\/desk/.test(read(W + f)), f);
+  for (const f of ["terminal/page.tsx", "whales/page.tsx", "trending/page.tsx", "portfolio/page.tsx", "crypto/page.tsx", "_member/MembersPage.tsx"]) assert.ok(!/DeskFirst|hub\/desk/.test(read(W + f)), f);
   // an old answer (X-Made): twice in a row at most, then every ten minutes as before
   const desk = read(`${W}_member/useDesk.ts`);
   assert.match(desk, /soon = old \? soon - 1 : 2;\s*due = Date\.now\(\) \+ \(old && soon >= 0 \? SOON_MS : EVERY_MS\);/);

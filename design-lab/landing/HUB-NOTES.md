@@ -8977,3 +8977,32 @@ created in data" and "fib is useless".
   `solid` ends the short candles where they stop being whole. The script can be run again at any time to add readings: it goes
   on where it stopped, at the archive's own pace (about 6 blocks a minute), and `--write` makes new files.
 - **Fib is out** of the drawing tools. Levels somebody drew are dropped quietly.
+
+## Dec 29, 2026: Crypto
+
+Jesus: "for people that aren't interested in bittensor we should have a more general momentum indicator for looking at normal
+cryptos and also risk on/ risk off whether you should hold or trade them", "in a different section of it". A members' page of
+its own, joinswarm.ai/crypto, not one more panel in the hub.
+
+- **The market**: one word (Risk on, Mixed, Risk off) from six signs, each on, half on or off, with Bitcoin's candles beside it
+  and under them what each day of the past year was. Three days' average, and half a sign more to leave a mood than to enter
+  it: 15 turns in a year instead of 31.
+- **Momentum**: six checks of a coin's own price (its 20, 50 and 200-day averages, the past 7, 30 and 90 days).
+- **Trade or hold**: out of 100 like the subnets' score and on the same scale (60 and over, under 40): market cap 25, daily
+  swings 25, distance from the 1-year high 20, 200-day average 20, coins already out 10. Down 60% or more is never a hold.
+- **Tried first on the daily closes of 52 coins on Hyperliquid, about 2021 to Dec 29, 2026** (only coins that still trade, so
+  the dead ones are missing and every number is kinder than it was):
+  - Risk on does not tell the next month. With five of the signs on, the median altcoin's next 30 days were -11.6% since 2021,
+    -14.1% since 2023 and -18.4% since 2025. So the page says what the market does now, nowhere what it will do.
+  - 180 days on, next to the median coin of the day: the majors +13.7%, coins within 40% of their year's high +7.3%, calm coins
+    +3.6%, wild ones -4.9%. The score's readings come from here.
+  - Coins the score calls a hold did 5.5% better than the rest over 90 days and 9.5% over 180; the ones it calls a trade 1.4%
+    and 4.0% worse; in both halves of the time.
+  - Owning a coin only while it stood over its 50-day average beat holding it for 43 of 49 coins (median worst fall 69%, not
+    93%). The six checks did for 42 of 49. No number of these is on the page: past prices of the survivors are no promise.
+- **Where it comes from** (`sources-coins.ts`): Hyperliquid's daily candles, one entry a coin and day, kept for good. All of
+  them at once are about 1,170 of the 1,200 weight a minute allows, so after a refusal it waits for the next minute and the
+  page shows once 30 coins are there. How many coins are out: CoinMarketCap's list, four times a day at most, with the server's
+  key; `coinSupplySeed.json` stands in without it (read by hand on Dec 29, 2026; Worldcoin and Render are missing, their
+  numbers could not be checked).
+- A coin's window reads its own candles (`/swarm/api/hub/coin/BTC`), and shows the page's own days when Hyperliquid is busy.

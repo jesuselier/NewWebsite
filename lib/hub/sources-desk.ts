@@ -1,8 +1,10 @@
 import "server-only";
 import { after } from "next/server";
 import { bagAlerts, type BagsRun } from "./bagAlerts";
+import type { CoinsView } from "./coins";
 import { DESK, type DeskPage } from "./deskAsk";
 import { putReady, takeReady, type Ready } from "./ready";
+import { getCoins } from "./sources-coins";
 import { getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
 import { netRow, type NetRow, type TermView } from "./terminal";
 import type { TrendDeskPage, TrendPage } from "./trendPage";
@@ -33,7 +35,8 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 const whalesNow = once(getWhaleView);
 const termNow = once(getTerminal);
 
-async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendDeskPage | null> {
+async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendDeskPage | CoinsView | null> {
+  if (page === "crypto") return getCoins();
   if (page === "trending") {
     // the live trades beside it need only whale watch's codes; without them the rest stands
     const [trend, whales] = await Promise.all([getTrendPage(), whalesNow().catch(() => null)]);
@@ -80,7 +83,7 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
 
 /** Twice an hour (api/hub/whales/tick): the answers made again when they are old, Discord told what is new, and the members' phones what happened to what they hold. */
 export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain"; bags: BagsRun | "failed" }> {
-  const pages = ["terminal", "whales", "trending"] as const;
+  const pages = ["terminal", "whales", "trending", "crypto"] as const;
   const have = await takeReady(pages.map(readyDesk));
   const [view, ...done] = await Promise.all([whalesNow(), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
   const text = (i: number): string | null => (done[i] ?? have[i])?.body ?? null;

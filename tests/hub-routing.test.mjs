@@ -68,10 +68,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "crypto", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -125,7 +125,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // and the subnet pages, the list and each one (Dec 26, 2026)
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
     // and whale watch and the terminal (Dec 28, 2026)
-    { source: "/swarm/:page(whales|terminal|trending|portfolio)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
+    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },

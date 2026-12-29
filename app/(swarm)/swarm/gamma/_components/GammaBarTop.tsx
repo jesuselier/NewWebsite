@@ -14,8 +14,8 @@ import "../../_member/member.css";
  * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
  * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher). A server component.
  */
-const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch" } as const;
-export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
+const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch", crypto: "Crypto" } as const;
+export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>

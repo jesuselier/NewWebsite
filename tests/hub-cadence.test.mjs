@@ -43,6 +43,8 @@ test("every Data Cache entry the page's render reads is kept half an hour or lon
     "lib/hub/sources-burns.ts", "lib/hub/sources-burns-days.ts", "lib/hub/sources-trend.ts",
     // the gamma page's (Dec 21, 2026), read by that page only: an hour, six hours, and a UTC day kept for good
     "lib/hub/sources-gamma.ts",
+    // the Crypto page's (Dec 29, 2026): a finished day kept for good, CoinMarketCap's list six hours, an opened coin's chart an hour
+    "lib/hub/sources-coins.ts",
     // the Venice page's (Dec 28, 2026), read by that page only: six hours, or a UTC day kept for good
     "lib/hub/sources-venice.ts",
     // when each subnet's code last changed (Dec 28, 2026): the store's copy, an hour; GitHub itself is asked by the tick
