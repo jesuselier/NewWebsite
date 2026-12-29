@@ -1,13 +1,11 @@
 /* The members' terminal (joinswarm.ai/terminal, Dec 28, 2026). The subnet pages' rulebook (subnets.css): its sizes, spaces,
-   corners, three colors and grays. As wide as the hub (1560 px): it is the other page people work on. Rows are 72 px and
-   the space between tiles 16, so a tile of five rows is 424 px tall (Grid.tsx reads both from here). */
-.tmv { --col: 1560px; }
+   corners, three colors and grays. One screen of it is the whole of it (Jesus, Dec 29, 2026: "optimize the site so people
+   can get the information they need on one screen for the terminal"): on a computer the tiles are as wide as the window and
+   their rows share its height, and only a screen with more rows than fit is scrolled; on a phone one tile shows at a time. */
 .tm-in { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
-.tm-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 24px; }
-.tm-title h1 { margin: 0; font: 800 34px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
-.tm-title .sn-tabs { margin: 0; }
-.tm-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
-.tm-top > div:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.tm-top .tm-strip { order: 1; flex: 1 0 100%; }
+.tm-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .tm .btn-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
 .tm .tm-body .btn-out, .tm .tm-drop { height: 44px; }
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) { .tm .tm-arrange { display: none; } }
@@ -17,7 +15,15 @@
 /* the server can't know whose screens these are: the tiles show once the browser has said */
 @media (scripting: enabled) { .tm:not([data-on]) :is(.tm-grid, .tm-top) { visibility: hidden; } }
 
-.tm-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 72px; grid-auto-flow: dense; gap: 16px; margin-top: 16px; }
+/* a phone's tabs, one for each tile (none where all of them show) */
+.tm-tabs { position: sticky; top: var(--ga-h); z-index: 10; display: flex; gap: 4px; margin: 4px calc(-1 * var(--pad)) 0; padding: 0 12px 0 var(--pad); border-bottom: 1px solid var(--line); background: var(--swarm-ground); }
+.tm-tabs > div { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; margin-left: -12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tm-tabs > div::-webkit-scrollbar { display: none; }
+.tm-tabs button { position: relative; flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tm-tabs button[aria-pressed="true"] { color: var(--swarm-text); }
+.tm-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; border-radius: 4px; background: var(--on); }
+
+.tm-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; margin-top: 8px; }
 .tm-grid[data-busy] { user-select: none; -webkit-user-select: none; }
 .tm-tile { position: relative; display: flex; flex-direction: column; grid-column: span var(--w); grid-row: span var(--h); min-width: 0; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--card); container: tile / inline-size; }
 .tm-tile[data-lift] { z-index: 5; box-shadow: 0 16px 48px rgb(0 0 0 / .64); }
@@ -126,7 +132,8 @@
 .tm-table { width: 100%; border-collapse: separate; border-spacing: 0; font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
 .tm-table :is(th, td) { padding: 0 8px; background: var(--card); text-align: right; white-space: nowrap; }
 .tm-table :is(th, td):last-child { padding-right: 16px; }
-.tm-table th:first-child { position: sticky; left: 0; z-index: 1; padding-left: 16px; text-align: left; }
+/* the name takes what the numbers leave, so they are all in sight before anything has to be scrolled */
+.tm-table th:first-child { position: sticky; left: 0; z-index: 1; width: 100%; min-width: 128px; max-width: 0; padding-left: 16px; text-align: left; }
 .tm-table thead th { font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .tm-table thead button { min-width: 44px; min-height: 44px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: right; cursor: pointer; }
 .tm-table thead button:hover, .tm-table [aria-sort] button { color: var(--swarm-text); }
@@ -134,7 +141,7 @@
 .tm-table [aria-sort="descending"] button::after { content: " \2193"; } .tm-table [aria-sort="ascending"] button::after { content: " \2191"; }
 .tm-table tbody :is(th, td) { height: 48px; border-top: 1px solid var(--line); }
 .tm-table tbody tr { cursor: pointer; }
-.tm-table tbody th button { display: flex; align-items: center; gap: 8px; max-width: 168px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tm-table tbody th button { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
 .tm-table tbody th button > span { min-width: 0; text-align: left; }
 .tm-table tbody th :is(b, small) { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .tm-table tbody th small { font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
@@ -143,7 +150,7 @@
 .tm-table .so-chip { font-size: 15px; }
 
 /* ---------- the strip over the tiles: what the member follows ---------- */
-.tm-strip { display: flex; align-items: center; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 16px; background: var(--card); }
+.tm-strip { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px; border-radius: 16px; background: var(--card); }
 .tm-strip ul { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; margin: 0; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; border-radius: 12px; list-style: none; scrollbar-width: none; }
 .tm-strip ul::-webkit-scrollbar { display: none; }
 .tm-strip li { flex: none; }
@@ -161,6 +168,13 @@
 .tm-body .tr-list { margin-top: 4px; }
 .tm-body .wh-none { margin: 16px 0; font-size: 15px; }
 .tm-body > .tt { margin-top: 0; }
+/* a wallet on two lines, so all ten are on a phone's screen: whose and how much, then how much of it is locked */
+.tm-body .tt li > :is(div, button) { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 12px; }
+.tm-body .tt :is(.tt-l, .tt-v) { display: flex; align-items: baseline; gap: 8px; }
+.tm-body .tt-l > * { overflow: hidden; flex-wrap: nowrap; min-width: 0; text-overflow: ellipsis; white-space: nowrap; } .tm-body .tt-l b { flex: none; max-width: 100%; }
+.tm-body .tt-v { flex-direction: row-reverse; } .tm-body .tt-v i > span { display: none; }
+.tm-body .tt :is(.tt-n, .tt-l b, .tt-v strong) { font-size: 15px; } .tm-body .tt :is(.tt-l i, .tt-v i) { margin-top: 0; font-size: 13px; }
+.tm-body .tt-b { height: 4px; }
 @container tile (max-width: 479px) { .tm-body .tr-in .pk-l { display: none; } .tm-body .tr-in .pk-s { display: inline; } }
 @container tile (max-width: 399px) { .tm-body .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tm-body .tr-sh { display: none; } }
 .tm-left { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -192,11 +206,12 @@
 .tm-score > span { flex: 1 1 auto; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .tm-score i { display: block; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .tm-score a { display: inline-flex; align-items: center; min-height: 44px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.tm-stats dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; margin: 8px 0 0; }
-.tm-stats dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-top: 1px solid var(--line); font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
-.tm-stats dt { overflow: hidden; font-weight: 400; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
-.tm-stats dd { flex: none; margin: 0; color: var(--swarm-text); }
-@container wh (min-width: 560px) { .tm-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tm-stats dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; margin: 8px 0 0; }
+.tm-stats dl > div { min-width: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+.tm-stats dt { overflow: hidden; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.tm-stats dd { overflow: hidden; margin: 2px 0 0; font: 600 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
+.tm-stats .tm-toned { gap: 4px; }
+@container wh (min-width: 560px) { .tm-stats dl { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 /* ---------- a wallet ---------- */
 .tm-ask { max-width: 480px; }
@@ -280,37 +295,129 @@
 .tm-order li { display: flex; align-items: center; gap: 4px; min-height: 56px; border-top: 1px solid var(--line); }
 .tm-order li:first-child { border-top: 0; }
 .tm-order b { flex: 1 1 auto; min-width: 0; overflow: hidden; margin-left: 8px; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
-.tm-undo { position: fixed; bottom: 24px; left: 50%; z-index: 20; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); margin: 0; padding: 4px 8px 4px 24px; border-radius: 999px; background: rgb(58 58 60 / .92); translate: -50% 0; box-shadow: 0 16px 48px rgb(0 0 0 / .5); font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.tm-undo { position: fixed; bottom: calc(var(--tabbar, 0px) + 16px); left: 50%; z-index: 20; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); margin: 0; padding: 4px 8px 4px 24px; border-radius: 999px; background: rgb(58 58 60 / .92); translate: -50% 0; box-shadow: 0 16px 48px rgb(0 0 0 / .5); font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .tm-undo button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
 .tmv .hr { margin-top: 32px; }
 
-/* one under the other, as tall as what they hold */
+/* ---------- a computer: the tiles fill the window ---------- */
+@media (min-width: 1024px) {
+  .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; --row: 52px; }
+  .tmv .ga-bar .hub-go { display: none; }
+  .tmv .ga-bar .mb-tabs { gap: 0; margin: 0 0 0 8px; padding: 0; background: none; }
+  .tmv .ga-bar .mb-tabs a { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
+  .tmv .ga-bar .mb-tabs a:hover { color: var(--swarm-text); }
+  .tmv .ga-bar .mb-tabs a[aria-current] { background: var(--ctl); color: var(--swarm-text); }
+  .tm-top { flex-wrap: nowrap; gap: 8px; min-height: var(--row); margin-top: 8px; }
+  .tm-top .tm-strip { order: 0; flex: 1 1 0; padding: 0; background: none; }
+  .tm-tools { gap: 8px; margin-left: 0; }
+  .tm-tabs { display: none; }
+  .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - var(--row) - 24px); min-height: calc(100dvh - var(--ga-h) - var(--row) - 24px); }
+  /* a tile is as tall as its rows, never as what is in it */
+  .tm-tile { border-radius: 12px; container-type: size; }
+  .tm-grid[data-big] > :not([data-full]) { display: none; }
+  .tm-grid[data-big] > [data-full] { grid-area: 1 / 1 / 2 / -1; }
+  .tm-grid[data-big] .tm-head { cursor: auto; }
+  .tmv .mb-wait > p { margin: 16px 0; }
+  .tmv .mb-wait > div { grid-template-columns: 3fr 6fr 3fr; gap: 8px; height: calc(100vh - var(--ga-h) - 64px); }
+  .tmv .mb-wait i { height: auto !important; border-radius: 12px; }
+}
+/* a narrow tile: whose numbers these are comes before its price, which is in the row above and in the chart */
+@container tile (max-width: 299px) { .tm-px, .tm-body .tm-score i { display: none; } .tm-table :is(th, td) { padding: 0 4px; } }
+@media (min-width: 768px) and (max-width: 1279px) { .tm-add { width: var(--row, 52px); } .tm .tm-add { padding: 0; } .tm-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* a mouse needs less room than a finger: more rows of everything */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .tmv { --row: 44px; }
+  .tmv .ga-bar .mb-tabs a { height: 36px; }
+  .tm-top .sn-pick button { min-height: 36px; padding: 0 12px; }
+  .tm .tm-top .btn-out { height: 44px; }
+  .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
+  .wh .tm-head h2 { font-size: 15px; }
+  .tm-name { min-height: 36px; }
+  .tm-name .sn-logo, .tm-name .wh-tao { width: 24px !important; height: 24px !important; }
+  .tm-acts button { width: 36px; height: 36px; border-radius: 8px; }
+  .tm-choose select { height: 36px; }
+  .tm-body { padding: 0 12px 12px; }
+  .tm-body .sn-pick { padding: 2px; }
+  .tm-body .sn-pick button { min-width: 32px; min-height: 32px; padding: 0 12px; }
+  .tm-body .ti-do > button { min-width: 36px; height: 36px; }
+  .tm-body .cc-top { flex-wrap: nowrap; gap: 8px; }
+  .tm-body .cc-read { min-height: 0; margin-top: 8px; }
+  .tm-body .cc-box { margin-top: 4px; }
+  .tm-body .wh-bar { flex-wrap: nowrap; gap: 8px; }
+  .tm-body .wh-live { white-space: nowrap; }
+  .tm-body .wh-none { margin: 8px 0; }
+  .tm-body .wh-bar .sn-pick { width: auto; }
+  .tm-body .wh-flow { margin-top: 8px; }
+  .tm-body .wh-flow div { margin-top: 4px; height: 4px; }
+  .tm-body .wh-trades { margin-top: 4px; }
+  .tm-body .wh-trades button { min-height: 36px; padding: 0 8px; }
+  .tm-body .tm-rows li > :is(button, div) { min-height: 36px; padding: 4px 8px; }
+  .tm-scroll { margin: 0 -12px; }
+  .tm-table thead button { min-width: 0; min-height: 32px; }
+  .tm-table tbody :is(th, td) { height: 36px; }
+  .tm-table tbody th button { min-height: 36px; }
+  .tm-table th:first-child { padding-left: 12px; } .tm-table :is(th, td):last-child { padding-right: 12px; }
+  .tm-table tbody th small { display: none; }
+  .tm-table .sn-logo { width: 24px !important; height: 24px !important; }
+  .tm-body .wh-list { margin-top: 4px; } .tm-body .wh-list strong { font-size: 15px; }
+  .tm-body .wh-list .wh-who b { font-size: 15px; } .tm-body .wh-list .wh-who i { margin-top: 0; font-size: 13px; }
+  .tm-body .wh-moves .wh-list li { min-height: 44px; } .tm-body .wh-moves .wh-list li > .wh-mw:first-child { min-height: 36px; }
+  .tm-body .wh-mn { height: 32px; } .tm-body .wh-moves .wh-tops { min-height: 32px; }
+  .tm-body .wh-whales .wh-list li > button:first-child { min-height: 44px; padding: 4px 8px; } .tm-body .wh-star { width: 36px; height: 36px; }
+  .tm-body .wh-cols { margin: 8px 32px 0 0; font-size: 13px; }
+  .tm-heat { border-spacing: 2px; }
+  .tm-body .tr-list { margin-top: 0; }
+  .tm-body .tr-head h3 { margin-top: 12px; } .tm-body > .tr-head:first-child h3 { margin-top: 0; }
+  .tm-body .tr-row { gap: 4px 12px; min-height: 48px; padding: 8px; }
+  .tm-body .tr-row:not(.tr-shut) { grid-template-columns: 32px minmax(0, 1fr) 72px minmax(72px, auto); }
+  .tm-body .tr-shut { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  .tm-body .tr-row .sn-logo { width: 32px !important; height: 32px !important; }
+  .tm-body .tr-who b { font-size: 15px; } .tm-body .tr-ch strong { font-size: 17px; } .tm-body .tr-row :is(.tr-who, .tr-ch) i { margin-top: 0; font-size: 13px; }
+  .tm-body .tr-in { font-size: 13px; } .tm-body .tr-sh { height: 32px; }
+  .tm-body .tm-score a { min-height: 36px; } .tm-body .tm-score > b { font-size: 28px; } .tm-body .tm-score > span { font-size: 15px; }
+  .tm-body .tm-stats dl { margin-top: 4px; }
+  @container tile (max-width: 399px) { .tm-body .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 32px minmax(0, 1fr) auto; }
+    .tm-body .tr-in .so-why { display: none; }
+    .tm-body .sn-pick button { padding: 0 8px; } .tm-body .wh-tape .sn-pick button { font-size: 13px; }
+    .tm-table :is(th, td) { padding: 0 4px; } .tm-table th:first-child { min-width: 104px; }
+  }
+  /* the watchlist over the whole window: all its numbers side by side */
+  @container tile (min-width: 960px) and (max-width: 1599px) { [data-full] .tm-table :is(th, td) { padding: 0 4px; font-size: 13px; } [data-full] .tm-table th:first-child { padding-left: 12px; } [data-full] .tm-table :is(th, td):last-child { padding-right: 12px; } [data-full] .tm-table .so-chip { font-size: 13px; } }
+  @container tile (max-width: 279px) { .tm-body .wh-live { display: none; } }
+  @container tile (max-height: 239px) and (min-width: 300px) { .tm-body .tm-stats dl { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; } .tm-body .tm-stats dl > div { padding: 2px 0; } .tm-body:has(> .tm-stats) { padding-bottom: 4px; } .tm-body .tm-score i { display: none; } .tm-body .tm-score a { min-height: 32px; } }
+  @container tile (max-height: 319px) { .tm-body .tm-stats dl { margin-top: 0; } .tm-body .tm-stats dl > div { padding: 4px 0; } .tm-body .tm-stats dd { margin: 0; } }
+  @container tile (max-height: 339px) { .tm-body .cc-read { display: none; } .tm-body .cc-box { margin-top: 8px; } }
+}
+
+/* ---------- a phone or a tablet: one tile at a time, its tab over it, as tall as what it holds ---------- */
 @media (max-width: 1023px) {
-  .tm-grid { display: flex; flex-direction: column; gap: 12px; }
+  .tm-grid { display: block; margin-top: 12px; }
   .tm-head { cursor: auto; }
+  /* its tab has said its name */
+  .tm-tile[data-bare] > .tm-head { display: none; } .tm-tile[data-bare] > .tm-body { padding-top: 16px; } .tm-tile[data-bare] > .tm-body:has(> .tm-scroll:first-child) { padding-top: 4px; }
   .tm-body { overflow: visible; }
   .tm-body > .cc { margin-top: 0; }
   .tm-trend { height: auto; } .tm-plot { height: 224px; }
-  /* the room a chart takes, kept while its prices are read, so the tiles under it stay where they are */
+  /* the room a chart takes, kept while its prices are read, so what is under it stays where it is */
   .tm-soon { min-height: 582px; }
 }
 @media (max-width: 767px) {
-  .tm-title { padding-top: 16px; } .tm-title h1 { font-size: 28px; } .tm-title .sn-tabs { width: 100%; }
   .tm-top > .sn-pick { width: 100%; } .tm-top > .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
-  .tm-top > div:last-child { width: 100%; gap: 8px; } .tm-top > div:last-child > .btn-out { flex: 1 1 auto; padding: 0 12px; }
   .tm-empty { padding: 16px; border-radius: 16px; }
   .tm-kinds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .tm-soon { min-height: 444px; }
   .tm-body .cc-box { grid-template: "plot y" 288px "x ." 32px / minmax(0, 1fr) 62px; }
 }
 
-/* a phone: what changes the screen comes after it, on one line; the first thing under the bar is the screens' own row */
+/* a phone: what changes the screen comes after the tile, on one line; the screens' own row is the first thing under the bar */
 @media (max-width: 767px) {
   .tm { display: flex; flex-direction: column; }
   .tm-top { display: contents; }
-  .tm-top > .sn-pick { margin-top: 16px; }
-  .tm-top > div:last-child { order: 1; flex-wrap: nowrap; justify-content: space-between; gap: 8px; margin-top: 16px; }
-  .tm-top > div:last-child:has(.tm-link) { flex-wrap: wrap; }
-  .tm-top .btn-out { gap: 4px; padding: 0 12px; white-space: nowrap; }
+  .tm-top > .sn-pick { margin-top: 12px; }
+  .tm-top .tm-strip { order: 0; flex: none; margin-top: 4px; padding: 0; background: none; }
+  .tm-tools { order: 1; justify-content: space-between; gap: 8px; margin: 16px 0 0; }
+  .tm-tools > .btn-out { flex: 1 1 auto; }
+  .tm-tools .btn-out { gap: 4px; padding: 0 12px; white-space: nowrap; }
 }
-@media (max-width: 374px) { .tm-top > div:last-child > .sn-pick button { padding: 0 8px; } .tm-top > div:last-child { gap: 4px; } .tm-top > div:last-child > .btn-out { padding: 0 8px; } }
+@media (max-width: 374px) { .tm-tools > .sn-pick button { padding: 0 8px; } .tm-tools { gap: 4px; } .tm-tools > .btn-out { padding: 0 8px; } }

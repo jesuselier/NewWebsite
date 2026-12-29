@@ -8768,3 +8768,25 @@ From an audit of what other trading sites and dashboards show that ours did not 
 - **The hub in segments**: Subnets, TAO and Market in a switch beside the title, their panels in a row of tabs under it,
   one panel at a time on every screen (`hubParts.ts`, `parts.css`). It was so on phones; on a computer it was one page of
   11,200 px. The sidebar's list of panels said the same as the tabs, so it left, and Hub joined the members' pages there.
+
+## Dec 29, 2026: the Terminal on one screen
+
+Asked for: "ways to optimize the site so people can get the information they need on one screen for the terminal". Before, a
+laptop of 1440x900 showed two of the five tiles (page of 1,574 px) and a phone needed six screens of scrolling (5,775 px).
+
+- **A computer (1024 px and up): the tiles fill the window.** A start is always ten rows (`FIT`) with no hole, and the rows
+  share what the window leaves (`grid-auto-rows: minmax(44px, 1fr)` on a grid as tall as the window less the bar and the one
+  row of controls). Each tile scrolls inside itself. A member's own screen of more than ten rows scrolls as a page again.
+  The members' tabs moved into the bar (`GammaBarTop` takes `tabs`), the page title is for screen readers only.
+- **Trader** has six tiles: watchlist, chart, numbers, wallets, trending, live trades. Tap a subnet in the watchlist and the
+  chart, the numbers and the wallets go to it, without the page moving.
+- **Any tile over the whole window**: the arrows in its corner, Escape gives it back. The watchlist then shows every number.
+  Removing a tile is in its own window (the choices button) and under Arrange.
+- **A phone and a small tablet: one tile at a time**, with a row of tabs that stays under the bar (`TABS`, one word each). A
+  tapped subnet opens its chart. Each screen remembers its tab while the page is open; nothing of it is kept.
+- **Kept screens** (`swarm-terminal`): one that still has the old start's tiles at the old sizes becomes the new start, with
+  its subnet, range, indicators and sorting (`renewed`). One a member arranged is left as it was.
+- Rows are 36 px only where there is a mouse (`hover: hover` and `pointer: fine`); a finger keeps 44.
+- **1H went blank for ten minutes** whenever one of the hour's seven readings had not come through. The reading next to it
+  stands in (`changeOf`), so the change is over 50 to 70 minutes for that while. Two missing in a row: nothing is said. The
+  Trending page counts with the same function.

@@ -31,6 +31,57 @@ test("every starting screen is a layout this version reads back the same, inside
   assert.ok(!T.SCREENS.some(({ key }) => T.STARTS[key].tiles.some((t) => t.addr || t.ns)));
 });
 
+/** Where the grid puts each tile (CSS grid, dense): the rows used, and the cells left empty. */
+function packed({ tiles }) {
+  const taken = new Set();
+  let rows = 0;
+  for (const t of tiles) {
+    const free = (x, y) => {
+      for (let i = 0; i < t.w; i++) for (let j = 0; j < t.h; j++) if (taken.has(`${x + i},${y + j}`)) return false;
+      return true;
+    };
+    let [x, y] = [0, 0];
+    while (!free(x, y)) if (++x + t.w > T.COLUMNS) [x, y] = [0, y + 1];
+    for (let i = 0; i < t.w; i++) for (let j = 0; j < t.h; j++) taken.add(`${x + i},${y + j}`);
+    rows = Math.max(rows, y + t.h);
+  }
+  return { rows, empty: rows * T.COLUMNS - taken.size };
+}
+
+test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): every start is ten rows with no hole, and the rows share the window's height", () => {
+  for (const { key } of T.SCREENS.filter((s) => s.key !== "own")) assert.deepEqual(packed(T.STARTS[key]), { rows: T.FIT, empty: 0 }, key);
+  const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--row\) - 24px\); \}/);
+  // what is in a tile never makes it taller, or the rows would not fit
+  assert.match(css, /\.tm-tile \{[^}]*container-type: size; \}/);
+  // less room for a row only where a mouse points
+  const dense = css.slice(css.indexOf("(hover: hover) and (pointer: fine) {"), css.indexOf("/* ---------- a phone or a tablet"));
+  assert.ok(dense.includes(".tm-table tbody :is(th, td) { height: 36px; }"));
+  assert.ok(!/min-height: 3[26]px|height: 36px/.test(css.replace(dense, "")), "a finger keeps its 44 px");
+  // on a phone one tile at a time, its tab over it and always there
+  assert.match(css, /\.tm-tabs \{ position: sticky; top: var\(--ga-h\);/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /layout=\{narrow \? \{ v: 1, tiles: \[tab\] \} : layout\}/);
+  assert.deepEqual(Object.keys(T.TABS).sort(), [...T.KINDS].sort());
+  for (const w of Object.values(T.TABS)) assert.ok(w.length <= 9, w);
+});
+
+test("a screen kept from before that nobody arranged gets the new start with what was chosen in it; an arranged one is never touched", () => {
+  const was = { v: 1, tiles: [
+    { id: "t1", kind: "chart", w: 7, h: 6, n: 4, range: "1d", ind: ["ema21"] }, { id: "t2", kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"], sort: "vol" },
+    { id: "t3", kind: "tape", w: 4, h: 6, go: true, n: 4 }, { id: "t4", kind: "holders", w: 4, h: 6, n: 4 }, { id: "t5", kind: "trending", w: 4, h: 6 },
+  ] };
+  const kept = (trader) => T.parseSaved(JSON.stringify({ v: 1, on: "trader", screens: { trader } })).screens.trader;
+  const now = kept(was);
+  assert.deepEqual(now.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.STARTS.trader.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
+  const of = (kind) => now.tiles.find((t) => t.kind === kind);
+  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("stats").n, of("holders").n, of("tape").go, of("tape").n], [4, "1d", ["ema21"], 4, 4, true, 4]);
+  // its own numbers were the start's own, so it gets the new ones; its order was the member's
+  assert.deepEqual([of("list").cols, of("list").sort], [["price", "d1", "vol"], "vol"]);
+  assert.equal(new Set(now.tiles.map((t) => t.id)).size, now.tiles.length);
+  const own = { v: 1, tiles: was.tiles.map((t, i) => (i ? t : { ...t, w: 8 })) };
+  assert.deepEqual(kept(own), T.parseLayout(own));
+});
+
 test("a kept layout is made safe: what is unknown is dropped, sizes are held, ids are never twice the same", () => {
   assert.equal(T.parseLayout(null), null);
   assert.equal(T.parseLayout({ v: 2, tiles: [] }), null);
@@ -130,6 +181,11 @@ test("a change is the price now against its own past price, in the unit that is 
   near(T.changeOf(row(), "h1", { ...live, at: 1000 + T.STEP_MS }, view), 0.6);
   assert.equal(T.hourStep(1000, 1000 + 7 * T.STEP_MS), null);
   assert.equal(T.changeOf(row(), "h1", { ...live, at: 1000 + 7 * T.STEP_MS }, view), null, "a page older than its hour says nothing");
+  // a reading that did not come through: the next one stands in, then the one before; two in a row and nothing is said
+  const gap = (...at) => ({ ...row(), hour: row().hour.map((x, i) => (at.includes(i) ? null : x)) });
+  near(T.changeOf(gap(0), "h1", live, view), 0.6);
+  near(T.changeOf(gap(1, 2), "h1", { ...live, at: 1000 + T.STEP_MS }, view), 1);
+  assert.equal(T.changeOf(gap(0, 1), "h1", live, view), null);
   near(T.changeOf(row(), "d1", live, view), 1);
   near(T.changeOf(row(), "d1", { ...live, unit: "usd" }, view), 5);
   near(T.changeOf(row(), "d30", live, view), -0.5);

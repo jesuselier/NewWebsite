@@ -1,7 +1,7 @@
 import type { TileKind } from "@/lib/hub/terminal";
 
 /** Each tile's mark, and the title bar's: one line weight, one color, on a 24 px grid (as _member/Glyph.tsx). */
-const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plus", string> = {
+const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plus" | "big" | "small", string> = {
   chart: "M7 3v3M7 14v4M5 6h4v8H5zM17 6v4M17 17v4M15 10h4v7h-4z",
   list: "M4 6h16M4 12h16M4 18h16M4 6v12",
   stats: "M5 6h8M5 12h12M5 18h5M17 6h2M20 12h.01M14 18h5",
@@ -24,6 +24,8 @@ const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plu
   down: "M12 5v14M6 13l6 6 6-6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14M5 12h14",
+  big: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
+  small: "M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7",
 };
 
 export default function Icon({ of, size = 24 }: { of: keyof typeof PATHS; size?: number }) {

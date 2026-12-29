@@ -24,7 +24,7 @@ function when(t: number, step: number): string {
 const OVER_BARS = 80;
 
 /** One range: what a candle covers, the words for it, and a date under every so many candles (`every`). */
-export type ViewRange<K extends string> = { key: K; label: string; step: number; each: string; words: string; every: number };
+export type ViewRange<K extends string> = { key: K; label: string; /** Its name on a small phone, where a chart's tools stand next to the ranges. */ short?: string; step: number; each: string; words: string; every: number };
 
 type Props<K extends string> = {
   name: string;
