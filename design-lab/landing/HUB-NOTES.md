@@ -8866,3 +8866,9 @@ Jesus: "Can u optimize terminal to make it less laggy and update more consistent
   of work a second, a phone 50 to 7. A tap on a subnet answers after 104 ms, before 168. The watchlist over the whole screen
   184, before 600, and back 448, before 616. Sorting on a phone takes 380 ms of work, before 650 to 1,070. Pointing along the
   chart a fifth less.
+- **Volume and inflow could go blank for every subnet for half an hour.** They are read with the prices and get 4 s after them;
+  a read they were too slow for was kept as it was. The flows of the last good read now stand in for up to three hours, with
+  their own blocks (`keepFlows`; the store has a copy for a server that just woke up, `bt-flows`), and the log says so. A window
+  the pool check hid stays hidden.
+- **The line over the chart** lost its end on a laptop ("Closed" was cut off at 1280 and 1440). It is smaller there, and what
+  still has no room is left out whole, what the candle opened at first.

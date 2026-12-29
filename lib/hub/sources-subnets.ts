@@ -3,9 +3,11 @@ import { cached } from "./cached";
 import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
 import { readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
-import { RECENT_MARGIN, buildRecent, keepAnchors, type SubnetRecent } from "./bittensorRecent";
+import { RECENT_MARGIN, buildRecent, keepAnchors, keepFlows, wholeFlows, type SubnetRecent } from "./bittensorRecent";
+import { putReady, takeReady } from "./ready";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, lastGood, limitedPost, settle, sized } from "./sources";
 import { buildShorts, readShortsRaw, type BtShorts } from "./shorts";
+import type { SubnetFlows } from "./subnetFlows";
 import type { SourceResult } from "./types";
 
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
@@ -71,8 +73,14 @@ const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.ma
 // head's per-subnet maps and the 1D anchor's and 7-day block's maps (one POST, two calls) with the price calls, and
 // they may finish at most FLOWS_GRACE_MS (4 s) after the prices. A price call that failed is made once more on its own
 // (a failed read costs one to three more POSTs), and an anchor still missing then takes the last good read's while it
-// fits its label (keepAnchors: this instance's newest read, its own or the one it last served).
+// fits its label (keepAnchors: this instance's newest read, its own or the one it last served). Flows that were too slow
+// take the last good ones for up to three hours (keepFlows), this instance's or, on one that just woke up, the store's.
 let lastRecent: SubnetRecent | null = null;
+const FLOWS = "bt-flows";
+async function storedFlows(): Promise<SubnetFlows | null> {
+  const [was] = await takeReady([FLOWS]);
+  return was && (JSON.parse(was.body) as SubnetFlows);
+}
 const recentCached = cached(
   async (): Promise<{ data: SubnetRecent; asOf: number }> => {
     const rpc = archiveRpc(25_000);
@@ -80,7 +88,10 @@ const recentCached = cached(
     const built = buildRecent(raw);
     const served = lastGood<SubnetRecent>("bt-recent");
     const prev = served && (!lastRecent || served.data.headTs > lastRecent.headTs) ? served.data : lastRecent;
-    const data = keepAnchors(built.data, prev);
+    let data = keepFlows(keepAnchors(built.data, prev), prev?.flows);
+    if (!wholeFlows(data.flows)) data = keepFlows(data, await storedFlows());
+    if (wholeFlows(built.data.flows)) await putReady([{ name: FLOWS, at: built.asOf, body: JSON.stringify(data.flows) }], 4 * 3_600);
+    else console.warn(`[hub] bt recent: the flows did not read; ${wholeFlows(data.flows) ? `those of block ${data.flows.head} are kept` : "none are known"}`);
     for (const a of data.anchors) if (a.kept) console.warn(`[hub] bt recent: the ${a.key} anchor did not read; block ${a.block} from an earlier read is kept`);
     lastRecent = data;
     return sized("btrecent", { data, asOf: built.asOf });

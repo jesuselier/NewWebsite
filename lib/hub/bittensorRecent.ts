@@ -206,6 +206,22 @@ export function keepAnchors(fresh: SubnetRecent, prev: SubnetRecent | null | und
   return changed ? { ...fresh, anchors } : fresh;
 }
 
+/** Three hours of blocks: how far back the flows of an earlier read may stand in, six reads in a row that missed them. */
+export const FLOWS_KEEP_BLOCKS = 900;
+/** Flows with both of their windows' first blocks: a day's volume and inflow, and the week's. */
+export const wholeFlows = (f: SubnetFlows | null | undefined): f is SubnetFlows => !!f && !!f.from && !!f.week;
+/**
+ * The same for the flows (Dec 29, 2026): they get 4 s after the prices, and a read they were too slow for used to blank
+ * every subnet's volume and inflow until the next one, half an hour later. The earlier read's stand in, as they are, with
+ * their own blocks (the hub's panels name them), so nothing is counted from one read's end to another's start. A window the
+ * pool check hid is an answer, not a miss: it stays hidden.
+ */
+export function keepFlows(fresh: SubnetRecent, prev: SubnetFlows | null | undefined): SubnetRecent {
+  if (wholeFlows(fresh.flows) || !wholeFlows(prev)) return fresh;
+  const age = fresh.head - prev.head;
+  return age >= 0 && age <= FLOWS_KEEP_BLOCKS ? { ...fresh, flows: prev } : fresh;
+}
+
 /** 1H, 4H and 1D of one subnet: a fraction, "new" (registered after the anchor block), or null (n/a). */
 export type RecentChanges = Record<RecentKey, HistoryChange>;
 

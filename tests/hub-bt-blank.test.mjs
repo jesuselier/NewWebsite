@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { RECENT_SPANS, anchorTimes, hourAnchors, hourAt, keepAnchors, priceOf } from "../lib/hub/bittensorRecent.ts";
+import { FLOWS_KEEP_BLOCKS, RECENT_SPANS, anchorTimes, hourAnchors, hourAt, keepAnchors, keepFlows, priceOf } from "../lib/hub/bittensorRecent.ts";
 import {
   BLANK_HIDES,
   CHANGE_COLS,
@@ -106,6 +106,30 @@ test("the 1H's own prices: the reading nearest an hour before the rows, and the 
   const live = liveScreenerItems(items, recent.head, bt, times).find((r) => r.netuid === row.netuid);
   const then = priceOf(own.prices, row.netuid) * 1.1;
   assert.ok(Math.abs(live.h1 - ((row.priceTao * 1.21) / then - 1)) < 1e-6, `${live.h1}`);
+});
+
+test("flows that were too slow take the last good ones for three hours, with their own blocks; a hidden window stays hidden", () => {
+  const good = { head: recent.head, from: { block: recent.head - 7_200, ts: recent.headTs - 24 * HOUR }, week: { block: recent.head - 50_400, ts: recent.headTs - 7 * 24 * HOUR }, flowOk: { d1: true, w1: true }, rows: [[64, 5_120.5, 0.4, 12.5, -80]] };
+  const missed = { ...recent, head: recent.head + 150, flows: null };
+  const kept = keepFlows(missed, good);
+  assert.equal(kept.flows, good, "as they were read, down to the blocks they name");
+  assert.deepEqual([kept.head, kept.prices], [missed.head, missed.prices], "the rest is this read's own");
+  // one window without its first block is a miss too
+  assert.equal(keepFlows({ ...missed, flows: { ...good, week: null } }, good).flows, good);
+  // read: never replaced, not even where the pool check hid a window
+  const hidden = { ...missed, flows: { ...good, flowOk: { d1: false, w1: false } } };
+  assert.equal(keepFlows(hidden, good), hidden);
+  // too old, from a later block, half read themselves, or none: the read as it is
+  assert.equal(FLOWS_KEEP_BLOCKS, 900);
+  const late = { ...missed, head: good.head + 901 };
+  assert.equal(keepFlows(late, good), late);
+  const before = { ...missed, head: good.head - 1 };
+  assert.equal(keepFlows(before, good), before);
+  assert.equal(keepFlows(missed, { ...good, from: null }), missed);
+  assert.equal(keepFlows(missed, null), missed);
+  const src = read("lib/hub/sources-subnets.ts");
+  assert.match(src, /if \(!wholeFlows\(data\.flows\)\) data = keepFlows\(data, await storedFlows\(\)\);/);
+  assert.match(src, /if \(wholeFlows\(built\.data\.flows\)\) await putReady\(/, "only what this read brought itself is kept for others");
 });
 
 test("E1: the last good anchor stands in while it fits its label, marked kept, with its own block and time", () => {
