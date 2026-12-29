@@ -9124,6 +9124,8 @@ What was wrong:
 - One trade in ten is placed by a proxy, with nothing signed by the wallet itself. Those are found by what is held.
 - Tokens another wallet sent in were noted after the sale that used them: one sale said +$8,110 and had made $35. They now stand before it, at what they were worth when they came. A miner's daily payout is priced on its day.
 - Profit was shown while half the trades were still being read. Now a number waits until every entry behind it is known, and what nobody can know says "Not known".
+- A coin bought and sold again between two points of the chart (4 hours apart on 7 days, a day on 90) was in neither, and what it made was left out of the gain: the same wallet said +$907, +$992 and +$874 over 7, 30 and 90 days, and says +$955 in all of them now (`bags.ts` worthOver).
+- Money taken out made the line fall beside a green gain, and nothing said why. "$11,179 taken out" (or "added") now stands by the gain, from a hundredth of the wallet (`WorthNow.tsx`). Days before the wallet held anything are no longer its best or worst.
 - The page and the Terminal each kept their own range. It is one now (`store.ts` useRange), and one tab reads for all (`navigator.locks`).
 
 Measured on real wallets, one visitor: the line in 3 to 5 s, the first trades in 5 to 9 s, the whole week in 6 to 12 s for most, every older entry in 8 to 36 s for most and 81 s for one with a hundred trades since 2025. A wallet a bot trades for takes about a minute, and shows what it finds on the way. A second visit reads only what is new.

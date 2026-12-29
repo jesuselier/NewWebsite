@@ -58,7 +58,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const b = useBags(view, whales.codes);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, money, signed } = b;
   if (b.waiting) return b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />;
-  const ends = sure ? bestWorst(grid, w.made, range === "1d" ? DAY / 24 : DAY) : null;
+  const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? utcClock(t) : utcDay(t));
   return (
     <div className="pf">
