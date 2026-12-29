@@ -3,7 +3,7 @@
 // or trade them"). Three readings, each a rule that fits in one line:
 //   the market   six signs, each on, half on or off: risk on from 4, risk off up to 2 (SIGNS)
 //   momentum     six checks of a coin's own price: up from 5, down up to 1 (CHECKS)
-//   the score    trade or hold out of 100, as the subnets' (holdScore.ts), from five readings (COIN_PARTS)
+//   the score    trade or hold out of 100, as the subnets' (holdScore.ts), from three readings (COIN_PARTS)
 // Tried on every coin's daily closes since 2021 before it was built (HUB-NOTES.md "Dec 29, 2026: Crypto"): the signs say
 // what the market does now and not what it does next, so the page never says otherwise; the score's readings are the ones
 // that did separate the coins worth keeping. Pure: no run-time imports but the hub's own pure modules.
@@ -102,21 +102,18 @@ const onOf = (v: readonly number[]): number => v.filter((x) => x > 0).length;
 export const momTone = (on: number): Tone => (on >= 5 ? "good" : on >= 2 ? "mid" : "risk");
 export const momWord = (on: number): string => (on >= 5 ? "Up" : on >= 2 ? "Mixed" : "Down");
 
-// ---------- trade or hold: five readings
+// ---------- trade or hold: three readings. A coin's size and its daily swings take nothing off (Jesus, Dec 29, 2026)
 
-export type CoinPart = "size" | "calm" | "high" | "trend" | "supply";
+export type CoinPart = "high" | "trend" | "supply";
 export const COIN_PARTS: readonly { key: CoinPart; label: string; max: number; rule: string }[] = [
-  { key: "size", label: "Market cap", max: 25, rule: "What all its coins are worth. Full points from $100 billion, none under $1 billion." },
-  { key: "calm", label: "Daily swings", max: 25, rule: "How far its price moves on a usual day, over the past 90. Full points at 2.5% or less, none from 8%." },
-  { key: "high", label: "From 1-year high", max: 20, rule: "How far it stands below its highest close of the past year. Full points within 20%. Down 60% or more is never a hold." },
-  { key: "trend", label: "200-day average", max: 20, rule: "Where the price stands next to its average of the past 200 days. Full points from 20% over it, none from 20% under it." },
-  { key: "supply", label: "Coins already out", max: 10, rule: "How many of all the coins there will be are out already. The rest can still be sold into the market." },
+  { key: "high", label: "From 1-year high", max: 50, rule: "How far it stands below its highest close of the past year. Full points within 10%. Down 60% or more is never a hold." },
+  { key: "trend", label: "200-day average", max: 30, rule: "Where the price stands next to its average of the past 200 days. Full points from 40% over it, none from 40% under it." },
+  { key: "supply", label: "Coins already out", max: 20, rule: "How many of all the coins there will be are out already. The rest can still be sold into the market." },
 ];
 /** No coin that lost more than this from its year's high is a hold (Jesus, Dec 28, 2026: "Really ugly charts should not be holds"). */
 export const UGLY = -0.6;
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 const pct = (x: number, d = 0): string => `${x > 0 ? "+" : x < 0 ? "-" : ""}${Math.abs(x * 100).toFixed(d)}%`;
-const big = (x: number): string => (x >= 1e12 ? `$${(x / 1e12).toFixed(2)}T` : x >= 1e9 ? `$${(x / 1e9).toFixed(x >= 1e10 ? 0 : 1)}B` : `$${Math.round(x / 1e6)}M`);
 
 /** What CoinMarketCap says about a coin: how many are out, and how many there are or will be. */
 export type Supply = { out: number; all: number | null };
@@ -124,27 +121,16 @@ export type Supply = { out: number; all: number | null };
 export type CoinCell = { w: string; tone?: Tone; level: number | null };
 export type CoinScore = { score: number; verdict: Verdict; parts: CoinCell[] };
 
-/** How far the price moves on a usual day: the standard deviation of the past `n` daily changes. */
-export function swingOf({ c }: Line, n = 90): number | null {
-  if (c.length < n + 1) return null;
-  const r = c.slice(-n - 1).map((x, i, a) => (i ? x / a[i - 1] - 1 : 0)).slice(1);
-  const mean = r.reduce((a, x) => a + x, 0) / n;
-  return Math.sqrt(r.reduce((a, x) => a + (x - mean) ** 2, 0) / n);
-}
-
 /** A reading that is not known takes its points out of the count: it neither helps nor hurts. Null: under 200 days of prices. */
 export function coinScore(l: Line, supply: Supply | null): CoinScore | null {
   const px = l.c[l.c.length - 1];
-  const [swing, trend] = [swingOf(l), from(l, l.c.length - 1, 200)];
-  if (swing === null || trend === null) return null;
+  const trend = from(l, l.c.length - 1, 200);
+  if (trend === null) return null;
   const high = px / Math.max(...l.c.slice(-366)) - 1;
-  const cap = supply ? supply.out * px : null;
   const share = supply?.all ? Math.min(1, supply.out / supply.all) : null;
   const by: Record<CoinPart, { got: number; tone: Tone; w: string } | null> = {
-    size: cap === null ? null : { got: clamp(Math.log10(cap / 1e9) / 2), tone: cap >= 2e10 ? "good" : cap >= 3e9 ? "mid" : "risk", w: big(cap) },
-    calm: { got: clamp((0.08 - swing) / 0.055), tone: swing < 0.035 ? "good" : swing < 0.05 ? "mid" : "risk", w: `${(swing * 100).toFixed(1)}%` },
-    high: { got: clamp((high + 0.8) / 0.6), tone: high > -0.35 ? "good" : high > UGLY ? "mid" : "risk", w: high > -0.005 ? "At its high" : pct(high) },
-    trend: { got: clamp(0.5 + trend / 0.4), tone: trend > 0 ? "good" : trend > -0.2 ? "mid" : "risk", w: pct(trend) },
+    high: { got: clamp((high + 0.8) / 0.7), tone: high > -0.35 ? "good" : high > UGLY ? "mid" : "risk", w: high > -0.005 ? "At its high" : pct(high) },
+    trend: { got: clamp(0.5 + trend / 0.8), tone: trend > 0 ? "good" : trend > -0.2 ? "mid" : "risk", w: pct(trend) },
     supply: share === null ? null : { got: clamp((share - 0.2) / 0.7), tone: share >= 0.85 ? "good" : share >= 0.5 ? "mid" : "risk", w: `${Math.round(share * 100)}%` },
   };
   let got = 0;

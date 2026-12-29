@@ -27,7 +27,7 @@ function chartOf(s: string): Promise<CoinChart> {
   return read;
 }
 
-/** One coin: its price, its candles, the six checks of its momentum and the five parts of its score. */
+/** One coin: its price, its candles, the six checks of its momentum and the three parts of its score. */
 export default function CoinCard({ row, at }: { row: CoinRow; at: number }) {
   const now = useCoinPrice(at)(row);
   const on = litChecks(row);
