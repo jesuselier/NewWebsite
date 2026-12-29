@@ -21,7 +21,18 @@
 .mo-rows li:nth-child(3n) i { width: 64px; }
 .mo-rows li:nth-child(4n + 1) i { width: 112px; }
 /* one card, not a card in a card */
-.gam .mo .cta-panel { margin-top: 32px; padding: 32px 0 0; border: 0; border-top: 1px solid rgb(84 84 88 / .6); border-radius: 0; background: none; }
+.mo.mo .cta-panel { margin-top: 32px; padding: 32px 0 0; border: 0; border-top: 1px solid rgb(84 84 88 / .6); border-radius: 0; background: none; }
+/* the price and "Already a member?" on the left, the one button on the right, level with both */
+@media (min-width: 900px) {
+  .mo .cta-panel { position: relative; min-height: 120px; }
+  .mo .cta-row { padding-right: 260px; grid-template-columns: auto auto auto minmax(0, 1fr); column-gap: 16px; }
+  .mo .cta-row > * { grid-column: auto; }
+  .mo .cta-row > .pill { order: 1; }
+  .mo .cta-row[data-bf-show="regular"] { grid-template-columns: auto minmax(0, 1fr); }
+  .mo .cta-row > .btn-gold.cta-btn { position: absolute; top: 50%; right: 0; margin-top: -12px; }
+  .mo .cta-in { justify-content: flex-start; margin-top: 4px; }
+  .mo .cta-in small { text-align: left; }
+}
 .mo .pill { border-color: transparent; background: rgb(118 118 128 / .24); }
 
 /* "Already a member?" under Join Swarm, wherever that is */
@@ -94,3 +105,9 @@ html:not([data-in]) .hub-go::before {
 /* signed in (html[data-in], app/(swarm)/layout.tsx): nothing left to sell. It is only the look: the pages themselves are
    opened by proxy.ts alone. The members' pages as others see them (.mp) stay whole, or they would be empty */
 html[data-in] :is(.gam, .burns, .hub) .join-side, html[data-in] :is(.gam:not(.mp), .burns, .hub) :is(.mo, .cta-panel) { display: none; }
+
+/* every button in a page's bar and the gold one are pills, as the switches are (Dec 29, 2026) */
+:is(.ga-bar, .bb) :is(.btn-out, .join-side), :is(.gam, .burns) .btn-gold { border-radius: 999px; }
+:is(.ga-bar, .bb) .btn-out { border-color: transparent; background: rgb(118 118 128 / .24); }
+@media (hover: hover) { :is(.ga-bar, .bb) .btn-out:hover { background: rgb(118 118 128 / .4); } }
+:is(.gam, .burns) .btn-gold .ring rect { rx: 32px; ry: 32px; }

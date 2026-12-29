@@ -13,7 +13,6 @@ import { SWARM_ORIGIN } from "@/lib/swarm";
 import MembersOnly from "../_member/MembersOnly";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import ExchangesSection from "../hub/_components/ExchangesSection";
-import { DISCLAIMER } from "../hub/_components/Footer";
 import "../hub/hub.css";
 import "../hub/viz-tokens.css";
 import "../hub/charts-exchanges.css";
@@ -26,6 +25,7 @@ import PriceHero from "./_components/PriceHero";
 import SubnetPrices from "./_components/SubnetPrices";
 import TaoChart from "./_components/TaoChart";
 import "./_components/price.css";
+import SiteFoot from "../_member/SiteFoot";
 
 // The free front page: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/price on Vercel preview deployments
 // (Jesus, Dec 28, 2026: "Maybe just have the page be a general Bittensor price watch kind of vibe and the rest of the info
@@ -154,10 +154,9 @@ export default async function PricePage() {
           ) : null}
           <ExchangesSection />
           <MembersOnly show="hub" links={links} back={links.portfolio} renderedAt={renderedAt} />
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from Hyperliquid, the Bittensor chain and <a href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener nofollow">CoinMarketCap</a>.</p>
-            <a href={links.subnets}>All subnets</a>
-          </footer>
+          <SiteFoot links={links}>
+            Prices from Hyperliquid, the Bittensor chain and <a href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener nofollow">CoinMarketCap</a>.
+          </SiteFoot>
         </div>
       </main>
       <OldAnchors hub={links.hub} />

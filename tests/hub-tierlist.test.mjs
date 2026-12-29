@@ -78,6 +78,6 @@ test("the page: its own address, card and credit, and no data read", () => {
   assert.match(page, /export const revalidate = 86400;/);
   assert.match(page, /alternates: \{ canonical: "\/tierlist" \}/);
   assert.ok(existsSync(new URL("../public/brand/swarm/social/swarm-tierlist-og-1200x630.png", import.meta.url)));
-  assert.match(page, /\{DISCLAIMER\} Coin logos and search from CoinGecko\./);
+  assert.match(page, /<SiteFoot links=\{links\}>\s+Coin logos and search from CoinGecko\./);
   assert.ok(!/fetch\(/.test(page + html));
 });

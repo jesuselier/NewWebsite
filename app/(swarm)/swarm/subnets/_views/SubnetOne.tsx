@@ -4,7 +4,6 @@ import type { MemberSubnetView, SubnetPageView } from "@/lib/hub/sources-subnet-
 import { sameNameAsUs } from "@/lib/hub/subnetPages";
 import { monthDay } from "@/lib/hub/subnetView";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
 import "../../hub/hub.css";
@@ -21,6 +20,7 @@ import SubnetTiles from "../_components/SubnetTiles";
 import SubnetVideos from "../_components/SubnetVideos";
 import Wallets from "../_components/Wallets";
 import "../_components/subnets.css";
+import SiteFoot from "../../_member/SiteFoot";
 
 /**
  * One subnet's page. `view` is what anyone may read; `member` (the members' address only, Dec 28, 2026) adds its score,
@@ -90,10 +90,9 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
               </a>
             ))}
           </nav>
-          <footer className="ga-foot">
-            <p>{DISCLAIMER} Prices from the Bittensor chain and Hyperliquid{member ? <>, revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a></> : null}.</p>
-            <a href={links.subnets}>All subnets</a>
-          </footer>
+          <SiteFoot links={links}>
+            Prices from the Bittensor chain and Hyperliquid{member ? <>, revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a></> : null}.
+          </SiteFoot>
         </div>
       </main>
       {member ? <KeepFresh at={view.server.at} /> : null}
