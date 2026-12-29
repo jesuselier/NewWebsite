@@ -8791,6 +8791,14 @@ Built from what the pages already had: the price and subnet pages' look, carried
   (`withReadings`), and with no day at all the picture opens on the first span it has.
 - Left alone on purpose: /join (its words), the hub, the Terminal, the tier list and the quiz (the foot and buttons only).
 
+## Dec 29, 2026: Trending's numbers in columns
+
+Jesus, of Trending on his phone: "The numbers seem to be a little all over the place / They need to be more organized".
+A row's market cap, volume and score ran on after each other, so each stood somewhere else in every row and one row broke
+onto a third line. On /trending (`.trp .tr-in`) they now stand in the same three columns in every row, the label over
+the number, the score under the price. "Low volume", "18x normal" and "Thin market" are said in the label's line. The
+Terminal's tile shows the same rows on one line, as before.
+
 ## Dec 29, 2026: the Terminal on one screen
 
 Asked for: "ways to optimize the site so people can get the information they need on one screen for the terminal". Before, a

@@ -62,3 +62,12 @@ test("the page is for members, its numbers come from the desk's route, and the c
   assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null, book\)/);
   assert.match(read("app/(swarm)/swarm/hub/_components/TrendingPanel.tsx"), /await trendReadings\(bittensor, data\.recent \? data\.recent\.data : null, data\.book\)/);
 });
+
+test("a row's market cap, volume and score stand in the same columns in every row (his words: \"They need to be more organized\")", () => {
+  const dir = "app/(swarm)/swarm/trending/_components/";
+  const css = read(`${dir}trending.css`);
+  assert.match(css, /\.trp \.tr-in \{ display: grid; grid-template-columns: 80px minmax\(0, 1fr\) auto;/);
+  assert.match(css, /\.trp \.tr-in > \.tr-so \{ grid-column: 3;/);
+  // the score's label is its warning where there is one
+  assert.match(read(`${dir}TrendLists.tsx`), /<span className="tr-so">\{r\.why \? null : <i className="tr-l" aria-hidden="true">Score<\/i>\}<ScoreChip /);
+});

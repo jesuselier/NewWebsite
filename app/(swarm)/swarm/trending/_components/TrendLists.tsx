@@ -87,7 +87,7 @@ function Line({ r, when, ch, px, cap, vol, low, base, onLook }: { r: TrendRow; w
       <span className="tr-in">
         {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b>{cap}</b></span>}
         {vol === null ? null : <span data-low={low || undefined}><i className="pk-l">{low ? "Low volume" : "Volume"}</i><i className="pk-s">{low ? "Low vol" : "Vol"}</i> <b>{vol}</b>{!low && r.busy !== null && r.busy >= BUSY ? <em>{timesText(r.busy)} normal</em> : null}</span>}
-        {r.score !== null && r.verdict ? <span><ScoreChip score={r.score} verdict={r.verdict} why={r.why} /></span> : null}
+        {r.score !== null && r.verdict ? <span className="tr-so">{r.why ? null : <i className="tr-l" aria-hidden="true">Score</i>}<ScoreChip score={r.score} verdict={r.verdict} why={r.why} /></span> : null}
       </span>
     </button>
   );
