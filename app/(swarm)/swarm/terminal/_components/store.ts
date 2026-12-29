@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { FRESH, STARTS, parseSaved, type Layout, type Saved, type ScreenKey } from "@/lib/hub/terminal";
+import { FRESH, SCREENS, STARTS, parseSaved, type Layout, type Saved, type ScreenKey } from "@/lib/hub/terminal";
+import { addSubnets } from "../../whales/_components/follow";
 
 // A member's screens, in their own browser only (Dec 28, 2026; lib/hub/terminal.ts checks what was kept). A second tab of
 // the terminal follows the first.
@@ -39,6 +40,19 @@ export function keepLayout(screen: ScreenKey, layout: Layout | null): void {
   const screens = { ...was.screens };
   if (layout) screens[screen] = layout;
   else delete screens[screen];
+  write({ ...was, screens });
+}
+/** Subnets once picked for a single list become stars: there is one watchlist, the same everywhere. */
+export function ownToStars(): void {
+  const was = read();
+  const own = SCREENS.flatMap(({ key }) => was.screens[key]?.tiles.flatMap((t) => t.ns ?? []) ?? []);
+  if (!own.length) return;
+  addSubnets(own);
+  const screens: Saved["screens"] = {};
+  for (const { key } of SCREENS) {
+    const l = was.screens[key];
+    if (l) screens[key] = { ...l, tiles: l.tiles.map(({ ns, ...t }) => (ns ? { ...t, all: false } : t)) };
+  }
   write({ ...was, screens });
 }
 export const layoutOf = (s: Saved, screen: ScreenKey): Layout => s.screens[screen] ?? STARTS[screen];

@@ -37,17 +37,14 @@ export function newest(all: readonly { n: number; at: number }[], now: number): 
 }
 
 export type Moving = { m: TrendMove; ch: number };
-/** What moves over 5% in the hour up to now, and what did so earlier in the day, each the newest move first. `hour`: a
- * subnet's change over the past hour; null: not known, the move then stands as it was read. */
-export function byTime(moves: readonly TrendMove[], hour: (n: number) => number | null): { now: Moving[]; before: Moving[] } {
-  const now: Moving[] = [];
-  const before: Moving[] = [];
-  for (const m of moves) {
-    const ch = hour(m.netuid) ?? (m.on ? m.ch : 0);
-    if (m.on && Math.abs(ch) > TREND_MIN) now.push({ m, ch });
-    else before.push({ m, ch: m.ch });
-  }
-  return { now, before };
+/** The day's moves in one list, the newest on top (Jesus, Dec 29, 2026: "Should just be trending"), each with its change
+ * over the past hour while it goes on, and the biggest it reached once it is over. `hour`: a subnet's change over the past
+ * hour; null: not known, the move then stands as it was read. */
+export function moving(moves: readonly TrendMove[], hour: (n: number) => number | null): Moving[] {
+  return moves.map((m) => {
+    const ch = m.on ? hour(m.netuid) : null;
+    return { m, ch: ch !== null && Math.abs(ch) > TREND_MIN ? ch : m.ch };
+  });
 }
 
 /** Registered since the page was made: the chain has a price for them and the page has never heard of them. */

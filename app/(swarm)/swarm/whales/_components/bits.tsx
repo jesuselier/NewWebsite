@@ -55,16 +55,17 @@ export function TaoMark({ size }: { size: number }) {
 
 /** Follow a wallet: the star, lit once it is on. */
 export function Star({ w, name }: { w: string; name: string }) {
-  return <StarButton on={useFollowed().includes(w)} name={name} onTap={() => toggleFollow(w)} />;
+  return <StarButton on={useFollowed().includes(w)} say={`Follow ${name}`} onTap={() => toggleFollow(w)} />;
 }
-/** Follow a subnet: the Terminal's strip has it from then on. */
+/** A subnet's star: it is on the member's watchlist, in the Terminal, from then on. */
 export function NetStar({ n, name }: { n: number; name: string }) {
-  return <StarButton on={useSubnets()?.includes(n) ?? false} name={name} onTap={() => toggleSubnet(n)} />;
+  return <StarButton on={useSubnets()?.includes(n) ?? false} say={watchWords(name)} onTap={() => toggleSubnet(n)} />;
 }
-function StarButton({ on, name, onTap }: { on: boolean; name: string; onTap: () => void }) {
+export const watchWords = (name: string) => `${name} on my watchlist`;
+export function StarButton({ on, say, onTap }: { on: boolean; say: string; onTap: () => void }) {
   return (
     <button type="button" className="wh-star" aria-pressed={on} onClick={onTap}>
-      <span className="sr-only">Follow {name}</span>
+      <span className="sr-only">{say}</span>
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 2.6l2.3 4.7 5.1.7-3.7 3.6.9 5.1L10 14.3l-4.6 2.4.9-5.1L2.6 8l5.1-.7z" /></svg>
     </button>
   );

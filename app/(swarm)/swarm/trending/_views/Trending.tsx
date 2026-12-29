@@ -31,8 +31,7 @@ export default function Trending({ links }: { links: HubLinks }) {
           <details className="hr">
             <summary>How to read this</summary>
             <dl className="sf-why">
-              <div><dt>Over 5% in an hour</dt><dd>The subnet&rsquo;s price in TAO rose or fell more than 5% within one hour. The newest move is on top.</dd></div>
-              <div><dt>Earlier today</dt><dd>The move is over. The number is the biggest change it reached.</dd></div>
+              <div><dt>Trending</dt><dd>Subnets whose price in TAO rose or fell more than 5% within one hour, the newest move on top. The number is the past hour&rsquo;s change, or the biggest it reached once the move is over.</dd></div>
               <div><dt>Live trades</dt><dd>Every purchase and sale of a subnet&rsquo;s token, as its block arrives.</dd></div>
               <div><dt>New subnets</dt><dd>The latest ones registered on Bittensor, newest first. The change is over the past day, or since trading opened when it is younger.</dd></div>
               <div><dt>Candles</dt><dd>The past 24 hours, one candle an hour.</dd></div>

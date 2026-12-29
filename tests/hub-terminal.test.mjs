@@ -82,6 +82,19 @@ test("a screen kept from before that nobody arranged gets the new start with wha
   assert.deepEqual(kept(own), T.parseLayout(own));
 });
 
+test("a watchlist holds what the member starred, and nothing else unless it is told to (Jesus, Dec 29, 2026: \"I'm supposed to star things to add to my watchlist\")", () => {
+  const list = (key) => T.STARTS[key].tiles.filter((t) => t.kind === "list").map((t) => t.all === true);
+  assert.deepEqual([list("trader"), list("holder")], [[false], [true]], "every subnet by its score is the long term screen's");
+  assert.equal(T.addTile(T.STARTS.holder, "list").tiles.at(-1).all, false, "one that is added is a watchlist on every screen");
+  const kept = (key, tiles) => T.parseSaved(JSON.stringify({ v: 1, on: key, screens: { [key]: { v: 1, tiles } } })).screens[key].tiles.map((t) => t.all);
+  const l = { id: "a", kind: "list", w: 5, h: 7 };
+  assert.deepEqual([kept("trader", [l]), kept("holder", [l]), kept("holder", [{ ...l, all: false }]), kept("trader", [{ ...l, all: true }]), kept("trader", [{ ...l, all: 1 }])], [[undefined], [true], [false], [true], [undefined]]);
+  assert.deepEqual(kept("holder", [{ ...l, ns: [51] }]), [undefined], "its own picks become stars");
+  const tiles = read("app/(swarm)/swarm/terminal/_components/Tiles.tsx");
+  assert.match(tiles, /t\.all \? view\.rows : \(starred \?\? \[\]\)\.flatMap/);
+  assert.match(tiles, /if \(!all\.length\) return <div className="tm-none-yet">/);
+});
+
 test("a kept layout is made safe: what is unknown is dropped, sizes are held, ids are never twice the same", () => {
   assert.equal(T.parseLayout(null), null);
   assert.equal(T.parseLayout({ v: 2, tiles: [] }), null);

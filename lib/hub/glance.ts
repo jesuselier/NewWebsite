@@ -67,7 +67,7 @@ export type FilterKey = "all" | "star" | "whales" | "flow" | "quiet" | "emit" | 
 /** `say`: what puts a subnet in the list, under its button. */
 export const FILTERS: readonly { key: FilterKey; label: string; say: string }[] = [
   { key: "all", label: "All", say: "" },
-  { key: "star", label: "Starred", say: "The ones you follow, here and on your Terminal." },
+  { key: "star", label: "Starred", say: "The ones you starred, your watchlist on the Terminal too." },
   { key: "whales", label: "Whales buying", say: "Wallets that moved $100,000 or more bought more than they sold in 7 days." },
   { key: "flow", label: "TAO flowing in", say: "More TAO went in than came out in 7 days. The most for its size first." },
   { key: "quiet", label: "Quiet buying", say: "TAO is flowing in and the price has moved less than 5% in 7 days." },

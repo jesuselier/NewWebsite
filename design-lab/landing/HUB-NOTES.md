@@ -8875,3 +8875,18 @@ Jesus: "Can u optimize terminal to make it less laggy and update more consistent
 - **Live trades out of order.** The trades from before the page opened were timed from the moment our server asked, so an older
   one could say "Now" under a newer one that said "12s". Each block's own time comes with its events now (`timeIn` in
   `tape.ts`), and an answer is handed out for 6 s, not 12, so no block falls between it and the first one the page hears.
+
+## Dec 29, 2026: Trending is one list, and a watchlist is what you star
+
+Jesus: "Trending over 5% an hour nothing yet is a waste of text / Should just be trending" and "Watchlist is also full to the
+brim but it's a watchlist I'm supposed to star things to add to my watchlist".
+
+- Trending (its page and the Terminal's tile): one list, the newest move on top, no headings in it and no line for an empty
+  hour. A move that goes on shows the past hour's change, one that is over the biggest it reached (`moving`,
+  lib/hub/trendPage.ts). The rule itself is as it was: over 5% in an hour, in TAO.
+- Watchlist: only the subnets the member starred, the same stars as the row on top, the Hub's "Starred" and Activity's
+  "Starred". Stars are in every row of a list, beside the name over the price chart, in a subnet's window, and in "Add
+  subnets" (every subnet with its star, and a search). With none starred it says so in one line, and a phone opens on the
+  chart instead.
+- A list can still be told to have every subnet (its sliders, "All subnets"): the Long term screen's is, by score. Subnets
+  once picked for a single list became stars (`ownToStars`, terminal/_components/store.ts).

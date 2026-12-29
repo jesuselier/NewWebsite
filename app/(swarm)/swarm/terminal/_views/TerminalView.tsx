@@ -17,7 +17,7 @@ const HELP = (
   <dl className="tm-help">
     <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, and pull its bottom right corner to resize it. Point at it for its two buttons: the sliders choose what it shows, the arrows give it the whole screen, and Escape gives it back. On a phone, Arrange changes the order. Your screens are kept in this browser.</dd></div>
     <div><dt>Tap a subnet</dt><dd>In any list, and the charts and the biggest wallets go to it, unless you told one to stay where it is.</dd></div>
-    <div><dt>Follow a subnet</dt><dd>The plus over the tiles, or the star in a subnet&rsquo;s window. The row on top and the Following part of Activity are yours alone.</dd></div>
+    <div><dt>Watchlist</dt><dd>Tap the star next to a subnet to add it, and again to take it off. The row on top and the Starred part of Activity go by the same stars.</dd></div>
     <div><dt>Filters</dt><dd>The sliders on Watchlist, Trending and Movers leave out subnets by market cap, volume or score.</dd></div>
     <div><dt>TAO trend</dt><dd>The band runs between the average of the past 20 weeks and the 21-week EMA, an average that gives recent weeks more weight. Many traders call it an uptrend above the band and a downtrend below it.</dd></div>
     <div><dt>Subnet season</dt><dd>How many subnets gained on TAO itself. Three in four or more is a subnet season, one in four or fewer a TAO season.</dd></div>

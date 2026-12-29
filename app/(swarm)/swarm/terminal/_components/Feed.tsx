@@ -21,7 +21,7 @@ const SHOW = [
   { key: "all", label: "All" },
   { key: "trade", label: "Trades" },
   { key: "move", label: "Moves" },
-  { key: "mine", label: "Following" },
+  { key: "mine", label: "Starred" },
 ] as const;
 type Show = (typeof SHOW)[number]["key"];
 /** A trade is news from this much, in dollars; one by a wallet the member follows always is. */
@@ -50,7 +50,7 @@ function List({ view, page, waiting, rows, onNet, tape }: { view: WhaleView; pag
   const all = activity({ trades: tape.trades, moves, whales, fresh: page.fresh, min: NEWS_USD / (usd ?? 200), mine, now });
   const ours = (a: Act) => (nets?.includes(a.n) ?? false) || (a.is === "trade" ? mine.has(a.w) : a.is === "whale" && wallets.includes(a.w));
   const shown = all.filter((a) => (show === "all" ? true : show === "mine" ? ours(a) : show === "trade" ? a.is === "trade" || a.is === "whale" : a.is === "move" || a.is === "new")).slice(0, rows);
-  const what = (a: Act) => (a.is === "trade" || a.is === "whale" ? `${a.buy ? "Bought" : "Sold"} by ${a.is === "trade" ? name(a.w) : calledAs(a.w, view.who[a.w], labels[a.w]).name}` : a.is === "move" ? "Over 5% in an hour" : "New subnet");
+  const what = (a: Act) => (a.is === "trade" || a.is === "whale" ? `${a.buy ? "Bought" : "Sold"} by ${a.is === "trade" ? name(a.w) : calledAs(a.w, view.who[a.w], labels[a.w]).name}` : a.is === "move" ? "Trending" : "New subnet");
   return (
     <>
       <div className="wh-bar"><Pick label="What to show" value={show} options={SHOW} onPick={setShow} /></div>
@@ -70,7 +70,7 @@ function List({ view, page, waiting, rows, onNet, tape }: { view: WhaleView; pag
           })}
         </ul>
       ) : (
-        <p className="tm-note">{waiting && !tape.block ? "Reading the chain" : show === "mine" ? "Follow a subnet or a wallet with its star, and what happens there shows up here." : "Nothing yet. New ones show up here on their own."}</p>
+        <p className="tm-note">{waiting && !tape.block ? "Reading the chain" : show === "mine" ? "Star a subnet or a wallet, and what happens there shows up here." : "Nothing yet. New ones show up here on their own."}</p>
       )}
     </>
   );
