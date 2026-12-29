@@ -13,6 +13,7 @@ export { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, ChainUnreachable, builderFor, crea
 import { INFO_URL, parseMarks } from "./hyperliquid";
 import type { AlphaSample, BittensorData, BtHistory, BtRoot, MarksData, SourceId, SourceOk, SourceResult, TaoCandles } from "./types";
 import { rootConcentration } from "./staking";
+import { storyOf } from "./subnetPages";
 import { NET_PAUSE_MS, takeNetRead } from "./supply";
 
 // Every number on the hub is fetched here, on the server, never by visitors' browsers. Each source is one
@@ -204,6 +205,8 @@ const bittensorCached = cached(
   async (): Promise<{ data: BittensorData; asOf: number }> => {
     const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 35_000 });
     const out = buildBittensor(await readSnapshot(rpc));
+    // the name the subnet pages use, where the chain's own is an address or a slip of the keyboard ("lium.io")
+    for (const r of out.data.subnets) r.name = storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
     const n = out.data.network;
     const reg = out.data.staking?.registration;
     if (reg && !reg.formulaMatches) console.warn(`[hub] bittensor: our registration cost formula does not match the chain's ${reg.costTao} TAO at block ${n.block}`);

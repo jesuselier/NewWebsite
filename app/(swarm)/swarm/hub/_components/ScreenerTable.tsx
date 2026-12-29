@@ -31,10 +31,11 @@ import {
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
 import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
-import { inServerOrder, liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
+import { dollarCols, inDollars, inServerOrder, liveHour, liveScreenerItems, liveTaoUsd, type LiveChain, type TaoThen } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
 import Shape from "../../subnets/_components/Shape";
+import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Seg from "./charts/Seg";
 import CompareBar from "./CompareBar";
 import { useLiveChain, useLiveMids } from "./liveData";
@@ -43,7 +44,6 @@ import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
 import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
-import { setUnit, useUnit } from "./unitStore";
 
 /**
  * The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time; and the
@@ -83,9 +83,9 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * for a subnet under a day old; hidden when no subnet passed the server's pool check; a subnet left out by it has an
  * empty cell); a 1H or 4H column with no number on any row is hidden, never shown blank (`hide` from the server, and the same check on the live rows, bittensorScreener.ts
  * hiddenCols); and a τ or $ switch in the tools row at every width: in $ the amount columns read dollars at the page's
- * TAO price (Hyperliquid's live mid once newer than the server's), the change headers say τ, the column widths stay
- * (fixed widths, the same cells), and the choice is kept in this browser (unitStore.ts). $ is disabled without a TAO
- * price.
+ * TAO price (Hyperliquid's live mid once newer than the server's), the column widths stay (fixed widths, the same
+ * cells), and the choice is the subnet pages' own, kept in this browser (subnets/_components/unit.ts). $ is disabled
+ * without a TAO price. Since Dec 29, 2026 it starts in dollars like every other page, its changes and its week too.
  * Dec 16, 2026 (Jesus: "Maybe a little search bar if they wanna lookup a specific subnet"): a search field in the tools
  * row, after the τ or $ switch in the markup and on screen alike (its own full-width line under 1,024 px, right of the
  * switch in the panel's header from 1,024 px). While it has text, every subnet that matches (its number, or part of its
@@ -117,6 +117,7 @@ export default function ScreenerTable({
   histAsOf,
   daily,
   taoUsd = null,
+  then = null,
   hide = NO_HIDE,
   base,
 }: {
@@ -133,6 +134,8 @@ export default function ScreenerTable({
   daily: Daily | null;
   /** The page's TAO price for the τ or $ switch and the detail's dollars (null: none, $ disabled). */
   taoUsd?: TaoUsd | null;
+  /** TAO's dollar price where each change began (null: the changes stay in TAO). */
+  then?: TaoThen | null;
   /** Columns the server hides (screenerData.ts): a 1H or 4H with no number, Flow 1D without a checked window. */
   hide?: ColKey[];
   /** The subnet pages' address on this host. */
@@ -145,12 +148,16 @@ export default function ScreenerTable({
   const chosen = useUnit();
   const unit: ScreenerUnit = chosen === "usd" && hasUsd ? "usd" : "tao";
   const rate = unit === "usd" ? usd : null;
-  const items = useMemo(() => liveScreenerItems(served, block, bt, anchorTs), [served, block, bt, anchorTs]);
+  const rowsAt = useCallback((now: LiveChain | null) => {
+    const at = liveScreenerItems(served, block, now, anchorTs);
+    return rate === null ? at : inDollars(at, rate, then, liveHour(block, now, anchorTs));
+  }, [served, block, anchorTs, rate, then]);
+  const items = useMemo(() => rowsAt(bt), [rowsAt, bt]);
+  const inUsd = useMemo(() => dollarCols(then), [then]);
   // the quick search reads these rows (no copy) while its results are open; none once the table goes. Far from the
   // screen this panel keeps its last chain read (liveStore.ts PanelGate) while the search stays live: with the rows go
   // their read and the same derivation for a newer one
-  const itemsAt = useCallback((now: LiveChain | null) => liveScreenerItems(served, block, now, anchorTs), [served, block, anchorTs]);
-  useEffect(() => publishQuickRows(items, bt, itemsAt), [items, bt, itemsAt]);
+  useEffect(() => publishQuickRows(items, bt, rowsAt, rate), [items, bt, rowsAt, rate]);
   useEffect(() => () => publishQuickRows([]), []);
   // a column reads n/a only when its read is missing altogether
   const recentGone = recent === null;
@@ -307,8 +314,8 @@ export default function ScreenerTable({
           <Seg
             label="Amounts in"
             options={[
-              { value: "tao", label: "τ" },
               { value: "usd", label: "$", disabled: !hasUsd },
+              { value: "tao", label: "τ" },
             ]}
             value={unit}
             onChange={(u: ScreenerUnit) => setUnit(u)}
@@ -371,7 +378,7 @@ export default function ScreenerTable({
                   aria-sort={sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                 >
                   <button type="button" onClick={() => setSort(nextSort(sort, c.key))} title={anchorTitle(c.key)}>
-                    <span>{colLabel(c, unit)}</span>
+                    <span>{colLabel(c, unit, inUsd)}</span>
                     <span className={`caret ${sort.key === c.key ? `on ${sort.dir}` : c.first}`} aria-hidden="true" />
                   </button>
                 </th>
@@ -471,7 +478,7 @@ const Row = memo(function Row({
                   <span className="scr-name" title={r.name}>
                     {r.name}
                   </span>
-                  <span className="scr-sn">{`SN${r.netuid}`}</span>
+                  <span className="scr-sn"><span>{`SN${r.netuid}`}</span>{r.tag ? <small>{r.tag}</small> : null}</span>
                 </span>
               </button>
             </th>
@@ -482,7 +489,7 @@ const Row = memo(function Row({
           ),
         )}
         <td className="scr-spark">
-          {week ? <Week k={r.k} w1={gone.includes("w1") ? null : r.w1} /> : null}
+          {week ? <Week k={rate === null ? r.k : (r.ku ?? r.k)} w1={gone.includes("w1") ? null : r.w1} /> : null}
         </td>
       </tr>
       {open && detail ? (

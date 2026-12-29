@@ -90,11 +90,25 @@ test("a move: subnet tokens added or sold; TAO is none, and tokens that only cha
   // c's 5,050 arrived at b: neither side; e sold 8,000 of subnet 7; a's staked TAO is no move
   assert.deepEqual(moves.map(([w, n, by]) => [w[0], n, by]), [["a", 5, 2000], ["e", 7, -8000]]);
   assert.deepEqual(moves.map(W.actOf), ["added", "sold"]);
-  // green adds, red sells
-  assert.deepEqual(["added", "sold"].map(W.actTone), ["up", "dn"]);
   // the chain's own accounts are nobody's wallet
   const pool = `modl${"x".repeat(28)}`;
   assert.deepEqual(W.movesOf(new Map([[pool, new Map([[5, 1e6]])]]), new Map(), price, 100), []);
+});
+
+test("a move says how much of the bag went, and what one wallet sold is one line", () => {
+  const held = { a: [[5, 0.4], [7, 0]], b: [[5, 28], [9, 50]], c: [[7, 1000]], d: [[5, 0.5], [9, 4000]] };
+  const of = (w) => (held[w] ? { w, holds: held[w].map(([n, t]) => [n, t]) } : undefined);
+  const moves = [["a", 5, -1000], ["a", 7, -500], ["b", 5, -72], ["c", 7, 1000], ["d", 5, -200], ["x", 5, -300]];
+  const rows = W.moveRows(moves, of, () => 1);
+  // a left two subnets and has nothing else: one line, everything; c had none of it before
+  assert.deepEqual(rows.map((r) => [r.w, r.nets, Math.round(r.tao), r.up ? (r.fresh ? "new" : "added") : W.soldWords(r)]), [
+    ["a", [5, 7], 1500, "Sold everything"],
+    ["c", [7], 1000, "new"],
+    ["x", [5], 300, "Sold"],
+    ["d", [5], 200, "Sold all"],
+    ["b", [5], 72, "Sold 72%"],
+  ]);
+  assert.equal(W.soldWords({ part: 0.004, out: false }), "Sold under 1%");
 });
 
 test("the whales are the wallets with the most in subnet tokens, an exchange or a bridge none of them", () => {
@@ -224,8 +238,8 @@ test("a member's own label comes first wherever a wallet is named, and what is k
 test("a move's row: the wallet opens its holdings, the subnet opens the subnet, and both are in the page's answer already", () => {
   const w = "app/(swarm)/swarm/whales/_components/";
   const moves = read(`${w}Moves.tsx`);
-  assert.match(moves, /className="wh-mw" onClick=\{\(\) => onWallet\(m\[0\]\)\}/);
-  assert.match(moves, /className="wh-mn" onPointerDown=\{\(\) => warmNet\(m\[1\]\)\} onClick=\{\(\) => onNet\(m\[1\]\)\}/);
+  assert.match(moves, /className="wh-mw" onClick=\{\(\) => onWallet\(r\.w\)\}/);
+  assert.match(moves, /className="wh-mn" onPointerDown=\{\(\) => warmNet\(n\)\} onClick=\{\(\) => onNet\(n\)\}/);
   // every wallet of a move that is not among the biggest is kept with what it holds
   const source = read("lib/hub/sources-whales.ts");
   assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);

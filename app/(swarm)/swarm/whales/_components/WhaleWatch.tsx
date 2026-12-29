@@ -30,7 +30,7 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
   return (
     <dl className="wh-sums">
       {cards.map((c) => <div key={c.key}><dt>{c.label}</dt><dd>{amount(c.worth)}</dd><dd><Change tao={c.by} amount={amount} /></dd></div>)}
-      <div className="wh-both"><dt>Moves over $100,000</dt><dd><Change tao={side(true)} amount={amount} none="None" /></dd><dd><Change tao={side(false)} amount={amount} none="None" /></dd></div>
+      <div className="wh-both"><dt>Moves over $100,000</dt><dd><Change tao={side(true)} amount={amount} none="None added" /></dd><dd><Change tao={side(false)} amount={amount} none="None sold" /></dd></div>
     </dl>
   );
 }

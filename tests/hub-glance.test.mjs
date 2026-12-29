@@ -86,10 +86,11 @@ test("a week of whales: bought minus sold in TAO, and how many wallets on each s
 
 test("the warnings are the score's own risks, the worst first", () => {
   const keys = SCORE_PARTS.map((p) => p.key);
-  for (const f of FLAGS) assert.ok(keys.includes(f.key), f.key);
-  assert.deepEqual(flagsOf([{ key: "inflation", tone: "risk" }, { key: "removal", tone: "risk" }, { key: "pool", tone: "good" }, { key: "revenue", tone: "risk" }]), [0, 5]);
-  // a team that went silent on X (Jesus, Dec 28: "thats a red flag") stands right after the one thing that ends a subnet
-  assert.deepEqual([FLAGS[0].label, FLAGS[1].label], ["Removal risk", "Quiet on X"]);
+  for (const f of FLAGS) assert.ok(f.key === "thin" || keys.includes(f.key), f.key);
+  assert.deepEqual(flagsOf([{ key: "inflation", tone: "risk" }, { key: "removal", tone: "risk" }, { key: "pool", tone: "good" }, { key: "revenue", tone: "risk" }], false), [0, 6]);
+  assert.deepEqual(flagsOf([{ key: "inflation", tone: "risk" }], true), [1, 6]);
+  // a team that went silent on X (Jesus, Dec 28: "thats a red flag") stands right after the two that make a score red
+  assert.deepEqual(FLAGS.slice(0, 3).map((f) => f.label), ["Removal risk", "Thin market", "Quiet on X"]);
   // a label a phone can hold
   for (const f of [...FLAGS, ...FILTERS]) assert.ok(f.label.split(" ").length <= 4, f.label);
 });
@@ -106,7 +107,7 @@ test("each list holds what its line says, the strongest first", () => {
   assert.match(FILTERS.find((f) => f.key === "quiet").say, /less than 5% in 7 days/);
   assert.ok(on({ sig: { em: 1.5 } }, "emit") && !on({ sig: { em: 1.4 } }, "emit") && !on({ sig: { em: null } }, "emit"));
   assert.ok(on({ code: [(NOW - DAY) / 1000, 3] }, "code") && !on({ code: [(NOW - 30 * DAY) / 1000, 0] }, "code") && !on({}, "code"));
-  assert.ok(on({ sig: { fl: [0] } }, "watch") && on({ sig: { fl: [1, 2, 3] } }, "watch") && !on({ sig: { fl: [1, 2] } }, "watch"));
+  assert.ok(on({ sig: { fl: [0] } }, "watch") && on({ sig: { fl: [1] } }, "watch") && on({ sig: { fl: [2, 3, 4] } }, "watch") && !on({ sig: { fl: [2, 3] } }, "watch"));
   assert.ok(rankIn(x({ sig: { in7: 500 } }), "flow", [], NOW) > rankIn(x({ sig: { in7: 100 } }), "flow", [], NOW));
 });
 

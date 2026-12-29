@@ -14,7 +14,7 @@ import { readLive, subscribeLive } from "./liveStore";
 // view under the top bar and marks it. Nothing is stored and nothing is fetched.
 
 /** A screener row as the quick search reads it (the screener's own live item). */
-export type QuickRow = Pick<ScreenerItem, "netuid" | "name" | "rank" | "logo" | "priceTao" | "d1">;
+export type QuickRow = Pick<ScreenerItem, "netuid" | "name" | "rank" | "logo" | "priceTao" | "d1" | "tag">;
 
 /** At most this many subnets in the results, then the "Open the screener" row. */
 export const QUICK_MAX = 8;
@@ -112,6 +112,8 @@ export function isSlashKey(e: {
 
 const NONE: readonly QuickRow[] = [];
 let rows: readonly QuickRow[] = NONE;
+/** The TAO price the screener shows its amounts at (null: in TAO). */
+let usd: number | null = null;
 let at: LiveChain | null = null;
 let again: ((bt: LiveChain | null) => readonly QuickRow[]) | null = null;
 /** The rows made at a newer read than the screener's, and that read. */
@@ -122,8 +124,9 @@ const rowListeners = new Set<() => void>();
  * The screener's live rows (ScreenerTable.tsx, each time they change; NONE when it goes), with the chain read they are
  * at and how to make them at another one (none: these rows, whatever the read).
  */
-export function publishQuickRows(next: readonly QuickRow[], drawnAt: LiveChain | null = null, makeAt: ((bt: LiveChain | null) => readonly QuickRow[]) | null = null): void {
-  if (next === rows && drawnAt === at && makeAt === again) return;
+export function publishQuickRows(next: readonly QuickRow[], drawnAt: LiveChain | null = null, makeAt: ((bt: LiveChain | null) => readonly QuickRow[]) | null = null, taoUsd: number | null = null): void {
+  if (next === rows && drawnAt === at && makeAt === again && taoUsd === usd) return;
+  usd = taoUsd;
   rows = next;
   at = drawnAt;
   again = makeAt;
@@ -158,6 +161,8 @@ export const quickRowsNow = (): readonly QuickRow[] => {
   if (!made || made.bt !== bt) made = { bt, rows: again(bt) };
   return made.rows;
 };
+/** The TAO price those rows' amounts are shown at, as the screener has it (null: in TAO). */
+export const quickUsd = (): number | null => usd;
 const serverRows = (): readonly QuickRow[] => NONE;
 
 /** The screener's rows at the newest chain read; `live`: follow their changes (only while the results show, so a
@@ -267,12 +272,11 @@ export function landPlan(m: {
   return Math.max(0, Math.round(top));
 }
 
-/** The bottom of what sticks at the top of the window under 1,024 px: the top bar and the part's row of panels under it
- * (Parts.tsx). 0 from 1,024 px, where the sidebar is beside the page. */
+/** The bottom of what sticks at the top of the window: the part's row of panels (Parts.tsx), and under 1,024 px the top bar
+ * over it (from there it is the sidebar, beside the page). */
 export function coverBottom(): number {
-  if (!window.matchMedia("(max-width: 1023px)").matches) return 0;
   let bottom = 0;
-  for (const el of document.querySelectorAll(".side, .pb")) {
+  for (const el of document.querySelectorAll(window.matchMedia("(max-width: 1023px)").matches ? ".side, .pb" : ".pb")) {
     if (el.getClientRects().length) bottom += el.getBoundingClientRect().height;
   }
   return bottom;

@@ -25,6 +25,8 @@ export type ScoreRaw = {
   /** TAO a day that emissions put in its pool, and the part of a pool the pool tax burns a day (null: not known). */
   emitted: number;
   tax: number | null;
+  /** The part of `emitted` the chain buys the token with (SubnetExcessTao): it is in the day's volume and nobody's trade. */
+  buys: number;
   /** Dollars of its gamma bought in the last 30 days, as a yearly pace. */
   gamma: number;
 };

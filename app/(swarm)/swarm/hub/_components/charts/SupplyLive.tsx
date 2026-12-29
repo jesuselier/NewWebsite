@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   SUPPLY_KEYS,
   burnKey,
@@ -24,7 +24,6 @@ import type { ScreenerUnit } from "@/lib/hub/bittensorScreener";
 import { usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
-import { setUnit, useUnit } from "../unitStore";
 import ChartFigure from "./ChartFigure";
 import HowTo, { ChartMore } from "./HowTo";
 import Legend from "./Legend";
@@ -115,7 +114,8 @@ export type SupplyChartProps = {
 export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: SupplyChartProps) {
   const hl = useLiveMids();
   const px = useMemo(() => (taoUsd ? liveTaoUsd(taoUsd.px, taoUsd.at, hl) : null), [taoUsd, hl]);
-  const chosen = useUnit();
+  // its own switch, from TAO: the supply is a count of TAO, and dollars are the other way to look at it
+  const [chosen, setChosen] = useState<ScreenerUnit>("tao");
   const dollars = useMemo(() => (usd !== null && px !== null && px > 0 ? { usd, px } : null), [usd, px]);
   const unit: ScreenerUnit = chosen === "usd" && dollars ? "usd" : "tao";
   const tiles = unit === "usd" && dollars ? supplyUsdTiles(view, dollars.usd, dollars.px) : supplyTiles(view);
@@ -157,7 +157,7 @@ export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: Sup
               { value: "usd", label: "$", disabled: !dollars },
             ]}
             value={unit}
-            onChange={(u: ScreenerUnit) => setUnit(u)}
+            onChange={(u: ScreenerUnit) => setChosen(u)}
           />
         </div>
       </div>

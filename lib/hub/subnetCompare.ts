@@ -2,7 +2,8 @@
 // row a question, with both answers. Pure: worked out on the server. A reading wears the bar it has on its own page; a plain
 // number's bar only says which is bigger. A row knows which way is good, so the answer that is ahead gets a check mark (his
 // words, Dec 28: "a little checkmark with it highlighted if it beats the other subnets in that metric").
-import { levelOf, type ScoreCard } from "./holdScore.ts";
+import { levelOf, SCORE_PARTS, type ScoreCard } from "./holdScore.ts";
+import { NOTES } from "./labelNotes.ts";
 import type { Fact, Tone, Words } from "./subnetFacts.ts";
 import type { Unit } from "./subnetView.ts";
 
@@ -10,7 +11,7 @@ import type { Unit } from "./subnetView.ts";
 export type Cell = { w: Words; x: number | null; tone?: Tone; level?: number | null };
 /** `more`: 1 when more is better, -1 when less is; left out: neither. `signed`: plus and minus wear up and down. `hot`: its
     risk is a red flag, so the words are red too, and two of them are never ahead of each other. */
-export type Row = { label: string; more?: 1 | -1; a: Cell | null; b: Cell | null; signed?: boolean; hot?: true };
+export type Row = { label: string; /** What it means, behind a tap. */ note?: string; more?: 1 | -1; a: Cell | null; b: Cell | null; signed?: boolean; hot?: true };
 /** Price moves come in both units, as a coin's own price moves too. */
 export type Moves = Record<Unit, { label: string; a: number | null; b: number | null }[]>;
 
@@ -22,7 +23,13 @@ type Side = {
 };
 
 /** The page's tiles, in the order shown: each label is the tile's own. */
-const TILES: readonly { label: string; more?: 1 }[] = [{ label: "Market cap", more: 1 }, { label: "24h volume", more: 1 }, { label: "Holders", more: 1 }, { label: "Emissions", more: 1 }, { label: "Shorts" }];
+const TILES: readonly { label: string; more?: 1; note: string }[] = [
+  { label: "Market cap", more: 1, note: NOTES.cap },
+  { label: "24h volume", more: 1, note: "Everything bought and sold in the past day." },
+  { label: "Holders", more: 1, note: "Wallets with at least one token." },
+  { label: "Emissions", more: 1, note: "Its share of the new TAO Bittensor makes for all subnets." },
+  { label: "Shorts", note: "What is bet on its price going down." },
+];
 const FACTS: readonly { key: Fact["key"] | "price"; label: string; more: 1 | -1; hot?: true }[] = [
   { key: "revenue", label: "Revenue a year", more: 1 },
   { key: "price", label: "90-day price", more: 1 },
@@ -35,6 +42,9 @@ const FACTS: readonly { key: Fact["key"] | "price"; label: string; more: 1 | -1;
   { key: "miners", label: "Top miner's share", more: -1 },
   { key: "removal", label: "Removal risk", more: 1 },
 ];
+
+/** The one row that is no part of the score. */
+const MINERS = "Miners do the subnet's work. The more of them share the pay, the better.";
 
 export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
   const tile = (s: Side, label: string): Cell | null => {
@@ -55,8 +65,8 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
   // one wallet that collects for many people is a plain fact: it can't be ahead or behind, so the row is left out
   const even = (r: Row) => r.label !== "Top miner's share" || !r.a || !r.b || Boolean(r.a.tone && r.b.tone);
   return {
-    size: TILES.map(({ label, more }): Row => ({ label, ...(more ? { more } : {}), a: tile(a, label), b: tile(b, label) })).filter(any),
-    know: FACTS.map(({ key, label, more, hot }): Row => ({ label, more, a: fact(a, key), b: fact(b, key), ...(hot ? { hot } : {}) })).filter(any).filter(even),
+    size: TILES.map(({ label, more, note }): Row => ({ label, note, ...(more ? { more } : {}), a: tile(a, label), b: tile(b, label) })).filter(any),
+    know: FACTS.map(({ key, label, more, hot }): Row => ({ label, note: SCORE_PARTS.find((p) => p.key === key)?.rule ?? MINERS, more, a: fact(a, key), b: fact(b, key), ...(hot ? { hot } : {}) })).filter(any).filter(even),
   };
 }
 

@@ -32,24 +32,31 @@ export type TermRow = {
   name: string;
   slug: string;
   logo: string | null;
+  /** What it does in two words (subnetTags.ts). */
+  tag?: string;
   /** Price, market cap, traded in 24 hours and what went in minus out over a day and a week, in TAO. */
   px: number | null;
   cap: number | null;
   vol: number | null;
   in1: number | null;
   in7: number | null;
+  /** The day's volume as so many normal days, and what people bought and sold in it (marketDay.ts). */
+  busy: number | null;
+  side: [bought: number, sold: number] | null;
   /** Its price a day, a week, 30 and 90 days before, in TAO and in dollars; null: not known, or it did not exist yet. */
   was: { tao: (number | null)[]; usd: (number | null)[] };
   /** Its price in TAO an hour before the page was read, and every STEP_MS since. */
   hour: (number | null)[];
   score: number | null;
   verdict: Verdict | null;
+  /** What makes a red score red. */
+  why?: string;
   marks: Mark[] | null;
 };
 
 /** What a quick look at a subnet shows (whale watch's window). */
-export type NetRow = Pick<TermRow, "n" | "px" | "cap" | "vol" | "in1" | "was" | "score" | "verdict">;
-export const netRow = ({ n, px, cap, vol, in1, was, score, verdict }: TermRow): NetRow => ({ n, px, cap, vol, in1, was, score, verdict });
+export type NetRow = Pick<TermRow, "n" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "score" | "verdict" | "why">;
+export const netRow = ({ n, px, cap, vol, busy, side, in1, was, score, verdict, why }: TermRow): NetRow => ({ n, px, cap, vol, busy, side, in1, was, score, verdict, why });
 
 /** TAO against its 20 weeks: the average of the last 20 weekly closes and their 21 week EMA. */
 export type Trend = { weeks: [t: number, close: number, avg: number | null, ema: number | null][]; avg: number; ema: number };

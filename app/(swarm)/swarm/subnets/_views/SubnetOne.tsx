@@ -14,6 +14,7 @@ import CandleChart from "../_components/CandleChart";
 import Finder from "../_components/Finder";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
+import SubnetDay from "../_components/SubnetDay";
 import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
@@ -58,8 +59,9 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
             {story ? <p className="sp-line">{story.line}</p> : view.about ? <p className="sp-line theirs">&ldquo;{view.about}&rdquo; <i>In the team&rsquo;s own words</i></p> : null}
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
-          <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: "" }] : tiles} taoUsd={view.server.taoUsd} />
-          {member?.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} tiles={tiles} server={view.server} /> : null}
+          <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={member?.side ?? null} />
+          <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: miners.note.join("").replace(/\.$/, "") }] : tiles} taoUsd={view.server.taoUsd} />
+          {member?.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} server={view.server} /> : null}
           {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>

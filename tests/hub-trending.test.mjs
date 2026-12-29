@@ -402,13 +402,13 @@ test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off
   }
 });
 
-test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): second in the list the sidebar and the phones read, right after the screener", () => {
+test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): in the sidebar with the members' pages, and second in the row of panels, right after the screener", () => {
   assert.deepEqual(PARTS[0].panels[1], { id: "trending", label: "Trending subnets", short: "Trending" });
   const side = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(side, /\{p\.panels\.map\(\(x\) => \(\s*<li key=\{x\.id\}>\s*<a className="nav-p" href=\{`#\$\{x\.id\}`\} data-spy=\{x\.id\}>/);
+  assert.match(side, /<a href=\{links\.trending\}>Trending<\/a>/);
 });
 
-test("the built hub (when present): the sidebar's list, one Trending panel, no Perps or ETH/BTC tab", (t) => {
+test("the built hub (when present): the rows of panels, one Trending panel, no Perps or ETH/BTC tab", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
@@ -416,16 +416,15 @@ test("the built hub (when present): the sidebar's list, one Trending panel, no P
   }
   const file = new URL("hub.html", dir);
   const html = readFileSync(file, "utf8");
-  // every link of a drop down lands on something that is on the page, once, and only the first drop down starts open
-  const groups = [...html.matchAll(/<summary class="nav-it"><span class="nav-t">([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(groups, ["Subnets", "TAO", "Market"]);
-  const panels = [...html.matchAll(/<a class="nav-p" href="#([^"]+)" data-spy="([^"]+)">([^<]+)<\/a>/g)];
-  assert.deepEqual(panels.map((m) => m[3]), PARTS.flatMap((p) => p.panels.map((x) => x.label)));
+  // every link of a row lands on something that is on the page, once
+  const groups = [...html.matchAll(/<nav class="pb" data-part="([^"]+)" aria-label="([^"]+)">/g)].map((m) => m[2]);
+  assert.deepEqual(groups, ["Subnets panels", "TAO panels", "Market panels"]);
+  const panels = [...html.matchAll(/<a href="#([^"]+)" data-spy="([^"]+)">([^<]+)<\/a>/g)];
+  assert.deepEqual(panels.map((m) => m[3]), PARTS.flatMap((p) => p.panels.map((x) => x.short ?? x.label)));
   for (const [, href, spy, label] of panels) {
     assert.equal(href, spy);
     assert.equal(html.split(` id="${href}"`).length, 2, `#${href} (${label}) is on the page once`);
   }
-  assert.deepEqual([...html.matchAll(/<details class="nav-g" name="([^"]+)"( open="")?>/g)].map((m) => [m[1], !!m[2]]), [["nav-side", true], ["nav-side", false], ["nav-side", false]]);
   assert.equal(html.split(' id="trending"').length, 2);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
 });

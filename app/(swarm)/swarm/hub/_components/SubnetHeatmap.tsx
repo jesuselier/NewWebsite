@@ -60,6 +60,7 @@ export default async function SubnetHeatmap({
           histAsOf={data.histAsOf}
           daily={daily}
           taoUsd={taoUsd}
+          then={data.then}
           base={base}
           hide={data.hide}
           flowOn={data.flowOn}

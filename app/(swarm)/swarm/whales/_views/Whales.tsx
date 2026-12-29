@@ -30,8 +30,8 @@ export default function Whales({ links }: { links: HubLinks }) {
           <details className="hr">
             <summary>How to read this</summary>
             <dl className="sf-why">
-              <div><dt>Added</dt><dd>The wallet has more of the token than before: it bought, or it earned rewards.</dd></div>
-              <div><dt>Sold</dt><dd>The wallet has less of the token. Tokens that only went to another wallet don&rsquo;t count.</dd></div>
+              <div><dt>Added</dt><dd>The wallet has more of the token than before: it bought, or it earned rewards. A new position is a token it had none of before.</dd></div>
+              <div><dt>Sold</dt><dd>The wallet has less of the token. Tokens that only went to another wallet don&rsquo;t count. Sold 72% is how much of what it had is gone, and the subnets one wallet sold are one row.</dd></div>
               <div><dt>Team</dt><dd>The wallet owns the subnet, is run by its owner, or carries the subnet&rsquo;s own name on the chain.</dd></div>
               <div><dt>Likely team</dt><dd>It got most of its tokens straight from the team&rsquo;s own wallet. Nobody has confirmed whose it is.</dd></div>
               <div><dt>Exchange</dt><dd>Coins an exchange keeps for its customers.</dd></div>

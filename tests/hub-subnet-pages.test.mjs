@@ -325,7 +325,9 @@ test("the findings: each from its own reading, none made up, plain words with no
   // green, orange and red each come with a length and a word, so nothing rests on the colour alone
   const shown = read("app/(swarm)/swarm/subnets/_components/SubnetFacts.tsx");
   assert.match(read("app/(swarm)/swarm/subnets/_components/Mark.tsx"), /word: "Good"[\s\S]*word: "Okay"[\s\S]*word: "Watch"/);
-  assert.match(shown, /<summary>What these mean<\/summary>/);
+  // what a label means is behind a tap on the label itself, not in a list under them all (Dec 29, 2026)
+  assert.match(shown, /<Term label=\{r\.label\}>\{note\(r\.key\)\}<\/Term>/);
+  assert.doesNotMatch(shown, /What these mean/);
 });
 
 test("two side by side: the address names both, each row is the two pages' own readings, and the answer that is ahead gets the check mark", () => {
@@ -337,7 +339,10 @@ test("two side by side: the address names both, each row is the two pages' own r
   for (const f of facts) assert.ok(f.value.length > 0, f.key);
   const a = { tiles: [{ label: "Market cap", tao: 500 }, { label: "Holders", text: "900", size: 900 }], facts, score: { score: 49, verdict: "mixed", why: null, parts: [{ key: "price", label: "90-day price", w: ["-51%"], x: -0.51, tone: "risk", level: 1 }] } };
   const b = { tiles: [{ label: "Market cap", tao: 100 }], facts: [] };
-  const rows = compareRows(a, b);
+  const full = compareRows(a, b);
+  assert.ok([...full.size, ...full.know].every((r) => r.note && r.note.length <= 200), "every row says what it means");
+  const bare = (list) => list.map(({ note, ...r }) => (note ? r : r));
+  const rows = { ...full, size: bare(full.size), know: bare(full.know) };
   assert.deepEqual(rows.size, [
     { label: "Market cap", more: 1, a: { w: [{ tao: 500 }], x: 500 }, b: { w: [{ tao: 100 }], x: 100 } },
     { label: "Holders", more: 1, a: { w: ["900"], x: 900 }, b: null },

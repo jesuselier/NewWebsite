@@ -788,6 +788,9 @@ const capOf = (x: Pick<ScreenerItem, "netuid" | "marketCapTao">, area?: SubnetAr
   return typeof v === "number" && Number.isFinite(v) ? v : -1;
 };
 
+/** A market cap in words: "125K τ", or "$22.1M" at TAO's price. */
+const subnetCap = (tao: number, usd: number | null): string => (usd === null ? `${compact(tao)} τ` : compactUsd(tao * usd));
+
 /** Subnets by market cap (largest first, ties by netuid), the order of the tiles' hits and of the table (by `area`
  * when given). */
 export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTao">>(items: T[], area?: SubnetArea): T[] {
@@ -797,9 +800,10 @@ export function bySubnetCap<T extends Pick<ScreenerItem, "netuid" | "marketCapTa
 /**
  * The subnets as tiles, largest market cap first: area the market cap in TAO (the `area` map's when given), fill the
  * window's change. `gone` lists the windows whose source is missing (their changes read n/a); `hidden` the windows
- * not shown at all (a 1H with no number on any subnet, bittensorScreener.ts hiddenCols), left out of the tooltips.
+ * not shown at all (a 1H with no number on any subnet, bittensorScreener.ts hiddenCols), left out of the tooltips;
+ * `usd` TAO's price, for the tooltips in dollars.
  */
-export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea, hidden: SubnetWindow[] = []): HeatTile[] {
+export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea, hidden: SubnetWindow[] = [], usd: number | null = null): HeatTile[] {
   const off = (w: SubnetWindow) => gone.includes(w);
   const cell = (it: SubnetHeatItem, w: SubnetWindow) => changeCell(off(w) ? null : it[windowKey(w)]);
   return bySubnetCap(items, area).map((it) => {
@@ -818,25 +822,25 @@ export function subnetTiles(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
         name: it.name,
         rows: [
           ...SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)).map((w) => ({ a: w.label, b: cell(it, w.value).text })),
-          { a: "Market cap", b: it.marketCapTao === null ? "n/a" : `${compact(it.marketCapTao)} τ` },
-          { a: "Price", b: it.priceTao === null ? "n/a" : `${priceTau(it.priceTao)} τ` },
+          { a: "Market cap", b: it.marketCapTao === null ? "n/a" : subnetCap(it.marketCapTao, usd) },
+          { a: "Price", b: it.priceTao === null ? "n/a" : usd === null ? `${priceTau(it.priceTao)} τ` : usdPrice(it.priceTao * usd) },
         ],
       },
     };
   });
 }
 
-export function subnetOtherWords(win: SubnetWindow): NonNullable<HeatOptions["otherWords"]> {
+export function subnetOtherWords(win: SubnetWindow, usd: number | null = null): NonNullable<HeatOptions["otherWords"]> {
   const label = SUBNET_WINDOWS.find((w) => w.value === win)!.label;
-  return { many: "subnets", sizeLabel: "Market cap", size: (x) => `${compact(x)} τ`, changeLabel: `${label}, cap weighted` };
+  return { many: "subnets", sizeLabel: "Market cap", size: (x) => subnetCap(x, usd), changeLabel: `${label}, cap weighted` };
 }
 
-/** The table view: SN, name, market cap in TAO, the window's change; largest market cap first (the tiles' order). */
-export function subnetTable(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea): string[][] {
+/** The table view: SN, name, market cap (whole TAO, or dollars at `usd`), the window's change; largest market cap first (the tiles' order). */
+export function subnetTable(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], area?: SubnetArea, usd: number | null = null): string[][] {
   return bySubnetCap(items, area).map((it) => [
     `SN${it.netuid}`,
     it.name,
-    it.marketCapTao === null ? "n/a" : num(it.marketCapTao, 0),
+    it.marketCapTao === null ? "n/a" : num(it.marketCapTao * (usd ?? 1), 0),
     changeCell(gone.includes(win) ? null : it[windowKey(win)]).text,
   ]);
 }
@@ -859,8 +863,9 @@ export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
   return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, change: s.top.change } : null };
 }
 
-/** The subnet lists' floor in words: "10K τ" (TOP_MOVER_MIN_TAO, as MOVER_FLOOR is the crypto lists'). */
-export const SUBNET_MOVER_FLOOR = `${TOP_MOVER_MIN_TAO / 1_000}K τ`;
+/** The subnet lists' floor in words: "10K τ" (TOP_MOVER_MIN_TAO, as MOVER_FLOOR is the crypto lists'), or what that
+ * comes to in dollars. */
+export const subnetMoverFloor = (usd: number | null = null): string => (usd === null ? `${TOP_MOVER_MIN_TAO / 1_000}K τ` : compactUsd(TOP_MOVER_MIN_TAO * usd));
 
 /** A subnet on the lists' floor: a market cap of TOP_MOVER_MIN_TAO or more (the members at the refresh, the rows live). */
 const aboveFloor = (it: { marketCapTao: number | null }): boolean =>
@@ -899,7 +904,7 @@ export function subnetMoverLists(
  * crypto lists' moverRows; Dec 15, 2026 review: SN118 at 10,623 τ read 9.77K under the head at a 0.92x tick while the
  * Top mover tile had already dropped it), with its window change and its market cap in TAO (compact, live).
  */
-export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netuid" | "name" | "marketCapTao" | "h1" | "d1" | "w1">[], win: SubnetWindow, dir: "up" | "down"): MoverRow[] {
+export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netuid" | "name" | "marketCapTao" | "h1" | "d1" | "w1">[], win: SubnetWindow, dir: "up" | "down", usd: number | null = null): MoverRow[] {
   const key = windowKey(win);
   const by = new Map(items.map((it) => [it.netuid, it]));
   const out: MoverRow[] = [];
@@ -907,15 +912,15 @@ export function subnetMoverRows(order: number[], items: Pick<ScreenerItem, "netu
     const it = by.get(netuid);
     const x = it ? numOrNull(it[key]) : null;
     if (!it || x === null || direction(x, 2) !== dir || !aboveFloor(it)) continue;
-    out.push({ coin: `SN${netuid}`, name: it.name, change: signedPct(x, 2), dir, vol: compact(it.marketCapTao) });
+    out.push({ coin: `SN${netuid}`, name: it.name, change: signedPct(x, 2), dir, vol: usd === null ? compact(it.marketCapTao) : compactUsd((it.marketCapTao as number) * usd) });
   }
   return out;
 }
 
-export function subnetAnswer(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []): string {
+export function subnetAnswer(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = [], usd: number | null = null): string {
   const st = subnetStats(items, win, gone);
   const label = SUBNET_WINDOWS.find((w) => w.value === win)!.label;
-  return `${items.length} subnets sized by market cap in TAO and coloured by their ${label} change: ${st.up} of ${st.known} rose${
+  return `${items.length} subnets sized by market cap and coloured by their ${label} change in ${usd === null ? "TAO" : "dollars"}: ${st.up} of ${st.known} rose${
     st.weighted === null ? "" : `, market cap weighted change ${signedPct(st.weighted, 2)}`
-  }${st.top ? `, largest move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} TAO or more ${st.top.label} ${signedPct(st.top.change, 2)}` : ""}.`;
+  }${st.top ? `, largest move of a subnet with ${usd === null ? `${compact(TOP_MOVER_MIN_TAO)} TAO` : subnetMoverFloor(usd)} or more ${st.top.label} ${signedPct(st.top.change, 2)}` : ""}.`;
 }

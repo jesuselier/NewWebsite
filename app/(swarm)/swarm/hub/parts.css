@@ -1,13 +1,12 @@
-/* The hub's three parts (Dec 28, 2026; lib/hub/hubParts.ts, Parts.tsx, Sidebar.tsx): the sidebar's own links, the phone's
-   switch and row of panels, and the comparison on top of the screener (CompareBar.tsx). Every tap is 44 px or more. */
+/* The hub's three parts (Dec 28, 2026; lib/hub/hubParts.ts, Parts.tsx, Sidebar.tsx): the sidebar's own links, the
+   switch and the row of panels, and the comparison on top of the screener (CompareBar.tsx). Every tap is 44 px or more. */
 
 /* ---------- 1,024 px and wider: the sidebar ---------- */
-.ps, .pb { display: none; }
 .side > :is(.mem-nav, .pg, .fun) { display: none; }
 @media (min-width: 1024px) {
   .side > .mem-nav { display: block; margin: 12px 0 4px; }
   .mem-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
-  .mem-nav a:hover { background: var(--swarm-surface-raised); }
+  .mem-nav a:is(:hover, [aria-current]) { background: var(--swarm-surface-raised); }
   .side > .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
   .pg a {
     display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 10px; border: 1px solid var(--swarm-line); border-radius: 13px;
@@ -29,61 +28,90 @@
 @media (min-width: 1024px) and (max-width: 1279px) { .side > .pg { grid-template-columns: minmax(0, 1fr); } .side > .fun { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1024px) and (pointer: coarse) { :is(.mem-nav, .fun) a { min-height: 44px; } .pg a { height: 44px; } }
 
-/* ---------- under 1,024 px: one part, and of it one panel at a time ---------- */
-@media (max-width: 1023px) {
-  html[data-seg="subnets"] .main > [data-part]:not([data-part="subnets"]),
-  html[data-seg="tao"] .main > [data-part]:not([data-part="tao"]),
-  html[data-seg="market"] .main > [data-part]:not([data-part="market"]) { display: none; }
+/* ---------- one part, and of it one panel at a time (Jesus, Dec 29, 2026: "bittensor hub needs to be segmented") ---------- */
+html[data-seg="subnets"] .main > [data-part]:not([data-part="subnets"]),
+html[data-seg="tao"] .main > [data-part]:not([data-part="tao"]),
+html[data-seg="market"] .main > [data-part]:not([data-part="market"]) { display: none; }
 
-  html[data-panel="screener"] .main .panel:not(#screener),
-  html[data-panel="trending"] .main .panel:not(#trending),
-  html[data-panel="subnet-heatmap"] .main .panel:not(#subnet-heatmap),
-  html[data-panel="sumprices"] .main .panel:not(#sumprices),
-  html[data-panel="flows"] .main .panel:not(#flows),
-  html[data-panel="shorts"] .main .panel:not(#shorts),
-  html[data-panel="subnets30d"] .main .panel:not(#subnets30d),
-  html[data-panel="emission"] .main .panel:not(#emission),
-  html[data-panel="dereg"] .main .panel:not(#dereg),
-  html[data-panel="tao"] .main .panel:not(#tao),
-  html[data-panel="supply"] .main .panel:not(#supply),
-  html[data-panel="staking"] .main .panel:not(#staking),
-  html[data-panel="dca"] .main .panel:not(#dca),
-  html[data-panel="exchanges"] .main .panel:not(#exchanges),
-  html[data-panel="attention"] .main :is(#sentiment, #exchanges),
-  html:is([data-panel="crypto-heatmap"], [data-panel="us-macro"]) .main :is(#attention, #exchanges),
-  html[data-panel="exchanges"] .main :is(#attention, #sentiment),
-  html[data-panel="crypto-heatmap"] .hm-mac,
-  html[data-panel="us-macro"] #crypto-heatmap :is(.p-head, .p-tool, .hm-src, .hm-body > :not(.hm-under), .hm-under > .mv) { display: none; }
-  /* the panel's own name is the screen's title; the part's is in the switch */
-  html[data-panel] .main > .intro, html[data-panel] .main > .sec:not(#attention) > .sec-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+html[data-panel="screener"] .main .panel:not(#screener),
+html[data-panel="trending"] .main .panel:not(#trending),
+html[data-panel="subnet-heatmap"] .main .panel:not(#subnet-heatmap),
+html[data-panel="sumprices"] .main .panel:not(#sumprices),
+html[data-panel="flows"] .main .panel:not(#flows),
+html[data-panel="shorts"] .main .panel:not(#shorts),
+html[data-panel="subnets30d"] .main .panel:not(#subnets30d),
+html[data-panel="emission"] .main .panel:not(#emission),
+html[data-panel="dereg"] .main .panel:not(#dereg),
+html[data-panel="tao"] .main .panel:not(#tao),
+html[data-panel="supply"] .main .panel:not(#supply),
+html[data-panel="staking"] .main .panel:not(#staking),
+html[data-panel="dca"] .main .panel:not(#dca),
+html[data-panel="exchanges"] .main .panel:not(#exchanges),
+html[data-panel="attention"] .main :is(#sentiment, #exchanges),
+html:is([data-panel="crypto-heatmap"], [data-panel="us-macro"]) .main :is(#attention, #exchanges),
+html[data-panel="exchanges"] .main :is(#attention, #sentiment),
+html[data-panel="crypto-heatmap"] .hm-mac,
+html[data-panel="us-macro"] #crypto-heatmap :is(.p-head, .p-tool, .hm-src, .hm-body > :not(.hm-under), .hm-under > .mv) { display: none; }
+/* the panel's own name is the screen's title; the part's is in the switch */
+html[data-panel] .main > .sec:not(#attention) > .sec-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+
+.ps { display: flex; flex: 1 1 auto; max-width: 420px; height: 44px; margin: 0 auto; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
+.ps a {
+  position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; border-radius: 999px;
+  color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; transition: background-color .16s ease, color .16s ease;
+}
+.ps a::after { content: ""; position: absolute; inset: -4px 0; }
+html[data-seg="subnets"] .ps [data-part-link="subnets"], html[data-seg="tao"] .ps [data-part-link="tao"], html[data-seg="market"] .ps [data-part-link="market"] { background: #F5F5F7; color: #0B0B0D; }
+.ps a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+
+/* the part's panels: a row that scrolls sideways, right under the bar while the page scrolls */
+.pb {
+  position: sticky; top: 56px; z-index: 15; display: flex; gap: 4px; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 12px); overflow: auto hidden;
+  border-bottom: 1px solid var(--swarm-line); background: var(--swarm-ground); scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.pb::-webkit-scrollbar { display: none; }
+.pb a { position: relative; display: flex; flex: none; align-items: center; padding: 0 12px; color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap; }
+.pb a::after { content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; border-radius: 2px; }
+.pb a[aria-current] { color: var(--swarm-text); }
+.pb a[aria-current]::after { background: var(--swarm-text); }
+.pb a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -4px; border-radius: 8px; }
+html:not([data-seg]) .pb { position: static; }
+
+@media (min-width: 1024px) {
+  .side > .ps { display: none; }
+  .hub .intro { align-items: center; margin-top: 24px; }
+  .intro > .sec-upd { margin-left: auto; }
+  /* the stamp is the chain's */
+  html[data-seg="market"] .intro > .sec-upd { visibility: hidden; }
+  .intro > .ps { flex: none; width: 336px; margin: 0; }
+  .pb { top: 0; margin: 8px 0 0; padding: 0; }
+  .pb a:first-child { padding-left: 0; }
+  .pb a:first-child::after { left: 0; }
+  html[data-panel] .main > .sec { margin-top: 16px; }
+  html[data-panel="us-macro"] .mac { max-width: none; }
+  html[data-panel="us-macro"] .mac-t { font-size: 22px; }
+}
+/* a small laptop: the title, the switch and every tab on their own line still */
+@media (min-width: 1024px) and (max-width: 1359px) { .intro h1 { font-size: 40px; } }
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .intro h1 { font-size: 32px; }
+  .intro > .sec-upd { display: none; }
+  .intro > .ps { width: 300px; }
+  .pb { gap: 0; }
+  .pb a { padding: 0 6px; }
+  .pb a::after { right: 6px; left: 6px; }
+  .pb a:last-child { padding-right: 0; }
+  .pb a:last-child::after { right: 0; }
+}
+@media (max-width: 1023px) {
+  .intro > .ps { display: none; }
+  html[data-panel] .main > .intro { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
   html[data-panel] .main > .sec:not(.panel) { margin-top: 8px; }
   /* a short panel stays under the row, not in the middle of the screen */
   .hub { grid-template-rows: auto 1fr; }
-
   /* the bar shows the logo's hex alone (the link keeps its "Swarm" name), so the switch has the room */
   .side .side-logo { width: 36px; overflow: hidden; }
   .side .side-logo img { width: 120px; max-width: none; }
-  .ps { display: flex; flex: 1 1 auto; max-width: 420px; height: 44px; margin: 0 auto; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
-  .ps a {
-    position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; border-radius: 999px;
-    color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; transition: background-color .16s ease, color .16s ease;
-  }
-  .ps a::after { content: ""; position: absolute; inset: -4px 0; }
-  html[data-seg="subnets"] .ps [data-part-link="subnets"], html[data-seg="tao"] .ps [data-part-link="tao"], html[data-seg="market"] .ps [data-part-link="market"] { background: #F5F5F7; color: #0B0B0D; }
-  .ps a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-
-  /* the part's panels: a row that scrolls sideways, right under the bar while the page scrolls */
-  .pb {
-    position: sticky; top: 56px; z-index: 15; display: flex; gap: 4px; height: 48px; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 12px); overflow: auto hidden;
-    border-bottom: 1px solid var(--swarm-line); background: var(--swarm-ground); scrollbar-width: none; overscroll-behavior-x: contain;
-  }
-  .pb::-webkit-scrollbar { display: none; }
-  .pb a { position: relative; display: flex; flex: none; align-items: center; padding: 0 12px; color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap; }
-  .pb a::after { content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; border-radius: 2px; }
-  .pb a[aria-current] { color: var(--swarm-text); }
-  .pb a[aria-current]::after { background: var(--swarm-text); }
-  .pb a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -4px; border-radius: 8px; }
-  html:not([data-seg]) .pb { position: static; }
   .main > .pb ~ :is([data-part="tao"], [data-part="market"]).sec:not(.sec ~ .sec[data-part="market"]) { margin-top: 24px; }
 }
 @media (forced-colors: active) { .pb a[aria-current]::after { background: Highlight; } }
@@ -153,11 +181,11 @@
   html[data-panel] .main .scr-x td .num { font: 500 15px/1.2 var(--swarm-font-body); letter-spacing: 0; }
   html[data-panel] .main .scr-x .chg { font-size: 15px; }
   html[data-panel] .main .scr-x .scr-rank { display: none; }
-  html[data-panel] .main .scr-x .scr-netuid { padding: 0 4px 0 0; }
+  html[data-panel] .main .scr-x .scr-netuid { padding: 0; }
   html[data-panel] .main .scr-x :is(.scr-netuid button, .scr-sub) { padding-left: 2px; }
   html[data-panel] .main .scr-x td.scr-spark { padding-left: 12px; }
-  html[data-panel] .main .scr-x .scr-priceTao { width: 78px; }
-  html[data-panel] .main .scr-x :is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { width: 88px; }
+  html[data-panel] .main .scr-x .scr-priceTao { width: 72px; }
+  html[data-panel] .main .scr-x :is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { width: 82px; }
   html[data-panel] .main .scr-x :is(td, th):last-child, html[data-panel] .main .scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { padding-right: 0; }
   html[data-panel] .main .scr-x thead th:not(.scr-netuid, .scr-priceTao) button { padding-right: 0; }
   html[data-panel] .main .scr-d { padding-inline: 0; }

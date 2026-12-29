@@ -16,7 +16,8 @@
 // not a sort column).
 //
 // A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
-// (MONEY_COLS, moneyText); the changes stay changes of the TAO price and say so in their headers ("1D τ", colLabel).
+// (MONEY_COLS, moneyText), and its changes in dollars too (Dec 29, 2026: live.ts inDollars; the hub said 19 subnets were
+// up while every other page, in dollars, said 3). A change that could not be measured in dollars says τ (colLabel).
 import { RECENT_SPANS, hourAt, priceOf, recentChanges, spanFits, type AnchorTimes, type PriceReading, type SubnetRecent } from "./bittensorRecent.ts";
 import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
@@ -84,6 +85,10 @@ export type ScreenerItem = {
   /** The week's candles, one for every 12 hours, packed four characters a candle (lib/hub/subnetCandles.ts weekShape).
    * Absent without enough of them. */
   k?: string;
+  /** The same week in dollars. */
+  ku?: string;
+  /** What it does in two words (subnetTags.ts). */
+  tag?: string;
 };
 
 export type ColKey =
@@ -328,26 +333,20 @@ export function hiddenCols(
   });
 }
 
-/** The table's unit: TAO (the default) or US dollars at the page's TAO price. */
+/** The table's unit: US dollars at the page's TAO price (the default, as on every page) or TAO. */
 export type ScreenerUnit = "tao" | "usd";
-/** Where the browser keeps the reader's choice (localStorage, read and written inside try/catch). */
-export const UNIT_KEY = "swarm-hub-unit-v1";
-/** The amount columns that switch to dollars ($ mode); changes, shares and the rank never do. */
+/** The amount columns that switch to dollars ($ mode); shares and the rank never do. */
 export const MONEY_COLS: ColKey[] = ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"];
-/** The change columns: in $ mode their headers name TAO ("1D τ"), since they are changes of the TAO price. */
+/** The change columns. */
 export const CHANGE_COLS: ColKey[] = ["h1", "h4", "d1", "w1", "m1"];
 
-/** A header in a unit: "Price τ" or "Price $", "1D" or "1D τ"; the rest as they are. */
-export function colLabel(c: { key: ColKey; label: string }, unit: ScreenerUnit): string {
+/** A header in a unit: "Price τ" or "Price $"; a change left in TAO beside the dollars says so, "1D τ" (`inUsd`: the
+ * changes that are in dollars, live.ts dollarCols); the rest as they are. */
+export function colLabel(c: { key: ColKey; label: string }, unit: ScreenerUnit, inUsd: readonly ColKey[] = CHANGE_COLS): string {
   if (unit === "tao") return c.label;
   if (MONEY_COLS.includes(c.key)) return c.label.replace("τ", "$");
-  if (CHANGE_COLS.includes(c.key)) return `${c.label} τ`;
+  if (CHANGE_COLS.includes(c.key) && !inUsd.includes(c.key)) return `${c.label} τ`;
   return c.label;
-}
-
-/** The reader's stored choice, or TAO for anything else. */
-export function parseUnit(raw: unknown): ScreenerUnit {
-  return raw === "usd" ? "usd" : "tao";
 }
 
 /**

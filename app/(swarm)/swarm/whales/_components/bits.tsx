@@ -5,6 +5,7 @@ import { calledAs, money, type WhaleView, type Who } from "@/lib/hub/whales";
 import { useLabels } from "../../_member/labels";
 import { useLiveChain, useLiveMids } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
+import Named from "../../subnets/_components/Named";
 import { useUnit } from "../../subnets/_components/unit";
 import { toggleFollow, toggleSubnet, useFollowed, useSubnets } from "./follow";
 
@@ -22,7 +23,7 @@ export function usePrices(view: Pick<WhaleView, "price" | "taoUsd" | "at">) {
   return { price, usd, unit, amount };
 }
 
-/** "+$1.2M" in green, "-$300K" in red, "0" in gray. */
+/** "+$1.2M" in green, "-$300K" in red, `none` in gray. */
 export function Change({ tao, amount, none = "No change" }: { tao: number | null; amount: (tao: number) => string; none?: string }) {
   if (tao === null) return <i className="wh-flat">Not known</i>;
   if (Math.abs(tao) < 1) return <i className="wh-flat">{none}</i>;
@@ -42,7 +43,7 @@ export function Owner({ w, who }: { w: string; who: Who | undefined }) {
 
 export function Net({ n, nets, size = 32 }: { n: number; nets: Nets; size?: number }) {
   const net = nets[n];
-  return <span className="wh-net"><Logo netuid={n} name={net?.name ?? `Subnet ${n}`} logo={net?.logo ?? null} size={size} /><b>{net?.name ?? `Subnet ${n}`}</b></span>;
+  return <span className="wh-net"><Logo netuid={n} name={net?.name ?? `Subnet ${n}`} logo={net?.logo ?? null} size={size} /><Named name={net?.name ?? `Subnet ${n}`} tag={net?.tag} /></span>;
 }
 
 export function TaoMark({ size }: { size: number }) {

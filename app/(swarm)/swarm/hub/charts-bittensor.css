@@ -157,7 +157,7 @@
 .scr-x .caret { width: 6px; height: 5px; }
 .scr-x .scr-rank, .scr-x .scr-netuid { text-align: left; }
 .scr-x thead .scr-rank button, .scr-x thead .scr-netuid button { justify-content: flex-start; text-align: left; }
-.scr-x thead .scr-netuid button { padding-left: 6px; }
+.scr-x thead .scr-netuid button { padding-left: 4px; }
 /* column widths: each header holds its label and the sort caret (label + 18 px: 2 px before the label, the caret's 10
    and the 6 px that line it up with the figures, in τ and in $, measured Dec 14, 2026: "Liquidity $" 51.1 px), each
    figure column its usual widest figure ("-$66.2K", "$0.9570"); Subnet takes what is left (128 px at the table's 1,073
@@ -190,24 +190,28 @@
 @media (pointer: coarse) { .scr-wk { height: 28px; } }
 
 /* the Subnet cell: one button, the row's height; pinned while the numbers scroll */
-.scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 4px 0 8px; background: var(--swarm-surface); }
+.scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 0 0 4px; background: var(--swarm-surface); }
 .scr-x thead .scr-netuid { z-index: 2; padding: 0; background: var(--swarm-surface-raised); }
 .scr-sub {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 2px; border: 0; border-radius: 6px;
+  position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 0 2px; border: 0; border-radius: 6px;
   background: none; font: 600 12px/1.2 var(--swarm-font-body); text-align: left; color: var(--swarm-text); cursor: pointer;
 }
 .scr-sub:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
 .scr-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 2px; }
 /* the name on one line, its SN small and muted under it */
-.scr-nm { display: flex; flex-direction: column; min-width: 0; }
+.scr-nm { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .scr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scr-sn { font: 500 10px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
-/* a chevron (not a change marker): down when closed, up when open */
+/* what it does in two words after its number; the longest few end in an ellipsis */
+:is(.scr-sn, .qf-sn):has(small) { display: flex; gap: 4px; white-space: nowrap; }
+:is(.scr-sn, .qf-sn) small { overflow: hidden; min-width: 0; text-overflow: ellipsis; font: inherit; }
+/* a chevron (not a change marker): down when closed, up when open. Beside the name, so the line under it has the whole width */
+.scr-sub .scr-name { padding-right: 16px; }
 .scr-sub::after {
-  content: ""; flex: none; width: 5px; height: 5px; margin: -3px 4px 0 0; border-right: 1.5px solid var(--swarm-text-muted);
+  content: ""; position: absolute; right: 6px; top: calc(50% - .5em); width: 5px; height: 5px; margin-top: -4px; border-right: 1.5px solid var(--swarm-text-muted);
   border-bottom: 1.5px solid var(--swarm-text-muted); transform: rotate(45deg);
 }
-.scr-sub[aria-expanded="true"]::after { margin-top: 2px; transform: rotate(225deg); }
+.scr-sub[aria-expanded="true"]::after { margin-top: 0; transform: rotate(225deg); }
 .scr-logo, .scr-mono { flex: none; width: 16px; height: 16px; border-radius: 50%; }
 /* a logo sits on its monogram (shown until the image has loaded, then the image fades in over it) on a light backing
    with a 1 px light ring, so a dark logo never disappears into the row */
@@ -317,6 +321,10 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
   .scr-d .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .scr-d .tile-v { font-size: 18px; }
   .scr-d .tile-cv { font-size: 16px; }
+}
+/* a phone with the candles but no room left for the two words: none of them, rather than most of them cut */
+@container scr (min-width: 350px) and (max-width: 389px) {
+  .scr-sn small { display: none; }
 }
 @container scr (min-width: 350px) and (max-width: 599px) {
   .scr-x .scr-spark { display: table-cell; width: 76px; }

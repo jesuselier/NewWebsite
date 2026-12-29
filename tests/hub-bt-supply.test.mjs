@@ -1157,12 +1157,12 @@ test("supply panel wiring: one line in BittensorSection after the subnets (Sum o
   assert.match(live, /liveTaoUsd\(taoUsd\.px, taoUsd\.at, hl\)/);
   // Market cap only with a TAO price, left out without one, never n/a (review, Dec 15, 2026)
   assert.match(live, /\.\.\.\(cap \? \[\{ label: "Market cap", short: "Mkt cap", value: cap\.cap, room: servedCap \? \[room\(servedCap\.cap\)\] : undefined, sub: `FDV \$\{cap\.fdv\}` \}\] : \[\]\)/);
-  // the τ or $ switch: the section's one choice (the screener's store), $ only with a price and the dollar history;
+  // its own τ or $ switch, from τ (the supply is a count of TAO), $ only with a price and the dollar history;
   // without JavaScript τ only (the $ button hidden, charts-bittensor.css)
-  assert.match(live, /import \{ setUnit, useUnit \} from "\.\.\/unitStore";/);
+  assert.match(live, /const \[chosen, setChosen\] = useState<ScreenerUnit>\("tao"\);/);
   assert.match(live, /const unit: ScreenerUnit = chosen === "usd" && dollars \? "usd" : "tao";/);
   assert.match(live, /<Seg\s+label="Amounts in"\s+options=\{\[\s+\{ value: "tao", label: "τ" \},\s+\{ value: "usd", label: "\$", disabled: !dollars \},\s+\]\}/);
-  assert.match(live, /onChange=\{\(u: ScreenerUnit\) => setUnit\(u\)\}/);
+  assert.match(live, /onChange=\{\(u: ScreenerUnit\) => setChosen\(u\)\}/);
   // a live tile keeps the served text's room, so a tick never widens it
   assert.match(live, /room: s && s\.value \? \[room\(s\.value\)\] : undefined/);
   // the schedule's key is the line's, fainter (hub.css), never dashed

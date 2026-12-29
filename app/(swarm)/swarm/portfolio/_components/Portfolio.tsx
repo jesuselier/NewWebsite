@@ -10,6 +10,7 @@ import { useDesk } from "../../_member/useDesk";
 import Waiting from "../../_member/Waiting";
 import Window from "../../_member/Window";
 import Pick from "../../subnets/_components/Pick";
+import Named from "../../subnets/_components/Named";
 import { ScoreChip } from "../../subnets/_components/Score";
 import { setUnit } from "../../subnets/_components/unit";
 import { Mark, Pct, Tick } from "../../terminal/_components/bits";
@@ -169,7 +170,7 @@ function Row({ r, price, unit, total, money, signed, hide, onLook }: { r: RowOf;
   const inside = (
     <>
       <Mark row={r.row} size={40} />
-      <span className="pf-name"><b>{r.row?.name ?? "TAO"}</b><i>{r.tokens ? (hide ? "\u2022\u2022\u2022\u2022\u2022" : `${num(r.tokens, r.tokens < 100 ? 2 : 0)} tokens`) : "Sold"}</i></span>
+      <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{r.tokens ? (hide ? "\u2022\u2022\u2022\u2022\u2022" : `${num(r.tokens, r.tokens < 100 ? 2 : 0)} tokens`) : "Sold"}</i></span>
       <span className="pf-px">{unit === "usd" ? usdPrice(price) : num(price, 4)}</span>
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>
       <span className="pf-score">{r.row?.score != null && r.row.verdict ? <ScoreChip score={r.row.score} verdict={r.row.verdict} /> : null}</span>

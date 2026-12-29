@@ -7,7 +7,7 @@ import type { TermRow } from "./terminal.ts";
 import { TREND_MIN, type TrendMove } from "./trending.ts";
 
 /** `day`: the last 24 hours in candles of one hour (subnetCandles.ts dayShape). No price: nobody can trade it yet. */
-export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "px" | "cap" | "vol" | "in1" | "was" | "hour" | "score" | "verdict"> & { day: string };
+export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "tag" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "hour" | "score" | "verdict" | "why"> & { day: string };
 /** A new subnet: when it was registered, and its price in TAO when trading opened (null: not known, or not open yet). */
 export type NewNet = { n: number; at: number; from: number | null };
 export type TrendPage = {

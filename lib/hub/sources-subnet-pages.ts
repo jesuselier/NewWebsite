@@ -24,6 +24,8 @@ import { TAO_RANGES } from "./taoPrice";
 import { storyLinks, storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
 import { chartOf, monthYear, opensOf, ordinal, overviewUnit, type ChartSet, type Opens, type OverviewItem } from "./subnetView";
 import { poolOf } from "./tradeCost";
+import { sidesOf, timesUsual, usualDay, usualWords } from "./marketDay";
+import { tagOf } from "./subnetTags";
 import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import { repoOf, type CodeSeen } from "./codeFeed";
@@ -78,6 +80,19 @@ export async function getAccounts(): Promise<string[]> {
 }
 
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
+/** `{ tag }` when it has one, so a list's row says nothing where there is nothing to say. */
+const tagIn = (r: SubnetRow): { tag?: string } => {
+  const tag = tagOf(r.netuid, r.registeredAt);
+  return tag ? { tag } : {};
+};
+type Flows = ReturnType<typeof flowCells>;
+const known = (v: Flows["flow1d"]): number | null => (typeof v === "number" ? v : null);
+const whole = (v: Flows["flow1d"]): number | null => (typeof v === "number" ? Math.round(v) : null);
+/** Its past day next to a normal one, and what people bought and sold in it (marketDay.ts). */
+function dayOf(r: SubnetRow, f: Flows, points: Parameters<typeof usualDay>[0], at: number, buys: number | undefined): { busy: number | null; side: [number, number] | null } {
+  const s = sidesOf(f.vol24hTao, known(f.flow1d), buys ?? null);
+  return { busy: timesUsual(f.vol24hTao, usualDay(points, at)), side: s && [Math.round(s.bought), Math.round(s.sold)] };
+}
 
 const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
@@ -146,6 +161,7 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
         name,
         slug: subnetSlug(r.netuid, name),
         logo: logoOf(r.netuid, ids[r.netuid]),
+        ...tagIn(r),
         line: own ?? ids[r.netuid]?.about ?? null,
         own: own !== null,
         cap: r.started ? r.marketCapTao : null,
@@ -164,12 +180,11 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
 
 /** The members' list: the same, with every score and what stands out (glance.ts). */
 export async function getMemberOverview(): Promise<Overview> {
-  const [all, scores, got, recent, whales] = await Promise.all([getSubnetOverview(), getScores(), read(), getSubnetRecent(), getWhaleView().catch(() => null)]);
+  const [all, scores, got, recent, whales, raw] = await Promise.all([getSubnetOverview(), getScores(), read(), getSubnetRecent(), getWhaleView().catch(() => null), getScoreRaw()]);
   if (!got) return all;
   const sums = whales && whaleSums(whales.moves["7d"], (n) => whales.price[n] ?? 0);
   const size = got.rows.reduce((a, r) => a + (r.started ? (r.marketCapTao ?? 0) : 0), 0);
   const rows = new Map(got.rows.map((r) => [r.netuid, r]));
-  const known = (v: number | "new" | "out" | null) => (typeof v === "number" ? Math.round(v) : null);
   return {
     ...all,
     items: all.items.map((x) => {
@@ -182,12 +197,13 @@ export async function getMemberOverview(): Promise<Overview> {
         ...(s ? { score: [s.score, s.verdict] as [number, typeof s.verdict] } : {}),
         sig: {
           vol: f.vol24hTao === null ? null : Math.round(f.vol24hTao),
-          in1: known(f.flow1d),
-          in7: known(f.flow7d),
+          in1: whole(f.flow1d),
+          in7: whole(f.flow7d),
+          ...dayOf(r, f, got.book.points(r.netuid), got.book.at, raw.get(r.netuid)?.buys),
           wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
           em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
           post: s?.quiet ?? null,
-          fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone }))) : [],
+          fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone })), r.thinPool) : [],
         },
       };
     }),
@@ -198,7 +214,7 @@ export async function getMemberOverview(): Promise<Overview> {
 export async function getSubnetNames(): Promise<NameRow[]> {
   const [snap, ids] = await Promise.all([getBittensor(), getSubnetIdentities()]);
   if (!snap.ok) return [];
-  return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined) }));
+  return bySize(snap.data.subnets).map((r) => ({ n: r.netuid, name: nameOf(r), slug: subnetSlug(r.netuid, nameOf(r)), logo: logoOf(r.netuid, ids.ok ? ids.data[r.netuid] : undefined), ...tagIn(r) }));
 }
 
 /** The search's list (api/hub/subnets): the names, and in one line what each subnet does, so "inference" finds one too. */
@@ -239,6 +255,8 @@ export type SubnetPageView = {
 /** And what Swarm members read on top: the score, what could move the price, and who could sell. */
 export type MemberSubnetView = SubnetPageView & {
   score: ScoreCard | null;
+  /** What people bought and sold in the past day, in TAO. */
+  side: { bought: number; sold: number } | null;
   facts: Fact[];
   /** The biggest wallets, and when the team's locked tokens unlock. */
   wallets: WalletRow[];
@@ -272,8 +290,11 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const opened = book.opened(netuid);
   const usd = book.taoUsd;
   const tiles: Tile[] = [];
-  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: i === 0 ? `The biggest of ${rows.length}` : `${ordinal(i + 1)} biggest of ${rows.length}` });
-  if (r.started && flows.vol24hTao !== null) tiles.push({ label: "24h volume", tao: flows.vol24hTao, note: "Everything bought and sold" });
+  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
+  if (r.started && flows.vol24hTao !== null) {
+    const busy = timesUsual(flows.vol24hTao, usualDay(points, book.at));
+    tiles.push({ label: "24h volume", tao: flows.vol24hTao, ...(busy === null ? {} : { sub: usualWords(busy) }), note: "Everything bought and sold in the past day. A normal day is the middle one of its last 30" });
+  }
   if (r.started && holders) tiles.push({ label: "Holders", text: holders[1].toLocaleString("en-US"), size: holders[1], note: "Wallets with at least one token" });
   if (r.started && r.emissionShare !== null) {
     const pct = r.emissionShare * 100;
@@ -308,7 +329,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
 
 /** The members' page: the same, then its score, its readings and its biggest wallets. */
 export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberSubnetView | null> => {
-  const [got, page, shorts, scores] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores()]);
+  const [got, page, shorts, scores, all] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores(), getScoreRaw()]);
   if (!got || !page) return null;
   const { rows, r, flows, holders } = got;
   const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
@@ -321,16 +342,15 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
     if (against.length) tiles.push({ label: "Shorts", tao: worth, note: `${against.length} open ${against.length === 1 ? "short, which pays" : "shorts, which pay"} if the price falls` });
     else tiles.push({ label: "Shorts", text: "None", size: 0, note: "No open shorts on Bittensor" });
   }
-  const flow = (v: number | "new" | "out" | null) => (typeof v === "number" ? v : null);
   const ahead = r.deregRank === null ? null : r.deregRank - 1;
   const facts =
     raw && r.priceTao !== null
-      ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: flow(flows.flow1d), flow7d: flow(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
+      ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: known(flows.flow1d), flow7d: known(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
       : [];
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name) : [];
-  return { ...page, tiles, score: cardOf(score), facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
+  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
 });
 
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };
@@ -341,7 +361,7 @@ export const getSubnetPair = cache(async (an: number, bn: number): Promise<Subne
   if (!a || !b) return null;
   const side = (v: MemberSubnetView): Side => {
     const o = all.items.find((x) => x.n === v.n);
-    return { n: v.n, name: v.name, slug: v.slug, logo: v.logo, line: o?.line ?? null, own: o?.own ?? false, shape: { usd: o?.usd.shape ?? "", tao: o?.tao.shape ?? "" }, server: v.server, opens: v.opens, score: v.score };
+    return { n: v.n, name: v.name, slug: v.slug, logo: v.logo, line: o?.line ?? null, own: o?.own ?? false, ...(o?.tag ? { tag: o.tag } : {}), shape: { usd: o?.usd.shape ?? "", tao: o?.tao.shape ?? "" }, server: v.server, opens: v.opens, score: v.score };
   };
   const move = (v: SubnetPageView, unit: "usd" | "tao", key: keyof SubnetPageView["opens"]["usd"]): number | null => {
     const open = v.opens[unit][key];
@@ -367,7 +387,7 @@ export async function getTopTen(netuid: number): Promise<TopTen | null> {
 export const getWhaleView = cache(async (): Promise<WhaleView | null> => {
   const [names, teams, book] = await Promise.all([getSubnetNames(), getTeams(), getCandleBook()]);
   if (!names.length) return null;
-  return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo }) => [n, { name, slug, logo }])), book.taoUsd);
+  return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo, tag }) => [n, { name, slug, logo, ...(tag ? { tag } : {}) }])), book.taoUsd);
 });
 
 /** Every wallet somebody has put a name to, for members (api/hub/whales/names). */
@@ -387,7 +407,7 @@ function pricesAt(readings: readonly TrendReading[], steps: readonly number[]): 
 
 /** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
 export const getTerminal = cache(async (): Promise<TermView | null> => {
-  const [got, scores, recent, days, price, snap] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor()]);
+  const [got, scores, recent, days, price, snap, raw] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor(), getScoreRaw()]);
   if (!got || !snap.ok) return null;
   const { rows, book, ids } = got;
   const { at, rate } = book;
@@ -396,7 +416,6 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
   const spans = [1, 7, 30, 90].map((d) => d * DAY);
   const five = (x: number | null) => (x === null ? null : Number(x.toPrecision(5)));
   const flows = recent.ok ? recent.data.flows : null;
-  const known = (v: number | "new" | "out" | null) => (typeof v === "number" ? Math.round(v) : null);
   const { months, from } = monthsOf(days);
   return {
     at,
@@ -420,16 +439,19 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           name,
           slug: subnetSlug(r.netuid, name),
           logo: logoOf(r.netuid, ids[r.netuid]),
+          ...tagIn(r),
           px: five(r.priceTao),
           cap: r.marketCapTao === null ? null : Math.round(r.marketCapTao),
           vol: f.vol24hTao === null ? null : Math.round(f.vol24hTao),
-          in1: known(f.flow1d),
-          in7: known(f.flow7d),
+          in1: whole(f.flow1d),
+          in7: whole(f.flow7d),
+          ...dayOf(r, f, points, at, raw.get(r.netuid)?.buys),
           was: { tao: spans.map((x) => five(openAt(points, x, at))), usd: spans.map((x) => five(openAt(usd, x, at))) },
           // a slot that changed hands within the hour had another project's price
           hour: hour.map((px, i) => (steps[i] < book.since(r.netuid, r.registeredAt) ? null : five(px.get(r.netuid) || null))),
           score: s?.score ?? null,
           verdict: s?.verdict ?? null,
+          ...(s?.verdict === "high" && s.why ? { why: s.why } : {}),
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
         },
       ];
@@ -446,14 +468,14 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
   const moves = trendMoves(readings, new Map(rows.filter((r) => r.started).map((r) => [r.netuid, r.registeredAt]))).h1;
   const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
   const open = term.rows.map((r): TrendRow => {
-    const { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict } = r;
-    return { n, name, slug, logo, px, cap, vol, in1, was, hour, score, verdict, day: dayShape(book.points(n), book.at) };
+    const { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why } = r;
+    return { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why, day: dayShape(book.points(n), book.at) };
   });
   const has = new Set(open.map((r) => r.n));
   const closed = rows.flatMap((r): TrendRow[] => {
     if (has.has(r.netuid) || !fresh.some((f) => f.n === r.netuid)) return [];
     const name = nameOf(r);
-    return [{ n: r.netuid, name, slug: subnetSlug(r.netuid, name), logo: logoOf(r.netuid, ids[r.netuid]), px: null, cap: null, vol: null, in1: null, was: { tao: [], usd: [] }, hour: [], score: null, verdict: null, day: "" }];
+    return [{ n: r.netuid, name, slug: subnetSlug(r.netuid, name), logo: logoOf(r.netuid, ids[r.netuid]), ...tagIn(r), px: null, cap: null, vol: null, busy: null, side: null, in1: null, was: { tao: [], usd: [] }, hour: [], score: null, verdict: null, day: "" }];
   });
   return {
     at: term.at,

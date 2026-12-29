@@ -263,9 +263,9 @@ test("the screener's wiring: its live rows to the store, choices back, the row s
   // the same live array the table draws, on each change (an effect: never per key press of the quick search), with the
   // chain read it is at and the table's own derivation for a newer read (Dec 20, 2026: the panel keeps its last read
   // far from the screen while the quick search stays live)
-  assert.match(src, /useEffect\(\(\) => publishQuickRows\(items, bt, itemsAt\), \[items, bt, itemsAt\]\);/);
-  assert.match(src, /const items = useMemo\(\(\) => liveScreenerItems\(served, block, bt, anchorTs\), \[served, block, bt, anchorTs\]\);/);
-  assert.match(src, /const itemsAt = useCallback\(\(now: LiveChain \| null\) => liveScreenerItems\(served, block, now, anchorTs\), \[served, block, anchorTs\]\);/);
+  assert.match(src, /useEffect\(\(\) => publishQuickRows\(items, bt, rowsAt, rate\), \[items, bt, rowsAt, rate\]\);/);
+  assert.match(src, /const items = useMemo\(\(\) => rowsAt\(bt\), \[rowsAt, bt\]\);/);
+  assert.match(src, /const at = liveScreenerItems\(served, block, now, anchorTs\);\s*return rate === null \? at : inDollars\(at, rate, then, liveHour\(block, now, anchorTs\)\);/);
   assert.match(src, /useEffect\(\(\) => \(\) => publishQuickRows\(\[\]\), \[\]\);/);
   // a choice: the screener's search as goFind says, from the table as drawn and the text the quick search last set
   assert.match(src, /drawn\.current = \{ rows: sorted, find, all \};/);
@@ -285,9 +285,8 @@ test("the screener's wiring: its live rows to the store, choices back, the row s
   assert.ok(!/history\.(?:push|replace)State|location\.hash\s*=/.test(src.replace(/\/\/.*$/gm, "")));
   const st = read(`${DIR}quickFindStore.ts`);
   assert.match(st, /window\.scrollTo\(\{ top, behavior: "instant" \}\);/);
-  // the sticky bars over a landed row under 1,024 px: the top bar and the part's row of panels (Dec 28, 2026)
-  assert.match(st, /matchMedia\("\(max-width: 1023px\)"\)/, "the top bar's height counted under 1,024 px");
-  assert.match(st, /for \(const el of document\.querySelectorAll\("\.side, \.pb"\)\) \{\s*if \(el\.getClientRects\(\)\.length\) bottom \+= el\.getBoundingClientRect\(\)\.height;/);
+  // the sticky bars over a landed row: the part's row of panels, and under 1,024 px the top bar (Dec 28 and 29, 2026)
+  assert.match(st, /for \(const el of document\.querySelectorAll\(window\.matchMedia\("\(max-width: 1023px\)"\)\.matches \? "\.side, \.pb" : "\.pb"\)\) \{\s*if \(el\.getClientRects\(\)\.length\) bottom \+= el\.getBoundingClientRect\(\)\.height;/);
   assert.match(st, /margin: panel \? parseFloat\(getComputedStyle\(panel\)\.scrollMarginTop\) \|\| 0 : 0,/);
   assert.ok(!/fetch\(|localStorage|sessionStorage|history\.|location\.(?:hash|search)\s*=/.test(st), "no request, no storage, no address change");
   // the matching is the screener's own (one reading of names for both searches)
@@ -393,11 +392,11 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages, the free pages, this page's panels, the fun corner", () => {
+test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages with the hub among them, the free pages, the fun corner", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a href=\{links\.portfolio\}>Portfolio<\/a>/);
-  const order = ['href={links.trending}', 'href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', '<nav className="side-nav"', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
+  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a href=\{links\.portfolio\}>Portfolio<\/a>\s*<a href="#top" aria-current="page">Hub<\/a>/);
+  const order = ['href={links.trending}', 'href={links.terminal}', 'href={links.whales}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });
 

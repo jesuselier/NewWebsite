@@ -1,7 +1,7 @@
 // The subnet finder's list (Finder.tsx, Dec 27, 2026) and a subnet page's address, small enough for the browser. Pure.
 
 /** One subnet as the names route sends it (api/hub/subnets/route.ts). */
-export type NameRow = { n: number; name: string; slug: string; logo: string | null; /** What it does, for the search alone (getSubnetFinder). */ line?: string };
+export type NameRow = { n: number; name: string; slug: string; logo: string | null; /** What it does in two words (subnetTags.ts). */ tag?: string; /** What it does, for the search alone (getSubnetFinder). */ line?: string };
 
 /** The subnet a number names first, then names that start with the words, then names that hold them, then what a subnet says it does. */
 export function findNames(rows: readonly NameRow[], text: string): NameRow[] {

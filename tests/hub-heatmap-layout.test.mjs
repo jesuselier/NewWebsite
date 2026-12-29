@@ -534,6 +534,9 @@ test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/
   const rows = subnetTable(SUBNETS, "1d");
   assert.equal(rows.length, 132);
   assert.deepEqual(rows[0], ["SN51", "lium.io", "716,396", "-1.79%"]);
+  // in dollars: the same subnets, each amount at TAO's price
+  assert.deepEqual(subnetTiles(SUBNETS, "1d", [], undefined, [], 200)[0].tip.rows[3], { a: "Market cap", b: "$143M" });
+  assert.deepEqual(subnetTable(SUBNETS, "1d", [], undefined, 200)[0], ["SN51", "lium.io", "143,279,242", "-1.79%"]);
   // the 1H and 1D source too old: every tile n/a, the table too
   const gone = subnetTiles(SUBNETS, "1d", ["1h", "1d"]);
   assert.ok(gone.every((t) => t.change === null));
@@ -558,7 +561,7 @@ test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/
   );
   assert.equal(
     subnetAnswer(SUBNETS, "1d"),
-    "132 subnets sized by market cap in TAO and coloured by their 1D change: 50 of 132 rose, market cap weighted change -1.41%, largest move of a subnet with 10.0K TAO or more SN28 -14.18%.",
+    "132 subnets sized by market cap and coloured by their 1D change in TAO: 50 of 132 rose, market cap weighted change -1.41%, largest move of a subnet with 10.0K TAO or more SN28 -14.18%.",
   );
   // no reading for the window: no weighted change, no top mover
   const off = subnetStats(SUBNETS, "1d", ["1d"]);

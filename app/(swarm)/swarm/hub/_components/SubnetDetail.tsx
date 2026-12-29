@@ -12,11 +12,11 @@ import { withLive, type RangeKey } from "@/lib/hub/subnetCandles";
 import { subnetSlug } from "@/lib/hub/subnetNames";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import CandleView from "../../subnets/_components/CandleView";
+import { useUnit } from "../../subnets/_components/unit";
 import Finder from "../../subnets/_components/Finder";
 import { useChart } from "../../terminal/_components/live";
 import StatTiles, { TileUnit, type StatTile } from "./charts/StatTiles";
 import { useLiveChain, useLiveMids } from "./liveData";
-import { useUnit } from "./unitStore";
 
 /** What a subnet earns a day at the Emission share panel's rate: TAO paid to all subnets a day, and that panel's TAO
  * price (null: no USD) with when it was read (`at`, ms; 0 for the chain's oracle): Hyperliquid's live TAO mid replaces
@@ -168,7 +168,7 @@ export default function SubnetDetail({
 function Candles({ n, name, initial, usd }: { n: number; name: string; initial: RangeKey; usd: number | null }) {
   const data = useChart(n);
   const chain = useLiveChain();
-  const unit = useUnit() === "usd" && usd !== null ? "usd" : "tao";
+  const unit = useUnit(usd !== null);
   const [picked, setPicked] = useState(initial);
   const ranges = typeof data === "object" ? data.ranges : [];
   const range = ranges.some((r) => r.key === picked) ? picked : (ranges[0]?.key ?? initial);

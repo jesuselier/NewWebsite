@@ -7,7 +7,10 @@ import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BittensorData, BtHistory, SourceResult } from "@/lib/hub/types";
 import type { Identities } from "@/lib/hub/bittensorIdentity";
 import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
-import { weekShape } from "@/lib/hub/subnetCandles";
+import type { TaoThen } from "@/lib/hub/live";
+import { inUsd, taoAt, weekShape } from "@/lib/hub/subnetCandles";
+import { tagOf } from "@/lib/hub/subnetTags";
+import { sig6 } from "@/lib/hub/format";
 import { getBittensor, getBtHistory, lastGood } from "@/lib/hub/sources";
 import { getCandleBook } from "@/lib/hub/sources-candles";
 import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
@@ -53,12 +56,21 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const from = read && snapshot && snapshot.ts !== null ? hourAnchors(read.data, await getTrendReadings(snapshot.data.network.block), snapshot.ts) : null;
   const ok = read && from ? { ...read, data: from.recent } : read;
   const anchors: AnchorTimes = { ...anchorTimes(ok ? ok.data : null), ...(from?.hour.length ? { hour: from.hour.map((s) => s.ts) } : {}) };
-  const items = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, shapes: book ? new Map(rows.map((r) => [r.netuid, weekShape(book.points(r.netuid), book.at)])) : null, priceTs: snapshot ? snapshot.ts : null, hour: from?.hour });
+  const listed = screenerItems({ rows, registeredAt, recent: ok ? ok.data : null, ids: ids && ids.ok ? ids.data : null, shapes: book ? new Map(rows.map((r) => [r.netuid, weekShape(book.points(r.netuid), book.at)])) : null, priceTs: snapshot ? snapshot.ts : null, hour: from?.hour });
+  // the week in dollars too, and what each one does (the server's alone: the browser gets the two words, not the list)
+  const items = listed.map((it) => {
+    const ku = it.k && book ? weekShape(inUsd(book.points(it.netuid), book.rate), book.at) : "";
+    const tag = tagOf(it.netuid, registeredAt?.get(it.netuid) ?? 0);
+    return { ...it, ...(ku ? { ku } : {}), ...(tag ? { tag } : {}) };
+  });
+  // TAO's dollar price where each change began, so the browser can show every change in dollars (live.ts inDollars)
+  const px = (ts: number | null | undefined): number | null => (typeof ts === "number" && book ? sig6(taoAt(book.rate, ts)) : null);
+  const then: TaoThen = { h1: px(anchors.h1), h4: px(anchors.h4), d1: px(anchors.d1), w1: px(monthAnchors?.w1?.ts), m1: px(monthAnchors?.m1?.ts), hour: (anchors.hour ?? []).map(px) };
   // the flows each window may show (read, and at least one subnet passed the pool check; a subnet that missed is left
   // out on its own, its cell empty), and the columns to hide: a 1H or 4H column with no number on any row or an anchor
   // about to outlive its label (E1), the Flow column without its 1D
   const flows = ok ? ok.data.flows : null;
   const flowOn: Record<FlowWindow, boolean> = { d1: flowsOn(flows, "d1"), w1: flowsOn(flows, "w1") };
   const hide: ColKey[] = [...hiddenCols(items, anchors, snapshot ? snapshot.ts : null), ...(flowOn.d1 ? [] : (["flow1d"] as const))];
-  return { items, monthAnchors, recent: ok, anchors, histAsOf: monthData ? histAsOf : null, hide, flowOn, book };
+  return { items, monthAnchors, recent: ok, anchors, histAsOf: monthData ? histAsOf : null, hide, flowOn, book, then };
 });

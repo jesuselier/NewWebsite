@@ -12,6 +12,7 @@ import PriceNow from "./PriceNow";
 import { useSay } from "./say";
 import { Ring } from "./Score";
 import Shape from "./Shape";
+import Term from "./Term";
 import { setUnit } from "./unit";
 
 export type Side = {
@@ -21,6 +22,7 @@ export type Side = {
   logo: string | null;
   line: string | null;
   own: boolean;
+  tag?: string;
   shape: { usd: string; tao: string };
   server: { tao: number | null; taoUsd: number | null; at: number };
   opens: { usd: Opens; tao: Opens };
@@ -57,7 +59,7 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
               <Logo netuid={x.n} name={x.name} logo={x.logo} size={48} eager />
               <div>
                 <h2>{x.name}</h2>
-                <p>Subnet {x.n}</p>
+                <p>Subnet {x.n}{x.tag ? <small>{x.tag}</small> : null}</p>
               </div>
             </header>
             <PriceNow netuid={x.n} server={x.server} opens={x.opens} />
@@ -96,7 +98,7 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
                   return (
                     <tr key={r.label}>
                       <Answer c="a" cell={r.a} part={pa} won={won} signed={r.signed} hot={r.hot} say={say} />
-                      <th scope="row">{r.label}</th>
+                      <th scope="row">{r.note ? <Term label={r.label}>{r.note}</Term> : r.label}</th>
                       <Answer c="b" cell={r.b} part={pb} won={won} signed={r.signed} hot={r.hot} say={say} />
                     </tr>
                   );
