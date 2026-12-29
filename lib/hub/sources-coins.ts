@@ -1,8 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { cached } from "./cached";
-import { barsOf, COINS, GOLD, STOCKS, chartOfCoin, coinsView, parseBars, parseDays, parseListing, supplyOf, unitOf, type CoinChart, type CoinRead, type CoinsView, type Days, type Listing } from "./coins";
+import { barsOf, COINS, GOLD, STOCKS, chartOfCoin, coinsView, parseBars, parseDays, grewOf, parseListing, supplyOf, unitOf, type CoinChart, type CoinRead, type CoinsView, type Days, type Listing, type YearSeed } from "./coins";
 import seedJson from "./coinSupplySeed.json";
+import yearJson from "./coinYearSeed.json";
 import { getMarks, hlInfo, RateLimited, sized } from "./sources";
 import { DAY, HOUR, type SubCandle } from "./subnetCandles";
 
@@ -88,7 +89,8 @@ export const getCoins = cache(async (): Promise<CoinsView | null> => {
     const [d, m] = [days.get(coin.perp), mark.get(coin.perp)];
     if (!d || !m) return [];
     const px = m.midPx ?? m.markPx;
-    return [{ coin, days: d, px, prev: m.prevDayPx, supply: supplyOf(list, coin.s, px / unitOf(coin.perp)) }];
+    const supply = supplyOf(list, coin.s, px / unitOf(coin.perp));
+    return [{ coin, days: d, px, prev: m.prevDayPx, supply: supply && { ...supply, grew: grewOf(yearJson as unknown as YearSeed, coin.s, supply.out, today) } }];
   });
   if (reads.length < LEAST) {
     console.warn(`[hub] coins: only ${reads.length} of ${COINS.length} so far`);

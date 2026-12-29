@@ -9022,3 +9022,51 @@ Jesus: "u shouldnt take points off for marketcap or daily swings". Both are out 
   becomes a hold beside Tron and Algorand, and Pepe stands at the line.
 - The market cap is still in a coin's window and orders the list; it says nothing about the score.
 - `DESK` is 5: a kept answer with five parts must not be read as three.
+
+## Dec 29, 2026: Inflation in Crypto's score
+
+Jesus said yes to inflation, and added "measures to combat inflation". Trade or hold is now half the price and half the supply:
+distance from the 1-year high 35, 200-day average 15, inflation a year 25, what the coin does against it 15, coins already
+out 10. Size and daily swings still count for nothing.
+
+- **Inflation a year**: how many more coins are out than a year ago, so new coins and unlocks count and burns come off. Full
+  points at 2% or less, none from 15%. `coinYearSeed.json` holds 13 days of the past year from CoinMarketCap's own snapshot
+  pages (coinmarketcap.com/historical/20251228/ and on); the number out today comes from its list as before. The days move
+  on by themselves: at the end of January the reading of Jan 25, 2026 is the year ago. **Add a snapshot a month** (the last
+  Sunday); without new ones it reads from the last ones it has, over a shorter time, and says nothing under 85 days.
+- Left out because the count stood still or was made anew: Ethereum before Sep 27, 2026 (the same number for nine months), Hype
+  before Mar 29 (counted anew in January and February), Monero before Jun 28, Pepe before Jan 25 (its burn addresses taken off).
+  Dogecoin's count jumped by 9% back and forth, so it is what the coin makes: 10,000 a block, 5.256 billion a year. Render's
+  stood still for ten months and then rose 7% at once: 4.6 million a year instead (492,132 made and 105,025 burned in July
+  2026). Injective's never moves although new coins are made: not known, and out of its score's count.
+- **Tried on past prices** (52 coins, every 15 days from 2021 on, against the day's median coin, with the inflation of the year
+  before): 180 days later coins that grew 2% or less stood 7.9% better, 2% to 6% 0.3%, 6% to 15% 2.9%, over 15% 9.0% worse.
+  Most of it is from 2024 on (9.3% and -12.2%); in 2021 to 2023 2.9% and -3.4%. With inflation in, holds did 8.8% to 9.7%
+  better and trades 3.1% to 3.3% worse, by weight, where the price alone gave 7.4% and -1.8%. What a coin does against
+  inflation has no history to try: it is a rule, not a finding, and no number of these is on the page.
+- **Against inflation** (`coinRules.ts`): four things, each with a few words in the coin's window. A supply cap; fewer new
+  coins (a schedule, or a cut in the past two years); burns of 0.1% a year or more; buybacks by the project out of what it
+  earns. Two or more is full points. What is close but does not count is said and not ticked (Ethereum burns 0.02% a year).
+  Companies that buy a coin or their own shares are not the project. Read on Dec 29, 2026, look it over once a quarter.
+- Uniswap, Render, Hype, Pump, Injective and Venice buy and burn in one go: both are ticked for all six. Render's and Aptos's caps
+  are votes that no code holds to; Uniswap, Arbitrum, Ondo, Ethena and Fetch can still make more. Aave's buybacks stopped on
+  Apr 19, 2026, Shiba's burn stands still since Aug 2025, Zcash's fees come back to miners from 2031, Ethena's buybacks wait
+  for USDe at $7.5 billion, Solana's 30% cut is voted and not switched on (Dec 17, 2026). Look at those first.
+- Sources (most read as search summaries, the code repositories themselves read directly):
+  BTC theblock.co "Bitcoin mined supply hits 20 million"; ETH ethereum.org/ethereum-vs-bitcoin, cryptoslate.com
+  eth-fee-burns-cover-just-2-of-new-coins; XRP fortune.com Mar 12, 2026 (Ripple's buyback is of shares); BNB bnbchain.org
+  35th-bnb-burn, blockonomi.com 37th burn; SOL solana.com/upgrades/faster-sol-disinflation, solana.com/docs/core/fees; TRX
+  developers.tron.network tron-economic-model, cryptoslate.com trons-stablecoin-growth; DOGE 247wallst.com Dec 23, 2026; HYPE
+  hyperliquid.gitbook.io fees and staking; ADA docs.cardano.org monetary-policy; LINK chain.link chainlink-reserve; ZEC
+  decrypt.co NU7, zip-0235; XMR getmonero.org tail-emission; XLM developers.stellar.org lumens, blockworks.com Q3 2026
+  report; BCH and LTC coinpaper.com, litecoin.com; SUI docs.sui.io tokenomics-overview, sui.io/buybacks; AVAX docs.avax.network
+  helicon-upgrade and ACP-285, blockworks.com Q3 2026 report; HBAR hedera.com treasury-management-report; TAO
+  bittensor.com/docs emissions, bsc.news; SHIB docs.shib.io burns; UNI github.com/Uniswap/governance, defiburn.com; NEAR
+  nearcore CHANGELOG, theblock.co Nov 3, 2026; AAVE governance.aave.com arfc-pause-aave-buybacks; DOT polkadot-fellows/runtimes
+  CHANGELOG, forum.polkadot.network 17436; PEPE blockworks.com filing; ONDO ondo-finance.gitbook.io; ICP dfinity/ic NNS
+  governance CHANGELOG (proposal 141441); ENA ethena-labs ENA.sol, tokenpost.com; WLD worldcoin-token WLD.sol; RENDER
+  rendernetwork/RNPs 001, 019, 025; ATOM crypto.news and coinalertnews.com (proposal 1063, Dec 11, 2026); ARB
+  L2ArbitrumToken.sol; ALGO algorand.co staking-rewards-faq; FIL docs.filecoin.io crypto-economics, FIP-0118; APT AIP-140 and
+  mainnet-proposals, cryptobriefing.com; INJ injective.com community buyback guide; FET mrnasdog.com; PUMP theblock.co Apr 28,
+  2026; VVV this site's own Venice page and bankless.com; JUP docs.jup.ag tokenomics, crypto.news.
+- `DESK` is 6: a kept answer without the new parts must not be read.

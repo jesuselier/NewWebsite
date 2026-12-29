@@ -34,7 +34,7 @@ export default function Crypto({ links }: { links: HubLinks }) {
             <dl className="sf-why">
               <div><dt>Risk on, risk off</dt><dd>Risk on is when money goes into risky things like altcoins, risk off when it leaves them. Six signs are counted: 4 or more is risk on, 2 or fewer is risk off, over the past three days. It says what the market is doing now, not what it does next.</dd></div>
               <div><dt>Momentum</dt><dd>Which way a coin&rsquo;s price is going, in six checks: over its average of the past 20, 50 and 200 days, and up over 7, 30 and 90 days. 5 or 6 is up, 2 to 4 mixed, 0 or 1 down.</dd></div>
-              <div><dt>Trade or hold</dt><dd>A score out of 100 from how far a coin is from its 1-year high, its 200-day average and how many of its coins are out. 60 and over is a long-term hold, under 40 a trade.</dd></div>
+              <div><dt>Trade or hold</dt><dd>A score out of 100. Half is the price: how far it is from its 1-year high and its 200-day average. Half is the supply: how much it grew in a year, what the coin does against that, and how many coins are out. 60 and over is a long-term hold, under 40 a trade.</dd></div>
               <div><dt>Both together</dt><dd>Momentum is for a trade: it can turn in days. The score is for a hold: it moves slowly. A coin can be a hold while its price is going down.</dd></div>
             </dl>
           </details>

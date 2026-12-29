@@ -4,8 +4,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { AGAINST, AGAINST_AT, MEASURES } from "../lib/hub/coinRules.ts";
 import {
-  CHECKS, COINS, COIN_PARTS, COIN_RANGES, HOLD_WORDS, MOODS, SIGNS, chartOfCoin, coinLogo, checksOf, closesOf, coinScore, coinsView, foldBars, heldFor, lineOf, litOf,
+  CHECKS, COINS, COIN_PARTS, COIN_RANGES, HOLD_WORDS, MOODS, SIGNS, chartOfCoin, coinLogo, checksOf, closesOf, coinScore, coinsView, foldBars, grewOf, growTone, growWords, heldFor, lineOf, litOf,
   momTone, momWord, moodOf, moodsOf, parseBars, parseDays, parseListing, signsOf, sortCoins, supplyOf, unitOf,
 } from "../lib/hub/coins.ts";
 import { DAY, HOUR, unpackShape } from "../lib/hub/subnetCandles.ts";
@@ -48,19 +49,21 @@ test("momentum: six checks of a coin's own price, up from five, down up to one",
   assert.deepEqual([1, 2, 5].map(momTone), ["risk", "mid", "good"]);
 });
 
-test("trade or hold: three readings worth 100, a reading nobody knows leaves the count, and an ugly chart is never a hold", () => {
+test("trade or hold: five readings worth 100, half the price and half the supply, a reading nobody knows leaves the count, and an ugly chart is never a hold", () => {
   assert.equal(COIN_PARTS.reduce((a, p) => a + p.max, 0), 100);
-  assert.deepEqual(COIN_PARTS.map((p) => p.key), ["high", "trend", "supply"]);
+  assert.deepEqual(COIN_PARTS.map((p) => p.key), ["high", "trend", "grew", "against", "supply"]);
+  assert.equal(COIN_PARTS.slice(0, 2).reduce((a, p) => a + p.max, 0), 50);
   const up = path(400, 1.0005);
-  const whole = coinScore(lineOf(up), { out: 2e9, all: 2e9 });
+  const both = { cap: { on: true, w: "21M" }, burns: { on: true, w: "Weekly" } };
+  const whole = coinScore(lineOf(up), { out: 2e9, all: 2e9, grew: 0.008 }, both);
   assert.equal(whole.verdict, "hold");
-  assert.deepEqual(whole.parts.map((p) => p.w), ["At its high", "+5%", "100%"]);
+  assert.deepEqual(whole.parts.map((p) => p.w), ["At its high", "+5%", "+0.8%", "2 of 4", "100%"]);
   const bare = coinScore(lineOf(up), null);
-  assert.deepEqual(bare.parts[2], { w: "Not known", level: null });
+  for (const p of bare.parts.slice(2)) assert.deepEqual(p, { w: "Not known", level: null });
   assert.ok(bare.score > 60 && bare.parts.slice(0, 2).every((p) => p.level !== null));
   // everything else in its favor, but down more than 60% from its year's high (Jesus: "Really ugly charts should not be holds")
   const fell = [...path(200, 1, 300), ...path(200, 1, 100)];
-  const ugly = coinScore(lineOf(fell), { out: 1e10, all: 1e10 });
+  const ugly = coinScore(lineOf(fell), { out: 1e10, all: 1e10, grew: -0.05 }, both);
   assert.ok(ugly.score < 60 && ugly.verdict !== "hold", String(ugly.score));
   assert.equal(coinScore(lineOf(path(120, 1)), null), null, "under 200 days there is no score");
   assert.deepEqual(HOLD_WORDS.hold, "Hold");
@@ -71,6 +74,54 @@ test("a coin's size and its daily swings take nothing off its score (Jesus, Dec 
   const l = lineOf(path(400, 1.0005));
   assert.deepEqual(coinScore(l, { out: 2e9, all: 4e9 }), coinScore(l, { out: 2, all: 4 }));
   assert.ok(!/swing|size|market cap/i.test(COIN_PARTS.map((p) => p.label + p.rule).join()));
+});
+
+test("inflation takes points off, and what a coin does against it gives some back (Jesus, Dec 29, 2026)", () => {
+  const l = lineOf(path(400, 1.0005));
+  const at = (grew, against = null) => coinScore(l, { out: 5, all: 10, grew }, against).score;
+  assert.ok(at(0.01) > at(0.08) && at(0.08) > at(0.2));
+  assert.deepEqual([at(-0.2), at(0.02)], [at(0), at(0)], "nothing more for less than 2%");
+  assert.equal(at(0.15), at(0.7), "nothing left to take from 15%");
+  const on = { on: true, w: "x" };
+  const tiny = { on: false, w: "Tiny" };
+  assert.ok(at(0.05, { cap: on, burns: on }) > at(0.05, { cap: on }) && at(0.05, { cap: on }) > at(0.05, { cap: tiny }));
+  assert.equal(at(0.05, { cap: on, burns: on }), at(0.05, { cap: on, burns: on, buybacks: on }), "two are enough");
+  assert.deepEqual([-0.045, 0, 0.0082, 0.768].map(growWords), ["-4.5%", "0%", "+0.8%", "+77%"]);
+  assert.deepEqual([-0.1, 0.03, 0.07, 0.2].map(growTone), ["good", "good", "mid", "risk"]);
+});
+
+test("how much a coin's supply grew: from a year before, or as a rate a year from the oldest reading there is", () => {
+  const seed = { days: ["2025-12-28", "2026-01-25", "2026-07-26", "2026-12-28"], out: { A: [100, 101, 105, 110], B: [null, null, 100, 104], C: [null, null, null, 7] }, made: { D: 5 } };
+  const today = Date.parse("2026-12-29") / DAY;
+  assert.ok(Math.abs(grewOf(seed, "A", 110, today) - (1.1 ** (365 / 366) - 1)) < 1e-12);
+  assert.ok(Math.abs(grewOf(seed, "A", 110, today + 30) - (110 / 101) ** (365 / 368) + 1) < 1e-12, "a month on, the next reading is the year ago");
+  assert.ok(Math.abs(grewOf(seed, "B", 104, today) - (1.04 ** (365 / 156) - 1)) < 1e-12);
+  assert.equal(grewOf(seed, "C", 7, today), null, "one day old says nothing");
+  assert.equal(grewOf(seed, "D", 105, today), 0.05, "a coin whose count is not to be trusted: what it makes in a year");
+  assert.equal(grewOf(seed, "E", 1, today), null);
+  // the committed readings: every coin has its own but Injective, whose count at CoinMarketCap never moves
+  const own = JSON.parse(read("lib/hub/coinYearSeed.json"));
+  const now = JSON.parse(read("lib/hub/coinSupplySeed.json")).list;
+  assert.equal(own.days[0], "2025-12-28");
+  assert.equal(grewOf(own, "INJ", now.INJ.out, today), null);
+  for (const c of COINS.filter((x) => x.s !== "INJ")) {
+    const x = grewOf(own, c.s, now[c.s].out, today);
+    assert.ok(x > -0.2 && x < 0.8, `${c.s} ${x}`);
+  }
+  assert.ok(grewOf(own, "BTC", now.BTC.out, today) < 0.01 && grewOf(own, "BNB", now.BNB.out, today) < 0);
+});
+
+test("what each coin does against inflation: a line for every coin, short, dated and with its sources in the notes", () => {
+  assert.deepEqual(MEASURES.map((m) => m.key), ["cap", "cuts", "burns", "buybacks"]);
+  assert.deepEqual(Object.keys(AGAINST).sort(), COINS.map((c) => c.s).sort());
+  for (const [s, x] of Object.entries(AGAINST)) {
+    for (const [k, m] of Object.entries(x)) {
+      assert.ok(MEASURES.some((y) => y.key === k), `${s} ${k}`);
+      assert.equal(typeof m.on, "boolean");
+      assert.ok(m.w.length > 1 && m.w.length <= 28 && !/[\u2013\u2014]|n\/a|guarantee|forever/i.test(m.w), `${s} ${k}: ${m.w}`);
+    }
+  }
+  assert.match(AGAINST_AT, /^2026-12-\d\d$/);
 });
 
 const line = (n, step, last) => lineOf(path(n, step, last));
@@ -129,7 +180,7 @@ test("the page's data: a row a coin, a year of moods with Bitcoin's candles over
   const shib = view({ reads: [...COINS.slice(0, 10), k].map((coin) => ({ coin, days: days(path(565, 1, 0.003)), px: 0.003, prev: 0.003, supply: { out: 5.89e14, all: 5.89e14 } })) }).rows.at(-1);
   assert.ok(Math.abs(shib.px - 0.000003) < 1e-12);
   assert.equal(shib.out, 5.89e14);
-  assert.equal(shib.score.parts[2].w, "100%");
+  assert.equal(shib.score.parts[4].w, "100%");
 });
 
 test("the rows in the order asked for: the largest, the most checks on, the highest score", () => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CHECKS, COIN_PARTS, COIN_RANGES, litChecks, momTone, momWord, type CoinChart, type CoinRange, type CoinRow } from "@/lib/hub/coins";
+import { AGAINST, MEASURES } from "@/lib/hub/coinRules";
 import { ask, coinUrl } from "@/lib/hub/deskAsk";
 import { compactUsd, signedPct, usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
@@ -27,10 +28,12 @@ function chartOf(s: string): Promise<CoinChart> {
   return read;
 }
 
-/** One coin: its price, its candles, the six checks of its momentum and the three parts of its score. */
+/** One coin: its price, its candles, the six checks of its momentum, the parts of its score and what it does against
+ * inflation. */
 export default function CoinCard({ row, at }: { row: CoinRow; at: number }) {
   const now = useCoinPrice(at)(row);
   const on = litChecks(row);
+  const does = AGAINST[row.s];
   return (
     <>
       <header className="mw-top"><div className="cy-top"><CoinLogo coin={row} size={48} /><h2>{row.name}</h2><span>{row.s}</span></div></header>
@@ -64,6 +67,23 @@ export default function CoinCard({ row, at }: { row: CoinRow; at: number }) {
             {COIN_PARTS.map((p, i) => {
               const x = row.score!.parts[i];
               return <li key={p.key}><span><Term label={p.label}>{p.rule}</Term></span><b>{x.w}</b><Meter tone={x.tone} level={x.level} /></li>;
+            })}
+          </ul>
+        </section>
+      ) : null}
+      {does ? (
+        <section className="cy-part" aria-label="Against inflation">
+          <h3>Against inflation</h3>
+          <ul className="cy-does">
+            {MEASURES.map((m) => {
+              const x = does[m.key];
+              return (
+                <li key={m.key} data-tone={x?.on ? "good" : undefined}>
+                  <Tick yes={!!x?.on} />
+                  <span><Term label={m.label}>{m.rule}</Term></span>
+                  <b>{x?.w ?? "No"}</b>
+                </li>
+              );
             })}
           </ul>
         </section>
