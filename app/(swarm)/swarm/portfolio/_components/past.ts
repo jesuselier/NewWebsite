@@ -230,8 +230,8 @@ export async function readWas(w: string, days: readonly number[]): Promise<(Read
 // ---------- before: the wallets' own books (lib/hub/walletBook.ts)
 
 const DAY_MS = 86_400_000;
-/** The first day a subnet's token could be held: Feb 13, 2025. */
-const FIRST_MS = Date.UTC(2025, 1, 13);
+/** The first block a subnet's token could be held at (Feb 13, 2025): asked about one before it, the chain only fails. */
+const FIRST_BLOCK = 4_920_360;
 /** After the range on the screen, how much further back it goes while a coin it holds has no entry yet. */
 const DEEPER = [30, 90, 365, 99_999] as const;
 /** The node gave nothing at all: it is left alone for longer each time, and after the last of these until the next look at the wallet. */
@@ -297,7 +297,7 @@ const fresh = new Map<string, number>();
 /** The block so many days before the newest one of a book, at which its reading ends. */
 const blockOf = (k: Kept, days: number): number => {
   const last = k.fulls[k.fulls.length - 1];
-  return Math.max(1, Math.round(last.b - Math.min(days * DAY_MS, last.t - FIRST_MS) / BLOCK_MS));
+  return Math.max(FIRST_BLOCK, Math.round(last.b - (days * DAY_MS) / BLOCK_MS));
 };
 /** Whether everything since `from` was read. */
 const isDone = (k: Kept, from: number, px: (n: number) => number, rough: boolean): boolean => !nextLooks(lineOf(k), from).length && !nextActs(k, from).length && !nextFulls(k, from, px, rough).length;

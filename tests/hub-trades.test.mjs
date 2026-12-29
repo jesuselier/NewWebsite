@@ -166,6 +166,23 @@ test("tokens sent in and sold soon after: they were there before the sale, at wh
   }
 });
 
+test("a payout every day is not hunted day by day", () => {
+  const c = chain([...Array.from({ length: 60 }, (_, i) => ({ b: 562_000 + i * 7_200, x: 0, h: { 80: 220 } })), ...Array.from({ length: 8 }, (_, i) => ({ b: 640_000 + i * 45_000, tao: 9, h: { 80: -1_300 } }))], { x: 40, f: 5, h: { 80: 400 } });
+  const { k } = find(c, 400_000);
+  const { looks, fulls } = c.count();
+  assert.ok(fulls < 230, `${fulls} readings of all it held`);
+  // the steps of the week on the screen are for the week: what lies before it is not read as closely, though it is known
+  const had = k.fulls.length;
+  const wide = W.withRead({ looks: W.lineOf(k), fulls: k.fulls.filter((r, i) => i === 0 || r.b > 949_600), acts: k.acts }, []);
+  assert.ok(had > 40 && W.nextFulls(wide, 949_600, () => 0.01, true).every((b) => b > 949_600 - 50_400));
+  const s = W.storyOf([k], () => 0.01);
+  assert.equal(s.deeds.length, 8);
+  const { closed, blind } = W.lotsOf(s, new Map(), (n, b) => W.heldAt(k, b - 1).get(n) ?? 0, () => 1, () => 0.01);
+  assert.ok(looks < 1_500 && closed.length + blind.length === 8 && blind.length <= 1, JSON.stringify([looks, blind.length]));
+  // paid out at 0.01 each, sold at 0.007
+  assert.ok(closed.every((x) => x.tao < 0 && x.tao > -5), JSON.stringify(closed.map((x) => x.tao)));
+});
+
 test("tokens moved from one validator to another are no trade", () => {
   // the same wallet, the same subnet: nothing was bought. It signed something, and that is all
   const c = chain([{ b: 900_000, tao: -10, h: { 64: 100 } }, { b: 930_000, m: [] }], { x: 1, f: 30, h: {} });

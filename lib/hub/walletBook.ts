@@ -162,13 +162,18 @@ const GROWS = 0.004;
 const DAY_BLOCKS = 7_200;
 /** More than rewards, and none of the wallet's own doing: tokens somebody sent, or a subnet that went. As a share of the wallet. */
 const SENT = 0.03;
+/** Of what is held of a token: more than its rewards by this much, and it came from elsewhere. */
+const FEW = 0.01;
 /** Less than before is never a reward: somebody who may trade for the wallet did, without its own signature. One trade in ten is of that kind (measured, Dec 29, 2026). */
 const GONE = 0.005;
+/** So much at once is looked for to its very block, as what it was worth depends on the hour. A token that came by itself so often already is a miner's or an owner's payout, as those come every day: the day is enough. */
+const BIG = 0.1;
+const OFTEN = 2;
 /** At so many moments of the screen's range all it held is read, before its trades are found: the line can be drawn, and what the trades don't explain shows. */
 const ROUGH = 7;
 /** Further back, this far apart; and no more of them than this, for a wallet that something comes to every day. */
 const APART = 45 * DAY_BLOCKS;
-const MOST_FULLS = 160;
+const MOST_FULLS = 240;
 const MOST_ROUGH = 400;
 const worthOf = (h: readonly Holding[], px: (n: number) => number): number => h.reduce((s, [n, x]) => s + x * px(n), 0);
 
@@ -188,22 +193,33 @@ export function nextFulls(k: Kept, from: number, px: (n: number) => number, roug
   if (want.length) return want.sort((a, b) => a - b);
   const most = worthOf(newest.h, px);
   // one step of the chart is near enough, and further back a day
-  const fine = rough ? Math.min(DAY_BLOCKS, Math.max(256, (newest.b - from) / 42)) : DAY_BLOCKS;
+  const fine = (b: number) => (rough ? Math.min(DAY_BLOCKS, Math.max(256, (newest.b - from) / 42)) : nearAt(newest.b - b));
   const did = new Set(k.acts.map((x) => x.b));
   const open: number[] = [];
   const pairs = new Set<number>();
+  /** How often each token came by itself, of those times that are known to their block. */
+  const times = new Map<number, number>();
+  for (const x of k.acts) for (const [n, by, tao] of x.m) if (by > 0 && tao === 0) times.set(n, (times.get(n) ?? 0) + 1);
   for (let i = k.fulls.length - 2; i >= 0 && k.fulls.length < (rough ? MOST_ROUGH : MOST_FULLS) && open.length < 12; i--) {
     const [a, c] = [k.fulls[i], k.fulls[i + 1]];
-    if (a.b < since) break;
+    if (a.b < since || c.b <= from) break;
     if (c.b - a.b <= 1) continue;
     const part = Math.max(worthOf(a.h, px), worthOf(c.h, px), most / 3);
-    const odd = (way: 1 | -1) => leftOf(a, c, k.acts).reduce((s, l) => s + Math.max(0, l.by * way - l.may) * px(l.n), 0);
+    const left = leftOf(a, c, k.acts);
+    const odd = (way: 1 | -1, of = left) => of.reduce((s, l) => s + Math.max(0, l.by * way - l.may) * px(l.n), 0);
     const gone = odd(-1) > GONE * part;
-    if (!gone && odd(1) <= SENT * part) continue;
+    // one for the other is a trade, to be found to its block. A sale shows in the wallet's TAO by itself, and what was only sent away needs no more than the hour
+    const swap = gone && odd(1) > odd(-1) / 2;
+    // a good part of one of its tokens, and more than crumbs, is looked for as well, or that one's entry would never be known
+    if (!gone && odd(1) <= SENT * part && !left.some((l) => l.by > l.may + PART * l.most && l.by * px(l.n) > Math.max(LEAST_FLOW, part / 500))) continue;
+    const fresh = left.filter((l) => l.by > l.may && (times.get(l.n) ?? 0) < OFTEN);
+    const big = odd(1, fresh) > BIG * part;
+    // the ones being closed in on count too: not all of them at once
+    if (big) for (const l of fresh) times.set(l.n, (times.get(l.n) ?? 0) + 1);
     // a block in which it signed something that was no trade comes first
     const maybe = k.acts.filter((x) => x.b > a.b && x.b <= c.b && !x.m.some((l) => l[2] > 0) && !near(x.b, 0)).slice(-3);
     if (maybe.length) for (const x of maybe) pairs.add(x.b).add(x.b - 1);
-    else if (c.b - a.b > fine || gone || did.has(c.b)) open.push(...cut(a.b, c.b, 3));
+    else if (c.b - a.b > fine(a.b) || swap || big || did.has(c.b)) open.push(...cut(a.b, c.b, 3));
   }
   return (pairs.size ? [...pairs].sort((a, b) => b - a) : open).filter((b) => !near(b, 0));
 }
@@ -224,8 +240,18 @@ function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number
     return { n, by, may: most * (by > 0 ? GROWS * days + 0.004 : 0.004), most };
   });
 }
-/** Tokens that came or went between two readings no more than a day apart, by nobody's trade: it is said of the later one. */
-const cameOf = (a: Full, c: Full, acts: readonly Act[]): Map<number, number> => (c.b - a.b > DAY_BLOCKS || acts.some((x) => x.b === c.b) ? new Map() : new Map(leftOf(a, c, acts).filter((l) => Math.abs(l.by) > l.may + SENT * l.most).map((l) => [l.n, l.by])));
+/** How close two readings are for what came between them to be known well enough: a day, and further back a thirtieth of the time since. */
+const nearAt = (ago: number): number => Math.max(DAY_BLOCKS, ago / 30);
+/**
+ * Tokens that came or went between two readings, by nobody's trade: it is said of the later one. `now`: the newest block.
+ * Only of readings that are close enough; a few tokens of the many that were there are not looked for any closer (a payout
+ * every day makes much of them in a month), so those are said of any two.
+ */
+const cameOf = (a: Full, c: Full, acts: readonly Act[], now: number): Map<number, number> => {
+  if (acts.some((x) => x.b === c.b)) return new Map();
+  const near = c.b - a.b <= nearAt(now - a.b);
+  return new Map(leftOf(a, c, acts).filter((l) => Math.abs(l.by) > l.may + FEW * l.most && (near || (l.by > 0 && l.by < l.may + 2 * SENT * l.most))).map((l) => [l.n, l.by]));
+};
 /** What is known of a moment between two others at which nothing had changed: only what was staked is left to ask. */
 export function standing(k: Kept, b: number): { t: number; x: number; f: number } | null {
   const line = lineOf(k);
@@ -298,7 +324,7 @@ const KEEP_ROUGH = 7_200;
 /** What is worth keeping in the browser: the two sides of whatever came or went, and else one moment a day. */
 export function thin(k: Kept): Kept {
   const { fulls } = k;
-  const deed = (i: number, j: number) => fulls[i] && fulls[j] && (fulls[j].b - fulls[i].b === 1 || cameOf(fulls[i], fulls[j], k.acts).size > 0);
+  const deed = (i: number, j: number) => fulls[i] && fulls[j] && (fulls[j].b - fulls[i].b === 1 || cameOf(fulls[i], fulls[j], k.acts, fulls[fulls.length - 1].b).size > 0);
   let last = -Infinity;
   const keep = fulls.filter((r, i) => {
     const is = i === 0 || i === fulls.length - 1 || deed(i - 1, i) || deed(i, i + 1) || r.b - last > KEEP_ROUGH * 0.9;
@@ -339,7 +365,7 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
     const last = did.find((x) => x.b === c.b);
     // a hole before them: what was held right after it follows from what came after, and a little too much of that is rewards
     const hole = !(a && a.b >= since);
-    const came = hole || c.b - a.b <= 1 ? new Map<number, number>() : cameOf(a, c, k.acts);
+    const came = hole || c.b - a.b <= 1 ? new Map<number, number>() : cameOf(a, c, k.acts, k.fulls[k.fulls.length - 1].b);
     if (!mine.length && !came.size && !(hole && since < c.b)) return void out.push(last ? { ...c, s: said(last.m, taoOf(c.h) - taoOf(a?.h ?? [])) } : c);
     const timeAt = (b: number) => (a ? a.t + ((c.t - a.t) * (b - a.b)) / (c.b - a.b) : c.t - (c.b - b) * 12_000);
     const root = (r: Full) => taoOf(r.h) - r.f;
